@@ -151,13 +151,13 @@ function Harness() {
     case 'find':
       return (
         <Page wide>
-          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={IDEAS} loading={false} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={params.get('renewal') === 'parent' ? { mode: 'parent' } : { mode: 'self', on: renewOn, onChange: setRenewOn }} ask={<AskStandIn label={t.askIdeas('Zero')} />} />
+          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={IDEAS} loading={false} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={{ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn }} ask={<AskStandIn label={t.askIdeas('Zero')} />} />
         </Page>
       );
     case 'parent-request':
       return (
         <Page wide>
-          <ParentRequestView t={t} idea={IDEAS[0]} email="mom@example.com" sending={false} onEmail={noop} onSend={noop} onBack={noop} renewal={{ mode: 'parent' }} />
+          <ParentRequestView t={t} idea={IDEAS[0]} email="mom@example.com" sending={false} onEmail={noop} onSend={noop} onBack={noop} renewal={{ mode: 'request', on: renewOn, onChange: setRenewOn }} />
         </Page>
       );
     case 'sent':

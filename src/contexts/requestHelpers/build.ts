@@ -831,9 +831,9 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async startDomainOrder({ buildId, domain, parentEmail, lang, priceCents }: { buildId: number; domain?: string; parentEmail?: string; lang?: string; priceCents?: number; }) {
+    async startDomainOrder({ buildId, domain, parentEmail, lang, priceCents, autoRenew }: { buildId: number; domain?: string; parentEmail?: string; lang?: string; priceCents?: number; autoRenew?: boolean; }) {
       try {
-        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders`, { domain, parentEmail, lang, priceCents }, auth());
+        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders`, { domain, parentEmail, lang, priceCents, autoRenew }, auth());
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);

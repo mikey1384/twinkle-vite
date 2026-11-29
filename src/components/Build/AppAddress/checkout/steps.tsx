@@ -77,27 +77,43 @@ function breakdownText(t: AddressText, idea: DomainIdeaView) {
   );
 }
 
-// Yearly renewal, as each step shows it (Mikey 11-29): the payer chooses with
-// a switch right under the price, on by default; a member whose parent pays
-// sees that the parent chooses; 'off' while renewals are switched off.
+// Yearly renewal, as each step shows it (Mikey 11-29): a switch right under
+// the price, on by default. 'self': the adult buyer's choice, sent with the
+// order. 'request': a kid's request; the parent's page starts with it and the
+// parent decides when paying. 'parent': the line only. 'off' while renewals
+// are switched off.
 export type RenewalView =
   | { mode: 'off' }
   | { mode: 'parent' }
-  | { mode: 'self'; on: boolean; onChange: (on: boolean) => void };
+  | { mode: 'self' | 'request'; on: boolean; onChange: (on: boolean) => void };
 
 function AutoRenewSwitch({
   t,
   priceCents,
   on,
-  onChange
+  onChange,
+  forParent = false
 }: {
   t: AddressText;
   priceCents: number;
   on: boolean;
   onChange: (on: boolean) => void;
+  forParent?: boolean;
 }) {
+  const hint = forParent
+    ? on
+      ? t.autoRenewRequestOnHint(usd(priceCents))
+      : t.autoRenewRequestOffHint
+    : on
+      ? t.autoRenewOnHint(usd(priceCents))
+      : t.autoRenewOffHint;
+  return <RenewSwitch label={t.autoRenewLabel} hint={hint} on={on} onChange={onChange} />;
+}
+
+function renewalControl(t: AddressText, renewal: RenewalView, priceCents: number) {
+  if (renewal.mode !== 'self' && renewal.mode !== 'request') return null;
   return (
-    <RenewSwitch label={t.autoRenewLabel} hint={on ? t.autoRenewOnHint(usd(priceCents)) : t.autoRenewOffHint} on={on} onChange={onChange} />
+    <AutoRenewSwitch t={t} priceCents={priceCents} on={renewal.on} onChange={renewal.onChange} forParent={renewal.mode === 'request'} />
   );
 }
 
@@ -147,11 +163,7 @@ function OrderSummary({
       price={usd(idea.priceCents)}
       period={t.perYearShort}
       approx={idea.approxKrw ? t.approxKrw(krw(idea.approxKrw)) : null}
-      control={
-        renewal.mode === 'self' ? (
-          <AutoRenewSwitch t={t} priceCents={idea.priceCents} on={renewal.on} onChange={renewal.onChange} />
-        ) : null
-      }
+      control={renewalControl(t, renewal, idea.priceCents)}
       checks={[...(renewLine ? [renewLine] : []), t.includedSetup, t.includedPrivacy, t.includedSecure, t.includedFree]}
       reveal={{ label: t.whatsInPrice, body: breakdownText(t, idea), defaultOpen: true }}
       notes={honest ? [{ icon: 'info', text: honestNote(t, onUseOwn) }, { icon: 'shield', text: t.refundShort }] : []}
@@ -175,11 +187,7 @@ function OrderMobileSummary({
     <MobileSummary
       domain={idea.domain}
       price={usd(idea.priceCents)}
-      control={
-        renewal.mode === 'self' ? (
-          <AutoRenewSwitch t={t} priceCents={idea.priceCents} on={renewal.on} onChange={renewal.onChange} />
-        ) : null
-      }
+      control={renewalControl(t, renewal, idea.priceCents)}
     >
       <ul className={mobileChecksClass}>
         {[...(renewLine ? [renewLine] : []), t.includedSetup, t.includedPrivacy, t.includedFree].map((line) => (

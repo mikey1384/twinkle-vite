@@ -18,5 +18,5 @@ test('the parent request is sent with the price the child saw', () => {
   const flow = read('../src/components/Build/AppAddress/DomainCheckoutPage.tsx');
   assert.match(flow, /startDomainOrder\(\{[\s\S]{0,600}priceCents: idea\.priceCents/);
   const helpers = read('../src/contexts/requestHelpers/build.ts');
-  assert.match(helpers, /domain-orders`, \{ domain, parentEmail, lang, priceCents \}/);
+  assert.match(helpers, /domain-orders`, \{ domain, parentEmail, lang, priceCents, autoRenew \}/);
 });

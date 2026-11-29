@@ -121,7 +121,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const [error, setError] = useState('');
   // Buying here: open for this member? who pays? (server decides)
   const [purchase, setPurchase] = useState<{ open: boolean; buyer?: 'self' | 'parent'; renews?: boolean } | null>(null);
-  // the adult buyer's yearly auto-renew choice (on by default; sent with the order)
+  // yearly auto-renew (on by default): the adult buyer's choice, or a kid's
+  // request that the parent's page starts with
   const [autoRenew, setAutoRenew] = useState(true);
   const [owner, setOwner] = useState<OwnerDetails>(() => emptyOwnerDetails(guessCountry()));
   // the phone as typed; owner.phone is the E.164 number made from it
@@ -717,7 +718,9 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         // the price on screen, so the API can refuse a quote that has since
         // changed (that check is coming on the API side; today it keeps its
         // own quote, which the parent reviews before paying)
-        priceCents: idea.priceCents
+        priceCents: idea.priceCents,
+        // the kid's request; the parent's page starts with it
+        autoRenew: purchase?.renews ? autoRenew : undefined
       });
       if (request.current()) setStep({ kind: 'sent', idea });
     } catch (e: any) {
@@ -788,7 +791,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     ? { mode: 'off' }
     : purchase.buyer === 'self'
       ? { mode: 'self', on: autoRenew, onChange: setAutoRenew }
-      : { mode: 'parent' };
+      : { mode: 'request', on: autoRenew, onChange: setAutoRenew };
   const pageTitle = !step
     ? t.introTitle
     : step.kind === 'owner'

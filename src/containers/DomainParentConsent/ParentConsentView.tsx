@@ -41,6 +41,8 @@ export interface ParentOrderView {
   status: string;
   // yearly auto-renew is on for new purchases
   renews?: boolean;
+  // what the kid asked for (the switch starts here); missing on older servers
+  autoRenewRequested?: boolean;
 }
 
 export interface RegistrantInput {
@@ -125,8 +127,9 @@ export default function ParentConsentView({
   // the phone as typed; registrant.phone is the E.164 number made from it
   const [phoneDraft, setPhoneDraft] = useState<PhoneDraft>(() => draftFromPhone(registrant.phone, registrant.country));
   const [adult, setAdult] = useState(false);
-  // yearly auto-renew: on by default; the parent may turn it off before approving
-  const [autoRenew, setAutoRenew] = useState(true);
+  // yearly auto-renew: starts with the kid's request (on unless they turned it
+  // off); the parent's choice at approval is final
+  const [autoRenew, setAutoRenew] = useState(order.autoRenewRequested !== false);
   const renewing = Boolean(order.renews) && autoRenew;
   const [page, setPage] = useState<Page>(startPage);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
