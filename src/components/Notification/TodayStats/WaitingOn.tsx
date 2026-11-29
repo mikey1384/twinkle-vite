@@ -71,17 +71,25 @@ export function trackerStatus(tracker: Tracker) {
           return 'Your parent said no this time';
         case 'expired':
           return 'The parent link expired';
+        case 'cancelled':
+          return 'Cancelled, nothing was charged';
         default:
           return 'In progress';
       }
     case 'approval':
-      return tracker.stage === 'approved' ? 'Approved' : tracker.stage === 'rejected' ? 'Not approved' : 'Waiting for review';
+      return tracker.stage === 'approved'
+        ? 'Approved'
+        : tracker.stage === 'rejected' || tracker.stage === 'declined'
+          ? 'Not approved'
+          : 'Waiting for review';
     case 'rewardReview':
       return tracker.stage === 'approved'
         ? 'Rewards approved'
         : tracker.stage === 'changes_requested'
           ? 'Changes requested'
-          : 'Rewards waiting for review';
+          : tracker.stage === 'declined' || tracker.stage === 'rejected'
+            ? 'Rewards not approved'
+            : 'Rewards waiting for review';
     case 'lumineRun':
       return tracker.stage === 'finished' ? 'Lumine finished. Take a look!' : 'Lumine is building';
     default:
@@ -101,7 +109,7 @@ function trackerIcon(tracker: Tracker) {
 function trackerTone(tracker: Tracker): 'done' | 'wait' | 'act' | 'stop' {
   if (['live', 'approved', 'finished'].includes(tracker.stage)) return 'done';
   if (['one_step_left', 'changes_requested'].includes(tracker.stage)) return 'act';
-  if (['refunded', 'parent_declined', 'expired', 'rejected'].includes(tracker.stage)) return 'stop';
+  if (['refunded', 'parent_declined', 'expired', 'rejected', 'declined', 'cancelled'].includes(tracker.stage)) return 'stop';
   return 'wait';
 }
 
