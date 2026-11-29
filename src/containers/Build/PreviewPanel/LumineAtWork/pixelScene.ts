@@ -26,7 +26,11 @@ export type LuminePose =
   | 'slam'
   | 'flow'
   // Trying the app on the side screen (Lumine's preview tests).
-  | 'test';
+  | 'test'
+  // Investigating (Mikey 11-29, loading screens): sweeping a magnifying glass
+  // across the scene, and peering through it with one huge eye.
+  | 'search'
+  | 'peer';
 
 export interface LumineSceneState {
   pose: LuminePose;
@@ -585,6 +589,33 @@ function geometry(state: LumineSceneState, lay: Layout): PoseGeometry {
           kind: 'flat'
         },
         litKeys: tap ? [] : [Math.floor(hash(f) * 10) + 2]
+      };
+    }
+    case 'search': {
+      // Magnifying glass up in the right fist, swept slowly side to side;
+      // the eyes follow the lens. The left fist taps the keys now and then.
+      const sweep = Math.sin(f / 7);
+      const fx = Math.round(cx + 31 + 9 * sweep);
+      const fy = Math.round(40 - 3 * Math.cos(f / 7));
+      const tap = Math.floor(f / 5) % 2;
+      return {
+        ...base,
+        eyes: blinkNow ? 'blink' : 'open',
+        look: [sweep > 0.3 ? 2 : sweep < -0.3 ? 0 : 1, -2],
+        left: { fore: [cx - 31, 68], fist: [cx - 16, tap ? 73 : 76], kind: 'flat' },
+        right: { fore: [cx + 36, 52], fist: [fx, fy], kind: 'up' },
+        litKeys: tap ? [] : [Math.floor(hash(f + 11) * 10) + 1]
+      };
+    }
+    case 'peer': {
+      // The lens right in front of the visor: one eye looks huge through it.
+      const lean = f < 4 ? 0 : 1;
+      return {
+        ...base,
+        bob: lean,
+        eyes: blinkNow ? 'blink' : 'open',
+        look: [0, 0],
+        right: { fore: [cx + 30, 58], fist: [cx + 19, 47 + lean], kind: 'up' }
       };
     }
     case 'celebrate': {
@@ -1148,6 +1179,44 @@ function drawEyes(r: Raster, cx: number, cy: number, eyes: Eyes) {
   }
 }
 
+// A gold-rimmed magnifying glass with its handle running into the fist (the
+// fist is drawn again on top so it grips the handle). `paintInside` draws
+// what the glass magnifies; otherwise the glass is a light cyan tint.
+function drawMagnifier(
+  r: Raster,
+  lx: number,
+  ly: number,
+  radius: number,
+  fist: [number, number],
+  state: LumineSceneState,
+  paintInside?: (inside: Mask) => void
+) {
+  const [fx, fy] = fist;
+  line(r, lx + 3, ly + 3, fx, fy - 2, 4, C.ink);
+  line(r, lx + 3, ly + 3, fx, fy - 2, 2, C.goldLo);
+  line(r, lx + 3, ly + 2, fx - 1, fy - 3, 1, C.gold);
+  const inner = radius - 1.6;
+  const outer = ellipse(lx, ly, radius, radius);
+  const inside = ellipse(lx, ly, inner, inner);
+  // a ring, not a disc: the glass stays see-through
+  const ring: Mask = (x, y) => outer(x, y) && !inside(x, y);
+  part(r, ring, boxOf(lx, ly, radius, radius), GOLD, { glint: 0 });
+  if (paintInside) paintInside(inside);
+  else {
+    for (let y = ly - radius; y <= ly + radius; y++) {
+      for (let x = lx - radius; x <= lx + radius; x++) {
+        if (inside(x, y)) r.blend(x, y, C.lensHi, 0.22);
+      }
+    }
+  }
+  // Shine on the glass, top left, which drifts a little.
+  const drift = Math.floor(state.frame / 10) % 2;
+  r.blend(lx - 3 + drift, ly - 3, C.whiteHi, 0.9);
+  r.blend(lx - 2 + drift, ly - 4, C.whiteHi, 0.7);
+  r.blend(lx - 4 + drift, ly - 2, C.whiteHi, 0.6);
+  drawFist(r, { fore: fist, fist, kind: 'up' });
+}
+
 function drawEffects(r: Raster, lay: Layout, g: PoseGeometry, state: LumineSceneState) {
   const { cx, deskY } = lay;
   const f = state.poseFrame;
@@ -1268,6 +1337,46 @@ function drawEffects(r: Raster, lay: Layout, g: PoseGeometry, state: LumineScene
       r.rect(x, y, 2, 2, colour);
       r.rect(x + 1, y - 4, 1, 4, colour);
       if (i !== 1) r.set(x + 2, y - 4, colour);
+    }
+  }
+  if (state.pose === 'search' || state.pose === 'peer') {
+    const fist = g.right.fist;
+    if (state.pose === 'search') {
+      const lx = fist[0] - 10;
+      const ly = fist[1] - 14;
+      drawMagnifier(r, lx, ly, 8, fist, state);
+      // A find: a little sparkle in the glass at the end of each sweep.
+      const beat = f % 44;
+      if (beat > 18 && beat < 26) {
+        const s = beat < 22 ? 1 : 2;
+        r.set(lx + 2, ly - 2 - s, C.starCore);
+        r.set(lx + 2, ly - 2 + s, C.starCore);
+        r.set(lx + 2 - s, ly - 2, C.starCore);
+        r.set(lx + 2 + s, ly - 2, C.starCore);
+        r.set(lx + 2, ly - 2, C.whiteHi);
+      }
+    } else {
+      // Over the right eye: the eye drawn big inside the lens.
+      const hx = cx + (g.sway || 0);
+      const vy = 29 + g.bob - 2;
+      const lx = hx + 6;
+      const ly = vy + 1;
+      drawMagnifier(r, lx, ly, 7, fist, state, (inside) => {
+        for (let y = ly - 7; y <= ly + 7; y++) {
+          for (let x = lx - 7; x <= lx + 7; x++) if (inside(x, y)) r.set(x, y, C.visor);
+        }
+        const blink = state.frame % 47 === 0 || state.frame % 47 === 1;
+        if (blink) {
+          r.rect(lx - 3, ly + 1, 7, 2, C.eye);
+        } else {
+          r.blendRect(lx - 4, ly - 5, 9, 11, C.eyeGlow, 0.25);
+          r.rect(lx - 2, ly - 4, 5, 1, C.eye);
+          r.rect(lx - 3, ly - 3, 7, 7, C.eye);
+          r.rect(lx - 2, ly + 4, 5, 1, C.eyeGlow);
+          // a wandering glint, as if looking closely at something
+          r.set(lx - 1 + (Math.floor(f / 8) % 2), ly - 2, C.whiteHi);
+        }
+      });
     }
   }
   if (state.pose === 'wave') {

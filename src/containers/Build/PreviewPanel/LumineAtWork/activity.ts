@@ -20,7 +20,9 @@ export type LumineWorkMode =
   | 'testing'
   | 'working'
   | 'queued'
-  | 'idle';
+  | 'idle'
+  // Looking something up (checkout searches, page loads): the magnifier.
+  | 'searching';
 
 const PREVIEW_TEST_TOOLS = new Set(['view_preview', 'run_preview_test']);
 
@@ -115,7 +117,9 @@ export const POSE_TICKS: Record<LuminePose, [number, number]> = {
   rest: [40, 60],
   slam: [36, 48],
   test: [40, 56],
-  flow: [42, 60]
+  flow: [42, 60],
+  search: [44, 88],
+  peer: [32, 40]
 };
 
 const WEIGHTS: Record<LumineWorkMode, Partial<Record<LuminePose, number>>> = {
@@ -124,7 +128,8 @@ const WEIGHTS: Record<LumineWorkMode, Partial<Record<LuminePose, number>>> = {
   testing: { test: 5, glance: 2, think: 1 },
   working: { type: 2, burst: 2, slam: 1.5, flow: 1.5, think: 2, glance: 2, sip: 1.5, stretch: 1 },
   queued: { sip: 3, stretch: 2, think: 2, rest: 1, glance: 1 },
-  idle: { rest: 3, wave: 2, sip: 1, stretch: 1 }
+  idle: { rest: 3, wave: 2, sip: 1, stretch: 1 },
+  searching: { search: 5, peer: 2.5, think: 1, glance: 0.5 }
 };
 
 // Pick the next pose. `roll` and `lengthRoll` are 0..1 (Math.random in the

@@ -14,6 +14,7 @@ import {
   FindView,
   IntroView,
   MessageView,
+  SearchingView,
   OrderStatusView,
   OwnerDetailsView,
   ParentRequestView,
@@ -825,7 +826,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           onSecondary={closeFlow}
         />
       )}
-      {!step && !loadFailed && (userId || !sessionLoaded) && <MessageView t={t} assistant={assistant} stepKey="loading" title={t.renameChecking} body="" primaryLabel={t.backToApp} onPrimary={closeFlow} />}
+      {!step && !loadFailed && (userId || !sessionLoaded) && <SearchingView t={t} assistant={assistant} stepKey="loading" caption={t.searchingApp} onClose={closeFlow} />}
       {step?.kind === 'intro' && (
         <IntroView
           t={t}
@@ -958,7 +959,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
             onSecondary={closeFlow}
           />
         ) : (
-          <MessageView t={t} assistant={assistant} stepKey="order-loading" title={t.renameChecking} body="" primaryLabel={t.backToApp} onPrimary={closeFlow} />
+          <SearchingView t={t} assistant={assistant} stepKey="order-loading" caption={t.searchingOrder} onClose={closeFlow} />
         ))}
       {step?.kind === 'live' && (
         <LiveView

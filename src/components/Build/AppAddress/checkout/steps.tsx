@@ -299,6 +299,7 @@ export function FindView({
         </button>
       </form>
       {ideas.length === 0 && !loading && <p className={mutedTextClass}>{t.noResults}</p>}
+      {ideas.length === 0 && loading && <LumineSearching t={t} caption={t.searchingNames} compact />}
       {ideas.length > 0 && (
         <div role="radiogroup" aria-labelledby={CHECKOUT_TITLE_ID} className={resultsClass} aria-busy={loading || undefined}>
           {ideas.map((idea, index) => {
@@ -874,6 +875,58 @@ export function MessageView({
       {body ? <p className={bodyTextClass}>{body}</p> : null}
       {note && <Notice tone={noteTone}>{note}</Notice>}
     </CheckoutLayout>
+  );
+}
+
+// Waiting on a lookup (the page loading, an order being found): Lumine
+// investigating with her magnifying glass, never a bare "Checking…" that
+// looks hung (Mikey 11-29). After a few seconds a quiet line says it is still
+// going.
+export function SearchingView({
+  t,
+  error,
+  caption,
+  stepKey = 'searching',
+  onClose
+}: StepBase & { caption: string; stepKey?: string; onClose: () => void }) {
+  return (
+    <CheckoutLayout
+      stepKey={stepKey}
+      error={error}
+      actions={
+        <StepActions>
+          <SecondaryButton onClick={onClose}>{t.backToApp}</SecondaryButton>
+        </StepActions>
+      }
+    >
+      <LumineSearching t={t} caption={caption} />
+    </CheckoutLayout>
+  );
+}
+
+function LumineSearching({ t, caption, compact = false }: { t: StepBase['t']; caption: string; compact?: boolean }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div className={searchingClass} data-compact={compact || undefined} role="status" aria-live="polite">
+      <div className={stageSceneClass}>
+        <LumineAtWork variant="toast" mode="searching" />
+      </div>
+      <p className={searchingCaptionClass}>
+        {caption}
+        <span className={searchingDotsClass} aria-hidden="true">
+          <span>.</span>
+          <span>.</span>
+          <span>.</span>
+        </span>
+      </p>
+      <p className={searchingSlowClass} data-on={slow || undefined}>
+        {t.searchingSlow}
+      </p>
+    </div>
   );
 }
 
@@ -1840,6 +1893,61 @@ const stageSceneClass = css`
       width: 168px !important;
       height: 150px !important;
     }
+  }
+`;
+const searchingClass = css`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0 8px;
+  text-align: center;
+  &[data-compact] {
+    margin: 10px 0 4px;
+    gap: 10px;
+  }
+`;
+const searchingCaptionClass = css`
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2937;
+`;
+const searchingDotsClass = css`
+  span {
+    animation: lumine-search-dot 1.4s infinite both;
+  }
+  span:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  span:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+  @keyframes lumine-search-dot {
+    0%,
+    80%,
+    100% {
+      opacity: 0.15;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    span {
+      animation: none;
+    }
+  }
+`;
+const searchingSlowClass = css`
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 14px;
+  color: #6b7280;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  &[data-on] {
+    opacity: 1;
   }
 `;
 const liveStepsClass = css`

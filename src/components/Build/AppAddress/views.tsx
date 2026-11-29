@@ -21,6 +21,7 @@ export {
   OrderStatusView,
   OwnerDetailsView,
   ParentRequestView,
+  SearchingView,
   orderStatusTitle,
   type EmailCheck
 } from './checkout/steps';
