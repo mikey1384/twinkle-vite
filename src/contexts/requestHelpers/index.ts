@@ -107,6 +107,7 @@ registerMethods('build', [
   'loadDomainStatus',
   'loadDomainProgress',
   'resendDomainVerification',
+  'resendParentEmail',
   'loadPurchaseAccountEmail',
   'requestPurchaseEmailCode',
   'verifyPurchaseEmailCode',
