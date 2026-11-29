@@ -111,7 +111,7 @@ function AskStandIn({ label }: { label?: string }) {
 }
 
 function Page({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
-  return <div style={{ padding: '24px 16px 40px', maxWidth: wide ? 980 : 640, margin: '0 auto' }}>{children}</div>;
+  return <div style={{ padding: '24px 16px 40px', maxWidth: wide ? 1080 : 640, margin: '0 auto' }}>{children}</div>;
 }
 
 function AppPageHeader({ children }: { children: React.ReactNode }) {
@@ -131,6 +131,7 @@ function AppPageHeader({ children }: { children: React.ReactNode }) {
 
 function Harness() {
   const [query, setQuery] = useState('Star Catcher');
+  const [renewOn, setRenewOn] = useState(true);
   const noop = () => {};
   switch (screen) {
     case 'card':
@@ -149,14 +150,14 @@ function Harness() {
       );
     case 'find':
       return (
-        <Page>
-          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={IDEAS} loading={false} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} ask={<AskStandIn label={t.askIdeas('Zero')} />} showAdvanced={params.get('advanced') === '1'} />
+        <Page wide>
+          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={IDEAS} loading={false} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={params.get('renewal') === 'parent' ? { mode: 'parent' } : { mode: 'self', on: renewOn, onChange: setRenewOn }} ask={<AskStandIn label={t.askIdeas('Zero')} />} />
         </Page>
       );
     case 'parent-request':
       return (
-        <Page>
-          <ParentRequestView t={t} idea={IDEAS[0]} email="mom@example.com" sending={false} onEmail={noop} onSend={noop} onBack={noop} />
+        <Page wide>
+          <ParentRequestView t={t} idea={IDEAS[0]} email="mom@example.com" sending={false} onEmail={noop} onSend={noop} onBack={noop} renewal={{ mode: 'parent' }} />
         </Page>
       );
     case 'sent':
@@ -169,7 +170,7 @@ function Harness() {
       return (
         <Page>
           <ParentConsentView
-            order={{ domain: 'starcatcher.com', appTitle: 'Star Catcher', childUsername: 'mikey', priceCents: 1399, breakdown: IDEAS[0].breakdown, approxKrw: 20000, status: 'awaiting_parent' }}
+            order={{ domain: 'starcatcher.com', appTitle: 'Star Catcher', childUsername: 'mikey', priceCents: 1399, breakdown: IDEAS[0].breakdown, approxKrw: 20000, status: 'awaiting_parent', renews: params.get('renews') !== '0' }}
             mode={(params.get('mode') as any) || 'ko'}
             submitting=""
             onApprove={noop}
@@ -639,7 +640,7 @@ function OwnerEmailHarness() {
     onSend: () => setSentTo(details.email.trim().toLowerCase()),
     onVerify: () => setVerified(true)
   };
-  return <OwnerDetailsView t={t} idea={RED_SQUARE} details={details} phoneDraft={phone} onPhoneDraft={setPhone} agreed={false} renews={false} busy={false} problem="" onDetails={setDetails} onAgree={() => {}} onPay={() => {}} onBack={() => {}} startPage={1} emailCheck={check} />;
+  return <OwnerDetailsView t={t} idea={RED_SQUARE} details={details} phoneDraft={phone} onPhoneDraft={setPhone} agreed={false} renewal={{ mode: 'off' }} busy={false} problem="" onDetails={setDetails} onAgree={() => {}} onPay={() => {}} onBack={() => {}} startPage={1} emailCheck={check} />;
 }
 
 function OwnerHarness({ filled, saved: savedStart = 'none' }: { filled: boolean; saved?: 'saved' | 'none' | 'forgotten' }) {
@@ -655,7 +656,7 @@ function OwnerHarness({ filled, saved: savedStart = 'none' }: { filled: boolean;
       phoneDraft={phone}
       onPhoneDraft={setPhone}
       agreed={agreed}
-      renews={false}
+      renewal={{ mode: 'off' }}
       busy={false}
       problem=""
       onDetails={setDetails}

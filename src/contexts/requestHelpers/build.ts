@@ -866,9 +866,9 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async startSelfDomainOrder({ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken }: { buildId: number; domain?: string; registrant?: Record<string, string>; agreed?: boolean; priceCents?: number; saveDetails?: boolean; emailToken?: string; }) {
+    async startSelfDomainOrder({ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew }: { buildId: number; domain?: string; registrant?: Record<string, string>; agreed?: boolean; priceCents?: number; saveDetails?: boolean; emailToken?: string; autoRenew?: boolean; }) {
       try {
-        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/self`, { domain, registrant, agreed, priceCents, saveDetails, emailToken }, auth());
+        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/self`, { domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew }, auth());
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);
@@ -971,9 +971,9 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async decideDomainParentOrder({ token, approve, registrant, adultConfirmed }: { token?: string; approve?: boolean; registrant?: Record<string, string>; adultConfirmed?: boolean; }) {
+    async decideDomainParentOrder({ token, approve, registrant, adultConfirmed, autoRenew }: { token?: string; approve?: boolean; registrant?: Record<string, string>; adultConfirmed?: boolean; autoRenew?: boolean; }) {
       try {
-        const { data } = await request.post(`${URL}/build/domain-orders/parent`, { token, approve, registrant, adultConfirmed }, auth());
+        const { data } = await request.post(`${URL}/build/domain-orders/parent`, { token, approve, registrant, adultConfirmed, autoRenew }, auth());
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);

@@ -24,7 +24,8 @@ import {
   SummaryCard,
   TextField,
   focusFirstInvalid,
-  textButtonClass
+  textButtonClass,
+  RenewSwitch
 } from '~/components/Build/AppAddress/checkout/ui';
 import Confetti from '~/containers/Build/Editor/ChatPanel/Roadmap/Confetti';
 import trio720 from '~/containers/LumineAppSignIn/assets/trio-720.webp';
@@ -113,7 +114,8 @@ export default function ParentConsentView({
   order: ParentOrderView;
   mode: ParentLangMode;
   submitting: '' | 'approve' | 'decline';
-  onApprove: (registrant: RegistrantInput) => void;
+  // the parent's yearly auto-renew choice goes with the approval
+  onApprove: (registrant: RegistrantInput, autoRenew: boolean) => void;
   onDecline: () => void;
   initialRegistrant?: Partial<RegistrantInput>;
   startPage?: Page;
@@ -123,6 +125,9 @@ export default function ParentConsentView({
   // the phone as typed; registrant.phone is the E.164 number made from it
   const [phoneDraft, setPhoneDraft] = useState<PhoneDraft>(() => draftFromPhone(registrant.phone, registrant.country));
   const [adult, setAdult] = useState(false);
+  // yearly auto-renew: on by default; the parent may turn it off before approving
+  const [autoRenew, setAutoRenew] = useState(true);
+  const renewing = Boolean(order.renews) && autoRenew;
   const [page, setPage] = useState<Page>(startPage);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const langs: Array<'ko' | 'en'> = mode === 'both' ? ['ko', 'en'] : [mode];
@@ -173,6 +178,14 @@ export default function ParentConsentView({
     }
     setPage((page + 1) as Page);
   }
+  const renewSwitch = order.renews ? (
+    <RenewSwitch
+      label={main.autoRenewLabel}
+      hint={autoRenew ? main.autoRenewOnHint(usd(order.priceCents)) : main.autoRenewOffHint}
+      on={autoRenew}
+      onChange={setAutoRenew}
+    />
+  ) : null;
   const approx = (lang: 'ko' | 'en') => (order.approxKrw ? (lang === 'ko' ? `약 ${krw(order.approxKrw)}` : `about ${krw(order.approxKrw)}`) : null);
   const summary = (
     <SummaryCard
@@ -181,8 +194,10 @@ export default function ParentConsentView({
       price={usd(order.priceCents)}
       period={main.perYearShort}
       approx={approx(langs[0])}
-      checks={[order.renews ? main.autoRenewShort : main.noAutoRenew, main.includedSetup, main.includedPrivacy, main.includedOwner, main.includedFree]}
+      control={renewSwitch}
+      checks={[...(order.renews ? [] : [main.noAutoRenew]), main.includedSetup, main.includedPrivacy, main.includedOwner, main.includedFree]}
       reveal={{
+        defaultOpen: true,
         label: main.whatsInPrice,
         body: langs.map((lang) => (
           <span key={lang} lang={lang} style={{ display: 'block', marginBottom: 4 }}>
@@ -197,16 +212,18 @@ export default function ParentConsentView({
     />
   );
   const mobileSummary = (
-    <MobileSummary domain={order.domain} price={usd(order.priceCents)}>
+    <MobileSummary domain={order.domain} price={usd(order.priceCents)} control={renewSwitch}>
       <ul className={mobileChecksClass}>
-        {[order.renews ? main.autoRenewShort : main.noAutoRenew, main.includedSetup, main.includedPrivacy, main.includedOwner].map((line) => (
+        {[...(order.renews ? [] : [main.noAutoRenew]), main.includedSetup, main.includedPrivacy, main.includedOwner].map((line) => (
           <li key={line}>
             <CheckIcon size={14} />
             {line}
           </li>
         ))}
       </ul>
-      <Reveal label={main.whatsInPrice}>{breakdownText(langs[0], order)}</Reveal>
+      <Reveal label={main.whatsInPrice} defaultOpen>
+        {breakdownText(langs[0], order)}
+      </Reveal>
     </MobileSummary>
   );
   const titles = [null, main.nameTitle, main.contactTitle, main.addressTitle, main.reviewTitle];
@@ -228,7 +245,7 @@ export default function ParentConsentView({
               {page === 0 ? main.start : main.next}
             </PrimaryButton>
           ) : (
-            <PrimaryButton busy={submitting === 'approve'} disabled={!complete || Boolean(submitting)} onClick={() => onApprove({ ...registrant, state: stateOrCity(registrant.country, registrant.state, registrant.city) })}>
+            <PrimaryButton busy={submitting === 'approve'} disabled={!complete || Boolean(submitting)} onClick={() => onApprove({ ...registrant, state: stateOrCity(registrant.country, registrant.state, registrant.city) }, renewing)}>
               {main.approve} · {usd(order.priceCents)}
             </PrimaryButton>
           )}
@@ -241,7 +258,7 @@ export default function ParentConsentView({
         onSubmit={(event) => {
           event.preventDefault();
           if (page < 4) next();
-          else if (complete && !submitting) onApprove({ ...registrant, state: stateOrCity(registrant.country, registrant.state, registrant.city) });
+          else if (complete && !submitting) onApprove({ ...registrant, state: stateOrCity(registrant.country, registrant.state, registrant.city) }, renewing);
         }}
       >
         {page === 0 && (
@@ -343,7 +360,7 @@ export default function ParentConsentView({
             </dl>
             <ul className={promiseListClass}>
               {[
-                (t: ParentText) => (order.renews ? t.renewalAuto(firstRenewalLabel(t === PARENT_TEXT.ko ? 'ko' : 'en'), usd(order.priceCents)) : t.renewal),
+                (t: ParentText) => (renewing ? t.renewalAuto(firstRenewalLabel(t === PARENT_TEXT.ko ? 'ko' : 'en'), usd(order.priceCents)) : t.renewal),
                 (t: ParentText) => t.ownership,
                 (t: ParentText) => t.refund
               ].map((pick, index) => (

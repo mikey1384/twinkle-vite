@@ -692,8 +692,8 @@ test('saved registrant details coexist with profile prefill, email verification,
   assert.match(steps, /forgetting \? t\.forgetting : saved === 'saved' \? t\.savedForget : t\.dontSave/);
 
   // Request helper forwards both saveDetails and emailToken
-  assert.match(buildHelpers, /startSelfDomainOrder\(\{ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken \}/);
-  assert.match(buildHelpers, /\{ domain, registrant, agreed, priceCents, saveDetails, emailToken \}/);
+  assert.match(buildHelpers, /startSelfDomainOrder\(\{ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew \}/);
+  assert.match(buildHelpers, /\{ domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew \}/);
 
   // Preview harness keeps both email-code and saved-registrant previews
   assert.match(harness, /function OwnerEmailHarness\(\)/);

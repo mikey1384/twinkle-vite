@@ -74,7 +74,7 @@ export default function DomainParentConsent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  async function decide(approve: boolean, registrant?: RegistrantInput) {
+  async function decide(approve: boolean, registrant?: RegistrantInput, autoRenew?: boolean) {
     // one answer at a time (a second tap waits for the first)
     if (decidingRef.current) return;
     decidingRef.current = true;
@@ -85,7 +85,8 @@ export default function DomainParentConsent() {
         token,
         approve,
         registrant: registrant as unknown as Record<string, string>,
-        adultConfirmed: approve
+        adultConfirmed: approve,
+        autoRenew
       });
       if (approve && result?.checkoutUrl) {
         window.location.assign(result.checkoutUrl);
@@ -141,7 +142,7 @@ export default function DomainParentConsent() {
           order={order}
           mode={mode}
           submitting={submitting}
-          onApprove={(registrant) => decide(true, registrant)}
+          onApprove={(registrant, autoRenew) => decide(true, registrant, autoRenew)}
           onDecline={() => decide(false)}
         />
       ) : null}

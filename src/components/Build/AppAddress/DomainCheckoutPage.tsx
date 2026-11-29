@@ -15,6 +15,7 @@ import {
   IntroView,
   MessageView,
   SearchingView,
+  type RenewalView,
   OrderStatusView,
   OwnerDetailsView,
   ParentRequestView,
@@ -120,6 +121,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const [error, setError] = useState('');
   // Buying here: open for this member? who pays? (server decides)
   const [purchase, setPurchase] = useState<{ open: boolean; buyer?: 'self' | 'parent'; renews?: boolean } | null>(null);
+  // the adult buyer's yearly auto-renew choice (on by default; sent with the order)
+  const [autoRenew, setAutoRenew] = useState(true);
   const [owner, setOwner] = useState<OwnerDetails>(() => emptyOwnerDetails(guessCountry()));
   // the phone as typed; owner.phone is the E.164 number made from it
   const [ownerPhone, setOwnerPhone] = useState<PhoneDraft>(() => ({ country: owner.country, national: '' }));
@@ -554,6 +557,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         agreed: ownerAgreed,
         priceCents: idea.priceCents,
         saveDetails: savedDetailsRef.current !== 'forgotten',
+        autoRenew: purchase?.renews ? autoRenew : undefined,
         emailToken: emailToken && emailToken.email === typedEmail ? emailToken.token : undefined
       });
       // Leaving the check screen (Back, leaving the page) cancels the
@@ -780,6 +784,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     path: `/build/${buildId}/domain`,
     excerpt: `App web address screen for "${appTitle}". Free address: ${freeHost}. ${excerpt}`.slice(0, 600)
   });
+  const renewalView: RenewalView = !purchase?.renews
+    ? { mode: 'off' }
+    : purchase.buyer === 'self'
+      ? { mode: 'self', on: autoRenew, onChange: setAutoRenew }
+      : { mode: 'parent' };
   const pageTitle = !step
     ? t.introTitle
     : step.kind === 'owner'
@@ -871,7 +880,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           }}
           onUseOwn={info?.customDomainsEnabled ? () => setStep({ kind: 'connect' }) : undefined}
           onMoreIdeas={() => loadIdeas({ more: true })}
-          renews={purchase?.renews === true}
+          renewal={renewalView}
           ask={
             <AskAgentButton
               showLabelOnMobile
@@ -898,6 +907,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           onEmail={setParentEmail}
           onSend={() => sendToParent(step.idea)}
           onBack={() => setStep({ kind: 'find' })}
+          renewal={renewalView}
         />
       )}
       {step?.kind === 'owner' && (
@@ -908,7 +918,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           idea={step.idea}
           details={owner}
           agreed={ownerAgreed}
-          renews={Boolean(purchase?.renews)}
+          renewal={renewalView}
           busy={paying}
           forgetting={forgettingSaved}
           problem={ownerProblem}

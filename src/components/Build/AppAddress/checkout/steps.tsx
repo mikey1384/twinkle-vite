@@ -43,6 +43,7 @@ import {
   TextButton,
   TextField,
   textButtonClass,
+  RenewSwitch,
   type CheckoutProgress
 } from './ui';
 
@@ -76,8 +77,69 @@ function breakdownText(t: AddressText, idea: DomainIdeaView) {
   );
 }
 
+// Yearly renewal, as each step shows it (Mikey 11-29): the payer chooses with
+// a switch right under the price, on by default; a member whose parent pays
+// sees that the parent chooses; 'off' while renewals are switched off.
+export type RenewalView =
+  | { mode: 'off' }
+  | { mode: 'parent' }
+  | { mode: 'self'; on: boolean; onChange: (on: boolean) => void };
+
+function AutoRenewSwitch({
+  t,
+  priceCents,
+  on,
+  onChange
+}: {
+  t: AddressText;
+  priceCents: number;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <RenewSwitch label={t.autoRenewLabel} hint={on ? t.autoRenewOnHint(usd(priceCents)) : t.autoRenewOffHint} on={on} onChange={onChange} />
+  );
+}
+
+function renewalCheck(t: AddressText, renewal: RenewalView, priceCents: number) {
+  if (renewal.mode === 'off') return t.noAutoRenew;
+  if (renewal.mode === 'parent') return t.renewsParentLine(usd(priceCents));
+  return null; // the switch says it
+}
+
+// Why buy here, and the way out (Mikey 11-29: beside the price, not under the
+// list): other sites are often cheaper, and a domain from anywhere connects
+// for free.
+function honestNote(t: AddressText, onUseOwn?: () => void) {
+  return (
+    <>
+      <strong style={{ display: 'block', marginBottom: 2 }}>{t.honestTitle}</strong>
+      {t.honestBody}
+      {onUseOwn && (
+        <span style={{ display: 'block', marginTop: 6 }}>
+          <TextButton onClick={onUseOwn}>{t.useOwnLink}</TextButton>
+        </span>
+      )}
+    </>
+  );
+}
+
 // The chosen name's one price and everything it includes, beside each step.
-function OrderSummary({ t, idea, renews, honest = true }: { t: AddressText; idea: DomainIdeaView; renews?: boolean; honest?: boolean }) {
+// What's in the price is open from the start (Mikey 11-29).
+function OrderSummary({
+  t,
+  idea,
+  renewal = { mode: 'off' },
+  honest = true,
+  onUseOwn
+}: {
+  t: AddressText;
+  idea: DomainIdeaView;
+  renewal?: RenewalView;
+  honest?: boolean;
+  onUseOwn?: () => void;
+}) {
+  const renewLine = renewalCheck(t, renewal, idea.priceCents);
   return (
     <SummaryCard
       heading={t.summaryHeading}
@@ -85,26 +147,52 @@ function OrderSummary({ t, idea, renews, honest = true }: { t: AddressText; idea
       price={usd(idea.priceCents)}
       period={t.perYearShort}
       approx={idea.approxKrw ? t.approxKrw(krw(idea.approxKrw)) : null}
-      checks={[renews ? t.renewsLine(usd(idea.priceCents)) : t.noAutoRenew, t.includedSetup, t.includedPrivacy, t.includedSecure, t.includedFree]}
-      reveal={{ label: t.whatsInPrice, body: breakdownText(t, idea) }}
-      notes={honest ? [{ icon: 'info', text: t.cheaperShort }, { icon: 'shield', text: t.refundShort }] : []}
+      control={
+        renewal.mode === 'self' ? (
+          <AutoRenewSwitch t={t} priceCents={idea.priceCents} on={renewal.on} onChange={renewal.onChange} />
+        ) : null
+      }
+      checks={[...(renewLine ? [renewLine] : []), t.includedSetup, t.includedPrivacy, t.includedSecure, t.includedFree]}
+      reveal={{ label: t.whatsInPrice, body: breakdownText(t, idea), defaultOpen: true }}
+      notes={honest ? [{ icon: 'info', text: honestNote(t, onUseOwn) }, { icon: 'shield', text: t.refundShort }] : []}
     />
   );
 }
 
-function OrderMobileSummary({ t, idea, renews }: { t: AddressText; idea: DomainIdeaView; renews?: boolean }) {
+function OrderMobileSummary({
+  t,
+  idea,
+  renewal = { mode: 'off' },
+  onUseOwn
+}: {
+  t: AddressText;
+  idea: DomainIdeaView;
+  renewal?: RenewalView;
+  onUseOwn?: () => void;
+}) {
+  const renewLine = renewalCheck(t, renewal, idea.priceCents);
   return (
-    <MobileSummary domain={idea.domain} price={usd(idea.priceCents)}>
+    <MobileSummary
+      domain={idea.domain}
+      price={usd(idea.priceCents)}
+      control={
+        renewal.mode === 'self' ? (
+          <AutoRenewSwitch t={t} priceCents={idea.priceCents} on={renewal.on} onChange={renewal.onChange} />
+        ) : null
+      }
+    >
       <ul className={mobileChecksClass}>
-        {[renews ? t.renewsLine(usd(idea.priceCents)) : t.noAutoRenew, t.includedSetup, t.includedPrivacy, t.includedFree].map((line) => (
+        {[...(renewLine ? [renewLine] : []), t.includedSetup, t.includedPrivacy, t.includedFree].map((line) => (
           <li key={line}>
             <CheckIcon size={14} />
             {line}
           </li>
         ))}
       </ul>
-      <p className={mobileNoteClass}>{t.cheaperShort}</p>
-      <Reveal label={t.whatsInPrice}>{breakdownText(t, idea)}</Reveal>
+      <div className={mobileNoteClass}>{honestNote(t, onUseOwn)}</div>
+      <Reveal label={t.whatsInPrice} defaultOpen>
+        {breakdownText(t, idea)}
+      </Reveal>
     </MobileSummary>
   );
 }
@@ -117,7 +205,7 @@ function ReceiptSummary({ t, domain, priceCents }: { t: AddressText; domain: str
       domain={domain}
       price={usd(priceCents)}
       period={t.perYearShort}
-      checks={[t.noAutoRenew, t.includedPrivacy, t.includedSecure, t.includedFree]}
+      checks={[t.includesYear, t.includedPrivacy, t.includedSecure, t.includedFree]}
       notes={[{ icon: 'shield', text: t.refundShort }]}
     />
   );
@@ -127,7 +215,7 @@ function ReceiptMobileSummary({ t, domain, priceCents }: { t: AddressText; domai
   return (
     <MobileSummary domain={domain} price={usd(priceCents)}>
       <ul className={mobileChecksClass}>
-        {[t.noAutoRenew, t.includedPrivacy, t.includedFree].map((line) => (
+        {[t.includesYear, t.includedPrivacy, t.includedFree].map((line) => (
           <li key={line}>
             <CheckIcon size={14} />
             {line}
@@ -235,9 +323,8 @@ export function FindView({
   onMoreIdeas,
   onBack,
   forParent = false,
-  renews = false,
-  ask,
-  showAdvanced = false
+  renewal = { mode: 'off' },
+  ask
 }: StepBase & {
   freeHost: string;
   query: string;
@@ -252,10 +339,8 @@ export function FindView({
   onBack?: () => void;
   // an under-18 member: the next step asks a parent
   forParent?: boolean;
-  // auto-renew is on for new addresses (the under-results line says so)
-  renews?: boolean;
+  renewal?: RenewalView;
   ask?: React.ReactNode;
-  showAdvanced?: boolean;
 }) {
   const [picked, setPicked] = useState('');
   const selected = ideas.find((idea) => idea.domain === picked) || ideas[0] || null;
@@ -269,12 +354,12 @@ export function FindView({
       progress={buyProgress(t, 0, forParent)}
       aside={
         selected ? (
-          <OrderSummary t={t} idea={selected} />
+          <OrderSummary t={t} idea={selected} renewal={renewal} onUseOwn={onUseOwn} />
         ) : (
-          <SummaryCard heading={t.summaryToday} domain={freeHost} checks={[t.summaryFreeNow]} notes={[{ icon: 'info', text: t.cheaperShort }]} />
+          <SummaryCard heading={t.summaryToday} domain={freeHost} checks={[t.summaryFreeNow]} notes={[{ icon: 'info', text: honestNote(t, onUseOwn) }]} />
         )
       }
-      mobileSummary={selected ? <OrderMobileSummary t={t} idea={selected} /> : null}
+      mobileSummary={selected ? <OrderMobileSummary t={t} idea={selected} renewal={renewal} onUseOwn={onUseOwn} /> : null}
       actions={
         <StepActions back={onBack ? { label: t.back, onClick: onBack } : null}>
           {selected && <PrimaryButton onClick={() => onBuy(selected)}>{t.next}</PrimaryButton>}
@@ -350,23 +435,6 @@ export function FindView({
         <SecondaryButton onClick={onMoreIdeas}>{t.moreIdeas}</SecondaryButton>
         {ask}
       </div>
-      <Notice>
-        <strong style={{ display: 'block', marginBottom: 2 }}>{t.honestTitle}</strong>
-        {t.honestBody}
-        {onUseOwn && (
-          <div style={{ marginTop: 6 }}>
-            <TextButton onClick={onUseOwn}>{t.useOwnLink}</TextButton>
-          </div>
-        )}
-      </Notice>
-      <p className={smallNoteClass}>
-        {ideas[0] ? `${renews ? t.renewsYearly : t.oneYearLine} ` : ''}
-        {t.privacyLine}
-      </p>
-      <Reveal label={t.advanced} defaultOpen={showAdvanced}>
-        {/* only what exists today: no renewals or transfers yet (one year, no auto-renew) */}
-        {t.otherEndings}
-      </Reveal>
     </CheckoutLayout>
   );
 }
@@ -397,7 +465,7 @@ export function OwnerDetailsView({
   idea,
   details,
   agreed,
-  renews,
+  renewal,
   busy,
   problem,
   onDetails,
@@ -427,7 +495,7 @@ export function OwnerDetailsView({
   phoneDraft: PhoneDraft;
   onPhoneDraft: (draft: PhoneDraft) => void;
   agreed: boolean;
-  renews: boolean;
+  renewal: RenewalView;
   busy: boolean;
   problem: string;
   // takes an updater, so autofill's several changes in a row all land
@@ -559,8 +627,8 @@ export function OwnerDetailsView({
       stepKey={`owner-${page}`}
       error={error}
       progress={buyProgress(t, page + 1)}
-      aside={<OrderSummary t={t} idea={idea} renews={renews} />}
-      mobileSummary={<OrderMobileSummary t={t} idea={idea} renews={renews} />}
+      aside={<OrderSummary t={t} idea={idea} renewal={renewal} />}
+      mobileSummary={<OrderMobileSummary t={t} idea={idea} renewal={renewal} />}
       actions={
         <StepActions back={busy ? null : { label: t.back, onClick: back }}>
           {page < 3 ? (
@@ -757,7 +825,7 @@ export function OwnerDetailsView({
                 </>
               )}
             </p>
-            {renews && <Notice>{t.renewsCheckout(firstRenewalLabel(t === ADDRESS_TEXT.ko ? 'ko' : 'en'), usd(idea.priceCents))}</Notice>}
+            {renewal.mode === 'self' && renewal.on && <Notice>{t.renewsCheckout(firstRenewalLabel(t === ADDRESS_TEXT.ko ? 'ko' : 'en'), usd(idea.priceCents))}</Notice>}
             <Notice>{t.cheaperElsewhere}</Notice>
             <label className={consentClass}>
               <input type="checkbox" checked={agreed} onChange={(event) => onAgree(event.target.checked)} />
@@ -792,7 +860,8 @@ export function ParentRequestView({
   sending,
   onEmail,
   onSend,
-  onBack
+  onBack,
+  renewal = { mode: 'off' }
 }: StepBase & {
   idea: DomainIdeaView;
   email: string;
@@ -800,6 +869,7 @@ export function ParentRequestView({
   onEmail: (value: string) => void;
   onSend: () => void;
   onBack: () => void;
+  renewal?: RenewalView;
 }) {
   const ready = !sending && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   return (
@@ -807,8 +877,8 @@ export function ParentRequestView({
       stepKey="parent"
       error={error}
       progress={buyProgress(t, 1, true)}
-      aside={<OrderSummary t={t} idea={idea} />}
-      mobileSummary={<OrderMobileSummary t={t} idea={idea} />}
+      aside={<OrderSummary t={t} idea={idea} renewal={renewal} />}
+      mobileSummary={<OrderMobileSummary t={t} idea={idea} renewal={renewal} />}
       actions={
         <StepActions back={{ label: t.back, onClick: onBack }}>
           <PrimaryButton busy={sending} disabled={!ready} onClick={onSend}>
@@ -1588,6 +1658,7 @@ const resultClass = css`
 `;
 const resultButtonClass = css`
   position: relative;
+  box-sizing: border-box;
   width: 100%;
   min-height: 64px;
   display: flex;
@@ -1694,6 +1765,10 @@ const resultPriceClass = css`
 const resultRevealClass = css`
   padding: 0 16px 12px 54px;
   margin-top: -10px;
+  /* wide screens show the breakdown open in the summary beside the list */
+  @media (min-width: 900px) {
+    display: none;
+  }
 `;
 const reviewListClass = css`
   margin: 0;

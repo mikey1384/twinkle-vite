@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { css, cx, keyframes } from '@emotion/css';
 import AssistantFace from '~/components/AssistantFace';
+import SwitchButton from '~/components/Buttons/SwitchButton';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import { COUNTRY_CODES, POPULAR_COUNTRIES, countryName, isAutofillChange, isKnownCountry, matchCountry, searchCountries } from './countries';
 import { CALLING_CODES, callingCode, splitInternational, type PhoneDraft } from './phone';
@@ -303,7 +304,8 @@ export function SummaryCard({
   approx,
   checks,
   reveal,
-  notes
+  notes,
+  control
 }: {
   heading: string;
   domain: string;
@@ -311,8 +313,10 @@ export function SummaryCard({
   period?: string;
   approx?: string | null;
   checks: string[];
-  reveal?: { label: string; body: React.ReactNode } | null;
+  reveal?: { label: string; body: React.ReactNode; defaultOpen?: boolean } | null;
   notes?: Array<{ icon: 'shield' | 'info'; text: React.ReactNode }>;
+  // a choice that belongs with the price (e.g. the auto-renew switch)
+  control?: React.ReactNode;
 }) {
   return (
     <section className={summaryClass} aria-label={heading}>
@@ -327,6 +331,7 @@ export function SummaryCard({
         </div>
       )}
       {approx && <div className={summaryApproxClass}>{approx}</div>}
+      {control}
       <ul className={checkListClass}>
         {checks.map((line) => (
           <li key={line}>
@@ -335,7 +340,11 @@ export function SummaryCard({
           </li>
         ))}
       </ul>
-      {reveal && <Reveal label={reveal.label}>{reveal.body}</Reveal>}
+      {reveal && (
+        <Reveal label={reveal.label} defaultOpen={reveal.defaultOpen}>
+          {reveal.body}
+        </Reveal>
+      )}
       {notes && notes.length > 0 && (
         <div className={summaryNotesClass}>
           {notes.map((note, index) => (
@@ -351,7 +360,18 @@ export function SummaryCard({
 }
 
 // Phones: the order in one tappable line above the step; tap for details.
-export function MobileSummary({ domain, price, children }: { domain: string; price?: string; children?: React.ReactNode }) {
+export function MobileSummary({
+  domain,
+  price,
+  control,
+  children
+}: {
+  domain: string;
+  price?: string;
+  // shown under the line without tapping (a choice must never hide)
+  control?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -361,6 +381,7 @@ export function MobileSummary({ domain, price, children }: { domain: string; pri
         {price && <span className={mobileSummaryPriceClass}>{price}</span>}
         {children ? <ChevronIcon open={open} /> : null}
       </button>
+      {control ? <div className={mobileSummaryControlClass}>{control}</div> : null}
       {children ? (
         <div id={id} className={revealBodyClass} data-reveal-body="" data-open={open || undefined} inert={!open}>
           <div>
@@ -1886,3 +1907,43 @@ const spinnerClass = css`
 `;
 
 export const checkoutCss = { inputClass, cardClass };
+
+const mobileSummaryControlClass = css`
+  padding: 0 16px 12px;
+`;
+
+// The yearly auto-renew choice, right under the price in a summary (Mikey
+// 11-29): the label and the switch on one line, what it means underneath.
+export function RenewSwitch({ label, hint, on, onChange }: { label: string; hint: React.ReactNode; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className={renewSwitchClass}>
+      <div className={renewSwitchRowClass}>
+        <span>{label}</span>
+        <SwitchButton small checked={on} ariaLabel={label} onChange={() => onChange(!on)} />
+      </div>
+      <p>{hint}</p>
+    </div>
+  );
+}
+
+const renewSwitchClass = css`
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f4f6fb;
+  p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #5b6170;
+  }
+`;
+const renewSwitchRowClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2937;
+`;

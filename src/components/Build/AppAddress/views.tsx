@@ -23,7 +23,8 @@ export {
   ParentRequestView,
   SearchingView,
   orderStatusTitle,
-  type EmailCheck
+  type EmailCheck,
+  type RenewalView
 } from './checkout/steps';
 
 const muted = '#5d5d6e';
