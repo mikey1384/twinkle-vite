@@ -4,6 +4,7 @@ import AskAgentButton from '~/components/Buttons/AskAgentButton';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { useUserAssistant } from '~/helpers/assistantVoice';
 import { CheckoutAskContext, CheckoutSurface } from './checkout/ui';
+import { formatResendCountdown } from './checkout/resendStore';
 import { guessCountry, stateOrCity } from './checkout/countries';
 import { draftFromPhone, type PhoneDraft } from './checkout/phone';
 import { ADDRESS_TEXT, type AddressLang } from './text';
@@ -59,7 +60,7 @@ type Step =
   | { kind: 'order'; orderId: number }
   | { kind: 'live'; hostname: string }
   // needsAdmin: no verified guardian on record, so the email waits for a check
-  | { kind: 'sent'; idea: DomainIdeaView; email: string; needsAdmin: boolean }
+  | { kind: 'sent'; idea: DomainIdeaView; email: string; needsAdmin: boolean; orderId: number; resendAvailableAt: number }
   | { kind: 'connect'; domainId?: number }
   | null;
 
@@ -93,6 +94,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const startDomainOrder = useAppContext((v) => v.requestHelpers.startDomainOrder);
   const loadDomainPurchase = useAppContext((v) => v.requestHelpers.loadDomainPurchase);
   const startSelfDomainOrder = useAppContext((v) => v.requestHelpers.startSelfDomainOrder);
+  const resendParentEmail = useAppContext((v) => v.requestHelpers.resendParentEmail);
   const loadSavedRegistrant = useAppContext((v) => v.requestHelpers.loadSavedRegistrant);
   const forgetSavedRegistrant = useAppContext((v) => v.requestHelpers.forgetSavedRegistrant);
   const loadDomainOrder = useAppContext((v) => v.requestHelpers.loadDomainOrder);
@@ -118,6 +120,18 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const [app, setApp] = useState<{ title: string; isOwner: boolean } | null>(null);
   const [info, setInfo] = useState<AddressInfo | null>(null);
   const [step, setStep] = useState<Step>(null);
+  // "Send the email again" on the sent screen (the server paces it)
+  const [sentResend, setSentResend] = useState<'idle' | 'sending' | 'sent' | 'wait' | 'failed'>('idle');
+  const [, setResendTick] = useState(0);
+  const sentResendAt = step?.kind === 'sent' ? step.resendAvailableAt : 0;
+  useEffect(() => {
+    if (!sentResendAt || sentResendAt <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      setResendTick((value) => value + 1);
+      if (Date.now() >= sentResendAt) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [sentResendAt]);
   const [query, setQuery] = useState('');
   const [ideas, setIdeas] = useState<DomainIdeaView[]>([]);
   // a full address the member typed that can't be bought here (Mikey 11-29)
@@ -750,7 +764,14 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         autoRenew: purchase?.renews ? autoRenew : undefined
       });
       if (request.current()) {
-        setStep({ kind: 'sent', idea, email: parentEmail.trim(), needsAdmin: Boolean(result?.needsAdmin) });
+        setStep({
+          kind: 'sent',
+          idea,
+          email: parentEmail.trim(),
+          needsAdmin: Boolean(result?.needsAdmin),
+          orderId: Number(result?.orderId || 0),
+          resendAvailableAt: Number(result?.resendAvailableAt || 0) * 1000
+        });
       }
     } catch (e: any) {
       if (request.current()) setError(e?.message || '');
@@ -1059,6 +1080,31 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           title={step.needsAdmin ? t.checkingTitle : t.sentTitle}
           tip={step.needsAdmin ? t.tipChecking : t.tipSent}
           body={step.needsAdmin ? t.checkingBody(step.email) : t.sentBodyEmailed(step.email, step.idea.domain)}
+          note={
+            sentResend === 'sent' ? t.parentResent : sentResend === 'wait' ? t.resendWait : sentResend === 'failed' ? t.resendFailed : undefined
+          }
+          secondaryLabel={
+            step.needsAdmin || !step.orderId
+              ? undefined
+              : sentResend === 'sending'
+                ? t.resending
+                : step.resendAvailableAt > Date.now()
+                  ? `${t.parentSendAgain} (${formatResendCountdown(step.resendAvailableAt - Date.now())})`
+                  : t.parentSendAgain
+          }
+          onSecondary={() => {
+            if (step.resendAvailableAt > Date.now() || sentResend === 'sending') return;
+            setSentResend('sending');
+            resendParentEmail({ buildId, orderId: step.orderId })
+              .then((data: any) => {
+                setSentResend('sent');
+                setStep({ ...step, resendAvailableAt: Number(data?.resendAvailableAt || 0) * 1000 });
+              })
+              .catch((error: any) => {
+                setSentResend(error?.status === 429 ? 'wait' : 'failed');
+                if (error?.resendAvailableAt) setStep({ ...step, resendAvailableAt: Number(error.resendAvailableAt) * 1000 });
+              });
+          }}
           primaryLabel={t.done}
           onPrimary={closeFlow}
         />

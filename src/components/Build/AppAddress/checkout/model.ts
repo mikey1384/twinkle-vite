@@ -96,8 +96,14 @@ export type ProgressStepKey = 'paid' | 'registered' | 'secure' | 'live' | 'email
 export interface DomainProgressView {
   orderId: number;
   domain: string;
-  stage: 'setting_up' | 'one_step_left' | 'done' | 'support' | 'refunding' | 'refunded';
+  // guardian_check: a kid's request waits for a check of the parent email
+  // (nothing sent yet); parent_emailed: the parent was emailed, waiting for them
+  stage: 'guardian_check' | 'parent_emailed' | 'setting_up' | 'one_step_left' | 'done' | 'support' | 'refunding' | 'refunded';
   steps: Array<{ key: ProgressStepKey; state: 'done' | 'current' | 'todo' | 'problem' }>;
+  parentEmail?: string | null;
+  // epoch seconds
+  parentEmailedAt?: number | null;
+  resendAvailableAt?: number | null;
   verification:
     | { state: 'verified'; verifiedAt: number }
     | { state: 'pending'; verifyBy: number; daysLeft: number; canResend: boolean; resendEligibleAt: number }

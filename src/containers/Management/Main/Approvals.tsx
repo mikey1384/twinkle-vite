@@ -76,7 +76,7 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
         if (!active) return;
         if (
           item.status === 'pending' &&
-          ['dob', 'meetup', 'meetupRevocation', 'bridgeTour'].includes(
+          ['dob', 'meetup', 'meetupRevocation', 'bridgeTour', 'domainGuardian'].includes(
             item.type
           )
         ) {
@@ -162,7 +162,7 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
             {approvalItems
               .filter((_: any, index: number) => index < numApprovalItemsShown)
               .map((item: any) => {
-                const canDecide = ['dob', 'meetup', 'bridgeTour'].includes(
+                const canDecide = ['dob', 'meetup', 'bridgeTour', 'domainGuardian'].includes(
                   item.type
                 )
                   ? isOwner
@@ -171,6 +171,10 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
                 if (item.type === 'mentor') {
                   const itemData = JSON.parse(item.content);
                   displayedItemContent = `${itemData.className}, ${itemData.branchName}`;
+                }
+                if (item.type === 'domainGuardian') {
+                  const itemData = parseGuardianItem(item.content);
+                  displayedItemContent = `Parent email ${itemData.parentEmail} · ${itemData.domain}`;
                 }
 
 
@@ -272,5 +276,22 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
       next.delete('bridgeRevocation');
       setSearchParams(next, { replace: true });
     }
+  }
+}
+
+// A kid's domain request whose parent email needs Mikey's check before it is
+// sent (content: { orderId, buildId, appTitle, childUsername, domain, parentEmail }).
+export function parseGuardianItem(content: string) {
+  try {
+    const data = JSON.parse(content || '{}');
+    return {
+      orderId: Number(data.orderId || 0),
+      appTitle: String(data.appTitle || ''),
+      childUsername: String(data.childUsername || ''),
+      domain: String(data.domain || ''),
+      parentEmail: String(data.parentEmail || '')
+    };
+  } catch {
+    return { orderId: 0, appTitle: '', childUsername: '', domain: '', parentEmail: '' };
   }
 }

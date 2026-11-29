@@ -27,13 +27,26 @@ export function stepLabel(t: AddressText, key: ProgressStepKey, state: string) {
 
 // a purchase still needs the member's eye (or ours)
 export function progressShowing(progress: DomainProgressView | null): progress is DomainProgressView {
-  return Boolean(progress && ['setting_up', 'one_step_left', 'support'].includes(progress.stage));
+  return Boolean(progress && ['guardian_check', 'parent_emailed', 'setting_up', 'one_step_left', 'support'].includes(progress.stage));
+}
+
+function parentStage(progress: DomainProgressView | null) {
+  return progress?.stage === 'guardian_check' || progress?.stage === 'parent_emailed';
 }
 
 // The address chip while a purchase is under way: "Setting up…" with a bar,
 // then "1 step left" once only the email confirmation is left.
 export function ChipProgressLabel({ t, progress }: { t: AddressText; progress: DomainProgressView }) {
-  const label = progress.stage === 'one_step_left' ? t.chipOneStep : progress.stage === 'support' ? t.chipOnIt : t.chipSettingUp;
+  const label =
+    progress.stage === 'guardian_check'
+      ? t.chipGuardianCheck
+      : progress.stage === 'parent_emailed'
+        ? t.chipParentEmailed
+        : progress.stage === 'one_step_left'
+          ? t.chipOneStep
+          : progress.stage === 'support'
+            ? t.chipOnIt
+            : t.chipSettingUp;
   const percent = Math.round(progressFraction(progress) * 100);
   return (
     <span className={chipLabelClass}>
@@ -42,7 +55,7 @@ export function ChipProgressLabel({ t, progress }: { t: AddressText; progress: D
         <span className={chipBarClass} role="progressbar" aria-label={t.progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
           <span style={{ width: `${Math.max(8, percent)}%` }} />
         </span>
-      ) : progress.stage === 'one_step_left' ? (
+      ) : progress.stage === 'one_step_left' || progress.stage === 'parent_emailed' ? (
         <span className={chipDotClass} aria-hidden="true" />
       ) : null}
     </span>
@@ -67,7 +80,57 @@ export function ProgressTrack({ t, progress }: { t: AddressText; progress: Domai
 
 // Resend Name.com's confirmation email (one per 15 minutes per record).
 // Shared across the chip menu, Build header notice, and Live order screen.
+// "Send the email again" to the parent (Mikey 11-29), while a kid's request
+// waits for them. The server sets the pace (resendAvailableAt: 2 minutes
+// apart, 5 a day); this counts down to it.
+function useParentResend(t: AddressText, buildId: number, progress: DomainProgressView | null) {
+  const resendParentEmail = useAppContext((v) => v.requestHelpers.resendParentEmail);
+  const orderId = progress?.stage === 'parent_emailed' ? progress.orderId : 0;
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'wait' | 'failed'>('idle');
+  const [availableAt, setAvailableAt] = useState(0);
+  const [, setTick] = useState(0);
+  const serverAvailableAt = Number(progress?.resendAvailableAt || 0) * 1000;
+  const until = Math.max(availableAt, serverAvailableAt);
+  useEffect(() => {
+    setStatus('idle');
+    setAvailableAt(0);
+  }, [orderId]);
+  useEffect(() => {
+    if (!until || until <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      setTick((value) => value + 1);
+      if (Date.now() >= until) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [until]);
+  const remaining = until - Date.now();
+  const countdown = remaining > 0 ? formatResendCountdown(remaining) : '';
+  return {
+    pending: null,
+    state: status,
+    canResend: Boolean(orderId) && status !== 'sending' && !countdown,
+    countdown,
+    label: status === 'sending' ? t.resending : countdown ? `${t.parentSendAgain} (${countdown})` : t.parentSendAgain,
+    message: status === 'sent' ? t.parentResent : status === 'wait' ? t.resendWait : status === 'failed' ? t.resendFailed : '',
+    nudge: '',
+    resend: async () => {
+      if (!orderId || status === 'sending') return;
+      setStatus('sending');
+      try {
+        const data = await resendParentEmail({ buildId, orderId });
+        if (data?.resendAvailableAt) setAvailableAt(Number(data.resendAvailableAt) * 1000);
+        setStatus('sent');
+        refreshDomainProgress(buildId);
+      } catch (error: any) {
+        if (error?.resendAvailableAt) setAvailableAt(Number(error.resendAvailableAt) * 1000);
+        setStatus(error?.status === 429 ? 'wait' : 'failed');
+      }
+    }
+  };
+}
+
 export function useResendVerification(t: AddressText, buildId: number, progress: DomainProgressView | null) {
+  const parentResend = useParentResend(t, buildId, progress);
   const resendDomainVerification = useAppContext((v) => v.requestHelpers.resendDomainVerification);
   const rawUserId = useKeyContext((v) => v.myState.userId);
   const userId = Number(rawUserId || 0);
@@ -107,6 +170,7 @@ export function useResendVerification(t: AddressText, buildId: number, progress:
         ? `${t.resend} (${countdown})`
         : t.resend;
 
+  if (progress?.stage === 'parent_emailed') return parentResend;
   return {
     pending: snapshot.pending,
     state: snapshot.status,
@@ -142,6 +206,31 @@ export function progressMenuItems(
   const current = progress.steps.find((one) => one.state === 'current' || one.state === 'problem');
   const oneStep = progress.stage === 'one_step_left';
   const support = progress.stage === 'support';
+  if (parentStage(progress)) {
+    const emailed = progress.stage === 'parent_emailed';
+    return [
+      {
+        label: (
+          <span className={menuStatusClass}>
+            <strong>{emailed ? t.parentEmailedTitle : t.guardianCheckTitle}</strong>
+            <small>{emailed ? t.parentEmailedBody(progress.parentEmail || '') : t.guardianCheckBody}</small>
+            {resend.message ? <small role="status">{resend.message}</small> : null}
+          </span>
+        )
+      },
+      ...(emailed
+        ? [
+            {
+              label: <span>{resend.label}</span>,
+              disabled: !resend.canResend,
+              keepOpen: true,
+              style: { color: '#4b3cf0', fontWeight: 800 },
+              onClick: () => void resend.resend()
+            }
+          ]
+        : [])
+    ];
+  }
   return [
     {
       label: (
@@ -205,9 +294,33 @@ export function ProgressNotice({
   const resend = useResendVerification(t, buildId, progress);
   const oneStep = progress.stage === 'one_step_left';
   const support = progress.stage === 'support';
+  const emailed = progress.stage === 'parent_emailed';
+  const checking = progress.stage === 'guardian_check';
   useEffect(() => {
     setExpanded(false);
   }, [buildId, progress.orderId]);
+  if (emailed || checking) {
+    return (
+      <section className={noticeClass} data-stage={progress.stage} aria-label={t.progressLabel}>
+        <div className={noticeHeadClass}>
+          <strong>{emailed ? t.parentEmailedTitle : t.guardianCheckTitle}</strong>
+          {emailed ? (
+            <div className={noticeActionsClass}>
+              <button type="button" className={resendClass} disabled={!resend.canResend} onClick={() => void resend.resend()}>
+                {resend.label}
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <p className={noticeBodyClass}>{emailed ? t.parentEmailedBody(progress.parentEmail || '') : t.guardianCheckBody}</p>
+        {resend.message ? (
+          <span role="status" className={mobileStatusClass}>
+            {resend.message}
+          </span>
+        ) : null}
+      </section>
+    );
+  }
   return (
     <section className={noticeClass} data-stage={progress.stage} data-expanded={expanded || undefined} aria-label={t.progressLabel}>
       <div className={noticeHeadClass}>

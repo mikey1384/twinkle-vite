@@ -934,6 +934,8 @@ export default function managementRequestHelpers({
       data: {
         dob?: string;
         fingerprint?: string;
+        itemId?: number;
+        orderId?: number;
       };
       isApproved: boolean;
       userId: number;

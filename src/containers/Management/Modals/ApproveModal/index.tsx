@@ -10,6 +10,7 @@ import MeetupReview from '~/containers/BridgeBuilderQuest/MeetupReview';
 import { useAppContext, useManagementContext } from '~/contexts';
 import { borderRadius, Color } from '~/constants/css';
 import { css } from '@emotion/css';
+import { parseGuardianItem } from '../../Main/Approvals';
 
 export default function ApproveModal({
   target,
@@ -26,6 +27,7 @@ export default function ApproveModal({
     timeStamp?: number;
     reviewEvidence?: string;
     reviewFingerprint?: string;
+    id?: number | string;
   };
   onSetApprovalModalTarget: (target: any) => void;
   onHide: () => void;
@@ -67,6 +69,24 @@ export default function ApproveModal({
               <Dob username={target.username} content={target.content} />
             )}
             {target.type === 'mentor' && <Mentor content={target.content} />}
+            {target.type === 'domainGuardian' && (() => {
+              const item = parseGuardianItem(target.content);
+              return (
+                <div style={{ textAlign: 'left' }}>
+                  <p>
+                    <b>{item.childUsername || target.username}</b> asked a parent to buy <b>{item.domain}</b>
+                    {item.appTitle ? <> for “{item.appTitle}”</> : null}.
+                  </p>
+                  <p>
+                    Parent email they typed: <b>{item.parentEmail}</b>
+                  </p>
+                  <p style={{ fontSize: '1.3rem', opacity: 0.75 }}>
+                    No verified parent is on record. Approve if this is really their parent: the request email goes out
+                    and the kid is told. Reject if not: the kid is asked to have their parent send their email again.
+                  </p>
+                </div>
+              );
+            })()}
             {revocation && (
               <p>
                 {target.username}&apos;s unlock depended on{' '}
@@ -292,8 +312,14 @@ export default function ApproveModal({
     const data: {
       dob?: string;
       fingerprint?: string;
+      itemId?: number;
+      orderId?: number;
     } = {};
     if (target.type === 'dob') data.dob = target.content;
+    if (target.type === 'domainGuardian') {
+      data.itemId = Number(target.id);
+      data.orderId = parseGuardianItem(target.content).orderId || undefined;
+    }
     if (target.type === 'meetup') data.fingerprint = fingerprint;
     if (target.type === 'bridgeTour')
       data.fingerprint = target.reviewFingerprint;

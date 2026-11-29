@@ -611,7 +611,9 @@ function sampleProgress(stage = params.get('stage') || 'setting_up'): DomainProg
         ? { state: 'verified', verifiedAt: 1 }
         : stage === 'one_step_left'
           ? { state: 'pending', verifyBy: 0, daysLeft: 12, canResend: true, resendEligibleAt: 0 }
-          : null
+          : null,
+    parentEmail: stage === 'parent_emailed' || stage === 'guardian_check' ? 'mom@example.com' : null,
+    resendAvailableAt: stage === 'parent_emailed' ? Math.floor(Date.now() / 1000) + 95 : null
   };
 }
 

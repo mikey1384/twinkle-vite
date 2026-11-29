@@ -57,7 +57,7 @@ function makeKey(userId: number, buildId: number, orderId = 0) {
 function peekDelay(entry: Entry): number {
   const stage = entry.progress?.stage;
   if (stage === 'setting_up' || stage === 'refunding') return entry.delay;
-  if (stage === 'one_step_left' || stage === 'support') return IDLE_WAIT_DELAY_MS;
+  if (stage === 'one_step_left' || stage === 'support' || stage === 'guardian_check' || stage === 'parent_emailed') return IDLE_WAIT_DELAY_MS;
   return 0;
 }
 

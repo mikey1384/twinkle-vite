@@ -884,6 +884,18 @@ export default function buildRequestHelpers({
         return quietPurchaseError(error);
       }
     },
+    async resendParentEmail({ buildId, orderId, parentEmail }: { buildId: number; orderId: number; parentEmail?: string; }) {
+      try {
+        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/${orderId}/resend-parent`, parentEmail ? { parentEmail } : {}, auth());
+        return data;
+      } catch (error: any) {
+        const known: any = new Error(error?.response?.data?.error || 'Something went wrong');
+        known.status = Number(error?.response?.status || 0);
+        known.code = error?.response?.data?.code;
+        known.resendAvailableAt = Number(error?.response?.data?.resendAvailableAt || 0) || null;
+        throw known;
+      }
+    },
     async resendDomainVerification({ buildId, orderId }: { buildId: number; orderId: number; }) {
       try {
         const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/${orderId}/verification/resend`, {}, auth());
