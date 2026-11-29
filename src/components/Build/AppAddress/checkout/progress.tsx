@@ -27,7 +27,9 @@ export function stepLabel(t: AddressText, key: ProgressStepKey, state: string) {
 
 // a purchase still needs the member's eye (or ours)
 export function progressShowing(progress: DomainProgressView | null): progress is DomainProgressView {
-  return Boolean(progress && ['guardian_check', 'parent_emailed', 'setting_up', 'one_step_left', 'support'].includes(progress.stage));
+  return Boolean(
+    progress && ['guardian_check', 'parent_emailed', 'setting_up', 'one_step_left', 'paused_verification', 'support'].includes(progress.stage)
+  );
 }
 
 function parentStage(progress: DomainProgressView | null) {
@@ -42,7 +44,9 @@ export function ChipProgressLabel({ t, progress }: { t: AddressText; progress: D
       ? t.chipGuardianCheck
       : progress.stage === 'parent_emailed'
         ? t.chipParentEmailed
-        : progress.stage === 'one_step_left'
+        : progress.stage === 'paused_verification'
+          ? t.chipPaused
+          : progress.stage === 'one_step_left'
           ? t.chipOneStep
           : progress.stage === 'support'
             ? t.chipOnIt
@@ -163,12 +167,15 @@ export function useResendVerification(t: AddressText, buildId: number, progress:
 
   const countdown =
     snapshot.cooldownRemainingMs > 0 ? formatResendCountdown(snapshot.cooldownRemainingMs) : '';
+  const porkbun = progress?.facts?.registrar === 'porkbun';
+  const parentClicks = progress?.facts?.verifyParty === 'parent';
+  const resendWord = porkbun ? t.resendPorkbun : t.resend;
   const label =
     snapshot.status === 'sending'
       ? t.resending
       : countdown
-        ? `${t.resend} (${countdown})`
-        : t.resend;
+        ? `${resendWord} (${countdown})`
+        : resendWord;
 
   if (progress?.stage === 'parent_emailed') return parentResend;
   return {
@@ -179,16 +186,22 @@ export function useResendVerification(t: AddressText, buildId: number, progress:
     label,
     message:
       snapshot.status === 'sent'
-        ? t.resent
+        ? porkbun
+          ? t.resentPorkbun
+          : t.resent
         : snapshot.status === 'wait'
           ? t.resendWait
           : snapshot.status === 'failed'
             ? t.resendFailed
             : '',
     nudge: snapshot.pending
-      ? snapshot.pending.daysLeft > 0
-        ? t.verifyNudge(snapshot.pending.daysLeft)
-        : t.verifyNudgeToday
+      ? porkbun
+        ? snapshot.pending.daysLeft > 0
+          ? t.verifyNudgePorkbun(snapshot.pending.daysLeft, parentClicks)
+          : t.verifyNudgePorkbunToday(parentClicks)
+        : snapshot.pending.daysLeft > 0
+          ? t.verifyNudge(snapshot.pending.daysLeft)
+          : t.verifyNudgeToday
       : '',
     resend: () =>
       resendStore.trigger(userId, buildId, progress, resendDomainVerification, refreshDomainProgress)
@@ -206,6 +219,19 @@ export function progressMenuItems(
   const current = progress.steps.find((one) => one.state === 'current' || one.state === 'problem');
   const oneStep = progress.stage === 'one_step_left';
   const support = progress.stage === 'support';
+  if (progress.stage === 'paused_verification') {
+    return [
+      {
+        label: (
+          <span className={menuStatusClass}>
+            <strong>{t.pausedTitle}</strong>
+            <small>{t.pausedBody(progress.facts?.verifyParty === 'parent')}</small>
+            {resend.message ? <small role="status">{resend.message}</small> : null}
+          </span>
+        )
+      }
+    ];
+  }
   if (parentStage(progress)) {
     const emailed = progress.stage === 'parent_emailed';
     return [
@@ -299,6 +325,16 @@ export function ProgressNotice({
   useEffect(() => {
     setExpanded(false);
   }, [buildId, progress.orderId]);
+  if (progress.stage === 'paused_verification') {
+    return (
+      <section className={noticeClass} data-stage={progress.stage} aria-label={t.progressLabel}>
+        <div className={noticeHeadClass}>
+          <strong>{t.pausedTitle}</strong>
+        </div>
+        <p className={noticeBodyClass}>{t.pausedBody(progress.facts?.verifyParty === 'parent')}</p>
+      </section>
+    );
+  }
   if (emailed || checking) {
     return (
       <section className={noticeClass} data-stage={progress.stage} aria-label={t.progressLabel}>

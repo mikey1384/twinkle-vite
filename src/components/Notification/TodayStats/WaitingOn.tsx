@@ -60,7 +60,12 @@ export function trackerStatus(tracker: Tracker) {
         case 'setting_up':
           return 'Setting up your address';
         case 'one_step_left':
+          if (f.registrar === 'porkbun') {
+            return `1 step left: ${f.verifyParty === 'parent' ? 'your parent clicks' : 'click'} the email from Porkbun${f.daysLeft ? ` · ${f.daysLeft} days left` : ''}`;
+          }
           return `1 step left: confirm your email${f.daysLeft ? ` · ${f.daysLeft} days left` : ''}`;
+        case 'paused_verification':
+          return 'Paused: confirm the email from Porkbun';
         case 'support':
           return 'We’re on it, nothing for you to do';
         case 'live':
@@ -108,7 +113,7 @@ function trackerIcon(tracker: Tracker) {
 // done / waiting / attention, for the row's small marker
 function trackerTone(tracker: Tracker): 'done' | 'wait' | 'act' | 'stop' {
   if (['live', 'approved', 'finished'].includes(tracker.stage)) return 'done';
-  if (['one_step_left', 'changes_requested'].includes(tracker.stage)) return 'act';
+  if (['one_step_left', 'changes_requested', 'paused_verification'].includes(tracker.stage)) return 'act';
   if (['refunded', 'parent_declined', 'expired', 'rejected', 'declined', 'cancelled'].includes(tracker.stage)) return 'stop';
   return 'wait';
 }

@@ -124,7 +124,11 @@ export interface DomainProgressView {
   domain: string;
   // guardian_check: a kid's request waits for a check of the parent email
   // (nothing sent yet); parent_emailed: the parent was emailed, waiting for them
-  stage: 'guardian_check' | 'parent_emailed' | 'setting_up' | 'one_step_left' | 'done' | 'support' | 'refunding' | 'refunded';
+  // paused_verification: a Porkbun domain on hold because the owner email
+  // confirmation from Porkbun wasn't clicked within 15 days
+  stage: 'guardian_check' | 'parent_emailed' | 'setting_up' | 'one_step_left' | 'paused_verification' | 'done' | 'support' | 'refunding' | 'refunded';
+  // Porkbun orders: who must click the confirmation email, and days left
+  facts?: { daysLeft?: number; verifyParty?: 'parent' | 'self'; registrar?: string } | null;
   steps: Array<{ key: ProgressStepKey; state: 'done' | 'current' | 'todo' | 'problem' }>;
   parentEmail?: string | null;
   // epoch seconds
@@ -133,6 +137,7 @@ export interface DomainProgressView {
   verification:
     | { state: 'verified'; verifiedAt: number }
     | { state: 'pending'; verifyBy: number; daysLeft: number; canResend: boolean; resendEligibleAt: number }
+    | { state: 'paused' }
     | null;
 }
 

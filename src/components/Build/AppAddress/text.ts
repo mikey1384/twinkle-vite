@@ -328,6 +328,23 @@ export const ADDRESS_TEXT = {
     verifyNudge: (days: number) =>
       `Check your email from Name.com and click Verify. ${days === 1 ? '1 day' : `${days} days`} left before the address is paused.`,
     verifyNudgeToday: 'Check your email from Name.com and click Verify today, or the address is paused.',
+    // Porkbun domains (registered through Porkbun since 11-29)
+    verifyNudgePorkbun: (days: number, parent: boolean): string =>
+      parent
+        ? `Your parent needs to click the confirmation link in the email from Porkbun (porkbun.com). ${days} day${days === 1 ? '' : 's'} left before the address pauses.`
+        : `Click the confirmation link in the email from Porkbun (porkbun.com). ${days} day${days === 1 ? '' : 's'} left before the address pauses.`,
+    verifyNudgePorkbunToday: (parent: boolean): string =>
+      parent
+        ? 'Your parent needs to click the confirmation link in the email from Porkbun (porkbun.com) today, or the address pauses.'
+        : 'Click the confirmation link in the email from Porkbun (porkbun.com) today, or the address pauses.',
+    resendPorkbun: 'Ask for it again',
+    resentPorkbun: 'We’ve asked for it to be sent again. It can take up to a day; check spam too.',
+    chipPaused: 'Paused',
+    pausedTitle: 'Paused: confirm the email from Porkbun',
+    pausedBody: (parent: boolean): string =>
+      parent
+        ? 'Your parent needs to click the link in the confirmation email from Porkbun (porkbun.com). The address comes back within a few hours.'
+        : 'Click the link in the confirmation email from Porkbun (porkbun.com). The address comes back within a few hours.',
     resend: 'Resend',
     resending: 'Sending…',
     resent: 'Sent again. Check your inbox (and spam).',
@@ -649,6 +666,22 @@ export const ADDRESS_TEXT = {
     oneStepTitle: '1단계 남았어요: 이메일 확인',
     verifyNudge: (days: number) => `Name.com에서 온 메일을 열고 Verify를 눌러 주세요. 주소가 멈추기까지 ${days}일 남았어요.`,
     verifyNudgeToday: 'Name.com에서 온 메일을 열고 오늘 Verify를 눌러 주세요. 누르지 않으면 주소가 멈춰요.',
+    verifyNudgePorkbun: (days: number, parent: boolean): string =>
+      parent
+        ? `보호자가 Porkbun(porkbun.com)에서 온 확인 메일의 링크를 눌러야 해요. 주소가 멈추기까지 ${days}일 남았어요.`
+        : `Porkbun(porkbun.com)에서 온 확인 메일의 링크를 눌러 주세요. 주소가 멈추기까지 ${days}일 남았어요.`,
+    verifyNudgePorkbunToday: (parent: boolean): string =>
+      parent
+        ? '보호자가 오늘 Porkbun(porkbun.com)에서 온 확인 메일의 링크를 눌러야 해요. 누르지 않으면 주소가 멈춰요.'
+        : '오늘 Porkbun(porkbun.com)에서 온 확인 메일의 링크를 눌러 주세요. 누르지 않으면 주소가 멈춰요.',
+    resendPorkbun: '다시 보내 달라고 하기',
+    resentPorkbun: '다시 보내 달라고 요청했어요. 하루까지 걸릴 수 있으니 스팸함도 확인해 주세요.',
+    chipPaused: '멈춤',
+    pausedTitle: '멈춤: Porkbun 확인 메일을 눌러 주세요',
+    pausedBody: (parent: boolean): string =>
+      parent
+        ? '보호자가 Porkbun(porkbun.com)에서 온 확인 메일의 링크를 누르면 몇 시간 안에 주소가 다시 열려요.'
+        : 'Porkbun(porkbun.com)에서 온 확인 메일의 링크를 누르면 몇 시간 안에 주소가 다시 열려요.',
     resend: '다시 보내기',
     resending: '보내는 중…',
     resent: '다시 보냈어요. 받은편지함(과 스팸함)을 확인해 주세요.',
