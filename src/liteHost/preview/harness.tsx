@@ -158,7 +158,7 @@ function Harness() {
     case 'find':
       return (
         <Page wide>
-          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={params.get('loading') === '1' ? [] : params.get('porkbun') === '1' ? IDEAS.map((idea) => ({ ...idea, priceCents: 1699, pricingBasis: 'porkbun' as const, cheaperThanAll: true, breakdown: { registryCents: 1181, cardFeeCents: 105, twinkleCents: 413 }, comparison: { tld: idea.domain.split('.').pop() || 'com', checkedAt: Math.floor(Date.now() / 1000), sites: [{ name: 'Namecheap', renewalCents: 2018, url: 'https://www.namecheap.com/domains/registration/gtld/com/' }, { name: 'Name.com', renewalCents: 2199, url: 'https://www.name.com/domains/com' }, { name: 'GoDaddy', renewalCents: 2299, url: 'https://www.godaddy.com/tlds/com-domain' }] } })) : IDEAS} loading={params.get('loading') === '1'} typedNotice={params.get('typed') ? { domain: params.get('typed')!, reason: params.get('reason') === 'notOffered' ? 'notOffered' : 'taken' } : null} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={{ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn }} />
+          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={params.get('loading') === '1' ? [] : params.get('porkbun') === '1' ? IDEAS.map((idea) => ({ ...idea, priceCents: 1699, pricingBasis: 'porkbun' as const, cheaperThanAll: true, breakdown: { registryCents: 1181, cardFeeCents: 105, twinkleCents: 413 }, comparison: { tld: idea.domain.split('.').pop() || 'com', checkedAt: Math.floor(Date.now() / 1000), sites: params.get('vendors') === 'all' ? VENDOR_SITES : [{ name: 'Namecheap', renewalCents: 2018, url: 'https://www.namecheap.com/domains/registration/gtld/com/' }, { name: 'Name.com', renewalCents: 2199, url: 'https://www.name.com/domains/com' }, { name: 'GoDaddy', renewalCents: 2299, url: 'https://www.godaddy.com/tlds/com-domain' }] } })) : IDEAS} loading={params.get('loading') === '1'} typedNotice={params.get('typed') ? { domain: params.get('typed')!, reason: params.get('reason') === 'notOffered' ? 'notOffered' : 'taken' } : null} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={{ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn }} />
         </Page>
       );
     case 'parent-request':
@@ -696,6 +696,16 @@ function OwnerHarness({ filled, saved: savedStart = 'none' }: { filled: boolean;
     />
   );
 }
+// .com renewal prices checked 11-29/30, highest first (as the server sends them)
+const VENDOR_SITES = [
+  { name: 'Network Solutions', renewalCents: 2299, url: 'https://www.networksolutions.com/domains/domain-name-pricing/c' },
+  { name: 'GoDaddy', renewalCents: 2299, url: 'https://www.godaddy.com/tlds/com-domain' },
+  { name: 'Name.com', renewalCents: 2199, url: 'https://www.name.com/domains/com' },
+  { name: 'Namecheap', renewalCents: 2018, url: 'https://www.namecheap.com/domains/registration/gtld/com/' },
+  { name: 'IONOS', renewalCents: 2000, url: 'https://www.ionos.com/domains/domain-name-prices' },
+  { name: 'Hostinger', renewalCents: 1999, url: 'https://www.hostinger.com/tld/com-domain' }
+];
+
 const NAMECHEAP_STEPS = [
   'Sign in to Namecheap and open Domain List.',
   'Next to your domain, tap Manage, then the Advanced DNS tab.',

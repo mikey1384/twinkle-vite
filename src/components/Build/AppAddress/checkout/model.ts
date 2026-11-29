@@ -9,7 +9,11 @@ import { STATE_OPTIONAL, isKnownCountry } from './countries';
 export interface PriceComparisonView {
   tld: string;
   checkedAt: number; // epoch seconds
+  // only sites priced above ours, highest first (11-30)
   sites: Array<{ name: string; renewalCents: number; url: string }>;
+  // the names the honest claim may use, and the saving vs the priciest one
+  cheaperThan?: string[];
+  savingsPercentMax?: number;
 }
 
 export interface DomainIdeaView {
@@ -28,7 +32,7 @@ export interface DomainIdeaView {
 // The "cheaper every year" claim is shown only when it is true for this
 // exact domain: registered through Porkbun and below every compared site.
 export function cheaperClaim(idea: Pick<DomainIdeaView, 'pricingBasis' | 'cheaperThanAll' | 'comparison'>) {
-  return idea.pricingBasis === 'porkbun' && Boolean(idea.cheaperThanAll) && Boolean(idea.comparison?.sites.length);
+  return idea.pricingBasis === 'porkbun' && Boolean(idea.cheaperThanAll) && (idea.comparison?.sites.length || 0) >= 3;
 }
 
 export function checkedDate(seconds: number, lang: 'ko' | 'en' = 'en') {
@@ -298,4 +302,14 @@ export function splitRealName(realName: string): { firstName: string; lastName: 
   const parts = name.split(' ');
   if (parts.length === 1) return { firstName: name, lastName: '' };
   return { firstName: parts.slice(0, -1).join(' '), lastName: parts[parts.length - 1] };
+}
+
+// "Namecheap, GoDaddy and Name.com" / "Namecheap, GoDaddy, Name.com": the
+// sites the claim names, at most three, then how many more (11-30)
+export function siteNames(names: string[], lang: 'ko' | 'en') {
+  const head = names.slice(0, 3);
+  const rest = names.length - head.length;
+  if (lang === 'ko') return head.join(', ') + (rest > 0 ? ` 외 ${rest}곳` : '');
+  if (rest > 0) return `${head.join(', ')} and ${rest} more`;
+  return head.length > 1 ? `${head.slice(0, -1).join(', ')} and ${head[head.length - 1]}` : head.join('');
 }

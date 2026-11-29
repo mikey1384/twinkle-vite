@@ -12,7 +12,7 @@ import {
   ownerDetailsProblem,
   shouldAutoVerifyCode,
   cheaperClaim,
-  checkedDate,
+  siteNames,
   type DnsRecordView,
   type DomainIdeaView,
   type DomainOrderView,
@@ -20,6 +20,7 @@ import {
   type OwnerDetails
 } from './model';
 import { stepLabel, VerifyNudge } from './progress';
+import PriceCompare, { cheaperThanNames } from './PriceCompare';
 import {
   T,
   CheckIcon,
@@ -91,26 +92,22 @@ function CompareBlock({ t, idea }: { t: AddressText; idea: DomainIdeaView }) {
   if (idea.pricingBasis !== 'porkbun' || !comparison?.sites.length) return null;
   const lang = t === ADDRESS_TEXT.ko ? 'ko' : 'en';
   return (
-    <div className={compareClass}>
-      <div className={compareTitleClass}>{t.compareTitle(comparison.tld)}</div>
-      <ul>
-        <li data-us="">
-          <span>
-            Twinkle <small>· {t.compareSetup}</small>
-          </span>
-          <b>{usd(idea.priceCents)}</b>
-        </li>
-        {comparison.sites.map((site) => (
-          <li key={site.name}>
-            <a href={site.url} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
-              {site.name} ↗
-            </a>
-            <span>{usd(site.renewalCents)}</span>
-          </li>
-        ))}
-      </ul>
-      <p>{t.compareNote(checkedDate(comparison.checkedAt, lang))}</p>
-    </div>
+    <PriceCompare
+      comparison={comparison}
+      priceCents={idea.priceCents}
+      stopClicks
+      labels={{
+        title: t.compareTitle,
+        us: lang === 'ko' ? '트윈클' : 'Twinkle',
+        setup: t.compareSetup,
+        save: t.compareSave,
+        more: t.compareMore,
+        less: t.compareLess,
+        note: t.compareNote,
+        pricier: t.comparePricier,
+        lang
+      }}
+    />
   );
 }
 
@@ -175,7 +172,11 @@ function honestNote(t: AddressText, onUseOwn?: () => void, idea?: DomainIdeaView
   return (
     <>
       <strong style={{ display: 'block', marginBottom: 2 }}>{cheaper ? t.honestCheaperTitle : t.honestTitle}</strong>
-      {cheaper ? t.honestCheaperBody : porkbun ? t.honestFairBody : t.honestBody}
+      {cheaper
+        ? t.honestCheaperBody(siteNames(cheaperThanNames(idea?.comparison, idea?.priceCents || 0), t === ADDRESS_TEXT.ko ? 'ko' : 'en'))
+        : porkbun
+          ? t.honestFairBody
+          : t.honestBody}
       {onUseOwn && (
         <span style={{ display: 'block', marginTop: 6 }}>
           <TextButton onClick={onUseOwn}>{t.useOwnLink}</TextButton>
@@ -2039,52 +2040,6 @@ const stageSceneClass = css`
       height: 150px !important;
     }
   }
-`;
-const compareClass = css`
-  margin: 14px 0 4px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #f4f6fb;
-  ul {
-    list-style: none;
-    margin: 6px 0 0;
-    padding: 0;
-    display: grid;
-    gap: 4px;
-  }
-  li {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    font-size: 14px;
-    color: #4a5060;
-  }
-  li[data-us] {
-    font-weight: 800;
-    color: #1f2937;
-  }
-  li small {
-    font-weight: 600;
-    color: #6b7280;
-  }
-  a {
-    color: #3b5bdb;
-    text-decoration: none;
-  }
-  a:hover {
-    text-decoration: underline;
-  }
-  p {
-    margin: 8px 0 0;
-    font-size: 12px;
-    line-height: 1.4;
-    color: #6b7280;
-  }
-`;
-const compareTitleClass = css`
-  font-size: 13px;
-  font-weight: 800;
-  color: #1f2937;
 `;
 const searchingClass = css`
   display: flex;
