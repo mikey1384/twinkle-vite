@@ -2894,6 +2894,7 @@ export default function BuildRuntime({
                   color="logoBlue"
                   iconSize="1x"
                   linkPath={`/app/${build.id}`}
+                  siteAddress={build.publicAddress}
                   buttonStyle={{
                     borderRadius: '999px',
                     width: '2.65rem',

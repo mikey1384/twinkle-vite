@@ -1,6 +1,50 @@
 import React, { useEffect, useRef, useState } from 'react';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import Icon from '~/components/Icon';
+import { css } from '@emotion/css';
+
+// a menu row: icon, label, and (when given) what exactly gets copied
+const rowClass = css`
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+`;
+// one width for every icon so the labels line up
+const rowIconClass = css`
+  flex: 0 0 1.4em;
+  display: inline-flex;
+  justify-content: center;
+`;
+const rowTextClass = css`
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+`;
+const rowDetailClass = css`
+  font-size: 0.85em;
+  opacity: 0.6;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
+function MenuRow({ icon, label, detail }: { icon: string; label: string; detail?: string }) {
+  return (
+    <span className={rowClass}>
+      <span className={rowIconClass}>
+        <Icon icon={icon} />
+      </span>
+      <span className={rowTextClass}>
+        <span>{label}</span>
+        {detail ? <span className={rowDetailClass}>{detail}</span> : null}
+      </span>
+    </span>
+  );
+}
 
 /**
  * Reusable share control for any embeddable Twinkle surface.
@@ -10,9 +54,14 @@ import Icon from '~/components/Icon';
  * to hand-type the embed syntax. Pass a relative `linkPath` (e.g.
  * `/achievements/teenager` or `subjects/123`); the current origin is prepended so
  * the link works in every environment (localhost in dev, the real domain in prod).
+ *
+ * An app with its own website (`siteAddress`: its bought domain when live, else
+ * the free lumine.app address) offers that link first, since it is the app's
+ * real address; the Twinkle page link (comments, embed card) comes second.
  */
 export default function ShareButton({
   linkPath,
+  siteAddress,
   variant = 'full',
   buttonVariant = 'soft',
   buttonTone,
@@ -26,6 +75,7 @@ export default function ShareButton({
   className
 }: {
   linkPath: string;
+  siteAddress?: { kind: 'domain' | 'free'; host: string; url: string } | null;
   variant?: 'full' | 'compact';
   buttonVariant?: 'solid' | 'soft' | 'outline' | 'ghost';
   buttonTone?: 'flat' | 'raised';
@@ -64,22 +114,26 @@ export default function ShareButton({
       uppercase={uppercase}
       color={copied ? 'green' : color}
       menuProps={[
+        ...(siteAddress?.url
+          ? [
+              {
+                label: <MenuRow icon="globe" label="Copy website link" detail={siteAddress.host} />,
+                onClick: () => handleCopy(siteAddress.url)
+              }
+            ]
+          : []),
         {
           label: (
-            <>
-              <Icon icon="link" />
-              <span style={{ marginLeft: '1rem' }}>Copy link</span>
-            </>
+            <MenuRow
+              icon="link"
+              label={siteAddress?.url ? 'Copy Twinkle link' : 'Copy link'}
+              detail={siteAddress?.url ? shareUrl.replace(/^https?:\/\/(www\.)?/, '') : undefined}
+            />
           ),
           onClick: () => handleCopy(shareUrl)
         },
         {
-          label: (
-            <>
-              <Icon icon="code" />
-              <span style={{ marginLeft: '1rem' }}>Copy embed</span>
-            </>
-          ),
+          label: <MenuRow icon="code" label="Copy embed" />,
           onClick: () => handleCopy(`![](${shareUrl})`)
         }
       ]}
