@@ -4,12 +4,38 @@ import { STATE_OPTIONAL, isKnownCountry } from './countries';
 // The app-address flow's data shapes and plain helpers (shared by the
 // checkout screens, the address menu and the parent's page).
 
+// Other sites' yearly (renewal) prices for this ending, checked by hand
+// (Mikey 11-29); the server hides a row older than 30 days.
+export interface PriceComparisonView {
+  tld: string;
+  checkedAt: number; // epoch seconds
+  sites: Array<{ name: string; renewalCents: number; url: string }>;
+}
+
 export interface DomainIdeaView {
   domain: string;
   priceCents: number;
   breakdown: { registryCents: number; cardFeeCents: number; twinkleCents: number };
   approxKrw: number | null;
   best?: boolean;
+  comparison?: PriceComparisonView | null;
+  // our yearly price is below every site in the comparison
+  cheaperThanAll?: boolean;
+  // which registrar will register it: 'porkbun' prices follow the 11-29 policy
+  pricingBasis?: 'porkbun' | 'namecom';
+}
+
+// The "cheaper every year" claim is shown only when it is true for this
+// exact domain: registered through Porkbun and below every compared site.
+export function cheaperClaim(idea: Pick<DomainIdeaView, 'pricingBasis' | 'cheaperThanAll' | 'comparison'>) {
+  return idea.pricingBasis === 'porkbun' && Boolean(idea.cheaperThanAll) && Boolean(idea.comparison?.sites.length);
+}
+
+export function checkedDate(seconds: number, lang: 'ko' | 'en' = 'en') {
+  const date = new Date(seconds * 1000);
+  return lang === 'ko'
+    ? `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`
+    : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export interface DnsRecordView {

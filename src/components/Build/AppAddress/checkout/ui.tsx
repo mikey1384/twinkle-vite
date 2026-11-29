@@ -314,7 +314,8 @@ export function SummaryCard({
   checks,
   reveal,
   notes,
-  control
+  control,
+  compare
 }: {
   heading: string;
   domain: string;
@@ -326,6 +327,8 @@ export function SummaryCard({
   notes?: Array<{ icon: 'shield' | 'info'; text: React.ReactNode }>;
   // a choice that belongs with the price (e.g. the auto-renew switch)
   control?: React.ReactNode;
+  // other sites' prices for the same ending (after What's in this price)
+  compare?: React.ReactNode;
 }) {
   return (
     <section className={summaryClass} aria-label={heading}>
@@ -354,6 +357,7 @@ export function SummaryCard({
           {reveal.body}
         </Reveal>
       )}
+      {compare}
       {notes && notes.length > 0 && (
         <div className={summaryNotesClass}>
           {notes.map((note, index) => (

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { PARENT_TEXT } from '~/components/Build/AppAddress/text';
-import { usd, krw } from '~/components/Build/AppAddress/checkout/model';
+import { usd, krw, cheaperClaim, checkedDate, type PriceComparisonView } from '~/components/Build/AppAddress/checkout/model';
 import { firstRenewalLabel } from '~/components/Build/AppAddress/renewalDates';
 import { draftFromPhone, toE164, type PhoneDraft } from '~/components/Build/AppAddress/checkout/phone';
 import { STATE_OPTIONAL, countryInStateField, isAutofillChange, guessCountry, isKnownCountry, stateOrCity } from '~/components/Build/AppAddress/checkout/countries';
@@ -43,6 +43,9 @@ export interface ParentOrderView {
   renews?: boolean;
   // what the kid asked for (the switch starts here); missing on older servers
   autoRenewRequested?: boolean;
+  comparison?: PriceComparisonView | null;
+  cheaperThanAll?: boolean;
+  pricingBasis?: 'porkbun' | 'namecom';
 }
 
 export interface RegistrantInput {
@@ -80,9 +83,10 @@ function breakdownText(lang: 'ko' | 'en', order: ParentOrderView) {
     twinkle: usd(order.breakdown.twinkleCents),
     total: usd(order.priceCents)
   };
+  const porkbun = order.pricingBasis === 'porkbun';
   return lang === 'ko'
-    ? `도메인 등록 비용 ${parts.registry} · 카드 결제 수수료 ${parts.card} · 트윈클(환불·지원 대비) ${parts.twinkle} = 1년 ${parts.total}`
-    : `Domain registry fee ${parts.registry} · Card payment fee ${parts.card} · Twinkle (refunds and support) ${parts.twinkle} = ${parts.total}/year`;
+    ? `도메인 등록 비용 ${parts.registry} · 카드 결제 수수료 ${parts.card} · 트윈클${porkbun ? '(설정·지원)' : '(환불·지원 대비)'} ${parts.twinkle} = 1년 ${parts.total}`
+    : `Domain registry fee ${parts.registry} · Card payment fee ${parts.card} · Twinkle ${porkbun ? '(setup and support)' : '(refunds and support)'} ${parts.twinkle} = ${parts.total}/year`;
 }
 
 // The 한국어 / English switch in the page's top bar.
@@ -208,6 +212,30 @@ export default function ParentConsentView({
           </span>
         ))
       }}
+      compare={
+        order.pricingBasis === 'porkbun' && order.comparison?.sites.length ? (
+          <div className={compareClass}>
+            <div className={compareTitleClass}>{main.compareTitle(order.comparison.tld)}</div>
+            <ul>
+              <li data-us="">
+                <span>
+                  {langs[0] === 'ko' ? '트윈클닷컴' : 'Twinkle'} <small>· {main.compareSetup}</small>
+                </span>
+                <b>{usd(order.priceCents)}</b>
+              </li>
+              {order.comparison.sites.map((site) => (
+                <li key={site.name}>
+                  <a href={site.url} target="_blank" rel="noopener noreferrer">
+                    {site.name} ↗
+                  </a>
+                  <span>{usd(site.renewalCents)}</span>
+                </li>
+              ))}
+            </ul>
+            <p>{main.compareNote(checkedDate(order.comparison.checkedAt, langs[0]))}</p>
+          </div>
+        ) : null
+      }
       notes={[
         { icon: 'info', text: both((t) => t.krwNote) },
         { icon: 'shield', text: both((t) => t.refund) }
@@ -275,7 +303,7 @@ export default function ParentConsentView({
               <h2>{both((t) => t.whatTitle)}</h2>
               <p>{both((t) => t.whatBody)}</p>
             </div>
-            <Notice>{both((t) => t.honest)}</Notice>
+            <Notice>{both((t) => (cheaperClaim(order) ? t.honestCheaper : order.pricingBasis === 'porkbun' ? t.honestFair : t.honest))}</Notice>
             <p className={quietClass}>{both((t) => t.noPressure)}</p>
           </>
         )}
@@ -687,4 +715,48 @@ const mobileChecksClass = css`
     flex: none;
     margin-top: 3px;
   }
+`;
+
+const compareClass = css`
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f4f6fb;
+  ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 14px;
+    color: #4a5060;
+  }
+  li[data-us] {
+    font-weight: 800;
+    color: #1f2937;
+  }
+  li small {
+    font-weight: 600;
+    color: #6b7280;
+  }
+  a {
+    color: #3b5bdb;
+    text-decoration: none;
+  }
+  p {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #6b7280;
+  }
+`;
+const compareTitleClass = css`
+  font-size: 13px;
+  font-weight: 800;
+  color: #1f2937;
 `;

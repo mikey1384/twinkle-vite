@@ -125,6 +125,19 @@ export const ADDRESS_TEXT = {
     breakdown: (p: PriceParts) =>
       `Domain registry fee ${p.registry} · Card payment fee ${p.card} · Twinkle (refunds and support) ${p.twinkle} = ${p.total}/year`,
     breakdownNote: 'Twinkle doesn’t make money on domains. The small Twinkle part covers refunds, renewals that fail and help when something goes wrong.',
+    // Porkbun-priced domains (11-29 policy)
+    breakdownSetup: (p: PriceParts) =>
+      `Domain registry fee ${p.registry} · Card payment fee ${p.card} · Twinkle (setup and support) ${p.twinkle} = ${p.total}/year`,
+    breakdownNoteCheaper: 'The Twinkle part pays for instant setup, support and refunds. Even with it, this costs less every year than at the big domain sites.',
+    breakdownNoteFair: 'The Twinkle part pays for instant setup, support and refunds.',
+    honestCheaperTitle: 'Cheaper than the big domain sites',
+    honestCheaperBody:
+      'This address costs less every year here than at big domain sites like Namecheap, GoDaddy or Name.com, and we set everything up for you instantly. Already have a domain from somewhere else? You can connect it here for free.',
+    honestFairBody:
+      'This price stays the same every year and includes instant setup. Already have a domain from somewhere else? You can connect it here for free.',
+    compareTitle: (tld: string) => `Yearly price for .${tld}`,
+    compareSetup: 'setup included',
+    compareNote: (date: string) => `Some sites discount only the first year. Twinkle’s price is the same every year. Prices checked ${date}.`,
     buy: 'Buy',
     bestMatch: 'Best match',
     taken: 'Taken',
@@ -154,6 +167,8 @@ export const ADDRESS_TEXT = {
     parentTitle: 'A parent needs to say yes',
     parentBody: (domain: string, price: string) =>
       `We’ll send ${domain} (${price}/year) to your parent. They’ll see the price, what it’s for, and that cheaper places exist. Nothing is charged unless they pay.`,
+    parentBodyCheaper: (domain: string, price: string) =>
+      `We’ll send ${domain} (${price}/year) to your parent. They’ll see the price, what it’s for, and how it compares with other sites. Nothing is charged unless they pay.`,
     parentEmail: 'Your parent’s email',
     sendToParent: 'Send to my parent',
     sentTitle: 'Sent to your parent ✓',
@@ -441,6 +456,18 @@ export const ADDRESS_TEXT = {
       `도메인 등록 비용 ${p.registry} · 카드 결제 수수료 ${p.card} · 트윈클(환불·지원 대비) ${p.twinkle} = 1년 ${p.total}`,
     breakdownNote:
       '트윈클은 도메인으로 돈을 벌지 않아요. 트윈클 몫은 환불, 갱신 실패, 문제가 생겼을 때의 도움에 쓰여요.',
+    breakdownSetup: (p: PriceParts) =>
+      `도메인 등록 비용 ${p.registry} · 카드 결제 수수료 ${p.card} · 트윈클(설정·지원) ${p.twinkle} = 1년 ${p.total}`,
+    breakdownNoteCheaper: '트윈클 몫은 바로 설정해 드리는 일과 지원, 환불에 쓰여요. 그래도 큰 도메인 사이트보다 매년 더 저렴해요.',
+    breakdownNoteFair: '트윈클 몫은 바로 설정해 드리는 일과 지원, 환불에 쓰여요.',
+    honestCheaperTitle: '큰 도메인 사이트보다 저렴해요',
+    honestCheaperBody:
+      '이 주소는 Namecheap, GoDaddy, Name.com 같은 큰 도메인 사이트보다 여기서 매년 더 저렴해요. 설정도 바로 다 해 드려요. 다른 곳에서 산 주소가 있다면 여기서 무료로 연결할 수 있어요.',
+    honestFairBody:
+      '이 가격은 매년 같고, 바로 설정해 드리는 것까지 들어 있어요. 다른 곳에서 산 주소가 있다면 여기서 무료로 연결할 수 있어요.',
+    compareTitle: (tld: string) => `.${tld} 1년 가격 비교`,
+    compareSetup: '설정 포함',
+    compareNote: (date: string) => `일부 사이트는 첫해만 할인해요. 트윈클 가격은 매년 같아요. ${date} 기준 가격이에요.`,
     buy: '사기',
     bestMatch: '가장 잘 맞아요',
     taken: '이미 있어요',
@@ -468,6 +495,8 @@ export const ADDRESS_TEXT = {
     parentTitle: '보호자의 동의가 필요해요',
     parentBody: (domain: string, price: string) =>
       `${domain} (1년 ${price}) 요청을 보호자께 보낼게요. 보호자는 가격, 용도, 더 저렴한 곳이 있다는 것까지 보고 결정해요. 보호자가 결제하기 전에는 아무 돈도 나가지 않아요.`,
+    parentBodyCheaper: (domain: string, price: string) =>
+      `${domain} (1년 ${price}) 요청을 보호자께 보낼게요. 보호자는 가격, 용도, 다른 사이트와의 가격 비교까지 보고 결정해요. 보호자가 결제하기 전에는 아무 돈도 나가지 않아요.`,
     parentEmail: '보호자 이메일',
     sendToParent: '보호자에게 보내기',
     sentTitle: '보호자에게 보냈어요 ✓',
@@ -693,6 +722,12 @@ export const PARENT_TEXT = {
     priceLine: (usd: string, krw: string | null) =>
       `1년 ${usd}${krw ? ` (약 ${krw})` : ''}`,
     krwNote: '미국 달러로 결제되며, 원화 금액은 카드사 환율에 따라 조금 달라질 수 있어요.',
+    honestCheaper:
+      '트윈클닷컴의 도메인 가격은 Namecheap, GoDaddy, Name.com 등 주요 도메인 서비스보다 매년 더 저렴합니다. 다른 곳에서 구입하신 주소도 트윈클닷컴에서 무료로 연결하실 수 있습니다.',
+    honestFair: '이 가격은 매년 동일하며, 모든 설정을 바로 해 드리는 비용이 포함되어 있습니다. 다른 곳에서 구입하신 주소도 트윈클닷컴에서 무료로 연결하실 수 있습니다.',
+    compareTitle: (tld: string) => `.${tld} 1년 가격 비교`,
+    compareSetup: '설정 포함',
+    compareNote: (date: string) => `일부 사이트는 첫해에만 할인합니다. 트윈클닷컴 가격은 매년 동일합니다. ${date} 기준.`,
     whatsInPrice: '이 가격에는 무엇이 들어 있나요?',
     honest:
       'Namecheap, Cloudflare 같은 다른 곳에서 더 저렴하게 살 수 있는 경우가 많아요. 다른 곳에서 산 주소도 트윈클에서 무료로 연결할 수 있어요. 여기서 사면 조금 더 비싼 대신 모든 설정을 저희가 바로 해 드려요.',
@@ -780,6 +815,12 @@ export const PARENT_TEXT = {
     priceLine: (usd: string, krw: string | null) =>
       `${usd} for one year${krw ? ` (about ${krw})` : ''}`,
     krwNote: 'Charged in US dollars; your card company converts it at its own rate.',
+    honestCheaper:
+      'Twinkle’s yearly price is lower than major domain services like Namecheap, GoDaddy and Name.com. A domain bought elsewhere can also be connected to Twinkle for free.',
+    honestFair: 'This price stays the same every year and includes setting everything up. A domain bought elsewhere can also be connected to Twinkle for free.',
+    compareTitle: (tld: string) => `Yearly price for .${tld}`,
+    compareSetup: 'setup included',
+    compareNote: (date: string) => `Some sites discount only the first year. Twinkle’s price is the same every year. Checked ${date}.`,
     whatsInPrice: 'What’s in this price?',
     honest:
       'Other sites like Namecheap or Cloudflare often sell domains for less, and a domain bought elsewhere can be connected on Twinkle for free. Buying here costs a bit more because we set everything up instantly.',

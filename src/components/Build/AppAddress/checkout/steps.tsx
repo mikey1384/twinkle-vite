@@ -11,6 +11,8 @@ import {
   krw,
   ownerDetailsProblem,
   shouldAutoVerifyCode,
+  cheaperClaim,
+  checkedDate,
   type DnsRecordView,
   type DomainIdeaView,
   type DomainOrderView,
@@ -63,18 +65,52 @@ export interface StepBase {
 }
 
 function breakdownText(t: AddressText, idea: DomainIdeaView) {
+  const porkbun = idea.pricingBasis === 'porkbun';
+  const label = porkbun ? t.breakdownSetup : t.breakdown;
+  const note = !porkbun ? t.breakdownNote : cheaperClaim(idea) ? t.breakdownNoteCheaper : t.breakdownNoteFair;
   return (
     <>
       <span style={{ display: 'block' }}>
-        {t.breakdown({
+        {label({
           registry: usd(idea.breakdown.registryCents),
           card: usd(idea.breakdown.cardFeeCents),
           twinkle: usd(idea.breakdown.twinkleCents),
           total: usd(idea.priceCents)
         })}
       </span>
-      <span style={{ display: 'block', marginTop: 6 }}>{t.breakdownNote}</span>
+      <span style={{ display: 'block', marginTop: 6 }}>{note}</span>
     </>
+  );
+}
+
+// Twinkle's price beside the big sites' yearly prices, each linked so a
+// parent can check for themselves (Mikey 11-29). Only with a fresh,
+// server-checked comparison for this ending.
+function CompareBlock({ t, idea }: { t: AddressText; idea: DomainIdeaView }) {
+  const comparison = idea.comparison;
+  if (idea.pricingBasis !== 'porkbun' || !comparison?.sites.length) return null;
+  const lang = t === ADDRESS_TEXT.ko ? 'ko' : 'en';
+  return (
+    <div className={compareClass}>
+      <div className={compareTitleClass}>{t.compareTitle(comparison.tld)}</div>
+      <ul>
+        <li data-us="">
+          <span>
+            Twinkle <small>· {t.compareSetup}</small>
+          </span>
+          <b>{usd(idea.priceCents)}</b>
+        </li>
+        {comparison.sites.map((site) => (
+          <li key={site.name}>
+            <a href={site.url} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+              {site.name} ↗
+            </a>
+            <span>{usd(site.renewalCents)}</span>
+          </li>
+        ))}
+      </ul>
+      <p>{t.compareNote(checkedDate(comparison.checkedAt, lang))}</p>
+    </div>
   );
 }
 
@@ -133,11 +169,13 @@ function renewalCheck(t: AddressText, renewal: RenewalView, priceCents: number) 
 // Why buy here, and the way out (Mikey 11-29: beside the price, not under the
 // list): other sites are often cheaper, and a domain from anywhere connects
 // for free.
-function honestNote(t: AddressText, onUseOwn?: () => void) {
+function honestNote(t: AddressText, onUseOwn?: () => void, idea?: DomainIdeaView | null) {
+  const cheaper = idea ? cheaperClaim(idea) : false;
+  const porkbun = idea?.pricingBasis === 'porkbun';
   return (
     <>
-      <strong style={{ display: 'block', marginBottom: 2 }}>{t.honestTitle}</strong>
-      {t.honestBody}
+      <strong style={{ display: 'block', marginBottom: 2 }}>{cheaper ? t.honestCheaperTitle : t.honestTitle}</strong>
+      {cheaper ? t.honestCheaperBody : porkbun ? t.honestFairBody : t.honestBody}
       {onUseOwn && (
         <span style={{ display: 'block', marginTop: 6 }}>
           <TextButton onClick={onUseOwn}>{t.useOwnLink}</TextButton>
@@ -173,7 +211,8 @@ function OrderSummary({
       control={renewalControl(t, renewal, idea.priceCents)}
       checks={[...(renewLine ? [renewLine] : []), t.includedSetup, t.includedPrivacy, t.includedSecure, t.includedFree]}
       reveal={{ label: t.whatsInPrice, body: breakdownText(t, idea), defaultOpen: true }}
-      notes={honest ? [{ icon: 'info', text: honestNote(t, onUseOwn) }, { icon: 'shield', text: t.refundShort }] : []}
+      compare={<CompareBlock t={t} idea={idea} />}
+      notes={honest ? [{ icon: 'info', text: honestNote(t, onUseOwn, idea) }, { icon: 'shield', text: t.refundShort }] : []}
     />
   );
 }
@@ -204,7 +243,8 @@ function OrderMobileSummary({
           </li>
         ))}
       </ul>
-      <div className={mobileNoteClass}>{honestNote(t, onUseOwn)}</div>
+      <CompareBlock t={t} idea={idea} />
+      <div className={mobileNoteClass}>{honestNote(t, onUseOwn, idea)}</div>
       <Reveal label={t.whatsInPrice} defaultOpen>
         {breakdownText(t, idea)}
       </Reveal>
@@ -856,7 +896,7 @@ export function OwnerDetailsView({
               )}
             </p>
             {renewal.mode === 'self' && renewal.on && <Notice>{t.renewsCheckout(firstRenewalLabel(t === ADDRESS_TEXT.ko ? 'ko' : 'en'), usd(idea.priceCents))}</Notice>}
-            <Notice>{t.cheaperElsewhere}</Notice>
+            {idea.pricingBasis !== 'porkbun' ? <Notice>{t.cheaperElsewhere}</Notice> : null}
             <label className={consentClass}>
               <input type="checkbox" checked={agreed} onChange={(event) => onAgree(event.target.checked)} />
               <span className={consentBoxClass} aria-hidden="true">
@@ -918,7 +958,7 @@ export function ParentRequestView({
       }
     >
       <Companion assistant={assistant ?? null}>{t.tipParent}</Companion>
-      <StepTitle lead={t.parentBody(idea.domain, usd(idea.priceCents))}>{t.parentTitle}</StepTitle>
+      <StepTitle lead={(cheaperClaim(idea) ? t.parentBodyCheaper : t.parentBody)(idea.domain, usd(idea.priceCents))}>{t.parentTitle}</StepTitle>
       <form
         noValidate
         onSubmit={(event) => {
@@ -1999,6 +2039,52 @@ const stageSceneClass = css`
       height: 150px !important;
     }
   }
+`;
+const compareClass = css`
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f4f6fb;
+  ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 14px;
+    color: #4a5060;
+  }
+  li[data-us] {
+    font-weight: 800;
+    color: #1f2937;
+  }
+  li small {
+    font-weight: 600;
+    color: #6b7280;
+  }
+  a {
+    color: #3b5bdb;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  p {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #6b7280;
+  }
+`;
+const compareTitleClass = css`
+  font-size: 13px;
+  font-weight: 800;
+  color: #1f2937;
 `;
 const searchingClass = css`
   display: flex;
