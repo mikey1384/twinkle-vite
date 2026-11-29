@@ -157,6 +157,14 @@ export const ADDRESS_TEXT = {
     parentEmail: 'Your parent’s email',
     sendToParent: 'Send to my parent',
     sentTitle: 'Sent to your parent ✓',
+    // the email really went out: the kid should tell their parent now
+    sentBodyEmailed: (email: string, domain: string) =>
+      `We emailed ${email}. Ask your parent to check their inbox (and spam). When they say yes and pay, your app goes live at ${domain} by itself.`,
+    // no verified guardian on record: the email waits for a quick check
+    checkingTitle: 'Almost there',
+    tipChecking: 'One quick check first.',
+    checkingBody: (email: string) =>
+      `Before we email ${email}, we double-check it’s your parent’s address. We’ll tell you the moment it’s sent, so you can ask them to check their inbox.`,
     sentBody: (domain: string) =>
       `When they say yes and pay, your app goes live at ${domain} by itself. We’ll let you know.`,
     // live
@@ -454,6 +462,12 @@ export const ADDRESS_TEXT = {
     parentEmail: '보호자 이메일',
     sendToParent: '보호자에게 보내기',
     sentTitle: '보호자에게 보냈어요 ✓',
+    sentBodyEmailed: (email: string, domain: string) =>
+      `${email}로 메일을 보냈어요. 보호자에게 메일함(스팸함도)을 확인해 달라고 말해 주세요. 보호자가 동의하고 결제하면 앱이 ${domain} 주소로 저절로 열려요.`,
+    checkingTitle: '거의 다 됐어요',
+    tipChecking: '먼저 확인할 게 하나 있어요.',
+    checkingBody: (email: string) =>
+      `${email}로 메일을 보내기 전에 보호자 주소가 맞는지 확인하고 있어요. 메일을 보내는 즉시 알려 드릴 테니, 그때 보호자에게 메일함을 확인해 달라고 말해 주세요.`,
     sentBody: (domain: string) =>
       `보호자가 동의하고 결제하면 앱이 ${domain} 주소로 저절로 열려요. 알려 드릴게요.`,
     liveTitle: (domain: string) => `이제 ${domain}에서 앱이 열려요`,

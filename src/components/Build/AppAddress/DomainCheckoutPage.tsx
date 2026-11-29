@@ -58,7 +58,8 @@ type Step =
   | { kind: 'owner'; idea: DomainIdeaView }
   | { kind: 'order'; orderId: number }
   | { kind: 'live'; hostname: string }
-  | { kind: 'sent'; idea: DomainIdeaView }
+  // needsAdmin: no verified guardian on record, so the email waits for a check
+  | { kind: 'sent'; idea: DomainIdeaView; email: string; needsAdmin: boolean }
   | { kind: 'connect'; domainId?: number }
   | null;
 
@@ -736,7 +737,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     if (!request) return;
     setSending(true);
     try {
-      await startDomainOrder({
+      const result = await startDomainOrder({
         buildId,
         domain: idea.domain,
         parentEmail,
@@ -748,7 +749,9 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         // the kid's request; the parent's page starts with it
         autoRenew: purchase?.renews ? autoRenew : undefined
       });
-      if (request.current()) setStep({ kind: 'sent', idea });
+      if (request.current()) {
+        setStep({ kind: 'sent', idea, email: parentEmail.trim(), needsAdmin: Boolean(result?.needsAdmin) });
+      }
     } catch (e: any) {
       if (request.current()) setError(e?.message || '');
     } finally {
@@ -1053,9 +1056,9 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           t={t}
           assistant={assistant}
           stepKey="sent"
-          title={t.sentTitle}
-          tip={t.tipSent}
-          body={t.sentBody(step.idea.domain)}
+          title={step.needsAdmin ? t.checkingTitle : t.sentTitle}
+          tip={step.needsAdmin ? t.tipChecking : t.tipSent}
+          body={step.needsAdmin ? t.checkingBody(step.email) : t.sentBodyEmailed(step.email, step.idea.domain)}
           primaryLabel={t.done}
           onPrimary={closeFlow}
         />
