@@ -9,6 +9,7 @@ import DailyGoals from './DailyGoals';
 import AchievementProgress from './AchievementProgress';
 import TodayXPRankings from './TodayXPRankings';
 import LiveNow, { useHeldWhileInteracting, useLiveNowApps } from './LiveNow';
+import WaitingOn from './WaitingOn';
 import MyClassesRow from './MyClassesRow';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -531,6 +532,8 @@ export default function TodayStats({
                 accentColor={todayProgressColor}
                 buttonColor={buttonColor}
               />
+              {/* what the member is waiting on (renders nothing when nothing is) */}
+              <WaitingOn accentColor={todayProgressColor} />
               {!!aiUsagePolicy && (
                 <div className={aiEnergyPanelCls}>
                   <AiEnergyCard

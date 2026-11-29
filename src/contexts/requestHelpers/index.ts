@@ -106,6 +106,7 @@ registerMethods('build', [
   'loadLatestDomainOrder',
   'loadDomainStatus',
   'loadDomainProgress',
+  'loadTrackers',
   'resendDomainVerification',
   'resendParentEmail',
   'loadPurchaseAccountEmail',

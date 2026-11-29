@@ -884,6 +884,16 @@ export default function buildRequestHelpers({
         return quietPurchaseError(error);
       }
     },
+    // "Waiting on" trackers: everything the member is waiting on (domain
+    // purchases, reviews, builds), from one server list
+    async loadTrackers() {
+      try {
+        const { data } = await request.get(`${URL}/user/trackers`, auth());
+        return data;
+      } catch (error: any) {
+        return quietPurchaseError(error);
+      }
+    },
     async resendParentEmail({ buildId, orderId, parentEmail }: { buildId: number; orderId: number; parentEmail?: string; }) {
       try {
         const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/${orderId}/resend-parent`, parentEmail ? { parentEmail } : {}, auth());

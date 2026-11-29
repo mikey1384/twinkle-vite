@@ -51,6 +51,7 @@ import { faPencilAlt } from '@fortawesome/pro-solid-svg-icons/faPencilAlt';
 import { faTrashAlt } from '@fortawesome/pro-solid-svg-icons/faTrashAlt';
 import { faUsers } from '@fortawesome/pro-solid-svg-icons/faUsers';
 import { faClock } from '@fortawesome/pro-solid-svg-icons/faClock';
+import { WaitingOnView } from '~/components/Notification/TodayStats/WaitingOn';
 import '../host.css';
 
 // Stand-ins for the requests the sign-up window makes (nothing leaves the page).
@@ -353,6 +354,24 @@ function Harness() {
         </LiteHostProviders>
       );
     // the purchase tracker: ?stage=setting_up|securing|one_step_left|support
+    case 'waiting-on':
+      return (
+        <StubProviders>
+            <div style={{ maxWidth: 420, margin: '24px auto', padding: 12, background: '#fff', borderRadius: 20 }}>
+              <div style={{ fontWeight: 800, fontSize: 18, margin: '4px 8px 10px' }}>Today&apos;s Progress</div>
+              <WaitingOnView
+                accentColor="#5b4bd8"
+                trackers={[
+                  { key: 'd1', kind: 'domainOrder', stage: 'parent_emailed', title: 'world-cup-hq.com', link: '/app/1985', updatedAt: Math.floor(Date.now() / 1000), action: { type: 'resendParentEmail', availableAt: Math.floor(Date.now() / 1000) + 75 }, facts: { parentEmailedAt: Math.floor(Date.now() / 1000) - 7200, buildId: 1985, orderId: 2 } },
+                  { key: 'd2', kind: 'domainOrder', stage: 'setting_up', title: 'starcatcher.com', link: '/app/2', updatedAt: Math.floor(Date.now() / 1000), steps: [{ key: 'paid', state: 'done' }, { key: 'registered', state: 'done' }, { key: 'secure', state: 'current' }, { key: 'live', state: 'todo' }] },
+                  { key: 'd3', kind: 'domainOrder', stage: 'one_step_left', title: 'redsquare.games', link: '/app/3', updatedAt: Math.floor(Date.now() / 1000), action: { type: 'resendDomainVerification', availableAt: 0 }, facts: { daysLeft: 12, buildId: 3, orderId: 4 } },
+                  { key: 'a1', kind: 'approval', stage: 'pending', title: 'dob', link: '/settings', updatedAt: Math.floor(Date.now() / 1000) },
+                  { key: 'l1', kind: 'lumineRun', stage: 'finished', title: 'Star Catcher', link: '/build/2', updatedAt: Math.floor(Date.now() / 1000) }
+                ]}
+              />
+            </div>
+        </StubProviders>
+      );
     case 'progress-header':
       return (
         <StubProviders>
