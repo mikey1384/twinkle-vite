@@ -352,7 +352,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
       return;
     }
     const label = domain.replace(/\.[a-z.]+$/, '') || app?.title || '';
-    setQuery(label);
+    // The box stays empty when the ideas come from the app itself (Mikey
+    // 11-29): the best match is already picked, and a pre-filled box reads as
+    // taken, so members don't see they can type their own. Only a member who
+    // arrived asking for a specific domain sees it there.
+    setQuery(domain ? label : '');
     const findStep: Step = { kind: 'find' };
     // the ref moves now: the search reply can arrive before the next render
     stepRef.current = findStep;
@@ -686,6 +690,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   }
 
   async function search() {
+    if (!query.trim()) return;
     setLoading(true);
     try {
       const data = await searchDomains({ q: query });
@@ -838,7 +843,6 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
               ? () => {
                   setError('');
                   setStep({ kind: 'find' });
-                  if (!query) setQuery(appTitle);
                   if (!ideas.length) void loadIdeas();
                 }
               : undefined

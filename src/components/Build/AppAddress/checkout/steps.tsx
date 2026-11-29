@@ -294,7 +294,7 @@ export function FindView({
           <SearchIcon />
         </span>
         <input value={query} placeholder={t.findPlaceholder} aria-label={t.findPlaceholder} onChange={(event) => onQuery(event.target.value)} className={searchInputClass} />
-        <button type="submit" className={searchButtonClass} disabled={loading}>
+        <button type="submit" className={searchButtonClass} disabled={loading || !query.trim()}>
           {t.search}
         </button>
       </form>
