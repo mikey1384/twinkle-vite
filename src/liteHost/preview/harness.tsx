@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ADDRESS_TEXT } from '~/components/Build/AppAddress/text';
+import { CheckoutAskContext } from '~/components/Build/AppAddress/checkout/ui';
 import {
   AddressMenuView,
   ConnectView,
@@ -111,7 +112,12 @@ function AskStandIn({ label }: { label?: string }) {
 }
 
 function Page({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
-  return <div style={{ padding: '24px 16px 40px', maxWidth: wide ? 1080 : 640, margin: '0 auto' }}>{children}</div>;
+  // every step's Ask button sits on the companion tip (stand-in here)
+  return (
+    <CheckoutAskContext.Provider value={<AskStandIn />}>
+      <div style={{ padding: '24px 16px 40px', maxWidth: wide ? 1080 : 640, margin: '0 auto' }}>{children}</div>
+    </CheckoutAskContext.Provider>
+  );
 }
 
 function AppPageHeader({ children }: { children: React.ReactNode }) {
@@ -145,13 +151,13 @@ function Harness() {
     case 'intro':
       return (
         <Page>
-          <IntroView t={t} freeHost="star-catcher.lumine.app" onFind={noop} onHaveOne={noop} ask={<AskStandIn />} />
+          <IntroView t={t} freeHost="star-catcher.lumine.app" onFind={noop} onHaveOne={noop} />
         </Page>
       );
     case 'find':
       return (
         <Page wide>
-          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={IDEAS} loading={false} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={{ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn }} ask={<AskStandIn label={t.askIdeas('Zero')} />} />
+          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={IDEAS} loading={false} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={{ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn }} />
         </Page>
       );
     case 'parent-request':
@@ -249,19 +255,19 @@ function Harness() {
     case 'connect-enter':
       return (
         <Page>
-          <ConnectView t={t} hostname="starcatcher.games" onHostname={noop} onConnect={noop} stage="enter" providerName={null} providerSteps={[]} domainConnectUrl={null} records={[]} status="waiting" onCheck={noop} ask={<AskStandIn label={t.askHelp('Zero')} />} />
+          <ConnectView t={t} hostname="starcatcher.games" onHostname={noop} onConnect={noop} stage="enter" providerName={null} providerSteps={[]} domainConnectUrl={null} records={[]} status="waiting" onCheck={noop} />
         </Page>
       );
     case 'connect-dc':
       return (
         <Page>
-          <ConnectView t={t} hostname="starcatcher.games" onHostname={noop} onConnect={noop} stage="setup" providerName="Cloudflare" providerSteps={[]} domainConnectUrl="#approve-at-cloudflare" records={RECORDS} status="waiting" onCheck={noop} ask={<AskStandIn label={t.askHelp('Zero')} />} showRecords={params.get('advanced') === '1'} />
+          <ConnectView t={t} hostname="starcatcher.games" onHostname={noop} onConnect={noop} stage="setup" providerName="Cloudflare" providerSteps={[]} domainConnectUrl="#approve-at-cloudflare" records={RECORDS} status="waiting" onCheck={noop} showRecords={params.get('advanced') === '1'} />
         </Page>
       );
     case 'connect-steps':
       return (
         <Page>
-          <ConnectView t={t} hostname="starcatcher.games" onHostname={noop} onConnect={noop} stage="setup" providerName="Namecheap" providerSteps={NAMECHEAP_STEPS} domainConnectUrl={null} records={RECORDS} status={(params.get('status') as any) || 'waiting'} onCheck={noop} ask={<AskStandIn label={t.askHelp('Zero')} />} />
+          <ConnectView t={t} hostname="starcatcher.games" onHostname={noop} onConnect={noop} stage="setup" providerName="Namecheap" providerSteps={NAMECHEAP_STEPS} domainConnectUrl={null} records={RECORDS} status={(params.get('status') as any) || 'waiting'} onCheck={noop} />
         </Page>
       );
     case 'signin':

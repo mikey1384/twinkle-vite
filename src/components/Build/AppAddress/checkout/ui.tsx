@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { css, cx, keyframes } from '@emotion/css';
 import AssistantFace from '~/components/AssistantFace';
@@ -246,8 +246,15 @@ function ProgressBar({ progress }: { progress: CheckoutProgress }) {
 }
 
 // The member's Home agent (Zero or Ciel) with one short, helpful line.
+// The Ask Zero/Ciel button for the current step (Mikey 11-29: every step can
+// be guided). The page provides it; the companion's tip shows it, so it sits in
+// the same place on every step, away from the step's own buttons.
+export const CheckoutAskContext = createContext<React.ReactNode>(null);
+
 export function Companion({ assistant, children }: { assistant: 'Zero' | 'Ciel' | null; children: React.ReactNode }) {
+  const ask = useContext(CheckoutAskContext);
   return (
+    <div className={ask ? companionWithAskClass : undefined}>
     <div className={companionClass}>
       {assistant ? (
         <span className={companionFaceClass}>
@@ -259,6 +266,8 @@ export function Companion({ assistant, children }: { assistant: 'Zero' | 'Ciel' 
         </span>
       )}
       <p className={bubbleClass}>{children}</p>
+    </div>
+    {ask ? <div className={companionAskClass}>{ask}</div> : null}
     </div>
   );
 }
@@ -1468,6 +1477,17 @@ const companionClass = css`
   align-items: flex-end;
   gap: 10px;
   margin: 0 0 18px;
+`;
+// the Ask button under the tip, lined up with the bubble (face 44px + gap 10px)
+const companionWithAskClass = css`
+  margin: 0 0 18px;
+  > div:first-child {
+    margin-bottom: 8px;
+  }
+`;
+const companionAskClass = css`
+  display: flex;
+  padding-left: 54px;
 `;
 const companionFaceClass = css`
   flex: none;

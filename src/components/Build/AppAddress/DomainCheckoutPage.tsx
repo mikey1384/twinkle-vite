@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { useUserAssistant } from '~/helpers/assistantVoice';
-import { CheckoutSurface } from './checkout/ui';
+import { CheckoutAskContext, CheckoutSurface } from './checkout/ui';
 import { guessCountry, stateOrCity } from './checkout/countries';
 import { draftFromPhone, type PhoneDraft } from './checkout/phone';
 import { ADDRESS_TEXT, type AddressLang } from './text';
@@ -792,6 +792,51 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     : purchase.buyer === 'self'
       ? { mode: 'self', on: autoRenew, onChange: setAutoRenew }
       : { mode: 'request', on: autoRenew, onChange: setAutoRenew };
+  // One Ask button per step, attached to the companion's tip (Mikey 11-29).
+  const help = (label: string, excerpt: string) => (
+    <AskAgentButton showLabelOnMobile label={t.askHelp} context={askContext(label, excerpt)} />
+  );
+  const stepAsk = (() => {
+    if (!step || !userId) return null;
+    switch (step.kind) {
+      case 'intro':
+        return <AskAgentButton showLabelOnMobile context={askContext('getting my own web address', 'Step: what a domain is.')} />;
+      case 'find':
+        return (
+          <AskAgentButton
+            showLabelOnMobile
+            label={t.askIdeas}
+            context={askContext(
+              'ideas for my app’s web address',
+              `Step: choosing a name. Shown: ${ideas
+                .slice(0, 6)
+                .map((idea) => `${idea.domain} $${(idea.priceCents / 100).toFixed(2)}`)
+                .join(', ')}.`
+            )}
+          />
+        );
+      case 'parent':
+        return help('asking my parent for my app’s web address', `Step: sending ${step.idea.domain} to a parent to approve and pay.`);
+      case 'owner':
+        return help(
+          'buying my app’s web address',
+          `Step: entering the owner's details for ${step.idea.domain} (the owner is the domain's legal owner), then paying on Stripe. Auto-renew: ${autoRenew ? 'on' : 'off'}.`
+        );
+      case 'sent':
+        return help('waiting for my parent', `Step: ${step.idea.domain} was sent to a parent; waiting for them to approve and pay.`);
+      case 'order':
+        return help('my web address order', `Step: order ${step.orderId}, status ${order?.status || 'loading'}, stage ${order?.stage || 'unknown'}.`);
+      case 'live':
+        return help('my new web address', `Step: ${step.hostname} is live.`);
+      case 'connect':
+        return help(
+          'connecting my domain',
+          `Step: connecting ${hostname || 'a domain bought elsewhere'}. Provider: ${connect?.providerName || 'unknown'}. Status: ${connect?.status || 'not started'}.`
+        );
+      default:
+        return null;
+    }
+  })();
   const pageTitle = !step
     ? t.introTitle
     : step.kind === 'owner'
@@ -816,6 +861,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
 
   return (
     <CheckoutSurface variant="page" label={pageTitle} onClose={closeFlow} closeLabel={t.backToApp}>
+      <CheckoutAskContext.Provider value={stepAsk}>
       {!step && !userId && sessionLoaded && (
         <MessageView
           t={t}
@@ -861,7 +907,6 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           }
           onHaveOne={info?.customDomainsEnabled ? () => setStep({ kind: 'connect' }) : undefined}
           onClose={closeFlow}
-          ask={<AskAgentButton showLabelOnMobile context={askContext('getting my own web address', 'Step: what a domain is.')} />}
         />
       )}
       {step?.kind === 'find' && (
@@ -884,19 +929,6 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           onUseOwn={info?.customDomainsEnabled ? () => setStep({ kind: 'connect' }) : undefined}
           onMoreIdeas={() => loadIdeas({ more: true })}
           renewal={renewalView}
-          ask={
-            <AskAgentButton
-              showLabelOnMobile
-              label={t.askIdeas}
-              context={askContext(
-                'ideas for my app’s web address',
-                `Step: choosing a name. Shown: ${ideas
-                  .slice(0, 6)
-                  .map((idea) => `${idea.domain} $${(idea.priceCents / 100).toFixed(2)}`)
-                  .join(', ')}.`
-              )}
-            />
-          }
         />
       )}
       {step?.kind === 'parent' && (
@@ -1016,20 +1048,9 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           records={connect?.records || []}
           status={connect?.status || 'waiting'}
           onCheck={() => checkConnect(step.domainId)}
-          ask={
-            <AskAgentButton
-              showLabelOnMobile
-              label={t.askHelp}
-              context={askContext(
-                'connecting my domain',
-                `Step: connecting ${hostname || 'a domain bought elsewhere'}. Provider: ${
-                  connect?.providerName || 'unknown'
-                }. Status: ${connect?.status || 'not started'}.`
-              )}
-            />
-          }
         />
       )}
+      </CheckoutAskContext.Provider>
     </CheckoutSurface>
   );
 }
