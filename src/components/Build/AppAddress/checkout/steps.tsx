@@ -83,6 +83,12 @@ function breakdownText(t: AddressText, idea: DomainIdeaView) {
 // order. 'request': a kid's request; the parent's page starts with it and the
 // parent decides when paying. 'parent': the line only. 'off' while renewals
 // are switched off.
+// A full address the member typed that can't be bought here.
+export interface TypedDomainNotice {
+  domain: string;
+  reason: 'taken' | 'notOffered';
+}
+
 export type RenewalView =
   | { mode: 'off' }
   | { mode: 'parent' }
@@ -333,6 +339,7 @@ export function FindView({
   onBack,
   forParent = false,
   buyerKnown = true,
+  typedNotice = null,
   renewal = { mode: 'off' },
   ask
 }: StepBase & {
@@ -352,6 +359,7 @@ export function FindView({
   renewal?: RenewalView;
   // false until the page knows who buys (the steps differ for a kid)
   buyerKnown?: boolean;
+  typedNotice?: TypedDomainNotice | null;
   ask?: React.ReactNode;
 }) {
   const [picked, setPicked] = useState('');
@@ -397,6 +405,14 @@ export function FindView({
           {t.search}
         </button>
       </form>
+      {typedNotice && !loading && (
+        <Notice>
+          <strong style={{ display: 'block', marginBottom: 2 }}>
+            {typedNotice.reason === 'taken' ? t.typedTakenTitle(typedNotice.domain) : t.typedNotOfferedTitle(typedNotice.domain)}
+          </strong>
+          {typedNotice.reason === 'taken' ? t.typedTakenBody : t.typedNotOfferedBody}
+        </Notice>
+      )}
       {ideas.length === 0 && !loading && <p className={mutedTextClass}>{t.noResults}</p>}
       {ideas.length === 0 && loading && <LumineSearching t={t} caption={t.searchingNames} compact />}
       {ideas.length > 0 && (

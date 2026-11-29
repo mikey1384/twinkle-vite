@@ -157,7 +157,7 @@ function Harness() {
     case 'find':
       return (
         <Page wide>
-          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={params.get('loading') === '1' ? [] : IDEAS} loading={params.get('loading') === '1'} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={{ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn }} />
+          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={params.get('loading') === '1' ? [] : IDEAS} loading={params.get('loading') === '1'} typedNotice={params.get('typed') ? { domain: params.get('typed')!, reason: params.get('reason') === 'notOffered' ? 'notOffered' : 'taken' } : null} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={{ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn }} />
         </Page>
       );
     case 'parent-request':

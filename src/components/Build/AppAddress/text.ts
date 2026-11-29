@@ -137,6 +137,12 @@ export const ADDRESS_TEXT = {
     moreIdeas: 'More ideas',
     hintPlaceholder: 'A hint, like “space”',
     noResults: 'Those are all taken. Try another name or ask for ideas.',
+    typedTakenTitle: (domain: string) => `${domain} is taken`,
+    typedTakenBody:
+      'Each address belongs to one website at a time. Someone already rents this one, and it stays theirs as long as they renew it every year. Similar names that are still available are below.',
+    typedNotOfferedTitle: (domain: string) => `We can’t get ${domain} here`,
+    typedNotOfferedBody:
+      'That ending isn’t one we sell. You can buy it on another site and connect it here for free, or pick one of the names below.',
     renewLine: (price: string) => `Renews yearly for ${price}. You can turn this off anytime.`,
     privacyLine: 'Privacy protection is on, so the owner’s details stay private.',
     advanced: 'Advanced options',
@@ -429,6 +435,12 @@ export const ADDRESS_TEXT = {
     moreIdeas: '아이디어 더 보기',
     hintPlaceholder: '힌트 (예: 우주)',
     noResults: '그 이름으로 남은 주소가 없어요. 다른 이름을 써 보거나 아이디어를 물어보세요.',
+    typedTakenTitle: (domain: string) => `${domain}는 이미 주인이 있어요`,
+    typedTakenBody:
+      '주소 하나는 한 번에 한 웹사이트만 쓸 수 있어요. 이 주소는 이미 누가 빌려 쓰고 있고, 그 사람이 매년 갱신하는 동안은 계속 그 사람 거예요. 아래에 아직 쓸 수 있는 비슷한 이름이 있어요.',
+    typedNotOfferedTitle: (domain: string) => `${domain}는 여기서 살 수 없어요`,
+    typedNotOfferedBody:
+      '여기서 파는 끝자리가 아니에요. 다른 사이트에서 사서 여기서 무료로 연결하거나, 아래 이름 중에서 골라 보세요.',
     renewLine: (price: string) => `매년 ${price}에 자동 갱신돼요. 언제든 끌 수 있어요.`,
     privacyLine: '개인정보 보호가 켜져 있어서 소유자 정보는 공개되지 않아요.',
     advanced: '고급 설정',

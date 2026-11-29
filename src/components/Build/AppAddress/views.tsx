@@ -24,7 +24,8 @@ export {
   SearchingView,
   orderStatusTitle,
   type EmailCheck,
-  type RenewalView
+  type RenewalView,
+  type TypedDomainNotice
 } from './checkout/steps';
 
 const muted = '#5d5d6e';

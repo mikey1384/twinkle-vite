@@ -16,6 +16,7 @@ import {
   MessageView,
   SearchingView,
   type RenewalView,
+  type TypedDomainNotice,
   OrderStatusView,
   OwnerDetailsView,
   ParentRequestView,
@@ -64,6 +65,17 @@ type Step =
 // Language preference for the parent approval email only (Korean parents
 // receive Korean-friendly approval emails). Maker UI on twin-kle.com stays in
 // English (audit D7).
+// "WorldCup.com", "https://www.worldcup.com/" -> "worldcup.com"; a bare name -> null
+function typedDomain(input: string) {
+  const host = input
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/[/?#].*$/, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) ? host : null;
+}
+
 function parentEmailLang(): AddressLang {
   try {
     return /^ko\b/i.test(document.documentElement.lang || navigator.language) ? 'ko' : 'en';
@@ -107,6 +119,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const [step, setStep] = useState<Step>(null);
   const [query, setQuery] = useState('');
   const [ideas, setIdeas] = useState<DomainIdeaView[]>([]);
+  // a full address the member typed that can't be bought here (Mikey 11-29)
+  const [typedNotice, setTypedNotice] = useState<TypedDomainNotice | null>(null);
   const [loading, setLoading] = useState(false);
   const [parentEmail, setParentEmail] = useState('');
   const [sending, setSending] = useState(false);
@@ -697,9 +711,21 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   async function search() {
     if (!query.trim()) return;
     setLoading(true);
+    setTypedNotice(null);
     try {
       const data = await searchDomains({ q: query });
-      setIdeas((data?.results || []).filter((row: any) => row.available && row.price).map((row: any) => row.price));
+      const rows: any[] = data?.results || [];
+      const found: DomainIdeaView[] = rows.filter((row) => row.available && row.price).map((row) => row.price);
+      // A full address typed in: say plainly when it can't be had, and put it
+      // first (picked) when it can.
+      const typed = typedDomain(query);
+      if (typed) {
+        const row = rows.find((entry) => String(entry.domain).toLowerCase() === typed);
+        if (!row) setTypedNotice({ domain: typed, reason: 'notOffered' });
+        else if (!row.available || !row.price) setTypedNotice({ domain: typed, reason: 'taken' });
+        else found.sort((a, b) => (a.domain === typed ? -1 : b.domain === typed ? 1 : 0));
+      }
+      setIdeas(found);
     } finally {
       setLoading(false);
     }
@@ -919,6 +945,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           ideas={ideas}
           loading={loading}
           forParent={purchase?.buyer !== 'self'}
+          typedNotice={typedNotice}
           buyerKnown={Boolean(purchase?.buyer)}
           onQuery={setQuery}
           onSearch={search}
