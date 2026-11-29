@@ -919,6 +919,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           ideas={ideas}
           loading={loading}
           forParent={purchase?.buyer !== 'self'}
+          buyerKnown={Boolean(purchase?.buyer)}
           onQuery={setQuery}
           onSearch={search}
           onBuy={(idea) => {

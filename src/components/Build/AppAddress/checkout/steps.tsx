@@ -44,6 +44,7 @@ import {
   TextField,
   textButtonClass,
   RenewSwitch,
+  SummarySkeleton,
   type CheckoutProgress
 } from './ui';
 
@@ -331,6 +332,7 @@ export function FindView({
   onMoreIdeas,
   onBack,
   forParent = false,
+  buyerKnown = true,
   renewal = { mode: 'off' },
   ask
 }: StepBase & {
@@ -348,6 +350,8 @@ export function FindView({
   // an under-18 member: the next step asks a parent
   forParent?: boolean;
   renewal?: RenewalView;
+  // false until the page knows who buys (the steps differ for a kid)
+  buyerKnown?: boolean;
   ask?: React.ReactNode;
 }) {
   const [picked, setPicked] = useState('');
@@ -359,10 +363,12 @@ export function FindView({
     <CheckoutLayout
       stepKey="find"
       error={error}
-      progress={buyProgress(t, 0, forParent)}
+      progress={buyerKnown ? buyProgress(t, 0, forParent) : null}
       aside={
         selected ? (
           <OrderSummary t={t} idea={selected} renewal={renewal} onUseOwn={onUseOwn} />
+        ) : loading ? (
+          <SummarySkeleton heading={t.summaryHeading} />
         ) : (
           <SummaryCard heading={t.summaryToday} domain={freeHost} checks={[t.summaryFreeNow]} notes={[{ icon: 'info', text: honestNote(t, onUseOwn) }]} />
         )
@@ -440,7 +446,7 @@ export function FindView({
         </div>
       )}
       <div className={askRowClass}>
-        <SecondaryButton onClick={onMoreIdeas}>{t.moreIdeas}</SecondaryButton>
+        {ideas.length > 0 || !loading ? <SecondaryButton onClick={onMoreIdeas}>{t.moreIdeas}</SecondaryButton> : null}
         {ask}
       </div>
     </CheckoutLayout>

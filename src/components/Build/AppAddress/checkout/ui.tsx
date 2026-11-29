@@ -1967,3 +1967,32 @@ const renewSwitchRowClass = css`
   font-weight: 700;
   color: #1f2937;
 `;
+
+// While the first names load: the summary's shape with nothing in it, so the
+// panel never shows a status that is about to change (Mikey 11-29).
+export function SummarySkeleton({ heading }: { heading: string }) {
+  return (
+    <section className={summaryClass} aria-label={heading} aria-busy="true">
+      <div className={summaryHeadingClass}>{heading}</div>
+      <div className={skeletonClass} style={{ width: '72%', height: 26, marginTop: 6 }} />
+      <div className={skeletonClass} style={{ width: '40%', height: 34, marginTop: 14 }} />
+      <div className={skeletonClass} style={{ width: '100%', height: 64, marginTop: 18, borderRadius: 14 }} />
+      <div className={skeletonClass} style={{ width: '86%', height: 14, marginTop: 18 }} />
+      <div className={skeletonClass} style={{ width: '70%', height: 14, marginTop: 10 }} />
+      <div className={skeletonClass} style={{ width: '78%', height: 14, marginTop: 10 }} />
+    </section>
+  );
+}
+
+const skeletonPulse = keyframes`
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+`;
+const skeletonClass = css`
+  border-radius: 8px;
+  background: #eceef4;
+  animation: ${skeletonPulse} 1.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
