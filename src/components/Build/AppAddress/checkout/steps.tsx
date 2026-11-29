@@ -235,6 +235,7 @@ export function FindView({
   onMoreIdeas,
   onBack,
   forParent = false,
+  renews = false,
   ask,
   showAdvanced = false
 }: StepBase & {
@@ -251,6 +252,8 @@ export function FindView({
   onBack?: () => void;
   // an under-18 member: the next step asks a parent
   forParent?: boolean;
+  // auto-renew is on for new addresses (the under-results line says so)
+  renews?: boolean;
   ask?: React.ReactNode;
   showAdvanced?: boolean;
 }) {
@@ -356,7 +359,7 @@ export function FindView({
         )}
       </Notice>
       <p className={smallNoteClass}>
-        {ideas[0] ? `${t.oneYearLine} ` : ''}
+        {ideas[0] ? `${renews ? t.renewsYearly : t.oneYearLine} ` : ''}
         {t.privacyLine}
       </p>
       <Reveal label={t.advanced} defaultOpen={showAdvanced}>

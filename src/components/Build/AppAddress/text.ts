@@ -177,6 +177,7 @@ export const ADDRESS_TEXT = {
     ownerPrivate: 'Privacy protection is on, so these details aren’t shown publicly.',
     priceForYear: (price: string) => `${price} for one year`,
     oneYearLine: 'It pays for one year. You’ll be able to renew before it ends.',
+    renewsYearly: 'It renews each year. You can turn that off anytime.',
     renewsLine: (price: string) => `Renews automatically each year for ${price}. Turn it off anytime.`,
     cheaperElsewhere:
       'Other sites like Cloudflare, Namecheap or Porkbun often sell domains for less. Buying here costs a bit more because we register it and connect it to your app for you.',
@@ -452,6 +453,7 @@ export const ADDRESS_TEXT = {
     ownerPrivate: '개인정보 보호가 켜져 있어서 이 정보는 공개되지 않아요.',
     priceForYear: (price: string) => `1년 ${price}`,
     oneYearLine: '1년 동안 쓸 수 있고, 저절로 갱신되지 않아요.',
+    renewsYearly: '매년 자동으로 갱신되고, 언제든 끌 수 있어요.',
     renewsLine: (price: string) => `매년 ${price}로 자동 갱신돼요. 언제든 끌 수 있어요.`,
     cheaperElsewhere:
       'Cloudflare, Namecheap, Porkbun 같은 다른 사이트가 더 저렴한 경우가 많아요. 여기서 사면 조금 더 비싼 대신, 등록과 앱 연결을 저희가 다 해 드려요.',

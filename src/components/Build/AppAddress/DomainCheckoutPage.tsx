@@ -297,7 +297,10 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
       void openFromWand(screen, String(params.get('domain') || '').toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 253));
       return;
     }
-    openOwnFlow();
+    // "Get your own .com" already says what this is: open the search with the
+    // app's name searched. The explainer is only for when buying is closed
+    // (openFromWand falls back to it then).
+    void openFromWand('find', '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, info]);
 
@@ -863,10 +866,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           }}
           onUseOwn={info?.customDomainsEnabled ? () => setStep({ kind: 'connect' }) : undefined}
           onMoreIdeas={() => loadIdeas({ more: true })}
-          onBack={() => {
-            setError('');
-            setStep({ kind: 'intro' });
-          }}
+          renews={purchase?.renews === true}
           ask={
             <AskAgentButton
               showLabelOnMobile
