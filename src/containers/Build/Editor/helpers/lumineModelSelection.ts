@@ -35,7 +35,7 @@ const DEFAULT_LUMINE_MODEL_BY_MODE: Record<BuildLumineMode, BuildLumineModel> =
     auto: 'auto',
     superlight: 'gpt-6-luna',
     light: 'gpt-6.1-terra',
-    medium: 'claude-sonnet-5-5',
+    medium: 'gemini-4-neon',
     heavy: 'claude-opus-5-5',
     superheavy: 'claude-fable-5-2'
   };
@@ -107,10 +107,19 @@ const FALLBACK_LUMINE_MODEL_OPTIONS: BuildLumineModelOption[] = [
     supportedReasoningEfforts: ['medium']
   },
   {
+    model: 'gemini-4-neon',
+    mode: 'medium',
+    label: 'Gemini 4 Neon',
+    description: 'The default for building features with several parts.',
+    defaultReasoningEffort: 'medium',
+    supportedReasoningEfforts: ['medium']
+  },
+  {
+    // Medium's second choice (Advanced); Gemini 4 Neon is the default.
     model: 'claude-sonnet-5-5',
     mode: 'medium',
     label: 'Claude Sonnet 5.5',
-    description: 'The default for building features with several parts.',
+    description: 'Medium mode, second choice: Claude Sonnet 5.5.',
     defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: ['medium']
   },
@@ -153,6 +162,7 @@ function isCurrentLumineModel(value: unknown): value is BuildLumineModel {
     value === 'gpt-6-luna' ||
     value === 'claude-haiku-5-5' ||
     value === 'gpt-6.1-terra' ||
+    value === 'gemini-4-neon' ||
     value === 'gpt-6.2-sol' ||
     value === 'claude-sonnet-5-5' ||
     value === 'claude-opus-5-5' ||
@@ -313,7 +323,11 @@ export function resolveLumineMode({
     return 'superlight';
   }
   if (currentModel === 'gpt-6.1-terra') return 'light';
-  if (currentModel === 'claude-sonnet-5-5' || currentModel === 'gpt-6.2-sol') {
+  if (
+    currentModel === 'gemini-4-neon' ||
+    currentModel === 'claude-sonnet-5-5' ||
+    currentModel === 'gpt-6.2-sol'
+  ) {
     return 'medium';
   }
   if (currentModel === 'claude-fable-5-2') return 'superheavy';
