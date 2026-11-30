@@ -906,6 +906,18 @@ export default function buildRequestHelpers({
         throw known;
       }
     },
+    // 12-01: go back to paying an unfinished order (same order, same details)
+    async resumeDomainCheckout({ buildId, orderId, acceptPriceCents }: { buildId: number; orderId: number; acceptPriceCents?: number; }) {
+      try {
+        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/${orderId}/resume-checkout`, acceptPriceCents ? { acceptPriceCents } : {}, auth());
+        return data as { checkoutUrl?: string; priceChanged?: boolean; oldPriceCents?: number; priceCents?: number; unavailable?: boolean };
+      } catch (error: any) {
+        const known: any = new Error(error?.response?.data?.error || 'Something went wrong');
+        known.status = Number(error?.response?.status || 0);
+        known.code = error?.response?.data?.code;
+        throw known;
+      }
+    },
     async resendDomainVerification({ buildId, orderId }: { buildId: number; orderId: number; }) {
       try {
         const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/${orderId}/verification/resend`, {}, auth());

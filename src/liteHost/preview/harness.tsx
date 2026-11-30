@@ -240,6 +240,51 @@ function Harness() {
           <OwnerHarness filled={screen === 'owner-filled'} />
         </Page>
       );
+    case 'order-resume':
+    case 'order-resume-price':
+    case 'order-resume-gone':
+    case 'order-parent-emailed':
+    case 'order-ended': {
+      const now = Math.floor(Date.now() / 1000);
+      const kind = screen;
+      const order =
+        kind === 'order-parent-emailed'
+          ? { domain: 'world-cup-hq.com', priceCents: 1699, status: 'awaiting_parent', stage: 'parent_emailed' as const, failureReason: null }
+          : kind === 'order-ended'
+            ? { domain: 'world-cup-hq.com', priceCents: 1699, status: 'parent_declined', stage: 'stopped' as const, failureReason: 'guardian_declined' }
+            : { domain: 'world-cup-hq.com', priceCents: 1699, status: 'checkout', stage: 'paying' as const, failureReason: null, resumable: true };
+      const progress = {
+        orderId: 2,
+        domain: 'world-cup-hq.com',
+        stage: 'parent_emailed' as const,
+        steps: [],
+        parentEmail: 'mi***@stage5society.com',
+        parentEmailedAt: now - 7200,
+        resendAvailableAt: now - 1,
+        verification: null
+      };
+      return (
+        <Page wide>
+          <OrderStatusView
+            t={t}
+            order={order}
+            cancelledReturn
+            progress={kind === 'order-parent-emailed' ? (progress as any) : null}
+            buildId={1985}
+            onOpen={noop}
+            onTryAgain={noop}
+            onResume={async () =>
+              kind === 'order-resume-price'
+                ? { priceChanged: true, oldPriceCents: 1699, priceCents: 1799 }
+                : kind === 'order-resume-gone'
+                  ? { unavailable: true }
+                  : { priceChanged: false }
+            }
+            onClose={noop}
+          />
+        </Page>
+      );
+    }
     case 'order-setting-up':
     case 'order-registered':
     case 'order-live':

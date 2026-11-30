@@ -116,8 +116,11 @@ export interface DomainOrderView {
   domain: string;
   priceCents: number;
   status: string;
-  stage: 'paying' | 'setting_up' | 'support' | 'live' | 'refunding' | 'refunded' | 'stopped';
+  // guardian_check / parent_emailed: a kid's request waiting on the parent
+  stage: 'guardian_check' | 'parent_emailed' | 'paying' | 'setting_up' | 'support' | 'live' | 'refunding' | 'refunded' | 'stopped';
   failureReason: string | null;
+  // an unpaid order the buyer can go back to paying (12-01: resume, never restart)
+  resumable?: boolean;
 }
 
 // The purchase progress tracker (GET /build/:id/domain-progress):

@@ -98,6 +98,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const loadSavedRegistrant = useAppContext((v) => v.requestHelpers.loadSavedRegistrant);
   const forgetSavedRegistrant = useAppContext((v) => v.requestHelpers.forgetSavedRegistrant);
   const loadDomainOrder = useAppContext((v) => v.requestHelpers.loadDomainOrder);
+  const resumeDomainCheckout = useAppContext((v) => v.requestHelpers.resumeDomainCheckout);
   const loadDomainStatus = useAppContext((v) => v.requestHelpers.loadDomainStatus);
   const addAppDomain = useAppContext((v) => v.requestHelpers.addAppDomain);
   const loadAppDomainConnect = useAppContext((v) => v.requestHelpers.loadAppDomainConnect);
@@ -1038,6 +1039,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
               setOrder(null);
               navigate(`/build/${buildId}/domain`, { replace: true });
               openOwnFlow();
+            }}
+            onResume={async (acceptPriceCents?: number) => {
+              const result = await resumeDomainCheckout({ buildId, orderId: step.orderId, acceptPriceCents });
+              if (result?.checkoutUrl) window.location.assign(result.checkoutUrl);
+              return result;
             }}
             onClose={closeFlow}
           />

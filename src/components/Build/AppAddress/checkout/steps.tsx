@@ -12,6 +12,7 @@ import {
   ownerDetailsProblem,
   shouldAutoVerifyCode,
   cheaperClaim,
+  checkedDate,
   siteNames,
   type DnsRecordView,
   type DomainIdeaView,
@@ -19,7 +20,7 @@ import {
   type DomainProgressView,
   type OwnerDetails
 } from './model';
-import { stepLabel, VerifyNudge } from './progress';
+import { stepLabel, VerifyNudge, useResendVerification } from './progress';
 import PriceCompare, { cheaperThanNames } from './PriceCompare';
 import {
   T,
@@ -262,6 +263,20 @@ function ReceiptSummary({ t, domain, priceCents }: { t: AddressText; domain: str
       price={usd(priceCents)}
       period={t.perYearShort}
       checks={[t.includesYear, t.includedPrivacy, t.includedSecure, t.includedFree]}
+      notes={[{ icon: 'shield', text: t.refundShort }]}
+    />
+  );
+}
+
+// An order not paid yet: the same card, headed as the address, not a receipt.
+function PendingSummary({ t, domain, priceCents }: { t: AddressText; domain: string; priceCents: number }) {
+  return (
+    <SummaryCard
+      heading={t.summaryHeading}
+      domain={domain}
+      price={usd(priceCents)}
+      period={t.perYearShort}
+      checks={[t.includedSetup, t.includedPrivacy, t.includedSecure, t.includedFree]}
       notes={[{ icon: 'shield', text: t.refundShort }]}
     />
   );
@@ -1208,13 +1223,133 @@ export function LiveView({
   );
 }
 
+export interface ResumeResult {
+  checkoutUrl?: string;
+  priceChanged?: boolean;
+  oldPriceCents?: number;
+  priceCents?: number;
+  unavailable?: boolean;
+}
+
+// A kid's request waiting on the parent: what happened, when, and the one
+// thing the kid can do (send the email again). Never "Payment not finished".
+function ParentWaitView({
+  t,
+  assistant,
+  order,
+  progress,
+  buildId,
+  onClose
+}: StepBase & { order: DomainOrderView; progress: DomainProgressView | null; buildId: number; onClose: () => void }) {
+  const emailed = order.stage === 'parent_emailed';
+  const resend = useResendVerification(t, buildId, progress && progress.stage === 'parent_emailed' ? progress : null);
+  const lang = t === ADDRESS_TEXT.ko ? 'ko' : 'en';
+  const sentAt = emailed && progress?.parentEmailedAt ? t.parentEmailedOn(checkedDate(progress.parentEmailedAt, lang)) : '';
+  return (
+    <CheckoutLayout
+      stepKey={emailed ? 'parent-emailed' : 'guardian-check'}
+      aside={<PendingSummary t={t} domain={order.domain} priceCents={order.priceCents} />}
+      mobileSummary={<ReceiptMobileSummary t={t} domain={order.domain} priceCents={order.priceCents} />}
+      actions={
+        <StepActions>
+          <SecondaryButton onClick={onClose}>{t.close}</SecondaryButton>
+          {emailed && (
+            <PrimaryButton onClick={() => void resend.resend()} disabled={!resend.canResend}>
+              {resend.label}
+            </PrimaryButton>
+          )}
+        </StepActions>
+      }
+    >
+      <Companion assistant={assistant ?? null}>{t.parentWaitTip}</Companion>
+      <StepTitle>{emailed ? t.parentEmailedTitle : t.guardianCheckTitle}</StepTitle>
+      <p className={bodyTextClass}>
+        {emailed ? t.parentEmailedBody(progress?.parentEmail || '') : t.guardianCheckBody} {sentAt}
+      </p>
+      {resend.message ? (
+        <p role="status" className={bodyTextClass}>
+          {resend.message}
+        </p>
+      ) : null}
+    </CheckoutLayout>
+  );
+}
+
+// Back from Stripe without paying: the same order, its price, one button to
+// carry on. A changed price is asked about, never charged quietly; a name
+// someone else took meanwhile leads to picking another.
+function ResumeView({
+  t,
+  assistant,
+  order,
+  onResume,
+  onPickDifferent
+}: StepBase & {
+  order: DomainOrderView;
+  onResume: (acceptPriceCents?: number) => Promise<ResumeResult>;
+  onPickDifferent: () => void;
+}) {
+  const [state, setState] = useState<'idle' | 'opening' | 'failed'>('idle');
+  const [changed, setChanged] = useState<{ oldPriceCents: number; priceCents: number } | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const priceCents = changed ? changed.priceCents : order.priceCents;
+  async function go() {
+    if (state === 'opening') return;
+    setState('opening');
+    try {
+      const result = await onResume(changed ? changed.priceCents : undefined);
+      if (result?.unavailable) {
+        setUnavailable(true);
+        setState('idle');
+      } else if (result?.priceChanged && result.priceCents) {
+        setChanged({ oldPriceCents: Number(result.oldPriceCents || order.priceCents), priceCents: Number(result.priceCents) });
+        setState('idle');
+      } else if (!result?.checkoutUrl) {
+        setState('failed');
+      }
+      // with a checkoutUrl the page is already on its way to Stripe
+    } catch {
+      setState('failed');
+    }
+  }
+  return (
+    <CheckoutLayout
+      stepKey="resume"
+      aside={<PendingSummary t={t} domain={order.domain} priceCents={priceCents} />}
+      mobileSummary={<ReceiptMobileSummary t={t} domain={order.domain} priceCents={priceCents} />}
+      error={state === 'failed' ? t.resumeFailed : ''}
+      actions={
+        <StepActions>
+          {unavailable ? (
+            <PrimaryButton onClick={onPickDifferent}>{t.pickDifferent}</PrimaryButton>
+          ) : (
+            <>
+              <SecondaryButton onClick={onPickDifferent}>{t.pickDifferent}</SecondaryButton>
+              <PrimaryButton onClick={() => void go()} disabled={state === 'opening'}>
+                {state === 'opening' ? t.resumeOpening : changed ? t.resumePayAt(usd(changed.priceCents)) : t.resumePay}
+              </PrimaryButton>
+            </>
+          )}
+        </StepActions>
+      }
+    >
+      <Companion assistant={assistant ?? null}>{unavailable ? t.tipOops : t.resumeTip}</Companion>
+      <StepTitle>{unavailable ? t.resumeGoneTitle : t.resumeTitle}</StepTitle>
+      <p className={bodyTextClass}>{unavailable ? t.resumeUnavailable(order.domain) : t.resumeBody(order.domain, usd(priceCents))}</p>
+      {changed && !unavailable ? <Notice tone="warm">{t.resumePriceChanged(usd(changed.oldPriceCents), usd(changed.priceCents))}</Notice> : null}
+    </CheckoutLayout>
+  );
+}
+
 // The Modal-free title for an order's current stage (the dialog's name).
 export function orderStatusTitle(t: AddressText, order: DomainOrderView) {
   if (order.stage === 'live') return t.liveTitle(order.domain);
   if (order.stage === 'refunded') return t.refundedTitle;
   if (order.stage === 'refunding') return t.refundingTitle;
   if (order.stage === 'support') return t.supportTitle(order.domain);
-  if (order.stage !== 'setting_up') return t.notPaidTitle;
+  if (order.stage === 'parent_emailed') return t.parentEmailedTitle;
+  if (order.stage === 'guardian_check') return t.guardianCheckTitle;
+  if (order.stage !== 'setting_up') return order.resumable ? t.resumeTitle : t.endedTitle;
   return t.settingUpTitle(order.domain);
 }
 
@@ -1230,6 +1365,7 @@ export function OrderStatusView({
   onOpen,
   onShare,
   onTryAgain,
+  onResume = null,
   onClose
 }: StepBase & {
   order: DomainOrderView;
@@ -1243,8 +1379,16 @@ export function OrderStatusView({
   onOpen: () => void;
   onShare?: () => Promise<boolean> | boolean | void;
   onTryAgain: () => void;
+  // 12-01: reopen the payment for this same order (null = not available here)
+  onResume?: ((acceptPriceCents?: number) => Promise<ResumeResult>) | null;
   onClose: () => void;
 }) {
+  if (order.stage === 'guardian_check' || order.stage === 'parent_emailed') {
+    return <ParentWaitView t={t} assistant={assistant} order={order} progress={progress} buildId={buildId} onClose={onClose} />;
+  }
+  if (order.stage === 'paying' && (order.status === 'approving' || order.status === 'approved')) {
+    return <MessageView t={t} assistant={assistant} stepKey="parent-paying" title={t.parentPayingTitle} body={t.parentPayingBody} primaryLabel={t.close} onPrimary={onClose} />;
+  }
   if (order.stage === 'live') {
     // "1 step left: confirm your email" with days left and Resend; nothing
     // once Name.com has it confirmed; the general note until we know
@@ -1316,16 +1460,21 @@ export function OrderStatusView({
     );
   }
   if (order.stage !== 'setting_up') {
-    // stopped, or Stripe's cancel link: nothing was charged
+    // Stripe's cancel link, or an unpaid order: pick up where they left off
+    // (12-01). An order that can't be paid any more says so plainly.
+    if (order.resumable && onResume) {
+      return <ResumeView t={t} assistant={assistant} order={order} onResume={onResume} onPickDifferent={onTryAgain} />;
+    }
+    const declined = order.status === 'parent_declined' || order.failureReason === 'guardian_declined';
     return (
       <MessageView
         t={t}
         assistant={assistant}
-        stepKey="not-paid"
-        title={t.notPaidTitle}
+        stepKey="ended"
+        title={t.endedTitle}
         tip={t.tipOops}
-        body={t.notPaidBody}
-        primaryLabel={t.tryAgain}
+        body={declined ? t.endedDeclined : t.endedBody}
+        primaryLabel={t.startNew}
         onPrimary={onTryAgain}
         secondaryLabel={t.close}
         onSecondary={onClose}

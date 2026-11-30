@@ -109,6 +109,7 @@ registerMethods('build', [
   'loadTrackers',
   'resendDomainVerification',
   'resendParentEmail',
+  'resumeDomainCheckout',
   'loadPurchaseAccountEmail',
   'requestPurchaseEmailCode',
   'verifyPurchaseEmailCode',
