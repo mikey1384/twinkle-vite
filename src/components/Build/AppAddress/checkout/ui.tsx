@@ -1170,9 +1170,9 @@ export function SecondaryButton({ children, onClick, disabled }: { children: Rea
   );
 }
 
-export function TextButton({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+export function TextButton({ children, onClick, disabled = false }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className={textButtonClass} onClick={onClick}>
+    <button type="button" className={textButtonClass} onClick={onClick} disabled={disabled} style={disabled ? { opacity: 0.55, cursor: 'default' } : undefined}>
       {children}
     </button>
   );

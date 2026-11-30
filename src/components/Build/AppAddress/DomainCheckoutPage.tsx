@@ -135,6 +135,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   }, [sentResendAt]);
   const [query, setQuery] = useState('');
   const [ideas, setIdeas] = useState<DomainIdeaView[]>([]);
+  const [searchBusy, setSearchBusy] = useState<{ until: number; onRetry: () => void } | null>(null);
+  const [searchPartial, setSearchPartial] = useState(false);
   // a full address the member typed that can't be bought here (Mikey 11-29)
   const [typedNotice, setTypedNotice] = useState<TypedDomainNotice | null>(null);
   const [loading, setLoading] = useState(false);
@@ -711,14 +713,27 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step?.kind, purchase?.buyer, userId, needsAccountEmail]);
 
+  // 12-01: a busy search (Porkbun's limits) waits and offers a retry; a few
+  // unchecked names are mentioned quietly; nothing says "Something went wrong"
+  function searchTrouble(e: any, retry: () => void) {
+    if (e?.code === 'search_busy') {
+      setSearchBusy({ until: Date.now() + Number(e.retryAfterSeconds || 5) * 1000, onRetry: retry });
+      setError('');
+    } else {
+      setError(t.searchFailed);
+    }
+  }
+
   async function loadIdeas({ more = false, hint = '' } = {}) {
     setLoading(true);
     setError('');
+    setSearchBusy(null);
     try {
       const data = await loadDomainIdeas({ buildId, more: more ? '1' : undefined, hint: hint || undefined });
       setIdeas(data?.ideas || []);
+      setSearchPartial(Boolean(data?.partial));
     } catch (e: any) {
-      setError(e?.message || '');
+      searchTrouble(e, () => void loadIdeas({ more, hint }));
     } finally {
       setLoading(false);
     }
@@ -728,8 +743,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     if (!query.trim()) return;
     setLoading(true);
     setTypedNotice(null);
+    setError('');
+    setSearchBusy(null);
     try {
       const data = await searchDomains({ q: query });
+      setSearchPartial(Boolean(data?.partial));
       const rows: any[] = data?.results || [];
       const found: DomainIdeaView[] = rows.filter((row) => row.available && row.price).map((row) => row.price);
       // A full address typed in: say plainly when it can't be had, and put it
@@ -742,6 +760,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         else found.sort((a, b) => (a.domain === typed ? -1 : b.domain === typed ? 1 : 0));
       }
       setIdeas(found);
+    } catch (e: any) {
+      searchTrouble(e, () => void search());
     } finally {
       setLoading(false);
     }
@@ -982,6 +1002,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           onUseOwn={info?.customDomainsEnabled ? () => setStep({ kind: 'connect' }) : undefined}
           onMoreIdeas={() => loadIdeas({ more: true })}
           renewal={renewalView}
+          busy={searchBusy}
+          partial={searchPartial}
         />
       )}
       {step?.kind === 'parent' && (

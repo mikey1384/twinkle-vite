@@ -397,6 +397,8 @@ export function FindView({
   buyerKnown = true,
   typedNotice = null,
   renewal = { mode: 'off' },
+  busy = null,
+  partial = false,
   ask
 }: StepBase & {
   freeHost: string;
@@ -416,9 +418,23 @@ export function FindView({
   // false until the page knows who buys (the steps differ for a kid)
   buyerKnown?: boolean;
   typedNotice?: TypedDomainNotice | null;
+  // 12-01: too many searches at once: say so, with a countdown to try again
+  busy?: { until: number; onRetry: () => void } | null;
+  // some names couldn't be checked this time
+  partial?: boolean;
   ask?: React.ReactNode;
 }) {
   const [picked, setPicked] = useState('');
+  const [, setTick] = useState(0);
+  const busyLeft = busy ? Math.max(0, Math.ceil((busy.until - Date.now()) / 1000)) : 0;
+  useEffect(() => {
+    if (!busy || busy.until <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      setTick((value) => value + 1);
+      if (Date.now() >= busy.until) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
   const selected = ideas.find((idea) => idea.domain === picked) || ideas[0] || null;
   useEffect(() => {
     if (picked && !ideas.some((idea) => idea.domain === picked)) setPicked('');
@@ -461,6 +477,18 @@ export function FindView({
           {t.search}
         </button>
       </form>
+      {busy && !loading && (
+        <Notice>
+          <strong style={{ display: 'block', marginBottom: 2 }}>{t.searchBusyTitle}</strong>
+          {t.searchBusyBody}
+          <span style={{ display: 'block', marginTop: 6 }}>
+            <TextButton onClick={busy.onRetry} disabled={busyLeft > 0}>
+              {busyLeft > 0 ? t.searchRetryIn(busyLeft) : t.searchRetry}
+            </TextButton>
+          </span>
+        </Notice>
+      )}
+      {partial && !busy && !loading && ideas.length > 0 && <p className={partialNoteClass}>{t.searchPartial}</p>}
       {typedNotice && !loading && (
         <Notice>
           <strong style={{ display: 'block', marginBottom: 2 }}>
@@ -1796,6 +1824,12 @@ const addressTagClass = css`
   @media (max-width: 420px) {
     display: none;
   }
+`;
+const partialNoteClass = css`
+  margin: 10px 2px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #6b7280;
 `;
 const searchClass = css`
   position: relative;

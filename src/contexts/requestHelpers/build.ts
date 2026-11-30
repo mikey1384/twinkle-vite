@@ -63,6 +63,14 @@ function quietPurchaseError(error: any): never {
 
 function throwLumineAppHostingError(error: any, handleError: (error: any) => any) {
   const status = Number(error?.response?.status || 0);
+  // 12-01: a busy domain search is a known, retryable answer, never a generic error
+  if (status === 503 && error?.response?.data?.code === 'search_busy') {
+    const busy: any = new Error(error?.response?.data?.error || 'search_busy');
+    busy.status = status;
+    busy.code = 'search_busy';
+    busy.retryAfterSeconds = Number(error?.response?.data?.retryAfterSeconds || 0) || 5;
+    throw busy;
+  }
   if (status >= 400 && status < 500) {
     const known: any = new Error(error?.response?.data?.error || 'Something went wrong');
     known.status = status;
