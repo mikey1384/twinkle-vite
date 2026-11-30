@@ -3,6 +3,7 @@ import { CheckoutSurface, Notice } from '~/components/Build/AppAddress/checkout/
 import { useLocation } from 'react-router-dom';
 import { useAppContext } from '~/contexts';
 import { PARENT_TEXT } from '~/components/Build/AppAddress/text';
+import { usd } from '~/components/Build/AppAddress/checkout/model';
 import ParentConsentView, {
   ParentLangToggle,
   ParentStateView,
@@ -42,6 +43,12 @@ export default function DomainParentConsent() {
   const token = hashParams.get('token') || '';
   const loadDomainParentOrder = useAppContext((v) => v.requestHelpers.loadDomainParentOrder);
   const decideDomainParentOrder = useAppContext((v) => v.requestHelpers.decideDomainParentOrder);
+  const resumeDomainParentCheckout = useAppContext((v) => v.requestHelpers.resumeDomainParentCheckout);
+  const [resume, setResume] = useState<{ state: '' | 'opening' | 'failed'; changed: { oldPriceCents: number; priceCents: number } | null; unavailable: boolean }>({
+    state: '',
+    changed: null,
+    unavailable: false
+  });
   const [mode, setMode] = useState<ParentLangMode>(() => initialMode(params.get('lang')));
   const [order, setOrder] = useState<ParentOrderView | null>(null);
   const [done, setDone] = useState<'' | 'approved' | 'declined'>('');
@@ -101,6 +108,25 @@ export default function DomainParentConsent() {
     }
   }
 
+  // 12-01: back from Stripe without paying: continue the same order
+  async function continuePayment() {
+    if (resume.state === 'opening') return;
+    setResume((r) => ({ ...r, state: 'opening' }));
+    try {
+      const result = await resumeDomainParentCheckout({ token, acceptPriceCents: resume.changed?.priceCents });
+      if (result?.checkoutUrl) {
+        window.location.assign(result.checkoutUrl);
+        return;
+      }
+      if (result?.unavailable) setResume({ state: '', changed: null, unavailable: true });
+      else if (result?.priceChanged && result.priceCents) {
+        setResume({ state: '', changed: { oldPriceCents: Number(result.oldPriceCents || order?.priceCents || 0), priceCents: Number(result.priceCents) }, unavailable: false });
+      } else setResume((r) => ({ ...r, state: 'failed' }));
+    } catch {
+      setResume((r) => ({ ...r, state: 'failed' }));
+    }
+  }
+
   const t = PARENT_TEXT[mode === 'both' ? 'ko' : mode];
   const status = String(order?.status || '');
   const stateMessage: { title: string; body: string } | null = !order
@@ -109,6 +135,10 @@ export default function DomainParentConsent() {
       ? { title: t.approvedTitle, body: t.approvedBody(order.domain) }
       : done === 'declined' || status === 'parent_declined'
         ? { title: t.declinedTitle, body: t.declinedBody }
+        : ['approved', 'approving'].includes(status) && (order.resumable || resume.unavailable)
+          ? resume.unavailable
+            ? { title: t.resumeTitle, body: t.resumeUnavailable(order.domain) }
+            : { title: t.resumeTitle, body: t.resumeBody(order.domain, usd(resume.changed?.priceCents || order.priceCents)) }
         : ['approved', 'approving'].includes(status)
           ? { title: t.payingTitle, body: t.payingBody }
           : ['paid', 'registering', 'registered', 'needs_support'].includes(status)
@@ -136,7 +166,27 @@ export default function DomainParentConsent() {
         </div>
       )}
       {stateMessage ? (
-        <ParentStateView title={stateMessage.title} body={stateMessage.body} celebrate={status === 'live' || done === 'approved'} />
+        <ParentStateView
+          title={stateMessage.title}
+          body={stateMessage.body}
+          celebrate={status === 'live' || done === 'approved'}
+          note={
+            resume.state === 'failed'
+              ? t.resumeFailed
+              : resume.changed && stateMessage.title === t.resumeTitle
+                ? t.resumePriceChanged(usd(resume.changed.oldPriceCents), usd(resume.changed.priceCents))
+                : undefined
+          }
+          action={
+            stateMessage.title === t.resumeTitle && !resume.unavailable
+              ? {
+                  label: resume.state === 'opening' ? t.resumeOpening : resume.changed ? t.resumePayAt(usd(resume.changed.priceCents)) : t.resumePay,
+                  onClick: () => void continuePayment(),
+                  disabled: resume.state === 'opening'
+                }
+              : null
+          }
+        />
       ) : order ? (
         <ParentConsentView
           order={order}

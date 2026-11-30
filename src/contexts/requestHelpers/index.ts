@@ -110,6 +110,7 @@ registerMethods('build', [
   'resendDomainVerification',
   'resendParentEmail',
   'resumeDomainCheckout',
+  'resumeDomainParentCheckout',
   'loadPurchaseAccountEmail',
   'requestPurchaseEmailCode',
   'verifyPurchaseEmailCode',

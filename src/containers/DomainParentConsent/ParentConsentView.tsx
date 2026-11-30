@@ -45,6 +45,8 @@ export interface ParentOrderView {
   // what the kid asked for (the switch starts here); missing on older servers
   autoRenewRequested?: boolean;
   comparison?: PriceComparisonView | null;
+  // 12-01: an approved order whose payment can be continued
+  resumable?: boolean;
   cheaperThanAll?: boolean;
   pricingBasis?: 'porkbun' | 'namecom';
 }
@@ -429,9 +431,33 @@ export default function ParentConsentView({
 
 // After the parent's answer (approved, declined, paid, live, refunded,
 // expired): one calm card with what happens now.
-export function ParentStateView({ title, body, celebrate = false }: { title: string; body: string; celebrate?: boolean }) {
+export function ParentStateView({
+  title,
+  body,
+  celebrate = false,
+  note,
+  action
+}: {
+  title: string;
+  body: string;
+  celebrate?: boolean;
+  note?: string;
+  // 12-01: one button, e.g. "Continue to payment"
+  action?: { label: string; onClick: () => void; disabled?: boolean } | null;
+}) {
   return (
-    <CheckoutLayout stepKey={`state-${title}`}>
+    <CheckoutLayout
+      stepKey={`state-${title}`}
+      actions={
+        action ? (
+          <StepActions>
+            <PrimaryButton onClick={action.onClick} disabled={action.disabled}>
+              {action.label}
+            </PrimaryButton>
+          </StepActions>
+        ) : undefined
+      }
+    >
       <div className={stateClass}>
         {celebrate && <Confetti />}
         <span className={stateMarkClass} aria-hidden="true">
@@ -439,6 +465,7 @@ export function ParentStateView({ title, body, celebrate = false }: { title: str
         </span>
         <StepTitle>{title}</StepTitle>
         <p>{body}</p>
+        {note ? <Notice tone="warm">{note}</Notice> : null}
       </div>
     </CheckoutLayout>
   );
@@ -451,6 +478,8 @@ const stateClass = css`
   align-items: center;
   text-align: center;
   padding: 12px 0 4px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   p {
     margin: 0;
     max-width: 460px;

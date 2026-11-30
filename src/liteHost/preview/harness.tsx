@@ -4,6 +4,8 @@
 // (helpers/build/appHosting/domainPricing.ts) with the estimated reseller
 // costs; the Ask button here is a stand-in with the same look, because the
 // real AskAgentButton needs the signed-in website.
+import { ParentStateView } from '~/containers/DomainParentConsent/ParentConsentView';
+import { PARENT_TEXT } from '~/components/Build/AppAddress/text';
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ADDRESS_TEXT } from '~/components/Build/AppAddress/text';
@@ -240,6 +242,14 @@ function Harness() {
           <OwnerHarness filled={screen === 'owner-filled'} />
         </Page>
       );
+    case 'parent-resume': {
+      const pt = PARENT_TEXT.ko;
+      return (
+        <Page>
+          <ParentStateView title={pt.resumeTitle} body={pt.resumeBody('world-cup-hq.com', '$16.99')} action={{ label: pt.resumePay, onClick: noop }} />
+        </Page>
+      );
+    }
     case 'order-resume':
     case 'order-resume-price':
     case 'order-resume-gone':
