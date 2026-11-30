@@ -142,7 +142,7 @@ export default function DomainParentConsent() {
         : ['approved', 'approving'].includes(status)
           ? { title: t.payingTitle, body: t.payingBody }
           : ['paid', 'registering', 'registered', 'needs_support'].includes(status)
-            ? { title: t.settingUpTitle, body: t.settingUpBody(order.domain) }
+            ? { title: t.settingUpTitle, body: t.settingUpBody(order.domain, order.pricingBasis === 'porkbun') }
             : status === 'live'
               ? { title: t.liveTitle, body: t.liveBody(order.domain) }
               : ['failed', 'refunded'].includes(status)
