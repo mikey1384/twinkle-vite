@@ -73,6 +73,10 @@ test('adult checkout sends explicit checkout lang on create, resume, and email c
   assert.match(checkoutPage, /startSelfDomainOrder\(\{[\s\S]{0,600}lang:\s*explicitCheckoutLang\b/);
   assert.match(checkoutPage, /resumeDomainCheckout\(\{[\s\S]{0,250}lang:\s*explicitCheckoutLang\b/);
   assert.match(checkoutPage, /requestPurchaseEmailCode\(\{[\s\S]{0,150}lang:\s*explicitCheckoutLang\b/);
+  assert.match(
+    checkoutPage,
+    /onTryAgain=\{\(\)\s*=>\s*\{[\s\S]{0,300}explicitCheckoutLang[\s\S]{0,120}\?lang=\$\{explicitCheckoutLang\}/
+  );
 });
 
 test('build request helpers forward lang and stay registered in requestHelpers/index.ts', () => {

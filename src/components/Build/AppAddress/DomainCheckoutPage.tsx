@@ -1069,7 +1069,12 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
             onShare={() => shareAddress(`https://${order.domain}`)}
             onTryAgain={() => {
               setOrder(null);
-              navigate(`/build/${buildId}/domain`, { replace: true });
+              navigate(
+                explicitCheckoutLang
+                  ? `/build/${buildId}/domain?lang=${explicitCheckoutLang}`
+                  : `/build/${buildId}/domain`,
+                { replace: true }
+              );
               openOwnFlow();
             }}
             onResume={async (acceptPriceCents?: number) => {
