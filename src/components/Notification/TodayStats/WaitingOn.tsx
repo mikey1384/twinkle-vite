@@ -118,6 +118,11 @@ function trackerTone(tracker: Tracker): 'done' | 'wait' | 'act' | 'stop' {
   return 'wait';
 }
 
+export function isOpenTracker(tracker: Tracker) {
+  const tone = trackerTone(tracker);
+  return tone === 'wait' || tone === 'act';
+}
+
 export default function WaitingOn({ accentColor }: { accentColor?: string }) {
   const loadTrackers = useAppContext((v) => v.requestHelpers.loadTrackers);
   const userId = useKeyContext((v) => v.myState.userId);
@@ -128,7 +133,10 @@ export default function WaitingOn({ accentColor }: { accentColor?: string }) {
     if (!userId) return;
     try {
       const data = await loadTrackers();
-      if (mounted.current) setTrackers(Array.isArray(data?.trackers) ? data.trackers : []);
+      // 12-01 (Mikey): only what is still open. Finished, declined, expired
+      // or refunded items leave the card (notifications already told them)
+      const list: Tracker[] = Array.isArray(data?.trackers) ? data.trackers : [];
+      if (mounted.current) setTrackers(list.filter(isOpenTracker));
     } catch {
       // a failed refresh keeps what is shown
     }
