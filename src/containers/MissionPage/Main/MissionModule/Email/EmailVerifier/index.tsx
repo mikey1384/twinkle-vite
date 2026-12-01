@@ -11,6 +11,9 @@ export default function EmailVerifier() {
   const successRole = useRoleColor('success', { fallback: 'green' });
   const [email, setEmail] = useState('');
   const [emailSent, setEmailSent] = useState(false);
+  const [deliveryCheckToken, setDeliveryCheckToken] = useState<string | null>(
+    null
+  );
   const linkColor = useMemo(
     () => linkRole.getColor() || Color.logoBlue(),
     [linkRole]
@@ -64,13 +67,18 @@ export default function EmailVerifier() {
           email={email}
           onSetEmail={setEmail}
           onSetEmailSent={setEmailSent}
+          onSetDeliveryCheckToken={setDeliveryCheckToken}
           submitButtonColor={successColor}
         />
       )}
       {emailSent && (
         <VerificationCodeInput
           email={email}
-          onRetry={() => setEmailSent(false)}
+          deliveryCheckToken={deliveryCheckToken}
+          onRetry={() => {
+            setEmailSent(false);
+            setDeliveryCheckToken(null);
+          }}
         />
       )}
     </ErrorBoundary>

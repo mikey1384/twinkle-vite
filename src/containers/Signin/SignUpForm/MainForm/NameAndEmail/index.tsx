@@ -58,6 +58,9 @@ export default function UsernamePassword({
   const [lastnameErrorMsg, setLastnameErrorMsg] = useState('');
   const [isLastnameHighlighted, setIsLastnameHighlighted] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const [deliveryCheckToken, setDeliveryCheckToken] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -272,6 +275,7 @@ export default function UsernamePassword({
                 onSetEmail('');
                 onSetVerifiedEmail('');
                 setEmailSent(false);
+                setDeliveryCheckToken(null);
               }}
               style={{
                 width: 'fit-content',
@@ -290,7 +294,12 @@ export default function UsernamePassword({
       ) : emailSent ? (
         <Verifier
           email={email}
-          onSetEmailSent={setEmailSent}
+          deliveryCheckToken={deliveryCheckToken}
+          userType={userType}
+          onSetEmailSent={(sent) => {
+            setEmailSent(sent);
+            if (!sent) setDeliveryCheckToken(null);
+          }}
           onSetVerifiedEmail={onSetVerifiedEmail}
         />
       ) : (
@@ -298,6 +307,7 @@ export default function UsernamePassword({
           email={email}
           onSetEmail={onSetEmail}
           onSetEmailSent={setEmailSent}
+          onSetDeliveryCheckToken={setDeliveryCheckToken}
           onSetHasEmailError={onSetHasEmailError}
           userType={userType}
         />

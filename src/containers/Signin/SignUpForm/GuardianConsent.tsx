@@ -2,6 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { css, cx, keyframes } from '@emotion/css';
 import Input from '~/components/Texts/Input';
 import Icon from '~/components/Icon';
+import {
+  EmailBounceBanner,
+  EmailDomainHintBanner,
+  useEmailDeliveryStatus,
+  useEmailDomainHint
+} from '~/components/EmailDeliveryNotice';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import {
@@ -159,7 +165,13 @@ export default function GuardianConsent({
   );
   const [sending, setSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [deliveryCheckToken, setDeliveryCheckToken] = useState<string | null>(
+    null
+  );
   const checkingRef = useRef(false);
+  const { domain: hintDomain, hint } = useEmailDomainHint(guardianEmail);
+  const { status: deliveryStatus, domain: bounceDomain } =
+    useEmailDeliveryStatus(deliveryCheckToken);
 
   const waiting = phase === 'checking' || phase === 'pending';
 
@@ -237,6 +249,12 @@ export default function GuardianConsent({
             }}
             onKeyDown={handleKeyDown}
           />
+          <EmailDomainHintBanner
+            hint={hint}
+            domain={hintDomain}
+            audience="guardian"
+            lang={lang}
+          />
         </div>
         {errorMessage && (
           <p role="alert" className={sc.error}>
@@ -285,6 +303,13 @@ export default function GuardianConsent({
         />
         <div className={sc.title}>{t.waitingTitle}</div>
         <p className={sc.body}>{t.waitingBody(stored?.guardianEmail)}</p>
+        <EmailBounceBanner
+          status={deliveryStatus}
+          domain={bounceDomain}
+          audience="guardian"
+          lang={lang}
+          onUseAnotherEmail={handleAskAgain}
+        />
         <p
           className={cx(
             sc.note,
@@ -369,14 +394,18 @@ export default function GuardianConsent({
     setSending(true);
     setErrorMessage('');
     try {
-      const { consentId, secret, guardianEmail: sentTo } =
-        await requestGuardianConsent({
-          guardianEmail: email,
-          childFirstName: name,
-          invite: inviteToken,
-          birthYear,
-          birthMonth
-        });
+      const {
+        consentId,
+        secret,
+        guardianEmail: sentTo,
+        deliveryCheckToken: nextDeliveryCheckToken
+      } = await requestGuardianConsent({
+        guardianEmail: email,
+        childFirstName: name,
+        invite: inviteToken,
+        birthYear,
+        birthMonth
+      });
       const next: StoredGuardianConsent = {
         inviteToken,
         consentId,
@@ -388,6 +417,7 @@ export default function GuardianConsent({
       };
       storeGuardianConsent(next);
       setStored(next);
+      setDeliveryCheckToken(nextDeliveryCheckToken || null);
       setPhase('pending');
     } catch (error: any) {
       setErrorMessage(
@@ -400,6 +430,7 @@ export default function GuardianConsent({
 
   function handleAskAgain() {
     setErrorMessage('');
+    setDeliveryCheckToken(null);
     setPhase('email');
   }
 

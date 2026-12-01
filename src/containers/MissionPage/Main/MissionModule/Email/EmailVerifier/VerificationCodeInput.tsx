@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Input from '~/components/Texts/Input';
+import {
+  EmailBounceBanner,
+  useEmailDeliveryStatus
+} from '~/components/EmailDeliveryNotice';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { useAppContext, useKeyContext } from '~/contexts';
@@ -8,9 +12,11 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function VerificationCodeInput({
   onRetry,
-  email
+  email,
+  deliveryCheckToken
 }: {
   email: string;
+  deliveryCheckToken?: string | null;
   onRetry: () => void;
 }) {
   const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
@@ -26,6 +32,8 @@ export default function VerificationCodeInput({
     () => linkRole.getColor() || Color.logoBlue(),
     [linkRole]
   );
+  const { status: deliveryStatus, domain: bounceDomain } =
+    useEmailDeliveryStatus(deliveryCheckToken);
 
   return (
     <ErrorBoundary
@@ -39,6 +47,11 @@ export default function VerificationCodeInput({
         width: '100%'
       }}
     >
+      <EmailBounceBanner
+        status={deliveryStatus}
+        domain={bounceDomain}
+        onUseAnotherEmail={onRetry}
+      />
       <Input
         className={css`
           width: 50%;

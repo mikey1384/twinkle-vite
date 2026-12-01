@@ -7,10 +7,14 @@ import VerificationInput from './VerificationInput';
 
 export default function Verifier({
   email,
+  deliveryCheckToken,
+  userType,
   onSetEmailSent,
   onSetVerifiedEmail
 }: {
   email: string;
+  deliveryCheckToken?: string | null;
+  userType?: string;
   onSetEmailSent: (value: boolean) => void;
   onSetVerifiedEmail: (value: string) => void;
 }) {
@@ -52,6 +56,8 @@ export default function Verifier({
       </div>
       <VerificationInput
         email={email}
+        deliveryCheckToken={deliveryCheckToken}
+        userType={userType}
         onRetry={() => onSetEmailSent(false)}
         onSetVerifiedEmail={onSetVerifiedEmail}
       />
