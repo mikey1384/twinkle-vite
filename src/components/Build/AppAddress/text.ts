@@ -266,7 +266,7 @@ export const ADDRESS_TEXT = {
     settingUpTitle: (domain: string) => `Setting up ${domain}`,
     settingUpBody: 'We’re registering it and connecting it to your app. This usually takes a few minutes. You can close this; it keeps going.',
     confirmEmailNote:
-      'One thing for you: Name.com, the domain company, will email you to confirm your email address. Click its link within 15 days, or the address pauses until you do.',
+      'One thing for you: the domain company will email you to confirm your email address. Click its link within 15 days, or the address pauses until you do.',
     refundedTitle: 'Refunded',
     refundedBody: (domain: string, price: string, why: string) =>
       `${why} We refunded the full ${price} to your card. Banks usually show it within 5–10 days. Your app keeps its free lumine.app address.`,
@@ -635,7 +635,7 @@ export const ADDRESS_TEXT = {
     settingUpTitle: (domain: string) => `${domain} 준비 중`,
     settingUpBody: '주소를 등록하고 앱에 연결하고 있어요. 보통 몇 분 걸려요. 이 창을 닫아도 계속 진행돼요.',
     confirmEmailNote:
-      '할 일 하나: 도메인 회사인 Name.com에서 이메일 주소를 확인해 달라는 메일을 보내요. 15일 안에 링크를 눌러 주세요. 누르지 않으면 누를 때까지 주소가 멈춰요.',
+      '할 일 하나: 도메인 회사에서 이메일 주소를 확인해 달라는 메일을 보내요. 15일 안에 링크를 눌러 주세요. 누르지 않으면 누를 때까지 주소가 멈춰요.',
     refundedTitle: '환불했어요',
     refundedBody: (domain: string, price: string, why: string) =>
       `${why} ${price} 전액을 카드로 환불했어요. 보통 5~10일 안에 보여요. 앱은 무료 lumine.app 주소로 계속 열려요.`,
@@ -867,8 +867,10 @@ export const PARENT_TEXT = {
     resumeUnavailable: (domain: string) => `그사이 다른 분이 ${domain} 주소를 등록했습니다. 결제된 금액은 없으며, 자녀가 트윈클닷컴에서 다른 주소를 다시 신청할 수 있습니다.`,
     resumeFailed: '결제 화면을 열지 못했습니다. 잠시 후 다시 시도해 주세요.',
     settingUpTitle: '결제가 완료되었습니다. 주소를 준비하고 있습니다',
-    settingUpBody: (domain: string, porkbun = false) =>
-      `${domain} 주소를 보호자님 명의로 등록하고 앱에 연결하고 있습니다. 보통 몇 분 정도 소요됩니다. ${porkbun ? '도메인 회사 Porkbun(porkbun.com)' : 'Name.com'}에서 보내는 소유자 이메일 확인 메일의 링크를 15일 이내에 눌러 주시기 바랍니다.`,
+    settingUpBody: (domain: string) => `${domain} 주소를 보호자님 명의로 등록하고 앱에 연결하고 있습니다. 보통 몇 분 정도 소요됩니다.`,
+    // 12-01 (Mikey): the one thing the parent must do, in its own box
+    settingUpVerifyNote: (porkbun = false) =>
+      `꼭 해 주세요: ${porkbun ? '도메인 회사 Porkbun(porkbun.com)' : '도메인 회사 Name.com'}에서 소유자 이메일 확인 메일이 발송됩니다. 15일 이내에 메일 속 링크를 눌러 주셔야 주소가 계속 유지됩니다. 메일이 보이지 않으면 스팸함도 확인해 주세요.`,
     liveTitle: '모든 준비가 완료되었습니다',
     liveBody: (domain: string) => `이제 자녀의 앱이 ${domain}에서 열립니다.`,
     refundTitle: '환불',
@@ -973,8 +975,9 @@ export const PARENT_TEXT = {
     resumeUnavailable: (domain: string) => `Someone else registered ${domain} in the meantime. Nothing was charged, and your child can request another address on Twinkle.`,
     resumeFailed: 'We couldn’t open the payment. Please try again in a moment.',
     settingUpTitle: 'Payment complete: setting up the address',
-    settingUpBody: (domain: string, porkbun = false) =>
-      `We’re registering ${domain} in your name and connecting it to the app. This usually takes a few minutes. Please click the link in the owner email-confirmation message from ${porkbun ? 'Porkbun (porkbun.com), our domain company,' : 'Name.com'} within 15 days.`,
+    settingUpBody: (domain: string) => `We’re registering ${domain} in your name and connecting it to the app. This usually takes a few minutes.`,
+    settingUpVerifyNote: (porkbun = false) =>
+      `Please don’t miss this: ${porkbun ? 'Porkbun (porkbun.com), our domain company,' : 'Name.com, the domain company,'} will email you to confirm you own the address. Click its link within 15 days so the address keeps working. Can’t find it? Check spam too.`,
     liveTitle: 'All done',
     liveBody: (domain: string) => `The app now opens at ${domain}.`,
     refundTitle: 'Refund',

@@ -129,7 +129,7 @@ export default function DomainParentConsent() {
 
   const t = PARENT_TEXT[mode === 'both' ? 'ko' : mode];
   const status = String(order?.status || '');
-  const stateMessage: { title: string; body: string } | null = !order
+  const stateMessage: { title: string; body: string; verify?: string } | null = !order
     ? null
     : done === 'approved'
       ? { title: t.approvedTitle, body: t.approvedBody(order.domain) }
@@ -142,9 +142,9 @@ export default function DomainParentConsent() {
         : ['approved', 'approving'].includes(status)
           ? { title: t.payingTitle, body: t.payingBody }
           : ['paid', 'registering', 'registered', 'needs_support'].includes(status)
-            ? { title: t.settingUpTitle, body: t.settingUpBody(order.domain, order.pricingBasis === 'porkbun') }
+            ? { title: t.settingUpTitle, body: t.settingUpBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
             : status === 'live'
-              ? { title: t.liveTitle, body: t.liveBody(order.domain) }
+              ? { title: t.liveTitle, body: t.liveBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
               : ['failed', 'refunded'].includes(status)
                 ? { title: t.refundTitle, body: t.refundBody }
                 : status === 'awaiting_parent'
@@ -173,7 +173,9 @@ export default function DomainParentConsent() {
           body={stateMessage.body}
           celebrate={status === 'live' || done === 'approved'}
           note={
-            resume.state === 'failed'
+            stateMessage.verify
+              ? stateMessage.verify
+              : resume.state === 'failed'
               ? t.resumeFailed
               : resume.changed && stateMessage.title === t.resumeTitle
                 ? t.resumePriceChanged(usd(resume.changed.oldPriceCents), usd(resume.changed.priceCents))
