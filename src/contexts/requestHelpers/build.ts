@@ -874,9 +874,9 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async startSelfDomainOrder({ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew }: { buildId: number; domain?: string; registrant?: Record<string, string>; agreed?: boolean; priceCents?: number; saveDetails?: boolean; emailToken?: string; autoRenew?: boolean; }) {
+    async startSelfDomainOrder({ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew, lang }: { buildId: number; domain?: string; registrant?: Record<string, string>; agreed?: boolean; priceCents?: number; saveDetails?: boolean; emailToken?: string; autoRenew?: boolean; lang?: string; }) {
       try {
-        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/self`, { domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew }, auth());
+        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/self`, { domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew, ...(lang ? { lang } : {}) }, auth());
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);
@@ -915,9 +915,9 @@ export default function buildRequestHelpers({
       }
     },
     // 12-01: the parent's page continues an unfinished payment (token in the body, never a URL)
-    async resumeDomainParentCheckout({ token, acceptPriceCents }: { token: string; acceptPriceCents?: number; }) {
+    async resumeDomainParentCheckout({ token, acceptPriceCents, lang }: { token: string; acceptPriceCents?: number; lang?: string; }) {
       try {
-        const { data } = await request.post(`${URL}/build/domain-orders/parent/resume-checkout`, acceptPriceCents ? { token, acceptPriceCents } : { token }, auth());
+        const { data } = await request.post(`${URL}/build/domain-orders/parent/resume-checkout`, { token, ...(acceptPriceCents ? { acceptPriceCents } : {}), ...(lang ? { lang } : {}) }, auth());
         return data as { checkoutUrl?: string; priceChanged?: boolean; oldPriceCents?: number; priceCents?: number; unavailable?: boolean };
       } catch (error: any) {
         const known: any = new Error(error?.response?.data?.error || 'Something went wrong');
@@ -927,9 +927,9 @@ export default function buildRequestHelpers({
       }
     },
     // 12-01: go back to paying an unfinished order (same order, same details)
-    async resumeDomainCheckout({ buildId, orderId, acceptPriceCents }: { buildId: number; orderId: number; acceptPriceCents?: number; }) {
+    async resumeDomainCheckout({ buildId, orderId, acceptPriceCents, lang }: { buildId: number; orderId: number; acceptPriceCents?: number; lang?: string; }) {
       try {
-        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/${orderId}/resume-checkout`, acceptPriceCents ? { acceptPriceCents } : {}, auth());
+        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/${orderId}/resume-checkout`, { ...(acceptPriceCents ? { acceptPriceCents } : {}), ...(lang ? { lang } : {}) }, auth());
         return data as { checkoutUrl?: string; priceChanged?: boolean; oldPriceCents?: number; priceCents?: number; unavailable?: boolean };
       } catch (error: any) {
         const known: any = new Error(error?.response?.data?.error || 'Something went wrong');
@@ -955,9 +955,9 @@ export default function buildRequestHelpers({
         return quietPurchaseError(error);
       }
     },
-    async requestPurchaseEmailCode({ email }: { email: string; }) {
+    async requestPurchaseEmailCode({ email, lang }: { email: string; lang?: string; }) {
       try {
-        const { data } = await request.post(`${URL}/build/domain-orders/email-code`, { email }, auth());
+        const { data } = await request.post(`${URL}/build/domain-orders/email-code`, { email, ...(lang ? { lang } : {}) }, auth());
         return data;
       } catch (error: any) {
         return quietPurchaseError(error);
@@ -1025,9 +1025,9 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async decideDomainParentOrder({ token, approve, registrant, adultConfirmed, autoRenew }: { token?: string; approve?: boolean; registrant?: Record<string, string>; adultConfirmed?: boolean; autoRenew?: boolean; }) {
+    async decideDomainParentOrder({ token, approve, registrant, adultConfirmed, autoRenew, lang }: { token?: string; approve?: boolean; registrant?: Record<string, string>; adultConfirmed?: boolean; autoRenew?: boolean; lang?: string; }) {
       try {
-        const { data } = await request.post(`${URL}/build/domain-orders/parent`, { token, approve, registrant, adultConfirmed, autoRenew }, auth());
+        const { data } = await request.post(`${URL}/build/domain-orders/parent`, { token, approve, registrant, adultConfirmed, autoRenew, ...(lang ? { lang } : {}) }, auth());
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);

@@ -7,12 +7,12 @@ export type ManageLang = 'ko' | 'en';
 
 export const MANAGE_TEXT = {
   ko: {
-    kicker: '트윈클 · 내 도메인',
+    kicker: '트윈클닷컴 · 내 도메인',
     signInTitle: '내 도메인 관리',
     signInLead: '결제하신 도메인의 자동 갱신을 켜고 끄거나, 카드를 바꾸고 영수증을 볼 수 있어요. 결제할 때 쓰신 이메일을 적어 주세요.',
     email: '이메일',
     sendLink: '로그인 링크 보내기',
-    noAccount: '트윈클 계정이 없어도 돼요. 비밀번호 없이 이메일 링크로 들어와요.',
+    noAccount: '트윈클닷컴 계정이 없어도 돼요. 비밀번호 없이 이메일 링크로 들어와요.',
     sentTitle: '이메일을 확인해 주세요',
     sentBody: (email: string) =>
       `${email}(으)로 도메인을 결제하신 적이 있다면, 15분 동안 쓸 수 있는 로그인 링크를 보내 드렸어요. 메일이 안 보이면 스팸함도 확인해 주세요.`,

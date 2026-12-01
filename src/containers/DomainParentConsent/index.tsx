@@ -93,7 +93,8 @@ export default function DomainParentConsent() {
         approve,
         registrant: registrant as unknown as Record<string, string>,
         adultConfirmed: approve,
-        autoRenew
+        autoRenew,
+        lang: mode
       });
       if (approve && result?.checkoutUrl) {
         window.location.assign(result.checkoutUrl);
@@ -113,7 +114,7 @@ export default function DomainParentConsent() {
     if (resume.state === 'opening') return;
     setResume((r) => ({ ...r, state: 'opening' }));
     try {
-      const result = await resumeDomainParentCheckout({ token, acceptPriceCents: resume.changed?.priceCents });
+      const result = await resumeDomainParentCheckout({ token, acceptPriceCents: resume.changed?.priceCents, lang: mode });
       if (result?.checkoutUrl) {
         window.location.assign(result.checkoutUrl);
         return;

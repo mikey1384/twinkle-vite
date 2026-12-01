@@ -462,7 +462,7 @@ export const ADDRESS_TEXT = {
     signInTitle: '로그인하고 웹 주소를 확인하세요',
     signInBody: '주문과 앱은 안전해요. 앱을 만든 계정으로 로그인하면 이어서 할 수 있어요.',
     signIn: '로그인',
-    pageLoadBody: 'Twinkle이 제때 응답하지 않았어요. 앱과 주소는 괜찮아요. 잠시 뒤 다시 해 보세요.',
+    pageLoadBody: '트윈클닷컴이 제때 응답하지 않았어요. 앱과 주소는 괜찮아요. 잠시 뒤 다시 해 보세요.',
     orderLookupBody: '주문은 안전해요. 잠시 뒤 다시 확인해 주세요.',
     checkAgain: '다시 확인',
     refreshFailed: '지금은 새로고침하지 못했어요. 잠시 뒤 다시 시도할게요…',
@@ -509,13 +509,13 @@ export const ADDRESS_TEXT = {
     approxKrw: (krw: string) => `약 ${krw}`,
     whatsInPrice: '이 가격에는 무엇이 들어 있나요?',
     breakdown: (p: PriceParts) =>
-      `도메인 등록 비용 ${p.registry} · 카드 결제 수수료 ${p.card} · 트윈클(환불·지원 대비) ${p.twinkle} = 1년 ${p.total}`,
+      `도메인 등록 비용 ${p.registry} · 카드 결제 수수료 ${p.card} · 트윈클닷컴(환불·지원 대비) ${p.twinkle} = 1년 ${p.total}`,
     breakdownNote:
-      '트윈클은 도메인으로 돈을 벌지 않아요. 트윈클 몫은 환불, 갱신 실패, 문제가 생겼을 때의 도움에 쓰여요.',
+      '트윈클닷컴은 도메인으로 돈을 벌지 않아요. 트윈클닷컴 몫은 환불, 갱신 실패, 문제가 생겼을 때의 도움에 쓰여요.',
     breakdownSetup: (p: PriceParts) =>
-      `도메인 등록 비용 ${p.registry} · 카드 결제 수수료 ${p.card} · 트윈클(설정·지원) ${p.twinkle} = 1년 ${p.total}`,
-    breakdownNoteCheaper: '트윈클 몫은 바로 설정해 드리는 일과 지원, 환불에 쓰여요. 그래도 큰 도메인 사이트보다 매년 더 저렴해요.',
-    breakdownNoteFair: '트윈클 몫은 바로 설정해 드리는 일과 지원, 환불에 쓰여요.',
+      `도메인 등록 비용 ${p.registry} · 카드 결제 수수료 ${p.card} · 트윈클닷컴(설정·지원) ${p.twinkle} = 1년 ${p.total}`,
+    breakdownNoteCheaper: '트윈클닷컴 몫은 바로 설정해 드리는 일과 지원, 환불에 쓰여요. 그래도 큰 도메인 사이트보다 매년 더 저렴해요.',
+    breakdownNoteFair: '트윈클닷컴 몫은 바로 설정해 드리는 일과 지원, 환불에 쓰여요.',
     honestCheaperTitle: '큰 도메인 사이트보다 저렴해요',
     honestCheaperBody: (sites: string) =>
       `이 주소는 ${sites} 같은 큰 도메인 사이트보다 여기서 매년 더 저렴해요. 설정도 바로 다 해 드려요. 다른 곳에서 산 주소가 있다면 여기서 무료로 연결할 수 있어요.`,
@@ -523,7 +523,7 @@ export const ADDRESS_TEXT = {
       '이 가격은 매년 같고, 바로 설정해 드리는 것까지 들어 있어요. 다른 곳에서 산 주소가 있다면 여기서 무료로 연결할 수 있어요.',
     compareTitle: (tld: string) => `.${tld} 1년 가격 비교`,
     compareSetup: '설정 포함',
-    compareNote: (date: string) => `일부 사이트는 첫해만 할인해요. 트윈클 가격은 매년 같아요. ${date} 기준 가격이에요.`,
+    compareNote: (date: string) => `일부 사이트는 첫해만 할인해요. 트윈클닷컴 가격은 매년 같아요. ${date} 기준 가격이에요.`,
     compareSave: (percent: number) => `매년 최대 ${percent}% 절약`,
     compareMore: (count: number) => `${count}곳 더 보기`,
     compareLess: '접기',
@@ -727,8 +727,8 @@ export const ADDRESS_TEXT = {
     parentResent: '새 링크로 다시 보냈어요. 보호자에게 메일함(스팸함도)을 확인해 달라고 말해 주세요.',
     chipOnIt: '확인 중',
     oneStepTitle: '1단계 남았어요: 이메일 확인',
-    verifyNudge: (days: number) => `Name.com에서 온 메일을 열고 Verify를 눌러 주세요. 주소가 멈추기까지 ${days}일 남았어요.`,
-    verifyNudgeToday: 'Name.com에서 온 메일을 열고 오늘 Verify를 눌러 주세요. 누르지 않으면 주소가 멈춰요.',
+    verifyNudge: (days: number) => `Name.com에서 온 메일을 열고 이메일 확인 링크를 눌러 주세요. 주소가 멈추기까지 ${days}일 남았어요.`,
+    verifyNudgeToday: 'Name.com에서 온 메일을 열고 오늘 이메일 확인 링크를 눌러 주세요. 누르지 않으면 주소가 멈춰요.',
     verifyNudgePorkbun: (days: number, parent: boolean): string =>
       parent
         ? `보호자가 Porkbun(porkbun.com)에서 온 확인 메일의 링크를 눌러야 해요. 주소가 멈추기까지 ${days}일 남았어요.`
