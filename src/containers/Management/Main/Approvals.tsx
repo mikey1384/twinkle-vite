@@ -168,13 +168,18 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
                   ? isOwner
                   : canManage;
                 let displayedItemContent = item.content;
+                let guardianItem: ParsedGuardianItem | null = null;
                 if (item.type === 'mentor') {
                   const itemData = JSON.parse(item.content);
                   displayedItemContent = `${itemData.className}, ${itemData.branchName}`;
                 }
                 if (item.type === 'domainGuardian') {
                   const itemData = parseGuardianItem(item.content);
-                  displayedItemContent = `Parent email ${itemData.parentEmail} · ${itemData.domain}`;
+                  guardianItem = itemData;
+                  const reasonSuffix = itemData.reasons.length
+                    ? ` — ${itemData.reasons.join('; ')}`
+                    : '';
+                  displayedItemContent = `Parent email ${itemData.parentEmail} · ${itemData.domain}${reasonSuffix}`;
                 }
 
 
@@ -199,7 +204,46 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
                       {item.username}
                     </td>
                     <td>{item.type}</td>
-                    <td>{displayedItemContent}</td>
+                    <td
+                      title={displayedItemContent}
+                      className={
+                        guardianItem
+                          ? css`
+                              && {
+                                white-space: normal;
+                                overflow: visible;
+                                text-overflow: clip;
+                                overflow-wrap: anywhere;
+                                flex-direction: column;
+                                align-items: flex-start;
+                                justify-content: center;
+                                gap: 0.35rem;
+                              }
+                            `
+                          : undefined
+                      }
+                    >
+                      {guardianItem ? (
+                        <>
+                          <span>
+                            Parent email {guardianItem.parentEmail} · {guardianItem.domain}
+                          </span>
+                          {guardianItem.reasons.length > 0 && (
+                            <span
+                              className={css`
+                                font-size: 1.25rem;
+                                color: ${Color.darkerGray()};
+                                line-height: 1.35;
+                              `}
+                            >
+                              {guardianItem.reasons.join('; ')}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        displayedItemContent
+                      )}
+                    </td>
                     <td>{timeSince(item.timeStamp)}</td>
                     {(canManage || isOwner) && (
                       <td
@@ -280,18 +324,29 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
 }
 
 // A kid's domain request whose parent email needs Mikey's check before it is
-// sent (content: { orderId, buildId, appTitle, childUsername, domain, parentEmail }).
-export function parseGuardianItem(content: string) {
+// sent (content: { orderId, buildId, appTitle, childUsername, domain, parentEmail, reasons? }).
+export interface ParsedGuardianItem {
+  orderId: number;
+  appTitle: string;
+  childUsername: string;
+  domain: string;
+  parentEmail: string;
+  reasons: string[];
+}
+
+export function parseGuardianItem(content: string): ParsedGuardianItem {
   try {
     const data = JSON.parse(content || '{}');
+    const rawReasons: unknown[] = Array.isArray(data?.reasons) ? data.reasons : [];
     return {
-      orderId: Number(data.orderId || 0),
-      appTitle: String(data.appTitle || ''),
-      childUsername: String(data.childUsername || ''),
-      domain: String(data.domain || ''),
-      parentEmail: String(data.parentEmail || '')
+      orderId: Number(data?.orderId || 0),
+      appTitle: String(data?.appTitle || ''),
+      childUsername: String(data?.childUsername || ''),
+      domain: String(data?.domain || ''),
+      parentEmail: String(data?.parentEmail || ''),
+      reasons: rawReasons.map((r) => String(r || '').trim()).filter(Boolean)
     };
   } catch {
-    return { orderId: 0, appTitle: '', childUsername: '', domain: '', parentEmail: '' };
+    return { orderId: 0, appTitle: '', childUsername: '', domain: '', parentEmail: '', reasons: [] };
   }
 }

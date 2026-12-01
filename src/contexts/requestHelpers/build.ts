@@ -1033,6 +1033,14 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
+    async reportDomainParentNotMyChild({ token }: { token?: string; }) {
+      try {
+        const { data } = await request.post(`${URL}/build/domain-orders/parent/not-my-child`, { token }, auth());
+        return data;
+      } catch (error: any) {
+        return throwLumineAppHostingError(error, handleError);
+      }
+    },
 
     // Twinkle.app.openLink sheet counts, tallied on the page and sent at
     // most every 45 s or when the page hides (useAppLinkConfirm.tsx);

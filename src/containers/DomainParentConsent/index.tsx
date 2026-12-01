@@ -6,6 +6,7 @@ import { PARENT_TEXT } from '~/components/Build/AppAddress/text';
 import { usd } from '~/components/Build/AppAddress/checkout/model';
 import ParentConsentView, {
   ParentLangToggle,
+  ParentNotMyChildConfirmView,
   ParentStateView,
   type ParentLangMode,
   type ParentOrderView,
@@ -41,8 +42,10 @@ export default function DomainParentConsent() {
   const params = new URLSearchParams(location.search);
   const hashParams = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
   const token = hashParams.get('token') || '';
+  const initialNotMyChild = params.get('notMyChild') === '1' || hashParams.get('notMyChild') === '1';
   const loadDomainParentOrder = useAppContext((v) => v.requestHelpers.loadDomainParentOrder);
   const decideDomainParentOrder = useAppContext((v) => v.requestHelpers.decideDomainParentOrder);
+  const reportDomainParentNotMyChild = useAppContext((v) => v.requestHelpers.reportDomainParentNotMyChild);
   const resumeDomainParentCheckout = useAppContext((v) => v.requestHelpers.resumeDomainParentCheckout);
   const [resume, setResume] = useState<{ state: '' | 'opening' | 'failed'; changed: { oldPriceCents: number; priceCents: number } | null; unavailable: boolean }>({
     state: '',
@@ -51,8 +54,9 @@ export default function DomainParentConsent() {
   });
   const [mode, setMode] = useState<ParentLangMode>(() => initialMode(params.get('lang')));
   const [order, setOrder] = useState<ParentOrderView | null>(null);
-  const [done, setDone] = useState<'' | 'approved' | 'declined'>('');
-  const [submitting, setSubmitting] = useState<'' | 'approve' | 'decline'>('');
+  const [done, setDone] = useState<'' | 'approved' | 'declined' | 'not_my_child'>('');
+  const [confirmingNotMyChild, setConfirmingNotMyChild] = useState(initialNotMyChild);
+  const [submitting, setSubmitting] = useState<'' | 'approve' | 'decline' | 'not_my_child'>('');
   const [error, setError] = useState('');
   const decidingRef = useRef(false);
 
@@ -109,6 +113,23 @@ export default function DomainParentConsent() {
     }
   }
 
+  async function confirmNotMyChild() {
+    if (decidingRef.current) return;
+    decidingRef.current = true;
+    setSubmitting('not_my_child');
+    setError('');
+    try {
+      await reportDomainParentNotMyChild({ token });
+      setConfirmingNotMyChild(false);
+      setDone('not_my_child');
+    } catch (e: any) {
+      setError(e?.message || 'error');
+    } finally {
+      decidingRef.current = false;
+      setSubmitting('');
+    }
+  }
+
   // 12-01: back from Stripe without paying: continue the same order
   async function continuePayment() {
     if (resume.state === 'opening') return;
@@ -129,28 +150,53 @@ export default function DomainParentConsent() {
   }
 
   const t = PARENT_TEXT[mode === 'both' ? 'ko' : mode];
+  const langs: Array<'ko' | 'en'> = mode === 'both' ? ['ko', 'en'] : [mode];
+  const bothText = (pick: (copy: (typeof PARENT_TEXT)['en']) => string) =>
+    langs.length === 1 ? (
+      pick(PARENT_TEXT[langs[0]])
+    ) : (
+      <>
+        {langs.map((lang, index) => (
+          <span
+            key={lang}
+            lang={lang}
+            style={index ? { display: 'block', marginTop: 4, opacity: 0.78, fontSize: '0.85em', fontWeight: 500 } : undefined}
+          >
+            {pick(PARENT_TEXT[lang])}
+          </span>
+        ))}
+      </>
+    );
   const status = String(order?.status || '');
-  const stateMessage: { title: string; body: string; verify?: string } | null = !order
+  const isNotMyChildDone =
+    done === 'not_my_child' || (status === 'parent_declined' && order?.failureReason === 'not_my_child');
+  const stateMessage: { key?: string; title: React.ReactNode; body: React.ReactNode; verify?: string } | null = !order
     ? null
     : done === 'approved'
-      ? { title: t.approvedTitle, body: t.approvedBody(order.domain) }
-      : done === 'declined' || status === 'parent_declined'
-        ? { title: t.declinedTitle, body: t.declinedBody }
-        : ['approved', 'approving'].includes(status) && (order.resumable || resume.unavailable)
-          ? resume.unavailable
-            ? { title: t.resumeTitle, body: t.resumeUnavailable(order.domain) }
-            : { title: t.resumeTitle, body: t.resumeBody(order.domain, usd(resume.changed?.priceCents || order.priceCents)) }
-        : ['approved', 'approving'].includes(status)
-          ? { title: t.payingTitle, body: t.payingBody }
-          : ['paid', 'registering', 'registered', 'needs_support'].includes(status)
-            ? { title: t.settingUpTitle, body: t.settingUpBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
-            : status === 'live'
-              ? { title: t.liveTitle, body: t.liveBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
-              : ['failed', 'refunded'].includes(status)
-                ? { title: t.refundTitle, body: t.refundBody }
-                : status === 'awaiting_parent'
-                  ? null
-                  : { title: t.expiredTitle, body: t.expiredBody };
+      ? { key: 'approved', title: t.approvedTitle, body: t.approvedBody(order.domain) }
+      : isNotMyChildDone
+        ? {
+            key: 'not-my-child',
+            title: bothText((copy) => copy.notMyChildDoneTitle),
+            body: bothText((copy) => copy.notMyChildDoneBody)
+          }
+        : done === 'declined' || status === 'parent_declined'
+          ? { key: 'declined', title: t.declinedTitle, body: t.declinedBody }
+          : ['approved', 'approving'].includes(status) && (order.resumable || resume.unavailable)
+            ? resume.unavailable
+              ? { key: 'resume', title: t.resumeTitle, body: t.resumeUnavailable(order.domain) }
+              : { key: 'resume', title: t.resumeTitle, body: t.resumeBody(order.domain, usd(resume.changed?.priceCents || order.priceCents)) }
+          : ['approved', 'approving'].includes(status)
+            ? { key: 'paying', title: t.payingTitle, body: t.payingBody }
+            : ['paid', 'registering', 'registered', 'needs_support'].includes(status)
+              ? { key: 'setting-up', title: t.settingUpTitle, body: t.settingUpBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
+              : status === 'live'
+                ? { key: 'live', title: t.liveTitle, body: t.liveBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
+                : ['failed', 'refunded'].includes(status)
+                  ? { key: 'refund', title: t.refundTitle, body: t.refundBody }
+                  : status === 'awaiting_parent'
+                    ? null
+                    : { key: 'expired', title: t.expiredTitle, body: t.expiredBody };
   const changeMode = (next: ParentLangMode) => {
     setMode(next);
     try {
@@ -170,6 +216,7 @@ export default function DomainParentConsent() {
       )}
       {stateMessage ? (
         <ParentStateView
+          stateKey={stateMessage.key}
           title={stateMessage.title}
           body={stateMessage.body}
           celebrate={status === 'live' || done === 'approved'}
@@ -178,12 +225,12 @@ export default function DomainParentConsent() {
               ? stateMessage.verify
               : resume.state === 'failed'
               ? t.resumeFailed
-              : resume.changed && stateMessage.title === t.resumeTitle
+              : resume.changed && stateMessage.key === 'resume'
                 ? t.resumePriceChanged(usd(resume.changed.oldPriceCents), usd(resume.changed.priceCents))
                 : undefined
           }
           action={
-            stateMessage.title === t.resumeTitle && !resume.unavailable
+            stateMessage.key === 'resume' && !resume.unavailable
               ? {
                   label: resume.state === 'opening' ? t.resumeOpening : resume.changed ? t.resumePayAt(usd(resume.changed.priceCents)) : t.resumePay,
                   onClick: () => void continuePayment(),
@@ -192,6 +239,17 @@ export default function DomainParentConsent() {
               : null
           }
         />
+      ) : order && confirmingNotMyChild ? (
+        <ParentNotMyChildConfirmView
+          order={order}
+          mode={mode}
+          submitting={submitting === 'not_my_child'}
+          onConfirm={() => void confirmNotMyChild()}
+          onBack={() => {
+            setError('');
+            setConfirmingNotMyChild(false);
+          }}
+        />
       ) : order ? (
         <ParentConsentView
           order={order}
@@ -199,6 +257,10 @@ export default function DomainParentConsent() {
           submitting={submitting}
           onApprove={(registrant, autoRenew) => decide(true, registrant, autoRenew)}
           onDecline={() => decide(false)}
+          onNotMyChild={() => {
+            setError('');
+            setConfirmingNotMyChild(true);
+          }}
         />
       ) : null}
       </div>

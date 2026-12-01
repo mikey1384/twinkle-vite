@@ -876,7 +876,16 @@ export const PARENT_TEXT = {
     refundTitle: '환불',
     refundBody: '주소를 등록하지 못해 결제 금액 전액을 환불하고 있습니다. 환불이 완료되면 이메일로 안내해 드리겠습니다.',
     expiredTitle: '이 링크는 만료되었습니다',
-    expiredBody: '결제된 금액은 없습니다. 자녀가 트윈클닷컴에서 새로 신청할 수 있습니다.'
+    expiredBody: '결제된 금액은 없습니다. 자녀가 트윈클닷컴에서 새로 신청할 수 있습니다.',
+    notMyChildLink: '제 자녀의 요청이 아니거나 예상하지 못한 요청입니다',
+    notMyChildConfirmTitle: '제 자녀의 요청이 아니거나 예상하지 못한 요청입니다',
+    notMyChildConfirmBody: (domain: string) =>
+      `${domain} 주소 신청을 취소하고, 이 계정에서 보호자님의 이메일 주소로 다시 요청하지 못하도록 차단합니다. 결제된 금액은 전혀 없습니다.`,
+    notMyChildConfirmAction: '요청 취소 및 차단하기',
+    notMyChildConfirmBack: '돌아가기',
+    notMyChildDoneTitle: '요청이 취소되었으며 차단되었습니다',
+    notMyChildDoneBody:
+      '결제된 금액은 없습니다. 이 계정에서는 앞으로 이 이메일 주소로 다시 요청할 수 없습니다.'
   },
   en: {
     next: 'Next',
@@ -983,6 +992,15 @@ export const PARENT_TEXT = {
     refundTitle: 'Refund',
     refundBody: 'We couldn’t register the address, so the payment is being refunded in full. We’ll email you once Stripe has completed it.',
     expiredTitle: 'This link has expired',
-    expiredBody: 'Nothing was charged. Your child can send a new request.'
+    expiredBody: 'Nothing was charged. Your child can send a new request.',
+    notMyChildLink: 'This isn’t my child / I didn’t expect this',
+    notMyChildConfirmTitle: 'This isn’t my child / I didn’t expect this',
+    notMyChildConfirmBody: (domain: string) =>
+      `This will cancel the request for ${domain} and block this account from sending further requests to your email address. Nothing has been charged.`,
+    notMyChildConfirmAction: 'Cancel request and block',
+    notMyChildConfirmBack: 'Go back',
+    notMyChildDoneTitle: 'Request cancelled and blocked',
+    notMyChildDoneBody:
+      'Nothing was charged. This account can no longer send requests to this email address.'
   }
 };

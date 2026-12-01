@@ -40,6 +40,7 @@ export interface ParentOrderView {
   breakdown: { registryCents: number; cardFeeCents: number; twinkleCents: number };
   approxKrw: number | null;
   status: string;
+  failureReason?: string | null;
   // yearly auto-renew is on for new purchases
   renews?: boolean;
   // what the kid asked for (the switch starts here); missing on older servers
@@ -117,15 +118,17 @@ export default function ParentConsentView({
   submitting,
   onApprove,
   onDecline,
+  onNotMyChild,
   initialRegistrant,
   startPage = 0
 }: {
   order: ParentOrderView;
   mode: ParentLangMode;
-  submitting: '' | 'approve' | 'decline';
+  submitting: '' | 'approve' | 'decline' | 'not_my_child';
   // the parent's yearly auto-renew choice goes with the approval
   onApprove: (registrant: RegistrantInput, autoRenew: boolean) => void;
   onDecline: () => void;
+  onNotMyChild?: () => void;
   initialRegistrant?: Partial<RegistrantInput>;
   startPage?: Page;
 }) {
@@ -309,6 +312,18 @@ export default function ParentConsentView({
                     : t.honest
               )}</Notice>
             <p className={quietClass}>{both((t) => t.noPressure)}</p>
+            {onNotMyChild && (
+              <div className={notMyChildRowClass}>
+                <button
+                  type="button"
+                  className={textButtonClass}
+                  disabled={Boolean(submitting)}
+                  onClick={onNotMyChild}
+                >
+                  <span>{both((t) => t.notMyChildLink)}</span>
+                </button>
+              </div>
+            )}
           </>
         )}
         {page === 1 && (
@@ -429,17 +444,67 @@ export default function ParentConsentView({
   );
 }
 
+// Confirmation screen before cancelling and blocking a "This isn't my child"
+// report (never mutates on link open so mail scanners cannot cancel an order).
+export function ParentNotMyChildConfirmView({
+  order,
+  mode,
+  submitting,
+  onConfirm,
+  onBack
+}: {
+  order: ParentOrderView;
+  mode: ParentLangMode;
+  submitting: boolean;
+  onConfirm: () => void;
+  onBack: () => void;
+}) {
+  const langs: Array<'ko' | 'en'> = mode === 'both' ? ['ko', 'en'] : [mode];
+  const main: ParentText = PARENT_TEXT[langs[0]];
+  const both = (pick: (t: ParentText) => string) => (
+    <>
+      {langs.map((lang, index) => (
+        <span key={lang} lang={lang} className={index ? secondLangClass : undefined}>
+          {pick(PARENT_TEXT[lang])}
+        </span>
+      ))}
+    </>
+  );
+  return (
+    <CheckoutLayout
+      stepKey="parent-not-my-child-confirm"
+      actions={
+        <StepActions back={!submitting ? { label: main.notMyChildConfirmBack, onClick: onBack } : null}>
+          <PrimaryButton busy={submitting} disabled={submitting} onClick={onConfirm}>
+            {main.notMyChildConfirmAction}
+          </PrimaryButton>
+        </StepActions>
+      }
+    >
+      <div className={stateClass}>
+        <span className={stateMarkClass} aria-hidden="true">
+          <StarMark size={24} />
+        </span>
+        <StepTitle>{both((t) => t.notMyChildConfirmTitle)}</StepTitle>
+        <p>{both((t) => t.notMyChildConfirmBody(order.domain))}</p>
+      </div>
+    </CheckoutLayout>
+  );
+}
+
 // After the parent's answer (approved, declined, paid, live, refunded,
 // expired): one calm card with what happens now.
 export function ParentStateView({
   title,
   body,
+  stateKey,
   celebrate = false,
   note,
   action
 }: {
-  title: string;
-  body: string;
+  title: React.ReactNode;
+  body: React.ReactNode;
+  stateKey?: string;
   celebrate?: boolean;
   note?: string;
   // 12-01: one button, e.g. "Continue to payment"
@@ -447,7 +512,7 @@ export function ParentStateView({
 }) {
   return (
     <CheckoutLayout
-      stepKey={`state-${title}`}
+      stepKey={stateKey || (typeof title === 'string' ? `state-${title}` : 'state')}
       actions={
         action ? (
           <StepActions>
@@ -726,6 +791,22 @@ const declineRowClass = css`
   button {
     color: ${T.muted};
     font-weight: 650;
+  }
+`;
+const notMyChildRowClass = css`
+  margin-top: 10px;
+  button {
+    color: ${T.muted};
+    font-size: 13.5px;
+    font-weight: 550;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    button {
+      min-height: 44px;
+    }
   }
 `;
 const mobileChecksClass = css`
