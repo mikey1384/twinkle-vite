@@ -160,6 +160,8 @@ export default function DomainParentConsent() {
   };
   return (
     <CheckoutSurface variant="page" label={t.kicker} topRight={<ParentLangToggle mode={mode} onMode={changeMode} />}>
+      {/* Korean breaks between words, never mid-word (12-01) */}
+      <div style={{ wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
       {error && (
         <div style={{ maxWidth: 640, margin: '0 auto 12px', padding: '0 20px' }}>
           <Notice tone="error">{error}</Notice>
@@ -196,6 +198,7 @@ export default function DomainParentConsent() {
           onDecline={() => decide(false)}
         />
       ) : null}
+      </div>
     </CheckoutSurface>
   );
 }

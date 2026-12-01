@@ -88,7 +88,7 @@ function breakdownText(lang: 'ko' | 'en', order: ParentOrderView) {
   };
   const porkbun = order.pricingBasis === 'porkbun';
   return lang === 'ko'
-    ? `도메인 등록 비용 ${parts.registry} · 카드 결제 수수료 ${parts.card} · 트윈클${porkbun ? '(설정·지원)' : '(환불·지원 대비)'} ${parts.twinkle} = 1년 ${parts.total}`
+    ? `도메인 등록 비용 ${parts.registry} · 카드 결제 수수료 ${parts.card} · 트윈클닷컴${porkbun ? '(설정·지원)' : '(환불·지원 대비)'} ${parts.twinkle} = 1년 ${parts.total}`
     : `Domain registry fee ${parts.registry} · Card payment fee ${parts.card} · Twinkle ${porkbun ? '(setup and support)' : '(refunds and support)'} ${parts.twinkle} = ${parts.total}/year`;
 }
 
@@ -236,7 +236,7 @@ export default function ParentConsentView({
       }
       notes={[
         { icon: 'info', text: both((t) => t.krwNote) },
-        { icon: 'shield', text: both((t) => t.refund) }
+        { icon: 'shield', text: both((t) => t.refund(order.pricingBasis === 'porkbun')) }
       ]}
     />
   );
@@ -397,7 +397,7 @@ export default function ParentConsentView({
               {[
                 (t: ParentText) => (renewing ? t.renewalAuto(firstRenewalLabel(t === PARENT_TEXT.ko ? 'ko' : 'en'), usd(order.priceCents)) : t.renewal),
                 (t: ParentText) => t.ownership,
-                (t: ParentText) => t.refund
+                (t: ParentText) => t.refund(order.pricingBasis === 'porkbun')
               ].map((pick, index) => (
                 <li key={index}>
                   <CheckIcon size={15} />
