@@ -387,7 +387,9 @@ export default function useCoinConfirm({
                     <li key={index}>{row}</li>
                   ))}
                 </ul>
-                <p className={appNoteClass}>{builderList.note}</p>
+                {builderList.note ? (
+                  <p className={appNoteClass}>{builderList.note}</p>
+                ) : null}
               </div>
             ) : null}
             <div className={hintBoxClass}>

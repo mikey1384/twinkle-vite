@@ -291,8 +291,8 @@ function PaperForm({
             </label>
           )}
           <small className={hintCls}>
-            Please cover names and student numbers if you can; reviewers blur
-            anything left.
+            Your paper stays private — only reviewers see it, never other
+            members.
           </small>
         </div>
         {error && <p className={errorCls}>{error}</p>}

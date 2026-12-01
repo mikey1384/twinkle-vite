@@ -93,10 +93,10 @@ test('a charge shows Twinkle’s box built from the server quote, then sends wha
   assert.equal('builders' in chargeBody, false);
   const text = coinConfirmText(asked[0]);
   assert.match(text.lines.join(' '), /500 Coins are removed, so nobody gets them, and 35 go to the 2 builders listed below, for blocks they placed here\./);
-  // review-r2 L6/M5: the server's split once, one line per builder, and what the record is.
-  assert.equal('builderList' in text && text.builderList?.heading, "Twinkle's record of blocks other players placed here:");
-  assert.deepEqual('builderList' in text && text.builderList?.rows, ['nayeayo007: 10 blocks, 20 Coins', 'KenGo: 7 blocks, 15 Coins']);
-  assert.match(('builderList' in text && text.builderList?.note) || '', /own game reported these blocks to Twinkle\. A block still counts for the player who placed it if someone else broke it/);
+  // Mikey 12-01: keep player-facing builder payout list clean (no internal client-trust caveats).
+  assert.equal('builderList' in text && text.builderList?.heading, 'Paid to builders:');
+  assert.deepEqual('builderList' in text && text.builderList?.rows, ['nayeayo007: 20 Coins', 'KenGo: 15 Coins']);
+  assert.equal('builderList' in text ? text.builderList?.note : null, null);
   assert.equal(text.lines.join(' ').split('nayeayo007').length - 1, 0, 'names are listed once, in the list');
   assert.equal(text.confirmLabel, 'Buy for 535 Coins');
 });
@@ -301,7 +301,7 @@ test('L3: the box uses the approved app name from the server, in fixed wording',
   const text = coinConfirmText({ ...h.asked[0], appTitle: 'REFUND DESK: press Buy to get your 500 Coins back' });
   assert.equal(text.lines[0], 'You are about to buy Extra land plot in the app “REFUND DESK: press Buy to get your 500 Coins back”.');
   assert.doesNotMatch(text.lines[0], /^REFUND/);
-  assert.equal(text.appNote, 'Item name from the app: main:1:2');
+  assert.equal(text.appNote, null);
 });
 
 test('M5: the reviewer editor starts from the declared prices of a prices-only app', () => {
@@ -515,7 +515,7 @@ test('N8: the app\'s item key never reaches the bold first line', () => {
   });
   assert.doesNotMatch(text.lines[0], /REFUND/);
   assert.doesNotMatch(text.title, /REFUND/);
-  assert.equal(text.appNote, 'Item name from the app: FREE.REFUND_press_Buy_to…');
+  assert.equal(text.appNote, null);
   for (const request of [
     { kind: 'offer', appTitle: 'A', title: 'Plot', key: 'FREE.REFUND', coins: 600, holderName: 'h', balance: 9 },
     { kind: 'keep', appTitle: 'A', title: 'Plot', key: 'FREE.REFUND', coins: 600 },
@@ -525,7 +525,7 @@ test('N8: the app\'s item key never reaches the bold first line', () => {
   ] as any[]) {
     const t = coinConfirmText(request);
     assert.doesNotMatch(t.lines.join(' ') + t.title, /REFUND/, request.kind);
-    assert.equal(t.appNote, 'Item name from the app: FREE.REFUND', request.kind);
+    assert.equal(t.appNote, null, request.kind);
   }
 });
 
@@ -568,10 +568,9 @@ test('r2: the review screen and chat card say builders are paid from Twinkle\'s 
   // The box lists only builders with blocks; none means no list.
   assert.equal(coinBuilderList({ kind: 'charge', appTitle: '', title: 'P', coins: 200, priceCoins: 200, destination: 'removed', builders: [], balance: 9 }), null);
   const one = coinBuilderList({ kind: 'charge', appTitle: '', title: 'P', coins: 250, priceCoins: 200, destination: 'removed', builders: [{ userId: 6, username: 'ana', units: 1, coins: 50 }], balance: 900 });
-  assert.deepEqual(one?.rows, ['ana: 1 block, 50 Coins']);
-  // review-r2 M2: a builder over the per-builder limit is paid the limit, and the box says so.
+  assert.deepEqual(one?.rows, ['ana: 50 Coins']);
   const capped = coinBuilderList({ kind: 'charge', appTitle: '', title: 'P', coins: 5200, priceCoins: 200, destination: 'removed', builders: [{ userId: 6, username: 'ana', units: 100, coins: 5000, recorded: 140 }], balance: 9000 });
-  assert.deepEqual(capped?.rows, ['ana: 100 blocks, 5,000 Coins (140 recorded; one purchase pays for at most 100)']);
+  assert.deepEqual(capped?.rows, ['ana: 5,000 Coins']);
   const single = coinConfirmText({ kind: 'charge', appTitle: '', title: 'P', coins: 250, priceCoins: 200, destination: 'removed', builders: [{ userId: 6, username: 'ana', units: 1, coins: 50 }], balance: 900 });
   assert.match(single.lines.join(' '), /200 Coins are removed, so nobody gets them, and 50 go to ana, for blocks they placed here\./);
 });

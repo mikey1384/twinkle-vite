@@ -30,16 +30,18 @@ export default function RewardOffer({ offer, compact = false, length }: { offer:
       </>}
     </> : <p>{offer.dailyRemaining === 0 ? 'Daily exam reward limit reached.' : 'These questions have already earned rewards.'}</p>}
     {!compact && <>
-      <p>Reach all reward targets to earn XP and Coins. Higher total scores earn a larger bonus.</p>
-      {offer.masteryReward?.tiers && <p>One reserved mastery reward can be earned in this attempt. Full marks takes the full-marks reward first if it is available; otherwise a pass takes the pass reward. An unclaimed higher tier waits for another mastery attempt.</p>}
       {reduced && <p>{offer.masteryReward
-        ? 'Questions you have already been rewarded for are not paid again. Rewards from Short or Medium exams never reduce a mastery reward.'
-        : 'The amounts shown exclude questions you have already been rewarded for.'}</p>}
-      {!!offer.pendingOverlapPoints && <p>Another exam containing some of these questions is awaiting its result. Each question can earn rewards once, so the final amounts may be lower.</p>}
-      {offer.markingRequired && <p>Rewards arrive after the final Writing / Speaking marks.</p>}
-      <p>Start as many exams as you like. Up to 5 exams a day can earn rewards, counted by the day you start them; resets at 9:00 AM Korea time (00:00 UTC). You can resume an exam you started.</p>
-      <p>If you do not pass, new questions come first and the ones you missed come back later. After a pass at this length and difficulty, your next attempt brings different questions. Previous results stay available for review. There is no weekly cooldown.</p>
-      {!offer.mastery && <p>Only Full + Hard advances the 25-clear mastery track. All other lengths and difficulties earn ordinary rewards.</p>}
+        ? 'Earlier Short or Medium rewards never reduce a mastery reward.'
+        : 'Shown amounts reflect questions you have not already been rewarded for.'}</p>}
+      {!!offer.pendingOverlapPoints && <p>Another exam with some of these questions is still awaiting its result.</p>}
+      {offer.markingRequired && <p>Rewards arrive after final Writing / Speaking marks.</p>}
+      <details className={rulesDetailsCls}>
+        <summary>Reward rules</summary>
+        <p>Reach all reward targets to earn XP and Coins — higher scores earn a larger bonus.</p>
+        {offer.masteryReward?.tiers && <p>One reserved mastery reward can be earned per attempt (full marks claims the full-marks tier first if available; an unclaimed higher tier waits for another mastery attempt).</p>}
+        <p>Start as many exams as you like and resume anytime. Up to 5 exams started per day can earn rewards (resets 9:00 AM Korea time).</p>
+        {!offer.mastery && <p>Full + Hard advances the 25-clear mastery track; other lengths and difficulties earn ordinary rewards.</p>}
+      </details>
     </>}
   </div>;
 }
@@ -84,4 +86,17 @@ const offerCls = css`
 const lineNoteCls = css`
   font-weight: 600;
   opacity: 0.8;
+`;
+
+const rulesDetailsCls = css`
+  margin-top: 0.25rem;
+  font-size: 1.05rem;
+  opacity: 0.82;
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  p {
+    margin: 0.3rem 0 0;
+  }
 `;

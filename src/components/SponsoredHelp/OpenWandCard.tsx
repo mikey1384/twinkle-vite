@@ -206,8 +206,9 @@ export default function OpenWandCard({
       case 'closed':
         return 'This card isn’t available right now.';
       case 'own_energy':
-        if (reason === 'used_up') return 'Sponsored spots are used up. You can still use it with your own AI Energy.';
-        if (reason === 'author_out') return `${author}’s AI Energy for this is used up for today. You can still use it with your own AI Energy.`;
+        if (reason === 'used_up' || reason === 'author_out') {
+          return 'Free spots are used up. You can still use it with your own AI Energy.';
+        }
         return `Press it and ${persona} helps you, using your own AI Energy. You see the plan first.`;
       default:
         return `Press it and ${persona} helps you, paid with ${author}’s AI Energy. You see the plan first.`;

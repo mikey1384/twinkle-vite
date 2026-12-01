@@ -1061,32 +1061,32 @@ function buildGrammarblesRow(grammarbles: any, isLoading = false): BoostRow {
       description =
         currentLevel >= levelCap
           ? excellenceAchieved
-            ? `No prior Lv${levelCap} benchmark. Lv${levelCap} clear counted as excellence.`
-            : `No prior Lv${levelCap} benchmark. Excellence target: clear all ${levelCap} levels.`
-          : `No score to beat yet. Excellence target: clear Lv${currentLevel + 1}.`;
+            ? `Lv${levelCap} cleared — Excellence!`
+            : `Excellence: clear all ${levelCap} levels.`
+          : `Excellence: clear Lv${currentLevel + 1}.`;
       break;
     case 'score-or-next-level':
       description = comparisonScoreLabel
-        ? `Excellence target: beat your usual Lv${currentLevel} score of ${comparisonScoreLabel} (your median over your last 7 days played at this level), or clear Lv${currentLevel + 1}.`
-        : `Excellence target: beat your usual Lv${currentLevel} score, or clear Lv${currentLevel + 1}.`;
+        ? `Excellence: beat ${comparisonScoreLabel} on Lv${currentLevel}, or clear Lv${currentLevel + 1}.`
+        : `Excellence: beat your usual Lv${currentLevel} score, or clear Lv${currentLevel + 1}.`;
       break;
     case 'total-score':
       description = comparisonScoreLabel
-        ? `Excellence target: beat your usual Lv${levelCap}-clear total of ${comparisonScoreLabel} (your median over your last 7 days clearing it).`
-        : `Excellence target: beat your usual Lv${levelCap}-clear total.`;
+        ? `Excellence: beat ${comparisonScoreLabel} across all ${levelCap} levels.`
+        : `Excellence: beat your usual Lv${levelCap}-clear total.`;
       break;
     case 'score':
       description = comparisonScoreLabel
-        ? `Excellence target: beat yesterday's score benchmark of ${comparisonScoreLabel}.`
-        : "Excellence target: beat yesterday's score benchmark.";
+        ? `Excellence: beat ${comparisonScoreLabel}.`
+        : "Excellence: beat yesterday's score.";
       break;
     case 'next-level':
-      description = `Excellence target: clear Lv${Math.min(currentLevel + 1, levelCap)}.`;
+      description = `Excellence: clear Lv${Math.min(currentLevel + 1, levelCap)}.`;
       break;
     case 'all-perfect':
       description = excellenceAchieved
-        ? `All ${levelCap} levels perfect completed.`
-        : `Excellence target: make all ${levelCap} levels perfect.`;
+        ? `All ${levelCap} levels perfect!`
+        : `Excellence: get a perfect score on all ${levelCap} levels.`;
       break;
     case 'none':
       title = 'Status unavailable';

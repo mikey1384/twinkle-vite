@@ -192,10 +192,6 @@ export default function ChallengeModal({
                 <div className={rewardCls}>
                   <PixelIcon name="coin" scale={3} /> 50,000 Coins earned
                 </div>
-              ) : completed && !completed.justified ? (
-                <p className={smallCls}>
-                  No Coins awarded. The review used AI Energy.
-                </p>
               ) : null}
               <div className={explanationCls}>
                 <h3>Reviewer’s explanation</h3>

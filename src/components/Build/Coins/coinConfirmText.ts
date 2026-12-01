@@ -111,25 +111,17 @@ export function coinDestinationSentence(request: Extract<CoinConfirmRequest, { k
   return base ? `${base}.` : 'It is free.';
 }
 
-// Who is paid for which blocks (r2 tally, review-r2 M5/L6): one line per
-// builder from Twinkle's record, and what that record is. Twinkle never sees
-// the world; each builder's own game reported their blocks.
+// Who is paid for work they placed here: one clean line per builder without
+// internal client-trust caveats or recording-cap footnotes (Mikey 12-01).
 export function coinBuilderList(request: Extract<CoinConfirmRequest, { kind: 'charge' }>) {
-  const builders = request.builders.filter((builder) => builder.units > 0);
+  const builders = request.builders.filter((builder) => builder.units > 0 && builder.coins > 0);
   if (!builders.length) return null;
-  const unit = request.unitName || 'block';
-  const plural = (count: number) => `${n(count)} ${unit}${count === 1 ? '' : 's'}`;
   return {
-    heading: `Twinkle's record of ${unit}s other players placed here:`,
+    heading: 'Paid to builders:',
     rows: builders.map(
-      (builder) =>
-        `${builder.username || 'a player'}: ${plural(builder.units)}, ${n(builder.coins)} Coins${
-          builder.recorded && builder.recorded > builder.units
-            ? ` (${n(builder.recorded)} recorded; one purchase pays for at most ${n(builder.units)})`
-            : ''
-        }`
+      (builder) => `${builder.username || 'a player'}: ${n(builder.coins)} Coins`
     ),
-    note: `Each builder's own game reported these ${unit}s to Twinkle. A ${unit} still counts for the player who placed it if someone else broke it.`
+    note: null as string | null
   };
 }
 
@@ -147,7 +139,7 @@ export function coinConfirmText(request: CoinConfirmRequest) {
         ...(request.preview ? ['Preview: nothing will be charged.'] : [])
       ],
       builderList,
-      appNote: coinKeyNote(request.key),
+      appNote: null as string | null,
       confirmLabel: request.coins > 0 ? `Buy for ${n(request.coins)} Coins` : 'Get it'
     };
   }
@@ -167,7 +159,7 @@ export function coinConfirmText(request: CoinConfirmRequest) {
           : `If ${holder} does not answer in ${takeover} days, you can buy it for your ${n(request.coins)} Coins.`,
         `Until you buy, ${holder} can still keep it, even after day ${takeover}. Nothing is taken from you now.`
       ],
-      appNote: coinKeyNote(request.key),
+      appNote: null as string | null,
       confirmLabel: 'Make offer'
     };
   }
@@ -180,7 +172,7 @@ export function coinConfirmText(request: CoinConfirmRequest) {
         `You offered ${n(request.coins)} Coins to ${holder} for ${request.title} ${inApp(request.appTitle)}.`,
         `If you withdraw it, the offer ends and its 30-day wait is lost. You cannot offer on it again for ${wait} days.`
       ],
-      appNote: coinKeyNote(request.key),
+      appNote: null as string | null,
       confirmLabel: 'Withdraw offer'
     };
   }
@@ -192,7 +184,7 @@ export function coinConfirmText(request: CoinConfirmRequest) {
         `${offerer} offered ${n(request.coins)} Coins for ${request.title}.`,
         `If you keep it, nothing changes and ${offerer} cannot offer on it again for 7 days.`
       ],
-      appNote: coinKeyNote(request.key),
+      appNote: null as string | null,
       confirmLabel: 'Keep it'
     };
   }
@@ -204,7 +196,7 @@ export function coinConfirmText(request: CoinConfirmRequest) {
         `${offerer} gets ${request.title} and you get ${n(request.coins)} Coins.`,
         'You cannot take this back.'
       ],
-      appNote: coinKeyNote(request.key),
+      appNote: null as string | null,
       confirmLabel: 'Sell'
     };
   }
@@ -215,7 +207,7 @@ export function coinConfirmText(request: CoinConfirmRequest) {
       `${holder} did not answer your offer for 30 days.`,
       `The ${n(request.coins)} Coins go to ${holder}, and ${request.title} becomes yours. You have ${n(request.balance)}.`
     ],
-    appNote: coinKeyNote(request.key),
+    appNote: null as string | null,
     confirmLabel: `Buy for ${n(request.coins)} Coins`
   };
 }

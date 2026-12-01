@@ -251,9 +251,8 @@ export default function StartScreen({
               <li>
                 <Icon icon="pencil-alt" />
                 <span>
-                  <b>At least {MIN_RESPONSE_LENGTH} characters,</b> up to{' '}
-                  {MAX_RESPONSE_LENGTH.toLocaleString()}. Shorter is an{' '}
-                  <em>automatic fail</em>.
+                  <b>At least {MIN_RESPONSE_LENGTH} characters</b> (up to{' '}
+                  {MAX_RESPONSE_LENGTH.toLocaleString()}).
                 </span>
               </li>
               <li>
@@ -261,12 +260,6 @@ export default function StartScreen({
                 <span>
                   <b>No going back.</b> <em>Backspace and delete are off</em>,
                   so keep moving forward.
-                </span>
-              </li>
-              <li>
-                <Icon icon="ban" />
-                <span>
-                  <b>No copy-paste.</b> Use your own words.
                 </span>
               </li>
               <li>

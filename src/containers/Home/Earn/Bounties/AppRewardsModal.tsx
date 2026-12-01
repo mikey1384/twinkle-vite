@@ -187,17 +187,6 @@ export default function AppRewardsModal({
             <RewardList key="all" rows={section.rows} />
           )
         )}
-        <aside className={fairClass}>
-          <Icon icon="exclamation-triangle" className={fairIconClass} />
-          <div>
-            <strong>Play fair</strong>
-            <p>
-              Rewards are for real play. Collecting them with extra accounts,
-              scripts or bots is against the rules: those rewards are taken back
-              and the account can be banned.
-            </p>
-          </div>
-        </aside>
       </div>
     </Modal>
   );
@@ -513,27 +502,4 @@ const payClass = css`
     justify-self: start;
     margin-top: 0.3rem;
   }
-`;
-const fairClass = css`
-  display: flex;
-  gap: 1.1rem;
-  align-items: flex-start;
-  padding: 1.2rem 1.4rem;
-  border-radius: ${borderRadius};
-  background: #fff7e6;
-  border: 1px solid #f3c56b;
-  color: #5c3b00;
-  strong {
-    font-size: 1.4rem;
-  }
-  p {
-    margin: 0.3rem 0 0;
-    font-size: 1.3rem;
-    line-height: 1.5;
-  }
-`;
-const fairIconClass = css`
-  margin-top: 0.3rem;
-  font-size: 1.6rem;
-  color: #b7791f;
 `;

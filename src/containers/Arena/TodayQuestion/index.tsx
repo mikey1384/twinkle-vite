@@ -176,7 +176,7 @@ export default function TodayQuestion({ sharedId = 0, review = false }: { shared
             <span className={eyebrowCls}>{q.unpaid ? 'CLEARED' : 'A CLEARED ✓'}</span>
             <h2>{q.completedVia === 'correct' ? 'Right first time!' : 'You worked it out.'}</h2>
             <p>{q.unpaid
-              ? `Today’s ${data.paidPerDay} paid questions were already used, so this one paid no reward.`
+              ? 'Nice solve! Today’s shared-challenge rewards were already collected.'
               : shared
                 ? q.completedVia === 'correct' ? 'Its reward is yours.' : 'You learned the idea and passed the understanding check.'
                 : q.completedVia === 'correct' ? 'Your daily reward is yours.' : 'You learned the idea and passed the understanding check.'}</p>
@@ -189,7 +189,7 @@ export default function TodayQuestion({ sharedId = 0, review = false }: { shared
           {!q.attempted ? <div className={paperCls}>
             <span className={eyebrowCls}>{q.skill}</span><h2>{q.title}</h2>
             {unpaidToday
-              ? <p className={learningNoteCls}>Today’s {data.paidPerDay} paid questions are used up. You can still try this one, for no reward.</p>
+              ? <p className={learningNoteCls}>Today’s shared-challenge rewards are already collected — you can still try this one for practice.</p>
               : <RewardOffer rewards={rewards} />}
             <Question key={`${q.id}:question`} prompt={q.question} value={answer} onChange={setAnswer} disabled={busy} onMediaReady={ready => setQuestionMediaReady(ready ? q.id : null)} />
             <p className={mutedCls}>{unpaidToday ? 'Your first answer counts. If you miss it, the explanation and understanding check are still there.' : 'Your first answer counts. If you miss it, the explanation and understanding check can still clear A.'}</p>
