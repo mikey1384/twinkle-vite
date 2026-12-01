@@ -173,11 +173,13 @@ function honestNote(t: AddressText, onUseOwn?: () => void, idea?: DomainIdeaView
   return (
     <>
       <strong style={{ display: 'block', marginBottom: 2 }}>{cheaper ? t.honestCheaperTitle : t.honestTitle}</strong>
-      {cheaper
-        ? t.honestCheaperBody(siteNames(cheaperThanNames(idea?.comparison, idea?.priceCents || 0), t === ADDRESS_TEXT.ko ? 'ko' : 'en'))
-        : porkbun
-          ? t.honestFairBody
-          : t.honestBody}
+      {!idea
+        ? t.honestNeutralBody
+        : cheaper
+          ? t.honestCheaperBody(siteNames(cheaperThanNames(idea?.comparison, idea?.priceCents || 0), t === ADDRESS_TEXT.ko ? 'ko' : 'en'))
+          : porkbun
+            ? t.honestFairBody
+            : t.honestBody}
       {onUseOwn && (
         <span style={{ display: 'block', marginTop: 6 }}>
           <TextButton onClick={onUseOwn}>{t.useOwnLink}</TextButton>
@@ -497,7 +499,7 @@ export function FindView({
           {typedNotice.reason === 'taken' ? t.typedTakenBody : t.typedNotOfferedBody}
         </Notice>
       )}
-      {ideas.length === 0 && !loading && <p className={mutedTextClass}>{t.noResults}</p>}
+      {ideas.length === 0 && !loading && !busy && <p className={mutedTextClass}>{t.noResults}</p>}
       {ideas.length === 0 && loading && <LumineSearching t={t} caption={t.searchingNames} compact />}
       {ideas.length > 0 && (
         <div role="radiogroup" aria-labelledby={CHECKOUT_TITLE_ID} className={resultsClass} aria-busy={loading || undefined}>

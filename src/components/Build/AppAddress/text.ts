@@ -155,6 +155,8 @@ export const ADDRESS_TEXT = {
     honestTitle: 'Good to know',
     honestBody:
       'You can also buy domains from other sites like Namecheap or Cloudflare, often for less. If you do, you can connect it here for free. Buying here costs a bit more because we set everything up for you instantly: your app goes live at your new address with no technical steps.',
+    // 12-01: no name picked yet: nothing about prices elsewhere, only what's always true
+    honestNeutralBody: 'Every address bought here is set up for you instantly, with no technical steps. Already have a domain from somewhere else? You can connect it here for free.',
     useOwnLink: 'Use a domain I already own',
     // the Ask button's agent (Zero or Ciel, the member's Home choice)
     askIdeas: (agent: string) => `Ask ${agent} for ideas`,
@@ -532,6 +534,7 @@ export const ADDRESS_TEXT = {
     honestTitle: '알아 두세요',
     honestBody:
       'Namecheap이나 Cloudflare 같은 다른 사이트에서도 도메인을 살 수 있고, 더 저렴한 경우가 많아요. 거기서 사도 여기서 무료로 연결할 수 있어요. 여기서 사면 조금 더 비싼 대신, 모든 설정을 바로 해 드려서 아무것도 손대지 않아도 새 주소로 앱이 열려요.',
+    honestNeutralBody: '여기서 산 주소는 모든 설정을 바로 해 드려서 아무것도 손대지 않아도 돼요. 다른 곳에서 산 주소가 있다면 여기서 무료로 연결할 수 있어요.',
     useOwnLink: '이미 가진 주소 연결하기',
     askIdeas: (agent: string) => `${agent}에게 아이디어 묻기`,
     moreIdeas: '아이디어 더 보기',
