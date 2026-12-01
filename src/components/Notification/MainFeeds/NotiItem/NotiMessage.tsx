@@ -704,7 +704,36 @@ function NotiMessage({
         </>
       );
     }
-    // A bought web address still needs Name.com's email confirmed (days 1,
+    // A kid's web address request: the parent was emailed, or the parent
+    // email couldn't be confirmed (twinkle-api helpers/build/appHosting/
+    // domainOrders.ts; content is the full sentence).
+    case 'domainParentEmailed':
+    case 'domainGuardianDeclined': {
+      const orderId = Number(targetObj.id || 0);
+      const appPath = targetObj.buildId
+        ? orderId > 0
+          ? `/build/${targetObj.buildId}/domain?domainOrder=${orderId}`
+          : getBuildWorkspacePath({ id: targetObj.buildId })
+        : '';
+      const declined = actionObj.contentType === 'domainGuardianDeclined';
+      return (
+        <>
+          <span style={{ color: mentionColorValue, fontWeight: 'bold' }}>
+            {declined ? 'has an update on your web address:' : 'sent your web address request to your parent:'}
+          </span>{' '}
+          {targetObj.content || 'your web address'}
+          {appPath && (
+            <>
+              {' '}
+              <Link to={appPath} style={{ color: targetLinkColor, fontWeight: 'bold' }}>
+                {declined ? 'Send it again' : 'See its progress'}
+              </Link>
+            </>
+          )}
+        </>
+      );
+    }
+    // A bought web address still needs the domain company's email confirmed (days 1,
     // 3, 7, 11 and 14; twinkle-api helpers/build/appHosting/
     // domainVerification.ts). reviewStatus: days left, or 'verified'.
     case 'domainVerify': {
@@ -724,7 +753,7 @@ function NotiMessage({
           <b>{targetObj.content || 'your address'}</b>
           {verified
             ? '. Your email is confirmed.'
-            : `. Check your email from Name.com and click Verify. ${
+            : `. Check the email from the domain company and click its confirm link. ${
                 daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left before the address is paused.` : 'Please do it today, or the address is paused.'
               }`}
           {appPath && !verified && (
