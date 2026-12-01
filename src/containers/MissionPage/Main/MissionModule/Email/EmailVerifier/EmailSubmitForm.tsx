@@ -1,6 +1,10 @@
 import React, { useState, useMemo, useRef } from 'react';
 import Input from '~/components/Texts/Input';
 import Button from '~/components/Button';
+import {
+  EmailDomainHintBanner,
+  useEmailDomainHint
+} from '~/components/EmailDeliveryNotice';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { isValidEmailAddress } from '~/helpers/stringHelpers';
@@ -10,10 +14,12 @@ export default function EmailSubmitForm({
   email,
   onSetEmail,
   onSetEmailSent,
+  onSetDeliveryCheckToken,
   submitButtonColor
 }: {
   email: string;
   onSetEmailSent: (value: boolean) => void;
+  onSetDeliveryCheckToken: (value: string | null) => void;
   onSetEmail: (value: string) => void;
   submitButtonColor: string;
 }) {
@@ -24,6 +30,7 @@ export default function EmailSubmitForm({
   const sendingEmailRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
   const emailIsValid = useMemo(() => isValidEmailAddress(email), [email]);
+  const { domain: hintDomain, hint } = useEmailDomainHint(email);
 
   return (
     <div
@@ -49,6 +56,11 @@ export default function EmailSubmitForm({
         placeholder="somebody@something.com"
         onChange={onSetEmail}
         value={email}
+      />
+      <EmailDomainHintBanner
+        hint={hint}
+        domain={hintDomain}
+        style={{ width: '100%', maxWidth: '52rem' }}
       />
       <div style={{ marginTop: '1.5rem' }}>
         {errorMsg && <p style={{ color: Color.red() }}>{errorMsg}</p>}
@@ -76,10 +88,11 @@ export default function EmailSubmitForm({
     try {
       sendingEmailRef.current = true;
       setSendingEmail(true);
-      const success = await sendVerificationOTPEmail(email);
+      const result = await sendVerificationOTPEmail(email);
       sendingEmailRef.current = false;
       setSendingEmail(false);
-      if (success) {
+      if (result?.success) {
+        onSetDeliveryCheckToken(result.deliveryCheckToken || null);
         onSetEmailSent(true);
       } else {
         setErrorMsg('An error occurred while sending a verification email');

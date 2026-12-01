@@ -1156,6 +1156,8 @@ registerMethods('user', [
   'sendVerificationEmail',
   'sendVerificationOTPEmail',
   'sendVerificationOTPEmailForSignup',
+  'checkEmailDomainHint',
+  'checkEmailDeliveryStatus',
   'setDefaultSearchFilter',
   'setBuildQuickAccessMode',
   'setBuildHeaderCollapsed',

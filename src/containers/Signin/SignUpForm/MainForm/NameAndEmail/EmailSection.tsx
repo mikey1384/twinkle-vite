@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Button from '~/components/Button';
 import Input from '~/components/Texts/Input';
+import {
+  EmailDomainHintBanner,
+  useEmailDomainHint
+} from '~/components/EmailDeliveryNotice';
 import { isValidEmailAddress } from '~/helpers/stringHelpers';
 import { useAppContext } from '~/contexts';
 import { SITE_NAME } from '~/constants/siteBrand';
@@ -14,12 +18,14 @@ export default function EmailSection({
   onSetEmail,
   onSetHasEmailError,
   onSetEmailSent,
+  onSetDeliveryCheckToken,
   userType
 }: {
   email: string;
   onSetEmail: (value: string) => void;
   onSetHasEmailError: (value: boolean) => void;
   onSetEmailSent: (value: boolean) => void;
+  onSetDeliveryCheckToken: (value: string | null) => void;
   userType: string;
 }) {
   const sendingEmailRef = useRef(false);
@@ -30,6 +36,7 @@ export default function EmailSection({
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendVerificationButtonShown, setSendVerificationButtonShown] =
     useState(false);
+  const { domain: hintDomain, hint } = useEmailDomainHint(email);
 
   useEffect(() => {
     setSendVerificationButtonShown(false);
@@ -67,6 +74,11 @@ export default function EmailSection({
         }}
         type="email"
       />
+      <EmailDomainHintBanner
+        hint={hint}
+        domain={hintDomain}
+        audience={userType === 'student' ? 'student' : 'work'}
+      />
       {sendVerificationButtonShown && (
         <div
           style={{ display: 'flex', width: '100%', justifyContent: 'center' }}
@@ -93,10 +105,11 @@ export default function EmailSection({
     try {
       sendingEmailRef.current = true;
       setSendingEmail(true);
-      const success = await sendVerificationOTPEmailForSignup(email);
+      const result = await sendVerificationOTPEmailForSignup(email);
       sendingEmailRef.current = false;
       setSendingEmail(false);
-      if (success) {
+      if (result?.success) {
+        onSetDeliveryCheckToken(result.deliveryCheckToken || null);
         onSetEmailSent(true);
       } else {
         sendingEmailRef.current = false;

@@ -2351,25 +2351,27 @@ export default function userRequestHelpers({
     },
     async sendVerificationOTPEmail(email: string) {
       try {
-        const {
-          data: { success }
-        } = await request.put(
+        const { data } = await request.put(
           `${URL}/user/email/verify/otp`,
           {
             email
           },
           auth()
         );
-        return success;
+        return {
+          success: !!data?.success,
+          deliveryCheckToken:
+            typeof data?.deliveryCheckToken === 'string'
+              ? data.deliveryCheckToken
+              : undefined
+        };
       } catch (error) {
         return handleError(error);
       }
     },
     async sendVerificationOTPEmailForSignup(email: string) {
       try {
-        const {
-          data: { success }
-        } = await request.put(
+        const { data } = await request.put(
           `${URL}/user/signup/email/otp`,
           {
             email
@@ -2378,9 +2380,53 @@ export default function userRequestHelpers({
           // send (unauthenticated flow — header only sent when passed explicitly).
           auth()
         );
-        return success;
+        return {
+          success: !!data?.success,
+          deliveryCheckToken:
+            typeof data?.deliveryCheckToken === 'string'
+              ? data.deliveryCheckToken
+              : undefined
+        };
       } catch (error) {
         return handleError(error);
+      }
+    },
+    async checkEmailDomainHint(domain: string) {
+      try {
+        const { data } = await request.get(
+          `${URL}/user/email/domain-hint?domain=${encodeURIComponent(domain)}`,
+          auth()
+        );
+        return {
+          domain: typeof data?.domain === 'string' ? data.domain : '',
+          hint: (data?.hint ?? null) as
+            | 'observed_blocked'
+            | 'school_pattern'
+            | null
+        };
+      } catch {
+        return { domain: '', hint: null as null };
+      }
+    },
+    async checkEmailDeliveryStatus(deliveryCheckToken: string) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/email/delivery-status`,
+          { deliveryCheckToken },
+          auth()
+        );
+        return {
+          status: (data?.status || 'pending') as
+            | 'pending'
+            | 'policy_blocked'
+            | 'user_not_found'
+            | 'domain_unreachable'
+            | 'other_bounce'
+            | 'expired',
+          domain: typeof data?.domain === 'string' ? data.domain : ''
+        };
+      } catch {
+        return { status: 'pending' as const, domain: '' };
       }
     },
     async setDefaultSearchFilter(filter: string) {
