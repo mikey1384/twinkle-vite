@@ -53,8 +53,11 @@ test('DomainParentConsent shows confirmation screen before POSTing and supports 
   assert.match(viewSrc, /notMyChildRowClass[\s\S]*?@media\s*\(pointer:\s*coarse\)[\s\S]*?min-height:\s*44px/);
   assert.match(viewSrc, /both\(\(t\)\s*=>\s*t\.notMyChildConfirmTitle\)/);
   assert.match(viewSrc, /both\(\(t\)\s*=>\s*t\.notMyChildConfirmBody\(/);
-  assert.match(viewSrc, /PARENT_TEXT\.ko\.notMyChildConfirmBack[\s\S]*?PARENT_TEXT\.en\.notMyChildConfirmBack/);
-  assert.match(viewSrc, /PARENT_TEXT\.ko\.notMyChildConfirmAction[\s\S]*?PARENT_TEXT\.en\.notMyChildConfirmAction/);
+  // Action buttons stay single-language (matching ParentConsentView) so ko+en labels never overlap
+  assert.match(viewSrc, /<StepActions\s+back=\{!submitting\s*\?\s*\{\s*label:\s*main\.notMyChildConfirmBack\b/);
+  assert.match(viewSrc, /<PrimaryButton\s+[^>]*>\s*\{main\.notMyChildConfirmAction\}\s*<\/PrimaryButton>/);
+  assert.doesNotMatch(viewSrc, /PARENT_TEXT\.ko\.notMyChildConfirmBack/);
+  assert.doesNotMatch(viewSrc, /PARENT_TEXT\.ko\.notMyChildConfirmAction/);
 });
 
 test('reportDomainParentNotMyChild helper is defined in build.ts and registered in requestHelpers/index.ts', () => {

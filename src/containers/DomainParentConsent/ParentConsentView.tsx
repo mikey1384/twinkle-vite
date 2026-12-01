@@ -470,21 +470,13 @@ export function ParentNotMyChildConfirmView({
       ))}
     </>
   );
-  const backLabel =
-    mode === 'both'
-      ? `${PARENT_TEXT.ko.notMyChildConfirmBack} · ${PARENT_TEXT.en.notMyChildConfirmBack}`
-      : main.notMyChildConfirmBack;
-  const confirmLabel =
-    mode === 'both'
-      ? `${PARENT_TEXT.ko.notMyChildConfirmAction} · ${PARENT_TEXT.en.notMyChildConfirmAction}`
-      : main.notMyChildConfirmAction;
   return (
     <CheckoutLayout
       stepKey="parent-not-my-child-confirm"
       actions={
-        <StepActions back={!submitting ? { label: backLabel, onClick: onBack } : null}>
+        <StepActions back={!submitting ? { label: main.notMyChildConfirmBack, onClick: onBack } : null}>
           <PrimaryButton busy={submitting} disabled={submitting} onClick={onConfirm}>
-            {confirmLabel}
+            {main.notMyChildConfirmAction}
           </PrimaryButton>
         </StepActions>
       }
