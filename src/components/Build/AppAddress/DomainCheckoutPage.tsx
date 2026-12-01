@@ -86,6 +86,12 @@ function parentEmailLang(): AddressLang {
   }
 }
 
+export function parseCheckoutLang(search: string): AddressLang | undefined {
+  const value = new URLSearchParams(search).get('lang')?.trim().toLowerCase();
+  if (value === 'en' || value === 'ko') return value;
+  return undefined;
+}
+
 export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const loadBuild = useAppContext((v) => v.requestHelpers.loadBuild);
   const loadAppAddress = useAppContext((v) => v.requestHelpers.loadAppAddress);
@@ -114,8 +120,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const assistant = useUserAssistant(userId);
   const location = useLocation();
   const navigate = useNavigate();
-  // Maker settings on twin-kle.com stay in English (audit D7).
-  const t = ADDRESS_TEXT.en;
+  // Maker settings on twin-kle.com stay in English unless ?lang=ko|en is explicitly chosen.
+  // When no explicit choice is active, lang is omitted so the API applies its default
+  // (supermod/staff -> 'ko', teachers and other adults -> 'en').
+  const explicitCheckoutLang = parseCheckoutLang(location.search);
+  const t = ADDRESS_TEXT[explicitCheckoutLang ?? 'en'];
   const appPath = `/build/${buildId}`;
 
   const [app, setApp] = useState<{ title: string; isOwner: boolean } | null>(null);
@@ -591,7 +600,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         priceCents: idea.priceCents,
         saveDetails: savedDetailsRef.current !== 'forgotten',
         autoRenew: purchase?.renews ? autoRenew : undefined,
-        emailToken: emailToken && emailToken.email === typedEmail ? emailToken.token : undefined
+        emailToken: emailToken && emailToken.email === typedEmail ? emailToken.token : undefined,
+        lang: explicitCheckoutLang
       });
       // Leaving the check screen (Back, leaving the page) cancels the
       // hand-off; the same server order opens again from Continue to payment.
@@ -651,7 +661,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
       setCodeVerifying(false);
       setCodeProblem('');
       try {
-        const result = await requestPurchaseEmailCode({ email });
+        const result = await requestPurchaseEmailCode({ email, lang: explicitCheckoutLang });
         if (!emailCodeGuard.isCurrent(gen)) return;
         if (result?.status === 'already_verified') setAccountEmail(email);
         else setCodeSentTo(email);
@@ -1063,7 +1073,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
               openOwnFlow();
             }}
             onResume={async (acceptPriceCents?: number) => {
-              const result = await resumeDomainCheckout({ buildId, orderId: step.orderId, acceptPriceCents });
+              const result = await resumeDomainCheckout({ buildId, orderId: step.orderId, acceptPriceCents, lang: explicitCheckoutLang });
               if (result?.checkoutUrl) window.location.assign(result.checkoutUrl);
               return result;
             }}

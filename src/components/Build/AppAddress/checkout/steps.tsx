@@ -99,7 +99,7 @@ function CompareBlock({ t, idea }: { t: AddressText; idea: DomainIdeaView }) {
       stopClicks
       labels={{
         title: t.compareTitle,
-        us: lang === 'ko' ? '트윈클' : 'Twinkle',
+        us: lang === 'ko' ? '트윈클닷컴' : 'Twinkle',
         setup: t.compareSetup,
         save: t.compareSave,
         more: t.compareMore,
