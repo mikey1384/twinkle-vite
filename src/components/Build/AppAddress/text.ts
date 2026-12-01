@@ -779,7 +779,7 @@ export const PARENT_TEXT = {
     nameTitle: '보호자님의 성함을 알려 주세요',
     contactTitle: '연락받으실 곳을 알려 주세요',
     addressTitle: '주소를 알려 주세요',
-    reviewTitle: '내용을 확인하시고 결제해 주세요',
+    reviewTitle: '확인하고 결제해 주세요',
     summaryHeading: '자녀가 원하는 주소',
     perYearShort: '1년',
     noAutoRenew: '1년 포함',
