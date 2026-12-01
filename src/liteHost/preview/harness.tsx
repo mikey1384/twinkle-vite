@@ -4,7 +4,7 @@
 // (helpers/build/appHosting/domainPricing.ts) with the estimated reseller
 // costs; the Ask button here is a stand-in with the same look, because the
 // real AskAgentButton needs the signed-in website.
-import { ParentStateView } from '~/containers/DomainParentConsent/ParentConsentView';
+import { ParentStateView, ParentNotMyChildConfirmView } from '~/containers/DomainParentConsent/ParentConsentView';
 import { PARENT_TEXT } from '~/components/Build/AppAddress/text';
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -179,12 +179,25 @@ function Harness() {
       return (
         <Page>
           <ParentConsentView
-            order={{ domain: 'starcatcher.com', appTitle: 'Star Catcher', childUsername: 'mikey', priceCents: 1399, breakdown: IDEAS[0].breakdown, approxKrw: 20000, status: 'awaiting_parent', renews: params.get('renews') !== '0' }}
+            order={{ domain: 'starcatcher.com', appTitle: 'Star Catcher', childUsername: 'mikey', priceCents: 1399, breakdown: IDEAS[0].breakdown, approxKrw: 20000, status: 'awaiting_parent', renews: params.get('renews') !== '0', ...(params.get('porkbun') ? { pricingBasis: 'porkbun' } : {}) } as any}
             mode={(params.get('mode') as any) || 'ko'}
             submitting=""
             onApprove={noop}
             onDecline={noop}
+            onNotMyChild={noop}
             initialRegistrant={params.get('filled') ? { firstName: '민아', lastName: '김', email: 'mina.kim@example.com', phone: '+82.1012345678', address1: '서울특별시 마포구 월드컵북로 1', city: '서울', zip: '03900', country: 'KR' } : undefined}
+          />
+        </Page>
+      );
+    case 'parent-not-mine':
+      return (
+        <Page>
+          <ParentNotMyChildConfirmView
+            order={{ domain: 'starcatcher.com', appTitle: 'Star Catcher', childUsername: 'mikey', priceCents: 1399, breakdown: IDEAS[0].breakdown, approxKrw: 20000, status: 'awaiting_parent', renews: true } as any}
+            mode={(params.get('mode') as any) || 'ko'}
+            submitting={false}
+            onConfirm={noop}
+            onBack={noop}
           />
         </Page>
       );
