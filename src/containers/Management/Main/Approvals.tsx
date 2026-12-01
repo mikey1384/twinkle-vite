@@ -174,7 +174,10 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
                 }
                 if (item.type === 'domainGuardian') {
                   const itemData = parseGuardianItem(item.content);
-                  displayedItemContent = `Parent email ${itemData.parentEmail} · ${itemData.domain}`;
+                  const reasonSuffix = itemData.reasons.length
+                    ? ` — ${itemData.reasons.join('; ')}`
+                    : '';
+                  displayedItemContent = `Parent email ${itemData.parentEmail} · ${itemData.domain}${reasonSuffix}`;
                 }
 
 
@@ -280,18 +283,29 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
 }
 
 // A kid's domain request whose parent email needs Mikey's check before it is
-// sent (content: { orderId, buildId, appTitle, childUsername, domain, parentEmail }).
-export function parseGuardianItem(content: string) {
+// sent (content: { orderId, buildId, appTitle, childUsername, domain, parentEmail, reasons? }).
+export interface ParsedGuardianItem {
+  orderId: number;
+  appTitle: string;
+  childUsername: string;
+  domain: string;
+  parentEmail: string;
+  reasons: string[];
+}
+
+export function parseGuardianItem(content: string): ParsedGuardianItem {
   try {
     const data = JSON.parse(content || '{}');
+    const rawReasons: unknown[] = Array.isArray(data?.reasons) ? data.reasons : [];
     return {
-      orderId: Number(data.orderId || 0),
-      appTitle: String(data.appTitle || ''),
-      childUsername: String(data.childUsername || ''),
-      domain: String(data.domain || ''),
-      parentEmail: String(data.parentEmail || '')
+      orderId: Number(data?.orderId || 0),
+      appTitle: String(data?.appTitle || ''),
+      childUsername: String(data?.childUsername || ''),
+      domain: String(data?.domain || ''),
+      parentEmail: String(data?.parentEmail || ''),
+      reasons: rawReasons.map((r) => String(r || '').trim()).filter(Boolean)
     };
   } catch {
-    return { orderId: 0, appTitle: '', childUsername: '', domain: '', parentEmail: '' };
+    return { orderId: 0, appTitle: '', childUsername: '', domain: '', parentEmail: '', reasons: [] };
   }
 }

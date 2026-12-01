@@ -116,6 +116,7 @@ registerMethods('build', [
   'verifyPurchaseEmailCode',
   'loadDomainParentOrder',
   'decideDomainParentOrder',
+  'reportDomainParentNotMyChild',
   'createLumineAppCoinConfirmation',
   'loadLumineAppViewer',
   'loadBuildRewardSettings',

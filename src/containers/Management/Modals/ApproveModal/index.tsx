@@ -80,6 +80,26 @@ export default function ApproveModal({
                   <p>
                     Parent email they typed: <b>{item.parentEmail}</b>
                   </p>
+                  {item.reasons.length > 0 && (
+                    <div
+                      className={css`
+                        margin: 1rem 0;
+                        padding: 1rem 1.2rem;
+                        border-radius: ${borderRadius};
+                        background: ${Color.wellGray()};
+                        font-size: 1.4rem;
+                      `}
+                    >
+                      <div style={{ fontWeight: 'bold', marginBottom: '0.4rem' }}>
+                        Why this needs review:
+                      </div>
+                      <ul style={{ margin: 0, paddingLeft: '1.8rem' }}>
+                        {item.reasons.map((reason, idx) => (
+                          <li key={idx}>{reason}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <p style={{ fontSize: '1.3rem', opacity: 0.75 }}>
                     No verified parent is on record. Approve if this is really their parent: the request email goes out
                     and the kid is told. Reject if not: the kid is asked to have their parent send their email again.
