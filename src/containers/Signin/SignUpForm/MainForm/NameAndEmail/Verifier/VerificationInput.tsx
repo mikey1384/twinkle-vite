@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import GoogleAuthButton from '~/components/GoogleAuthButton';
 import Input from '~/components/Texts/Input';
 import {
   EmailBounceBanner,
@@ -7,6 +8,7 @@ import {
 } from '~/components/EmailDeliveryNotice';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
+import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { useAppContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
@@ -15,13 +17,19 @@ export default function VerificationInput({
   email,
   deliveryCheckToken,
   userType,
-  onSetVerifiedEmail
+  onSetVerifiedEmail,
+  onGoogleVerified
 }: {
   email: string;
   deliveryCheckToken?: string | null;
   userType?: string;
   onRetry: () => void;
   onSetVerifiedEmail: (value: string) => void;
+  onGoogleVerified?: (params: {
+    email: string;
+    givenName?: string;
+    familyName?: string;
+  }) => void;
 }) {
   const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
   const linkColor = useMemo(
@@ -33,6 +41,9 @@ export default function VerificationInput({
   const [errorMsg, setErrorMsg] = useState('');
   const verifyEmailViaOTPForSignup = useAppContext(
     (v) => v.requestHelpers.verifyEmailViaOTPForSignup
+  );
+  const verifySignupEmailWithGoogle = useAppContext(
+    (v) => v.requestHelpers.verifySignupEmailWithGoogle
   );
   const { status: deliveryStatus, domain: bounceDomain } =
     useEmailDeliveryStatus(deliveryCheckToken);
@@ -55,6 +66,18 @@ export default function VerificationInput({
         audience={userType === 'student' ? 'student' : 'work'}
         onUseAnotherEmail={onRetry}
       />
+      {deliveryStatus === 'policy_blocked' && onGoogleVerified && (
+        <div style={{ marginBottom: '1.2rem', width: '100%' }}>
+          <GoogleAuthButton
+            mode="verify"
+            showDivider={false}
+            caption="If this is a school Google account, you can verify it directly with Google instead:"
+            disabled={verifying}
+            onCredential={handleGoogleVerify}
+            onError={(msg) => setErrorMsg(msg)}
+          />
+        </div>
+      )}
       <Input
         className={css`
           width: 50%;
@@ -117,6 +140,32 @@ export default function VerificationInput({
         setErrorMsg(error?.data?.error);
         setVerifying(false);
       }
+    }
+  }
+
+  async function handleGoogleVerify(idToken: string) {
+    setErrorMsg('');
+    setVerifying(true);
+    try {
+      const result = await verifySignupEmailWithGoogle(idToken);
+      if (result?.success && result?.email) {
+        onGoogleVerified?.({
+          email: result.email,
+          givenName: result.givenName,
+          familyName: result.familyName
+        });
+      } else {
+        setErrorMsg('Google email verification failed. Try another email instead.');
+      }
+    } catch (error: any) {
+      setErrorMsg(
+        getErrorMessage(
+          error,
+          'Google email verification failed. Try a personal email instead.'
+        )
+      );
+    } finally {
+      setVerifying(false);
     }
   }
 }

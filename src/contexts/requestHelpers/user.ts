@@ -2197,6 +2197,75 @@ export default function userRequestHelpers({
       persistReturnedSessionToken(data.token);
       return data;
     },
+    async getGoogleAuthConfig() {
+      try {
+        const { data } = await request.get(`${URL}/user/auth/google/config`);
+        return data;
+      } catch {
+        return { enabled: false, clientId: null };
+      }
+    },
+    async loginWithGoogle({
+      idToken,
+      userId
+    }: {
+      idToken: string;
+      userId?: number;
+    }) {
+      let data;
+      try {
+        ({ data } = await axios.post(
+          `${URL}/user/login/google`,
+          { idToken, ...(userId ? { userId } : {}) },
+          {
+            headers: {
+              'x-twinkle-device-id': getTwinkleDeviceId()
+            }
+          }
+        ));
+      } catch (error: any) {
+        return handleError(error);
+      }
+      if (data?.token) {
+        persistReturnedSessionToken(data.token);
+      }
+      if (data?.noAccount && data?.email && data?.emailTicket) {
+        rememberEmailTicket(data.email, data.emailTicket);
+      }
+      return data;
+    },
+    async verifySignupEmailWithGoogle(idToken: string) {
+      try {
+        const { data } = await axios.post(
+          `${URL}/user/signup/email/google`,
+          { idToken },
+          {
+            headers: {
+              'x-twinkle-device-id': getTwinkleDeviceId()
+            }
+          }
+        );
+        if (data?.success && data?.email && data?.emailTicket) {
+          rememberEmailTicket(data.email, data.emailTicket);
+          trackEvent('sign_up_email_verify', { method: 'google' });
+        }
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async verifyEmailWithGoogle(idToken: string) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/email/verify/google`,
+          { idToken },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async recordLogout(authorization = auth()) {
       try {
         await request.post(`${URL}/user/logout`, null, authorization);

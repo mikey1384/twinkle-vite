@@ -100,6 +100,28 @@ export default function UsernamePassword({
     return pattern.test(realName);
   }
 
+  function handleGoogleEmailVerified({
+    email: googleEmail,
+    givenName,
+    familyName
+  }: {
+    email: string;
+    givenName?: string;
+    familyName?: string;
+  }) {
+    onSetEmail(googleEmail);
+    onSetVerifiedEmail(googleEmail);
+    onSetHasEmailError(false);
+    setEmailSent(false);
+    setDeliveryCheckToken(null);
+    if (!firstname && givenName && isValidRealname(givenName)) {
+      onSetFirstname(givenName);
+    }
+    if (!lastname && familyName && isValidRealname(familyName)) {
+      onSetLastname(familyName);
+    }
+  }
+
   return (
     <div>
       {userType === 'mentor' ? (
@@ -301,6 +323,7 @@ export default function UsernamePassword({
             if (!sent) setDeliveryCheckToken(null);
           }}
           onSetVerifiedEmail={onSetVerifiedEmail}
+          onGoogleVerified={handleGoogleEmailVerified}
         />
       ) : (
         <EmailSection
@@ -309,6 +332,7 @@ export default function UsernamePassword({
           onSetEmailSent={setEmailSent}
           onSetDeliveryCheckToken={setDeliveryCheckToken}
           onSetHasEmailError={onSetHasEmailError}
+          onGoogleVerified={handleGoogleEmailVerified}
           userType={userType}
         />
       )}

@@ -10,13 +10,19 @@ export default function Verifier({
   deliveryCheckToken,
   userType,
   onSetEmailSent,
-  onSetVerifiedEmail
+  onSetVerifiedEmail,
+  onGoogleVerified
 }: {
   email: string;
   deliveryCheckToken?: string | null;
   userType?: string;
   onSetEmailSent: (value: boolean) => void;
   onSetVerifiedEmail: (value: string) => void;
+  onGoogleVerified?: (params: {
+    email: string;
+    givenName?: string;
+    familyName?: string;
+  }) => void;
 }) {
   const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
   const linkColor = linkRole.getColor() || Color.logoBlue();
@@ -60,6 +66,7 @@ export default function Verifier({
         userType={userType}
         onRetry={() => onSetEmailSent(false)}
         onSetVerifiedEmail={onSetVerifiedEmail}
+        onGoogleVerified={onGoogleVerified}
       />
     </ErrorBoundary>
   );

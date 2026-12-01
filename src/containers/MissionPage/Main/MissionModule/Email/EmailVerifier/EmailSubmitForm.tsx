@@ -1,14 +1,16 @@
 import React, { useState, useMemo, useRef } from 'react';
 import Input from '~/components/Texts/Input';
 import Button from '~/components/Button';
+import GoogleAuthButton from '~/components/GoogleAuthButton';
 import {
   EmailDomainHintBanner,
   useEmailDomainHint
 } from '~/components/EmailDeliveryNotice';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
+import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { isValidEmailAddress } from '~/helpers/stringHelpers';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useKeyContext } from '~/contexts';
 
 export default function EmailSubmitForm({
   email,
@@ -26,7 +28,13 @@ export default function EmailSubmitForm({
   const sendVerificationOTPEmail = useAppContext(
     (v) => v.requestHelpers.sendVerificationOTPEmail
   );
+  const verifyEmailWithGoogle = useAppContext(
+    (v) => v.requestHelpers.verifyEmailWithGoogle
+  );
+  const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
+  const userId = useKeyContext((v) => v.myState.userId);
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const sendingEmailRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
   const emailIsValid = useMemo(() => isValidEmailAddress(email), [email]);
@@ -80,8 +88,48 @@ export default function EmailSubmitForm({
           )}
         </Button>
       </div>
+      <GoogleAuthButton
+        mode="verify"
+        caption={
+          hint
+            ? 'Using a school Google email? Verify directly with Google — no email needed.'
+            : 'Have a Google or school Google account? Verify instantly without waiting for an email.'
+        }
+        disabled={sendingEmail || verifyingGoogle}
+        onCredential={handleGoogleVerify}
+        onError={(msg) => setErrorMsg(msg)}
+      />
     </div>
   );
+
+  async function handleGoogleVerify(idToken: string) {
+    setErrorMsg('');
+    try {
+      setVerifyingGoogle(true);
+      const result = await verifyEmailWithGoogle(idToken);
+      if (result?.success && result?.email) {
+        onSetEmail(result.email);
+        onSetUserState({
+          userId,
+          newState: {
+            verifiedEmail: result.email,
+            emailMissionAttempted: true
+          }
+        });
+      } else {
+        setErrorMsg('Google email verification failed. Try another email instead.');
+      }
+    } catch (error: any) {
+      setErrorMsg(
+        getErrorMessage(
+          error,
+          'Google email verification failed. If your school blocks Google sign-in, try a personal email instead.'
+        )
+      );
+    } finally {
+      setVerifyingGoogle(false);
+    }
+  }
 
   async function handleConfirmEmail(email: string) {
     if (sendingEmailRef.current) return;

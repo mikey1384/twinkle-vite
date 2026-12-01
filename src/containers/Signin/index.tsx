@@ -109,6 +109,23 @@ export default function Signin({ onHide }: { onHide: () => void }) {
                 username={username}
                 onSetUsername={setUsername}
                 onShowSignupForm={() => setCurrentPage('signUp')}
+                onShowSignupWithGoogleEmail={({
+                  email: googleEmail,
+                  givenName,
+                  familyName
+                }) => {
+                  const namePattern = /^[a-zA-Z]+((\s|-|')[a-zA-Z]+)?$/;
+                  setEmail(googleEmail);
+                  setVerifiedEmail(googleEmail);
+                  setHasEmailError(false);
+                  if (!firstname && givenName && namePattern.test(givenName)) {
+                    setFirstname(givenName);
+                  }
+                  if (!lastname && familyName && namePattern.test(familyName)) {
+                    setLastname(familyName);
+                  }
+                  setCurrentPage('signUp');
+                }}
                 onShowForgotPasswordForm={() => setCurrentPage('restore')}
               />
             )}
