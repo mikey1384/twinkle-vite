@@ -168,12 +168,14 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
                   ? isOwner
                   : canManage;
                 let displayedItemContent = item.content;
+                let guardianItem: ParsedGuardianItem | null = null;
                 if (item.type === 'mentor') {
                   const itemData = JSON.parse(item.content);
                   displayedItemContent = `${itemData.className}, ${itemData.branchName}`;
                 }
                 if (item.type === 'domainGuardian') {
                   const itemData = parseGuardianItem(item.content);
+                  guardianItem = itemData;
                   const reasonSuffix = itemData.reasons.length
                     ? ` — ${itemData.reasons.join('; ')}`
                     : '';
@@ -202,7 +204,46 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
                       {item.username}
                     </td>
                     <td>{item.type}</td>
-                    <td>{displayedItemContent}</td>
+                    <td
+                      title={displayedItemContent}
+                      className={
+                        guardianItem
+                          ? css`
+                              && {
+                                white-space: normal;
+                                overflow: visible;
+                                text-overflow: clip;
+                                overflow-wrap: anywhere;
+                                flex-direction: column;
+                                align-items: flex-start;
+                                justify-content: center;
+                                gap: 0.35rem;
+                              }
+                            `
+                          : undefined
+                      }
+                    >
+                      {guardianItem ? (
+                        <>
+                          <span>
+                            Parent email {guardianItem.parentEmail} · {guardianItem.domain}
+                          </span>
+                          {guardianItem.reasons.length > 0 && (
+                            <span
+                              className={css`
+                                font-size: 1.25rem;
+                                color: ${Color.darkerGray()};
+                                line-height: 1.35;
+                              `}
+                            >
+                              {guardianItem.reasons.join('; ')}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        displayedItemContent
+                      )}
+                    </td>
                     <td>{timeSince(item.timeStamp)}</td>
                     {(canManage || isOwner) && (
                       <td

@@ -320,7 +320,7 @@ export default function ParentConsentView({
                   disabled={Boolean(submitting)}
                   onClick={onNotMyChild}
                 >
-                  {both((t) => t.notMyChildLink)}
+                  <span>{both((t) => t.notMyChildLink)}</span>
                 </button>
               </div>
             )}
@@ -470,13 +470,21 @@ export function ParentNotMyChildConfirmView({
       ))}
     </>
   );
+  const backLabel =
+    mode === 'both'
+      ? `${PARENT_TEXT.ko.notMyChildConfirmBack} · ${PARENT_TEXT.en.notMyChildConfirmBack}`
+      : main.notMyChildConfirmBack;
+  const confirmLabel =
+    mode === 'both'
+      ? `${PARENT_TEXT.ko.notMyChildConfirmAction} · ${PARENT_TEXT.en.notMyChildConfirmAction}`
+      : main.notMyChildConfirmAction;
   return (
     <CheckoutLayout
       stepKey="parent-not-my-child-confirm"
       actions={
-        <StepActions back={!submitting ? { label: main.notMyChildConfirmBack, onClick: onBack } : null}>
+        <StepActions back={!submitting ? { label: backLabel, onClick: onBack } : null}>
           <PrimaryButton busy={submitting} disabled={submitting} onClick={onConfirm}>
-            {main.notMyChildConfirmAction}
+            {confirmLabel}
           </PrimaryButton>
         </StepActions>
       }
@@ -802,6 +810,11 @@ const notMyChildRowClass = css`
     text-align: left;
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    button {
+      min-height: 44px;
+    }
   }
 `;
 const mobileChecksClass = css`

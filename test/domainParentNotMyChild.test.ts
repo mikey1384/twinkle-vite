@@ -49,9 +49,12 @@ test('DomainParentConsent shows confirmation screen before POSTing and supports 
   // Quiet link + confirmation view use both(...) so ko, en, and both modes render
   assert.match(viewSrc, /notMyChildLink/);
   assert.match(viewSrc, /export\s+function\s+ParentNotMyChildConfirmView\b/);
-  assert.match(viewSrc, /both\(\(t\)\s*=>\s*t\.notMyChildLink\)/);
+  assert.match(viewSrc, /<span>\s*\{both\(\(t\)\s*=>\s*t\.notMyChildLink\)\}\s*<\/span>/);
+  assert.match(viewSrc, /notMyChildRowClass[\s\S]*?@media\s*\(pointer:\s*coarse\)[\s\S]*?min-height:\s*44px/);
   assert.match(viewSrc, /both\(\(t\)\s*=>\s*t\.notMyChildConfirmTitle\)/);
   assert.match(viewSrc, /both\(\(t\)\s*=>\s*t\.notMyChildConfirmBody\(/);
+  assert.match(viewSrc, /PARENT_TEXT\.ko\.notMyChildConfirmBack[\s\S]*?PARENT_TEXT\.en\.notMyChildConfirmBack/);
+  assert.match(viewSrc, /PARENT_TEXT\.ko\.notMyChildConfirmAction[\s\S]*?PARENT_TEXT\.en\.notMyChildConfirmAction/);
 });
 
 test('reportDomainParentNotMyChild helper is defined in build.ts and registered in requestHelpers/index.ts', () => {
@@ -82,6 +85,9 @@ test('Management Approvals parses and displays domainGuardian unusual reasons', 
   assert.match(approvalsSrc, /export\s+function\s+parseGuardianItem\b/);
   assert.match(approvalsSrc, /Array\.isArray\(data\??\.reasons\)/);
   assert.match(approvalsSrc, /itemData\.reasons\.length/);
+  assert.match(approvalsSrc, /<td\s+title=\{displayedItemContent\}/);
+  assert.match(approvalsSrc, /white-space:\s*normal/);
+  assert.match(approvalsSrc, /guardianItem\.reasons\.length\s*>\s*0/);
   assert.match(modalSrc, /item\.reasons\.length\s*>\s*0/);
   assert.match(modalSrc, /item\.reasons\.map\(/);
 });
