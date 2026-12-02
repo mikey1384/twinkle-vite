@@ -1,25 +1,36 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Username from './Username';
 import Password from './Password';
 import NameAndEmail from './NameAndEmail';
 import Button from '~/components/Button';
+import GoogleAuthButton, {
+  useGoogleOAuthClientId
+} from '~/components/GoogleAuthButton';
 import Icon from '~/components/Icon';
+import Input from '~/components/Texts/Input';
 import ModalFooter from '~/components/Modal/Footer';
 import { useAppContext } from '~/contexts';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
+import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
-import { mobileMaxWidth } from '~/constants/css';
+import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { clearSignupInvite } from '~/helpers/signupPasses';
 import { css } from '@emotion/css';
 const createMyAccountLabel = 'Create my account!';
-const pages = ['username', 'password', 'name_and_email'];
+const passwordPages = ['username', 'password', 'name_and_email'];
 const titles: {
   [key: string]: string;
 } = {
+  choose_method: 'How would you like to sign up?',
+  google_finish: 'Almost done! Pick your username',
   username: 'What is your username going to be?',
   password: 'Set a password',
   name_and_email: 'What is your name and your email?'
 };
+
+function isValidRealname(realName: string) {
+  return /^[a-zA-Z]+((\s|-|')[a-zA-Z]+)?$/.test(realName);
+}
 
 export default function MainForm({
   branchName,
@@ -30,6 +41,7 @@ export default function MainForm({
   password,
   email,
   verifiedEmail,
+  isGoogleSignup,
   reenteredPassword,
   isUsernameAvailable,
   hasEmailError,
@@ -44,6 +56,8 @@ export default function MainForm({
   onSetHasNameError,
   onSetEmail,
   onSetVerifiedEmail,
+  onSetIsGoogleSignup,
+  onApplyGoogleIdentity,
   onSetIsUsernameAvailable,
   onSetPassword,
   onSetReenteredPassword,
@@ -63,6 +77,7 @@ export default function MainForm({
   password: string;
   email: string;
   verifiedEmail: string;
+  isGoogleSignup: boolean;
   reenteredPassword: string;
   isUsernameAvailable: boolean;
   hasEmailError: boolean;
@@ -73,6 +88,12 @@ export default function MainForm({
   onSetClassLabel: (classLabel: string) => void;
   onSetEmail: (email: string) => void;
   onSetVerifiedEmail: (email: string) => void;
+  onSetIsGoogleSignup: (value: boolean) => void;
+  onApplyGoogleIdentity: (params: {
+    email: string;
+    givenName?: string;
+    familyName?: string;
+  }) => void;
   onSetFirstname: (firstname: string) => void;
   onSetLastname: (lastname: string) => void;
   onSetHasEmailError: (hasError: boolean) => void;
@@ -91,23 +112,81 @@ export default function MainForm({
   const onSignup = useAppContext((v) => v.user.actions.onSignup);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const signup = useAppContext((v) => v.requestHelpers.signup);
-  const [displayedPage, setDisplayedPage] = useState('username');
+  const verifySignupEmailWithGoogle = useAppContext(
+    (v) => v.requestHelpers.verifySignupEmailWithGoogle
+  );
+  const { clientId: googleClientId, checked: googleChecked } =
+    useGoogleOAuthClientId();
+  const [displayedPage, setDisplayedPage] = useState(() =>
+    isGoogleSignup && verifiedEmail ? 'google_finish' : 'choose_method'
+  );
   const [errorMessage, setErrorMessage] = useState('');
+  const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const [signingUp, setSigningUp] = useState(false);
+
+  // If Google OAuth is disabled/killed on the server, go straight to username.
+  useEffect(() => {
+    if (
+      displayedPage === 'choose_method' &&
+      googleChecked &&
+      !googleClientId
+    ) {
+      setDisplayedPage('username');
+    }
+  }, [displayedPage, googleChecked, googleClientId]);
+
   const isOnFinalPage = useMemo(
-    () => displayedPage === pages[pages.length - 1],
+    () =>
+      displayedPage === 'google_finish' ||
+      displayedPage === passwordPages[passwordPages.length - 1],
     [displayedPage]
   );
   const displayedTitle = useMemo(() => {
-    if (displayedPage === 'name_and_email' && userType === 'mentor') {
+    if (
+      (displayedPage === 'name_and_email' || displayedPage === 'google_finish') &&
+      userType === 'mentor'
+    ) {
       return 'The following message will be sent to the admins for approval';
     }
     return titles[displayedPage];
   }, [displayedPage, userType]);
 
   const isEmailVerified = useMemo(() => {
-    return email === verifiedEmail;
+    return Boolean(email) && email === verifiedEmail;
   }, [email, verifiedEmail]);
+
+  const googleFirstnameError = useMemo(() => {
+    if (!firstname) return '';
+    return isValidRealname(firstname) ? '' : 'Use English letters for first name';
+  }, [firstname]);
+  const googleLastnameError = useMemo(() => {
+    if (!lastname) return '';
+    return isValidRealname(lastname) ? '' : 'Use English letters for last name';
+  }, [lastname]);
+
+  const isGoogleFinishIncomplete = useMemo(() => {
+    const isTeacherRequirementMet =
+      !stringIsEmpty(branchName) && !stringIsEmpty(classLabel);
+    return (
+      !isUsernameAvailable ||
+      !isEmailVerified ||
+      stringIsEmpty(firstname) ||
+      stringIsEmpty(lastname) ||
+      Boolean(googleFirstnameError) ||
+      Boolean(googleLastnameError) ||
+      (userType === 'mentor' && !isTeacherRequirementMet)
+    );
+  }, [
+    branchName,
+    classLabel,
+    firstname,
+    googleFirstnameError,
+    googleLastnameError,
+    isEmailVerified,
+    isUsernameAvailable,
+    lastname,
+    userType
+  ]);
 
   const isEmailAndNamePageIncomplete = useMemo(() => {
     const isTeacherRequirementMet =
@@ -140,7 +219,9 @@ export default function MainForm({
           text-align: center;
           font-family: 'Roboto', sans-serif;
           font-size: ${
-            displayedPage === 'name_and_email' && userType === 'mentor'
+            (displayedPage === 'name_and_email' ||
+              displayedPage === 'google_finish') &&
+            userType === 'mentor'
               ? '2.2rem'
               : '2.5rem'
           };
@@ -154,6 +235,172 @@ export default function MainForm({
       >
         {displayedTitle}
       </div>
+      {displayedPage === 'choose_method' && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            padding: '0.5rem 0 1rem'
+          }}
+        >
+          <GoogleAuthButton
+            mode="signin"
+            showDivider={false}
+            caption="Fastest — sign up with your Google or school Google account (no password or email code needed)"
+            disabled={verifyingGoogle}
+            onCredential={handleGoogleChooseSignup}
+            onError={(msg) => setErrorMessage(msg)}
+          />
+          <div
+            className={css`
+              width: 100%;
+              max-width: 34rem;
+              display: flex;
+              align-items: center;
+              gap: 1rem;
+              margin: 2rem 0 1.4rem;
+              color: ${Color.gray()};
+              font-size: 1.3rem;
+              &::before,
+              &::after {
+                content: '';
+                flex: 1;
+                height: 1px;
+                background: var(--ui-border);
+              }
+            `}
+          >
+            <span>or</span>
+          </div>
+          <Button
+            variant="soft"
+            tone="raised"
+            color="logoBlue"
+            disabled={verifyingGoogle}
+            onClick={() => {
+              setErrorMessage('');
+              onSetIsGoogleSignup(false);
+              setDisplayedPage('username');
+            }}
+          >
+            Sign up with username &amp; password
+          </Button>
+        </div>
+      )}
+      {displayedPage === 'google_finish' && (
+        <div style={{ maxWidth: '48rem', margin: '0 auto' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.8rem',
+              padding: '0.9rem 1.2rem',
+              marginBottom: '1.8rem',
+              borderRadius,
+              background: '#eefbf3',
+              border: '1px solid #a7e3be',
+              color: '#1b5e38',
+              fontSize: '1.35rem'
+            }}
+          >
+            <span>
+              <Icon icon="check-circle" style={{ marginRight: '0.6rem' }} />
+              Google verified: <b>{verifiedEmail}</b>
+            </span>
+            <span
+              onClick={() => {
+                setErrorMessage('');
+                onSetEmail('');
+                onSetVerifiedEmail('');
+                onSetIsGoogleSignup(false);
+                setDisplayedPage(googleClientId ? 'choose_method' : 'username');
+              }}
+              style={{
+                cursor: 'pointer',
+                textDecoration: 'underline',
+                fontWeight: 600
+              }}
+            >
+              Switch account
+            </span>
+          </div>
+          <Username
+            username={username}
+            isUsernameAvailable={isUsernameAvailable}
+            onSetIsUsernameAvailable={onSetIsUsernameAvailable}
+            onSetUsername={onSetUsername}
+          />
+          <div
+            style={{
+              display: 'flex',
+              gap: '1rem',
+              marginTop: '1.8rem'
+            }}
+          >
+            <div style={{ flex: 1 }}>
+              <label>First Name</label>
+              <Input
+                maxLength={30}
+                hasError={Boolean(googleFirstnameError)}
+                value={firstname}
+                placeholder="First name (English)"
+                onChange={(text) => onSetFirstname(text)}
+              />
+              {googleFirstnameError && (
+                <p style={{ color: 'red', fontSize: '1.25rem' }}>
+                  {googleFirstnameError}
+                </p>
+              )}
+            </div>
+            <div style={{ flex: 1 }}>
+              <label>Last Name</label>
+              <Input
+                maxLength={30}
+                hasError={Boolean(googleLastnameError)}
+                value={lastname}
+                placeholder="Last name (English)"
+                onChange={(text) => onSetLastname(text.trim())}
+              />
+              {googleLastnameError && (
+                <p style={{ color: 'red', fontSize: '1.25rem' }}>
+                  {googleLastnameError}
+                </p>
+              )}
+            </div>
+          </div>
+          {userType === 'mentor' && (
+            <div
+              style={{
+                display: 'flex',
+                gap: '1rem',
+                marginTop: '1.2rem'
+              }}
+            >
+              <div style={{ flex: 1 }}>
+                <label>Class name</label>
+                <Input
+                  maxLength={50}
+                  placeholder="Class name"
+                  onChange={onSetClassLabel}
+                  value={classLabel}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label>Branch name</label>
+                <Input
+                  maxLength={50}
+                  placeholder="Branch name"
+                  onChange={onSetBranchName}
+                  value={branchName}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {displayedPage === 'username' && (
         <Username
           username={username}
@@ -189,8 +436,12 @@ export default function MainForm({
           userType={userType}
         />
       )}
-      {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
-      {displayedPage !== pages[0] && (
+      {errorMessage && (
+        <p style={{ color: 'red', textAlign: 'center', marginTop: '1rem' }}>
+          {errorMessage}
+        </p>
+      )}
+      {displayedPage !== 'choose_method' && displayedPage !== 'username' && (
         <div style={{ marginTop: '2rem', textAlign: 'center' }}>
           <a
             style={{
@@ -218,32 +469,77 @@ export default function MainForm({
         <Button variant="ghost" color="orange" onClick={onShowLoginForm}>
           I already have an account
         </Button>
-        <Button
-          variant="soft"
-          tone="raised"
-          disabled={
-            (displayedPage === 'username' && !isUsernameAvailable) ||
-            (displayedPage === 'password' &&
-              (stringIsEmpty(password) || password !== reenteredPassword)) ||
-            (displayedPage === 'name_and_email' && isEmailAndNamePageIncomplete)
-          }
-          loading={signingUp}
-          color={isOnFinalPage ? 'green' : 'logoBlue'}
-          onClick={handleNext}
-        >
-          <span style={{ marginRight: '0.7rem' }}>
-            {isOnFinalPage ? createMyAccountLabel : 'Next'}
-          </span>
-          <Icon icon="chevron-right" />
-        </Button>
+        {displayedPage !== 'choose_method' && (
+          <Button
+            variant="soft"
+            tone="raised"
+            disabled={
+              (displayedPage === 'google_finish' && isGoogleFinishIncomplete) ||
+              (displayedPage === 'username' && !isUsernameAvailable) ||
+              (displayedPage === 'password' &&
+                (stringIsEmpty(password) || password !== reenteredPassword)) ||
+              (displayedPage === 'name_and_email' &&
+                isEmailAndNamePageIncomplete)
+            }
+            loading={signingUp}
+            color={isOnFinalPage ? 'green' : 'logoBlue'}
+            onClick={handleNext}
+          >
+            <span style={{ marginRight: '0.7rem' }}>
+              {isOnFinalPage ? createMyAccountLabel : 'Next'}
+            </span>
+            <Icon icon="chevron-right" />
+          </Button>
+        )}
       </ModalFooter>
     </div>
   );
 
+  async function handleGoogleChooseSignup(idToken: string) {
+    setErrorMessage('');
+    try {
+      setVerifyingGoogle(true);
+      const result = await verifySignupEmailWithGoogle(idToken);
+      if (result?.success && result?.email) {
+        onApplyGoogleIdentity({
+          email: result.email,
+          givenName: result.givenName,
+          familyName: result.familyName
+        });
+        setDisplayedPage('google_finish');
+      } else {
+        setErrorMessage(
+          'Google sign-up could not be verified. You can sign up with username & password instead.'
+        );
+      }
+    } catch (error: any) {
+      setErrorMessage(
+        getErrorMessage(
+          error,
+          'Google sign-up failed. If your school blocks Google sign-in, use username & password instead.'
+        )
+      );
+    } finally {
+      setVerifyingGoogle(false);
+    }
+  }
+
   function handlePrevious() {
-    const index = pages.indexOf(displayedPage);
+    if (displayedPage === 'choose_method') {
+      return onBackToSelection();
+    }
+    if (displayedPage === 'google_finish') {
+      if (googleClientId) {
+        return setDisplayedPage('choose_method');
+      }
+      return onBackToSelection();
+    }
+    const index = passwordPages.indexOf(displayedPage);
     if (index > 0) {
-      return setDisplayedPage(pages[index - 1]);
+      return setDisplayedPage(passwordPages[index - 1]);
+    }
+    if (googleClientId) {
+      return setDisplayedPage('choose_method');
     }
     onBackToSelection();
   }
@@ -252,24 +548,26 @@ export default function MainForm({
     if (isOnFinalPage) {
       return onSubmit();
     }
-    const index = pages.indexOf(displayedPage);
-    if (index < pages.length - 1) {
-      setDisplayedPage(pages[index + 1]);
+    const index = passwordPages.indexOf(displayedPage);
+    if (index >= 0 && index < passwordPages.length - 1) {
+      setDisplayedPage(passwordPages[index + 1]);
     }
   }
 
   async function onSubmit() {
     try {
       setSigningUp(true);
+      setErrorMessage('');
+      const usingGoogle = displayedPage === 'google_finish' && isGoogleSignup;
       const data = await signup({
         firstname: firstname.trim(),
-        lastname,
+        lastname: lastname.trim(),
         username,
         branchName: (branchName || '').trim(),
         className: (classLabel || '').trim(),
         email,
         verifiedEmail,
-        password,
+        password: usingGoogle ? '' : password,
         passphrase,
         invite,
         birthYear,
@@ -282,7 +580,7 @@ export default function MainForm({
       onSetUserState({ userId: data.id, newState: data });
       setAnalyticsUser(data);
       trackEvent('sign_up', {
-        method: 'password',
+        method: usingGoogle ? 'google' : 'password',
         user_type: userType || 'student'
       });
     } catch (error: any) {

@@ -3,12 +3,13 @@ import usePendingAction from '~/helpers/hooks/usePendingAction';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
+import GoogleAuthButton from '~/components/GoogleAuthButton';
 import Input from '~/components/Texts/Input';
 import VerificationEmailSendModal from './VerificationEmailSendModal';
 import { css } from '@emotion/css';
 import { isValidPassword, stringIsEmpty } from '~/helpers/stringHelpers';
 import { Color } from '~/constants/css';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useKeyContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { SITE_NAME } from '~/constants/siteBrand';
@@ -43,9 +44,17 @@ export default function ChangePasswordModal({
   const checkIfPasswordMatches = useAppContext(
     (v) => v.requestHelpers.checkIfPasswordMatches
   );
+  const confirmPasswordWithGoogle = useAppContext(
+    (v) => v.requestHelpers.confirmPasswordWithGoogle
+  );
+  const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
+  const userId = useKeyContext((v) => v.myState.userId);
+  const hasPassword = useKeyContext((v) => v.myState.hasPassword);
+  const isPasswordless = hasPassword === false;
   const [success, setSuccess] = useState(false);
   const [changing, setChanging] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
+  const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
   const [currentPasswordVerified, setCurrentPasswordVerified] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [retypeNewPassword, setRetypeNewPassword] = useState('');
@@ -79,14 +88,19 @@ export default function ChangePasswordModal({
 
   const submitDisabled = useMemo(() => {
     if (!currentPasswordVerified) {
-      return stringIsEmpty(currentPassword);
+      return isPasswordless || stringIsEmpty(currentPassword);
     }
     return (
-      !retypePasswordMatches || newPasswordIsTheSameAsTheCurrentOne || changing
+      !passwordIsValid ||
+      !retypePasswordMatches ||
+      newPasswordIsTheSameAsTheCurrentOne ||
+      changing
     );
   }, [
     currentPassword,
     currentPasswordVerified,
+    isPasswordless,
+    passwordIsValid,
     newPasswordIsTheSameAsTheCurrentOne,
     retypePasswordMatches,
     changing
@@ -136,7 +150,9 @@ export default function ChangePasswordModal({
       bodyPadding={0}
     >
       <LegacyModalLayout>
-        <header>Change Your Password</header>
+        <header>
+          {isPasswordless ? 'Set a Password' : 'Change Your Password'}
+        </header>
         <main>
           <div
             className={css`
@@ -149,60 +165,99 @@ export default function ChangePasswordModal({
             `}
             style={{ width: '100%' }}
           >
-            <div>
-              <label>{currentPasswordLabel}</label>
-              <Input
-                name="current-password"
-                value={currentPassword}
-                style={{ marginTop: '0.5rem' }}
-                onChange={(text) => {
-                  setErrorMsgObj((obj) => ({
-                    ...obj,
-                    currentPassword: ''
-                  }));
-                  setCurrentPassword(text);
-                }}
-                placeholder={enterCurrentPasswordLabel}
-                type="password"
-                hasError={!!errorMsgObj.currentPassword}
-                onKeyPress={async (event: any) => {
-                  if (
-                    event.key === 'Enter' &&
-                    !stringIsEmpty(currentPassword)
-                  ) {
-                    await handleVerifyCurrentPassword();
-                  }
-                }}
-              />
-              {errorMsgObj.currentPassword ? (
-                <span style={{ color: 'red', marginTop: '0.5rem' }}>
-                  {errorMsgObj.currentPassword}
-                </span>
-              ) : null}
-              <div
-                style={{
-                  marginTop: '0.5rem',
-                  display: 'flex',
-                  justifyContent: 'flex-end'
-                }}
-              >
-                <span
+            {isPasswordless ? (
+              <div>
+                <p
                   style={{
-                    fontWeight: 'bold',
-                    cursor: 'pointer',
-                    color: linkColor
+                    margin: '0 0 1rem',
+                    fontSize: '1.4rem',
+                    color: Color.darkerGray(),
+                    lineHeight: 1.45
                   }}
-                  className={css`
-                    &:hover {
-                      text-decoration: underline;
-                    }
-                  `}
-                  onClick={() => setVerificationEmailSendModalShown(true)}
                 >
-                  {iForgotMyPasswordLabel}...
-                </span>
+                  You signed up with Google. Confirm your Google account first
+                  to set a password.
+                </p>
+                {!currentPasswordVerified && (
+                  <GoogleAuthButton
+                    mode="signin"
+                    showDivider={false}
+                    disabled={pendingAction === 'verifyGoogle'}
+                    onCredential={(idToken) =>
+                      runAction('verifyGoogle', () =>
+                        handleVerifyGoogle(idToken)
+                      )
+                    }
+                    onError={(msg) =>
+                      setErrorMsgObj((obj) => ({
+                        ...obj,
+                        currentPassword: msg
+                      }))
+                    }
+                  />
+                )}
+                {errorMsgObj.currentPassword ? (
+                  <span style={{ color: 'red', marginTop: '0.5rem' }}>
+                    {errorMsgObj.currentPassword}
+                  </span>
+                ) : null}
               </div>
-            </div>
+            ) : (
+              <div>
+                <label>{currentPasswordLabel}</label>
+                <Input
+                  name="current-password"
+                  value={currentPassword}
+                  style={{ marginTop: '0.5rem' }}
+                  onChange={(text) => {
+                    setErrorMsgObj((obj) => ({
+                      ...obj,
+                      currentPassword: ''
+                    }));
+                    setCurrentPassword(text);
+                  }}
+                  placeholder={enterCurrentPasswordLabel}
+                  type="password"
+                  hasError={!!errorMsgObj.currentPassword}
+                  onKeyPress={async (event: any) => {
+                    if (
+                      event.key === 'Enter' &&
+                      !stringIsEmpty(currentPassword)
+                    ) {
+                      await handleVerifyCurrentPassword();
+                    }
+                  }}
+                />
+                {errorMsgObj.currentPassword ? (
+                  <span style={{ color: 'red', marginTop: '0.5rem' }}>
+                    {errorMsgObj.currentPassword}
+                  </span>
+                ) : null}
+                <div
+                  style={{
+                    marginTop: '0.5rem',
+                    display: 'flex',
+                    justifyContent: 'flex-end'
+                  }}
+                >
+                  <span
+                    style={{
+                      fontWeight: 'bold',
+                      cursor: 'pointer',
+                      color: linkColor
+                    }}
+                    className={css`
+                      &:hover {
+                        text-decoration: underline;
+                      }
+                    `}
+                    onClick={() => setVerificationEmailSendModalShown(true)}
+                  >
+                    {iForgotMyPasswordLabel}...
+                  </span>
+                </div>
+              </div>
+            )}
             {currentPasswordVerified && (
               <>
                 <div style={{ marginTop: '2rem' }}>
@@ -261,23 +316,27 @@ export default function ChangePasswordModal({
           <Button onClick={onHide} variant="ghost">
             Close
           </Button>
-          <Button
-            loading={pendingAction !== null}
-            style={{ marginLeft: '1rem' }}
-            color={success ? 'green' : doneColorKey}
-            onClick={
-              currentPasswordVerified
-                ? handleSubmit
-                : handleVerifyCurrentPassword
-            }
-            disabled={submitDisabled}
-          >
-            {success
-              ? 'Success!'
-              : currentPasswordVerified
-              ? 'Change'
-              : 'Verify'}
-          </Button>
+          {(!isPasswordless || currentPasswordVerified) && (
+            <Button
+              loading={pendingAction !== null}
+              style={{ marginLeft: '1rem' }}
+              color={success ? 'green' : doneColorKey}
+              onClick={
+                currentPasswordVerified
+                  ? handleSubmit
+                  : handleVerifyCurrentPassword
+              }
+              disabled={submitDisabled}
+            >
+              {success
+                ? 'Success!'
+                : isPasswordless
+                ? 'Set Password'
+                : currentPasswordVerified
+                ? 'Change'
+                : 'Verify'}
+            </Button>
+          )}
         </footer>
         {verificationEmailSendModalShown && (
           <VerificationEmailSendModal
@@ -317,6 +376,21 @@ export default function ChangePasswordModal({
     }
   }
 
+  async function handleVerifyGoogle(idToken: string) {
+    setErrorMsgObj((obj) => ({ ...obj, currentPassword: '' }));
+    const matched = await confirmPasswordWithGoogle(idToken);
+    if (matched) {
+      setGoogleIdToken(idToken);
+      setCurrentPasswordVerified(true);
+    } else {
+      setErrorMsgObj((obj) => ({
+        ...obj,
+        currentPassword:
+          'That Google account does not match your Twinkle account.'
+      }));
+    }
+  }
+
   function handleSubmit(...args: Parameters<typeof handleSubmitRequest>) {
     return runAction('change', () => handleSubmitRequest(...args));
   }
@@ -325,10 +399,14 @@ export default function ChangePasswordModal({
     setChanging(true);
     try {
       const { isSuccess } = await changePasswordFromStore({
-        currentPassword,
+        currentPassword: isPasswordless ? '' : currentPassword,
+        ...(isPasswordless && googleIdToken ? { googleIdToken } : {}),
         newPassword
       });
       if (isSuccess) {
+        if (isPasswordless && userId) {
+          onSetUserState({ userId, newState: { hasPassword: true } });
+        }
         setSuccess(true);
         setTimeout(() => {
           onHide();
@@ -336,8 +414,14 @@ export default function ChangePasswordModal({
       } else {
         setErrorMsgObj((obj) => ({
           ...obj,
-          currentPassword: incorrectPasswordLabel
+          currentPassword: isPasswordless
+            ? 'Google verification expired. Please confirm your Google account again.'
+            : incorrectPasswordLabel
         }));
+        if (isPasswordless) {
+          setGoogleIdToken(null);
+          setCurrentPasswordVerified(false);
+        }
         setChanging(false);
       }
     } catch (error) {

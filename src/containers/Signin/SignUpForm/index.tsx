@@ -37,6 +37,7 @@ export default function SignUpForm({
   password,
   email,
   verifiedEmail,
+  isGoogleSignup,
   isPassphraseValid,
   isUsernameAvailable,
   hasNameError,
@@ -46,6 +47,8 @@ export default function SignUpForm({
   onSetLastname,
   onSetEmail,
   onSetVerifiedEmail,
+  onSetIsGoogleSignup,
+  onApplyGoogleIdentity,
   onSetBranchName,
   onSetClassLabel,
   onSetIsPassphraseValid,
@@ -65,6 +68,7 @@ export default function SignUpForm({
   password: string;
   email: string;
   verifiedEmail: string;
+  isGoogleSignup: boolean;
   isPassphraseValid: boolean;
   isUsernameAvailable: boolean;
   hasNameError: boolean;
@@ -76,6 +80,12 @@ export default function SignUpForm({
   onSetLastname: (lastname: string) => void;
   onSetEmail: (email: string) => void;
   onSetVerifiedEmail: (email: string) => void;
+  onSetIsGoogleSignup: (value: boolean) => void;
+  onApplyGoogleIdentity: (params: {
+    email: string;
+    givenName?: string;
+    familyName?: string;
+  }) => void;
   onSetIsPassphraseValid: (isValid: boolean) => void;
   onSetIsUsernameAvailable: (isAvailable: boolean) => void;
   onSetHasNameError: (hasError: boolean) => void;
@@ -171,6 +181,7 @@ export default function SignUpForm({
             password={password}
             email={email}
             verifiedEmail={verifiedEmail}
+            isGoogleSignup={isGoogleSignup}
             reenteredPassword={reenteredPassword}
             isUsernameAvailable={isUsernameAvailable}
             hasEmailError={hasEmailError}
@@ -181,6 +192,8 @@ export default function SignUpForm({
             onSetLastname={onSetLastname}
             onSetEmail={onSetEmail}
             onSetVerifiedEmail={onSetVerifiedEmail}
+            onSetIsGoogleSignup={onSetIsGoogleSignup}
+            onApplyGoogleIdentity={onApplyGoogleIdentity}
             onSetPassword={onSetPassword}
             onSetReenteredPassword={onSetReenteredPassword}
             onSetHasNameError={onSetHasNameError}

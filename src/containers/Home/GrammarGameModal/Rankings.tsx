@@ -103,7 +103,7 @@ export default function Rankings({
                   className={cx(
                     rankCls,
                     s.rank,
-                    !!rank && rank <= 3 && MEDALS[rank - 1]
+                    !!rank && rank <= 3 && s.medals[rank - 1]
                   )}
                 >
                   {rank || '–'}
@@ -244,8 +244,8 @@ const emptyCls = css`
   font-size: 1.6rem;
   font-weight: 700;
 `;
-// gold, silver, bronze
-const MEDALS = [
+// gold, silver, bronze on dark neon glass (Classic)
+const CLASSIC_MEDALS = [
   css`
     color: #ffd54a !important;
     text-shadow: 0 0 8px rgba(255, 213, 74, 0.7);
@@ -257,6 +257,45 @@ const MEDALS = [
   css`
     color: #ff9f5a !important;
     text-shadow: 0 0 8px rgba(255, 159, 90, 0.6);
+  `
+];
+
+// gold, silver, bronze pixel badges readable on light parchment & highlighted gold rows (Quest)
+const questMedalBase = `
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.1rem;
+  height: 2.7rem;
+  margin: 0 auto;
+  border-radius: 5px;
+  font-size: 1.2rem;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 2px 2px 0 rgba(45, 24, 8, 0.28);
+  @media (max-width: ${mobileMaxWidth}) {
+    width: 2.6rem;
+    height: 2.3rem;
+    font-size: 1rem;
+  }
+`;
+
+const QUEST_MEDALS = [
+  css`
+    ${questMedalBase}
+    background: linear-gradient(180deg, #ffe580 0%, #f0b429 100%);
+    border: 2px solid #5c3208;
+    color: #3d1f04 !important;
+  `,
+  css`
+    ${questMedalBase}
+    background: linear-gradient(180deg, #f3f6fb 0%, #bcc8d9 100%);
+    border: 2px solid #3c4a5e;
+    color: #1e293b !important;
+  `,
+  css`
+    ${questMedalBase}
+    background: linear-gradient(180deg, #f3b589 0%, #c97338 100%);
+    border: 2px solid #5a2b0d;
+    color: #361705 !important;
   `
 ];
 
@@ -293,6 +332,7 @@ const QUEST = {
   rank: css`
     color: #6e3d1b;
   `,
+  medals: QUEST_MEDALS,
   name: css`
     color: ${INK};
   `,
@@ -351,6 +391,7 @@ const CLASSIC = {
   rank: css`
     color: ${NEON.inkSoft};
   `,
+  medals: CLASSIC_MEDALS,
   name: css`
     color: ${NEON.ink};
   `,

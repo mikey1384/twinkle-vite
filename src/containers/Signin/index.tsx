@@ -39,10 +39,33 @@ export default function Signin({ onHide }: { onHide: () => void }) {
   const [lastname, setLastname] = useState('');
   const [email, setEmail] = useState('');
   const [verifiedEmail, setVerifiedEmail] = useState('');
+  const [isGoogleSignup, setIsGoogleSignup] = useState(false);
   const [classLabel, setClassLabel] = useState('');
   const [branchName, setBranchName] = useState('');
   const [hasNameError, setHasNameError] = useState(false);
   const [hasEmailError, setHasEmailError] = useState(false);
+
+  function applyGoogleSignupIdentity({
+    email: googleEmail,
+    givenName,
+    familyName
+  }: {
+    email: string;
+    givenName?: string;
+    familyName?: string;
+  }) {
+    const namePattern = /^[a-zA-Z]+((\s|-|')[a-zA-Z]+)?$/;
+    setEmail(googleEmail);
+    setVerifiedEmail(googleEmail);
+    setIsGoogleSignup(true);
+    setHasEmailError(false);
+    if (!firstname && givenName && namePattern.test(givenName)) {
+      setFirstname(givenName);
+    }
+    if (!lastname && familyName && namePattern.test(familyName)) {
+      setLastname(familyName);
+    }
+  }
 
   useEffect(() => {
     if (requiresCredentialReentry) setCurrentPage('login');
@@ -72,6 +95,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
             password={password}
             email={email}
             verifiedEmail={verifiedEmail}
+            isGoogleSignup={isGoogleSignup}
             isPassphraseValid={isPassphraseValid}
             isUsernameAvailable={isUsernameAvailable}
             hasEmailError={hasEmailError}
@@ -83,6 +107,8 @@ export default function Signin({ onHide }: { onHide: () => void }) {
             onSetLastname={setLastname}
             onSetEmail={setEmail}
             onSetVerifiedEmail={setVerifiedEmail}
+            onSetIsGoogleSignup={setIsGoogleSignup}
+            onApplyGoogleIdentity={applyGoogleSignupIdentity}
             onSetHasEmailError={setHasEmailError}
             onSetHasNameError={setHasNameError}
             onSetIsPassphraseValid={setIsPassphraseValid}
@@ -98,6 +124,10 @@ export default function Signin({ onHide }: { onHide: () => void }) {
               <Main
                 onShowLoginForm={() => setCurrentPage('login')}
                 onShowSignUpForm={() => setCurrentPage('signUp')}
+                onShowSignupWithGoogleEmail={(identity) => {
+                  applyGoogleSignupIdentity(identity);
+                  setCurrentPage('signUp');
+                }}
                 onShowForgotPasswordForm={() => setCurrentPage('restore')}
               />
             )}
@@ -109,21 +139,8 @@ export default function Signin({ onHide }: { onHide: () => void }) {
                 username={username}
                 onSetUsername={setUsername}
                 onShowSignupForm={() => setCurrentPage('signUp')}
-                onShowSignupWithGoogleEmail={({
-                  email: googleEmail,
-                  givenName,
-                  familyName
-                }) => {
-                  const namePattern = /^[a-zA-Z]+((\s|-|')[a-zA-Z]+)?$/;
-                  setEmail(googleEmail);
-                  setVerifiedEmail(googleEmail);
-                  setHasEmailError(false);
-                  if (!firstname && givenName && namePattern.test(givenName)) {
-                    setFirstname(givenName);
-                  }
-                  if (!lastname && familyName && namePattern.test(familyName)) {
-                    setLastname(familyName);
-                  }
+                onShowSignupWithGoogleEmail={(identity) => {
+                  applyGoogleSignupIdentity(identity);
                   setCurrentPage('signUp');
                 }}
                 onShowForgotPasswordForm={() => setCurrentPage('restore')}

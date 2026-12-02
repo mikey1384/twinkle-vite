@@ -1019,6 +1019,7 @@ registerMethods('user', [
   'updateSocialSettings',
   'updateImageEditorSettings',
   'confirmPassword',
+  'confirmPasswordWithGoogle',
   'deletePreviousUsername',
   'deleteProfilePictures',
   'deleteArchivedPicture',

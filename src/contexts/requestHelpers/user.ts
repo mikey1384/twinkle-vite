@@ -110,16 +110,22 @@ export default function userRequestHelpers({
     },
     async changePasswordFromStore({
       currentPassword,
+      googleIdToken,
       newPassword
     }: {
       currentPassword: string;
+      googleIdToken?: string;
       newPassword: string;
     }) {
       let data;
       try {
         ({ data } = await request.put(
           `${URL}/user/password/change`,
-          { currentPassword, newPassword },
+          {
+            currentPassword,
+            ...(googleIdToken ? { googleIdToken } : {}),
+            newPassword
+          },
           auth()
         ));
       } catch (error) {
@@ -257,6 +263,20 @@ export default function userRequestHelpers({
         } = await request.post(
           `${URL}/user/password/confirm`,
           { password },
+          auth()
+        );
+        return success;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async confirmPasswordWithGoogle(googleIdToken: string) {
+      try {
+        const {
+          data: { success }
+        } = await request.post(
+          `${URL}/user/password/confirm`,
+          { googleIdToken },
           auth()
         );
         return success;
