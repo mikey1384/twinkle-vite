@@ -3037,18 +3037,6 @@ export default function BuildRuntime({
           }
         >
           <div className={panelWrapClass}>
-            {!isEmbedded &&
-            !landscapeFullScreen &&
-            !toolbarHidden &&
-            (!build.contributionStatus ||
-              build.contributionStatus === 'none') ? (
-              <div style={{ flex: 'none', padding: '0 1.2rem' }}>
-                <DomainOwnerProgressBanner
-                  buildId={Number(build.id)}
-                  isOwner={Boolean(isBuildOwner)}
-                />
-              </div>
-            ) : null}
             <div className={previewShellClass}>
               {shouldRenderPreviewPanel ? (
                 <>

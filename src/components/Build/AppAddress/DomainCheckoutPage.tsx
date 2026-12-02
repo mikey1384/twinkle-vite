@@ -22,6 +22,7 @@ import {
   OwnerDetailsView,
   ParentRequestView,
   LiveView,
+  TakeBackDomainView,
   orderStatusTitle,
   createEmailCodeGuard,
   emptyOwnerDetails,
@@ -33,6 +34,7 @@ import {
   type DomainIdeaView,
   type DomainOrderView,
   type EmailCheck,
+  type MoreIdeasStatus,
   type OwnerDetails
 } from './views';
 
@@ -44,12 +46,21 @@ import {
 // "Back to your app" and every close return to /build/<id>.
 interface AddressInfo {
   enabled: boolean;
+  appTitle?: string;
   slug?: string | null;
   url?: string | null;
   lumineUrl?: string | null;
   customDomainsEnabled?: boolean;
   domainSalesEnabled?: boolean;
-  domains?: Array<{ id: number; hostname: string; status: string; source: string; statusLine?: string }>;
+  domains?: Array<{
+    id: number;
+    hostname: string;
+    status: string;
+    source: string;
+    statusLine?: string;
+    ownedByYou?: boolean;
+    canRemove?: boolean;
+  }>;
 }
 
 type Step =
@@ -62,7 +73,11 @@ type Step =
   // needsAdmin: no verified guardian on record, so the email waits for a check
   | { kind: 'sent'; idea: DomainIdeaView; email: string; needsAdmin: boolean; orderId: number; resendAvailableAt: number }
   | { kind: 'connect'; domainId?: number }
+  | { kind: 'take_back'; domainId: number; hostname: string }
+  | { kind: 'take_back_unavailable'; hostname?: string; statusLine?: string }
   | null;
+
+const MAX_MORE_IDEA_ROUNDS = 4;
 
 // Language preference for the parent approval email only (Korean parents
 // receive Korean-friendly approval emails). Maker UI on twin-kle.com stays in
@@ -104,9 +119,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const loadSavedRegistrant = useAppContext((v) => v.requestHelpers.loadSavedRegistrant);
   const forgetSavedRegistrant = useAppContext((v) => v.requestHelpers.forgetSavedRegistrant);
   const loadDomainOrder = useAppContext((v) => v.requestHelpers.loadDomainOrder);
+  const confirmDomainVerification = useAppContext((v) => v.requestHelpers.confirmDomainVerification);
   const resumeDomainCheckout = useAppContext((v) => v.requestHelpers.resumeDomainCheckout);
   const loadDomainStatus = useAppContext((v) => v.requestHelpers.loadDomainStatus);
   const addAppDomain = useAppContext((v) => v.requestHelpers.addAppDomain);
+  const removeAppDomain = useAppContext((v) => v.requestHelpers.removeAppDomain);
   const loadAppDomainConnect = useAppContext((v) => v.requestHelpers.loadAppDomainConnect);
   const checkAppDomain = useAppContext((v) => v.requestHelpers.checkAppDomain);
   const loadPurchaseAccountEmail = useAppContext((v) => v.requestHelpers.loadPurchaseAccountEmail);
@@ -120,11 +137,12 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const assistant = useUserAssistant(userId);
   const location = useLocation();
   const navigate = useNavigate();
-  // Maker settings on twin-kle.com stay in English unless ?lang=ko|en is explicitly chosen.
-  // When no explicit choice is active, lang is omitted so the API applies its default
-  // (supermod/staff -> 'ko', teachers and other adults -> 'en').
+  // Maker checkout on twin-kle.com is English unless ?lang=ko is explicitly chosen.
+  // Always send the active UI language so confirmation and lifecycle emails match
+  // what the buyer actually saw on screen.
   const explicitCheckoutLang = parseCheckoutLang(location.search);
-  const t = ADDRESS_TEXT[explicitCheckoutLang ?? 'en'];
+  const checkoutLang: AddressLang = explicitCheckoutLang ?? 'en';
+  const t = ADDRESS_TEXT[checkoutLang];
   const appPath = `/build/${buildId}`;
 
   const [app, setApp] = useState<{ title: string; isOwner: boolean } | null>(null);
@@ -143,12 +161,22 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     return () => window.clearInterval(timer);
   }, [sentResendAt]);
   const [query, setQuery] = useState('');
-  const [ideas, setIdeas] = useState<DomainIdeaView[]>([]);
+  const [ideaRounds, setIdeaRounds] = useState<DomainIdeaView[][]>([]);
+  const ideas = ideaRounds.flat();
+  const ideaRoundsRef = useRef(ideaRounds);
+  ideaRoundsRef.current = ideaRounds;
   const [searchBusy, setSearchBusy] = useState<{ until: number; onRetry: () => void } | null>(null);
   const [searchPartial, setSearchPartial] = useState(false);
   // a full address the member typed that can't be bought here (Mikey 11-29)
   const [typedNotice, setTypedNotice] = useState<TypedDomainNotice | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
+  const [moreStatus, setMoreStatus] = useState<MoreIdeasStatus>('idle');
+  const [moreRoundsCount, setMoreRoundsCount] = useState(0);
+  const [takeBackBusy, setTakeBackBusy] = useState(false);
+  const [takeBackDone, setTakeBackDone] = useState(false);
+  const [takeBackError, setTakeBackError] = useState('');
   const [parentEmail, setParentEmail] = useState('');
   const [sending, setSending] = useState(false);
   const [hostname, setHostname] = useState('');
@@ -183,6 +211,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   const [paying, setPaying] = useState(false);
   const [ownerProblem, setOwnerProblem] = useState('');
   const [order, setOrder] = useState<DomainOrderView | null>(null);
+  const [confirmedEmailOrderId, setConfirmedEmailOrderId] = useState(0);
   // The owner's email is confirmed before payment: the verified Twinkle
   // email needs nothing; any other gets a one-time code, whose answer is a
   // short-lived token the order start sends along (the server checks it).
@@ -242,24 +271,32 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     };
   }
 
-  // Leaving replaces the checkout's history entry, so the browser's Back
-  // from the editor doesn't reopen the checkout (or Stripe's return).
-  function closeFlow() {
-    flowGenRef.current += 1;
-    navigate(appPath, { replace: true });
-  }
-
-  // Where to start: Stripe's return (?domainOrder=<id>, &cancelled=1 when
-  // the member left Stripe), a wand plan (?appAddress=find|buy|connect|status
-  // [&domain=…]; only the domain choice comes in, the member does every
-  // buying step), else the intro.
   const [cancelledReturn] = useState(() => new URLSearchParams(location.search).get('cancelled') === '1');
   const startedRef = useRef(false);
-  // Stripe's return opens its order at once: the order is read by its own
-  // request (the server checks it's this member's), so nothing about the
-  // app or its address can send the member away from a paid order.
   const [returnOrderId] = useState(() => Number(new URLSearchParams(location.search).get('domainOrder') || 0));
+  const [manageDomainId] = useState(() => Number(new URLSearchParams(location.search).get('manageDomain') || 0));
+  const [fromBuildId] = useState(() => Number(new URLSearchParams(location.search).get('fromBuild') || 0));
   const hasReturnOrder = Number.isSafeInteger(returnOrderId) && returnOrderId > 0;
+  const hasManageDomain = Number.isSafeInteger(manageDomainId) && manageDomainId > 0;
+  const hasFromBuild = Number.isSafeInteger(fromBuildId) && fromBuildId > 0;
+  const hasOwnerBypass = hasReturnOrder || hasManageDomain;
+  // Leaving replaces the checkout's history entry, so the browser's Back
+  // from the editor doesn't reopen the checkout (or Stripe's return).
+  // When opened from another app's menu (e.g. managing a domain on a transferred
+  // app), return to that originating app or /build rather than stranding on a
+  // private/deleted transferred build.
+  function closeFlow() {
+    flowGenRef.current += 1;
+    if (hasFromBuild) {
+      navigate(`/build/${fromBuildId}`, { replace: true });
+      return;
+    }
+    if (hasManageDomain && !app?.isOwner) {
+      navigate('/build', { replace: true });
+      return;
+    }
+    navigate(appPath, { replace: true });
+  }
   useEffect(() => {
     if (startedRef.current || !userId || !Number.isSafeInteger(returnOrderId) || returnOrderId <= 0) return;
     startedRef.current = true;
@@ -292,7 +329,13 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
       }
     };
     setLoadFailed(false);
-    Promise.all([withRetry(() => loadBuild(buildId)), withRetry(() => loadAppAddress({ buildId }))]).then(
+    Promise.all([
+      withRetry(() => loadBuild(buildId)).catch((err) => {
+        if (hasOwnerBypass && isDeterministicClientError(err)) return { build: null };
+        throw err;
+      }),
+      withRetry(() => loadAppAddress({ buildId }))
+    ]).then(
       ([data, address]: any[]) => {
         if (cancelled) return;
         if (!data || typeof data !== 'object') {
@@ -300,24 +343,41 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           return;
         }
         const access = data.access as { kind?: string; runtimePath?: string } | undefined;
-        if (access?.kind === 'redirect-runtime' && access.runtimePath) {
-          if (!startedRef.current && !hasReturnOrder) navigate(access.runtimePath, { replace: true });
-          return;
-        }
         const build = data.build;
-        if (!build) {
-          // unpublished, private branch, or missing build: not an owner checkout
-          if (!startedRef.current && !hasReturnOrder) navigate(appPath, { replace: true });
+        const resolvedTitle = String(build?.title || address?.appTitle || '');
+        if (access?.kind === 'redirect-runtime' && access.runtimePath) {
+          if (!startedRef.current && !hasOwnerBypass) {
+            navigate(access.runtimePath, { replace: true });
+            return;
+          }
+          // Former domain owner inspecting an order or reclaiming a domain on a transferred app.
+          setApp({ title: resolvedTitle, isOwner: false });
+          setInfo(address || { enabled: false });
           return;
         }
-        setApp({ title: String(build.title || ''), isOwner: Number(build.userId) === Number(userId) });
+        if (!build) {
+          if (!startedRef.current && !hasOwnerBypass) {
+            navigate(appPath, { replace: true });
+            return;
+          }
+          setApp({ title: resolvedTitle, isOwner: false });
+          setInfo(address || { enabled: false });
+          return;
+        }
+        setApp({ title: resolvedTitle, isOwner: Number(build.userId) === Number(userId) });
         setInfo(address || { enabled: false });
       },
       (err: any) => {
         if (cancelled) return;
         const status = Number(err?.status || err?.response?.status || 0);
         if (status === 403 || status === 404) {
-          if (!startedRef.current && !hasReturnOrder) navigate(appPath, { replace: true });
+          if (hasManageDomain && !startedRef.current) {
+            startedRef.current = true;
+            setApp({ title: '', isOwner: false });
+            setStep({ kind: 'take_back_unavailable' });
+            return;
+          }
+          if (!startedRef.current && !hasOwnerBypass) navigate(appPath, { replace: true });
           return;
         }
         setLoadFailed(true);
@@ -332,6 +392,23 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
 
   useEffect(() => {
     if (startedRef.current || !app || !info) return;
+    if (hasManageDomain) {
+      const target = (info.domains || []).find(
+        (d) => Number(d.id) === manageDomainId && d.ownedByYou
+      );
+      startedRef.current = true;
+      if (target && target.canRemove) {
+        setTakeBackDone(false);
+        setTakeBackError('');
+        setStep({ kind: 'take_back', domainId: target.id, hostname: target.hostname });
+        return;
+      }
+      setStep({
+        kind: 'take_back_unavailable',
+        ...(target ? { hostname: target.hostname, statusLine: target.statusLine } : {})
+      });
+      return;
+    }
     if (!app.isOwner || !info.enabled || !info.url) {
       navigate(appPath, { replace: true });
       return;
@@ -415,7 +492,9 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
       const data = await searchDomains({ q: label });
       if (!still(findStep)) return;
       const found = (data?.results || []).filter((row: any) => row.available && row.price).map((row: any) => row.price);
-      setIdeas(found);
+      setIdeaRounds(found.length ? [found] : []);
+      setMoreStatus('idle');
+      setMoreRoundsCount(0);
       const exact = found.find((idea: DomainIdeaView) => idea.domain === domain);
       if (screen === 'buy' && exact) {
         setOwnerProblem('');
@@ -433,6 +512,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   // read keeps the order id: it shows (with Check again) and is retried by
   // itself, a little later each time.
   const orderId = step?.kind === 'order' ? step.orderId : 0;
+  const activeOrderIdRef = useRef(orderId);
+  activeOrderIdRef.current = orderId;
   const progress = useDomainProgress(buildId, Boolean(orderId), orderId);
   const [orderLookupError, setOrderLookupError] = useState('');
   const [orderAttempt, setOrderAttempt] = useState(0);
@@ -601,7 +682,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         saveDetails: savedDetailsRef.current !== 'forgotten',
         autoRenew: purchase?.renews ? autoRenew : undefined,
         emailToken: emailToken && emailToken.email === typedEmail ? emailToken.token : undefined,
-        lang: explicitCheckoutLang
+        lang: checkoutLang
       });
       // Leaving the check screen (Back, leaving the page) cancels the
       // hand-off; the same server order opens again from Continue to payment.
@@ -661,7 +742,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
       setCodeVerifying(false);
       setCodeProblem('');
       try {
-        const result = await requestPurchaseEmailCode({ email, lang: explicitCheckoutLang });
+        const result = await requestPurchaseEmailCode({ email, lang: checkoutLang });
         if (!emailCodeGuard.isCurrent(gen)) return;
         if (result?.status === 'already_verified') setAccountEmail(email);
         else setCodeSentTo(email);
@@ -735,15 +816,61 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   }
 
   async function loadIdeas({ more = false, hint = '' } = {}) {
+    if (more) {
+      if (loadingMoreRef.current || moreRoundsCount >= MAX_MORE_IDEA_ROUNDS || moreStatus === 'limit') return;
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+      setMoreStatus('idle');
+      setSearchBusy(null);
+      const gen = flowGenRef.current;
+      const existing = ideaRoundsRef.current.flat();
+      const existingSet = new Set(existing.map((idea) => idea.domain.toLowerCase()));
+      try {
+        const data = await loadDomainIdeas({
+          buildId,
+          more: '1',
+          hint: hint || undefined,
+          exclude: existing.length ? existing.map((idea) => idea.domain).join(',') : undefined
+        });
+        if (flowGenRef.current !== gen) return;
+        const incoming: DomainIdeaView[] = Array.isArray(data?.ideas) ? data.ideas : [];
+        const fresh = incoming.filter((idea) => !existingSet.has(String(idea.domain || '').toLowerCase()));
+        setSearchPartial(Boolean(data?.partial));
+        if (fresh.length > 0) {
+          setIdeaRounds((prev) => [...prev, fresh]);
+          setMoreRoundsCount((count) => count + 1);
+          setMoreStatus('idle');
+        } else {
+          setMoreStatus('empty');
+        }
+      } catch (e: any) {
+        if (flowGenRef.current !== gen) return;
+        const status = Number(e?.status || e?.response?.status || 0);
+        if (e?.code === 'idea_limit_reached' || status === 429) {
+          setMoreStatus('limit');
+        } else if (e?.code === 'search_busy') {
+          searchTrouble(e, () => void loadIdeas({ more: true, hint }));
+        } else {
+          setMoreStatus('error');
+        }
+      } finally {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+      return;
+    }
     setLoading(true);
     setError('');
     setSearchBusy(null);
+    setMoreStatus('idle');
+    setMoreRoundsCount(0);
     try {
-      const data = await loadDomainIdeas({ buildId, more: more ? '1' : undefined, hint: hint || undefined });
-      setIdeas(data?.ideas || []);
+      const data = await loadDomainIdeas({ buildId, hint: hint || undefined });
+      const initial: DomainIdeaView[] = Array.isArray(data?.ideas) ? data.ideas : [];
+      setIdeaRounds(initial.length ? [initial] : []);
       setSearchPartial(Boolean(data?.partial));
     } catch (e: any) {
-      searchTrouble(e, () => void loadIdeas({ more, hint }));
+      searchTrouble(e, () => void loadIdeas({ more: false, hint }));
     } finally {
       setLoading(false);
     }
@@ -755,6 +882,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     setTypedNotice(null);
     setError('');
     setSearchBusy(null);
+    setMoreStatus('idle');
+    setMoreRoundsCount(0);
     try {
       const data = await searchDomains({ q: query });
       setSearchPartial(Boolean(data?.partial));
@@ -767,9 +896,14 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         const row = rows.find((entry) => String(entry.domain).toLowerCase() === typed);
         if (!row) setTypedNotice({ domain: typed, reason: 'notOffered' });
         else if (!row.available || !row.price) setTypedNotice({ domain: typed, reason: 'taken' });
-        else found.sort((a, b) => (a.domain === typed ? -1 : b.domain === typed ? 1 : 0));
+        else {
+          found.sort((a, b) => (a.domain === typed ? -1 : b.domain === typed ? 1 : 0));
+          for (const item of found) {
+            if (item.domain === typed) item.best = true;
+          }
+        }
       }
-      setIdeas(found);
+      setIdeaRounds(found.length ? [found] : []);
     } catch (e: any) {
       searchTrouble(e, () => void search());
     } finally {
@@ -928,9 +1062,13 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           ? t.liveTitle(step.hostname)
           : step.kind === 'connect'
             ? t.connectTitle
-            : step.kind === 'parent'
-              ? t.parentTitle
-              : t.introTitle;
+            : step.kind === 'take_back'
+              ? t.takeBackTitle(step.hostname)
+              : step.kind === 'take_back_unavailable'
+                ? step.hostname || t.takeBackGoneTitle
+                : step.kind === 'parent'
+                ? t.parentTitle
+                : t.introTitle;
   // the share sheet, or the link copied (true) where there's none
   const shareAddress = async (url: string) => {
     if (navigator.share) {
@@ -998,7 +1136,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           freeHost={freeHost}
           query={query}
           ideas={ideas}
+          ideaRounds={ideaRounds}
           loading={loading}
+          loadingMore={loadingMore}
+          moreStatus={moreStatus}
+          canLoadMore={moreRoundsCount < MAX_MORE_IDEA_ROUNDS}
           forParent={purchase?.buyer !== 'self'}
           typedNotice={typedNotice}
           buyerKnown={Boolean(purchase?.buyer)}
@@ -1010,7 +1152,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
             setStep(purchase?.buyer === 'self' ? { kind: 'owner', idea } : { kind: 'parent', idea });
           }}
           onUseOwn={info?.customDomainsEnabled ? () => setStep({ kind: 'connect' }) : undefined}
-          onMoreIdeas={() => loadIdeas({ more: true })}
+          onMoreIdeas={() => void loadIdeas({ more: true })}
           renewal={renewalView}
           busy={searchBusy}
           partial={searchPartial}
@@ -1063,10 +1205,42 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
             order={order}
             cancelledReturn={cancelledReturn}
             refreshError={orderLookupError ? t.refreshFailed : ''}
+            confirmedNote={confirmedEmailOrderId === step.orderId ? t.confirmEmailSuccess(order.domain) : ''}
             progress={progress && progress.orderId === step.orderId ? progress : null}
             buildId={buildId}
+            appTitle={hasFromBuild ? '' : appTitle}
             onOpen={() => window.open(`https://${order.domain}`, '_blank', 'noopener,noreferrer')}
             onShare={() => shareAddress(`https://${order.domain}`)}
+            onConfirmVerification={async () => {
+              const targetOrderId = step.orderId;
+              try {
+                const result = await confirmDomainVerification({ buildId, orderId: targetOrderId });
+                if (activeOrderIdRef.current !== targetOrderId) return { confirmed: false };
+                if (result?.status === 'verified') {
+                  if (result.order) {
+                    setOrder(result.order);
+                  } else {
+                    setOrderAttempt((value) => value + 1);
+                  }
+                  setConfirmedEmailOrderId(targetOrderId);
+                  refreshDomainProgress(buildId);
+                  return { confirmed: true };
+                }
+                return { confirmed: false, error: t.confirmEmailError };
+              } catch (e: any) {
+                if (activeOrderIdRef.current !== targetOrderId) return { confirmed: false };
+                const status = Number(e?.status || 0);
+                if (status === 409) {
+                  setOrderAttempt((value) => value + 1);
+                  refreshDomainProgress(buildId);
+                }
+                const message =
+                  status >= 400 && status < 500 && checkoutLang === 'en' && typeof e?.message === 'string' && e.message.trim()
+                    ? e.message.trim()
+                    : t.confirmEmailError;
+                return { confirmed: false, error: message };
+              }
+            }}
             onTryAgain={() => {
               setOrder(null);
               navigate(
@@ -1078,7 +1252,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
               openOwnFlow();
             }}
             onResume={async (acceptPriceCents?: number) => {
-              const result = await resumeDomainCheckout({ buildId, orderId: step.orderId, acceptPriceCents, lang: explicitCheckoutLang });
+              const result = await resumeDomainCheckout({ buildId, orderId: step.orderId, acceptPriceCents, lang: checkoutLang });
               if (result?.checkoutUrl) window.location.assign(result.checkoutUrl);
               return result;
             }}
@@ -1149,6 +1323,47 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
               });
           }}
           primaryLabel={t.done}
+          onPrimary={closeFlow}
+        />
+      )}
+      {step?.kind === 'take_back' && (
+        <TakeBackDomainView
+          t={t}
+          assistant={assistant}
+          domain={step.hostname}
+          appTitle={appTitle}
+          busy={takeBackBusy}
+          done={takeBackDone}
+          error={takeBackError}
+          onConfirm={async () => {
+            if (takeBackBusy) return;
+            setTakeBackBusy(true);
+            setTakeBackError('');
+            try {
+              await removeAppDomain({ buildId, domainId: step.domainId });
+              refreshDomainProgress(buildId);
+              setTakeBackDone(true);
+            } catch (e: any) {
+              setTakeBackError(e?.message || t.actionFailed);
+            } finally {
+              setTakeBackBusy(false);
+            }
+          }}
+          onCancel={closeFlow}
+        />
+      )}
+      {step?.kind === 'take_back_unavailable' && (
+        <MessageView
+          t={t}
+          assistant={assistant}
+          stepKey="take-back-unavailable"
+          title={step.hostname || t.takeBackGoneTitle}
+          body={
+            step.hostname
+              ? step.statusLine || t.takeBackNotRemovableBody
+              : t.takeBackGoneBody
+          }
+          primaryLabel={t.backToApp}
           onPrimary={closeFlow}
         />
       )}

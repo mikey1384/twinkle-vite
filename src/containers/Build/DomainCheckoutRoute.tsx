@@ -7,7 +7,9 @@ import { useKeyContext } from '~/contexts';
 // the same app starts the page over, like a fresh visit.
 function intentKey(search: string) {
   const params = new URLSearchParams(search);
-  return ['domainOrder', 'cancelled', 'appAddress', 'domain'].map((key) => params.get(key) || '').join('|');
+  return ['domainOrder', 'cancelled', 'appAddress', 'domain', 'manageDomain', 'fromBuild']
+    .map((key) => params.get(key) || '')
+    .join('|');
 }
 
 // /build/<id>/domain: the own-web-address checkout page.

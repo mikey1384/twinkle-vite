@@ -6,16 +6,17 @@ import type { DomainProgressView } from './model';
 // countdown expiry, and resets cleanly across builds, orders, and accounts.
 
 export const RESEND_COOLDOWN_MS = 15 * 60_000;
+export const PORKBUN_RESEND_COOLDOWN_MS = 24 * 60 * 60_000;
 
 export type ResendStatus = 'idle' | 'sending' | 'sent' | 'wait' | 'failed';
 export type ResendSender = (input: {
   buildId: number;
   orderId: number;
-}) => Promise<{ status?: string; resendEligibleAt?: number } | null | undefined>;
+}) => Promise<{ status?: string; resendEligibleAt?: number; nextEligibleAt?: number } | null | undefined>;
 
 export type PendingVerification = Extract<
   NonNullable<DomainProgressView['verification']>,
-  { state: 'pending' }
+  { state: 'pending' } | { state: 'paused' }
 >;
 
 export interface ResendSnapshot {
@@ -85,8 +86,11 @@ export function createResendStore(options: { now?: () => number } = {}) {
     buildId: number,
     progress: DomainProgressView | null
   ): ResendSnapshot {
+    const verification = progress?.verification;
     const pending =
-      progress?.verification?.state === 'pending' ? progress.verification : null;
+      verification && (verification.state === 'pending' || verification.state === 'paused')
+        ? verification
+        : null;
     if (!pending || !userId || !buildId || !progress?.orderId) {
       return {
         pending,
@@ -101,9 +105,10 @@ export function createResendStore(options: { now?: () => number } = {}) {
       currentUserId === userId
         ? records.get(makeKey(userId, buildId, progress.orderId))
         : undefined;
+    const serverAllowed = Boolean(pending.canResend || pending.canRequestResend);
     const rawServerEligibleAt = toTimestampMs(pending.resendEligibleAt);
     const serverCooldownUntil =
-      !pending.canResend && rawServerEligibleAt > currentNow ? rawServerEligibleAt : 0;
+      !serverAllowed && rawServerEligibleAt > currentNow ? rawServerEligibleAt : 0;
     const localCooldownUntil =
       record && record.cooldownUntil > currentNow ? record.cooldownUntil : 0;
     const cooldownUntil = Math.max(localCooldownUntil, serverCooldownUntil);
@@ -113,7 +118,7 @@ export function createResendStore(options: { now?: () => number } = {}) {
       (rawStatus === 'sent' || rawStatus === 'wait') && cooldownRemainingMs === 0
         ? 'idle'
         : rawStatus;
-    const serverBlocksWithoutTimestamp = !pending.canResend && rawServerEligibleAt === 0;
+    const serverBlocksWithoutTimestamp = !serverAllowed && rawServerEligibleAt === 0;
     const canResend =
       status !== 'sending' && cooldownRemainingMs === 0 && !serverBlocksWithoutTimestamp;
 
@@ -171,8 +176,11 @@ export function createResendStore(options: { now?: () => number } = {}) {
     send: ResendSender,
     onRefresh: (buildId: number) => void
   ): Promise<boolean> {
+    const verification = progress?.verification;
     const pending =
-      progress?.verification?.state === 'pending' ? progress.verification : null;
+      verification && (verification.state === 'pending' || verification.state === 'paused')
+        ? verification
+        : null;
     if (!userId || !buildId || !progress?.orderId || !pending) return false;
     syncUser(userId);
     const snap = getSnapshot(userId, buildId, progress);
@@ -182,21 +190,25 @@ export function createResendStore(options: { now?: () => number } = {}) {
     if (record.status === 'sending') return false;
     record.status = 'sending';
     notify(record);
+    const isPorkbun =
+      progress.facts?.registrar === 'porkbun' || pending.registrar === 'porkbun';
+    const defaultCooldownMs = isPorkbun ? PORKBUN_RESEND_COOLDOWN_MS : RESEND_COOLDOWN_MS;
     try {
       const result = await send({ buildId, orderId: progress.orderId });
       if (records.get(key) !== record) return false;
       const currentNow = now();
-      if (result?.status === 'sent') {
+      const serverNextEligible = result?.nextEligibleAt ?? result?.resendEligibleAt;
+      if (result?.status === 'sent' || result?.status === 'requested') {
         record.status = 'sent';
         record.cooldownUntil =
-          futureTimestampMs(result.resendEligibleAt, currentNow) ||
-          currentNow + RESEND_COOLDOWN_MS;
+          futureTimestampMs(serverNextEligible, currentNow) ||
+          currentNow + defaultCooldownMs;
       } else if (result?.status === 'wait') {
         record.status = 'wait';
         record.cooldownUntil =
-          futureTimestampMs(result.resendEligibleAt, currentNow) ||
+          futureTimestampMs(serverNextEligible, currentNow) ||
           futureTimestampMs(pending.resendEligibleAt, currentNow) ||
-          currentNow + RESEND_COOLDOWN_MS;
+          currentNow + defaultCooldownMs;
       } else if (result?.status === 'verified') {
         record.status = 'idle';
         record.cooldownUntil = 0;
@@ -205,7 +217,7 @@ export function createResendStore(options: { now?: () => number } = {}) {
       }
       notify(record);
       onRefresh(buildId);
-      return result?.status === 'sent';
+      return result?.status === 'sent' || result?.status === 'requested';
     } catch {
       if (records.get(key) !== record) return false;
       record.status = 'failed';

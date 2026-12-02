@@ -14,7 +14,7 @@ test('TransactionModal syncs async initialBuild.domains into selectedBuilds and 
   );
 });
 
-test('AppAddress guards useHere/removeDomain/removeElsewhere, shows alert banner on failure, and DomainCheckoutPage loads purchase for intro', () => {
+test('AppAddress guards useHere/removeDomain, routes transferred domains via manageTransferred, shows alert banner on failure, and DomainCheckoutPage loads purchase for intro', () => {
   const src = readFileSync(
     new URL('../src/components/Build/AppAddress/index.tsx', import.meta.url),
     'utf8'
@@ -34,10 +34,9 @@ test('AppAddress guards useHere/removeDomain/removeElsewhere, shows alert banner
   assert.match(removeDomainBlock[0], /claimAction\('removeDomain'\)/);
   assert.match(removeDomainBlock[0], /if\s*\(action\.sameScope\(\)\)\s*setLeaveError\(e\?\.message\s*\|\|\s*t\.actionFailed\)/);
 
-  const removeElsewhereBlock = src.match(/async function removeElsewhere\([\s\S]*?\n  \}/);
-  assert.ok(removeElsewhereBlock, 'removeElsewhere handler must exist');
-  assert.match(removeElsewhereBlock[0], /claimAction\('removeElsewhere'\)/);
-  assert.match(removeElsewhereBlock[0], /if\s*\(action\.sameScope\(\)\)\s*setLeaveError\(e\?\.message\s*\|\|\s*t\.actionFailed\)/);
+  assert.doesNotMatch(src, /async function removeElsewhere/);
+  assert.match(src, /function manageTransferred\(domain: OtherDomainView\)/);
+  assert.match(src, /openCheckout\(`\?manageDomain=\$\{domain\.domainId\}&fromBuild=\$\{buildId\}`, domain\.buildId\)/);
 
   assert.match(
     src,
@@ -77,7 +76,7 @@ test('AppAddress views omit disabled:true on otherDomains heading and non-live r
   assert.match(viewsSrc, /const\s+wrapLabel\s*=\s*css`[\s\S]*?white-space:\s*normal/);
   assert.match(
     viewsSrc,
-    /<span\s+className=\{armed\s*\?\s*wrapLabel\s*:\s*undefined\}>\s*\{armed\s*\?\s*`\$\{domain\.hostname\}:\s*\$\{t\.removeFromConfirm\}`/
+    /<span\s+className=\{armed\s*\?\s*wrapLabel\s*:\s*undefined\}>\s*\{armed\s*\?\s*`\$\{domain\.hostname\}:\s*\$\{t\.removeConfirm\}`/
   );
   assert.match(chipSrc, /&&\s*li\s*>\s*span\s*>\s*span,\s*&&\s*li\s*>\s*span\s*>\s*small/);
 });

@@ -2,10 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { BUILD_OWNERSHIP_CHANGED } from '~/helpers/buildOwnershipEvents';
 import type { DomainProgressView } from './checkout/model';
-import {
-  domainProgressStore,
-  type DomainProgressFallbackTarget
-} from './domainProgressStore';
+import { domainProgressStore } from './domainProgressStore';
 
 // One shared poller per (user, build) for the purchase progress tracker: the
 // address chip, the Build header notice and the order screen read the same
@@ -66,26 +63,6 @@ export function useDomainProgressAllowed(buildId: number): boolean {
     return domainProgressStore.subscribeAllowed(buildId, () => setTick((value) => value + 1));
   }, [buildId]);
   return domainProgressStore.isAllowed(buildId);
-}
-
-export function setDomainProgressFallback(
-  buildId: number,
-  target: DomainProgressFallbackTarget | null
-) {
-  domainProgressStore.setFallbackTarget(buildId, target);
-}
-
-export function useDomainProgressFallback(
-  buildId: number
-): DomainProgressFallbackTarget | null {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!buildId) return;
-    return domainProgressStore.subscribeFallbackTarget(buildId, () =>
-      setTick((value) => value + 1)
-    );
-  }, [buildId]);
-  return domainProgressStore.getFallbackTarget(buildId);
 }
 
 export function useDomainProgress(

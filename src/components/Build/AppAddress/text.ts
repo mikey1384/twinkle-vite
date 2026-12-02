@@ -161,6 +161,11 @@ export const ADDRESS_TEXT = {
     // the Ask button's agent (Zero or Ciel, the member's Home choice)
     askIdeas: (agent: string) => `Ask ${agent} for ideas`,
     moreIdeas: 'More ideas',
+    findingIdeas: 'Finding ideas…',
+    newIdeasDivider: 'New ideas',
+    moreIdeasEmpty: 'No new free names this time. Try typing a word you like in the box above.',
+    moreIdeasLimit: 'That’s all the new ideas for today. You can still type any name above.',
+    moreIdeasError: 'Couldn’t get ideas just now. Try again in a moment.',
     hintPlaceholder: 'A hint, like “space”',
     noResults: 'Those are all taken. Try another name or ask for ideas.',
     typedTakenTitle: (domain: string) => `${domain} is taken`,
@@ -332,6 +337,20 @@ export const ADDRESS_TEXT = {
     // domains are their buyer's, whoever owns the app (ruling 11-26)
     ownedBy: (username: string) => `Owned by @${username}`,
     yourOtherAddresses: 'Your other addresses',
+    readyToUse: 'Ready to use',
+    stillYours: 'Still yours',
+    onTransferredApp: 'On an app you gave away',
+    takeBackTitle: (domain: string) => `Take back ${domain}?`,
+    takeBackBody: (appTitle: string) =>
+      `You bought this name, so it’s yours. ${appTitle || 'That app'} will go back to its free lumine.app address. You can then use this name on any of your apps.`,
+    takeBackConfirm: 'Take it back',
+    takeBackWorking: 'Taking it back…',
+    takeBackKeep: 'Keep it there',
+    takeBackDoneTitle: (domain: string) => `${domain} is ready to use`,
+    takeBackDoneBody: 'You can attach it to any of your own apps from its address menu.',
+    takeBackGoneTitle: 'That address isn’t on this app anymore',
+    takeBackGoneBody: 'Nothing was changed. You can manage your own apps’ addresses from their address menus.',
+    takeBackNotRemovableBody: 'This address can’t be detached right now while it’s still finishing setup. Check back in a few minutes.',
     onApp: (title: string) => (title ? `on ${title}` : 'on another app'),
     notInUse: 'not on any app',
     removeFrom: (title: string, domain?: string) =>
@@ -358,6 +377,66 @@ export const ADDRESS_TEXT = {
     parentResent: 'Sent again with a new link. Ask your parent to check their inbox (and spam).',
     chipOnIt: 'We’re on it',
     oneStepTitle: '1 step left: confirm your email',
+    orderYoursTitle: (domain: string) => `${domain} is yours`,
+    orderYoursSubtitle: 'It’s paid for and working right now.',
+    backToNamedApp: (appTitle: string): string => (appTitle ? `Back to ${appTitle}` : 'Back to your app'),
+    openDomainButton: (domain: string): string => `Open ${domain}`,
+    oneLastStepHeading: 'One last step',
+    inboxRowCaption: 'looks like this in your inbox',
+    porkbunStepLead: (parent: boolean): string =>
+      parent
+        ? 'Your parent got an email from Porkbun. Ask them to open it and tap the link.'
+        : 'Open the email from Porkbun and tap the link inside.',
+    namecomStepLead: (parent: boolean): string =>
+      parent
+        ? 'Your parent got an email from Name.com. Ask them to open it and tap Verify.'
+        : 'Open the email from Name.com and tap Verify inside.',
+    porkbunNotWarning: 'It’s not a warning. It’s how Porkbun checks that the email is yours. It came right after you bought the name.',
+    checkSpamPromotions: 'Not there? Look in Spam or Promotions.',
+    sentToEmail: (masked: string): string => `Sent to ${masked}`,
+    doItByDate: (date: string, days: number): string =>
+      date
+        ? `Do it by ${date} (${days} day${days === 1 ? '' : 's'} left).`
+        : `${days} day${days === 1 ? '' : 's'} left.`,
+    onlyDaysLeft: (days: number): string =>
+      days <= 0
+        ? 'Today is the last day. Tap the link soon so the name keeps working.'
+        : `Only ${days} day${days === 1 ? '' : 's'} left. Tap the link soon so the name keeps working.`,
+    cantFindAskAgain: (parent: boolean): string => (parent ? 'Parent can’t find it? Ask for it again' : 'Can’t find it? Ask for it again'),
+    cantFindSendAgain: (parent: boolean): string => (parent ? 'Parent can’t find it? Send it again' : 'Can’t find it? Send it again'),
+    porkbunAskedNow: 'Got it. A fresh email will come within a day.',
+    porkbunAskedAlready: 'We’ve asked already. A fresh one is on its way within a day.',
+    confirmEmailButton: (parent: boolean): string => (parent ? 'My parent confirmed it' : 'I confirmed the email'),
+    confirmEmailQuestion: (parent: boolean): string =>
+      parent ? 'Did your parent tap the link in Porkbun’s email?' : 'Did you tap the link in Porkbun’s email?',
+    confirmEmailYes: (parent: boolean): string => (parent ? 'Yes, they did' : 'Yes, I tapped it'),
+    confirmEmailNotYet: 'Not yet',
+    confirmEmailHelper: 'We’ll stop the reminders. If anything still needs you, we’ll let you know.',
+    confirmEmailSaving: 'Marking done…',
+    confirmEmailError: 'Couldn’t save. Try again.',
+    confirmEmailSuccess: (domain: string): string => `All set — ${domain} is fully yours.`,
+    pausedOrderTitle: (domain: string): string => `${domain} is resting for now`,
+    pausedOrderSubtitle: 'You still own it, and nothing is lost.',
+    bringItBackHeading: 'Bring it back',
+    pausedBringBackLead: (parent: boolean): string =>
+      parent
+        ? 'Your parent got an email from Porkbun. Ask them to open it and tap the link — your name will start working again within a few hours.'
+        : 'Open Porkbun’s email and tap the link. Your name will start working again within a few hours.',
+    checkingOrderTitle: 'Checking your order…',
+    showMe: 'Show me',
+    dismissNotice: 'Hide for now',
+    barOneStepPorkbun: (domain: string, days: number, parent: boolean): string =>
+      parent
+        ? `${domain} · 1 step left: your parent needs to tap the link in Porkbun’s email${days > 0 ? ` · ${days} day${days === 1 ? '' : 's'} left` : ''}`
+        : `${domain} · 1 step left: tap the link in Porkbun’s email${days > 0 ? ` · ${days} day${days === 1 ? '' : 's'} left` : ''}`,
+    barOneStepNamecom: (domain: string, days: number, parent: boolean): string =>
+      parent
+        ? `${domain} · 1 step left: your parent needs to confirm the Name.com email${days > 0 ? ` · ${days} day${days === 1 ? '' : 's'} left` : ''}`
+        : `${domain} · 1 step left: confirm your Name.com email${days > 0 ? ` · ${days} day${days === 1 ? '' : 's'} left` : ''}`,
+    barPausedPorkbun: (domain: string, parent: boolean): string =>
+      parent
+        ? `${domain} is resting. Ask your parent to tap the link in Porkbun’s email to bring it back.`
+        : `${domain} is resting. Tap the link in Porkbun’s email to bring it back.`,
     verifyNudge: (days: number) =>
       `Check your email from Name.com and click Verify. ${days === 1 ? '1 day' : `${days} days`} left before the address is paused.`,
     verifyNudgeToday: 'Check your email from Name.com and click Verify today, or the address is paused.',
@@ -371,13 +450,13 @@ export const ADDRESS_TEXT = {
         ? 'Your parent needs to click the confirmation link in the email from Porkbun (porkbun.com) today, or the address pauses.'
         : 'Click the confirmation link in the email from Porkbun (porkbun.com) today, or the address pauses.',
     resendPorkbun: 'Ask for it again',
-    resentPorkbun: 'We’ve asked for it to be sent again. It can take up to a day; check spam too.',
-    chipPaused: 'Paused',
-    pausedTitle: 'Paused: confirm the email from Porkbun',
+    resentPorkbun: 'Got it. A fresh email will come within a day.',
+    chipPaused: 'Resting',
+    pausedTitle: 'Resting: tap the link in Porkbun’s email',
     pausedBody: (parent: boolean): string =>
       parent
-        ? 'Your parent needs to click the link in the confirmation email from Porkbun (porkbun.com). The address comes back within a few hours.'
-        : 'Click the link in the confirmation email from Porkbun (porkbun.com). The address comes back within a few hours.',
+        ? 'Your parent needs to click the link in the email from Porkbun (porkbun.com). The address comes back within a few hours.'
+        : 'Open the email from Porkbun (porkbun.com) and tap the link. The address comes back within a few hours.',
     resend: 'Resend',
     resending: 'Sending…',
     resent: 'Sent again. Check your inbox (and spam).',
@@ -538,6 +617,11 @@ export const ADDRESS_TEXT = {
     useOwnLink: '이미 가진 주소 연결하기',
     askIdeas: (agent: string) => `${agent}에게 아이디어 묻기`,
     moreIdeas: '아이디어 더 보기',
+    findingIdeas: '아이디어 찾는 중…',
+    newIdeasDivider: '새 아이디어',
+    moreIdeasEmpty: '이번엔 새로 비어 있는 이름을 찾지 못했어요. 위 입력칸에 원하는 단어를 직접 써 보세요.',
+    moreIdeasLimit: '오늘 준비된 새 아이디어는 여기까지예요. 위에서 원하는 이름을 직접 찾아볼 수 있어요.',
+    moreIdeasError: '지금은 아이디어를 가져오지 못했어요. 잠시 뒤 다시 눌러 주세요.',
     hintPlaceholder: '힌트 (예: 우주)',
     noResults: '그 이름으로 남은 주소가 없어요. 다른 이름을 써 보거나 아이디어를 물어보세요.',
     typedTakenTitle: (domain: string) => `${domain}는 이미 주인이 있어요`,
@@ -698,6 +782,20 @@ export const ADDRESS_TEXT = {
       `도메인은 1년에 한 번, ${date}에 ${price}로 결제하는 카드로 자동 갱신돼요. 30일, 7일, 1일 전에 이메일로 알려 드려요. 앱 주소 설정에서 언제든 자동 갱신을 끌 수 있어요.`,
     ownedBy: (username: string) => `@${username} 님의 주소`,
     yourOtherAddresses: '내 다른 주소',
+    readyToUse: '바로 쓸 수 있는 주소',
+    stillYours: '아직 내 주소',
+    onTransferredApp: '다른 사람에게 넘긴 앱에 연결됨',
+    takeBackTitle: (domain: string) => `${domain} 주소를 가져올까요?`,
+    takeBackBody: (appTitle: string) =>
+      `직접 구매한 내 주소예요. ${appTitle || '그 앱'}은 무료 lumine.app 주소로 돌아가고, 이 주소는 내 다른 앱에 다시 쓸 수 있어요.`,
+    takeBackConfirm: '주소 가져오기',
+    takeBackWorking: '가져오는 중…',
+    takeBackKeep: '그대로 두기',
+    takeBackDoneTitle: (domain: string) => `${domain}을(를) 바로 쓸 수 있어요`,
+    takeBackDoneBody: '내 앱의 주소 메뉴에서 원하는 앱에 바로 연결할 수 있어요.',
+    takeBackGoneTitle: '이 주소는 더 이상 이 앱에 연결되어 있지 않아요',
+    takeBackGoneBody: '바뀐 것은 없어요. 내 앱의 주소 메뉴에서 내 주소를 확인해 보세요.',
+    takeBackNotRemovableBody: '아직 준비 중이어서 지금은 뺄 수 없어요. 몇 분 뒤에 다시 확인해 주세요.',
     onApp: (title: string) => (title ? `${title}에 연결됨` : '다른 앱에 연결됨'),
     notInUse: '연결된 앱 없음',
     removeFrom: (title: string, domain?: string) =>
@@ -727,6 +825,64 @@ export const ADDRESS_TEXT = {
     parentResent: '새 링크로 다시 보냈어요. 보호자에게 메일함(스팸함도)을 확인해 달라고 말해 주세요.',
     chipOnIt: '확인 중',
     oneStepTitle: '1단계 남았어요: 이메일 확인',
+    orderYoursTitle: (domain: string) => `${domain}은(는) 이제 내 주소예요`,
+    orderYoursSubtitle: '결제가 끝났고 지금 바로 열려요.',
+    backToNamedApp: (appTitle: string): string => (appTitle ? `${appTitle}(으)로 돌아가기` : '앱으로 돌아가기'),
+    openDomainButton: (domain: string): string => `${domain} 열기`,
+    oneLastStepHeading: '마지막 한 단계',
+    inboxRowCaption: '메일함에서 이렇게 보여요',
+    porkbunStepLead: (parent: boolean): string =>
+      parent
+        ? '보호자께 Porkbun 메일이 도착했어요. 메일을 열고 속 링크를 눌러 달라고 해 주세요.'
+        : 'Porkbun에서 온 메일을 열고 속 링크를 눌러 주세요.',
+    namecomStepLead: (parent: boolean): string =>
+      parent
+        ? '보호자께 Name.com 메일이 도착했어요. 메일을 열고 확인 링크를 눌러 달라고 해 주세요.'
+        : 'Name.com에서 온 메일을 열고 확인 링크를 눌러 주세요.',
+    porkbunNotWarning: '경고 메일이 아니라 이메일 주소 확인 메일이에요. 구매 직후 함께 도착했어요.',
+    checkSpamPromotions: '보이지 않으면 스팸함이나 프로모션함을 확인해 주세요.',
+    sentToEmail: (masked: string): string => `${masked}로 보냄`,
+    doItByDate: (date: string, days: number): string =>
+      date ? `${date}까지 눌러 주세요 (${days}일 남음).` : `${days}일 남았어요.`,
+    onlyDaysLeft: (days: number): string =>
+      days <= 0
+        ? '오늘이 마지막 날이에요. 주소가 계속 열리도록 곧 링크를 눌러 주세요.'
+        : `${days}일밖에 남지 않았어요. 주소가 계속 열리도록 곧 링크를 눌러 주세요.`,
+    cantFindAskAgain: (parent: boolean): string => (parent ? '보호자가 메일을 못 찾았나요? 다시 보내 달라고 하기' : '메일을 못 찾았나요? 다시 보내 달라고 하기'),
+    cantFindSendAgain: (parent: boolean): string => (parent ? '보호자가 메일을 못 찾았나요? 다시 보내기' : '메일을 못 찾았나요? 다시 보내기'),
+    porkbunAskedNow: '요청했어요. 하루 안에 새 메일이 도착해요.',
+    porkbunAskedAlready: '이미 요청했어요. 하루 안에 새 메일이 도착해요.',
+    confirmEmailButton: (parent: boolean): string => (parent ? '부모님이 확인했어요' : '이메일 확인했어요'),
+    confirmEmailQuestion: (parent: boolean): string =>
+      parent ? '부모님이 Porkbun 이메일 속 링크를 눌렀나요?' : 'Porkbun 이메일 속 링크를 눌렀나요?',
+    confirmEmailYes: (parent: boolean): string => (parent ? '네, 눌렀어요' : '네, 눌렀어요'),
+    confirmEmailNotYet: '아직이요',
+    confirmEmailHelper: '알림을 멈출게요. 더 할 일이 생기면 알려 드릴게요.',
+    confirmEmailSaving: '완료 처리 중…',
+    confirmEmailError: '저장하지 못했어요. 다시 시도해 주세요.',
+    confirmEmailSuccess: (domain: string): string => `모두 끝났어요 — 이제 ${domain} 주소는 완전히 내 거예요.`,
+    pausedOrderTitle: (domain: string): string => `${domain}이(가) 잠시 쉬고 있어요`,
+    pausedOrderSubtitle: '주소는 그대로 내 것이고, 잃어버린 건 없어요.',
+    bringItBackHeading: '다시 열기',
+    pausedBringBackLead: (parent: boolean): string =>
+      parent
+        ? '보호자께 도착한 Porkbun 메일 속 링크를 누르면 몇 시간 안에 다시 열려요.'
+        : 'Porkbun 메일을 열고 속 링크를 누르면 몇 시간 안에 다시 열려요.',
+    checkingOrderTitle: '주문을 확인하고 있어요…',
+    showMe: '자세히 보기',
+    dismissNotice: '잠시 숨기기',
+    barOneStepPorkbun: (domain: string, days: number, parent: boolean): string =>
+      parent
+        ? `${domain} · 1단계 남음: 보호자가 Porkbun 메일 링크를 눌러야 해요${days > 0 ? ` · ${days}일 남음` : ''}`
+        : `${domain} · 1단계 남음: Porkbun 메일 속 링크를 눌러 주세요${days > 0 ? ` · ${days}일 남음` : ''}`,
+    barOneStepNamecom: (domain: string, days: number, parent: boolean): string =>
+      parent
+        ? `${domain} · 1단계 남음: 보호자가 Name.com 메일을 확인해야 해요${days > 0 ? ` · ${days}일 남음` : ''}`
+        : `${domain} · 1단계 남음: Name.com 메일을 확인해 주세요${days > 0 ? ` · ${days}일 남음` : ''}`,
+    barPausedPorkbun: (domain: string, parent: boolean): string =>
+      parent
+        ? `${domain}이(가) 잠시 쉬고 있어요. 보호자가 Porkbun 메일 링크를 누르면 다시 열려요.`
+        : `${domain}이(가) 잠시 쉬고 있어요. Porkbun 메일 링크를 누르면 다시 열려요.`,
     verifyNudge: (days: number) => `Name.com에서 온 메일을 열고 이메일 확인 링크를 눌러 주세요. 주소가 멈추기까지 ${days}일 남았어요.`,
     verifyNudgeToday: 'Name.com에서 온 메일을 열고 오늘 이메일 확인 링크를 눌러 주세요. 누르지 않으면 주소가 멈춰요.',
     verifyNudgePorkbun: (days: number, parent: boolean): string =>
@@ -738,9 +894,9 @@ export const ADDRESS_TEXT = {
         ? '보호자가 오늘 Porkbun(porkbun.com)에서 온 확인 메일의 링크를 눌러야 해요. 누르지 않으면 주소가 멈춰요.'
         : '오늘 Porkbun(porkbun.com)에서 온 확인 메일의 링크를 눌러 주세요. 누르지 않으면 주소가 멈춰요.',
     resendPorkbun: '다시 보내 달라고 하기',
-    resentPorkbun: '다시 보내 달라고 요청했어요. 하루까지 걸릴 수 있으니 스팸함도 확인해 주세요.',
-    chipPaused: '멈춤',
-    pausedTitle: '멈춤: Porkbun 확인 메일을 눌러 주세요',
+    resentPorkbun: '요청했어요. 하루 안에 새 메일이 도착해요.',
+    chipPaused: '쉬는 중',
+    pausedTitle: '잠시 쉬는 중: Porkbun 메일 링크를 눌러 주세요',
     pausedBody: (parent: boolean): string =>
       parent
         ? '보호자가 Porkbun(porkbun.com)에서 온 확인 메일의 링크를 누르면 몇 시간 안에 주소가 다시 열려요.'

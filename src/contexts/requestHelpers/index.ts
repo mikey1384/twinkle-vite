@@ -108,6 +108,7 @@ registerMethods('build', [
   'loadDomainProgress',
   'loadTrackers',
   'resendDomainVerification',
+  'confirmDomainVerification',
   'resendParentEmail',
   'resumeDomainCheckout',
   'resumeDomainParentCheckout',

@@ -167,8 +167,14 @@ export function useResendVerification(t: AddressText, buildId: number, progress:
 
   const countdown =
     snapshot.cooldownRemainingMs > 0 ? formatResendCountdown(snapshot.cooldownRemainingMs) : '';
-  const porkbun = progress?.facts?.registrar === 'porkbun';
-  const parentClicks = progress?.facts?.verifyParty === 'parent';
+  const porkbun = Boolean(
+    progress?.facts?.registrar === 'porkbun' ||
+    (snapshot.pending && 'registrar' in snapshot.pending && snapshot.pending.registrar === 'porkbun')
+  );
+  const parentClicks = Boolean(
+    progress?.facts?.verifyParty === 'parent' ||
+    (snapshot.pending && 'verifyParty' in snapshot.pending && snapshot.pending.verifyParty === 'parent')
+  );
   const resendWord = porkbun ? t.resendPorkbun : t.resend;
   const label =
     snapshot.status === 'sending'
@@ -178,6 +184,7 @@ export function useResendVerification(t: AddressText, buildId: number, progress:
         : resendWord;
 
   if (progress?.stage === 'parent_emailed') return parentResend;
+  const daysLeft = snapshot.pending && typeof snapshot.pending.daysLeft === 'number' ? snapshot.pending.daysLeft : 0;
   return {
     pending: snapshot.pending,
     state: snapshot.status,
@@ -196,11 +203,11 @@ export function useResendVerification(t: AddressText, buildId: number, progress:
             : '',
     nudge: snapshot.pending
       ? porkbun
-        ? snapshot.pending.daysLeft > 0
-          ? t.verifyNudgePorkbun(snapshot.pending.daysLeft, parentClicks)
+        ? daysLeft > 0
+          ? t.verifyNudgePorkbun(daysLeft, parentClicks)
           : t.verifyNudgePorkbunToday(parentClicks)
-        : snapshot.pending.daysLeft > 0
-          ? t.verifyNudge(snapshot.pending.daysLeft)
+        : daysLeft > 0
+          ? t.verifyNudge(daysLeft)
           : t.verifyNudgeToday
       : '',
     resend: () =>
@@ -220,15 +227,23 @@ export function progressMenuItems(
   const oneStep = progress.stage === 'one_step_left';
   const support = progress.stage === 'support';
   if (progress.stage === 'paused_verification') {
+    const parentClicks = Boolean(
+      progress.facts?.verifyParty === 'parent' ||
+      (progress.verification && 'verifyParty' in progress.verification && progress.verification.verifyParty === 'parent')
+    );
     return [
       {
         label: (
           <span className={menuStatusClass}>
             <strong>{t.pausedTitle}</strong>
-            <small>{t.pausedBody(progress.facts?.verifyParty === 'parent')}</small>
-            {resend.message ? <small role="status">{resend.message}</small> : null}
+            <small>{t.pausedBody(parentClicks)}</small>
           </span>
         )
+      },
+      {
+        label: <span>{t.showMe} ›</span>,
+        style: { color: '#4b3cf0', fontWeight: 800 },
+        onClick: onSeeProgress
       }
     ];
   }
@@ -267,19 +282,11 @@ export function progressMenuItems(
         </span>
       )
     },
-    oneStep
-      ? {
-          label: <span>{resend.label}</span>,
-          disabled: !resend.canResend,
-          keepOpen: true,
-          style: { color: '#4b3cf0', fontWeight: 800 },
-          onClick: () => void resend.resend()
-        }
-      : {
-          label: <span>{t.seeProgress}</span>,
-          style: { color: '#4b3cf0', fontWeight: 800 },
-          onClick: onSeeProgress
-        }
+    {
+      label: <span>{oneStep ? `${t.showMe} ›` : t.seeProgress}</span>,
+      style: { color: '#4b3cf0', fontWeight: 800 },
+      onClick: onSeeProgress
+    }
   ];
 }
 
@@ -302,9 +309,29 @@ export function VerifyNudge({ t, buildId, progress, compact = false }: { t: Addr
   );
 }
 
-// The Build header's notice for the owner while a purchase is under way.
-// On phones it collapses to a compact single-line bar so the locked Build
-// workspace underneath keeps its height, with a toggle to inspect details.
+const DISMISS_KEY_PREFIX = 'twinkle:domain-notice-dismissed:';
+
+function readDismissed(orderId: number): boolean {
+  if (!orderId) return false;
+  try {
+    return window.sessionStorage.getItem(`${DISMISS_KEY_PREFIX}${orderId}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeDismissed(orderId: number) {
+  if (!orderId) return;
+  try {
+    window.sessionStorage.setItem(`${DISMISS_KEY_PREFIX}${orderId}`, '1');
+  } catch {
+    // ignore storage failures
+  }
+}
+
+// The Build editor header's sleek single-row notice (<= 40px) while THIS app's
+// domain purchase is under way. Never shows 5-step pills or bleeds across apps;
+// "Show me ›" opens the full reassuring status page.
 export function ProgressNotice({
   t,
   buildId,
@@ -316,96 +343,83 @@ export function ProgressNotice({
   progress: DomainProgressView;
   onOpen: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const resend = useResendVerification(t, buildId, progress);
+  const [dismissed, setDismissed] = useState(() => readDismissed(progress.orderId));
+  useEffect(() => {
+    setDismissed(readDismissed(progress.orderId));
+  }, [buildId, progress.orderId]);
+
   const oneStep = progress.stage === 'one_step_left';
+  const paused = progress.stage === 'paused_verification';
   const support = progress.stage === 'support';
   const emailed = progress.stage === 'parent_emailed';
   const checking = progress.stage === 'guardian_check';
-  useEffect(() => {
-    setExpanded(false);
-  }, [buildId, progress.orderId]);
-  if (progress.stage === 'paused_verification') {
-    return (
-      <section className={noticeClass} data-stage={progress.stage} aria-label={t.progressLabel}>
-        <div className={noticeHeadClass}>
-          <strong>{t.pausedTitle}</strong>
-        </div>
-        <p className={noticeBodyClass}>{t.pausedBody(progress.facts?.verifyParty === 'parent')}</p>
-      </section>
-    );
-  }
-  if (emailed || checking) {
-    return (
-      <section className={noticeClass} data-stage={progress.stage} aria-label={t.progressLabel}>
-        <div className={noticeHeadClass}>
-          <strong>{emailed ? t.parentEmailedTitle : t.guardianCheckTitle}</strong>
-          {emailed ? (
-            <div className={noticeActionsClass}>
-              <button type="button" className={resendClass} disabled={!resend.canResend} onClick={() => void resend.resend()}>
-                {resend.label}
-              </button>
-            </div>
-          ) : null}
-        </div>
-        <p className={noticeBodyClass}>{emailed ? t.parentEmailedBody(progress.parentEmail || '') : t.guardianCheckBody}</p>
-        {resend.message ? (
-          <span role="status" className={mobileStatusClass}>
-            {resend.message}
-          </span>
-        ) : null}
-      </section>
-    );
-  }
+  const isPorkbun = Boolean(
+    progress.facts?.registrar === 'porkbun' ||
+    (progress.verification && 'registrar' in progress.verification && progress.verification.registrar === 'porkbun')
+  );
+  const parentClicks = Boolean(
+    progress.facts?.verifyParty === 'parent' ||
+    (progress.verification && 'verifyParty' in progress.verification && progress.verification.verifyParty === 'parent')
+  );
+  const daysLeft =
+    progress.verification && 'daysLeft' in progress.verification && typeof progress.verification.daysLeft === 'number'
+      ? progress.verification.daysLeft
+      : typeof progress.facts?.daysLeft === 'number'
+        ? progress.facts.daysLeft
+        : 0;
+  // Dismissible while > 3 days remain; urgent (<= 3d) or paused stays visible.
+  const canDismiss = oneStep && daysLeft > 3;
+  if (canDismiss && dismissed) return null;
+
+  const fullText = paused
+    ? t.barPausedPorkbun(progress.domain, parentClicks)
+    : oneStep
+      ? isPorkbun
+        ? t.barOneStepPorkbun(progress.domain, daysLeft, parentClicks)
+        : t.barOneStepNamecom(progress.domain, daysLeft, parentClicks)
+      : emailed
+        ? `${progress.domain} · ${t.parentEmailedTitle}`
+        : checking
+          ? `${progress.domain} · ${t.guardianCheckTitle}`
+          : support
+            ? t.supportTitle(progress.domain)
+            : t.settingUpNotice(progress.domain);
+
+  const compactText = paused
+    ? `${progress.domain} · ${t.chipPaused}`
+    : oneStep
+      ? `${progress.domain} · ${t.chipOneStep}`
+      : emailed
+        ? `${progress.domain} · ${t.chipParentEmailed}`
+        : checking
+          ? `${progress.domain} · ${t.chipGuardianCheck}`
+          : support
+            ? `${progress.domain} · ${t.chipOnIt}`
+            : `${progress.domain} · ${t.chipSettingUp}`;
+
   return (
-    <section className={noticeClass} data-stage={progress.stage} data-expanded={expanded || undefined} aria-label={t.progressLabel}>
-      <div className={noticeHeadClass}>
-        <strong>{oneStep ? t.oneStepTitle : support ? t.supportTitle(progress.domain) : t.settingUpNotice(progress.domain)}</strong>
-        <div className={noticeActionsClass}>
-          {oneStep ? (
-            !expanded ? (
-              <button type="button" className={mobileResendClass} disabled={!resend.canResend} onClick={() => void resend.resend()}>
-                {resend.label}
-              </button>
-            ) : null
-          ) : (
-            <button type="button" className={linkButtonClass} onClick={onOpen}>
-              {t.seeProgress}
-            </button>
-          )}
+    <section className={noticeClass} data-stage={progress.stage} aria-label={t.progressLabel}>
+      <span className={noticeDotClass} data-stage={progress.stage} aria-hidden="true" />
+      <span className={noticeFullTextClass}>{fullText}</span>
+      <span className={noticeCompactTextClass}>{compactText}</span>
+      <div className={noticeActionsClass}>
+        <button type="button" className={linkButtonClass} onClick={onOpen}>
+          {t.showMe} ›
+        </button>
+        {canDismiss ? (
           <button
             type="button"
-            className={mobileToggleClass}
-            aria-expanded={expanded}
-            aria-label={t.progressLabel}
-            onClick={() => setExpanded((prev) => !prev)}
+            className={dismissButtonClass}
+            aria-label={t.dismissNotice}
+            title={t.dismissNotice}
+            onClick={() => {
+              writeDismissed(progress.orderId);
+              setDismissed(true);
+            }}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease' }}
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
+            ×
           </button>
-        </div>
-      </div>
-      {oneStep && resend.message && !expanded ? (
-        <span role="status" className={mobileStatusClass}>
-          {resend.message}
-        </span>
-      ) : null}
-      <div className={noticeDetailsClass} data-expanded={expanded || undefined}>
-        {support && <p className={noticeBodyClass}>{t.onItBody}</p>}
-        <ProgressTrack t={t} progress={progress} />
-        {oneStep && <VerifyNudge t={t} buildId={buildId} progress={progress} compact />}
+        ) : null}
       </div>
     </section>
   );
@@ -593,15 +607,20 @@ const noticeClass = css`
   flex: 0 0 100%;
   width: 100%;
   box-sizing: border-box;
-  display: grid;
-  gap: 0.8rem;
-  padding: 1rem 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.4rem;
+  max-height: 4rem;
+  padding: 0.45rem 1rem;
   border: 1px solid #bfdbfe;
   background: #eff6ff;
-  border-radius: 12px;
+  border-radius: 10px;
   color: #1e3a8a;
-  font-size: 1.2rem;
-  &[data-stage='one_step_left'] {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  &[data-stage='one_step_left'],
+  &[data-stage='paused_verification'] {
     border-color: #f3d9a4;
     background: #fffaf0;
     color: ${T.ink};
@@ -612,146 +631,97 @@ const noticeClass = css`
     color: ${T.ink};
   }
   @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    gap: 0.45rem;
-    padding: 0.45rem 0.75rem;
-    border-radius: 10px;
+    gap: 0.55rem;
+    min-height: 3rem;
+    padding: 0.35rem 0.75rem;
+    font-size: 1.15rem;
   }
   @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    gap: 0.3rem;
-    padding: 0.3rem 0.65rem;
+    min-height: 2.6rem;
+    padding: 0.25rem 0.65rem;
+    font-size: 1.1rem;
   }
 `;
-const noticeHeadClass = css`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.4rem 1rem;
-  min-width: 0;
-  strong {
-    font-size: 1.35rem;
-    overflow-wrap: anywhere;
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 0.5rem;
-    strong {
-      flex: 1;
-      min-width: 0;
-      font-size: 1.2rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    strong {
-      font-size: 1.1rem;
-    }
-  }
-`;
-const noticeActionsClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+const noticeDotClass = css`
   flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: #2f7be0;
+  &[data-stage='one_step_left'],
+  &[data-stage='paused_verification'],
+  &[data-stage='support'] {
+    background: #f59e0b;
+  }
 `;
-const noticeDetailsClass = css`
-  display: grid;
-  gap: 0.8rem;
+const noticeFullTextClass = css`
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
     display: none;
-    &[data-expanded] {
-      display: grid;
-      gap: 0.55rem;
-    }
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    &[data-expanded] {
-      max-height: 28vh;
-      overflow-y: auto;
-    }
   }
 `;
-const mobileResendClass = css`
-  display: none;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.6rem;
-    padding: 0 0.9rem;
-    border-radius: 999px;
-    border: 1.5px solid ${T.blue};
-    background: #fff;
-    color: ${T.blueDeep};
-    font: inherit;
-    font-size: 1.15rem;
-    font-weight: 800;
-    white-space: nowrap;
-    cursor: pointer;
-    &:disabled {
-      opacity: 0.5;
-      cursor: default;
-    }
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    min-height: 2.2rem;
-    padding: 0 0.75rem;
-    font-size: 1.05rem;
-  }
-`;
-const mobileToggleClass = css`
-  display: none;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.6rem;
-    height: 2.6rem;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(20, 21, 28, 0.06);
-    color: inherit;
-    cursor: pointer;
-    flex: none;
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    width: 2.2rem;
-    height: 2.2rem;
-  }
-`;
-const mobileStatusClass = css`
+const noticeCompactTextClass = css`
   display: none;
   @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
     display: block;
-    font-size: 1.1rem;
-    color: ${T.muted};
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 700;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 `;
-const noticeBodyClass = css`
-  margin: 0;
-  font-size: 1.25rem;
-  line-height: 1.5;
+const noticeActionsClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: none;
 `;
 const linkButtonClass = css`
   border: 0;
   background: none;
-  padding: 0.4rem 0;
+  padding: 0.2rem 0.2rem;
   color: ${T.blueDeep};
   font: inherit;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 800;
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
   white-space: nowrap;
+  [data-stage='one_step_left'] &,
+  [data-stage='paused_verification'] &,
+  [data-stage='support'] & {
+    color: #92400e;
+  }
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    padding: 0.2rem 0;
     font-size: 1.15rem;
+  }
+`;
+const dismissButtonClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: ${T.muted};
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  &:hover {
+    background: rgba(20, 21, 28, 0.08);
+    color: ${T.ink};
   }
 `;

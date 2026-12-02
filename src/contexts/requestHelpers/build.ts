@@ -823,9 +823,9 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async loadDomainIdeas({ buildId, hint, more }: { buildId: number; hint?: string; more?: string; }) {
+    async loadDomainIdeas({ buildId, hint, more, exclude }: { buildId: number; hint?: string; more?: string; exclude?: string; }) {
       try {
-        const { data } = await request.get(`${URL}/build/${buildId}/domain-ideas`, { ...auth(), params: { hint, more } });
+        const { data } = await request.get(`${URL}/build/${buildId}/domain-ideas`, { ...auth(), params: { hint, more, exclude } });
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);
@@ -944,6 +944,18 @@ export default function buildRequestHelpers({
         return data;
       } catch (error: any) {
         return quietPurchaseError(error);
+      }
+    },
+    async confirmDomainVerification({ buildId, orderId }: { buildId: number; orderId: number; }) {
+      try {
+        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/${orderId}/verification/confirm`, {}, auth());
+        return data;
+      } catch (error: any) {
+        const serverError = typeof error?.response?.data?.error === 'string' ? error.response.data.error.trim() : '';
+        const known: any = new Error(serverError);
+        known.status = Number(error?.response?.status || 0);
+        known.code = error?.response?.data?.code;
+        throw known;
       }
     },
     // the member's verified Twinkle email (prefills the Contact step)

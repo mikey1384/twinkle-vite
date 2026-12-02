@@ -64,15 +64,16 @@ test('parent consent page sends active mode as lang on approve/decline and resum
   assert.match(parentPage, /resumeDomainParentCheckout\(\{[\s\S]{0,250}lang:\s*mode\b/);
 });
 
-test('adult checkout sends explicit checkout lang on create, resume, and email code', () => {
+test('adult checkout sends active checkoutLang (en by default, ko when ?lang=ko) on create, resume, and email code', () => {
   const checkoutPage = readFileSync(
     new URL('../src/components/Build/AppAddress/DomainCheckoutPage.tsx', import.meta.url),
     'utf8'
   );
   assert.match(checkoutPage, /export\s+function\s+parseCheckoutLang\(/);
-  assert.match(checkoutPage, /startSelfDomainOrder\(\{[\s\S]{0,600}lang:\s*explicitCheckoutLang\b/);
-  assert.match(checkoutPage, /resumeDomainCheckout\(\{[\s\S]{0,250}lang:\s*explicitCheckoutLang\b/);
-  assert.match(checkoutPage, /requestPurchaseEmailCode\(\{[\s\S]{0,150}lang:\s*explicitCheckoutLang\b/);
+  assert.match(checkoutPage, /const\s+checkoutLang:\s*AddressLang\s*=\s*explicitCheckoutLang\s*\?\?\s*'en';/);
+  assert.match(checkoutPage, /startSelfDomainOrder\(\{[\s\S]{0,600}lang:\s*checkoutLang\b/);
+  assert.match(checkoutPage, /resumeDomainCheckout\(\{[\s\S]{0,250}lang:\s*checkoutLang\b/);
+  assert.match(checkoutPage, /requestPurchaseEmailCode\(\{[\s\S]{0,150}lang:\s*checkoutLang\b/);
   assert.match(
     checkoutPage,
     /onTryAgain=\{\(\)\s*=>\s*\{[\s\S]{0,300}explicitCheckoutLang[\s\S]{0,120}\?lang=\$\{explicitCheckoutLang\}/

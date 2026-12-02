@@ -22,8 +22,10 @@ export {
   OwnerDetailsView,
   ParentRequestView,
   SearchingView,
+  TakeBackDomainView,
   orderStatusTitle,
   type EmailCheck,
+  type MoreIdeasStatus,
   type RenewalView,
   type TypedDomainNotice
 } from './checkout/steps';
@@ -111,6 +113,7 @@ export interface OtherDomainView {
   appIsYours: boolean;
   verificationPending?: boolean;
   verifyDaysLeft?: number | null;
+  registrar?: string;
 }
 
 // "Owned by @x" under an address someone else owns
@@ -130,7 +133,7 @@ export function AddressMenuView({
   onBilling,
   openingBilling = 0,
   otherDomains,
-  onRemoveElsewhere,
+  onManageTransferred,
   onUseHere,
   onOpenOrder,
   canGetOwn,
@@ -161,9 +164,11 @@ export function AddressMenuView({
   // the payer opens Stripe's card and receipts page
   onBilling?: (domainId: number) => void;
   openingBilling?: number;
-  // on the viewer's own app: their domains that aren't on it (ruling 11-26)
+  // on the viewer's own app: unattached bought domains ready to use here, and
+  // domains sitting on an app the viewer gave away (standing ruling 11-26).
+  // Domains live on another app the viewer still owns are managed on that app's own menu.
   otherDomains?: OtherDomainView[];
-  onRemoveElsewhere?: (domain: OtherDomainView) => void;
+  onManageTransferred?: (domain: OtherDomainView) => void;
   onUseHere?: (domain: OtherDomainView) => void;
   onOpenOrder?: (buildId: number, orderId: number) => void;
   canGetOwn: boolean;
@@ -368,68 +373,81 @@ export function AddressMenuView({
       });
     }
   }
-  if (otherDomains?.length) {
-    items.push({ separator: true }, { label: <small className={fine}>{t.yourOtherAddresses}</small> });
-    const pushVerificationItem = (domain: OtherDomainView) => {
-      const targetBuildId = Number(domain.orderBuildId || domain.buildId || 0);
-      if (!domain.verificationPending || !domain.orderId || !targetBuildId || !onOpenOrder) return;
-      items.push({
-        label: (
-          <>
-            <Icon icon="clock" />
-            <span className={stackedLabel}>
-              <span>{t.oneStepTitle}</span>
-              <small className={fine}>
-                {typeof domain.verifyDaysLeft === 'number'
-                  ? domain.verifyDaysLeft > 0
-                    ? t.verifyNudge(domain.verifyDaysLeft)
-                    : t.verifyNudgeToday
-                  : domain.hostname}
-              </small>
-            </span>
-          </>
-        ),
-        style: { color: '#b45309', fontWeight: 700 },
-        onClick: () => onOpenOrder(targetBuildId, domain.orderId)
-      });
-    };
-    for (const domain of otherDomains) {
-      // a bought one on no app: one row that puts it on this app (plus its
-      // pending email-verification action when Name.com confirmation is open)
-      if (!domain.domainId) {
-        const detachedNote = domain.verificationPending ? `${t.notInUse} · ${t.chipOneStep}` : t.notInUse;
-        if (onUseHere) {
-          items.push({
-            label: (
-              <>
-                <Icon icon="plus" />
-                <span className={stackedLabel}>
-                  <span>{t.useHere(domain.hostname)}</span>
-                  <small className={fine}>{detachedNote}</small>
-                </span>
-              </>
-            ),
-            style: { color: accent, fontWeight: 700 },
-            onClick: () => onUseHere(domain)
-          });
-        } else if (domain.verificationPending) {
-          items.push({
-            label: (
-              <>
-                <Icon icon="globe" />
-                <span className={stackedLabel}>
-                  <span>{domain.hostname}</span>
-                  <small className={fine}>{detachedNote}</small>
-                </span>
-              </>
-            )
-          });
-        }
-        pushVerificationItem(domain);
-        continue;
+  const readyToUseDomains = (otherDomains || []).filter((domain) => !domain.domainId);
+  // Domains on another app you STILL own belong on that app's own menu — never
+  // clutter this app's menu or expose a destructive remove button here.
+  // Only domains sitting on an app you gave away (!appIsYours) appear quietly
+  // as a link to that domain's own page (where "Take it back" has a confirm step).
+  const transferredDomains = (otherDomains || []).filter((domain) => Boolean(domain.domainId) && !domain.appIsYours);
+
+  const pushPendingVerificationItem = (domain: OtherDomainView) => {
+    const targetBuildId = Number(domain.orderBuildId || domain.buildId || 0);
+    if (!domain.verificationPending || !domain.orderId || !targetBuildId || !onOpenOrder) return;
+    const isPorkbun = domain.registrar === 'porkbun';
+    const days = typeof domain.verifyDaysLeft === 'number' ? domain.verifyDaysLeft : null;
+    const detail =
+      days !== null
+        ? isPorkbun
+          ? days > 0
+            ? t.verifyNudgePorkbun(days, false)
+            : t.verifyNudgePorkbunToday(false)
+          : days > 0
+            ? t.verifyNudge(days)
+            : t.verifyNudgeToday
+        : domain.hostname;
+    items.push({
+      label: (
+        <>
+          <Icon icon="clock" />
+          <span className={stackedLabel}>
+            <span>{t.oneStepTitle}</span>
+            <small className={fine}>{detail}</small>
+          </span>
+        </>
+      ),
+      style: { color: '#b45309', fontWeight: 700 },
+      onClick: () => onOpenOrder(targetBuildId, domain.orderId)
+    });
+  };
+
+  if (readyToUseDomains.length) {
+    items.push({ separator: true }, { label: <small className={fine}>{t.readyToUse}</small> });
+    for (const domain of readyToUseDomains) {
+      const detachedNote = domain.verificationPending ? `${t.notInUse} · ${t.chipOneStep}` : t.notInUse;
+      if (onUseHere) {
+        items.push({
+          label: (
+            <>
+              <Icon icon="plus" />
+              <span className={stackedLabel}>
+                <span>{t.useHere(domain.hostname)}</span>
+                <small className={fine}>{detachedNote}</small>
+              </span>
+            </>
+          ),
+          style: { color: accent, fontWeight: 700 },
+          onClick: () => onUseHere(domain)
+        });
+      } else if (domain.verificationPending) {
+        items.push({
+          label: (
+            <>
+              <Icon icon="globe" />
+              <span className={stackedLabel}>
+                <span>{domain.hostname}</span>
+                <small className={fine}>{detachedNote}</small>
+              </span>
+            </>
+          )
+        });
       }
-      const key = `d${domain.domainId}`;
-      const armed = confirming === key;
+      pushPendingVerificationItem(domain);
+    }
+  }
+
+  if (transferredDomains.length && onManageTransferred) {
+    items.push({ separator: true }, { label: <small className={fine}>{t.stillYours}</small> });
+    for (const domain of transferredDomains) {
       items.push({
         label: (
           <>
@@ -438,41 +456,15 @@ export function AddressMenuView({
               <span>{domain.hostname}</span>
               <small className={fine}>
                 {domain.verificationPending
-                  ? `${t.onApp(domain.appTitle)} · ${t.chipOneStep}`
-                  : domain.status === 'live' || !domain.statusLine
-                    ? t.onApp(domain.appTitle)
-                    : `${t.onApp(domain.appTitle)} · ${domain.statusLine}`}
+                  ? `${t.onTransferredApp} · ${t.chipOneStep} ›`
+                  : `${t.onTransferredApp} ›`}
               </small>
             </span>
           </>
         ),
-        ...(domain.status === 'live' ? { href: `https://${domain.hostname}/` } : {})
+        onClick: () => onManageTransferred(domain)
       });
-      pushVerificationItem(domain);
-      if (onRemoveElsewhere) {
-        items.push({
-          label: (
-            <>
-              <Icon icon="trash-alt" />
-              <span className={armed ? wrapLabel : undefined}>
-                {armed
-                  ? `${domain.hostname}: ${t.removeFromConfirm}`
-                  : t.removeFrom(domain.appTitle, domain.hostname)}
-              </span>
-            </>
-          ),
-          style: { color: armed ? '#b42318' : muted },
-          keepOpen: !armed,
-          onClick: () => {
-            if (armed) {
-              setConfirming(0);
-              onRemoveElsewhere(domain);
-            } else {
-              setConfirming(key);
-            }
-          }
-        });
-      }
+      pushPendingVerificationItem(domain);
     }
   }
   if (canGetOwn) {

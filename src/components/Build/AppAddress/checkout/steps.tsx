@@ -9,6 +9,7 @@ import { STATE_OPTIONAL, countryInStateField, isAutofillChange, guessCountry, is
 import {
   usd,
   krw,
+  maskEmail,
   ownerDetailsProblem,
   shouldAutoVerifyCode,
   cheaperClaim,
@@ -20,7 +21,7 @@ import {
   type DomainProgressView,
   type OwnerDetails
 } from './model';
-import { stepLabel, VerifyNudge, useResendVerification } from './progress';
+import { stepLabel, useResendVerification } from './progress';
 import PriceCompare, { cheaperThanNames } from './PriceCompare';
 import {
   T,
@@ -380,6 +381,8 @@ export function IntroView({
 
 // ---------------------------------------------------------------- find
 
+export type MoreIdeasStatus = 'idle' | 'empty' | 'limit' | 'error';
+
 export function FindView({
   t,
   assistant,
@@ -387,7 +390,11 @@ export function FindView({
   freeHost,
   query,
   ideas,
+  ideaRounds,
   loading,
+  loadingMore = false,
+  moreStatus = 'idle',
+  canLoadMore = true,
   openBreakdownFor,
   onQuery,
   onSearch,
@@ -406,7 +413,11 @@ export function FindView({
   freeHost: string;
   query: string;
   ideas: DomainIdeaView[];
+  ideaRounds?: DomainIdeaView[][];
   loading: boolean;
+  loadingMore?: boolean;
+  moreStatus?: MoreIdeasStatus;
+  canLoadMore?: boolean;
   openBreakdownFor?: string;
   onQuery: (value: string) => void;
   onSearch: () => void;
@@ -437,10 +448,41 @@ export function FindView({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [busy]);
-  const selected = ideas.find((idea) => idea.domain === picked) || ideas[0] || null;
+  const rounds =
+    ideaRounds && ideaRounds.length > 0
+      ? ideaRounds.filter((round) => round.length > 0)
+      : ideas.length > 0
+        ? [ideas]
+        : [];
+  const flatIdeas = rounds.length > 0 ? rounds.flat() : ideas;
+  const selected = flatIdeas.find((idea) => idea.domain === picked) || flatIdeas[0] || null;
   useEffect(() => {
-    if (picked && !ideas.some((idea) => idea.domain === picked)) setPicked('');
-  }, [ideas, picked]);
+    if (picked && !flatIdeas.some((idea) => idea.domain === picked)) setPicked('');
+  }, [flatIdeas, picked]);
+  // When a new "More ideas" round is appended, gently scroll to and focus
+  // the first new row without changing the user's current radio selection.
+  const prevRoundCountRef = useRef(rounds.length);
+  const firstNewRowRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const prevCount = prevRoundCountRef.current;
+    prevRoundCountRef.current = rounds.length;
+    if (rounds.length > prevCount && rounds.length > 1 && firstNewRowRef.current) {
+      const node = firstNewRowRef.current;
+      node.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      node.focus?.({ preventScroll: true });
+    }
+  }, [rounds.length]);
+  const moreNote =
+    moreStatus === 'limit'
+      ? t.moreIdeasLimit
+      : moreStatus === 'empty'
+        ? t.moreIdeasEmpty
+        : moreStatus === 'error'
+          ? t.moreIdeasError
+          : !canLoadMore && flatIdeas.length > 0
+            ? t.moreIdeasEmpty
+            : '';
+  const showMoreButton = (flatIdeas.length > 0 || !loading) && canLoadMore && moreStatus !== 'limit';
   return (
     <CheckoutLayout
       stepKey="find"
@@ -475,11 +517,11 @@ export function FindView({
           <SearchIcon />
         </span>
         <input value={query} placeholder={t.findPlaceholder} aria-label={t.findPlaceholder} onChange={(event) => onQuery(event.target.value)} className={searchInputClass} />
-        <button type="submit" className={searchButtonClass} disabled={loading || !query.trim()}>
+        <button type="submit" className={searchButtonClass} disabled={loading || loadingMore || !query.trim()}>
           {t.search}
         </button>
       </form>
-      {busy && !loading && (
+      {busy && !loading && !loadingMore && (
         <Notice>
           <strong style={{ display: 'block', marginBottom: 2 }}>{t.searchBusyTitle}</strong>
           {t.searchBusyBody}
@@ -490,7 +532,7 @@ export function FindView({
           </span>
         </Notice>
       )}
-      {partial && !busy && !loading && ideas.length > 0 && <p className={partialNoteClass}>{t.searchPartial}</p>}
+      {partial && !busy && !loading && !loadingMore && flatIdeas.length > 0 && <p className={partialNoteClass}>{t.searchPartial}</p>}
       {typedNotice && !loading && (
         <Notice>
           <strong style={{ display: 'block', marginBottom: 2 }}>
@@ -499,56 +541,92 @@ export function FindView({
           {typedNotice.reason === 'taken' ? t.typedTakenBody : t.typedNotOfferedBody}
         </Notice>
       )}
-      {ideas.length === 0 && !loading && !busy && <p className={mutedTextClass}>{t.noResults}</p>}
-      {ideas.length === 0 && loading && <LumineSearching t={t} caption={t.searchingNames} compact />}
-      {ideas.length > 0 && (
-        <div role="radiogroup" aria-labelledby={CHECKOUT_TITLE_ID} className={resultsClass} aria-busy={loading || undefined}>
-          {ideas.map((idea, index) => {
-            const on = selected?.domain === idea.domain;
-            return (
-              <div key={idea.domain} className={resultClass} data-on={on || undefined}>
-                <label className={resultButtonClass}>
-                  <input
-                    type="radio"
-                    name="checkout-pick"
-                    value={idea.domain}
-                    checked={on}
-                    onChange={() => setPicked(idea.domain)}
-                    className={radioInputClass}
-                  />
-                  <span className={radioClass} aria-hidden="true">
-                    {on ? <CheckIcon size={14} color="#fff" /> : null}
-                  </span>
-                  <span className={resultNameClass}>
-                    {index === 0 && (
-                      <span className={bestClass}>
-                        <StarMark size={11} />
-                        {t.bestMatch}
+      {flatIdeas.length === 0 && !loading && !busy && <p className={mutedTextClass}>{t.noResults}</p>}
+      {flatIdeas.length === 0 && loading && <LumineSearching t={t} caption={t.searchingNames} compact />}
+      {rounds.length > 0 && (
+        <div role="radiogroup" aria-labelledby={CHECKOUT_TITLE_ID} className={resultsClass} aria-busy={loading || loadingMore || undefined}>
+          {rounds.map((round, roundIndex) => (
+            <React.Fragment key={`round-${roundIndex}`}>
+              {roundIndex > 0 && (
+                <div className={newIdeasDividerClass} aria-hidden="true">
+                  <span>{t.newIdeasDivider}</span>
+                </div>
+              )}
+              {round.map((idea, index) => {
+                const on = selected?.domain === idea.domain;
+                const isFirstOfNewestRound = roundIndex > 0 && roundIndex === rounds.length - 1 && index === 0;
+                return (
+                  <div
+                    key={idea.domain}
+                    ref={isFirstOfNewestRound ? firstNewRowRef : undefined}
+                    tabIndex={isFirstOfNewestRound ? -1 : undefined}
+                    className={resultClass}
+                    data-on={on || undefined}
+                  >
+                    <label className={resultButtonClass}>
+                      <input
+                        type="radio"
+                        name="checkout-pick"
+                        value={idea.domain}
+                        checked={on}
+                        onChange={() => setPicked(idea.domain)}
+                        className={radioInputClass}
+                      />
+                      <span className={radioClass} aria-hidden="true">
+                        {on ? <CheckIcon size={14} color="#fff" /> : null}
                       </span>
+                      <span className={resultNameClass}>
+                        {idea.best && (
+                          <span className={bestClass}>
+                            <StarMark size={11} />
+                            {t.bestMatch}
+                          </span>
+                        )}
+                        <span className={resultDomainClass}>
+                          <DomainText domain={idea.domain} />
+                        </span>
+                      </span>
+                      <span className={resultPriceClass}>
+                        <b>{usd(idea.priceCents)}</b>
+                        <small>{idea.approxKrw ? t.approxKrw(krw(idea.approxKrw)) : t.perYearShort}</small>
+                      </span>
+                    </label>
+                    {on && (
+                      <div className={resultRevealClass}>
+                        <Reveal label={t.whatsInPrice} defaultOpen={openBreakdownFor === idea.domain}>
+                          {breakdownText(t, idea)}
+                        </Reveal>
+                      </div>
                     )}
-                    <span className={resultDomainClass}>
-                      <DomainText domain={idea.domain} />
-                    </span>
-                  </span>
-                  <span className={resultPriceClass}>
-                    <b>{usd(idea.priceCents)}</b>
-                    <small>{idea.approxKrw ? t.approxKrw(krw(idea.approxKrw)) : t.perYearShort}</small>
-                  </span>
-                </label>
-                {on && (
-                  <div className={resultRevealClass}>
-                    <Reveal label={t.whatsInPrice} defaultOpen={openBreakdownFor === idea.domain}>
-                      {breakdownText(t, idea)}
-                    </Reveal>
                   </div>
-                )}
-              </div>
-            );
-          })}
+                );
+              })}
+            </React.Fragment>
+          ))}
         </div>
       )}
+      {moreNote && !loadingMore && (
+        <p role="status" className={moreIdeasNoteClass}>
+          {moreNote}
+        </p>
+      )}
       <div className={askRowClass}>
-        {ideas.length > 0 || !loading ? <SecondaryButton onClick={onMoreIdeas}>{t.moreIdeas}</SecondaryButton> : null}
+        {showMoreButton ? (
+          <SecondaryButton
+            onClick={onMoreIdeas}
+            disabled={loading || loadingMore}
+            className={moreIdeasButtonClass}
+          >
+            {loadingMore ? (
+              <span className={moreIdeasLoadingClass}>
+                <span className={inlineSpinnerClass} aria-hidden="true" />
+                <span>{t.findingIdeas}</span>
+              </span>
+            ) : (
+              t.moreIdeas
+            )}
+          </SecondaryButton>
+        ) : null}
         {ask}
       </div>
     </CheckoutLayout>
@@ -1193,6 +1271,7 @@ export function LiveView({
   assistant,
   domain,
   note,
+  confirmedNote,
   extra,
   priceCents,
   onOpen,
@@ -1201,6 +1280,7 @@ export function LiveView({
 }: StepBase & {
   domain: string;
   note?: string;
+  confirmedNote?: string;
   // below the note: the Name.com confirmation nudge with Resend
   extra?: React.ReactNode;
   priceCents?: number;
@@ -1247,6 +1327,14 @@ export function LiveView({
           {copied ? t.linkCopied : ''}
         </p>
       </div>
+      {confirmedNote ? (
+        <div className={confirmedToastClass} role="status">
+          <span className={confirmedToastIconClass} aria-hidden="true">
+            <CheckIcon size={12} color="#fff" />
+          </span>
+          <span>{confirmedNote}</span>
+        </div>
+      ) : null}
       {note && <Notice tone="warm">{note}</Notice>}
       {extra}
     </CheckoutLayout>
@@ -1374,13 +1462,459 @@ function ResumeView({
 // The Modal-free title for an order's current stage (the dialog's name).
 export function orderStatusTitle(t: AddressText, order: DomainOrderView) {
   if (order.stage === 'live') return t.liveTitle(order.domain);
+  if (order.stage === 'one_step_left') return t.orderYoursTitle(order.domain);
+  if (order.stage === 'paused_verification') return t.pausedOrderTitle(order.domain);
   if (order.stage === 'refunded') return t.refundedTitle;
   if (order.stage === 'refunding') return t.refundingTitle;
   if (order.stage === 'support') return t.supportTitle(order.domain);
   if (order.stage === 'parent_emailed') return t.parentEmailedTitle;
   if (order.stage === 'guardian_check') return t.guardianCheckTitle;
-  if (order.stage !== 'setting_up') return order.resumable ? t.resumeTitle : t.endedTitle;
-  return t.settingUpTitle(order.domain);
+  if (order.stage === 'setting_up') return t.settingUpTitle(order.domain);
+  if (order.stage === 'paying') return order.resumable ? t.resumeTitle : t.paymentCheckingTitle;
+  if (order.stage === 'stopped') return t.endedTitle;
+  return t.checkingOrderTitle;
+}
+
+const PORKBUN_INBOX_SENDER = 'Porkbun Support Dep.';
+const PORKBUN_INBOX_SUBJECT = 'porkbun.com | domain security notice - new owner';
+const NAMECOM_INBOX_SENDER = 'Name.com';
+const NAMECOM_INBOX_SUBJECT = 'Action required – Please validate your contact information';
+
+function formatShortVerifyDate(epochSeconds: number | undefined, lang: 'en' | 'ko') {
+  if (!(Number(epochSeconds) > 0)) return '';
+  const date = new Date(Number(epochSeconds) * 1000);
+  if (lang === 'ko') {
+    return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일`;
+  }
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+function buildEffectiveProgress(order: DomainOrderView, progress: DomainProgressView | null): DomainProgressView | null {
+  if (progress) return progress;
+  if (!order.orderId) return null;
+  if (order.stage === 'one_step_left' || order.stage === 'paused_verification') {
+    return {
+      orderId: order.orderId,
+      domain: order.domain,
+      stage: order.stage,
+      facts: order.facts ?? null,
+      steps: [],
+      parentEmail: order.parentEmail ?? null,
+      verification: order.verification ?? null
+    };
+  }
+  if (order.stage === 'live' && order.verification?.state === 'pending') {
+    return {
+      orderId: order.orderId,
+      domain: order.domain,
+      stage: 'one_step_left',
+      facts: order.facts ?? null,
+      steps: [],
+      parentEmail: order.parentEmail ?? null,
+      verification: order.verification
+    };
+  }
+  return null;
+}
+
+// Reassuring post-purchase status screen when the domain is paid, registered,
+// and live, with only the registrar's email confirmation step remaining.
+function VerifyEmailOrderView({
+  t,
+  order,
+  progress,
+  buildId,
+  appTitle,
+  onOpen,
+  onShare,
+  onConfirmVerification,
+  onClose
+}: {
+  t: AddressText;
+  order: DomainOrderView;
+  progress: DomainProgressView | null;
+  buildId: number;
+  appTitle?: string;
+  onOpen: () => void;
+  onShare?: () => Promise<boolean> | boolean | void;
+  onConfirmVerification?: () => Promise<{ confirmed?: boolean; error?: string }>;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const [confirmStep, setConfirmStep] = useState<'idle' | 'confirming' | 'saving'>('idle');
+  const [confirmError, setConfirmError] = useState('');
+  const confirmInFlightRef = useRef(false);
+  const mountedRef = useRef(true);
+  const orderIdRef = useRef(order.orderId);
+  orderIdRef.current = order.orderId;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    confirmInFlightRef.current = false;
+    setConfirmStep('idle');
+    setConfirmError('');
+  }, [order.orderId]);
+  const resend = useResendVerification(t, buildId, progress);
+  const lang = t === ADDRESS_TEXT.ko ? 'ko' : 'en';
+  const verification =
+    progress?.verification && progress.verification.state === 'pending'
+      ? progress.verification
+      : order.verification && order.verification.state === 'pending'
+        ? order.verification
+        : null;
+  const isPorkbun =
+    progress?.facts?.registrar === 'porkbun' ||
+    order.facts?.registrar === 'porkbun' ||
+    verification?.registrar === 'porkbun';
+  const parentClicks =
+    progress?.facts?.verifyParty === 'parent' ||
+    order.facts?.verifyParty === 'parent' ||
+    verification?.verifyParty === 'parent';
+  const daysLeft =
+    typeof verification?.daysLeft === 'number'
+      ? verification.daysLeft
+      : typeof progress?.facts?.daysLeft === 'number'
+        ? progress.facts.daysLeft
+        : typeof order.facts?.daysLeft === 'number'
+          ? order.facts.daysLeft
+          : 15;
+  const verifyByDate = formatShortVerifyDate(verification?.verifyBy, lang);
+  const maskedParent = parentClicks ? maskEmail(progress?.parentEmail || order.parentEmail) : '';
+  const alreadyOnCooldown = !resend.canResend && Boolean(resend.countdown) && resend.state !== 'sending';
+  const deadlineLine =
+    daysLeft <= 3 ? t.onlyDaysLeft(daysLeft) : t.doItByDate(verifyByDate, daysLeft);
+
+  async function handleConfirmEmail() {
+    if (!onConfirmVerification || confirmInFlightRef.current) return;
+    const targetOrderId = order.orderId;
+    confirmInFlightRef.current = true;
+    setConfirmError('');
+    setConfirmStep('saving');
+    try {
+      const result = await onConfirmVerification();
+      if (!mountedRef.current || orderIdRef.current !== targetOrderId) return;
+      if (!result?.confirmed) {
+        setConfirmError(result?.error || t.confirmEmailError);
+        setConfirmStep('confirming');
+      } else {
+        setConfirmStep('idle');
+      }
+    } catch (error: any) {
+      if (!mountedRef.current || orderIdRef.current !== targetOrderId) return;
+      setConfirmError(error?.message || t.confirmEmailError);
+      setConfirmStep('confirming');
+    } finally {
+      if (orderIdRef.current === targetOrderId) {
+        confirmInFlightRef.current = false;
+      }
+    }
+  }
+
+  return (
+    <CheckoutLayout
+      stepKey="one-step-left"
+      aside={order.priceCents ? <ReceiptSummary t={t} domain={order.domain} priceCents={order.priceCents} /> : null}
+      mobileSummary={order.priceCents ? <ReceiptMobileSummary t={t} domain={order.domain} priceCents={order.priceCents} /> : null}
+      actions={
+        <StepActions>
+          <SecondaryButton onClick={onClose}>{t.backToNamedApp(appTitle || '')}</SecondaryButton>
+          {onShare && (
+            <SecondaryButton
+              onClick={() => {
+                void Promise.resolve(onShare()).then((didCopy) => setCopied(Boolean(didCopy)));
+              }}
+            >
+              {copied ? t.linkCopied : t.shareLink}
+            </SecondaryButton>
+          )}
+          <PrimaryButton onClick={onOpen}>{t.openDomainButton(order.domain)}</PrimaryButton>
+        </StepActions>
+      }
+    >
+      <div className={orderYoursHeadClass}>
+        <span className={orderYoursCheckClass} aria-hidden="true">
+          <CheckIcon size={16} color="#fff" />
+        </span>
+        <div>
+          <h1 id={CHECKOUT_TITLE_ID} tabIndex={-1} className={orderYoursTitleClass}>
+            {t.orderYoursTitle(order.domain)}
+          </h1>
+          <p className={orderYoursSubClass}>{t.orderYoursSubtitle}</p>
+        </div>
+      </div>
+      <p className={srOnlyClass} role="status">
+        {copied ? t.linkCopied : ''}
+      </p>
+
+      <section className={verifyCardClass} aria-label={t.oneLastStepHeading}>
+        <h2 className={verifyCardHeadingClass}>{t.oneLastStepHeading}</h2>
+        <p className={verifyCardLeadClass}>
+          {isPorkbun ? t.porkbunStepLead(parentClicks) : t.namecomStepLead(parentClicks)}
+        </p>
+
+        <div className={inboxPreviewWrapClass}>
+          <div className={inboxPreviewLabelClass}>{t.inboxRowCaption}</div>
+          <div className={inboxPreviewRowClass}>
+            <strong>{isPorkbun ? PORKBUN_INBOX_SENDER : NAMECOM_INBOX_SENDER}</strong>
+            <span>{isPorkbun ? PORKBUN_INBOX_SUBJECT : NAMECOM_INBOX_SUBJECT}</span>
+          </div>
+        </div>
+
+        {maskedParent ? <p className={verifyCardMutedClass}>{t.sentToEmail(maskedParent)}</p> : null}
+        {isPorkbun ? <p className={verifyCardBodyClass}>{t.porkbunNotWarning}</p> : null}
+        {!parentClicks ? <p className={verifyCardBodyClass}>{t.checkSpamPromotions}</p> : null}
+
+        <p className={daysLeft <= 3 ? verifyDeadlineUrgentClass : verifyDeadlineClass}>{deadlineLine}</p>
+
+        {isPorkbun && onConfirmVerification ? (
+          confirmStep === 'idle' ? (
+            <div className={verifyConfirmWrapClass}>
+              <button
+                type="button"
+                className={verifyConfirmButtonClass}
+                onClick={() => {
+                  setConfirmError('');
+                  setConfirmStep('confirming');
+                }}
+              >
+                {t.confirmEmailButton(parentClicks)}
+              </button>
+            </div>
+          ) : (
+            <div className={verifyMicroConfirmClass}>
+              <p className={verifyMicroConfirmQuestionClass}>{t.confirmEmailQuestion(parentClicks)}</p>
+              <p className={verifyMicroConfirmHelperClass}>{t.confirmEmailHelper}</p>
+              <div className={verifyMicroConfirmActionsClass}>
+                <button
+                  type="button"
+                  className={verifyConfirmButtonClass}
+                  disabled={confirmStep === 'saving'}
+                  onClick={() => void handleConfirmEmail()}
+                >
+                  {confirmStep === 'saving' ? t.confirmEmailSaving : t.confirmEmailYes(parentClicks)}
+                </button>
+                <button
+                  type="button"
+                  className={verifyMicroConfirmCancelClass}
+                  disabled={confirmStep === 'saving'}
+                  onClick={() => {
+                    setConfirmError('');
+                    setConfirmStep('idle');
+                  }}
+                >
+                  {t.confirmEmailNotYet}
+                </button>
+              </div>
+              {confirmError ? (
+                <p role="alert" className={verifyMicroConfirmErrorClass}>
+                  {confirmError}
+                </p>
+              ) : null}
+            </div>
+          )
+        ) : null}
+
+        <div className={verifyFooterClass}>
+          {isPorkbun ? (
+            resend.state === 'sent' ? (
+              <span role="status" className={verifyQuietStatusClass}>
+                {t.porkbunAskedNow}
+              </span>
+            ) : alreadyOnCooldown || resend.state === 'wait' ? (
+              <span role="status" className={verifyQuietStatusClass}>
+                {t.porkbunAskedAlready}
+              </span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={verifyQuietLinkClass}
+                  disabled={!resend.canResend || resend.state === 'sending'}
+                  onClick={() => void resend.resend()}
+                >
+                  {resend.state === 'sending' ? t.resending : t.cantFindAskAgain(parentClicks)}
+                </button>
+                {resend.state === 'failed' ? (
+                  <span role="status" className={verifyQuietStatusClass}>
+                    {t.resendFailed}
+                  </span>
+                ) : null}
+              </>
+            )
+          ) : (
+            <>
+              <button
+                type="button"
+                className={verifyQuietLinkClass}
+                disabled={!resend.canResend || resend.state === 'sending'}
+                onClick={() => void resend.resend()}
+              >
+                {resend.state === 'sending'
+                  ? t.resending
+                  : resend.countdown
+                    ? `${t.cantFindSendAgain(parentClicks)} (${resend.countdown})`
+                    : t.cantFindSendAgain(parentClicks)}
+              </button>
+              {resend.message ? (
+                <span role="status" className={verifyQuietStatusClass}>
+                  {resend.message}
+                </span>
+              ) : null}
+            </>
+          )}
+        </div>
+      </section>
+    </CheckoutLayout>
+  );
+}
+
+// Calm, reassuring screen when a Porkbun domain is resting because its
+// 15-day confirmation email wasn't clicked yet. No Open/Share buttons.
+function PausedOrderView({
+  t,
+  order,
+  progress,
+  buildId,
+  appTitle,
+  onClose
+}: {
+  t: AddressText;
+  order: DomainOrderView;
+  progress: DomainProgressView | null;
+  buildId: number;
+  appTitle?: string;
+  onClose: () => void;
+}) {
+  const resend = useResendVerification(t, buildId, progress);
+  const verification =
+    progress?.verification && progress.verification.state === 'paused'
+      ? progress.verification
+      : order.verification && order.verification.state === 'paused'
+        ? order.verification
+        : null;
+  const parentClicks =
+    progress?.facts?.verifyParty === 'parent' ||
+    order.facts?.verifyParty === 'parent' ||
+    verification?.verifyParty === 'parent';
+  const maskedParent = parentClicks ? maskEmail(progress?.parentEmail || order.parentEmail) : '';
+  const alreadyOnCooldown = !resend.canResend && Boolean(resend.countdown) && resend.state !== 'sending';
+
+  return (
+    <CheckoutLayout
+      stepKey="paused-verification"
+      aside={order.priceCents ? <ReceiptSummary t={t} domain={order.domain} priceCents={order.priceCents} /> : null}
+      mobileSummary={order.priceCents ? <ReceiptMobileSummary t={t} domain={order.domain} priceCents={order.priceCents} /> : null}
+      actions={
+        <StepActions>
+          <SecondaryButton onClick={onClose}>{t.backToNamedApp(appTitle || '')}</SecondaryButton>
+        </StepActions>
+      }
+    >
+      <StepTitle>{t.pausedOrderTitle(order.domain)}</StepTitle>
+      <p className={bodyTextClass}>{t.pausedOrderSubtitle}</p>
+
+      <section className={verifyCardClass} aria-label={t.bringItBackHeading}>
+        <h2 className={verifyCardHeadingClass}>{t.bringItBackHeading}</h2>
+        <p className={verifyCardLeadClass}>{t.pausedBringBackLead(parentClicks)}</p>
+
+        <div className={inboxPreviewWrapClass}>
+          <div className={inboxPreviewLabelClass}>{t.inboxRowCaption}</div>
+          <div className={inboxPreviewRowClass}>
+            <strong>{PORKBUN_INBOX_SENDER}</strong>
+            <span>{PORKBUN_INBOX_SUBJECT}</span>
+          </div>
+        </div>
+
+        {maskedParent ? <p className={verifyCardMutedClass}>{t.sentToEmail(maskedParent)}</p> : null}
+        {!parentClicks ? <p className={verifyCardBodyClass}>{t.checkSpamPromotions}</p> : null}
+
+        <div className={verifyPausedActionClass}>
+          {resend.state === 'sent' ? (
+            <p role="status" className={verifyQuietStatusClass}>
+              {t.porkbunAskedNow}
+            </p>
+          ) : alreadyOnCooldown || resend.state === 'wait' ? (
+            <p role="status" className={verifyQuietStatusClass}>
+              {t.porkbunAskedAlready}
+            </p>
+          ) : (
+            <>
+              <PrimaryButton
+                disabled={!resend.canResend || resend.state === 'sending'}
+                onClick={() => void resend.resend()}
+              >
+                {resend.state === 'sending' ? t.resending : t.resendPorkbun}
+              </PrimaryButton>
+              {resend.state === 'failed' ? (
+                <p role="status" className={verifyQuietStatusClass}>
+                  {t.resendFailed}
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
+      </section>
+    </CheckoutLayout>
+  );
+}
+
+// Reclaiming a domain you own from an app you gave away (standing ruling 11-26).
+// Lives on the domain's own page behind a confirm step — never one click inside
+// an unrelated app's address menu.
+export function TakeBackDomainView({
+  t,
+  assistant,
+  domain,
+  appTitle,
+  busy = false,
+  done = false,
+  error = '',
+  onConfirm,
+  onCancel
+}: StepBase & {
+  domain: string;
+  appTitle: string;
+  busy?: boolean;
+  done?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  if (done) {
+    return (
+      <MessageView
+        t={t}
+        assistant={assistant}
+        stepKey="take-back-done"
+        title={t.takeBackDoneTitle(domain)}
+        body={t.takeBackDoneBody}
+        primaryLabel={t.done}
+        onPrimary={onCancel}
+      />
+    );
+  }
+  return (
+    <CheckoutLayout
+      stepKey="take-back-confirm"
+      error={error}
+      actions={
+        <StepActions>
+          <SecondaryButton onClick={onCancel} disabled={busy}>
+            {t.takeBackKeep}
+          </SecondaryButton>
+          <PrimaryButton onClick={onConfirm} disabled={busy}>
+            {busy ? t.takeBackWorking : t.takeBackConfirm}
+          </PrimaryButton>
+        </StepActions>
+      }
+    >
+      <StepTitle>{t.takeBackTitle(domain)}</StepTitle>
+      <p className={bodyTextClass}>{t.takeBackBody(appTitle)}</p>
+    </CheckoutLayout>
+  );
 }
 
 // After Stripe: where the order is.
@@ -1390,55 +1924,102 @@ export function OrderStatusView({
   order,
   cancelledReturn = false,
   refreshError = '',
+  confirmedNote = '',
   progress = null,
   buildId = 0,
+  appTitle = '',
   onOpen,
   onShare,
+  onConfirmVerification,
   onTryAgain,
   onResume = null,
   onClose
 }: StepBase & {
   order: DomainOrderView;
-  // the tracker for this order (five steps, the Name.com confirmation)
+  // the tracker for this order (five steps, the registrar confirmation)
   progress?: DomainProgressView | null;
   buildId?: number;
+  appTitle?: string;
   // back from Stripe's cancel link: the member left without paying
   cancelledReturn?: boolean;
   // the last refresh failed (the screen keeps the order's last known stage)
   refreshError?: string;
+  confirmedNote?: string;
   onOpen: () => void;
   onShare?: () => Promise<boolean> | boolean | void;
+  onConfirmVerification?: () => Promise<{ confirmed?: boolean; error?: string }>;
   onTryAgain: () => void;
   // 12-01: reopen the payment for this same order (null = not available here)
   onResume?: ((acceptPriceCents?: number) => Promise<ResumeResult>) | null;
   onClose: () => void;
 }) {
+  const effectiveProgress = buildEffectiveProgress(order, progress);
   if (order.stage === 'guardian_check' || order.stage === 'parent_emailed') {
-    return <ParentWaitView t={t} assistant={assistant} order={order} progress={progress} buildId={buildId} onClose={onClose} />;
+    return <ParentWaitView t={t} assistant={assistant} order={order} progress={effectiveProgress} buildId={buildId} onClose={onClose} />;
   }
   if (order.stage === 'paying' && (order.status === 'approving' || order.status === 'approved')) {
     return <MessageView t={t} assistant={assistant} stepKey="parent-paying" title={t.parentPayingTitle} body={t.parentPayingBody} primaryLabel={t.close} onPrimary={onClose} />;
   }
-  if (order.stage === 'live') {
-    // "1 step left: confirm your email" with days left and Resend; nothing
-    // once Name.com has it confirmed; the general note until we know
-    const pending = progress?.verification?.state === 'pending';
-    const verified = progress?.verification?.state === 'verified';
+  if (order.stage === 'paused_verification' || effectiveProgress?.stage === 'paused_verification') {
+    return (
+      <PausedOrderView
+        t={t}
+        order={order}
+        progress={effectiveProgress}
+        buildId={buildId}
+        appTitle={appTitle}
+        onClose={onClose}
+      />
+    );
+  }
+  if (
+    ['one_step_left', 'live'].includes(order.stage) &&
+    ((order.stage === 'live' && order.verification?.state === 'verified') ||
+      effectiveProgress?.verification?.state === 'verified' ||
+      effectiveProgress?.stage === 'done')
+  ) {
     return (
       <LiveView
         t={t}
         assistant={assistant}
         domain={order.domain}
         priceCents={order.priceCents}
-        note={pending || verified ? undefined : t.confirmEmailNote}
-        extra={
-          pending && progress ? (
-            <>
-              <h2 className={subheadClass}>{t.oneStepTitle}</h2>
-              <VerifyNudge t={t} buildId={buildId} progress={progress} />
-            </>
-          ) : null
-        }
+        confirmedNote={confirmedNote || undefined}
+        onOpen={onOpen}
+        onShare={onShare}
+        onDone={onClose}
+      />
+    );
+  }
+  if (
+    order.stage === 'one_step_left' ||
+    (order.stage === 'live' && effectiveProgress?.verification?.state === 'pending')
+  ) {
+    return (
+      <VerifyEmailOrderView
+        key={order.orderId || order.domain}
+        t={t}
+        order={order}
+        progress={effectiveProgress}
+        buildId={buildId}
+        appTitle={appTitle}
+        onOpen={onOpen}
+        onShare={onShare}
+        onConfirmVerification={onConfirmVerification}
+        onClose={onClose}
+      />
+    );
+  }
+  if (order.stage === 'live') {
+    const verified = effectiveProgress?.verification?.state === 'verified';
+    return (
+      <LiveView
+        t={t}
+        assistant={assistant}
+        domain={order.domain}
+        priceCents={order.priceCents}
+        confirmedNote={confirmedNote || undefined}
+        note={verified ? undefined : t.confirmEmailNote}
         onOpen={onOpen}
         onShare={onShare}
         onDone={onClose}
@@ -1473,6 +2054,20 @@ export function OrderStatusView({
   if (order.stage === 'support') {
     return <MessageView t={t} assistant={assistant} stepKey="support" title={t.supportTitle(order.domain)} body={t.supportBody} primaryLabel={t.close} onPrimary={onClose} />;
   }
+  if (order.stage === 'setting_up') {
+    return (
+      <GoingLiveView
+        t={t}
+        assistant={assistant}
+        error={refreshError}
+        domain={order.domain}
+        priceCents={order.priceCents}
+        reached={order.status === 'registered' ? 2 : 1}
+        progress={effectiveProgress}
+        onClose={onClose}
+      />
+    );
+  }
   if (order.stage === 'paying' && !cancelledReturn) {
     // back from Stripe before its confirmation reached us: wait for it
     return (
@@ -1489,9 +2084,10 @@ export function OrderStatusView({
       />
     );
   }
-  if (order.stage !== 'setting_up') {
-    // Stripe's cancel link, or an unpaid order: pick up where they left off
-    // (12-01). An order that can't be paid any more says so plainly.
+  if (order.stage === 'paying' && order.resumable && onResume) {
+    return <ResumeView t={t} assistant={assistant} order={order} onResume={onResume} onPickDifferent={onTryAgain} />;
+  }
+  if (order.stage === 'stopped' || order.stage === 'paying') {
     if (order.resumable && onResume) {
       return <ResumeView t={t} assistant={assistant} order={order} onResume={onResume} onPickDifferent={onTryAgain} />;
     }
@@ -1511,18 +2107,9 @@ export function OrderStatusView({
       />
     );
   }
-  return (
-    <GoingLiveView
-      t={t}
-      assistant={assistant}
-      error={refreshError}
-      domain={order.domain}
-      priceCents={order.priceCents}
-      reached={order.status === 'registered' ? 2 : 1}
-      progress={progress}
-      onClose={onClose}
-    />
-  );
+  // Never fall through to "This request has ended / Nothing was charged" on an
+  // unrecognized stage: paid orders must stay calm and neutral.
+  return <SearchingView t={t} assistant={assistant} stepKey="order-checking" caption={t.checkingOrderTitle} onClose={onClose} />;
 }
 
 // ---------------------------------------------------------------- connect your own
@@ -2478,4 +3065,311 @@ const recordValueClass = css`
   background: #f4f5f9;
   font-size: 14px;
   word-break: break-all;
+`;
+const spin = keyframes`
+  to {
+    transform: rotate(360deg);
+  }
+`;
+const newIdeasDividerClass = css`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 2px;
+  color: ${T.muted};
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: ${T.line};
+  }
+`;
+const moreIdeasNoteClass = css`
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: ${T.muted};
+`;
+const moreIdeasButtonClass = css`
+  min-width: 148px;
+  justify-content: center;
+`;
+const moreIdeasLoadingClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+`;
+const inlineSpinnerClass = css`
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: ${spin} 0.7s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+const orderYoursHeadClass = css`
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+`;
+const orderYoursCheckClass = css`
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-top: 2px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: ${T.green};
+`;
+const orderYoursTitleClass = css`
+  &:focus {
+    outline: none;
+  }
+  margin: 0 0 4px;
+  font-size: 26px;
+  line-height: 1.22;
+  font-weight: 780;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  @media (max-width: 759px) {
+    font-size: 22px;
+  }
+`;
+const orderYoursSubClass = css`
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: ${T.muted};
+`;
+const verifyCardClass = css`
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: ${T.warmTint};
+  border: 1.5px solid #f3d9a4;
+  color: ${T.ink};
+`;
+const verifyCardHeadingClass = css`
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #92400e;
+`;
+const verifyCardLeadClass = css`
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: ${T.ink};
+`;
+const verifyCardBodyClass = css`
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: ${T.body};
+`;
+const verifyCardMutedClass = css`
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: ${T.muted};
+`;
+const inboxPreviewWrapClass = css`
+  display: grid;
+  gap: 6px;
+`;
+const inboxPreviewLabelClass = css`
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #92400e;
+`;
+const inboxPreviewRowClass = css`
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e7d7b4;
+  box-shadow: 0 1px 2px rgba(20, 21, 28, 0.04);
+  strong {
+    font-size: 14.5px;
+    font-weight: 780;
+    color: ${T.ink};
+  }
+  span {
+    font-size: 14px;
+    line-height: 1.4;
+    color: ${T.body};
+    overflow-wrap: anywhere;
+  }
+`;
+const verifyDeadlineClass = css`
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: ${T.ink};
+`;
+const verifyDeadlineUrgentClass = css`
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #92400e;
+`;
+const verifyFooterClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-top: 4px;
+  border-top: 1px solid #f0dfb8;
+`;
+const verifyQuietLinkClass = css`
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  color: #92400e;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+`;
+const verifyQuietStatusClass = css`
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: ${T.muted};
+`;
+const verifyPausedActionClass = css`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 4px;
+`;
+const verifyConfirmWrapClass = css`
+  display: flex;
+  align-items: center;
+  padding-top: 2px;
+`;
+const verifyConfirmButtonClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 15px;
+  border-radius: 10px;
+  border: 1.5px solid #d97706;
+  background: #ffffff;
+  color: #92400e;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 760;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+  &:hover:not(:disabled) {
+    background: #fef3c7;
+    border-color: #b45309;
+  }
+  &:focus-visible {
+    outline: 2px solid #d97706;
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+`;
+const verifyMicroConfirmClass = css`
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #e7c989;
+`;
+const verifyMicroConfirmQuestionClass = css`
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 760;
+  line-height: 1.4;
+  color: ${T.ink};
+`;
+const verifyMicroConfirmHelperClass = css`
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: ${T.muted};
+`;
+const verifyMicroConfirmActionsClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding-top: 2px;
+`;
+const verifyMicroConfirmCancelClass = css`
+  border: 0;
+  background: none;
+  padding: 6px 4px;
+  color: ${T.muted};
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    color: ${T.ink};
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+`;
+const verifyMicroConfirmErrorClass = css`
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #b91c1c;
+`;
+const confirmedToastClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.4;
+`;
+const confirmedToastIconClass = css`
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #16a34a;
+  display: grid;
+  place-items: center;
 `;

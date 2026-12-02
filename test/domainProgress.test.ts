@@ -10,9 +10,9 @@ import {
 } from '../src/components/Build/AppAddress/checkout/resendStore';
 import {
   createEmailCodeGuard,
+  maskEmail,
   progressFraction,
   readScopedBuildData,
-  selectPendingOtherDomainFallback,
   shouldAutoVerifyCode,
   shouldRefreshOrderProgress,
   type DomainProgressView
@@ -607,30 +607,30 @@ test('DomainCheckoutPage, AppAddress, and checkout steps wire both the progress 
   assert.match(page, /refreshDomainProgress\(buildId, orderId\)/);
   assert.match(page, /<OrderStatusView[\s\S]*?progress=\{progress && progress\.orderId === step\.orderId \? progress : null\}[\s\S]*?buildId=\{buildId\}/);
 
-  // AppAddress keeps the progress chip/menu/notice (for app owner and post-transfer domain owner),
-  // domain ownership controls (detach/reattach), and opens order progress on the checkout page (no overlay)
+  // AppAddress keeps the progress chip/menu/notice strictly scoped to buildId (no cross-app bleed),
+  // routes transferred domains to their own manage page, and opens order progress on the checkout page
   assert.match(chip, /export function AppAddressProgressNotice/);
   assert.match(chip, /export function DomainOwnerProgressBanner/);
   assert.match(chip, /ownsBoughtDomain/);
   assert.match(chip, /info\?\.hasOwnedDomainOrder/);
   assert.match(chip, /setDomainProgressAllowed\(buildId, domainProgressAllowed\)/);
   assert.match(chip, /attachAppDomainOrder/);
-  assert.match(chip, /removeElsewhere/);
+  assert.match(chip, /manageTransferred/);
   assert.match(chip, /useHere/);
   assert.match(chip, /removeAppDomain\(\{ buildId: action\.targetBuildId, domainId \}\);\s+refreshDomainProgress\(action\.targetBuildId\);/);
   assert.match(chip, /attachAppDomainOrder\(\{ buildId: action\.targetBuildId, orderId: domain\.orderId \}\);\s+refreshDomainProgress\(action\.targetBuildId\);/);
   assert.match(chip, /openCheckoutRef\.current\(`\?domainOrder=\$\{detail\.orderId\}`, detail\.targetBuildId \|\| buildId\)/);
-  assert.match(chip, /openCheckout\(`\?domainOrder=\$\{tracking\.orderId\}`, trackingBuildId\)/);
+  assert.match(chip, /openCheckout\(`\?domainOrder=\$\{tracking\.orderId\}`, buildId\)/);
+  assert.doesNotMatch(chip, /selectPendingOtherDomainFallback|fallbackProgress/);
   assert.equal(
     (chip.match(/window\.addEventListener\(BUILD_OWNERSHIP_CHANGED,\s*onOwnershipChanged\)/g) || []).length,
     2
   );
   const bannerSource = chip.slice(chip.indexOf('export function DomainOwnerProgressBanner'));
-  assert.match(bannerSource, /selectPendingOtherDomainFallback\(info\?\.yourOtherDomains\)/);
-  assert.match(bannerSource, /useDomainProgress\(fallbackBuildId,\s*fallbackEnabled,\s*fallbackOrderId\)/);
+  assert.doesNotMatch(bannerSource, /selectPendingOtherDomainFallback|fallbackProgress/);
   assert.match(
     bannerSource,
-    /<ProgressNotice\s+t=\{t\}\s+buildId=\{targetBuildId\}\s+progress=\{progress\}\s+onOpen=\{\(\) => navigate\(domainCheckoutPath\(targetBuildId, `\?domainOrder=\$\{progress\.orderId\}`\)\)\}\s*\/>/
+    /<ProgressNotice\s+t=\{t\}\s+buildId=\{buildId\}\s+progress=\{progress\}\s+onOpen=\{\(\) => navigate\(domainCheckoutPath\(buildId, `\?domainOrder=\$\{progress\.orderId\}`\)\)\}\s*\/>/
   );
   assert.doesNotMatch(chip, /CheckoutSurface|appAddressCheckout|pageLang/);
   assert.equal((chip.match(/const t = ADDRESS_TEXT\.en;/g) || []).length, 3);
@@ -639,12 +639,12 @@ test('DomainCheckoutPage, AppAddress, and checkout steps wire both the progress 
   assert.match(header, /build\.isPublic && contributionStatus === 'none' \?[\s\S]{0,120}<AppAddressProgressNotice\s+buildId=\{Number\(build\.id\)\}/);
   assert.match(header, /contributionStatus === 'none' \?[\s\S]{0,120}<DomainOwnerProgressBanner\s+buildId=\{Number\(build\.id\)\}/);
 
-  // BuildRuntime, EditorRoute unavailable screen, and domainVerify notifications keep post-transfer verification reachable
+  // Live Runtime player never renders DomainOwnerProgressBanner (keeps full viewport); unavailable/deleted fallback pages keep it
   const runtime = readFileSync(new URL('../src/containers/Build/Runtime/index.tsx', import.meta.url), 'utf8');
   const editorRoute = readFileSync(new URL('../src/containers/Build/EditorRoute.tsx', import.meta.url), 'utf8');
   const notiMessage = readFileSync(new URL('../src/components/Notification/MainFeeds/NotiItem/NotiMessage.tsx', import.meta.url), 'utf8');
   assert.match(runtime, /<DomainOwnerProgressBanner\s+buildId=\{numericBuildId\}\s*\/>/);
-  assert.match(runtime, /<DomainOwnerProgressBanner\s+buildId=\{Number\(build\.id\)\}\s+isOwner=\{Boolean\(isBuildOwner\)\}\s*\/>/);
+  assert.doesNotMatch(runtime, /<DomainOwnerProgressBanner\s+buildId=\{Number\(build\.id\)\}/);
   assert.match(editorRoute, /<DomainOwnerProgressBanner\s+buildId=\{numericBuildId\}\s*\/>/);
   assert.match(notiMessage, /\/build\/\$\{targetObj\.buildId\}\/domain\?domainOrder=\$\{orderId\}/);
 
@@ -691,9 +691,9 @@ test('saved registrant details coexist with profile prefill, email verification,
   assert.match(steps, /saved === 'saved' \? t\.savedNote : saved === 'none' \? t\.saveNextNote : t\.notSavedNote/);
   assert.match(steps, /forgetting \? t\.forgetting : saved === 'saved' \? t\.savedForget : t\.dontSave/);
 
-  // Request helper forwards both saveDetails and emailToken
-  assert.match(buildHelpers, /startSelfDomainOrder\(\{ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew \}/);
-  assert.match(buildHelpers, /\{ domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew \}/);
+  // Request helper forwards saveDetails, emailToken, autoRenew, and lang
+  assert.match(buildHelpers, /startSelfDomainOrder\(\{ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew, lang \}/);
+  assert.match(buildHelpers, /\{ domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew, \.\.\.\(lang \? \{ lang \} : \{\}\) \}/);
 
   // Preview harness keeps both email-code and saved-registrant previews
   assert.match(harness, /function OwnerEmailHarness\(\)/);
@@ -898,32 +898,96 @@ test('domainProgressStore.clearBuild discards stale in-flight poll and immediate
   assert.equal(store.entryCount(), 0);
 });
 
-test('selectPendingOtherDomainFallback selects pending verification domain for attached and detached orders', () => {
-  assert.equal(selectPendingOtherDomainFallback(undefined), null);
-  assert.equal(selectPendingOtherDomainFallback([]), null);
+test('resendStore supports Porkbun canRequestResend, paused state, status=requested, and nextEligibleAt', async () => {
+  let nowMs = 1_700_000_000_000;
+  const store = createResendStore({ now: () => nowMs });
+  const porkbunPending = makeProgress({
+    orderId: 505,
+    domain: 'themathlab.app',
+    stage: 'one_step_left',
+    facts: { daysLeft: 15, verifyParty: 'self', registrar: 'porkbun' },
+    verification: {
+      state: 'pending',
+      verifyBy: Math.floor(nowMs / 1000) + 15 * 86400,
+      daysLeft: 15,
+      canResend: false,
+      canRequestResend: true,
+      resendEligibleAt: 0,
+      verifyParty: 'self',
+      registrar: 'porkbun'
+    }
+  });
+
+  const snapBefore = store.getSnapshot(5, 42, porkbunPending);
+  assert.equal(snapBefore.canResend, true, 'Porkbun canRequestResend enables Ask for it again');
+
+  const nextEligibleSeconds = Math.floor(nowMs / 1000) + 86400;
+  let refreshed = 0;
+  const ok = await store.trigger(
+    5,
+    42,
+    porkbunPending,
+    async () => ({ status: 'requested', nextEligibleAt: nextEligibleSeconds }),
+    () => {
+      refreshed += 1;
+    }
+  );
+  assert.equal(ok, true, 'status=requested counts as succeeded');
+  assert.equal(refreshed, 1);
+
+  const snapAfter = store.getSnapshot(5, 42, porkbunPending);
+  assert.equal(snapAfter.status, 'sent');
+  assert.equal(snapAfter.canResend, false);
+  assert.equal(snapAfter.cooldownUntil, nextEligibleSeconds * 1000);
+
+  // Paused Porkbun domain is also eligible for Ask for it again
+  const porkbunPaused = makeProgress({
+    orderId: 506,
+    domain: 'resting.app',
+    stage: 'paused_verification',
+    facts: { registrar: 'porkbun' },
+    verification: {
+      state: 'paused',
+      canResend: false,
+      canRequestResend: true,
+      resendEligibleAt: 0,
+      verifyParty: 'self',
+      registrar: 'porkbun'
+    }
+  });
+  assert.equal(store.getSnapshot(5, 42, porkbunPaused).canResend, true);
+});
+
+test('OrderStatusView handles one_step_left and paused_verification with Porkbun inbox hint and never falls through to ended on unknown stages', () => {
+  const steps = readFileSync(new URL('../src/components/Build/AppAddress/checkout/steps.tsx', import.meta.url), 'utf8');
+  assert.match(steps, /if\s*\(order\.stage\s*===\s*'one_step_left'\)\s*return\s*t\.orderYoursTitle\(order\.domain\)/);
+  assert.match(steps, /if\s*\(order\.stage\s*===\s*'paused_verification'\)\s*return\s*t\.pausedOrderTitle\(order\.domain\)/);
+  assert.match(steps, /Porkbun Support Dep\./);
+  assert.match(steps, /porkbun\.com \| domain security notice - new owner/);
+  assert.match(steps, /if\s*\(order\.stage\s*===\s*'stopped'\s*\|\|\s*order\.stage\s*===\s*'paying'\)/);
+  assert.match(steps, /<SearchingView\s+t=\{t\}\s+assistant=\{assistant\}\s+stepKey="order-checking"/);
+
+  // shouldRefreshOrderProgress refreshes on one_step_left and paused_verification
   assert.equal(
-    selectPendingOtherDomainFallback([
-      { verificationPending: false, orderId: 10, orderBuildId: 1, buildId: 1 },
-      { verificationPending: true, orderId: 0, orderBuildId: 1, buildId: 1 },
-      { verificationPending: true, orderId: 11, orderBuildId: 0, buildId: 0 }
-    ]),
-    null
+    shouldRefreshOrderProgress({
+      orderAttempt: 0,
+      lastStatus: '',
+      lastStage: '',
+      nextOrder: { status: 'live', stage: 'one_step_left' }
+    }),
+    true
+  );
+  assert.equal(
+    shouldRefreshOrderProgress({
+      orderAttempt: 0,
+      lastStatus: '',
+      lastStage: '',
+      nextOrder: { status: 'live', stage: 'paused_verification' }
+    }),
+    true
   );
 
-  // Detached domain (buildId: 0) still resolves via orderBuildId
-  assert.deepEqual(
-    selectPendingOtherDomainFallback([
-      { verificationPending: false, orderId: 9, orderBuildId: 5, buildId: 5 },
-      { verificationPending: true, orderId: 12, orderBuildId: 1, buildId: 0 }
-    ]),
-    { buildId: 1, orderId: 12 }
-  );
-
-  // Falls back to buildId when orderBuildId is absent
-  assert.deepEqual(
-    selectPendingOtherDomainFallback([
-      { verificationPending: true, orderId: 15, buildId: 3 }
-    ]),
-    { buildId: 3, orderId: 15 }
-  );
+  // maskEmail masks parent address cleanly
+  assert.equal(maskEmail('parent@gmail.com'), 'p•••@gmail.com');
+  assert.equal(maskEmail(''), '');
 });

@@ -113,14 +113,30 @@ export function ownerDetailsProblem(t: AddressText, details: OwnerDetails) {
 }
 
 export interface DomainOrderView {
+  orderId?: number;
   domain: string;
   priceCents: number;
   status: string;
   // guardian_check / parent_emailed: a kid's request waiting on the parent
-  stage: 'guardian_check' | 'parent_emailed' | 'paying' | 'setting_up' | 'support' | 'live' | 'refunding' | 'refunded' | 'stopped';
+  // one_step_left / paused_verification: live/registered domain waiting on registrar email confirmation
+  stage:
+    | 'guardian_check'
+    | 'parent_emailed'
+    | 'paying'
+    | 'setting_up'
+    | 'one_step_left'
+    | 'paused_verification'
+    | 'support'
+    | 'live'
+    | 'refunding'
+    | 'refunded'
+    | 'stopped';
   failureReason: string | null;
   // an unpaid order the buyer can go back to paying (12-01: resume, never restart)
   resumable?: boolean;
+  facts?: { daysLeft?: number; verifyParty?: 'parent' | 'self'; registrar?: string } | null;
+  verification?: DomainProgressView['verification'];
+  parentEmail?: string | null;
 }
 
 // The purchase progress tracker (GET /build/:id/domain-progress):
@@ -143,8 +159,26 @@ export interface DomainProgressView {
   resendAvailableAt?: number | null;
   verification:
     | { state: 'verified'; verifiedAt: number }
-    | { state: 'pending'; verifyBy: number; daysLeft: number; canResend: boolean; resendEligibleAt: number }
-    | { state: 'paused' }
+    | {
+        state: 'pending';
+        verifyBy: number;
+        daysLeft: number;
+        canResend: boolean;
+        canRequestResend?: boolean;
+        resendEligibleAt: number;
+        verifyParty?: 'parent' | 'self';
+        registrar?: string;
+      }
+    | {
+        state: 'paused';
+        verifyBy?: number;
+        daysLeft?: number;
+        canResend?: boolean;
+        canRequestResend?: boolean;
+        resendEligibleAt?: number;
+        verifyParty?: 'parent' | 'self';
+        registrar?: string;
+      }
     | null;
 }
 
@@ -158,6 +192,8 @@ export function progressFraction(progress: DomainProgressView) {
 
 const PROGRESS_TRACKED_ORDER_STAGES = new Set<DomainOrderView['stage']>([
   'setting_up',
+  'one_step_left',
+  'paused_verification',
   'live',
   'support',
   'refunding'
@@ -219,27 +255,15 @@ export function readScopedBuildData<T>(
   return scoped.data;
 }
 
-// Picks the first other owned domain awaiting Name.com email verification so
-// both AppAddress and DomainOwnerProgressBanner can surface cross-app reminders.
-export function selectPendingOtherDomainFallback(
-  otherDomains?: Array<{
-    verificationPending?: boolean;
-    orderId?: number;
-    orderBuildId?: number;
-    buildId?: number;
-  }> | null
-): { buildId: number; orderId: number } | null {
-  const pending = (otherDomains || []).find(
-    (d) =>
-      Boolean(d.verificationPending) &&
-      Number(d.orderId || 0) > 0 &&
-      Number(d.orderBuildId || d.buildId || 0) > 0
-  );
-  if (!pending) return null;
-  return {
-    buildId: Number(pending.orderBuildId || pending.buildId || 0),
-    orderId: Number(pending.orderId || 0)
-  };
+// Masks an email address for display to a child ("parent@gmail.com" -> "p•••@gmail.com").
+export function maskEmail(raw: string | null | undefined): string {
+  const value = String(raw || '').trim();
+  const at = value.indexOf('@');
+  if (at <= 0) return '';
+  const local = value.slice(0, at);
+  const host = value.slice(at + 1);
+  if (!host) return '';
+  return `${local[0]}•••@${host}`;
 }
 
 // Generation & in-flight lock for the owner email verification code flow.

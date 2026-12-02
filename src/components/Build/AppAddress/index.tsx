@@ -10,10 +10,8 @@ import AppPlayers from './AppPlayers';
 import {
   refreshDomainProgress,
   setDomainProgressAllowed,
-  setDomainProgressFallback,
   useDomainProgress,
-  useDomainProgressAllowed,
-  useDomainProgressFallback
+  useDomainProgressAllowed
 } from './useDomainProgress';
 import { ChipProgressLabel, ProgressNotice, progressMenuItems, progressShowing, useResendVerification } from './checkout/progress';
 import {
@@ -21,7 +19,6 @@ import {
   addressHost,
   RenameView,
   readScopedBuildData,
-  selectPendingOtherDomainFallback,
   type OtherDomainView,
   type OwnerDomainView,
   type ScopedBuildData
@@ -118,31 +115,12 @@ export default function AppAddress({
     setDomainProgressAllowed(buildId, domainProgressAllowed);
     return () => setDomainProgressAllowed(buildId, false);
   }, [buildId, domainProgressAllowed]);
-  const pendingOtherDomain = selectPendingOtherDomainFallback(info?.yourOtherDomains);
-  const fallbackBuildId = pendingOtherDomain?.buildId || 0;
-  const fallbackOrderId = pendingOtherDomain?.orderId || 0;
-  useEffect(() => {
-    setDomainProgressFallback(
-      buildId,
-      fallbackBuildId > 0 && fallbackOrderId > 0
-        ? { buildId: fallbackBuildId, orderId: fallbackOrderId }
-        : null
-    );
-    return () => setDomainProgressFallback(buildId, null);
-  }, [buildId, fallbackBuildId, fallbackOrderId]);
+  // Strictly scoped to THIS app (buildId): another app's pending domain order
+  // never bleeds onto an unrelated app's chip or header bar (Home's "Waiting on"
+  // card and notifications cover cross-app status).
   const ownProgress = useDomainProgress(buildId, domainProgressAllowed);
-  const hasOwnTracking = domainProgressAllowed && progressShowing(ownProgress);
-  const fallbackEnabled = Boolean(
-    info?.enabled && fallbackBuildId > 0 && fallbackOrderId > 0 && !hasOwnTracking
-  );
-  const fallbackProgress = useDomainProgress(fallbackBuildId, fallbackEnabled, fallbackOrderId);
-  const tracking = hasOwnTracking
-    ? ownProgress
-    : fallbackEnabled && progressShowing(fallbackProgress)
-      ? fallbackProgress
-      : null;
-  const trackingBuildId = hasOwnTracking ? buildId : fallbackBuildId || buildId;
-  const resend = useResendVerification(t, trackingBuildId, tracking);
+  const tracking = domainProgressAllowed && progressShowing(ownProgress) ? ownProgress : null;
+  const resend = useResendVerification(t, buildId, tracking);
 
   // A wand plan (?appAddress=…) for the owner or Stripe's return / receipt
   // link (?domainOrder=…) for the buyer goes to the checkout page with its query.
@@ -362,28 +340,11 @@ export default function AppAddress({
     }
   }
 
-  // a domain of yours on another app (one you gave away, say): take it off
-  async function removeElsewhere(domain: OtherDomainView) {
-    const action = claimAction('removeElsewhere');
-    if (!action) return;
-    setLeaveError('');
-    try {
-      await removeAppDomain({ buildId: domain.buildId, domainId: domain.domainId });
-      refreshDomainProgress(domain.buildId);
-      if (!action.sameScope()) return;
-      const fresh = await loadAppAddress({ buildId: action.targetBuildId }).catch(() => null);
-      if (fresh && action.sameScope()) {
-        setInfoState((prev) =>
-          prev && prev.buildId === action.targetBuildId && prev.userId === action.targetUserId
-            ? { buildId: action.targetBuildId, userId: action.targetUserId, data: fresh }
-            : prev
-        );
-      }
-    } catch (e: any) {
-      if (action.sameScope()) setLeaveError(e?.message || t.actionFailed);
-    } finally {
-      action.release();
-    }
+  // a domain of yours sitting on an app you gave away: open that domain's own
+  // page (never remove another app's domain directly from an unrelated menu)
+  function manageTransferred(domain: OtherDomainView) {
+    if (!domain.buildId || !domain.domainId) return;
+    void openCheckout(`?manageDomain=${domain.domainId}&fromBuild=${buildId}`, domain.buildId);
   }
 
   // a bought domain of yours that's on no app: put it on this one, then
@@ -494,7 +455,7 @@ export default function AppAddress({
 
   const progressItems = tracking
     ? progressMenuItems(t, tracking, resend, () =>
-        void openCheckout(`?domainOrder=${tracking.orderId}`, trackingBuildId)
+        void openCheckout(`?domainOrder=${tracking.orderId}`, buildId)
       )
     : [];
 
@@ -514,10 +475,15 @@ export default function AppAddress({
         onBilling={(domainId) => void openBilling(domainId)}
         openingBilling={openingBilling}
         otherDomains={isOwner || ownsBoughtDomain ? info.yourOtherDomains : undefined}
-        onRemoveElsewhere={(domain) => void removeElsewhere(domain)}
+        onManageTransferred={(domain) => manageTransferred(domain)}
         onUseHere={isOwner ? (domain) => void useHere(domain) : undefined}
         onOpenOrder={(targetBuildId, targetOrderId) =>
-          void openCheckout(`?domainOrder=${targetOrderId}`, targetBuildId)
+          void openCheckout(
+            targetBuildId !== buildId
+              ? `?domainOrder=${targetOrderId}&fromBuild=${buildId}`
+              : `?domainOrder=${targetOrderId}`,
+            targetBuildId
+          )
         }
         canGetOwn={isOwner && Boolean(info.customDomainsEnabled || info.domainSalesEnabled)}
         copied={copied}
@@ -582,33 +548,20 @@ export default function AppAddress({
 const OPEN_PROGRESS_EVENT = 'app-address:open-progress';
 export function AppAddressProgressNotice({ buildId }: { buildId: number; isOwner?: boolean }) {
   const allowed = useDomainProgressAllowed(buildId);
-  const fallback = useDomainProgressFallback(buildId);
   const ownProgress = useDomainProgress(buildId, allowed);
-  const hasOwn = allowed && progressShowing(ownProgress);
-  const fallbackEnabled = Boolean(fallback && !hasOwn);
-  const fallbackProgress = useDomainProgress(
-    fallback?.buildId || 0,
-    fallbackEnabled,
-    fallback?.orderId || 0
-  );
-  const progress = hasOwn
-    ? ownProgress
-    : fallbackEnabled && progressShowing(fallbackProgress)
-      ? fallbackProgress
-      : null;
-  const targetBuildId = hasOwn ? buildId : fallback?.buildId || buildId;
+  const progress = allowed && progressShowing(ownProgress) ? ownProgress : null;
   // Maker settings on twin-kle.com stay in English (audit D7).
   const t = ADDRESS_TEXT.en;
   if (!progress) return null;
   return (
     <ProgressNotice
       t={t}
-      buildId={targetBuildId}
+      buildId={buildId}
       progress={progress}
       onOpen={() =>
         window.dispatchEvent(
           new CustomEvent(OPEN_PROGRESS_EVENT, {
-            detail: { buildId, targetBuildId, orderId: progress.orderId }
+            detail: { buildId, targetBuildId: buildId, orderId: progress.orderId }
           })
         )
       }
@@ -680,28 +633,17 @@ export function DomainOwnerProgressBanner({
   const allowed = Boolean(
     userId && info?.enabled && ((info?.url && isOwner && info?.domainSalesEnabled) || ownsBoughtDomain)
   );
-  const pendingOtherDomain = selectPendingOtherDomainFallback(info?.yourOtherDomains);
-  const fallbackBuildId = pendingOtherDomain?.buildId || 0;
-  const fallbackOrderId = pendingOtherDomain?.orderId || 0;
+  // Strictly scoped to this buildId so unrelated apps never display another
+  // app's domain verification banner.
   const ownProgress = useDomainProgress(buildId, allowed);
-  const hasOwn = allowed && progressShowing(ownProgress);
-  const fallbackEnabled = Boolean(
-    userId && info?.enabled && fallbackBuildId > 0 && fallbackOrderId > 0 && !hasOwn
-  );
-  const fallbackProgress = useDomainProgress(fallbackBuildId, fallbackEnabled, fallbackOrderId);
-  const progress = hasOwn
-    ? ownProgress
-    : fallbackEnabled && progressShowing(fallbackProgress)
-      ? fallbackProgress
-      : null;
-  const targetBuildId = hasOwn ? buildId : fallbackBuildId || buildId;
+  const progress = allowed && progressShowing(ownProgress) ? ownProgress : null;
   if (!progress) return null;
   return (
     <ProgressNotice
       t={t}
-      buildId={targetBuildId}
+      buildId={buildId}
       progress={progress}
-      onOpen={() => navigate(domainCheckoutPath(targetBuildId, `?domainOrder=${progress.orderId}`))}
+      onOpen={() => navigate(domainCheckoutPath(buildId, `?domainOrder=${progress.orderId}`))}
     />
   );
 }

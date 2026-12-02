@@ -33,7 +33,7 @@ test('AppAddress keys on build.id in Header and guards async mutations against b
   );
 });
 
-test('removeDomain, changeAutoRenew, openBilling, removeElsewhere, and useHere isolate errors from checkout and surface failures during Rename', () => {
+test('removeDomain, changeAutoRenew, openBilling, and useHere isolate errors from checkout and surface failures during Rename', () => {
   const appAddress = readSrc('components/Build/AppAddress/index.tsx');
   const menuActions = appAddress.slice(
     appAddress.indexOf('async function removeDomain('),
@@ -43,7 +43,7 @@ test('removeDomain, changeAutoRenew, openBilling, removeElsewhere, and useHere i
   assert.doesNotMatch(menuActions, /\bsetError\(/);
   assert.equal(
     (menuActions.match(/if\s*\(action\.sameScope\(\)\)\s*setLeaveError\(e\?\.message\s*\|\|\s*t\.actionFailed\);/g) || []).length,
-    5
+    4
   );
   assert.match(
     appAddress,
@@ -95,28 +95,54 @@ test('SelectBuildsModal and TransactionModal preserve async initialBuild.domains
   );
 });
 
-test('otherDomains remove labels include the hostname in both unarmed and armed states for screen readers', () => {
+test('AddressMenuView omits domains on other owned apps and never renders destructive remove buttons for other apps', () => {
   assert.equal(ADDRESS_TEXT.en.removeFrom('Space', 'a.com'), 'Remove a.com from Space');
   assert.equal(ADDRESS_TEXT.en.removeFrom('', 'a.com'), 'Remove a.com from that app');
-  assert.notEqual(
-    ADDRESS_TEXT.en.removeFrom('', 'a.com'),
-    ADDRESS_TEXT.en.removeFrom('', 'b.com')
-  );
-  assert.equal(ADDRESS_TEXT.en.removeFrom('Space'), 'Remove it from Space');
-  assert.equal(ADDRESS_TEXT.en.removeFrom(''), 'Remove it from that app');
-
-  assert.equal(ADDRESS_TEXT.ko.removeFrom('우주', 'a.com'), '우주에서 a.com 빼기');
-  assert.equal(ADDRESS_TEXT.ko.removeFrom('', 'a.com'), '그 앱에서 a.com 빼기');
-  assert.notEqual(
-    ADDRESS_TEXT.ko.removeFrom('', 'a.com'),
-    ADDRESS_TEXT.ko.removeFrom('', 'b.com')
-  );
-  assert.equal(ADDRESS_TEXT.ko.removeFrom('우주'), '우주에서 빼기');
-  assert.equal(ADDRESS_TEXT.ko.removeFrom(''), '그 앱에서 빼기');
+  assert.equal(ADDRESS_TEXT.en.readyToUse, 'Ready to use');
+  assert.equal(ADDRESS_TEXT.en.stillYours, 'Still yours');
+  assert.equal(ADDRESS_TEXT.en.takeBackTitle('a.com'), 'Take back a.com?');
 
   const views = readSrc('components/Build/AppAddress/views.tsx');
-  assert.match(
-    views,
-    /armed\s*\?\s*`\$\{domain\.hostname\}:\s*\$\{t\.removeFromConfirm\}`\s*:\s*t\.removeFrom\(domain\.appTitle,\s*domain\.hostname\)/
-  );
+  assert.doesNotMatch(views, /onRemoveElsewhere/);
+  assert.doesNotMatch(views, /removeFromConfirm/);
+  assert.match(views, /const\s+readyToUseDomains\s*=\s*\(otherDomains\s*\|\|\s*\[\]\)\.filter\(\(domain\)\s*=>\s*!domain\.domainId\)/);
+  assert.match(views, /const\s+transferredDomains\s*=\s*\(otherDomains\s*\|\|\s*\[\]\)\.filter\(\(domain\)\s*=>\s*Boolean\(domain\.domainId\)\s*&&\s*!domain\.appIsYours\)/);
+  assert.match(views, /onManageTransferred/);
+});
+
+test('Item 7: Porkbun "I confirmed the email" uses inline micro-confirm, canonical server update, and EN/KO copy', () => {
+  assert.equal(ADDRESS_TEXT.en.confirmEmailButton(false), 'I confirmed the email');
+  assert.equal(ADDRESS_TEXT.en.confirmEmailButton(true), 'My parent confirmed it');
+  assert.equal(ADDRESS_TEXT.en.confirmEmailQuestion(false), 'Did you tap the link in Porkbun’s email?');
+  assert.equal(ADDRESS_TEXT.en.confirmEmailQuestion(true), 'Did your parent tap the link in Porkbun’s email?');
+  assert.equal(ADDRESS_TEXT.en.confirmEmailYes(false), 'Yes, I tapped it');
+  assert.equal(ADDRESS_TEXT.en.confirmEmailYes(true), 'Yes, they did');
+  assert.equal(ADDRESS_TEXT.en.confirmEmailNotYet, 'Not yet');
+  assert.equal(ADDRESS_TEXT.en.confirmEmailSuccess('themathlab.app'), 'All set — themathlab.app is fully yours.');
+  assert.doesNotMatch(ADDRESS_TEXT.en.confirmEmailHelper, /day 18|polling|api/i);
+
+  assert.equal(ADDRESS_TEXT.ko.confirmEmailButton(false), '이메일 확인했어요');
+  assert.equal(ADDRESS_TEXT.ko.confirmEmailButton(true), '부모님이 확인했어요');
+  assert.equal(ADDRESS_TEXT.ko.confirmEmailNotYet, '아직이요');
+  assert.match(ADDRESS_TEXT.ko.confirmEmailSuccess('themathlab.app'), /themathlab\.app/);
+
+  const helperIndex = readSrc('contexts/requestHelpers/index.ts');
+  assert.match(helperIndex, /'confirmDomainVerification'/);
+  const buildHelper = readSrc('contexts/requestHelpers/build.ts');
+  assert.match(buildHelper, /async\s+confirmDomainVerification\(/);
+  assert.match(buildHelper, /\/verification\/confirm/);
+
+  const steps = readSrc('components/Build/AppAddress/checkout/steps.tsx');
+  assert.match(steps, /\{isPorkbun && onConfirmVerification \?/);
+  assert.match(steps, /t\.confirmEmailQuestion\(parentClicks\)/);
+  assert.match(steps, /t\.confirmEmailNotYet/);
+  const orderStatusSlice = steps.slice(steps.indexOf('export function OrderStatusView('));
+  const pausedIdx = orderStatusSlice.indexOf("order.stage === 'paused_verification'");
+  const liveVerifiedIdx = orderStatusSlice.indexOf("['one_step_left', 'live'].includes(order.stage)");
+  assert.ok(pausedIdx > 0 && liveVerifiedIdx > pausedIdx, 'paused_verification must win over stale verified progress');
+
+  const checkout = readSrc('components/Build/AppAddress/DomainCheckoutPage.tsx');
+  assert.match(checkout, /confirmDomainVerification\(\{\s*buildId,\s*orderId:\s*targetOrderId\s*\}\)/);
+  assert.match(checkout, /if\s*\(result\?\.status\s*===\s*'verified'\)/);
+  assert.match(checkout, /refreshDomainProgress\(buildId\)/);
 });

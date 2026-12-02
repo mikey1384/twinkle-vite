@@ -1162,9 +1162,19 @@ export function PrimaryButton({
   );
 }
 
-export function SecondaryButton({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
+export function SecondaryButton({
+  children,
+  onClick,
+  disabled,
+  className
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
   return (
-    <button type="button" className={secondaryClass} onClick={onClick} disabled={disabled}>
+    <button type="button" className={cx(secondaryClass, className)} onClick={onClick} disabled={disabled}>
       {children}
     </button>
   );
