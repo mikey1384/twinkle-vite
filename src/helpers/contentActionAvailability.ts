@@ -10,6 +10,7 @@ export const contentPanelNoRewardContentTypes = new Set([
   'build',
   'bounty',
   'dailyReflection',
+  'domainLaunch',
   'pass',
   'sharedTopic',
   'xpChange',
@@ -18,13 +19,15 @@ export const contentPanelNoRewardContentTypes = new Set([
 
 export const homeFeedUnsupportedRecommendContentTypes = new Set([
   'build',
-  'aiCard'
+  'aiCard',
+  'domainLaunch'
 ]);
 
 const contentPanelCommentLabelContentTypes = new Set([
   'bounty',
   'aiCard',
   'build',
+  'domainLaunch',
   'pass',
   'sharedTopic',
   'url',
@@ -137,7 +140,12 @@ export function isContentPanelRecommendActionEnabled({
   contentType,
   secretHidden
 }: ContentActionAvailabilityParams) {
-  return Boolean(actionsReady && !secretHidden && contentType !== 'aiCard');
+  return Boolean(
+    actionsReady &&
+    !secretHidden &&
+    contentType !== 'aiCard' &&
+    contentType !== 'domainLaunch'
+  );
 }
 
 export function isHomeFeedRecommendActionSupported(contentType: string) {

@@ -3007,3 +3007,48 @@ test('only plain short comments above a target hug their text', () => {
     /var\(--home-feed-card-text-fit-mobile-panel-height/
   );
 });
+
+test('uses domain-launch sizing bucket for domainLaunch cards and supports comments targeting domainLaunch', () => {
+  const launchSizing = getFeedCardSizing({
+    content: {
+      id: 1042,
+      contentType: 'domainLaunch',
+      hostname: 'redsquareadventure.com',
+      liveUrl: 'https://redsquareadventure.com',
+      build: {
+        id: 101,
+        title: 'The Adventure of a Red Square 2',
+        description: 'Precision platformer'
+      }
+    },
+    userId: 1
+  });
+
+  assert.equal(launchSizing.main.kind, 'domain-launch');
+  assert.equal(launchSizing.main.size, 'domain-launch');
+  assert.equal(launchSizing.target, null);
+  assert.match(
+    launchSizing.main.className,
+    /home-feed-card__panel-preview--size-domain-launch/
+  );
+
+  const commentOnLaunchSizing = getFeedCardSizing({
+    content: {
+      id: 500,
+      contentType: 'comment',
+      content: 'Congrats on going live!!',
+      rootType: 'domainLaunch',
+      rootId: 1042
+    },
+    rootObj: {
+      id: 1042,
+      contentType: 'domainLaunch',
+      hostname: 'redsquareadventure.com',
+      build: { id: 101, title: 'The Adventure of a Red Square 2' }
+    },
+    userId: 2
+  });
+
+  assert.equal(commentOnLaunchSizing.card.hasTarget, true);
+  assert.equal(commentOnLaunchSizing.target?.size, 'standard');
+});

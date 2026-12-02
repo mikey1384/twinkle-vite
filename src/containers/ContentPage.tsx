@@ -59,6 +59,9 @@ export default function ContentPage() {
     if (rawContentType === 'arena-challenge') {
       return { contentType: 'arenaChallenge', rootType: undefined };
     }
+    if (rawContentType === 'domain-launche') {
+      return { contentType: 'domainLaunch', rootType: undefined };
+    }
     if (rawContentType === 'shared-prompt') {
       return { contentType: 'sharedTopic', rootType: undefined };
     }

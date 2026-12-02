@@ -59,6 +59,7 @@ const nonEditableContentTypes = [
   'xpChange',
   'meetupQuestStep',
   'arenaChallenge',
+  'domainLaunch',
   'sharedTopic'
 ];
 
@@ -461,6 +462,7 @@ export default function BottomInterface({
             contentType !== 'xpChange' &&
             contentType !== 'meetupQuestStep' &&
             contentType !== 'arenaChallenge' &&
+            contentType !== 'domainLaunch' &&
             contentType !== 'sharedTopic' && (
               <ShareButton
                 variant="compact"
@@ -482,7 +484,9 @@ export default function BottomInterface({
             />
           ) : null}
         </div>
-        {!secretHidden && contentType !== 'aiCard' && (
+        {!secretHidden &&
+          contentType !== 'aiCard' &&
+          contentType !== 'domainLaunch' && (
           <div
             className={`right ${css`
               position: relative;

@@ -71,6 +71,8 @@ export default function ContentLink({
       result = 'bridge-steps';
     } else if (contentType === 'arenaChallenge') {
       result = 'arena-challenges';
+    } else if (contentType === 'domainLaunch') {
+      result = 'domain-launches';
     } else if (contentType === 'sharedTopic') {
       result = 'shared-prompts';
     } else if (contentType === 'dailyReflection') {

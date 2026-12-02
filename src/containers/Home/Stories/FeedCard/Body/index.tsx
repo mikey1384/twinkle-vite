@@ -1,5 +1,6 @@
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import BountyContent from '~/components/BountyContent';
+import DomainLaunchCard from '~/components/DomainLaunchCard';
 import RewardChips from '~/components/RewardChips';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AchievementItem from '~/components/AchievementItem';
@@ -252,6 +253,14 @@ export default function Body({
     }
     if (contentType === 'arenaChallenge') {
       return <ArenaChallengePanel challenge={content} />;
+    }
+    if (contentType === 'domainLaunch') {
+      return (
+        <DomainLaunchCard
+          content={content}
+          onNavigate={onNavigate ? (path) => onNavigate(path, null) : undefined}
+        />
+      );
     }
     if (contentType === 'sharedTopic') {
       return renderSharedTopicPreview();

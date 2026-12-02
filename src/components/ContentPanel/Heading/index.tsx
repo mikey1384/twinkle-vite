@@ -7,6 +7,7 @@ import { timeSince, formatDate } from '~/helpers/timeStampHelpers';
 import { css } from '@emotion/css';
 import { useContentState } from '~/helpers/hooks';
 import { Content } from '~/types';
+import { LiveDomainMilestonePill } from '~/components/DomainLaunchCard';
 
 function Heading({
   action,
@@ -70,6 +71,9 @@ function Heading({
     if (contentType === 'arenaChallenge') {
       return `/arena-challenges/${id}`;
     }
+    if (contentType === 'domainLaunch') {
+      return `/domain-launches/${id}`;
+    }
     if (contentType === 'sharedTopic') {
       return `/shared-prompts/${id}`;
     }
@@ -125,10 +129,14 @@ function Heading({
               theme={theme}
             />
           </span>
-          {formattedTime ? (
+          {formattedTime || contentType === 'domainLaunch' ? (
             <small
               className={`timestamp ${css`
                 cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 0.6rem;
                 a {
                   color: inherit;
                   text-decoration: none;
@@ -138,12 +146,20 @@ function Heading({
                 }
               `}`}
             >
-              <Link
-                to={timeStampLink}
-                onClick={(event) => event.stopPropagation()}
-              >
-                {formattedTime}
-              </Link>
+              {formattedTime ? (
+                <Link
+                  to={timeStampLink}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {formattedTime}
+                </Link>
+              ) : null}
+              {contentType === 'domainLaunch' ? (
+                <>
+                  {formattedTime ? <span aria-hidden="true">·</span> : null}
+                  <LiveDomainMilestonePill />
+                </>
+              ) : null}
             </small>
           ) : null}
         </div>

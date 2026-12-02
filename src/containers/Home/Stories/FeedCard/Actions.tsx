@@ -1,10 +1,41 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import ViewCount from '~/components/ViewCount';
 import { Color, mobileMaxWidth } from '~/constants/css';
-import { css } from '@emotion/css';
+import { css, keyframes } from '@emotion/css';
 import FullTextReveal from '~/components/Texts/FullTextReveal';
 import { isMobile } from '~/helpers';
+
+const LIKE_BURST_PARTICLES = [
+  { dx: '26px', dy: '-14px', color: '#ffd564', dot: false },
+  { dx: '18px', dy: '-24px', color: '#418ceb', dot: false },
+  { dx: '-4px', dy: '-26px', color: '#b8a8ff', dot: true },
+  { dx: '-22px', dy: '-18px', color: '#ffcb32', dot: false },
+  { dx: '-28px', dy: '2px', color: '#8ec1ff', dot: false },
+  { dx: '-18px', dy: '18px', color: '#ffd564', dot: true },
+  { dx: '8px', dy: '22px', color: '#418ceb', dot: false },
+  { dx: '26px', dy: '12px', color: '#b8a8ff', dot: false }
+];
+
+const likeBurstKeyframes = keyframes`
+  0% {
+    transform: translate(-50%, -50%) scale(0.3) rotate(0deg);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(90deg);
+    opacity: 0;
+  }
+`;
+
+const likePopKeyframes = keyframes`
+  40% {
+    transform: scale(1.32) rotate(-10deg);
+  }
+`;
 
 const deviceIsMobile = typeof navigator !== 'undefined' && isMobile(navigator);
 const REWARD_REASON_TOOLTIP_STYLE: React.CSSProperties = {
@@ -18,6 +49,7 @@ export default function Actions({
   commentsCount,
   commentDisabled,
   commentLabel = 'Comment',
+  likeBurstNonce = 0,
   likedByUser,
   likeDisabled,
   likeLoading,
@@ -43,6 +75,7 @@ export default function Actions({
   commentsCount: number;
   commentDisabled?: boolean;
   commentLabel?: string;
+  likeBurstNonce?: number;
   likedByUser: boolean;
   likeDisabled?: boolean;
   likeLoading?: boolean;
@@ -66,7 +99,29 @@ export default function Actions({
   viewCount?: number;
 }) {
   const [rewardReasonShown, setRewardReasonShown] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
+  const burstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rewardActionRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!likeBurstNonce) return;
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    setBurstKey(likeBurstNonce);
+    if (burstTimerRef.current) clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = setTimeout(() => setBurstKey(0), 750);
+  }, [likeBurstNonce]);
+
+  useEffect(() => {
+    return () => {
+      if (burstTimerRef.current) clearTimeout(burstTimerRef.current);
+    };
+  }, []);
   const handleRewardReasonDismiss = useCallback(() => {
     setRewardReasonShown(false);
   }, []);
@@ -85,7 +140,7 @@ export default function Actions({
           aria-pressed={likedByUser}
           className={`home-feed-card__action-button like ${
             likedByUser ? 'selected' : ''
-          }`}
+          } ${burstKey ? 'celebrate-pop' : ''}`}
           data-feed-card-interactive="true"
           disabled={likeLoading || (!signInRequired && likeDisabled)}
           type="button"
@@ -96,8 +151,31 @@ export default function Actions({
           </span>
           <strong>Like</strong>
           <em>{likesCount}</em>
-          {(likeLoading) && (
+          {likeLoading && (
             <Icon icon="spinner" pulse style={{ marginLeft: '0.7rem' }} />
+          )}
+          {burstKey > 0 && (
+            <span
+              key={burstKey}
+              className="home-feed-card__like-burst"
+              aria-hidden="true"
+            >
+              {LIKE_BURST_PARTICLES.map((particle, idx) => (
+                <span
+                  key={idx}
+                  className={`home-feed-card__burst-p ${
+                    particle.dot ? 'dot' : ''
+                  }`}
+                  style={
+                    {
+                      background: particle.color,
+                      '--dx': particle.dx,
+                      '--dy': particle.dy
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+            </span>
           )}
         </button>
         <button
@@ -310,7 +388,48 @@ const actionsClass = css`
       }
     }
     .home-feed-card__action-button.like {
+      position: relative;
+      overflow: visible;
       --home-feed-action-color: ${Color.logoBlue()};
+      &.celebrate-pop .home-feed-card__action-icon {
+        animation: ${likePopKeyframes} 0.38s cubic-bezier(0.3, 1.6, 0.5, 1);
+      }
+      .home-feed-card__like-burst {
+        position: absolute;
+        left: 1.4rem;
+        top: 50%;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .home-feed-card__burst-p {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 8px;
+        height: 8px;
+        clip-path: polygon(
+          50% 0,
+          62% 38%,
+          100% 50%,
+          62% 62%,
+          50% 100%,
+          38% 62%,
+          0 50%,
+          38% 38%
+        );
+        animation: ${likeBurstKeyframes} 0.68s cubic-bezier(0.15, 0.7, 0.3, 1)
+          forwards;
+        &.dot {
+          clip-path: none;
+          border-radius: 50%;
+          width: 5px;
+          height: 5px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          animation: none !important;
+          display: none;
+        }
+      }
       border-color: ${Color.logoBlue(0.28)};
       background: linear-gradient(
         180deg,

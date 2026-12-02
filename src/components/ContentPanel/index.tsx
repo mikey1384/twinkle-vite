@@ -1,6 +1,11 @@
 import useRefreshUnlockedComment from '~/helpers/hooks/useRefreshUnlockedComment';
 import MeetupStepDisplay from './Body/MainContent/ContentDisplay/MeetupStepDisplay';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
+import DomainLaunchCard, {
+  DomainLaunchOwnerMenu,
+  DomainLaunchSparkles,
+  domainLaunchCardFrameClass
+} from '~/components/DomainLaunchCard';
 import ContentLink from '~/components/ContentLink';
 import BountyContent from '~/components/BountyContent';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -126,6 +131,7 @@ export default function ContentPanel({
   const PanelRef = useRef(null);
   const navigate = useNavigate();
   const loadContent = useAppContext((v) => v.requestHelpers.loadContent);
+  const deleteContent = useAppContext((v) => v.requestHelpers.deleteContent);
   const onAddTags = useContentContext((v) => v.actions.onAddTags);
   const onAddTagToContents = useContentContext(
     (v) => v.actions.onAddTagToContents
@@ -236,6 +242,10 @@ export default function ContentPanel({
       !contentState.notFound &&
       (typeof contentState.collaborationMode !== 'string' ||
         typeof contentState.isPublic === 'undefined')) ||
+    (contentType === 'domainLaunch' &&
+      loaded &&
+      !contentState.notFound &&
+      typeof (contentState as any).canHide !== 'boolean') ||
     subjectBookAvailabilityUnknown(contentType, contentState);
 
   useEffect(() => {
@@ -280,10 +290,17 @@ export default function ContentPanel({
           ...(feedId ? { ...data, feedId } : data)
         });
         if (data.rootObj) {
+          const seededRootObj =
+            data.rootType === 'domainLaunch'
+              ? (() => {
+                  const { canHide: _omitted, ...rest } = data.rootObj;
+                  return rest;
+                })()
+              : data.rootObj;
           onInitContent({
             contentId: data.rootId,
             contentType: data.rootType,
-            ...data.rootObj
+            ...seededRootObj
           });
         }
       } finally {
@@ -495,11 +512,46 @@ export default function ContentPanel({
                 `}
               >
                 <div
-                  className={`${container} ${css`
+                  className={`${container} ${
+                    contentType === 'domainLaunch'
+                      ? domainLaunchCardFrameClass
+                      : ''
+                  } ${css`
                     position: relative;
                     z-index: 3;
                   `}`}
                 >
+                  {contentType === 'domainLaunch' && bodyShown ? (
+                    <DomainLaunchSparkles />
+                  ) : null}
+                  {contentType === 'domainLaunch' &&
+                  bodyShown &&
+                  (contentState as any)?.canHide &&
+                  (contentState as any)?.hostname ? (
+                    <DomainLaunchOwnerMenu
+                      hostname={String((contentState as any).hostname)}
+                      liveUrl={
+                        String((contentState as any).liveUrl || '') ||
+                        `https://${String((contentState as any).hostname)}`
+                      }
+                      onConfirmHide={async () => {
+                        const result = await deleteContent({
+                          id: contentId,
+                          contentType: 'domainLaunch'
+                        });
+                        if (!result?.success) {
+                          throw new Error('Hide failed');
+                        }
+                        onDeleteContent({
+                          contentType: 'domainLaunch',
+                          contentId
+                        });
+                        if (isContentPage) {
+                          navigate('/');
+                        }
+                      }}
+                    />
+                  ) : null}
                   {!bodyShown && <Loading theme={theme || profileTheme} />}
                   {bodyShown && (
                     <>
@@ -709,6 +761,26 @@ export default function ContentPanel({
                       }}
                     >
                       <ArenaChallengePanel challenge={rootObj} />
+                    </div>
+                  )}
+                {contentType === 'comment' &&
+                  appliedRootType === 'domainLaunch' &&
+                  rootObj?.id && (
+                    <div
+                      style={{
+                        position: 'relative',
+                        zIndex: 1,
+                        marginTop: alignTopWithTarget ?? targetTuckMargin,
+                        padding: '1.8rem 1rem 0.9rem 1rem',
+                        background: '#fff',
+                        border: '1px solid var(--ui-border)',
+                        borderTop: 0,
+                        borderRadius: '0 0 12px 12px',
+                        cursor: 'pointer'
+                      }}
+                      onClick={() => navigate(`/domain-launches/${rootObj.id}`)}
+                    >
+                      <DomainLaunchCard content={rootObj as any} compact />
                     </div>
                   )}
                 {contentType === 'comment' &&

@@ -21,6 +21,7 @@ export function getNotificationContentTypeLabel({
   if (contentType === 'sharedTopic') return SHARED_SYSTEM_PROMPT_LABEL;
   if (contentType === 'dailyReflection') return 'reflection';
   if (contentType === 'arenaChallenge') return 'Arena challenge';
+  if (contentType === 'domainLaunch') return 'live website launch';
   if (contentType === 'pass') {
     return passType === 'achievement'
       ? 'achievement'

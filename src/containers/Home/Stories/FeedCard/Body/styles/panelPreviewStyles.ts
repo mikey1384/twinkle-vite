@@ -16,17 +16,28 @@ export const panelPreviewStyles = `
     height: auto;
   }
   &.home-feed-card__body:has(> .home-feed-card__panel-preview--size-bounty),
-  &.home-feed-card__body:has(> .home-feed-card__target-preview--type-bounty) {
+  &.home-feed-card__body:has(> .home-feed-card__target-preview--type-bounty),
+  &.home-feed-card__body:has(
+      > .home-feed-card__panel-preview--size-domain-launch
+    ),
+  &.home-feed-card__body:has(
+      > .home-feed-card__target-preview--type-domainLaunch
+    ) {
     flex-basis: auto;
     height: auto;
   }
   .home-feed-card__panel-preview--size-bounty.home-feed-card__panel-preview,
-  .home-feed-card__target-preview--type-bounty.home-feed-card__target-preview {
+  .home-feed-card__target-preview--type-bounty.home-feed-card__target-preview,
+  .home-feed-card__panel-preview--size-domain-launch.home-feed-card__panel-preview,
+  .home-feed-card__target-preview--type-domainLaunch.home-feed-card__target-preview {
     height: auto;
     min-height: 0;
     overflow: visible;
   }
-  .home-feed-card__target-preview--type-bounty { padding: 0; }
+  .home-feed-card__target-preview--type-bounty,
+  .home-feed-card__target-preview--type-domainLaunch {
+    padding: 0;
+  }
   .home-feed-card__panel-preview,
   .home-feed-card__target-preview {
     position: relative;
@@ -51,8 +62,9 @@ export const panelPreviewStyles = `
     border: 0;
     background: transparent;
   }
-  /* The Arena paper brings its own border, shadow and background. */
-  .home-feed-card__target-preview--type-arenaChallenge.home-feed-card__target-preview {
+  /* The Arena paper and domain launch compact card bring their own border and background. */
+  .home-feed-card__target-preview--type-arenaChallenge.home-feed-card__target-preview,
+  .home-feed-card__target-preview--type-domainLaunch.home-feed-card__target-preview {
     border: 0;
     border-radius: 0;
     background: transparent;

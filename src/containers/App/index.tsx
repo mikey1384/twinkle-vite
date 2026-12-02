@@ -1579,6 +1579,10 @@ export default function App() {
                   element={<ContentPage />}
                 />
                 <Route
+                  path="/domain-launches/:contentId"
+                  element={<ContentPage />}
+                />
+                <Route
                   path="/shared-prompts/:contentId"
                   element={<ContentPage />}
                 />

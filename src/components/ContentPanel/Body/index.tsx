@@ -669,7 +669,11 @@ export default function Body({
           {userListModalShown && (
             <UserListModal
               onHide={() => setUserListModalShown(false)}
-              title={`People who liked this ${contentType}`}
+              title={`People who liked this ${
+                contentType === 'domainLaunch'
+                  ? 'live website launch'
+                  : contentType
+              }`}
               users={likes}
             />
           )}

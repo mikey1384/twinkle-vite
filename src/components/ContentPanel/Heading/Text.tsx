@@ -80,7 +80,9 @@ export default function HeadingText({
                       ? 'AI card'
                       : rootType === 'arenaChallenge'
                         ? 'Arena challenge'
-                        : rootType;
+                        : rootType === 'domainLaunch'
+                          ? 'live website launch'
+                          : rootType;
   const isSubjectComment =
     contentType === 'comment' &&
     targetObj?.subject &&
@@ -294,6 +296,14 @@ export default function HeadingText({
         </>
       );
     }
+    case 'domainLaunch': {
+      return (
+        <>
+          <UsernameText user={uploader} color={Color[linkColor]()} /> launched a
+          live website{' '}
+        </>
+      );
+    }
     case 'meetupQuestStep': {
       return (
         <>
@@ -463,6 +473,12 @@ export default function HeadingText({
           <>
             {renderCompactUser()}{' '}
             {renderCompactAction(arenaChallengeHeadline(contentObj))}
+          </>
+        );
+      case 'domainLaunch':
+        return (
+          <>
+            {renderCompactUser()} launched a live website
           </>
         );
       case 'meetupQuestStep':

@@ -4,6 +4,7 @@ import React from 'react';
 import AICardSummonContent from '~/components/AICardSummonContent';
 import AchievementItem from '~/components/AchievementItem';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
+import DomainLaunchCard from '~/components/DomainLaunchCard';
 import { BuildMiniCard } from '~/components/Build/Cards';
 import CompactCommentEmbedPreview from '~/components/Comments/CompactCommentEmbedPreview';
 import Icon from '~/components/Icon';
@@ -210,6 +211,13 @@ export default function TargetPreview({
     if (!isRenderableArenaChallenge(resolvedRootObj)) return null;
     return renderRootPanel(
       <ArenaChallengePanel challenge={resolvedRootObj} compact />
+    );
+  }
+
+  if (contentType === 'comment' && normalizedRootType === 'domainLaunch') {
+    if (!resolvedRootObj?.hostname) return null;
+    return renderRootPanel(
+      <DomainLaunchCard content={resolvedRootObj} compact />
     );
   }
 

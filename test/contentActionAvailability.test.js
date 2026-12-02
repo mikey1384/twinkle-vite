@@ -69,6 +69,7 @@ assert.deepEqual(
     'bounty',
     'build',
     'dailyReflection',
+    'domainLaunch',
     'pass',
     'sharedTopic',
     'xpChange'
@@ -79,12 +80,12 @@ assert.deepEqual(
     actionAvailabilitySource,
     'homeFeedUnsupportedRecommendContentTypes'
   ),
-  ['build', 'aiCard']
+  ['build', 'aiCard', 'domainLaunch']
 );
 assert.doesNotMatch(actionAvailabilitySource, /NoRecommend/);
 assert.match(
   actionAvailabilitySource,
-  /isContentPanelRecommendActionEnabled[\s\S]*actionsReady && !secretHidden/
+  /isContentPanelRecommendActionEnabled[\s\S]*actionsReady &&[\s\S]*!secretHidden[\s\S]*contentType !== 'domainLaunch'/
 );
 assert.match(
   actionAvailabilitySource,

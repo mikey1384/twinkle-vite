@@ -24,6 +24,7 @@ export type FeedCardPreviewKind =
   | 'bounty'
   | 'build'
   | 'daily-goals'
+  | 'domain-launch'
   | 'fallback'
   | 'pass'
   | 'reflection'
@@ -43,6 +44,7 @@ export type FeedCardSize =
   | 'build'
   | 'compact'
   | 'compact-desktop'
+  | 'domain-launch'
   | 'fallback'
   | 'media'
   | 'media-attachment'
@@ -188,7 +190,8 @@ const KNOWN_CONTENT_TYPES = new Set([
   'video',
   'xpChange',
   'meetupQuestStep',
-  'arenaChallenge'
+  'arenaChallenge',
+  'domainLaunch'
 ]);
 const PANEL_HEIGHT_REM: Record<
   FeedCardSize,
@@ -205,6 +208,7 @@ const PANEL_HEIGHT_REM: Record<
   build: { desktop: 18, mobile: 14 },
   compact: { desktop: 11, mobile: 10 },
   'compact-desktop': { desktop: 11, mobile: 19 },
+  'domain-launch': { desktop: 27.5, mobile: 38 },
   fallback: { desktop: 20, mobile: 19 },
   media: { desktop: 22, mobile: 20 },
   'media-attachment': { desktop: 40, mobile: 25 },
@@ -834,6 +838,7 @@ function getMainPanelSize({
   }
 
   if (kind === 'bounty') return 'bounty';
+  if (kind === 'domain-launch') return 'domain-launch';
 
   if (kind === 'build') {
     return 'build';
@@ -955,6 +960,7 @@ function getTargetPanelSizing({
           'subject',
           'video',
           'bounty',
+          'domainLaunch',
           'xpChange'
         ];
 
@@ -1447,6 +1453,7 @@ function getPreviewKind(content: any): FeedCardPreviewKind {
   }
 
   if (content?.contentType === 'bounty') return 'bounty';
+  if (content?.contentType === 'domainLaunch') return 'domain-launch';
 
   if (content?.contentType === 'xpChange') {
     return 'daily-goals';
