@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useKeyContext, useViewContext } from '~/contexts';
+import { socialWalkupStore } from '~/helpers/socialWalkups';
 import useBuildAudioMuted from '~/helpers/useBuildAudioMuted';
 import { css } from '@emotion/css';
 import useConfirmModal from '~/components/Modals/hooks/useConfirmModal';
@@ -1056,8 +1057,37 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
           },
           targetOrigin
         );
+        // When a kept-alive iframe becomes visible again after a social match
+        // became ready while hidden, re-deliver matchReady cleanly (the SDK
+        // deduplicates by matchKey so it fires at most once).
+        if (
+          previewHostVisible &&
+          runtimeOnly &&
+          appLifecycleSource === 'published' &&
+          Number(resolvedUserId) > 0 &&
+          Number(build?.id) > 0
+        ) {
+          const pendingMatch = socialWalkupStore.get(Number(build.id)).match;
+          if (pendingMatch && Date.now() - pendingMatch.at < 120_000) {
+            targetWindow.postMessage(
+              {
+                source: 'twinkle-parent',
+                type: 'social:event',
+                payload: {
+                  type: 'matchReady',
+                  buildId: Number(build.id),
+                  ...pendingMatch
+                },
+                previewNonce: frameMessageNonce
+              },
+              targetOrigin
+            );
+          }
+        }
       }
     }, [
+      appLifecycleSource,
+      build.id,
       previewSrc,
       previewFrameReady.primary,
       previewFrameReady.secondary,
@@ -1066,6 +1096,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       previewFrameMetaRef,
       primaryIframeRef,
       previewHostVisible,
+      resolvedUserId,
+      runtimeOnly,
       secondaryIframeRef
     ]);
 
@@ -1109,6 +1141,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
 
     useHostBridge({
       runtimeOnly,
+      previewHostVisible,
       appLifecycleSource,
       captureScratch,
       previewSrcOverride: normalizedPreviewSrcOverride,

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { css } from '@emotion/css';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { css, keyframes } from '@emotion/css';
 import ProfilePic from '~/components/ProfilePic';
 import useUserPopupTrigger from '~/components/UserPopup/useUserPopupTrigger';
 import { useAppContext, useKeyContext } from '~/contexts';
@@ -10,6 +10,8 @@ import {
 } from '~/helpers/hooks/useSocialWalkups';
 import {
   arrivalText,
+  CHALLENGE_ACCEPTED_BANNER_TTL_MS,
+  CHALLENGE_MODE,
   queueChipText,
   socialWalkupStore,
   visitLine,
@@ -33,9 +35,21 @@ import {
 export const SOCIAL_BANNER_MS = 12_000;
 export const SOCIAL_ARRIVAL_MS = 4_000;
 const VISIT_NOTE_MS = 9_000;
+const HOST_NOTE_MS = 4_200;
 // A member who turned walk-ups off sees a quiet reminder for a moment when
 // an app could have made them joinable, never a permanent fixture.
 const OFF_CHIP_MS = 8_000;
+const HOST_RING_RADIUS = 19;
+const HOST_RING_CIRCUMFERENCE = 2 * Math.PI * HOST_RING_RADIUS;
+
+const hostRingDrain = keyframes`
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: ${HOST_RING_CIRCUMFERENCE};
+  }
+`;
 
 const layerClass = css`
   position: absolute;
@@ -99,11 +113,80 @@ const layerClass = css`
     width: 34px;
     height: 34px;
   }
+  .social-ring-wrap {
+    position: relative;
+    flex: 0 0 auto;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+  }
+  .social-ring-svg {
+    position: absolute;
+    inset: 0;
+    width: 42px;
+    height: 42px;
+    transform: rotate(-90deg);
+  }
+  .social-ring-track {
+    fill: none;
+    stroke: #e4ecf8;
+    stroke-width: 3;
+  }
+  .social-ring-bar {
+    fill: none;
+    stroke: #418ceb;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: ${HOST_RING_CIRCUMFERENCE};
+    animation: ${hostRingDrain} var(--ring-total-ms, 45000ms) linear
+      var(--ring-delay-ms, 0ms) forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .social-ring-bar {
+      animation: none;
+    }
+  }
+  .social-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
   .social-line {
     flex: 1 1 auto;
     min-width: 0;
     font-weight: 700;
     overflow-wrap: anywhere;
+  }
+  .social-sub {
+    font-size: 12px;
+    font-weight: 600;
+    color: #5a6a84;
+  }
+  .social-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+  .social-card[data-challenge='true'] {
+    max-width: min(400px, 100%);
+    flex-wrap: wrap;
+    padding: 10px 10px 10px 12px;
+  }
+  @media (max-width: 480px) {
+    .social-card[data-challenge='true'] {
+      width: 100%;
+    }
+    .social-card[data-challenge='true'] .social-actions {
+      width: 100%;
+    }
+    .social-card[data-challenge='true'] .social-actions > button {
+      flex: 1 1 0;
+      min-height: 44px;
+    }
   }
   .social-primary {
     flex: 0 0 auto;
@@ -115,6 +198,25 @@ const layerClass = css`
     color: #fff;
     font-weight: 700;
     white-space: nowrap;
+  }
+  .social-primary:disabled,
+  .social-decline:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .social-decline {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 6px 12px;
+    border: 1px solid #cfd9ea;
+    border-radius: 12px;
+    background: #f5f7fb;
+    color: #33435d;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .social-decline:hover:not(:disabled) {
+    background: #e9eef7;
   }
   .social-quiet {
     flex: 0 0 auto;
@@ -282,26 +384,108 @@ export default function SocialWalkupOverlay({
   const walkAwayFromMember = useAppContext(
     (v) => v.requestHelpers.walkAwayFromMember
   );
+  const acceptSocialChallenge = useAppContext(
+    (v) => v.requestHelpers.acceptSocialChallenge
+  );
+  const declineSocialChallenge = useAppContext(
+    (v) => v.requestHelpers.declineSocialChallenge
+  );
+  const cancelSocialMatch = useAppContext(
+    (v) => v.requestHelpers.cancelSocialMatch
+  );
   const leaveSocialHost = useAppContext((v) => v.requestHelpers.leaveSocialHost);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const state = useSocialBuildState(buildId);
   const ownJoinable = useOwnJoinable(buildId);
   const [listShown, setListShown] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [answeringId, setAnsweringId] = useState<string | null>(null);
   const [noteHiddenFor, setNoteHiddenFor] = useState('');
   const visit = state.visit;
   const visitKey = visit ? `${visit.host.id}:${visit.status}` : '';
-  // An ignored banner fades by itself: ignoring is a soft no. The visitor
-  // stays in the queue chip.
+  const isOpenChallengeMode =
+    ownJoinable?.mode === CHALLENGE_MODE && ownJoinable?.state === 'open';
+  const bannerIsChallenge = Boolean(
+    state.banner && (state.banner.directChallenge || isOpenChallengeMode)
+  );
+  // Queue banners fade after 12 s; live 1v1 challenges stay up for the
+  // challenge window (expiresAt) so the host can actually Accept or Decline.
   const bannerShownAt = state.banner?.shownAt || 0;
+  const bannerId = state.banner?.id || '';
+  const bannerDirectChallenge = state.banner?.directChallenge === true;
+  const bannerLocalExpiresAt = state.banner?.localExpiresAt || 0;
+  const bannerUsername = state.banner?.user.username || '';
   useEffect(() => {
     if (!bannerShownAt) return;
-    const timer = setTimeout(
-      () => socialWalkupStore.dismissBanner(buildId),
-      Math.max(0, bannerShownAt + SOCIAL_BANNER_MS - Date.now())
-    );
+    // Pin for the full bounded challenge window ONLY for direct 1v1 challenges
+    // (legacy 15-minute walkups keep the 12s auto-fade).
+    const isChallengeWindow =
+      bannerDirectChallenge && bannerLocalExpiresAt > bannerShownAt;
+    const hideAt = isChallengeWindow
+      ? bannerLocalExpiresAt
+      : bannerShownAt + SOCIAL_BANNER_MS;
+    const timer = setTimeout(() => {
+      const current = socialWalkupStore.get(buildId);
+      if (
+        isChallengeWindow &&
+        current.banner?.shownAt === bannerShownAt &&
+        bannerUsername
+      ) {
+        socialWalkupStore.setHostNote(
+          buildId,
+          `${bannerUsername} stopped by to play. Catch them next time!`
+        );
+        // Prune the expired direct challenge from waiting so "1 person wants next"
+        // never pops up if the server expiry event was delayed or lost on restart.
+        if (bannerId && current.waiting.some((entry) => entry.id === bannerId)) {
+          socialWalkupStore.setWaiting(
+            buildId,
+            current.waiting.filter((entry) => entry.id !== bannerId)
+          );
+        }
+      }
+      socialWalkupStore.dismissBanner(buildId);
+    }, Math.max(0, hideAt - Date.now()));
     return () => clearTimeout(timer);
-  }, [bannerShownAt, buildId]);
+  }, [
+    bannerDirectChallenge,
+    bannerId,
+    bannerLocalExpiresAt,
+    bannerShownAt,
+    bannerUsername,
+    buildId
+  ]);
+  const hostNoteAt = state.hostNote?.at || 0;
+  useEffect(() => {
+    if (!hostNoteAt) return;
+    const timer = setTimeout(() => {
+      if (socialWalkupStore.get(buildId).hostNote?.at === hostNoteAt) {
+        socialWalkupStore.setHostNote(buildId, null);
+      }
+    }, Math.max(0, hostNoteAt + HOST_NOTE_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [buildId, hostNoteAt]);
+  const hostBusyMatch =
+    state.match?.role === 'host' &&
+    state.match.challengerBusy &&
+    !state.match.joined
+      ? state.match
+      : null;
+  useEffect(() => {
+    if (!hostBusyMatch) return;
+    const matchKey = hostBusyMatch.matchKey;
+    const remainingMs = Math.max(
+      0,
+      hostBusyMatch.at + CHALLENGE_ACCEPTED_BANNER_TTL_MS - Date.now()
+    );
+    const timer = setTimeout(() => {
+      const current = socialWalkupStore.get(buildId).match;
+      if (current?.matchKey === matchKey && !current.joined) {
+        socialWalkupStore.clearMatch(buildId, matchKey);
+      }
+    }, remainingMs);
+    return () => clearTimeout(timer);
+  }, [buildId, hostBusyMatch]);
   const arrivalShownAt = state.arrival?.shownAt || 0;
   useEffect(() => {
     if (!arrivalShownAt) return;
@@ -320,25 +504,43 @@ export default function SocialWalkupOverlay({
   }, [visitKey, visitStatus]);
 
   useEffect(() => {
-    if (visit?.status !== 'waiting' || !visit.expiresAt) return;
+    const deadline = visit?.localExpiresAt || visit?.expiresAt;
+    if (visit?.status !== 'waiting' || !deadline) return;
     const timer = setTimeout(() => {
       const current = socialWalkupStore.get(buildId).visit;
       if (current?.status === 'waiting' && current.walkupId === visit.walkupId) {
-        socialWalkupStore.setVisit(buildId, { ...current, status: 'later' });
+        const isChallenge =
+          current.directChallenge ||
+          (current.joinable?.mode === CHALLENGE_MODE &&
+            current.joinable?.state === 'open');
+        socialWalkupStore.setVisit(buildId, {
+          ...current,
+          status: isChallenge ? 'timed_out' : 'later'
+        });
       }
-    }, Math.max(0, visit.expiresAt - Date.now()));
+    }, Math.max(0, deadline - Date.now()));
     return () => clearTimeout(timer);
   }, [buildId, visit]);
 
   // Leaving the app page ends this member's part: a visitor walks away, and
-  // a host's waiting visitors are released (they are told, with no cooldown).
+  // a host's waiting visitors (or unjoined busy match) are released cleanly.
   const leaveRef = useRef<() => void>(() => {});
   leaveRef.current = () => {
     const current = socialWalkupStore.get(buildId);
     if (current.visit?.status === 'waiting' && current.visit.walkupId) {
+      if (current.visit.directChallenge) {
+        socialWalkupStore.noteChallengeCancelled(buildId, current.visit.host.id);
+      }
       void walkAwayFromMember({ buildId, walkupId: current.visit.walkupId });
     }
     if (current.waiting.length > 0) void leaveSocialHost({ buildId });
+    if (
+      current.match?.role === 'host' &&
+      !current.match.joined &&
+      !current.match.dropIn
+    ) {
+      void cancelSocialMatch({ buildId, matchKey: current.match.matchKey });
+    }
     socialWalkupStore.clear(buildId);
   };
   useEffect(() => {
@@ -372,7 +574,15 @@ export default function SocialWalkupOverlay({
   // quiet chip for a few seconds, so the choice can be found and undone.
   const offChip = offChipWanted && !offChipExpired;
   const arrival = state.arrival;
-  if (!banner && waiting.length === 0 && !note && !offChip && !arrival)
+  if (
+    !banner &&
+    waiting.length === 0 &&
+    !note &&
+    !offChip &&
+    !arrival &&
+    !hostBusyMatch &&
+    !state.hostNote
+  )
     return null;
 
   return (
@@ -396,31 +606,108 @@ export default function SocialWalkupOverlay({
         </div>
       ) : null}
       {note ? <VisitNote visit={note} onHide={handleHideNote} /> : null}
-      {banner ? (
-        <div className="social-card" role="status" data-social-banner>
-          <WalkupFace person={banner.user} />
-          <span className="social-line">
-            {visitorBannerText({
-              username: banner.user.username,
-              joinable: ownJoinable
-            })}
+      {state.hostNote && !hostBusyMatch ? (
+        <div className="social-card social-note" role="status" data-social-host-note>
+          <span className="social-line">{state.hostNote.text}</span>
+        </div>
+      ) : null}
+      {hostBusyMatch && !banner ? (
+        <div className="social-card" data-challenge="true" role="status" data-social-host-waiting>
+          <WalkupFace
+            person={hostBusyMatch.opponent || hostBusyMatch.visitor || hostBusyMatch.host}
+          />
+          <span className="social-copy">
+            <span className="social-line">
+              {(hostBusyMatch.opponent || hostBusyMatch.visitor)?.username || 'Opponent'} is finishing a game…
+            </span>
+            <span className="social-sub">They&apos;ll hop in any second</span>
           </span>
-          <button
-            type="button"
-            className="social-primary"
-            onClick={() => socialWalkupStore.playNow(buildId, banner.id)}
-          >
-            Play now
-          </button>
-          <button
-            type="button"
-            className="social-quiet"
-            aria-label="Not now"
-            title="Not now"
-            onClick={() => socialWalkupStore.dismissBanner(buildId)}
-          >
-            ×
-          </button>
+          <span className="social-actions">
+            <button
+              type="button"
+              className="social-decline"
+              onClick={() => void handleCancelHostWaiting(hostBusyMatch.matchKey)}
+            >
+              Cancel
+            </button>
+          </span>
+        </div>
+      ) : null}
+      {banner ? (
+        <div
+          className="social-card"
+          data-challenge={bannerIsChallenge ? 'true' : undefined}
+          role="status"
+          data-social-banner
+        >
+          {bannerIsChallenge ? (
+            <DrainingWalkupFace
+              key={banner.id}
+              person={banner.user}
+              ttlMs={
+                banner.directChallenge ? banner.ttlMs : SOCIAL_BANNER_MS
+              }
+              localExpiresAt={
+                banner.directChallenge
+                  ? banner.localExpiresAt
+                  : banner.shownAt + SOCIAL_BANNER_MS
+              }
+            />
+          ) : (
+            <WalkupFace person={banner.user} />
+          )}
+          <span className="social-copy">
+            <span className="social-line">
+              {visitorBannerText({
+                username: banner.user.username,
+                joinable: ownJoinable
+              })}
+            </span>
+            {bannerIsChallenge && ownJoinable?.label ? (
+              <span className="social-sub">{ownJoinable.label}</span>
+            ) : null}
+          </span>
+          {bannerIsChallenge ? (
+            <span className="social-actions">
+              <button
+                type="button"
+                className="social-primary"
+                disabled={answeringId === banner.id}
+                onClick={() => void handleAcceptChallenge(banner)}
+              >
+                Play
+              </button>
+              <button
+                type="button"
+                className="social-decline"
+                disabled={answeringId === banner.id}
+                onClick={() =>
+                  void handleDeclineChallenge(banner.id, banner.user.username)
+                }
+              >
+                Not now
+              </button>
+            </span>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="social-primary"
+                onClick={() => socialWalkupStore.playNow(buildId, banner.id)}
+              >
+                Play now
+              </button>
+              <button
+                type="button"
+                className="social-quiet"
+                aria-label="Not now"
+                title="Not now"
+                onClick={() => socialWalkupStore.dismissBanner(buildId)}
+              >
+                ×
+              </button>
+            </>
+          )}
         </div>
       ) : waiting.length > 0 ? (
         <button
@@ -456,16 +743,38 @@ export default function SocialWalkupOverlay({
       ) : null}
       {listShown && !banner ? (
         <div className="social-list" data-social-list>
-          {waiting.map((entry) => (
-            <WaitingRow
-              key={entry.id}
-              entry={entry}
-              onPlayNow={() => {
-                socialWalkupStore.playNow(buildId, entry.id);
-                setListShown(false);
-              }}
-            />
-          ))}
+          {waiting.map((entry) => {
+            const entryIsChallenge = Boolean(
+              entry.directChallenge || isOpenChallengeMode
+            );
+            return (
+              <WaitingRow
+                key={entry.id}
+                entry={entry}
+                isChallenge={entryIsChallenge}
+                busy={answeringId === entry.id}
+                onPlayNow={() => {
+                  if (entryIsChallenge) {
+                    void handleAcceptChallenge(entry);
+                  } else {
+                    socialWalkupStore.playNow(buildId, entry.id);
+                  }
+                  setListShown(false);
+                }}
+                onDecline={
+                  entryIsChallenge
+                    ? () => {
+                        void handleDeclineChallenge(
+                          entry.id,
+                          entry.user.username
+                        );
+                        setListShown(false);
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
           <button
             type="button"
             className="social-setting"
@@ -483,6 +792,65 @@ export default function SocialWalkupOverlay({
       ) : null}
     </div>
   );
+
+  async function handleAcceptChallenge(visitor: WaitingVisitor) {
+    if (answeringId) return;
+    setAnsweringId(visitor.id);
+    try {
+      const result = await acceptSocialChallenge({
+        buildId,
+        walkupId: visitor.id
+      });
+      if (!result?.ok && result?.code === 'social_visitor_arriving') {
+        if (Array.isArray(result.waiting)) {
+          socialWalkupStore.setWaiting(buildId, result.waiting);
+        }
+        socialWalkupStore.setHostNote(
+          buildId,
+          `${visitor.user.username} is still connecting — try Play again in a second.`
+        );
+        return;
+      }
+      // Legacy apps without matchRoom: true rely on onVisitor(wantsNow: true)
+      // to wake up and call accept() (which hits the server's 2-minute replay).
+      // Pass `visitor` as fallback in case the Socket.IO queue event already
+      // removed it from waiting before the HTTP response resolved.
+      if (result?.ok && !ownJoinable?.matchRoom) {
+        socialWalkupStore.playNow(buildId, visitor.id, visitor);
+      }
+      if (Array.isArray(result?.waiting)) {
+        socialWalkupStore.setWaiting(buildId, result.waiting);
+      }
+      socialWalkupStore.dismissBanner(buildId);
+    } finally {
+      setAnsweringId(null);
+    }
+  }
+
+  async function handleDeclineChallenge(walkupId: string, username?: string) {
+    if (answeringId) return;
+    setAnsweringId(walkupId);
+    try {
+      const result = await declineSocialChallenge({ buildId, walkupId });
+      if (Array.isArray(result?.waiting)) {
+        socialWalkupStore.setWaiting(buildId, result.waiting);
+      }
+      socialWalkupStore.dismissBanner(buildId);
+      if (result?.declined && username) {
+        socialWalkupStore.setHostNote(
+          buildId,
+          `No worries — we'll let ${username} know.`
+        );
+      }
+    } finally {
+      setAnsweringId(null);
+    }
+  }
+
+  async function handleCancelHostWaiting(matchKey: string) {
+    await cancelSocialMatch({ buildId, matchKey });
+    socialWalkupStore.clearMatch(buildId, matchKey);
+  }
 
   function handleHideNote() {
     // "You're next" has a way out: hiding it walks away.
@@ -518,19 +886,80 @@ export default function SocialWalkupOverlay({
 
 function WaitingRow({
   entry,
-  onPlayNow
+  isChallenge = false,
+  busy = false,
+  onPlayNow,
+  onDecline
 }: {
   entry: WaitingVisitor;
+  isChallenge?: boolean;
+  busy?: boolean;
   onPlayNow: () => void;
+  onDecline?: () => void;
 }) {
   return (
     <div className="social-list-row">
       <WalkupFace person={entry.user} />
       <span className="social-line">{entry.user.username}</span>
-      <button type="button" className="social-primary" onClick={onPlayNow}>
-        Play now
+      <button
+        type="button"
+        className="social-primary"
+        disabled={busy}
+        onClick={onPlayNow}
+      >
+        {isChallenge ? 'Play' : 'Play now'}
       </button>
+      {onDecline ? (
+        <button
+          type="button"
+          className="social-decline"
+          disabled={busy}
+          onClick={onDecline}
+        >
+          Not now
+        </button>
+      ) : null}
     </div>
+  );
+}
+
+function DrainingWalkupFace({
+  person,
+  ttlMs,
+  localExpiresAt
+}: {
+  person: SocialPerson;
+  ttlMs?: number;
+  localExpiresAt?: number;
+}) {
+  // Memoize once on mount (keyed by banner.id) so parent re-renders never
+  // shrink animation-duration mid-flight and snap the ring to empty.
+  const ringStyle = useMemo(() => {
+    const totalMs = Math.max(1000, ttlMs || 45_000);
+    const remainingMs = localExpiresAt
+      ? Math.max(0, Math.min(totalMs, localExpiresAt - Date.now()))
+      : totalMs;
+    const elapsedMs = Math.max(0, totalMs - remainingMs);
+    return {
+      '--ring-total-ms': `${totalMs}ms`,
+      '--ring-delay-ms': `-${elapsedMs}ms`
+    } as React.CSSProperties;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <span className="social-ring-wrap">
+      <svg className="social-ring-svg" viewBox="0 0 42 42" aria-hidden>
+        <circle className="social-ring-track" cx="21" cy="21" r={HOST_RING_RADIUS} />
+        <circle
+          className="social-ring-bar"
+          cx="21"
+          cy="21"
+          r={HOST_RING_RADIUS}
+          style={ringStyle}
+        />
+      </svg>
+      <WalkupFace person={person} />
+    </span>
   );
 }
 

@@ -181,7 +181,8 @@ export default function SocialTogetherCard({
           profilePicUrl: other.profilePicUrl || null
         },
         intent: 'play',
-        source: 'card'
+        source: 'card',
+        appTitle: card.appTitle
       });
     } finally {
       setOpening(false);

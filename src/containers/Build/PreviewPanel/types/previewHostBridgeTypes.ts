@@ -70,6 +70,7 @@ export interface BuildLiveSafetyStopRequest {
 
 export interface UsePreviewHostBridgeArgs {
   runtimeOnly: boolean;
+  previewHostVisible?: boolean;
   appLifecycleSource?: string | null;
   // a Lumine capture's throwaway SDK store (helpers/previewCaptureScratch.ts)
   captureScratch?: PreviewCaptureScratch | null;

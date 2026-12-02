@@ -21,6 +21,7 @@ import {
   type JoinVerb,
   type PrimaryJoinAction
 } from '~/helpers/socialWalkups';
+import { useActiveDirectChallenge } from '~/helpers/hooks/useSocialWalkups';
 import {
   LIVE_NOW_PICKER_TITLES,
   type LiveNowApp,
@@ -484,6 +485,8 @@ export default function LiveNowPicker({
     (first || panel).focus({ preventScroll: true });
   }, [mode, position]);
 
+  const activeChallenge = useActiveDirectChallenge();
+
   if (!portalTarget) return null;
 
   const lines = members.map((member) => ({
@@ -552,7 +555,23 @@ export default function LiveNowPicker({
         <ul className="live-picker-list">
           {lines.map(({ member, live }, index) => {
             const shown = live?.member || member;
-            const label = live ? JOIN_VERB_LABELS[live.action.verb] : null;
+            const challengeMatchesHost =
+              activeChallenge?.buildId === app.appId &&
+              activeChallenge.visit.host.id === member.id;
+            const challengeSent =
+              challengeMatchesHost &&
+              activeChallenge?.visit.status === 'waiting';
+            const challengeAccepted =
+              challengeMatchesHost &&
+              activeChallenge?.visit.status === 'matched' &&
+              Boolean(activeChallenge.match?.matchKey);
+            const label = challengeSent
+              ? '✓ Sent ×'
+              : challengeAccepted
+                ? 'Join match'
+                : live
+                  ? JOIN_VERB_LABELS[live.action.verb]
+                  : null;
             return (
               <li
                 key={member.id}
@@ -584,8 +603,8 @@ export default function LiveNowPicker({
                   </span>
                 </span>
                 <Button
-                  color={buttonColor}
-                  variant="soft"
+                  color={challengeAccepted ? 'green' : buttonColor}
+                  variant={challengeAccepted ? 'solid' : 'soft'}
                   tone="raised"
                   size="sm"
                   uppercase={false}
@@ -593,7 +612,11 @@ export default function LiveNowPicker({
                   // the whole line is already faded
                   disabledOpacity={1}
                   aria-label={
-                    label ? `${label}: ${shown.username}` : `${shown.username}: not available`
+                    challengeSent
+                      ? `Cancel challenge to ${shown.username}`
+                      : label
+                        ? `${label}: ${shown.username}`
+                        : `${shown.username}: not available`
                   }
                   onClick={(event: React.MouseEvent) => {
                     event?.stopPropagation?.();

@@ -16,6 +16,7 @@ import {
   readJoinable,
   readOwnJoinable,
   settledSocialLaunchTarget,
+  shouldDeferChallengeAutoJoin,
   socialLaunchTarget,
   visitLine,
   visitorBannerText,
@@ -83,9 +84,11 @@ test('Play or Join when they are ready; Watch and "next" when they are busy', ()
     joinActions({ joinable, appTitle, username: 'KenGo' }).map((a) => [a.intent, a.label]);
   // a head-to-head game (mode 1v1) is a challenge the member answers
   assert.deepEqual(labels(open), [['play', 'Challenge KenGo to Baduk']]);
-  assert.deepEqual(labels({ state: 'open', label: '', mode: 'room' }, 'Sketch Town'), [
+  assert.deepEqual(labels({ state: 'open', label: '', mode: 'room', dropIn: true }, 'Sketch Town'), [
     ['play', 'Join KenGo in Sketch Town']
   ]);
+  // A keyless mode:'room' (dropIn absent) never offers a broken Join button.
+  assert.deepEqual(labels({ state: 'open', label: '', mode: 'room' }, 'Sketch Town'), []);
   assert.deepEqual(labels(watchable), [
     ['watch', 'Watch'],
     ['next', 'Play next']
@@ -109,7 +112,8 @@ test('the verb word: Challenge for a 1v1 member, Play for other queue modes', ()
   assert.equal(word({ state: 'open', label: '', mode: 'coop' }), 'Play');
   assert.equal(word({ state: 'open', label: '', mode: 'versus' }), 'Play');
   assert.equal(word({ state: 'open', label: '', mode: '' }), 'Play');
-  assert.equal(word({ state: 'open', label: '', mode: 'room' }), 'Join');
+  assert.equal(word({ state: 'open', label: '', mode: 'room', dropIn: true }), 'Join');
+  assert.equal(word({ state: 'open', label: '', mode: 'room' }), null);
   assert.equal(word(watchable), 'Watch');
   assert.equal(word({ state: 'busy', label: '', mode: '1v1' }), null);
 });
@@ -120,7 +124,7 @@ test('the row verb is derived from state and mode: Join a room, Play a queue, Wa
     return action ? `${action.verb}/${action.intent}` : null;
   };
   assert.equal(verb({ state: 'open', label: '', mode: 'room', dropIn: true }), 'join/play');
-  assert.equal(verb({ state: 'open', label: '', mode: 'room' }), 'join/play');
+  assert.equal(verb({ state: 'open', label: '', mode: 'room' }), null);
   assert.equal(verb(open), 'challenge/play');
   assert.equal(verb({ state: 'open', label: '', mode: 'coop' }), 'play/play');
   assert.equal(verb({ state: 'open', label: '', mode: '' }), 'play/play');
@@ -267,18 +271,40 @@ test('visitor side: match ready and "they left" update the visit; nothing ever r
   const declined = applySocialWalkupEvent(state, { type: 'released', walkupId: 'w21', declined: true });
   assert.equal(declined.visit?.status, 'declined');
   assert.equal(applySocialWalkupEvent(state, { type: 'released', walkupId: 'w99', declined: true }), state);
+  // a 45s direct challenge timed out unanswered
+  const timedOut = applySocialWalkupEvent(state, { type: 'released', walkupId: 'w21', timedOut: true });
+  assert.equal(timedOut.visit?.status, 'timed_out');
+  // host-side symmetric matchReady stores match without creating a visitor toast for the host
+  const hostMatched = applySocialWalkupEvent(
+    EMPTY_SOCIAL_STATE,
+    { type: 'matchReady', matchKey: 'meet-hh', mode: '1v1', role: 'host', host: kengo, visitor: { id: 21, username: 'mikey', profilePicUrl: null } },
+    4000
+  );
+  assert.equal(hostMatched.visit, null);
+  assert.equal(hostMatched.match?.role, 'host');
+  assert.equal(hostMatched.match?.opponent?.username, 'mikey');
   state = applySocialWalkupEvent(
     state,
     { type: 'matchReady', matchKey: 'meet-aa', mode: '1v1', host: kengo },
     5000
   );
   assert.equal(state.visit?.status, 'matched');
-  assert.deepEqual(state.match, { matchKey: 'meet-aa', mode: '1v1', host: kengo, at: 5000 });
+  assert.deepEqual(state.match, {
+    matchKey: 'meet-aa',
+    mode: '1v1',
+    role: 'challenger',
+    host: kengo,
+    opponent: kengo,
+    at: 5000
+  });
 
   const line = (status: SocialVisit['status'], joinable: any = watchable) =>
     visitLine({ host: kengo, status, walkupId: null, joinable });
   assert.equal(line('waiting'), "You're next · KenGo is finishing up");
-  assert.equal(line('waiting', open), "KenGo knows you're here");
+  assert.equal(line('waiting', open), 'Waiting for KenGo…');
+  assert.equal(line('waiting', { state: 'open', label: '', mode: 'coop' }), 'Waiting for KenGo…');
+  assert.equal(line('timed_out', open), "KenGo didn't answer — might have stepped away");
+  assert.equal(line('cancelled', open), 'KenGo had to go');
   assert.equal(line('later'), "KenGo's still in a game. Play on your own while you wait?");
   assert.equal(
     line('later', { state: 'busy', label: '', mode: 'room' }),
@@ -288,11 +314,11 @@ test('visitor side: match ready and "they left" update the visit; nothing ever r
   assert.equal(line('unavailable', null), "KenGo isn't here right now");
   assert.equal(line('released'), "KenGo isn't here right now");
   assert.equal(line('missed'), "KenGo couldn't let you in this time. Try again later.");
-  assert.equal(line('matched'), "You're playing with KenGo");
+  assert.equal(line('matched'), 'KenGo accepted!');
   // a decline is said gently, the same for a game or anything else
-  assert.equal(line('declined'), "KenGo can't play right now");
-  assert.equal(line('declined', open), "KenGo can't play right now");
-  for (const status of ['waiting', 'later', 'watch', 'unavailable', 'released', 'missed', 'matched', 'declined'] as const) {
+  assert.equal(line('declined'), "KenGo can't play right now. Maybe later!");
+  assert.equal(line('declined', open), "KenGo can't play right now. Maybe later!");
+  for (const status of ['waiting', 'later', 'watch', 'unavailable', 'released', 'missed', 'matched', 'declined', 'timed_out', 'cancelled'] as const) {
     assert.doesNotMatch(line(status), /declin|reject|refus|denied|block/i);
   }
 });
@@ -331,9 +357,13 @@ test('a walk-up that ended stops the app\'s launch target saying waiting', () =>
   assert.equal(settledSocialLaunchTarget(watching, visit('missed')), watching);
 });
 
-test('the banner and the queue chip say it the arcade way', () => {
+test('the banner and the queue chip say it clearly', () => {
   assert.equal(visitorBannerText({ username: 'mikey', joinable: watchable }), 'mikey walked up · next game?');
-  assert.equal(visitorBannerText({ username: 'mikey', joinable: open }), 'mikey walked up · play?');
+  assert.equal(visitorBannerText({ username: 'mikey', joinable: open }), 'mikey wants to play!');
+  assert.equal(
+    visitorBannerText({ username: 'mikey', joinable: { state: 'open', label: '', mode: 'versus' } }),
+    'mikey walked up · play?'
+  );
   assert.equal(
     visitorBannerText({ username: 'mikey', joinable: { state: 'open', label: '', mode: 'room' } }),
     'mikey walked in'
@@ -537,10 +567,10 @@ test('drop-in: Join while the room is open; no "Join next" for a room in a match
     joinActions({ joinable: { state: 'busy', label: '', mode: 'room' }, appTitle: 'Among Us', username: 'dew' }),
     []
   );
-  // an open room without a held key: Join (the server then just opens the app)
+  // an open room without a server-verified key (dropIn absent): never show a broken Join button
   assert.deepEqual(
     joinActions({ joinable: { state: 'open', label: '', mode: 'room' }, appTitle: 'Among Us', username: 'dew' }),
-    [{ intent: 'play', label: 'Join dew in Among Us' }]
+    []
   );
 });
 
@@ -552,7 +582,7 @@ test('drop-in: the visitor lands with no note; the host gets a passing toast and
   );
   assert.equal(visitorSide.visit, null);
   assert.deepEqual(visitorSide.match, {
-    matchKey: 'meet-1', mode: 'room', host: kengo, at: 100, dropIn: true, roomKey: 'room-A'
+    matchKey: 'meet-1', mode: 'room', role: 'challenger', host: kengo, opponent: kengo, at: 100, dropIn: true, roomKey: 'room-A'
   });
   const hostSide = applySocialWalkupEvent(
     EMPTY_SOCIAL_STATE,
@@ -589,4 +619,81 @@ test('join notice: retry and gone are said plainly; everything else opens the ap
   // neutral refusals, outcomes that land in the app, and unknown statuses
   for (const status of ['unavailable', 'drop-in', 'waiting', 'later', 'watch', 'not-room', undefined, 'something-new'])
     assert.equal(joinNotice(status, 'dew'), null);
+});
+
+test('accepted challenge auto-joins on passive pages and defers during games or apps', () => {
+  for (const pathname of ['/', '/chat', '/users/mikey', '/explore', '/earn', '/settings']) {
+    assert.equal(
+      shouldDeferChallengeAutoJoin({ pathname, activeActivity: null }),
+      false,
+      pathname
+    );
+  }
+  for (const pathname of ['/grammarbles', '/arena', '/app/99', '/build/12']) {
+    assert.equal(
+      shouldDeferChallengeAutoJoin({ pathname, activeActivity: null }),
+      true,
+      pathname
+    );
+  }
+  assert.equal(
+    shouldDeferChallengeAutoJoin({
+      pathname: '/',
+      activeActivity: { kind: 'game', id: 'grammarbles' }
+    }),
+    true
+  );
+  assert.equal(
+    shouldDeferChallengeAutoJoin({
+      pathname: '/chat',
+      activeActivity: null,
+      gameModalOpen: true
+    }),
+    true
+  );
+  assert.equal(
+    shouldDeferChallengeAutoJoin({
+      pathname: '/',
+      activeActivity: null,
+      focusSurfaceCount: 1
+    }),
+    true
+  );
+});
+
+test('host busy waiting clears on matchJoined and sets gentle hostNote on matchCancelled', () => {
+  const store = createSocialWalkupStore({ now: () => 1000 });
+  store.apply({
+    type: 'matchReady',
+    buildId: 42,
+    matchKey: 'meet-busy-1',
+    mode: '1v1',
+    role: 'host',
+    host: kengo,
+    opponent: { id: 21, username: 'mikey', profilePicUrl: null },
+    challengerBusy: true
+  });
+  assert.equal(store.get(42).match?.challengerBusy, true);
+  store.apply({ type: 'matchJoined', buildId: 42, matchKey: 'meet-busy-1' });
+  assert.equal(store.get(42).match?.challengerBusy, false);
+  assert.equal(store.get(42).match?.joined, true);
+
+  store.apply({
+    type: 'matchReady',
+    buildId: 43,
+    matchKey: 'meet-busy-2',
+    mode: '1v1',
+    role: 'host',
+    host: kengo,
+    opponent: { id: 21, username: 'mikey', profilePicUrl: null },
+    challengerBusy: true
+  });
+  store.apply({ type: 'matchCancelled', buildId: 43, matchKey: 'meet-busy-2', byUserId: 21 });
+  assert.equal(store.get(43).match, null);
+  assert.equal(store.get(43).hostNote?.text, 'mikey had to go');
+
+  const release = store.registerInlineChallengeHost(42);
+  assert.equal(store.hasInlineChallengeHost(42), true);
+  release();
+  assert.equal(store.hasInlineChallengeHost(42), false);
 });

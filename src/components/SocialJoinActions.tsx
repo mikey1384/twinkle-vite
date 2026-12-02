@@ -1,16 +1,22 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
+import { useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
-import { useKeyContext } from '~/contexts';
+import { useAppContext, useKeyContext } from '~/contexts';
 import { PRESENCE_HIDDEN_USER_IDS } from '~/helpers/hiddenPresence';
 import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
-import { useWalkUp } from '~/helpers/hooks/useSocialWalkups';
+import {
+  matchedLaunchTarget,
+  useActiveDirectChallenge,
+  useWalkUp
+} from '~/helpers/hooks/useSocialWalkups';
 import { isActivityShown } from '~/helpers/presenceVisibility';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   joinActions,
   joinableBadge,
   readJoinable,
+  socialWalkupStore,
   type JoinIntent
 } from '~/helpers/socialWalkups';
 
@@ -68,6 +74,53 @@ const panelCls = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .social-sent-btn {
+    position: relative;
+    overflow: hidden;
+    flex: 1 1 9rem;
+    min-width: 0;
+    min-height: 3.6rem;
+    padding: 0.6rem 1.1rem 0.7rem;
+    border: 1px solid #b9d4fa;
+    border-radius: 0.85rem;
+    background: #eef5ff;
+    color: #1d5bb8;
+    font: inherit;
+    font-size: 1.3rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    cursor: pointer;
+  }
+  .social-sent-btn:hover {
+    background: #e1eeff;
+  }
+  .social-sent-drain {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: #418ceb;
+    transform-origin: left center;
+    animation: socialSentDrain var(--drain-total-ms, 45000ms) linear
+      var(--drain-delay-ms, 0ms) forwards;
+  }
+  @keyframes socialSentDrain {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .social-sent-drain {
+      animation: none;
+    }
+  }
 `;
 
 export default function SocialJoinActions({
@@ -84,10 +137,39 @@ export default function SocialJoinActions({
   onDone?: () => void;
 }) {
   const myId = useKeyContext((v) => v.myState.userId);
+  const walkAwayFromMember = useAppContext(
+    (v) => v.requestHelpers.walkAwayFromMember
+  );
   const buttonColor = useRoleColor('button', { fallback: 'logoBlue' }).colorKey;
   const blockedIds = useBlockedUsers().blockedIds;
+  const navigate = useNavigate();
   const walkUp = useWalkUp();
+  const activeChallenge = useActiveDirectChallenge();
   const [pending, setPending] = useState<JoinIntent | null>(null);
+
+  const buildId = Number(activity?.id || 0);
+  const challengeMatchesHost =
+    buildId > 0 &&
+    activeChallenge?.buildId === buildId &&
+    activeChallenge.visit.host.id === member.id;
+  const challengeSent =
+    challengeMatchesHost && activeChallenge?.visit.status === 'waiting';
+  const sentWalkupId = challengeSent ? activeChallenge?.visit.walkupId : null;
+  const sentDrainStyle = useMemo(() => {
+    if (!challengeSent || !activeChallenge) return undefined;
+    const totalMs = Math.max(1000, activeChallenge.visit.ttlMs || 45_000);
+    const deadline =
+      activeChallenge.visit.localExpiresAt || activeChallenge.visit.expiresAt;
+    const remainingMs = deadline
+      ? Math.max(0, Math.min(totalMs, deadline - Date.now()))
+      : totalMs;
+    const elapsedMs = Math.max(0, totalMs - remainingMs);
+    return {
+      '--drain-total-ms': `${totalMs}ms`,
+      '--drain-delay-ms': `-${elapsedMs}ms`
+    } as React.CSSProperties;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeSent, sentWalkupId]);
 
   const joinable = readJoinable(activity);
   if (
@@ -107,6 +189,10 @@ export default function SocialJoinActions({
 
   const appTitle = String(activity.title || 'this app');
   const actions = joinActions({ joinable, appTitle, username: member.username });
+  const challengeAccepted =
+    challengeMatchesHost &&
+    activeChallenge?.visit.status === 'matched' &&
+    Boolean(activeChallenge.match?.matchKey);
 
   return (
     <div className={panelCls} data-social-join>
@@ -118,39 +204,96 @@ export default function SocialJoinActions({
       </div>
       {actions.length > 0 ? (
         <div className="social-buttons">
-          {actions.map((action) => (
-            <Button
-              key={action.intent}
-              color={buttonColor}
-              variant={action.intent === 'watch' ? 'soft' : 'solid'}
-              tone="raised"
-              size="sm"
-              uppercase={false}
-              loading={pending === action.intent}
-              disabled={!!pending}
-              onClick={() => handleJoin(action.intent)}
-            >
-              {action.label}
-            </Button>
-          ))}
+          {actions.map((action) => {
+            const isPlayAction = action.intent === 'play';
+            const isSent = isPlayAction && challengeSent;
+            const isAccepted = isPlayAction && challengeAccepted;
+            if (isSent && activeChallenge) {
+              return (
+                <button
+                  key={action.intent}
+                  type="button"
+                  className="social-sent-btn"
+                  title="Tap to cancel"
+                  onClick={handleCancelSent}
+                >
+                  <span aria-hidden>✓</span>
+                  <span>Challenge sent</span>
+                  <span aria-hidden>×</span>
+                  <span
+                    key={sentWalkupId || 'sent'}
+                    className="social-sent-drain"
+                    style={sentDrainStyle}
+                    aria-hidden
+                  />
+                </button>
+              );
+            }
+            const label = isAccepted ? 'Join match' : action.label;
+            return (
+              <Button
+                key={action.intent}
+                color={isAccepted ? 'green' : buttonColor}
+                variant={action.intent === 'watch' ? 'soft' : 'solid'}
+                tone="raised"
+                size="sm"
+                uppercase={false}
+                loading={pending === action.intent}
+                disabled={!!pending}
+                onClick={() =>
+                  isAccepted ? handleOpenAcceptedMatch() : handleJoin(action.intent)
+                }
+              >
+                {label}
+              </Button>
+            );
+          })}
         </div>
       ) : null}
     </div>
   );
+
+  function handleCancelSent() {
+    if (!activeChallenge) return;
+    if (activeChallenge.visit.host?.id) {
+      socialWalkupStore.noteChallengeCancelled(
+        activeChallenge.buildId,
+        activeChallenge.visit.host.id
+      );
+    }
+    if (activeChallenge.visit.walkupId) {
+      void walkAwayFromMember({
+        buildId: activeChallenge.buildId,
+        walkupId: activeChallenge.visit.walkupId
+      });
+    }
+    socialWalkupStore.setVisit(activeChallenge.buildId, null);
+  }
+
+  function handleOpenAcceptedMatch() {
+    if (!activeChallenge?.match?.matchKey) return;
+    navigate(`/app/${buildId}`, {
+      state: {
+        buildLaunchTarget: matchedLaunchTarget(buildId, activeChallenge.match)
+      }
+    });
+    onDone?.();
+  }
 
   async function handleJoin(intent: JoinIntent) {
     if (pending || !joinable) return;
     setPending(intent);
     try {
       await walkUp({
-        buildId: Number(activity.id),
+        buildId,
         host: {
           id: member.id,
           username: member.username,
           profilePicUrl: member.profilePicUrl || null
         },
         intent,
-        source
+        source,
+        appTitle
       });
       onDone?.();
     } finally {

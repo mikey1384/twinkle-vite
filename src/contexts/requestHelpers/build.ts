@@ -7561,18 +7561,26 @@ export default function buildRequestHelpers({
       buildId,
       hostUserId,
       intent,
-      dropIn = false
+      dropIn = false,
+      directChallenge = false
     }: {
       buildId: number;
       hostUserId: number;
       intent: 'play' | 'next' | 'watch';
       // this page can take a drop-in into an open room
       dropIn?: boolean;
+      // this page supports bounded 45s 1v1 challenges (staying on Home until accepted)
+      directChallenge?: boolean;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/social/walkups`,
-          { hostUserId, intent, ...(dropIn ? { dropIn: true } : {}) },
+          {
+            hostUserId,
+            intent,
+            ...(dropIn ? { dropIn: true } : {}),
+            ...(directChallenge ? { directChallenge: true } : {})
+          },
           auth()
         );
         return data;
@@ -7580,6 +7588,67 @@ export default function buildRequestHelpers({
         // A page that can drop in says "try again" on a network failure
         // instead of opening the app as if nobody were there.
         return { status: dropIn ? 'retry' : 'unavailable' };
+      }
+    },
+
+    async acceptSocialChallenge({
+      buildId,
+      walkupId
+    }: {
+      buildId: number;
+      walkupId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/social/walkups/${encodeURIComponent(walkupId)}/accept`,
+          {},
+          auth()
+        );
+        return { ok: true as const, ...data };
+      } catch (error: any) {
+        return {
+          ok: false as const,
+          code: error?.response?.data?.code || 'social_failed',
+          waiting: error?.response?.data?.details?.waiting
+        };
+      }
+    },
+
+    async declineSocialChallenge({
+      buildId,
+      walkupId
+    }: {
+      buildId: number;
+      walkupId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/social/walkups/${encodeURIComponent(walkupId)}/decline`,
+          {},
+          auth()
+        );
+        return data;
+      } catch {
+        return { declined: false };
+      }
+    },
+
+    async cancelSocialMatch({
+      buildId,
+      matchKey
+    }: {
+      buildId: number;
+      matchKey: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/social/matches/${encodeURIComponent(matchKey)}/cancel`,
+          {},
+          auth()
+        );
+        return data;
+      } catch {
+        return { cancelled: false };
       }
     },
 

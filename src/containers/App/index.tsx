@@ -147,6 +147,7 @@ const Prompts = lazyWithRetry(() => import('~/containers/Prompts'));
 const BuildRuntimeKeepAliveHost = lazyWithRetry(
   () => import('~/containers/Build/Runtime/KeepAliveHost')
 );
+import GlobalSocialChallengeBar from './GlobalSocialChallengeBar';
 const BuildThumbnailCaptureHost = lazyWithRetry(
   () => import('~/containers/Build/ThumbnailCaptureHost')
 );
@@ -1733,6 +1734,9 @@ export default function App() {
             </Suspense>
           ) : null}
         </div>
+        {!sessionAccessBlocked && (
+          <GlobalSocialChallengeBar />
+        )}
         {!sessionAccessBlocked &&
         (usingBuildAppRuntime || runtimeKeepAliveHostEnabled) ? (
           <Suspense

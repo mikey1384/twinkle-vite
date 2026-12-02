@@ -10,18 +10,24 @@ import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import ProfilePic from '~/components/ProfilePic';
 import useUserPopupTrigger from '~/components/UserPopup/useUserPopupTrigger';
-import { useChatContext, useKeyContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import { PRESENCE_HIDDEN_USER_IDS } from '~/helpers/hiddenPresence';
 import { trackEvent } from '~/helpers/analytics';
 import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
 import { abbreviateNumber, addCommasToNumber } from '~/helpers/stringHelpers';
-import { useWalkUp } from '~/helpers/hooks/useSocialWalkups';
+import {
+  matchedLaunchTarget,
+  useActiveDirectChallenge,
+  useWalkUp
+} from '~/helpers/hooks/useSocialWalkups';
 import { useToast } from '~/contexts/Toast';
 import {
   bestJoinAction,
   JOIN_VERB_LABELS,
   joinableBadge,
+  socialWalkupStore,
+  visitLine,
   type JoinVerb,
   type PrimaryJoinAction
 } from '~/helpers/socialWalkups';
@@ -355,6 +361,84 @@ const moreCls = css`
   }
 `;
 
+const sentButtonCls = css`
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 3.1rem;
+  padding: 0.45rem 0.9rem 0.55rem;
+  border: 1px solid #b9d4fa;
+  border-radius: 0.9rem;
+  background: #eef5ff;
+  color: #1d5bb8;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+  &:hover {
+    background: #e1eeff;
+  }
+  .sent-label-short {
+    display: none;
+  }
+  .sent-cancel {
+    opacity: 0.72;
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+  .sent-drain {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: #418ceb;
+    transform-origin: left center;
+    animation: liveNowSentDrain var(--drain-total-ms, 45000ms) linear
+      var(--drain-delay-ms, 0ms) forwards;
+  }
+  @keyframes liveNowSentDrain {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sent-drain {
+      animation: none;
+    }
+  }
+  @container today-card (max-width: 28rem) {
+    padding: 0.45rem 0.75rem 0.55rem;
+    font-size: 1.2rem;
+    .sent-label-full {
+      display: none;
+    }
+    .sent-label-short {
+      display: inline;
+    }
+  }
+`;
+
+const inlineEndedNoteCls = css`
+  margin: 0.45rem 0.4rem 0.2rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.85rem;
+  background: #f4f7fc;
+  color: #425470;
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.35;
+`;
+
 // At most this many "who you can join" lines per app.
 const LIVE_NOW_JOIN_LINES = 2;
 
@@ -437,6 +521,11 @@ export default function LiveNow({
 }) {
   const navigate = useNavigate();
   const walkUp = useWalkUp();
+  const walkAwayFromMember = useAppContext(
+    (v) => v.requestHelpers.walkAwayFromMember
+  );
+  const activeChallenge = useActiveDirectChallenge();
+  const [sendingBuildId, setSendingBuildId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   // The rows show what Today's Progress holds still while the pointer is on
   // the card; a tap decides from who is in the app right now, and the picker
@@ -540,10 +629,52 @@ export default function LiveNow({
   }, [popupOpen]);
   useEffect(() => () => onPopupOpenChangeRef.current?.(false), []);
 
-  if (!apps.length) return null;
-
   const visible = expanded ? apps : apps.slice(0, LIVE_NOW_COLLAPSED_APPS);
   const hiddenCount = apps.length - LIVE_NOW_COLLAPSED_APPS;
+  const activeChallengeRow = activeChallenge
+    ? visible.find((app) => app.appId === activeChallenge.buildId) || null
+    : null;
+  const activeChallengeEnded = Boolean(
+    activeChallenge &&
+      (activeChallenge.visit.status === 'declined' ||
+        activeChallenge.visit.status === 'timed_out' ||
+        activeChallenge.visit.status === 'cancelled' ||
+        activeChallenge.visit.status === 'released' ||
+        activeChallenge.visit.status === 'missed')
+  );
+  // Only suppress GlobalSocialChallengeBar's corner chip when LiveNow is
+  // actually showing the inline status: either the single-host "✓ Sent ×" row
+  // button (not a multi-host picker row) or the inline ended note.
+  const activeChallengeShowsInlineButton = Boolean(
+    activeChallenge &&
+      activeChallengeRow &&
+      activeChallenge.visit.status === 'waiting' &&
+      (() => {
+        const choice = liveNowRowChoice(activeChallengeRow);
+        return (
+          choice.kind === 'walk' &&
+          choice.member.id === activeChallenge.visit.host.id
+        );
+      })()
+  );
+  const inlineChallengeBuildId =
+    onScreen &&
+    activeChallenge &&
+    activeChallengeRow &&
+    (activeChallengeShowsInlineButton || activeChallengeEnded)
+      ? activeChallenge.buildId
+      : 0;
+  useEffect(() => {
+    if (!inlineChallengeBuildId) return;
+    return socialWalkupStore.registerInlineChallengeHost(inlineChallengeBuildId);
+  }, [inlineChallengeBuildId]);
+
+  if (!apps.length) return null;
+
+  const inlineEndedText =
+    activeChallenge && activeChallengeRow && activeChallengeEnded
+      ? visitLine(activeChallenge.visit)
+      : '';
 
   return (
     <section
@@ -625,11 +756,19 @@ export default function LiveNow({
               app={app}
               buttonColor={buttonColor}
               pickerOpen={picker?.appId === app.appId}
+              sending={sendingBuildId === app.appId}
+              activeChallenge={activeChallenge}
               onJoin={() => join(app, index, 'join')}
+              onCancelChallenge={handleCancelActiveChallenge}
             />
           </li>
         ))}
       </ul>
+      {inlineEndedText ? (
+        <div className={inlineEndedNoteCls} role="status">
+          {inlineEndedText}
+        </div>
+      ) : null}
       {hiddenCount > 0 ? (
         <button
           type="button"
@@ -694,11 +833,41 @@ export default function LiveNow({
     });
     setPicker(null);
     pickerRowRef.current = null;
+    if (
+      activeChallenge?.buildId === picker.appId &&
+      activeChallenge.visit.host.id === member.id
+    ) {
+      if (activeChallenge.visit.status === 'waiting') {
+        handleCancelActiveChallenge();
+        return;
+      }
+      if (
+        activeChallenge.visit.status === 'matched' &&
+        activeChallenge.match?.matchKey
+      ) {
+        navigate(`/app/${picker.appId}`, {
+          state: {
+            buildLaunchTarget: matchedLaunchTarget(
+              picker.appId,
+              activeChallenge.match
+            )
+          }
+        });
+        return;
+      }
+    }
+    const targetAppId = picker.appId;
+    setSendingBuildId(targetAppId);
     void walkUp({
-      buildId: picker.appId,
+      buildId: targetAppId,
       host: member,
       intent: action.intent,
-      source: 'live_now'
+      source: 'live_now',
+      appTitle: app?.title
+    }).finally(() => {
+      setSendingBuildId((current) =>
+        current === targetAppId ? null : current
+      );
     });
   }
 
@@ -784,15 +953,62 @@ export default function LiveNow({
       showToast({ message: LIVE_NOW_GONE_NOTES[choice.verb], duration: 4000 });
     }
     if (choice.kind === 'walk') {
+      if (
+        activeChallenge?.buildId === app.appId &&
+        activeChallenge.visit.host.id === choice.member.id
+      ) {
+        if (activeChallenge.visit.status === 'waiting') {
+          handleCancelActiveChallenge();
+          return;
+        }
+        if (
+          activeChallenge.visit.status === 'matched' &&
+          activeChallenge.match?.matchKey
+        ) {
+          navigate(`/app/${app.appId}`, {
+            state: {
+              buildLaunchTarget: matchedLaunchTarget(
+                app.appId,
+                activeChallenge.match
+              )
+            }
+          });
+          return;
+        }
+      }
+      if (sendingBuildId === app.appId) return;
+      setSendingBuildId(app.appId);
       void walkUp({
         buildId: app.appId,
         host: choice.member,
         intent: choice.intent,
-        source: 'live_now'
+        source: 'live_now',
+        appTitle: app.title
+      }).finally(() => {
+        setSendingBuildId((current) =>
+          current === app.appId ? null : current
+        );
       });
       return;
     }
     navigate(`/app/${app.appId}`);
+  }
+
+  function handleCancelActiveChallenge() {
+    if (!activeChallenge) return;
+    if (activeChallenge.visit.host?.id) {
+      socialWalkupStore.noteChallengeCancelled(
+        activeChallenge.buildId,
+        activeChallenge.visit.host.id
+      );
+    }
+    if (activeChallenge.visit.walkupId) {
+      void walkAwayFromMember({
+        buildId: activeChallenge.buildId,
+        walkupId: activeChallenge.visit.walkupId
+      });
+    }
+    socialWalkupStore.setVisit(activeChallenge.buildId, null);
   }
 }
 
@@ -804,23 +1020,89 @@ function LiveNowRowButton({
   app,
   buttonColor,
   pickerOpen,
-  onJoin
+  sending,
+  activeChallenge,
+  onJoin,
+  onCancelChallenge
 }: {
   app: LiveNowApp;
   buttonColor: string;
   pickerOpen: boolean;
+  sending: boolean;
+  activeChallenge: ReturnType<typeof useActiveDirectChallenge>;
   onJoin: () => void;
+  onCancelChallenge: () => void;
 }) {
   const action = bestJoinAction(app.choices);
-  const label = action ? JOIN_VERB_LABELS[action.verb] : 'Play';
-  const opensPicker = liveNowRowChoice(app).kind === 'pick';
+  const rowChoice = liveNowRowChoice(app);
+  const opensPicker = rowChoice.kind === 'pick';
+  const sameSingleHostChallenge =
+    rowChoice.kind === 'walk' &&
+    activeChallenge?.buildId === app.appId &&
+    activeChallenge.visit.host.id === rowChoice.member.id;
+  const challengeSent =
+    sameSingleHostChallenge && activeChallenge?.visit.status === 'waiting';
+  const challengeAccepted =
+    sameSingleHostChallenge &&
+    activeChallenge?.visit.status === 'matched' &&
+    Boolean(activeChallenge.match?.matchKey);
+  const sentWalkupId = challengeSent ? activeChallenge?.visit.walkupId : null;
+  const drainStyle = useMemo(() => {
+    if (!challengeSent || !activeChallenge) return undefined;
+    const totalMs = Math.max(1000, activeChallenge.visit.ttlMs || 45_000);
+    const deadline =
+      activeChallenge.visit.localExpiresAt || activeChallenge.visit.expiresAt;
+    const remainingMs = deadline
+      ? Math.max(0, Math.min(totalMs, deadline - Date.now()))
+      : totalMs;
+    const elapsedMs = Math.max(0, totalMs - remainingMs);
+    return {
+      '--drain-total-ms': `${totalMs}ms`,
+      '--drain-delay-ms': `-${elapsedMs}ms`
+    } as React.CSSProperties;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeSent, sentWalkupId]);
+  if (challengeSent && activeChallenge) {
+    return (
+      <button
+        type="button"
+        className={sentButtonCls}
+        aria-label={`Cancel challenge to ${activeChallenge.visit.host.username}`}
+        title="Tap to cancel"
+        onClick={(event: React.MouseEvent) => {
+          event?.stopPropagation?.();
+          onCancelChallenge();
+        }}
+      >
+        <span aria-hidden>✓</span>
+        <span className="sent-label-full">Challenge sent</span>
+        <span className="sent-label-short">Sent</span>
+        <span className="sent-cancel" aria-hidden>
+          ×
+        </span>
+        <span
+          key={sentWalkupId || 'sent'}
+          className="sent-drain"
+          style={drainStyle}
+          aria-hidden
+        />
+      </button>
+    );
+  }
+  const label = challengeAccepted
+    ? 'Join match'
+    : action
+      ? JOIN_VERB_LABELS[action.verb]
+      : 'Play';
   return (
     <Button
-      color={buttonColor}
-      variant="soft"
+      color={challengeAccepted ? 'green' : buttonColor}
+      variant={challengeAccepted ? 'solid' : 'soft'}
       tone="raised"
       size="sm"
       uppercase={false}
+      loading={sending}
+      disabled={sending}
       aria-label={`${label}: ${app.title}`}
       aria-haspopup={opensPicker ? 'dialog' : undefined}
       aria-expanded={opensPicker ? pickerOpen : undefined}

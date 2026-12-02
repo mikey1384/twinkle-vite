@@ -18,6 +18,9 @@ export interface Joinable {
   // 'room' with a roomKey). Join then puts a visitor straight in while the
   // state is 'open'. The roomKey itself never reaches other members.
   dropIn?: boolean;
+  // Set by a 1v1 app that joins the server-minted matchKey directly on both
+  // host and challenger sides via Twinkle.social.onMatchReady + joinMatch().
+  matchRoom?: boolean;
   // Only on this page's OWN joinable (what its app set): sent with the
   // activity report and kept private by the server. A drop-in room's key
   // (mode 'room'), or a watch room's (any other mode while busy-watchable).
@@ -68,7 +71,10 @@ export function readJoinable(activity: any): Joinable | null {
     state: joinable.state,
     label: typeof joinable.label === 'string' ? joinable.label : '',
     mode: typeof joinable.mode === 'string' ? joinable.mode : '',
-    ...(joinable.dropIn === true ? { dropIn: true } : {})
+    ...(joinable.dropIn === true ? { dropIn: true } : {}),
+    ...(joinable.mode === CHALLENGE_MODE && joinable.matchRoom === true
+      ? { matchRoom: true }
+      : {})
   };
 }
 
@@ -137,7 +143,11 @@ export function primaryJoinAction(
   if (!joinable) return null;
   if (joinable.state === 'busy-watchable') return { verb: 'watch', intent: 'watch' };
   if (joinable.state !== 'open' || isWatchOnly(joinable)) return null;
-  if (isRoom(joinable)) return { verb: 'join', intent: 'play' };
+  // Only advertise Join for a room when the server confirmed a private roomKey
+  // (dropIn: true); a keyless mode:'room' always fails dropIn() with room_no_key.
+  if (isRoom(joinable)) {
+    return joinable.dropIn === true ? { verb: 'join', intent: 'play' } : null;
+  }
   return joinable.mode === CHALLENGE_MODE
     ? { verb: 'challenge', intent: 'play' }
     : { verb: 'play', intent: 'play' };
@@ -219,6 +229,7 @@ export function createSocialJoinableStore() {
           previous.state === joinable.state &&
           previous.label === joinable.label &&
           previous.mode === joinable.mode &&
+          previous.matchRoom === joinable.matchRoom &&
           previous.roomKey === joinable.roomKey)
       )
         return;
@@ -269,18 +280,23 @@ export interface WaitingVisitor {
   queuePosition: number;
   createdAt?: number;
   expiresAt: number;
+  // Server-computed relative TTL (ms) so client timers never break on clock skew.
+  ttlMs?: number;
+  // Client-local deadline computed from ttlMs on receipt.
+  localExpiresAt?: number;
+  directChallenge?: boolean;
 }
 
 // The viewer's own walk-up in an app.
 export interface SocialVisit {
   host: SocialPerson;
-  // waiting: you're next. later: not right now (watch or play meanwhile).
+  // waiting: you're next / challenging. later: not right now.
   // watch: came to watch, not queued. unavailable: they are not here.
   // matched: playing together. released: the host left while you waited.
-  // missed: the host's accept ended your walk-up without letting you in
-  // (you weren't in the app in time, or a refusal whose reason is never
-  // shown). declined: the host's app answered a 1v1 challenge with no
-  // (Twinkle.social.decline); worded gently, and they may ask again soon.
+  // missed: the host's accept ended your walk-up without letting you in.
+  // declined: the host declined a 1v1 challenge.
+  // timed_out: the 45s 1v1 challenge expired unanswered.
+  // cancelled: an accepted match was cancelled before joining.
   status:
     | 'waiting'
     | 'later'
@@ -289,10 +305,21 @@ export interface SocialVisit {
     | 'matched'
     | 'released'
     | 'missed'
-    | 'declined';
+    | 'declined'
+    | 'timed_out'
+    | 'cancelled';
   walkupId: string | null;
+  createdAt?: number;
   expiresAt?: number;
+  // Client-local deadline (immune to client/server clock skew).
+  localExpiresAt?: number;
+  // Total duration (ms) for smooth CSS progress bar / ring animations.
+  ttlMs?: number;
   joinable: Joinable | null;
+  // Bounded 45s 1v1 challenge: challenger waits on their current page (e.g.
+  // Home) until accepted, then opens the app directly into matchKey.
+  directChallenge?: boolean;
+  appTitle?: string;
   // watch: the host's private watch room, when the server handed one over
   // (only to a visitor allowed to watch). Goes to the app's launch target.
   roomKey?: string;
@@ -320,11 +347,18 @@ export function socialLaunchTarget(buildId: number, visit: SocialVisit) {
 export interface SocialMatchReady {
   matchKey: string;
   mode: string;
+  role?: 'host' | 'challenger';
   host: SocialPerson;
+  opponent?: SocialPerson;
+  visitor?: SocialPerson;
   at: number;
   // a drop-in: the visitor's app joins the host's roomKey
   dropIn?: boolean;
   roomKey?: string;
+  // host accepted while challenger was mid-game (e.g. Grammarbles)
+  challengerBusy?: boolean;
+  // challenger entered the match app and picked up matchReady
+  joined?: boolean;
 }
 
 // Someone walked straight into this member's open room from Live now.
@@ -332,6 +366,11 @@ export interface SocialArrival {
   matchKey: string;
   user: SocialPerson;
   shownAt: number;
+}
+
+export interface SocialHostNote {
+  text: string;
+  at: number;
 }
 
 export interface SocialBuildState {
@@ -343,6 +382,8 @@ export interface SocialBuildState {
   match: SocialMatchReady | null;
   // for the member whose open room someone dropped into: a passing toast
   arrival: SocialArrival | null;
+  // gentle one-line host-side status note (e.g. "No worries — we'll let mikey know.")
+  hostNote?: SocialHostNote | null;
 }
 
 export const EMPTY_SOCIAL_STATE: SocialBuildState = Object.freeze({
@@ -350,7 +391,8 @@ export const EMPTY_SOCIAL_STATE: SocialBuildState = Object.freeze({
   banner: null,
   visit: null,
   match: null,
-  arrival: null
+  arrival: null,
+  hostNote: null
 }) as SocialBuildState;
 
 function isVisitor(value: any): value is WaitingVisitor {
@@ -362,6 +404,21 @@ function isVisitor(value: any): value is WaitingVisitor {
   );
 }
 
+function normalizeVisitor(entry: WaitingVisitor, now: number): WaitingVisitor {
+  const ttlMs =
+    typeof entry.ttlMs === 'number' && Number.isFinite(entry.ttlMs)
+      ? Math.max(0, Math.min(15 * 60_000, entry.ttlMs))
+      : entry.directChallenge
+        ? 45_000
+        : undefined;
+  return {
+    ...entry,
+    ...(ttlMs !== undefined
+      ? { ttlMs, localExpiresAt: entry.localExpiresAt ?? now + ttlMs }
+      : {})
+  };
+}
+
 /** One server event applied to a build's state. Pure. */
 export function applySocialWalkupEvent(
   state: SocialBuildState,
@@ -370,10 +427,12 @@ export function applySocialWalkupEvent(
 ): SocialBuildState {
   if (!event || typeof event !== 'object') return state;
   if (event.type === 'queue') {
-    const waiting = (Array.isArray(event.waiting) ? event.waiting : []).filter(
-      isVisitor
-    );
-    const arrived = isVisitor(event.arrived) ? event.arrived : null;
+    const waiting = (Array.isArray(event.waiting) ? event.waiting : [])
+      .filter(isVisitor)
+      .map((entry: WaitingVisitor) => normalizeVisitor(entry, now));
+    const arrived = isVisitor(event.arrived)
+      ? normalizeVisitor(event.arrived, now)
+      : null;
     // The banner follows its visitor: it goes when they leave or are let in.
     const banner = arrived
       ? { ...arrived, shownAt: now }
@@ -400,19 +459,46 @@ export function applySocialWalkupEvent(
     };
   }
   if (event.type === 'matchReady' && typeof event.matchKey === 'string') {
+    const role: 'host' | 'challenger' =
+      event.role === 'host' ? 'host' : 'challenger';
     const host: SocialPerson = {
       id: Number(event.host?.id) || 0,
       username: String(event.host?.username || ''),
       profilePicUrl: event.host?.profilePicUrl || null
     };
+    const visitor =
+      event.visitor && Number(event.visitor.id) > 0
+        ? {
+            id: Number(event.visitor.id),
+            username: String(event.visitor.username || ''),
+            profilePicUrl: event.visitor.profilePicUrl || null
+          }
+        : undefined;
+    const opponent =
+      event.opponent && Number(event.opponent.id) > 0
+        ? {
+            id: Number(event.opponent.id),
+            username: String(event.opponent.username || ''),
+            profilePicUrl: event.opponent.profilePicUrl || null
+          }
+        : role === 'host'
+          ? visitor
+          : host;
     const dropIn = event.dropIn === true && typeof event.roomKey === 'string';
     const match: SocialMatchReady = {
       matchKey: event.matchKey,
       mode: typeof event.mode === 'string' ? event.mode : '',
+      role,
       host,
+      ...(opponent ? { opponent } : {}),
+      ...(visitor ? { visitor } : {}),
       at: now,
-      ...(dropIn ? { dropIn: true, roomKey: event.roomKey } : {})
+      ...(dropIn ? { dropIn: true, roomKey: event.roomKey } : {}),
+      ...(event.challengerBusy === true ? { challengerBusy: true } : {})
     };
+    // Host accepted from Twinkle's banner: store match for the host's app frame
+    // without creating a visitor toast for the host.
+    if (role === 'host') return { ...state, match, hostNote: null };
     // A drop-in needs no word over the app: the visitor is simply in.
     if (dropIn) return { ...state, match, visit: null };
     return {
@@ -421,6 +507,30 @@ export function applySocialWalkupEvent(
       visit: state.visit
         ? { ...state.visit, status: 'matched' }
         : { host, status: 'matched', walkupId: null, joinable: null }
+    };
+  }
+  if (event.type === 'matchJoined' && typeof event.matchKey === 'string') {
+    if (!state.match || state.match.matchKey !== event.matchKey) return state;
+    return {
+      ...state,
+      match: { ...state.match, challengerBusy: false, joined: true }
+    };
+  }
+  if (event.type === 'matchCancelled' && typeof event.matchKey === 'string') {
+    if (!state.match || state.match.matchKey !== event.matchKey) return state;
+    if (state.match.role === 'host') {
+      const name =
+        state.match.opponent?.username || state.match.visitor?.username || 'They';
+      return {
+        ...state,
+        match: null,
+        hostNote: { text: `${name} had to go`, at: now }
+      };
+    }
+    return {
+      ...state,
+      match: null,
+      visit: state.visit ? { ...state.visit, status: 'cancelled' } : null
     };
   }
   if (event.type === 'released') {
@@ -432,9 +542,11 @@ export function applySocialWalkupEvent(
         status:
           event.declined === true
             ? 'declined'
-            : event.missed === true
-              ? 'missed'
-              : 'released'
+            : event.timedOut === true
+              ? 'timed_out'
+              : event.missed === true
+                ? 'missed'
+                : 'released'
       }
     };
   }
@@ -451,14 +563,67 @@ export function createSocialWalkupStore({
     (buildId: number, visitor: WaitingVisitor) => void
   >();
   const eventListeners = new Set<(event: any) => void>();
+  // Tracks which buildIds currently have an inline LiveNow card mounted on screen
+  // so GlobalSocialChallengeBar never shows a duplicate waiting/ended widget.
+  const inlineHosts = new Map<number, number>();
+  // Briefly remembers challenger-cancelled direct challenges (buildId:hostId -> at)
+  // so a racing matchReady right after Cancel can immediately notify the host.
+  const recentlyCancelled = new Map<string, number>();
+  let activeDirectChallengeSnapshot: {
+    buildId: number;
+    visit: SocialVisit;
+    match: SocialMatchReady | null;
+  } | null = null;
+  function recomputeDirectChallengeSnapshot() {
+    let found: {
+      buildId: number;
+      visit: SocialVisit;
+      match: SocialMatchReady | null;
+    } | null = null;
+    for (const [buildId, state] of byBuild.entries()) {
+      if (state.visit?.directChallenge) {
+        found = { buildId, visit: state.visit, match: state.match };
+        break;
+      }
+    }
+    if (
+      found &&
+      activeDirectChallengeSnapshot &&
+      found.buildId === activeDirectChallengeSnapshot.buildId &&
+      found.visit === activeDirectChallengeSnapshot.visit &&
+      found.match === activeDirectChallengeSnapshot.match
+    ) {
+      return;
+    }
+    activeDirectChallengeSnapshot = found;
+  }
   function write(buildId: number, next: SocialBuildState) {
     if (next === (byBuild.get(buildId) || EMPTY_SOCIAL_STATE)) return;
     byBuild.set(buildId, next);
+    recomputeDirectChallengeSnapshot();
     for (const listener of listeners) listener();
   }
   const read = (buildId: number) => byBuild.get(buildId) || EMPTY_SOCIAL_STATE;
   return {
     get: read,
+    getActiveDirectChallenge: () => activeDirectChallengeSnapshot,
+    hasInlineChallengeHost(buildId: number) {
+      return (inlineHosts.get(buildId) || 0) > 0;
+    },
+    registerInlineChallengeHost(buildId: number) {
+      if (!(buildId > 0)) return () => {};
+      inlineHosts.set(buildId, (inlineHosts.get(buildId) || 0) + 1);
+      for (const listener of listeners) listener();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        const next = (inlineHosts.get(buildId) || 1) - 1;
+        if (next <= 0) inlineHosts.delete(buildId);
+        else inlineHosts.set(buildId, next);
+        for (const listener of listeners) listener();
+      };
+    },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
@@ -489,6 +654,19 @@ export function createSocialWalkupStore({
       if (read(buildId).arrival)
         write(buildId, { ...read(buildId), arrival: null });
     },
+    setHostNote(buildId: number, text: string | null) {
+      const current = read(buildId);
+      write(buildId, {
+        ...current,
+        hostNote: text ? { text, at: now() } : null
+      });
+    },
+    clearMatch(buildId: number, matchKey?: string) {
+      const current = read(buildId);
+      if (!current.match) return;
+      if (matchKey && current.match.matchKey !== matchKey) return;
+      write(buildId, { ...current, match: null });
+    },
     setWaiting(buildId: number, waiting: WaitingVisitor[]) {
       write(
         buildId,
@@ -500,16 +678,29 @@ export function createSocialWalkupStore({
       );
     },
     setVisit(buildId: number, visit: SocialVisit | null) {
+      if (visit?.status === 'waiting' && visit.host?.id) {
+        recentlyCancelled.delete(`${buildId}:${visit.host.id}`);
+      }
       write(buildId, {
         ...read(buildId),
         visit,
-        match: visit ? read(buildId).match : null
+        match: !visit || visit.status === 'waiting' ? null : read(buildId).match
       });
     },
     // The viewer tapped "Play now" for a visitor. Only the app can start
     // anything, so this is passed on to the app (onVisitor, wantsNow: true).
-    playNow(buildId: number, visitorId: string) {
-      const visitor = read(buildId).waiting.find((entry) => entry.id === visitorId);
+    // fallbackVisitor covers legacy 1v1 apps where Socket.IO 'queue' removes
+    // the visitor before the /accept HTTP response returns.
+    playNow(
+      buildId: number,
+      visitorId: string,
+      fallbackVisitor?: WaitingVisitor
+    ) {
+      const visitor =
+        read(buildId).waiting.find((entry) => entry.id === visitorId) ||
+        (fallbackVisitor && fallbackVisitor.id === visitorId
+          ? fallbackVisitor
+          : undefined);
       if (!visitor) return;
       for (const listener of playNowListeners) listener(buildId, visitor);
       if (read(buildId).banner) write(buildId, { ...read(buildId), banner: null });
@@ -520,12 +711,33 @@ export function createSocialWalkupStore({
         playNowListeners.delete(listener);
       };
     },
+    noteChallengeCancelled(buildId: number, hostId: number) {
+      if (!(buildId > 0) || !(hostId > 0)) return;
+      recentlyCancelled.set(`${buildId}:${hostId}`, now());
+    },
+    consumeRecentlyCancelled(buildId: number, hostId: number, windowMs = 15_000) {
+      const key = `${buildId}:${hostId}`;
+      const at = recentlyCancelled.get(key);
+      if (!at) return false;
+      recentlyCancelled.delete(key);
+      return now() - at <= windowMs;
+    },
     dismissBanner(buildId: number) {
       if (read(buildId).banner)
         write(buildId, { ...read(buildId), banner: null });
     },
     clear(buildId: number) {
-      if (byBuild.delete(buildId)) for (const listener of listeners) listener();
+      if (byBuild.delete(buildId)) {
+        recomputeDirectChallengeSnapshot();
+        for (const listener of listeners) listener();
+      }
+    },
+    reset() {
+      byBuild.clear();
+      inlineHosts.clear();
+      recentlyCancelled.clear();
+      activeDirectChallengeSnapshot = null;
+      for (const listener of listeners) listener();
     }
   };
 }
@@ -533,7 +745,7 @@ export const socialWalkupStore = createSocialWalkupStore();
 
 // ---- words ------------------------------------------------------------------
 
-/** The host's banner line: "mikey walked up · next game?" */
+/** The host's banner line: "mikey wants to play!" or "mikey walked up · next game?" */
 export function visitorBannerText({
   username,
   joinable
@@ -542,8 +754,10 @@ export function visitorBannerText({
   joinable: Joinable | null;
 }) {
   const game = isGameMode(joinable?.mode || '');
-  if (!joinable || joinable.state === 'open')
+  if (!joinable || joinable.state === 'open') {
+    if (joinable?.mode === CHALLENGE_MODE) return `${username} wants to play!`;
     return game ? `${username} walked up · play?` : `${username} walked in`;
+  }
   return game
     ? `${username} walked up · next game?`
     : `${username} wants to join next`;
@@ -558,9 +772,10 @@ export function visitLine(visit: SocialVisit) {
   const game = isGameMode(visit.joinable?.mode || '');
   switch (visit.status) {
     case 'waiting':
-      return visit.joinable?.state === 'open'
-        ? `${name} knows you're here`
-        : `You're next · ${name} is finishing up`;
+      if (visit.joinable?.state === 'open') {
+        return `Waiting for ${name}…`;
+      }
+      return `You're next · ${name} is finishing up`;
     case 'later':
       return game
         ? `${name}'s still in a game. Play on your own while you wait?`
@@ -573,9 +788,13 @@ export function visitLine(visit: SocialVisit) {
     case 'missed':
       return `${name} couldn't let you in this time. Try again later.`;
     case 'declined':
-      return `${name} can't play right now`;
+      return `${name} can't play right now. Maybe later!`;
+    case 'timed_out':
+      return `${name} didn't answer — might have stepped away`;
+    case 'cancelled':
+      return `${name} had to go`;
     case 'matched':
-      return game ? `You're playing with ${name}` : `You're with ${name}`;
+      return game ? `${name} accepted!` : `You're with ${name}`;
   }
 }
 
@@ -599,7 +818,8 @@ export function settledSocialLaunchTarget<T extends Record<string, any> | null>(
     Number(target.hostUserId) !== visit.host.id ||
     (visit.status !== 'released' &&
       visit.status !== 'missed' &&
-      visit.status !== 'declined')
+      visit.status !== 'declined' &&
+      visit.status !== 'timed_out')
   )
     return launchTarget;
   return {
@@ -643,4 +863,39 @@ export function arrivalText(username: string) {
 
 export function queueChipText(count: number) {
   return count === 1 ? '1 person wants next' : `${count} people want next`;
+}
+
+// Accepted challenge banner stays available for 45s when deferred so a player
+// finishing a Grammarbles / Arena round can jump in without being yanked away.
+export const CHALLENGE_ACCEPTED_BANNER_TTL_MS = 45_000;
+
+/**
+ * Whether the challenger is currently inside a game, Arena, or another Build
+ * app where auto-navigating on challenge accept would interrupt them.
+ * Passive pages (Home, Feed, Chat, Profiles, Explore, etc.) auto-open the
+ * match immediately; active games/apps keep the player in place and flip the
+ * top pill to "<host> accepted! [Join match] [×]".
+ */
+export function shouldDeferChallengeAutoJoin({
+  pathname,
+  activeActivity,
+  focusSurfaceCount = 0,
+  gameModalOpen = false
+}: {
+  pathname: string;
+  activeActivity?: { kind: string; id: string | number } | null;
+  focusSurfaceCount?: number;
+  gameModalOpen?: boolean;
+}): boolean {
+  if (activeActivity || focusSurfaceCount > 0 || gameModalOpen) return true;
+  const normalized = String(pathname || '');
+  return (
+    normalized === '/grammarbles' ||
+    normalized.startsWith('/grammarbles/') ||
+    normalized === '/arena' ||
+    normalized.startsWith('/arena/') ||
+    normalized === '/app' ||
+    normalized.startsWith('/app/') ||
+    normalized.startsWith('/build/')
+  );
 }

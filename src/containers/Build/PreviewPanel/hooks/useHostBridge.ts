@@ -260,6 +260,7 @@ function emitWorldBridgeTelemetry(data: {
 
 export function useHostBridge({
   runtimeOnly,
+  previewHostVisible = true,
   appLifecycleSource,
   captureScratch = null,
   previewSrcOverride,
@@ -329,6 +330,8 @@ export function useHostBridge({
   const audioMutedRef = useRef(audioMuted);
   const runtimeOnlyRef = useRef(runtimeOnly);
   runtimeOnlyRef.current = runtimeOnly;
+  const previewHostVisibleRef = useRef(previewHostVisible);
+  previewHostVisibleRef.current = previewHostVisible;
   const appLifecycleSourceRef = useRef(appLifecycleSource || null);
   appLifecycleSourceRef.current = appLifecycleSource || null;
   // Meet people in apps (Twinkle.social): only the viewer's own run of a
@@ -344,6 +347,17 @@ export function useHostBridge({
     if (!socialBuildId || !userId) return;
     function forwardSocialEvent(event: any) {
       if (Number(event?.buildId) !== socialBuildId) return;
+      // Do NOT deliver a challenger matchReady into a hidden kept-alive iframe
+      // while the player is on Home (1.8s handoff beat) or mid-Grammarbles:
+      // doing so would fire social:joined prematurely and break Later/Cancel.
+      // PreviewPanel delivers the fresh matchReady as soon as the app becomes visible.
+      if (
+        event?.type === 'matchReady' &&
+        event?.role !== 'host' &&
+        !previewHostVisibleRef.current
+      ) {
+        return;
+      }
       postToPreviewFrames(primaryIframeRef, secondaryIframeRef, previewFrameMetaRef, {
         source: 'twinkle-parent',
         type: 'social:event',
@@ -5543,7 +5557,13 @@ export function useHostBridge({
             response = {
               waiting,
               // a match that became ready while the app was still loading
-              match: match && Date.now() - match.at < 120_000 ? match : null
+              // (never hand a challenger match to a hidden kept-alive iframe)
+              match:
+                match &&
+                Date.now() - match.at < 120_000 &&
+                (previewHostVisibleRef.current || match.role === 'host')
+                  ? match
+                  : null
             };
             break;
           }
