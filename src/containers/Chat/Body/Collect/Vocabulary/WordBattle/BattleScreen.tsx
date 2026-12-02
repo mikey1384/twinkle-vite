@@ -20,6 +20,8 @@ import {
   hpBand,
   koLines,
   monsterTurnLine,
+  pickMissedClaimReasons,
+  revealHoldDurationMs,
   TIER_TAGS,
   turnFlagText,
   answerVerdict
@@ -99,6 +101,9 @@ export interface BattleState {
     correctIndex?: number;
     answers?: boolean[];
     spelling?: string;
+    rationale?: string;
+    claimReasons?: string[];
+    revealHoldMs?: number;
   };
   stale?: boolean;
   // Monster Den: a rematch (practice, never pays), the identity pool's
@@ -137,7 +142,7 @@ export interface BattleApi {
   answer: (args: {
     playId: number;
     questionIndex: number;
-    answer: number | boolean[] | string;
+    answer: number | Array<boolean | null> | string;
     elapsedMs?: number;
   }) => Promise<BattleState>;
   loadAudio: (args: { playId: number; kind: 'word' | 'sentence' }) => Promise<Blob>;
@@ -173,9 +178,7 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-// Whole-number sprite scales so the pixels stay crisp; bosses are drawn
-// bigger (approved art: 5x for level 5 against 3x for levels 1-2).
-function useMonsterScale(level: number) {
+function useNarrowViewport() {
   const [narrow, setNarrow] = useState(
     () => typeof window !== 'undefined' && window.innerWidth <= 480
   );
@@ -184,6 +187,12 @@ function useMonsterScale(level: number) {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  return narrow;
+}
+
+// Whole-number sprite scales so the pixels stay crisp; bosses are drawn
+// bigger (approved art: 5x for level 5 against 3x for levels 1-2).
+function monsterScaleFor(level: number, narrow: boolean) {
   if (narrow) return level >= 5 ? 4 : level >= 3 ? 3 : 2;
   return level >= 5 ? 5 : level >= 3 ? 4 : 3;
 }
@@ -215,14 +224,17 @@ export default function BattleScreen({
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const word = initial.word;
   const level = Math.max(1, Math.min(5, Number(initial.wordLevel) || 1));
-  const monsterScale = useMonsterScale(level);
+  const narrow = useNarrowViewport();
+  const monsterScale = monsterScaleFor(level, narrow);
   const [phase, setPhase] = useState<Phase>('loading');
   const [line, setLine] = useState('');
   const [typed, setTyped] = useState('');
+  const [holdingReveal, setHoldingReveal] = useState(false);
   // Tapping the battle text finishes the current line and skips its hold
   // (card effects and stuns stay up long enough to read; a tap moves on).
   const skipTap = useRef(0);
   const skipWaiters = useRef(new Set<() => void>());
+  const revealWaiters = useRef(new Set<() => void>());
   const holdOrTap = useCallback(
     (ms: number) =>
       new Promise<void>((resolve) => {
@@ -238,10 +250,34 @@ export default function BattleScreen({
       }),
     []
   );
+  // Separate reveal hold waiter: tapping dismisses the rationale hold without
+  // incrementing skipTap, so it never skips the next narration line's typing.
+  const holdRevealOrTap = useCallback(
+    (ms: number) =>
+      new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          revealWaiters.current.delete(finish);
+          resolve();
+        };
+        revealWaiters.current.add(finish);
+        wait(ms).then(finish);
+      }),
+    []
+  );
+  const dismissRevealHold = useCallback(() => {
+    for (const finish of [...revealWaiters.current]) finish();
+  }, []);
   const skipLine = useCallback(() => {
+    if (revealWaiters.current.size > 0) {
+      dismissRevealHold();
+      return;
+    }
     skipTap.current++;
     for (const finish of [...skipWaiters.current]) finish();
-  }, []);
+  }, [dismissRevealHold]);
   const [pose, setPose] = useState<MonsterPose>('idle');
   const [entered, setEntered] = useState(false);
   const [ranAway, setRanAway] = useState(false);
@@ -252,9 +288,11 @@ export default function BattleScreen({
   const [revealed, setRevealed] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [claimPicks, setClaimPicks] = useState<(boolean | null)[]>([null, null, null]);
+  const claimPicksRef = useRef<(boolean | null)[]>(claimPicks);
+  claimPicksRef.current = claimPicks;
   const [spellInput, setSpellInput] = useState('');
   const [answerReveal, setAnswerReveal] = useState<BattleState['answered'] | null>(null);
-  const [verdict, setVerdict] = useState<{ correct: boolean; text: string } | null>(null);
+  const [verdict, setVerdict] = useState<{ correct: boolean; text: string; rationale?: string } | null>(null);
   const [remainingMs, setRemainingMs] = useState(0);
   const [burst, setBurst] = useState<string | null>(null);
   const [burstTone, setBurstTone] = useState<'gold' | 'white' | 'big'>('gold');
@@ -355,10 +393,13 @@ export default function BattleScreen({
       setQuestion(q);
       setRevealed(false);
       setPicked(null);
-      setClaimPicks((q.claims || [null, null, null]).map(() => null));
+      const blankClaims = (q.claims || [null, null, null]).map(() => null);
+      claimPicksRef.current = blankClaims;
+      setClaimPicks(blankClaims);
       setSpellInput('');
       setAnswerReveal(null);
       setVerdict(null);
+      setHoldingReveal(false);
       submittingRef.current = false;
       setPhase('talk');
       if (q.side) setTurnFlag(q.side);
@@ -441,7 +482,14 @@ export default function BattleScreen({
       if (left <= 0) {
         window.clearInterval(id);
         setRemainingMs(0);
-        void submit(question.type === 'truefalse' ? [] : question.type === 'bee' ? '' : -1);
+        void submit(
+          question.type === 'truefalse'
+            ? claimPicksRef.current
+            : question.type === 'bee'
+              ? ''
+              : -1,
+          true
+        );
         return;
       }
       setRemainingMs(left);
@@ -450,7 +498,7 @@ export default function BattleScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, revealed, question]);
 
-  async function submit(answer: number | boolean[] | string) {
+  async function submit(answer: number | Array<boolean | null> | string, timedOutLocally = false) {
     const q = questionRef.current;
     if (!q || submittingRef.current || !playIdRef.current) return;
     submittingRef.current = true;
@@ -472,7 +520,7 @@ export default function BattleScreen({
     }
     if (!mounted.current) return;
     if (state.engine === 2 && state.events) {
-      await playTurn(state, q);
+      await playTurn(state, q, timedOutLocally);
       if (!mounted.current) return;
       if (state.status === 'active' && state.question) {
         await askQuestion(state.question);
@@ -486,7 +534,8 @@ export default function BattleScreen({
     const result = state.answered;
     const isFinal = state.status !== 'active';
     if (result) {
-      setAnswerReveal(result);
+      const effectiveTimedOut = Boolean(result.timedOut || (!result.correct && timedOutLocally));
+      setAnswerReveal({ ...result, timedOut: effectiveTimedOut });
       if (result.correct) {
         setPose('hit');
         setBurst(isFinal ? 'CRITICAL!' : 'HIT!');
@@ -499,7 +548,41 @@ export default function BattleScreen({
         setTimeout(() => mounted.current && setShake(false), 450);
         setLostHeart((state.hearts ?? hearts - 1));
         setHearts(state.hearts ?? Math.max(0, hearts - 1));
-        await say(missLine(word, result.timedOut), 900);
+        const inlineMap =
+          q.claims?.length && result.claimReasons?.length
+            ? pickMissedClaimReasons({
+                claimCount: q.claims.length,
+                claimPicks: claimPicksRef.current,
+                answers: result.answers,
+                claimReasons: result.claimReasons,
+                maxShown: narrow ? 1 : 2,
+                timedOut: effectiveTimedOut
+              })
+            : {};
+        const shownReasonText =
+          Object.values(inlineMap).join(' ') || result.rationale || '';
+        if (result.rationale) {
+          // Engine 1 already narrates missLine in the text window; keep the
+          // banner focused strictly on the crisp explanation without repeating it.
+          setVerdict({ correct: false, text: '', rationale: result.rationale });
+        }
+        const holdMs = revealHoldDurationMs({
+          correct: false,
+          text: shownReasonText,
+          serverHoldMs: result.revealHoldMs
+        });
+        if (holdMs > 0 && mounted.current) {
+          // Enter the tap-to-dismiss reveal hold immediately (zero dead-tap
+          // window while missLine types) and keep total hold <= server revealHoldMs.
+          const missText = missLine(word, effectiveTimedOut);
+          setLine(missText);
+          setTyped(missText);
+          setHoldingReveal(true);
+          await holdRevealOrTap(holdMs / speed);
+          if (mounted.current) setHoldingReveal(false);
+        } else {
+          await say(missLine(word, effectiveTimedOut), 900);
+        }
       }
       setBurst(null);
       if (!mounted.current) return;
@@ -517,21 +600,62 @@ export default function BattleScreen({
   // Engine 2: the server's events for this answer, in order. The right
   // answer shows first, then each event animates and types its line; the
   // meters move with them and end on the server's numbers.
-  async function playTurn(state: BattleState, q: BattleQuestion) {
+  async function playTurn(state: BattleState, q: BattleQuestion, timedOutLocally = false) {
     const reduced = prefersReducedMotion();
     const pace = (ms: number) => (reduced ? Math.min(ms, 900) : ms) / speed;
+    let holdMs = 0;
     if (state.answered) {
-      setAnswerReveal(state.answered);
+      const effectiveTimedOut = Boolean(
+        state.answered.timedOut || (!state.answered.correct && timedOutLocally)
+      );
+      setAnswerReveal({ ...state.answered, timedOut: effectiveTimedOut });
       const rightAnswer =
         state.answered.spelling ||
         (typeof state.answered.correctIndex === 'number' ? q.choices?.[state.answered.correctIndex] || '' : '');
-      setVerdict(answerVerdict({ correct: !!state.answered.correct, rightAnswer, events: state.events || [], side: q.side }));
+      const nextVerdict = answerVerdict({
+        correct: !!state.answered.correct,
+        timedOut: effectiveTimedOut,
+        rightAnswer,
+        rationale: state.answered.rationale,
+        events: state.events || [],
+        side: q.side
+      });
+      setVerdict(nextVerdict);
+      if (!state.answered.correct) {
+        const inlineMap =
+          q.claims?.length && state.answered.claimReasons?.length
+            ? pickMissedClaimReasons({
+                claimCount: q.claims.length,
+                claimPicks: claimPicksRef.current,
+                answers: state.answered.answers,
+                claimReasons: state.answered.claimReasons,
+                maxShown: narrow ? 1 : 2,
+                timedOut: effectiveTimedOut
+              })
+            : {};
+        const shownReasonText =
+          Object.values(inlineMap).join(' ') || nextVerdict.rationale || '';
+        holdMs = revealHoldDurationMs({
+          correct: false,
+          text: shownReasonText,
+          serverHoldMs: state.answered.revealHoldMs
+        });
+      }
     }
     setTip('');
     // The command window stays up with the right answer marked while the
-    // turn plays: the card saves hearts, not learning.
-    await wait(pace(450));
-    if (!mounted.current) return;
+    // turn plays: the card saves hearts, not learning. On a missed question
+    // with a rationale, hold long enough to read (scaled by length, skippable
+    // on tap, never shortened by reduced motion).
+    if (holdMs > 0) {
+      setHoldingReveal(true);
+      await holdRevealOrTap(holdMs / speed);
+      if (!mounted.current) return;
+      setHoldingReveal(false);
+    } else {
+      await wait(pace(450));
+      if (!mounted.current) return;
+    }
     let local: BattleMeter | null = meterRef.current;
     const attacker = q.attacker?.word;
     const focusAfter = state.battle?.focus ?? 0;
@@ -609,7 +733,7 @@ export default function BattleScreen({
           if (!mounted.current) return;
           await narration;
           if (!mounted.current) return;
-          await holdOrTap(pace(READ_HOLD_MS));
+          await holdOrTap(READ_HOLD_MS / speed);
           if (!mounted.current) return;
           setCardLeaving(true);
           await wait(pace(350));
@@ -669,6 +793,7 @@ export default function BattleScreen({
     playBattleSound('select');
     const next = [...claimPicks];
     next[i] = value;
+    claimPicksRef.current = next;
     setClaimPicks(next);
     if (next.every((v) => v !== null)) void submit(next as boolean[]);
   }
@@ -695,9 +820,39 @@ export default function BattleScreen({
   const shortChoices =
     question?.choices && question.choices.every((c) => c.length <= 18) && question.type !== 'meaning';
   const timeShare = question ? Math.max(0, Math.min(1, remainingMs / Math.max(1, question.timeLimitMs))) : 0;
+  const inlineClaimReasons = useMemo(() => {
+    if (!answerReveal || answerReveal.correct || !question?.claims?.length) return {} as Record<number, string>;
+    return pickMissedClaimReasons({
+      claimCount: question.claims.length,
+      claimPicks,
+      answers: answerReveal.answers,
+      claimReasons: answerReveal.claimReasons,
+      maxShown: narrow ? 1 : 2,
+      timedOut: !!answerReveal.timedOut
+    });
+  }, [answerReveal, claimPicks, narrow, question]);
+  const inlineReasonIndices = Object.keys(inlineClaimReasons).map(Number);
+  const lastInlineReasonIndex = inlineReasonIndices.length
+    ? inlineReasonIndices[inlineReasonIndices.length - 1]
+    : -1;
+  const inlineReasonValues = Object.values(inlineClaimReasons);
+  const showBannerRationale = Boolean(
+    verdict && !verdict.correct && verdict.rationale && inlineReasonValues.length === 0
+  );
+  const showVerdictBanner = Boolean(verdict && (verdict.text || showBannerRationale));
+  const liveAnnouncement = [
+    verdict?.text || '',
+    showBannerRationale && verdict?.rationale ? verdict.rationale : '',
+    ...inlineReasonValues
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div className={cx(rootCls, shake && shakeCls)} data-phase={phase}>
+      <div className={srOnlyCls} aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
       <div className={cx(sceneCls, playerDodge && sceneDodgeCls)} style={{ backgroundImage: `url("${backdropUri(level)}")` }}>
         {playerDodge && <div className={burstPlayerCls}>YOU DODGED!</div>}
         <div className={hudCls}>
@@ -822,7 +977,14 @@ export default function BattleScreen({
       </div>
 
       {(phase === 'question' || (phase === 'talk' && question && revealed)) && question && (
-        <div className={cx(commandCls, question.side === 'monster' && commandItsCls)}>
+        <div
+          className={cx(
+            commandCls,
+            question.side === 'monster' && commandItsCls,
+            holdingReveal && commandHoldingCls
+          )}
+          onClick={holdingReveal ? dismissRevealHold : undefined}
+        >
           <div className={commandHeadCls}>
             <span className={commandNameCls}>
               {question.side === 'monster' ? 'DEFEND!' : COMMAND_NAMES[question.type]}
@@ -836,9 +998,25 @@ export default function BattleScreen({
           </div>
           <div className={promptCls}>{renderPrompt(question.prompt)}</div>
           {question.hint && <div className={hintCls}>Hint: it's a {question.hint}.</div>}
-          {verdict && (
-            <div className={cx(verdictCls, verdict.correct ? verdictRightCls : verdictWrongCls)} aria-live="polite">
-              {verdict.text}
+          {showVerdictBanner && verdict && (
+            <div
+              className={cx(
+                verdictCls,
+                verdict.correct ? verdictRightCls : verdictWrongCls,
+                holdingReveal && verdictHoldingCls
+              )}
+            >
+              {verdict.text && <div>{verdict.text}</div>}
+              {showBannerRationale && verdict.rationale && (
+                <div className={verdictRationaleCls} data-testid="battle-rationale">
+                  {verdict.rationale}
+                </div>
+              )}
+              {holdingReveal && (
+                <span className={verdictCaretCls} aria-hidden>
+                  ▼
+                </span>
+              )}
             </div>
           )}
           {revealed && question.choices && (
@@ -873,33 +1051,58 @@ export default function BattleScreen({
           )}
           {revealed && question.claims && (
             <div className={claimsCls}>
-              {question.claims.map((claim, i) => (
-                <div key={i} className={claimRowCls}>
-                  <span className={claimTextCls}>{claim}</span>
-                  <div className={claimButtonsCls}>
-                    {[true, false].map((value) => {
-                      const chosen = claimPicks[i] === value;
-                      const truth = answerReveal?.answers?.[i];
-                      return (
-                        <button
-                          key={String(value)}
-                          type="button"
-                          className={cx(
-                            claimButtonCls,
-                            chosen && choicePickedCls,
-                            answerReveal && truth === value && choiceRightCls,
-                            answerReveal && chosen && truth !== value && choiceWrongCls
-                          )}
-                          disabled={phase !== 'question' || claimPicks[i] !== null}
-                          onClick={() => handleClaim(i, value)}
-                        >
-                          {value ? 'TRUE' : 'FALSE'}
-                        </button>
-                      );
-                    })}
+              {question.claims.map((claim, i) => {
+                const truth = answerReveal?.answers?.[i];
+                const isMissedClaim =
+                  Boolean(answerReveal) &&
+                  typeof claimPicks[i] === 'boolean' &&
+                  typeof truth === 'boolean' &&
+                  claimPicks[i] !== truth;
+                const inlineReason = inlineClaimReasons[i];
+                return (
+                  <div
+                    key={i}
+                    className={cx(claimRowCls, (isMissedClaim || inlineReason) && claimRowMissedCls)}
+                  >
+                    <div className={claimMainCls}>
+                      <span className={claimTextCls}>{claim}</span>
+                      <div className={claimButtonsCls}>
+                        {[true, false].map((value) => {
+                          const chosen = claimPicks[i] === value;
+                          return (
+                            <button
+                              key={String(value)}
+                              type="button"
+                              className={cx(
+                                claimButtonCls,
+                                chosen && choicePickedCls,
+                                answerReveal && truth === value && choiceRightCls,
+                                answerReveal && chosen && truth !== value && choiceWrongCls
+                              )}
+                              disabled={phase !== 'question' || claimPicks[i] !== null}
+                              onClick={() => handleClaim(i, value)}
+                            >
+                              {value ? 'TRUE' : 'FALSE'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {inlineReason && (
+                      <div className={claimReasonWrapCls}>
+                        <div className={claimReasonCls} data-testid="battle-claim-reason">
+                          {inlineReason}
+                        </div>
+                        {holdingReveal && !showVerdictBanner && i === lastInlineReasonIndex && (
+                          <span className={claimCaretCls} aria-hidden>
+                            ▼
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
           {revealed && question.type === 'bee' && (
@@ -1243,6 +1446,13 @@ const commandCls = css`
   gap: 10px;
 `;
 
+const commandHoldingCls = css`
+  cursor: pointer;
+  button:disabled {
+    pointer-events: none;
+  }
+`;
+
 const commandHeadCls = css`
   display: flex;
   align-items: center;
@@ -1373,11 +1583,65 @@ const choiceMarkCls = css`
 `;
 
 const verdictCls = css`
+  position: relative;
   margin: 6px 0 8px;
   padding: 6px 10px;
   font-weight: 700;
   font-size: 14px;
   border: 2px solid;
+`;
+
+const verdictHoldingCls = css`
+  padding-right: 24px;
+  cursor: pointer;
+`;
+
+const verdictRationaleCls = css`
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: rgba(255, 227, 232, 0.85);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+`;
+
+const verdictCaretCls = css`
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  font-family: ${PIXEL_FONT};
+  font-size: 9px;
+  line-height: 1;
+  color: #ffd34d;
+  animation: verdict-caret-blink 0.9s steps(2) infinite;
+  @keyframes verdict-caret-blink {
+    0%,
+    49% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0.25;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+const srOnlyCls = css`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 `;
 
 const verdictRightCls = css`
@@ -1405,14 +1669,57 @@ const claimsCls = css`
 
 const claimRowCls = css`
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   padding: 6px 8px;
   background: #1d1630;
   border: 2px solid #5a4d7a;
+`;
+
+const claimRowMissedCls = css`
+  border-color: #ff3b5c;
+`;
+
+const claimMainCls = css`
+  display: flex;
+  align-items: center;
+  gap: 10px;
   @media (max-width: 480px) {
     flex-direction: column;
     align-items: stretch;
+  }
+`;
+
+const claimReasonWrapCls = css`
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+`;
+
+const claimReasonCls = css`
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #d9cff0;
+  border-left: 2px solid #ff3b5c;
+  padding-left: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+`;
+
+const claimCaretCls = css`
+  flex-shrink: 0;
+  font-family: ${PIXEL_FONT};
+  font-size: 9px;
+  line-height: 1;
+  color: #ffd34d;
+  animation: verdict-caret-blink 0.9s steps(2) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 `;
 

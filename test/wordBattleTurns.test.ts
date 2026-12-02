@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  answerVerdict,
   applyEvent,
   BattleMeter,
   cardBanner,
@@ -9,6 +10,8 @@ import {
   eventLine,
   heartSlots,
   hpBand,
+  pickMissedClaimReasons,
+  revealHoldDurationMs,
   turnFlagText
 } from '../src/containers/Chat/Body/Collect/Vocabulary/WordBattle/turns';
 
@@ -116,4 +119,119 @@ test('a counter-KO has its own line', async () => {
   const ev = (outcome: string) => ({ kind: 'card', job: 'defense', card: card('rare'), match: 'exact', matchedWord: 'brisk', outcome, damage: 5 }) as any;
   assert.match(cardKoLine(ev('counter'), 'ubiquitous'), /Counter K\.O\.! UBIQUITOUS/);
   assert.match(cardKoLine(ev('parry'), 'ubiquitous'), /Parry K\.O\.!/);
+});
+
+test('answerVerdict shows concise rationale on miss, timeout lead, and stays quiet on correct', () => {
+  const miss = answerVerdict({
+    correct: false,
+    rightAnswer: 'polish',
+    rationale: 'Both mean rubbing a surface until it shines.',
+    events: [{ kind: 'miss', timedOut: false }],
+    side: 'player'
+  });
+  assert.equal(miss.text, '✗ Not this time. Answer: polish. So your attack missed.');
+  assert.equal(miss.rationale, 'Both mean rubbing a surface until it shines.');
+
+  const timeout = answerVerdict({
+    correct: false,
+    timedOut: true,
+    rightAnswer: '',
+    rationale: 'That’s what “buffoon” means, not “buff”.',
+    events: [{ kind: 'miss', timedOut: true }],
+    side: 'player'
+  });
+  assert.match(timeout.text, /^⏱ Time's up\./);
+  assert.equal(timeout.rationale, 'That’s what “buffoon” means, not “buff”.');
+
+  const hit = answerVerdict({
+    correct: true,
+    rightAnswer: 'polish',
+    rationale: 'Should not show on correct.',
+    events: [{ kind: 'attack', damage: 4, crit: false, endure: false, focusBonus: 0 }],
+    side: 'player'
+  });
+  assert.equal(hit.rationale, undefined);
+});
+
+test('pickMissedClaimReasons surfaces only missed claims, caps mobile/desktop counts, and handles timeout and 1-claim defend', () => {
+  const reasons = [
+    'It’s true: “buff” can mean this.',
+    'That’s what “buffoon” means, not “buff”.',
+    'That’s what “lantern” means, not “buff”.'
+  ];
+  // Two missed claims: desktop caps at 2, mobile caps at 1.
+  assert.deepEqual(
+    pickMissedClaimReasons({
+      claimCount: 3,
+      claimPicks: [true, true, true],
+      answers: [true, false, false],
+      claimReasons: reasons,
+      maxShown: 2
+    }),
+    { 1: reasons[1], 2: reasons[2] }
+  );
+  assert.deepEqual(
+    pickMissedClaimReasons({
+      claimCount: 3,
+      claimPicks: [true, true, true],
+      answers: [true, false, false],
+      claimReasons: reasons,
+      maxShown: 1
+    }),
+    { 1: reasons[1] }
+  );
+  // Timeout (all null picks): shows only the first available reason, not all three.
+  assert.deepEqual(
+    pickMissedClaimReasons({
+      claimCount: 3,
+      claimPicks: [null, null, null],
+      answers: [true, false, false],
+      claimReasons: reasons,
+      maxShown: 2
+    }),
+    { 0: reasons[0] }
+  );
+  // Partial-pick timeout: Claim 0 was answered RIGHT, then time ran out before Claims 1-2.
+  // Must show reasons ONLY for unpicked claims (1 / 2), NEVER Claim 0 which the player got right.
+  assert.deepEqual(
+    pickMissedClaimReasons({
+      claimCount: 3,
+      claimPicks: [true, null, null],
+      answers: [true, false, false],
+      claimReasons: reasons,
+      maxShown: 2,
+      timedOut: true
+    }),
+    { 1: reasons[1], 2: reasons[2] }
+  );
+  assert.deepEqual(
+    pickMissedClaimReasons({
+      claimCount: 3,
+      claimPicks: [true, null, null],
+      answers: [true, false, false],
+      claimReasons: reasons,
+      maxShown: 1,
+      timedOut: true
+    }),
+    { 1: reasons[1] }
+  );
+  // 1-claim monster defend turn with stale 3-slot picks array loops only over claimCount (1).
+  assert.deepEqual(
+    pickMissedClaimReasons({
+      claimCount: 1,
+      claimPicks: [false, null, null],
+      answers: [true],
+      claimReasons: [reasons[0]],
+      maxShown: 2
+    }),
+    { 0: reasons[0] }
+  );
+});
+
+test('revealHoldDurationMs scales by text length, returns 0 on correct, and respects serverHoldMs cap', () => {
+  assert.equal(revealHoldDurationMs({ correct: true, text: 'hello' }), 0);
+  assert.equal(revealHoldDurationMs({ correct: false, text: '' }), 0);
+  assert.equal(revealHoldDurationMs({ correct: false, text: 'short' }), 1800);
+  assert.equal(revealHoldDurationMs({ correct: false, text: 'x'.repeat(100) }), 3200);
+  assert.equal(revealHoldDurationMs({ correct: false, text: 'x'.repeat(100), serverHoldMs: 2400 }), 2400);
 });

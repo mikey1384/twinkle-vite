@@ -226,19 +226,23 @@ export function turnFlagText(turn: 'player' | 'monster', word: string, free = fa
 
 // The verdict under the question once the answer is in (Mikey 11-25, like
 // Grammar Quest): say plainly whether the pick was right, show the right
-// answer when it wasn't, and tie it to what happens next ("so you dodged",
-// "your card blocked it anyway").
+// answer when it wasn't, tie it to what happens next, and carry a crisp
+// 1-line rationale on misses.
 export function answerVerdict({
   correct,
+  timedOut = false,
   rightAnswer,
+  rationale,
   events,
   side
 }: {
   correct: boolean;
+  timedOut?: boolean;
   rightAnswer: string;
+  rationale?: string;
   events: BattleEvent[];
   side?: 'player' | 'monster';
-}): { correct: boolean; text: string } {
+}): { correct: boolean; text: string; rationale?: string } {
   const card = events.find((e) => e.kind === 'card') as Extract<BattleEvent, { kind: 'card' }> | undefined;
   const cardName = card ? `${card.card.word.toUpperCase()} card` : '';
   let tail = '';
@@ -258,6 +262,99 @@ export function answerVerdict({
     else if (first?.kind === 'hit') tail = 'So it hit you.';
   }
   if (correct) return { correct, text: `✓ Right! ${tail}`.trim() };
-  const answerPart = rightAnswer ? ` The answer was ${rightAnswer}.` : '';
-  return { correct, text: `✗ Not this time.${answerPart} ${tail}`.trim() };
+  const lead = timedOut ? "⏱ Time's up." : '✗ Not this time.';
+  const answerPart = rightAnswer ? ` Answer: ${rightAnswer}.` : '';
+  const cleanRationale = typeof rationale === 'string' ? rationale.trim() : '';
+  return {
+    correct,
+    text: `${lead}${answerPart} ${tail}`.trim(),
+    ...(cleanRationale ? { rationale: cleanRationale } : {})
+  };
+}
+
+// Picks inline claim reasons strictly for missed true/false claims (never
+// flooding the screen with reasons on claims the player got right). Handles
+// full timeouts (no picks), partial-pick timeouts (picked some right then ran
+// out of time), and 1-claim monster defend turns cleanly.
+export function pickMissedClaimReasons({
+  claimCount,
+  claimPicks,
+  answers,
+  claimReasons,
+  maxShown,
+  timedOut = false
+}: {
+  claimCount: number;
+  claimPicks: Array<boolean | null>;
+  answers?: boolean[];
+  claimReasons?: string[];
+  maxShown: number;
+  timedOut?: boolean;
+}): Record<number, string> {
+  const out: Record<number, string> = {};
+  if (claimCount <= 0 || maxShown <= 0 || !Array.isArray(claimReasons) || !Array.isArray(answers)) {
+    return out;
+  }
+  let shown = 0;
+  let pickedAny = false;
+  for (let i = 0; i < claimCount; i++) {
+    const pick = claimPicks[i];
+    if (typeof pick === 'boolean') pickedAny = true;
+    const expected = answers[i];
+    const reason = typeof claimReasons[i] === 'string' ? claimReasons[i].trim() : '';
+    if (typeof pick === 'boolean' && typeof expected === 'boolean' && pick !== expected && reason) {
+      out[i] = reason;
+      shown++;
+      if (shown >= maxShown) return out;
+    }
+  }
+  // Timeout with no picks: surface the first available reason instead of
+  // marking every unpicked row as missed.
+  if (!pickedAny) {
+    for (let i = 0; i < claimCount; i++) {
+      const reason = typeof claimReasons[i] === 'string' ? claimReasons[i].trim() : '';
+      if (reason) {
+        out[i] = reason;
+        break;
+      }
+    }
+    return out;
+  }
+  // Partial-pick timeout (player got picked claims right, timed out before
+  // answering the remaining claims): surface reasons only for the unpicked
+  // claims, never for a claim the player already got right.
+  if (shown === 0 && timedOut) {
+    for (let i = 0; i < claimCount; i++) {
+      if (typeof claimPicks[i] === 'boolean') continue;
+      const reason = typeof claimReasons[i] === 'string' ? claimReasons[i].trim() : '';
+      if (reason) {
+        out[i] = reason;
+        shown++;
+        if (shown >= maxShown) break;
+      }
+    }
+  }
+  return out;
+}
+
+// Readable hold on missed answers with a rationale, scaled by text length and
+// capped at the server's granted revealHoldMs so the next question's timer
+// never shrinks.
+export function revealHoldDurationMs({
+  correct,
+  text,
+  serverHoldMs
+}: {
+  correct: boolean;
+  text?: string;
+  serverHoldMs?: number;
+}): number {
+  if (correct) return 0;
+  const len = String(text || '').trim().length;
+  if (!len) return 0;
+  const computed = Math.max(1800, Math.min(3200, 1600 + len * 30));
+  if (typeof serverHoldMs === 'number' && serverHoldMs > 0) {
+    return Math.min(computed, serverHoldMs);
+  }
+  return computed;
 }

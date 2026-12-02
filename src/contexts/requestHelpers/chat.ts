@@ -3335,7 +3335,7 @@ export default function chatRequestHelpers({
     }: {
       playId: number;
       questionIndex: number;
-      answer: number | boolean[] | string;
+      answer: number | Array<boolean | null> | string;
       elapsedMs?: number;
       practice?: boolean;
       // A re-hunt's answer (playId is the re-hunt's own id).
