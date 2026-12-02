@@ -27,12 +27,18 @@ export const panelPreviewStyles = `
     height: auto;
   }
   .home-feed-card__panel-preview--size-bounty.home-feed-card__panel-preview,
-  .home-feed-card__target-preview--type-bounty.home-feed-card__target-preview,
+  .home-feed-card__target-preview--type-bounty.home-feed-card__target-preview {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
   .home-feed-card__panel-preview--size-domain-launch.home-feed-card__panel-preview,
   .home-feed-card__target-preview--type-domainLaunch.home-feed-card__target-preview {
     height: auto;
     min-height: 0;
-    overflow: visible;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
   .home-feed-card__target-preview--type-bounty,
   .home-feed-card__target-preview--type-domainLaunch {

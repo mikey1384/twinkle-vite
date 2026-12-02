@@ -50,6 +50,8 @@ export const Center = css`
   }
   @media (max-width: ${mobileMaxWidth}) {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     margin-left: 0;
   }
 `;

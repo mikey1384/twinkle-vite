@@ -35,7 +35,13 @@ function Home({
             <HomeMenuItems style={{ marginTop: '1rem' }} />
           </div>
           <div className={Center}>
-            <div style={{ maxWidth: 'calc(700 * var(--px))', width: '100%' }}>
+            <div
+              style={{
+                maxWidth: 'calc(700 * var(--px))',
+                width: '100%',
+                minWidth: 0
+              }}
+            >
               {section === 'group' && <Groups />}
               {section === 'people' && <People />}
               {section === 'earn' && <Earn />}

@@ -49,6 +49,7 @@ const askableContentLabels: Record<string, string> = {
   xpChange: 'this daily reward',
   meetupQuestStep: 'this Bridge Builder step',
   arenaChallenge: 'this Arena challenge',
+  domainLaunch: 'this live website launch',
   pass: 'this pass'
 };
 
@@ -533,14 +534,24 @@ export default function BottomInterface({
               )}
           </div>
         )}
-        {!secretHidden && contentType === 'aiCard' && !!userId && (
-          // an AI card's page keeps its own controls; only Ask joins them
-          <div className="right">
-            <AskAgentButton
-              context={{ kind: 'aiCard', id: contentId, label: 'this AI card' }}
-            />
-          </div>
-        )}
+        {!secretHidden &&
+          (contentType === 'aiCard' || contentType === 'domainLaunch') &&
+          !!userId && (
+            // AI card and domain launch pages keep their own controls without
+            // Recommend/Star; only Ask joins them
+            <div className="right">
+              <AskAgentButton
+                context={{
+                  kind: contentType,
+                  id: contentId,
+                  label:
+                    contentType === 'aiCard'
+                      ? 'this AI card'
+                      : askableContentLabels[contentType]
+                }}
+              />
+            </div>
+          )}
       </div>
       {bottomStatsRowShown && (
         <div

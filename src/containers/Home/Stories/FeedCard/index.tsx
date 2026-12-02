@@ -2,9 +2,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Heading from '~/components/ContentPanel/Heading';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
 import {
-  DomainLaunchOwnerMenu,
   DomainLaunchSparkles,
-  DomainLaunchUndoToast,
   domainLaunchCardFrameClass
 } from '~/components/DomainLaunchCard';
 import Body, {
@@ -120,7 +118,8 @@ const ASK_NOUNS: Record<string, string> = {
   xpChange: 'daily reward',
   meetupQuestStep: 'Bridge Builder step',
   arenaChallenge: 'Arena challenge',
-  aiCard: 'AI card'
+  aiCard: 'AI card',
+  domainLaunch: 'live website launch'
 };
 
 // Memoized: Stories re-renders for its own state (loading flags, banners) and
@@ -173,7 +172,6 @@ function HomeFeedCard({
   const userId = useKeyContext((v) => v.myState.userId);
   const { canReward } = useMyLevel();
   const likeContent = useAppContext((v) => v.requestHelpers.likeContent);
-  const deleteContent = useAppContext((v) => v.requestHelpers.deleteContent);
   const loadFeedContent = useAppContext(
     (v) => v.requestHelpers.loadFeedContent
   );
@@ -182,8 +180,6 @@ function HomeFeedCard({
     (v) => v.user.actions.onOpenSigninModal
   );
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
-  const onDeleteContent = useContentContext((v) => v.actions.onDeleteContent);
-  const onEditContent = useContentContext((v) => v.actions.onEditContent);
   const onInitContent = useContentContext((v) => v.actions.onInitContent);
   const onLikeContent = useContentContext((v) => v.actions.onLikeContent);
   const onLoadComments = useContentContext((v) => v.actions.onLoadComments);
@@ -194,19 +190,6 @@ function HomeFeedCard({
   const [likeLoading, setLikeLoading] = useState(false);
   const [likeBurstNonce, setLikeBurstNonce] = useState(0);
   const [primaryTextTruncated, setPrimaryTextTruncated] = useState(false);
-  const [domainLaunchUndoShown, setDomainLaunchUndoShown] = useState(false);
-  const [domainLaunchUndoing, setDomainLaunchUndoing] = useState(false);
-  const [domainLaunchUndoError, setDomainLaunchUndoError] = useState('');
-  const domainLaunchUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  );
-  useEffect(() => {
-    return () => {
-      if (domainLaunchUndoTimerRef.current) {
-        clearTimeout(domainLaunchUndoTimerRef.current);
-      }
-    };
-  }, []);
   const loadingRef = useRef<string | null>(null);
   const previewCommentLoadingRef = useRef<string | null>(null);
   const tapNavigationRef = useRef<{
@@ -418,12 +401,7 @@ function HomeFeedCard({
     likeLoading, truncated: primaryTextTruncated, placeholderHeight
   } : undefined);
   const shouldHydrate =
-    contentId > 0 &&
-    Boolean(contentType) &&
-    (!contentState.loaded ||
-      (contentType === 'domainLaunch' &&
-        !contentState.notFound &&
-        typeof (contentState as any).canHide !== 'boolean'));
+    contentId > 0 && Boolean(contentType) && !contentState.loaded;
   const hydrationRequestKey = getHomeFeedContentHydrationKey(
     contentType,
     contentId,
@@ -474,17 +452,10 @@ function HomeFeedCard({
           ...(feed?.feedId ? { ...data, feedId: feed.feedId } : data)
         });
         if (data.rootObj) {
-          const seededRootObj =
-            data.rootType === 'domainLaunch'
-              ? (() => {
-                  const { canHide: _omitted, ...rest } = data.rootObj;
-                  return rest;
-                })()
-              : data.rootObj;
           onInitContent({
             contentId: data.rootId,
             contentType: data.rootType,
-            ...seededRootObj
+            ...data.rootObj
           });
         }
       }, () => nearViewportRef.current);
@@ -752,65 +723,6 @@ function HomeFeedCard({
 
   const isDomainLaunchCard = contentType === 'domainLaunch';
 
-  async function handleConfirmHideDomainLaunch() {
-    const requestUserId = userId;
-    const result = await deleteContent({
-      id: contentId,
-      contentType: 'domainLaunch'
-    });
-    if (checkUserChange(requestUserId)) return;
-    if (!result?.success) {
-      throw new Error('Hide failed');
-    }
-    onDeleteContent({ contentType: 'domainLaunch', contentId });
-    setDomainLaunchUndoError('');
-    setDomainLaunchUndoShown(true);
-    if (domainLaunchUndoTimerRef.current) {
-      clearTimeout(domainLaunchUndoTimerRef.current);
-    }
-    domainLaunchUndoTimerRef.current = setTimeout(() => {
-      setDomainLaunchUndoShown(false);
-    }, 6000);
-  }
-
-  async function handleUndoHideDomainLaunch() {
-    if (domainLaunchUndoing) return;
-    if (domainLaunchUndoTimerRef.current) {
-      clearTimeout(domainLaunchUndoTimerRef.current);
-      domainLaunchUndoTimerRef.current = null;
-    }
-    const requestUserId = userId;
-    setDomainLaunchUndoing(true);
-    setDomainLaunchUndoError('');
-    try {
-      const result = await deleteContent({
-        id: contentId,
-        contentType: 'domainLaunch',
-        undo: true
-      });
-      if (checkUserChange(requestUserId)) return;
-      if (result?.success) {
-        onEditContent({
-          contentType: 'domainLaunch',
-          contentId,
-          data: { isDeleted: false }
-        });
-        setDomainLaunchUndoShown(false);
-      } else {
-        setDomainLaunchUndoError('Could not restore post. Try again.');
-      }
-    } catch (error) {
-      console.error(error);
-      if (!checkUserChange(requestUserId)) {
-        setDomainLaunchUndoError('Could not restore post. Try again.');
-      }
-    } finally {
-      if (!checkUserChange(requestUserId)) {
-        setDomainLaunchUndoing(false);
-      }
-    }
-  }
-
   if (
     !contentId ||
     !contentType ||
@@ -818,15 +730,6 @@ function HomeFeedCard({
     appliedContent.isDeleted ||
     appliedContent.isDeleteNotification
   ) {
-    if (isDomainLaunchCard && domainLaunchUndoShown) {
-      return (
-        <DomainLaunchUndoToast
-          error={domainLaunchUndoError}
-          undoing={domainLaunchUndoing}
-          onUndo={handleUndoHideDomainLaunch}
-        />
-      );
-    }
     return null;
   }
 
@@ -864,20 +767,6 @@ function HomeFeedCard({
               onPointerUp={handleCardPointerUp}
             >
               {isDomainLaunchCard ? <DomainLaunchSparkles /> : null}
-              {isDomainLaunchCard &&
-              !showcase &&
-              appliedContent.loaded &&
-              Boolean(appliedContent.canHide ?? feedPreviewContent.canHide) &&
-              appliedContent.hostname ? (
-                <DomainLaunchOwnerMenu
-                  hostname={String(appliedContent.hostname)}
-                  liveUrl={
-                    String(appliedContent.liveUrl || '') ||
-                    `https://${String(appliedContent.hostname)}`
-                  }
-                  onConfirmHide={handleConfirmHideDomainLaunch}
-                />
-              ) : null}
               {!showcase && appliedContent.loaded && askContext && !signInRequired ? (
                 // the card's top-right corner, beside the author line: the
                 // actions row below is already full
@@ -1899,25 +1788,32 @@ const cardClass = css`
     min-height: 0;
   }
   /* Custom-domain launch celebration cards use natural height so the browser-framed
-     showcase and domain bar never clip on desktop or mobile, and overflow: visible
-     so the celebratory top ribbon and owner menu never clip. */
+     showcase and domain bar never clip vertically, while clipping horizontally so
+     nothing can widen the card or page (overflow-y: visible lets the like-burst
+     particles finish outside the bottom edge without widening the viewport). */
   &.home-feed-card--domain-launch {
     height: auto;
     min-height: 0;
     max-height: none;
-    overflow: visible;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    @supports (overflow: clip) {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
   }
   &.home-feed-card--domain-launch .heading {
     flex: 0 0 auto;
     height: auto;
     min-height: var(--home-feed-card-heading-height);
-    padding-right: 4rem;
-    overflow: visible;
+    min-width: 0;
   }
   &.home-feed-card--domain-launch .home-feed-card__body {
     flex: 0 0 auto;
     height: auto;
-    overflow: visible;
+    min-width: 0;
+    max-width: 100%;
   }
   /* Showcase (profile Notable Activities): drop the fixed card/body/panel
      heights so the card hugs its content instead of reserving feed-sized
@@ -1939,6 +1835,10 @@ const cardClass = css`
   &.${SHOWCASE_CARD_CLASS} .home-feed-card__panel-preview {
     height: auto;
     max-height: 24rem;
+  }
+  &.${SHOWCASE_CARD_CLASS}.home-feed-card--domain-launch
+    .home-feed-card__panel-preview {
+    max-height: none;
   }
   &.${SHOWCASE_CARD_CLASS} .home-feed-card__rich-embed-preview {
     align-items: flex-start;
@@ -2119,7 +2019,7 @@ const cardClass = css`
     border-right: 0;
     border-radius: 0;
     .heading,
-    > div,
+    > div:not(.dl-card-overlay),
     > section {
       padding-left: 1rem;
       padding-right: 1rem;

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { css, keyframes } from '@emotion/css';
 import { Color, mobileMaxWidth } from '~/constants/css';
@@ -10,7 +9,6 @@ export interface DomainLaunchCardContent {
   contentType?: string;
   hostname?: string;
   liveUrl?: string;
-  canHide?: boolean;
   build?: {
     id: number;
     title: string;
@@ -61,32 +59,20 @@ const pingKeyframes = keyframes`
   }
 `;
 
-const menuInKeyframes = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-`;
-
-const dialogInKeyframes = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-`;
-
-const fadeInKeyframes = keyframes`
-  from {
-    opacity: 0;
-  }
-`;
-
 const MONO_FONT =
   "'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
 export const domainLaunchCardFrameClass = css`
   position: relative;
-  overflow: visible !important;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  @supports (overflow: clip) {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+  isolation: isolate;
   border-color: rgba(65, 140, 235, 0.22) !important;
   background:
     radial-gradient(
@@ -107,11 +93,11 @@ export const domainLaunchCardFrameClass = css`
   &::before {
     content: '';
     position: absolute;
-    top: -1px;
-    left: -1px;
-    right: -1px;
+    top: 0;
+    left: 0;
+    right: 0;
     height: 3px;
-    border-radius: 12px 12px 0 0;
+    border-radius: 11px 11px 0 0;
     background: linear-gradient(
       90deg,
       #8ec1ff,
@@ -123,16 +109,13 @@ export const domainLaunchCardFrameClass = css`
     background-size: 300% 100%;
     animation: ${driftKeyframes} 9s linear infinite;
     pointer-events: none;
+    z-index: 2;
   }
 
   @media (max-width: ${mobileMaxWidth}) {
     &::before {
       border-radius: 0;
     }
-  }
-
-  & > .heading {
-    padding-right: 4rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -143,7 +126,11 @@ export const domainLaunchCardFrameClass = css`
 `;
 
 const sparkleLayerClass = css`
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
+  z-index: 1;
 `;
 
 const sparkleClass = css`
@@ -163,13 +150,13 @@ const sparkleClass = css`
     width: 11px;
     height: 11px;
     top: 14px;
-    right: 62px;
+    right: 132px;
   }
   &.s2 {
     width: 7px;
     height: 7px;
     top: 30px;
-    right: 48px;
+    right: 118px;
     color: #9cc6ff;
     animation-delay: 1.2s;
   }
@@ -177,20 +164,20 @@ const sparkleClass = css`
     width: 8px;
     height: 8px;
     top: 10px;
-    right: 96px;
+    right: 164px;
     color: #c3b5ff;
     animation-delay: 2.3s;
   }
 
   @media (max-width: ${mobileMaxWidth}) {
     &.s1 {
-      right: 50px;
+      right: 62px;
     }
     &.s2 {
-      right: 38px;
+      right: 50px;
     }
     &.s3 {
-      right: 80px;
+      right: 92px;
     }
   }
 
@@ -224,7 +211,66 @@ export const liveDomainMilestoneBadgeClass = css`
   }
 `;
 
+const stackedShowcaseRules = `
+  .dl-show-grid,
+  &.dl-detailed .dl-show-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.1rem;
+  }
+
+  .dl-app-title {
+    font-size: 1.6rem;
+  }
+
+  .dl-domain-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.4rem;
+    align-items: stretch;
+    gap: 0.8rem;
+  }
+
+  .dl-domain-pill {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0 1rem 0 0.9rem;
+    gap: 0.7rem;
+  }
+
+  .dl-live {
+    width: 2rem;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+    gap: 0;
+  }
+
+  .dl-url .dl-proto {
+    display: none;
+  }
+
+  .dl-url b {
+    font-size: 1.4rem;
+  }
+
+  .dl-copy-tip {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  .dl-visit-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+`;
+
 const showcaseClass = css`
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  container-type: inline-size;
   margin-top: 0.4rem;
   padding: 1rem;
   border-radius: 1.2rem;
@@ -236,6 +282,8 @@ const showcaseClass = css`
     grid-template-columns: 24.8rem minmax(0, 1fr);
     gap: 1.4rem;
     align-items: center;
+    width: 100%;
+    min-width: 0;
   }
 
   &.dl-detailed .dl-show-grid {
@@ -245,6 +293,9 @@ const showcaseClass = css`
   .dl-thumb {
     display: block;
     position: relative;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     border-radius: 0.9rem;
     overflow: hidden;
     background: #fff;
@@ -256,12 +307,10 @@ const showcaseClass = css`
       box-shadow 0.2s ease;
   }
 
-  .dl-thumb:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 12px 24px -12px rgba(30, 41, 90, 0.6);
-  }
-
   .dl-chrome {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     height: 1.8rem;
     background: #f2f4f8;
     border-bottom: 1px solid rgba(15, 23, 42, 0.07);
@@ -306,8 +355,14 @@ const showcaseClass = css`
     line-height: 1;
     color: rgb(115, 115, 115);
     overflow: hidden;
-    white-space: nowrap;
+  }
+
+  .dl-chrome-url > span {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .dl-chrome-url svg {
@@ -327,6 +382,8 @@ const showcaseClass = css`
   }
 
   .dl-art img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -334,8 +391,12 @@ const showcaseClass = css`
   }
 
   .dl-art-fallback {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    min-width: 0;
+    max-width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -363,6 +424,7 @@ const showcaseClass = css`
     font-size: 1.1rem;
     font-weight: 700;
     color: rgb(85, 85, 85);
+    min-width: 0;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -379,6 +441,7 @@ const showcaseClass = css`
     font-size: 1.25rem;
     font-weight: 700;
     opacity: 0;
+    pointer-events: none;
     transition: opacity 0.18s ease;
   }
 
@@ -391,13 +454,13 @@ const showcaseClass = css`
     border-radius: 999px;
   }
 
-  .dl-thumb:hover .dl-thumb-hover,
   .dl-thumb:focus-visible .dl-thumb-hover {
     opacity: 1;
   }
 
   .dl-info {
     min-width: 0;
+    max-width: 100%;
   }
 
   .dl-app-title {
@@ -407,7 +470,7 @@ const showcaseClass = css`
     line-height: 1.25;
     color: ${Color.black()};
     letter-spacing: -0.01em;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
 
   .dl-app-desc {
@@ -415,6 +478,7 @@ const showcaseClass = css`
     font-size: 1.3rem;
     line-height: 1.45;
     color: ${Color.darkerGray()};
+    overflow-wrap: anywhere;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -432,6 +496,8 @@ const showcaseClass = css`
     flex-wrap: wrap;
     gap: 0.6rem;
     margin-top: 0.9rem;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .dl-chip {
@@ -462,21 +528,21 @@ const showcaseClass = css`
     white-space: nowrap;
   }
 
-  .dl-app-page:hover {
-    text-decoration: underline;
-  }
-
   .dl-domain-row {
     display: flex;
     align-items: stretch;
     gap: 0.8rem;
     margin-top: 1rem;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .dl-domain-pill {
     position: relative;
     flex: 1;
     min-width: 0;
+    max-width: 100%;
     height: 4.4rem;
     display: flex;
     align-items: center;
@@ -485,18 +551,13 @@ const showcaseClass = css`
     border-radius: 1rem;
     background: #fff;
     border: 1px solid rgba(34, 160, 107, 0.32);
+    overflow: hidden;
     text-decoration: none;
     color: inherit;
     transition:
       border-color 0.15s,
       background 0.15s,
       box-shadow 0.15s;
-  }
-
-  .dl-domain-pill:hover {
-    border-color: rgba(34, 160, 107, 0.6);
-    background: rgba(34, 160, 107, 0.03);
-    box-shadow: 0 0 0 3px rgba(34, 160, 107, 0.08);
   }
 
   .dl-shine-clip {
@@ -521,10 +582,6 @@ const showcaseClass = css`
       rgba(255, 255, 255, 0)
     );
     transform: skewX(-18deg);
-  }
-
-  .dl-domain-pill:hover .dl-shine-clip::after {
-    animation: ${shineKeyframes} 0.9s ease-out;
   }
 
   .dl-live {
@@ -569,6 +626,7 @@ const showcaseClass = css`
   }
 
   .dl-url {
+    flex: 1 1 auto;
     min-width: 0;
     font-family: ${MONO_FONT};
     white-space: nowrap;
@@ -587,12 +645,6 @@ const showcaseClass = css`
     font-size: 1.45rem;
     font-weight: 700;
     letter-spacing: -0.01em;
-  }
-
-  .dl-domain-pill:hover .dl-url b {
-    text-decoration: underline;
-    text-decoration-color: rgba(34, 160, 107, 0.5);
-    text-underline-offset: 3px;
   }
 
   .dl-ext {
@@ -619,11 +671,6 @@ const showcaseClass = css`
       background 0.15s,
       color 0.15s,
       border-color 0.15s;
-  }
-
-  .dl-copy-btn:hover {
-    background: #f4f6f9;
-    color: ${Color.black()};
   }
 
   .dl-copy-btn.done {
@@ -669,51 +716,66 @@ const showcaseClass = css`
     white-space: nowrap;
   }
 
-  .dl-visit-btn:hover {
-    background: ${Color.oceanBlue()};
-    color: #fff;
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    .dl-thumb:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 24px -12px rgba(30, 41, 90, 0.6);
+    }
+
+    .dl-thumb:hover .dl-thumb-hover {
+      opacity: 1;
+    }
+
+    .dl-app-page:hover {
+      text-decoration: underline;
+    }
+
+    .dl-domain-pill:hover {
+      border-color: rgba(34, 160, 107, 0.6);
+      background: rgba(34, 160, 107, 0.03);
+      box-shadow: 0 0 0 3px rgba(34, 160, 107, 0.08);
+    }
+
+    .dl-domain-pill:hover .dl-shine-clip::after {
+      animation: ${shineKeyframes} 0.9s ease-out;
+    }
+
+    .dl-domain-pill:hover .dl-url b {
+      text-decoration: underline;
+      text-decoration-color: rgba(34, 160, 107, 0.5);
+      text-underline-offset: 3px;
+    }
+
+    .dl-copy-btn:hover {
+      background: #f4f6f9;
+      color: ${Color.black()};
+    }
+
+    .dl-visit-btn:hover {
+      background: ${Color.oceanBlue()};
+      color: #fff;
+      transform: translateY(-1px);
+    }
   }
 
-  @media (max-width: ${mobileMaxWidth}) {
-    .dl-show-grid,
+  @container (max-width: 540px) {
     &.dl-detailed .dl-show-grid {
       grid-template-columns: minmax(0, 1fr);
       gap: 1.1rem;
     }
+  }
 
-    .dl-app-title {
-      font-size: 1.6rem;
-    }
+  @container (max-width: 480px) {
+    ${stackedShowcaseRules}
+  }
 
-    .dl-domain-row {
-      flex-wrap: wrap;
-    }
+  @media (max-width: ${mobileMaxWidth}) {
+    ${stackedShowcaseRules}
+  }
 
-    .dl-domain-pill {
-      flex: 1 1 calc(100% - 5.2rem);
-      padding: 0 1rem 0 0.9rem;
-      gap: 0.7rem;
-    }
-
-    .dl-live {
-      width: 2rem;
-      padding: 0;
-      justify-content: center;
-      font-size: 0;
-      gap: 0;
-    }
-
-    .dl-url .dl-proto {
-      display: none;
-    }
-
+  @container (max-width: 340px) {
     .dl-url b {
-      font-size: 1.4rem;
-    }
-
-    .dl-visit-btn {
-      flex: 1 1 100%;
+      font-size: 1.25rem;
     }
   }
 
@@ -734,6 +796,11 @@ const showcaseClass = css`
 `;
 
 const compactPreviewClass = css`
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 1.1rem;
@@ -773,13 +840,19 @@ const compactPreviewClass = css`
   }
 
   .dl-compact-domain {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
     font-family: ${MONO_FONT};
     font-size: 1.25rem;
     font-weight: 700;
     color: ${Color.black()};
+  }
+
+  .dl-compact-domain > span:last-child {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -800,261 +873,6 @@ const compactPreviewClass = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-`;
-
-const ownerCornerClass = css`
-  position: absolute;
-  top: 1.1rem;
-  right: 1.1rem;
-  z-index: 5;
-  display: inline-flex;
-
-  @media (max-width: ${mobileMaxWidth}) {
-    top: 0.9rem;
-    right: 0.9rem;
-  }
-`;
-
-const moreBtnClass = css`
-  width: 3rem;
-  height: 3rem;
-  border-radius: 0.8rem;
-  border: 0;
-  background: transparent;
-  color: ${Color.gray()};
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition:
-    background 0.15s,
-    color 0.15s;
-
-  &:hover,
-  &[aria-expanded='true'] {
-    background: rgba(15, 23, 42, 0.06);
-    color: ${Color.darkerGray()};
-  }
-`;
-
-const portalMenuClass = css`
-  position: fixed;
-  z-index: 10000;
-  min-width: 23rem;
-  background: #fff;
-  border: 1px solid var(--ui-border, rgba(204, 204, 204, 0.55));
-  border-radius: 1.1rem;
-  padding: 0.5rem;
-  box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.28);
-  animation: ${menuInKeyframes} 0.14s ease-out;
-
-  button {
-    width: 100%;
-    display: flex;
-    gap: 1rem;
-    align-items: flex-start;
-    text-align: left;
-    border: 0;
-    background: transparent;
-    padding: 0.8rem 0.9rem;
-    border-radius: 0.8rem;
-    cursor: pointer;
-    color: ${Color.black()};
-    font-size: 1.35rem;
-    font-weight: 600;
-    font-family: inherit;
-  }
-
-  button:hover {
-    background: #f4f6f9;
-  }
-
-  button svg {
-    width: 1.6rem;
-    height: 1.6rem;
-    flex: none;
-    margin-top: 0.1rem;
-    color: ${Color.darkGray()};
-  }
-
-  small {
-    display: block;
-    font-size: 1.15rem;
-    font-weight: 500;
-    color: ${Color.gray()};
-    margin-top: 0.2rem;
-  }
-`;
-
-const modalBackdropClass = css`
-  position: fixed;
-  inset: 0;
-  z-index: 10020;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(2px);
-  animation: ${fadeInKeyframes} 0.16s ease-out;
-`;
-
-const modalDialogClass = css`
-  width: min(41rem, 100%);
-  background: #fff;
-  border-radius: 1.4rem;
-  padding: 2rem 2rem 1.6rem;
-  box-shadow: 0 24px 60px -20px rgba(15, 23, 42, 0.5);
-  animation: ${dialogInKeyframes} 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1);
-
-  .dlg-ico {
-    width: 4rem;
-    height: 4rem;
-    border-radius: 1.2rem;
-    display: grid;
-    place-items: center;
-    background: rgba(71, 85, 105, 0.08);
-    color: ${Color.darkerGray()};
-    margin-bottom: 1.2rem;
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 1.65rem;
-    font-weight: 800;
-    color: ${Color.black()};
-  }
-
-  p {
-    margin: 0.7rem 0 0;
-    font-size: 1.35rem;
-    line-height: 1.5;
-    color: ${Color.darkerGray()};
-  }
-
-  .still-live {
-    margin-top: 1.2rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.7rem 1rem;
-    border-radius: 0.9rem;
-    background: rgba(34, 160, 107, 0.07);
-    border: 1px solid rgba(34, 160, 107, 0.22);
-    font-family: ${MONO_FONT};
-    font-size: 1.2rem;
-    font-weight: 600;
-    color: ${Color.black()};
-  }
-
-  .still-live-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: rgb(34, 160, 107);
-    flex: none;
-  }
-
-  .still-live-label {
-    font-family: inherit;
-    font-weight: 600;
-    color: rgb(34, 160, 107);
-  }
-
-  .dlg-error {
-    margin-top: 1rem;
-    font-size: 1.25rem;
-    color: ${Color.rose()};
-    font-weight: 600;
-  }
-
-  .dlg-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.8rem;
-    margin-top: 1.8rem;
-  }
-
-  .dlg-actions button {
-    height: 3.6rem;
-    padding: 0 1.5rem;
-    border-radius: 1rem;
-    font-weight: 700;
-    font-size: 1.3rem;
-    cursor: pointer;
-    font-family: inherit;
-  }
-
-  .btn-cancel {
-    border: 1px solid var(--ui-border, rgba(204, 204, 204, 0.55));
-    background: #fff;
-    color: ${Color.darkerGray()};
-  }
-
-  .btn-cancel:hover:not(:disabled) {
-    background: #f4f6f9;
-  }
-
-  .btn-hide {
-    border: 0;
-    background: ${Color.black()};
-    color: #fff;
-  }
-
-  .btn-hide:hover:not(:disabled) {
-    background: #222;
-  }
-
-  .btn-hide:disabled,
-  .btn-cancel:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-`;
-
-const undoToastClass = css`
-  position: fixed;
-  left: 50%;
-  bottom: 2.4rem;
-  transform: translateX(-50%);
-  z-index: 10030;
-  display: flex;
-  align-items: center;
-  gap: 1.2rem;
-  max-width: calc(100vw - 2.4rem);
-  background: #2b2f36;
-  color: #fff;
-  font-size: 1.3rem;
-  padding: 1rem 1rem 1rem 1.4rem;
-  border-radius: 1.1rem;
-  box-shadow: 0 14px 34px -12px rgba(15, 23, 42, 0.55);
-  animation: ${dialogInKeyframes} 0.22s ease-out;
-
-  button {
-    flex: none;
-    border: 0;
-    background: rgba(255, 255, 255, 0.14);
-    color: #a8cdff;
-    font-weight: 700;
-    font-size: 1.25rem;
-    height: 2.8rem;
-    padding: 0 1rem;
-    border-radius: 0.7rem;
-    cursor: pointer;
-    font-family: inherit;
-  }
-
-  button:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.22);
-  }
-
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-
-  @media (max-width: ${mobileMaxWidth}) {
-    bottom: 8rem;
   }
 `;
 
@@ -1140,53 +958,6 @@ function CheckIcon() {
   );
 }
 
-function DotsIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
-      <circle cx="3" cy="8" r="1.5" />
-      <circle cx="8" cy="8" r="1.5" />
-      <circle cx="13" cy="8" r="1.5" />
-    </svg>
-  );
-}
-
-function EyeOffIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M3 3l18 18" />
-      <path d="M10.6 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.4-2.6 3.7M6.6 6.6C4.3 8 2.6 10.3 2 12c1 2.5 5 7 10 7 1.8 0 3.4-.5 4.8-1.3" />
-      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-    </svg>
-  );
-}
-
-function LinkIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" />
-      <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />
-    </svg>
-  );
-}
-
 async function copyUrlToClipboard(url: string): Promise<boolean> {
   try {
     if (navigator?.clipboard?.writeText) {
@@ -1213,7 +984,7 @@ async function copyUrlToClipboard(url: string): Promise<boolean> {
 
 export function DomainLaunchSparkles() {
   return (
-    <div className={sparkleLayerClass} aria-hidden="true">
+    <div className={`${sparkleLayerClass} dl-card-overlay`} aria-hidden="true">
       <span className={`${sparkleClass} s1`}>
         <FourPointSparkleIcon />
       </span>
@@ -1233,294 +1004,6 @@ export function LiveDomainMilestonePill() {
       <FourPointSparkleIcon />
       Live domain
     </span>
-  );
-}
-
-export function DomainLaunchOwnerMenu({
-  hostname,
-  liveUrl,
-  onConfirmHide
-}: {
-  hostname: string;
-  liveUrl: string;
-  onConfirmHide: () => Promise<void>;
-}) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<{
-    top?: number;
-    bottom?: number;
-    right: number;
-  }>({
-    top: 0,
-    right: 0
-  });
-  const [modalOpen, setModalOpen] = useState(false);
-  const [hiding, setHiding] = useState(false);
-  const [hideError, setHideError] = useState('');
-  const [copiedNotice, setCopiedNotice] = useState(false);
-  const copiedNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  );
-  const btnRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copiedNoticeTimerRef.current) {
-        clearTimeout(copiedNoticeTimerRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function handleOutsideClick(event: MouseEvent) {
-      const target = event.target as Node | null;
-      if (
-        target &&
-        (btnRef.current?.contains(target) || menuRef.current?.contains(target))
-      ) {
-        return;
-      }
-      setMenuOpen(false);
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    }
-    function handleScrollOrResize() {
-      setMenuOpen(false);
-    }
-    document.addEventListener('mousedown', handleOutsideClick);
-    document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('scroll', handleScrollOrResize, true);
-    window.addEventListener('resize', handleScrollOrResize);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-      document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('scroll', handleScrollOrResize, true);
-      window.removeEventListener('resize', handleScrollOrResize);
-    };
-  }, [menuOpen]);
-
-  useEffect(() => {
-    if (!modalOpen) return;
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !hiding) {
-        setModalOpen(false);
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [modalOpen, hiding]);
-
-  function handleToggleMenu(event: React.MouseEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (menuOpen) {
-      setMenuOpen(false);
-      return;
-    }
-    const rect = btnRef.current?.getBoundingClientRect();
-    if (rect) {
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const right = Math.max(8, window.innerWidth - rect.right);
-      if (spaceBelow < 140 && rect.top > spaceBelow) {
-        setMenuPos({
-          bottom: Math.max(8, window.innerHeight - rect.top + 6),
-          right
-        });
-      } else {
-        setMenuPos({
-          top: rect.bottom + 6,
-          right
-        });
-      }
-    }
-    setMenuOpen(true);
-  }
-
-  async function handleCopyFromMenu(event: React.MouseEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    const ok = await copyUrlToClipboard(liveUrl);
-    setMenuOpen(false);
-    if (ok) {
-      setCopiedNotice(true);
-      if (copiedNoticeTimerRef.current) {
-        clearTimeout(copiedNoticeTimerRef.current);
-      }
-      copiedNoticeTimerRef.current = setTimeout(
-        () => setCopiedNotice(false),
-        2000
-      );
-    }
-  }
-
-  function handleOpenHideModal(event: React.MouseEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    setMenuOpen(false);
-    setHideError('');
-    setModalOpen(true);
-  }
-
-  async function handleHideConfirm(event: React.MouseEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (hiding) return;
-    setHiding(true);
-    setHideError('');
-    try {
-      await onConfirmHide();
-      setModalOpen(false);
-    } catch {
-      setHideError('Could not hide this post right now. Please try again.');
-    } finally {
-      setHiding(false);
-    }
-  }
-
-  return (
-    <div
-      className={ownerCornerClass}
-      data-feed-card-interactive="true"
-      onClick={(event) => event.stopPropagation()}
-      onPointerDown={(event) => event.stopPropagation()}
-    >
-      <button
-        ref={btnRef}
-        type="button"
-        className={moreBtnClass}
-        aria-label="Post options"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onClick={handleToggleMenu}
-      >
-        <DotsIcon />
-      </button>
-      {menuOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            ref={menuRef}
-            className={portalMenuClass}
-            role="menu"
-            style={{
-              ...(typeof menuPos.top === 'number'
-                ? { top: `${menuPos.top}px` }
-                : {}),
-              ...(typeof menuPos.bottom === 'number'
-                ? { bottom: `${menuPos.bottom}px` }
-                : {}),
-              right: `${menuPos.right}px`
-            }}
-            onClick={(event) => event.stopPropagation()}
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <button type="button" role="menuitem" onClick={handleOpenHideModal}>
-              <EyeOffIcon size={16} />
-              <span>
-                Hide from feed
-                <small>Your app and domain stay live</small>
-              </span>
-            </button>
-            <button type="button" role="menuitem" onClick={handleCopyFromMenu}>
-              <LinkIcon />
-              <span>Copy link to site</span>
-            </button>
-          </div>,
-          document.body
-        )}
-      {modalOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className={modalBackdropClass}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="domain-launch-hide-title"
-            onClick={(event) => {
-              event.stopPropagation();
-              if (!hiding && event.target === event.currentTarget) {
-                setModalOpen(false);
-              }
-            }}
-          >
-            <div
-              className={modalDialogClass}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="dlg-ico">
-                <EyeOffIcon size={20} />
-              </div>
-              <h3 id="domain-launch-hide-title">Hide this celebration post?</h3>
-              <p>
-                Your app and domain stay live — this only removes the post from
-                the feed.
-              </p>
-              <div className="still-live">
-                <span className="still-live-dot" />
-                {hostname}
-                <span className="still-live-label">· still live</span>
-              </div>
-              {hideError ? <div className="dlg-error">{hideError}</div> : null}
-              <div className="dlg-actions">
-                <button
-                  type="button"
-                  className="btn-cancel"
-                  disabled={hiding}
-                  onClick={() => setModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn-hide"
-                  disabled={hiding}
-                  onClick={handleHideConfirm}
-                >
-                  {hiding ? 'Hiding…' : 'Hide post'}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
-      {copiedNotice &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div className={undoToastClass} role="status" aria-live="polite">
-            <span>Copied {liveUrl}</span>
-          </div>,
-          document.body
-        )}
-    </div>
-  );
-}
-
-export function DomainLaunchUndoToast({
-  error,
-  undoing,
-  onUndo
-}: {
-  error?: string;
-  undoing: boolean;
-  onUndo: () => void;
-}) {
-  if (typeof document === 'undefined') return null;
-  return createPortal(
-    <div className={undoToastClass} role="status" aria-live="polite">
-      <span>
-        {error ||
-          'Post hidden from the feed. Your app and domain are still live.'}
-      </span>
-      <button type="button" disabled={undoing} onClick={onUndo}>
-        {undoing ? 'Restoring…' : error ? 'Retry' : 'Undo'}
-      </button>
-    </div>,
-    document.body
   );
 }
 

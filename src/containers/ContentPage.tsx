@@ -221,6 +221,8 @@ export default function ContentPage() {
         <section
           className={css`
             width: 65%;
+            min-width: 0;
+            max-width: 100%;
             @media (max-width: ${mobileMaxWidth}) {
               width: 100%;
               min-height: auto;

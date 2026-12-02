@@ -30,7 +30,8 @@ const KIND_IDEAS: Record<string, string[]> = {
   meetupQuestStep: ['What is Bridge Builder?', 'How do I start a crew?'],
   arenaChallenge: ['What is the Arena?', 'How do I beat this boss?'],
   aiCard: ['How rare is this card?', 'How do I summon cards?'],
-  sharedTopic: ['What does this prompt do?', 'How do I try it?']
+  sharedTopic: ['What does this prompt do?', 'How do I try it?'],
+  domainLaunch: ['What is this app?', 'How do I get my own web address?']
 };
 
 export function askIdeasFor(

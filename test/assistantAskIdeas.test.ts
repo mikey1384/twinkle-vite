@@ -14,6 +14,10 @@ test('text keeps its rewrite bubbles; apps, achievements and bounties get their 
   assert.equal(askIdeasFor({ kind: 'pass', rootType: 'achievement' })[0], 'How do I unlock this?');
   assert.equal(askIdeasFor({ kind: 'pass', rootType: 'mission' })[0], 'How do I pass this mission?');
   assert.equal(askIdeasFor({ kind: 'bounty' })[0], 'How do I earn this bounty?');
+  assert.deepEqual(askIdeasFor({ kind: 'domainLaunch' }), [
+    'What is this app?',
+    'How do I get my own web address?'
+  ]);
   assert.equal(askIdeasFor({ kind: 'page', path: '/achievements/gold' })[0], 'How do I unlock this?');
   assert.equal(askIdeasFor({ kind: 'page', path: '/earn' })[0], 'Which bounty should I try?');
   assert.deepEqual(askIdeasFor({ kind: 'page', path: '/somewhere' }), []);

@@ -2,7 +2,6 @@ import useRefreshUnlockedComment from '~/helpers/hooks/useRefreshUnlockedComment
 import MeetupStepDisplay from './Body/MainContent/ContentDisplay/MeetupStepDisplay';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
 import DomainLaunchCard, {
-  DomainLaunchOwnerMenu,
   DomainLaunchSparkles,
   domainLaunchCardFrameClass
 } from '~/components/DomainLaunchCard';
@@ -131,7 +130,6 @@ export default function ContentPanel({
   const PanelRef = useRef(null);
   const navigate = useNavigate();
   const loadContent = useAppContext((v) => v.requestHelpers.loadContent);
-  const deleteContent = useAppContext((v) => v.requestHelpers.deleteContent);
   const onAddTags = useContentContext((v) => v.actions.onAddTags);
   const onAddTagToContents = useContentContext(
     (v) => v.actions.onAddTagToContents
@@ -242,10 +240,6 @@ export default function ContentPanel({
       !contentState.notFound &&
       (typeof contentState.collaborationMode !== 'string' ||
         typeof contentState.isPublic === 'undefined')) ||
-    (contentType === 'domainLaunch' &&
-      loaded &&
-      !contentState.notFound &&
-      typeof (contentState as any).canHide !== 'boolean') ||
     subjectBookAvailabilityUnknown(contentType, contentState);
 
   useEffect(() => {
@@ -290,17 +284,10 @@ export default function ContentPanel({
           ...(feedId ? { ...data, feedId } : data)
         });
         if (data.rootObj) {
-          const seededRootObj =
-            data.rootType === 'domainLaunch'
-              ? (() => {
-                  const { canHide: _omitted, ...rest } = data.rootObj;
-                  return rest;
-                })()
-              : data.rootObj;
           onInitContent({
             contentId: data.rootId,
             contentType: data.rootType,
-            ...seededRootObj
+            ...data.rootObj
           });
         }
       } finally {
@@ -372,7 +359,10 @@ export default function ContentPanel({
   const container = useMemo(
     () => css`
       position: relative;
+      box-sizing: border-box;
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
       background: #fff;
       border: 1px solid var(--ui-border);
       border-radius: ${borderRadius};
@@ -387,10 +377,13 @@ export default function ContentPanel({
         gap: 0.9rem;
         padding: 0.2rem 0.2rem 0.6rem 0.2rem;
         width: 100%;
+        min-width: 0;
         border-bottom: none;
       }
       .body {
         width: 100%;
+        min-width: 0;
+        max-width: 100%;
         font-size: 1.65rem;
         padding: 0;
         z-index: 10;
@@ -523,34 +516,6 @@ export default function ContentPanel({
                 >
                   {contentType === 'domainLaunch' && bodyShown ? (
                     <DomainLaunchSparkles />
-                  ) : null}
-                  {contentType === 'domainLaunch' &&
-                  bodyShown &&
-                  (contentState as any)?.canHide &&
-                  (contentState as any)?.hostname ? (
-                    <DomainLaunchOwnerMenu
-                      hostname={String((contentState as any).hostname)}
-                      liveUrl={
-                        String((contentState as any).liveUrl || '') ||
-                        `https://${String((contentState as any).hostname)}`
-                      }
-                      onConfirmHide={async () => {
-                        const result = await deleteContent({
-                          id: contentId,
-                          contentType: 'domainLaunch'
-                        });
-                        if (!result?.success) {
-                          throw new Error('Hide failed');
-                        }
-                        onDeleteContent({
-                          contentType: 'domainLaunch',
-                          contentId
-                        });
-                        if (isContentPage) {
-                          navigate('/');
-                        }
-                      }}
-                    />
                   ) : null}
                   {!bodyShown && <Loading theme={theme || profileTheme} />}
                   {bodyShown && (
