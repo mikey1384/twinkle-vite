@@ -30,6 +30,7 @@ import {
   hideAiBanner,
   mountBadge,
   setHostFocusReturn,
+  setHostTelemetryCallback,
   showAiBanner,
   showGuestHint,
   showReport,
@@ -39,6 +40,7 @@ import {
 import AppAccountSheet from './AppAccountSheet';
 import { createGuestStore } from '../guestStore';
 import { installFrameFocusKeeper } from '../frameFocus';
+import { createLiteHostTelemetry } from '../telemetry';
 import { LITE_HOST_TEXT, liteHostLang } from '../text';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import {
@@ -206,6 +208,14 @@ async function start() {
   if (session.get()) await session.accessToken();
   storeSessionCredentials(session.get());
 
+  // Non-blocking privacy-first telemetry (memory-only visitToken, zero cookies/IDs).
+  const telemetry = createLiteHostTelemetry({
+    config,
+    getAccessToken: () => session.accessToken()
+  });
+  setHostTelemetryCallback((event) => telemetry.trackFunnel(event));
+  telemetry.start();
+
   const requestHelpers = requestHelpersFactory((error) =>
     Promise.reject(normalizeHttpRequestError(error))
   );
@@ -295,8 +305,9 @@ async function start() {
     });
   // The app's sign-in: Twinkle's sheet (popup to twin-kle.com) or the app's
   // own accounts. Resolves when it closes.
-  const openSignIn = (view: SheetView = 'signin') =>
-    accountModeReady.then(async () => {
+  const openSignIn = (view: SheetView = 'signin') => {
+    telemetry.trackFunnel('click_signin_open');
+    return accountModeReady.then(async () => {
       if (accountSheetOpen) {
         await waitForAccountSheetClose();
         return;
@@ -319,6 +330,7 @@ async function start() {
       }
       await openAccountSheet(view);
     });
+  };
   // An app that subscribed to Twinkle.auth.onChange follows sign-in and
   // sign-out itself; any other (older apps) is reloaded when the player
   // changes after the page loaded, so it shows the new state (F8). The
@@ -633,6 +645,7 @@ async function start() {
             accountKind={accountKind}
             authHost={authHost}
             onReady={replayEarlyMessages}
+            onRuntimeObservation={telemetry.recordRuntimeObservation}
           />
         ) : null}
         {isAccountSheetMounted && accountSheetView ? (

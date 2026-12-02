@@ -5,6 +5,10 @@
 import type { LiteHostConfig, SessionStore } from './session';
 import type { LiteHostText } from './text';
 import { resolveStandaloneShareUrl } from './shareUrl';
+import {
+  buildLiteHostOutboundUrl,
+  type LiteHostFunnelEvent
+} from './telemetry';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -31,6 +35,20 @@ let dismissMenu: (() => void) | null = null;
 let focusReturn: (() => void) | null = null;
 export function setHostFocusReturn(fn: (() => void) | null) {
   focusReturn = fn;
+}
+
+let hostTelemetryCallback: ((event: LiteHostFunnelEvent) => void) | null = null;
+export function setHostTelemetryCallback(
+  fn: ((event: LiteHostFunnelEvent) => void) | null
+) {
+  hostTelemetryCallback = fn;
+}
+function emitTelemetry(event: LiteHostFunnelEvent) {
+  try {
+    hostTelemetryCallback?.(event);
+  } catch {
+    // telemetry must never break host UI
+  }
 }
 
 export function closeSheet() {
@@ -102,6 +120,7 @@ export function showGuestHint({ t, onSignIn }: { t: LiteHostText; onSignIn: () =
     if (hintNode === hint) hintNode = null;
   };
   button.addEventListener('click', () => {
+    emitTelemetry('click_signin_open');
     remove();
     onSignIn();
   });
@@ -158,6 +177,7 @@ export function showAiBanner({
     close
   ]);
   action?.addEventListener('click', () => {
+    emitTelemetry('click_ai_banner_cta');
     hideAiBanner();
     onAction();
   });
@@ -655,6 +675,7 @@ export function mountBadge({
     sub,
     href,
     onClick,
+    onTrack,
     restoreFocus = false
   }: {
     iconName: keyof typeof ICONS;
@@ -662,6 +683,7 @@ export function mountBadge({
     sub: string;
     href?: string;
     onClick?: () => void;
+    onTrack?: () => void;
     restoreFocus?: boolean;
   }) {
     const content = [
@@ -679,6 +701,10 @@ export function mountBadge({
       node.addEventListener('click', () => {
         closeMenu({ restoreFocus });
         onClick();
+      });
+    } else if (onTrack) {
+      node.addEventListener('click', () => {
+        onTrack();
       });
     }
     // Links open in a new tab and leave the menu, and its focus, as it was.
@@ -732,19 +758,24 @@ export function mountBadge({
         label: t.shareApp,
         sub: t.shareAppSub,
         restoreFocus: true,
-        onClick: () => void shareCurrentApp()
+        onClick: () => {
+          emitTelemetry('click_share');
+          void shareCurrentApp();
+        }
       }),
       row({
         iconName: 'open',
         label: t.openOnTwinkle,
         sub: openOnTwinkleSub?.() || t.openOnTwinkleSub,
-        href: `${config.siteOrigin}/app/${config.buildId}`
+        href: buildLiteHostOutboundUrl(`${config.siteOrigin}/app/${config.buildId}`, config),
+        onTrack: () => emitTelemetry('click_open_on_twinkle')
       }),
       row({
         iconName: 'make',
         label: t.makeYourOwn,
         sub: t.makeYourOwnSub,
-        href: `${config.siteOrigin}/build`
+        href: buildLiteHostOutboundUrl(`${config.siteOrigin}/build`, config),
+        onTrack: () => emitTelemetry('click_make_your_own')
       })
     ]);
 
@@ -780,6 +811,7 @@ export function mountBadge({
         ])
       ]);
       signIn.addEventListener('click', async () => {
+        emitTelemetry('click_signin_open');
         closeMenu({ restoreFocus: false });
         if (session.get()) return;
         // the app's own sign-in (app accounts) or Twinkle's sheet
@@ -879,7 +911,10 @@ export function mountBadge({
 
   badge.addEventListener('click', () => {
     if (menu) closeMenu();
-    else openMenu();
+    else {
+      emitTelemetry('badge_open');
+      openMenu();
+    }
   });
   return badge;
 }

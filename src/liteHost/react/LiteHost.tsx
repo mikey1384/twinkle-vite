@@ -241,7 +241,8 @@ export function LiteHostBridge({
   guestStore,
   accountKind,
   authHost,
-  onReady
+  onReady,
+  onRuntimeObservation
 }: {
   info: LiteHostBuildInfo;
   frame: HTMLIFrameElement;
@@ -263,6 +264,8 @@ export function LiteHostBridge({
   // Runs after the shared bridge listens (to replay messages that arrived
   // before this script).
   onReady?: () => void;
+  // Receives SDK health (booted, meaningfulRender) and runtime error issues.
+  onRuntimeObservation?: (state: BuildRuntimeObservationState) => void;
 }) {
   const { getBuildApiTokenRef, previewRequestRefs } = useAppRequests();
   const frameRootRef = useRef<HTMLDivElement | null>(
@@ -442,13 +445,18 @@ export function LiteHostBridge({
   capabilitySnapshotRef.current = viewer?.capabilitySnapshot || null;
   const runtimeExplorationPlanRef = useRef(null);
   // Runtime health reports from the frame (as PreviewPanel keeps them).
-  const [, setRuntimeObservationState] = useState<BuildRuntimeObservationState>(
-    () =>
+  const [runtimeObservationState, setRuntimeObservationState] =
+    useState<BuildRuntimeObservationState>(() =>
       buildEmptyRuntimeObservationState({
         buildId: info.buildId,
         codeSignature: null
       })
-  );
+    );
+  const onRuntimeObservationRef = useRef(onRuntimeObservation);
+  onRuntimeObservationRef.current = onRuntimeObservation;
+  useEffect(() => {
+    onRuntimeObservationRef.current?.(runtimeObservationState);
+  }, [runtimeObservationState]);
   const runtimeUploadsSyncRef = useRef<
     ((payload: PreviewRuntimeUploadsSyncPayload | null) => void) | null
   >(null);

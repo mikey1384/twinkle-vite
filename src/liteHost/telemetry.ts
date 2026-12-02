@@ -1,0 +1,541 @@
+// Lightweight, privacy-first telemetry client for the shared LiteHost shell
+// (redsquareadventure.com, themathlab.app, every future custom domain, and
+// *.lumine.app). Zero third-party scripts, zero cookies, zero localStorage IDs;
+// visitToken is kept strictly in closure memory.
+import { USER_ACTIVITY_INPUT_EVENT } from '~/helpers/userActivity';
+import type { BuildRuntimeObservationState } from '~/containers/Build/types/runtimeObservationTypes';
+import type { LiteHostConfig } from './session';
+
+export type LiteHostFunnelEvent =
+  | 'badge_open'
+  | 'click_open_on_twinkle'
+  | 'click_make_your_own'
+  | 'click_share'
+  | 'click_signin_open'
+  | 'click_ai_banner_cta';
+
+export const LITE_HOST_FUNNEL_BITS: Record<LiteHostFunnelEvent, number> = {
+  badge_open: 1 << 0,
+  click_open_on_twinkle: 1 << 1,
+  click_make_your_own: 1 << 2,
+  click_share: 1 << 3,
+  click_signin_open: 1 << 4,
+  click_ai_banner_cta: 1 << 5
+};
+
+export interface LiteHostTelemetryErrorSample {
+  kind: 'error' | 'unhandledrejection' | 'resource' | 'host_error';
+  messageSample: string;
+  sourceSample: string;
+}
+
+export interface LiteHostTelemetry {
+  start(): void;
+  recordRuntimeObservation(state: BuildRuntimeObservationState): void;
+  trackFunnel(event: LiteHostFunnelEvent): void;
+  flush(kind?: 'pulse' | 'end'): void;
+  destroy(): void;
+}
+
+const PULSE_INTERVAL_MS = 60_000;
+const IDLE_CUTOFF_MS = 120_000;
+const ENGAGED_VISIBLE_MS = 10_000;
+const EARLY_RENDER_PULSE_MS = 15_000;
+const ERROR_FLUSH_DEBOUNCE_MS = 2_500;
+const MAX_PULSES_PER_TAB = 30;
+const MAX_ERRORS_PER_VISIT = 3;
+const MAX_BOOT_MS = 120_000;
+
+export function detectLiteHostSurface(
+  hostname: string,
+  root = 'lumine.app'
+): 'custom_domain' | 'lumine_subdomain' {
+  const host = String(hostname || '').trim().toLowerCase();
+  const normalizedRoot = String(root || 'lumine.app').trim().toLowerCase();
+  if (host.endsWith(`.${normalizedRoot}`) || host.endsWith('.localhost')) {
+    return 'lumine_subdomain';
+  }
+  return 'custom_domain';
+}
+
+export function buildLiteHostOutboundUrl(
+  baseUrl: string,
+  config: Pick<LiteHostConfig, 'buildId' | 'root'>,
+  hostname?: string
+): string {
+  try {
+    const url = new URL(baseUrl);
+    const resolvedHost =
+      hostname ?? (typeof window !== 'undefined' ? window.location.hostname : '');
+    url.searchParams.set('from', 'lumine_host');
+    url.searchParams.set('build', String(config.buildId));
+    url.searchParams.set('surface', detectLiteHostSurface(resolvedHost, config.root));
+    return url.toString();
+  } catch {
+    return baseUrl;
+  }
+}
+
+export function sanitizeReferrerOrigin(rawReferrer: string): string {
+  const trimmed = String(rawReferrer || '').trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+export function sanitizeTelemetryMessage(raw: unknown): string {
+  return String(raw || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/https?:\/\/[^\s)'"]+/gi, '[url]')
+    .replace(/\b(?:bearer|token|key|secret|pass|auth|jwt)[=:\s]+[A-Za-z0-9._~+/=-]{8,}/gi, '[redacted]')
+    .replace(/\b[A-Za-z0-9_-]{24,}\.[A-Za-z0-9_-]{24,}(?:\.[A-Za-z0-9_-]{16,})?\b/g, '[token]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+}
+
+export function sanitizeTelemetrySource(filename: unknown, lineNumber?: unknown): string {
+  const raw = String(filename || '').trim();
+  if (!raw) return '';
+  const base = raw
+    .replace(/^https?:\/\/[^/]+/i, '')
+    .split('?')[0]
+    .split('#')[0]
+    .replace(/^.*\//, '')
+    .replace(/[^\w.:-]/g, '');
+  if (!base) return '';
+  const line = Number(lineNumber);
+  const suffix = Number.isFinite(line) && line > 0 ? `:${Math.floor(line)}` : '';
+  return `${base}${suffix}`.slice(0, 120);
+}
+
+export interface LiteHostTelemetryDeps {
+  fetchImpl?: typeof fetch;
+  sendBeaconImpl?: (url: string, data?: BodyInit | null) => boolean;
+  nowMs?: () => number;
+  perfNowMs?: () => number;
+  win?: Window;
+  doc?: Document;
+  nav?: Navigator;
+}
+
+export function createLiteHostTelemetry({
+  config,
+  getAccessToken,
+  deps = {}
+}: {
+  config: Pick<LiteHostConfig, 'buildId' | 'versionId' | 'apiOrigin' | 'root'>;
+  getAccessToken: () => Promise<string | null>;
+  deps?: LiteHostTelemetryDeps;
+}): LiteHostTelemetry {
+  const win = deps.win ?? (typeof window !== 'undefined' ? window : undefined);
+  const doc = deps.doc ?? (typeof document !== 'undefined' ? document : undefined);
+  const nav = deps.nav ?? (typeof navigator !== 'undefined' ? navigator : undefined);
+  const fetchFn =
+    deps.fetchImpl ??
+    (typeof fetch === 'function' ? fetch.bind(globalThis) : undefined);
+  const sendBeaconFn =
+    deps.sendBeaconImpl ??
+    (nav && typeof nav.sendBeacon === 'function' ? nav.sendBeacon.bind(nav) : undefined);
+  const nowMs = deps.nowMs ?? (() => Date.now());
+  const perfNowMs =
+    deps.perfNowMs ??
+    (() => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0));
+
+  let started = false;
+  let destroyed = false;
+  let ended = false;
+  // Strictly in closure memory — never persisted to cookies or storage.
+  let visitToken: string | null = null;
+  let pulseCount = 0;
+  let firstEngagementPulseSent = false;
+  let earlyRenderPulseSent = false;
+  let earlyRenderTimer: ReturnType<typeof setTimeout> | null = null;
+  let errorFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  let periodicTimer: ReturnType<typeof setInterval> | null = null;
+
+  // Dwell & engagement state
+  let visibleSinceMs: number | null =
+    !doc || doc.visibilityState !== 'hidden' ? nowMs() : null;
+  let activeVisibleMs = 0;
+  let lastActivityAtMs = nowMs();
+  let hostInteracted = false;
+  let engaged = false;
+  let meaningfulRender = false;
+
+  // Runtime health & funnel state
+  let booted = false;
+  let bootMs: number | null = null;
+  let funnelFlags = 0;
+  const seenErrorKeys = new Set<string>();
+  let pendingErrors: LiteHostTelemetryErrorSample[] = [];
+  let pendingPostStartFlush: 'pulse' | 'end' | null = null;
+
+  function accumulateVisibleTime(atMs = nowMs()) {
+    if (visibleSinceMs === null) return;
+    const effectiveEnd = Math.min(atMs, lastActivityAtMs + IDLE_CUTOFF_MS);
+    if (effectiveEnd > visibleSinceMs) {
+      activeVisibleMs += effectiveEnd - visibleSinceMs;
+    }
+    visibleSinceMs = atMs;
+    if (!engaged && meaningfulRender && hostInteracted && activeVisibleMs >= ENGAGED_VISIBLE_MS) {
+      engaged = true;
+    }
+  }
+
+  function recordActivity(source: 'iframe' | 'host') {
+    const atMs = nowMs();
+    accumulateVisibleTime(atMs);
+    lastActivityAtMs = atMs;
+    if (visibleSinceMs !== null) {
+      visibleSinceMs = atMs;
+    }
+    if (source === 'iframe') {
+      engaged = true;
+      maybeSendFirstEngagementPulse();
+    } else {
+      hostInteracted = true;
+      if (meaningfulRender && activeVisibleMs >= ENGAGED_VISIBLE_MS) {
+        engaged = true;
+        maybeSendFirstEngagementPulse();
+      }
+    }
+  }
+
+  function maybeSendFirstEngagementPulse() {
+    if (firstEngagementPulseSent || !engaged) return;
+    firstEngagementPulseSent = true;
+    sendBeaconPayload('pulse');
+  }
+
+  function enqueueError(sample: LiteHostTelemetryErrorSample) {
+    if (seenErrorKeys.size >= MAX_ERRORS_PER_VISIT) return;
+    if (!sample.messageSample && !sample.sourceSample) return;
+    const key = `${sample.kind}|${sample.messageSample}|${sample.sourceSample}`;
+    if (seenErrorKeys.has(key)) return;
+    seenErrorKeys.add(key);
+    pendingErrors.push(sample);
+    // Schedule a short debounced pulse so boot crashes before meaningfulRender
+    // are reported even if the visitor bounces quickly without pagehide.
+    if (!errorFlushTimer && !destroyed && !ended) {
+      errorFlushTimer = setTimeout(() => {
+        errorFlushTimer = null;
+        if (!destroyed && !ended && pendingErrors.length > 0) {
+          sendBeaconPayload('pulse');
+        }
+      }, ERROR_FLUSH_DEBOUNCE_MS);
+    }
+  }
+
+  function sendBeaconPayload(kind: 'pulse' | 'end') {
+    if (destroyed || ended) return;
+    if (kind === 'end') {
+      ended = true;
+    } else if (pulseCount >= MAX_PULSES_PER_TAB) {
+      return;
+    }
+
+    if (errorFlushTimer) {
+      clearTimeout(errorFlushTimer);
+      errorFlushTimer = null;
+    }
+
+    accumulateVisibleTime();
+
+    if (!visitToken) {
+      pendingPostStartFlush = kind === 'end' ? 'end' : pendingPostStartFlush || 'pulse';
+      return;
+    }
+
+    if (kind === 'pulse') {
+      pulseCount += 1;
+    }
+
+    const errorsToSend = pendingErrors.length > 0 ? pendingErrors.slice(0, MAX_ERRORS_PER_VISIT) : undefined;
+    pendingErrors = [];
+
+    const payload = JSON.stringify({
+      token: visitToken,
+      activeSeconds: Math.floor(activeVisibleMs / 1000),
+      engaged,
+      booted,
+      ...(bootMs !== null ? { bootMs } : {}),
+      funnelFlags,
+      ...(errorsToSend ? { errors: errorsToSend } : {})
+    });
+
+    const url = `${config.apiOrigin}/build/${config.buildId}/site-telemetry/${kind}`;
+
+    // On pagehide/end, prefer synchronous sendBeacon first so unloading tabs
+    // never depend on async promise rejection callbacks or risk double delivery.
+    if (kind === 'end' && sendBeaconFn && typeof Blob === 'function') {
+      try {
+        if (sendBeaconFn(url, new Blob([payload], { type: 'text/plain' }))) {
+          return;
+        }
+      } catch {
+        // fall through to keepalive fetch
+      }
+    }
+
+    // Zero-preflight CORS simple request (`text/plain` + no custom headers) with keepalive.
+    try {
+      if (fetchFn) {
+        void fetchFn(url, {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'content-type': 'text/plain' },
+          body: payload
+        }).catch(() => {
+          // fail-open; never retry asynchronously on pagehide
+        });
+        return;
+      }
+    } catch {
+      // fall through to sendBeacon fallback for non-end when fetch throws synchronously
+    }
+
+    if (sendBeaconFn && typeof Blob === 'function') {
+      try {
+        sendBeaconFn(url, new Blob([payload], { type: 'text/plain' }));
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  const onIframeActivity = () => recordActivity('iframe');
+  const onHostInput = () => recordActivity('host');
+  const onVisibilityChange = () => {
+    if (!doc) return;
+    const atMs = nowMs();
+    if (doc.visibilityState === 'hidden') {
+      accumulateVisibleTime(atMs);
+      visibleSinceMs = null;
+      sendBeaconPayload('pulse');
+    } else {
+      visibleSinceMs = atMs;
+      lastActivityAtMs = atMs;
+    }
+  };
+  const onPageHide = () => {
+    sendBeaconPayload('end');
+  };
+  const onWindowError = (event: ErrorEvent) => {
+    const target = event?.target as HTMLElement | null;
+    if (target && target !== (win as unknown) && typeof target.tagName === 'string') {
+      const tag = target.tagName.toLowerCase();
+      if (tag === 'script' || tag === 'link' || tag === 'img') {
+        const src = (target as any).src || (target as any).href || '';
+        enqueueError({
+          kind: 'resource',
+          messageSample: sanitizeTelemetryMessage(`Failed to load ${tag}`),
+          sourceSample: sanitizeTelemetrySource(src)
+        });
+      }
+      return;
+    }
+    enqueueError({
+      kind: 'host_error',
+      messageSample: sanitizeTelemetryMessage(event?.message || event?.error?.message || 'Host error'),
+      sourceSample: sanitizeTelemetrySource(event?.filename, event?.lineno)
+    });
+  };
+  const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+    const reason = event?.reason;
+    const msg =
+      typeof reason === 'string'
+        ? reason
+        : reason && typeof reason === 'object' && 'message' in reason
+          ? (reason as any).message
+          : 'Unhandled rejection';
+    enqueueError({
+      kind: 'host_error',
+      messageSample: sanitizeTelemetryMessage(msg),
+      sourceSample: ''
+    });
+  };
+
+  function installListeners() {
+    if (!win || !doc) return;
+    win.addEventListener(USER_ACTIVITY_INPUT_EVENT, onIframeActivity);
+    win.addEventListener('pointerdown', onHostInput, { passive: true });
+    win.addEventListener('keydown', onHostInput, { passive: true });
+    win.addEventListener('pagehide', onPageHide);
+    win.addEventListener('error', onWindowError, true);
+    win.addEventListener('unhandledrejection', onUnhandledRejection);
+    doc.addEventListener('visibilitychange', onVisibilityChange);
+
+    periodicTimer = setInterval(() => {
+      if (destroyed || ended) return;
+      if (doc.visibilityState === 'hidden') return;
+      const atMs = nowMs();
+      if (atMs - lastActivityAtMs > IDLE_CUTOFF_MS) return;
+      accumulateVisibleTime(atMs);
+      sendBeaconPayload('pulse');
+    }, PULSE_INTERVAL_MS);
+  }
+
+  function start() {
+    if (started || destroyed) return;
+    started = true;
+    installListeners();
+
+    const host = win?.location?.hostname ? win.location.hostname.toLowerCase() : '';
+    if (!win || !host || !fetchFn) return;
+
+    const referrer = sanitizeReferrerOrigin(doc?.referrer || '');
+    let utmSource = '';
+    try {
+      utmSource = new URLSearchParams(win.location.search || '').get('utm_source') || '';
+    } catch {
+      utmSource = '';
+    }
+    const pathDepth = Math.min(
+      10,
+      String(win.location.pathname || '')
+        .split('/')
+        .filter(Boolean).length
+    );
+    const webdriver = Boolean(nav?.webdriver);
+
+    void getAccessToken()
+      .catch(() => null)
+      .then((accessToken) => {
+        if (destroyed) return null;
+        return fetchFn(`${config.apiOrigin}/build/${config.buildId}/site-telemetry/start`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(accessToken ? { authorization: accessToken } : {})
+          },
+          body: JSON.stringify({
+            host,
+            versionId: config.versionId,
+            referrer,
+            utmSource: utmSource.slice(0, 64),
+            pathDepth,
+            webdriver
+          })
+        });
+      })
+      .then((response) => (response && response.ok && response.status === 200 ? response.json() : null))
+      .then((data: any) => {
+        if (destroyed) return;
+        const token = typeof data?.token === 'string' ? data.token.trim() : '';
+        if (!token) return;
+        visitToken = token;
+        if (pendingPostStartFlush) {
+          const flushKind = pendingPostStartFlush;
+          pendingPostStartFlush = null;
+          if (flushKind === 'end') ended = false;
+          sendBeaconPayload(flushKind);
+        }
+      })
+      .catch(() => {
+        // Telemetry is strictly fail-open and never disrupts the hosted app.
+      });
+  }
+
+  function recordRuntimeObservation(state: BuildRuntimeObservationState) {
+    if (destroyed || !state) return;
+
+    if (state.health?.booted && !booted) {
+      booted = true;
+      const elapsed = Math.round(perfNowMs());
+      bootMs = elapsed > 0 ? Math.min(MAX_BOOT_MS, elapsed) : null;
+    }
+
+    if (state.health?.meaningfulRender && !meaningfulRender) {
+      meaningfulRender = true;
+      if (!earlyRenderTimer && !earlyRenderPulseSent && !firstEngagementPulseSent) {
+        earlyRenderTimer = setTimeout(() => {
+          earlyRenderTimer = null;
+          if (destroyed || ended) return;
+          if (doc && doc.visibilityState === 'hidden') return;
+          accumulateVisibleTime();
+          if (hostInteracted && activeVisibleMs >= ENGAGED_VISIBLE_MS) {
+            engaged = true;
+          }
+          if (!earlyRenderPulseSent) {
+            earlyRenderPulseSent = true;
+            if (engaged) firstEngagementPulseSent = true;
+            sendBeaconPayload('pulse');
+          }
+        }, EARLY_RENDER_PULSE_MS);
+      }
+    }
+
+    if (Array.isArray(state.issues)) {
+      for (const issue of state.issues) {
+        if (seenErrorKeys.size >= MAX_ERRORS_PER_VISIT) break;
+        if (issue.kind !== 'error' && issue.kind !== 'unhandledrejection') continue;
+        enqueueError({
+          kind: issue.kind,
+          messageSample: sanitizeTelemetryMessage(issue.message),
+          sourceSample: sanitizeTelemetrySource(issue.filename, issue.lineNumber)
+        });
+      }
+    }
+  }
+
+  function trackFunnel(event: LiteHostFunnelEvent) {
+    if (destroyed) return;
+    const bit = LITE_HOST_FUNNEL_BITS[event];
+    if (!bit) return;
+    const wasSet = Boolean(funnelFlags & bit);
+    funnelFlags |= bit;
+    recordActivity('host');
+    // Outbound links open a new tab / may leave quickly: pulse immediately once.
+    if (
+      !wasSet &&
+      (event === 'click_open_on_twinkle' || event === 'click_make_your_own')
+    ) {
+      sendBeaconPayload('pulse');
+    }
+  }
+
+  function flush(kind: 'pulse' | 'end' = 'pulse') {
+    sendBeaconPayload(kind);
+  }
+
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    if (earlyRenderTimer) {
+      clearTimeout(earlyRenderTimer);
+      earlyRenderTimer = null;
+    }
+    if (errorFlushTimer) {
+      clearTimeout(errorFlushTimer);
+      errorFlushTimer = null;
+    }
+    if (periodicTimer) {
+      clearInterval(periodicTimer);
+      periodicTimer = null;
+    }
+    if (win && doc) {
+      win.removeEventListener(USER_ACTIVITY_INPUT_EVENT, onIframeActivity);
+      win.removeEventListener('pointerdown', onHostInput);
+      win.removeEventListener('keydown', onHostInput);
+      win.removeEventListener('pagehide', onPageHide);
+      win.removeEventListener('error', onWindowError, true);
+      win.removeEventListener('unhandledrejection', onUnhandledRejection);
+      doc.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+  }
+
+  return {
+    start,
+    recordRuntimeObservation,
+    trackFunnel,
+    flush,
+    destroy
+  };
+}
