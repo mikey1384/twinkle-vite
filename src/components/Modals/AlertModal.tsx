@@ -7,7 +7,7 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 export default function AlertModal({
   isOpen = true,
   onHide,
-  modalLevel = 2,
+  modalLevel,
   title,
   content
 }: {

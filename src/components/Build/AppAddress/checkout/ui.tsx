@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
+import { useModalStackLayer } from '~/helpers/useModalStackLayer';
 import { css, cx, keyframes } from '@emotion/css';
 import AssistantFace from '~/components/AssistantFace';
 import SwitchButton from '~/components/Buttons/SwitchButton';
@@ -819,11 +820,16 @@ export function CountryField({
   // The phone sheet is a dialog: Tab stays inside it, Escape closes it
   // wherever focus is, and focus that lands outside comes back in.
   const sheetOpen = open && phone;
+  const { zIndex: sheetZIndex, isTopModal: isSheetTopModal } = useModalStackLayer({
+    isOpen: sheetOpen,
+    closeOnEscape: false
+  });
   useEffect(() => {
     if (!sheetOpen) return;
     const focusables = () =>
       Array.from(sheetRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])') || []);
     const onKey = (event: KeyboardEvent) => {
+      if (!isSheetTopModal()) return;
       if (event.key === 'Escape') {
         if (event.isComposing || event.keyCode === 229) return;
         event.preventDefault();
@@ -960,7 +966,7 @@ export function CountryField({
       {open &&
         phone &&
         createPortal(
-        <div ref={sheetRef} className={sheetClass} role="dialog" aria-modal="true" aria-label={label}>
+        <div ref={sheetRef} className={sheetClass} style={{ zIndex: sheetZIndex }} role="dialog" aria-modal="true" aria-label={label}>
           <div className={sheetHeadClass}>
             <strong>{label}</strong>
             <button type="button" className={sheetCloseClass} onClick={closeSheet} aria-label={closeLabel}>

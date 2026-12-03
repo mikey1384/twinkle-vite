@@ -1,5 +1,6 @@
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
 import { INK, NIGHT, PARCHMENT, type Palette, frame } from '../pixelUi';
 
 // Inset explanation pane palettes for the 2-column desktop review layout
@@ -28,7 +29,7 @@ export const SPLIT_REVIEW_MEDIA =
 export const wrapCls = css`
   position: fixed;
   inset: 0;
-  z-index: 2147482000;
+  z-index: ${Z_INDEX.fullscreenActivityNested};
   height: 100vh;
   height: 100dvh;
   display: flex;

@@ -1,6 +1,8 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
 import { cloudFrontURL } from '~/constants/defaultValues';
+import { useModalStackLayer } from '~/helpers/useModalStackLayer';
 import {
   surface,
   borderSubtle,
@@ -21,6 +23,10 @@ export default function PromotionPicker({
   onSelect,
   onCancel
 }: PromotionPickerProps) {
+  const { zIndex } = useModalStackLayer({
+    isOpen: true,
+    onEscape: onCancel
+  });
   const pieceImages = {
     white: {
       q: `${cloudFrontURL}/assets/chess/WhiteQueen.svg`,
@@ -43,8 +49,15 @@ export default function PromotionPicker({
     n: 'Knight'
   };
 
-  return (
+  const content = (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Choose promotion piece"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (e.target === e.currentTarget) onCancel();
+      }}
       className={css`
         position: fixed;
         top: 0;
@@ -56,7 +69,7 @@ export default function PromotionPicker({
         display: flex;
         justify-content: center;
         align-items: center;
-        z-index: 1000;
+        z-index: ${zIndex};
         animation: fadeIn 0.2s ease-out;
 
         @keyframes fadeIn {
@@ -206,5 +219,11 @@ export default function PromotionPicker({
         </button>
       </div>
     </div>
+  );
+
+  if (typeof document === 'undefined') return content;
+  return createPortal(
+    content,
+    document.getElementById('modal') || document.body
   );
 }

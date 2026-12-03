@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { lockBodyScroll } from '~/helpers/bodyScrollLock';
+import { useModalStackLayer } from '~/helpers/useModalStackLayer';
 
 interface ModalAction {
   label: string;
@@ -19,8 +22,21 @@ export default function ResultModal({
   modalActions,
   onClose
 }: ResultModalProps) {
-  return (
+  const { zIndex } = useModalStackLayer({
+    isOpen: true,
+    onEscape: onClose
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    return lockBodyScroll(document.body);
+  }, []);
+
+  const content = (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={modalTitle}
       style={{
         position: 'fixed',
         top: 0,
@@ -31,10 +47,11 @@ export default function ResultModal({
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        zIndex: 1050,
+        zIndex,
         backdropFilter: 'blur(3px)'
       }}
       onClick={(e) => {
+        e.stopPropagation();
         if (e.target === e.currentTarget) {
           onClose();
         }
@@ -131,5 +148,11 @@ export default function ResultModal({
         </div>
       </div>
     </div>
+  );
+
+  if (typeof document === 'undefined') return content;
+  return createPortal(
+    content,
+    document.getElementById('modal') || document.body
   );
 }

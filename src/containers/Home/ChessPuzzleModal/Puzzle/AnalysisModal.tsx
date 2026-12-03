@@ -1,7 +1,9 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
 import { tabletMaxWidth } from '~/constants/css';
 import Icon from '~/components/Icon';
+import { useModalStackLayer } from '~/helpers/useModalStackLayer';
 
 interface MoveAnalysis {
   userMove: string;
@@ -34,6 +36,10 @@ export default function AnalysisModal({
   onExploreFinal,
   canExplore
 }: AnalysisModalProps) {
+  const { zIndex } = useModalStackLayer({
+    isOpen,
+    onEscape: onClose
+  });
   if (!isOpen) return null;
 
   const getResultIcon = () => {
@@ -62,9 +68,19 @@ export default function AnalysisModal({
     }
   };
 
-  return (
-    <div className={overlayCSS}>
-      <div className={modalCSS}>
+  const dialog = (
+    <div
+      className={overlayCSS}
+      style={{ zIndex }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={getResultText()}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className={modalCSS} onClick={(e) => e.stopPropagation()}>
         <div className={headerCSS}>
           <div className={titleCSS}>
             <span style={{ marginRight: '0.5rem' }}>{getResultIcon()}</span>
@@ -224,6 +240,9 @@ export default function AnalysisModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return dialog;
+  return createPortal(dialog, document.getElementById('modal') || document.body);
 }
 
 const overlayCSS = css`

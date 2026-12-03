@@ -127,7 +127,6 @@ export default function ImageEditModal({
         title="Edit your picture"
         size="md"
         closeOnBackdropClick={false}
-        modalLevel={0}
         footer={
           <>
             <Button

@@ -5,6 +5,8 @@ import { css, keyframes } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { mobileMaxWidth } from '~/constants/css';
+import { lockBodyScroll } from '~/helpers/bodyScrollLock';
+import { useModalStackLayer } from '~/helpers/useModalStackLayer';
 import { publicUrl, storyPath } from './storyHelpers';
 import type { StoryCardData } from './types';
 import CrewCover from '../CrewCover';
@@ -39,6 +41,15 @@ export default function StoryReveal() {
   );
   const navigate = useNavigate();
   const [story, setStory] = useState<StoryCardData | null>(null);
+  const { zIndex } = useModalStackLayer({
+    isOpen: Boolean(story),
+    onEscape: () => close(false)
+  });
+
+  useEffect(() => {
+    if (!story) return;
+    return lockBodyScroll(document.body);
+  }, [story]);
 
   useEffect(() => {
     if (!userId) {
@@ -73,7 +84,7 @@ export default function StoryReveal() {
       className={css`
         position: fixed;
         inset: 0;
-        z-index: 100000;
+        z-index: ${zIndex};
         background: rgba(13, 30, 55, 0.78);
         display: flex;
         align-items: center;
@@ -243,7 +254,7 @@ export default function StoryReveal() {
         </div>
       </div>
     </div>,
-    document.body
+    document.getElementById('modal') || document.body
   );
 
   function close(open: boolean) {

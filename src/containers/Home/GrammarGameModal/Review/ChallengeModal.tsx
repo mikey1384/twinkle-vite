@@ -18,7 +18,6 @@ import {
   frame
 } from '../Quest/pixelUi';
 import useChallengeReviews from './useChallengeReviews';
-import { useGamePortalTarget } from '../gamePortal';
 import type { SavedChallengeReview } from './challengeReviews';
 import ReportQuestionButton from './ReportQuestionButton';
 
@@ -33,11 +32,9 @@ export default function ChallengeModal({
   questRef,
   returnLabel = 'Back to review',
   continueLabel,
-  onContinue,
-  portalTarget
+  onContinue
 }: {
   isOpen: boolean;
-  portalTarget?: HTMLElement;
   onClose: () => void;
   questionId: number;
   questionText?: string;
@@ -51,9 +48,6 @@ export default function ChallengeModal({
   onContinue?: () => void;
 }) {
   const aiUnavailable = useViewContext((v) => v.state.aiFeaturesDisabled);
-  // opened from the Grammarbles page while it sits fixed above #modal
-  // (Review, Result, a nemesis run): mount inside it, or it opens behind
-  const pageTarget = useGamePortalTarget();
   const { reviews, startReview } = useChallengeReviews();
   const review = reviews[questionId];
   const pending = review?.status === 'pending';
@@ -123,7 +117,6 @@ export default function ChallengeModal({
     <Modal
       modalKey="ChallengeModal"
       isOpen={isOpen}
-      portalTarget={portalTarget ?? pageTarget}
       onClose={onClose}
       hasHeader={false}
       showCloseButton={false}
@@ -302,7 +295,6 @@ export default function ChallengeModal({
             <p>If this still seems faulty, send Mikey the question and your note.</p>
             <ReportQuestionButton
               quest={quest}
-              portalTarget={portalTarget}
               target={{ questionId, questionText, ...questRef }}
             />
           </div>

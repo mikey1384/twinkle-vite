@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
 
@@ -70,7 +72,7 @@ export default function FullTextRevealFromOuterLayer({
     <ErrorBoundary
       componentPath="FullTextRevealFromOuterLayer"
       style={{
-        zIndex: 100_000_000,
+        zIndex: modalStack.getOverlayZIndexAboveModals(Z_INDEX.popover),
         top: 0,
         position: 'fixed',
         pointerEvents: 'none'

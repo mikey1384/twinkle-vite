@@ -1,6 +1,8 @@
 import React, { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Color } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { css } from '@emotion/css';
 import { createPortal } from 'react-dom';
 
@@ -225,7 +227,7 @@ export default function SearchDropdown({
                     maxHeight: `${MAX_DROPDOWN_HEIGHT}px`,
                     visibility: 'hidden'
                   }),
-              zIndex: 100_000_000,
+              zIndex: modalStack.getOverlayZIndexAboveModals(Z_INDEX.popover),
               fontSize: anchorTypography?.fontSize,
               fontFamily: anchorTypography?.fontFamily,
               fontWeight: anchorTypography?.fontWeight,

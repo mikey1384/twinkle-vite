@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { css, cx } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { useNotiContext } from '~/contexts';
 import Icon from '~/components/Icon';
 import DailyGoals from '../DailyGoals';
@@ -27,14 +29,18 @@ export default function GoalsChip() {
       setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
     }
     document.addEventListener('pointerdown', close, true);
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('pointerdown', close, true);
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', close);
     };
   }, [open]);
@@ -71,7 +77,11 @@ export default function GoalsChip() {
           <div
             ref={boardRef}
             className={popCls}
-            style={{ top: at.top, right: at.right }}
+            style={{
+              top: at.top,
+              right: at.right,
+              zIndex: modalStack.getOverlayZIndexAboveModals(Z_INDEX.popover)
+            }}
           >
             <DailyGoals look="quest" status={status} />
           </div>,
@@ -120,7 +130,7 @@ const dotOnCls = css`
 `;
 const popCls = css`
   position: fixed;
-  z-index: 2147482500;
+  z-index: ${Z_INDEX.popover};
   width: min(46rem, calc(100vw - 16px));
   filter: drop-shadow(0 6px 0 rgba(26, 20, 38, 0.35));
 `;

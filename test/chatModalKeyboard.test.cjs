@@ -19,9 +19,11 @@ const declaration = name => {
 const compile = code => transformSync(code, { loader: 'ts', format: 'cjs' }).code;
 function keyboard({ id = 2, top = [1, 2], closeOnEscape = true, modal } = {}) {
   const calls = [];
-  const handler = new Function('openModals', 'modalId', 'closeOnEscape', 'onClose', 'modalRef', compile(
-    declaration('trapModalFocus') + '\n' + declaration('handleDocumentKeyDown') + '\nreturn handleDocumentKeyDown;'
-  ))(new Set(top), id, closeOnEscape, () => calls.push('close'), { current: modal });
+  const topId = top[top.length - 1];
+  const modalStack = { isTopModal: candidate => candidate === topId };
+  const handler = new Function('modalStack', 'modalId', 'closeOnEscape', 'onClose', 'modalRef', compile(
+    declaration('trapModalFocus').replace(/^export\s+/, '') + '\n' + declaration('handleDocumentKeyDown') + '\nreturn handleDocumentKeyDown;'
+  ))(modalStack, id, closeOnEscape, () => calls.push('close'), { current: modal });
   return { calls, handler };
 }
 function key(key, values = {}) {

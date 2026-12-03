@@ -242,7 +242,6 @@ export default function LootWindow({
       {satchelOpen && (
         <SatchelModal
           isOpen={satchelOpen}
-          modalLevel={2}
           initialTab={satchelInitialTab}
           initialRecipeSlug={satchelRecipeSlug}
           onClose={() => setSatchelOpen(false)}

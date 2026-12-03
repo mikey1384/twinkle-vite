@@ -1,6 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { positionReactionPicker } from '../reactionPickerLayout';
 import type { ReactionPerson } from './useReactionPeople';
 
@@ -32,7 +34,12 @@ export default function Tooltip({ id, parentContext, displayedReactedUsers, tota
 
   return createPortal(
     <div ref={ref} id={id} role="tooltip" translate="no" className={tooltipClass}
-      style={{ left: position.left, top: position.top, visibility: position.ready ? 'visible' : 'hidden' }}>
+      style={{
+        left: position.left,
+        top: position.top,
+        visibility: position.ready ? 'visible' : 'hidden',
+        zIndex: modalStack.getOverlayZIndexAboveModals(Z_INDEX.popover)
+      }}>
       {text}
     </div>, document.getElementById('outer-layer') || document.body
   );
@@ -40,7 +47,7 @@ export default function Tooltip({ id, parentContext, displayedReactedUsers, tota
 
 const tooltipClass = css`
   position: fixed;
-  z-index: 100000000;
+  z-index: ${Z_INDEX.popover};
   pointer-events: none;
   max-width: min(280px, calc(100vw - 16px));
   box-sizing: border-box;

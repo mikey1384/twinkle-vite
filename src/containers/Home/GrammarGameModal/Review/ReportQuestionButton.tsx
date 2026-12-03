@@ -4,7 +4,6 @@ import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import { useAppContext } from '~/contexts';
-import { useGamePortalTarget } from '../gamePortal';
 import { PARCHMENT, button } from '../Quest/pixelUi';
 
 export interface QuestionReportTarget {
@@ -17,11 +16,9 @@ export interface QuestionReportTarget {
 
 export default function ReportQuestionButton({
   target,
-  portalTarget,
   quest = false
 }: {
   target: QuestionReportTarget;
-  portalTarget?: HTMLElement;
   quest?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -44,7 +41,6 @@ export default function ReportQuestionButton({
       {open && (
         <QuestionReportModal
           target={target}
-          portalTarget={portalTarget}
           onHide={() => setOpen(false)}
         />
       )}
@@ -54,17 +50,14 @@ export default function ReportQuestionButton({
 
 function QuestionReportModal({
   target,
-  portalTarget,
   onHide
 }: {
   target: QuestionReportTarget;
-  portalTarget?: HTMLElement;
   onHide: () => void;
 }) {
   const reportQuestion = useAppContext(
     (v) => v.requestHelpers.reportGrammarQuestion
   );
-  const pageTarget = useGamePortalTarget();
   const noteId = useId();
   const busy = useRef(false);
   const doneButton = useRef<HTMLButtonElement>(null);
@@ -87,7 +80,6 @@ function QuestionReportModal({
     <Modal
       modalKey="GrammarQuestionReport"
       isOpen
-      portalTarget={portalTarget || pageTarget}
       onClose={close}
       hasHeader
       title={sent ? 'Report sent' : 'Report to Mikey'}

@@ -42,7 +42,7 @@ import Result from '${base}Quest/Result';
 import GhostRun from '${base}Quest/Run';
 import PracticeScreen from '${base}Quest/MarbleRunScreen';
 import QuestMisses from '${base}Review/QuestMisses';
-import {GamePageContext} from '${base}gamePortal';
+import {Z_INDEX} from './src/constants/zIndex';
 window.misses=[
  {questionId:101,questionVersion:1,runId:80,position:0,kind:'stop',nodeId:'w4s1',format:'blank',questionText:'She ____ to school every day.',answeredAt:1792990000,challenge:{questionId:101,checked:false}},
  {questionId:202,questionVersion:2,runId:81,position:2,kind:'castle',nodeId:'w4c',format:'crack',questionText:'The sentence was already reviewed, but the marked word still seems wrong.',answeredAt:1792989000,challenge:{questionId:202,checked:true,review:{outcome:'rejected',explanation:'An earlier reviewer accepted this wording.'}}},
@@ -63,20 +63,20 @@ window.extraMiss={...window.misses[0],presentation:undefined,questionId:404,runI
 localStorage.setItem('userId','7');localStorage.setItem('grammarQuestSound','0');localStorage.setItem('grammarQuestMusic','0');
 createRoot(document.getElementById('root')).render(<Grammarbles onHide={()=>{}}/>);
 window.openResult=()=>{
- const layer=document.createElement('div');layer.id='result-fixture';Object.assign(layer.style,{position:'fixed',inset:0,zIndex:2147482000,overflow:'auto'});document.body.appendChild(layer);
+ const layer=document.createElement('div');layer.id='result-fixture';Object.assign(layer.style,{position:'fixed',inset:0,zIndex:Z_INDEX.fullscreenActivityNested,overflow:'auto'});document.body.appendChild(layer);
  createRoot(layer).render(<Result kind="castle" runId={81} onBackToMap={()=>{}} onCorrected={()=>{}} result={{runId:81,score:60,grade:'F',points:420,cleared:false,rights:5,size:7,perfect:false,xp:210,coins:0,rewarded:true}} answers={[{position:2,isCorrect:false,selectedIndex:8,correctIndex:7,questionText:window.misses[1].questionText,presentation:window.misses[1].presentation,challenge:{questionId:202,checked:false},counter:true}]}/>);
 };
 window.openForgivenResult=()=>{
- const layer=document.createElement('div');layer.id='forgiven-result-fixture';Object.assign(layer.style,{position:'fixed',inset:0,zIndex:2147482000,overflow:'auto'});document.body.appendChild(layer);
- createRoot(layer).render(<GamePageContext.Provider value={layer}><Result kind="castle" runId={81} onBackToMap={()=>{}} onCorrected={r=>window.correctedResults.push(r)} result={{runId:81,score:60,grade:'F',points:420,cleared:false,rights:5,size:7,perfect:false,xp:210,coins:0}} answers={[{position:2,isCorrect:false,selectedIndex:8,correctIndex:7,grade:'F',questionText:window.misses[1].questionText,presentation:window.misses[1].presentation,challenge:{questionId:606,checked:false}}]}/></GamePageContext.Provider>);
+ const layer=document.createElement('div');layer.id='forgiven-result-fixture';Object.assign(layer.style,{position:'fixed',inset:0,zIndex:Z_INDEX.fullscreenActivityNested,overflow:'auto'});document.body.appendChild(layer);
+ createRoot(layer).render(<Result kind="castle" runId={81} onBackToMap={()=>{}} onCorrected={r=>window.correctedResults.push(r)} result={{runId:81,score:60,grade:'F',points:420,cleared:false,rights:5,size:7,perfect:false,xp:210,coins:0}} answers={[{position:2,isCorrect:false,selectedIndex:8,correctIndex:7,grade:'F',questionText:window.misses[1].questionText,presentation:window.misses[1].presentation,challenge:{questionId:606,checked:false}}]}/>);
 };
 window.openForgivenPractice=()=>{
- const layer=document.createElement('div');layer.id='forgiven-practice-fixture';Object.assign(layer.style,{position:'fixed',inset:0,zIndex:2147482000,overflow:'auto'});document.body.appendChild(layer);
- createRoot(layer).render(<GamePageContext.Provider value={layer}><Result kind="stop" runId={81} onBackToMap={()=>{}} onCorrected={r=>window.correctedResults.push(r)} result={{runId:81,score:83,grade:'A',cleared:true,rights:5,misses:1,size:6,perfect:false,xp:560,coins:50}} answers={[{position:2,isCorrect:false,selectedIndex:8,correctIndex:7,questionText:window.misses[1].questionText,presentation:window.misses[1].presentation,challenge:{questionId:606,checked:false}}]}/></GamePageContext.Provider>);
+ const layer=document.createElement('div');layer.id='forgiven-practice-fixture';Object.assign(layer.style,{position:'fixed',inset:0,zIndex:Z_INDEX.fullscreenActivityNested,overflow:'auto'});document.body.appendChild(layer);
+ createRoot(layer).render(<Result kind="stop" runId={81} onBackToMap={()=>{}} onCorrected={r=>window.correctedResults.push(r)} result={{runId:81,score:83,grade:'A',cleared:true,rights:5,misses:1,size:6,perfect:false,xp:560,coins:50}} answers={[{position:2,isCorrect:false,selectedIndex:8,correctIndex:7,questionText:window.misses[1].questionText,presentation:window.misses[1].presentation,challenge:{questionId:606,checked:false}}]}/>);
 };
 window.openUngradedBoss=()=>{
- const layer=document.createElement('div');layer.id='ungraded-boss-fixture';Object.assign(layer.style,{position:'fixed',inset:0,zIndex:2147482000,overflow:'auto'});document.body.appendChild(layer);
- createRoot(layer).render(<GamePageContext.Provider value={layer}><Result kind="castle" runId={81} onBackToMap={()=>{}} onCorrected={()=>{}} result={{runId:81,score:null,grade:null,cleared:false,rights:0,size:7,points:0,passPoints:490,forgivenHits:7,xp:70,coins:0,answers:[{position:2,forgiven:true}]}} answers={[{position:2,isCorrect:false,selectedIndex:8,correctIndex:7,grade:'F',questionText:window.misses[1].questionText,presentation:window.misses[1].presentation,challenge:{questionId:606,checked:false}}]}/></GamePageContext.Provider>);
+ const layer=document.createElement('div');layer.id='ungraded-boss-fixture';Object.assign(layer.style,{position:'fixed',inset:0,zIndex:Z_INDEX.fullscreenActivityNested,overflow:'auto'});document.body.appendChild(layer);
+ createRoot(layer).render(<Result kind="castle" runId={81} onBackToMap={()=>{}} onCorrected={()=>{}} result={{runId:81,score:null,grade:null,cleared:false,rights:0,size:7,points:0,passPoints:490,forgivenHits:7,xp:70,coins:0,answers:[{position:2,forgiven:true}]}} answers={[{position:2,isCorrect:false,selectedIndex:8,correctIndex:7,grade:'F',questionText:window.misses[1].questionText,presentation:window.misses[1].presentation,challenge:{questionId:606,checked:false}}]}/>);
 };
 window.openGhostRun=()=>{
  const questions=[0,1,2].map(position=>({position,question:'The ghost question ____',choices:['right','also right','wrong','wrong'],skill:'grammar.test',skillName:'Test',format:'blank'}));
@@ -89,7 +89,7 @@ window.openGhostMisses=()=>{
  window.misses=[{...window.misses[0],questionId:707,runId:87,kind:'nemesis',nodeId:'nemesis',questionText:'The pending Ghost question ____',presentation:{format:'blank',question:'The pending Ghost question ____',choices:['right','also right','wrong','wrong']},forgiven:true,scheduleReviewPending:true,challenge:{questionId:707,checked:true}},
  {...window.misses[0],questionId:708,runId:88,kind:'nemesis',nodeId:'nemesis',questionText:'The new Ghost question ____',presentation:{format:'blank',question:'The new Ghost question ____',choices:['right','also right','wrong','wrong']},challenge:{questionId:708,checked:false}}];
  const layer=document.createElement('div');layer.id='ghost-misses-fixture';document.body.appendChild(layer);
- createRoot(layer).render(<GamePageContext.Provider value={layer}><QuestMisses look="quest"/></GamePageContext.Provider>);
+ createRoot(layer).render(<QuestMisses look="quest"/>);
 };
 window.openPracticeChallenge=()=>{
  const question={position:0,question:'The practice question ____',choices:['right','also right','wrong','wrong'],skill:'grammar.test',skillName:'Test',format:'blank'};
@@ -107,9 +107,9 @@ window.openBossMissChallenge=()=>{
 };
 window.openRunChallenge=()=>{
  const layer=document.createElement('div');layer.id='quest-run-layer';
- Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'2147482000',background:'#123'});
+ Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:String(Z_INDEX.fullscreenActivityNested),background:'#123'});
  document.body.appendChild(layer);const root=createRoot(layer);
- root.render(<ChallengeModal isOpen portalTarget={layer} questionId={202} questKind="castle" questRef={{runId:81,position:2}} savedReview={{outcome:'rejected',explanation:'An earlier reviewer accepted this wording.'}} onClose={()=>{root.unmount();layer.remove()}}/>);
+ root.render(<ChallengeModal isOpen questionId={202} questKind="castle" questRef={{runId:81,position:2}} savedReview={{outcome:'rejected',explanation:'An earlier reviewer accepted this wording.'}} onClose={()=>{root.unmount();layer.remove()}}/>);
 };
 `;
 let compiled;
@@ -604,9 +604,9 @@ for (const [name, engine] of [
             .getByText('Question ID: 202', { exact: true })
             .waitFor();
           assert.equal(
-            await runReport.evaluate((el) => !!el.closest('#quest-run-layer')),
+            await runReport.evaluate((el) => !!el.closest('#modal')),
             true,
-            'a report from the full-screen run stays in its overlay'
+            'a report from the full-screen run portals cleanly into #modal above the game overlay'
           );
           await runReport
             .getByRole('button', { name: 'Cancel', exact: true })

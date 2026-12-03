@@ -203,7 +203,6 @@ export default function MarbleRunScreen({
   const appliedReviews = useRef(new Set<number>());
   const challengeOpenRef = useRef(false);
   challengeOpenRef.current = challengeId != null;
-  const layerRef = useRef<HTMLDivElement>(null);
   // boss: the last wrong pick, for the explanation shown after the hit lands
   const [bossMissPick, setBossMissPick] = useState<number | null>(() =>
     run.answers?.find((a) => a.position === savedReviewPosition)?.selectedIndex ?? null
@@ -565,7 +564,6 @@ export default function MarbleRunScreen({
     <div
       className={cx(wrapCls, boss && bossCls)}
       onKeyDown={handleLayerKeyDown}
-      ref={layerRef}
     >
       <div className={cx(hudCls, boss && bossHudCls)}>
         <button className={quitCls} onClick={onQuit}>
@@ -1082,10 +1080,9 @@ export default function MarbleRunScreen({
           </div>
         </div>
       </div>
-      {challengeId != null && layerRef.current && (
+      {challengeId != null && (
         <ChallengeModal
           isOpen
-          portalTarget={layerRef.current}
           questionId={challengeId}
           // a type that showed the sentence changed (cracked, jammed, in
           // chunks): the bank's own sentence, sent once answered

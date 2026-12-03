@@ -21,6 +21,8 @@ import {
   GENERAL_CHAT_PATH_ID,
   VOCAB_CHAT_TYPE
 } from '~/constants/defaultValues';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import type { UserActivity } from '~/helpers/userActivity';
 import { arenaExamPath } from '~/helpers/arenaActivity';
 import { arenaMediaURL } from '~/containers/Arena/media';
@@ -144,6 +146,7 @@ export default function ActivityBadge({
     }
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;
+      event.preventDefault();
       event.stopPropagation();
       setShown(false);
       triggerRef.current?.focus({ preventScroll: true });
@@ -211,7 +214,12 @@ export default function ActivityBadge({
               role="dialog"
               aria-label={label}
               className={popupClass}
-              style={position}
+              style={{
+                ...position,
+                zIndex: modalStack.getOverlayZIndexAboveModals(
+                  Z_INDEX.popoverElevated
+                )
+              }}
               onPointerEnter={show}
               onPointerLeave={scheduleClose}
               onClick={(event) => event.stopPropagation()}
@@ -405,7 +413,7 @@ const badgeClass = css`
 
 const popupClass = css`
   position: fixed;
-  z-index: 100000001;
+  z-index: ${Z_INDEX.popoverElevated};
   padding: 1.2rem;
   border: 1px solid #d7e0ed;
   border-radius: 12px;

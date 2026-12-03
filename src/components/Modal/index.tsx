@@ -22,6 +22,7 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import ModalFooter, { ModalFooterContext } from './Footer';
 import { lockBodyScroll } from '~/helpers/bodyScrollLock';
 import { useHoldLazyContent } from '~/helpers/lazyPlaceholder';
+import { modalStack, type ModalLayerTier } from '~/helpers/modalStack';
 
 function safeRender(node: React.ReactNode): React.ReactNode {
   if (isValidElement(node)) return node;
@@ -96,9 +97,11 @@ interface ModalProps {
   closeOnEscape?: boolean;
   className?: string;
   style?: React.CSSProperties;
+  /** @deprecated Stacking is automatic (LIFO open order via modalStack). */
   priority?: boolean;
   /** A file opened from the floating companion window must appear above it. */
   aboveAssistant?: boolean;
+  /** @deprecated Stacking is automatic (LIFO open order via modalStack). */
   modalLevel?: number;
   header?: React.ReactNode;
   footer?: React.ReactNode;
@@ -178,13 +181,6 @@ export function trapModalFocus(event: KeyboardEvent, modal: HTMLDivElement) {
   }
 }
 
-let modalCounter = 0;
-const openModals = new Set<number>();
-
-const getNextModalId = () => ++modalCounter;
-
-const getZIndex = (level: number) => 9_999_999 + level * 1000;
-
 const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
   (
     {
@@ -198,9 +194,9 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
       closeOnEscape = true,
       className = '',
       style = {},
-      priority = false,
+      priority: _priority = false,
       aboveAssistant = false,
-      modalLevel,
+      modalLevel: _modalLevel,
       header,
       footer,
       loading = false,
@@ -222,6 +218,11 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
     // DOM, so the mark travels through React instead.
     const insideXpActivity = useContext(XpActivityContext);
     const marksXpActivity = xpActivity || insideXpActivity;
+    const inheritedTier = useContext(ModalTierContext);
+    const resolvedTier: ModalLayerTier =
+      aboveAssistant || inheritedTier === 'aboveAssistant'
+        ? 'aboveAssistant'
+        : 'normal';
     // An open window keeps the lazy list item it was opened from mounted
     // (lazyPlaceholder.ts): an item swapped for its stand-in would close it.
     useHoldLazyContent(isOpen);
@@ -230,7 +231,27 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
     const modalRef = useRef<HTMLDivElement>(null);
     const backdropRef = useRef<HTMLDivElement>(null);
     const previousActiveElement = useRef<HTMLElement | null>(null);
-    const [modalId] = useState(getNextModalId);
+    const [modalId] = useState(() => modalStack.allocateId());
+    const wasOpenRef = useRef(false);
+    const openOrderRef = useRef(0);
+    if (isOpen && !wasOpenRef.current) {
+      wasOpenRef.current = true;
+      openOrderRef.current = modalStack.allocateOpenOrder();
+    } else if (!isOpen && wasOpenRef.current) {
+      wasOpenRef.current = false;
+    }
+
+    const setDialogRef = useCallback(
+      (node: HTMLDivElement | null) => {
+        modalRef.current = node;
+        if (typeof ref === 'function') {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      },
+      [ref]
+    );
 
     // Create a unique container for this modal instance to prevent portal conflicts
     const [container] = useState(() => {
@@ -263,7 +284,10 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
     // plain padding it asked for.
     const bodyBottomSpacingIsBorder = !resolvedBodyPadding.trim().includes(' ');
 
+    const isContainerActive = isOpen || shouldRender;
+
     useLayoutEffect(() => {
+      if (!isContainerActive) return;
       const target = portalTarget || document.getElementById('modal');
       if (target && container) {
         target.appendChild(container);
@@ -275,31 +299,31 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
           }
         };
       }
-    }, [portalTarget, container]);
+    }, [isContainerActive, portalTarget, container]);
 
-    const currentLevel = useMemo(() => {
-      if (modalLevel !== undefined) return modalLevel;
-      if (priority) return 1;
-      return openModals.size;
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [modalLevel, priority, modalId]);
-
-    const zIndex = useMemo(
-      () => aboveAssistant ? 2147483000 : getZIndex(currentLevel),
-      [aboveAssistant, currentLevel]
+    const [zIndex, setZIndex] = useState<number>(() =>
+      modalStack.previewZIndex(resolvedTier)
     );
 
-    useEffect(() => {
-      if (isOpen) {
-        openModals.add(modalId);
-      } else {
-        openModals.delete(modalId);
-      }
+    useLayoutEffect(() => {
+      if (!isOpen) return;
+      const assigned = modalStack.register(modalId, {
+        openOrder: openOrderRef.current,
+        tier: resolvedTier
+      });
+      setZIndex(assigned);
+      const unsubscribe = modalStack.subscribe(() => {
+        const current = modalStack.getZIndex(modalId);
+        if (current !== undefined) {
+          setZIndex((prev) => (prev === current ? prev : current));
+        }
+      });
 
       return () => {
-        openModals.delete(modalId);
+        unsubscribe();
+        modalStack.unregister(modalId);
       };
-    }, [isOpen, modalId]);
+    }, [isOpen, modalId, resolvedTier]);
 
     // For width behavior only: treat tablet-landscape like desktop
     const isLandscape =
@@ -362,8 +386,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
         if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
           return;
         }
-        const topModalId = Math.max(...Array.from(openModals));
-        if (modalId !== topModalId) return;
+        if (!modalStack.isTopModal(modalId)) return;
         if (event.key === 'Escape' && closeOnEscape) {
           event.preventDefault();
           event.stopPropagation();
@@ -494,7 +517,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
           onTouchStart={stopModalEventPropagation}
         >
           <div
-            ref={ref || modalRef}
+            ref={setDialogRef}
             className={css`
               position: relative;
               width: ${width};
@@ -677,9 +700,11 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
                   }
                 >
                   <ModalFooterContext.Provider value={footerHost}>
-                    <XpActivityContext.Provider value={marksXpActivity}>
-                      {children}
-                    </XpActivityContext.Provider>
+                    <ModalTierContext.Provider value={resolvedTier}>
+                      <XpActivityContext.Provider value={marksXpActivity}>
+                        {children}
+                      </XpActivityContext.Provider>
+                    </ModalTierContext.Provider>
                   </ModalFooterContext.Provider>
                 </ErrorBoundary>
               )}
@@ -719,5 +744,9 @@ Modal.displayName = 'Modal';
 
 // Set inside an XP activity's modal (xpActivity), for the windows it opens.
 const XpActivityContext = createContext(false);
+// Propagates the modal tier (e.g. aboveAssistant) so child dialogs opened from
+// inside an above-assistant modal stay above their parent instead of dropping
+// into the normal tier underneath.
+const ModalTierContext = createContext<ModalLayerTier>('normal');
 
 export default Modal;

@@ -95,7 +95,7 @@ function labelFromStage(stage: CardImageStage, callingOpenAITime: number) {
 
 export default function AICardModal({
   cardId,
-  modalOverModal,
+  modalOverModal: _modalOverModal,
   onHide
 }: {
   cardId: number;
@@ -449,7 +449,6 @@ export default function AICardModal({
       isOpen
       onClose={onHide}
       size="lg"
-      modalLevel={modalOverModal ? 2 : 0}
       closeOnBackdropClick={!(usermenuShown || signinModalShown)}
       header={
         <div>

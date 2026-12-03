@@ -243,7 +243,7 @@ export default function Run({ run, onFinished, onQuit }: {
         </div>
         </div>
       </div>
-      {challengeOpen && challenge && <ChallengeModal isOpen portalTarget={layerRef.current ?? undefined}
+      {challengeOpen && challenge && <ChallengeModal isOpen
         questionId={challenge.questionId} questionText={questPresentationText(question)}
         savedReview={savedReview} questKind="nemesis" questRef={{ runId: run.runId, position: question.position }}
         returnLabel="Back to question" onClose={() => setChallengeOpen(false)} />}

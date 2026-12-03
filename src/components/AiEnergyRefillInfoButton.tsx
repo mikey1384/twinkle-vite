@@ -9,6 +9,8 @@ import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import AiEnergyRefillNotice from '~/components/AiEnergyRefillNotice';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import type { AiEnergyDisplayPolicy } from '~/helpers/aiEnergyDisplay';
 
 export default function AiEnergyRefillInfoButton({
@@ -46,14 +48,14 @@ export default function AiEnergyRefillInfoButton({
     window.addEventListener('scroll', handleScroll, true);
     document.addEventListener('pointerdown', handleOutside);
     document.addEventListener('focusin', handleOutside);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', dismiss);
       window.removeEventListener('scroll', handleScroll, true);
       document.removeEventListener('pointerdown', handleOutside);
       document.removeEventListener('focusin', handleOutside);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
     };
 
     function updatePosition() {
@@ -106,6 +108,7 @@ export default function AiEnergyRefillInfoButton({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;
+      event.preventDefault();
       event.stopPropagation();
       dismiss();
       buttonRef.current?.focus();
@@ -144,7 +147,10 @@ export default function AiEnergyRefillInfoButton({
             style={{
               top: position?.top ?? 0,
               left: position?.left ?? 0,
-              visibility: position ? 'visible' : 'hidden'
+              visibility: position ? 'visible' : 'hidden',
+              zIndex: modalStack.getOverlayZIndexAboveModals(
+                Z_INDEX.popoverElevated
+              )
             }}
           >
             <AiEnergyRefillNotice
@@ -194,7 +200,7 @@ const buttonCls = css`
 
 const panelCls = css`
   position: fixed;
-  z-index: 100000001;
+  z-index: ${Z_INDEX.popoverElevated};
   box-sizing: border-box;
   width: min(28rem, calc(100vw - 24px));
   max-height: calc(100vh - 24px);

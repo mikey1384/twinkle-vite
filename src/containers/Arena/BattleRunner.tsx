@@ -10,6 +10,7 @@ import { getArenaBattleActivity } from '~/helpers/arenaActivity';
 import { buildTodayStatsPatchFromDailyTaskStatus } from '~/helpers';
 import { socket } from '~/constants/sockets/api';
 import { mobileMaxWidth } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
 import { ARENA } from './theme';
 import ArenaButton from './ArenaButton';
 import ArenaLoader from './ArenaLoader';
@@ -1617,11 +1618,11 @@ function formatClock(seconds: number) {
 const PAPER_SERIF =
   "'Times New Roman', Tinos, 'Arena Old Hangul', 'Noto Serif KR', 'Nanum Myeongjo', AppleMyungjo, Batang, serif";
 
-// above the site header and nav, as Grammarbles' full-screen rounds are
+// above the site header and nav, below the modal stack so any modal opens cleanly over it
 const shellCls = css`
   position: fixed;
   inset: 0;
-  z-index: 2147481000;
+  z-index: ${Z_INDEX.fullscreenActivity};
   display: flex;
   flex-direction: column;
   background: #e9e5dc;

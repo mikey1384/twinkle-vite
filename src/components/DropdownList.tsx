@@ -6,6 +6,8 @@ import React, {
 } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Color } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { css } from '@emotion/css';
 import { createPortal } from 'react-dom';
 import { useOutsideClick } from '~/helpers/hooks';
@@ -47,7 +49,7 @@ export default function DropdownList({
   onHideMenu = () => null,
   onMouseEnter = () => null,
   onMouseLeave = () => null,
-  zIndex = 100_000_000_000,
+  zIndex,
   fitToViewport = false,
   listProps
 }: {
@@ -163,11 +165,14 @@ export default function DropdownList({
     };
   }, [portalContainer]);
 
+  const resolvedZIndex =
+    zIndex ?? modalStack.getOverlayZIndexAboveModals(Z_INDEX.dropdown);
+
   const dropdownContent = (
     <ErrorBoundary
       componentPath="DropdownList"
       style={{
-        zIndex,
+        zIndex: resolvedZIndex,
         top: 0,
         position: 'fixed',
         pointerEvents: 'none'

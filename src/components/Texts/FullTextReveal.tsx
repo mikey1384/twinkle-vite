@@ -8,6 +8,8 @@ import React, {
 } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
 import { useLocation } from 'react-router-dom';
@@ -91,7 +93,7 @@ export default function FullTextReveal({
     () =>
       css`
         position: fixed;
-        z-index: 100000000; /* ensure always on top */
+        z-index: ${Z_INDEX.popover}; /* ensure always on top */
         padding: 0.8rem 1rem;
         font-size: 1.3rem;
         background: #fff;
@@ -325,6 +327,7 @@ export default function FullTextReveal({
               style={{
                 top: position.top,
                 left: position.left,
+                zIndex: modalStack.getOverlayZIndexAboveModals(Z_INDEX.popover),
                 maxWidth: constrainedMaxWidth,
                 minWidth: constrainedMinWidth,
                 pointerEvents: onDismiss ? 'auto' : style?.pointerEvents || 'none',

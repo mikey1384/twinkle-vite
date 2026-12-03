@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { Color, mobileMaxWidth } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
 
 // An Airbnb-style date picker: a field that opens a calendar panel with two
 // months side by side (one on phones). Days outside [min, max] are greyed out
@@ -172,15 +173,19 @@ export default function DateCalendar({
       if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+      }
     };
     const onResize = () => setTwoMonths(window.innerWidth > 720);
     document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', onResize);
     };
   }, [open]);
@@ -238,6 +243,7 @@ export default function DateCalendar({
             width: ${twoMonths ? '62rem' : 'min(34rem, 92vw)'};
             @media (max-width: ${mobileMaxWidth}) {
               position: fixed;
+              z-index: ${Z_INDEX.popover};
               left: 50%;
               top: 50%;
               transform: translate(-50%, -50%);

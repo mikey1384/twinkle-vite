@@ -18,7 +18,7 @@ export default function ConfirmModal({
   confirmButtonColor = '',
   confirmButtonLabel = confirmLabel,
   isReverseButtonOrder,
-  modalOverModal = false,
+  modalOverModal: _modalOverModal = false,
   modalLevel,
   portalTarget
 }: {
@@ -56,8 +56,7 @@ export default function ConfirmModal({
       hasHeader
       title={title}
       size="md"
-      modalLevel={modalLevel ?? (modalOverModal ? 2 : undefined)}
-      priority={modalOverModal}
+      modalLevel={modalLevel}
       closeOnBackdropClick={!submitting}
       closeOnEscape={!submitting}
       showCloseButton={!submitting}

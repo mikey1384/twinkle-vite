@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Color } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { css } from '@emotion/css';
 import { createPortal } from 'react-dom';
 import { useOutsideClick } from '~/helpers/hooks';
@@ -81,7 +83,7 @@ export default function Popup({
     <ErrorBoundary
       componentPath="UsernameText/UserPopup/Popup"
       style={{
-        zIndex: 100_000_000,
+        zIndex: modalStack.getOverlayZIndexAboveModals(Z_INDEX.popover),
         top: 0,
         position: 'fixed',
         pointerEvents: 'none'

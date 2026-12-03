@@ -2,6 +2,8 @@ import React, { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
 import { Color, tabletMaxWidth } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { Item } from '.';
 
 export default function DropdownMenu({
@@ -60,7 +62,7 @@ export default function DropdownMenu({
     padding: '0.25rem 0',
     margin: 0,
     listStyle: 'none',
-    zIndex: 1000000000,
+    zIndex: modalStack.getOverlayZIndexAboveModals(Z_INDEX.dropdown),
     overscrollBehavior: 'contain',
     pointerEvents: 'auto',
     transform: placeBelow ? undefined : 'translateY(-100%)'

@@ -4,6 +4,7 @@ import { css, keyframes } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { mobileMaxWidth } from '~/constants/css';
 import { lockBodyScroll } from '~/helpers/bodyScrollLock';
+import { useModalStackLayer } from '~/helpers/useModalStackLayer';
 
 const fadeIn = keyframes`
   from { opacity: 0; }
@@ -35,10 +36,15 @@ export default function Lightbox({
   const [index, setIndex] = useState(startIndex);
   const touchStartX = useRef<number | null>(null);
   const photo = photos[index];
+  const { zIndex, isTopModal } = useModalStackLayer({
+    isOpen: Boolean(photo),
+    onEscape: onClose
+  });
 
   useEffect(() => {
+    if (!photo) return;
     function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
+      if (!isTopModal()) return;
       if (event.key === 'ArrowRight') step(1);
       if (event.key === 'ArrowLeft') step(-1);
     }
@@ -49,7 +55,7 @@ export default function Lightbox({
       unlockBodyScroll();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photos.length]);
+  }, [Boolean(photo), photos.length]);
 
   if (!photo) return null;
 
@@ -72,7 +78,7 @@ export default function Lightbox({
       className={css`
         position: fixed;
         inset: 0;
-        z-index: 100000;
+        z-index: ${zIndex};
         background: rgba(8, 18, 32, 0.94);
         display: flex;
         flex-direction: column;
@@ -176,7 +182,7 @@ export default function Lightbox({
         </>
       )}
     </div>,
-    document.body
+    document.getElementById('modal') || document.body
   );
 
   function step(delta: number) {

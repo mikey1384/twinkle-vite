@@ -12,6 +12,8 @@ import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
 import { Color, mobileMaxWidth } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
+import { modalStack } from '~/helpers/modalStack';
 import { useOutsideClick } from '~/helpers/hooks';
 import { lockBodyScroll } from '~/helpers/bodyScrollLock';
 import {
@@ -55,7 +57,7 @@ const VIEWPORT_MARGIN = 12;
 const layerCls = css`
   position: fixed;
   inset: 0;
-  z-index: 100000000;
+  z-index: ${Z_INDEX.popover};
   pointer-events: none;
   .live-picker-backdrop {
     position: absolute;
@@ -498,6 +500,9 @@ export default function LiveNowPicker({
     <div
       ref={layerRef}
       className={layerCls}
+      style={{
+        zIndex: modalStack.getOverlayZIndexAboveModals(Z_INDEX.popover)
+      }}
       data-closing={closing || undefined}
       // Clicks here must not reach the Live now row (React bubbles through
       // portals), which would walk up or toggle the picker again. Pointer

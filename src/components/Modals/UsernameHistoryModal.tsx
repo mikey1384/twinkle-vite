@@ -61,7 +61,6 @@ export default function UsernameHistoryModal({
       onClose={onHide}
       title="Previous Usernames"
       size="sm"
-      priority
       footer={
         <Button variant="ghost" onClick={onHide}>
           Close
