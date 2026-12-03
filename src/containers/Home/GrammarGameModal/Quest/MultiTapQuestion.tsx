@@ -45,9 +45,13 @@ export default function MultiTapQuestion({
   disabled,
   cls,
   choiceExtra,
+  boss = false,
   tried = [],
   revealed = 99,
   describedBy,
+  activeReviewIndex,
+  reviewIndices,
+  onSelectReview,
   onPick,
   onRepeat
 }: {
@@ -56,6 +60,7 @@ export default function MultiTapQuestion({
   disabled: boolean;
   cls: ChoiceClasses;
   choiceExtra?: string;
+  boss?: boolean;
   // a boss's wrong tries so far: each one starts the taps over, and the
   // same answer again starts them over without sending it (the boss
   // already crossed it out)
@@ -64,6 +69,10 @@ export default function MultiTapQuestion({
   revealed?: number;
   // the item's rule sign (QuestRule): read with every answer
   describedBy?: string;
+  // stomp review: highlights & lets clicks switch the right explanation panel
+  activeReviewIndex?: number;
+  reviewIndices?: number[];
+  onSelectReview?: (sentenceIndex: number) => void;
   onPick: (index: number) => void;
   onRepeat?: () => void;
 }) {
@@ -148,43 +157,77 @@ export default function MultiTapQuestion({
     const wrongMask = settled ? Number(answer!.correctIndex) : 0;
     return (
       <>
-        <div className={cls.question}>
-          <GotchaText
-            text={question.manualSubmit ? 'Select every wrong sentence' : `Stomp the ${question.targets || n - 1} wrong ones`}
-          />{' '}
-          ·{' '}
-          <span className={countCls}>
-            {question.manualSubmit ? `${marks.length} selected` : `${marks.length}/${question.targets || n - 1}`}
-          </span>
+        <div className={stompHeaderCls}>
+          <div className={stompPromptCls}>
+            <span>
+              <GotchaText
+                text={
+                  question.manualSubmit
+                    ? 'Select every wrong sentence'
+                    : `Stomp the ${question.targets || n - 1} wrong ones`
+                }
+              />
+            </span>
+            {question.manualSubmit && !settled && (
+              <span className={stompHintCls}>Count varies · then submit</span>
+            )}
+          </div>
+          {!settled && (
+            <span
+              className={cx(
+                stompCountCls,
+                boss && bossStompCountCls,
+                marks.length > 0 &&
+                  (boss ? bossStompCountOnCls : stompCountOnCls)
+              )}
+            >
+              {question.manualSubmit
+                ? `${marks.length} selected`
+                : `${marks.length}/${question.targets || n - 1}`}
+            </span>
+          )}
         </div>
         <div className={cx(cls.choices, stackCls)}>
           {question.choices.map((sentence, i) => {
             // the learner stomped a right one or left a wrong one standing
             const off = own != null && bit(own, i) !== bit(wrongMask, i);
+            const isReviewable =
+              settled && !!onSelectReview && !!reviewIndices?.includes(i);
+            const isInspecting = isReviewable && activeReviewIndex === i;
+            const isStruck =
+              (!settled && marks.includes(i)) ||
+              (settled && bit(wrongMask, i));
+            const isFadedStomp =
+              (!settled && marks.includes(i)) ||
+              (settled && bit(wrongMask, i) && !(off && !answer!.isCorrect));
             return (
               <button
                 key={i}
+                type="button"
                 className={cx(
                   cls.choice,
                   choiceExtra,
                   sentenceCls,
-                  marks.includes(i) && !settled && stompedCls,
+                  isFadedStomp && stompedCls,
                   settled && !bit(wrongMask, i) && cls.right,
-                  // the learner's own miss keeps its strike but not the fade
-                  settled &&
-                    bit(wrongMask, i) &&
-                    (off && !answer!.isCorrect ? strikeCls : stompedCls),
                   off && !answer!.isCorrect && cls.wrong,
+                  isReviewable && reviewableCls,
+                  isInspecting && inspectingCls,
                   i >= revealed && foggedCls
                 )}
-                disabled={disabled || settled || i >= revealed}
+                disabled={
+                  isReviewable ? false : disabled || settled || i >= revealed
+                }
                 aria-pressed={settled ? undefined : marks.includes(i)}
+                aria-current={isInspecting ? 'true' : undefined}
                 aria-describedby={describedBy}
-                onClick={() => tap(i)}
+                onClick={() => (isReviewable ? onSelectReview?.(i) : tap(i))}
               >
                 <span className={cls.key}>{i + 1}</span>
                 <span>
-                  {sentence}
+                  <span className={isStruck ? strikeCls : undefined}>
+                    {sentence}
+                  </span>
                   {off && (
                     <span className={ownTagCls}>
                       {who} {bit(own!, i) ? 'stomped it' : 'left it standing'}
@@ -197,6 +240,7 @@ export default function MultiTapQuestion({
         </div>
         {question.manualSubmit && !settled && (
           <button
+            type="button"
             className={cx(cls.choice, choiceExtra, submitCls)}
             disabled={!canSubmit}
             onClick={submitStomp}
@@ -385,8 +429,65 @@ const ownLabelCls = css`
   font-weight: 800;
   opacity: 0.75;
 `;
-const countCls = css`
-  font-weight: 900;
+const stompHeaderCls = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  margin: 0.35rem 0 1rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    margin: 0.3rem 0 0.75rem;
+  }
+  @media (max-height: 520px) {
+    margin: 0.2rem 0 0.5rem;
+  }
+`;
+const stompPromptCls = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  font-size: 1.85rem;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.65rem;
+  }
+  @media (max-height: 520px) {
+    font-size: 1.45rem;
+  }
+`;
+const stompHintCls = css`
+  font-size: 1.25rem;
+  font-weight: 600;
+  opacity: 0.65;
+  @media (max-height: 520px) {
+    font-size: 1.15rem;
+  }
+`;
+const stompCountCls = css`
+  flex-shrink: 0;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(26, 20, 38, 0.08);
+  color: rgba(26, 20, 38, 0.72);
+  font-size: 1.25rem;
+  font-weight: 800;
+  white-space: nowrap;
+`;
+const stompCountOnCls = css`
+  background: rgba(47, 111, 209, 0.14);
+  color: #1e4f9c;
+`;
+const bossStompCountCls = css`
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(243, 238, 252, 0.82);
+`;
+const bossStompCountOnCls = css`
+  background: rgba(255, 203, 50, 0.2);
+  color: #ffe380;
 `;
 const submitCls = css`
   && {
@@ -425,17 +526,28 @@ const sentenceCls = css`
   }
 `;
 const strikeCls = css`
-  && {
-    text-decoration: line-through;
-    text-decoration-thickness: 3px;
-  }
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
 `;
 const stompedCls = css`
   && {
-    text-decoration: line-through;
-    text-decoration-thickness: 3px;
-    opacity: 0.75;
+    opacity: 0.76;
     filter: saturate(0.6);
+  }
+`;
+const reviewableCls = css`
+  && {
+    cursor: pointer;
+  }
+  &:hover {
+    filter: brightness(1.06);
+  }
+`;
+const inspectingCls = css`
+  && {
+    outline: 3px solid #ffcb32;
+    outline-offset: 2px;
+    opacity: 1;
   }
 `;
 const callsCls = css`

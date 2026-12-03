@@ -26,7 +26,29 @@ import {
 } from '~/helpers/grammarblesRuleCard';
 import Stage from './MarbleRun/Stage';
 import { useStageFit } from './MarbleRun/useStageFit';
-import { wrapCls, bossCls, bodyCls, dockCls, stageFitCls, cardCls, bossCardCls, cardInnerCls, ruleScrollCls, ruleFadeCls } from './MarbleRun/battleLayout';
+import {
+  wrapCls,
+  bossCls,
+  bodyCls,
+  dockCls,
+  splitDockCls,
+  stageFitCls,
+  cardCls,
+  bossCardCls,
+  splitCardCls,
+  cardInnerCls,
+  splitInnerCls,
+  splitBodyCls,
+  splitLeftCls,
+  explanationPaneCls,
+  questExplanationPaneCls,
+  bossExplanationPaneCls,
+  explanationScrollCls,
+  splitFooterCls,
+  bossSplitFooterCls,
+  ruleScrollCls,
+  ruleFadeCls
+} from './MarbleRun/battleLayout';
 import AudioToggles from './AudioToggles';
 import PixelIcon from './PixelIcon';
 import {
@@ -64,7 +86,9 @@ import {
   NIGHT,
   PIXEL_FONT,
   PLATE,
+  TAG,
   WOOD,
+  type Palette,
   button,
   challengeButton,
   discRows,
@@ -213,7 +237,8 @@ export default function MarbleRunScreen({
   const answer = question ? answers[question.position] : undefined;
   const [reviewSentence, setReviewSentence] = useState(0);
   useEffect(() => setReviewSentence(0), [question?.position]);
-  const sentenceReview = answer?.sentences?.[reviewSentence];
+  const sentenceReview =
+    answer?.sentences?.[reviewSentence] ?? answer?.sentences?.[0];
   const feedback = sentenceReview || answer;
   const challengeReview = feedback?.challenge
     ? reviews[feedback.challenge.questionId]
@@ -458,13 +483,20 @@ export default function MarbleRunScreen({
       if (e.key === 'Enter' && showExample) {
         if (!lessons) setShowExample(false);
       } else if (e.key === 'Enter' && ready && !reading) {
-        if (phase === 'review') handleContinue();
-        // Focused controls (sentence tabs, translation, Map) keep their own
-        // Enter action. A key held down must never dismiss an explanation.
-        else if (phase === 'bossReview' && !e.repeat &&
-          !target?.closest('button, a, [role="button"]')) {
-          e.preventDefault();
-          void handleResume();
+        // Focused controls (sentence tabs, settled stomp sentences, translation,
+        // Challenge, Map) keep their own Enter action. A key held down must
+        // never dismiss an explanation.
+        if (
+          !e.repeat &&
+          !target?.closest('button, a, [role="button"]')
+        ) {
+          if (phase === 'review') {
+            e.preventDefault();
+            handleContinue();
+          } else if (phase === 'bossReview') {
+            e.preventDefault();
+            void handleResume();
+          }
         }
       }
     }
@@ -497,15 +529,27 @@ export default function MarbleRunScreen({
 
   const lessonOpen = showExample && !!lessons;
   const missOpen =
-    (phase === 'review' && !!answer && !answer.isCorrect) ||
-    (phase === 'bossReview' && !!answer);
+    !showExample &&
+    !toFlag &&
+    !!question &&
+    ((phase === 'review' && !!answer && !answer.isCorrect) ||
+      (phase === 'bossReview' && !!answer));
+  const hasExplanationPanel = !!(
+    answer?.sentences?.length || feedback?.ruleCard
+  );
+  const splitReview = missOpen && hasExplanationPanel;
   const { bodyRef, dockRef, cardRef, stageWidth } = useStageFit({
     lessonOpen, missOpen, resetKey: `${run.runId}:${question?.position}`
   });
   const ruleRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ruleRef.current) ruleRef.current.scrollTop = 0;
+  }, [reviewSentence, question?.position]);
   const ruleMore = useMoreBelow(
     ruleRef,
-    missOpen ? `${run.runId}:${question?.position}:${koreanShown}` : null
+    missOpen
+      ? `${run.runId}:${question?.position}:${reviewSentence}:${koreanShown}`
+      : null
   );
 
   const practice = engine instanceof PracticeRun ? engine : null;
@@ -542,7 +586,7 @@ export default function MarbleRunScreen({
         <div className={stageFitCls} style={{ width: stageWidth }}>
           <Stage engine={engine} />
         </div>
-        <div className={dockCls} ref={dockRef}>
+        <div className={cx(dockCls, splitReview && splitDockCls)} ref={dockRef}>
           <span className={cx(slotsCls, lessonOpen && hiddenCls)}>
             {boss
               ? Array.from({ length: 7 }, (_, i) => {
@@ -635,11 +679,18 @@ export default function MarbleRunScreen({
             className={cx(
               cardCls,
               boss && bossCardCls,
-              missOpen && missCardCls
+              missOpen && missCardCls,
+              splitReview && splitCardCls
             )}
             ref={cardRef}
           >
-            <div className={cx(cardInnerCls, missOpen && missInnerCls)}>
+            <div
+              className={cx(
+                cardInnerCls,
+                missOpen && !splitReview && missInnerCls,
+                splitReview && splitInnerCls
+              )}
+            >
               {phase === 'finishing' || toFlag || !question ? (
                 <div className={readyCls}>
                   {phase === 'finishing'
@@ -716,240 +767,314 @@ export default function MarbleRunScreen({
                 </div>
               ) : (
                 <>
-                  <div className={metaCls}>
-                    {/* just the grammar point: the level shows what a right answer does */}
-                    {boss
-                      ? question.counter
-                        ? `Counter · one try · ${question.skillLabel || question.skillName}`
-                        : [
-                            (engine as BossFight).attackName(question.attack),
-                            `Hit ${Math.min(
-                              questions
-                                .slice(0, position + 1)
-                                .filter((q) => !q.counter).length,
-                              7
-                            )} of 7`,
-                            question.skillLabel || question.skillName
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')
-                      : [
-                          question.format && question.format !== 'blank'
-                            ? FORMAT_INFO[question.format].name
-                            : null,
-                          question.retryOf != null ? 'Again' : null,
-                          question.skillLabel || question.skillName
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                  </div>
-                  {boss && !question.counter && (!answer?.grade || !answer.isCorrect) && (
-                    <div className={bossRuleCls} role="status">
-                      {answer?.grade === 'F'
-                        ? 'Wrong answer · F for this marble'
-                        : 'One wrong answer = F for this marble.'}
-                    </div>
-                  )}
-                  {question.format && question.format !== 'blank' && (
-                    <div className={cx(howCls, boss && bossHowCls)}>
-                      <GotchaText text={FORMAT_INFO[question.format].how} />
-                    </div>
-                  )}
-                  {question.instruction && (
-                    <QuestRule
-                      id={ruleId}
-                      instruction={question.instruction}
-                    />
-                  )}
-                  {boss &&
-                  phase === 'reading' &&
-                  question.format &&
-                  question.format !== 'blank' ? (
-                    // a typed attack's content is its answer: it comes out
-                    // with the clock (its reading time is in the window)
-                    <div className={readyCls}>GET READY…</div>
-                  ) : question.format && question.format !== 'blank' ? (
-                    <FormatQuestion
-                      question={question}
-                      answer={answer}
-                      disabled={phase !== 'asking'}
-                      cls={{
-                        question: questionCls,
-                        choices: choicesCls,
-                        choice: choiceCls,
-                        key: keyCls,
-                        right: rightCls,
-                        wrong: answer?.forgiven ? forgivenChoiceCls : wrongCls
-                      }}
-                      choiceExtra={boss ? bossChoiceCls : undefined}
-                      crossed={boss && !answer?.forgiven ? wrongPicks : undefined}
-                      revealed={fogShown}
-                      describedBy={question.instruction ? ruleId : undefined}
-                      onPick={handlePick}
-                      onRepeat={() =>
-                        setError('Already tried that one. Try another answer.')
-                      }
-                    />
-                  ) : (
-                    <div className={questionCls}>{question.question}</div>
-                  )}
-                  {boss && phase === 'reading' ? null : question.format &&
-                    question.format !== 'blank' ? null : (
-                    <div className={choicesCls}>
-                      {question.choices.map((choice, i) => {
-                        // a counter's one try shows its key either way
-                        // (right but late is no wrong pick)
-                        const picked =
-                          answer?.selectedIndex === i &&
-                          !answer.isCorrect &&
-                          !answer.late;
-                        const right =
-                          answer?.correctIndex === i &&
-                          (answer.isCorrect || !boss || !!answer.counter);
-                        const crossed = !answer?.forgiven && (
-                          wrongPicks.includes(i) ||
-                          (picked && (!boss || !!answer.counter)));
-                        return (
-                          <button
-                            key={i}
-                            className={cx(
-                              choiceCls,
-                              boss && bossChoiceCls,
-                              right && rightCls,
-                              picked && answer?.forgiven && forgivenChoiceCls,
-                              crossed && wrongCls,
-                              i >= fogShown && foggedCls
-                            )}
-                            disabled={
-                              phase !== 'asking' ||
-                              wrongPicks.includes(i) ||
-                              i >= fogShown
-                            }
-                            aria-describedby={
-                              question.instruction ? ruleId : undefined
-                            }
-                            onClick={() => handlePick(i)}
-                          >
-                            <span className={keyCls}>{'ABCD'[i]}</span>
-                            {choice}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {error && <div className={errorCls}>{error}</div>}
-                  {((phase === 'review' && answer && !answer.isCorrect) ||
-                    (phase === 'bossReview' && answer)) && (
-                    <div className={reviewCls}>
-                      {!!answer.sentences?.length && (
-                        <div className={sentenceReviewCls}>
-                          <div className={sentenceTabsCls} role="group" aria-label="Review each sentence">
-                            {answer.sentences.map((sentence, i) => (
-                              <button
-                                key={sentence.index}
-                                className={nextCls}
-                                aria-pressed={reviewSentence === i}
-                                onClick={() => setReviewSentence(i)}
-                              >
-                                Sentence {sentence.index + 1}
-                              </button>
-                            ))}
-                          </div>
-                          {sentenceReview && (
-                            <div>
-                              {sentenceReview.isWrong ? 'Corrected: ' : 'This sentence is correct: '}
-                              {sentenceReview.correctText}
-                            </div>
-                          )}
+                  <div
+                    className={cx(splitReview && splitBodyCls)}
+                    data-fit-columns={splitReview ? '' : undefined}
+                  >
+                    <div
+                      className={cx(splitReview && splitLeftCls)}
+                      data-fit-col={splitReview ? '' : undefined}
+                    >
+                      <div className={metaCls}>
+                        {/* just the grammar point: the level shows what a right answer does */}
+                        {boss
+                          ? question.counter
+                            ? `Counter · one try · ${question.skillLabel || question.skillName}`
+                            : [
+                                (engine as BossFight).attackName(question.attack),
+                                `Hit ${Math.min(
+                                  questions
+                                    .slice(0, position + 1)
+                                    .filter((q) => !q.counter).length,
+                                  7
+                                )} of 7`,
+                                question.skillLabel || question.skillName
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
+                          : [
+                              question.format && question.format !== 'blank'
+                                ? FORMAT_INFO[question.format].name
+                                : null,
+                              question.retryOf != null ? 'Again' : null,
+                              question.skillLabel || question.skillName
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                      </div>
+                      {boss && !question.counter && (!answer?.grade || !answer.isCorrect) && (
+                        <div className={bossRuleCls} role="status">
+                          {answer?.grade === 'F'
+                            ? 'Wrong answer · F for this marble'
+                            : 'One wrong answer = F for this marble.'}
                         </div>
                       )}
-                      {feedback?.ruleCard && (
+                      {question.format &&
+                        question.format !== 'blank' &&
+                        (question.format !== 'stomp' ||
+                          (boss && phase === 'reading')) && (
+                          <div className={cx(howCls, boss && bossHowCls)}>
+                            <GotchaText text={FORMAT_INFO[question.format].how} />
+                          </div>
+                        )}
+                      {question.instruction && (
+                        <QuestRule
+                          id={ruleId}
+                          instruction={question.instruction}
+                        />
+                      )}
+                      {boss &&
+                      phase === 'reading' &&
+                      question.format &&
+                      question.format !== 'blank' ? (
+                        // a typed attack's content is its answer: it comes out
+                        // with the clock (its reading time is in the window)
+                        <div className={readyCls}>GET READY…</div>
+                      ) : question.format && question.format !== 'blank' ? (
+                        <FormatQuestion
+                          question={question}
+                          answer={answer}
+                          disabled={phase !== 'asking'}
+                          cls={{
+                            question: questionCls,
+                            choices: choicesCls,
+                            choice: choiceCls,
+                            key: keyCls,
+                            right: rightCls,
+                            wrong: answer?.forgiven ? forgivenChoiceCls : wrongCls
+                          }}
+                          choiceExtra={boss ? bossChoiceCls : undefined}
+                          boss={boss}
+                          crossed={boss && !answer?.forgiven ? wrongPicks : undefined}
+                          revealed={fogShown}
+                          describedBy={question.instruction ? ruleId : undefined}
+                          activeReviewIndex={
+                            splitReview ? sentenceReview?.index : undefined
+                          }
+                          reviewIndices={
+                            splitReview
+                              ? answer?.sentences?.map((s) => s.index)
+                              : undefined
+                          }
+                          onSelectReview={
+                            splitReview && answer?.sentences?.length
+                              ? (sentenceIdx) => {
+                                  const tabIdx = answer.sentences!.findIndex(
+                                    (s) => s.index === sentenceIdx
+                                  );
+                                  if (tabIdx >= 0) setReviewSentence(tabIdx);
+                                }
+                              : undefined
+                          }
+                          onPick={handlePick}
+                          onRepeat={() =>
+                            setError('Already tried that one. Try another answer.')
+                          }
+                        />
+                      ) : (
+                        <div className={questionCls}>{question.question}</div>
+                      )}
+                      {boss && phase === 'reading' ? null : question.format &&
+                        question.format !== 'blank' ? null : (
+                        <div className={choicesCls}>
+                          {question.choices.map((choice, i) => {
+                            // a counter's one try shows its key either way
+                            // (right but late is no wrong pick)
+                            const picked =
+                              answer?.selectedIndex === i &&
+                              !answer.isCorrect &&
+                              !answer.late;
+                            const right =
+                              answer?.correctIndex === i &&
+                              (answer.isCorrect || !boss || !!answer.counter);
+                            const crossed = !answer?.forgiven && (
+                              wrongPicks.includes(i) ||
+                              (picked && (!boss || !!answer.counter)));
+                            return (
+                              <button
+                                key={i}
+                                className={cx(
+                                  choiceCls,
+                                  boss && bossChoiceCls,
+                                  right && rightCls,
+                                  picked && answer?.forgiven && forgivenChoiceCls,
+                                  crossed && wrongCls,
+                                  i >= fogShown && foggedCls
+                                )}
+                                disabled={
+                                  phase !== 'asking' ||
+                                  wrongPicks.includes(i) ||
+                                  i >= fogShown
+                                }
+                                aria-describedby={
+                                  question.instruction ? ruleId : undefined
+                                }
+                                onClick={() => handlePick(i)}
+                              >
+                                <span className={keyCls}>{'ABCD'[i]}</span>
+                                {choice}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                    {splitReview && (
+                      <aside
+                        className={cx(
+                          explanationPaneCls,
+                          boss ? bossExplanationPaneCls : questExplanationPaneCls
+                        )}
+                        aria-label="Explanation"
+                      >
+                        {!!answer?.sentences?.length && (
+                          <div
+                            className={sentenceTabsCls}
+                            role="group"
+                            aria-label="Review each sentence"
+                          >
+                            {answer.sentences.map((sentence, i) => {
+                              const activeTab =
+                                sentenceReview?.index === sentence.index;
+                              return (
+                                <button
+                                  key={sentence.index}
+                                  type="button"
+                                  className={cx(
+                                    sentenceTabCls,
+                                    boss && bossSentenceTabCls,
+                                    activeTab && sentenceTabActiveCls
+                                  )}
+                                  aria-pressed={activeTab}
+                                  onClick={() => setReviewSentence(i)}
+                                >
+                                  Sentence {sentence.index + 1}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                         <div
                           className={cx(
-                            ruleScrollCls,
-                            missRuleCls,
+                            explanationScrollCls,
                             ruleMore && ruleFadeCls
                           )}
                           ref={ruleRef}
                           data-fit-flex
                         >
-                          <RuleCard
-                            card={feedback.ruleCard}
-                            look={boss ? 'boss' : 'quest'}
-                            pickedChoice={
-                              feedback.pickedText ??
-                              question.choices[
-                                boss
-                                  ? (bossMissPick ?? -1)
-                                  : answer.selectedIndex
-                              ] ??
-                              null
-                            }
-                            koreanShown={koreanShown}
-                            onToggleKorean={handleToggleKorean}
-                          />
-                        </div>
-                      )}
-                      {boss ? (
-                        <div className={nextRowCls}>
-                          {/* Mikey 11-10: a boss miss is graded F at once
-                              and its grade timer pauses until Resume, so it
-                              can be challenged here too (an older API with
-                              no pause keeps it for the result screen). */}
-                          {answer.reviewPending && challengeButton}
-                          <span className={cx(nextNoteCls, bossNoteCls)}>
-                            {/* a wrong click its check already ruled the
-                                question's fault */}
-                            {answer.forgiven ? 'Forgiven. Free rematch earned. ' : ''}
-                            {answer.reviewPending
-                              ? 'Grade timer paused. Take your time.'
-                              : reading ? `Next hit in ${secondsLeft}…` : 'Get ready…'}
-                          </span>
-                          {answer.reviewPending && (
-                            <button
-                              className={nextCls}
-                              disabled={!ready || reading || resuming}
-                              onClick={handleResume}
+                          {sentenceReview && (
+                            <div
+                              className={cx(
+                                correctedBoxCls,
+                                boss && bossCorrectedBoxCls
+                              )}
                             >
-                              {resuming ? 'Resuming…' : reading ? `Resume in ${secondsLeft}…` : 'Resume'}
-                            </button>
+                              <span
+                                className={cx(
+                                  correctedLabelCls,
+                                  boss && bossCorrectedLabelCls
+                                )}
+                              >
+                                {sentenceReview.isWrong
+                                  ? 'Corrected: '
+                                  : 'This sentence is correct: '}
+                              </span>
+                              {sentenceReview.correctText}
+                            </div>
+                          )}
+                          {feedback?.ruleCard && (
+                            <RuleCard
+                              card={feedback.ruleCard}
+                              look={boss ? 'boss' : 'quest'}
+                              pickedChoice={
+                                feedback.pickedText ??
+                                question.choices[
+                                  boss
+                                    ? (bossMissPick ?? -1)
+                                    : answer.selectedIndex
+                                ] ??
+                                null
+                              }
+                              koreanShown={koreanShown}
+                              onToggleKorean={handleToggleKorean}
+                            />
                           )}
                         </div>
-                      ) : (
-                        <div className={nextRowCls}>
-                          {/* Mikey 10-07: a learner who thinks the key is
-                              wrong challenges it right here, by Continue (in
-                              this row so the card keeps its height). */}
-                          {challengeButton}
-                          <span className={nextNoteCls}>
-                            {/* an upheld challenge forgives a practice miss */}
-                            {answer.caught
-                              ? 'The chaser caught you! This stop ends here; try it again.'
-                              : answer.forgiven
-                                ? // its check already ruled the question
-                                  // at fault: not counted, not asked again
-                                  'Forgiven — the question was at fault.'
-                                : feedback?.challenge?.upheld &&
-                                    run.rules.mode !== 'practice'
-                                  ? 'Upheld! The answer key is fixed.'
-                                  : feedback?.challenge?.upheld
-                                    ? 'Challenge accepted. The question has been corrected.'
-                                    : answer.retry || answer.requeued
-                                      ? 'It comes back later in this run.'
-                                      : 'That was the last try in this run.'}
-                          </span>
+                      </aside>
+                    )}
+                  </div>
+                  {error && <div className={errorCls}>{error}</div>}
+                  {missOpen && answer && (
+                    boss ? (
+                      <div
+                        className={cx(
+                          nextRowCls,
+                          splitReview && splitFooterCls,
+                          splitReview && bossSplitFooterCls
+                        )}
+                      >
+                        {/* Mikey 11-10: a boss miss is graded F at once
+                            and its grade timer pauses until Resume, so it
+                            can be challenged here too (an older API with
+                            no pause keeps it for the result screen). */}
+                        {answer.reviewPending && challengeButton}
+                        <span className={cx(nextNoteCls, bossNoteCls)}>
+                          {/* a wrong click its check already ruled the
+                              question's fault */}
+                          {answer.forgiven ? 'Forgiven. Free rematch earned. ' : ''}
+                          {answer.reviewPending
+                            ? 'Grade timer paused. Take your time.'
+                            : reading ? `Next hit in ${secondsLeft}…` : 'Get ready…'}
+                        </span>
+                        {answer.reviewPending && (
                           <button
                             className={nextCls}
-                            disabled={!ready || reading}
-                            onClick={handleContinue}
+                            disabled={!ready || reading || resuming}
+                            onClick={handleResume}
                           >
-                            {reading
-                              ? `Read it · ${secondsLeft}`
-                              : 'Continue (Enter)'}
+                            {resuming ? 'Resuming…' : reading ? `Resume in ${secondsLeft}…` : 'Resume'}
                           </button>
-                        </div>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div
+                        className={cx(
+                          nextRowCls,
+                          splitReview && splitFooterCls
+                        )}
+                      >
+                        {/* Mikey 10-07: a learner who thinks the key is
+                            wrong challenges it right here, by Continue (in
+                            this row so the card keeps its height). */}
+                        {challengeButton}
+                        <span className={nextNoteCls}>
+                          {/* an upheld challenge forgives a practice miss */}
+                          {answer.caught
+                            ? 'The chaser caught you! This stop ends here; try it again.'
+                            : answer.forgiven
+                              ? // its check already ruled the question
+                                // at fault: not counted, not asked again
+                                'Forgiven — the question was at fault.'
+                              : feedback?.challenge?.upheld &&
+                                  run.rules.mode !== 'practice'
+                                ? 'Upheld! The answer key is fixed.'
+                                : feedback?.challenge?.upheld
+                                  ? 'Challenge accepted. The question has been corrected.'
+                                  : answer.retry || answer.requeued
+                                    ? 'It comes back later in this run.'
+                                    : 'That was the last try in this run.'}
+                        </span>
+                        <button
+                          className={nextCls}
+                          disabled={!ready || reading}
+                          onClick={handleContinue}
+                        >
+                          {reading
+                            ? `Read it · ${secondsLeft}`
+                            : 'Continue (Enter)'}
+                        </button>
+                      </div>
+                    )
                   )}
                 </>
               )}
@@ -1358,21 +1483,82 @@ const emptySlotCls = css`
   font-size: 0.8rem;
   color: #a39cb8;
 `;
-// a long rule card scrolls on its own; choices and Continue stay put
-const sentenceReviewCls = css`
-  font-size: 1.2rem;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-`;
+const DUSK_TAB: Palette = {
+  k: '#0d0816',
+  l: '#7a56a6',
+  f: '#2a1d44',
+  s: '#1a1130'
+};
 const sentenceTabsCls = css`
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 0.6rem;
-  button[aria-pressed='true'] {
-    outline: 3px solid ${GOLD.s};
-    outline-offset: 1px;
+  gap: 0.5rem;
+  flex: none;
+`;
+const sentenceTabCls = css`
+  ${frame(TAG, 2)}
+  font-family: ${PIXEL_FONT};
+  font-size: 0.9rem;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: ${INK};
+  padding: 0.45rem 0.85rem;
+  min-height: 3.4rem;
+  cursor: pointer;
+  filter: drop-shadow(0 3px 0 #b89a5c);
+  margin-bottom: 3px;
+  transition: transform 0.06s;
+  &:hover {
+    transform: translateY(-1px);
   }
+  &:active {
+    transform: translateY(3px);
+    filter: none;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    min-height: 40px;
+    font-size: 0.85rem;
+  }
+`;
+const bossSentenceTabCls = css`
+  ${frame(DUSK_TAB, 2)}
+  color: #e4daf7;
+  filter: drop-shadow(0 3px 0 #0d0816);
+`;
+const sentenceTabActiveCls = css`
+  && {
+    ${frame(GOLD, 2)}
+    color: #3b2200;
+    filter: drop-shadow(0 3px 0 #8a5200);
+  }
+`;
+const correctedBoxCls = css`
+  padding: 0.8rem 1rem;
+  background: #eef9f1;
+  border: 2px solid #72c48c;
+  border-left: 5px solid #2fa55a;
+  color: #163a24;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.35rem;
+    padding: 0.7rem 0.85rem;
+  }
+`;
+const bossCorrectedBoxCls = css`
+  background: rgba(47, 165, 90, 0.16);
+  border-color: rgba(102, 217, 142, 0.45);
+  border-left-color: #4fd17c;
+  color: #e9fff0;
+`;
+const correctedLabelCls = css`
+  color: #176b37;
+  font-weight: 900;
+`;
+const bossCorrectedLabelCls = css`
+  color: #7df0a6;
 `;
 const challengeCls = css`
   ${challengeButton()}
@@ -1402,8 +1588,7 @@ const reviewedCls = css`
     min-height: 40px;
   }
 `;
-// a miss: the card lays its parts out in a column that fits the card, and
-// only the rule card (missRuleCls) may shrink
+// a miss: the card lays its parts out in a column that fits the card
 const missCardCls = css`
   display: flex;
   flex-direction: column;
@@ -1417,21 +1602,6 @@ const missInnerCls = css`
   }
   > * {
     flex: none;
-  }
-`;
-const missRuleCls = css`
-  && {
-    flex: 0 1 auto;
-    min-height: 4.8rem;
-  }
-  /* phones on their side: the level sits beside the card, so the rule card
-     may take all the height the card has left (and with the longest
-     sentences, as little as its first lines) */
-  @media (max-height: 520px) and (orientation: landscape) {
-    && {
-      min-height: 3.2rem;
-      max-height: none;
-    }
   }
 `;
 const readyCls = css`
@@ -1672,22 +1842,6 @@ const errorCls = css`
   margin-top: 1rem;
   color: #f0607f;
   font-size: 1.3rem;
-`;
-const reviewCls = css`
-  margin-top: 0.8rem;
-  color: #1f2937;
-  @media (max-height: 520px) and (orientation: landscape) {
-    margin-top: 0.4rem;
-  }
-  && {
-    flex: 0 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  > * {
-    flex: none;
-  }
 `;
 const nextRowCls = css`
   display: flex;

@@ -60,6 +60,7 @@ export default function SponsoredHelpModal({
   objectiveMaxLength = SPONSORED_HELP_OBJECTIVE_MAX,
   cardsSupported = true,
   open = false,
+  openContext = 'subject',
   openDefaultSponsorCap = OPEN_WAND_DEFAULT_SPONSOR_CAP,
   openMaxSponsorCap = OPEN_WAND_MAX_SPONSOR_CAP,
   openPerPersonPercent = OPEN_WAND_PER_PERSON_PERCENT,
@@ -70,6 +71,8 @@ export default function SponsoredHelpModal({
   target?: SponsoredHelpTarget | null;
   // an open wand card (see above) instead of an addressed one
   open?: boolean;
+  // where the open card is being added (comment copy names the audience)
+  openContext?: 'subject' | 'comment';
   openDefaultSponsorCap?: number;
   openMaxSponsorCap?: number;
   openPerPersonPercent?: number;
@@ -176,6 +179,11 @@ export default function SponsoredHelpModal({
     const custom = !openWandPresetKey(task);
     return (
       <div className={bodyClass} data-wand-open-compose>
+        {openContext === 'comment' ? (
+          <p className={noteClass}>
+            {personaName} can help anyone who sees your comment.
+          </p>
+        ) : null}
         <span className={labelClass}>What should {personaName} help with?</span>
         <div className={presetGridClass} role="radiogroup" aria-label="Pick one">
           {OPEN_WAND_PRESETS.map(({ text: value }) => (

@@ -1257,6 +1257,90 @@ export default function buildRequestHelpers({
       );
       return data;
     },
+    // "Try this version" on a pending/open review: the authorized reviewer
+    // runs the exact frozen submitted snapshot as an isolated preview.
+    async openBuildRewardReviewPreview(reviewId: number) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/reward-reviews/${reviewId}/preview`,
+          {},
+          getBuildRequestConfig({ maxRetries: 0 })
+        );
+        return data;
+      } catch (error) {
+        throw new Error(
+          axios.isAxiosError(error)
+            ? error.response?.data?.error || error.message
+            : 'Could not open the submitted version.'
+        );
+      }
+    },
+    // Rewards inside that submitted-version preview: simulated, never paid.
+    async requestBuildRewardReviewRewardPreview({
+      reviewId,
+      operation,
+      payload
+    }: {
+      reviewId: number;
+      operation: string;
+      payload: unknown;
+    }) {
+      try {
+        const send = async (op: string) => {
+          const { data } = await request.post(
+            `${URL}/build/reward-reviews/${reviewId}/preview/rewards/${op}`,
+            payload,
+            getBuildRequestConfig({
+              maxRetries: 0,
+              ...(op === 'bank-result' || op === 'bank-progress'
+                ? { totalTimeoutMs: 10_000 }
+                : {})
+            })
+          );
+          return data;
+        };
+        return operation === 'bank-generate' && hasBankRequestId(payload)
+          ? await runRewardBankGeneration({
+              generate: () => send(operation),
+              readProgress: () => send('bank-progress'),
+              readResult: () => send('bank-result'),
+              transient: canRecoverBankTransport,
+              canonicalFailure: isCanonicalBankFailure
+            })
+          : await send(operation);
+      } catch (error) {
+        if (operation.startsWith('once-')) throw toBuildRewardRequestError(error);
+        throw new Error(
+          axios.isAxiosError(error)
+            ? error.response?.data?.error || error.message
+            : 'Could not complete the reward preview.'
+        );
+      }
+    },
+    // Coins inside that submitted-version preview: simulated, never charged.
+    async requestBuildRewardReviewCoinPreview({
+      reviewId,
+      operation,
+      payload
+    }: {
+      reviewId: number;
+      operation: string;
+      payload: unknown;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/reward-reviews/${reviewId}/preview/coins/${operation}`,
+          payload,
+          getBuildRequestConfig({ maxRetries: 0 })
+        );
+        return data;
+      } catch (error) {
+        throw toCardCraftRequestError(
+          error,
+          'Could not complete the Coins preview.'
+        );
+      }
+    },
     // "Try this version": the owner or the reviewer runs the suggested
     // snapshot as a preview. The server signs a frame path for this review.
     async openBuildRewardProposalPreview(reviewId: number) {
@@ -1272,6 +1356,30 @@ export default function buildRequestHelpers({
           axios.isAxiosError(error)
             ? error.response?.data?.error || error.message
             : 'Could not open the suggested version.'
+        );
+      }
+    },
+    // Coins inside a suggested-version preview: simulated, never charged.
+    async requestBuildRewardProposalCoinPreview({
+      reviewId,
+      operation,
+      payload
+    }: {
+      reviewId: number;
+      operation: string;
+      payload: unknown;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/reward-reviews/${reviewId}/proposal/coins/${operation}`,
+          payload,
+          getBuildRequestConfig({ maxRetries: 0 })
+        );
+        return data;
+      } catch (error) {
+        throw toCardCraftRequestError(
+          error,
+          'Could not complete the Coins preview.'
         );
       }
     },

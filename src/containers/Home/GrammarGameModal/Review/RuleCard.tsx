@@ -101,12 +101,12 @@ export default function RuleCard({
 // layout shared by every look; colours, fonts and frames come from LOOKS
 const cardCls = css`
   margin-top: 0.75rem;
-  padding: 0.9rem 1.1rem;
-  font-size: 1.35rem;
-  line-height: 1.5;
+  padding: 1rem 1.15rem;
+  font-size: 1.4rem;
+  line-height: 1.55;
   @media (max-width: ${mobileMaxWidth}) {
-    font-size: 1.3rem;
-    padding: 0.8rem 0.9rem;
+    font-size: 1.35rem;
+    padding: 0.85rem 0.95rem;
   }
 `;
 const labelCls = css`
@@ -118,9 +118,15 @@ const labelCls = css`
 const nameCls = css`
   font-weight: 700;
   font-size: 1.45rem;
+  line-height: 1.35;
 `;
 const whyCls = css`
-  margin-top: 0.5rem;
+  margin-top: 0.6rem;
+  font-size: 1.45rem;
+  line-height: 1.55;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.35rem;
+  }
 `;
 const pickedCls = css`
   margin-top: 0.6rem;
@@ -159,8 +165,9 @@ const toggleCls = css`
   }
 `;
 const koCls = css`
-  margin-top: 0.25rem;
-  font-size: 0.88em;
+  margin-top: 0.45rem;
+  font-size: 0.85em;
+  line-height: 1.5;
 `;
 
 // the dark boss card's inner panel: a step lighter than the card around it

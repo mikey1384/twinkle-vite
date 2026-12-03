@@ -39,10 +39,16 @@ export function useStageFit({ lessonOpen = false, missOpen, resetKey }: {
       let width: number;
       const card = cardRef.current;
       const rule = card?.querySelector<HTMLElement>('[data-fit-flex]');
+      const splitCols = card?.querySelector<HTMLElement>('[data-fit-columns]');
+      const nonGridColsOverflow =
+        !!splitCols &&
+        getComputedStyle(splitCols).display !== 'grid' &&
+        splitCols.scrollHeight > splitCols.clientHeight + 1;
       if (!missOpenRef.current) missRoomyRef.current = false;
       else if (
         card &&
         (card.scrollHeight > card.clientHeight + 1 ||
+          nonGridColsOverflow ||
           (!!rule &&
             rule.scrollHeight > rule.clientHeight + 1 &&
             rule.clientHeight < parseFloat(style.fontSize) * 6.4))
@@ -69,12 +75,34 @@ export function useStageFit({ lessonOpen = false, missOpen, resetKey }: {
             (el.offsetHeight - el.clientHeight) +
             (i ? dockGap : 0);
         });
-        // a part that shrinks to fit (a miss's rule card) still wants its
-        // own height, up to its cap: the level gives way first
-        dock.querySelectorAll<HTMLElement>('[data-fit-flex]').forEach((el) => {
-          const cap = parseFloat(getComputedStyle(el).maxHeight);
-          const wants = Math.min(el.scrollHeight, cap >= 0 ? cap : Infinity);
-          need += Math.max(0, wants - el.clientHeight);
+        // On non-grid viewports, [data-fit-columns] is the inner vertical
+        // scroller above the pinned footer, so include its overflow in need.
+        dock.querySelectorAll<HTMLElement>('[data-fit-columns]').forEach((el) => {
+          if (getComputedStyle(el).display !== 'grid') {
+            need += Math.max(0, el.scrollHeight - el.clientHeight);
+          }
+        });
+        // a part that shrinks to fit (a miss's rule card, or either column in
+        // the desktop 2-column review layout) still wants its own height, up to
+        // its cap: the level gives way first. Keep [data-fit-flex] unique on
+        // the explanation box so landscape missRoomyRef and tests target it,
+        // and include [data-fit-col] when side-by-side grid columns are active.
+        const colExtra = new Map<HTMLElement, number>();
+        dock
+          .querySelectorAll<HTMLElement>('[data-fit-flex], [data-fit-col]')
+          .forEach((el) => {
+            const cap = parseFloat(getComputedStyle(el).maxHeight);
+            const wants = Math.min(el.scrollHeight, cap >= 0 ? cap : Infinity);
+            const extra = Math.max(0, wants - el.clientHeight);
+            const cols = el.closest<HTMLElement>('[data-fit-columns]');
+            if (cols && getComputedStyle(cols).display === 'grid') {
+              colExtra.set(cols, Math.max(colExtra.get(cols) || 0, extra));
+            } else if (el.hasAttribute('data-fit-flex')) {
+              need += extra;
+            }
+          });
+        colExtra.forEach((extra) => {
+          need += extra;
         });
         const gap = parseFloat(style.rowGap) || 0;
         // the level never shrinks below about a third of the screen while a

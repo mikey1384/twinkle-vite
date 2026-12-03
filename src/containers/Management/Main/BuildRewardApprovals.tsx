@@ -60,6 +60,7 @@ const STATUS_LABEL: Record<string, string> = {
   pending: 'Waiting for review',
   changes_offered: 'Waiting for the creator',
   approved: 'Approved · live',
+  resolved_without_rewards: 'Published without rewards',
   rejected: 'Declined',
   revoked: 'Revoked',
   superseded: 'Closed'
@@ -455,15 +456,29 @@ export default function BuildRewardApprovals() {
                   {selected.sourceVersionId}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                color="darkerGray"
-                disabled={busy}
-                onClick={() => setSelectedRef(null)}
-              >
-                <Icon icon="times" />
-                <span style={{ marginLeft: '0.7rem' }}>Close</span>
-              </Button>
+              <div className={actionsClass}>
+                {isOpenRequest(selected.status) ? (
+                  <RewardProposalTryButton
+                    reviewId={selected.id}
+                    variant="submitted"
+                    label={
+                      selected.status === 'changes_offered'
+                        ? 'Try submitted version'
+                        : 'Try this version'
+                    }
+                    size="sm"
+                  />
+                ) : null}
+                <Button
+                  variant="ghost"
+                  color="darkerGray"
+                  disabled={busy}
+                  onClick={() => setSelectedRef(null)}
+                >
+                  <Icon icon="times" />
+                  <span style={{ marginLeft: '0.7rem' }}>Close</span>
+                </Button>
+              </div>
             </div>
             <ReviewerContext review={selected} />
             <RewardReviewDetails review={selected} />
@@ -545,7 +560,11 @@ export default function BuildRewardApprovals() {
                 ) : null}
                 <div className={actionsClass}>
                   {selected.status === 'changes_offered' ? (
-                    <RewardProposalTryButton reviewId={selected.id} />
+                    <RewardProposalTryButton
+                      reviewId={selected.id}
+                      variant="proposal"
+                      label="Try suggested version"
+                    />
                   ) : null}
                   <Button
                     loading={pendingAction === 'workspace'}

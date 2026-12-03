@@ -504,8 +504,10 @@ export interface OpenWandCardView {
   actions?: Partial<WandActionModel>;
 }
 
-// Mikey 11-26: "for this promotion i will sponsor up to 10"; 0 is allowed
+// Mikey 11-26: "for this promotion i will sponsor up to 10"; 0 is allowed.
+// Mikey 12-03: comment/reply composers default to 5 sponsored spots (0–50).
 export const OPEN_WAND_DEFAULT_SPONSOR_CAP = 10;
+export const OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP = 5;
 export const OPEN_WAND_MAX_SPONSOR_CAP = 50;
 export const OPEN_WAND_PER_PERSON_PERCENT = 5;
 export const OPEN_WAND_SITE = 'https://www.twin-kle.com';

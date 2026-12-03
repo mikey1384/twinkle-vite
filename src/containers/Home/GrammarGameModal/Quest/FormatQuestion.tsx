@@ -12,7 +12,7 @@ export const FORMAT_INFO: Record<QuestFormat, { name: string; how: string }> = {
   which: { name: 'Which way?', how: 'Pick the sentence that is right.' },
   crack: { name: 'Spot the crack', how: 'Tap a word in the part you would change or remove to fix the sentence.' },
   fix: { name: 'Fix it', how: 'Pick what should replace the wrong part.' },
-  stomp: { name: 'Stomp', how: 'Select every wrong sentence, then submit. The number of wrong sentences changes.' },
+  stomp: { name: 'Stomp', how: 'Select every wrong sentence, then submit. The count varies.' },
   momentum: {
     name: 'Momentum',
     how: 'Right or wrong? Three quick calls; all three must be right.'
@@ -112,9 +112,13 @@ export default function FormatQuestion({
   disabled,
   cls,
   choiceExtra,
+  boss = false,
   crossed = [],
   revealed = 99,
   describedBy,
+  activeReviewIndex,
+  reviewIndices,
+  onSelectReview,
   onPick,
   onRepeat
 }: {
@@ -123,6 +127,7 @@ export default function FormatQuestion({
   disabled: boolean;
   cls: ChoiceClasses;
   choiceExtra?: string;
+  boss?: boolean;
   crossed?: number[];
   // a several-tap answer already crossed out, entered again
   onRepeat?: () => void;
@@ -130,6 +135,10 @@ export default function FormatQuestion({
   revealed?: number;
   // the item's rule sign (QuestRule): read with every answer
   describedBy?: string;
+  // stomp review: syncs the left sentence rows with the right explanation panel
+  activeReviewIndex?: number;
+  reviewIndices?: number[];
+  onSelectReview?: (sentenceIndex: number) => void;
   onPick: (index: number) => void;
 }) {
   const format = question.format || 'blank';
@@ -141,9 +150,13 @@ export default function FormatQuestion({
         disabled={disabled}
         cls={cls}
         choiceExtra={choiceExtra}
+        boss={boss}
         tried={crossed}
         revealed={revealed}
         describedBy={describedBy}
+        activeReviewIndex={activeReviewIndex}
+        reviewIndices={reviewIndices}
+        onSelectReview={onSelectReview}
         onPick={onPick}
         onRepeat={onRepeat}
       />

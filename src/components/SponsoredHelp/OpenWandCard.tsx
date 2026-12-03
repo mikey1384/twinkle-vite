@@ -336,9 +336,11 @@ function formatPercent(percent: number) {
 
 const wrapClass = css`
   width: 100%;
+  min-width: 0;
   max-width: 56rem;
   margin: 0 auto;
   text-align: left;
+  box-sizing: border-box;
 `;
 
 const taskRowClass = css`
@@ -385,6 +387,7 @@ const lineClass = css`
   font-size: 1.35rem;
   line-height: 1.5;
   color: ${Color.darkerGray()};
+  overflow-wrap: anywhere;
 `;
 
 const mutedClass = css`

@@ -194,7 +194,6 @@ export default function ClearScreen({
   const communityFundsLoaded = useKeyContext(
     (v) => v.myState.communityFundsLoaded
   );
-  const userSettings = useKeyContext((v) => v.myState.settings);
   const xpNumberRole = useRoleColor('xpNumber', { fallback: 'logoGreen' });
   const xpNumberColorKey = xpNumberRole.colorKey;
   const generateAIStoryImage = useAppContext(
@@ -205,9 +204,6 @@ export default function ClearScreen({
   );
   const loadAIStoryVocabSummary = useAppContext(
     (v) => v.requestHelpers.loadAIStoryVocabSummary
-  );
-  const updateImageGenerationSettings = useAppContext(
-    (v) => v.requestHelpers.updateImageGenerationSettings
   );
   const getAiEnergyPolicy = useAppContext(
     (v) => v.requestHelpers.getAiEnergyPolicy
@@ -247,8 +243,6 @@ export default function ClearScreen({
   const [previewImageUrl, setPreviewImageUrl] = useState('');
   const [inputError, setInputError] = useState('');
   const [styleText, setStyleText] = useState('');
-  // Hardcoded to OpenAI image generation - Gemini is unstable
-  const [imageEngine, setImageEngine] = useState<'gemini' | 'openai'>('openai');
   const [vocabSummary, setVocabSummary] = useState<{
     eligibleCount: number;
     totalWords: number;
@@ -372,11 +366,6 @@ export default function ClearScreen({
       );
     }
   }, [initialImageUrl, normalizedStoryId]);
-
-  useEffect(() => {
-    // Always use OpenAI image generation - ignoring user preferences since Gemini is unstable
-    setImageEngine('openai');
-  }, [userSettings?.aiImage?.engine]);
 
   useEffect(() => {
     let intervalId: ReturnType<typeof setInterval>;
@@ -581,45 +570,6 @@ export default function ClearScreen({
                   </div>
                 )}
 
-                {false && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      marginTop: '1rem'
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontWeight: 600,
-                        color: ARENA.inkSoft,
-                        fontSize: '1.1rem'
-                      }}
-                    >
-                      Image Model
-                    </label>
-                    <select
-                      value={imageEngine}
-                      onChange={(e) =>
-                        handleEngineChange(
-                          e.target.value as 'gemini' | 'openai'
-                        )
-                      }
-                      disabled={generatingImage}
-                      style={{
-                        padding: '0.35rem 0.5rem',
-                        borderRadius: '8px',
-                        border: `1px solid ${Color.borderGray()}`,
-                        fontSize: '1.1rem'
-                      }}
-                    >
-                      <option value="gemini">Nano Banana Pro</option>
-                      <option value="openai">GPT Image-1</option>
-                    </select>
-                  </div>
-                )}
-
                 {aiUsagePolicy && (
                   <AiEnergyCard
                     variant="inline"
@@ -797,16 +747,14 @@ export default function ClearScreen({
     });
     setImageUrl('');
     setPreviewImageUrl('');
-    setProgressStage(
-      imageEngine === 'openai' ? 'calling_openai' : 'calling_gemini'
-    );
+    setProgressStage('calling_openai');
 
     try {
       const { imageUrl, aiUsagePolicy: nextAiUsagePolicy } =
         await generateAIStoryImage({
           storyId,
           style: styleText,
-          engine: imageEngine
+          engine: 'openai'
         });
 
       setAIStoryGeneratedImageUrl({
@@ -964,19 +912,6 @@ export default function ClearScreen({
       );
     } finally {
       setAiUsageResetLoading(false);
-    }
-  }
-
-  async function handleEngineChange(value: 'gemini' | 'openai') {
-    setImageEngine(value);
-    if (!userId) return;
-    try {
-      const result = await updateImageGenerationSettings({ engine: value });
-      if (result?.settings) {
-        onSetUserState({ userId, newState: { settings: result.settings } });
-      }
-    } catch (error) {
-      console.error('Failed to save image model preference:', error);
     }
   }
 }

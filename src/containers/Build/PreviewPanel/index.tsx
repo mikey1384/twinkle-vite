@@ -161,6 +161,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       launchTarget = null,
       viewerOverride = null,
       rewardProposalReviewId = null,
+      rewardReviewPreview = null,
       onCaptureReadyChange
     }: PreviewPanelProps,
     ref
@@ -585,7 +586,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       previewRequestRefs,
       restoreBuildArtifactVersionRef,
       uploadBuildRuntimeFilesRef
-    } = useAppRequests({ rewardProposalReviewId });
+    } = useAppRequests({ rewardProposalReviewId, rewardReviewPreview });
 
     const buildApiTokenRef = useRef<{
       buildId?: number;

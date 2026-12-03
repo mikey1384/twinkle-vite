@@ -67,6 +67,7 @@ test('status is normalized to the review states the server records', () => {
     'pending',
     'changes_offered',
     'approved',
+    'resolved_without_rewards',
     'rejected',
     'superseded',
     'revoked'
@@ -88,6 +89,14 @@ test('status is normalized to the review states the server records', () => {
   assert.equal(
     getBuildRewardReviewBannerText('approved'),
     'Reward release approved'
+  );
+  assert.equal(
+    getBuildRewardReviewStatusLabel('resolved_without_rewards'),
+    'Published without rewards'
+  );
+  assert.equal(
+    getBuildRewardReviewBannerText('resolved_without_rewards'),
+    'Reward review closed · published without rewards'
   );
   assert.equal(
     getBuildRewardReviewStatusLabel('changes_offered'),

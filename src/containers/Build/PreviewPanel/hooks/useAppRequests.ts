@@ -3,10 +3,27 @@ import { useAppContext } from '~/contexts';
 import type { PreviewHostBridgeRequestRefs } from '../helpers/previewBridgeRequestRefs';
 
 export default function useAppRequests({
-  rewardProposalReviewId = null
+  rewardProposalReviewId = null,
+  rewardReviewPreview = null
 }: {
   rewardProposalReviewId?: number | null;
+  rewardReviewPreview?: {
+    reviewId: number;
+    variant: 'submitted' | 'proposal';
+  } | null;
 } = {}) {
+  const activeReviewPreview =
+    rewardReviewPreview && Number(rewardReviewPreview.reviewId) > 0
+      ? {
+          reviewId: Number(rewardReviewPreview.reviewId),
+          variant: rewardReviewPreview.variant
+        }
+      : Number(rewardProposalReviewId) > 0
+        ? {
+            reviewId: Number(rewardProposalReviewId),
+            variant: 'proposal' as const
+          }
+        : null;
   const requestBuildRewards = useAppContext(
     (v) => v.requestHelpers.requestBuildRewards
   );
@@ -15,27 +32,35 @@ export default function useAppRequests({
   const requestBuildRewardPreview = useAppContext(
     (v) => v.requestHelpers.requestBuildRewardPreview
   );
+  const requestBuildRewardReviewRewardPreview = useAppContext(
+    (v) => v.requestHelpers.requestBuildRewardReviewRewardPreview
+  );
   const requestBuildRewardProposalRewardPreview = useAppContext(
     (v) => v.requestHelpers.requestBuildRewardProposalRewardPreview
   );
-  // A reviewer's suggested version simulates the economy it was offered
-  // with, not the creator's own draft declaration.
-  const resolvedRequestBuildRewardPreview =
-    Number(rewardProposalReviewId) > 0
-      ? ({
-          operation,
-          payload
-        }: {
-          buildId: number;
-          operation: string;
-          payload: unknown;
-        }) =>
-          requestBuildRewardProposalRewardPreview({
-            reviewId: Number(rewardProposalReviewId),
-            operation,
-            payload
-          })
-      : requestBuildRewardPreview;
+  // A review preview (submitted or counter-proposal) simulates the exact
+  // frozen review economy, never paying or charging.
+  const resolvedRequestBuildRewardPreview = activeReviewPreview
+    ? ({
+        operation,
+        payload
+      }: {
+        buildId: number;
+        operation: string;
+        payload: unknown;
+      }) =>
+        activeReviewPreview.variant === 'submitted'
+          ? requestBuildRewardReviewRewardPreview({
+              reviewId: activeReviewPreview.reviewId,
+              operation,
+              payload
+            })
+          : requestBuildRewardProposalRewardPreview({
+              reviewId: activeReviewPreview.reviewId,
+              operation,
+              payload
+            })
+    : requestBuildRewardPreview;
   const requestBuildRewardPreviewRef = useRef(
     resolvedRequestBuildRewardPreview
   );
@@ -46,8 +71,35 @@ export default function useAppRequests({
   const requestBuildCoinPreview = useAppContext(
     (v) => v.requestHelpers.requestBuildCoinPreview
   );
-  const requestBuildCoinPreviewRef = useRef(requestBuildCoinPreview);
-  requestBuildCoinPreviewRef.current = requestBuildCoinPreview;
+  const requestBuildRewardReviewCoinPreview = useAppContext(
+    (v) => v.requestHelpers.requestBuildRewardReviewCoinPreview
+  );
+  const requestBuildRewardProposalCoinPreview = useAppContext(
+    (v) => v.requestHelpers.requestBuildRewardProposalCoinPreview
+  );
+  const resolvedRequestBuildCoinPreview = activeReviewPreview
+    ? ({
+        operation,
+        payload
+      }: {
+        buildId: number;
+        operation: string;
+        payload: unknown;
+      }) =>
+        activeReviewPreview.variant === 'submitted'
+          ? requestBuildRewardReviewCoinPreview({
+              reviewId: activeReviewPreview.reviewId,
+              operation,
+              payload
+            })
+          : requestBuildRewardProposalCoinPreview({
+              reviewId: activeReviewPreview.reviewId,
+              operation,
+              payload
+            })
+    : requestBuildCoinPreview;
+  const requestBuildCoinPreviewRef = useRef(resolvedRequestBuildCoinPreview);
+  requestBuildCoinPreviewRef.current = resolvedRequestBuildCoinPreview;
   const requestBuildLand = useAppContext((v) => v.requestHelpers.requestBuildLand);
   const requestBuildLandRef = useRef(requestBuildLand);
   requestBuildLandRef.current = requestBuildLand;

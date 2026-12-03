@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP,
+  OPEN_WAND_DEFAULT_SPONSOR_CAP,
   appendOpenWandEmbed,
   openWandEmbedMarkdown,
   openWandIdsInText,
@@ -51,4 +53,9 @@ test('spots and the Energy line read plainly, worst case included', () => {
 test('the picks send their key; typed words send none', () => {
   assert.equal(openWandPresetKey('Get your own web address (domain) for your app'), 'domain');
   assert.equal(openWandPresetKey('Get a domain please'), '');
+});
+
+test('comment wand defaults to 5 sponsored spots (separate from subject default of 10)', () => {
+  assert.equal(OPEN_WAND_DEFAULT_SPONSOR_CAP, 10);
+  assert.equal(OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP, 5);
 });

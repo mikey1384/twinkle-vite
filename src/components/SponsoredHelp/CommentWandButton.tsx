@@ -1,103 +1,174 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
-import LocalContext from '~/components/Comments/Context';
 import SponsoredHelpModal from '~/containers/Chat/Modals/SponsoredHelpModal';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useKeyContext } from '~/contexts';
+import {
+  OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP,
+  OPEN_WAND_MAX_SPONSOR_CAP
+} from '~/helpers/sponsoredHelp';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { loadWandConfig, type WandConfig } from './config';
+import { canMakeOpenWandCard, useWandConfig, type WandConfig } from './config';
 
-// What a top-level comment can be on and still have someone to address: the
-// post's owner (twinkle-api helpers/sponsoredHelp/cards.ts). Replies are
-// always for the person replied to.
-const TOP_LEVEL_PARENTS = new Set(['subject', 'video', 'url', 'aiStory', 'user']);
-
-// The magic wand beside a comment box: a wand card attached to the comment,
-// for the person being replied to (or the post's owner on a top-level
-// comment). Everyone sees the card; only that person can press it.
-export default function CommentWandButton({
-  parent,
-  rootCommentId,
-  targetCommentId,
-  subjectId,
-  addressee,
-  theme
+// Open wand card state for a comment/reply composer: works on every comment
+// surface (own posts, others' posts, replies, Build drawers, reflections,
+// domain launches, subjects, videos, links, profiles) whenever open wand cards
+// are enabled for this signed-in member.
+export function useCommentOpenWand({
+  disabled = false
 }: {
-  parent: { contentType: string; contentId: number; uploader?: { id?: number; username?: string } };
-  rootCommentId?: number | null;
-  targetCommentId?: number | null;
-  subjectId?: number | null;
-  // who the card would be for, when the box knows it (for the title)
-  addressee?: { id?: number; username?: string } | null;
-  // the comment box's theme, so the wand matches its upload button
-  theme?: string;
+  disabled?: boolean;
 }) {
   const myId = Number(useKeyContext((v) => v.myState.userId) || 0);
-  const loadSponsoredHelpConfig = useAppContext((v) => v.requestHelpers.loadSponsoredHelpConfig);
-  const { onWandCommentPosted } = useContext<{ [key: string]: any }>(LocalContext);
-  const [config, setConfig] = useState<WandConfig | null>(null);
-  const [shown, setShown] = useState(false);
-  const { colorKey: color } = useRoleColor('button', { themeName: theme, fallback: 'logoBlue' });
-  const { colorKey: hoverColor } = useRoleColor('buttonHovered', { themeName: theme, fallback: 'logoBlue' });
+  const config = useWandConfig();
+  const [modalOpen, setModalOpen] = useState(false);
 
-  useEffect(() => {
-    if (!myId) return;
-    let cancelled = false;
-    void loadWandConfig(loadSponsoredHelpConfig).then((value) => {
-      if (!cancelled) setConfig(value);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myId]);
+  const available = !!myId && !disabled && canMakeOpenWandCard(config);
 
-  const isReply = !!targetCommentId;
-  const forWhom = isReply ? addressee : parent.contentType === 'user' ? { id: parent.contentId } : parent.uploader || addressee;
-  const available =
-    !!myId &&
-    config?.enabled === true &&
-    config?.cards === true &&
-    typeof onWandCommentPosted === 'function' &&
-    (isReply || TOP_LEVEL_PARENTS.has(parent.contentType)) &&
-    !(Number(forWhom?.id) > 0 && Number(forWhom?.id) === myId);
-  if (!available) return null;
+  return {
+    available,
+    config,
+    modalOpen,
+    openModal: () => setModalOpen(true),
+    closeModal: () => setModalOpen(false)
+  };
+}
 
-  return (
-    <>
+export function CommentWandTrigger({
+  variant = 'icon',
+  theme,
+  disabled = false,
+  className,
+  style,
+  onClick
+}: {
+  variant?: 'icon' | 'pill';
+  theme?: string;
+  disabled?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+  onClick: () => void;
+}) {
+  const { colorKey: color } = useRoleColor('button', {
+    themeName: theme,
+    fallback: 'logoBlue'
+  });
+  const { colorKey: hoverColor } = useRoleColor('buttonHovered', {
+    themeName: theme,
+    fallback: 'logoBlue'
+  });
+  const ariaLabel = 'Add a wand card for anyone who sees your comment';
+
+  if (variant === 'pill') {
+    return (
       <Button
-        aria-label={`Have Zero or Ciel do something for ${forWhom?.username || 'them'}`}
+        aria-label={ariaLabel}
         variant="soft"
         tone="raised"
+        shape="pill"
+        size="sm"
+        uppercase={false}
         color={color}
         hoverColor={hoverColor}
-        mobilePadding="0.5rem"
-        style={{ height: '4rem', width: '4rem', marginLeft: '1rem', padding: 0 }}
-        onClick={() => setShown(true)}
+        disabled={disabled}
+        className={className}
+        style={{
+          height: '3rem',
+          padding: '0 1rem',
+          fontSize: '1.25rem',
+          fontWeight: 700,
+          ...style
+        }}
+        onClick={onClick}
       >
-        <Icon icon="wand-magic-sparkles" />
+        <Icon icon="wand-magic-sparkles" style={{ marginRight: '0.5rem' }} />
+        <span>Wand</span>
       </Button>
-      {shown ? (
-        <SponsoredHelpModal
-          target={{
-            parentType: parent.contentType,
-            parentId: parent.contentId,
-            rootCommentId: rootCommentId || null,
-            targetCommentId: targetCommentId || null,
-            subjectId: subjectId || null
-          }}
-          recipientUsername={forWhom?.username || ''}
-          percents={config?.percents}
-          maxObjectives={config?.maxObjectives}
-          objectiveMaxLength={config?.objectiveMaxLength}
-          onHide={() => setShown(false)}
-          onSent={(result) => {
-            if (result?.comment) {
-              onWandCommentPosted({ comment: result.comment, isReply, rootCommentId, targetCommentId });
-            }
-          }}
-        />
-      ) : null}
+    );
+  }
+
+  return (
+    <Button
+      aria-label={ariaLabel}
+      variant="soft"
+      tone="raised"
+      color={color}
+      hoverColor={hoverColor}
+      mobilePadding="0.5rem"
+      disabled={disabled}
+      className={className}
+      style={{ height: '4rem', width: '4rem', padding: 0, ...style }}
+      onClick={onClick}
+    >
+      <Icon icon="wand-magic-sparkles" />
+    </Button>
+  );
+}
+
+export function CommentWandModal({
+  isOpen,
+  config,
+  onInserted,
+  onHide
+}: {
+  isOpen: boolean;
+  config: WandConfig | null;
+  onInserted: (openCardId: number) => void;
+  onHide: () => void;
+}) {
+  if (!isOpen) return null;
+  const maxSponsorCap = config?.openCardMaxSponsorCap ?? OPEN_WAND_MAX_SPONSOR_CAP;
+  const defaultSponsorCap = Math.min(OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP, maxSponsorCap);
+  return (
+    <SponsoredHelpModal
+      open
+      openContext="comment"
+      recipientUsername=""
+      objectiveMaxLength={config?.objectiveMaxLength}
+      openDefaultSponsorCap={defaultSponsorCap}
+      openMaxSponsorCap={maxSponsorCap}
+      openPerPersonPercent={config?.openCardPerPersonPercent}
+      onInserted={onInserted}
+      onHide={onHide}
+    />
+  );
+}
+
+// Standalone open-wand trigger + modal for any comment/reply composer that
+// inserts /wand/<id> into its draft text.
+export default function CommentWandButton({
+  theme,
+  disabled = false,
+  variant = 'icon',
+  className,
+  style,
+  onInsert
+}: {
+  theme?: string;
+  disabled?: boolean;
+  variant?: 'icon' | 'pill';
+  className?: string;
+  style?: React.CSSProperties;
+  onInsert: (openCardId: number) => void;
+}) {
+  const wand = useCommentOpenWand({ disabled });
+  if (!wand.available) return null;
+  return (
+    <>
+      <CommentWandTrigger
+        variant={variant}
+        theme={theme}
+        disabled={disabled}
+        className={className}
+        style={style}
+        onClick={wand.openModal}
+      />
+      <CommentWandModal
+        isOpen={wand.modalOpen}
+        config={wand.config}
+        onInserted={onInsert}
+        onHide={wand.closeModal}
+      />
     </>
   );
 }

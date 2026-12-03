@@ -300,10 +300,12 @@ const runtimeCommentsClass = css`
 `;
 
 const runtimeCommentsInputFormClass = css`
-  gap: 0.55rem;
-  align-items: flex-start !important;
+  [data-input-main-row] {
+    gap: 0.55rem;
+    align-items: flex-start !important;
+  }
 
-  > div:first-of-type {
+  [data-input-editor-col] {
     min-width: 0;
   }
 
@@ -315,22 +317,25 @@ const runtimeCommentsInputFormClass = css`
     line-height: 1.35 !important;
   }
 
-  > div:first-of-type > div:nth-of-type(2) {
-    gap: 0.55rem !important;
+  [data-input-footer-row] {
+    gap: 0.45rem 0.55rem !important;
     margin-top: 0.35rem !important;
     margin-bottom: 0.15rem !important;
     align-items: center !important;
-    justify-content: flex-end !important;
   }
 
-  > div:first-of-type > div:nth-of-type(2) > div {
+  [data-input-submit-group] {
+    gap: 0.55rem !important;
+  }
+
+  [data-input-submit-group] > div {
     color: #94a3b8 !important;
     font-size: 1.1rem !important;
     line-height: 1.15 !important;
     white-space: nowrap;
   }
 
-  > div:first-of-type > div:nth-of-type(2) > button {
+  [data-input-submit-group] > button {
     min-height: 2.4rem !important;
     padding: 0.55rem 0.8rem !important;
     border-radius: 8px !important;
@@ -339,15 +344,27 @@ const runtimeCommentsInputFormClass = css`
     box-shadow: 0 1px 0 rgba(22, 163, 74, 0.24) !important;
   }
 
-  > div:last-child:not(:first-child) {
+  [data-input-wand-pill-wrap] > button {
+    height: 2.4rem !important;
+    padding: 0 0.75rem !important;
+    font-size: 1.1rem !important;
+    line-height: 1.1 !important;
+  }
+
+  [data-input-attachment] {
     flex: 0 0 auto;
     max-width: 6.6rem;
-    margin-left: 0.55rem !important;
     font-size: 1.1rem !important;
     line-height: 1.15 !important;
   }
 
-  > div:last-child:not(:first-child) > svg:first-child {
+  [data-input-attachment] > div {
+    margin-left: 0 !important;
+    font-size: 1.1rem !important;
+    line-height: 1.15 !important;
+  }
+
+  [data-input-attachment] > div > svg:first-child {
     width: 1.25rem !important;
     height: 1.25rem !important;
     top: -0.45rem !important;
@@ -355,26 +372,35 @@ const runtimeCommentsInputFormClass = css`
     padding: 0.12rem !important;
   }
 
-  > div:last-child:not(:first-child) > div {
+  [data-input-attachment] > div > div {
     width: 6.2rem !important;
     height: 3.45rem !important;
   }
 
-  > div:last-child:not(:first-child) > div > div {
+  [data-input-attachment] > div > div > div {
     margin-top: 0.15rem;
     font-size: 1.1rem !important;
     line-height: 1.15 !important;
   }
 
-  > div:last-child > button {
+  [data-input-side-actions] {
+    margin-left: 0 !important;
+    gap: 0.45rem !important;
+  }
+
+  [data-input-side-actions][data-multi-row='true'] {
+    flex-direction: column !important;
+  }
+
+  [data-input-side-actions] button {
     width: 2.65rem !important;
     height: 2.65rem !important;
-    margin-left: 0.55rem !important;
+    margin-left: 0 !important;
     padding: 0 !important;
     border-radius: 10px !important;
   }
 
-  > div:last-child > button svg {
+  [data-input-side-actions] button svg {
     width: 1rem;
     height: 1rem;
   }

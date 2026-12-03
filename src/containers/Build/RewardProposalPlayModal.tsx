@@ -10,72 +10,97 @@ import { normalizeAllowedBuildPreviewFrameSrc } from '~/helpers/buildPreviewOrig
 import type { Build } from './PreviewPanel/types';
 import type { BuildCapabilitySnapshot } from './types/capabilityTypes';
 
-interface RewardProposalPreviewPayload {
+export type RewardReviewPreviewVariant = 'submitted' | 'proposal';
+
+interface RewardReviewPreviewPayload {
   reviewId: number;
   buildId: number;
-  proposalRevision: number;
+  variant?: RewardReviewPreviewVariant;
+  proposalRevision?: number;
+  sourceVersionId?: number;
   previewPath: string;
   build: Build;
   capabilitySnapshot: BuildCapabilitySnapshot | null;
 }
 
-// The creator can't keep a version they never played. This runs the admin's
-// suggested snapshot exactly as a Build app preview (same SDK bridge, same
-// frame isolation), for the app's owner and the reward reviewer only. The
-// server serves the frozen offer, never the creator's draft, and the shell
-// carries no reward grant, so in-app rewards stay simulated and pay nothing.
+// Runs a frozen reward-review snapshot as an isolated Build app preview (same
+// SDK bridge, same frame isolation).
+//   - variant="proposal": the admin's suggested snapshot (`changes_offered`),
+//     accessible to the app's owner and the reward reviewer.
+//   - variant="submitted": the creator's exact submitted snapshot (`pending`
+//     or `changes_offered`), accessible to the authorized reward reviewer only.
+// In both modes the shell carries no reward grant, so in-app rewards and Coin
+// shop operations stay simulated and never pay or charge.
 export default function RewardProposalPlayModal({
   reviewId,
+  variant = 'proposal',
   onClose
 }: {
   reviewId: number;
+  variant?: RewardReviewPreviewVariant;
   onClose: () => void;
 }) {
-  const openPreview = useAppContext(
+  const openProposalPreview = useAppContext(
     (v) => v.requestHelpers.openBuildRewardProposalPreview
   );
-  const [payload, setPayload] = useState<RewardProposalPreviewPayload | null>(
+  const openReviewPreview = useAppContext(
+    (v) => v.requestHelpers.openBuildRewardReviewPreview
+  );
+  const [payload, setPayload] = useState<RewardReviewPreviewPayload | null>(
     null
   );
   const [error, setError] = useState('');
+  const isSubmitted = variant === 'submitted';
 
   useEffect(() => {
     let active = true;
+    setPayload(null);
+    setError('');
     handleLoad();
     return () => {
       active = false;
     };
 
     async function handleLoad() {
+      const fallbackError = isSubmitted
+        ? 'Couldn’t open the submitted version right now.'
+        : 'Couldn’t open the suggested version right now.';
       try {
-        const result = await openPreview(reviewId);
+        const result = isSubmitted
+          ? await openReviewPreview(reviewId)
+          : await openProposalPreview(reviewId);
         if (!active) return;
         const previewPath = normalizeAllowedBuildPreviewFrameSrc(
           String(result?.previewPath || '')
         );
         if (!previewPath || !result?.build?.id) {
-          setError('Couldn’t open the suggested version right now.');
+          setError(fallbackError);
           return;
         }
-        setPayload({ ...result, previewPath });
+        setPayload({ ...result, variant, previewPath });
       } catch (err: any) {
-        if (active)
-          setError(
-            err?.message || 'Couldn’t open the suggested version right now.'
-          );
+        if (active) setError(err?.message || fallbackError);
       }
     }
-    // openPreview is a stable request helper.
+    // openProposalPreview and openReviewPreview are stable request helpers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reviewId]);
+  }, [reviewId, isSubmitted]);
 
-  const title = payload?.build?.title
-    ? `Suggested version · ${payload.build.title}`
-    : 'Suggested version';
+  const activePayload =
+    payload && payload.reviewId === reviewId && payload.variant === variant
+      ? payload
+      : null;
+
+  const titlePrefix = isSubmitted ? 'Submitted version' : 'Suggested version';
+  const title = activePayload?.build?.title
+    ? `${titlePrefix} · ${activePayload.build.title}`
+    : titlePrefix;
 
   return (
     <Modal
-      modalKey="BuildRewardProposalPlay"
+      modalKey={
+        isSubmitted ? 'BuildRewardReviewPlay' : 'BuildRewardProposalPlay'
+      }
       isOpen
       size="fullscreen"
       bodyPadding={0}
@@ -86,9 +111,9 @@ export default function RewardProposalPlayModal({
         <div className={noticeClass}>
           <Icon icon="info-circle" />
           <span>
-            You’re trying the version the admin suggested. XP and Coins here
-            are practice only, and the app’s code doesn’t change until the
-            creator accepts. Saves and shared data are the app’s real ones.
+            {isSubmitted
+              ? 'You’re trying the exact saved version sent for review. XP and Coins here are practice only — nothing is paid or charged. Saves and shared data are the app’s real ones.'
+              : 'You’re trying the version the admin suggested. XP and Coins here are practice only, and the app’s code doesn’t change until the creator accepts. Saves and shared data are the app’s real ones.'}
           </span>
         </div>
         <div className={stageClass}>
@@ -97,25 +122,35 @@ export default function RewardProposalPlayModal({
               <Icon icon="exclamation-triangle" />
               <span>{error}</span>
             </div>
-          ) : payload ? (
+          ) : activePayload ? (
             <PreviewPanel
-              build={payload.build}
+              key={`${activePayload.reviewId}:${variant}`}
+              build={activePayload.build}
               code={null}
-              // The frame loads the suggested files from the server; the panel
-              // only needs to know there is something to run.
+              // The frame loads the frozen review files from the server; the
+              // panel only needs to know there is something to run.
               projectFiles={RUNNABLE_PLACEHOLDER_FILES}
               isOwner={false}
               codeWorkspaceAvailable={false}
               runtimeOnly
-              capabilitySnapshot={payload.capabilitySnapshot || null}
-              previewSrcOverride={payload.previewPath}
-              rewardProposalReviewId={payload.reviewId}
+              capabilitySnapshot={activePayload.capabilitySnapshot || null}
+              previewSrcOverride={activePayload.previewPath}
+              rewardReviewPreview={{
+                reviewId: activePayload.reviewId,
+                variant
+              }}
               onReplaceCode={() => {}}
               onApplyRestoredProjectFiles={() => {}}
               onSaveProjectFiles={async () => ({ success: false })}
             />
           ) : (
-            <Loading text="Loading the suggested version..." />
+            <Loading
+              text={
+                isSubmitted
+                  ? 'Loading the submitted version...'
+                  : 'Loading the suggested version...'
+              }
+            />
           )}
         </div>
       </div>

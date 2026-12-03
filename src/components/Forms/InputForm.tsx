@@ -15,7 +15,7 @@ import FullTextReveal from '~/components/Texts/FullTextReveal';
 import ProgressBar from '~/components/ProgressBar';
 import AlertModal from '~/components/Modals/AlertModal';
 import DraftSaveIndicator from '~/components/DraftSaveIndicator';
-import { Color } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import {
   FILE_UPLOAD_XP_REQUIREMENT,
   mb,
@@ -42,6 +42,13 @@ import {
   convertToWebFriendlyFormat
 } from '~/helpers/imageHelpers';
 import PhotoUploadModal from '~/components/Modals/PhotoUploadModal';
+import WandDraftPreview from '~/components/SponsoredHelp/WandDraftPreview';
+import {
+  CommentWandModal,
+  CommentWandTrigger,
+  useCommentOpenWand
+} from '~/components/SponsoredHelp/CommentWandButton';
+import { appendOpenWandEmbed } from '~/helpers/sponsoredHelp';
 
 const recentlySubmittedContent: Record<string, number> = {};
 const areYouSureLabel = 'Are you sure?';
@@ -70,10 +77,13 @@ function InputForm({
   submitButtonLabel,
   theme,
   targetCommentId,
-  extraButton
+  extraButton,
+  enableOpenWand
 }: {
-  // a button shown beside the upload button (the comment box's magic wand)
+  // a button shown beside the upload button
   extraButton?: React.ReactNode;
+  // allow inserting an open wand card (/wand/<id>) into this composer's text
+  enableOpenWand?: boolean;
   isComment?: boolean;
   autoFocus?: boolean;
   className?: string;
@@ -136,6 +146,7 @@ function InputForm({
   >(null);
   const secretViewMessageSubmittingRef = useRef(false);
   const [onHover, setOnHover] = useState(false);
+  const [wandRevealed, setWandRevealed] = useState(false);
   const emojiDeferTimerRef = useRef<number | null>(null);
 
   const contentType = useMemo(
@@ -460,166 +471,288 @@ function InputForm({
     [cleansedContentLength, effortBarColor, expectedContentLength]
   );
 
+  const openWand = useCommentOpenWand({
+    disabled: !enableOpenWand || !!disableReason
+  });
+  const isMultiRow = (rows || 1) >= 2;
+  const isReplyComposer = !!targetCommentId || parent.contentType === 'comment';
+  const showOpenWand = openWand.available && !attachment;
+  // On 1-row mobile composers: active reply boxes show the compact Wand pill
+  // immediately (1 tap away), while collapsed Home feed post cards stay their
+  // exact 1-row height when idle and reveal the pill on focus/input.
+  const showMobileWandPill =
+    showOpenWand &&
+    !isMultiRow &&
+    (isReplyComposer || wandRevealed || !textIsEmpty);
+  const hasSubmitRow = !textIsEmpty || !!attachment;
+  const hasSecretAnswerRow =
+    !!onViewSecretAnswer && textIsEmpty && !attachment && !submitting;
+  const showFooterRow = hasSubmitRow || hasSecretAnswerRow || showMobileWandPill;
+  const hasSideActions = !!extraButton || !!userId || showOpenWand;
+
   return (
     <div
       style={{
         display: 'flex',
+        flexDirection: 'column',
         width: '100%',
-        justifyContent: 'space-between',
         ...style
       }}
       className={className}
     >
-      <div style={{ width: '100%', position: 'relative' }}>
+      <div
+        data-input-main-row
+        className={css`
+          display: flex;
+          width: 100%;
+          justify-content: space-between;
+          align-items: flex-start;
+        `}
+      >
         <div
-          style={{
-            position: 'relative',
-            ...formGroupStyle
-          }}
+          data-input-editor-col
+          style={{ flex: 1, minWidth: 0, width: '100%', position: 'relative' }}
         >
-          <Textarea
-            disabled={!!disableReason}
-            draggedFile={draggedFile}
-            autoFocus={autoFocus}
-            innerRef={innerRef}
+          <div
             style={{
-              marginBottom: '0.5rem',
-              fontSize: '1.7rem'
+              position: 'relative',
+              ...formGroupStyle
             }}
-            hasError={!!commentExceedsCharLimit}
-            minRows={rows}
-            value={text}
-            placeholder={disableReason || placeholder}
-            onChange={handleOnChange}
-            onDrop={handleDrop}
-            onKeyUp={handleKeyUp}
-          />
-          {effortBarShown && (
-            <ProgressBar
-              text={effortBarDisplayLabel}
-              color={appliedEffortBarColor}
-              progress={effortProgress}
+          >
+            <Textarea
+              disabled={!!disableReason}
+              draggedFile={draggedFile}
+              autoFocus={autoFocus}
+              innerRef={innerRef}
+              style={{
+                marginBottom: '0.5rem',
+                fontSize: '1.7rem'
+              }}
+              hasError={!!commentExceedsCharLimit}
+              minRows={rows}
+              value={text}
+              placeholder={disableReason || placeholder}
+              onChange={handleOnChange}
+              onFocus={() => setWandRevealed(true)}
+              onDrop={handleDrop}
+              onKeyUp={handleKeyUp}
             />
-          )}
-          {commentExceedsCharLimit && (
-            <small style={{ color: 'red', fontSize: '1.3rem' }}>
-              {commentExceedsCharLimit.message}
-            </small>
+            {effortBarShown && (
+              <ProgressBar
+                text={effortBarDisplayLabel}
+                color={appliedEffortBarColor}
+                progress={effortProgress}
+              />
+            )}
+            {commentExceedsCharLimit && (
+              <small style={{ color: 'red', fontSize: '1.3rem' }}>
+                {commentExceedsCharLimit.message}
+              </small>
+            )}
+          </div>
+          {showFooterRow && (
+            <div
+              data-input-footer-row
+              className={css`
+                display: ${hasSubmitRow || hasSecretAnswerRow ? 'flex' : 'none'};
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                align-items: center;
+                margin-top: ${effortBarShown ? '1rem' : '0.5rem'};
+                margin-bottom: 0.5rem;
+                gap: 0.8rem 1.5rem;
+                @media (max-width: ${mobileMaxWidth}) {
+                  display: flex;
+                }
+              `}
+            >
+              {showMobileWandPill && (
+                <div
+                  data-input-wand-pill-wrap
+                  className={css`
+                    display: none;
+                    @media (max-width: ${mobileMaxWidth}) {
+                      display: inline-flex;
+                      margin-right: auto;
+                    }
+                  `}
+                >
+                  <CommentWandTrigger
+                    variant="pill"
+                    theme={theme}
+                    disabled={submitting}
+                    onClick={openWand.openModal}
+                  />
+                </div>
+              )}
+              {hasSubmitRow && (
+                <div
+                  data-input-submit-group
+                  className={css`
+                    display: flex;
+                    align-items: center;
+                    gap: 2rem;
+                    margin-left: auto;
+                    @media (max-width: ${mobileMaxWidth}) {
+                      flex-wrap: wrap;
+                      justify-content: flex-end;
+                      gap: 0.6rem 1rem;
+                      max-width: 100%;
+                    }
+                  `}
+                >
+                  {isComment && <DraftSaveIndicator savingState={savingState} />}
+                  <Button
+                    loading={submitting}
+                    variant="soft"
+                    tone="raised"
+                    color="green"
+                    disabled={submitDisabled}
+                    onClick={handleSubmit}
+                  >
+                    {submitButtonLabel || `${tapThisButtonToSubmitLabel}!`}
+                  </Button>
+                </div>
+              )}
+              {hasSecretAnswerRow && (
+                <div
+                  className={css`
+                    display: flex;
+                    justify-content: flex-end;
+                    margin-left: auto;
+                  `}
+                >
+                  <Button
+                    color={dangerColor}
+                    variant="soft"
+                    tone="raised"
+                    loading={secretViewMessageSubmitting}
+                    onClick={() => {
+                      level >= MOD_LEVEL
+                        ? handleViewAnswer()
+                        : setConfirmModalShown(true);
+                    }}
+                  >
+                    {viewWithoutRespondingLabel}
+                  </Button>
+                </div>
+              )}
+            </div>
           )}
         </div>
-        {(!textIsEmpty || attachment) && (
-          <div
-            className={css`
-              display: flex;
-              justify-content: flex-end;
-              align-items: center;
-              margin-top: ${effortBarShown ? '1rem' : '0.5rem'};
-              margin-bottom: 0.5rem;
-              gap: 2rem;
-            `}
-          >
-            {isComment && <DraftSaveIndicator savingState={savingState} />}
-            <Button
-              loading={submitting}
-              variant="soft"
-              tone="raised"
-              color="green"
-              disabled={submitDisabled}
-              onClick={handleSubmit}
-            >
-              {submitButtonLabel || `${tapThisButtonToSubmitLabel}!`}
-            </Button>
-          </div>
-        )}
-        {!!onViewSecretAnswer && textIsEmpty && !attachment && !submitting && (
-          <div
-            className={css`
-              display: flex;
-              justify-content: flex-end;
-            `}
-          >
-            <Button
-              style={{ marginTop: '0.5rem', marginBottom: '0.5rem' }}
-              color={dangerColor}
-              variant="soft"
-              tone="raised"
-              loading={secretViewMessageSubmitting}
-              onClick={() => {
-                level >= MOD_LEVEL
-                  ? handleViewAnswer()
-                  : setConfirmModalShown(true);
+        {attachment ? (
+          <div data-input-attachment style={{ flexShrink: 0 }}>
+            <Attachment
+              style={{ marginLeft: '1rem', fontSize: '1.1rem' }}
+              attachment={attachment}
+              embedUploading={embedUploading}
+              onDragStart={() => {
+                const file = attachment?.file;
+                if (file) {
+                  setDraggedFile(file);
+                }
               }}
-            >
-              {viewWithoutRespondingLabel}
-            </Button>
+              onDragEnd={() => setDraggedFile(undefined)}
+              onDragEmbed={handleDragEmbed}
+              onThumbnailLoad={handleThumbnailLoad}
+              onClose={() => {
+                onSetCommentAttachment({
+                  attachment: null,
+                  contentType,
+                  contentId
+                });
+              }}
+            />
           </div>
-        )}
+        ) : hasSideActions ? (
+          <div
+            data-input-side-actions
+            data-multi-row={isMultiRow ? 'true' : 'false'}
+            className={css`
+              display: flex;
+              flex-direction: row;
+              align-items: flex-start;
+              gap: 0.8rem;
+              margin-left: 1rem;
+              flex-shrink: 0;
+              position: relative;
+              @media (max-width: ${mobileMaxWidth}) {
+                margin-left: 0.8rem;
+                flex-direction: ${isMultiRow ? 'column' : 'row'};
+                gap: ${isMultiRow ? '0.6rem' : '0.8rem'};
+              }
+            `}
+          >
+            {extraButton}
+            {userId && (
+              <div style={{ position: 'relative' }}>
+                <UploadButton
+                  onFileSelect={handleUploadButtonFileSelect}
+                  onFilesSelect={handleUploadButtonFilesSelect}
+                  multiple
+                  // Let the generic device picker multi-select too; all-image
+                  // selections open the photo modal and mixed selections get the
+                  // existing guidance alert in handleUploadButtonFilesSelect.
+                  allowMultipleGenericFileSelection
+                  disabled={uploadDisabled || submitting}
+                  color={buttonColor}
+                  hoverColor={buttonHoverColor}
+                  onMouseEnter={() => setOnHover(true)}
+                  onMouseLeave={() => setOnHover(false)}
+                  style={{
+                    height: '4rem',
+                    width: '4rem',
+                    opacity: uploadDisabled ? 0.2 : 1,
+                    cursor: uploadDisabled ? 'default' : 'pointer',
+                    boxShadow: uploadDisabled ? 'none' : '',
+                    borderColor: uploadDisabled ? skeuomorphicDisabledColor : ''
+                  }}
+                />
+                {uploadDisabledForXP && !disableReason && (
+                  <FullTextReveal
+                    style={{
+                      fontSize: '1.3rem',
+                      marginTop: '0.5rem'
+                    }}
+                    text={`Requires ${addCommasToNumber(
+                      FILE_UPLOAD_XP_REQUIREMENT
+                    )} XP`}
+                    show={onHover}
+                  />
+                )}
+              </div>
+            )}
+            {showOpenWand && (
+              <CommentWandTrigger
+                variant="icon"
+                theme={theme}
+                disabled={submitting}
+                className={
+                  isMultiRow
+                    ? undefined
+                    : css`
+                        @media (max-width: ${mobileMaxWidth}) {
+                          display: none !important;
+                        }
+                      `
+                }
+                onClick={openWand.openModal}
+              />
+            )}
+          </div>
+        ) : null}
       </div>
-      {attachment ? (
-        <Attachment
-          style={{ marginLeft: '1rem', fontSize: '1.1rem' }}
-          attachment={attachment}
-          embedUploading={embedUploading}
-          onDragStart={() => {
-            const file = attachment?.file;
-            if (file) {
-              setDraggedFile(file);
-            }
-          }}
-          onDragEnd={() => setDraggedFile(undefined)}
-          onDragEmbed={handleDragEmbed}
-          onThumbnailLoad={handleThumbnailLoad}
-          onClose={() => {
-            onSetCommentAttachment({
-              attachment: null,
-              contentType,
-              contentId
-            });
-          }}
-        />
-      ) : (
-        <div style={extraButton ? { display: 'flex', alignItems: 'flex-start' } : undefined}>
-          {extraButton}
-          {userId && (
-            <UploadButton
-              onFileSelect={handleUploadButtonFileSelect}
-              onFilesSelect={handleUploadButtonFilesSelect}
-              multiple
-              // Let the generic device picker multi-select too; all-image
-              // selections open the photo modal and mixed selections get the
-              // existing guidance alert in handleUploadButtonFilesSelect.
-              allowMultipleGenericFileSelection
-              disabled={uploadDisabled || submitting}
-              color={buttonColor}
-              hoverColor={buttonHoverColor}
-              onMouseEnter={() => setOnHover(true)}
-              onMouseLeave={() => setOnHover(false)}
-              style={{
-                height: '4rem',
-                width: '4rem',
-                marginLeft: '1rem',
-                opacity: uploadDisabled ? 0.2 : 1,
-                cursor: uploadDisabled ? 'default' : 'pointer',
-                boxShadow: uploadDisabled ? 'none' : '',
-                borderColor: uploadDisabled ? skeuomorphicDisabledColor : ''
-              }}
-            />
-          )}
-          {userId && uploadDisabledForXP && !disableReason && (
-            <FullTextReveal
-              style={{
-                fontSize: '1.3rem',
-                marginLeft: '1rem',
-                marginTop: '0.5rem'
-              }}
-              text={`Requires ${addCommasToNumber(
-                FILE_UPLOAD_XP_REQUIREMENT
-              )} XP`}
-              show={onHover}
-            />
-          )}
-        </div>
+      {(enableOpenWand || isComment) && (
+        <WandDraftPreview text={text} onChange={handleSetText} />
       )}
+      <CommentWandModal
+        isOpen={openWand.modalOpen && openWand.available}
+        config={openWand.config}
+        onInserted={(openCardId) =>
+          handleSetText(appendOpenWandEmbed(textRef.current || '', openCardId))
+        }
+        onHide={openWand.closeModal}
+      />
       {alertModalShown && (
         <AlertModal
           title="File is too large"

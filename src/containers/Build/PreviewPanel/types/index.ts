@@ -160,9 +160,14 @@ export interface PreviewPanelProps {
     username: string | null;
     profilePicUrl: string | null;
   } | null;
-  // Running a reward reviewer's suggested version: its in-app rewards are
-  // simulated against that review's offered economy (never paid).
+  // Running a reward reviewer's suggested version (or a submitted version
+  // waiting for review): in-app rewards and Coin prices are simulated against
+  // that frozen review economy (never paid or charged).
   rewardProposalReviewId?: number | null;
+  rewardReviewPreview?: {
+    reviewId: number;
+    variant: 'submitted' | 'proposal';
+  } | null;
   onCaptureReadyChange?: (
     ready: boolean,
     payload: { codeSignature: string | null; previewSrc: string | null }

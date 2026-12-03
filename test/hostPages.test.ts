@@ -20,7 +20,15 @@ function metaContent(html: string, attr: string, key: string) {
 
 test('Twinkle share tags use absolute URLs and a large card', () => {
   const image = metaContent(indexHtml, 'property', 'og:image');
-  assert.match(image || '', /^https:\/\/www\.twin-kle\.com\/.+\.jpg$/);
+  assert.match(
+    image || '',
+    /^https:\/\/www\.twin-kle\.com\/.+\.jpg(\?v=\w+)?$/
+  );
+  assert.equal(metaContent(indexHtml, 'property', 'og:image:type'), 'image/jpeg');
+  assert.equal(
+    metaContent(indexHtml, 'property', 'og:description'),
+    'Build games, apps &amp; worlds'
+  );
   assert.equal(
     metaContent(indexHtml, 'name', 'twitter:card'),
     'summary_large_image'

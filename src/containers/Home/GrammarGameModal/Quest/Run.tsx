@@ -24,7 +24,27 @@ import Stage from './MarbleRun/Stage';
 import { BossFight } from './MarbleRun/boss/fight';
 import { NEMESIS_BOSS } from './MarbleRun/boss/nemesis';
 import { useStageFit } from './MarbleRun/useStageFit';
-import { wrapCls, bossCls, bodyCls, dockCls, stageFitCls, cardCls, bossCardCls, cardInnerCls, ruleScrollCls, ruleFadeCls } from './MarbleRun/battleLayout';
+import {
+  wrapCls,
+  bossCls,
+  bodyCls,
+  dockCls,
+  splitDockCls,
+  stageFitCls,
+  cardCls,
+  bossCardCls,
+  splitCardCls,
+  cardInnerCls,
+  splitInnerCls,
+  splitBodyCls,
+  splitLeftCls,
+  explanationPaneCls,
+  bossExplanationPaneCls,
+  explanationScrollCls,
+  splitFooterCls,
+  bossSplitFooterCls,
+  ruleFadeCls
+} from './MarbleRun/battleLayout';
 import { playMusic, stopMusic } from './MarbleRun/music';
 import { GOLD, PIXEL_FONT, PLATE, WOOD, button, frame, challengeButton, reviewedButton } from './pixelUi';
 
@@ -117,7 +137,8 @@ export default function Run({ run, onFinished, onQuit }: {
     answer && !answer.isCorrect ? `miss-${position}` : null, answer?.readMs
   );
   const ruleRef = useRef<HTMLDivElement>(null);
-  const ruleMore = useMoreBelow(ruleRef, answer && !answer.isCorrect ? `${run.runId}:${question?.position}:${koreanShown}` : null);
+  const splitReview = !!answer && !answer.isCorrect && !!answer.ruleCard;
+  const ruleMore = useMoreBelow(ruleRef, splitReview ? `${run.runId}:${question?.position}:${koreanShown}` : null);
   const { bodyRef, dockRef, cardRef, stageWidth } = useStageFit({
     missOpen: !!answer && !answer.isCorrect,
     resetKey: `${run.runId}:${question?.position}`
@@ -155,7 +176,7 @@ export default function Run({ run, onFinished, onQuit }: {
         <div className={stageFitCls} style={{ width: stageWidth }} role="img" aria-label={`Ghost strength: ${run.questions.length - rightSoFar - forgivenSoFar} of ${run.questions.length}. ${answeredCount} questions answered.`}>
           <Stage engine={engine} />
         </div>
-        <div className={dockCls} ref={dockRef}>
+        <div className={cx(dockCls, splitReview && splitDockCls)} ref={dockRef}>
         <div className={progressCls}>
           <div className={marbleRowCls} aria-label={`${rightSoFar} correct answers`}>
             {run.questions.map((q) => {
@@ -168,35 +189,46 @@ export default function Run({ run, onFinished, onQuit }: {
           <span>{answeredCount}/{run.questions.length} answered</span>
           <StreakBadge streak={combo} />
         </div>
-        <div className={cx(cardCls, bossCardCls)} ref={cardRef}>
-          <div className={cardInnerCls}>
-          <div className={introCls}>{practiceOnly
-            ? 'No timer · Practice only: no XP or Coins. Your next scheduled review stays the same.'
-            : 'Land a hit with each right answer. No timer · Perfect reviews pay 3× XP and Coins while daily rewards remain.'}</div>
-          {!ready && !answer ? <div className={readyCls} role="status">YOUR RIVAL RETURNS…</div> : <>
-          {/* skillLabel: newer servers' skillName also carries the instruction, shown in its own sign */}
-          <div className={metaCls}>Question {position + 1} of {run.questions.length} · <b>{question.skillLabel || question.skillName}</b></div>
-          {question.instruction && <QuestRule id={ruleId} instruction={question.instruction} />}
-          <div className={questionCls}>{question.question}</div>
-          <div className={choicesCls}>
-            {question.choices.map((choice, i) => {
-              const state = !answer ? '' : answer.forgiven && i === answer.selectedIndex ? 'forgiven' : i === answer.correctIndex ? 'right' : i === answer.selectedIndex ? 'wrong' : 'dim';
-              return <button key={i}
-                className={cx(choiceCls, state === 'right' && rightCls, state === 'wrong' && wrongCls, state === 'forgiven' && forgivenChoiceCls, state === 'dim' && dimCls)}
-                disabled={!!answer || sending || animating || !ready} aria-describedby={question.instruction ? ruleId : undefined} onClick={() => handleAnswer(i)}>
-                <span className={letterCls}>{'ABCD'[i]}</span>{choice}
-              </button>;
-            })}
+        <div className={cx(cardCls, bossCardCls, splitReview && splitCardCls)} ref={cardRef}>
+          <div className={cx(cardInnerCls, splitReview && splitInnerCls)}>
+          <div className={cx(splitReview && splitBodyCls)} data-fit-columns={splitReview ? '' : undefined}>
+            <div className={cx(splitReview && splitLeftCls)} data-fit-col={splitReview ? '' : undefined}>
+              <div className={introCls}>{practiceOnly
+                ? 'No timer · Practice only: no XP or Coins. Your next scheduled review stays the same.'
+                : 'Land a hit with each right answer. No timer · Perfect reviews pay 3× XP and Coins while daily rewards remain.'}</div>
+              {!ready && !answer ? <div className={readyCls} role="status">YOUR RIVAL RETURNS…</div> : <>
+              {/* skillLabel: newer servers' skillName also carries the instruction, shown in its own sign */}
+              <div className={metaCls}>Question {position + 1} of {run.questions.length} · <b>{question.skillLabel || question.skillName}</b></div>
+              {question.instruction && <QuestRule id={ruleId} instruction={question.instruction} />}
+              <div className={questionCls}>{question.question}</div>
+              <div className={choicesCls}>
+                {question.choices.map((choice, i) => {
+                  const state = !answer ? '' : answer.forgiven && i === answer.selectedIndex ? 'forgiven' : i === answer.correctIndex ? 'right' : i === answer.selectedIndex ? 'wrong' : 'dim';
+                  return <button key={i}
+                    className={cx(choiceCls, state === 'right' && rightCls, state === 'wrong' && wrongCls, state === 'forgiven' && forgivenChoiceCls, state === 'dim' && dimCls)}
+                    disabled={!!answer || sending || animating || !ready} aria-describedby={question.instruction ? ruleId : undefined} onClick={() => handleAnswer(i)}>
+                    <span className={letterCls}>{'ABCD'[i]}</span>{choice}
+                  </button>;
+                })}
+              </div>
+              </>}
+              {answer && !answer.isCorrect && !answer.ruleCard && <div className={missCls}>
+                <div className={missNoteCls}>{answer.forgiven ? 'Forgiven — the question was at fault.' : 'The ghost dodged. Read the explanation, then continue when you’re ready.'}</div>
+              </div>}
+            </div>
+            {splitReview && answer?.ruleCard && (
+              <aside className={cx(explanationPaneCls, bossExplanationPaneCls)} aria-label="Explanation">
+                <div className={missNoteCls}>{answer.forgiven ? 'Forgiven — the question was at fault.' : 'The ghost dodged. Read the explanation, then continue when you’re ready.'}</div>
+                <div ref={ruleRef} className={cx(explanationScrollCls, ruleMore && ruleFadeCls)} data-fit-flex>
+                  <RuleCard card={answer.ruleCard} look="boss"
+                    pickedChoice={question.choices[answer.selectedIndex] ?? null}
+                    koreanShown={koreanShown} onToggleKorean={handleToggleKorean} />
+                </div>
+              </aside>
+            )}
           </div>
-          </>}
           {error && <div className={errorCls} role="alert">{error}</div>}
-          {answer && !answer.isCorrect && <div className={missCls}>
-            <div className={missNoteCls}>{answer.forgiven ? 'Forgiven — the question was at fault.' : 'The ghost dodged. Read the explanation, then continue when you’re ready.'}</div>
-            {answer.ruleCard && <div ref={ruleRef} className={cx(ruleScrollCls, ruleMore && ruleFadeCls)} data-fit-flex><RuleCard card={answer.ruleCard} look="quest"
-              pickedChoice={question.choices[answer.selectedIndex] ?? null}
-              koreanShown={koreanShown} onToggleKorean={handleToggleKorean} /></div>}
-          </div>}
-          {answer && <div className={nextRowCls}>
+          {answer && <div className={cx(nextRowCls, splitReview && splitFooterCls, splitReview && bossSplitFooterCls)}>
             {challenge && <button className={reviewed ? reviewedCls : challengeCls}
               title={reviewed ? 'Read the reviewer’s explanation' : 'Think the answer key is wrong? Challenge it'}
               onClick={() => setChallengeOpen(true)}>{challengeReviewLabel(challengeReview, savedReview)}</button>}

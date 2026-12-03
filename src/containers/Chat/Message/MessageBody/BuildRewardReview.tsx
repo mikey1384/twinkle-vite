@@ -81,8 +81,10 @@ export default function BuildRewardReview({
   const budgets = review?.budgets || {};
   const sentByMe = Number(sender.id) === Number(myId);
   const isReviewer = Number(myId) === ADMIN_USER_ID;
-  // Both sides of an open offer can play the suggested version first; the
-  // server re-checks that the viewer is the app's owner or the reviewer.
+  // Both sides of an open offer can play the suggested version first; while
+  // pending, the authorized reviewer can play the exact submitted version
+  // before deciding. The server enforces the same rules on every request.
+  const canTrySubmitted = status === 'pending' && isReviewer;
   const canTryProposal =
     status === 'changes_offered' && (sentByMe || isReviewer);
   const rulesSummary = formatBuildRewardRulesSummary(review?.rules);
@@ -116,7 +118,7 @@ export default function BuildRewardReview({
         <>
           <BuildMessageCardChip
             icon={
-              status === 'approved'
+              status === 'approved' || status === 'resolved_without_rewards'
                 ? 'check-circle'
                 : status === 'pending'
                   ? 'clock'
@@ -137,7 +139,8 @@ export default function BuildRewardReview({
               })}
             </BuildMessageCardChip>
           ) : null}
-          {hasRules || coinPrices.length === 0 ? (
+          {status !== 'resolved_without_rewards' &&
+          (hasRules || coinPrices.length === 0) ? (
             <BuildMessageCardChip icon="coins" themeName={sender.profileTheme}>
               {rulesSummary}
             </BuildMessageCardChip>
@@ -172,9 +175,12 @@ export default function BuildRewardReview({
       actions={
         <>
           {/* A closed request has nothing left to decide, so the reviewer
-              gets no button at all rather than a live-looking one. */}
+              gets no preview/decision CTA rather than a live-looking one. */}
+          {canTrySubmitted ? (
+            <RewardProposalTryButton reviewId={reviewId} variant="submitted" />
+          ) : null}
           {canTryProposal && !confirmingDecline ? (
-            <RewardProposalTryButton reviewId={reviewId} />
+            <RewardProposalTryButton reviewId={reviewId} variant="proposal" />
           ) : null}
           {isReviewer && status !== 'superseded' ? (
             <GameCTAButton
@@ -341,6 +347,15 @@ export default function BuildRewardReview({
                   ? 'Approval published this version. '
                   : ''}
                 Later code changes need another review.
+              </>
+            ) : status === 'resolved_without_rewards' ? (
+              <>
+                {String(review?.resolutionMessage || '').trim() || (
+                  <>
+                    This request for <strong>{title}</strong> was closed without
+                    XP & Coin rewards.
+                  </>
+                )}
               </>
             ) : status === 'rejected' && declinedByCreator ? (
               <>

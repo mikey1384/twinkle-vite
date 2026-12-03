@@ -103,7 +103,12 @@ export function inferProviderFromModel(model: unknown) {
     return 'openai';
   }
   if (normalizedModel.startsWith('claude')) return 'anthropic';
-  if (normalizedModel.startsWith('gemini')) return 'google';
+  if (
+    normalizedModel.startsWith('gemini') ||
+    normalizedModel.startsWith('lyria')
+  ) {
+    return 'google';
+  }
   if (normalizedModel.startsWith('grok')) return 'xai';
   return '';
 }

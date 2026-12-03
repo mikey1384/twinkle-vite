@@ -642,6 +642,8 @@ export default function TargetContent({
                   <InputForm
                     innerRef={InputFormRef}
                     disableReason={disableReason}
+                    enableOpenWand={!disableReason}
+                    theme={theme}
                     style={{
                       padding: '0 1rem'
                     }}

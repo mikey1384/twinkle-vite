@@ -6,6 +6,7 @@ export type BuildRewardReviewStatus =
   | 'pending'
   | 'changes_offered'
   | 'approved'
+  | 'resolved_without_rewards'
   | 'rejected'
   | 'superseded'
   | 'revoked';
@@ -41,6 +42,7 @@ export interface BuildRewardReviewCardPayload {
   title?: string;
   thumbnailUrl?: string | null;
   status?: BuildRewardReviewStatus | string;
+  resolutionMessage?: string;
   // 'superseded' has two causes: the creator sent a newer request, or the
   // creator saved a newer version (the request can then never be published).
   closedBySave?: boolean;
@@ -70,6 +72,7 @@ const REVIEW_STATUSES: ReadonlySet<string> = new Set([
   'pending',
   'changes_offered',
   'approved',
+  'resolved_without_rewards',
   'rejected',
   'superseded',
   'revoked'
@@ -126,6 +129,8 @@ export function getBuildRewardReviewBannerText(
       return 'The admin suggested changes';
     case 'approved':
       return 'Reward release approved';
+    case 'resolved_without_rewards':
+      return 'Reward review closed · published without rewards';
     case 'rejected':
       return declinedByCreator
         ? 'Reward review closed · changes declined'
@@ -149,6 +154,8 @@ export function getBuildRewardReviewStatusLabel(
       return 'Waiting for the creator';
     case 'approved':
       return 'Approved';
+    case 'resolved_without_rewards':
+      return 'Published without rewards';
     case 'rejected':
       return 'Declined';
     case 'superseded':

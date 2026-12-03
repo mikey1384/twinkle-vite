@@ -1266,20 +1266,19 @@ export default function contentRequestHelpers({
     },
     async generateAIStoryImage({
       storyId,
-      style
+      style,
+      engine = 'openai'
     }: {
       storyId: number | string;
       style?: string;
       engine?: 'gemini' | 'openai';
     }) {
       try {
-        // Hardcoded to OpenAI image generation - Gemini is unstable
-        const forcedEngine = 'openai' as const;
         const {
           data: { imageUrl, aiUsagePolicy }
         } = await request.post(
           `${URL}/content/game/story/image`,
-          { storyId, style, engine: forcedEngine },
+          { storyId, style, engine },
           auth()
         );
         return { imageUrl, aiUsagePolicy };
