@@ -10,10 +10,12 @@ import DailyQuestionPanel from './DailyQuestionPanel';
 // AI-unavailable notice with its streak-preserving button.
 export function DailyQuestionContent({
   onHide,
+  onCompactCardChange,
   mode = 'classic',
   trainingAxis = null
 }: {
   onHide: () => void;
+  onCompactCardChange?: (compact: boolean) => void;
   mode?: 'classic' | 'training';
   trainingAxis?: string | null;
 }) {
@@ -71,6 +73,7 @@ export function DailyQuestionContent({
       ) : (
         <DailyQuestionPanel
           onClose={onHide}
+          onCompactCardChange={onCompactCardChange}
           mode={mode}
           trainingAxis={trainingAxis}
         />

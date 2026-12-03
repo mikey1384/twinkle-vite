@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
@@ -48,6 +48,8 @@ export default function DailyReflectionPage() {
   const [modesRetry, setModesRetry] = useState(0);
   // the stat picked on this visit, before Training's question exists
   const [pickedAxis, setPickedAxis] = useState<string | null>(null);
+  const [compactView, setCompactView] = useState<View | null>(null);
+  const isCompactPanel = compactView === view;
 
   useEffect(() => {
     if (!userId) return;
@@ -127,11 +129,21 @@ export default function DailyReflectionPage() {
           )}
 
           {(view === 'classic' || showTrainingPanel) && (
-            <div className={panelWrapCls}>
+            <div
+              className={cx(
+                panelWrapCls,
+                isCompactPanel && panelWrapCompactCls
+              )}
+            >
               <DailyQuestionContent
                 key={view}
                 mode={view === 'training' ? 'training' : 'classic'}
                 trainingAxis={view === 'training' ? trainingAxis : null}
+                onCompactCardChange={(compact) =>
+                  setCompactView((current) =>
+                    compact ? view : current === view ? null : current
+                  )
+                }
                 onHide={goToChooser}
               />
             </div>
@@ -238,6 +250,10 @@ const panelWrapCls = css`
     border-radius: 12px;
     padding: 0.4rem;
   }
+`;
+
+const panelWrapCompactCls = css`
+  max-width: calc(620 * var(--px));
 `;
 
 const failCls = css`

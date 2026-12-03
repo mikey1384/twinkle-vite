@@ -2,7 +2,7 @@ import React from 'react';
 import LumineRescueEntry from '~/components/LumineRescueEntry';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import {
   INACTIVITY_LIMIT,
@@ -79,10 +79,16 @@ export default function StartScreen({
   onStart: () => void;
 }) {
   const showStreak = currentStreak > 0 && !streakBroken && !streakAtRisk;
+  const isCompactDay = Boolean(isKeywordDay || isPictureDay);
 
   return (
     <ErrorBoundary componentPath="DailyQuestionPanel/Start">
-      <div className={containerCls}>
+      <div
+        className={cx(
+          containerCls,
+          isCompactDay ? compactStartContainerCls : standardStartContainerCls
+        )}
+      >
         {recoveryNotice && (
           <div className={noticeCls(PAPER.accent, PAPER.accentSoft)}>
             <p>{recoveryNotice}</p>
@@ -96,7 +102,7 @@ export default function StartScreen({
               {trainingLabel}
             </span>
           )}
-          {!trainingLabel && !isKeywordDay && (
+          {!trainingLabel && !isCompactDay && (
             <>
               <span className={metaChipCls}>
                 <span className={metaLabelCls}>Vibe</span>
@@ -110,10 +116,12 @@ export default function StartScreen({
           )}
           {showStreak && (
             <span className={metaChipCls}>
-              <Icon icon="fire" style={{ color: PAPER.accent }} />
-              {currentStreak}-day streak
-              <span className={metaFaintCls}>
-                {isKeywordDay
+              <span className={streakLeadCls}>
+                <Icon icon="fire" style={{ color: PAPER.accent }} />
+                {currentStreak}-day streak
+              </span>{' '}
+              <span className={streakSubCls}>
+                {isCompactDay
                   ? 'write anything to keep it'
                   : `x${Math.min(currentStreak + 1, 10)} XP today`}
               </span>
@@ -128,7 +136,11 @@ export default function StartScreen({
               eventType="dailyReflection"
               active
               onRedeemed={(result) => onRescueRepaired?.(result)}
-              style={{ marginBottom: '1rem', textAlign: 'left' }}
+              style={{
+                maxWidth: 'calc(620 * var(--px))',
+                marginBottom: '1rem',
+                textAlign: 'left'
+              }}
             />
           )}
 
@@ -190,30 +202,31 @@ export default function StartScreen({
         {isPictureDay ? (
           <div className={keywordCls}>
             <span className={metaLabelCls}>Picture Day</span>
+            <h1 className={adviceLineCls}>Paint a picture with words</h1>
             <p className={keywordHintCls}>
-              Describe a picture you have in mind and Twinkle paints it, or
+              Describe what you see in your mind and Twinkle paints it — or
               write about anything at all
             </p>
           </div>
-        ) : isKeywordDay && isAdviceDay ? (
+        ) : isCompactDay && isAdviceDay ? (
           <div className={keywordCls}>
             <span className={metaLabelCls}>Advice Day</span>
-            <p className={adviceLineCls}>
+            <h1 className={adviceLineCls}>
               {dayAdvicePrompt || 'Give someone a piece of advice'}
-            </p>
+            </h1>
             <p className={keywordHintCls}>or write about anything else</p>
           </div>
-        ) : isKeywordDay && dayKeyword ? (
+        ) : isCompactDay && dayKeyword ? (
           <div className={keywordCls}>
             <span className={metaLabelCls}>Today’s word</span>
-            <p className={keywordWordCls}>{dayKeyword}</p>
+            <h1 className={keywordWordCls}>{dayKeyword}</h1>
             <p className={keywordHintCls}>or write about anything else</p>
           </div>
         ) : (
-          <p className={questionTextCls}>{question}</p>
+          <h1 className={questionTextCls}>{question}</h1>
         )}
 
-        {!isKeywordDay && (
+        {!isCompactDay && (
           <button
             aria-busy={isSimplifying}
             type="button"
@@ -237,7 +250,7 @@ export default function StartScreen({
           </button>
         )}
 
-        {!isKeywordDay && (
+        {!isCompactDay && (
           <div className={rulesCls}>
             <div className={rulesTitleCls}>How it works</div>
             <ul>
@@ -326,23 +339,43 @@ const noticeGoodCls = css`
   font-weight: 700;
 `;
 
+const compactStartContainerCls = css`
+  padding: 3.6rem 2.8rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 2.4rem 1.4rem;
+  }
+`;
+
+const standardStartContainerCls = css`
+  padding: 2.8rem 2.4rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 2rem 1.2rem;
+  }
+`;
+
 const metaRowCls = css`
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.6rem;
-  margin-bottom: 1.8rem;
+  margin-bottom: 2rem;
   &:empty {
     display: none;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    margin-bottom: 1.6rem;
   }
 `;
 
 const metaChipCls = css`
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 0.5rem;
   padding: 0.45rem 1rem;
-  border-radius: 999px;
+  border-radius: 1.6rem;
   border: 1px solid ${PAPER.line};
   background: ${PAPER.paper};
   color: ${PAPER.ink};
@@ -358,42 +391,67 @@ const metaLabelCls = css`
   color: ${PAPER.accent};
 `;
 
-const metaFaintCls = css`
+const streakLeadCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+`;
+
+const streakSubCls = css`
   color: ${PAPER.inkFaint};
   font-weight: 500;
+  &::before {
+    content: '·';
+    margin-right: 0.5rem;
+  }
+  @media (max-width: 360px) {
+    &::before {
+      display: none;
+    }
+  }
 `;
 
 const keywordCls = css`
+  width: 100%;
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: 1.2rem;
 `;
 
 const keywordWordCls = css`
-  margin: 0.4rem 0;
+  margin: 0.5rem 0 0.7rem;
   font-family: ${PAPER.serif};
   font-size: 4rem;
   font-weight: 600;
+  line-height: 1.15;
   color: ${PAPER.ink};
 `;
 
-// Advice Day's prompt: Word Day's ink and serif, sized for a sentence
+// Advice Day & Picture Day editorial serif display headline
 const adviceLineCls = css`
-  margin: 0.6rem 0;
+  margin: 0.65rem 0 0.85rem;
   font-family: ${PAPER.serif};
   font-size: 2.8rem;
   font-weight: 600;
   line-height: 1.2;
   color: ${PAPER.ink};
+  text-wrap: balance;
   @media (max-width: ${mobileMaxWidth}) {
     font-size: 2.2rem;
   }
 `;
 
 const keywordHintCls = css`
-  margin: 0;
-  font-size: 1.3rem;
+  margin: 0 auto;
+  max-width: 44ch;
+  font-size: 1.4rem;
+  line-height: 1.55;
   font-style: italic;
   color: ${PAPER.inkSoft};
+  text-wrap: balance;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.35rem;
+  }
 `;
 
 const rulesCls = css`

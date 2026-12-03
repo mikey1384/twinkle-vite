@@ -15,7 +15,6 @@ export const containerCls = css`
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: 300px;
 `;
 
 export const centeredContainerCls = css`
@@ -189,6 +188,7 @@ export const statsRowCls = css`
 export const buttonContainerCls = css`
   display: flex;
   justify-content: center;
+  align-items: center;
   gap: 1rem;
   margin-top: 1.5rem;
   flex-wrap: wrap;

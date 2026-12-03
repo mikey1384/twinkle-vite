@@ -2,6 +2,7 @@ import React, {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -197,10 +198,15 @@ function getTypingCadenceSummary(timestamps: number[]): TypingCadenceSummary {
 
 export default function DailyQuestionPanel({
   onClose,
+  onCompactCardChange,
   mode = 'classic',
   trainingAxis = null
 }: {
   onClose: () => void;
+  // Notifies the host paper container when a compact Start Card (Picture Day /
+  // Word Day / Advice Day) is active so the card tightens to 620px without
+  // shrinking the 820px editor, picture workspace, or grading results.
+  onCompactCardChange?: (compact: boolean) => void;
   // Daily Reflection has two modes (Mikey 2026-10-12): Classic, and Training,
   // whose question trains the stat picked for today (written on first load)
   mode?: DailyReflectionMode;
@@ -292,6 +298,20 @@ export default function DailyQuestionPanel({
     useState(false);
   const [error, setError] = useState<string | null>(null);
   const responseTooLong = isResponseOverMaxLength(response);
+  const isCompactStartCard =
+    !error && screen === 'start' && (isKeywordDay || isPictureDay);
+  const onCompactCardChangeRef = useRef(onCompactCardChange);
+  onCompactCardChangeRef.current = onCompactCardChange;
+
+  useLayoutEffect(() => {
+    onCompactCardChangeRef.current?.(isCompactStartCard);
+  }, [isCompactStartCard]);
+
+  useLayoutEffect(() => {
+    return () => {
+      onCompactCardChangeRef.current?.(false);
+    };
+  }, []);
 
   // Hands Zero and Ciel the Daily Question as shown: the screen, the question
   // or today's word, how long the answer is, the typing timer, the streak and
