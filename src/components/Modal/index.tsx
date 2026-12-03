@@ -550,6 +550,8 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
                 <div
                   className={css`
                     flex: 1;
+                    min-width: 0;
+                    overflow-wrap: anywhere;
                     font-size: ${deviceIsMobile || deviceIsTablet
                       ? '1.6rem'
                       : '1.8rem'};

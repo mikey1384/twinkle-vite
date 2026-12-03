@@ -277,7 +277,7 @@ export default function ExploringScene({
             'The trail went cold.'
           ) : (
             <>
-              {name ? `Exploring ${name}` : 'Exploring'}
+              {name ? `Tracking ${name}` : 'Exploring the wilds'}
               <span className={dotsCls}>
                 <span>.</span>
                 <span>.</span>

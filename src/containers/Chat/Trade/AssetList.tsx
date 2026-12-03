@@ -9,6 +9,10 @@ import { getAICardDisplayWord } from '~/helpers/aiCardDisplay';
 import { assetListClass } from './styles';
 import type { TradeBundle } from './types';
 import BatteryAsset from './BatteryAsset';
+import {
+  getSatchelIconUri,
+  getSatchelRarityMeta
+} from '~/components/Satchel/itemArt';
 import { css, cx } from '@emotion/css';
 import { useReplyCardPresentation } from '../Message/MessageBody/ReplyCardPresentation';
 
@@ -30,7 +34,10 @@ export default function AssetList({
   bundle: TradeBundle;
   groupObjs: Record<number, any>;
   onInspectCard: (id: number) => void;
-  onRemove?: (kind: 'card' | 'group' | 'app', id: number) => void;
+  onRemove?: (
+    kind: 'card' | 'group' | 'app' | 'material',
+    id: number | string
+  ) => void;
   showCoins?: boolean;
   showBattery?: boolean;
   batteryExpiresAt?: number;
@@ -166,9 +173,148 @@ export default function AssetList({
           )}
         </div>
       ))}
+      {(bundle.materials || []).map((mat) => {
+        const meta = getSatchelRarityMeta(mat.rarity);
+        const label = mat.name || mat.itemSlug.replace(/_/g, ' ');
+        return (
+          <div
+            className={cx('asset', materialAssetCls)}
+            key={`mat-${mat.itemSlug}`}
+            title={mat.flavorText || label}
+            style={{ borderColor: meta.border }}
+          >
+            {onRemove && (
+              <div className="asset-heading">
+                <b>Satchel material</b>
+                <button
+                  type="button"
+                  className="remove"
+                  aria-label={`Remove material ${label}`}
+                  onClick={() => onRemove('material', mat.itemSlug)}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+            <div className="mat-row">
+              <div
+                className="mat-icon-frame"
+                style={{ borderColor: meta.border }}
+              >
+                <img
+                  src={getSatchelIconUri(mat.iconKey || mat.itemSlug)}
+                  alt=""
+                  className="mat-icon"
+                />
+              </div>
+              <div className="mat-info">
+                <div className="mat-title-line">
+                  <strong className="mat-name">{label}</strong>
+                  <span className="mat-qty">
+                    ×{Number(mat.quantity).toLocaleString('en-US')}
+                  </span>
+                </div>
+                <div className="mat-sub">
+                  <span
+                    className="mat-rarity"
+                    style={{
+                      color:
+                        meta.color === '#f4f5fa' ? '#3a4a63' : meta.color,
+                      background:
+                        meta.color === '#f4f5fa' ? '#edf1f7' : '#18122b'
+                    }}
+                  >
+                    {meta.label}
+                  </span>
+                  {mat.unavailable ? (
+                    <span className="mat-unavail">No longer available</span>
+                  ) : (
+                    !onRemove && (
+                      <span className="mat-kind">Satchel Material</span>
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
+
+const materialAssetCls = css`
+  background: #fafcff;
+  .mat-row {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-width: 0;
+  }
+  .mat-icon-frame {
+    width: 38px;
+    height: 38px;
+    border-radius: 0.7rem;
+    border: 1.5px solid;
+    background: #18122b;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .mat-icon {
+    width: 24px;
+    height: 24px;
+    image-rendering: pixelated;
+  }
+  .mat-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .mat-title-line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .mat-name {
+    font-size: 1.3rem;
+    color: #1f2d42;
+    overflow-wrap: anywhere;
+  }
+  .mat-qty {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #244b83;
+    background: #e9f2ff;
+    border-radius: 999px;
+    padding: 0.1rem 0.55rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .mat-sub {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .mat-rarity {
+    font-size: 1rem;
+    font-weight: 800;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+  }
+  .mat-kind {
+    font-size: 1.1rem;
+    color: #607087;
+  }
+  .mat-unavail {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #a12235;
+  }
+`;
 
 const replyAssetListClass = css`
   gap: 0.6rem;

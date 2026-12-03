@@ -113,6 +113,14 @@ export default function TradeButtons({
         imResponsible ? `have` : `has`
       } the battery included in this proposal`;
     }
+    if (disableReasonObj.reason === 'not enough materials') {
+      return `${responsiblePartyLabel} no longer ${
+        imResponsible ? `have` : `has`
+      } the materials included in this proposal`;
+    }
+    if (disableReasonObj.reason === 'item not tradable') {
+      return 'A material in this proposal can no longer be traded. Start a new proposal.';
+    }
     if (disableReasonObj.reason === 'card unavailable') {
       return 'A card in this proposal is no longer available. Start a new proposal.';
     }
@@ -247,6 +255,17 @@ export default function TradeButtons({
     try {
       if (!(await loadReviewedOffer(reviewSnapshot))) return;
       const { give, receive } = getViewerTradeTerms(reviewSnapshot, myId);
+      // Note: the acceptor is transaction.to, so transaction.offer = receive, transaction.want = give.
+      const reviewedOfferMaterials = (receive.materials || []).map((m) => ({
+        itemSlug: m.itemSlug,
+        quantity: m.quantity
+      }));
+      const reviewedWantMaterials = (give.materials || []).map((m) => ({
+        itemSlug: m.itemSlug,
+        quantity: m.quantity
+      }));
+      const hasReviewedMaterials =
+        reviewedOfferMaterials.length > 0 || reviewedWantMaterials.length > 0;
       const { coins, isDisabled, disableReason, responsibleParty } =
         await acceptTrade({
           channelId,
@@ -257,6 +276,14 @@ export default function TradeButtons({
           // the battery amount this screen showed (one side only)
           ...(give.battery || receive.battery
             ? { reviewedBatteryUnits: give.battery || receive.battery }
+            : {}),
+          ...(hasReviewedMaterials
+            ? {
+                reviewedMaterials: {
+                  offer: reviewedOfferMaterials,
+                  want: reviewedWantMaterials
+                }
+              }
             : {})
         });
       if (isDisabled) {

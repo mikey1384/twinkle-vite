@@ -63,6 +63,9 @@ export default function Body({
           @media (max-width: ${mobileMaxWidth}) {
             width: ${isUsingCollectSection ? '100vw' : '90vw'};
             touch-action: pan-y;
+            ${!isUsingCollectSection
+              ? 'display: flex; flex-direction: column;'
+              : ''}
           }
         `)}
       >

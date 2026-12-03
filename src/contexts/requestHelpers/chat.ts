@@ -251,17 +251,28 @@ export default function chatRequestHelpers({
       channelId,
       transactionId,
       reviewedBuildIds,
-      reviewedBatteryUnits
+      reviewedBatteryUnits,
+      reviewedMaterials
     }: {
       channelId: number;
       transactionId: number;
       reviewedBuildIds?: number[];
       reviewedBatteryUnits?: number;
+      reviewedMaterials?: {
+        offer: Array<{ itemSlug: string; quantity: number }>;
+        want: Array<{ itemSlug: string; quantity: number }>;
+      };
     }) {
       try {
         const { data } = await request.put(
           `${URL}/chat/trade/accept`,
-          { channelId, transactionId, reviewedBuildIds, reviewedBatteryUnits },
+          {
+            channelId,
+            transactionId,
+            reviewedBuildIds,
+            reviewedBatteryUnits,
+            reviewedMaterials
+          },
           auth()
         );
         return data;

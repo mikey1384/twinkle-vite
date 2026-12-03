@@ -184,6 +184,8 @@ export default function TransactionDetails({
   const missingThing: Record<string, string> = {
     'not enough coins': 'the coins',
     'not enough battery': 'the battery',
+    'not enough materials': 'the materials',
+    'item not tradable': 'a tradable material',
     'changed card ownership': 'a card',
     'card burned': 'a card',
     'card unavailable': 'a card',

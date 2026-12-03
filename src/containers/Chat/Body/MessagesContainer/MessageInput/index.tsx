@@ -54,6 +54,8 @@ import { mobileMaxWidth } from '~/constants/css';
 import AgentSuggestions, { readAgentSuggestions } from './AgentSuggestions';
 import { dismissWebsiteAgentPrompts } from '~/containers/App/WebsiteAgentSpotlight';
 import { topicPostingAccess } from '../../../topicPosting';
+import { getComposerActionCount, getComposerLayout } from './composerLayout';
+import { composerRowClass } from './composerStyles';
 
 const deviceIsMobileOS = isMobile(navigator);
 
@@ -255,6 +257,32 @@ export default function MessageInput({
   );
   const [inputText, setInputText] = useState(textForThisChannel);
   const [coolingDown, setCoolingDown] = useState(false);
+  const [isNarrowViewport, setIsNarrowViewport] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia(`(max-width: ${mobileMaxWidth})`).matches
+  );
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return;
+    }
+    const mediaQuery = window.matchMedia(`(max-width: ${mobileMaxWidth})`);
+    setIsNarrowViewport(mediaQuery.matches);
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      setIsNarrowViewport(event.matches);
+    };
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleViewportChange);
+      return () =>
+        mediaQuery.removeEventListener('change', handleViewportChange);
+    }
+    mediaQuery.addListener(handleViewportChange);
+    return () => mediaQuery.removeListener(handleViewportChange);
+  }, []);
   const successRole = useRoleColor('success', { fallback: 'green' });
   const alertRole = useRoleColor('alert', { fallback: 'gold' });
   const buttonRole = useRoleColor('button', { fallback: 'logoBlue' });
@@ -785,6 +813,38 @@ export default function MessageInput({
     [selectedChannelId, legacyTopicObj, myId, isOwner]
   );
 
+  const showSendButton = !aiInputDisabled && !textIsEmpty && isRightButtonsShown;
+  const showStopButton = Boolean(
+    isAIChannel && currentlyStreamingAIMsgId
+  );
+  const composerLayout = useMemo(
+    () =>
+      getComposerLayout(
+        getComposerActionCount({
+          aiInputDisabled,
+          hasWordleButton,
+          isAIChannel,
+          isRightButtonsShown,
+          isTradeButtonShown: selectedTab === 'all',
+          isTwoPeopleChannel,
+          legacyTopicButtonShown,
+          showStopButton,
+          topicId: legacyTopicObj?.id
+        })
+      ),
+    [
+      aiInputDisabled,
+      hasWordleButton,
+      isAIChannel,
+      isRightButtonsShown,
+      selectedTab,
+      isTwoPeopleChannel,
+      legacyTopicButtonShown,
+      showStopButton,
+      legacyTopicObj?.id
+    ]
+  );
+
   return (
     <div
       style={{
@@ -855,7 +915,11 @@ export default function MessageInput({
           </div>
         ) : null}
       </div>
-      <div style={{ display: 'flex' }}>
+      <div
+        className={composerRowClass}
+        data-composer-layout={composerLayout}
+        data-has-send={showSendButton ? 'true' : 'false'}
+      >
         {!isAIChannel &&
           (isTwoPeopleChannel || hasWordleButton || legacyTopicButtonShown) && (
             <LeftButtons
@@ -908,14 +972,17 @@ export default function MessageInput({
           inputText={inputText}
           isMain={selectedTab !== 'topic'}
           loading={loading}
+          maxRows={isNarrowViewport ? 4 : 20}
           onSendMsg={handleSendMsg}
           onHeightChange={onHeightChange}
           onSetText={handleSetText}
           lengthError={messageLengthError}
           lengthNotice={messageLengthError || overrideLengthError}
         />
-        {!aiInputDisabled && !textIsEmpty && isRightButtonsShown && (
+        {showSendButton && (
           <div
+            data-composer-area="send"
+            onMouseDown={(event) => event.preventDefault()}
             style={{
               margin: `0.2rem 1rem 0.2rem 0`,
               display: 'flex',

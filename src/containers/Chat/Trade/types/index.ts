@@ -1,5 +1,17 @@
 import type { TradeBuild } from '~/components/Build/TradeBuilds';
 
+export interface TradeMaterial {
+  itemSlug: string;
+  quantity: number;
+  name?: string;
+  category?: string;
+  rarity?: string;
+  iconKey?: string;
+  flavorText?: string;
+  tradable?: boolean;
+  unavailable?: boolean;
+}
+
 export interface TradeBundle {
   coins: number;
   // AI Energy battery units (server units; shown as % of a battery)
@@ -7,6 +19,7 @@ export interface TradeBundle {
   cardIds: number[];
   groupIds: number[];
   builds: TradeBuild[];
+  materials?: TradeMaterial[];
   burnSummary?: { xp: number; unknownCount: number };
   cards?: any[];
   groups?: any[];

@@ -16,6 +16,7 @@ import { css } from '@emotion/css';
 import StatusInterface from './StatusInterface';
 import AiEnergyCard from '~/components/AiEnergyCard';
 import AiEnergyDashboardModal from '~/components/AiEnergyDashboardModal';
+import SatchelModal from '~/components/Satchel/SatchelModal';
 import type { AiEnergyDisplayPolicy } from '~/helpers/aiEnergyDisplay';
 import { trackEvent } from '~/helpers/analytics';
 
@@ -84,6 +85,7 @@ export default function AICards({
   );
   const [aiUsagePolicyLoading, setAiUsagePolicyLoading] = useState(false);
   const [energyDashboardShown, setEnergyDashboardShown] = useState(false);
+  const [satchelModalShown, setSatchelModalShown] = useState(false);
   const navigate = useNavigate();
   const energyDepleted = useMemo(() => {
     return (
@@ -124,6 +126,14 @@ export default function AICards({
         `}
       >
         <FilterBar
+          className={css`
+            @media (max-width: 480px) {
+              font-size: 1.35rem !important;
+              > .nav-section > nav {
+                padding: 0.9rem 0.6rem !important;
+              }
+            }
+          `}
           style={{
             height: '4.5rem',
             fontSize: '1.6rem',
@@ -132,6 +142,19 @@ export default function AICards({
         >
           <nav onClick={handleFilterClick}>Word Master</nav>
           <nav className="active">AI Cards</nav>
+          <nav
+            role="button"
+            tabIndex={0}
+            onClick={() => setSatchelModalShown(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setSatchelModalShown(true);
+              }
+            }}
+          >
+            Satchel
+          </nav>
         </FilterBar>
       </div>
       <div
@@ -199,6 +222,13 @@ export default function AICards({
         <AiEnergyDashboardModal
           modalLevel={3}
           onHide={() => setEnergyDashboardShown(false)}
+        />
+      )}
+      {satchelModalShown && (
+        <SatchelModal
+          isOpen={satchelModalShown}
+          initialTab="forge"
+          onClose={() => setSatchelModalShown(false)}
         />
       )}
     </div>

@@ -144,6 +144,12 @@ export default function ReviewModal({
         {review.coinExplanation && (
           <p className={noticeClass}>{review.coinExplanation}</p>
         )}
+        {mode === 'trade' && (terms.give.materials?.length || 0) > 0 && (
+          <p className={noticeClass}>
+            Your offered Satchel materials are held in escrow until{' '}
+            {partnerName} accepts or you withdraw the offer.
+          </p>
+        )}
         {mode !== 'show' &&
           mode !== 'request' &&
           (terms.give.builds.length > 0 || terms.receive.builds.length > 0) && (

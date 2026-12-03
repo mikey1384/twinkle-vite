@@ -56,6 +56,7 @@ export default function InputArea({
   isOwner,
   loading,
   isMain,
+  maxRows = 20,
   onSendMsg,
   onHeightChange,
   onSetText,
@@ -78,6 +79,7 @@ export default function InputArea({
   innerRef: any;
   inputText: string;
   loading: boolean;
+  maxRows?: number;
   onSendMsg: () => any;
   onHeightChange: (v: number) => any;
   onSetText: (v: string) => any;
@@ -167,6 +169,7 @@ export default function InputArea({
 
   return (
     <div
+      data-composer-area="input"
       style={{
         position: 'relative',
         width: '100%',
@@ -182,6 +185,7 @@ export default function InputArea({
         disabled={inputDisabled}
         innerRef={innerRef}
         minRows={1}
+        maxRows={maxRows}
         placeholder={getPlaceholder()}
         onKeyDown={handleKeyDown}
         value={inputText}

@@ -5,6 +5,7 @@
 // turns those events into battle lines and timings; BattleScreen plays them.
 // Older API servers send no `engine`: the screen then plays engine 1.
 import { pick } from './lines';
+import { BattleFlowMeter } from './battleFlow';
 
 export interface BattleCardView {
   id: number;
@@ -31,12 +32,32 @@ export type BattleEvent =
       stun?: boolean;
       reduced?: boolean;
     }
-  | { kind: 'attack'; damage: number; crit: boolean; endure: boolean; focusBonus: number }
+  | {
+      kind: 'attack';
+      damage: number;
+      crit: boolean;
+      endure: boolean;
+      focusBonus: number;
+      overdrive?: boolean;
+      momentumBonus?: number;
+      staggered?: boolean;
+      swift?: boolean;
+      weaknessHit?: boolean;
+    }
   | { kind: 'glancing'; damage: number; endure: boolean }
   | { kind: 'miss'; timedOut: boolean }
-  | { kind: 'dodge' }
+  | { kind: 'dodge'; swift?: boolean }
   // blocked: a card's block took half of this hit.
-  | { kind: 'hit'; halfHearts: number; softened: boolean; blocked?: boolean }
+  | {
+      kind: 'hit';
+      halfHearts: number;
+      softened: boolean;
+      blocked?: boolean;
+      telegraphed?: boolean;
+      moveName?: string;
+    }
+  | { kind: 'guard_break'; weakHit: boolean; focusGained: boolean }
+  | { kind: 'counter_break'; moveName: string; damage: number; swift?: boolean }
   // The monster is dazed: its next turn is your free strike.
   | { kind: 'stun' }
   | { kind: 'standing' }
@@ -55,6 +76,8 @@ export interface BattleMeter {
   plain: boolean;
   // Defense rules 2: the monster is dazed (older servers leave it out).
   stunned?: boolean;
+  // Battle Flow Big Wins: server-tracked Momentum, Boss Guard & Stagger state.
+  flow?: BattleFlowMeter;
 }
 
 export const FOCUS_CAP = 2;
@@ -125,8 +148,19 @@ export function eventLine(
   const A = (attacker || word).toUpperCase();
   switch (event.kind) {
     case 'attack':
+      if (event.overdrive && event.staggered) {
+        return `OVERDRIVE BREAK! A blazing amplified strike hits ${W} for ${event.damage}!`;
+      }
+      if (event.overdrive) {
+        return `OVERDRIVE STRIKE! Full momentum slams ${W} for ${event.damage}!`;
+      }
+      if (event.staggered) {
+        return `BREAK STRIKE! ${W} takes ${event.damage} amplified damage!`;
+      }
       if (event.crit) return pick(['A critical hit! Right where it hurts.', 'Critical hit! That one rattled it.'], word);
       if (event.endure) return `${W} endures the hit!`;
+      if (event.weaknessHit) return `Weakness hit! ${W}'s guard cracks!`;
+      if (event.swift) return 'Lightning fast! Momentum surges!';
       return focus >= 2 ? 'Direct hit! Your focus is sharp.' : focus === 1 ? 'Direct hit! Your focus is building.' : 'Direct hit!';
     case 'glancing':
       return event.endure ? `A glancing blow! ${W} endures it.` : 'Two out of three: a glancing blow!';
@@ -135,10 +169,22 @@ export function eventLine(
         ? pick([`Too slow! ${W} sidesteps.`, `You hesitate... ${W} grins.`], word)
         : pick([`Miss! ${W} shrugs it off.`, `Whiff! ${W} is unbothered.`], word);
     case 'dodge':
+      if (event.swift) return 'Lightning dodge! Momentum surges!';
       return focus >= FOCUS_CAP ? 'You saw it coming. Focus is full!' : 'You saw it coming. Focus +1.';
     case 'hit':
       if (event.blocked) return `Your card took the edge off. Only half the hit gets through.`;
+      if (event.telegraphed && event.moveName) {
+        return `${W} unleashes ${event.moveName}! Heavy hit!`;
+      }
       return event.softened ? `${A} hits you... gently. It's going easy, this time.` : pick([`Ouch! ${A} lands a hit.`, `${A} strikes! That stung.`], attacker || word);
+    case 'guard_break':
+      return event.focusGained
+        ? `WEAKNESS BREAK! ${W} is staggered — next hit deals 1.5× damage and Focus +1!`
+        : `WEAKNESS BREAK! ${W} is staggered — next hit deals 1.5× damage!`;
+    case 'counter_break':
+      return event.damage > 0
+        ? `COUNTER BREAK! You shattered ${event.moveName} and struck ${W} back for ${event.damage}!`
+        : `COUNTER BREAK! You canceled ${event.moveName}!`;
     case 'stun':
       return `${W} is seeing stars! It loses its next turn.`;
     case 'card': {
@@ -195,8 +241,9 @@ export function koLines(word: string) {
 // question's window).
 export function eventHoldMs(event: BattleEvent) {
   if (event.kind === 'card') return event.outcome === 'counter' || event.outcome === 'parry' ? 2600 : 2200;
+  if (event.kind === 'guard_break' || event.kind === 'counter_break') return 1150;
   if (event.kind === 'stun') return 1300;
-  if (event.kind === 'attack' && event.crit) return 900;
+  if (event.kind === 'attack' && (event.crit || event.overdrive || event.staggered)) return 950;
   return 650;
 }
 
@@ -209,6 +256,12 @@ export function applyEvent(meter: BattleMeter, event: BattleEvent): BattleMeter 
       return { ...meter, mhp: Math.max(0, meter.mhp - event.damage) };
     case 'card':
       return event.damage ? { ...meter, mhp: Math.max(0, meter.mhp - event.damage) } : meter;
+    case 'counter_break':
+      return event.damage ? { ...meter, mhp: Math.max(0, meter.mhp - event.damage) } : meter;
+    case 'guard_break':
+      return meter.flow
+        ? { ...meter, flow: { ...meter.flow, guard: 0, staggered: true } }
+        : meter;
     case 'hit':
       return { ...meter, php: Math.max(0, meter.php - event.halfHearts) };
     case 'stun':
@@ -254,12 +307,23 @@ export function answerVerdict({
     tail = `Your ${cardName} powered it up!`;
   }
   if (!tail) {
-    const first = events.find((e) => ['dodge', 'attack', 'glancing', 'miss', 'hit'].includes(e.kind));
-    if (first?.kind === 'dodge') tail = 'So you dodged!';
-    else if (first?.kind === 'attack') tail = `So you hit for ${first.damage}!`;
-    else if (first?.kind === 'glancing') tail = 'Only a glancing hit.';
+    const first = events.find((e) =>
+      ['counter_break', 'dodge', 'attack', 'glancing', 'miss', 'hit'].includes(e.kind)
+    );
+    if (first?.kind === 'counter_break') {
+      tail = first.damage > 0 ? `COUNTER BREAK for ${first.damage}!` : 'COUNTER BREAK!';
+    } else if (first?.kind === 'dodge') tail = 'So you dodged!';
+    else if (first?.kind === 'attack') {
+      tail = first.overdrive
+        ? `OVERDRIVE hit for ${first.damage}!`
+        : first.staggered
+          ? `BREAK strike for ${first.damage}!`
+          : `So you hit for ${first.damage}!`;
+    } else if (first?.kind === 'glancing') tail = 'Only a glancing hit.';
     else if (first?.kind === 'miss') tail = side === 'player' ? 'So your attack missed.' : '';
-    else if (first?.kind === 'hit') tail = 'So it hit you.';
+    else if (first?.kind === 'hit') {
+      tail = first.telegraphed && first.moveName ? `${first.moveName} landed!` : 'So it hit you.';
+    }
   }
   if (correct) return { correct, text: `✓ Right! ${tail}`.trim() };
   const lead = timedOut ? "⏱ Time's up." : '✗ Not this time.';

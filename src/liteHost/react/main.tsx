@@ -51,6 +51,7 @@ import {
   type LiteHostViewer
 } from './LiteHost';
 import { createLiteSocketBinder } from './liteSocket';
+import useLitePresenceReporting from './useLitePresenceReporting';
 import { clearAppLifecycleFrameBackup } from '~/helpers/buildAppLifecycle';
 import type { PreviewFrameRetiredHandler } from '~/containers/Build/PreviewPanel/types';
 
@@ -113,6 +114,7 @@ function basicViewer(id: number, username: string): LiteHostViewer {
     username,
     profilePicUrl: null,
     ageTier: 'kid',
+    walkupsAllowed: false,
     rewardRuntimeGrant: null,
     cardCraftRuntimeGrant: null,
     capabilitySnapshot: null
@@ -503,6 +505,13 @@ async function start() {
       };
     }, [current]);
     const userId = current?.user.id || 0;
+    const accountKind = !current
+      ? null
+      : current.appPlayer?.kind === 'app'
+        ? current.appPlayer.linked
+          ? 'linked'
+          : 'app'
+        : 'member';
     useEffect(() => {
       if (!current) {
         setViewer(null);
@@ -513,10 +522,16 @@ async function start() {
         userId: current.user.id,
         username: current.user.username,
         profilePicUrl: viewer?.profilePicUrl || null,
-        token: current.accessToken
+        token: current.accessToken,
+        presenceEligible: accountKind === 'member'
       });
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [current]);
+    }, [current, accountKind]);
+    useLitePresenceReporting({
+      buildId: config!.buildId,
+      userId: accountKind === 'member' ? userId || null : null,
+      walkupsAllowed: viewer?.walkupsAllowed === true
+    });
     // Whose details (grants, age, picture) have arrived; on twin-kle.com the
     // app's payload carries them before the app is answered, so the first
     // answer here waits for them too (the app's messages queue meanwhile).
@@ -550,6 +565,7 @@ async function start() {
             ageTier: ['adult', 'teen'].includes(data.viewer.ageTier)
               ? data.viewer.ageTier
               : 'kid',
+            walkupsAllowed: data.viewer.walkupsAllowed !== false,
             rewardRuntimeGrant: sameVersion
               ? data.runtime?.rewardRuntimeGrant || null
               : null,
@@ -617,13 +633,6 @@ async function start() {
         onAccountSheetClosed();
       }
     }, [isAccountSheetMounted, accountSheetView]);
-    const accountKind = !current
-      ? null
-      : current.appPlayer?.kind === 'app'
-        ? current.appPlayer.linked
-          ? 'linked'
-          : 'app'
-        : 'member';
     return (
       <LiteHostProviders
         requestHelpers={requestHelpers}

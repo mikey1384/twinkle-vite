@@ -96,7 +96,8 @@ export default function useTradeDeliverabilitySocket() {
       'transaction_accepted',
       'transaction_cancelled',
       'build_ownership_changed',
-      'canonical_coin_balance_updated'
+      'canonical_coin_balance_updated',
+      'satchel_inventory_updated'
     ];
     for (const event of events) socket.on(event, schedule);
     socket.on('new_message_received', handleNewMessage);

@@ -27,7 +27,14 @@ export type BattleSound =
   | 'beam'
   // defense rules 2: the parry's blade ring and the dizzy stun
   | 'parry'
-  | 'stun';
+  | 'stun'
+  // Battle Flow Big Wins
+  | 'overdrive'
+  | 'guardCrack'
+  | 'guardBreak'
+  | 'telegraph'
+  | 'counterBreak'
+  | 'streakUp';
 
 export function playBattleSound(sound: BattleSound) {
   switch (sound) {
@@ -120,6 +127,47 @@ export function playBattleSound(sound: BattleSound) {
         playNote(midi, { at: 0.07 * i, instrument: 'glock', level: 0.1, hold: 0.09 })
       );
       playWhoosh(0.06, 0.4, 0.05, 1800, 700);
+      return;
+    case 'overdrive':
+      // golden momentum discharge: punchy thump + ascending bright chord
+      playThump(1.35);
+      playWhoosh(0.12, 0.24, 0, 1400, 4200);
+      [76, 81, 84, 88, 93].forEach((midi, i) =>
+        playNote(midi, { at: 0.03 * i, instrument: 'glock', level: 0.14, hold: 0.14 })
+      );
+      return;
+    case 'guardCrack':
+      // metallic chip on Boss Guard
+      playThump(0.75);
+      playNote(92, { at: 0.01, instrument: 'glock', level: 0.12, hold: 0.09 });
+      return;
+    case 'guardBreak':
+      // crystalline shatter + heavy stagger punch
+      playThump(1.55);
+      playWhoosh(0.14, 0.3, 0, 3800, 700);
+      [98, 93, 86, 91, 98].forEach((midi, i) =>
+        playNote(midi, { at: 0.035 * i, instrument: 'glock', level: 0.15, hold: 0.14 })
+      );
+      return;
+    case 'telegraph':
+      // tense low warning pulse when Boss charges a heavy move
+      playThump(0.95);
+      playNote(52, { at: 0.05, instrument: 'marimba', level: 0.18, hold: 0.16 });
+      playNote(55, { at: 0.19, instrument: 'marimba', level: 0.18, hold: 0.2 });
+      return;
+    case 'counterBreak':
+      // dramatic blade-clash counter canceling the Boss strike
+      playThump(1.45);
+      playWhoosh(0.14, 0.26, 0, 1600, 5000);
+      [88, 95, 100, 95].forEach((midi, i) =>
+        playNote(midi, { at: 0.035 * i, instrument: 'glock', level: 0.15, hold: 0.16 })
+      );
+      return;
+    case 'streakUp':
+      // warm ascending shimmer when Hunt Streak crosses a tier
+      [74, 78, 81, 86, 90].forEach((midi, i) =>
+        playNote(midi, { at: 0.055 * i, instrument: 'glock', level: 0.13, hold: 0.16 })
+      );
       return;
   }
 }

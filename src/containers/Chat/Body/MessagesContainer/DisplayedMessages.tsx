@@ -801,7 +801,9 @@ export default function DisplayedMessages({
     <ErrorBoundary componentPath="Chat/Body/MessagesContainer/DisplayedMessages">
       <div
         style={{
+          flex: '1 1 0',
           height: '100%',
+          minHeight: 0,
           display: 'flex',
           flexDirection: 'column-reverse',
           overflowY: 'scroll'

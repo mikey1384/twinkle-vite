@@ -78,10 +78,16 @@ export default function TransactionHandler({
     );
 
     const hasValidGroupOffer = transactionDetails?.offer?.groups?.length > 0;
+    const hasValidMaterialOffer =
+      Array.isArray(transactionDetails?.offer?.materials) &&
+      transactionDetails.offer.materials.some(
+        (m: any) => !m?.unavailable && Number(m?.quantity) > 0
+      );
 
     return (
       hasValidCardOffer ||
       hasValidGroupOffer ||
+      hasValidMaterialOffer ||
       transactionDetails?.offer?.builds?.some(
         (build: any) =>
           !build.unavailable &&
@@ -95,10 +101,16 @@ export default function TransactionHandler({
       (card: Card) => !card.isBurned && card.ownerId === transactionDetails?.to
     );
     const hasValidGroupOffer = transactionDetails?.want?.groups?.length > 0;
+    const hasValidMaterialOffer =
+      Array.isArray(transactionDetails?.want?.materials) &&
+      transactionDetails.want.materials.some(
+        (m: any) => !m?.unavailable && Number(m?.quantity) > 0
+      );
     return (
       Number(transactionDetails?.want?.coins) > 0 ||
       hasValidCardOffer ||
       hasValidGroupOffer ||
+      hasValidMaterialOffer ||
       transactionDetails?.want?.builds?.some(
         (build: any) =>
           !build.unavailable &&

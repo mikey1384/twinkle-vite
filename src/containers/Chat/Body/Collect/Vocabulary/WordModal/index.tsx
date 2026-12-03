@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
-import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
+import ModalFooter from '~/components/Modal/Footer';
 import FilterBar from '~/components/FilterBar';
 import DictionaryTab from './DictionaryTab';
 import EditTab from './EditTab';
 import Button from '~/components/Button';
+import { mobileMaxWidth } from '~/constants/css';
 import WordBattleGate, {
   BattleExamples,
   BattleTrophy,
@@ -18,6 +20,21 @@ import {
   normalizeDefinitionOrder,
   normalizePosOrder
 } from './wordShape';
+
+const modalBodyCls = css`
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+`;
+
+const gateWrapCls = css`
+  width: 100%;
+  padding: 1.8rem 2rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 1.2rem 1.5rem;
+  }
+`;
 
 export default function WordModal({
   onHide,
@@ -34,9 +51,19 @@ export default function WordModal({
 }) {
   const wordsObj = useChatContext((v) => v.state.wordsObj);
   const onEditWord = useChatContext((v) => v.actions.onEditWord);
-  const [selectedTab, setSelectedTab] = useState('dictionary');
+  const onApplyAIGeneratedDefinitions = useChatContext(
+    (v) => v.actions.onApplyAIGeneratedDefinitions
+  );
+  const onSetWordsObj = useChatContext((v) => v.actions.onSetWordsObj);
+  const [selectedTab, setSelectedTab] = useState<'dictionary' | 'edit'>(
+    'dictionary'
+  );
   // A re-hunt opened from the RAN AWAY card hides the definitions meanwhile.
   const [hunting, setHunting] = useState(false);
+  const [pendingAIDefinitions, setPendingAIDefinitions] = useState<{
+    partOfSpeechOrder: string[];
+    partOfSpeeches: any;
+  } | null>(null);
   const wordObj = useMemo(() => {
     return wordsObj[word] || {};
   }, [word, wordsObj]);
@@ -70,10 +97,10 @@ export default function WordModal({
   );
 
   useEffect(() => {
-    if (posOrder.length === 0) {
+    if (posOrder.length === 0 || hunting) {
       setSelectedTab('dictionary');
     }
-  }, [posOrder]);
+  }, [posOrder, hunting]);
 
   const title = useMemo(() => {
     if (selectedTab === 'edit') return `Edit Definitions of "${word}"`;
@@ -91,20 +118,48 @@ export default function WordModal({
     [definitionOrder]
   );
 
+  // Flush any Bonus Chance AI definitions regardless of how the modal closes
+  // (footer Close, header ×, Escape, or backdrop click).
+  const handleClose = useCallback(() => {
+    if (pendingAIDefinitions) {
+      // The wheel only writes definitions for a word that had none; one that
+      // already had them keeps its own (and any order edits).
+      if (posOrder.length === 0) {
+        onApplyAIGeneratedDefinitions({
+          word,
+          ...pendingAIDefinitions
+        });
+      }
+      // Spun (or found already spun): the first spin is used either way.
+      onSetWordsObj({ content: word, bonusRouletteOpen: false });
+    }
+    onHide();
+  }, [
+    onApplyAIGeneratedDefinitions,
+    onHide,
+    onSetWordsObj,
+    pendingAIDefinitions,
+    posOrder.length,
+    word
+  ]);
+
   return (
     <Modal
       modalKey="WordModal"
       isOpen
-      size="xl"
-      onClose={onHide}
-      hasHeader={false}
+      size={selectedTab === 'edit' ? 'lg' : 'md'}
+      title={title}
+      onClose={handleClose}
       bodyPadding={0}
-      allowOverflow
     >
-      <LegacyModalLayout wrapped>
-        <header>{title}</header>
-        {posOrder.length > 0 && (
-          <FilterBar>
+      <div className={modalBodyCls}>
+        {posOrder.length > 0 && !hunting && (
+          <FilterBar
+            style={{
+              marginBottom: 0,
+              borderBottom: '1px solid var(--ui-border)'
+            }}
+          >
             <nav
               className={selectedTab === 'dictionary' ? 'active' : ''}
               onClick={() => setSelectedTab('dictionary')}
@@ -121,34 +176,37 @@ export default function WordModal({
         )}
         {selectedTab === 'dictionary' && isBattleLocked(wordObj) && (
           <>
-            <main>
-              <div style={{ width: '100%', padding: '2rem' }}>
-                <WordBattleGate
-                  wordObj={{ ...wordObj, content: typedWord || word }}
-                  onUnlocked={() => {}}
-                />
-              </div>
-            </main>
-            <footer>
-              <Button variant="ghost" onClick={onHide}>
+            <div className={gateWrapCls}>
+              <WordBattleGate
+                wordObj={{ ...wordObj, content: typedWord || word }}
+                onUnlocked={() => {}}
+              />
+            </div>
+            <ModalFooter>
+              <Button variant="ghost" onClick={handleClose}>
                 Close
               </Button>
-            </footer>
+            </ModalFooter>
           </>
         )}
         {selectedTab === 'dictionary' && !isBattleLocked(wordObj) && (
           <DictionaryTab
             header={
-              <BattleTrophy wordObj={{ ...wordObj, content: word }} onHuntingChange={setHunting} />
+              <BattleTrophy
+                wordObj={{ ...wordObj, content: word }}
+                onHuntingChange={setHunting}
+              />
             }
             concealed={hunting}
             footerNote={<BattleExamples examples={wordObj.examples} />}
             deletedDefIds={deletedDefIds}
             definitionOrder={editedDefinitionOrder}
-            onHide={onHide}
+            onClose={handleClose}
+            onAIDefinitionsGenerated={setPendingAIDefinitions}
             posObj={posObj}
             posOrder={posOrder}
             bonusRouletteOpen={!!bonusRouletteOpen}
+            bonusRouletteSpun={Boolean(pendingAIDefinitions)}
             word={word}
             onWordMasterBreak={onWordMasterBreak}
           />
@@ -159,14 +217,14 @@ export default function WordModal({
             originalDefinitionOrder={definitionOrder}
             editedDefinitionOrder={editedDefinitionOrder}
             onEditWord={onEditWord}
-            onHide={onHide}
+            onHide={handleClose}
             originalPosOrder={posOrder}
             posObj={posObj}
             onSetEditedDefinitionOrder={handleSetEditedDefinitionOrder}
             word={word}
           />
         )}
-      </LegacyModalLayout>
+      </div>
     </Modal>
   );
 }

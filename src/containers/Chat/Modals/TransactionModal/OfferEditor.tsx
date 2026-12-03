@@ -101,7 +101,7 @@ const editorClass = css`
   }
   .add-buttons {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.7rem;
     margin-bottom: 1.2rem;
   }
@@ -126,6 +126,10 @@ const editorClass = css`
   .add-buttons button:hover {
     background: #edf4fe;
     border-color: #7da5d9;
+  }
+  .add-buttons button:focus-visible {
+    outline: 2px solid #2b5b9e;
+    outline-offset: 2px;
   }
 `;
 
@@ -160,8 +164,11 @@ export default function OfferEditor({
   partnerNote?: string;
   groupObjs: Record<number, any>;
   onCoinChange: (value: string) => void;
-  onChoose: (kind: 'card' | 'group' | 'app') => void;
-  onRemove: (kind: 'card' | 'group' | 'app', id: number) => void;
+  onChoose: (kind: 'card' | 'group' | 'app' | 'material') => void;
+  onRemove: (
+    kind: 'card' | 'group' | 'app' | 'material',
+    id: number | string
+  ) => void;
   onInspectCard: (id: number) => void;
   // null while battery trading is off: the editor shows no battery row
   battery?: {
@@ -180,7 +187,10 @@ export default function OfferEditor({
       ? 'You give'
       : 'You receive';
   const count =
-    bundle.cardIds.length + bundle.groupIds.length + bundle.builds.length;
+    bundle.cardIds.length +
+    bundle.groupIds.length +
+    bundle.builds.length +
+    (bundle.materials?.length || 0);
   return (
     <section
       className={`${panelClass} ${editorClass}`}
@@ -264,15 +274,19 @@ export default function OfferEditor({
         )}
         <p className="add-label">Items {count > 0 && `(${count})`}</p>
         <div className="add-buttons">
-          <button onClick={() => onChoose('card')}>
+          <button type="button" onClick={() => onChoose('card')}>
             <Icon icon="cards-blank" />
             Cards <span aria-hidden="true">+</span>
           </button>
-          <button onClick={() => onChoose('group')}>
+          <button type="button" onClick={() => onChoose('material')}>
+            <Icon icon="briefcase" />
+            Materials <span aria-hidden="true">+</span>
+          </button>
+          <button type="button" onClick={() => onChoose('group')}>
             <Icon icon="users" />
             Groups <span aria-hidden="true">+</span>
           </button>
-          <button onClick={() => onChoose('app')}>
+          <button type="button" onClick={() => onChoose('app')}>
             <Icon icon="laptop-code" />
             Apps <span aria-hidden="true">+</span>
           </button>
@@ -289,9 +303,10 @@ export default function OfferEditor({
           />
         ) : (
           <div className="empty">
-            <strong>No items added</strong>Add cards, groups or Lumine apps.
+            <strong>No items added</strong>Add cards, materials, groups or
+            Lumine apps.
             <br />
-            You can mix all three.
+            You can mix them all.
           </div>
         )}
       </div>

@@ -28,6 +28,7 @@ export interface RuntimeBuild {
   contributionAccess?: 'anyone' | 'invite_only';
   contributionRootBuildId?: number | null;
   contributionStatus?: 'none' | 'draft' | 'merging' | 'merged' | null;
+  isRewardReviewProposal?: boolean;
   hasActiveContributionInvite?: boolean;
   isFavorited?: boolean;
   // The build a favorite acts on: itself for a project, the parent for a branch.

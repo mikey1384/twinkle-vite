@@ -4,6 +4,7 @@ import Button from '~/components/Button';
 import SelectAICardModal from '../../../../components/Modals/SelectAICardModal';
 import SelectGroupsModal from './SelectGroupsModal';
 import SelectBuildsModal from './SelectBuildsModal';
+import SelectMaterialsModal from './SelectMaterialsModal';
 import type { TradeBuild } from '~/components/Build/TradeBuilds';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -25,7 +26,11 @@ import {
   matchingBurnSummary,
   summarizeBundleWithBurnValue
 } from '../../Trade/helpers/burnValue';
-import type { TradeReview, TradeTerms } from '../../Trade/types';
+import type {
+  TradeMaterial,
+  TradeReview,
+  TradeTerms
+} from '../../Trade/types';
 import { errorClass, footerActionsClass } from '../../Trade/styles';
 import { useNavigate } from 'react-router-dom';
 import { socket } from '~/constants/sockets/api';
@@ -87,6 +92,12 @@ export default function TransactionModal({
   const [buildModalType, setBuildModalType] = useState<'offer' | 'want' | null>(
     null
   );
+  const [materialModalType, setMaterialModalType] = useState<
+    'offer' | 'want' | null
+  >(null);
+  const [selectedMaterials, setSelectedMaterials] = useState<
+    Record<'offer' | 'want', TradeMaterial[]>
+  >({ offer: [], want: [] });
   const [selectedOption, setSelectedOption] = useState(initialOption || 'want');
   const [selectedBuilds, setSelectedBuilds] = useState<
     Record<'offer' | 'want', TradeBuild[]>
@@ -277,7 +288,8 @@ export default function TransactionModal({
     battery: netGiveBattery,
     ...selectedCards('offer', selectedCardIdsObj.offer),
     groupIds: selectedGroupIdsObj.offer,
-    builds: selectedBuilds.offer
+    builds: selectedBuilds.offer,
+    materials: selectedMaterials.offer
   };
   const hasGive = hasTradeAssets(give);
   // Anything entered on the receive side, before coins and battery are
@@ -290,7 +302,8 @@ export default function TransactionModal({
       batteryUnits.want ||
       selectedCardIdsObj.want.length ||
       selectedGroupIdsObj.want.length ||
-      selectedBuilds.want.length
+      selectedBuilds.want.length ||
+      selectedMaterials.want.length
     );
   // A give side that came prefilled from an explicit trade intent (a
   // counteroffer, or "Sell or trade" on an app) never turns into a gift by
@@ -311,7 +324,8 @@ export default function TransactionModal({
             battery: netReceiveBattery,
             ...selectedCards('want', selectedCardIdsObj.want),
             groupIds: selectedGroupIdsObj.want,
-            builds: selectedBuilds.want
+            builds: selectedBuilds.want,
+            materials: selectedMaterials.want
           }
         : emptyBundle()
   };
@@ -328,8 +342,11 @@ export default function TransactionModal({
   const unavailableApp = sides.some((side) =>
     selectedBuilds[side].some((app) => app.unavailable)
   );
+  const unavailableMaterial = sides.some((side) =>
+    selectedMaterials[side].some((mat) => mat.unavailable)
+  );
   const selectionError =
-    unavailableCard || unavailableApp
+    unavailableCard || unavailableApp || unavailableMaterial
       ? 'An item is no longer available. Remove it or choose it again; it will not be silently left out.'
       : '';
   const validationError =
@@ -349,6 +366,7 @@ export default function TransactionModal({
     !!aiCardModalType ||
     !!groupModalType ||
     !!buildModalType ||
+    !!materialModalType ||
     !!batteryPickerSide ||
     !!review;
   const mode =
@@ -565,6 +583,25 @@ export default function TransactionModal({
               }}
             />
           )}
+          {materialModalType && (
+            <SelectMaterialsModal
+              type={materialModalType}
+              partnerId={partner.id}
+              partnerName={partner.username}
+              selected={selectedMaterials[materialModalType]}
+              excludedSlugs={selectedMaterials[
+                materialModalType === 'offer' ? 'want' : 'offer'
+              ].map((m) => m.itemSlug)}
+              onHide={() => setMaterialModalType(null)}
+              onDone={(materials) => {
+                setSelectedMaterials((current) => ({
+                  ...current,
+                  [materialModalType]: materials
+                }));
+                setMaterialModalType(null);
+              }}
+            />
+          )}
           {batteryPickerSide && batteryEnabled && (
             <BatteryAmountPicker
               side={batteryPickerSide === 'offer' ? 'give' : 'receive'}
@@ -642,17 +679,18 @@ export default function TransactionModal({
 
   function handleChoose(
     side: 'offer' | 'want',
-    kind: 'card' | 'group' | 'app'
+    kind: 'card' | 'group' | 'app' | 'material'
   ) {
     if (kind === 'card') setAICardModalType(side);
     if (kind === 'group') setGroupModalType(side);
     if (kind === 'app') setBuildModalType(side);
+    if (kind === 'material') setMaterialModalType(side);
   }
 
   function handleRemove(
     side: 'offer' | 'want',
-    kind: 'card' | 'group' | 'app',
-    id: number
+    kind: 'card' | 'group' | 'app' | 'material',
+    id: number | string
   ) {
     if (kind === 'card')
       setSelectedCardIdsObj((current) => ({
@@ -669,6 +707,11 @@ export default function TransactionModal({
         ...current,
         [side]: current[side].filter((build) => build.id !== id)
       }));
+    if (kind === 'material')
+      setSelectedMaterials((current) => ({
+        ...current,
+        [side]: current[side].filter((mat) => mat.itemSlug !== String(id))
+      }));
   }
 
   function handleCounterPropose() {
@@ -681,6 +724,10 @@ export default function TransactionModal({
     setSelectedCardIdsObj({ offer: give.cardIds, want: receive.cardIds });
     setSelectedGroupIdsObj({ offer: give.groupIds, want: receive.groupIds });
     setSelectedBuilds({ offer: give.builds, want: receive.builds });
+    setSelectedMaterials({
+      offer: give.materials || [],
+      want: receive.materials || []
+    });
     // the counteroffer belongs to the day it is made (its battery too)
     setBatteryUnits({ offer: give.battery || 0, want: receive.battery || 0 });
     setPendingTransaction(null);
@@ -704,14 +751,30 @@ export default function TransactionModal({
         ...(give.battery ? { battery: give.battery } : {}),
         cardIds: give.cardIds,
         groupIds: give.groupIds,
-        buildIds: give.builds.map((app) => app.id)
+        buildIds: give.builds.map((app) => app.id),
+        ...(give.materials?.length
+          ? {
+              materials: give.materials.map((m) => ({
+                itemSlug: m.itemSlug,
+                quantity: m.quantity
+              }))
+            }
+          : {})
       },
       wanted: {
         coins: receive.coins,
         ...(receive.battery ? { battery: receive.battery } : {}),
         cardIds: receive.cardIds,
         groupIds: receive.groupIds,
-        buildIds: receive.builds.map((app) => app.id)
+        buildIds: receive.builds.map((app) => app.id),
+        ...(receive.materials?.length
+          ? {
+              materials: receive.materials.map((m) => ({
+                itemSlug: m.itemSlug,
+                quantity: m.quantity
+              }))
+            }
+          : {})
       },
       targetId: partner.id
     };

@@ -1,6 +1,37 @@
 import React from 'react';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import PartOfSpeechBlock from './PartOfSpeechBlock';
 import PartOfSpeechesList from './PartOfSpeechesList';
+
+const reorderLayoutCls = css`
+  display: flex;
+  align-items: flex-start;
+  gap: 1.6rem;
+  width: 100%;
+  @media (max-width: ${mobileMaxWidth}) {
+    flex-direction: column;
+  }
+`;
+
+const definitionsColCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+`;
+
+const posRailCls = css`
+  flex: 0 0 24rem;
+  margin-top: 3.5rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    flex: 1 1 auto;
+    width: 100%;
+    margin-top: 0;
+  }
+`;
 
 export default function Reorder({
   deletedDefIds,
@@ -18,18 +49,11 @@ export default function Reorder({
   posObj: { [key: string]: { [key: number]: { title: string } } };
 }) {
   return (
-    <div style={{ display: 'flex', width: '100%' }}>
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          width: '60%'
-        }}
-      >
+    <div className={reorderLayoutCls}>
+      <div className={definitionsColCls}>
         {poses.map((pos) => (
           <PartOfSpeechBlock
             key={pos}
-            style={{ marginBottom: '1.5rem' }}
             type={pos}
             deletedDefIds={deletedDefIds}
             defIds={editedDefinitionOrder?.[pos]}
@@ -45,13 +69,7 @@ export default function Reorder({
           />
         ))}
       </div>
-      <div
-        style={{
-          width: '40%',
-          marginLeft: '1rem',
-          marginTop: '3.5rem'
-        }}
-      >
+      <div className={posRailCls}>
         <PartOfSpeechesList
           partOfSpeeches={poses}
           onListItemMove={handlePosMove}

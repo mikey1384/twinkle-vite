@@ -7,10 +7,12 @@ import Icon from '~/components/Icon';
 
 export default function EmptyDictionary({
   word,
+  alreadySpun = false,
   onAIDefinitionsGenerated,
   onWordMasterBreak
 }: {
   word: string;
+  alreadySpun?: boolean;
   onAIDefinitionsGenerated: (data: {
     partOfSpeechOrder: string[];
     partOfSpeeches: any;
@@ -19,6 +21,10 @@ export default function EmptyDictionary({
 }) {
   const [showRoulette, setShowRoulette] = useState(false);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
+
+  if (!showRoulette && alreadySpun) {
+    return null;
+  }
 
   return (
     <div

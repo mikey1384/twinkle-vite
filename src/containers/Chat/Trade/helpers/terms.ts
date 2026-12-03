@@ -1,8 +1,15 @@
 import { batteryAmountText } from '~/helpers/battery';
-import type { TradeBundle, TradeTerms } from '../types';
+import type { TradeBundle, TradeMaterial, TradeTerms } from '../types';
 
 export function emptyBundle(): TradeBundle {
-  return { coins: 0, battery: 0, cardIds: [], groupIds: [], builds: [] };
+  return {
+    coins: 0,
+    battery: 0,
+    cardIds: [],
+    groupIds: [],
+    builds: [],
+    materials: []
+  };
 }
 
 export function parseTradeCoins(input: string) {
@@ -24,10 +31,11 @@ export function parseTradeCoins(input: string) {
 export function hasTradeAssets(bundle: TradeBundle) {
   return Boolean(
     bundle.coins ||
-    bundle.battery ||
-    bundle.cardIds.length ||
-    bundle.groupIds.length ||
-    bundle.builds.length
+      bundle.battery ||
+      bundle.cardIds.length ||
+      bundle.groupIds.length ||
+      bundle.builds.length ||
+      bundle.materials?.length
   );
 }
 
@@ -42,7 +50,38 @@ export function summarizeBundle(bundle: TradeBundle) {
   ] as const) {
     if (count) parts.push(`${count} ${label}${count === 1 ? '' : 's'}`);
   }
+  if (bundle.materials?.length) {
+    const mats = bundle.materials.filter((m) => Number(m.quantity) > 0);
+    if (mats.length === 1) {
+      const m = mats[0];
+      const name = m.name || m.itemSlug.replace(/_/g, ' ');
+      parts.push(`${Number(m.quantity).toLocaleString('en-US')} ${name}`);
+    } else if (mats.length > 1) {
+      const total = mats.reduce((sum, m) => sum + Number(m.quantity || 0), 0);
+      parts.push(`${total.toLocaleString('en-US')} materials`);
+    }
+  }
   return parts.join(' + ') || 'Nothing';
+}
+
+function normalizeMaterialsList(raw: unknown): TradeMaterial[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry: any) => ({
+      itemSlug: String(entry?.itemSlug || '').trim(),
+      quantity: Math.max(0, Math.floor(Number(entry?.quantity) || 0)),
+      ...(entry?.name ? { name: String(entry.name) } : {}),
+      ...(entry?.category ? { category: String(entry.category) } : {}),
+      ...(entry?.rarity ? { rarity: String(entry.rarity) } : {}),
+      ...(entry?.iconKey ? { iconKey: String(entry.iconKey) } : {}),
+      ...(entry?.flavorText ? { flavorText: String(entry.flavorText) } : {}),
+      ...(entry?.tradable !== undefined
+        ? { tradable: Boolean(entry.tradable) }
+        : {}),
+      ...(entry?.unavailable ? { unavailable: true } : {})
+    }))
+    .filter((m) => m.itemSlug && m.quantity > 0)
+    .sort((a, b) => a.itemSlug.localeCompare(b.itemSlug));
 }
 
 export function normalizeBundle(bundle: any): TradeBundle {
@@ -65,6 +104,7 @@ export function normalizeBundle(bundle: any): TradeBundle {
             ) || { id, title: `App #${id}`, unavailable: true }
         )
       : [...(bundle?.builds || [])],
+    materials: normalizeMaterialsList(bundle?.materials),
     burnSummary: bundle?.burnSummary,
     cards: bundle?.cards || [],
     groups: bundle?.groups || []
@@ -97,7 +137,8 @@ export function tradeTermsKey(transaction: any) {
       normalized.battery,
       [...normalized.cardIds].sort((a, b) => a - b),
       [...normalized.groupIds].sort((a, b) => a - b),
-      normalized.builds.map((build) => Number(build.id)).sort((a, b) => a - b)
+      normalized.builds.map((build) => Number(build.id)).sort((a, b) => a - b),
+      (normalized.materials || []).map((m) => `${m.itemSlug}:${m.quantity}`)
     ];
   };
   return JSON.stringify([

@@ -3,6 +3,27 @@ import { css, cx } from '@emotion/css';
 import MonsterSprite, { MonsterPose } from '~/components/WordMonster/MonsterSprite';
 import { backdropUri, HEART, HEART_EMPTY, HEART_HALF, SCROLL, SPEAKER, STAR } from './art';
 import { playBattleSound } from './battleSfx';
+import {
+  BossTelegraphView,
+  HuntStreakView,
+  streakEscalationLine,
+  telegraphTurnLine
+} from './battleFlow';
+import {
+  BossGuardMeter,
+  commandTelegraphCls,
+  commandWeaknessCls,
+  counterTagChipCls,
+  FlowImpactStamp,
+  FlowStamp,
+  hitStopFlashCls,
+  HuntStreakBadge,
+  MomentumMeter,
+  panelFeverCls,
+  streakSceneClass,
+  TelegraphBanner,
+  weaknessTagChipCls
+} from './BattleFlowHud';
 import CardPopup from './CardPopup';
 import LootWindow from './LootWindow';
 import {
@@ -27,6 +48,7 @@ import {
   answerVerdict
 } from './turns';
 import { ServerLoot, summarizeLoot } from './loot';
+import { getSatchelIconUri } from '~/components/Satchel/itemArt';
 import { useAppContext, useKeyContext } from '~/contexts';
 import {
   COMMAND_NAMES,
@@ -65,6 +87,11 @@ export interface BattleQuestion {
   attacker?: { word: string; tier: AttackTier };
   // Defense rules 2: your free strike (the stunned monster's turn).
   free?: boolean;
+  // Satchel Battle Crafts applied to this question.
+  eliminatedChoiceIndices?: number[];
+  hourglassBoosted?: boolean;
+  // Battle Flow Big Wins: Boss telegraphed heavy strike.
+  telegraph?: BossTelegraphView;
 }
 
 // What a finished battle paid (loot.ts): base Word Master points for playing,
@@ -104,8 +131,10 @@ export interface BattleState {
     rationale?: string;
     claimReasons?: string[];
     revealHoldMs?: number;
+    aegisShielded?: boolean;
   };
   stale?: boolean;
+  aegisActive?: boolean;
   // Monster Den: a rematch (practice, never pays), the identity pool's
   // battles left today (null: unknown), when they reset (ms), and whether
   // the word waits in the member's Den (null: no Den yet).
@@ -126,6 +155,8 @@ export interface BattleState {
   battle?: BattleMeter;
   events?: BattleEvent[];
   reason?: 'ko' | 'escaped';
+  // Battle Flow Big Wins: server-tracked consecutive victory streak.
+  huntStreak?: HuntStreakView;
 }
 
 export interface RehuntEscape {
@@ -222,6 +253,10 @@ export default function BattleScreen({
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
+  const loadSatchel = useAppContext((v) => v.requestHelpers?.loadSatchel);
+  const applyBattleConsumable = useAppContext(
+    (v) => v.requestHelpers?.useBattleConsumable
+  );
   const word = initial.word;
   const level = Math.max(1, Math.min(5, Number(initial.wordLevel) || 1));
   const narrow = useNarrowViewport();
@@ -311,15 +346,62 @@ export default function BattleScreen({
   const [drainFrom, setDrainFrom] = useState<number | null>(null);
   // The STUNNED! stamp over the monster while the stun event plays.
   const [stunStamp, setStunStamp] = useState(false);
+  // Satchel Battle Crafts (real/rehunt battles only; canonical server state).
+  const [aegisActive, setAegisActive] = useState(Boolean(initial.aegisActive));
+  const [pouch, setPouch] = useState<
+    Record<string, { name: string; iconKey: string; available: number }>
+  >({});
+  const [usingItemSlug, setUsingItemSlug] = useState<string | null>(null);
+  const [pouchNotice, setPouchNotice] = useState('');
+  // Battle Flow Big Wins: canonical Hunt Streak + impact stamp + hit-stop flash.
+  const [huntStreak, setHuntStreak] = useState<HuntStreakView | null>(initial.huntStreak || null);
+  const [flowStamp, setFlowStamp] = useState<FlowStamp | null>(null);
+  const [hitFlash, setHitFlash] = useState(false);
+  const [streakPulse, setStreakPulse] = useState(false);
   const hidden = useDocumentHidden();
   const mounted = useRef(true);
   const meterRef = useRef<BattleMeter | null>(meter);
   meterRef.current = meter;
   const playIdRef = useRef<number>(initial.playId || 0);
   const revealAtRef = useRef(0);
+  const deadlineRef = useRef(0);
   const submittingRef = useRef(false);
   const questionRef = useRef<BattleQuestion | null>(null);
   const audioUrls = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    if (practice || !loadSatchel || !userId) return;
+    let active = true;
+    loadSatchel()
+      .then((res: any) => {
+        if (!active || !Array.isArray(res?.items)) return;
+        const next: Record<
+          string,
+          { name: string; iconKey: string; available: number }
+        > = {};
+        for (const item of res.items) {
+          if (
+            [
+              'consumable_hourglass_dew',
+              'consumable_scholars_lens',
+              'consumable_aegis_feather'
+            ].includes(item.itemSlug) &&
+            Number(item.availableQuantity) > 0
+          ) {
+            next[item.itemSlug] = {
+              name: item.name,
+              iconKey: item.iconKey,
+              available: Number(item.availableQuantity)
+            };
+          }
+        }
+        setPouch(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [practice, loadSatchel, userId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -354,6 +436,7 @@ export default function BattleScreen({
 
   const finish = useCallback(
     async (state: BattleState) => {
+      if (state.huntStreak) setHuntStreak(state.huntStreak);
       if (state.status === 'won' && practice) {
         setPose('defeat');
         playBattleSound('defeat');
@@ -366,6 +449,14 @@ export default function BattleScreen({
         playBattleSound('defeat');
         const [defeated, dropped] = defeatLines(word);
         await say(defeated, 700);
+        if (!mounted.current) return;
+        const streakLine = streakEscalationLine(state.huntStreak);
+        if (streakLine) {
+          setStreakPulse(true);
+          playBattleSound('streakUp');
+          await say(streakLine, 650);
+          if (!mounted.current) return;
+        }
         setPhase('loot');
         await say(dropped, 300);
         // the loot window calls handleRevealed once every slot is open
@@ -403,12 +494,15 @@ export default function BattleScreen({
       submittingRef.current = false;
       setPhase('talk');
       if (q.side) setTurnFlag(q.side);
+      if (q.side === 'monster' && q.telegraph) playBattleSound('telegraph');
       await say(
-        q.side === 'monster' && q.attacker
-          ? monsterTurnLine(word, q.attacker.word)
-          : q.free
-            ? freeStrikeLine(word)
-            : commandLine(q.type, word),
+        q.side === 'monster' && q.telegraph
+          ? telegraphTurnLine(word, q.telegraph.moveName, q.attacker?.word)
+          : q.side === 'monster' && q.attacker
+            ? monsterTurnLine(word, q.attacker.word)
+            : q.free
+              ? freeStrikeLine(word)
+              : commandLine(q.type, word),
         200
       );
       if (!mounted.current) return;
@@ -417,8 +511,11 @@ export default function BattleScreen({
       await wait(delay);
       if (!mounted.current) return;
       revealAtRef.current = Date.now();
+      const initialWindowMs = Math.max(3000, q.timeLimitMs - resumedAgoMs);
+      deadlineRef.current = revealAtRef.current + initialWindowMs;
       setRevealed(true);
-      setRemainingMs(Math.max(3000, q.timeLimitMs - resumedAgoMs));
+      setRemainingMs(initialWindowMs);
+      setPouchNotice('');
       if (q.type === 'bee') void playClip('word');
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -440,7 +537,11 @@ export default function BattleScreen({
         }
         playIdRef.current = state.playId || 0;
         setHearts(state.hearts ?? 2);
+        if (typeof state.aegisActive === 'boolean') {
+          setAegisActive(state.aegisActive);
+        }
         if (state.engine === 2 && state.battle) setMeter(state.battle);
+        if (state.huntStreak) setHuntStreak(state.huntStreak);
         setPhase('talk');
         await wait(60);
         setEntered(true);
@@ -476,9 +577,8 @@ export default function BattleScreen({
   // The answer window: a timeout sends an empty answer (the server marks it).
   useEffect(() => {
     if (phase !== 'question' || !revealed || !question) return;
-    const deadline = revealAtRef.current + Math.max(3000, remainingMs);
     const id = window.setInterval(() => {
-      const left = deadline - Date.now();
+      const left = deadlineRef.current - Date.now();
       if (left <= 0) {
         window.clearInterval(id);
         setRemainingMs(0);
@@ -497,6 +597,93 @@ export default function BattleScreen({
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, revealed, question]);
+
+  async function handleUseConsumable(itemSlug: string) {
+    if (
+      practice ||
+      phase !== 'question' ||
+      !revealed ||
+      !question ||
+      !playIdRef.current ||
+      !applyBattleConsumable ||
+      usingItemSlug ||
+      submittingRef.current
+    ) {
+      return;
+    }
+    const owned = pouch[itemSlug];
+    if (!owned || owned.available <= 0) return;
+    const targetQuestionIndex = question.index;
+    setUsingItemSlug(itemSlug);
+    setPouchNotice('');
+    try {
+      const clientRequestId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `bc-${playIdRef.current}-${targetQuestionIndex}-${crypto.randomUUID().slice(0, 8)}`
+          : `bc-${playIdRef.current}-${targetQuestionIndex}-${Date.now()}`;
+      const res: any = await applyBattleConsumable({
+        playId: playIdRef.current,
+        itemSlug,
+        clientRequestId,
+        questionIndex: targetQuestionIndex,
+        rehunt
+      });
+      if (!mounted.current) return;
+      // Always sync canonical remaining pouch quantity from the server.
+      setPouch((prev) => {
+        const entry = prev[itemSlug];
+        if (!entry) return prev;
+        const nextRemaining = Math.max(0, Number(res?.remaining ?? 0));
+        if (nextRemaining <= 0) {
+          const copy = { ...prev };
+          delete copy[itemSlug];
+          return copy;
+        }
+        return {
+          ...prev,
+          [itemSlug]: { ...entry, available: nextRemaining }
+        };
+      });
+      // Guard against stale response arriving after the player already answered
+      // or timed out on this question.
+      if (
+        submittingRef.current ||
+        questionRef.current?.index !== targetQuestionIndex
+      ) {
+        return;
+      }
+      playBattleSound('select');
+      if (res?.question) {
+        questionRef.current = res.question;
+        setQuestion(res.question);
+      }
+      if (typeof res?.aegisActive === 'boolean') {
+        setAegisActive(res.aegisActive);
+      }
+      if (res?.effect?.kind === 'hourglass_dew') {
+        const bonus = Number(res.effect.bonusMs) || 4000;
+        deadlineRef.current += bonus;
+        setRemainingMs(Math.max(0, deadlineRef.current - Date.now()));
+        setPouchNotice('+4s added to timer!');
+      } else if (res?.effect?.kind === 'scholars_lens') {
+        setPouchNotice('1 wrong choice cleared!');
+      } else if (res?.effect?.kind === 'aegis_feather') {
+        setPouchNotice('Aegis Shield active — next miss softened!');
+      }
+    } catch (err: any) {
+      if (!mounted.current) return;
+      if (
+        !submittingRef.current &&
+        questionRef.current?.index === targetQuestionIndex
+      ) {
+        setPouchNotice(
+          err?.response?.data?.error || 'Could not use that item right now.'
+        );
+      }
+    } finally {
+      if (mounted.current) setUsingItemSlug(null);
+    }
+  }
 
   async function submit(answer: number | Array<boolean | null> | string, timedOutLocally = false) {
     const q = questionRef.current;
@@ -519,6 +706,11 @@ export default function BattleScreen({
       return;
     }
     if (!mounted.current) return;
+    if (state.answered?.aegisShielded) {
+      setAegisActive(false);
+    } else if (typeof state.aegisActive === 'boolean') {
+      setAegisActive(state.aegisActive);
+    }
     if (state.engine === 2 && state.events) {
       await playTurn(state, q, timedOutLocally);
       if (!mounted.current) return;
@@ -673,17 +865,76 @@ export default function BattleScreen({
       const line =
         cardKo && event.kind === 'card' ? cardKoLine(event, word) : eventLine(event, { word, attacker, focus: focusAfter });
       let narrated = false;
+      const triggerImpactPunch = () => {
+        if (reduced) return;
+        setHitFlash(true);
+        setShake(true);
+        setTimeout(() => mounted.current && setHitFlash(false), 160);
+        setTimeout(() => mounted.current && setShake(false), 450);
+      };
       switch (event.kind) {
         case 'attack':
         case 'glancing': {
           setPose('hit');
-          setBurstTone(event.kind === 'attack' && event.crit ? 'big' : 'gold');
-          setBurst(`-${event.damage}${event.kind === 'attack' && event.crit ? ' CRITICAL!' : ''}`);
-          playBattleSound('hit');
-          if (event.kind === 'attack' && event.crit) {
-            setShake(true);
-            setTimeout(() => mounted.current && setShake(false), 450);
+          const heavyAttack =
+            event.kind === 'attack' && Boolean(event.crit || event.overdrive || event.staggered);
+          setBurstTone(heavyAttack ? 'big' : 'gold');
+          const tag =
+            event.kind === 'attack'
+              ? event.overdrive
+                ? ' OVERDRIVE!'
+                : event.staggered
+                  ? ' BREAK!'
+                  : event.crit
+                    ? ' CRITICAL!'
+                    : event.weaknessHit
+                      ? ' WEAK!'
+                      : ''
+              : '';
+          setBurst(`-${event.damage}${tag}`);
+          if (event.kind === 'attack' && (event.overdrive || event.staggered)) {
+            playBattleSound('overdrive');
+            triggerImpactPunch();
+            if (event.overdrive) {
+              setFlowStamp({
+                kind: 'overdrive',
+                title: 'OVERDRIVE!',
+                sub: event.staggered ? 'FEVER + BREAK 1.5×' : 'FULL MOMENTUM'
+              });
+            }
+          } else {
+            playBattleSound(event.kind === 'attack' && event.weaknessHit ? 'guardCrack' : 'hit');
+            if (event.kind === 'attack' && event.crit) {
+              setShake(true);
+              setTimeout(() => mounted.current && setShake(false), 450);
+            }
           }
+          showMeters();
+          break;
+        }
+        case 'guard_break': {
+          setPose('hit');
+          triggerImpactPunch();
+          playBattleSound('guardBreak');
+          setFlowStamp({
+            kind: 'guard_break',
+            title: 'WEAKNESS BREAK!',
+            sub: event.focusGained ? 'NEXT HIT 1.5× · FOCUS +1' : 'NEXT HIT 1.5× DMG'
+          });
+          showMeters();
+          break;
+        }
+        case 'counter_break': {
+          setPose('hit');
+          triggerImpactPunch();
+          playBattleSound('counterBreak');
+          setBurstTone('big');
+          if (event.damage > 0) setBurst(`-${event.damage} COUNTER!`);
+          setFlowStamp({
+            kind: 'counter_break',
+            title: 'COUNTER BREAK!',
+            sub: `${event.moveName.toUpperCase()} CANCELED`
+          });
           showMeters();
           break;
         }
@@ -754,6 +1005,7 @@ export default function BattleScreen({
       if (line && !narrated)
         await say(line, event.kind === 'stun' ? Math.max(eventHoldMs(event), READ_HOLD_MS) : eventHoldMs(event));
       setStunStamp(false);
+      setFlowStamp(null);
       if (!mounted.current) return;
       setBurst(null);
       setPlayerDodge(false);
@@ -782,7 +1034,14 @@ export default function BattleScreen({
   }
 
   function handlePick(index: number) {
-    if (phase !== 'question' || !revealed || picked !== null) return;
+    if (
+      phase !== 'question' ||
+      !revealed ||
+      picked !== null ||
+      questionRef.current?.eliminatedChoiceIndices?.includes(index)
+    ) {
+      return;
+    }
     playBattleSound('select');
     setPicked(index);
     void submit(index);
@@ -848,18 +1107,40 @@ export default function BattleScreen({
     .filter(Boolean)
     .join(' ');
 
+  const isTelegraphTurn = Boolean(
+    question?.side === 'monster' &&
+      question.telegraph &&
+      !answerReveal &&
+      (phase === 'talk' || phase === 'question')
+  );
+  const isWeaknessTurn = Boolean(
+    question?.side === 'player' &&
+      meter?.flow &&
+      meter.flow.guard > 0 &&
+      meter.flow.weakType === question.type &&
+      (phase === 'talk' || phase === 'question')
+  );
+
   return (
     <div className={cx(rootCls, shake && shakeCls)} data-phase={phase}>
       <div className={srOnlyCls} aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
-      <div className={cx(sceneCls, playerDodge && sceneDodgeCls)} style={{ backgroundImage: `url("${backdropUri(level)}")` }}>
+      <div
+        className={cx(
+          sceneCls,
+          playerDodge && sceneDodgeCls,
+          !practice && streakSceneClass(huntStreak?.tier),
+          hitFlash && hitStopFlashCls
+        )}
+        style={{ backgroundImage: `url("${backdropUri(level)}")` }}
+      >
         {playerDodge && <div className={burstPlayerCls}>YOU DODGED!</div>}
         <div className={hudCls}>
           {meter ? (
             <div
-              className={cx(heartsCls, panelV2Cls)}
-              aria-label={`${meter.php / 2} hearts left, focus ${meter.focus} of ${FOCUS_CAP}`}
+              className={cx(heartsCls, panelV2Cls, meter.flow?.fever && panelFeverCls)}
+              aria-label={`${meter.php / 2} hearts left, focus ${meter.focus} of ${FOCUS_CAP}${meter.flow ? `, momentum ${meter.flow.momentum} of ${meter.flow.momentumMax}` : ''}`}
             >
               <span className={panelLabelCls}>YOU</span>
               <div className={heartRowCls}>
@@ -878,6 +1159,12 @@ export default function BattleScreen({
                   <span key={i} className={cx(pipCls, i < meter.focus && pipOnCls)} />
                 ))}
               </div>
+              {aegisActive && (
+                <div className={aegisBadgeCls} aria-label="Aegis Shield active">
+                  AEGIS SHIELD
+                </div>
+              )}
+              <MomentumMeter flow={meter.flow} paused={hidden} />
             </div>
           ) : (
             <div className={heartsCls} aria-label={`${hearts} hearts left`}>
@@ -889,6 +1176,11 @@ export default function BattleScreen({
                   className={cx(heartCls, i === lostHeart && heartLostCls)}
                 />
               ))}
+              {aegisActive && (
+                <span className={aegisBadgeCls} aria-label="Aegis Shield active">
+                  AEGIS
+                </span>
+              )}
             </div>
           )}
           <div className={cx(plateCls, meter && plateV2Cls)}>
@@ -916,6 +1208,7 @@ export default function BattleScreen({
                 </span>
               </div>
             )}
+            <BossGuardMeter flow={meter?.flow} paused={hidden} />
           </div>
           {onClose && (
             <button type="button" className={closeCls} onClick={onClose} aria-label="Close">
@@ -931,7 +1224,7 @@ export default function BattleScreen({
             ranAway && ranAwayCls
           )}
         >
-          <div className={cx(meter?.stunned && !ranAway && dazedCls, hidden && pausedCls)}>
+          <div className={cx((meter?.stunned || meter?.flow?.staggered) && !ranAway && dazedCls, hidden && pausedCls)}>
             <MonsterSprite word={word} level={level} pose={pose} scale={monsterScale} still={hidden} />
           </div>
           {meter?.stunned && !ranAway && (
@@ -947,23 +1240,41 @@ export default function BattleScreen({
               <span className={stunSubCls}>SKIPS ITS TURN</span>
             </div>
           )}
+          {flowStamp && <FlowImpactStamp stamp={flowStamp} />}
           {burst && (
             <div className={cx(burstCls, burstTone === 'white' && burstWhiteCls, burstTone === 'big' && burstBigCls)}>
               {burst}
             </div>
           )}
         </div>
-        {meter && turnFlag && !cardEvent && !stunStamp && (phase === 'talk' || phase === 'question') && (
-          <div
-            key={turnFlag + (question?.index ?? '')}
-            className={cx(
-              turnFlagCls,
-              turnFlag === 'monster' && turnFlagItsCls,
-              turnFlag === 'player' && question?.free && turnFlagFreeCls
-            )}
-          >
-            {turnFlagText(turnFlag, word, turnFlag === 'player' && !!question?.free)}
-          </div>
+        {!practice && (
+          <HuntStreakBadge
+            streak={huntStreak}
+            escalated={streakPulse}
+            dimmed={Boolean(flowStamp || stunStamp || cardEvent)}
+            paused={hidden}
+          />
+        )}
+        {isTelegraphTurn && question?.telegraph && !cardEvent && !stunStamp && !flowStamp ? (
+          <TelegraphBanner moveName={question.telegraph.moveName} paused={hidden} />
+        ) : (
+          meter &&
+          turnFlag &&
+          !cardEvent &&
+          !stunStamp &&
+          !flowStamp &&
+          (phase === 'talk' || phase === 'question') && (
+            <div
+              key={turnFlag + (question?.index ?? '')}
+              className={cx(
+                turnFlagCls,
+                turnFlag === 'monster' && turnFlagItsCls,
+                turnFlag === 'player' && question?.free && turnFlagFreeCls
+              )}
+            >
+              {turnFlagText(turnFlag, word, turnFlag === 'player' && !!question?.free)}
+            </div>
+          )
         )}
         {cardEvent && <CardPopup event={cardEvent} leaving={cardLeaving} paused={hidden} />}
       </div>
@@ -981,6 +1292,8 @@ export default function BattleScreen({
           className={cx(
             commandCls,
             question.side === 'monster' && commandItsCls,
+            isTelegraphTurn && commandTelegraphCls,
+            isWeaknessTurn && commandWeaknessCls,
             holdingReveal && commandHoldingCls
           )}
           onClick={holdingReveal ? dismissRevealHold : undefined}
@@ -989,7 +1302,9 @@ export default function BattleScreen({
             <span className={commandNameCls}>
               {question.side === 'monster' ? 'DEFEND!' : COMMAND_NAMES[question.type]}
             </span>
-            {question.side === 'monster' && question.attacker && (
+            {isTelegraphTurn && <span className={counterTagChipCls}>COUNTER BREAK</span>}
+            {isWeaknessTurn && <span className={weaknessTagChipCls}>WEAKNESS!</span>}
+            {question.side === 'monster' && question.attacker && !isTelegraphTurn && (
               <span className={commandTagCls}>{TIER_TAGS[question.attacker.tier] || ''}</span>
             )}
             <div className={timerCls} aria-hidden>
@@ -997,6 +1312,64 @@ export default function BattleScreen({
             </div>
           </div>
           <div className={promptCls}>{renderPrompt(question.prompt)}</div>
+          {!practice &&
+            revealed &&
+            phase === 'question' &&
+            (Object.keys(pouch).length > 0 || pouchNotice) && (
+              <div className={pouchBarCls} role="group" aria-label="Satchel battle items">
+                {(
+                  [
+                    {
+                      slug: 'consumable_hourglass_dew',
+                      label: 'Hourglass +4s',
+                      disabled: Boolean(question.hourglassBoosted)
+                    },
+                    {
+                      slug: 'consumable_scholars_lens',
+                      label: "Scholar's Lens",
+                      disabled:
+                        !question.choices ||
+                        question.choices.length -
+                          (question.eliminatedChoiceIndices?.length || 0) <=
+                          2
+                    },
+                    {
+                      slug: 'consumable_aegis_feather',
+                      label: 'Aegis Feather',
+                      disabled: aegisActive
+                    }
+                  ] as const
+                ).map((item) => {
+                  const held = pouch[item.slug];
+                  if (!held || held.available <= 0) return null;
+                  const busy = usingItemSlug === item.slug;
+                  return (
+                    <button
+                      key={item.slug}
+                      type="button"
+                      className={pouchBtnCls}
+                      disabled={
+                        item.disabled || Boolean(usingItemSlug) || picked !== null
+                      }
+                      onClick={() => void handleUseConsumable(item.slug)}
+                    >
+                      <img
+                        src={getSatchelIconUri(held.iconKey)}
+                        alt=""
+                        className={pouchIconCls}
+                      />
+                      <span>{busy ? '...' : item.label}</span>
+                      <span className={pouchQtyCls}>×{held.available}</span>
+                    </button>
+                  );
+                })}
+                {pouchNotice && (
+                  <span className={pouchNoticeCls} role="status">
+                    {pouchNotice}
+                  </span>
+                )}
+              </div>
+            )}
           {question.hint && <div className={hintCls}>Hint: it's a {question.hint}.</div>}
           {showVerdictBanner && verdict && (
             <div
@@ -1025,6 +1398,9 @@ export default function BattleScreen({
                 const isPicked = picked === i;
                 const isRight = answerReveal?.correctIndex === i;
                 const isWrongPick = isPicked && answerReveal && !answerReveal.correct;
+                const isEliminated = Boolean(
+                  question.eliminatedChoiceIndices?.includes(i)
+                );
                 return (
                   <button
                     key={i}
@@ -1032,12 +1408,13 @@ export default function BattleScreen({
                     data-testid="battle-choice"
                     className={cx(
                       choiceCls,
+                      isEliminated && choiceEliminatedCls,
                       isPicked && choicePickedCls,
                       answerReveal && isRight && choiceRightCls,
                       isWrongPick && choiceWrongCls,
                       answerReveal && !isRight && !isWrongPick && choiceDimCls
                     )}
-                    disabled={phase !== 'question' || picked !== null}
+                    disabled={phase !== 'question' || picked !== null || isEliminated}
                     onClick={() => handlePick(i)}
                   >
                     <span className={cursorCls}>{isPicked ? '▶' : ''}</span>
@@ -1244,6 +1621,7 @@ const hudCls = css`
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 6px;
   z-index: 2;
 `;
 
@@ -1289,6 +1667,7 @@ const plateCls = css`
 const plateNameCls = css`
   font-family: ${PIXEL_FONT};
   font-size: 12px;
+  line-height: 1.1;
   letter-spacing: 1px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1302,12 +1681,14 @@ const plateNameCls = css`
 const plateLevelCls = css`
   font-family: ${PIXEL_FONT};
   font-size: 9px;
+  line-height: 1;
   color: #ffd34d;
 `;
 
 const closeCls = css`
   width: 36px;
   height: 36px;
+  flex-shrink: 0;
   font-size: 22px;
   line-height: 1;
   color: #ffffff;
@@ -1823,11 +2204,16 @@ const panelV2Cls = css`
   flex-direction: column;
   gap: 5px;
   background: #0f0b1a;
+  flex-shrink: 0;
+  @media (max-width: 480px) {
+    gap: 3px;
+  }
 `;
 
 const panelLabelCls = css`
   font-family: ${PIXEL_FONT};
   font-size: 8px;
+  line-height: 1;
   color: #8d84a8;
   letter-spacing: 1px;
 `;
@@ -1852,6 +2238,7 @@ const focusCls = css`
   gap: 4px;
   font-family: ${PIXEL_FONT};
   font-size: 7px;
+  line-height: 1;
   color: #8d84a8;
 `;
 
@@ -1868,8 +2255,13 @@ const pipOnCls = css`
 `;
 
 const plateV2Cls = css`
+  min-width: 0;
   max-width: 58%;
   background: #0f0b1a;
+  @media (max-width: 480px) {
+    max-width: 55%;
+    padding: 5px 8px;
+  }
 `;
 
 const hpWrapCls = css`
@@ -1933,7 +2325,7 @@ const hpNumCls = css`
 const turnFlagCls = css`
   position: absolute;
   left: 50%;
-  top: 88px;
+  top: 100px;
   transform: translateX(-50%);
   font-family: ${PIXEL_FONT};
   font-size: 10px;
@@ -1959,7 +2351,7 @@ const turnFlagCls = css`
     }
   }
   @media (max-width: 480px) {
-    top: 94px;
+    top: 102px;
     font-size: 8px;
   }
 `;
@@ -2172,4 +2564,74 @@ const turnFlagFreeCls = css`
   color: #0f0b1a;
   background: #ffd34d;
   border-color: #ffffff;
+`;
+
+const aegisBadgeCls = css`
+  margin-top: 3px;
+  font-family: ${PIXEL_FONT};
+  font-size: 8px;
+  color: #7dd3fc;
+  border: 1px solid #38bdf8;
+  background: rgba(14, 116, 144, 0.38);
+  padding: 2px 5px;
+  letter-spacing: 0.6px;
+  align-self: flex-start;
+`;
+
+const pouchBarCls = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+`;
+
+const pouchBtnCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 2px solid #59c1ff;
+  background: rgba(20, 16, 42, 0.92);
+  color: #eaf6ff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: #93e1ff;
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  &:focus-visible {
+    outline: 2px solid #ffd34d;
+    outline-offset: 2px;
+  }
+`;
+
+const pouchIconCls = css`
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+`;
+
+const pouchQtyCls = css`
+  color: #ffd34d;
+  font-family: ${PIXEL_FONT};
+  font-size: 9px;
+`;
+
+const pouchNoticeCls = css`
+  font-size: 12px;
+  font-weight: 700;
+  color: #7dd3fc;
+`;
+
+const choiceEliminatedCls = css`
+  opacity: 0.32;
+  text-decoration: line-through;
+  border-color: rgba(255, 255, 255, 0.22);
 `;

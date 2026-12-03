@@ -1,15 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import UploadButton from '~/components/Buttons/UploadButton';
 import { useAppContext, useChatContext } from '~/contexts';
 import SponsoredHelpModal from '~/containers/Chat/Modals/SponsoredHelpModal';
+import { useRoleColor } from '~/theme/hooks/useRoleColor';
+import {
+  composerGlowButtonClass,
+  composerGlowDotClass,
+  composerSrOnlyClass
+} from '../composerStyles';
 
 // Whether "Have Zero/Ciel do this" is on (the server's sponsored_help switch),
 // read once per page load.
 let sponsoredHelpConfigPromise: Promise<any> | null = null;
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 export default function AddButtons({
   channelId,
@@ -59,18 +63,7 @@ export default function AddButtons({
     : isOrangeTheme
     ? 'darkerGray'
     : buttonHoverColorKey;
-
-  const getTint = (key: string, alpha: number, fallbackKey = 'gold') => {
-    const fn = (Color as any)[key];
-    if (typeof fn === 'function') return fn(alpha);
-    const fallbackFn = (Color as any)[fallbackKey];
-    return typeof fallbackFn === 'function' ? fallbackFn(alpha) : fallbackKey;
-  };
-
-  const glowHoverKey = 'gold';
-  const hoveredSoftBg = getTint(glowHoverKey, 0.18);
-  const hoveredSoftBorder = getTint(glowHoverKey, 0.32);
-  const hoveredText = getTint(glowHoverKey, 1);
+  const tradeOfferDescId = useId();
 
   const loadPendingTransaction = useAppContext(
     (v) => v.requestHelpers.loadPendingTransaction
@@ -125,6 +118,7 @@ export default function AddButtons({
 
   return (
     <div
+      data-composer-area="right"
       style={{
         display: 'flex',
         margin: '0.2rem 0 0.2rem 0',
@@ -132,27 +126,34 @@ export default function AddButtons({
       }}
     >
       {isTwoPeopleChannel && isTradeButtonShown && !isAIChannel && (
-        <Button
-          aria-label="Open trade"
-          variant="soft"
-          tone="raised"
-          disabled={disabled}
-          onClick={onSetTransactionModalShown}
-          color={baseButtonColorKey}
-          mobilePadding="0.5rem"
-          hoverColor={baseHoverColorKey}
-          style={
-            transactionButtonIsGlowing
-              ? {
-                  background: hoveredSoftBg,
-                  borderColor: hoveredSoftBorder,
-                  color: hoveredText
-                }
-              : undefined
-          }
-        >
-          <Icon size="lg" icon="coins" />
-        </Button>
+        <>
+          <Button
+            aria-label="Open trade"
+            aria-describedby={
+              transactionButtonIsGlowing ? tradeOfferDescId : undefined
+            }
+            className={
+              transactionButtonIsGlowing ? composerGlowButtonClass : undefined
+            }
+            variant="soft"
+            tone="raised"
+            disabled={disabled}
+            onClick={onSetTransactionModalShown}
+            color={baseButtonColorKey}
+            mobilePadding="0.5rem"
+            hoverColor={baseHoverColorKey}
+          >
+            <Icon size="lg" icon="coins" />
+            {transactionButtonIsGlowing && (
+              <span aria-hidden="true" className={composerGlowDotClass} />
+            )}
+          </Button>
+          {transactionButtonIsGlowing && (
+            <span id={tradeOfferDescId} className={composerSrOnlyClass}>
+              You have a trade offer
+            </span>
+          )}
+        </>
       )}
       {sponsoredHelpAvailable && (
         <Button

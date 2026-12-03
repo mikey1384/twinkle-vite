@@ -1,13 +1,31 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Button from '~/components/Button';
+import ModalFooter from '~/components/Modal/Footer';
 import FilterBar from '~/components/FilterBar';
 import Reorder from './Reorder';
 import Remove from './Remove';
-import { mobileMaxWidth } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { isEqual } from 'lodash';
 import { useAppContext, useKeyContext } from '~/contexts';
-import { capitalize } from '~/helpers/stringHelpers';
+
+const editBodyCls = css`
+  width: 100%;
+  min-width: 0;
+  padding: 1.8rem 2rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 1.2rem 1.5rem;
+  }
+`;
+
+const editHintCls = css`
+  font-size: 1.4rem;
+  color: ${Color.darkGray()};
+  margin: 0 0 1.4rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.3rem;
+  }
+`;
 
 export default function EditTab({
   deletedDefIds: originalDeletedIds = [],
@@ -73,21 +91,14 @@ export default function EditTab({
 
   return (
     <>
-      <main>
-        <p
-          className={css`
-            font-weight: bold;
-            font-size: 2.5rem;
-            width: 100%;
-            @media (max-width: ${mobileMaxWidth}) {
-              font-size: 2rem;
-            }
-          `}
-        >
-          {`${capitalize(selectedTab)} Definitions of "${word}"`}
-        </p>
+      <div className={editBodyCls}>
         {canDelete && level > 3 && (
-          <FilterBar style={{ marginTop: '0.5rem', marginBottom: '2rem' }}>
+          <FilterBar
+            style={{
+              marginBottom: '1.6rem',
+              borderBottom: '1px solid var(--ui-border)'
+            }}
+          >
             <nav
               className={selectedTab === 'reorder' ? 'active' : ''}
               onClick={() => setSelectedTab('reorder')}
@@ -102,6 +113,11 @@ export default function EditTab({
             </nav>
           </FilterBar>
         )}
+        <p className={editHintCls}>
+          {selectedTab === 'reorder'
+            ? 'Drag definitions or parts of speech to change their order.'
+            : 'Click definitions to mark or unmark them for removal.'}
+        </p>
         {selectedTab === 'reorder' && (
           <Reorder
             deletedDefIds={originalDeletedIds}
@@ -121,13 +137,9 @@ export default function EditTab({
             deletedDefIds={deletedDefIds}
           />
         )}
-      </main>
-      <footer>
-        <Button
-          variant="ghost"
-          style={{ marginRight: '0.7rem' }}
-          onClick={onHide}
-        >
+      </div>
+      <ModalFooter>
+        <Button variant="ghost" onClick={onHide}>
           Close
         </Button>
         <Button
@@ -138,7 +150,7 @@ export default function EditTab({
         >
           Apply
         </Button>
-      </footer>
+      </ModalFooter>
     </>
   );
 

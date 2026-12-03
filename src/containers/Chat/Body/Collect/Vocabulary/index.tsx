@@ -5,6 +5,7 @@ import FeedsContainer from './FeedsContainer';
 import MonsterDen from './MonsterDen';
 import VocabularyWidget from './VocabularyWidget';
 import WordMasterBreakModal from './WordMasterBreakModal';
+import SatchelModal from '~/components/Satchel/SatchelModal';
 import DiscoveryMoment, {
   DISCOVERY_MIN_WORKING_MS,
   WordDiscovery
@@ -107,6 +108,7 @@ export default function Vocabulary({
   const [wordMasterBreakLoading, setWordMasterBreakLoading] = useState(false);
   const [wordMasterBreakModalShown, setWordMasterBreakModalShown] =
     useState(false);
+  const [satchelModalShown, setSatchelModalShown] = useState(false);
   const [strikeAnimationKey, setStrikeAnimationKey] = useState(0);
   const [discovery, setDiscovery] = useState<WordDiscovery | null>(null);
   const discoveryWord = discovery?.word || '';
@@ -331,6 +333,14 @@ export default function Vocabulary({
         `}
       >
         <FilterBar
+          className={css`
+            @media (max-width: 480px) {
+              font-size: 1.3rem !important;
+              > .nav-section > nav {
+                padding: 0.9rem 0.5rem !important;
+              }
+            }
+          `}
           style={{
             height: '4.5rem',
             fontSize: '1.6rem',
@@ -344,6 +354,19 @@ export default function Vocabulary({
             Den
           </nav>
           <nav onClick={handleFilterClick}>AI Cards</nav>
+          <nav
+            role="button"
+            tabIndex={0}
+            onClick={() => setSatchelModalShown(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setSatchelModalShown(true);
+              }
+            }}
+          >
+            Satchel
+          </nav>
         </FilterBar>
       </div>
       {denShown && <MonsterDen style={{ width: '100%', height: containerHeight }} />}
@@ -455,6 +478,13 @@ export default function Vocabulary({
           onOpenPendingOmok={handleOpenPendingOmok}
           onOpenOmokStart={handleOpenOmokStart}
           onStartOmokWithUser={handleStartOmokWithUser}
+        />
+      )}
+      {satchelModalShown && (
+        <SatchelModal
+          isOpen={satchelModalShown}
+          initialTab="satchel"
+          onClose={() => setSatchelModalShown(false)}
         />
       )}
     </div>

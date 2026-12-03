@@ -2677,6 +2677,7 @@ export default function BuildRuntime({
                 {showRuntimeActions ? (
                   <>
                     {!!userId &&
+                      !build.isRewardReviewProposal &&
                       !build.contributionRootBuildId &&
                       (!build.contributionStatus ||
                         build.contributionStatus === 'none') && (
@@ -2975,7 +2976,7 @@ export default function BuildRuntime({
                 onSubmitRequest={handleSubmitCollaborationRequest}
               />
             ) : null}
-            {appTransferShown && (
+            {appTransferShown && !build.isRewardReviewProposal && (
               <AppTransferModal
                 build={build}
                 onHide={() => setAppTransferShown(false)}

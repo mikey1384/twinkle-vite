@@ -9,6 +9,7 @@ type RequestHelperModuleName =
   | 'community'
   | 'content'
   | 'interactive'
+  | 'inventory'
   | 'management'
   | 'mission'
   | 'notification'
@@ -49,6 +50,7 @@ const helperModuleLoaders: Record<
   community: () => import('./community'),
   content: () => import('./content'),
   interactive: () => import('./interactive'),
+  inventory: () => import('./inventory'),
   management: () => import('./management'),
   mission: () => import('./mission'),
   notification: () => import('./notification'),
@@ -67,6 +69,15 @@ function registerMethods(
     helperMethodModules[methodName] = moduleName;
   }
 }
+
+registerMethods('inventory', [
+  'loadSatchel',
+  'disenchantMaterial',
+  'loadForgeState',
+  'forgeRecipe',
+  'useBattleConsumable',
+  'loadTradeMaterials'
+]);
 
 registerMethods('build', [
   'loadAppAddress',

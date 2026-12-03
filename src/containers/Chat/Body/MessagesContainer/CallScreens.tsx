@@ -16,12 +16,12 @@ export default function CallScreens({
   return (
     <>
       {selectedChannelIsOnCall && (
-        <HumanCallScreen style={{ height: CALL_SCREEN_HEIGHT }} />
+        <HumanCallScreen style={{ height: CALL_SCREEN_HEIGHT, flexShrink: 0 }} />
       )}
       {selectedChannelIsOnAICall && partner && (
         <AICallScreen
           partner={partner as any}
-          style={{ height: CALL_SCREEN_HEIGHT }}
+          style={{ height: CALL_SCREEN_HEIGHT, flexShrink: 0 }}
         />
       )}
     </>

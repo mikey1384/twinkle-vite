@@ -49,6 +49,7 @@ import type {
   LiteAuthHost
 } from '~/containers/Build/PreviewPanel/types/previewHostBridgeTypes';
 import { createLiteCoinGate } from './liteCoins';
+import LiteSocialWalkupOverlay from './LiteSocialWalkupOverlay';
 import { watchAppPageUnload } from '~/helpers/buildAppLifecycle';
 import { resolveStandaloneDeepLinkTarget } from '../shareUrl';
 
@@ -71,6 +72,7 @@ export interface LiteHostViewer {
   username: string;
   profilePicUrl: string | null;
   ageTier: 'kid' | 'teen' | 'adult';
+  walkupsAllowed?: boolean;
   rewardRuntimeGrant: string | null;
   cardCraftRuntimeGrant: string | null;
   capabilitySnapshot: any;
@@ -211,7 +213,10 @@ export function LiteHostProviders({
             username: viewer.username,
             profilePicUrl: viewer.profilePicUrl,
             profileTheme: DEFAULT_PROFILE_THEME,
-            settings: {}
+            settings:
+              viewer.walkupsAllowed === false
+                ? { social: { walkups: false } }
+                : {}
           }
         : { profileTheme: DEFAULT_PROFILE_THEME, settings: {} },
       theme,
@@ -552,5 +557,12 @@ export function LiteHostBridge({
     ready?.();
   }, []);
 
-  return <>{hostConfirmationModals}</>;
+  return (
+    <>
+      {hostConfirmationModals}
+      {accountKind === 'member' && viewer?.id ? (
+        <LiteSocialWalkupOverlay buildId={info.buildId} active />
+      ) : null}
+    </>
+  );
 }

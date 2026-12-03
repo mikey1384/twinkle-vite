@@ -1,15 +1,19 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useChatContext, useKeyContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 import { OmokCell, OmokColor } from '~/containers/Chat/Omok/helpers';
 import {
   getActiveGameMessageId,
   getLatestGameBoundaryMessageId,
   getLatestGameMessage
 } from '~/containers/Chat/helpers/gameMessageIds';
+import {
+  composerGlowButtonClass,
+  composerGlowDotClass,
+  composerSrOnlyClass
+} from './composerStyles';
 
 export default function LeftButtons({
   buttonColor,
@@ -55,18 +59,8 @@ export default function LeftButtons({
     : isOrangeTheme
       ? 'darkerGray'
       : buttonHoverColor;
-
-  const getTint = (key: string, alpha: number, fallbackKey = 'gold') => {
-    const fn = (Color as any)[key];
-    if (typeof fn === 'function') return fn(alpha);
-    const fallbackFn = (Color as any)[fallbackKey];
-    return typeof fallbackFn === 'function' ? fallbackFn(alpha) : fallbackKey;
-  };
-
-  const glowHoverKey = 'gold';
-  const hoveredSoftBg = getTint(glowHoverKey, 0.18);
-  const hoveredSoftBorder = getTint(glowHoverKey, 0.32);
-  const hoveredText = getTint(glowHoverKey, 1);
+  const chessTurnDescId = useId();
+  const omokTurnDescId = useId();
   const selectedChannelId = useChatContext((v) => v.state.selectedChannelId);
   const channelState = useChatContext(
     (v) => v.state.channelsObj[selectedChannelId]
@@ -157,6 +151,7 @@ export default function LeftButtons({
   }, [channelState, isTwoPeopleChannel, myId]);
   return (
     <div
+      data-composer-area="left"
       style={{
         margin: '0.2rem 1rem 0.2rem 0',
         display: 'flex',
@@ -167,26 +162,33 @@ export default function LeftButtons({
         <>
           <Button
             aria-label="Open chess game"
+            aria-describedby={chessButtonIsGlowing ? chessTurnDescId : undefined}
+            className={
+              chessButtonIsGlowing ? composerGlowButtonClass : undefined
+            }
             disabled={loading || isChessBanned || isRestrictedChannel}
             variant="soft"
             tone="raised"
             onClick={onChessButtonClick}
             color={baseButtonColorKey}
             hoverColor={baseHoverColorKey}
-            style={
-              chessButtonIsGlowing
-                ? {
-                    background: hoveredSoftBg,
-                    borderColor: hoveredSoftBorder,
-                    color: hoveredText
-                  }
-                : undefined
-            }
           >
             <Icon size="lg" icon={['fas', 'chess']} />
+            {chessButtonIsGlowing && (
+              <span aria-hidden="true" className={composerGlowDotClass} />
+            )}
           </Button>
+          {chessButtonIsGlowing && (
+            <span id={chessTurnDescId} className={composerSrOnlyClass}>
+              It&apos;s your turn
+            </span>
+          )}
           <Button
             aria-label="Open Omok game"
+            aria-describedby={omokButtonIsGlowing ? omokTurnDescId : undefined}
+            className={
+              omokButtonIsGlowing ? composerGlowButtonClass : undefined
+            }
             disabled={loading || isChessBanned || isRestrictedChannel}
             variant="soft"
             tone="raised"
@@ -197,18 +199,19 @@ export default function LeftButtons({
             // by zeroing out Button's internal gap
             style={{
               marginLeft: '0.5rem',
-              gap: 0,
-              ...(omokButtonIsGlowing
-                ? {
-                    background: hoveredSoftBg,
-                    borderColor: hoveredSoftBorder,
-                    color: hoveredText
-                  }
-                : {})
+              gap: 0
             }}
           >
             O<span className="desktop">mok</span>
+            {omokButtonIsGlowing && (
+              <span aria-hidden="true" className={composerGlowDotClass} />
+            )}
           </Button>
+          {omokButtonIsGlowing && (
+            <span id={omokTurnDescId} className={composerSrOnlyClass}>
+              It&apos;s your turn
+            </span>
+          )}
         </>
       ) : hasWordleButton ? (
         <Button

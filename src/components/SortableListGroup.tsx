@@ -192,6 +192,7 @@ export default function SortableListGroup<T extends number | string = number>({
                 display: flex;
                 align-items: center;
                 gap: 0.9rem;
+                min-width: 0;
                 color: ${Color.darkerGray()};
                 font-weight: 600;
                 font-size: 1.6rem;
@@ -205,6 +206,7 @@ export default function SortableListGroup<T extends number | string = number>({
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
+                    flex-shrink: 0;
                     width: 2.2rem;
                     height: 2.2rem;
                     border-radius: 999px;
@@ -227,6 +229,7 @@ export default function SortableListGroup<T extends number | string = number>({
               className={css`
                 display: flex;
                 align-items: center;
+                flex-shrink: 0;
                 gap: 0.8rem;
               `}
             >

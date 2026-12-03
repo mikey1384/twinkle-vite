@@ -94,14 +94,33 @@ export default function SelectBuildsModal({
         className={css`
           width: 100%;
           min-width: 0;
+          /* Modal's scrolling body is display:flex (row, align-items:stretch),
+             which caps a child's box height to the scrollport height and cuts
+             off position:sticky after one viewport. Keep our natural height so
+             the All apps / Selected bar stays pinned cleanly while scrolling. */
+          align-self: flex-start;
           .picker-hint {
             margin: 1rem 0 0;
             color: #617087;
             font-size: 1.2rem;
             line-height: 1.6;
           }
+          .picker-tabs {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: #fff;
+            margin: 0.8rem 0 1.4rem;
+            border-bottom: 1px solid var(--ui-border);
+            box-shadow: 0 -4px 0 #fff;
+          }
           .picker-results {
             min-height: 16rem;
+          }
+          .picker-results > div > div,
+          .picker-results a,
+          .picker-results button {
+            scroll-margin-top: 7.5rem;
           }
           .picker-empty {
             min-height: 16rem;
@@ -140,38 +159,40 @@ export default function SelectBuildsModal({
             : 'Choose apps to ask their owner for.'}{' '}
           Team branches stay with their contributors.
         </p>
-        <FilterBar style={{ marginBottom: '1.6rem' }}>
-          <nav
-            role="tab"
-            aria-selected={!selectedTab}
-            tabIndex={0}
-            className={selectedTab ? '' : 'active'}
-            onClick={() => setSelectedTab(false)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                setSelectedTab(false);
-              }
-            }}
-          >
-            All apps
-          </nav>
-          <nav
-            role="tab"
-            aria-selected={selectedTab}
-            tabIndex={0}
-            className={selectedTab ? 'active' : ''}
-            onClick={() => setSelectedTab(true)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                setSelectedTab(true);
-              }
-            }}
-          >
-            Selected{selection.length ? ` (${selection.length})` : ''}
-          </nav>
-        </FilterBar>
+        <div className="picker-tabs">
+          <FilterBar style={{ marginBottom: 0 }}>
+            <nav
+              role="tab"
+              aria-selected={!selectedTab}
+              tabIndex={0}
+              className={selectedTab ? '' : 'active'}
+              onClick={() => setSelectedTab(false)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setSelectedTab(false);
+                }
+              }}
+            >
+              All apps
+            </nav>
+            <nav
+              role="tab"
+              aria-selected={selectedTab}
+              tabIndex={0}
+              className={selectedTab ? 'active' : ''}
+              onClick={() => setSelectedTab(true)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setSelectedTab(true);
+                }
+              }}
+            >
+              Selected{selection.length ? ` (${selection.length})` : ''}
+            </nav>
+          </FilterBar>
+        </div>
         {error && (
           <p role="alert" className="picker-hint">
             {error}

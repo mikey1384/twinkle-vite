@@ -89,11 +89,14 @@ export default function TransactionInitiator({
   groupObjs: Record<number, any>;
   onSetSelectedOption: (option: string) => void;
   onCoinChange: (type: 'offer' | 'want', value: string) => void;
-  onChoose: (type: 'offer' | 'want', kind: 'card' | 'group' | 'app') => void;
+  onChoose: (
+    type: 'offer' | 'want',
+    kind: 'card' | 'group' | 'app' | 'material'
+  ) => void;
   onRemove: (
     type: 'offer' | 'want',
-    kind: 'card' | 'group' | 'app',
-    id: number
+    kind: 'card' | 'group' | 'app' | 'material',
+    id: number | string
   ) => void;
   onSetAICardModalCardId: (id: number) => void;
   coinExplanation: string;
@@ -240,7 +243,7 @@ export default function TransactionInitiator({
               ? 'Share a showcase to start a conversation. Nothing changes owners.'
               : !hasTradeAssets(terms.give)
                 ? 'Choose what interests you to start a conversation. Add something on your side to propose a trade.'
-                : `Build an offer with any mix of coins, ${battery ? 'battery, ' : ''}cards, groups and apps. Nothing moves until your partner accepts.`}
+                : `Build an offer with any mix of coins, ${battery ? 'battery, ' : ''}cards, materials, groups and apps. Nothing moves until your partner accepts.`}
         </p>
       )}
     </div>
