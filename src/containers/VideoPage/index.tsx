@@ -12,6 +12,17 @@ import Details from './Details';
 import NavMenu from './NavMenu';
 import URL from '~/constants/URL';
 import Content from './Content';
+import PostVideoDiscoveryCard from './PostVideoDiscoveryCard';
+import {
+  clearPostVideoDiscoveryRouteState,
+  getMatchingPostVideoDiscoveryRouteState,
+  getValidNextVideos,
+  isPostVideoDiscoveryDismissed,
+  markPostVideoDiscoveryDismissed,
+  resolvePostVideoEndAction,
+  shouldTriggerPostVideoDiscoveryOnPause,
+  type PostVideoDiscoveryState
+} from './postVideoDiscoveryState';
 import {
   Routes,
   Route,
@@ -52,7 +63,16 @@ export default function VideoPage() {
   const [loadingComments, setLoadingComments] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [isCinemaMode, setIsCinemaMode] = useState(false);
+  const [postVideoDiscovery, setPostVideoDiscovery] =
+    useState<PostVideoDiscoveryState | null>(null);
+  const [discoveryDismissed, setDiscoveryDismissed] = useState(false);
   const CommentInputAreaRef = useRef<any>(null);
+  const creditsPauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const navVideosLoadedKeyRef = useRef('');
   const consumedHomeFeedActionIntentRef = useRef<string | null>(null);
   const contentLoadKeyRef = useRef('');
   const commentsLoadKeyRef = useRef('');
@@ -70,6 +90,7 @@ export default function VideoPage() {
   const loadComments = useAppContext((v) => v.requestHelpers.loadComments);
   const loadSubjects = useAppContext((v) => v.requestHelpers.loadSubjects);
   const userId = useKeyContext((v) => v.myState.userId);
+  const prevUserIdRef = useRef(userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const onChangeVideoByUserStatus = useExploreContext(
     (v) => v.actions.onChangeVideoByUserStatus
@@ -235,8 +256,56 @@ export default function VideoPage() {
     isMounted.current = true;
     return function cleanUp() {
       isMounted.current = false;
+      clearCreditsPauseTimer();
     };
   }, []);
+
+  useEffect(() => {
+    clearCreditsPauseTimer();
+    const userSwitched = prevUserIdRef.current !== userId;
+    prevUserIdRef.current = userId;
+    const dismissed = isPostVideoDiscoveryDismissed(userId);
+    setDiscoveryDismissed(dismissed);
+    if (!userId || dismissed || userSwitched) {
+      setPostVideoDiscovery(null);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    clearCreditsPauseTimer();
+    setIsVideoPlaying(false);
+    setIsCinemaMode(false);
+    setPostVideoDiscovery((prev) =>
+      prev && prev.targetVideoId === videoId ? prev : null
+    );
+  }, [videoId]);
+
+  useEffect(() => {
+    const routeDiscovery = getMatchingPostVideoDiscoveryRouteState({
+      videoId,
+      state: location.state
+    });
+    if (!routeDiscovery) {
+      return;
+    }
+    clearCreditsPauseTimer();
+    setIsVideoPlaying(false);
+    if (userId && !isPostVideoDiscoveryDismissed(userId)) {
+      setPostVideoDiscovery(routeDiscovery);
+    }
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash
+      },
+      {
+        replace: true,
+        state: clearPostVideoDiscoveryRouteState(location.state)
+      }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, userId, videoId]);
 
   useEffect(() => {
     if (title) {
@@ -395,6 +464,16 @@ export default function VideoPage() {
 
   const { playlist: playlistId, continue: isContinuing } =
     queryString.parse(search);
+  const normalizedPlaylistId = Number(playlistId) || 0;
+  const currentNavKey = `${videoId}:${normalizedPlaylistId}:${isContinuing ? 1 : 0}:${userId || 0}`;
+  const isQuestionsRoute = /\/questions\/?$/.test(pathname);
+  const postVideoDiscoveryShown =
+    !isQuestionsRoute &&
+    !isVideoPlaying &&
+    !isCinemaMode &&
+    Boolean(userId) &&
+    !discoveryDismissed &&
+    postVideoDiscovery?.targetVideoId === videoId;
 
   return (
     <ErrorBoundary
@@ -467,8 +546,11 @@ export default function VideoPage() {
                     watchTabActive
                     uploader={uploader}
                     videoId={videoId}
+                    onCinemaModeChange={setIsCinemaMode}
+                    onVideoPlay={handleVideoPlay}
+                    onVideoPause={handleVideoPause}
                     onVideoEnd={handleVideoEnd}
-                    playlistId={Number(playlistId)}
+                    playlistId={normalizedPlaylistId}
                   />
                 }
               />
@@ -484,11 +566,21 @@ export default function VideoPage() {
                     title={title}
                     uploader={uploader}
                     videoId={videoId}
-                    playlistId={Number(playlistId)}
+                    onVideoPlay={handleVideoPlay}
+                    playlistId={normalizedPlaylistId}
                   />
                 }
               />
             </Routes>
+            {postVideoDiscoveryShown && postVideoDiscovery && (
+              <PostVideoDiscoveryCard
+                key={userId}
+                completedVideoId={postVideoDiscovery.completedVideoId}
+                trigger={postVideoDiscovery.trigger}
+                userId={userId}
+                onDismiss={handleDismissPostVideoDiscovery}
+              />
+            )}
             <div
               data-scroll-anchor-id={`video:${videoId}:details`}
               data-scroll-anchor-content-key={`video:${videoId}:details`}
@@ -679,6 +771,7 @@ export default function VideoPage() {
               videoId={videoId}
               playlistId={playlistId ? Number(playlistId) : null}
               isContinuing={!!isContinuing}
+              onNavVideosLoaded={handleNavVideosLoaded}
             />
           </div>
         )}
@@ -686,24 +779,124 @@ export default function VideoPage() {
     </ErrorBoundary>
   );
 
-  function handleVideoEnd() {
-    if (nextVideosRef.current?.length) {
-      const nextVideoId = getRandomVideoId(nextVideosRef.current);
-      navigate(
-        `/videos/${nextVideoId}${
-          playlistId
-            ? `?playlist=${playlistId}`
-            : isContinuing
-            ? '?continue=true'
-            : ''
-        }`
-      );
-    }
+  function handleNavVideosLoaded({
+    videoId: loadedVideoId,
+    playlistId: loadedPlaylistId,
+    isContinuing: loadedContinuing,
+    userId: loadedUserId
+  }: {
+    videoId: number;
+    playlistId: number;
+    isContinuing: boolean;
+    userId: number;
+  }) {
+    navVideosLoadedKeyRef.current = `${loadedVideoId}:${loadedPlaylistId}:${loadedContinuing ? 1 : 0}:${loadedUserId}`;
+  }
 
-    function getRandomVideoId(videos: any[]) {
-      const randomIndex = Math.floor(Math.random() * videos.length);
-      return videos[randomIndex]?.videoId;
+  function clearCreditsPauseTimer() {
+    if (creditsPauseTimerRef.current) {
+      clearTimeout(creditsPauseTimerRef.current);
+      creditsPauseTimerRef.current = null;
     }
+  }
+
+  function handleVideoPlay() {
+    clearCreditsPauseTimer();
+    setIsVideoPlaying(true);
+    setPostVideoDiscovery(null);
+  }
+
+  function handleVideoPause({
+    currentTime,
+    duration,
+    reachedMaxWatchDuration,
+    hasPlayed,
+    isStillPaused
+  }: {
+    currentTime: number;
+    duration: number;
+    reachedMaxWatchDuration: boolean;
+    hasPlayed: boolean;
+    isStillPaused: () => boolean;
+  }) {
+    setIsVideoPlaying(false);
+    clearCreditsPauseTimer();
+    const navVideosReady = navVideosLoadedKeyRef.current === currentNavKey;
+    const hasNextVideos =
+      navVideosReady &&
+      getValidNextVideos(nextVideosRef.current, videoId).length > 0;
+    const dismissed =
+      discoveryDismissed || isPostVideoDiscoveryDismissed(userId);
+    if (
+      !shouldTriggerPostVideoDiscoveryOnPause({
+        userId,
+        hasPlayed,
+        playlistId: normalizedPlaylistId,
+        isContinuing: !!isContinuing,
+        hasNextVideos,
+        navVideosReady,
+        currentTime,
+        duration,
+        reachedMaxWatchDuration,
+        dismissed
+      })
+    ) {
+      return;
+    }
+    const targetVideoId = videoId;
+    const targetUserId = userId;
+    creditsPauseTimerRef.current = setTimeout(() => {
+      creditsPauseTimerRef.current = null;
+      if (
+        !isMounted.current ||
+        !isStillPaused() ||
+        prevUserIdRef.current !== targetUserId ||
+        isPostVideoDiscoveryDismissed(targetUserId)
+      ) {
+        return;
+      }
+      setPostVideoDiscovery({
+        targetVideoId,
+        completedVideoId: targetVideoId,
+        trigger: 'credits_pause'
+      });
+    }, 350);
+  }
+
+  function handleVideoEnd() {
+    clearCreditsPauseTimer();
+    setIsVideoPlaying(false);
+    const navVideosReady = navVideosLoadedKeyRef.current === currentNavKey;
+    const dismissed =
+      discoveryDismissed || isPostVideoDiscoveryDismissed(userId);
+    const action = resolvePostVideoEndAction({
+      videoId,
+      playlistId: normalizedPlaylistId,
+      isContinuing: !!isContinuing,
+      nextVideos: nextVideosRef.current,
+      navVideosReady,
+      userId,
+      dismissed
+    });
+    if (action.navigateTo) {
+      navigate(
+        action.navigateTo,
+        action.routeDiscoveryState
+          ? { state: { postVideoDiscovery: action.routeDiscoveryState } }
+          : undefined
+      );
+      return;
+    }
+    if (action.inlineDiscoveryState) {
+      setPostVideoDiscovery(action.inlineDiscoveryState);
+    }
+  }
+
+  function handleDismissPostVideoDiscovery() {
+    clearCreditsPauseTimer();
+    markPostVideoDiscoveryDismissed(userId);
+    setDiscoveryDismissed(true);
+    setPostVideoDiscovery(null);
   }
 
   async function handleDeleteVideo() {

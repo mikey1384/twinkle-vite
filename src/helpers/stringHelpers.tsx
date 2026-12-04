@@ -437,22 +437,10 @@ export function capitalize(string = '') {
   return string?.charAt(0)?.toUpperCase?.() + string?.slice(1);
 }
 
-export function containsTwinkleVideoUrl(string: string): boolean {
-  const regex =
-    /(^((http[s]?:\/\/(www\.)?|www\.)(twin-kle.com)\/videos\/[0-9]+))/g;
-  return regex.test(string);
-}
-
-export function extractVideoIdFromTwinkleVideoUrl(
-  string: string
-): string | null {
-  const regex =
-    /(^((http[s]?:\/\/(www\.)?|www\.)(twin-kle.com)\/videos\/[0-9]+))/g;
-  if (!regex.test(string)) return null;
-  const urlArray = string.match(regex);
-  const videoId = urlArray?.[0]?.split?.('videos/')?.[1] || null;
-  return videoId;
-}
+export {
+  containsTwinkleVideoUrl,
+  extractVideoIdFromTwinkleVideoUrl
+} from './twinkleVideoUrl';
 
 const shortcuts = {
   brb: 'be right back',

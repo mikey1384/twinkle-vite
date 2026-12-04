@@ -62,6 +62,11 @@ export type AnalyticsEventName =
   | 'social_walkup'
   | 'social_card_shown'
   | 'social_card_again'
+  // Post-video Lumine Build discovery card on /videos/:id
+  | 'post_video_discovery_shown'
+  | 'post_video_discovery_play_click'
+  | 'post_video_discovery_build_cta_click'
+  | 'post_video_discovery_dismiss'
   // Zero/Ciel voice
   | 'voice_call_start'
   // Reliability (GA4 standard name)

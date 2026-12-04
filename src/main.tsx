@@ -23,6 +23,7 @@ import { markAppScrollOwnershipTaken } from './helpers/scrollAnchorRestorationCo
 import installDomMutationGuard from './helpers/installDomMutationGuard';
 import { startPageDeathTracker } from './helpers/pageDeathTracker';
 import { registerChatPushServiceWorkerIfEnabled } from './helpers/desktopNotifications';
+import { runOriginHandoffBootstrap } from './helpers/originHandoff';
 import { BrowserRouter } from 'react-router-dom';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { faAlignJustify } from '@fortawesome/pro-solid-svg-icons/faAlignJustify';
@@ -502,6 +503,12 @@ library.add(
 );
 
 (async () => {
+  try {
+    const handoff = await runOriginHandoffBootstrap();
+    if (handoff.redirected) return;
+  } catch (_err) {
+    // ignore handoff failures and continue normal boot
+  }
   try {
     const path = window.location?.pathname || '';
     const routeTheme = path.startsWith('/users/')

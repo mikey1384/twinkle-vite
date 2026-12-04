@@ -4,6 +4,38 @@
 // app's code runs on another origin and can never read them).
 import { getTwinkleDeviceId } from '~/helpers/userDataHelpers';
 
+// Canonical Twinkle production web origins that may host /lumine-app/signin.
+// Accepting all four when a hosted app's baked host.html points to any of them
+// keeps "Sign in with Twinkle" working seamlessly across dual-origin operation
+// and siteOrigin transitions without relaxing the strict origin allowlist.
+const CANONICAL_TWINKLE_AUTH_ORIGINS: ReadonlySet<string> = new Set([
+  'https://www.twin-kle.com',
+  'https://twin-kle.com',
+  'https://www.twinkle.network',
+  'https://twinkle.network'
+]);
+
+export function trustedTwinkleAuthOrigins(siteOrigin: string): Set<string> {
+  const allowed = new Set<string>();
+  let normalized = '';
+  try {
+    const parsed = new URL(String(siteOrigin || '').trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      normalized = parsed.origin.toLowerCase();
+    }
+  } catch {
+    return allowed;
+  }
+  if (!normalized) return allowed;
+  allowed.add(normalized);
+  if (CANONICAL_TWINKLE_AUTH_ORIGINS.has(normalized)) {
+    for (const origin of CANONICAL_TWINKLE_AUTH_ORIGINS) {
+      allowed.add(origin);
+    }
+  }
+  return allowed;
+}
+
 export interface LiteHostConfig {
   v: number;
   buildId: number;
@@ -444,7 +476,7 @@ export function createSessionStore(
       return null;
     }
     return new Promise<{ code: string; verifier: string; returnUrl: string } | null>((resolve) => {
-      const siteOrigin = new URL(config.siteOrigin).origin;
+      const allowedOrigins = trustedTwinkleAuthOrigins(config.siteOrigin);
       const timer = window.setInterval(() => {
         if (popup.closed) {
           window.clearInterval(timer);
@@ -453,7 +485,12 @@ export function createSessionStore(
         }
       }, 500);
       const onMessage = (event: MessageEvent) => {
-        if (event.origin !== siteOrigin || event.source !== popup) return;
+        if (
+          !allowedOrigins.has(String(event.origin || '').toLowerCase()) ||
+          event.source !== popup
+        ) {
+          return;
+        }
         const data = event.data || {};
         if (data.source !== 'lumine-signin') return;
         window.removeEventListener('message', onMessage);

@@ -191,3 +191,162 @@ test('lost progress and result reads are retried but bounded', async () => {
   );
   assert.equal(resultReads, 3);
 });
+
+test('429 build_api_rate_limited respects Retry-After and recovers without failing the job', async () => {
+  const server = fakeBankServer({ doneAfterReads: 2 });
+  const time = clock();
+  let generateCalls = 0;
+  let progressCalls = 0;
+  const rateLimit429 = (retryAfter?: number) =>
+    Object.assign(new Error('Build app API rate limit exceeded'), {
+      response: {
+        status: 429,
+        headers: retryAfter ? { 'retry-after': String(retryAfter) } : {},
+        data: {
+          code: 'build_api_rate_limited',
+          ...(retryAfter ? { retryAfter } : {})
+        }
+      }
+    });
+
+  const result = await runRewardBankGeneration({
+    generate: async () => {
+      generateCalls++;
+      if (generateCalls === 1) throw rateLimit429(12);
+      return server.submit('req-429');
+    },
+    readProgress: async () => {
+      progressCalls++;
+      if (progressCalls === 1) throw rateLimit429(7);
+      return server.progress('req-429');
+    },
+    readResult: async () => server.result('req-429'),
+    transient,
+    canonicalFailure,
+    now: time.now,
+    sleep: time.sleep
+  });
+
+  assert.equal(result.challengeId, 'challenge-for-req-429');
+  assert.equal(generateCalls, 2);
+  assert.equal(progressCalls, 3);
+  // Waited 12s after generate 429 + 2s initial poll + 7s after progress 429 + 2s final poll = 23s
+  assert.equal(time.time, 23_000);
+});
+
+test('repeated 429 rate-limit responses back off exponentially and trip the circuit breaker', async () => {
+  const sleeps: number[] = [];
+  let nowMs = 0;
+  let calls = 0;
+  const rateLimitNoHeader = () =>
+    Object.assign(new Error('Build app API rate limit exceeded'), {
+      response: {
+        status: 429,
+        headers: {},
+        data: { code: 'build_api_rate_limited' }
+      }
+    });
+
+  await assert.rejects(
+    runRewardBankGeneration({
+      generate: async () => {
+        calls++;
+        throw rateLimitNoHeader();
+      },
+      readProgress: async () => ({ phase: 'done' }),
+      readResult: async () => ({ generationPending: false }),
+      transient,
+      canonicalFailure,
+      now: () => nowMs,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        nowMs += ms;
+      },
+      pollMs: 2000,
+      maxRateLimitRetries: 3
+    }),
+    /rate limit/i
+  );
+
+  // 1 initial call + 3 retries = 4 total calls, then circuit breaker stops
+  assert.equal(calls, 4);
+  assert.deepEqual(sleeps, [2000, 4000, 8000]);
+});
+
+test('409 build_rewards_unavailable stops immediately on generate, progress and result with zero retries', async () => {
+  for (const stage of ['generate', 'progress', 'result'] as const) {
+    let calls = 0;
+    await assert.rejects(
+      runRewardBankGeneration({
+        generate: async () => {
+          if (stage === 'generate') {
+            calls++;
+            throw httpError(409, 'build_rewards_unavailable');
+          }
+          return { generationPending: true };
+        },
+        readProgress: async () => {
+          if (stage === 'progress') {
+            calls++;
+            throw httpError(409, 'build_rewards_unavailable');
+          }
+          return { phase: 'done' };
+        },
+        readResult: async () => {
+          calls++;
+          throw httpError(409, 'build_rewards_unavailable');
+        },
+        transient,
+        canonicalFailure,
+        now: clock().now,
+        sleep: async () => {}
+      }),
+      /build_rewards_unavailable/
+    );
+    assert.equal(calls, 1, `expected 0 retries for 409 at stage ${stage}`);
+  }
+});
+
+test('readResult 429s do not re-poll readProgress or reset the circuit breaker', async () => {
+  const sleeps: number[] = [];
+  let nowMs = 0;
+  let progressCalls = 0;
+  let resultCalls = 0;
+  const rateLimitNoHeader = () =>
+    Object.assign(new Error('Build app API rate limit exceeded'), {
+      response: {
+        status: 429,
+        headers: {},
+        data: { code: 'build_api_rate_limited' }
+      }
+    });
+
+  await assert.rejects(
+    runRewardBankGeneration({
+      generate: async () => ({ generationPending: true }),
+      readProgress: async () => {
+        progressCalls++;
+        return { phase: 'done' };
+      },
+      readResult: async () => {
+        resultCalls++;
+        throw rateLimitNoHeader();
+      },
+      transient,
+      canonicalFailure,
+      now: () => nowMs,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        nowMs += ms;
+      },
+      pollMs: 2000,
+      maxRateLimitRetries: 3
+    }),
+    /rate limit/i
+  );
+
+  // readProgress called once (latched done), then readResult called 1 + 3 retries = 4 times with backoff
+  assert.equal(progressCalls, 1);
+  assert.equal(resultCalls, 4);
+  assert.deepEqual(sleeps, [2000, 2000, 4000, 8000]);
+});

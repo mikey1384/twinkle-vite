@@ -199,6 +199,8 @@ function isTwinkleHost(url?: string) {
       hostname === new URL(cloudFrontURL).hostname ||
       hostname === 'twin-kle.com' ||
       hostname.endsWith('.twin-kle.com') ||
+      hostname === 'twinkle.network' ||
+      hostname.endsWith('.twinkle.network') ||
       hostname === window.location.hostname
     );
   } catch {

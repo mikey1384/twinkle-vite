@@ -8,10 +8,16 @@ export const isLumineHost =
   typeof window !== 'undefined' &&
   /(^|\.)lumine\.network$/.test(window.location.hostname);
 
+export const isTwinkleNetworkHost =
+  typeof window !== 'undefined' &&
+  /(^|\.)twinkle\.network$/.test(window.location.hostname);
+
 export const SITE_NAME = isLumineHost ? 'Lumine' : 'Twinkle';
 export const SITE_FULL_NAME = isLumineHost
   ? 'Lumine Network'
   : 'Twinkle Network';
 export const SITE_URL_LABEL = isLumineHost
   ? 'www.lumine.network'
-  : 'www.twin-kle.com';
+  : isTwinkleNetworkHost
+    ? 'www.twinkle.network'
+    : 'www.twin-kle.com';

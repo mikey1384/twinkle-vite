@@ -57,6 +57,22 @@
         }
       })();
     </script>
+    <script>
+      // Capture and immediately strip #code=... on /auth/handoff before any
+      // external script loads or the fragment lingers in browser history.
+      (function () {
+        var normalized = (window.location.pathname || '')
+          .replace(/\/+$/, '')
+          .toLowerCase();
+        if (normalized !== '/auth/handoff' || !window.location.hash) return;
+        window.__twinkleHandoffHash = window.location.hash;
+        try {
+          window.history.replaceState(null, '', '/auth/handoff');
+        } catch (_error) {
+          // ignore in restricted contexts
+        }
+      })();
+    </script>
     <script defer src="/js/load-image.all.min.js"></script>
     <!-- Google tag (gtag.js) -->
     <script>
@@ -75,10 +91,16 @@
         var host = window.location.hostname;
         var isProductionWebsiteHost =
           host === 'www.twin-kle.com' ||
+          host === 'twin-kle.com' ||
           host === 'www.twinkle.network' ||
-          host === 'www.lumine.network';
+          host === 'twinkle.network' ||
+          host === 'www.lumine.network' ||
+          host === 'lumine.network';
         var isCaptureBrowser =
           window.location.pathname.indexOf('/app-capture') === 0;
+        var isHandoffRoute =
+          window.location.pathname.replace(/\/+$/, '').toLowerCase() ===
+          '/auth/handoff';
         var isSameOriginEmbeddedBuildApp = false;
         try {
           isSameOriginEmbeddedBuildApp =
@@ -153,6 +175,7 @@
         window.twinkleAnalyticsEnabled =
           isProductionWebsiteHost &&
           !isCaptureBrowser &&
+          !isHandoffRoute &&
           !isSameOriginEmbeddedBuildApp &&
           !isAutomatedBrowser;
         window.twinkleAnalyticsIdentityReady = true;

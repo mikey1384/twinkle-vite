@@ -35,11 +35,18 @@ const continueWatchingLabel = 'Continue Watching';
 export default function NavMenu({
   playlistId,
   videoId,
-  isContinuing
+  isContinuing,
+  onNavVideosLoaded
 }: {
   playlistId?: number | null;
   videoId: number | string;
   isContinuing?: boolean;
+  onNavVideosLoaded?: (meta: {
+    videoId: number;
+    playlistId: number;
+    isContinuing: boolean;
+    userId: number;
+  }) => void;
 }) {
   const navVideos = useExploreContext((v) => v.state.videos.navVideos);
   const {
@@ -152,6 +159,12 @@ export default function NavMenu({
         if (data.otherVideos) {
           onSetNavVideoState({ otherVideos: data.otherVideos });
         }
+        onNavVideosLoaded?.({
+          videoId: Number(videoId) || 0,
+          playlistId: Number(playlistId) || 0,
+          isContinuing: Boolean(isContinuing),
+          userId: Number(userId) || 0
+        });
       } catch (error) {
         if (isActive) {
           console.error(error);
@@ -169,7 +182,7 @@ export default function NavMenu({
       isActive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoId, hideWatched, userId, playlistId]);
+  }, [videoId, hideWatched, userId, playlistId, isContinuing]);
 
   useEffect(() => {
     setRewardsExist(totalRewardedTwinkles + totalRewardedTwinkleCoins > 0);

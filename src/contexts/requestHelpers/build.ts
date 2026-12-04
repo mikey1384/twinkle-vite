@@ -9,7 +9,16 @@ import { UPDATE_NOTE_RELEASE_STATE_TIMEOUT_MS } from '~/helpers/buildUpdateNote'
 import { trackCoinSpend, trackEvent } from '~/helpers/analytics';
 import { getFileInfoFromFileName } from '~/helpers/stringHelpers';
 import type { BuildRuntimeSource } from '~/helpers/buildRuntimeSource';
-import { toBuildRewardRequestError } from '~/helpers/buildRewardRequestError';
+import {
+  extractRewardRetryAfterSeconds,
+  isBuildRewardRateLimitError,
+  toBuildRewardRequestError
+} from '~/helpers/buildRewardRequestError';
+import {
+  createRewardRateLimitCooldown,
+  DEFAULT_REWARD_RATE_LIMIT_COOLDOWN_MS,
+  MAX_REWARD_RATE_LIMIT_COOLDOWN_MS
+} from '~/helpers/buildRewardRateLimitCooldown';
 import { normalizeBuildRuntimeAiDecisionError } from '~/helpers/errorMessageHelpers';
 import { runRewardBankGeneration } from '~/helpers/buildRewardBankRecovery';
 import { createRewardRuntimeRenewal } from '~/helpers/buildRewardRuntimeRenewal';
@@ -34,12 +43,24 @@ const canRecoverBankTransport = (error: unknown) =>
     ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code || '') ||
     (error.code === 'ERR_CANCELED' && error.message === 'total-timeout'));
 // The server's own answer about a bank job (failed, expired, not found): it
-// carries a reward code. A restarting worker or a bare gateway error does not.
+// carries a reward code. A restarting worker, gateway error or rate limit does not.
 const isCanonicalBankFailure = (error: unknown) =>
   axios.isAxiosError(error) &&
   !!error.response &&
   typeof error.response.data?.code === 'string' &&
-  error.response.data.code !== 'server_worker_restarting';
+  error.response.data.code !== 'server_worker_restarting' &&
+  !isBuildRewardRateLimitError(error);
+const getBankRetryAfterMs = (error: unknown) => {
+  const seconds = extractRewardRetryAfterSeconds(error);
+  if (seconds != null) {
+    return Math.min(seconds * 1000, MAX_REWARD_RATE_LIMIT_COOLDOWN_MS) + 250;
+  }
+  const err = error as Record<string, any>;
+  const code = err?.response ? err.response.data?.code : err?.code;
+  // Per-challenge 2s wrong-answer throttle does not record a 5s bucket cooldown.
+  if (code === 'build_reward_throttled') return null;
+  return DEFAULT_REWARD_RATE_LIMIT_COOLDOWN_MS + 250;
+};
 const hasBankRequestId = (payload: unknown) =>
   typeof (payload as any)?.requestId === 'string' &&
   /^[A-Za-z0-9_-]{16,64}$/.test((payload as any).requestId);
@@ -87,6 +108,7 @@ export default function buildRequestHelpers({
   const BUILD_RUNTIME_UPLOAD_CHUNK_SIZE = 5 * 1024 * 1024;
   const PUBLIC_BUILD_LEADERBOARD_ORDER_VERSION = 2;
   const withRewardRuntime = createRewardRuntimeRenewal();
+  const rewardRateLimitCooldown = createRewardRateLimitCooldown();
 
   function getBuildRequestConfig({
     collapseKey,
@@ -1305,11 +1327,15 @@ export default function buildRequestHelpers({
               readProgress: () => send('bank-progress'),
               readResult: () => send('bank-result'),
               transient: canRecoverBankTransport,
-              canonicalFailure: isCanonicalBankFailure
+              canonicalFailure: isCanonicalBankFailure,
+              isRateLimited: isBuildRewardRateLimitError,
+              getRetryAfterMs: getBankRetryAfterMs
             })
           : await send(operation);
       } catch (error) {
-        if (operation.startsWith('once-')) throw toBuildRewardRequestError(error);
+        if (operation.startsWith('once-') || operation.startsWith('bank-')) {
+          throw toBuildRewardRequestError(error);
+        }
         throw new Error(
           axios.isAxiosError(error)
             ? error.response?.data?.error || error.message
@@ -1408,11 +1434,15 @@ export default function buildRequestHelpers({
               readProgress: () => send('bank-progress'),
               readResult: () => send('bank-result'),
               transient: canRecoverBankTransport,
-              canonicalFailure: isCanonicalBankFailure
+              canonicalFailure: isCanonicalBankFailure,
+              isRateLimited: isBuildRewardRateLimitError,
+              getRetryAfterMs: getBankRetryAfterMs
             })
           : await send(operation);
       } catch (error) {
-        if (operation.startsWith('once-')) throw toBuildRewardRequestError(error);
+        if (operation.startsWith('once-') || operation.startsWith('bank-')) {
+          throw toBuildRewardRequestError(error);
+        }
         throw new Error(
           axios.isAxiosError(error)
             ? error.response?.data?.error || error.message
@@ -1467,11 +1497,15 @@ export default function buildRequestHelpers({
               readProgress: () => send('bank-progress'),
               readResult: () => send('bank-result'),
               transient: canRecoverBankTransport,
-              canonicalFailure: isCanonicalBankFailure
+              canonicalFailure: isCanonicalBankFailure,
+              isRateLimited: isBuildRewardRateLimitError,
+              getRetryAfterMs: getBankRetryAfterMs
             })
           : await send(operation);
       } catch (error) {
-        if (operation.startsWith('once-')) throw toBuildRewardRequestError(error);
+        if (operation.startsWith('once-') || operation.startsWith('bank-')) {
+          throw toBuildRewardRequestError(error);
+        }
         throw new Error(
           axios.isAxiosError(error)
             ? error.response?.data?.error || error.message
@@ -1501,6 +1535,14 @@ export default function buildRequestHelpers({
         : null;
       const beganAt = Date.now();
       const sessionKey = String(auth().headers?.Authorization || auth().headers?.authorization || '');
+      const activeCooldownError = rewardRateLimitCooldown.toActiveError(
+        sessionKey,
+        buildId,
+        operation
+      );
+      if (activeCooldownError) {
+        throw activeCooldownError;
+      }
       const sessionIsCurrent = () => sessionKey === String(auth().headers?.Authorization || auth().headers?.authorization || '');
       const headers = {
         ...auth().headers,
@@ -1534,6 +1576,12 @@ export default function buildRequestHelpers({
       };
       let sentOriginalRequest = false;
       const sendOnce = async (op: string, grant: string, traced = true) => {
+        const cooldownError = rewardRateLimitCooldown.toActiveError(
+          sessionKey,
+          buildId,
+          op
+        );
+        if (cooldownError) throw cooldownError;
         const traceId = !traced
           ? null
           : !sentOriginalRequest && op === operation
@@ -1553,6 +1601,9 @@ export default function buildRequestHelpers({
           report(data, undefined, op, traceId, started);
           return data;
         } catch (error) {
+          if (isBuildRewardRateLimitError(error)) {
+            rewardRateLimitCooldown.record(sessionKey, buildId, op, error);
+          }
           report(undefined, error, op, traceId, started);
           throw error;
         }
@@ -1582,7 +1633,9 @@ export default function buildRequestHelpers({
               readProgress: () => send('bank-progress', { traced: false }),
               readResult: () => send('bank-result'),
               transient: canRecoverBankTransport,
-              canonicalFailure: isCanonicalBankFailure
+              canonicalFailure: isCanonicalBankFailure,
+              isRateLimited: isBuildRewardRateLimitError,
+              getRetryAfterMs: getBankRetryAfterMs
             })
           : await send(operation);
       } catch (error) {

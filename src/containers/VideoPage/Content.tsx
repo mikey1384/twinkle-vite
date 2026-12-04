@@ -19,7 +19,9 @@ export default function Content({
   byUser,
   content,
   isContinuing,
+  onCinemaModeChange,
   onVideoEnd,
+  onVideoPause,
   onVideoPlay,
   playlistId,
   questions,
@@ -32,7 +34,15 @@ export default function Content({
   byUser?: boolean;
   content: string;
   isContinuing?: boolean;
+  onCinemaModeChange?: (active: boolean) => void;
   onVideoEnd?: () => void;
+  onVideoPause?: (info: {
+    currentTime: number;
+    duration: number;
+    reachedMaxWatchDuration: boolean;
+    hasPlayed: boolean;
+    isStillPaused: () => boolean;
+  }) => void;
   onVideoPlay?: () => void;
   playlistId?: number;
   questions: any[];
@@ -86,6 +96,8 @@ export default function Content({
           {!questionsBuilderShown && (
             <XPVideoPlayer
               onPlay={() => onVideoPlay?.()}
+              onPause={(info) => onVideoPause?.(info)}
+              onCinemaModeChange={onCinemaModeChange}
               rewardLevel={rewardLevel}
               byUser={!!byUser}
               key={videoId}

@@ -66,6 +66,8 @@ function XPVideoPlayer({
   rewardLevel = 0,
   minimized,
   onPlay,
+  onPause,
+  onCinemaModeChange,
   rememberTheaterMode,
   onVideoEnd,
   style = {},
@@ -79,6 +81,14 @@ function XPVideoPlayer({
   rewardLevel?: number;
   minimized?: boolean;
   onPlay?: () => void;
+  onPause?: (info: {
+    currentTime: number;
+    duration: number;
+    reachedMaxWatchDuration: boolean;
+    hasPlayed: boolean;
+    isStillPaused: () => boolean;
+  }) => void;
+  onCinemaModeChange?: (active: boolean) => void;
   // watch pages remember the theater tier across navigation; casual embeds
   // (chat, comments, feed) keep it to their own mount
   rememberTheaterMode?: boolean;
@@ -235,6 +245,12 @@ function XPVideoPlayer({
     remember: !!rememberTheaterMode,
     enabled: canCinema
   });
+  const onCinemaModeChangeRef = useRef(onCinemaModeChange);
+  onCinemaModeChangeRef.current = onCinemaModeChange;
+
+  useEffect(() => {
+    onCinemaModeChangeRef.current?.(isCinema);
+  }, [isCinema]);
 
   const requiredDurationForCoin = 60;
   const timerRef = useRef<any>(null);
@@ -245,6 +261,18 @@ function XPVideoPlayer({
   const rewardingCoin = useRef(false);
   const rewardingXP = useRef(false);
   const rewardLevelRef = useRef(rewardLevel);
+  const hasPlayedRef = useRef(false);
+  const reachedMaxWatchDurationRef = useRef(reachedMaxWatchDuration);
+  const suppressNextPauseDiscoveryRef = useRef(false);
+
+  useEffect(() => {
+    reachedMaxWatchDurationRef.current = reachedMaxWatchDuration;
+  }, [reachedMaxWatchDuration]);
+
+  useEffect(() => {
+    hasPlayedRef.current = false;
+    suppressNextPauseDiscoveryRef.current = false;
+  }, [videoId, userId]);
 
   useEffect(() => {
     init();
@@ -280,6 +308,7 @@ function XPVideoPlayer({
       typeof youtubePlayerRef.current.pauseVideo === 'function'
     ) {
       try {
+        suppressNextPauseDiscoveryRef.current = true;
         youtubePlayerRef.current.pauseVideo();
       } catch (error) {
         console.error('Error pausing YouTube player:', error);
@@ -308,6 +337,7 @@ function XPVideoPlayer({
   useEffect(() => {
     if (isEditing && youtubePlayerRef.current?.pauseVideo) {
       try {
+        suppressNextPauseDiscoveryRef.current = true;
         youtubePlayerRef.current.pauseVideo();
       } catch (error) {
         console.error('Error pausing player during edit mode:', error);
@@ -332,6 +362,7 @@ function XPVideoPlayer({
       totalDurationRef.current = player?.getDuration() || 0;
 
       if (deviceIsMobile && player?.pauseVideo) {
+        suppressNextPauseDiscoveryRef.current = true;
         player.pauseVideo();
       }
 
@@ -527,6 +558,8 @@ function XPVideoPlayer({
                   cinemaLevel={cinemaLevel}
                   onSetCinemaLevel={setCinemaLevel}
                   onPlay={() => {
+                    hasPlayedRef.current = true;
+                    suppressNextPauseDiscoveryRef.current = false;
                     onPlay?.();
                     reportWelcomeMedia('playing');
                     handleVideoPlay({ userId: userIdRef.current });
@@ -534,6 +567,27 @@ function XPVideoPlayer({
                   onPause={() => {
                     reportWelcomeMedia('paused');
                     handleVideoStop();
+                    const wasProgrammaticPause =
+                      suppressNextPauseDiscoveryRef.current;
+                    suppressNextPauseDiscoveryRef.current = false;
+                    onPause?.({
+                      currentTime: playerStateRef.current?.getCurrentTime?.() || 0,
+                      duration:
+                        playerStateRef.current?.getDuration?.() ||
+                        totalDurationRef.current ||
+                        0,
+                      reachedMaxWatchDuration:
+                        reachedMaxWatchDurationRef.current,
+                      hasPlayed:
+                        hasPlayedRef.current && !wasProgrammaticPause,
+                      isStillPaused: () => {
+                        const player = youtubePlayerRef.current;
+                        if (typeof player?.getPlayerState === 'function') {
+                          return player.getPlayerState() === 2;
+                        }
+                        return true;
+                      }
+                    });
                   }}
                   onPlayerReady={handlePlayerInit}
                   onEnded={() => {
@@ -676,6 +730,7 @@ function XPVideoPlayer({
         youtubePlayerRef.current?.pauseVideo
       ) {
         try {
+          suppressNextPauseDiscoveryRef.current = true;
           youtubePlayerRef.current.pauseVideo();
         } catch (error) {
           console.error('Error pausing YouTube player in timer:', error);

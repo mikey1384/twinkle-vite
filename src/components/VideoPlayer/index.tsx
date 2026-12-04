@@ -191,6 +191,21 @@ const VideoPlayer = memo(
       isPlayingRef.current = isPlaying;
     }, [isPlaying]);
 
+    const callbacksRef = useRef({
+      onPlay: props?.onPlay,
+      onPause: props?.onPause,
+      onEnded: props?.onEnded,
+      onProgress: props?.onProgress,
+      onPlayerReady: props?.onPlayerReady
+    });
+    callbacksRef.current = {
+      onPlay: props?.onPlay,
+      onPause: props?.onPause,
+      onEnded: props?.onEnded,
+      onProgress: props?.onProgress,
+      onPlayerReady: props?.onPlayerReady
+    };
+
     useEffect(() => {
       setUnsupportedSource(false);
       if (props?.fileType === 'youtube') {
@@ -964,8 +979,8 @@ const VideoPlayer = memo(
       }
       pendingPlayRef.current = false;
 
-      if (props?.onPlayerReady) {
-        props?.onPlayerReady(player);
+      if (callbacksRef.current.onPlayerReady) {
+        callbacksRef.current.onPlayerReady(player);
       }
     }
 
@@ -978,7 +993,7 @@ const VideoPlayer = memo(
       if (event.data === 1) {
         setIsPlaying(true);
         setBuffering(false);
-        props?.onPlay?.();
+        callbacksRef.current.onPlay?.();
         progressIntervalRef.current = window.setInterval(
           updateYouTubeProgress,
           1000
@@ -986,14 +1001,14 @@ const VideoPlayer = memo(
       } else if (event.data === 2) {
         setIsPlaying(false);
         setBuffering(false);
-        props?.onPause?.();
+        callbacksRef.current.onPause?.();
       } else if (event.data === 3) {
         setBuffering(true);
       } else if (event.data === 0) {
         setIsPlaying(false);
         setBuffering(false);
         setTimeout(() => {
-          props?.onEnded?.();
+          callbacksRef.current.onEnded?.();
         }, 0);
       }
     }
@@ -1010,7 +1025,7 @@ const VideoPlayer = memo(
     function updateYouTubeProgress() {
       if (youtubePlayerRef.current?.getCurrentTime && readyRef.current) {
         const currentTime = youtubePlayerRef.current.getCurrentTime();
-        props?.onProgress?.(currentTime);
+        callbacksRef.current.onProgress?.(currentTime);
       }
     }
   })
