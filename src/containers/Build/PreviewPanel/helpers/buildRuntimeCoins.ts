@@ -13,6 +13,7 @@ import type { CoinConfirmRequest } from '~/components/Build/Coins/coinConfirmTex
 export const COIN_REQUEST_TYPES = new Set([
   'coins:balance',
   'coins:charge',
+  'coins:purchase-batch',
   'coins:receipts',
   'coins:make-offer',
   'coins:respond-offer',
@@ -159,6 +160,81 @@ export async function runBuildRuntimeCoinRequest(
       ...pick(payload, ['payload']),
       expected: {
         coins: Number(quote.coins || 0),
+        destination: quote.destination,
+        recipientId: quote.recipient?.id ?? null,
+        builders: (Array.isArray(quote.builders) ? quote.builders : []).map((builder: any) => ({
+          userId: builder.userId,
+          coins: builder.coins
+        }))
+      }
+    });
+  }
+  if (type === 'coins:purchase-batch') {
+    const rawItems = Array.isArray(payload?.items) ? payload.items : [];
+    if (rawItems.length < 1 || rawItems.length > 16) {
+      throw coinRequestError('Choose between 1 and 16 land plots.', 'build_coin_batch_invalid');
+    }
+    const items = rawItems.map((item: any) => ({
+      priceId: item?.priceId,
+      key: item?.key,
+      ...(item?.payload !== undefined ? { payload: item.payload } : {})
+    }));
+    const requestId =
+      typeof payload?.requestId === 'string' && REQUEST_ID.test(payload.requestId)
+        ? payload.requestId
+        : deps.newRequestId();
+    const quote = await deps.request('quote-batch', { items, requestId });
+    if (quote?.alreadyCharged) {
+      return {
+        mode: quote.mode,
+        replayed: true,
+        receipts: quote.receipts,
+        totalCoins: quote.totalCoins,
+        balances: quote.balances
+      };
+    }
+    if (quote?.available === false) {
+      throw coinRequestError(
+        quote.reason === 'owned'
+          ? `You already have ${quote.price?.title || 'one of these plots'}.`
+          : `${quote.holder?.username || 'Someone'} already has ${quote.price?.title || 'one of these plots'}.`,
+        quote.reason === 'owned' ? 'build_coin_key_owned' : 'build_coin_key_taken',
+        { key: quote.key, holder: quote.holder, lastPrice: quote.lastPrice }
+      );
+    }
+    if (quote?.selfPayment) {
+      throw coinRequestError(
+        'You own this app, so these Coins would go back to you.',
+        'build_coin_self_payment'
+      );
+    }
+    if (!quote?.canAfford) {
+      throw coinRequestError(
+        `You need ${Number(quote?.totalCoins || 0).toLocaleString()} Coins and have ${Number(quote?.balance || 0).toLocaleString()}.`,
+        'build_coin_insufficient',
+        { balance: quote?.balance, coins: quote?.totalCoins }
+      );
+    }
+    const confirmed = await askOnce(deps, {
+      kind: 'purchase-batch',
+      appTitle: String(quote.appTitle || ''),
+      itemCount: Number(quote.itemCount || items.length),
+      summaryGroups: Array.isArray(quote.summaryGroups) ? quote.summaryGroups : [],
+      totalCoins: Number(quote.totalCoins || 0),
+      priceCoins: Number(quote.priceCoins ?? quote.totalCoins ?? 0),
+      destination: quote.destination === 'owner' ? 'owner' : 'removed',
+      ownerName: quote.recipient?.username ?? null,
+      builders: Array.isArray(quote.builders) ? quote.builders : [],
+      unitName: typeof quote.unitName === 'string' ? quote.unitName : undefined,
+      balance: Number(quote.balance || 0),
+      preview: quote.mode === 'preview'
+    });
+    if (!confirmed) throw cancelled();
+    return deps.request('purchase-batch', {
+      items,
+      requestId,
+      expected: {
+        coins: Number(quote.totalCoins || 0),
         destination: quote.destination,
         recipientId: quote.recipient?.id ?? null,
         builders: (Array.isArray(quote.builders) ? quote.builders : []).map((builder: any) => ({

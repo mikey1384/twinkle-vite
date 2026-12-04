@@ -77,7 +77,84 @@ const builderListClass = css`
     overflow-y: auto;
   }
 `;
+const batchSummaryCardClass = css`
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.15rem 1.3rem;
+  border: 1px solid ${Color.borderGray()};
+  border-radius: 10px;
+  background: ${Color.wellGray()};
+`;
+const batchSummaryListClass = css`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+  &.long {
+    max-height: 14rem;
+    overflow-y: auto;
+    padding-right: 0.35rem;
+  }
+`;
+const batchSummaryRowClass = css`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.85rem;
+  font-size: 1.45rem;
+  line-height: 1.4;
+  color: ${Color.darkerGray()};
+`;
+const batchSummaryLabelClass = css`
+  min-width: 0;
+  overflow-wrap: anywhere;
+`;
+const batchSummaryAmountClass = css`
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+`;
+const previewNoticeClass = css`
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid ${Color.borderGray()};
+  background: ${Color.wellGray()};
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: ${Color.darkerGray()};
+`;
+const batchSummaryDividerClass = css`
+  height: 1px;
+  background: ${Color.borderGray()};
+  margin: 0.1rem 0;
+`;
+const batchSummaryTotalRowClass = css`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.85rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: ${Color.darkerGray()};
+  font-variant-numeric: tabular-nums;
+`;
+const batchSummaryMetaClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 1.3rem;
+  line-height: 1.4;
+  color: ${Color.gray()};
+  font-variant-numeric: tabular-nums;
+  > p {
+    margin: 0;
+  }
+`;
 const LONG_BUILDER_LIST = 5;
+const LONG_BATCH_LIST = 6;
 // Every hint text sits in the same grid cell; the hidden ones only hold the
 // space, so the box keeps one height whatever the hint says (P3).
 const hintBoxClass = css`
@@ -96,17 +173,37 @@ const paleClass = css`
   opacity: 0.5;
   cursor: default;
 `;
-const HINTS = {
-  hidden: 'Buy turns on once this box is fully on screen.',
-  move: 'Move your mouse over this box to turn on Buy.',
-  wait: 'Buy turns on in a moment.',
-  click: 'Click Buy to confirm.',
-  tap: 'Tap Buy to confirm.',
-  keyWait: 'Buy turns on in a moment. Then press Enter on it.',
-  keyReach: 'Press Tab to reach Buy, then Enter.',
-  keyEnter: 'Press Enter to buy. Space does not buy.'
-} as const;
-type HintKey = keyof typeof HINTS;
+function hintText(key: HintKey, buttonWord: string) {
+  switch (key) {
+    case 'hidden':
+      return `${buttonWord} turns on once this box is fully on screen.`;
+    case 'move':
+      return `Move your mouse over this box to turn on ${buttonWord}.`;
+    case 'wait':
+      return `${buttonWord} turns on in a moment.`;
+    case 'click':
+      return `Click ${buttonWord} to confirm.`;
+    case 'tap':
+      return `Tap ${buttonWord} to confirm.`;
+    case 'keyWait':
+      return `${buttonWord} turns on in a moment. Then press Enter on it.`;
+    case 'keyReach':
+      return `Press Tab to reach ${buttonWord}, then Enter.`;
+    case 'keyEnter':
+      return `Press Enter to confirm. Space does not confirm.`;
+  }
+}
+const HINT_KEYS = [
+  'hidden',
+  'move',
+  'wait',
+  'click',
+  'tap',
+  'keyWait',
+  'keyReach',
+  'keyEnter'
+] as const;
+type HintKey = (typeof HINT_KEYS)[number];
 function hintFor(state: CoinConfirmState): HintKey {
   if (!state.visible) return 'hidden';
   if (state.mode === 'keyboard')
@@ -316,6 +413,15 @@ export default function useCoinConfirm({
 
   const text = session ? coinConfirmText(session.request) : null;
   const builderList = text && 'builderList' in text ? text.builderList : null;
+  const batchSummary = text && 'batchSummary' in text ? text.batchSummary : null;
+  const previewNotice = text && 'previewNotice' in text ? text.previewNotice : null;
+  const isFreeConfirm =
+    session?.request.kind === 'charge'
+      ? session.request.coins <= 0
+      : session?.request.kind === 'purchase-batch'
+        ? session.request.totalCoins <= 0
+        : false;
+  const actionWord = isFreeConfirm ? 'Get it' : 'Buy';
   const coinConfirmModal =
     session && text ? (
       <Modal
@@ -375,6 +481,37 @@ export default function useCoinConfirm({
                 ) : null}
               </React.Fragment>
             ))}
+            {previewNotice ? (
+              <p className={previewNoticeClass}>{previewNotice}</p>
+            ) : null}
+            {batchSummary ? (
+              <div className={batchSummaryCardClass} aria-label="Purchase summary">
+                <ul
+                  className={
+                    batchSummary.items.length > LONG_BATCH_LIST
+                      ? `${batchSummaryListClass} long`
+                      : batchSummaryListClass
+                  }
+                  tabIndex={batchSummary.items.length > LONG_BATCH_LIST ? 0 : undefined}
+                >
+                  {batchSummary.items.map((item, idx) => (
+                    <li key={idx} className={batchSummaryRowClass}>
+                      <span className={batchSummaryLabelClass}>{item.label}</span>
+                      <span className={batchSummaryAmountClass}>{item.amount}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className={batchSummaryDividerClass} role="separator" />
+                <div className={batchSummaryTotalRowClass}>
+                  <span>{batchSummary.totalLabel}</span>
+                  <span>{batchSummary.totalValue}</span>
+                </div>
+                <div className={batchSummaryMetaClass}>
+                  <p>{batchSummary.balanceLine}</p>
+                  <p>{batchSummary.destinationLine}</p>
+                </div>
+              </div>
+            ) : null}
             {builderList ? (
               <div className={builderListClass}>
                 <p>{builderList.heading}</p>
@@ -393,13 +530,13 @@ export default function useCoinConfirm({
               </div>
             ) : null}
             <div className={hintBoxClass}>
-              {(Object.keys(HINTS) as HintKey[]).map((key) => (
+              {HINT_KEYS.map((key) => (
                 <span key={key} className={hintSizerClass} aria-hidden="true">
-                  {HINTS[key]}
+                  {hintText(key, actionWord)}
                 </span>
               ))}
               <p id={hintId} aria-live="polite">
-                {HINTS[hintKey]}
+                {hintText(hintKey, actionWord)}
               </p>
             </div>
           </div>

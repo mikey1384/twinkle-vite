@@ -16,6 +16,13 @@ export interface CoinQuoteBuilder {
   // Blocks Twinkle holds for them here, sent only when more than were paid.
   recorded?: number;
 }
+export interface CoinBatchSummaryGroup {
+  priceId: string;
+  title: string;
+  count: number;
+  unitCoins: number;
+  subtotalCoins: number;
+}
 export type CoinConfirmRequest =
   | {
       kind: 'charge';
@@ -27,6 +34,20 @@ export type CoinConfirmRequest =
       destination: 'removed' | 'owner';
       ownerName?: string | null;
       // From the server's tally (r2): who is credited in the plot and how many.
+      builders: CoinQuoteBuilder[];
+      unitName?: string;
+      balance: number;
+      preview?: boolean;
+    }
+  | {
+      kind: 'purchase-batch';
+      appTitle: string;
+      itemCount: number;
+      summaryGroups: CoinBatchSummaryGroup[];
+      totalCoins: number;
+      priceCoins: number;
+      destination: 'removed' | 'owner';
+      ownerName?: string | null;
       builders: CoinQuoteBuilder[];
       unitName?: string;
       balance: number;
@@ -95,7 +116,9 @@ function inApp(appTitle: string) {
 
 // Where the Coins go, in one sentence. Builders are named in the list under
 // it (review-r2 L6: one line per builder, never every name twice).
-export function coinDestinationSentence(request: Extract<CoinConfirmRequest, { kind: 'charge' }>) {
+export function coinDestinationSentence(
+  request: Extract<CoinConfirmRequest, { kind: 'charge' | 'purchase-batch' }>
+) {
   const builders = request.builders.filter((builder) => builder.coins > 0);
   const builderTotal = builders.reduce((sum, builder) => sum + builder.coins, 0);
   const who =
@@ -113,7 +136,9 @@ export function coinDestinationSentence(request: Extract<CoinConfirmRequest, { k
 
 // Who is paid for work they placed here: one clean line per builder without
 // internal client-trust caveats or recording-cap footnotes (Mikey 12-01).
-export function coinBuilderList(request: Extract<CoinConfirmRequest, { kind: 'charge' }>) {
+export function coinBuilderList(
+  request: Extract<CoinConfirmRequest, { kind: 'charge' | 'purchase-batch' }>
+) {
   const builders = request.builders.filter((builder) => builder.units > 0 && builder.coins > 0);
   if (!builders.length) return null;
   return {
@@ -125,7 +150,63 @@ export function coinBuilderList(request: Extract<CoinConfirmRequest, { kind: 'ch
   };
 }
 
+function formatGroupLabel(title: string, count: number) {
+  if (count === 1) return `${n(count)} ${title}`;
+  if (/[a-z]$/i.test(title)) {
+    return `${n(count)} ${/s$/i.test(title) ? title : `${title}s`}`;
+  }
+  return `${n(count)} × ${title}`;
+}
+
 export function coinConfirmText(request: CoinConfirmRequest) {
+  if (request.kind === 'purchase-batch') {
+    const plotWord = request.itemCount === 1 ? 'land plot' : 'land plots';
+    const isPaid = request.totalCoins > 0;
+    const headline = `You are about to ${isPaid ? 'buy' : 'get'} ${n(request.itemCount)} ${plotWord} ${inApp(request.appTitle)}.`;
+    const builders = request.builders.filter((builder) => builder.units > 0 && builder.coins > 0);
+    const builderTotal = builders.reduce((sum, builder) => sum + builder.coins, 0);
+    const builderList = coinBuilderList(request);
+    const batchItems = request.summaryGroups.map((group) => {
+      const label = formatGroupLabel(group.title, group.count);
+      if (group.unitCoins <= 0) {
+        return { label, amount: '0 Coins' };
+      }
+      if (group.count === 1) {
+        return { label, amount: `${n(group.subtotalCoins)} Coins` };
+      }
+      return {
+        label: `${label} × ${n(group.unitCoins)} Coins`,
+        amount: `${n(group.subtotalCoins)} Coins`
+      };
+    });
+    if (builders.length && builderTotal > 0) {
+      batchItems.push({
+        label: `Paid to ${n(builders.length)} ${builders.length === 1 ? 'builder' : 'builders'} (listed below)`,
+        amount: `${n(builderTotal)} Coins`
+      });
+    }
+    const destinationLine = coinDestinationSentence(request);
+    const remaining = request.balance - request.totalCoins;
+    const balanceLine =
+      isPaid && remaining >= 0
+        ? `Your balance: ${n(request.balance)} Coins (after: ${n(remaining)} Coins)`
+        : `Your balance: ${n(request.balance)} Coins`;
+    return {
+      title: isPaid ? `Buy ${n(request.itemCount)} ${plotWord}?` : `Get ${n(request.itemCount)} ${plotWord}?`,
+      lines: [headline],
+      previewNotice: request.preview ? 'Preview: nothing will be charged.' : null,
+      batchSummary: {
+        items: batchItems,
+        totalLabel: request.preview ? 'Total (preview)' : 'Total',
+        totalValue: `${n(request.totalCoins)} Coins`,
+        balanceLine,
+        destinationLine
+      },
+      builderList,
+      appNote: null as string | null,
+      confirmLabel: isPaid ? `Buy for ${n(request.totalCoins)} Coins` : 'Get it'
+    };
+  }
   if (request.kind === 'charge') {
     const builderList = coinBuilderList(request);
     return {

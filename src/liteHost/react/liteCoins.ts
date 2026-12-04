@@ -12,6 +12,7 @@ import type { CoinConfirmRequest } from '~/components/Build/Coins/coinConfirmTex
 // twinkle-api controllers/build/services/coinOperations.ts COIN_WRITE_OPERATIONS
 export const LITE_COIN_WRITE_OPERATIONS: ReadonlySet<string> = new Set([
   'charge',
+  'purchase-batch',
   'make-offer',
   'respond-offer',
   'takeover',

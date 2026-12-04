@@ -36,6 +36,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'rewards:explanation-delete',
   'rewards:rematch-claim',
   'coins:charge',
+  'coins:purchase-batch',
   'coins:make-offer',
   'coins:respond-offer',
   'coins:takeover',

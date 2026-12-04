@@ -6430,6 +6430,7 @@ export function useHostBridge({
 
           case 'coins:balance':
           case 'coins:charge':
+          case 'coins:purchase-batch':
           case 'coins:receipts':
           case 'coins:make-offer':
           case 'coins:respond-offer':
