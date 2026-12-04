@@ -27,9 +27,13 @@ export default function UploadButton({
   buttonProps = {},
   onMouseEnter = () => {},
   onMouseLeave = () => {},
+  onPointerDown,
+  onClick,
+  renderModal = true,
+  variant = 'default',
   enableAIGeneration = true
 }: {
-  onFileSelect: (file: File) => void;
+  onFileSelect?: (file: File) => void;
   onFilesSelect?: (files: File[]) => void;
   accept?: string;
   multiple?: boolean;
@@ -57,6 +61,10 @@ export default function UploadButton({
 
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
+  onPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
+  onClick?: () => void;
+  renderModal?: boolean;
+  variant?: 'default' | 'composer';
 
   enableAIGeneration?: boolean;
 }) {
@@ -84,39 +92,66 @@ export default function UploadButton({
 
   return (
     <>
-      <Button
-        variant={resolvedVariant}
-        tone={resolvedTone}
-        disabled={disabled}
-        onClick={handleButtonClick}
-        color={appliedColor}
-        hoverColor={appliedHoverColor}
-        mobilePadding={mobilePadding}
-        style={style}
-        className={className}
-        aria-label={ariaLabel || title || 'Upload file'}
-        onMouseEnter={onMouseEnter}
-        onMouseLeave={onMouseLeave}
-        {...restButtonProps}
-      >
-        <Icon size={iconSize} icon={icon} />
-        {text && <span>{text}</span>}
-      </Button>
+      {variant === 'composer' ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={handleButtonClick}
+          onPointerDown={onPointerDown}
+          onMouseEnter={onMouseEnter}
+          onMouseLeave={onMouseLeave}
+          style={style}
+          className={className}
+          title={title}
+          aria-label={ariaLabel || title || 'Upload file'}
+          {...restButtonProps}
+        >
+          <Icon size={iconSize} icon={icon} />
+          {text && <span>{text}</span>}
+        </button>
+      ) : (
+        <Button
+          variant={resolvedVariant}
+          tone={resolvedTone}
+          disabled={disabled}
+          onClick={handleButtonClick}
+          onPointerDown={onPointerDown}
+          color={appliedColor}
+          hoverColor={appliedHoverColor}
+          mobilePadding={mobilePadding}
+          style={style}
+          className={className}
+          title={title}
+          aria-label={ariaLabel || title || 'Upload file'}
+          onMouseEnter={onMouseEnter}
+          onMouseLeave={onMouseLeave}
+          {...restButtonProps}
+        >
+          <Icon size={iconSize} icon={icon} />
+          {text && <span>{text}</span>}
+        </Button>
+      )}
 
-      <UploadModal
-        isOpen={modalShown}
-        onHide={() => setModalShown(false)}
-        onFileSelect={onFileSelect}
-        onFilesSelect={onFilesSelect}
-        accept={accept}
-        multiple={multiple}
-        allowMultipleGenericFileSelection={allowMultipleGenericFileSelection}
-      />
+      {renderModal && onFileSelect && (
+        <UploadModal
+          isOpen={modalShown}
+          onHide={() => setModalShown(false)}
+          onFileSelect={onFileSelect}
+          onFilesSelect={onFilesSelect}
+          accept={accept}
+          multiple={multiple}
+          allowMultipleGenericFileSelection={allowMultipleGenericFileSelection}
+        />
+      )}
     </>
   );
 
   function handleButtonClick() {
     if (disabled) return;
+    if (onClick) {
+      onClick();
+      return;
+    }
 
     if (enableAIGeneration) {
       setModalShown(true);

@@ -147,7 +147,7 @@ const commentsDrawerErrorClass = css`
   font-weight: 800;
 `;
 
-const runtimeCommentsClass = css`
+export const runtimeCommentsClass = css`
   padding: 0;
   color: #1f2937;
   font-size: 1.1rem;
@@ -277,7 +277,7 @@ const runtimeCommentsClass = css`
     font-size: 1.1rem !important;
   }
 
-  textarea {
+  textarea:not([data-input-composer-textarea]) {
     padding: 0.75rem;
     font-size: 1.1rem !important;
     line-height: 1.38;
@@ -299,110 +299,24 @@ const runtimeCommentsClass = css`
   }
 `;
 
-const runtimeCommentsInputFormClass = css`
-  [data-input-main-row] {
-    gap: 0.55rem;
-    align-items: flex-start !important;
-  }
+export const runtimeCommentsInputFormClass = css`
+  --input-shell-radius: calc(12 * var(--px));
+  --input-shell-pad: calc(3 * var(--px));
+  --input-tool-size: calc(32 * var(--px));
+  --input-toolbar-h: calc(40 * var(--px));
+  --input-submit-h: calc(32 * var(--px));
+  --input-submit-radius: calc(9 * var(--px));
+  --input-submit-px: calc(12 * var(--px));
+  --input-submit-fs: calc(13.5 * var(--px));
+  --input-textarea-pad-y: calc(6.5 * var(--px));
+  --input-textarea-pad-x: calc(10 * var(--px));
+  --input-textarea-fs: calc(13.5 * var(--px));
+  --input-attachment-size: calc(46 * var(--px));
+  --input-tool-icon-size: calc(14.5 * var(--px));
+  --input-wand-icon-size: calc(13.5 * var(--px));
 
-  [data-input-editor-col] {
-    min-width: 0;
-  }
-
-  textarea {
-    min-height: 3.4rem !important;
-    padding: 0.65rem 0.78rem !important;
-    border-radius: 10px !important;
-    font-size: 1.1rem !important;
-    line-height: 1.35 !important;
-  }
-
-  [data-input-footer-row] {
-    gap: 0.45rem 0.55rem !important;
-    margin-top: 0.35rem !important;
-    margin-bottom: 0.15rem !important;
-    align-items: center !important;
-  }
-
-  [data-input-submit-group] {
-    gap: 0.55rem !important;
-  }
-
-  [data-input-submit-group] > div {
-    color: #94a3b8 !important;
-    font-size: 1.1rem !important;
-    line-height: 1.15 !important;
-    white-space: nowrap;
-  }
-
-  [data-input-submit-group] > button {
-    min-height: 2.4rem !important;
-    padding: 0.55rem 0.8rem !important;
-    border-radius: 8px !important;
-    font-size: 1.1rem !important;
-    line-height: 1.1 !important;
-    box-shadow: 0 1px 0 rgba(22, 163, 74, 0.24) !important;
-  }
-
-  [data-input-wand-pill-wrap] > button {
-    height: 2.4rem !important;
-    padding: 0 0.75rem !important;
-    font-size: 1.1rem !important;
-    line-height: 1.1 !important;
-  }
-
-  [data-input-attachment] {
-    flex: 0 0 auto;
-    max-width: 6.6rem;
-    font-size: 1.1rem !important;
-    line-height: 1.15 !important;
-  }
-
-  [data-input-attachment] > div {
-    margin-left: 0 !important;
-    font-size: 1.1rem !important;
-    line-height: 1.15 !important;
-  }
-
-  [data-input-attachment] > div > svg:first-child {
-    width: 1.25rem !important;
-    height: 1.25rem !important;
-    top: -0.45rem !important;
-    right: -0.35rem !important;
-    padding: 0.12rem !important;
-  }
-
-  [data-input-attachment] > div > div {
-    width: 6.2rem !important;
-    height: 3.45rem !important;
-  }
-
-  [data-input-attachment] > div > div > div {
-    margin-top: 0.15rem;
-    font-size: 1.1rem !important;
-    line-height: 1.15 !important;
-  }
-
-  [data-input-side-actions] {
-    margin-left: 0 !important;
-    gap: 0.45rem !important;
-  }
-
-  [data-input-side-actions][data-multi-row='true'] {
-    flex-direction: column !important;
-  }
-
-  [data-input-side-actions] button {
-    width: 2.65rem !important;
-    height: 2.65rem !important;
-    margin-left: 0 !important;
-    padding: 0 !important;
-    border-radius: 10px !important;
-  }
-
-  [data-input-side-actions] button svg {
-    width: 1rem;
-    height: 1rem;
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    --input-textarea-fs: calc(16 * var(--px));
   }
 `;
 

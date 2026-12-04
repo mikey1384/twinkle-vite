@@ -5,14 +5,12 @@ import React, {
   useRef,
   useEffect
 } from 'react';
-import Button from '~/components/Button';
 import Textarea from '~/components/Texts/Textarea';
 import Icon from '../Icon';
 import UploadButton from '~/components/Buttons/UploadButton';
 import Attachment from '~/components/Attachment';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import FullTextReveal from '~/components/Texts/FullTextReveal';
-import ProgressBar from '~/components/ProgressBar';
 import AlertModal from '~/components/Modals/AlertModal';
 import DraftSaveIndicator from '~/components/DraftSaveIndicator';
 import { Color, mobileMaxWidth } from '~/constants/css';
@@ -30,18 +28,18 @@ import {
   finalizeEmoji,
   getFileInfoFromFileName
 } from '~/helpers/stringHelpers';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { useContentContext, useInputContext, useKeyContext } from '~/contexts';
 import { Content } from '~/types';
 import { inputStates } from '~/constants/state';
 import { useDraft } from '~/helpers/hooks';
 import useEmbedFileUpload from '~/helpers/hooks/useEmbedFileUpload';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   needsImageConversion,
   convertToWebFriendlyFormat
 } from '~/helpers/imageHelpers';
 import PhotoUploadModal from '~/components/Modals/PhotoUploadModal';
+import UploadModal from '~/components/Modals/UploadModal';
 import WandDraftPreview from '~/components/SponsoredHelp/WandDraftPreview';
 import {
   CommentWandModal,
@@ -54,10 +52,568 @@ const recentlySubmittedContent: Record<string, number> = {};
 const areYouSureLabel = 'Are you sure?';
 const commentsMightNotBeRewardedLabel =
   'The comments you post on this subject might not be rewarded';
-const tapThisButtonToSubmitLabel = 'Tap this button to submit';
 const viewWithoutRespondingLabel = 'View without responding';
 const viewSecretMessageWithoutRespondingLabel =
   'View secret message without responding';
+
+const composerWrapperClass = css`
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+`;
+
+const composerShellClass = css`
+  container-type: inline-size;
+  container-name: composer;
+
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #d8dde6;
+  border-radius: var(--input-shell-radius, calc(16 * var(--px)));
+  padding: var(--input-shell-pad, calc(4 * var(--px)));
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+
+  &:focus-within:not([data-disabled='true']):not([data-has-error='true']),
+  &:has(textarea.home-feed-comment-intent-target:not(:focus)):not(
+      [data-disabled='true']
+    ):not([data-has-error='true']) {
+    border-color: ${Color.logoBlue()};
+    box-shadow: 0 0 0 calc(3 * var(--px)) ${Color.logoBlue(0.16)};
+  }
+
+  &[data-has-error='true'] {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 calc(3 * var(--px)) rgba(220, 38, 38, 0.14);
+  }
+
+  &[data-disabled='true'] {
+    background: #f8fafc;
+    opacity: 0.78;
+  }
+
+  & textarea[data-input-composer-textarea] {
+    border: none;
+    outline: none;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    color: #1e293b;
+    font-size: var(--input-textarea-fs, calc(16 * var(--px)));
+    line-height: 1.4;
+    padding: var(--input-textarea-pad-y, calc(7.5 * var(--px)))
+      var(--input-textarea-pad-x, calc(12 * var(--px)));
+    min-height: var(--input-tool-size, calc(36 * var(--px)));
+  }
+
+  & textarea[data-input-composer-textarea]::placeholder {
+    color: #94a3b8;
+  }
+
+  & textarea[data-input-composer-textarea]:focus {
+    border: none;
+    box-shadow: none;
+  }
+
+  & textarea[data-input-composer-textarea].home-feed-comment-intent-target:not(
+      :focus
+    ) {
+    border: none;
+    box-shadow: none;
+  }
+
+  &[data-has-error='true'] textarea[data-input-composer-textarea] {
+    color: #dc2626;
+  }
+
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    & textarea[data-input-composer-textarea] {
+      font-size: calc(16 * var(--px));
+      line-height: 1.4;
+    }
+  }
+
+  /* Protect composer buttons against ancestor mobile button font-size rules */
+  & button[data-action='post'] {
+    font-size: var(--input-submit-fs, calc(15 * var(--px)));
+  }
+
+  & button[data-action='secret-view'] {
+    font-size: calc(13 * var(--px));
+  }
+
+  & button[data-wand-trigger] {
+    font-size: calc(13 * var(--px));
+  }
+
+  & button[data-attachment-remove] {
+    font-size: calc(10 * var(--px));
+  }
+
+  &[data-expanded='true'] [data-input-top-row],
+  &[data-multi-row='true'] [data-input-top-row] {
+    align-items: flex-start;
+  }
+
+  &[data-expanded='true'] [data-input-inline-tools],
+  &[data-multi-row='true'] [data-input-inline-tools],
+  &[data-has-attachment='true'] [data-input-inline-tools] {
+    display: none;
+  }
+
+  &[data-has-attachment='true'] [data-input-toolbar-tools] {
+    display: none;
+  }
+
+  &[data-expanded='true'] [data-input-toolbar-collapse],
+  &[data-multi-row='true'] [data-input-toolbar-collapse] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      grid-template-rows 150ms ease,
+      opacity 130ms ease,
+      visibility 0s;
+  }
+
+  @container composer (max-width: 320px) {
+    [data-input-toolbar-tools] [data-wand-trigger] {
+      padding: 0;
+      width: var(--input-tool-size, calc(36 * var(--px)));
+    }
+    [data-input-toolbar-tools] [data-wand-trigger] [data-wand-label] {
+      display: none;
+    }
+    [data-input-footer-row] {
+      gap: calc(2 * var(--px));
+    }
+    & button[data-action='secret-view'] {
+      padding: 0 calc(8 * var(--px));
+      font-size: calc(11.5 * var(--px));
+    }
+  }
+
+  @container composer (max-width: 420px) {
+    [data-input-inline-tools] [data-wand-trigger] {
+      padding: 0;
+      width: var(--input-tool-size, calc(36 * var(--px)));
+    }
+    [data-input-inline-tools] [data-wand-trigger] [data-wand-label] {
+      display: none;
+    }
+  }
+
+  @container composer (max-width: 380px) {
+    &[data-has-secret-action='true']
+      [data-input-toolbar-tools]
+      [data-wand-trigger] {
+      padding: 0;
+      width: var(--input-tool-size, calc(36 * var(--px)));
+    }
+    &[data-has-secret-action='true']
+      [data-input-toolbar-tools]
+      [data-wand-trigger]
+      [data-wand-label] {
+      display: none;
+    }
+  }
+
+  /* On screens > 1512px, root 1rem scales up to 1.5x alongside --px */
+  @media (width > 1512px) {
+    @container composer (max-width: 32rem) {
+      [data-input-toolbar-tools] [data-wand-trigger] {
+        padding: 0;
+        width: var(--input-tool-size, calc(36 * var(--px)));
+      }
+      [data-input-toolbar-tools] [data-wand-trigger] [data-wand-label] {
+        display: none;
+      }
+      [data-input-footer-row] {
+        gap: calc(2 * var(--px));
+      }
+      & button[data-action='secret-view'] {
+        padding: 0 calc(8 * var(--px));
+        font-size: calc(11.5 * var(--px));
+      }
+    }
+
+    @container composer (max-width: 42rem) {
+      [data-input-inline-tools] [data-wand-trigger] {
+        padding: 0;
+        width: var(--input-tool-size, calc(36 * var(--px)));
+      }
+      [data-input-inline-tools] [data-wand-trigger] [data-wand-label] {
+        display: none;
+      }
+    }
+
+    @container composer (max-width: 38rem) {
+      &[data-has-secret-action='true']
+        [data-input-toolbar-tools]
+        [data-wand-trigger] {
+        padding: 0;
+        width: var(--input-tool-size, calc(36 * var(--px)));
+      }
+      &[data-has-secret-action='true']
+        [data-input-toolbar-tools]
+        [data-wand-trigger]
+        [data-wand-label] {
+        display: none;
+      }
+    }
+  }
+`;
+
+const topRowClass = css`
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--input-tool-size, calc(36 * var(--px)));
+`;
+
+const editorColClass = css`
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  position: relative;
+`;
+
+const inlineToolsClass = css`
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+  padding-right: calc(2 * var(--px));
+  flex-shrink: 0;
+`;
+
+const attachmentWrapClass = css`
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--px));
+  padding: calc(2 * var(--px)) calc(10 * var(--px)) calc(6 * var(--px));
+  min-width: 0;
+`;
+
+const effortTrackClass = css`
+  width: calc(100% - calc(12 * var(--px)));
+  margin: calc(2 * var(--px)) auto 0;
+  height: calc(3 * var(--px));
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+`;
+
+const effortFillClass = css`
+  height: 100%;
+  border-radius: 999px;
+  transition:
+    width 0.2s ease,
+    background-color 0.2s ease;
+`;
+
+const toolbarCollapseClass = css`
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows 150ms ease,
+    opacity 130ms ease,
+    visibility 0s linear 150ms;
+`;
+
+const toolbarInnerClass = css`
+  min-height: 0;
+  overflow: hidden;
+`;
+
+const toolbarRowClass = css`
+  height: var(--input-toolbar-h, calc(44 * var(--px)));
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: calc(4 * var(--px));
+  padding: 0 calc(4 * var(--px));
+`;
+
+const sideToolsClass = css`
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--px));
+  flex-shrink: 0;
+`;
+
+const attachToolBtnClass = css`
+  position: relative;
+  height: var(--input-tool-size, calc(36 * var(--px)));
+  width: var(--input-tool-size, calc(36 * var(--px)));
+  min-width: var(--input-tool-size, calc(36 * var(--px)));
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    opacity 0.14s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-4 * var(--px));
+  }
+
+  svg {
+    font-size: var(--input-tool-icon-size, calc(16.5 * var(--px)));
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${Color.logoBlue()};
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: #f1f5f9;
+      color: #1e293b;
+    }
+  }
+
+  &:active:not(:disabled) {
+    background: #e2e8f0;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+    pointer-events: none;
+  }
+`;
+
+const spacerClass = css`
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 calc(4 * var(--px));
+  line-height: 1.2;
+
+  &:empty {
+    padding: 0;
+  }
+`;
+
+const charLimitErrorClass = css`
+  color: #dc2626;
+  font-size: calc(12 * var(--px));
+  font-weight: 700;
+`;
+
+const submitGroupClass = css`
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+`;
+
+const postBtnClass = css`
+  position: relative;
+  height: var(--input-submit-h, calc(36 * var(--px)));
+  padding: 0 var(--input-submit-px, calc(16 * var(--px)));
+  border-radius: var(--input-submit-radius, calc(12 * var(--px)));
+  border: none;
+  background: #15803d;
+  color: #ffffff;
+  font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
+  font-size: var(--input-submit-fs, calc(15 * var(--px)));
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  text-transform: none;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--px));
+  box-shadow: 0 calc(2 * var(--px)) 0 #14532d;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color 0.14s ease,
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    opacity 0.15s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-4 * var(--px)) 0;
+  }
+
+  svg {
+    font-size: 0.85em;
+    flex-shrink: 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${Color.logoBlue()};
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: #166534;
+    }
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(calc(1.5 * var(--px)));
+    box-shadow: 0 calc(0.5 * var(--px)) 0 #14532d;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+`;
+
+const secretBtnClass = css`
+  position: relative;
+  height: var(--input-submit-h, calc(36 * var(--px)));
+  padding: 0 calc(11.5 * var(--px));
+  border-radius: var(--input-submit-radius, calc(12 * var(--px)));
+  border: 1.5px solid #dc2626;
+  background: #ffffff;
+  color: #dc2626;
+  font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
+  font-size: calc(13 * var(--px));
+  font-weight: 700;
+  text-transform: none;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(5 * var(--px));
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color 0.14s ease,
+    opacity 0.14s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-4 * var(--px)) 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${Color.logoBlue()};
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: #fef2f2;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+function findVerticalScrollContainer(el: HTMLElement | null): HTMLElement | null {
+  let parent = el?.parentElement || null;
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    const style = window.getComputedStyle(parent);
+    const overflowY = style.overflowY;
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      parent.scrollHeight > parent.clientHeight + 1
+    ) {
+      return parent;
+    }
+    parent = parent.parentElement;
+  }
+  return null;
+}
+
+function measureMobileNavReserve(): number {
+  if (typeof document === 'undefined' || !document.body) return 0;
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:fixed;visibility:hidden;pointer-events:none;height:var(--mobile-nav-total-height, 0px);';
+  document.body.appendChild(probe);
+  const px = probe.getBoundingClientRect().height || 0;
+  probe.remove();
+  return px;
+}
+
+function scrollShellBottomIntoView(
+  shell: HTMLElement | null,
+  textareaFocused: boolean
+) {
+  if (!shell || typeof window === 'undefined') return;
+  const vv = window.visualViewport;
+  const layoutHeight = window.innerHeight;
+  const rawVisibleBottom = vv
+    ? Math.max(0, vv.offsetTop) + vv.height
+    : layoutHeight;
+  const scrollContainer = findVerticalScrollContainer(shell);
+  const isAppScroller = !scrollContainer || scrollContainer.id === 'App';
+  const keyboardOccluded = layoutHeight - rawVisibleBottom > 100;
+  const navReserve =
+    isAppScroller &&
+    !textareaFocused &&
+    !keyboardOccluded &&
+    window.matchMedia?.(`(max-width: ${mobileMaxWidth})`).matches
+      ? measureMobileNavReserve()
+      : 0;
+  const visibleBottom = Math.min(rawVisibleBottom, layoutHeight - navReserve);
+  const margin = 12;
+  const rect = shell.getBoundingClientRect();
+
+  if (scrollContainer) {
+    const containerRect = scrollContainer.getBoundingClientRect();
+    const limitBottom = Math.min(containerRect.bottom, visibleBottom);
+    const overflow = rect.bottom + margin - limitBottom;
+    if (overflow > 0) {
+      scrollContainer.scrollBy({ top: overflow, behavior: 'smooth' });
+    }
+    return;
+  }
+
+  const overflow = rect.bottom + margin - visibleBottom;
+  if (overflow > 0) {
+    window.scrollBy({ top: overflow, behavior: 'smooth' });
+  }
+}
+
+function formatCompactCharLimit(message: string) {
+  const match = message.match(/(\d+)\s*\/\s*(\d+)/);
+  if (!match) return message.replace(/\s*Characters$/i, '').trim();
+  return `${addCommasToNumber(Number(match[1]))} / ${addCommasToNumber(
+    Number(match[2])
+  )}`;
+}
 
 function InputForm({
   isComment,
@@ -106,26 +662,6 @@ function InputForm({
   const userId = useKeyContext((v) => v.myState.userId);
   const twinkleXP = useKeyContext((v) => v.myState.twinkleXP);
   const fileUploadLvl = useKeyContext((v) => v.myState.fileUploadLvl);
-  const { colorKey: buttonColor } = useRoleColor('button', {
-    themeName: theme,
-    fallback: 'logoBlue'
-  });
-  const { colorKey: buttonHoverColor } = useRoleColor('buttonHovered', {
-    themeName: theme,
-    fallback: buttonColor || 'logoBlue'
-  });
-  const { color: skeuomorphicDisabledColor } = useRoleColor(
-    'skeuomorphicDisabled',
-    {
-      themeName: theme,
-      fallback: 'darkerGray',
-      opacity: 0.4
-    }
-  );
-  const { colorKey: dangerColor } = useRoleColor('danger', {
-    themeName: theme,
-    fallback: 'red'
-  });
   const maxSize = useMemo(
     () => returnMaxUploadSize(fileUploadLvl),
     [fileUploadLvl]
@@ -145,9 +681,41 @@ function InputForm({
     File | File[] | null
   >(null);
   const secretViewMessageSubmittingRef = useRef(false);
-  const [onHover, setOnHover] = useState(false);
-  const [wandRevealed, setWandRevealed] = useState(false);
+  const [uploadHovered, setUploadHovered] = useState(false);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const emojiDeferTimerRef = useRef<number | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const textareaElRef = useRef<HTMLTextAreaElement | null>(null);
+  const uploadAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  const setTextareaRef = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      textareaElRef.current = node;
+      if (!innerRef) return;
+      if (typeof innerRef === 'function') {
+        innerRef(node);
+      } else if ('current' in innerRef) {
+        innerRef.current = node;
+      }
+    },
+    [innerRef]
+  );
+
+  const handleKeepFocusPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLButtonElement>) => {
+      if (event.pointerType !== 'touch') {
+        event.preventDefault();
+      }
+    },
+    []
+  );
+
+  const handleKeepFocusMouseDown = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+    },
+    []
+  );
 
   const contentType = useMemo(
     () => (targetCommentId ? 'comment' : parent.contentType),
@@ -433,217 +1001,217 @@ function InputForm({
     setConfirmModalShown(false);
   }, [onViewSecretAnswer]);
 
-  const effortBarDisplayLabel = useMemo(() => {
-    if (cleansedContentLength < expectedContentLength) {
-      return `${Math.floor(
-        100 * (cleansedContentLength / expectedContentLength)
-      )}%`;
-    }
-    return <Icon icon="check" />;
-  }, [cleansedContentLength, expectedContentLength]);
+  const isMultiRow = (rows || 1) >= 2;
+  const hasAttachment = Boolean(attachment);
+  const hasContent = !textIsEmpty || hasAttachment;
+  const hasSecretAnswerAction =
+    !!onViewSecretAnswer && textIsEmpty && !hasAttachment && !submitting;
+  const isExpanded =
+    isMultiRow ||
+    hasContent ||
+    hasSecretAnswerAction ||
+    !!commentExceedsCharLimit;
 
   const effortBarShown = useMemo(
     () =>
+      !disableReason &&
       parent.contentType === 'subject' &&
       isComment &&
-      !attachment &&
-      !!text.length &&
-      !!expectedContentLength,
+      !hasAttachment &&
+      !!expectedContentLength &&
+      (isMultiRow || !!text.length),
     [
-      attachment,
+      disableReason,
       expectedContentLength,
+      hasAttachment,
       isComment,
+      isMultiRow,
       parent.contentType,
       text.length
     ]
   );
 
   const effortProgress = useMemo(
-    () => Math.min(100 * (cleansedContentLength / expectedContentLength), 100),
+    () =>
+      expectedContentLength
+        ? Math.min(100 * (cleansedContentLength / expectedContentLength), 100)
+        : 0,
     [cleansedContentLength, expectedContentLength]
   );
 
   const appliedEffortBarColor = useMemo(
     () =>
-      cleansedContentLength > expectedContentLength
-        ? Color.green()
-        : effortBarColor,
+      expectedContentLength && cleansedContentLength >= expectedContentLength
+        ? '#16a34a'
+        : effortBarColor || Color.logoBlue(),
     [cleansedContentLength, effortBarColor, expectedContentLength]
   );
 
   const openWand = useCommentOpenWand({
     disabled: !enableOpenWand || !!disableReason
   });
-  const isMultiRow = (rows || 1) >= 2;
-  const isReplyComposer = !!targetCommentId || parent.contentType === 'comment';
-  const showOpenWand = openWand.available && !attachment;
-  // On 1-row mobile composers: active reply boxes show the compact Wand pill
-  // immediately (1 tap away), while collapsed Home feed post cards stay their
-  // exact 1-row height when idle and reveal the pill on focus/input.
-  const showMobileWandPill =
-    showOpenWand &&
-    !isMultiRow &&
-    (isReplyComposer || wandRevealed || !textIsEmpty);
-  const hasSubmitRow = !textIsEmpty || !!attachment;
-  const hasSecretAnswerRow =
-    !!onViewSecretAnswer && textIsEmpty && !attachment && !submitting;
-  const showFooterRow = hasSubmitRow || hasSecretAnswerRow || showMobileWandPill;
+  const showOpenWand = openWand.available && !hasAttachment;
   const hasSideActions = !!extraButton || !!userId || showOpenWand;
+  const compactCharLimitMessage = useMemo(
+    () =>
+      commentExceedsCharLimit
+        ? formatCompactCharLimit(commentExceedsCharLimit.message)
+        : '',
+    [commentExceedsCharLimit]
+  );
+
+  useEffect(() => {
+    setUploadHovered(false);
+  }, [isExpanded, uploadDisabledForXP]);
+
+  const wasExpandedRef = useRef(isExpanded);
+  const hadAttachmentRef = useRef(hasAttachment);
+  useEffect(() => {
+    const justExpandedOneRow =
+      !isMultiRow && !wasExpandedRef.current && isExpanded;
+    const justAttached = !hadAttachmentRef.current && hasAttachment;
+    wasExpandedRef.current = isExpanded;
+    hadAttachmentRef.current = hasAttachment;
+
+    if (typeof window === 'undefined') return;
+    if (!justExpandedOneRow && !justAttached) return;
+    if (
+      justExpandedOneRow &&
+      !justAttached &&
+      document.activeElement !== textareaElRef.current
+    ) {
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      scrollShellBottomIntoView(
+        shellRef.current,
+        document.activeElement === textareaElRef.current
+      );
+    }, 165);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [hasAttachment, isExpanded, isMultiRow]);
+
+  const handleOpenWandModal = useCallback(() => {
+    textareaElRef.current?.blur();
+    openWand.openModal();
+  }, [openWand]);
+
+  const handleOpenUploadModal = useCallback(() => {
+    textareaElRef.current?.blur();
+    setUploadModalOpen(true);
+  }, []);
+
+  function renderUploadTool() {
+    if (!userId) return null;
+    return (
+      <div
+        ref={uploadAnchorRef}
+        style={{ position: 'relative', display: 'inline-flex' }}
+        onMouseEnter={() => setUploadHovered(true)}
+        onMouseLeave={() => setUploadHovered(false)}
+      >
+        <UploadButton
+          variant="composer"
+          renderModal={false}
+          icon="paperclip"
+          iconSize="1x"
+          title="Attach photo or file"
+          aria-label="Attach photo or file"
+          className={attachToolBtnClass}
+          onClick={handleOpenUploadModal}
+          disabled={uploadDisabled || submitting}
+        />
+        {uploadDisabledForXP && !disableReason && (
+          <FullTextReveal
+            anchorRef={uploadAnchorRef}
+            direction={isExpanded ? 'left' : 'right'}
+            onDismiss={() => setUploadHovered(false)}
+            style={{
+              fontSize: '1.3rem',
+              marginTop: '0.5rem'
+            }}
+            text={`Requires ${addCommasToNumber(
+              FILE_UPLOAD_XP_REQUIREMENT
+            )} XP`}
+            show={uploadHovered}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        width: '100%',
-        ...style
-      }}
-      className={className}
-    >
+    <div style={style} className={cx(composerWrapperClass, className)}>
       <div
+        ref={shellRef}
         data-input-main-row
-        className={css`
-          display: flex;
-          width: 100%;
-          justify-content: space-between;
-          align-items: flex-start;
-        `}
+        data-expanded={isExpanded ? 'true' : 'false'}
+        data-multi-row={isMultiRow ? 'true' : 'false'}
+        data-has-attachment={hasAttachment ? 'true' : 'false'}
+        data-has-error={commentExceedsCharLimit ? 'true' : 'false'}
+        data-has-secret-action={hasSecretAnswerAction ? 'true' : 'false'}
+        data-disabled={disableReason ? 'true' : 'false'}
+        className={composerShellClass}
       >
-        <div
-          data-input-editor-col
-          style={{ flex: 1, minWidth: 0, width: '100%', position: 'relative' }}
-        >
-          <div
-            style={{
-              position: 'relative',
-              ...formGroupStyle
-            }}
-          >
-            <Textarea
-              disabled={!!disableReason}
-              draggedFile={draggedFile}
-              autoFocus={autoFocus}
-              innerRef={innerRef}
-              style={{
-                marginBottom: '0.5rem',
-                fontSize: '1.7rem'
-              }}
-              hasError={!!commentExceedsCharLimit}
-              minRows={rows}
-              value={text}
-              placeholder={disableReason || placeholder}
-              onChange={handleOnChange}
-              onFocus={() => setWandRevealed(true)}
-              onDrop={handleDrop}
-              onKeyUp={handleKeyUp}
-            />
-            {effortBarShown && (
-              <ProgressBar
-                text={effortBarDisplayLabel}
-                color={appliedEffortBarColor}
-                progress={effortProgress}
-              />
-            )}
-            {commentExceedsCharLimit && (
-              <small style={{ color: 'red', fontSize: '1.3rem' }}>
-                {commentExceedsCharLimit.message}
-              </small>
-            )}
-          </div>
-          {showFooterRow && (
+        <div data-input-top-row className={topRowClass}>
+          <div data-input-editor-col className={editorColClass}>
             <div
-              data-input-footer-row
-              className={css`
-                display: ${hasSubmitRow || hasSecretAnswerRow ? 'flex' : 'none'};
-                flex-wrap: wrap;
-                justify-content: flex-end;
-                align-items: center;
-                margin-top: ${effortBarShown ? '1rem' : '0.5rem'};
-                margin-bottom: 0.5rem;
-                gap: 0.8rem 1.5rem;
-                @media (max-width: ${mobileMaxWidth}) {
-                  display: flex;
-                }
-              `}
+              style={{
+                position: 'relative',
+                ...formGroupStyle
+              }}
             >
-              {showMobileWandPill && (
-                <div
-                  data-input-wand-pill-wrap
-                  className={css`
-                    display: none;
-                    @media (max-width: ${mobileMaxWidth}) {
-                      display: inline-flex;
-                      margin-right: auto;
-                    }
-                  `}
-                >
-                  <CommentWandTrigger
-                    variant="pill"
-                    theme={theme}
-                    disabled={submitting}
-                    onClick={openWand.openModal}
-                  />
-                </div>
+              <Textarea
+                data-input-composer-textarea="true"
+                disableFocusGlow
+                disabled={!!disableReason}
+                draggedFile={draggedFile}
+                autoFocus={autoFocus}
+                innerRef={setTextareaRef}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  marginBottom: 0
+                }}
+                minRows={rows}
+                value={text}
+                placeholder={disableReason || placeholder}
+                onChange={handleOnChange}
+                onDrop={handleDrop}
+                onKeyUp={handleKeyUp}
+                theme={theme}
+              />
+            </div>
+          </div>
+          {!isMultiRow && !isExpanded && hasSideActions && (
+            <div
+              data-input-inline-tools
+              data-input-side-actions="inline"
+              data-multi-row="false"
+              className={inlineToolsClass}
+            >
+              {renderUploadTool()}
+              {showOpenWand && (
+                <CommentWandTrigger
+                  variant="composer"
+                  theme={theme}
+                  disabled={submitting}
+                  onClick={handleOpenWandModal}
+                />
               )}
-              {hasSubmitRow && (
-                <div
-                  data-input-submit-group
-                  className={css`
-                    display: flex;
-                    align-items: center;
-                    gap: 2rem;
-                    margin-left: auto;
-                    @media (max-width: ${mobileMaxWidth}) {
-                      flex-wrap: wrap;
-                      justify-content: flex-end;
-                      gap: 0.6rem 1rem;
-                      max-width: 100%;
-                    }
-                  `}
-                >
-                  {isComment && <DraftSaveIndicator savingState={savingState} />}
-                  <Button
-                    loading={submitting}
-                    variant="soft"
-                    tone="raised"
-                    color="green"
-                    disabled={submitDisabled}
-                    onClick={handleSubmit}
-                  >
-                    {submitButtonLabel || `${tapThisButtonToSubmitLabel}!`}
-                  </Button>
-                </div>
-              )}
-              {hasSecretAnswerRow && (
-                <div
-                  className={css`
-                    display: flex;
-                    justify-content: flex-end;
-                    margin-left: auto;
-                  `}
-                >
-                  <Button
-                    color={dangerColor}
-                    variant="soft"
-                    tone="raised"
-                    loading={secretViewMessageSubmitting}
-                    onClick={() => {
-                      level >= MOD_LEVEL
-                        ? handleViewAnswer()
-                        : setConfirmModalShown(true);
-                    }}
-                  >
-                    {viewWithoutRespondingLabel}
-                  </Button>
-                </div>
-              )}
+              {extraButton}
             </div>
           )}
         </div>
-        {attachment ? (
-          <div data-input-attachment style={{ flexShrink: 0 }}>
+
+        {attachment && (
+          <div data-input-attachment className={attachmentWrapClass}>
             <Attachment
-              style={{ marginLeft: '1rem', fontSize: '1.1rem' }}
+              compactTile
               attachment={attachment}
               embedUploading={embedUploading}
               onDragStart={() => {
@@ -655,92 +1223,112 @@ function InputForm({
               onDragEnd={() => setDraggedFile(undefined)}
               onDragEmbed={handleDragEmbed}
               onThumbnailLoad={handleThumbnailLoad}
-              onClose={() => {
-                onSetCommentAttachment({
-                  attachment: null,
-                  contentType,
-                  contentId
-                });
+              onClose={clearAttachment}
+            />
+          </div>
+        )}
+
+        {effortBarShown && (
+          <div
+            data-effort-track
+            role="progressbar"
+            aria-label="Response effort progress"
+            aria-valuenow={Math.round(effortProgress)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className={effortTrackClass}
+          >
+            <div
+              data-effort-fill
+              className={effortFillClass}
+              style={{
+                width: `${effortProgress}%`,
+                backgroundColor: appliedEffortBarColor
               }}
             />
           </div>
-        ) : hasSideActions ? (
-          <div
-            data-input-side-actions
-            data-multi-row={isMultiRow ? 'true' : 'false'}
-            className={css`
-              display: flex;
-              flex-direction: row;
-              align-items: flex-start;
-              gap: 0.8rem;
-              margin-left: 1rem;
-              flex-shrink: 0;
-              position: relative;
-              @media (max-width: ${mobileMaxWidth}) {
-                margin-left: 0.8rem;
-                flex-direction: ${isMultiRow ? 'column' : 'row'};
-                gap: ${isMultiRow ? '0.6rem' : '0.8rem'};
-              }
-            `}
-          >
-            {extraButton}
-            {userId && (
-              <div style={{ position: 'relative' }}>
-                <UploadButton
-                  onFileSelect={handleUploadButtonFileSelect}
-                  onFilesSelect={handleUploadButtonFilesSelect}
-                  multiple
-                  // Let the generic device picker multi-select too; all-image
-                  // selections open the photo modal and mixed selections get the
-                  // existing guidance alert in handleUploadButtonFilesSelect.
-                  allowMultipleGenericFileSelection
-                  disabled={uploadDisabled || submitting}
-                  color={buttonColor}
-                  hoverColor={buttonHoverColor}
-                  onMouseEnter={() => setOnHover(true)}
-                  onMouseLeave={() => setOnHover(false)}
-                  style={{
-                    height: '4rem',
-                    width: '4rem',
-                    opacity: uploadDisabled ? 0.2 : 1,
-                    cursor: uploadDisabled ? 'default' : 'pointer',
-                    boxShadow: uploadDisabled ? 'none' : '',
-                    borderColor: uploadDisabled ? skeuomorphicDisabledColor : ''
-                  }}
-                />
-                {uploadDisabledForXP && !disableReason && (
-                  <FullTextReveal
-                    style={{
-                      fontSize: '1.3rem',
-                      marginTop: '0.5rem'
+        )}
+
+        <div data-input-toolbar-collapse className={toolbarCollapseClass}>
+          <div className={toolbarInnerClass}>
+            <div data-input-footer-row className={toolbarRowClass}>
+              {isExpanded && hasSideActions && (
+                <div
+                  data-input-toolbar-tools
+                  data-input-side-actions="toolbar"
+                  data-multi-row={isMultiRow ? 'true' : 'false'}
+                  className={sideToolsClass}
+                >
+                  {renderUploadTool()}
+                  {showOpenWand && (
+                    <CommentWandTrigger
+                      variant="composer"
+                      theme={theme}
+                      disabled={submitting}
+                      onClick={handleOpenWandModal}
+                    />
+                  )}
+                  {extraButton}
+                </div>
+              )}
+
+              <div className={spacerClass}>
+                {commentExceedsCharLimit ? (
+                  <span
+                    role="alert"
+                    data-char-limit-error
+                    title={commentExceedsCharLimit.message}
+                    aria-label={commentExceedsCharLimit.message}
+                    className={charLimitErrorClass}
+                  >
+                    {compactCharLimitMessage}
+                  </span>
+                ) : isComment && !hasSecretAnswerAction ? (
+                  <DraftSaveIndicator savingState={savingState} compact />
+                ) : null}
+              </div>
+
+              <div data-input-submit-group className={submitGroupClass}>
+                {hasSecretAnswerAction ? (
+                  <button
+                    type="button"
+                    data-action="secret-view"
+                    className={cx(secretBtnClass, 'unselectable')}
+                    disabled={secretViewMessageSubmitting}
+                    onClick={() => {
+                      textareaElRef.current?.blur();
+                      level >= MOD_LEVEL
+                        ? handleViewAnswer()
+                        : setConfirmModalShown(true);
                     }}
-                    text={`Requires ${addCommasToNumber(
-                      FILE_UPLOAD_XP_REQUIREMENT
-                    )} XP`}
-                    show={onHover}
-                  />
+                  >
+                    <span>{viewWithoutRespondingLabel}</span>
+                    {secretViewMessageSubmitting && (
+                      <Icon icon="spinner" pulse />
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-action="post"
+                    className={cx(postBtnClass, 'unselectable')}
+                    disabled={submitDisabled}
+                    aria-busy={submitting}
+                    onMouseDown={handleKeepFocusMouseDown}
+                    onPointerDown={handleKeepFocusPointerDown}
+                    onClick={handleSubmit}
+                  >
+                    <Icon
+                      icon={submitting ? 'spinner' : 'paper-plane'}
+                      pulse={submitting}
+                    />
+                    <span>{submitButtonLabel || 'Post'}</span>
+                  </button>
                 )}
               </div>
-            )}
-            {showOpenWand && (
-              <CommentWandTrigger
-                variant="icon"
-                theme={theme}
-                disabled={submitting}
-                className={
-                  isMultiRow
-                    ? undefined
-                    : css`
-                        @media (max-width: ${mobileMaxWidth}) {
-                          display: none !important;
-                        }
-                      `
-                }
-                onClick={openWand.openModal}
-              />
-            )}
+            </div>
           </div>
-        ) : null}
+        </div>
       </div>
       {(enableOpenWand || isComment) && (
         <WandDraftPreview text={text} onChange={handleSetText} />
@@ -753,6 +1341,19 @@ function InputForm({
         }
         onHide={openWand.closeModal}
       />
+      {userId && (
+        <UploadModal
+          isOpen={uploadModalOpen}
+          onHide={() => setUploadModalOpen(false)}
+          onFileSelect={handleUploadButtonFileSelect}
+          onFilesSelect={handleUploadButtonFilesSelect}
+          multiple
+          // Let the generic device picker multi-select too; all-image
+          // selections open the photo modal and mixed selections get the
+          // existing guidance alert in handleUploadButtonFilesSelect.
+          allowMultipleGenericFileSelection
+        />
+      )}
       {alertModalShown && (
         <AlertModal
           title="File is too large"
@@ -890,6 +1491,7 @@ function InputForm({
     try {
       await onSubmit(finalizeEmoji(textToSubmit));
       handleSetText('');
+      textareaElRef.current?.blur();
       if (isComment) {
         await deleteDraft();
       }

@@ -82,7 +82,7 @@ export const commentContainer = css`
       font-weight: bold;
       color: ${Color.darkerGray()};
     }
-    button {
+    button:where(:not([data-input-main-row] button)) {
       font-size: 1.1rem;
     }
   }

@@ -25,12 +25,14 @@ interface ButtonProps {
   disabledOpacity?: number; // defaults to 0.5
   loading?: boolean;
   onClick: (arg?: any) => any;
+  onPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
   children?: ReactNode;
   hoverColor?: string; // a key in `Color`; defaults to `color`
   stretch?: boolean; // full width; does not affect shape/radius
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
   style?: CSSProperties;
+  title?: string;
   mobilePadding?: string;
   mobileBorderRadius?: string;
   variant?: Variant; // defaults to 'solid'
@@ -73,12 +75,14 @@ export default function Button(props: ButtonProps) {
     disabledOpacity = 0.5,
     loading,
     onClick,
+    onPointerDown,
     children,
     hoverColor,
     stretch,
     onMouseEnter = () => null,
     onMouseLeave = () => null,
     style = {},
+    title,
     mobilePadding,
     mobileBorderRadius,
     variant,
@@ -211,8 +215,10 @@ export default function Button(props: ButtonProps) {
       aria-disabled={ariaDisabled ?? isDisabled}
       disabled={isDisabled}
       style={style}
+      title={title}
       className={cx(cssClass, className, 'unselectable')}
       onClick={isDisabled ? undefined : (e) => onClick(e)}
+      onPointerDown={isDisabled ? undefined : onPointerDown}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
