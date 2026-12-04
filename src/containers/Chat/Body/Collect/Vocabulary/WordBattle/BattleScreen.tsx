@@ -324,7 +324,6 @@ export default function BattleScreen({
   const [picked, setPicked] = useState<number | null>(null);
   const [claimPicks, setClaimPicks] = useState<(boolean | null)[]>([null, null, null]);
   const claimPicksRef = useRef<(boolean | null)[]>(claimPicks);
-  claimPicksRef.current = claimPicks;
   const [spellInput, setSpellInput] = useState('');
   const [answerReveal, setAnswerReveal] = useState<BattleState['answered'] | null>(null);
   const [verdict, setVerdict] = useState<{ correct: boolean; text: string; rationale?: string } | null>(null);
@@ -582,9 +581,13 @@ export default function BattleScreen({
       if (left <= 0) {
         window.clearInterval(id);
         setRemainingMs(0);
+        const claimLen = question.claims?.length ?? claimPicksRef.current.length;
+        const claimSnapshot = Array.from({ length: claimLen }, (_, idx) =>
+          typeof claimPicksRef.current[idx] === 'boolean' ? claimPicksRef.current[idx] : null
+        );
         void submit(
           question.type === 'truefalse'
-            ? claimPicksRef.current
+            ? claimSnapshot
             : question.type === 'bee'
               ? ''
               : -1,
@@ -711,8 +714,15 @@ export default function BattleScreen({
     } else if (typeof state.aegisActive === 'boolean') {
       setAegisActive(state.aegisActive);
     }
+    const submittedCompleteClaims =
+      q.type === 'truefalse' &&
+      (q.claims?.length ?? 0) > 0 &&
+      Array.isArray(answer) &&
+      answer.length === (q.claims?.length ?? 0) &&
+      answer.every((v) => typeof v === 'boolean');
+    const localTimeoutFallback = timedOutLocally && !submittedCompleteClaims;
     if (state.engine === 2 && state.events) {
-      await playTurn(state, q, timedOutLocally);
+      await playTurn(state, q, localTimeoutFallback);
       if (!mounted.current) return;
       if (state.status === 'active' && state.question) {
         await askQuestion(state.question);
@@ -726,7 +736,7 @@ export default function BattleScreen({
     const result = state.answered;
     const isFinal = state.status !== 'active';
     if (result) {
-      const effectiveTimedOut = Boolean(result.timedOut || (!result.correct && timedOutLocally));
+      const effectiveTimedOut = Boolean(result.timedOut || (!result.correct && localTimeoutFallback));
       setAnswerReveal({ ...result, timedOut: effectiveTimedOut });
       if (result.correct) {
         setPose('hit');
@@ -1048,13 +1058,47 @@ export default function BattleScreen({
   }
 
   function handleClaim(i: number, value: boolean) {
-    if (phase !== 'question' || !revealed || claimPicks[i] !== null) return;
+    const count = questionRef.current?.claims?.length ?? 0;
+    if (
+      phase !== 'question' ||
+      !revealed ||
+      submittingRef.current ||
+      i < 0 ||
+      i >= count
+    ) {
+      return;
+    }
+    const current = claimPicksRef.current;
+    if (count > 1 && current[i] === value) return;
     playBattleSound('select');
-    const next = [...claimPicks];
+    const next = Array.from({ length: count }, (_, idx) =>
+      typeof current[idx] === 'boolean' ? current[idx] : null
+    );
     next[i] = value;
     claimPicksRef.current = next;
     setClaimPicks(next);
-    if (next.every((v) => v !== null)) void submit(next as boolean[]);
+    // Single-claim turns (e.g., 1-claim monster defend) keep snappy 1-tap submit.
+    if (count === 1) {
+      void submit([value]);
+    }
+  }
+
+  function handleComboSubmit() {
+    const count = questionRef.current?.claims?.length ?? 0;
+    if (
+      phase !== 'question' ||
+      !revealed ||
+      submittingRef.current ||
+      count === 0
+    ) {
+      return;
+    }
+    const picks = Array.from({ length: count }, (_, idx) =>
+      typeof claimPicksRef.current[idx] === 'boolean' ? claimPicksRef.current[idx] : null
+    );
+    if (picks.some((v) => typeof v !== 'boolean')) return;
+    playBattleSound('select');
+    void submit(picks as boolean[]);
   }
 
   function handleCast(event?: React.FormEvent) {
@@ -1078,6 +1122,14 @@ export default function BattleScreen({
 
   const shortChoices =
     question?.choices && question.choices.every((c) => c.length <= 18) && question.type !== 'meaning';
+  const claimCount = question?.claims?.length ?? 0;
+  const pickedClaimCount =
+    claimCount > 0
+      ? Array.from({ length: claimCount }, (_, idx) => claimPicks[idx]).filter(
+          (v) => typeof v === 'boolean'
+        ).length
+      : 0;
+  const allClaimsPicked = claimCount > 0 && pickedClaimCount === claimCount;
   const timeShare = question ? Math.max(0, Math.min(1, remainingMs / Math.max(1, question.timeLimitMs))) : 0;
   const inlineClaimReasons = useMemo(() => {
     if (!answerReveal || answerReveal.correct || !question?.claims?.length) return {} as Record<number, string>;
@@ -1442,24 +1494,39 @@ export default function BattleScreen({
                     className={cx(claimRowCls, (isMissedClaim || inlineReason) && claimRowMissedCls)}
                   >
                     <div className={claimMainCls}>
-                      <span className={claimTextCls}>{claim}</span>
-                      <div className={claimButtonsCls}>
+                      <span
+                        id={`battle-claim-text-${question.index}-${i}`}
+                        className={claimTextCls}
+                      >
+                        {claim}
+                      </span>
+                      <div
+                        className={claimButtonsCls}
+                        role="group"
+                        aria-labelledby={`battle-claim-text-${question.index}-${i}`}
+                      >
                         {[true, false].map((value) => {
                           const chosen = claimPicks[i] === value;
+                          const label = value ? 'TRUE' : 'FALSE';
                           return (
                             <button
                               key={String(value)}
                               type="button"
+                              data-testid={`battle-claim-${i}-${value ? 'true' : 'false'}`}
+                              aria-pressed={chosen}
                               className={cx(
                                 claimButtonCls,
-                                chosen && choicePickedCls,
+                                chosen && !answerReveal && claimPickedCls,
+                                chosen && answerReveal && choicePickedCls,
                                 answerReveal && truth === value && choiceRightCls,
-                                answerReveal && chosen && truth !== value && choiceWrongCls
+                                answerReveal && chosen && truth !== value && choiceWrongCls,
+                                answerReveal && truth !== value && !chosen && choiceDimCls
                               )}
-                              disabled={phase !== 'question' || claimPicks[i] !== null}
+                              disabled={phase !== 'question'}
                               onClick={() => handleClaim(i, value)}
                             >
-                              {value ? 'TRUE' : 'FALSE'}
+                              {chosen && <span aria-hidden="true">✓ </span>}
+                              {label}
                             </button>
                           );
                         })}
@@ -1480,6 +1547,54 @@ export default function BattleScreen({
                   </div>
                 );
               })}
+              {claimCount > 1 && !answerReveal && (
+                <div className={claimsFooterCls}>
+                  <div
+                    className={claimsProgressCls}
+                    aria-live={phase === 'question' ? 'polite' : 'off'}
+                    aria-atomic="true"
+                  >
+                    <span className={claimsPipsCls} aria-hidden>
+                      {question.claims.map((_, i) => (
+                        <span
+                          key={i}
+                          className={cx(
+                            claimsPipCls,
+                            typeof claimPicks[i] === 'boolean' && claimsPipOnCls
+                          )}
+                        />
+                      ))}
+                    </span>
+                    <span
+                      className={cx(
+                        claimsProgressTextCls,
+                        allClaimsPicked &&
+                          phase === 'question' &&
+                          claimsProgressReadyCls
+                      )}
+                    >
+                      {phase !== 'question'
+                        ? 'LOCKED'
+                        : allClaimsPicked
+                          ? `${pickedClaimCount}/${claimCount} READY`
+                          : `${pickedClaimCount}/${claimCount} PICKED`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="battle-combo-strike"
+                    className={strikeCls}
+                    disabled={phase !== 'question' || !allClaimsPicked}
+                    onClick={handleComboSubmit}
+                  >
+                    {question.side === 'monster'
+                      ? isTelegraphTurn
+                        ? 'COUNTER'
+                        : 'DEFEND'
+                      : 'STRIKE'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {revealed && question.type === 'bee' && (
@@ -2106,6 +2221,8 @@ const claimCaretCls = css`
 
 const claimTextCls = css`
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.3;
 `;
@@ -2117,16 +2234,136 @@ const claimButtonsCls = css`
 `;
 
 const claimButtonCls = css`
-  min-width: 74px;
-  min-height: 40px;
+  min-width: 104px;
+  min-height: 44px;
+  padding: 0 10px;
   font-family: ${PIXEL_FONT};
   font-size: 10px;
+  white-space: nowrap;
   color: #ffffff;
   background: #0f0b1a;
   border: 2px solid #5a4d7a;
   cursor: pointer;
+  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease, box-shadow 0.1s ease;
+  &:hover:not(:disabled) {
+    border-color: #ffffff;
+    background: #2a2045;
+  }
+  &:focus-visible {
+    outline: 2px solid #ffd34d;
+    outline-offset: 2px;
+  }
+  &:disabled {
+    cursor: default;
+  }
   @media (max-width: 480px) {
     flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 11px;
+  }
+`;
+
+const claimPickedCls = css`
+  background: #523c10;
+  border-color: #ffd34d;
+  color: #ffe680;
+  box-shadow: inset 0 0 0 1px rgba(255, 211, 77, 0.55), 0 2px 0 #b88a00;
+  &:hover:not(:disabled) {
+    background: #614714;
+    border-color: #ffe680;
+    color: #fff0a8;
+  }
+`;
+
+const claimsFooterCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+`;
+
+const claimsProgressCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+`;
+
+const claimsPipsCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+`;
+
+const claimsPipCls = css`
+  width: 12px;
+  height: 8px;
+  background: #2c2442;
+  border: 1px solid #6d6290;
+  @media (max-width: 480px) {
+    width: 14px;
+    height: 10px;
+  }
+`;
+
+const claimsPipOnCls = css`
+  background: #ffd34d;
+  border-color: #fff3b0;
+`;
+
+const claimsProgressTextCls = css`
+  font-family: ${PIXEL_FONT};
+  font-size: 10px;
+  line-height: 1;
+  min-width: 10ch;
+  color: #b4a9cf;
+  letter-spacing: 0.5px;
+  @media (max-width: 480px) {
+    font-size: 11px;
+  }
+`;
+
+const claimsProgressReadyCls = css`
+  color: #ffd34d;
+`;
+
+const strikeCls = css`
+  font-family: ${PIXEL_FONT};
+  font-size: 12px;
+  letter-spacing: 1px;
+  min-height: 44px;
+  min-width: 144px;
+  padding: 10px 20px;
+  color: #3b2200;
+  background: #ffd34d;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 0 #b88a00;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  &:hover:not(:disabled) {
+    background: #ffe078;
+  }
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #b88a00;
+  }
+  &:focus-visible {
+    outline: 2px solid #ffd34d;
+    outline-offset: 3px;
+  }
+  &:disabled {
+    background: #2c2442;
+    color: #8277a6;
+    border-color: #5a4d7a;
+    box-shadow: none;
+    cursor: default;
+  }
+  @media (max-width: 480px) {
+    flex: 1;
+    min-width: 132px;
+    padding: 10px 14px;
   }
 `;
 

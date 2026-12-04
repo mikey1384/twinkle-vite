@@ -59,7 +59,11 @@ export default function SatchelModal({
     (v) => v.requestHelpers.disenchantMaterial
   );
 
+  const shellRef = useRef<HTMLDivElement>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const satchelTabRef = useRef<HTMLButtonElement>(null);
+  const forgeTabRef = useRef<HTMLButtonElement>(null);
+  const pendingInspectorScrollRef = useRef(false);
   const [tab, setTab] = useState<SatchelTab>(initialTab);
   const [forgeRecipeSlug, setForgeRecipeSlug] = useState<string | null>(
     initialRecipeSlug || null
@@ -204,29 +208,65 @@ export default function SatchelModal({
     }
   }
 
-  function switchTab(next: SatchelTab) {
+  useEffect(() => {
+    if (!pendingInspectorScrollRef.current || tab !== 'satchel') return;
+    pendingInspectorScrollRef.current = false;
+    const isNarrow =
+      typeof window !== 'undefined' && window.innerWidth <= 767;
+    if (isNarrow && inspectorRef.current) {
+      requestAnimationFrame(() =>
+        inspectorRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start'
+        })
+      );
+    } else if (shellRef.current?.parentElement) {
+      shellRef.current.parentElement.scrollTop = 0;
+    }
+  }, [tab, selectedSlug, items.length]);
+
+  function resetBodyScroll() {
+    if (shellRef.current?.parentElement) {
+      shellRef.current.parentElement.scrollTop = 0;
+    }
+  }
+
+  function switchTab(next: SatchelTab, { resetScroll = true } = {}) {
     setTab(next);
     setStatusNotice('');
     setActionError('');
+    if (resetScroll) {
+      setForgeRecipeSlug(null);
+      pendingInspectorScrollRef.current = false;
+      resetBodyScroll();
+    }
   }
 
   function handleTabKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      switchTab(tab === 'satchel' ? 'forge' : 'satchel');
+      const next: SatchelTab = tab === 'satchel' ? 'forge' : 'satchel';
+      switchTab(next);
+      (next === 'satchel' ? satchelTabRef : forgeTabRef).current?.focus();
     }
   }
 
   function jumpToRecipe(recipeSlug: string) {
     setForgeRecipeSlug(recipeSlug);
-    switchTab('forge');
+    const isNarrow =
+      typeof window !== 'undefined' && window.innerWidth <= 767;
+    switchTab('forge', { resetScroll: false });
+    if (!isNarrow) {
+      resetBodyScroll();
+    }
   }
 
   function jumpToMaterial(itemSlug: string) {
     setSelectedSlug(itemSlug);
     setCategory('all');
     setSearch('');
-    switchTab('satchel');
+    pendingInspectorScrollRef.current = true;
+    switchTab('satchel', { resetScroll: false });
   }
 
   function handleInspectCard(cardId: number) {
@@ -245,6 +285,7 @@ export default function SatchelModal({
         size="xl"
         modalLevel={modalLevel}
         bodyPadding={0}
+        bodyClassName={modalBodyCls}
         title="Twinkle Satchel & Forge"
         onClose={inspectedCardId ? () => {} : onClose}
         footer={
@@ -268,7 +309,7 @@ export default function SatchelModal({
           </div>
         }
       >
-        <div className={modalShellCls}>
+        <div ref={shellRef} className={modalShellCls}>
           <div
             className={tabBarCls}
             role="tablist"
@@ -276,9 +317,11 @@ export default function SatchelModal({
             onKeyDown={handleTabKeyDown}
           >
             <button
+              ref={satchelTabRef}
               id="satchel-tab-bag"
               type="button"
               role="tab"
+              tabIndex={tab === 'satchel' ? 0 : -1}
               aria-selected={tab === 'satchel'}
               aria-controls="satchel-panel-bag"
               className={cx(tabBtnCls, tab === 'satchel' && tabBtnActiveCls)}
@@ -291,9 +334,11 @@ export default function SatchelModal({
               </span>
             </button>
             <button
+              ref={forgeTabRef}
               id="satchel-tab-forge"
               type="button"
               role="tab"
+              tabIndex={tab === 'forge' ? 0 : -1}
               aria-selected={tab === 'forge'}
               aria-controls="satchel-panel-forge"
               className={cx(tabBtnCls, tab === 'forge' && tabBtnActiveCls)}
@@ -322,7 +367,13 @@ export default function SatchelModal({
           ) : loadError ? (
             <div className={errorBannerCls} role="alert">
               <span>{loadError}</span>
-              <Button variant="ghost" onClick={() => void refresh()}>
+              <Button
+                variant="outline"
+                color="whitePurple"
+                size="sm"
+                style={{ flexShrink: 0 }}
+                onClick={() => void refresh()}
+              >
                 Retry
               </Button>
             </div>
@@ -429,7 +480,7 @@ export default function SatchelModal({
                                   requestAnimationFrame(() =>
                                     inspectorRef.current?.scrollIntoView({
                                       behavior: 'smooth',
-                                      block: 'nearest'
+                                      block: 'start'
                                     })
                                   );
                                 }
@@ -723,17 +774,26 @@ export default function SatchelModal({
   );
 }
 
+const modalBodyCls = css`
+  background: #0f0b1a;
+  color-scheme: dark;
+  border-top: 1px solid #2b2248;
+  border-bottom: 1px solid #2b2248;
+`;
+
 const modalShellCls = css`
   width: 100%;
+  min-height: 100%;
   background: #0f0b1a;
   color: #f4f1ff;
-  padding: 1.4rem;
+  color-scheme: dark;
+  padding: 1.4rem 1.4rem 2.2rem;
   display: flex;
   flex-direction: column;
   gap: 1.2rem;
   min-width: 0;
   @media (max-width: 600px) {
-    padding: 1rem;
+    padding: 1.1rem 1rem 2.2rem;
   }
 `;
 
@@ -834,6 +894,9 @@ const filterPillCls = css`
   font-size: 1.15rem;
   font-weight: 700;
   cursor: pointer;
+  @media (max-width: 767px) {
+    min-height: 36px;
+  }
   &:hover {
     border-color: #6b58a6;
     color: #fff;
@@ -855,10 +918,18 @@ const searchInputCls = css`
   border: 1px solid #382d5e;
   border-radius: 8px;
   color: #f4f1ff;
+  min-height: 40px;
   padding: 0.55rem 0.85rem;
   font-size: 1.25rem;
   flex: 1 1 180px;
   max-width: 260px;
+  &::placeholder {
+    color: #9c92be;
+    opacity: 1;
+  }
+  @media (max-width: 767px) {
+    font-size: 16px;
+  }
   @media (max-width: 600px) {
     max-width: 100%;
     width: 100%;
@@ -963,6 +1034,7 @@ const inspectorCls = css`
   flex-direction: column;
   gap: 0.95rem;
   min-width: 0;
+  scroll-margin: 1.2rem 0;
 
   .insp-head {
     display: flex;
@@ -1107,6 +1179,7 @@ const inspectorCls = css`
   .dis-controls {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.45rem;
     input {
       width: 68px;
@@ -1119,6 +1192,10 @@ const inspectorCls = css`
       padding: 0.45rem;
       font-size: 1.3rem;
       font-weight: 700;
+      @media (max-width: 767px) {
+        min-height: 42px;
+        font-size: 16px;
+      }
       &:focus-visible {
         outline: 2px solid #ffd34d;
         outline-offset: 1px;
@@ -1199,7 +1276,8 @@ const errorBannerCls = css`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   background: rgba(255, 80, 80, 0.14);
   border: 1px solid rgba(255, 110, 110, 0.45);
   color: #ffb0b0;
@@ -1213,11 +1291,13 @@ const footerRowCls = css`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   .footer-dust {
     display: inline-flex;
     align-items: center;
     gap: 0.6rem;
+    min-width: 0;
     font-size: 1.3rem;
     color: #25334a;
   }

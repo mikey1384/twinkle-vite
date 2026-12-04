@@ -12,7 +12,7 @@ import React, {
   useContext
 } from 'react';
 import { createPortal } from 'react-dom';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { keyframes } from '@emotion/react';
 import { Color } from '~/constants/css';
 import { APP_SHELL_KEYBOARD_INSET_STYLE } from '~/constants/appShell';
@@ -22,7 +22,11 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import ModalFooter, { ModalFooterContext } from './Footer';
 import { lockBodyScroll } from '~/helpers/bodyScrollLock';
 import { useHoldLazyContent } from '~/helpers/lazyPlaceholder';
-import { modalStack, type ModalLayerTier } from '~/helpers/modalStack';
+import {
+  modalStack,
+  shouldUseModalBodyBottomBorder,
+  type ModalLayerTier
+} from '~/helpers/modalStack';
 
 function safeRender(node: React.ReactNode): React.ReactNode {
   if (isValidElement(node)) return node;
@@ -111,6 +115,7 @@ interface ModalProps {
   portalTarget?: HTMLElement;
   allowOverflow?: boolean;
   bodyPadding?: string | number;
+  bodyClassName?: string;
   'aria-label'?: string;
   'aria-labelledby'?: string;
   /** Used for error boundary reporting - identifies which modal threw an error */
@@ -205,6 +210,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
       portalTarget,
       allowOverflow = false,
       bodyPadding,
+      bodyClassName = '',
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledby,
       modalKey,
@@ -282,7 +288,8 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
     // bottom border keeps it outside the scrollport, where it always shows.
     // Only a single length can become a border width; a shorthand keeps the
     // plain padding it asked for.
-    const bodyBottomSpacingIsBorder = !resolvedBodyPadding.trim().includes(' ');
+    const bodyBottomSpacingIsBorder =
+      shouldUseModalBodyBottomBorder(resolvedBodyPadding);
 
     const isContainerActive = isOpen || shouldRender;
 
@@ -504,6 +511,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
                 };`
               : ''}
             overflow-y: auto;
+            overscroll-behavior: contain;
             touch-action: manipulation;
           `} notranslate`}
           onClick={handleBackdropClick}
@@ -665,20 +673,30 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
             )}
 
             <div
-              className={css`
-                flex: 1;
-                min-height: 0;
-                overflow-y: ${allowOverflow ? 'visible' : 'auto'};
-                width: 100%;
-                display: flex;
-                justify-content: center;
-                padding: ${resolvedBodyPadding};
-                ${bodyBottomSpacingIsBorder
-                  ? `padding-bottom: 0; border-bottom: ${resolvedBodyPadding} solid transparent;`
-                  : ''}
-                position: relative;
-                font-size: 1.5rem;
-              `}
+              className={cx(
+                css`
+                  flex: 1;
+                  min-height: 0;
+                  overflow-y: ${allowOverflow ? 'visible' : 'auto'};
+                  overscroll-behavior: contain;
+                  width: 100%;
+                  display: flex;
+                  justify-content: center;
+                  /* Keep align-items at flex-start (not default stretch) on a
+                     height-constrained scrolling row flex container: stretch
+                     clamps tall height:auto children to the scrollport height,
+                     causing their background, bottom padding, and sticky bounds
+                     to cut off mid-scroll. */
+                  align-items: flex-start;
+                  padding: ${resolvedBodyPadding};
+                  ${bodyBottomSpacingIsBorder
+                    ? `padding-bottom: 0; border-bottom: ${resolvedBodyPadding} solid transparent;`
+                    : ''}
+                  position: relative;
+                  font-size: 1.5rem;
+                `,
+                bodyClassName
+              )}
             >
               {loading ? (
                 <div
@@ -687,6 +705,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
                     align-items: center;
                     justify-content: center;
                     min-height: 200px;
+                    margin: auto;
                     color: ${Color.gray()};
                   `}
                 >

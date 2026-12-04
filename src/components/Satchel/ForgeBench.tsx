@@ -96,7 +96,7 @@ export default function ForgeBench({
         requestAnimationFrame(() =>
           anvilRef.current?.scrollIntoView({
             behavior: 'smooth',
-            block: 'nearest'
+            block: 'start'
           })
         );
       }
@@ -154,7 +154,7 @@ export default function ForgeBench({
       requestAnimationFrame(() =>
         anvilRef.current?.scrollIntoView({
           behavior: 'smooth',
-          block: 'nearest'
+          block: 'start'
         })
       );
     }
@@ -852,6 +852,7 @@ const anvilPanelCls = css`
   flex-direction: column;
   gap: 0.9rem;
   min-width: 0;
+  scroll-margin: 1.2rem 0;
 
   .anvil-head {
     display: flex;
@@ -1001,6 +1002,10 @@ const anvilPanelCls = css`
       border-radius: 8px;
       padding: 0.65rem 0.8rem;
       font-size: 1.25rem;
+      @media (max-width: 767px) {
+        min-height: 42px;
+        font-size: 16px;
+      }
       &:focus-visible {
         outline: 2px solid #ffd34d;
         outline-offset: 2px;

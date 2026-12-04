@@ -232,11 +232,12 @@ export default function WordleModal({
       const playAreaEl = playAreaRef.current;
       if (!bodyEl || !filterEl || !gameEl || !playAreaEl) return;
 
-      // The Modal body is already the exact space left after its footer and
+      // The Modal body scrollport is the exact space left after its footer and
       // viewport constraints, so measure that boundary directly.
+      const boundaryEl = bodyEl.parentElement || bodyEl;
       const availableHeight = Math.max(
         0,
-        bodyEl.clientHeight - filterEl.offsetHeight
+        boundaryEl.clientHeight - filterEl.offsetHeight
       );
 
       const currentScale = uiScaleRef.current || 1;
@@ -270,6 +271,7 @@ export default function WordleModal({
 
     const ro = new ResizeObserver(() => computeScale());
     if (bodyRef.current) ro.observe(bodyRef.current);
+    if (bodyRef.current?.parentElement) ro.observe(bodyRef.current.parentElement);
     if (filterBarRef.current) ro.observe(filterBarRef.current);
     if (gameRef.current) ro.observe(gameRef.current);
     if (playAreaRef.current) ro.observe(playAreaRef.current);
@@ -442,6 +444,7 @@ export default function WordleModal({
             style={{
               width: '100%',
               height: '100%',
+              alignSelf: activeTab === 'game' ? 'stretch' : undefined,
               minHeight: WORDLE_MODAL_BODY_MIN_HEIGHT,
               display: 'flex',
               flexDirection: 'column'

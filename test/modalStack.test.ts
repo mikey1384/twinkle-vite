@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { Z_INDEX } from '../src/constants/zIndex';
-import { createModalStack } from '../src/helpers/modalStack';
+import {
+  createModalStack,
+  shouldUseModalBodyBottomBorder
+} from '../src/helpers/modalStack';
 import { lockBodyScroll } from '../src/helpers/bodyScrollLock';
 
 test('z-index bands maintain strict global hierarchy without 32-bit overflow', () => {
@@ -369,4 +372,137 @@ test('popovers use capture-phase Escape listeners and Grammarbles modals portal 
       `${relPath} must not pass portalTarget into a lower stacking context`
     );
   }
+});
+
+test('shouldUseModalBodyBottomBorder only enables transparent bottom border for single non-zero lengths', () => {
+  assert.equal(shouldUseModalBodyBottomBorder('0'), false);
+  assert.equal(shouldUseModalBodyBottomBorder('0px'), false);
+  assert.equal(shouldUseModalBodyBottomBorder('0.0rem'), false);
+  assert.equal(shouldUseModalBodyBottomBorder('  '), false);
+  assert.equal(shouldUseModalBodyBottomBorder('1rem 1.5rem'), false);
+  assert.equal(shouldUseModalBodyBottomBorder('0.75rem'), true);
+  assert.equal(shouldUseModalBodyBottomBorder('12px'), true);
+});
+
+test('Modal scrolling body avoids clamping tall children while preserving LegacyModalLayout, WordleModal, fullscreen centering, and Satchel mobile polish', () => {
+  const repoRoot = path.resolve(import.meta.dirname, '..');
+
+  const modalSrc = fs.readFileSync(
+    path.join(repoRoot, 'src/components/Modal/index.tsx'),
+    'utf8'
+  );
+  // Scope strictly to the Modal body scroll container's cx(css`...`, bodyClassName) call
+  const bodyBlockStart = modalSrc.indexOf("overflow-y: ${allowOverflow ? 'visible' : 'auto'};");
+  const bodyBlockEnd =
+    bodyBlockStart >= 0 ? modalSrc.indexOf('bodyClassName', bodyBlockStart) : -1;
+  assert.ok(
+    bodyBlockStart >= 0 && bodyBlockEnd > bodyBlockStart && bodyBlockEnd - bodyBlockStart < 1200,
+    'Modal body scroll container must merge its scroll styles with bodyClassName'
+  );
+  const modalBodyBlock = modalSrc.slice(bodyBlockStart, bodyBlockEnd);
+  assert.match(
+    modalBodyBlock,
+    /align-items:\s*flex-start;/,
+    'Modal body scroll container must use align-items: flex-start so tall children keep full scrollHeight'
+  );
+  assert.match(
+    modalBodyBlock,
+    /overscroll-behavior:\s*contain;/,
+    'Modal body scroll container must contain overscroll'
+  );
+
+  // LegacyModalLayout must preserve pinned header/footer + internal <main> scrolling
+  const legacySrc = fs.readFileSync(
+    path.join(repoRoot, 'src/components/Modal/LegacyModalLayout.tsx'),
+    'utf8'
+  );
+  const legacyBaseMatch = legacySrc.match(/const baseClassName = css`([^`]*)`/);
+  assert.ok(legacyBaseMatch, 'LegacyModalLayout must define baseClassName');
+  assert.match(
+    legacyBaseMatch[1],
+    /align-self:\s*stretch;\s*max-height:\s*100%;/,
+    'LegacyModalLayout must stretch inside Modal body when not wrapped so <main> scrolls internally'
+  );
+
+  // WordleModal must measure/observe the Modal scrollport boundary and stretch on the game tab
+  const wordleSrc = fs.readFileSync(
+    path.join(repoRoot, 'src/containers/Chat/Modals/WordleModal/index.tsx'),
+    'utf8'
+  );
+  assert.match(
+    wordleSrc,
+    /const boundaryEl = bodyEl\.parentElement \|\| bodyEl;/,
+    'WordleModal must measure the Modal scrollport boundary for uiScale'
+  );
+  assert.match(
+    wordleSrc,
+    /alignSelf:\s*activeTab === 'game' \? 'stretch' : undefined/,
+    'WordleModal must opt into alignSelf: stretch on the game tab'
+  );
+
+  // AttachmentDialog must preserve fullscreen vertical centering under align-items: flex-start
+  const attachmentSrc = fs.readFileSync(
+    path.join(repoRoot, 'src/containers/Chat/SharedMedia/AttachmentDialog.tsx'),
+    'utf8'
+  );
+  assert.match(
+    attachmentSrc,
+    /min-height:\s*100%;/,
+    'AttachmentDialog must set min-height: 100% for fullscreen vertical centering'
+  );
+
+  // SatchelModal dark scrollport, high-contrast Retry, mobile 16px inputs, and stale recipe cleanup
+  const satchelSrc = fs.readFileSync(
+    path.join(repoRoot, 'src/components/Satchel/SatchelModal.tsx'),
+    'utf8'
+  );
+  assert.match(
+    satchelSrc,
+    /bodyClassName=\{modalBodyCls\}/,
+    'SatchelModal must pass a dark bodyClassName to Modal'
+  );
+  const shellMatch = satchelSrc.match(/const modalShellCls = css`([^`]*)`/);
+  assert.ok(shellMatch, 'SatchelModal must define modalShellCls');
+  assert.match(
+    shellMatch[1],
+    /min-height:\s*100%;/,
+    'SatchelModal shell must set min-height: 100%'
+  );
+  const searchMatch = satchelSrc.match(/const searchInputCls = css`([^`]*)`/);
+  assert.ok(searchMatch, 'SatchelModal must define searchInputCls');
+  assert.match(
+    searchMatch[1],
+    /font-size:\s*16px;/,
+    'SatchelModal search input must use 16px on mobile to prevent iOS Safari auto-zoom'
+  );
+  const switchTabMatch = satchelSrc.match(
+    /function switchTab\([\s\S]*?\n  \}/
+  );
+  assert.ok(switchTabMatch, 'SatchelModal must define switchTab');
+  assert.match(
+    switchTabMatch[0],
+    /setForgeRecipeSlug\(null\);/,
+    'SatchelModal switchTab must clear stale forgeRecipeSlug when resetting scroll'
+  );
+  const retryBlockMatch = satchelSrc.match(
+    /<span>\{loadError\}<\/span>[\s\S]{0,400}<\/Button>/
+  );
+  assert.ok(retryBlockMatch, 'SatchelModal must render loadError Retry button');
+  assert.match(
+    retryBlockMatch[0],
+    /color="whitePurple"/,
+    'SatchelModal error Retry button must use high-contrast light color on dark background'
+  );
+
+  const forgeSrc = fs.readFileSync(
+    path.join(repoRoot, 'src/components/Satchel/ForgeBench.tsx'),
+    'utf8'
+  );
+  const forgeSelectMatch = forgeSrc.match(/select\s*\{([\s\S]*?\n    \})/);
+  assert.ok(forgeSelectMatch, 'ForgeBench must style select element');
+  assert.match(
+    forgeSelectMatch[1],
+    /font-size:\s*16px;/,
+    'ForgeBench select must use 16px on mobile to prevent iOS Safari auto-zoom'
+  );
 });

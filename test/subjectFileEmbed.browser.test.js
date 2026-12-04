@@ -278,9 +278,17 @@ for (const engine of ['chromium', 'webkit']) {
                 layout.description.bottom <= layout.descriptionSlot.bottom + 1,
                 detail
               );
-              // At least one whole line of text shows: its text box fits the
-              // slot. At 320px a two-line title leaves a slot slightly
-              // shorter than the 1.34 line box, but the glyphs still fit.
+              // At least one full line box (1.34 leading) and its text glyphs
+              // fit inside the description slot, even at 320px with a two-line
+              // title and reward bar.
+              assert.ok(
+                layout.descriptionSlot.height >= layout.descriptionLineHeight,
+                detail
+              );
+              assert.ok(
+                layout.description.height >= layout.descriptionLineHeight - 0.5,
+                detail
+              );
               assert.ok(layout.descriptionFirstLine, detail);
               assert.ok(
                 layout.descriptionFirstLine.top >= layout.descriptionSlot.top - 1 &&

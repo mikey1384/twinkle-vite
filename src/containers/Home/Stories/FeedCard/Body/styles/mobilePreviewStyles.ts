@@ -316,6 +316,12 @@ export const mobilePreviewStyles = `
       .home-feed-card__target-url.has-media {
         grid-template-columns: minmax(8.5rem, 34%) minmax(0, 1fr);
       }
+      /* target-subject uses tighter 0.65rem padding (matching targetPreviewStyles
+         and WideSubjectEmbedPreview) so a two-line title, reward bar, meta line
+         and one description line fit inside the fixed 120px mobile target box. */
+      .home-feed-card__target-subject.has-media {
+        padding: 0.65rem;
+      }
       /* Phone: a subject's hero attachment stacks as a full-width media row
          under the copy (the comment card's --with-media-attachment model)
          instead of the desktop 34% column, where a wide photo shrank to a

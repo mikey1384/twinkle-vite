@@ -249,3 +249,12 @@ export function createModalStack(): ModalStackController {
 }
 
 export const modalStack = createModalStack();
+
+export function shouldUseModalBodyBottomBorder(padding: string): boolean {
+  const trimmed = padding.trim();
+  return (
+    trimmed.length > 0 &&
+    !trimmed.includes(' ') &&
+    !/^0(?:\.0+)?(?:[a-z%]+)?$/i.test(trimmed)
+  );
+}

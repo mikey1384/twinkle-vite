@@ -1,5 +1,5 @@
 import React from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { Color } from '~/constants/css';
 import { isMobile, isTablet } from '~/helpers';
 import { modalFooterStyles } from './Footer';
@@ -20,6 +20,7 @@ export default function LegacyModalLayout({
     typeof window !== 'undefined' && window.innerWidth > window.innerHeight;
   const baseClassName = css`
     width: 100%;
+    ${wrapped ? '' : 'align-self: stretch; max-height: 100%;'}
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -55,7 +56,7 @@ export default function LegacyModalLayout({
   `;
 
   return (
-    <div className={`${baseClassName} ${className || ''}`}>
+    <div className={cx(baseClassName, className)}>
       {children}
     </div>
   );

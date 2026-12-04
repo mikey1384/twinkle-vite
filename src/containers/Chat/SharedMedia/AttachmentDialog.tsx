@@ -105,6 +105,7 @@ export default function AttachmentDialog({
         className={css`
           width: 100%;
           min-width: 0;
+          min-height: 100%;
           display: flex;
           flex-direction: column;
           align-items: center;
