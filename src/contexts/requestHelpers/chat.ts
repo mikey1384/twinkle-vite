@@ -702,6 +702,24 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
+    async reportWordBattleQuestion(params: {
+      mode: 'battle' | 'rehunt' | 'practice';
+      playId: number;
+      questionIndex: number;
+      claimIndex?: number | null;
+      note: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/chat/word-battle-question/report`,
+          params,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadBlockedUsers() {
       try {
         const { data } = await request.get(`${URL}/chat/blocks`, auth());
@@ -3403,7 +3421,7 @@ export default function chatRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/chat/vocabulary/battle/start`,
-          { wordId, rehunt: true, engine: 2 },
+          { wordId, rehunt: true, engine: 2, allowPreparing: true },
           auth()
         );
         return data;
@@ -3426,6 +3444,57 @@ export default function chatRequestHelpers({
         return data;
       } catch (error) {
         return handleError(error);
+      }
+    },
+    async loadWordBattleLog(wordId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/vocabulary/battle/${wordId}/log`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async challengeWordBattleQuestion({
+      mode,
+      playId,
+      questionIndex,
+      claimIndex
+    }: {
+      mode: 'battle' | 'rehunt' | 'practice';
+      playId: number;
+      questionIndex: number;
+      claimIndex?: number | null;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/chat/vocabulary/battle/challenge`,
+          {
+            mode,
+            playId,
+            questionIndex,
+            ...(typeof claimIndex === 'number' ? { claimIndex } : {})
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error).catch((handledError) => {
+          const aiUsagePolicy = (error as any)?.response?.data?.aiUsagePolicy;
+          const challengeReview = (error as any)?.response?.data?.challengeReview;
+          const rewritten = !!(error as any)?.response?.data?.rewritten;
+          if (!aiUsagePolicy && !challengeReview && !rewritten) {
+            throw handledError;
+          }
+          throw {
+            ...handledError,
+            ...(aiUsagePolicy ? { aiUsagePolicy } : {}),
+            ...(challengeReview ? { challengeReview } : {}),
+            ...(rewritten ? { rewritten } : {})
+          };
+        });
       }
     },
     async loadWordBattleAudio({

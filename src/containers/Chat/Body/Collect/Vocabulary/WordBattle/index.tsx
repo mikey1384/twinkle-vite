@@ -5,6 +5,7 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import MonsterSprite, { MonsterPose } from '~/components/WordMonster/MonsterSprite';
 import { useAppContext, useChatContext } from '~/contexts';
 import BattleScreen, { BattleApi, BattleState } from './BattleScreen';
+import BattleLogModal from './BattleLogModal';
 import ExploringScene, { EncounterFlash, useExplorePhase } from './ExploringScene';
 import { resetTimeLabel } from './lines';
 import RanAwayCard from './RanAwayCard';
@@ -439,14 +440,16 @@ export function BattleTrophy({
   onHuntingChange?: (hunting: boolean) => void;
   onUnlocked?: (unlocked: Record<string, any>) => void;
 }) {
+  const [logOpen, setLogOpen] = useState(false);
   const status = wordObj?.battle?.status;
   if (status !== 'won' && status !== 'lost') return null;
+  const wordId = wordIdOf(wordObj);
   const word = String(wordObj?.battle?.word || wordObj?.content || '');
   const level = Math.max(1, Math.min(5, Number(wordObj?.battle?.wordLevel || wordObj?.wordLevel) || 3));
   if (status === 'lost') {
     return (
       <RanAwayCard
-        wordId={wordIdOf(wordObj)}
+        wordId={wordId}
         word={word}
         level={level}
         onHuntingChange={onHuntingChange}
@@ -455,13 +458,37 @@ export function BattleTrophy({
     );
   }
   return (
-    <div className={trophyCls}>
-      <MonsterSprite word={word} level={level} scale={1} />
-      <span className={trophyLabelCls} style={{ color: '#2f8f4e' }}>
-        DEFEATED
-      </span>
-      <span className={trophyStarsCls}>{'★'.repeat(level)}</span>
-    </div>
+    <>
+      <div className={trophyCls}>
+        <MonsterSprite word={word} level={level} scale={1} />
+        <span className={trophyBodyCls}>
+          <span className={trophyTopCls}>
+            <span className={trophyLabelCls} style={{ color: '#2f8f4e' }}>
+              DEFEATED
+            </span>
+            <span className={trophyStarsCls}>{'★'.repeat(level)}</span>
+          </span>
+          {wordId > 0 && (
+            <button
+              type="button"
+              className={trophyReviewCls}
+              onClick={() => setLogOpen(true)}
+            >
+              Review battle
+            </button>
+          )}
+        </span>
+      </div>
+      {logOpen && wordId > 0 && (
+        <BattleLogModal
+          isOpen
+          wordId={wordId}
+          word={word}
+          wordLevel={level}
+          onClose={() => setLogOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -707,6 +734,39 @@ const trophyCls = css`
   margin-bottom: 0.8rem;
   border: 2px solid #1a1426;
   background: #fffdf5;
+  max-width: 100%;
+`;
+
+const trophyBodyCls = css`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.35rem 0;
+`;
+
+const trophyTopCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+`;
+
+const trophyReviewCls = css`
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 2px solid #2c2442;
+  background: #f4effc;
+  color: #1a1426;
+  font-family: ${PIXEL_FONT};
+  font-size: 9px;
+  cursor: pointer;
+  &:hover {
+    background: #ffd34d;
+  }
+  &:focus-visible {
+    outline: 3px solid #1a1426;
+    outline-offset: 2px;
+  }
 `;
 
 const trophyLabelCls = css`

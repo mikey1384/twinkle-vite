@@ -25,6 +25,8 @@ import {
   weaknessTagChipCls
 } from './BattleFlowHud';
 import CardPopup from './CardPopup';
+import BattleLogModal from './BattleLogModal';
+import ExploringScene, { EncounterFlash, useExplorePhase } from './ExploringScene';
 import LootWindow from './LootWindow';
 import {
   AttackTier,
@@ -69,6 +71,8 @@ const PIXEL_FONT = "'Press Start 2P', monospace";
 const TYPE_MS = 24;
 // How long a card effect or stun line stays readable after it finishes typing.
 const READ_HOLD_MS = 2000;
+const PREPARE_POLL_MS = 1500;
+const PREPARE_MAX_POLLS = 45;
 
 export interface BattleQuestion {
   index: number;
@@ -262,6 +266,7 @@ export default function BattleScreen({
   const narrow = useNarrowViewport();
   const monsterScale = monsterScaleFor(level, narrow);
   const [phase, setPhase] = useState<Phase>('loading');
+  const [startAttempt, setStartAttempt] = useState(0);
   const [line, setLine] = useState('');
   const [typed, setTyped] = useState('');
   const [holdingReveal, setHoldingReveal] = useState(false);
@@ -334,6 +339,8 @@ export default function BattleScreen({
   // your hearts, so it never reads as the monster dodging.
   const [playerDodge, setPlayerDodge] = useState(false);
   const [finished, setFinished] = useState<BattleState | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
+  const [cooldownWaived, setCooldownWaived] = useState(false);
   const [errorText, setErrorText] = useState('');
   // Engine 2: the meters (HP, half-hearts, focus), whose turn it is, a card
   // on screen, the first battle's tip and the HP segments draining now.
@@ -527,7 +534,22 @@ export default function BattleScreen({
     (async () => {
       try {
         let state = initial;
-        if (state.status === 'ready') state = await api.start(initial.wordId);
+        if (state.status === 'ready') {
+          state = await api.start(initial.wordId);
+          let polls = 0;
+          while (
+            !cancelled &&
+            state.status === 'preparing' &&
+            polls++ < PREPARE_MAX_POLLS
+          ) {
+            await wait(PREPARE_POLL_MS);
+            if (cancelled) return;
+            state = await api.start(initial.wordId);
+          }
+          if (!cancelled && state.status === 'preparing') {
+            throw new Error('battle_prepare_timeout');
+          }
+        }
         if (cancelled) return;
         if (state.status !== 'active') {
           setEntered(true);
@@ -571,7 +593,7 @@ export default function BattleScreen({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [startAttempt]);
 
   // The answer window: a timeout sends an empty answer (the server marks it).
   useEffect(() => {
@@ -1173,8 +1195,44 @@ export default function BattleScreen({
       (phase === 'talk' || phase === 'question')
   );
 
+  const explorePhase = useExplorePhase({
+    loading: phase === 'loading',
+    failed: phase === 'error'
+  });
+
+  if (phase === 'loading' && explorePhase === 'explore') {
+    return (
+      <div className={cx(rootCls, loadingRootCls)} data-phase={phase}>
+        {onClose && (
+          <div className={loadingHeaderCls}>
+            <button
+              type="button"
+              className={closeCls}
+              onClick={onClose}
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <div className={loadingSceneWrapCls}>
+          <ExploringScene word={word} />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={cx(rootCls, shake && shakeCls)} data-phase={phase}>
+    <div
+      className={cx(rootCls, shake && shakeCls)}
+      data-phase={phase}
+      style={
+        explorePhase === 'encounter'
+          ? { position: 'relative', overflow: 'hidden' }
+          : undefined
+      }
+    >
+      {explorePhase === 'encounter' && <EncounterFlash />}
       <div className={srOnlyCls} aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
@@ -1648,16 +1706,59 @@ export default function BattleScreen({
 
       {phase === 'done' && finished && (
         <div className={doneRowCls}>
-          <button type="button" className={doneButtonCls} onClick={() => onFinished(finished)}>
+          <button
+            type="button"
+            className={reviewBattleButtonCls}
+            data-testid="battle-done-review-btn"
+            onClick={() => setLogOpen(true)}
+          >
+            Review battle
+          </button>
+          <button
+            type="button"
+            className={doneButtonCls}
+            onClick={() =>
+              onFinished(
+                cooldownWaived
+                  ? { ...finished, rehuntReadyAt: Date.now() - 1000 }
+                  : finished
+              )
+            }
+          >
             {practice ? 'Done ▶' : 'See what it means ▶'}
           </button>
         </div>
       )}
-      {phase === 'error' && onClose && (
+      {logOpen && finished && (
+        <BattleLogModal
+          isOpen
+          wordId={finished.wordId || initial.wordId}
+          word={finished.word || initial.word}
+          wordLevel={finished.wordLevel || initial.wordLevel}
+          initialMode={rehunt ? 'rehunt' : practice ? 'practice' : 'battle'}
+          onClose={() => setLogOpen(false)}
+          onCooldownWaived={() => setCooldownWaived(true)}
+        />
+      )}
+      {phase === 'error' && (
         <div className={doneRowCls}>
-          <button type="button" className={doneButtonCls} onClick={onClose}>
-            Close
+          <button
+            type="button"
+            className={doneButtonCls}
+            onClick={() => {
+              setErrorText('');
+              setEntered(false);
+              setPhase('loading');
+              setStartAttempt((attempt) => attempt + 1);
+            }}
+          >
+            Try again ▶
           </button>
+          {onClose && (
+            <button type="button" className={doneButtonCls} onClick={onClose}>
+              Close
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1690,6 +1791,27 @@ const rootCls = css`
   @media (max-width: 480px) {
     padding: 8px;
     gap: 8px;
+  }
+`;
+
+const loadingRootCls = css`
+  position: relative;
+  gap: 8px;
+`;
+
+const loadingHeaderCls = css`
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+`;
+
+const loadingSceneWrapCls = css`
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  > * {
+    width: 100%;
+    justify-content: center;
   }
 `;
 
@@ -2637,6 +2759,8 @@ const commandTagCls = css`
 const doneRowCls = css`
   display: flex;
   justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
 `;
 
 const doneButtonCls = css`
@@ -2651,6 +2775,25 @@ const doneButtonCls = css`
   &:active {
     transform: translateY(3px);
     box-shadow: 0 1px 0 #b88a00;
+  }
+`;
+
+const reviewBattleButtonCls = css`
+  font-family: ${PIXEL_FONT};
+  font-size: 11px;
+  padding: 13px 16px;
+  color: #ffffff;
+  background: #2c2442;
+  border: 3px solid #a99fc4;
+  box-shadow: 0 4px 0 #120d1f;
+  cursor: pointer;
+  &:hover {
+    border-color: #ffd34d;
+    color: #ffd34d;
+  }
+  &:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #120d1f;
   }
 `;
 

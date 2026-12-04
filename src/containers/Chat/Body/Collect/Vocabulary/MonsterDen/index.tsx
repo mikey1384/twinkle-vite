@@ -6,6 +6,7 @@ import MonsterSprite from '~/components/WordMonster/MonsterSprite';
 import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useChatContext } from '~/contexts';
 import BattleScreen, { BattleApi, BattleState } from '../WordBattle/BattleScreen';
+import BattleLogModal from '../WordBattle/BattleLogModal';
 import { backInLabel, resetTimeLabel } from '../WordBattle/lines';
 import WordModal from '../WordModal';
 
@@ -68,6 +69,7 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
   });
   const [failed, setFailed] = useState(false);
   const [battle, setBattle] = useState<{ state: BattleState; mode: BattleMode } | null>(null);
+  const [logItem, setLogItem] = useState<DenItem | null>(null);
   const [notice, setNotice] = useState<string>('');
   const [meaningWord, setMeaningWord] = useState<string | null>(null);
 
@@ -306,6 +308,7 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
           escaped
           resting={outOfBattles}
           onTap={handleEscapedTap}
+          onOpenLog={(item) => setLogItem(item)}
           onMore={() => loadSection('escaped', sections.escaped.nextCursor)}
         />
         <DenSection
@@ -332,9 +335,21 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
           empty="Nothing beaten yet. Win a word battle and its monster moves in here."
           beaten
           onTap={handleBeatenTap}
+          onOpenLog={(item) => setLogItem(item)}
           onMore={() => loadSection('beaten', sections.beaten.nextCursor)}
         />
       </div>
+
+      {logItem && (
+        <BattleLogModal
+          isOpen
+          wordId={logItem.wordId}
+          word={logItem.word}
+          wordLevel={logItem.wordLevel}
+          onClose={() => setLogItem(null)}
+          onCooldownWaived={() => refresh()}
+        />
+      )}
 
       {battle && (
         <Modal
@@ -377,6 +392,7 @@ function DenSection({
   escaped,
   resting,
   onTap,
+  onOpenLog,
   onMore
 }: {
   title: string;
@@ -387,6 +403,7 @@ function DenSection({
   escaped?: boolean;
   resting?: boolean;
   onTap: (item: DenItem) => void;
+  onOpenLog?: (item: DenItem) => void;
   onMore: () => void;
 }) {
   return (
@@ -414,49 +431,65 @@ function DenSection({
                   : item.readyAt
                     ? `Back in ${backInLabel(item.readyAt)}`
                     : 'ESCAPED';
+            const showLogButton = Boolean(onOpenLog && (beaten || escaped) && !item.active);
             return (
-              <button
+              <div
                 key={item.wordId}
-                type="button"
                 className={cx(
-                  tileCls,
+                  tileCardCls,
                   beaten && tileBeatenCls,
                   escaped && tileEscapedCls,
                   huntOpen && !(resting && !item.active) && tileHuntCls,
                   !escaped && resting && !item.active && tileRestingCls
                 )}
-                onClick={() => onTap(item)}
-                aria-label={`${
-                  beaten ? 'Rematch' : escaped ? (huntOpen ? 'Re-hunt' : 'Study') : 'Battle'
-                } ${item.word}`}
               >
-                <span className={tileSpriteCls}>
-                  <MonsterSprite
-                    word={item.word}
-                    level={item.wordLevel}
-                    scale={2}
-                    pose={
-                      escaped
-                        ? huntOpen
-                          ? 'idle'
-                          : 'peek'
-                        : resting && !item.active
-                          ? 'sleep'
-                          : 'idle'
-                    }
-                    still={beaten || escaped}
-                  />
-                  {item.active && <span className={tileBadgeCls}>!</span>}
-                  {beaten && <span className={tileCrownCls}>★</span>}
-                </span>
-                <span className={tileWordCls}>{item.word}</span>
-                <span className={tileStarsCls}>{'★'.repeat(item.wordLevel)}</span>
-                {escapedLine && (
-                  <span className={cx(tileHuntLineCls, huntOpen && tileHuntLineOpenCls)}>
-                    {escapedLine}
+                <button
+                  type="button"
+                  className={tileMainBtnCls}
+                  onClick={() => onTap(item)}
+                  aria-label={`${
+                    beaten ? 'Rematch' : escaped ? (huntOpen ? 'Re-hunt' : 'Study') : 'Battle'
+                  } ${item.word}`}
+                >
+                  <span className={tileSpriteCls}>
+                    <MonsterSprite
+                      word={item.word}
+                      level={item.wordLevel}
+                      scale={2}
+                      pose={
+                        escaped
+                          ? huntOpen
+                            ? 'idle'
+                            : 'peek'
+                          : resting && !item.active
+                            ? 'sleep'
+                            : 'idle'
+                      }
+                      still={beaten || escaped}
+                    />
+                    {item.active && <span className={tileBadgeCls}>!</span>}
+                    {beaten && <span className={tileCrownCls}>★</span>}
                   </span>
+                  <span className={tileWordCls}>{item.word}</span>
+                  <span className={tileStarsCls}>{'★'.repeat(item.wordLevel)}</span>
+                  {escapedLine && (
+                    <span className={cx(tileHuntLineCls, huntOpen && tileHuntLineOpenCls)}>
+                      {escapedLine}
+                    </span>
+                  )}
+                </button>
+                {showLogButton && (
+                  <button
+                    type="button"
+                    className={tileLogBtnCls}
+                    data-testid={`den-log-btn-${item.wordId}`}
+                    aria-label={`View battle log for ${item.word}`}
+                    onClick={() => onOpenLog?.(item)}
+                  >
+                    LOG
+                  </button>
                 )}
-              </button>
+              </div>
             );
           })}
           {!state.loaded &&
@@ -570,29 +603,61 @@ const gridCls = css`
   }
 `;
 
-const tileCls = css`
+const tileCardCls = css`
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: #ffffff;
+  background: #1a1426;
+  border: 3px solid #2c2442;
+  box-shadow: 0 3px 0 #07050d;
+  &:hover {
+    border-color: #ffd34d;
+  }
+`;
+
+const tileMainBtnCls = css`
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
+  width: 100%;
   padding: 0.8rem 0.4rem 0.6rem;
-  color: #ffffff;
-  background: #1a1426;
-  border: 3px solid #2c2442;
-  box-shadow: 0 3px 0 #07050d;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  &:focus-visible {
+    outline: 3px solid #ffd34d;
+    outline-offset: -3px;
+  }
+  &:active {
+    transform: translateY(1px);
+  }
+`;
+
+const tileLogBtnCls = css`
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 6px;
+  font-family: ${PIXEL_FONT};
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: #e2daf5;
+  background: rgba(15, 11, 26, 0.72);
+  border: 0;
+  border-top: 2px solid rgba(255, 255, 255, 0.14);
   cursor: pointer;
   &:hover {
-    border-color: #ffd34d;
+    background: #2c2442;
+    color: #ffd34d;
   }
   &:focus-visible {
     outline: 3px solid #ffd34d;
-    outline-offset: 2px;
-  }
-  &:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #07050d;
+    outline-offset: -3px;
   }
 `;
 

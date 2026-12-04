@@ -4,6 +4,7 @@ import Modal from '~/components/Modal';
 import MonsterSprite from '~/components/WordMonster/MonsterSprite';
 import { useAppContext, useChatContext } from '~/contexts';
 import BattleScreen, { BattleApi, BattleState, RehuntEscape } from './BattleScreen';
+import BattleLogModal from './BattleLogModal';
 import { backInLabel, resetTimeLabel } from './lines';
 
 const PIXEL_FONT = "'Press Start 2P', monospace";
@@ -37,7 +38,22 @@ export default function RanAwayCard({
   const [escape, setEscape] = useState<RehuntEscape | null>(null);
   const [caught, setCaught] = useState(false);
   const [open, setOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const [peeked, setPeeked] = useState(false);
+
+  const reloadEscapeState = useMemo(
+    () => async () => {
+      if (!wordId) return;
+      try {
+        const state: BattleState = await loadWordBattle(wordId);
+        if (state?.status === 'won') setCaught(true);
+        setEscape(state?.escape || null);
+      } catch (error) {
+        console.error(error);
+      }
+    },
+    [loadWordBattle, wordId]
+  );
 
   useEffect(() => {
     if (!wordId) return;
@@ -95,8 +111,16 @@ export default function RanAwayCard({
       setCaught(true);
       setEscape(null);
     } else if (finished.status === 'lost' && finished.rehuntReadyAt) {
+      const readyNow = Date.now() >= finished.rehuntReadyAt;
       setEscape((prev) =>
-        prev ? { ...prev, active: false, ready: false, readyAt: finished.rehuntReadyAt! } : prev
+        prev
+          ? {
+              ...prev,
+              active: false,
+              ready: readyNow,
+              readyAt: finished.rehuntReadyAt!
+            }
+          : prev
       );
     }
     if (finished.unlocked) {
@@ -143,8 +167,28 @@ export default function RanAwayCard({
             <span className={starsCls}>{'★'.repeat(level)}</span>
           </span>
           {action}
+          {!escape?.active && (
+            <button
+              type="button"
+              className={reviewBtnCls}
+              data-testid="ran-away-review-btn"
+              onClick={() => setLogOpen(true)}
+            >
+              Review battle
+            </button>
+          )}
         </span>
       </div>
+      {logOpen && (
+        <BattleLogModal
+          isOpen
+          wordId={wordId}
+          word={word}
+          wordLevel={level}
+          onClose={() => setLogOpen(false)}
+          onCooldownWaived={() => void reloadEscapeState()}
+        />
+      )}
       {open && (
         <Modal
           modalKey="WordBattle"
@@ -252,4 +296,22 @@ const waitCls = css`
   font-size: 9px;
   line-height: 1.6;
   color: #6f6590;
+`;
+
+const reviewBtnCls = css`
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 2px solid #2c2442;
+  background: #f4effc;
+  color: #1a1426;
+  font-family: ${PIXEL_FONT};
+  font-size: 9px;
+  cursor: pointer;
+  &:hover {
+    background: #ffd34d;
+  }
+  &:focus-visible {
+    outline: 3px solid #1a1426;
+    outline-offset: 2px;
+  }
 `;
