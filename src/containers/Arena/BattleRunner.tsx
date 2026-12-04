@@ -36,6 +36,7 @@ import HelpNudge from './HelpNudge';
 import { reviewSteps } from './explanationSteps';
 import ParentEmailOffer from './ParentEmailOffer';
 import ArenaRewards from './Rewards';
+import ArenaBossLootStrip from './ArenaBossLootStrip';
 import MasteryProgress from './MasteryProgress';
 import { ANSWER_FLUSH_EVENT } from './useAnswerFlush';
 import C1ReadingPaper from './C1ReadingPaper';
@@ -917,7 +918,13 @@ export default function BattleRunner({
   }
 
   function scheduleMarkingPoll(battle: ArenaBattle) {
-    if (!battle.items.some(markingPending)) return;
+    const settlementPending = Boolean(
+      battle.battle.marking &&
+        !battle.battle.marking.settled &&
+        battle.battle.marking.total > 0 &&
+        battle.battle.marking.marked === battle.battle.marking.total
+    );
+    if (!battle.items.some(markingPending) && !settlementPending) return;
     if (markingPollsRef.current >= MARKING_POLL_LIMIT) return;
     markingPollsRef.current += 1;
     if (markingTimerRef.current) window.clearTimeout(markingTimerRef.current);
@@ -1467,6 +1474,9 @@ function Result({ data }: { data: ArenaBattle }) {
           scoreBonusCoins={battle.reward?.scoreBonusCoinsEarned}
           emptyNote={battle.mode === 'untimed' ? 'Practice · no rewards' : 'Daily exam reward limit reached'}
         />
+        {battle.satchelLoot?.items?.length ? (
+          <ArenaBossLootStrip loot={battle.satchelLoot} />
+        ) : null}
       </div>
       {battle.scaleReport && <C1ScoreReview report={battle.scaleReport} />}
       {/* A timed battle can be shared as a challenge on Home. */}

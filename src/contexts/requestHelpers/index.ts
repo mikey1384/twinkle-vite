@@ -820,6 +820,7 @@ registerMethods('chat', [
   'unblockUser',
   'acceptTrade',
   'burnAICard',
+  'distillAICard',
   'buyAICard',
   'buyChatSubject',
   'buyChatTheme',

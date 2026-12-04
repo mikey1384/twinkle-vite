@@ -42,8 +42,7 @@ import {
   bossExplanationPaneCls,
   explanationScrollCls,
   splitFooterCls,
-  bossSplitFooterCls,
-  ruleFadeCls
+  bossSplitFooterCls
 } from './MarbleRun/battleLayout';
 import { playMusic, stopMusic } from './MarbleRun/music';
 import { GOLD, PIXEL_FONT, PLATE, WOOD, button, frame, challengeButton, reviewedButton } from './pixelUi';
@@ -219,7 +218,7 @@ export default function Run({ run, onFinished, onQuit }: {
             {splitReview && answer?.ruleCard && (
               <aside className={cx(explanationPaneCls, bossExplanationPaneCls)} aria-label="Explanation">
                 <div className={missNoteCls}>{answer.forgiven ? 'Forgiven — the question was at fault.' : 'The ghost dodged. Read the explanation, then continue when you’re ready.'}</div>
-                <div ref={ruleRef} className={cx(explanationScrollCls, ruleMore && ruleFadeCls)} data-fit-flex>
+                <div ref={ruleRef} className={explanationScrollCls} data-more-below={ruleMore ? 'true' : undefined} data-fit-flex>
                   <RuleCard card={answer.ruleCard} look="boss"
                     pickedChoice={question.choices[answer.selectedIndex] ?? null}
                     koreanShown={koreanShown} onToggleKorean={handleToggleKorean} />

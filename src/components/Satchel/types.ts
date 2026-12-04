@@ -44,6 +44,8 @@ export interface ForgeIngredientDetail {
   name: string;
   rarity: SatchelRarity;
   iconKey: string;
+  sourceTags?: string[];
+  visualMeta?: Record<string, any> | null;
   required: number;
   owned: number;
   available: number;

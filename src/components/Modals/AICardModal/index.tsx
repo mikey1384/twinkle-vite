@@ -722,6 +722,7 @@ export default function AICardModal({
                         !generatingImage &&
                         (card.isListed ? (
                           <ListedMenu
+                            key={card.id}
                             burnXP={burnXP}
                             cardId={card.id}
                             myId={userId}
@@ -735,6 +736,7 @@ export default function AICardModal({
                           />
                         ) : (
                           <UnlistedMenu
+                            key={card.id}
                             burnXP={burnXP}
                             cardId={card.id}
                             cardLevel={card.level}

@@ -80,6 +80,24 @@ export interface ArenaGradeEstimate {
   probability: number;
 }
 
+export interface ArenaBossLootItem {
+  itemSlug: string;
+  name: string;
+  category: string;
+  rarity: string;
+  iconKey: string;
+  quantity: number;
+  newBalance: number;
+  tradable: boolean;
+  flavorText: string;
+}
+
+export interface ArenaBossLootSummary {
+  firstDefeat: boolean;
+  bossTier: number;
+  items: ArenaBossLootItem[];
+}
+
 export interface ArenaBattleSummary {
   id: number;
   masteryProgress?: ArenaMasteryProgress;
@@ -118,6 +136,7 @@ export interface ArenaBattleSummary {
   } | null;
   startedAt: number;
   finishedAt: number | null;
+  satchelLoot?: ArenaBossLootSummary | null;
 }
 
 export interface ArenaMarkingSummary {

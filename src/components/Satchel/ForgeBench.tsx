@@ -3,6 +3,10 @@ import { css, cx } from '@emotion/css';
 import AICard from '~/components/AICard';
 import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
+import {
+  DISTILLED_ESSENCE_GUIDES,
+  isDistilledEssenceSlug
+} from '~/helpers/aiCardDistillation';
 import { getSatchelIconUri, getSatchelRarityMeta } from './itemArt';
 import type { ForgeRecipe, ForgeStatePayload } from './types';
 
@@ -61,13 +65,15 @@ export default function ForgeBench({
   initialRecipeSlug,
   onForged,
   onInspectCard,
-  onSelectMaterial
+  onSelectMaterial,
+  onOpenMyCards
 }: {
   forgeState: ForgeStatePayload;
   initialRecipeSlug?: string | null;
   onForged: () => Promise<void>;
   onInspectCard?: (cardId: number) => void;
   onSelectMaterial?: (itemSlug: string) => void;
+  onOpenMyCards?: () => void;
 }) {
   const forgeRecipe = useAppContext((v) => v.requestHelpers.forgeRecipe);
   const anvilRef = useRef<HTMLDivElement>(null);
@@ -111,13 +117,35 @@ export default function ForgeBench({
     [forgeState.recipes]
   );
 
-  const quickCraftRecipes = useMemo(
+  const transmuteRecipes = useMemo(
     () =>
       forgeState.recipes.filter(
-        (recipe) => recipe.outputType !== 'word_battle_black_card'
+        (recipe) =>
+          recipe.outputType !== 'word_battle_black_card' &&
+          recipe.category === 'catalyst_transmute'
       ),
     [forgeState.recipes]
   );
+
+  const quickCraftRecipes = useMemo(
+    () =>
+      forgeState.recipes.filter(
+        (recipe) =>
+          recipe.outputType !== 'word_battle_black_card' &&
+          recipe.category !== 'catalyst_transmute'
+      ),
+    [forgeState.recipes]
+  );
+
+  const recipeSlugByOutputItem = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of forgeState.recipes) {
+      if (r.outputType === 'satchel_item' && r.outputConfig?.itemSlug) {
+        map.set(String(r.outputConfig.itemSlug), r.slug);
+      }
+    }
+    return map;
+  }, [forgeState.recipes]);
 
   const selectedRecipe: ForgeRecipe | null = useMemo(() => {
     return (
@@ -336,6 +364,81 @@ export default function ForgeBench({
             })}
           </div>
 
+          {transmuteRecipes.length > 0 && (
+            <>
+              <div className={sectionHeadCls} style={{ marginTop: '1.4rem' }}>
+                <span className="sec-title">Catalyst Transmutes</span>
+                <span className="sec-sub">Tradable forge catalysts</span>
+              </div>
+              <div className={recipeGridCls}>
+                {transmuteRecipes.map((recipe) => {
+                  const meta = getSatchelRarityMeta(recipe.rarity);
+                  const active = selectedRecipe?.slug === recipe.slug;
+                  const held = recipe.outputItemMeta?.owned ?? 0;
+                  return (
+                    <button
+                      key={recipe.slug}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => selectRecipe(recipe.slug)}
+                      className={cx(
+                        recipeCardCls,
+                        active && recipeCardActiveCls
+                      )}
+                      style={{
+                        borderColor: active ? meta.color : undefined,
+                        ['--r-color' as any]: meta.color,
+                        ['--r-glow' as any]: meta.glow
+                      }}
+                    >
+                      <div className="rc-top">
+                        <span className="rc-transmute-head">
+                          <img
+                            src={getSatchelIconUri(
+                              recipe.outputItemMeta?.iconKey
+                            )}
+                            alt=""
+                            className="rc-quick-icon"
+                          />
+                          <span
+                            className="rc-tier"
+                            style={{ color: meta.color }}
+                          >
+                            {meta.label.toUpperCase()} CATALYST
+                          </span>
+                        </span>
+                        {recipe.craftable ? (
+                          <span className="rc-ready">READY</span>
+                        ) : (
+                          <span className="rc-cap">Held {held}</span>
+                        )}
+                      </div>
+                      <div className="rc-name">{recipe.name}</div>
+                      <div className="rc-ing-strip">
+                        {recipe.ingredientsDetailed.map((ing) => (
+                          <span
+                            key={ing.itemSlug}
+                            className={cx(
+                              'rc-ing-chip',
+                              ing.missing === 0 && 'ok'
+                            )}
+                          >
+                            <img
+                              src={getSatchelIconUri(ing.iconKey)}
+                              alt=""
+                              className="rc-mini-icon"
+                            />
+                            {ing.available}/{ing.required}
+                          </span>
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
           {quickCraftRecipes.length > 0 && (
             <>
               <div className={sectionHeadCls} style={{ marginTop: '1.4rem' }}>
@@ -404,6 +507,8 @@ export default function ForgeBench({
                 >
                   {qualityBadge.label}
                 </span>
+              ) : selectedRecipe.category === 'catalyst_transmute' ? (
+                <span className="quality-pill">CATALYST TRANSMUTE</span>
               ) : (
                 <span className="quality-pill">SATCHEL CRAFT</span>
               )}
@@ -427,13 +532,42 @@ export default function ForgeBench({
               {selectedRecipe.ingredientsDetailed.map((ing) => {
                 const meta = getSatchelRarityMeta(ing.rarity);
                 const met = ing.missing === 0;
+                const craftableRecipeSlug =
+                  (typeof ing.visualMeta?.craftedByRecipe === 'string' &&
+                  forgeState.recipes.some(
+                    (r) => r.slug === ing.visualMeta?.craftedByRecipe
+                  )
+                    ? ing.visualMeta.craftedByRecipe
+                    : null) || recipeSlugByOutputItem.get(ing.itemSlug) || null;
+                const distillGuide = isDistilledEssenceSlug(ing.itemSlug)
+                  ? DISTILLED_ESSENCE_GUIDES[ing.itemSlug]
+                  : null;
+                const subHint = distillGuide
+                  ? distillGuide.shortRule
+                  : craftableRecipeSlug
+                    ? 'Forged Catalyst · open recipe'
+                    : ing.itemSlug === 'boss_lexicon_core'
+                      ? 'Drops from Word Battles (Lv 3–5) & Arena Bosses'
+                      : ing.itemSlug === 'prismatic_lexicon_heart'
+                        ? 'Mythic drop from Lv 4–5 Word Battles & Normal/Hard Arena Boss first defeats'
+                        : null;
                 return (
                   <button
                     key={ing.itemSlug}
                     type="button"
                     className={cx('slot-row', met ? 'met' : 'short')}
-                    aria-label={`Inspect ${ing.name} in Satchel (${ing.available} of ${ing.required} available)`}
-                    onClick={() => onSelectMaterial?.(ing.itemSlug)}
+                    aria-label={
+                      craftableRecipeSlug
+                        ? `Open Forge recipe for ${ing.name} (${ing.available} of ${ing.required} available)`
+                        : `Inspect ${ing.name} in Satchel (${ing.available} of ${ing.required} available)`
+                    }
+                    onClick={() => {
+                      if (craftableRecipeSlug) {
+                        selectRecipe(craftableRecipeSlug);
+                      } else {
+                        onSelectMaterial?.(ing.itemSlug);
+                      }
+                    }}
                   >
                     <div
                       className="slot-icon-box"
@@ -452,6 +586,7 @@ export default function ForgeBench({
                       <span className="slot-name" style={{ color: meta.color }}>
                         {ing.name}
                       </span>
+                      {subHint && <span className="slot-hint">{subHint}</span>}
                       {ing.locked > 0 && (
                         <span className="slot-locked">
                           {ing.locked} escrowed in trade
@@ -463,13 +598,40 @@ export default function ForgeBench({
                         {ing.available} / {ing.required}
                       </span>
                       <span className="slot-arrow" aria-hidden="true">
-                        →
+                        {craftableRecipeSlug ? 'Craft →' : '→'}
                       </span>
                     </div>
                   </button>
                 );
               })}
             </div>
+
+            {(() => {
+              const essenceIng = selectedRecipe.ingredientsDetailed.find((ing) =>
+                isDistilledEssenceSlug(ing.itemSlug)
+              );
+              if (!essenceIng || !isDistilledEssenceSlug(essenceIng.itemSlug)) {
+                return null;
+              }
+              const guide = DISTILLED_ESSENCE_GUIDES[essenceIng.itemSlug];
+              return (
+                <div className="distill-callout">
+                  <div>
+                    <strong>Need {guide.itemName}?</strong> {guide.shortRule}{' '}
+                    (0 Coins, no Burn XP).
+                  </div>
+                  {onOpenMyCards && (
+                    <button
+                      type="button"
+                      className="distill-link-btn"
+                      onClick={onOpenMyCards}
+                    >
+                      My AI Cards →
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             {isBlackCardRecipe && (
               <div className="word-picker-box">
@@ -484,8 +646,8 @@ export default function ForgeBench({
                 >
                   <option value="">
                     {eligibleWords.length > 0
-                      ? `Auto-pick from my conquered words (Lv ${minWordLevel}+)`
-                      : `Auto-pick a Word Battle word (Lv ${minWordLevel}+)`}
+                      ? `Auto-pick conquered word (Lv ${minWordLevel}+)`
+                      : `Auto-pick Word Battle word (Lv ${minWordLevel}+)`}
                   </option>
                   {eligibleWords.map((w) => (
                     <option key={w.word} value={w.word}>
@@ -830,6 +992,12 @@ const recipeCardCls = css`
     height: 14px;
     image-rendering: pixelated;
   }
+  .rc-transmute-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
   .rc-quick-icon {
     width: 24px;
     height: 24px;
@@ -962,9 +1130,46 @@ const anvilPanelCls = css`
     font-weight: 700;
     overflow-wrap: anywhere;
   }
+  .slot-hint {
+    font-size: 1.05rem;
+    line-height: 1.35;
+    color: #b4abd4;
+  }
   .slot-locked {
     font-size: 1.05rem;
     color: #d6a4ff;
+  }
+  .distill-callout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem;
+    background: rgba(139, 92, 246, 0.14);
+    border: 1px solid rgba(194, 123, 255, 0.38);
+    border-radius: 9px;
+    padding: 0.7rem 0.9rem;
+    font-size: 1.15rem;
+    line-height: 1.45;
+    color: #e6dbff;
+  }
+  .distill-link-btn {
+    border: 1px solid rgba(194, 123, 255, 0.55);
+    background: rgba(194, 123, 255, 0.22);
+    color: #f6eeff;
+    font-size: 1.1rem;
+    font-weight: 800;
+    border-radius: 7px;
+    padding: 0.4rem 0.75rem;
+    cursor: pointer;
+    white-space: nowrap;
+    &:hover {
+      background: rgba(194, 123, 255, 0.34);
+    }
+    &:focus-visible {
+      outline: 2px solid #ffd34d;
+      outline-offset: 2px;
+    }
   }
   .slot-count {
     display: inline-flex;

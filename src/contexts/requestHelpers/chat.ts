@@ -293,6 +293,24 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
+    async distillAICard({
+      cardId,
+      clientRequestId
+    }: {
+      cardId: number;
+      clientRequestId?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/chat/aiCard/distill`,
+          { cardId, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async buyAICard(cardId: number) {
       try {
         const { data } = await request.put(

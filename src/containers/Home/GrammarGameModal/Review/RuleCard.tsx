@@ -38,7 +38,8 @@ export default function RuleCard({
   pointOnly = false,
   pickedChoice,
   koreanShown,
-  onToggleKorean
+  onToggleKorean,
+  className
 }: {
   card: ReviewRuleCard;
   look: RuleCardLook;
@@ -46,6 +47,7 @@ export default function RuleCard({
   pickedChoice: string | null;
   koreanShown: boolean;
   onToggleKorean: () => void;
+  className?: string;
 }) {
   const k = LOOKS[look];
   const hasKorean = !!(card.nameKo || card.whyKo);
@@ -68,7 +70,7 @@ export default function RuleCard({
     </div>
   );
   if (pointOnly) {
-    return <div className={cx(cardCls, k.card)}>{header}</div>;
+    return <div className={cx(cardCls, k.card, className)}>{header}</div>;
   }
   const picked = pickedChoice
     ? card.wrongChoices.find((w) => w.choice === pickedChoice)
@@ -76,7 +78,7 @@ export default function RuleCard({
   const others = card.wrongChoices.filter((w) => w !== picked);
 
   return (
-    <div className={cx(cardCls, k.card)}>
+    <div className={cx(cardCls, k.card, className)}>
       {header}
       <div className={whyCls}>{card.why}</div>
       {koreanShown && card.whyKo && (
@@ -98,9 +100,11 @@ export default function RuleCard({
   );
 }
 
-// layout shared by every look; colours, fonts and frames come from LOOKS
+// layout shared by every look; colours, fonts and frames come from LOOKS.
+// Outer spacing belongs to the parent (flex gap in Quest/Ghost panes, explicit
+// className in Classic Review) so containers never have to override card margin
+// across Emotion's runtime class-merge order.
 const cardCls = css`
-  margin-top: 0.75rem;
   padding: 1rem 1.15rem;
   font-size: 1.4rem;
   line-height: 1.55;

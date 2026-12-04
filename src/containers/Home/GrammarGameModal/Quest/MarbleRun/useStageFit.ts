@@ -13,6 +13,8 @@ export function useStageFit({ lessonOpen = false, missOpen, resetKey }: {
   lessonOpenRef.current = lessonOpen;
   const missOpenRef = useRef(missOpen);
   missOpenRef.current = missOpen;
+  const resetKeyRef = useRef(resetKey);
+  resetKeyRef.current = resetKey;
   const missRoomyRef = useRef(false);
   const [stageWidth, setStageWidth] = useState<number | undefined>(undefined);
 
@@ -24,7 +26,12 @@ export function useStageFit({ lessonOpen = false, missOpen, resetKey }: {
     const body = bodyRef.current;
     const dock = dockRef.current;
     if (!body || !dock) return;
-    function fit() {
+    let lastContextKey = '';
+    let prevWidth: number | undefined;
+    let currWidth: number | undefined;
+    let settledWidth: number | undefined;
+    let lastFlipAt = 0;
+    function fit(resetCycle = false) {
       if (!body || !dock) return;
       const style = getComputedStyle(body);
       const innerW =
@@ -79,7 +86,8 @@ export function useStageFit({ lessonOpen = false, missOpen, resetKey }: {
         // scroller above the pinned footer, so include its overflow in need.
         dock.querySelectorAll<HTMLElement>('[data-fit-columns]').forEach((el) => {
           if (getComputedStyle(el).display !== 'grid') {
-            need += Math.max(0, el.scrollHeight - el.clientHeight);
+            const extra = el.scrollHeight - el.clientHeight;
+            if (extra > 1) need += extra;
           }
         });
         // a part that shrinks to fit (a miss's rule card, or either column in
@@ -92,8 +100,12 @@ export function useStageFit({ lessonOpen = false, missOpen, resetKey }: {
           .querySelectorAll<HTMLElement>('[data-fit-flex], [data-fit-col]')
           .forEach((el) => {
             const cap = parseFloat(getComputedStyle(el).maxHeight);
-            const wants = Math.min(el.scrollHeight, cap >= 0 ? cap : Infinity);
-            const extra = Math.max(0, wants - el.clientHeight);
+            const wants = Math.min(
+              el.scrollHeight,
+              cap >= 0 ? Math.floor(cap) : Infinity
+            );
+            const rawExtra = wants - el.clientHeight;
+            const extra = rawExtra > 1 ? rawExtra : 0;
             const cols = el.closest<HTMLElement>('[data-fit-columns]');
             if (cols && getComputedStyle(cols).display === 'grid') {
               colExtra.set(cols, Math.max(colExtra.get(cols) || 0, extra));
@@ -119,13 +131,58 @@ export function useStageFit({ lessonOpen = false, missOpen, resetKey }: {
           Math.min(innerW, 1320, (innerH - need - gap) * ratio)
         );
       }
-      setStageWidth(Math.max(160, Math.floor(width)));
+      const nextWidth = Math.max(160, Math.floor(width));
+      const now = performance.now();
+      const contextKey = `${Math.round(innerW)}x${Math.round(innerH)}:${resetKeyRef.current}:${lessonOpenRef.current ? 1 : 0}:${missOpenRef.current ? 1 : 0}`;
+      if (resetCycle || contextKey !== lastContextKey) {
+        lastContextKey = contextKey;
+        prevWidth = undefined;
+        settledWidth = undefined;
+      }
+      const targetWidth =
+        settledWidth !== undefined
+          ? Math.min(nextWidth, settledWidth)
+          : nextWidth;
+      if (
+        settledWidth === undefined &&
+        currWidth !== undefined &&
+        targetWidth === prevWidth &&
+        targetWidth !== currWidth &&
+        now - lastFlipAt <= 250
+      ) {
+        // Break any rapid 2-state ResizeObserver feedback loop (e.g. a classic
+        // scrollbar toggling right on a text line-wrap boundary) by settling on
+        // the narrower stage width so the card keeps the extra vertical room.
+        settledWidth = Math.min(currWidth, targetWidth);
+        if (settledWidth !== currWidth) {
+          currWidth = settledWidth;
+          setStageWidth(settledWidth);
+        }
+        return;
+      }
+      if (targetWidth !== currWidth) {
+        prevWidth = currWidth;
+        currWidth = targetWidth;
+        lastFlipAt = now;
+        setStageWidth(targetWidth);
+      }
     }
-    fit();
-    const observer = new ResizeObserver(fit);
+    fit(true);
+    const observer = new ResizeObserver(() => fit(false));
     observer.observe(body);
     observer.observe(dock);
-    const mutations = new MutationObserver(fit);
+    const mutations = new MutationObserver((records) => {
+      // Ignore pure text ticks inside a disabled countdown button ("Read it · 3 -> 2 -> 1")
+      // for cycle-reset purposes; every structural or interactive DOM change resets cleanly.
+      const onlyDisabledButtonText =
+        records.length > 0 &&
+        records.every((record) => {
+          if (record.type !== 'characterData') return false;
+          const button = record.target.parentElement?.closest('button');
+          return !!button?.disabled;
+        });
+      fit(!onlyDisabledButtonText);
+    });
     mutations.observe(dock, {
       childList: true,
       characterData: true,

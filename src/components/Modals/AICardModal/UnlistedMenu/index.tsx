@@ -48,6 +48,7 @@ export default function UnlistedMenu({
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const burnAICard = useAppContext((v) => v.requestHelpers.burnAICard);
+  const distillAICard = useAppContext((v) => v.requestHelpers.distillAICard);
   const onUpdateAICard = useChatContext((v) => v.actions.onUpdateAICard);
 
   return (
@@ -75,6 +76,7 @@ export default function UnlistedMenu({
           craftBadge={craftBadge}
           onSetSellModalShown={onSetSellModalShown}
           onBurnConfirm={handleBurn}
+          onDistillConfirm={handleDistill}
           twinkleCoins={twinkleCoins}
         />
       ) : (
@@ -104,5 +106,17 @@ export default function UnlistedMenu({
       onUpdateAICard
     });
     return Promise.resolve();
+  }
+
+  async function handleDistill(clientRequestId: string) {
+    const data = await distillAICard({ cardId, clientRequestId });
+    if (data?.card) {
+      queueCanonicalAICardBurnTransition({
+        cardId,
+        card: data.card,
+        onUpdateAICard
+      });
+    }
+    return data;
   }
 }

@@ -46,8 +46,7 @@ import {
   explanationScrollCls,
   splitFooterCls,
   bossSplitFooterCls,
-  ruleScrollCls,
-  ruleFadeCls
+  ruleScrollCls
 } from './MarbleRun/battleLayout';
 import AudioToggles from './AudioToggles';
 import PixelIcon from './PixelIcon';
@@ -953,10 +952,8 @@ export default function MarbleRunScreen({
                           </div>
                         )}
                         <div
-                          className={cx(
-                            explanationScrollCls,
-                            ruleMore && ruleFadeCls
-                          )}
+                          className={explanationScrollCls}
+                          data-more-below={ruleMore ? 'true' : undefined}
                           ref={ruleRef}
                           data-fit-flex
                         >

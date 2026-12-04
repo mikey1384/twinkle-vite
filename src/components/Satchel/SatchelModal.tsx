@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
@@ -7,6 +8,10 @@ import Loading from '~/components/Loading';
 import AICardModal from '~/components/Modals/AICardModal';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
+import {
+  DISTILLED_ESSENCE_GUIDES,
+  isDistilledEssenceSlug
+} from '~/helpers/aiCardDistillation';
 import { getSatchelIconUri, getSatchelRarityMeta } from './itemArt';
 import ForgeBench from './ForgeBench';
 import type { ForgeStatePayload, SatchelItem } from './types';
@@ -23,7 +28,7 @@ type CategoryFilter =
 const CATEGORY_TABS: Array<{ key: CategoryFilter; label: string }> = [
   { key: 'all', label: 'All' },
   { key: 'reagent', label: 'Reagents' },
-  { key: 'shard_core', label: 'Shards & Cores' },
+  { key: 'shard_core', label: 'Shards & Relics' },
   { key: 'curio', label: 'Curios' },
   { key: 'consumable', label: 'Battle Crafts' },
   { key: 'trophy', label: 'Trophies' }
@@ -53,7 +58,12 @@ export default function SatchelModal({
   onClose: () => void;
   onInspectCard?: (cardId: number) => void;
 }) {
+  const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
+  const username = useKeyContext((v) => v.myState.username);
+  const myCardsPath = username
+    ? `/ai-cards?search[owner]=${encodeURIComponent(username)}`
+    : '/ai-cards';
   const loadForgeState = useAppContext((v) => v.requestHelpers.loadForgeState);
   const disenchantMaterial = useAppContext(
     (v) => v.requestHelpers.disenchantMaterial
@@ -389,6 +399,10 @@ export default function SatchelModal({
                 onForged={refresh}
                 onInspectCard={handleInspectCard}
                 onSelectMaterial={jumpToMaterial}
+                onOpenMyCards={() => {
+                  onClose();
+                  navigate(myCardsPath);
+                }}
               />
             </div>
           ) : (
@@ -445,9 +459,9 @@ export default function SatchelModal({
                   />
                   <h4>Your Satchel is ready for adventure</h4>
                   <p>
-                    Win Word Battles to collect Ink Dust, Shards, Boss Cores,
-                    and rare Relics—then forge Word Battle Black AI Cards or
-                    trade materials with friends!
+                    Win Word Battles, defeat Arena Bosses, or distill eligible
+                    AI Cards to collect Ink Dust, Shards, Boss Cores, and Relics—then
+                    forge Word Battle Black AI Cards or trade materials with friends!
                   </p>
                 </div>
               ) : (
@@ -613,6 +627,57 @@ export default function SatchelModal({
                             <p className="insp-flavor">
                               {selectedItem.flavorText}
                             </p>
+
+                            {isDistilledEssenceSlug(selectedItem.itemSlug) && (
+                              <div className="insp-source-card">
+                                <div className="insp-source-title">
+                                  <Icon icon="wand-magic-sparkles" />
+                                  <span>How to Distill</span>
+                                </div>
+                                <p className="insp-source-text">
+                                  {
+                                    DISTILLED_ESSENCE_GUIDES[
+                                      selectedItem.itemSlug
+                                    ].detailRule
+                                  }
+                                </p>
+                                <button
+                                  type="button"
+                                  className="insp-source-btn"
+                                  onClick={() => {
+                                    onClose();
+                                    navigate(myCardsPath);
+                                  }}
+                                >
+                                  Open My AI Cards →
+                                </button>
+                              </div>
+                            )}
+
+                            {typeof selectedItem.visualMeta?.craftedByRecipe ===
+                              'string' &&
+                              data?.recipes?.some(
+                                (r) =>
+                                  r.slug ===
+                                  selectedItem.visualMeta?.craftedByRecipe
+                              ) && (
+                                <button
+                                  type="button"
+                                  className="insp-craft-jump"
+                                  onClick={() =>
+                                    jumpToRecipe(
+                                      String(
+                                        selectedItem.visualMeta?.craftedByRecipe
+                                      )
+                                    )
+                                  }
+                                >
+                                  <Icon icon="hammer" />
+                                  <span>
+                                    Craft more {selectedItem.name} in Forge →
+                                  </span>
+                                </button>
+                              )}
 
                             <div className="insp-recipes">
                               <div className="insp-sec-title">
@@ -1155,6 +1220,69 @@ const inspectorCls = css`
     font-size: 1.1rem;
     line-height: 1.45;
     color: #9e94bf;
+  }
+  .insp-source-card {
+    background: rgba(139, 92, 246, 0.14);
+    border: 1px solid rgba(194, 123, 255, 0.36);
+    border-radius: 10px;
+    padding: 0.8rem 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .insp-source-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #e4c6ff;
+  }
+  .insp-source-text {
+    margin: 0;
+    font-size: 1.15rem;
+    line-height: 1.45;
+    color: #e9e2ff;
+  }
+  .insp-source-btn {
+    align-self: flex-start;
+    border: 1px solid rgba(194, 123, 255, 0.55);
+    background: rgba(194, 123, 255, 0.22);
+    color: #ffffff;
+    font-size: 1.15rem;
+    font-weight: 800;
+    border-radius: 7px;
+    padding: 0.45rem 0.8rem;
+    cursor: pointer;
+    &:hover {
+      background: rgba(194, 123, 255, 0.35);
+    }
+    &:focus-visible {
+      outline: 2px solid #ffd34d;
+      outline-offset: 2px;
+    }
+  }
+  .insp-craft-jump {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    width: 100%;
+    border: 1px solid rgba(75, 227, 109, 0.45);
+    background: rgba(75, 227, 109, 0.14);
+    color: #b7ffca;
+    font-size: 1.2rem;
+    font-weight: 800;
+    border-radius: 9px;
+    padding: 0.65rem 0.9rem;
+    cursor: pointer;
+    &:hover {
+      background: rgba(75, 227, 109, 0.24);
+    }
+    &:focus-visible {
+      outline: 2px solid #ffd34d;
+      outline-offset: 2px;
+    }
   }
   .disenchant-box {
     background: #1c1533;

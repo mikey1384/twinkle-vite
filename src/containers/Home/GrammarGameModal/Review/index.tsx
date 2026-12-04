@@ -143,6 +143,7 @@ export default function Review() {
                 <RuleCard
                   card={it.ruleCard}
                   look="classic"
+                  className={ruleCardCls}
                   // An unchecked question's key may still be wrong (the tag
                   // agrees on the skill, not the key), so it only names the
                   // point; the reasons wait until the question is checked.
@@ -492,6 +493,9 @@ const itemCls = css`
   border: 1px solid ${rgba(NEON.violetRgb, 0.35)};
   padding: 1.1rem 1.3rem;
   margin-bottom: 1.1rem;
+`;
+const ruleCardCls = css`
+  margin-top: 0.75rem;
 `;
 const questionCls = css`
   margin: 0.6rem 0 0.9rem;

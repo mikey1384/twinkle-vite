@@ -9,6 +9,7 @@ export default function OwnerMenu({
   craftBadge,
   onSetSellModalShown,
   onBurnConfirm,
+  onDistillConfirm,
   twinkleCoins,
   xpNumberColor
 }: {
@@ -17,7 +18,8 @@ export default function OwnerMenu({
   cardQuality: string;
   craftBadge: CardCraftBadge | null;
   onSetSellModalShown: (v: boolean) => void;
-  onBurnConfirm: () => void;
+  onBurnConfirm: () => Promise<void> | void;
+  onDistillConfirm: (clientRequestId: string) => Promise<any>;
   twinkleCoins: number;
   xpNumberColor: string;
 }) {
@@ -30,6 +32,7 @@ export default function OwnerMenu({
         craftBadge={craftBadge}
         xpNumberColor={xpNumberColor}
         onBurnConfirm={onBurnConfirm}
+        onDistillConfirm={onDistillConfirm}
         onSetSellModalShown={onSetSellModalShown}
         twinkleCoins={twinkleCoins}
       />

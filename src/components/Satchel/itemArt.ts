@@ -268,6 +268,76 @@ export const SATCHEL_ICONS: Record<string, string> = {
       c: '#63e2ff'
     }
   ),
+  bound_ink_ingot: pixelSvg(
+    [
+      '..kkkkkk..',
+      '.kggggggk.',
+      'kgwwiiiiik',
+      'kgiigggigk',
+      'kgiigggigk',
+      'kgiiiiiigk',
+      '.kggggggk.',
+      '..kkkkkk..'
+    ],
+    { k: INK, g: '#4be36d', i: '#352a5c', w: '#d6ffe0' }
+  ),
+  arcane_lexicon_seal: pixelSvg(
+    [
+      '..kkkkkk..',
+      '.kggbbggk.',
+      'kgbllllbgk',
+      'kblwbbwlbk',
+      'kblbwwblbk',
+      'kgbllllbgk',
+      '.kggbbggk.',
+      '..kggggk..'
+    ],
+    { k: INK, g: '#ffd34d', b: '#2466cc', l: '#6bc4ff', w: '#ffffff' }
+  ),
+  rare_spark: pixelSvg(
+    [
+      '....kk....',
+      '....kc....',
+      '...kcwk...',
+      '.k..cw..k.',
+      'kccwyywcck',
+      'kccwyywcck',
+      '.k..cw..k.',
+      '...kcwk...',
+      '....kc....',
+      '....kk....'
+    ],
+    { k: INK, c: '#38f2ff', w: '#ffffff', y: '#fff2a6' }
+  ),
+  elite_prism: pixelSvg(
+    [
+      '....kk....',
+      '...kppk...',
+      '...kvvk...',
+      '..kpwwpk..',
+      '..kvwwvk..',
+      '.kpvwwvpk.',
+      '.kvvvllvk.',
+      'kpvvvvvvpk',
+      'kkkkkkkkkk'
+    ],
+    { k: INK, p: '#6b22bf', v: '#c27bff', l: '#e7c7ff', w: '#ffffff' }
+  ),
+  solar_relic: pixelSvg(
+    [
+      '....gg....',
+      '.g.kggk.g.',
+      '..kgyygk..',
+      '.kgywwygk.',
+      'gkywwwwykg',
+      'gkywwwwykg',
+      '.kgywwygk.',
+      '..kgyygk..',
+      '.g.kggk.g.',
+      '....gg....'
+    ],
+    { k: INK, g: '#f59e0b', y: '#ffd84d', w: '#fffbe0' }
+  ),
   hourglass_dew: pixelSvg(
     [
       '..kkkkkk..',

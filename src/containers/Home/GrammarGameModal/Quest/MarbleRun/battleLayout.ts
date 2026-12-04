@@ -157,10 +157,6 @@ export const ruleScrollCls = css`
 
 const RULE_FADE =
   'linear-gradient(#000 max(60%, calc(100% - 2.4rem)), transparent)';
-export const ruleFadeCls = css`
-  -webkit-mask-image: ${RULE_FADE};
-  mask-image: ${RULE_FADE};
-`;
 
 // 2-column desktop review layout (Mikey 12-03): sentences/choices on the left,
 // tall dedicated Explanation panel on the right, action footer anchored below.
@@ -273,9 +269,18 @@ export const explanationScrollCls = css`
   gap: 0.75rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* remove redundant outer margin on a RuleCard already spaced by gap */
-  > * {
+  /* Guard against any child carrying outer margin in a gap-spaced pane;
+     doubled selector (0,2,0) beats any single Emotion class regardless of
+     runtime cx() stylesheet injection order. */
+  && > * {
     margin-top: 0;
+  }
+  /* Toggle the bottom fade via data attribute rather than cx(base, fade),
+     which synthesizes and appends a new merged Emotion rule on every flip
+     and can alter stylesheet cascade order during ResizeObserver passes. */
+  &[data-more-below='true'] {
+    -webkit-mask-image: ${RULE_FADE};
+    mask-image: ${RULE_FADE};
   }
   /* Desktop 2-column: tall generous reading area beside the sentences */
   ${SPLIT_REVIEW_MEDIA} {
