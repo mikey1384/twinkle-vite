@@ -470,8 +470,68 @@ const ICONS: Record<string, string[]> = {
   flag: ['M5.5 21V4.5', 'M5.5 4.5h11l-2.2 4 2.2 4h-11'],
   arrow: ['M8 16L16 8', 'M9.5 8H16v6.5'],
   // Twinkle's ✦, drawn so it looks the same in every browser's fonts.
-  star: ['M12 2.5c.7 5.2 3.2 7.8 9.5 9.5-6.3 1.7-8.8 4.3-9.5 9.5-.7-5.2-3.2-7.8-9.5-9.5 6.3-1.7 8.8-4.3 9.5-9.5z']
+  star: ['M12 2.5c.7 5.2 3.2 7.8 9.5 9.5-6.3 1.7-8.8 4.3-9.5 9.5-.7-5.2-3.2-7.8-9.5-9.5 6.3-1.7 8.8-4.3 9.5-9.5z'],
+  // Kakao speech bubble (for beta badge popover)
+  kakao: ['M12 4.2c-4.9 0-8.8 3.05-8.8 6.8 0 2.4 1.6 4.5 4 5.7l-.95 3.45 3.85-2.55c.62.1 1.25.15 1.9.15 4.9 0 8.8-3.05 8.8-6.8S16.9 4.2 12 4.2z']
 };
+
+const LUMINE_FLAGSHIP_OWNER_IDS: ReadonlySet<number> = new Set([5, 263, 554, 19135]);
+
+export function isLumineBadgeBetaEnabled(search?: string): boolean {
+  const raw =
+    search !== undefined
+      ? search
+      : typeof window !== 'undefined'
+        ? window.location.search
+        : '';
+  if (!raw) return false;
+  const val = String(new URLSearchParams(raw).get('lumineBadgeBeta') || '')
+    .trim()
+    .toLowerCase();
+  return val === '1' || val === 'true';
+}
+
+export function isStudentCreatedApp(config: Pick<LiteHostConfig, 'owner'>): boolean {
+  const ownerId = Number(config?.owner?.id || 0);
+  // Fail closed to flagship when ownerId is absent/invalid so unknown owners
+  // are never falsely labeled "Built by a student".
+  return ownerId > 0 && !LUMINE_FLAGSHIP_OWNER_IDS.has(ownerId);
+}
+
+export function resolveBetaShowcaseBaseUrl(
+  config: Pick<LiteHostConfig, 'root' | 'siteOrigin' | 'showcaseOrigin'>,
+  betaQueryActive = isLumineBadgeBetaEnabled()
+): string {
+  if (config.showcaseOrigin) {
+    try {
+      const parsed = new URL(config.showcaseOrigin);
+      if (parsed.protocol === 'https:') {
+        return parsed.toString().replace(/\/+$/, '');
+      }
+    } catch {
+      // fall through
+    }
+  }
+  if (betaQueryActive && config.siteOrigin) {
+    try {
+      const parsed = new URL(config.siteOrigin);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        const host = parsed.hostname.toLowerCase();
+        if (host === 'www.twin-kle.com' || host === 'twin-kle.com') {
+          return 'https://www.twinkle.network/showcase';
+        }
+        return `${parsed.origin}/showcase`;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  const root = String(config.root || 'lumine.app')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]/g, '');
+  return `https://${root || 'lumine.app'}`;
+}
 
 function icon(name: keyof typeof ICONS, className = 'lh-icon') {
   const ns = 'http://www.w3.org/2000/svg';
@@ -517,7 +577,8 @@ export function mountBadge({
   playerKindLabel,
   signInLabel,
   openOnTwinkleSub,
-  viewerPicture
+  viewerPicture,
+  betaBadge
 }: {
   config: LiteHostConfig;
   t: LiteHostText;
@@ -537,18 +598,27 @@ export function mountBadge({
   signInLabel?: () => { label: string; sub: string } | null;
   // an app on its own accounts only can't be played with a Twinkle account
   openOnTwinkleSub?: () => string | null;
+  // Offense Piece B upgraded 280px popover behind ?lumineBadgeBeta=1
+  betaBadge?: boolean;
 }) {
+  const betaEnabled =
+    typeof betaBadge === 'boolean' ? betaBadge : isLumineBadgeBetaEnabled();
+  const isStudent = isStudentCreatedApp(config);
   const badge = el('button', {
-    class: 'lh-badge',
+    class: betaEnabled ? 'lh-badge lh-badge-beta' : 'lh-badge',
     type: 'button',
     'aria-haspopup': 'menu',
     'aria-expanded': 'false'
   }, [
     el('span', { class: 'lh-badge-mark', 'aria-hidden': 'true' }, [icon('star', 'lh-star')]),
-    el('span', { class: 'lh-badge-text' }, [
-      el('strong', {}, [t.madeWith]),
-      el('span', {}, [` ${t.onTwinkle}`])
-    ])
+    betaEnabled
+      ? el('span', { class: 'lh-badge-text' }, [
+          el('strong', {}, [isStudent ? t.betaPillStudent : t.betaPillFlagship])
+        ])
+      : el('span', { class: 'lh-badge-text' }, [
+          el('strong', {}, [t.madeWith]),
+          el('span', {}, [` ${t.onTwinkle}`])
+        ])
   ]);
   document.body.append(badge);
   let menu: { layer: HTMLElement; card: HTMLElement } | null = null;
@@ -716,15 +786,6 @@ export function mountBadge({
     closingLayer?.remove();
     closingLayer = null;
     const current = session.get();
-    const head = el('div', { class: 'lh-pop-head' }, [
-      config.thumbnailUrl
-        ? el('img', { class: 'lh-pop-thumb', src: config.thumbnailUrl, alt: '' })
-        : el('span', { class: 'lh-pop-thumb lh-pop-thumb-empty', 'aria-hidden': 'true' }, [icon('star', 'lh-star')]),
-      el('div', { class: 'lh-pop-head-text' }, [
-        el('strong', { class: 'lh-pop-title', id: 'lh-pop-title' }, [config.title]),
-        el('span', { class: 'lh-pop-owner' }, [t.by(config.owner.username)])
-      ])
-    ]);
     const shareCurrentApp = async () => {
       const shareUrl = resolveStandaloneShareUrl(window.location.href);
       let usedNativeShare = false;
@@ -752,6 +813,182 @@ export function mountBadge({
         if (usedNativeShare) restoreHostFocus();
       }
     };
+    const copyCurrentAppLink = async () => {
+      const shareUrl = resolveStandaloneShareUrl(window.location.href);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          showToast(t.linkCopied);
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      showToast(t.linkCopyFailed);
+    };
+
+    if (betaEnabled) {
+      const betaHead = el('div', { class: 'lh-beta-head' }, [
+        config.thumbnailUrl
+          ? el('img', { class: 'lh-beta-thumb', src: config.thumbnailUrl, alt: '' })
+          : el('span', { class: 'lh-beta-thumb lh-beta-thumb-empty', 'aria-hidden': 'true' }, [icon('star', 'lh-star')]),
+        el('div', { class: 'lh-beta-head-text' }, [
+          el('strong', { class: 'lh-beta-title', id: 'lh-pop-title' }, [config.title]),
+          el('span', { class: 'lh-beta-tag' }, [isStudent ? t.betaTagStudent : t.betaTagFlagship])
+        ])
+      ]);
+
+      const shareBtn = el('button', { class: 'lh-beta-row', role: 'menuitem', type: 'button' }, [
+        el('span', { class: 'lh-beta-ic lh-beta-ic-kakao', 'aria-hidden': 'true' }, [icon('kakao', 'lh-beta-kakao-svg')]),
+        el('span', {}, [t.betaShareKakao])
+      ]);
+      shareBtn.addEventListener('click', () => {
+        emitTelemetry('click_share');
+        closeMenu({ restoreFocus: true });
+        void shareCurrentApp();
+      });
+      const copyBtn = el('button', { class: 'lh-beta-sub', role: 'menuitem', type: 'button' }, [t.betaCopyLink]);
+      copyBtn.addEventListener('click', () => {
+        emitTelemetry('click_share');
+        closeMenu({ restoreFocus: true });
+        void copyCurrentAppLink();
+      });
+      const rowShare = el('div', { class: 'lh-beta-r1' }, [shareBtn, copyBtn]);
+
+      // Intentionally omit `betaEnabled` here so resolveBetaShowcaseBaseUrl only
+      // routes through siteOrigin/showcase when `?lumineBadgeBeta=1` is active;
+      // once the upgraded popover is promoted to default (`betaBadge: true`),
+      // existing static S3 shells fall cleanly through to `https://${config.root}`.
+      const showcaseBaseUrl = resolveBetaShowcaseBaseUrl(config);
+      let exploreHref = `${showcaseBaseUrl}#showcase`;
+      let buildHref = `${showcaseBaseUrl}?ref=badge&from=${encodeURIComponent(String(config.slug || config.buildId))}`;
+      try {
+        const exploreUrl = new URL(showcaseBaseUrl);
+        exploreUrl.hash = 'showcase';
+        exploreHref = exploreUrl.toString();
+
+        const buildUrl = new URL(showcaseBaseUrl);
+        buildUrl.searchParams.set('ref', 'badge');
+        buildUrl.searchParams.set('from', String(config.slug || config.buildId));
+        buildHref = buildUrl.toString();
+      } catch {
+        // fallback strings already safe
+      }
+      const rowExplore = el(
+        'a',
+        { class: 'lh-beta-row', role: 'menuitem', href: exploreHref, target: '_blank', rel: 'noopener noreferrer' },
+        [
+          el('span', { class: 'lh-beta-ic', 'aria-hidden': 'true' }, ['✦']),
+          el('span', {}, [t.betaMoreGames])
+        ]
+      );
+      rowExplore.addEventListener('click', () => emitTelemetry('click_open_on_twinkle'));
+
+      const rowBuild = el(
+        'a',
+        { class: 'lh-beta-row lh-beta-row-primary', role: 'menuitem', href: buildHref, target: '_blank', rel: 'noopener noreferrer' },
+        [
+          el('span', { class: 'lh-beta-ic', 'aria-hidden': 'true' }, ['＋']),
+          el('span', {}, [t.betaBuildOwn]),
+          el('span', { class: 'lh-beta-free' }, [t.betaFreePill])
+        ]
+      );
+      rowBuild.addEventListener('click', () => emitTelemetry('click_make_your_own'));
+
+      const betaRows = el('div', { class: 'lh-beta-rows' }, [rowShare, rowExplore, rowBuild]);
+      for (const extra of extraItems ? extraItems() : []) {
+        const extraBtn = el('button', { class: 'lh-beta-row', role: 'menuitem', type: 'button' }, [
+          el('span', { class: 'lh-beta-ic', 'aria-hidden': 'true' }, [icon(extra.iconName || 'open')]),
+          el('span', {}, [extra.label])
+        ]);
+        extraBtn.addEventListener('click', () => {
+          closeMenu({ restoreFocus: false });
+          extra.onClick();
+        });
+        betaRows.append(extraBtn);
+      }
+
+      const footItems: HTMLElement[] = [];
+      if (current) {
+        const signOutBtn = el('button', { class: 'lh-beta-row lh-beta-foot-btn lh-beta-foot-acct', role: 'menuitem', type: 'button' }, [
+          el('span', { class: 'lh-beta-foot-name' }, [current.user.username]),
+          el('span', { class: 'lh-beta-foot-action' }, [`· ${t.signOut}`])
+        ]);
+        signOutBtn.addEventListener('click', async () => {
+          closeMenu();
+          if (session.get()) await session.signOut();
+        });
+        footItems.push(signOutBtn);
+      } else {
+        const signInBtn = el('button', { class: 'lh-beta-row lh-beta-foot-btn lh-beta-foot-acct', role: 'menuitem', type: 'button' }, [
+          el('span', {}, [t.betaSignInShort])
+        ]);
+        signInBtn.addEventListener('click', async () => {
+          emitTelemetry('click_signin_open');
+          closeMenu({ restoreFocus: false });
+          if (session.get()) return;
+          const signedIn = onSignIn ? Promise.resolve(onSignIn()) : askSignIn({ config, t, session });
+          returnFocusAfterSheet();
+          await signedIn;
+        });
+        footItems.push(signInBtn);
+      }
+      const reportBtn = el('button', { class: 'lh-beta-row lh-beta-foot-btn lh-beta-foot-report', role: 'menuitem', type: 'button' }, [
+        el('span', {}, [t.betaReportShort])
+      ]);
+      reportBtn.addEventListener('click', () => {
+        closeMenu({ restoreFocus: false });
+        onReport();
+        returnFocusAfterSheet();
+      });
+      footItems.push(reportBtn);
+
+      const betaFoot = el('div', { class: 'lh-beta-foot' }, footItems);
+      const betaParts = [betaHead, betaRows, betaFoot];
+      betaParts.forEach((part, index) => part.style.setProperty('--i', String(index)));
+      const card = el('div', {
+        class: 'lh-pop lh-pop-beta',
+        role: 'menu',
+        'aria-labelledby': 'lh-pop-title'
+      }, betaParts);
+      const layer = el('div', { class: 'lh-pop-layer', role: 'presentation' }, [card]);
+      layer.addEventListener('click', (event) => {
+        if (event.target === layer) closeMenu();
+      });
+      document.body.append(layer);
+      menu = { layer, card };
+      dismissMenu = dismiss;
+      placeCard(card);
+      badge.setAttribute('aria-expanded', 'true');
+      badge.classList.add('lh-badge-open');
+      document.addEventListener('keydown', onKey, true);
+      window.addEventListener('resize', onViewportChange);
+      window.visualViewport?.addEventListener('resize', onViewportChange);
+      window.visualViewport?.addEventListener('scroll', onViewportChange);
+      if (!reducedMotion() && card.animate) {
+        card.classList.add('lh-pop-enter');
+        card.animate(
+          [
+            { opacity: 0, transform: 'scale(0.6)' },
+            { opacity: 1, transform: 'scale(1)' }
+          ],
+          { duration: 300, easing: 'cubic-bezier(0.2, 1.2, 0.35, 1)' }
+        );
+      }
+      card.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+      return;
+    }
+
+    const head = el('div', { class: 'lh-pop-head' }, [
+      config.thumbnailUrl
+        ? el('img', { class: 'lh-pop-thumb', src: config.thumbnailUrl, alt: '' })
+        : el('span', { class: 'lh-pop-thumb lh-pop-thumb-empty', 'aria-hidden': 'true' }, [icon('star', 'lh-star')]),
+      el('div', { class: 'lh-pop-head-text' }, [
+        el('strong', { class: 'lh-pop-title', id: 'lh-pop-title' }, [config.title]),
+        el('span', { class: 'lh-pop-owner' }, [t.by(config.owner.username)])
+      ])
+    ]);
+
     const rows = el('div', { class: 'lh-pop-rows' }, [
       row({
         iconName: 'share',
@@ -879,8 +1116,9 @@ export function mountBadge({
     const vw = viewport ? viewport.width : window.innerWidth;
     const vh = viewport ? viewport.height : window.innerHeight;
     // Room for the edge tab beside it when the screen allows.
+    const maxCardWidth = betaEnabled ? 280 : 360;
     const room = vw - 64 >= 240 ? vw - 64 : vw - 2 * margin;
-    card.style.width = `${Math.max(0, Math.min(360, room))}px`;
+    card.style.width = `${Math.max(0, Math.min(maxCardWidth, room))}px`;
     card.style.maxHeight = `${Math.max(0, vh - 2 * margin)}px`;
     const mark = (badge.querySelector('.lh-badge-mark') || badge).getBoundingClientRect();
     const box = badge.getBoundingClientRect();

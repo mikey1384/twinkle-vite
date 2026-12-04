@@ -29,7 +29,11 @@ import {
   Routes,
   Route
 } from 'react-router-dom';
-import { appAddressIntentPath, isCheckoutPagePath } from '~/helpers/appAddressLinks';
+import {
+  appAddressIntentPath,
+  isCheckoutPagePath,
+  isShowcasePagePath
+} from '~/helpers/appAddressLinks';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import {
   APP_SHELL_HEADER_OFFSET_STYLE,
@@ -159,6 +163,7 @@ const DomainManage = lazyWithRetry(() => import('~/containers/DomainManage'));
 const DomainParentConsent = lazyWithRetry(
   () => import('~/containers/DomainParentConsent')
 );
+const Showcase = lazyWithRetry(() => import('~/containers/Showcase'));
 const WandCardPage = lazyWithRetry(() => import('~/containers/WandCardPage'));
 const loadContentPage = () => import('~/containers/ContentPage');
 const ContentPage = lazyWithRetry(loadContentPage);
@@ -755,6 +760,11 @@ export default function App() {
   }, [usingLuminePreviewCapture, sessionInterruption]);
   const [runtimeKeepAliveHostEnabled, setRuntimeKeepAliveHostEnabled] =
     useState(usingBuildAppRuntime);
+  const [showcaseAuthorized, setShowcaseAuthorized] = useState(false);
+  const onShowcasePath = isShowcasePagePath(location.pathname);
+  useEffect(() => {
+    if (!onShowcasePath) setShowcaseAuthorized(false);
+  }, [onShowcasePath]);
   // Build apps use the global nav on every device (phones get it as the fixed
   // bottom bar, with the runtime overlay reserving space above it). The build
   // toolbar's two-level collapse still hides the nav for "super full screen".
@@ -769,9 +779,11 @@ export default function App() {
   // back restores the normal layout and the saved collapse preference.
   const buildAppLandscapeFullScreen =
     usingFullBuildAppRuntime && isPhoneLandscape;
+  const suppressShowcaseChrome = onShowcasePath && showcaseAuthorized;
   // the 2nd-level build collapse ALSO hides the global nav (full-screen app)
   const suppressHeader =
     isCheckoutPagePath(location.pathname) ||
+    suppressShowcaseChrome ||
     (usingBuildRuntime && !showBuildHeader) ||
     (showBuildHeader && buildHeaderCollapsed && buildNavHidden) ||
     (buildAppLandscapeFullScreen && !buildLandscapeMenusShown);
@@ -1637,6 +1649,14 @@ export default function App() {
                 <Route path="/domain/parent" element={<DomainParentConsent />} />
                 <Route path="/domains/manage" element={<DomainManage />} />
                 <Route
+                  path="/showcase"
+                  element={<Showcase onAuthorizedChange={setShowcaseAuthorized} />}
+                />
+                <Route
+                  path="/showcase/*"
+                  element={<Showcase onAuthorizedChange={setShowcaseAuthorized} />}
+                />
+                <Route
                   path="/chat/*"
                   element={<Chat onFileUpload={handleFileUploadOnChat} />}
                 />
@@ -1854,31 +1874,36 @@ export default function App() {
             background: url('/img/emojis.png');
           `}
         />
-        {isWebsiteAgentEnabledFor(Number(userId)) && !sessionAccessBlocked && (
-          <WebsiteAgentSpotlight />
-        )}
-        {!!userId && !sessionAccessBlocked && (
+        {isWebsiteAgentEnabledFor(Number(userId)) &&
+          !sessionAccessBlocked &&
+          !suppressShowcaseChrome && <WebsiteAgentSpotlight />}
+        {!!userId && !sessionAccessBlocked && !suppressShowcaseChrome && (
           <Suspense fallback={null}>
             <AssistantDock />
           </Suspense>
         )}
-        {!!userId && !sessionAccessBlocked && <QuickAskHost key={userId} />}
-        {!!userId && !sessionAccessBlocked && (
+        {!!userId && !sessionAccessBlocked && !suppressShowcaseChrome && (
+          <QuickAskHost key={userId} />
+        )}
+        {!!userId && !sessionAccessBlocked && !suppressShowcaseChrome && (
           // the welcome greeter and guided tour (Mikey 11-25)
           <Suspense fallback={null}>
             <WelcomeTourHost key={userId} />
           </Suspense>
         )}
-        {isAdmin && shouldShowAdminTelemetryWindow && !sessionAccessBlocked && (
-          <Suspense fallback={null}>
-            <AdminTelemetryWindow
-              initialPosition={{
-                x: Math.max(0, window.innerWidth - 520),
-                y: 100
-              }}
-            />
-          </Suspense>
-        )}
+        {isAdmin &&
+          shouldShowAdminTelemetryWindow &&
+          !sessionAccessBlocked &&
+          !suppressShowcaseChrome && (
+            <Suspense fallback={null}>
+              <AdminTelemetryWindow
+                initialPosition={{
+                  x: Math.max(0, window.innerWidth - 520),
+                  y: 100
+                }}
+              />
+            </Suspense>
+          )}
       </KeyContext.Provider>
       <Global
         styles={{

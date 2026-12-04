@@ -67,6 +67,16 @@ export type AnalyticsEventName =
   | 'post_video_discovery_play_click'
   | 'post_video_discovery_build_cta_click'
   | 'post_video_discovery_dismiss'
+  // Offense Piece B Zero-Login Showcase (privacy-safe, zero PII)
+  | 'showcase_view'
+  | 'showcase_play_click'
+  | 'showcase_play_started'
+  | 'showcase_play_30s'
+  | 'nudge_click'
+  | 'badge_popover_click'
+  | 'start_idea_submitted'
+  | 'consent_request_sent'
+  | 'pass_cta_click'
   // Zero/Ciel voice
   | 'voice_call_start'
   // Reliability (GA4 standard name)

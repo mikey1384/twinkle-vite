@@ -409,7 +409,13 @@ registerMethods('build', [
   'unsubscribeFromBuildNotificationsBatch',
   'notifyBuildSubscribers',
   'subscribeToBuildSubjectUpdates',
-  'unsubscribeFromBuildSubjectUpdates'
+  'unsubscribeFromBuildSubjectUpdates',
+  'loadOffenseBetaStatus',
+  'enableOffenseBetaSession',
+  'disableOffenseBetaSession',
+  'loadShowcaseBeta',
+  'recordShowcaseEvent',
+  'loadOffenseBetaOgPreview'
 ]);
 
 registerMethods('community', [

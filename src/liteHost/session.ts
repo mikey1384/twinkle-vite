@@ -50,6 +50,8 @@ export interface LiteHostConfig {
   frameSrc: string;
   apiOrigin: string;
   siteOrigin: string;
+  // Optional Showcase front-door URL override (e.g., https://lumine.app at launch)
+  showcaseOrigin?: string;
   publishedAt: number;
   // the app's code calls Twinkle.ai (the API scans it at publish): the AI
   // banner shows up front for guests and app-only players

@@ -4,11 +4,10 @@
 // (helpers/build/appHosting/domainPricing.ts) with the estimated reseller
 // costs; the Ask button here is a stand-in with the same look, because the
 // real AskAgentButton needs the signed-in website.
-import { ParentStateView, ParentNotMyChildConfirmView } from '~/containers/DomainParentConsent/ParentConsentView';
-import { PARENT_TEXT } from '~/components/Build/AppAddress/text';
+import ParentConsentView, { ParentStateView, ParentNotMyChildConfirmView } from '~/containers/DomainParentConsent/ParentConsentView';
+import { ADDRESS_TEXT, PARENT_TEXT } from '~/components/Build/AppAddress/text';
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ADDRESS_TEXT } from '~/components/Build/AppAddress/text';
 import { CheckoutAskContext } from '~/components/Build/AppAddress/checkout/ui';
 import {
   AddressMenuView,
@@ -24,7 +23,6 @@ import {
   type DomainIdeaView,
   type OwnerDetails
 } from '~/components/Build/AppAddress/views';
-import ParentConsentView from '~/containers/DomainParentConsent/ParentConsentView';
 import SignInCardView from '~/containers/LumineAppSignIn/SignInCardView';
 import { MemoryRouter } from 'react-router-dom';
 import WandCard from '~/components/SponsoredHelp/WandCard';
@@ -517,10 +515,11 @@ function BadgeMenu() {
       signIn: async () => null,
       signOut: async () => {}
     };
+    const ownerId = Number(params.get('ownerId')) || 1;
     const config = {
       ...SITE_CONFIG,
       thumbnailUrl: params.get('thumb') === '0' ? null : RED_SQUARE_THUMB,
-      owner: { id: 1, username: 'mikey' }
+      owner: { id: ownerId, username: ownerId === 5 ? 'mikey' : 'student_creator' }
     };
     const badge = mountBadge({
       config,

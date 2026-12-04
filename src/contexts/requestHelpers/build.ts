@@ -8480,6 +8480,106 @@ export default function buildRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+
+    async loadOffenseBetaStatus({
+      simulateLoggedOut = false
+    }: { simulateLoggedOut?: boolean } = {}) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.get(`${URL}/offense-beta/status`, {
+          ...authConfig,
+          withCredentials: true
+        });
+        return data;
+      } catch {
+        return { allowed: false, loggedOutPreview: false, via: null };
+      }
+    },
+
+    async enableOffenseBetaSession() {
+      try {
+        const { data } = await request.post(
+          `${URL}/offense-beta/session`,
+          {},
+          {
+            ...auth(),
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async disableOffenseBetaSession() {
+      try {
+        const { data } = await request.delete(`${URL}/offense-beta/session`, {
+          withCredentials: true
+        });
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async loadShowcaseBeta({
+      simulateLoggedOut = false
+    }: { simulateLoggedOut?: boolean } = {}) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.get(`${URL}/showcase/beta`, {
+          ...authConfig,
+          withCredentials: true
+        });
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async recordShowcaseEvent({
+      payload,
+      simulateLoggedOut = false
+    }: {
+      payload: Record<string, unknown>;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.post(`${URL}/showcase/events`, payload, {
+          ...authConfig,
+          withCredentials: true
+        });
+        return data;
+      } catch {
+        return { ok: false };
+      }
+    },
+
+    async loadOffenseBetaOgPreview({
+      buildId,
+      lang = 'ko',
+      simulateLoggedOut = false
+    }: {
+      buildId: number;
+      lang?: 'ko' | 'en';
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.get(
+          `${URL}/offense-beta/og-preview/${encodeURIComponent(String(buildId))}?lang=${encodeURIComponent(lang)}`,
+          {
+            ...authConfig,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
     }
   };
 }

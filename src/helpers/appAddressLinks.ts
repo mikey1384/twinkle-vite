@@ -20,3 +20,7 @@ export function appAddressIntentPath(pathname: string, search: string, hash = ''
 export function isCheckoutPagePath(pathname: string) {
   return /^\/build\/\d+\/domain\/?$/.test(String(pathname || '')) || /^\/domain\/parent\/?$/.test(String(pathname || '')) || /^\/domains\/manage\/?$/.test(String(pathname || ''));
 }
+
+export function isShowcasePagePath(pathname: string) {
+  return /^\/showcase(?:\/|$)/i.test(String(pathname || ''));
+}
