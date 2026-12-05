@@ -54,7 +54,8 @@ const HANDOFF_EXEMPT_PREFIXES = [
   '/lumine-pass/parent',
   '/lumine-pass/success',
   '/billing/manage',
-  '/term-pass'
+  '/term-pass',
+  '/parent'
 ] as const;
 
 const ALLOWED_HANDOFF_PREF_KEYS = [

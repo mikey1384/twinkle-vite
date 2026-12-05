@@ -6,7 +6,9 @@ import {
   appendOpenWandEmbed,
   openWandEmbedMarkdown,
   openWandIdsInText,
+  openWandClosedLine,
   openWandPresetKey,
+  openWandPresetsFor,
   openWandEnergyLine,
   openWandSpotsLine,
   removeOpenWandEmbed
@@ -58,4 +60,19 @@ test('the picks send their key; typed words send none', () => {
 test('comment wand defaults to 5 sponsored spots (separate from subject default of 10)', () => {
   assert.equal(OPEN_WAND_DEFAULT_SPONSOR_CAP, 10);
   assert.equal(OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP, 5);
+});
+
+test('the domain pick shows only while domain sales are open to the member', () => {
+  const closedKeys = openWandPresetsFor({ domainHelpOpen: false }).map((preset) => preset.key);
+  assert.ok(!closedKeys.includes('domain'));
+  assert.ok(closedKeys.includes('first_game'));
+  assert.ok(closedKeys.includes('quiz'));
+  assert.deepEqual(openWandPresetsFor().map((preset) => preset.key), closedKeys);
+  assert.ok(openWandPresetsFor({ domainHelpOpen: true }).map((preset) => preset.key).includes('domain'));
+});
+
+test('a closed card says who closed it only when its author did', () => {
+  assert.equal(openWandClosedLine('author_closed', 'Will777'), 'Will777 closed this card.');
+  assert.equal(openWandClosedLine('author_closed', '  '), 'A member closed this card.');
+  assert.equal(openWandClosedLine('', 'Will777'), 'This card isn’t available right now.');
 });

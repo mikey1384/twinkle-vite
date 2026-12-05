@@ -478,7 +478,10 @@ export function followUpNotice(
 // reader's own AI Energy (reason: no sponsorship, spots used up, or the
 // author's battery is out today)
 export type OpenWandCardState = 'sponsored' | 'own_energy' | 'coming_soon' | 'closed';
-export type OpenWandOwnEnergyReason = 'not_sponsored' | 'used_up' | 'author_out' | '';
+// why a card reads the way it does: on the reader's own Energy (no
+// sponsorship, spots used up, author's battery out), or closed by its author
+export type OpenWandOwnEnergyReason = 'not_sponsored' | 'used_up' | 'author_out' | 'author_closed' | '';
+export type OpenWandCardReason = OpenWandOwnEnergyReason;
 
 export interface OpenWandCardView {
   openCardId: number;
@@ -512,8 +515,9 @@ export const OPEN_WAND_MAX_SPONSOR_CAP = 50;
 export const OPEN_WAND_PER_PERSON_PERCENT = 5;
 export const OPEN_WAND_SITE = 'https://www.twin-kle.com';
 
-// What members pick from (or type their own). The first is preselected:
-// Mikey's "you can too" domain announcement. Keys and texts match the API's
+// What members pick from (or type their own); nothing is picked until the
+// member chooses. The domain pick shows only while domain sales are open to
+// them (openWandPresetsFor). Keys and texts match the API's
 // OPEN_CARD_PRESETS (helpers/sponsoredHelp/openCardRules.ts).
 export const OPEN_WAND_PRESETS: { key: string; text: string }[] = [
   { key: 'domain', text: 'Get your own web address (domain) for your app' },
@@ -523,6 +527,20 @@ export const OPEN_WAND_PRESETS: { key: string; text: string }[] = [
 
 // The pick a task text is (its key goes to the server, which fixes the
 // task and what it needs), or '' for words the member typed.
+// The picks the sheet shows this member: the domain pick only while domain
+// sales are open to them (config.domainHelpOpen).
+export function openWandPresetsFor({ domainHelpOpen = false }: { domainHelpOpen?: boolean } = {}) {
+  return domainHelpOpen === true
+    ? OPEN_WAND_PRESETS
+    : OPEN_WAND_PRESETS.filter((preset) => preset.key !== 'domain');
+}
+
+// A closed card's line: who closed it, when its author did.
+export function openWandClosedLine(reason: OpenWandCardReason | string, author: string) {
+  if (reason === 'author_closed') return `${String(author || '').trim() || 'A member'} closed this card.`;
+  return 'This card isn’t available right now.';
+}
+
 export function openWandPresetKey(task: string) {
   return OPEN_WAND_PRESETS.find((preset) => preset.text === task)?.key || '';
 }

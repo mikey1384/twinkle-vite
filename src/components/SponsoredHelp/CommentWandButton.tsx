@@ -224,6 +224,7 @@ export function CommentWandModal({
       openDefaultSponsorCap={defaultSponsorCap}
       openMaxSponsorCap={maxSponsorCap}
       openPerPersonPercent={config?.openCardPerPersonPercent}
+      openDomainHelpOpen={config?.domainHelpOpen === true}
       onInserted={onInserted}
       onHide={onHide}
     />

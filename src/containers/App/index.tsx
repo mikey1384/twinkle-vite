@@ -33,6 +33,7 @@ import {
   appAddressIntentPath,
   isCheckoutPagePath,
   isLuminePassPagePath,
+  isParentDashboardPagePath,
   isShowcasePagePath
 } from '~/helpers/appAddressLinks';
 import { Color, mobileMaxWidth } from '~/constants/css';
@@ -176,6 +177,9 @@ const BillingManage = lazyWithRetry(
   () => import('~/containers/LuminePass/BillingManage')
 );
 const TermPass = lazyWithRetry(() => import('~/containers/LuminePass/TermPass'));
+const ParentDashboard = lazyWithRetry(
+  () => import('~/containers/ParentDashboard')
+);
 const WandCardPage = lazyWithRetry(() => import('~/containers/WandCardPage'));
 const loadContentPage = () => import('~/containers/ContentPage');
 const ContentPage = lazyWithRetry(loadContentPage);
@@ -774,14 +778,20 @@ export default function App() {
     useState(usingBuildAppRuntime);
   const [showcaseAuthorized, setShowcaseAuthorized] = useState(false);
   const [luminePassAuthorized, setLuminePassAuthorized] = useState(false);
+  const [parentDashboardAuthorized, setParentDashboardAuthorized] =
+    useState(false);
   const onShowcasePath = isShowcasePagePath(location.pathname);
   const onLuminePassPath = isLuminePassPagePath(location.pathname);
+  const onParentDashboardPath = isParentDashboardPagePath(location.pathname);
   useEffect(() => {
     if (!onShowcasePath) setShowcaseAuthorized(false);
   }, [onShowcasePath]);
   useEffect(() => {
     if (!onLuminePassPath) setLuminePassAuthorized(false);
   }, [onLuminePassPath]);
+  useEffect(() => {
+    if (!onParentDashboardPath) setParentDashboardAuthorized(false);
+  }, [onParentDashboardPath]);
   // Build apps use the global nav on every device (phones get it as the fixed
   // bottom bar, with the runtime overlay reserving space above it). The build
   // toolbar's two-level collapse still hides the nav for "super full screen".
@@ -798,7 +808,8 @@ export default function App() {
     usingFullBuildAppRuntime && isPhoneLandscape;
   const suppressShowcaseChrome =
     (onShowcasePath && showcaseAuthorized) ||
-    (onLuminePassPath && luminePassAuthorized);
+    (onLuminePassPath && luminePassAuthorized) ||
+    (onParentDashboardPath && parentDashboardAuthorized);
   // the 2nd-level build collapse ALSO hides the global nav (full-screen app)
   const suppressHeader =
     isCheckoutPagePath(location.pathname) ||
@@ -1674,6 +1685,22 @@ export default function App() {
                 <Route
                   path="/showcase/*"
                   element={<Showcase onAuthorizedChange={setShowcaseAuthorized} />}
+                />
+                <Route
+                  path="/parent"
+                  element={
+                    <ParentDashboard
+                      onAuthorizedChange={setParentDashboardAuthorized}
+                    />
+                  }
+                />
+                <Route
+                  path="/parent/*"
+                  element={
+                    <ParentDashboard
+                      onAuthorizedChange={setParentDashboardAuthorized}
+                    />
+                  }
                 />
                 <Route
                   path="/lumine-pass"

@@ -1260,7 +1260,14 @@ registerMethods('user', [
   'saveApprenticeDraft',
   'submitApprenticeApplication',
   'loadApprenticeAdvisor',
-  'recordApprenticeEvent'
+  'recordApprenticeEvent',
+  'requestParentDashboardLink',
+  'startParentDashboardSession',
+  'loadParentDashboardView',
+  'saveParentDashboardPreferences',
+  'sendParentDashboardCheer',
+  'markParentConciergeNoteRead',
+  'loadParentDashboardAdminCandidates'
 ]);
 
 registerMethods('zero', [

@@ -33,3 +33,7 @@ export function isLuminePassPagePath(pathname: string) {
     /^\/term-pass(?:\/|$)/i.test(path)
   );
 }
+
+export function isParentDashboardPagePath(pathname: string) {
+  return /^\/parent(?:\/|$)/i.test(String(pathname || ''));
+}

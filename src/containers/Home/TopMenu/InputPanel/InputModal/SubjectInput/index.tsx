@@ -709,6 +709,7 @@ function SubjectInput({
           openDefaultSponsorCap={wandConfig?.openCardDefaultSponsorCap}
           openMaxSponsorCap={wandConfig?.openCardMaxSponsorCap}
           openPerPersonPercent={wandConfig?.openCardPerPersonPercent}
+          openDomainHelpOpen={wandConfig?.domainHelpOpen === true}
           onInserted={(openCardId) => {
             handleSetDescriptionFieldShown(true);
             handleSetDescription(

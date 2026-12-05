@@ -14,6 +14,7 @@ import BuildMessageCard, {
 import { GUIDE_PICTURE } from '~/containers/App/WelcomeTour/Greeter';
 import {
   OPEN_WAND_SITE,
+  openWandClosedLine,
   openWandPath,
   openWandSpotsLine,
   sponsoredHelpPersonaName,
@@ -130,7 +131,15 @@ export default function OpenWandCard({
         ? 'sponsored'
         : 'own_energy'
       : card.state;
-  const reason = asReader ? (card.sponsorCap > 0 ? (card.sponsoredLeft > 0 ? '' : 'used_up') : 'not_sponsored') : card.reason;
+  // a closed card keeps the server's reason (author_closed says who closed it)
+  const reason =
+    asReader && card.state !== 'closed'
+      ? card.sponsorCap > 0
+        ? card.sponsoredLeft > 0
+          ? ''
+          : 'used_up'
+        : 'not_sponsored'
+      : card.reason;
   const author = card.senderUsername || 'A member';
   const spots = openWandSpotsLine(card);
 
@@ -204,7 +213,7 @@ export default function OpenWandCard({
       case 'coming_soon':
         return 'Domains are coming soon. Your app already works at its free lumine.app address.';
       case 'closed':
-        return 'This card isn’t available right now.';
+        return openWandClosedLine(reason, author);
       case 'own_energy':
         if (reason === 'used_up' || reason === 'author_out') {
           return 'Free spots are used up. You can still use it with your own AI Energy.';

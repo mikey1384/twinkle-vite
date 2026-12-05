@@ -3808,6 +3808,251 @@ export default function userRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+    async requestParentDashboardLink({
+      email,
+      lang = 'ko',
+      simulateLoggedOut = false
+    }: {
+      email: string;
+      lang?: 'ko' | 'en';
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const baseAuth = simulateLoggedOut ? {} : auth();
+        const { data } = await request.post(
+          `${URL}/parent-dashboard/auth/link`,
+          { email, lang },
+          {
+            ...baseAuth,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error: any) {
+        const err: any = new Error(
+          error?.response?.data?.error || 'Could not send sign-in link.'
+        );
+        err.status = Number(error?.response?.status || 0);
+        err.code = error?.response?.data?.code;
+        throw err;
+      }
+    },
+    async startParentDashboardSession({
+      token,
+      simulateLoggedOut = false
+    }: {
+      token: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const baseAuth = simulateLoggedOut ? {} : auth();
+        const { data } = await request.post(
+          `${URL}/parent-dashboard/auth/session`,
+          { token },
+          {
+            ...baseAuth,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error: any) {
+        const err: any = new Error(
+          error?.response?.data?.error || 'Sign-in link expired.'
+        );
+        err.status = Number(error?.response?.status || 0);
+        err.code = error?.response?.data?.code;
+        throw err;
+      }
+    },
+    async loadParentDashboardView({
+      childUserId,
+      lang = 'ko',
+      sessionToken,
+      simulateLoggedOut = false
+    }: {
+      childUserId?: number;
+      lang?: 'ko' | 'en';
+      sessionToken?: string;
+      simulateLoggedOut?: boolean;
+    } = {}) {
+      try {
+        const baseAuth = simulateLoggedOut
+          ? { headers: {} as Record<string, string> }
+          : auth();
+        const headers: Record<string, string> = {
+          ...(baseAuth.headers || {})
+        };
+        if (sessionToken) {
+          headers['x-parent-session'] = sessionToken;
+        }
+        const params = new URLSearchParams({ lang });
+        if (childUserId) params.set('childUserId', String(childUserId));
+        const { data } = await request.get(
+          `${URL}/parent-dashboard/view?${params.toString()}`,
+          {
+            headers,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error: any) {
+        const err: any = new Error(
+          error?.response?.data?.error || 'Could not load Parent Dashboard.'
+        );
+        err.status = Number(error?.response?.status || 0);
+        err.code = error?.response?.data?.code;
+        throw err;
+      }
+    },
+    async saveParentDashboardPreferences({
+      childUserId,
+      patch,
+      sessionToken,
+      simulateLoggedOut = false
+    }: {
+      childUserId: number;
+      patch: Record<string, unknown>;
+      sessionToken?: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const baseAuth = simulateLoggedOut
+          ? { headers: {} as Record<string, string> }
+          : auth();
+        const headers: Record<string, string> = {
+          ...(baseAuth.headers || {})
+        };
+        if (sessionToken) {
+          headers['x-parent-session'] = sessionToken;
+        }
+        const { data } = await request.post(
+          `${URL}/parent-dashboard/preferences`,
+          { childUserId, ...patch },
+          {
+            headers,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error: any) {
+        const err: any = new Error(
+          error?.response?.data?.error || 'Could not save preferences.'
+        );
+        err.status = Number(error?.response?.status || 0);
+        err.code = error?.response?.data?.code;
+        throw err;
+      }
+    },
+    async sendParentDashboardCheer({
+      childUserId,
+      buildId,
+      cheerKind,
+      noteText,
+      lang = 'ko',
+      sessionToken,
+      simulateLoggedOut = false
+    }: {
+      childUserId: number;
+      buildId: number;
+      cheerKind: string;
+      noteText: string;
+      lang?: 'ko' | 'en';
+      sessionToken?: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const baseAuth = simulateLoggedOut
+          ? { headers: {} as Record<string, string> }
+          : auth();
+        const headers: Record<string, string> = {
+          ...(baseAuth.headers || {})
+        };
+        if (sessionToken) {
+          headers['x-parent-session'] = sessionToken;
+        }
+        const { data } = await request.post(
+          `${URL}/parent-dashboard/cheer`,
+          { childUserId, buildId, cheerKind, noteText, lang },
+          {
+            headers,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error: any) {
+        const err: any = new Error(
+          error?.response?.data?.error || 'Could not send cheer.'
+        );
+        err.status = Number(error?.response?.status || 0);
+        err.code = error?.response?.data?.code;
+        throw err;
+      }
+    },
+    async markParentConciergeNoteRead({
+      childUserId,
+      noteId,
+      source = 'entry',
+      sessionToken,
+      simulateLoggedOut = false
+    }: {
+      childUserId: number;
+      noteId: number;
+      source?: 'entry' | 'piece_a_note';
+      sessionToken?: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const baseAuth = simulateLoggedOut
+          ? { headers: {} as Record<string, string> }
+          : auth();
+        const headers: Record<string, string> = {
+          ...(baseAuth.headers || {})
+        };
+        if (sessionToken) {
+          headers['x-parent-session'] = sessionToken;
+        }
+        const { data } = await request.post(
+          `${URL}/parent-dashboard/concierge/read`,
+          { childUserId, noteId, source },
+          {
+            headers,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error: any) {
+        const err: any = new Error(
+          error?.response?.data?.error || 'Could not mark note read.'
+        );
+        err.status = Number(error?.response?.status || 0);
+        err.code = error?.response?.data?.code;
+        throw err;
+      }
+    },
+    async loadParentDashboardAdminCandidates({
+      queryText = ''
+    }: { queryText?: string } = {}) {
+      try {
+        const params = new URLSearchParams();
+        if (queryText) params.set('q', queryText);
+        const suffix = params.toString() ? `?${params.toString()}` : '';
+        const { data } = await request.get(
+          `${URL}/parent-dashboard/admin/candidates${suffix}`,
+          {
+            ...auth(),
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error: any) {
+        const err: any = new Error(
+          error?.response?.data?.error || 'Could not load candidates.'
+        );
+        err.status = Number(error?.response?.status || 0);
+        err.code = error?.response?.data?.code;
+        throw err;
+      }
     }
   };
 }

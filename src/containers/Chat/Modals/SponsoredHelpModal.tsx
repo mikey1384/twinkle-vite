@@ -9,9 +9,9 @@ import {
   OPEN_WAND_DEFAULT_SPONSOR_CAP,
   OPEN_WAND_MAX_SPONSOR_CAP,
   OPEN_WAND_PER_PERSON_PERCENT,
-  OPEN_WAND_PRESETS,
   openWandEnergyLine,
   openWandPresetKey,
+  openWandPresetsFor,
   SPONSORED_HELP_MAX_OBJECTIVES,
   SPONSORED_HELP_OBJECTIVE_MAX,
   energyPercentLabel,
@@ -49,9 +49,11 @@ const KIND_ICON: Record<string, string> = {
 // Open mode (twinkle-api helpers/sponsoredHelp/openCards.ts; the Subject
 // composer's attach menu): a card for anyone who reads the post, inserted
 // into the text being written. One compact sheet: what Zero/Ciel helps with
-// (a pick, preselected, or typed), Zero or Ciel, how many people to
-// sponsor (first come, first served; 0 allowed: after them, or with 0,
-// people use their own AI Energy), the honest worst case, Insert.
+// (a pick or typed; nothing is picked until the member chooses, and the
+// domain pick shows only while domain sales are open to them), Zero or
+// Ciel, how many people to sponsor (first come, first served; 0 allowed:
+// after them, or with 0, people use their own AI Energy), the honest worst
+// case, Insert.
 export default function SponsoredHelpModal({
   target,
   recipientUsername,
@@ -64,6 +66,7 @@ export default function SponsoredHelpModal({
   openDefaultSponsorCap = OPEN_WAND_DEFAULT_SPONSOR_CAP,
   openMaxSponsorCap = OPEN_WAND_MAX_SPONSOR_CAP,
   openPerPersonPercent = OPEN_WAND_PER_PERSON_PERCENT,
+  openDomainHelpOpen = false,
   onInserted,
   onHide,
   onSent
@@ -76,6 +79,9 @@ export default function SponsoredHelpModal({
   openDefaultSponsorCap?: number;
   openMaxSponsorCap?: number;
   openPerPersonPercent?: number;
+  // domain sales are open to this member (config.domainHelpOpen): only then
+  // is the domain pick offered
+  openDomainHelpOpen?: boolean;
   // the open card was made: put its embed into the text
   onInserted?: (openCardId: number) => void;
   recipientUsername: string;
@@ -91,7 +97,7 @@ export default function SponsoredHelpModal({
   const sendSponsoredHelpCard = useAppContext((v) => v.requestHelpers.sendSponsoredHelpCard);
   const sendSponsoredHelp = useAppContext((v) => v.requestHelpers.sendSponsoredHelp);
   const createOpenWandCard = useAppContext((v) => v.requestHelpers.createOpenWandCard);
-  const [task, setTask] = useState(OPEN_WAND_PRESETS[0].text);
+  const [task, setTask] = useState('');
   // one key per sheet: a retried Insert (double tap, slow network) returns
   // the same card instead of making a second one
   const [clientKey] = useState(
@@ -176,7 +182,10 @@ export default function SponsoredHelpModal({
   );
 
   function renderOpenCompose() {
-    const custom = !openWandPresetKey(task);
+    const visiblePresets = openWandPresetsFor({ domainHelpOpen: openDomainHelpOpen });
+    const selectedPreset = visiblePresets.find((preset) => preset.text === task) || null;
+    const custom = !selectedPreset;
+    const hasCustomTask = custom && task.trim().length > 0;
     return (
       <div className={bodyClass} data-wand-open-compose>
         {openContext === 'comment' ? (
@@ -186,7 +195,7 @@ export default function SponsoredHelpModal({
         ) : null}
         <span className={labelClass}>What should {personaName} help with?</span>
         <div className={presetGridClass} role="radiogroup" aria-label="Pick one">
-          {OPEN_WAND_PRESETS.map(({ text: value }) => (
+          {visiblePresets.map(({ text: value }) => (
             <button
               key={value}
               type="button"
@@ -200,7 +209,7 @@ export default function SponsoredHelpModal({
           ))}
         </div>
         <input
-          className={cx(ownTaskClass, custom && task ? ownTaskOnClass : '')}
+          className={cx(ownTaskClass, hasCustomTask && (persona === 'ciel' ? ownTaskCielOnClass : ownTaskOnClass))}
           aria-label="Or write your own"
           placeholder="Or write your own"
           value={custom ? task : ''}
@@ -270,9 +279,10 @@ export default function SponsoredHelpModal({
     setWorking('insert');
     setError('');
     try {
+      const trimmedTask = task.trim();
       const result = await createOpenWandCard({
-        task: task.trim(),
-        presetKey: openWandPresetKey(task) || undefined,
+        task: trimmedTask,
+        presetKey: openWandPresetKey(trimmedTask) || undefined,
         persona,
         sponsorCap,
         clientKey
@@ -613,6 +623,16 @@ const ownTaskClass = css`
 
 const ownTaskOnClass = css`
   border-color: ${Color.logoBlue()};
+  background: ${Color.logoBlue(0.06)};
+`;
+
+const ownTaskCielOnClass = css`
+  border-color: ${Color.pink()};
+  background: ${Color.pink(0.06)};
+  &:focus {
+    border-color: ${Color.pink()};
+    box-shadow: 0 0 0 3px ${Color.pink(0.15)};
+  }
 `;
 
 const stepperClass = css`
