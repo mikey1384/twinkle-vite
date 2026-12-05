@@ -4,6 +4,7 @@ import InvalidPage from '~/components/InvalidPage';
 import { useAppContext } from '~/contexts';
 import { detectPassLang, PASS_COPY, type PassLang } from './copy';
 import PassBetaBar from './PassBetaBar';
+import PassHeader from './PassHeader';
 import { useOffenseBetaGate } from './useOffenseBetaGate';
 import './luminePass.css';
 
@@ -94,40 +95,18 @@ export default function TermPass({
   if (!gate.allowed) return <InvalidPage />;
 
   return (
-    <div className="lp-page">
-      <header className="lp-header">
-        <div className="lp-shell-narrow lp-header-inner">
-          <button
-            type="button"
-            className="lp-brand"
-            onClick={() => navigate('/')}
-          >
-            <span className="lp-brand-mark">Twinkle</span>
-            <span className="lp-brand-sub">Academy Term Pass</span>
-          </button>
-          <div className="lp-lang-toggle" role="group" aria-label="Language">
-            <button
-              type="button"
-              aria-pressed={lang === 'ko'}
-              onClick={() => handleSelectLang('ko')}
-            >
-              한국어
-            </button>
-            <button
-              type="button"
-              aria-pressed={lang === 'en'}
-              onClick={() => handleSelectLang('en')}
-            >
-              EN
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="lp-page" lang={lang}>
+      <PassHeader
+        lang={lang}
+        subLabel={t.termBrandSub}
+        onHome={() => navigate('/')}
+        onSelectLang={handleSelectLang}
+      />
 
       <main className="lp-shell-narrow lp-section">
         <div className="lp-card">
           <span className="lp-eyebrow">{t.termEyebrow}</span>
-          <h1 className="lp-h1" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.15rem)' }}>
+          <h1 className="lp-h1 lp-h1-sub">
             {t.termTitle}
           </h1>
           <p className="lp-lead">{t.termSub}</p>

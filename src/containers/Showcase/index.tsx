@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
 import { useAppContext } from '~/contexts';
 import { trackEvent, type AnalyticsEventName } from '~/helpers/analytics';
 import { useMyState } from '~/helpers/hooks';
 import BetaTesterBar, { type BetaOgPreviewPayload } from './BetaTesterBar';
-import { ShowcaseCardArtSvg, ShowcasePosterArt } from './cardArt';
+import { ShowcasePosterArt } from './cardArt';
 import {
   detectShowcaseLang,
   parseShowcaseEntry,
@@ -16,8 +16,14 @@ import {
   type ShowcaseLang,
   type ShowcaseProofStats
 } from './copy';
+import { NewspaperSection, useShowcaseNewspaper } from './newspaper';
 import PlayModal from './PlayModal';
+import ShowcasePulse from './ShowcasePulse';
 import TasteSandbox from './TasteSandbox';
+import { WhyCommunityArt, WhyCraftArt, WhyParentArt } from './whyArt';
+import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
+import PassHeader from '~/containers/LuminePass/PassHeader';
+import '~/containers/LuminePass/luminePass.css';
 import './showcase.css';
 
 interface BetaStatus {
@@ -26,9 +32,6 @@ interface BetaStatus {
   via: 'user' | 'cookie' | 'public' | null;
   cookieActive?: boolean;
 }
-
-const SHOWCASE_FONTS_HREF =
-  'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap';
 
 export default function Showcase({
   onAuthorizedChange
@@ -82,7 +85,6 @@ export default function Showcase({
   });
 
   const [activeGame, setActiveGame] = useState<ShowcaseGameItem | null>(null);
-  const [scrolled, setScrolled] = useState(false);
   const [ideaInput, setIdeaInput] = useState('');
   const [savedIdea, setSavedIdea] = useState('');
   const [showPostPlayStrip, setShowPostPlayStrip] = useState(false);
@@ -128,36 +130,18 @@ export default function Showcase({
     };
   }, [onAuthorizedChange]);
 
-  // Load Showcase editorial fonts cleanly while on /showcase only
+
   useEffect(() => {
     if (!betaStatus?.allowed) return;
     const prevTitle = document.title;
     document.title =
       lang === 'ko'
-        ? 'Lumine by Stage5 — 아이들이 AI로 만든 게임, 바로 해보세요'
-        : 'Lumine by Stage5 — Real games built by kids with AI';
-
-    let linkEl = document.getElementById(
-      'lumine-showcase-fonts'
-    ) as HTMLLinkElement | null;
-    if (!linkEl) {
-      linkEl = document.createElement('link');
-      linkEl.id = 'lumine-showcase-fonts';
-      linkEl.rel = 'stylesheet';
-      linkEl.href = SHOWCASE_FONTS_HREF;
-      document.head.appendChild(linkEl);
-    }
+        ? '트윈클닷컴 쇼케이스 — 아이들이 만든 게임과 신문'
+        : 'Twinkle Showcase — Games and news made by kids';
     return () => {
       document.title = prevTitle;
     };
   }, [betaStatus?.allowed, lang]);
-
-  // Sticky header scroll state
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   // Check Owner-Only Beta Gate + load live showcase catalog with monotonic seq guard
   const refreshBetaAndCatalog = useCallback(
@@ -289,11 +273,14 @@ export default function Showcase({
     if (
       hashId === 'showcase' ||
       hashId === 'start' ||
+      hashId === 'newspaper' ||
       hashId === 'parents' ||
       hashId === 'pass'
     ) {
+      // the old #pass plan section now lives on /lumine-pass; land on parents
+      const targetId = hashId === 'pass' ? 'parents' : hashId;
       const rafId = window.requestAnimationFrame(() =>
-        scrollToSection(hashId, hashId === 'start')
+        scrollToSection(targetId, targetId === 'start')
       );
       return () => window.cancelAnimationFrame(rafId);
     }
@@ -488,6 +475,9 @@ export default function Showcase({
     [lang, showToast]
   );
 
+  // Live Twinkle Newspaper (public endpoint); loads only once the gate allows.
+  const news = useShowcaseNewspaper(Boolean(betaStatus?.allowed));
+
   // Strict Owner-Only Beta Gate: non-allowlisted visitors get clean 404, zero leak
   if (checkingBeta && !betaStatus) {
     return <Loading text="" />;
@@ -513,40 +503,37 @@ export default function Showcase({
     ? games.filter((g) => g.buildId !== pinnedGame.buildId)
     : games;
 
-  function renderGameCard(game: ShowcaseGameItem, isFeat: boolean) {
+
+  const shelfGames = pinnedGame ? [pinnedGame, ...gridGames] : gridGames;
+
+  function renderGameCard(game: ShowcaseGameItem, isPinned: boolean) {
     return (
       <button
         key={game.buildId}
         type="button"
-        className={`ls-card${isFeat ? ' is-feat' : ''}`}
+        className={`ls-card ls-app${isPinned ? ' is-pinned' : ''}`}
         onMouseEnter={() => preconnectGame(game.url)}
         onTouchStart={() => preconnectGame(game.url)}
         onClick={() => handleOpenGame(game)}
       >
-        <span className="ls-art">
+        <span className="ls-cover">
           <ShowcasePosterArt
             gameKey={game.key}
             thumbnailUrl={game.thumbnailUrl}
             title={game.title}
           />
-          <span className="ls-chip">{game.host}</span>
-        </span>
-        <span className="ls-cbody">
-          <span className="ls-meta">
-            <span
-              className={`ls-pill ${game.kind === 'student' ? 'is-stu' : 'is-flag'}`}
-            >
-              {game.creatorLabel[lang]}
-            </span>
-            <span
-              className={`ls-players${game.playerCount ? '' : ' is-live'}`}
-            >
-              {game.playerCount ? copy.players(game.playerCount) : copy.live}
-            </span>
+          <span className="ls-flag">
+            <i className="ls-flag-dot" aria-hidden="true" />
+            {game.creatorLabel[lang]}
           </span>
-          <strong className="ls-ctitle">{game.title}</strong>
-          <span className="ls-cdesc">{game.description[lang]}</span>
-          <span className="ls-play">
+        </span>
+        <span className="ls-app-body">
+          <span className="ls-app-h">{game.title}</span>
+          <span className="ls-app-kind">{game.description[lang]}</span>
+          <span className="ls-players">
+            {game.playerCount ? copy.players(game.playerCount) : copy.live}
+          </span>
+          <span className="ls-app-play">
             <svg viewBox="0 0 14 14" aria-hidden="true">
               <path d="M3 1.8v10.4L12 7z" fill="currentColor" />
             </svg>
@@ -557,212 +544,26 @@ export default function Showcase({
     );
   }
 
-  const startZone = (
-    <div className="ls-start-zone" id="startZone">
-      {showPostPlayStrip ? (
-        <div className="ls-nstrip" role="status">
-          <span>{copy.stripText}</span>
-          <button
-            type="button"
-            className="ls-btn ls-btn-primary ls-btn-sm"
-            onClick={() => {
-              setShowPostPlayStrip(false);
-              ideaInputRef.current?.focus({ preventScroll: true });
-            }}
-          >
-            {copy.stripGo}
-          </button>
-          <button
-            type="button"
-            className="ls-x"
-            aria-label={copy.stripDismiss}
-            onClick={() => setShowPostPlayStrip(false)}
-          >
-            ✕
-          </button>
-        </div>
-      ) : null}
-
-      <section className="ls-start" id="start" aria-labelledby="ls-st-h">
-        <label className="ls-st-h" id="ls-st-h" htmlFor="ls-idea-input">
-          {copy.startTitle}
-        </label>
-        <p className="ls-st-p">{copy.startSubtitle}</p>
-        <form
-          className="ls-st-row"
-          autoComplete="off"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const trimmed = ideaInput.trim();
-            if (!trimmed) {
-              showToast(copy.startEmptyToast);
-              ideaInputRef.current?.focus({ preventScroll: true });
-              return;
-            }
-            setSavedIdea(trimmed);
-            emitShowcaseEvent('start_idea_submitted');
-          }}
-        >
-          <input
-            ref={ideaInputRef}
-            id="ls-idea-input"
-            name="idea"
-            type="text"
-            maxLength={120}
-            value={ideaInput}
-            placeholder={copy.startPlaceholder}
-            onChange={(e) => setIdeaInput(e.target.value)}
-          />
-          <button className="ls-btn ls-btn-primary" type="submit">
-            {copy.startSubmit}
-          </button>
-        </form>
-
-        <div className="ls-st-chips">
-          {copy.startChips.map((chipText) => (
-            <button
-              key={chipText}
-              type="button"
-              className="ls-st-chip"
-              onClick={() => {
-                setIdeaInput(chipText);
-                ideaInputRef.current?.focus({ preventScroll: true });
-              }}
-            >
-              {chipText}
-            </button>
-          ))}
-        </div>
-
-        {savedIdea ? (
-          <div className="ls-st-guard">
-            <div className="ls-g1">{copy.startGuardTitle}</div>
-            <p className="ls-g2">{copy.startGuardBody}</p>
-            <div className="ls-idea">
-              <small>{copy.startSavedLabel}</small>
-              <span>“{savedIdea}”</span>
-            </div>
-            <div className="ls-gact">
-              <button
-                type="button"
-                className="ls-btn ls-btn-kakao"
-                onClick={() => {
-                  emitShowcaseEvent('consent_request_sent');
-                  showToast(copy.startRequestSentToast);
-                }}
-              >
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path
-                    d="M8 2.2c-3.7 0-6.6 2.3-6.6 5.1 0 1.8 1.2 3.4 3 4.3l-.7 2.6 2.9-1.9c.5.1.9.1 1.4.1 3.7 0 6.6-2.3 6.6-5.1S11.7 2.2 8 2.2z"
-                    fill="#3A1D1D"
-                  />
-                </svg>
-                <span>{copy.startRequestParent}</span>
-              </button>
-              <small>{copy.startOlderNote}</small>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="ls-st-foot">
-          <small>{copy.startNote}</small>
-          <button
-            type="button"
-            className="ls-quiet"
-            onClick={() => handleSendParentLink('')}
-          >
-            {copy.sendParent}
-          </button>
-        </div>
-      </section>
-    </div>
-  );
-
   return (
-    <div className="lumine-showcase-root" lang={lang}>
-      {/* 1. Calm single-row header */}
-      <header className={`ls-hdr${scrolled ? ' is-scrolled' : ''}`}>
-        <div className="ls-wrap">
-          <a
-            className="ls-logo"
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollToSection('top');
-            }}
-          >
-            <span className="ls-mk">
-              <i>✦</i>Lumine
-            </span>
-            <small>by Stage5</small>
-          </a>
-          <nav className="ls-nav" aria-label="Main">
-            <a
-              href="#showcase"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('showcase');
-              }}
-            >
-              {copy.navGames}
-            </a>
-            <a
-              href="#parents"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('parents');
-              }}
-            >
-              {copy.navParents}
-            </a>
-            <a
-              href="#pass"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('pass');
-              }}
-            >
-              {copy.navPass}
-            </a>
-          </nav>
-          <div className="ls-hright">
-            <div className="ls-lang" aria-label="Language">
-              <button
-                type="button"
-                aria-pressed={lang === 'ko'}
-                onClick={() => setLang('ko')}
-              >
-                KR
-              </button>
-              <button
-                type="button"
-                aria-pressed={lang === 'en'}
-                onClick={() => setLang('en')}
-              >
-                EN
-              </button>
-            </div>
-            <a
-              className="ls-btn ls-btn-primary ls-btn-sm"
-              href="#start"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('start', true);
-              }}
-            >
-              {copy.ctaStart}
-            </a>
-          </div>
-        </div>
-      </header>
+    <div className="lumine-showcase-root lp-page" lang={lang}>
+      <PassHeader
+        lang={lang}
+        subLabel={copy.brandSub}
+        links={[
+          { key: 'games', label: copy.navGames, onClick: () => scrollToSection('showcase') },
+          { key: 'paper', label: copy.navPaper, onClick: () => scrollToSection('newspaper') },
+          { key: 'families', label: copy.navFamilies, onClick: () => scrollToSection('parents') }
+        ]}
+        onHome={() => scrollToSection('top')}
+        onSelectLang={setLang}
+      />
 
-      {/* 2. @stage_5 context ribbon */}
       {entryMode === 'stage5' ? (
         <div className="ls-ribbon" aria-live="polite">
           <div className="ls-wrap">
             <span className="ls-yt">
               <svg viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="1" y="3" width="14" height="10" rx="3" fill="#D9452B" />
+                <rect x="1" y="3" width="14" height="10" rx="3" fill="#ff0033" />
                 <path d="M6.5 5.8v4.4L10.4 8z" fill="#fff" />
               </svg>
               @stage_5
@@ -773,57 +574,97 @@ export default function Showcase({
       ) : null}
 
       <main id="top">
-        {/* 3. Tight hero (card art visible above the fold) */}
+        {/* Hero */}
         <section className="ls-hero">
-          <div className="ls-wrap">
-            {entryMode === 'badge' ? (
-              <>
-                <h1>
-                  {pinnedGame?.kind === 'flagship' && lang === 'en'
-                    ? copy.heroH1BadgeFlagPrefix
-                    : copy.heroH1BadgePrefix}
-                  {lang === 'ko' ? <br /> : null}
-                  <em>
+          <div className="ls-wrap ls-hero-grid">
+            <div className="ls-hero-left">
+              <span className="ls-open-door">
+                <i aria-hidden="true" />
+                {copy.heroDoor}
+              </span>
+              {entryMode === 'badge' ? (
+                <>
+                  <h1>
                     {pinnedGame?.kind === 'flagship'
-                      ? copy.heroH1BadgeFlagEm
-                      : copy.heroH1BadgeEm}
-                  </em>
-                </h1>
-                <p className="ls-sub">{copy.heroSubBadge}</p>
-              </>
-            ) : (
-              <>
-                <h1>
-                  {copy.heroH1Prefix}
-                  {lang === 'ko' ? <br /> : null}
-                  <em>{copy.heroH1Em}</em>
-                  {lang === 'ko' ? <br /> : null}
-                  {copy.heroH1Suffix}
-                </h1>
-                <p className="ls-sub">{copy.heroSub}</p>
-              </>
-            )}
+                      ? copy.heroH1BadgeFlagPrefix
+                      : copy.heroH1BadgePrefix}
+                    <span className="ls-hl">
+                      {pinnedGame?.kind === 'flagship'
+                        ? copy.heroH1BadgeFlagEm
+                        : copy.heroH1BadgeEm}
+                    </span>
+                  </h1>
+                  <p className="ls-hero-sub">{copy.heroSubBadge}</p>
+                </>
+              ) : (
+                <>
+                  <h1>
+                    {copy.heroTitleParts.map((part, index) => (
+                      <span key={index} className={part.tone === 'blue' ? 'ls-hl' : undefined}>
+                        {part.text}
+                      </span>
+                    ))}
+                  </h1>
+                  <p className="ls-hero-sub">{copy.heroSub}</p>
+                </>
+              )}
+              <div className="ls-cta-row">
+                <button
+                  type="button"
+                  className="lp-btn-primary lp-btn-lg"
+                  onClick={() => scrollToSection('showcase')}
+                >
+                  <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
+                    <path d="M3 1.8v10.4L12 7z" fill="#fff" />
+                  </svg>
+                  {copy.heroPlay}
+                </button>
+                <button
+                  type="button"
+                  className="lp-btn-secondary lp-btn-lg"
+                  onClick={() => scrollToSection('newspaper')}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="15" height="16" rx="2.5" />
+                    <path d="M18 8h2.5v9.5A2.5 2.5 0 0 1 18 20M7 9h7M7 13h7M7 16.5h4" />
+                  </svg>
+                  {copy.heroRead}
+                </button>
+              </div>
+            </div>
+            <div className="ls-hero-right">
+              <ShowcasePulse
+                lang={lang}
+                edition={news.edition}
+                proof={proof}
+                onOpenNewspaper={() => scrollToSection('newspaper')}
+              />
+            </div>
           </div>
         </section>
 
-        {/* 4. Student-first playable showcase gallery */}
-        <section className="ls-gallery" id="showcase">
+        {/* Playable kid-built apps */}
+        <section className="ls-shelf-sec" id="showcase">
           <div className="ls-wrap">
-            <h2 className="ls-sr">{copy.galleryHeading}</h2>
-
-            {pinnedGame ? (
-              <div className="ls-pinrow">
-                {renderGameCard(pinnedGame, true)}
-                {startZone}
+            <div className="ls-row-head">
+              <div>
+                <span className="lp-eyebrow">{copy.shelfEyebrow}</span>
+                <h2>{copy.shelfTitle}</h2>
               </div>
-            ) : null}
-
-            <div className={`ls-grid${pinnedGame ? ' is-rest' : ''}`}>
-              {gridGames.map((game, index) =>
-                renderGameCard(game, !pinnedGame && index < 2)
-              )}
+              <p>{copy.shelfSub}</p>
             </div>
-
+            <h3 className="ls-sr">{copy.galleryHeading}</h3>
+            {shelfGames.length ? (
+              <div className="ls-shelf">
+                {shelfGames.map((game) =>
+                  renderGameCard(game, Boolean(pinnedGame && game.buildId === pinnedGame.buildId))
+                )}
+              </div>
+            ) : (
+              <div className="ls-card ls-empty" role="status">
+                {checkingBeta ? <Loading text="" /> : copy.shelfEmpty}
+              </div>
+            )}
             <ul className="ls-proof">
               <li>
                 <b>{proof.publishedAppsCount}+</b>
@@ -838,315 +679,279 @@ export default function Showcase({
                 <span>{copy.proof3}</span>
               </li>
             </ul>
-
-            {!pinnedGame ? startZone : null}
           </div>
         </section>
 
-        {/* 5. Parent mission — "Show, Don't Tell" */}
-        <section className="ls-mission" id="parents">
+        {/* Make your own: idea starter + change-it-with-words sandbox */}
+        <section className="ls-sec ls-sec-tight" id="startZone">
           <div className="ls-wrap">
-            <span className="ls-eyebrow">{copy.missionEyebrow}</span>
-            <h2 className="ls-sec-h">{copy.missionTitle}</h2>
-            <p className="ls-lede">{copy.missionLede}</p>
-
-            <div className="ls-steps">
-              <div className="ls-step">
-                <div className="ls-step-ill">
-                  <svg viewBox="0 0 120 64" aria-hidden="true">
-                    <rect
-                      x="4"
-                      y="10"
-                      width="80"
-                      height="40"
-                      rx="12"
-                      fill="#F5F1E7"
-                      stroke="#E0D6C2"
-                    />
-                    <path
-                      d="M20 50 l-6 10 l16 -10z"
-                      fill="#F5F1E7"
-                      stroke="#E0D6C2"
-                    />
-                    <circle cx="30" cy="30" r="3" fill="#C9B48E" />
-                    <circle cx="44" cy="30" r="3" fill="#C9B48E" />
-                    <circle cx="58" cy="30" r="3" fill="#C9B48E" />
-                    <circle cx="100" cy="24" r="10" fill="#E59B43" />
-                    <path d="M100 40 l0 18" stroke="#2B5B4A" strokeWidth="2" />
+            {showPostPlayStrip ? (
+              <div className="ls-nstrip" role="status">
+                <span>{copy.stripText}</span>
+                <button
+                  type="button"
+                  className="lp-btn-primary"
+                  onClick={() => {
+                    setShowPostPlayStrip(false);
+                    ideaInputRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  {copy.stripGo}
+                </button>
+                <button
+                  type="button"
+                  className="ls-x"
+                  aria-label={copy.stripDismiss}
+                  onClick={() => setShowPostPlayStrip(false)}
+                >
+                  <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
+                    <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                   </svg>
-                </div>
-                <span className="ls-n">STEP 1</span>
-                <h4>{copy.step1Title}</h4>
-                <div className="ls-bubble">{copy.step1Quote}</div>
+                </button>
               </div>
+            ) : null}
 
-              <div className="ls-step">
-                <span className="ls-n">STEP 2</span>
-                <h4>{copy.step2Title}</h4>
-                <div className="ls-bubble">{copy.step2Quote}</div>
-                <TasteSandbox lang={lang} paused={Boolean(activeGame)} />
-              </div>
-
-              <div className="ls-step">
-                <div className="ls-step-ill">
-                  <svg viewBox="0 0 120 64" aria-hidden="true">
-                    <rect
-                      x="4"
-                      y="8"
-                      width="70"
-                      height="48"
-                      rx="8"
-                      fill="#FFFDF9"
-                      stroke="#D8CFBD"
-                    />
-                    <rect
-                      x="4"
-                      y="8"
-                      width="70"
-                      height="11"
-                      rx="6"
-                      fill="#EFE9DC"
-                    />
-                    <circle cx="39" cy="38" r="9" fill="#2B5B4A" />
-                    <path
-                      d="M84 32 q14 -18 30 -6"
-                      fill="none"
-                      stroke="#D46835"
-                      strokeWidth="2"
-                      strokeDasharray="2 4"
-                    />
-                    <path d="M106 18 l10 7 l-11 4z" fill="#D46835" />
-                  </svg>
-                </div>
-                <span className="ls-n">STEP 3</span>
-                <h4>{copy.step3Title}</h4>
-                <div className="ls-bubble is-addr">
-                  infinity-craft.lumine.app
-                </div>
-                <div className="ls-kmini">
-                  <div className="ls-kcap">{copy.step3Caption}</div>
-                  <div className="ls-krow">
-                    <div className="ls-og">
-                      <div className="ls-oimg">
-                        <ShowcaseCardArtSvg gameKey="inf" animated={false} />
-                        <span className="ls-og-mark">{copy.step3OgMark}</span>
-                      </div>
-                      <div className="ls-ot">
-                        <b>{copy.step3OgTitle}</b>
-                        <span>{copy.step3OgDesc}</span>
-                        <em>infinity-craft.lumine.app</em>
-                      </div>
-                    </div>
-                    <span className="ls-ktime">{copy.step3Time}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <blockquote className="ls-quote">
-              <span>{copy.missionQuote}</span>
-              <cite>{copy.missionSig}</cite>
-            </blockquote>
-          </div>
-        </section>
-
-        {/* 6. Safety Strip & Transparent Lumine Builder Pass (NO "5x" claim!) */}
-        <section className="ls-pass" id="pass">
-          <div className="ls-wrap">
-            <span className="ls-eyebrow">{copy.passEyebrow}</span>
-            <h2 className="ls-sec-h">{copy.passTitle}</h2>
-            <ul className="ls-safety">
-              <li>
-                <svg viewBox="0 0 18 18" aria-hidden="true">
-                  <path
-                    d="M9 1.8l5.8 2.3v4.3c0 3.6-2.4 6.4-5.8 7.8-3.4-1.4-5.8-4.2-5.8-7.8V4.1z"
-                    fill="#E3EDE6"
-                    stroke="#2B5B4A"
-                    strokeWidth="1.3"
+            <div className="ls-card ls-start" id="start">
+              <div className="ls-start-main" aria-labelledby="ls-st-h">
+                <span className="lp-eyebrow">{copy.startEyebrow}</span>
+                <label className="ls-st-h" id="ls-st-h" htmlFor="ls-idea-input">
+                  {copy.startTitle}
+                </label>
+                <p className="ls-st-p">{copy.startSubtitle}</p>
+                <form
+                  className="ls-st-row"
+                  autoComplete="off"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = ideaInput.trim();
+                    if (!trimmed) {
+                      showToast(copy.startEmptyToast);
+                      ideaInputRef.current?.focus({ preventScroll: true });
+                      return;
+                    }
+                    setSavedIdea(trimmed);
+                    emitShowcaseEvent('start_idea_submitted');
+                  }}
+                >
+                  <input
+                    ref={ideaInputRef}
+                    id="ls-idea-input"
+                    name="idea"
+                    type="text"
+                    className="lp-input"
+                    maxLength={120}
+                    value={ideaInput}
+                    placeholder={copy.startPlaceholder}
+                    onChange={(e) => setIdeaInput(e.target.value)}
                   />
-                  <path
-                    d="M6.2 9.1l2 1.9 3.6-3.8"
-                    fill="none"
-                    stroke="#2B5B4A"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span>{copy.safety1}</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 18 18" aria-hidden="true">
-                  <path
-                    d="M4 16V2.5"
-                    stroke="#2B5B4A"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M4.5 3h8.6l-1.8 3 1.8 3H4.5z"
-                    fill="#E3EDE6"
-                    stroke="#2B5B4A"
-                    strokeWidth="1.3"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span>{copy.safety2}</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 18 18" aria-hidden="true">
-                  <path
-                    d="M1.8 9s2.6-4.8 7.2-4.8S16.2 9 16.2 9s-2.6 4.8-7.2 4.8S1.8 9 1.8 9z"
-                    fill="#E3EDE6"
-                    stroke="#2B5B4A"
-                    strokeWidth="1.3"
-                  />
-                  <circle cx="9" cy="9" r="2.2" fill="#2B5B4A" />
-                  <path
-                    d="M3 15L15 3"
-                    stroke="#2B5B4A"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span>{copy.safety3}</span>
-              </li>
-            </ul>
-
-            <div className="ls-plans">
-              <div className="ls-plan">
-                <h3>{copy.plan1Name}</h3>
-                <div className="ls-price">
-                  {copy.plan1Price} <small>{copy.plan1PriceSub}</small>
-                </div>
-                <p className="ls-bill">{copy.plan1Bill}</p>
-                <p className="ls-for">{copy.plan1For}</p>
-                <ul>
-                  <li>{copy.plan1A}</li>
-                  <li>{copy.plan1B}</li>
-                  <li>{copy.plan1C}</li>
-                </ul>
-                <div className="ls-pcta">
-                  <a
-                    className="ls-btn ls-btn-ghost"
-                    href="#start"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection('start', true);
-                    }}
-                  >
-                    {copy.plan1Cta}
-                  </a>
-                </div>
-              </div>
-
-              <div className="ls-plan is-pro">
-                <h3>{copy.plan2Name}</h3>
-                <div className="ls-price">
-                  {copy.plan2Price} <small>{copy.plan2PriceSub}</small>
-                </div>
-                <p className="ls-bill">{copy.plan2Bill}</p>
-                <p className="ls-for">{copy.plan2For}</p>
-                <ul>
-                  <li>
-                    <b>{copy.plan2AHead}</b>
-                    <span className="ls-lsub">{copy.plan2ASub}</span>
-                  </li>
-                  <li>
-                    <b>{copy.plan2BHead}</b>
-                    <span className="ls-lsub">{copy.plan2BSub}</span>
-                  </li>
-                  <li>
-                    <b>{copy.plan2CHead}</b>
-                    <span className="ls-lsub">{copy.plan2CSub}</span>
-                  </li>
-                </ul>
-                <div className="ls-pcta">
-                  <button
-                    className="ls-btn ls-btn-primary"
-                    type="button"
-                    onClick={() => {
-                      emitShowcaseEvent('pass_cta_click');
-                      navigate(`/lumine-pass?lang=${lang}`);
-                    }}
-                  >
-                    {copy.plan2Cta}
+                  <button className="lp-btn-primary" type="submit">
+                    {copy.startSubmit}
                   </button>
+                </form>
+
+                <div className="ls-st-chips">
+                  {copy.startChips.map((chipText) => (
+                    <button
+                      key={chipText}
+                      type="button"
+                      className="ls-st-chip"
+                      onClick={() => {
+                        setIdeaInput(chipText);
+                        ideaInputRef.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      {chipText}
+                    </button>
+                  ))}
+                </div>
+
+                {savedIdea ? (
+                  <div className="ls-st-guard">
+                    <div className="ls-g1">{copy.startGuardTitle}</div>
+                    <p className="ls-g2">{copy.startGuardBody}</p>
+                    <div className="ls-idea">
+                      <small>{copy.startSavedLabel}</small>
+                      <span>“{savedIdea}”</span>
+                    </div>
+                    <div className="ls-gact">
+                      <button
+                        type="button"
+                        className="ls-btn-kakao"
+                        onClick={() => {
+                          emitShowcaseEvent('consent_request_sent');
+                          showToast(copy.startRequestSentToast);
+                        }}
+                      >
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path
+                            d="M8 2.2c-3.7 0-6.6 2.3-6.6 5.1 0 1.8 1.2 3.4 3 4.3l-.7 2.6 2.9-1.9c.5.1.9.1 1.4.1 3.7 0 6.6-2.3 6.6-5.1S11.7 2.2 8 2.2z"
+                            fill="#3A1D1D"
+                          />
+                        </svg>
+                        <span>{copy.startRequestParent}</span>
+                      </button>
+                      <small>{copy.startOlderNote}</small>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="ls-st-foot">
+                  <small>{copy.startNote}</small>
                   <button
                     type="button"
                     className="ls-quiet"
-                    onClick={() => handleSendParentLink('/pass')}
+                    onClick={() => handleSendParentLink('')}
                   >
                     {copy.sendParent}
                   </button>
                 </div>
               </div>
+              <div className="ls-start-taste">
+                <span className="ls-taste-h">{copy.tasteTitle}</span>
+                <TasteSandbox lang={lang} paused={Boolean(activeGame)} />
+              </div>
             </div>
+          </div>
+        </section>
+
+        {/* Live Twinkle Newspaper */}
+        <NewspaperSection lang={lang} edition={news.edition} status={news.status} />
+
+        {/* Why families stay */}
+        <section className="ls-sec" id="parents">
+          <div className="ls-wrap">
+            <div className="lp-section-head">
+              <div>
+                <span className="lp-eyebrow">{copy.whyEyebrow}</span>
+                <h2 className="lp-h2">{copy.whyTitle}</h2>
+              </div>
+              <p>{copy.whySub}</p>
+            </div>
+            <div className="ls-why">
+              <article className="ls-card ls-why-card">
+                <div className="ls-why-art">
+                  <WhyCommunityArt />
+                </div>
+                <div className="ls-why-txt">
+                  <h3>{copy.why1Title}</h3>
+                  <p>{copy.why1Body}</p>
+                </div>
+              </article>
+              <article className="ls-card ls-why-card">
+                <div className="ls-why-art">
+                  <WhyCraftArt />
+                </div>
+                <div className="ls-why-txt">
+                  <h3>{copy.why2Title}</h3>
+                  <p>{copy.why2Body}</p>
+                </div>
+              </article>
+              <article className="ls-card ls-why-card">
+                <div className="ls-why-art">
+                  <WhyParentArt />
+                </div>
+                <div className="ls-why-txt">
+                  <h3>{copy.why3Title}</h3>
+                  <p>{copy.why3Body}</p>
+                  <button
+                    type="button"
+                    className="ls-link"
+                    onClick={() => {
+                      emitShowcaseEvent('pass_cta_click');
+                      navigate(`/lumine-pass?lang=${lang}`);
+                    }}
+                  >
+                    {copy.why3Link}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* Closing CTA + footer */}
+        <section className="ls-sec ls-sec-tight">
+          <div className="ls-wrap">
+            <div className="ls-card ls-endcta">
+              <div>
+                <h2>{copy.endTitle}</h2>
+                <p>{copy.endSub}</p>
+              </div>
+              <div className="ls-endcta-acts">
+                <button
+                  type="button"
+                  className="lp-btn-primary"
+                  onClick={() => scrollToSection('showcase')}
+                >
+                  {copy.endPlay}
+                </button>
+                <button
+                  type="button"
+                  className="lp-btn-secondary"
+                  onClick={() => {
+                    emitShowcaseEvent('pass_cta_click');
+                    navigate(`/lumine-pass?lang=${lang}`);
+                  }}
+                >
+                  {copy.endMember}
+                </button>
+              </div>
+            </div>
+
+            <footer className="lp-site-foot">
+              <div className="lp-site-foot-row">
+                <span className="lp-site-foot-logo">
+                  <TwinkleLogo alwaysVisible linkHome={false} style={{ width: 'auto', height: 'auto' }} />
+                </span>
+                <nav aria-label="Footer">
+                  <a
+                    href="#newspaper"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection('newspaper');
+                    }}
+                  >
+                    {copy.footerPaper}
+                  </a>
+                  <Link to={`/lumine-pass?lang=${lang}`}>{copy.footerMember}</Link>
+                  <Link to="/privacy">{copy.footerPrivacy}</Link>
+                </nav>
+                <span>{copy.footerCopy}</span>
+              </div>
+              <div className="lp-legal">
+                <p>{copy.footerL1}</p>
+                <p>{copy.footerL2}</p>
+                <p>{copy.footerL3}</p>
+                <p>
+                  {copy.footerAddr}{' '}
+                  <a href="mailto:support@lumine.app">support@lumine.app</a>
+                </p>
+                {betaStatus.via !== 'public' ? (
+                  <BetaTesterBar
+                    entryMode={entryMode}
+                    lang={lang}
+                    via={betaStatus.via}
+                    isLoggedIn={Boolean(userId)}
+                    loggedOutPreview={betaStatus.loggedOutPreview}
+                    cookieActive={Boolean(betaStatus.cookieActive)}
+                    busy={betaBusy}
+                    games={games}
+                    onSelectEntry={handleSelectEntry}
+                    onSelectLang={setLang}
+                    onToggleSimulateLoggedOut={handleToggleSimulateLoggedOut}
+                    onClearCookie={handleClearCookie}
+                    onInspectOg={handleInspectOg}
+                  />
+                ) : null}
+              </div>
+            </footer>
           </div>
         </section>
       </main>
 
-      {/* 7. Clean Lumine-only footer (ZERO twin-kle.com / twinkle.network leak!) */}
-      <footer className="ls-foot">
-        <div className="ls-wrap">
-          <div className="ls-fl">
-            <div>
-              <a
-                className="ls-logo"
-                href="#top"
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToSection('top');
-                }}
-              >
-                <span className="ls-mk">
-                  <i>✦</i>Lumine
-                </span>
-                <small>by Stage5</small>
-              </a>
-              <p style={{ margin: '10px 0 0', maxWidth: '46ch' }}>
-                {copy.footerTag}
-              </p>
-            </div>
-            <div>
-              <b style={{ color: '#FBF4E6' }}>{copy.footerOp}</b>
-              <br />
-              Stage5 Tools LLC
-              <br />
-              lumine.app
-            </div>
-          </div>
-          <div className="ls-legal">
-            <p>{copy.footerL1}</p>
-            <p>{copy.footerL2}</p>
-            <p>{copy.footerL3}</p>
-            <p className="ls-opr">
-              {copy.footerAddr}{' '}
-              <a href="mailto:support@lumine.app">support@lumine.app</a>
-            </p>
-            <p style={{ marginTop: 14, color: '#8E877A' }}>
-              © 2026 Stage5 Tools LLC · {copy.footerCopyLinks}
-            </p>
-            {betaStatus.via !== 'public' ? (
-              <BetaTesterBar
-                entryMode={entryMode}
-                lang={lang}
-                via={betaStatus.via}
-                isLoggedIn={Boolean(userId)}
-                loggedOutPreview={betaStatus.loggedOutPreview}
-                cookieActive={Boolean(betaStatus.cookieActive)}
-                busy={betaBusy}
-                games={games}
-                onSelectEntry={handleSelectEntry}
-                onSelectLang={setLang}
-                onToggleSimulateLoggedOut={handleToggleSimulateLoggedOut}
-                onClearCookie={handleClearCookie}
-                onInspectOg={handleInspectOg}
-              />
-            ) : null}
-          </div>
-        </div>
-      </footer>
 
       <PlayModal
         game={activeGame}

@@ -20,7 +20,7 @@ interface Spark {
   p: number;
 }
 
-const COLORS = ['#F1C27A', '#E49063', '#8CC4A8', '#9CC3DB', '#E8A2B0'];
+const COLORS = ['#418ceb', '#28b62c', '#ff8c00', '#ffcb32', '#61e265'];
 
 function star4(
   ctx: CanvasRenderingContext2D,
@@ -198,9 +198,9 @@ export default function TasteSandbox({
       }
 
       // Draw warm sage-dark night studio grid (matching showcase-preview.html)
-      ctx.fillStyle = '#22302B';
+      ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#2D3E38';
+      ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 0; x < w; x += 28) {
@@ -217,7 +217,7 @@ export default function TasteSandbox({
       for (const b of balls) {
         const L = b.tr.length;
         for (let i = 2; i < L; i += 2) {
-          ctx.strokeStyle = isStar ? '#F6D38A' : b.c;
+          ctx.strokeStyle = isStar ? '#ffcb32' : b.c;
           ctx.globalAlpha = (i / L) * (isStar ? 0.52 : 0.34);
           ctx.lineWidth = b.r * (isStar ? 0.72 : 0.9) * (i / L);
           ctx.beginPath();
@@ -229,7 +229,7 @@ export default function TasteSandbox({
       ctx.globalAlpha = 1;
       for (const s of sparks) {
         ctx.globalAlpha = Math.max(0, s.l);
-        ctx.fillStyle = '#FFF3C4';
+        ctx.fillStyle = '#fff8e1';
         star4(ctx, s.x, s.y, s.s * (0.7 + 0.3 * Math.sin(ts / 120 + s.p)));
       }
       ctx.globalAlpha = 1;
@@ -244,7 +244,7 @@ export default function TasteSandbox({
         ctx.beginPath();
         ctx.arc(0, 0, b.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255,253,249,0.45)';
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
         ctx.beginPath();
         ctx.arc(-b.r * 0.3, -b.r * 0.3, b.r * 0.28, 0, Math.PI * 2);
         ctx.fill();

@@ -37,8 +37,10 @@ test('Showcase public copy has zero 5x battery claim and zero twin-kle.com / twi
   assert.doesNotMatch(serialized, /5×|5배/);
   assert.doesNotMatch(serialized, /twin-kle\.com/i);
   assert.doesNotMatch(serialized, /twinkle\.network/i);
-  assert.match(SHOWCASE_COPY.ko.plan2AHead, /부모님 대시보드/);
-  assert.match(SHOWCASE_COPY.en.plan2AHead, /Parent Dashboard/);
+  assert.match(SHOWCASE_COPY.ko.why3Title, /부모님/);
+  assert.match(SHOWCASE_COPY.en.why3Title, /parents/i);
+  assert.match(SHOWCASE_COPY.ko.npName, /신문|Newspaper/);
+  assert.doesNotMatch(serialized, /트윈클 아카데미/);
 });
 
 test('LiteHost beta badge gate defaults strictly off and classifies student vs flagship apps', () => {

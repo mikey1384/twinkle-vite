@@ -5,6 +5,7 @@ import Loading from '~/components/Loading';
 import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { useAppContext } from '~/contexts';
 import { detectPassLang, PASS_COPY, type PassLang } from './copy';
+import PassHeader from './PassHeader';
 import { useOffenseBetaGate } from './useOffenseBetaGate';
 import './luminePass.css';
 
@@ -133,35 +134,13 @@ export default function LuminePassSuccess({
   if (isAcademyOrigin) return null;
 
   return (
-    <div className="lp-page">
-      <header className="lp-header">
-        <div className="lp-shell-narrow lp-header-inner">
-          <button
-            type="button"
-            className="lp-brand"
-            onClick={() => navigate(`/lumine-pass?lang=${lang}`)}
-          >
-            <span className="lp-brand-mark">{t.brand}</span>
-            <span className="lp-brand-sub">{t.brandSub}</span>
-          </button>
-          <div className="lp-lang-toggle" role="group" aria-label="Language">
-            <button
-              type="button"
-              aria-pressed={lang === 'ko'}
-              onClick={() => setLang('ko')}
-            >
-              한국어
-            </button>
-            <button
-              type="button"
-              aria-pressed={lang === 'en'}
-              onClick={() => setLang('en')}
-            >
-              EN
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="lp-page" lang={lang}>
+      <PassHeader
+        lang={lang}
+        subLabel={t.brandSub}
+        onHome={() => navigate(`/lumine-pass?lang=${lang}`)}
+        onSelectLang={setLang}
+      />
 
       <main className="lp-shell-narrow lp-section">
         <div className="lp-card">
@@ -192,8 +171,8 @@ export default function LuminePassSuccess({
             </>
           ) : state?.confirmed && state.subscription ? (
             <>
-              <span className="lp-eyebrow">Stage5 Tools LLC · USD Receipt Confirmed</span>
-              <h1 className="lp-h1" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.15rem)' }}>
+              <span className="lp-eyebrow">{t.successEyebrow}</span>
+              <h1 className="lp-h1 lp-h1-sub">
                 {t.successConfirmedTitle}
               </h1>
               <p className="lp-lead">{t.successConfirmedSub}</p>

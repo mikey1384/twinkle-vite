@@ -11,6 +11,7 @@ import {
   type PassTierKey
 } from './copy';
 import PassBetaBar from './PassBetaBar';
+import PassHeader from './PassHeader';
 import { useOffenseBetaGate } from './useOffenseBetaGate';
 import './luminePass.css';
 
@@ -291,40 +292,18 @@ export default function LuminePassParent({
   const isAwaitingParent = subStatus === 'awaiting_parent';
 
   return (
-    <div className="lp-page">
-      <header className="lp-header">
-        <div className="lp-shell-narrow lp-header-inner">
-          <button
-            type="button"
-            className="lp-brand"
-            onClick={() => navigate(`/lumine-pass?lang=${lang}`)}
-          >
-            <span className="lp-brand-mark">{t.brand}</span>
-            <span className="lp-brand-sub">{t.brandSub}</span>
-          </button>
-          <div className="lp-lang-toggle" role="group" aria-label="Language">
-            <button
-              type="button"
-              aria-pressed={lang === 'ko'}
-              onClick={() => handleSelectLang('ko')}
-            >
-              한국어
-            </button>
-            <button
-              type="button"
-              aria-pressed={lang === 'en'}
-              onClick={() => handleSelectLang('en')}
-            >
-              EN
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="lp-page" lang={lang}>
+      <PassHeader
+        lang={lang}
+        subLabel={t.brandSub}
+        onHome={() => navigate(`/lumine-pass?lang=${lang}`)}
+        onSelectLang={handleSelectLang}
+      />
 
       <main className="lp-shell-narrow lp-section">
         <div className="lp-card">
           <span className="lp-eyebrow">{t.heroEyebrow}</span>
-          <h1 className="lp-h1" style={{ fontSize: 'clamp(1.5rem, 3.4vw, 2.25rem)' }}>
+          <h1 className="lp-h1 lp-h1-sub">
             {t.parentPageTitle}
           </h1>
           <p className="lp-lead">{t.parentPageSub}</p>
