@@ -25,6 +25,7 @@ import type {
   AppHelperRelayState
 } from './appHelperTypes';
 import type { PreviewHostBridgeRequestRefs } from '../helpers/previewBridgeRequestRefs';
+import type { AiCardSummonHost } from '../helpers/aiCardSummonBridge';
 import type {
   AppLinkBridgeHandlerRequest,
   AppLinkBridgeResult
@@ -153,6 +154,11 @@ export interface UsePreviewHostBridgeArgs {
     | ((request: BuildCardCraftSelectionRequest) => Promise<number | null>)
     | null
   >;
+  // Twinkle.aiCards.summon: the website's own "Summon an AI Card?" box and
+  // the member-session summon request (useHostConfirmations). twin-kle.com
+  // only; unset on an app's own address (lite host), where the bridge
+  // answers { ok: false, reason: 'open_on_twinkle' }.
+  aiCardSummonHostRef?: RefObject<AiCardSummonHost | null>;
   onBuildLiveSafetyHostSessionsChange: (
     sessions: BuildLiveSafetyHostSession[]
   ) => void;

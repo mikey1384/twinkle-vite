@@ -86,6 +86,11 @@ import {
 } from '../helpers/twinkleContentNavigation';
 import { runAppLinkBridgeRequest } from '../helpers/appLinkBridge';
 import {
+  createAiCardSummonGate,
+  type AiCardSummonGate,
+  runAiCardSummonBridgeRequest
+} from '../helpers/aiCardSummonBridge';
+import {
   createBuildRuntimeImageGenerationController,
   createBuildRuntimeMusicGenerationController
 } from '../helpers/buildRuntimeImageGeneration';
@@ -302,6 +307,7 @@ export function useHostBridge({
   requestBuildCoinConfirmationRef,
   requestBuildAppLinkRef,
   requestCardCraftSelectionRef,
+  aiCardSummonHostRef,
   onBuildLiveSafetyHostSessionsChange,
   requestBuildLiveSafetyStopRef,
   appHelperRelayStateRef,
@@ -603,6 +609,14 @@ export function useHostBridge({
     secondaryIframeRef
   ]);
 
+  // Twinkle.aiCards.summon: one box at a time and a pause after every box.
+  // Kept across bridge re-runs (sign-in, build or mode changes) so a re-run
+  // never clears the pause.
+  const aiCardSummonGateRef = useRef<AiCardSummonGate | null>(null);
+  if (!aiCardSummonGateRef.current) {
+    aiCardSummonGateRef.current = createAiCardSummonGate();
+  }
+
   useEffect(() => {
     const chatSubscriptions = new Map<string, Set<Window>>();
     let appMcpRuntime: {
@@ -614,6 +628,8 @@ export function useHostBridge({
     let appMcpPollTimer = 0;
     let mediaActionConfirmationInProgress = false;
     let cardCraftSelectionOpen = false;
+    const aiCardSummonGate =
+      aiCardSummonGateRef.current || createAiCardSummonGate();
     const confirmedMediaActionKeys = new WeakMap<Window, Set<string>>();
     const maxConfirmedMediaActionsPerWindow = 100;
     interface ActiveBuildLiveSafetyGrant {
@@ -4409,6 +4425,54 @@ export function useHostBridge({
             break;
           }
 
+          case 'aiCards:summon': {
+            // The app's theme/prompt hints are never forwarded: Twinkle
+            // picks the card (helpers/aiCardSummonBridge.ts).
+            const summonSignedIn = Boolean(previewAuth.userIdRef.current);
+            // A guest gets the sign-in banner and the documented
+            // sign_in_required answer (never a thrown guest_restricted);
+            // the lite host answers open_on_twinkle with no banner.
+            if (!summonSignedIn && !authHostRef) {
+              previewAuth.setGuestRestrictionBannerVisible(true);
+            }
+            response = await runAiCardSummonBridgeRequest({
+              signedIn: summonSignedIn,
+              viewerUsername: String(previewAuth.usernameRef.current || ''),
+              host: authHostRef ? 'lite' : 'website',
+              agentControlled:
+                appMcpControlsThisTab() || Boolean(captureScratchStore),
+              userActivationActive: navigator.userActivation?.isActive === true,
+              gate: aiCardSummonGate,
+              appTitle: String(activeBuild.title || 'This app'),
+              summonHost: aiCardSummonHostRef?.current,
+              readCard: async (cardId: number) => {
+                const summonReadToken = await ensureBuildApiToken(
+                  ['content:read'],
+                  previewAuth
+                );
+                return requestRefs.getBuildAiCardRef.current({
+                  buildId: activeBuild.id,
+                  cardId,
+                  token: summonReadToken
+                });
+              },
+              onAiUsagePolicy: (policy) =>
+                onAiUsagePolicyUpdateRef.current?.(policy)
+            });
+            break;
+          }
+
+          case 'feed:list-home': {
+            // Public Home, read as a signed-out visitor whoever plays
+            // (twinkle-api helpers/build/homeFeedSdk.ts).
+            response = await requestRefs.listBuildHomeFeedRef.current({
+              buildId: activeBuild.id,
+              limit: payload?.limit,
+              cursor: typeof payload?.cursor === 'string' ? payload.cursor : null
+            });
+            break;
+          }
+
           case 'content:ai-stories:list': {
             const contentAiStoriesToken = await ensureBuildApiToken(
               ['content:read'],
@@ -6910,6 +6974,7 @@ export function useHostBridge({
     requestBuildAppLinkRef,
     requestBuildLiveSafetyStopRef,
     requestCardCraftSelectionRef,
+    aiCardSummonHostRef,
     runtimeExplorationPlanRef,
     runtimeOnly,
     secondaryIframeRef,

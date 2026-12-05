@@ -46,6 +46,8 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'land:set-rules',
   'land:reset',
   'cardCraft:craft',
+  // spends the member's AI Energy (after Twinkle's own summon box)
+  'aiCards:summon',
   'cardCraft:set-state',
   'craft:merge',
   // a reveal gives up the player's par bonus for the day

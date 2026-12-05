@@ -642,6 +642,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       requestBuildAppLinkRef,
       requestBuildMediaActionConfirmationRef,
       requestCardCraftSelectionRef,
+      aiCardSummonHostRef,
       hostConfirmationModals
     } = useHostConfirmations({ build, keyUserId, previewRootRef });
     const {
@@ -1187,6 +1188,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       requestBuildCoinConfirmationRef,
       requestBuildAppLinkRef,
       requestCardCraftSelectionRef,
+      aiCardSummonHostRef,
       onBuildLiveSafetyHostSessionsChange: setActiveBuildLiveSafetyHostSessions,
       requestBuildLiveSafetyStopRef,
       onAppTextEntryRef

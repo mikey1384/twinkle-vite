@@ -219,7 +219,7 @@ const buyWrapClass = css`
 
 let nextSessionId = 0;
 
-function touchPrimaryDevice() {
+export function touchPrimaryDevice() {
   try {
     return Boolean(
       window.matchMedia?.('(pointer: coarse)').matches &&
@@ -548,7 +548,7 @@ export default function useCoinConfirm({
 }
 
 // The box's own buttons in page order (close, Cancel, Buy).
-function dialogButtons(buyWrap: HTMLElement | null) {
+export function dialogButtons(buyWrap: HTMLElement | null) {
   const dialog = buyWrap?.closest('[role="dialog"]');
   if (!dialog) return [];
   return Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled])')).filter(
@@ -563,7 +563,7 @@ export function isFullscreen(doc: Document) {
 // The box counts as seen only while the page is visible, nothing is
 // fullscreen or pointer-locked, and Buy is on screen and not covered. The
 // hit test checks Buy's wrapper (see above), which a disabled Buy sits in.
-function boxVisible(doc: Document, buyWrap: HTMLElement | null) {
+export function boxVisible(doc: Document, buyWrap: HTMLElement | null) {
   if (!buyWrap || doc.visibilityState !== 'visible') return false;
   if (isFullscreen(doc)) return false;
   if (doc.pointerLockElement) return false;

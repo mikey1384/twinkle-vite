@@ -179,6 +179,9 @@ export default function useAppRequests({
   const getBuildTwinkleNews = useAppContext(
     (v) => v.requestHelpers.getBuildTwinkleNews
   );
+  const listBuildHomeFeed = useAppContext(
+    (v) => v.requestHelpers.listBuildHomeFeed
+  );
   const listBuildTwinkleNewsEditions = useAppContext(
     (v) => v.requestHelpers.listBuildTwinkleNewsEditions
   );
@@ -511,6 +514,8 @@ export default function useAppRequests({
   const callBuildRuntimeAiDecisionRef = useRef(callBuildRuntimeAiDecision);
   callBuildRuntimeAiDecisionRef.current = callBuildRuntimeAiDecision;
   const getBuildTwinkleNewsRef = useRef(getBuildTwinkleNews);
+  const listBuildHomeFeedRef = useRef(listBuildHomeFeed);
+  listBuildHomeFeedRef.current = listBuildHomeFeed;
   const listBuildTwinkleNewsEditionsRef = useRef(listBuildTwinkleNewsEditions);
   const getBuildTwinkleNewsEditionRef = useRef(getBuildTwinkleNewsEdition);
   const generateBuildTwinkleNewsRef = useRef(generateBuildTwinkleNews);
@@ -673,6 +678,7 @@ export default function useAppRequests({
     callBuildRuntimeAiObjectRef,
     callBuildRuntimeAiDecisionRef,
     getBuildTwinkleNewsRef,
+    listBuildHomeFeedRef,
     listBuildTwinkleNewsEditionsRef,
     getBuildTwinkleNewsEditionRef,
     generateBuildTwinkleNewsRef,

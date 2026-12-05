@@ -3904,6 +3904,33 @@ export default function buildRequestHelpers({
       }
     },
 
+    // Twinkle.feed.listHome: the public Home feed (no sign-in; the server
+    // reads it as a signed-out visitor whoever asks).
+    async listBuildHomeFeed({
+      buildId,
+      limit,
+      cursor
+    }: {
+      buildId: number;
+      limit?: number;
+      cursor?: string | null;
+    }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/feed/home`,
+          {
+            params: {
+              ...(limit != null ? { limit } : {}),
+              ...(cursor != null && cursor !== '' ? { cursor } : {})
+            }
+          }
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async getBuildTwinkleNewsEdition({
       buildId,
       dayIndex,

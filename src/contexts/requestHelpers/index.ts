@@ -239,6 +239,7 @@ registerMethods('build', [
   'callBuildRuntimeAiDecision',
   'callBuildRuntimeAiObject',
   'getBuildTwinkleNews',
+  'listBuildHomeFeed',
   'listBuildTwinkleNewsEditions',
   'getBuildTwinkleNewsEdition',
   'generateBuildTwinkleNews',

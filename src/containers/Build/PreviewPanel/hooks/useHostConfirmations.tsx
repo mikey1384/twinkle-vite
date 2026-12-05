@@ -10,6 +10,9 @@ import useAppLinkConfirm, {
   type AppLinkResult
 } from '~/components/Build/AppLink/useAppLinkConfirm';
 import { SITE_NAME } from '~/constants/siteBrand';
+import useAiCardSummonConfirm, {
+  type AiCardSummonConfirmRequest
+} from '~/components/Build/AiCardSummon/useAiCardSummonConfirm';
 import type {
   BuildCardCraftSelectionRequest,
   BuildLiveSafetyHostSession,
@@ -21,6 +24,7 @@ import type {
   BuildRuntimeMusicGenerationConfirmationRequest
 } from '../helpers/buildRuntimeImageGeneration';
 import CardCraftModal from '../CardCraftModal';
+import type { AiCardSummonHost } from '../helpers/aiCardSummonBridge';
 
 const imageGenerationConfirmationClass = css`
   display: flex;
@@ -214,6 +218,22 @@ export default function useHostConfirmations({
     ((request: CoinConfirmRequest) => Promise<boolean>) | null
   >(null);
   requestBuildCoinConfirmationRef.current = requestCoinConfirm;
+  // Twinkle.aiCards.summon on twin-kle.com: "Summon an AI Card?" (armed
+  // like the Coins box), then the very summon request AI Cards in chat
+  // sends, with the member's own session. Only PreviewPanel passes this to
+  // the bridge: an app's own address (lite host) holds an app pass, which
+  // the chat routes refuse, so it never gets a summon host.
+  const { aiCardSummonModal, requestAiCardSummonConfirm } =
+    useAiCardSummonConfirm({ frameRootRef: previewRootRef });
+  const generateAICard = useAppContext((v) => v.requestHelpers.generateAICard);
+  const generateAICardRef = useRef(generateAICard);
+  generateAICardRef.current = generateAICard;
+  const aiCardSummonHostRef = useRef<AiCardSummonHost | null>(null);
+  aiCardSummonHostRef.current = {
+    confirm: (request: AiCardSummonConfirmRequest) =>
+      requestAiCardSummonConfirm(request),
+    summon: () => generateAICardRef.current()
+  };
   // Twinkle.app.openLink: "Open example.com?" outside the app frame.
   const { appLinkModal, handleAppLinkRequest } = useAppLinkConfirm({
     buildId: build.id,
@@ -351,6 +371,7 @@ export default function useHostConfirmations({
     {musicGenerationConfirmModal}
     {mediaActionConfirmModal}
     {coinConfirmModal}
+    {aiCardSummonModal}
     {appLinkModal}
     {cardCraftSelection ? (
       <CardCraftModal
@@ -374,6 +395,7 @@ export default function useHostConfirmations({
     requestBuildAppLinkRef,
     requestBuildMediaActionConfirmationRef,
     requestCardCraftSelectionRef,
+    aiCardSummonHostRef,
     hostConfirmationModals
   };
 }
