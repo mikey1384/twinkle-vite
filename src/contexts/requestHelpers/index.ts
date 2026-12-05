@@ -87,6 +87,7 @@ registerMethods('build', [
   'authorizeAppSignin',
   'loadAppSignupPass',
   'loadAppPlayers',
+  'loadBuildReach',
   'setAppAccountMode',
   'setAppPlayerDisabled',
   'setMakerAi',

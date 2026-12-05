@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BuildReachChip } from '~/components/Build/Reach';
 import AppAddress, {
   AppAddressProgressNotice,
   DomainOwnerProgressBanner
@@ -1291,6 +1292,15 @@ export default function Header({
             onSaveChanges={onSaveBeforeLeaving || onSaveRewardCode}
           >
             {rewardChip}
+            {isOwner ? (
+              // Creator Reach & Visits: free for every creator
+              <BuildReachChip
+                buildId={Number(build.id)}
+                appTitle={String(build.title || '')}
+                hasUnsavedChanges={hasUnsavedRewardChanges}
+                onSaveChanges={onSaveBeforeLeaving || onSaveRewardCode}
+              />
+            ) : null}
           </AppAddress>
         ) : (
           rewardChip

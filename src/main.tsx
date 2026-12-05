@@ -24,6 +24,7 @@ import installDomMutationGuard from './helpers/installDomMutationGuard';
 import { startPageDeathTracker } from './helpers/pageDeathTracker';
 import { registerChatPushServiceWorkerIfEnabled } from './helpers/desktopNotifications';
 import { runOriginHandoffBootstrap } from './helpers/originHandoff';
+import { captureBuildLandingContext } from './helpers/buildReach';
 import { BrowserRouter } from 'react-router-dom';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { faAlignJustify } from '@fortawesome/pro-solid-svg-icons/faAlignJustify';
@@ -503,6 +504,9 @@ library.add(
 );
 
 (async () => {
+  // Creator Reach: remember the page this tab opened on and where it came
+  // from, before any in-app navigation (helpers/buildReach.ts).
+  captureBuildLandingContext();
   try {
     const handoff = await runOriginHandoffBootstrap();
     if (handoff.redirected) return;

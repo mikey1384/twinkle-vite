@@ -667,6 +667,15 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
+    // Creator Reach & Visits: the owner's canonical visit stats (owner only).
+    async loadBuildReach(buildId: number) {
+      try {
+        const { data } = await request.get(`${URL}/build/${buildId}/reach`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // The owner's players page and the app's account setting (Twinkle
     // accounts, the app's own, or both)
     async loadAppPlayers({ buildId, before }: { buildId: number; before?: number; }) {
@@ -2410,6 +2419,9 @@ export default function buildRequestHelpers({
         fromWriter?: boolean;
         runtimeSource?: BuildRuntimeSource;
         viewSource?: string;
+        // 'external': this tab opened straight onto the app from an outside
+        // link (Creator Reach; helpers/buildReach.ts)
+        entrySource?: string;
       }
     ) {
       try {
@@ -2419,6 +2431,9 @@ export default function buildRequestHelpers({
         }
         if (options?.viewSource) {
           params.set('viewSource', options.viewSource);
+        }
+        if (options?.entrySource) {
+          params.set('entrySource', options.entrySource);
         }
         if (options?.runtimeSource === 'workspace') {
           params.set('runtimeSource', options.runtimeSource);

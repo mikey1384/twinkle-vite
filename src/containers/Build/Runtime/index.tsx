@@ -1,4 +1,5 @@
 import AppTransferModal from '~/components/Build/AppTransferModal';
+import { BuildReachModal } from '~/components/Build/Reach';
 import { DomainOwnerProgressBanner } from '~/components/Build/AppAddress';
 import BuildAttribution from '~/components/Build/BuildAttribution';
 import { BUILD_OWNERSHIP_CHANGED } from '~/helpers/buildOwnershipEvents';
@@ -74,6 +75,7 @@ import type {
   RuntimeBuild
 } from './types';
 import { buildRuntimeCommentsAreAvailable } from './helpers/runtimeComments';
+import { getBuildRuntimeEntrySource } from '~/helpers/buildReach';
 import {
   LANDSCAPE_FULLSCREEN_ATTR,
   LANDSCAPE_FULLSCREEN_SELECTOR
@@ -594,6 +596,37 @@ const headerVisitsClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     font-size: 0.95rem;
   }
+`;
+
+// The owner's visit count is a quiet button into the Visits dashboard: same
+// type as the plain count, with a small chart icon and a hover underline.
+const headerVisitsButtonClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+  &:hover > span:first-of-type {
+    opacity: 1;
+    text-decoration: underline;
+  }
+  &:focus-visible {
+    outline: 2px solid #418ceb;
+    outline-offset: 2px;
+  }
+`;
+
+const headerVisitsChartIconClass = css`
+  flex: none;
+  font-size: 1rem;
+  color: #418ceb;
 `;
 
 // On the narrowest phones the title column is too tight for a seven-digit
@@ -1144,6 +1177,7 @@ export default function BuildRuntime({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [appTransferShown, setAppTransferShown] = useState(false);
+  const [reachOpen, setReachOpen] = useState(false);
   const [build, setBuild] = useState<RuntimeBuild | null>(null);
   const [loadedRuntimeSource, setLoadedRuntimeSource] =
     useState<BuildRuntimeSource>('published');
@@ -1915,6 +1949,7 @@ export default function BuildRuntime({
     if (runtimeIsActive) return;
     setCollaborationRequestModalShown(false);
     setCommentsDrawerShown(false);
+    setReachOpen(false);
   }, [runtimeIsActive]);
 
   async function handleCreateStandaloneFork() {
@@ -2311,7 +2346,8 @@ export default function BuildRuntime({
           loadRuntimeBuild(numericBuildId, {
             fromWriter: initialLoadFromWriter,
             runtimeSource: requestedRuntimeSource,
-            viewSource: runtimeViewSource
+            viewSource: runtimeViewSource,
+            entrySource: getBuildRuntimeEntrySource()
           }),
           appMcpSessionId
             ? loadBuildAppMcpSession(numericBuildId, appMcpSessionId)
@@ -2570,17 +2606,42 @@ export default function BuildRuntime({
                   <BuildAttribution build={build} />
                 </span>
                 <span className={headerSubRowClass}>
-                  <ViewCount
-                    className={headerVisitsClass}
-                    unitClassName={`${headerVisitsUnitClass}${
-                      build.publicAddress?.host
-                        ? ` ${headerVisitsUnitWithAddressClass}`
-                        : ''
-                    }`}
-                    valueClassName={headerVisitsValueClass}
-                    count={build.viewCount}
-                    unit="visits"
-                  />
+                  {isBuildOwner ? (
+                    // The owner's visit count opens their Visits dashboard
+                    // (Creator Reach); everyone else sees the plain count.
+                    <button
+                      type="button"
+                      className={headerVisitsButtonClass}
+                      onClick={() => setReachOpen(true)}
+                      title="See who’s visiting your app"
+                      aria-label={`${Number(build.viewCount) || 0} visits. See who’s visiting your app`}
+                    >
+                      <ViewCount
+                        className={headerVisitsClass}
+                        unitClassName={`${headerVisitsUnitClass}${
+                          build.publicAddress?.host
+                            ? ` ${headerVisitsUnitWithAddressClass}`
+                            : ''
+                        }`}
+                        valueClassName={headerVisitsValueClass}
+                        count={build.viewCount}
+                        unit="visits"
+                      />
+                      <Icon icon="chart-line" className={headerVisitsChartIconClass} />
+                    </button>
+                  ) : (
+                    <ViewCount
+                      className={headerVisitsClass}
+                      unitClassName={`${headerVisitsUnitClass}${
+                        build.publicAddress?.host
+                          ? ` ${headerVisitsUnitWithAddressClass}`
+                          : ''
+                      }`}
+                      valueClassName={headerVisitsValueClass}
+                      count={build.viewCount}
+                      unit="visits"
+                    />
+                  )}
                   {build.publicAddress?.host ? (
                     <a
                       className={`${headerAddressClass}${
@@ -2974,6 +3035,13 @@ export default function BuildRuntime({
                 onMessageChange={setCollaborationRequestMessage}
                 onOpenWorkspace={handleOpenCollaborationWorkspace}
                 onSubmitRequest={handleSubmitCollaborationRequest}
+              />
+            ) : null}
+            {reachOpen && isBuildOwner ? (
+              <BuildReachModal
+                buildId={Number(build.id)}
+                appTitle={String(build.title || '')}
+                onClose={() => setReachOpen(false)}
               />
             ) : null}
             {appTransferShown && !build.isRewardReviewProposal && (
