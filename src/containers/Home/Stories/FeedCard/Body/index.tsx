@@ -95,7 +95,8 @@ type PreviewCommentMedia =
       label: string;
     }
   | {
-      appSlug: string;
+      appSlug?: string;
+      appHost?: string;
       kind: 'appHost';
       label: string;
     }
@@ -929,6 +930,8 @@ export default function Body({
         }}
         className="home-feed-card__build-preview"
         showActions
+        // the same Share menu as the app's page (its own address first)
+        showShareAction
         style={buildPreviewStyle}
         onBuild={
           isOwner
@@ -1420,14 +1423,24 @@ export function HomeFeedCommentPreview({
       return (
         <LumineAppHostResolver
           slug={media.appSlug}
+          host={media.appSlug ? undefined : media.appHost}
           renderApp={(buildId) => (
-            <PreviewCommentBuildMedia contentId={buildId} label={media.label} />
+            <PreviewCommentBuildMedia
+              contentId={buildId}
+              label={media.appSlug ? media.label : 'Lumine App'}
+            />
           )}
           renderLoading={() => (
-            <PreviewCommentFileMedia extension="" icon="rocket" />
+            <PreviewCommentFileMedia
+              extension=""
+              icon={media.appSlug ? 'rocket' : 'globe'}
+            />
           )}
           renderMissing={() => (
-            <PreviewCommentFileMedia extension="" icon="rocket" />
+            <PreviewCommentFileMedia
+              extension=""
+              icon={media.appSlug ? 'rocket' : 'globe'}
+            />
           )}
         />
       );
@@ -1810,9 +1823,10 @@ function getPreviewCommentMedia(comment: Comment): PreviewCommentMedia | null {
         label: getInternalEmbedCommentLabel(internalInfo)
       };
     }
-    if (internalInfo?.kind === 'build' && internalInfo.appSlug) {
+    if (internalInfo?.kind === 'build' && (internalInfo.appSlug || internalInfo.appHost)) {
       return {
         appSlug: internalInfo.appSlug,
+        appHost: internalInfo.appHost,
         kind: 'appHost',
         label: getInternalEmbedCommentLabel(internalInfo)
       };

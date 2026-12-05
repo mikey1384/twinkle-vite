@@ -16,7 +16,10 @@ import {
   hasStructuredPreviewMarkdown
 } from '~/helpers/stringHelpers';
 import { isYouTubeVideoUrl } from '~/helpers/youtubeUrlHelpers';
-import { isLumineAppHostLink } from '~/helpers/lumineAppEmbedLinks';
+import {
+  isLumineAppHostLink,
+  parseAppDomainEmbedLink
+} from '~/helpers/lumineAppEmbedLinks';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { HOME_FEED_MARKDOWN_LINE_HEIGHT_REM } from './typography';
 
@@ -2813,8 +2816,8 @@ function getMarkdownEmbedType(src: string): MarkdownImageEmbed['type'] {
 }
 
 function isInternalEmbedSrc(src: string) {
-  // a Lumine app's own address is the app (its card), never an image
-  if (isLumineAppHostLink(src)) {
+  // an app's own address (lumine.app or a bare custom domain) is its card, never an image
+  if (isLumineAppHostLink(src) || parseAppDomainEmbedLink(src)) {
     return true;
   }
 

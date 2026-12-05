@@ -1,6 +1,9 @@
 import { SITE_NAME } from '~/constants/siteBrand';
 import { parseBookLink } from './bookEmbedHelpers';
-import { parseLumineAppHostLink } from './lumineAppEmbedLinks';
+import {
+  parseAppDomainEmbedLink,
+  parseLumineAppHostLink
+} from './lumineAppEmbedLinks';
 
 export type InternalEmbedPreviewKind =
   | 'achievement'
@@ -22,6 +25,9 @@ export interface InternalEmbedPreviewInfo {
   // a Lumine app's own address (<slug>.lumine.app): kind 'build' with no
   // contentId until its slug is resolved (hooks/useLumineAppHostBuildId)
   appSlug?: string;
+  // an app's own custom domain written as a bare address (alzebra.app): kind
+  // 'build' with no contentId until the API confirms a public app lives there
+  appHost?: string;
   cardId?: number;
   contentId?: number;
   contentType?: string;
@@ -172,6 +178,19 @@ export function getInternalEmbedPreviewInfo(
       kind: 'build',
       label: 'Lumine App',
       normalizedSrc: lumineAppLink.href
+    };
+  }
+  const appDomainLink = parseAppDomainEmbedLink(src);
+  if (appDomainLink) {
+    // unverified until the API names a public app there: neutral until then
+    // (the resolved tile labels itself "Lumine App")
+    return {
+      appHost: appDomainLink.host,
+      contentType: 'build',
+      icon: 'globe',
+      kind: 'build',
+      label: 'Website',
+      normalizedSrc: appDomainLink.origin
     };
   }
   const parsed = parseInternalEmbedSrc(src);
@@ -351,6 +370,8 @@ export function getInternalEmbedCommentLabel(
   info: InternalEmbedPreviewInfo | null
 ) {
   if (!info) return 'shared a link';
+  // a bare domain is only a website until the API confirms an app lives there
+  if (info.appHost) return 'shared a link';
   if (info.kind === 'aiCard') return 'shared an AI card';
   if (info.kind === 'aiStory') return 'shared an AI story';
   if (info.kind === 'build') return 'shared an app';

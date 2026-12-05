@@ -7,6 +7,8 @@ import FavoriteButton, {
   type BuildFavoriteChange
 } from '~/components/Build/FavoriteButton';
 import ShareButton from '~/components/Buttons/ShareButton';
+import AppAddressChip from './AppAddressChip';
+import type { PublicAppAddress } from '~/helpers/publicAppAddress';
 import PreviewFrame from '~/components/Build/PreviewFrame';
 import Icon from '~/components/Icon';
 import RankBadge from '~/components/RankBadge';
@@ -180,6 +182,14 @@ const cardHeaderClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     grid-area: header;
   }
+`;
+
+const appBadgeRowClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  min-width: 0;
 `;
 
 const appBadgeClass = css`
@@ -534,6 +544,7 @@ export default function BuildWideCard({
   onCardClick,
   onOpenForkHistory,
   onTagClick,
+  siteAddress,
   embedded = false
 }: {
   build: BuildProjectListItemData | Record<string, any>;
@@ -576,6 +587,10 @@ export default function BuildWideCard({
   onCardClick?: () => void;
   onOpenForkHistory?: (buildId: number) => void;
   onTagClick?: (tag: BuildTag) => void;
+  // the app's own address, server-verified, when this card opens there (an
+  // embed written as the app's address); shown under the badge and offered
+  // first by Share. Without it Share looks the address up itself.
+  siteAddress?: PublicAppAddress | null;
 }) {
   const navigate = useNavigate();
   const build = useBuildCardData(buildInput);
@@ -797,9 +812,12 @@ export default function BuildWideCard({
       >
         <div className={cardMainClass}>
           <div className={cardHeaderClass}>
-            <div className={appBadgeClass}>
-              <Icon icon="rocket" />
-              <span>Lumine App</span>
+            <div className={appBadgeRowClass}>
+              <div className={appBadgeClass}>
+                <Icon icon="rocket" />
+                <span>Lumine App</span>
+              </div>
+              <AppAddressChip address={siteAddress} />
             </div>
             <div className={titleRowClass}>
               {rankShown ? (
@@ -1082,6 +1100,7 @@ export default function BuildWideCard({
                 buttonTone="flat"
                 uppercase={false}
                 linkPath={`/app/${buildId}`}
+                {...(siteAddress ? { siteAddress } : { appBuildId: buildId })}
                 buttonStyle={{
                   height: '3.2rem',
                   width: '100%',

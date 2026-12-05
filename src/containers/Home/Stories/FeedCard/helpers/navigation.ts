@@ -79,6 +79,10 @@ export function shouldSkipFeedCardNavigation({
         ? target.parentElement
         : null;
   if (!targetElement) return false;
+  // A target outside the card's own DOM reached its React handler through
+  // a portal (a dropdown menu such as an app card's Share menu, a modal):
+  // that tap belongs to the portaled control, never to the card.
+  if (!currentTarget.contains(targetElement)) return true;
 
   const buildEmbedWrapper = targetElement.closest(
     '.home-feed-card__rich-embed-internal--build'

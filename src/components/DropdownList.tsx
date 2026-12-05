@@ -92,7 +92,10 @@ export default function DropdownList({
   );
   useOutsideClick(outsideClickRefs, onHideMenu, {
     capture: true,
-    closeOnScroll: deviceIsMobile
+    closeOnScroll: deviceIsMobile,
+    // a tap on a feed card that only closes this menu (an app card's Share
+    // menu in the Home feed) must not also open the card
+    suppressFeedCardNavigation: true
   });
   const displaysToTheRight = useMemo(() => {
     return window.innerWidth / 2 - x > 0;

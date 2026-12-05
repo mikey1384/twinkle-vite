@@ -27,6 +27,8 @@ export interface PreviewHostBridgeRequestRefs {
   callBuildRuntimeAiDecisionRef: AsyncRequestRef;
   getBuildTwinkleNewsRef: AsyncRequestRef;
   listBuildHomeFeedRef: AsyncRequestRef;
+  getBuildXpMineRef: AsyncRequestRef;
+  getBuildXpSprintProgressRef: AsyncRequestRef;
   listBuildTwinkleNewsEditionsRef: AsyncRequestRef;
   getBuildTwinkleNewsEditionRef: AsyncRequestRef;
   generateBuildTwinkleNewsRef: AsyncRequestRef;

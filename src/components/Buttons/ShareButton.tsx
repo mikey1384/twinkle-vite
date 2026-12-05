@@ -2,6 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
+import { usePublicAppAddress } from '~/helpers/hooks/usePublicAppAddress';
+import {
+  getShareOptions,
+  type PublicAppAddress
+} from '~/helpers/publicAppAddress';
 
 // a menu row: icon, label, and (when given) what exactly gets copied
 const rowClass = css`
@@ -18,23 +23,26 @@ const rowIconClass = css`
   display: inline-flex;
   justify-content: center;
 `;
+// An app's address can be long (small-ghosts-adventure.lumine.app): the
+// text wraps inside a phone-safe width instead of being cut off, so the
+// member always sees exactly which address they are copying.
 const rowTextClass = css`
   display: flex;
   flex-direction: column;
   min-width: 0;
+  width: min(17rem, calc(100vw - 9rem));
   line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
 `;
 const rowDetailClass = css`
   font-size: 0.85em;
   opacity: 0.6;
-  max-width: 16rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
 `;
 
 function MenuRow({ icon, label, detail }: { icon: string; label: string; detail?: string }) {
   return (
-    <span className={rowClass}>
+    <span className={rowClass} title={detail ? `${label}: ${detail}` : label}>
       <span className={rowIconClass}>
         <Icon icon={icon} />
       </span>
@@ -55,13 +63,18 @@ function MenuRow({ icon, label, detail }: { icon: string; label: string; detail?
  * `/achievements/teenager` or `subjects/123`); the current origin is prepended so
  * the link works in every environment (localhost in dev, the real domain in prod).
  *
- * An app with its own website (`siteAddress`: its bought domain when live, else
- * the free lumine.app address) offers that link first, since it is the app's
- * real address; the Twinkle page link (comments, embed card) comes second.
+ * A Lumine app (`appBuildId`, or a known `siteAddress`) gets the same menu on
+ * every surface (helpers/publicAppAddress.ts getShareOptions): when the app
+ * has its own address live (its custom domain, else <slug>.lumine.app), that
+ * address is offered first ("Copy skydash.app"), then the Twinkle page link,
+ * then an embed of each. A surface that already has the address from its
+ * payload passes `siteAddress`; any other app surface passes `appBuildId` and
+ * the address is looked up (batched, cached; hooks/usePublicAppAddress).
  */
 export default function ShareButton({
   linkPath,
   siteAddress,
+  appBuildId,
   variant = 'full',
   buttonVariant = 'soft',
   buttonTone,
@@ -75,7 +88,10 @@ export default function ShareButton({
   className
 }: {
   linkPath: string;
-  siteAddress?: { kind: 'domain' | 'free'; host: string; url: string } | null;
+  // the app's own address when the surface already has it (null: it has none)
+  siteAddress?: PublicAppAddress | null;
+  // the app being shared, when the surface doesn't have its address yet
+  appBuildId?: number;
   variant?: 'full' | 'compact';
   buttonVariant?: 'solid' | 'soft' | 'outline' | 'ghost';
   buttonTone?: 'flat' | 'raised';
@@ -97,8 +113,16 @@ export default function ShareButton({
     };
   }, []);
 
+  // a surface that passed siteAddress (even null) already knows; look up only otherwise
+  const lookedUpAddress = usePublicAppAddress(
+    siteAddress === undefined ? appBuildId : 0
+  );
   const normalizedPath = linkPath.startsWith('/') ? linkPath : `/${linkPath}`;
   const shareUrl = `${window.location.origin}${normalizedPath}`;
+  const options = getShareOptions({
+    shareUrl,
+    siteAddress: siteAddress === undefined ? lookedUpAddress : siteAddress
+  });
 
   return (
     <DropdownButton
@@ -113,30 +137,12 @@ export default function ShareButton({
       stretch={stretch}
       uppercase={uppercase}
       color={copied ? 'green' : color}
-      menuProps={[
-        ...(siteAddress?.url
-          ? [
-              {
-                label: <MenuRow icon="globe" label="Copy website link" detail={siteAddress.host} />,
-                onClick: () => handleCopy(siteAddress.url)
-              }
-            ]
-          : []),
-        {
-          label: (
-            <MenuRow
-              icon="link"
-              label={siteAddress?.url ? 'Copy Twinkle link' : 'Copy link'}
-              detail={siteAddress?.url ? shareUrl.replace(/^https?:\/\/(www\.)?/, '') : undefined}
-            />
-          ),
-          onClick: () => handleCopy(shareUrl)
-        },
-        {
-          label: <MenuRow icon="code" label="Copy embed" />,
-          onClick: () => handleCopy(`![](${shareUrl})`)
-        }
-      ]}
+      menuProps={options.map((option) => ({
+        label: (
+          <MenuRow icon={option.icon} label={option.label} detail={option.detail} />
+        ),
+        onClick: () => handleCopy(option.text)
+      }))}
     />
   );
 

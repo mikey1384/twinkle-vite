@@ -104,3 +104,45 @@ export function parseLumineAppHostLink(value: unknown): LumineAppHostLink | null
 export function isLumineAppHostLink(value: unknown) {
   return parseLumineAppHostLink(value) !== null;
 }
+
+// ![](https://alzebra.app/): an app's own (custom) domain, written as the bare
+// address with nothing after it, is a candidate for the app's card. The
+// address itself is never trusted: the API answers only for a domain that is
+// live for a public app (GET /build/app-address/resolve?host=), and the card
+// then opens the address the API names. Anything else (a path, a query, a
+// port, an IP, Twinkle's or Lumine's own hosts) stays what it was: an image
+// or a link card.
+export interface AppDomainEmbedLink {
+  host: string;
+  origin: string;
+}
+
+const TWINKLE_HOST_ROOTS = ['twin-kle.com', 'twinkle.network', LUMINE_APP_HOST_ROOT];
+const DOMAIN_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+export function parseAppDomainEmbedLink(value: unknown): AppDomainEmbedLink | null {
+  const source = String(value ?? '').trim();
+  if (!source || /\s/.test(source) || !/^https?:\/\//i.test(source)) return null;
+  let url: URL;
+  try {
+    url = new URL(source);
+  } catch {
+    return null;
+  }
+  if (url.username || url.password || url.port || url.search || url.hash) return null;
+  if (url.pathname !== '/' && url.pathname !== '') return null;
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  const labels = host.split('.');
+  if (
+    host.length > 253 ||
+    labels.length < 2 ||
+    !labels.every((label) => DOMAIN_LABEL.test(label)) ||
+    /^\d+$/.test(labels[labels.length - 1])
+  ) {
+    return null;
+  }
+  if (TWINKLE_HOST_ROOTS.some((root) => host === root || host.endsWith(`.${root}`))) {
+    return null;
+  }
+  return { host, origin: `https://${host}/` };
+}

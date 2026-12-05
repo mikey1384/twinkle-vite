@@ -10,7 +10,10 @@ import {
 } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 import { cloudFrontURL } from '~/constants/defaultValues';
-import { parseLumineAppHostLink } from '~/helpers/lumineAppEmbedLinks';
+import {
+  parseAppDomainEmbedLink,
+  parseLumineAppHostLink
+} from '~/helpers/lumineAppEmbedLinks';
 import type {
   RichTextEmbedPreviewMode,
   RichTextSubjectPreviewVariant
@@ -58,6 +61,17 @@ function EmbeddedComponent({
     [isInternalLink, src]
   );
   const isYouTube = useMemo(() => isValidYoutubeUrl(src), [src]);
+  // ![](https://alzebra.app/): a bare address may be an app's own domain;
+  // the API decides (only a domain live for a public app is one), and until
+  // then nothing about it is trusted. Zero and Ciel's messages never ask.
+  const appDomainLink = useMemo(
+    () =>
+      isInternalLink || lumineAppLink || isYouTube || onlyTwinkleImages
+        ? null
+        : parseAppDomainEmbedLink(src),
+    [isInternalLink, lumineAppLink, isYouTube, onlyTwinkleImages, src]
+  );
+  const appAddressSrc = lumineAppLink?.href || appDomainLink?.origin || '';
   const [errorLoadingImage, setErrorLoadingImage] = useState(false);
 
   const href = useMemo(() => {
@@ -78,7 +92,7 @@ function EmbeddedComponent({
   // a Lumine app in a status message is a short card: keep its row tight
   const isStatusAppCard =
     Boolean(showProfileApps && isProfileComponent) &&
-    (Boolean(lumineAppLink) ||
+    (Boolean(appAddressSrc) ||
       (isInternalLink &&
         ['app', 'apps', 'build', 'builds'].includes(
           cleanReplacedLink.split('/')?.[1]
@@ -108,7 +122,7 @@ function EmbeddedComponent({
   // a chat bubble has to give it real width; this class is how it can tell.
   const sizesFromParent =
     isInternalLink ||
-    !!lumineAppLink ||
+    !!appAddressSrc ||
     (isYouTube && !!src) ||
     !(src && shouldAttemptImage && !errorLoadingImage);
 
@@ -147,13 +161,13 @@ function EmbeddedComponent({
         width: 100%;
       `}`}
     >
-      {isInternalLink || lumineAppLink ? (
+      {isInternalLink || appAddressSrc ? (
         <InternalComponent
           rootId={contentId}
           rootType={contentType}
           isProfileComponent={isProfileComponent}
           showProfileApps={showProfileApps}
-          src={lumineAppLink ? lumineAppLink.href : cleanReplacedLink}
+          src={appAddressSrc || cleanReplacedLink}
           embedPreviewMode={embedPreviewMode}
           subjectPreviewVariant={subjectPreviewVariant}
           isPreview={isPreview}

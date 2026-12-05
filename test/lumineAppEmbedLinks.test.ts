@@ -95,36 +95,39 @@ test('preview info names a lumine.app embed a Lumine App with its slug, never a 
 test('every embed surface routes lumine.app addresses to the app card', () => {
   const embedded = read('src/components/Texts/RichText/Markdown/EmbeddedComponent/index.tsx');
   assert.match(embedded, /parseLumineAppHostLink\(src\)/);
-  assert.match(embedded, /\{isInternalLink \|\| lumineAppLink \? \(\s*<InternalComponent/);
-  assert.match(embedded, /src=\{lumineAppLink \? lumineAppLink\.href : cleanReplacedLink\}/);
+  assert.match(embedded, /const appAddressSrc = lumineAppLink\?\.href \|\| appDomainLink\?\.origin \|\| '';/);
+  assert.match(embedded, /\{isInternalLink \|\| appAddressSrc \? \(\s*<InternalComponent/);
+  assert.match(embedded, /src=\{appAddressSrc \|\| cleanReplacedLink\}/);
 
   const internal = read('src/components/Texts/RichText/Markdown/EmbeddedComponent/InternalComponent/index.tsx');
   assert.match(internal, /const lumineAppLink = src\.startsWith\('\/'\)\s*\? null\s*: parseLumineAppHostLink\(src\);/);
-  assert.match(internal, /lumineAppLink && isProfileComponent && !showProfileApps/);
-  assert.match(internal, /src=\{`\/app\/\$\{buildId\}`\}/);
+  assert.match(internal, /appAddressLink && isProfileComponent && !showProfileApps/);
+  assert.match(internal, /src=\{`\/app\/\$\{buildId\}`\}\s*appAddress=\{address\}/);
 
   const sizing = read('src/containers/Home/Stories/FeedCard/helpers/sizing.ts');
-  assert.match(sizing, /function isInternalEmbedSrc\(src: string\) \{\s*\/\/[^\n]*\n\s*if \(isLumineAppHostLink\(src\)\)/);
+  assert.match(sizing, /function isInternalEmbedSrc\(src: string\) \{\s*\/\/[^\n]*\n\s*if \(isLumineAppHostLink\(src\) \|\| parseAppDomainEmbedLink\(src\)\)/);
 
   const feed = read('src/containers/Home/Stories/FeedCard/Body/PreviewPrimitives.tsx');
   assert.match(feed, /embed=\{\{ \.\.\.embed, src: `\/app\/\$\{buildId\}` \}\}/);
 
   const compact = read('src/components/Comments/CompactCommentEmbedPreview.tsx');
-  assert.match(compact, /<MarkdownBuildPreview contentId=\{buildId\} label=\{label\} \/>/);
+  assert.match(compact, /<MarkdownBuildPreview\s+contentId=\{buildId\}\s+label=\{appSlug \? label : 'Lumine App'\}\s+\/>/);
 
   const body = read('src/containers/Home/Stories/FeedCard/Body/index.tsx');
   assert.match(body, /kind: 'appHost'/);
-  assert.match(body, /<PreviewCommentBuildMedia contentId=\{buildId\} label=\{media\.label\} \/>/);
+  assert.match(body, /<PreviewCommentBuildMedia\s+contentId=\{buildId\}\s+label=\{media\.appSlug \? media\.label : 'Lumine App'\}\s+\/>/);
 
   // every "no app live here" link opens the bare address, never the full href
   assert.match(read('src/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed.tsx'), /src=\{link\.origin\}/);
   assert.match(feed, /src=\{lumineAppLink\.origin\}/);
-  assert.match(internal, /href=\{lumineAppLink\.origin\}/);
+  assert.match(internal, /href=\{appAddressLink\.origin\}/);
   for (const source of [feed, internal]) assert.doesNotMatch(source, /(?:src|href)=\{lumineAppLink\.href\}/);
 
   const helpers = read('src/contexts/requestHelpers/build.ts');
-  assert.match(helpers, /request\.get\(`\$\{URL\}\/build\/app-address\/resolve`, \{ params: \{ slug \} \}\)/);
-  assert.match(read('src/contexts/requestHelpers/index.ts'), /'resolveAppAddressSlug'/);
+  assert.match(helpers, /request\.get\(`\$\{URL\}\/build\/app-address\/resolve`, \{ params \}\)/);
+  assert.match(helpers, /normalizePublicAppAddress\(data\?\.address\)/);
+  assert.match(read('src/contexts/requestHelpers/index.ts'), /'resolveAppAddress'/);
+  assert.match(read('src/contexts/requestHelpers/index.ts'), /'loadPublicAppAddresses'/);
 });
 
 test('a "nothing live here" answer expires; found apps stay cached', () => {

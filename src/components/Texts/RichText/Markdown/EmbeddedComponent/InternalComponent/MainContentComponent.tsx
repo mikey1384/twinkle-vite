@@ -25,6 +25,10 @@ import { cardLevelHash, cloudFrontURL } from '~/constants/defaultValues';
 import { isMobile } from '~/helpers';
 import { getBuildDisplayTitle } from '~/helpers/buildRelationshipHelpers';
 import { getPlainPreviewText } from '~/helpers/stringHelpers';
+import {
+  openPublicAppAddress,
+  type PublicAppAddress
+} from '~/helpers/publicAppAddress';
 import { useThemedCardVars } from '~/theme/hooks/useThemedCardVars';
 import type {
   RichTextEmbedPreviewMode,
@@ -57,6 +61,7 @@ function getBuildOwnerProfileTheme(build?: any) {
 }
 
 export default function MainContentComponent({
+  appAddress,
   contentId,
   contentType,
   buildPreviewVariant = 'compact',
@@ -70,6 +75,9 @@ export default function MainContentComponent({
   subjectPreviewVariant,
   theme
 }: {
+  // an app embed written as the app's own address: its server-verified
+  // canonical address, where the card opens (and what Share offers first)
+  appAddress?: PublicAppAddress | null;
   contentId: string;
   contentType: string;
   buildPreviewVariant?: 'compact' | 'wide';
@@ -216,7 +224,10 @@ export default function MainContentComponent({
       <BuildStatusCard
         build={getBuildPreviewInput(contentState, Number(contentId))}
         profileUserId={profileUserId}
-        onOpen={() => navigate(getContentPath('build', Number(contentId)))}
+        onOpen={() =>
+          openPublicAppAddress(appAddress) ||
+          navigate(getContentPath('build', Number(contentId)))
+        }
       />
     );
   }
@@ -242,6 +253,7 @@ export default function MainContentComponent({
   if (isPreview) {
     return (
       <CompactMainContentEmbedPreview
+        appAddress={appAddress}
         buildPreviewVariant={buildPreviewVariant}
         commentPreviewMaxTextLines={commentPreviewMaxTextLines}
         commentPreviewVariant={commentPreviewVariant}
@@ -283,6 +295,7 @@ export default function MainContentComponent({
     case 'build':
       return (
         <BuildRichTextEmbed
+          appAddress={appAddress}
           build={contentState}
           contentId={Number(contentId)}
         />
@@ -293,9 +306,11 @@ export default function MainContentComponent({
 }
 
 function BuildRichTextEmbed({
+  appAddress,
   build,
   contentId
 }: {
+  appAddress?: PublicAppAddress | null;
   build: any;
   contentId: number;
 }) {
@@ -347,13 +362,18 @@ function BuildRichTextEmbed({
           build={buildCardInput}
           showActions
           showFavoriteAction
-          onOpen={() => navigate(`/app/${contentId}`)}
+          showShareAction
+          siteAddress={appAddress}
+          onOpen={handleOpenApp}
         />
       ) : (
         <BuildWideCard
           build={buildCardInput}
           showFavoriteAction
+          siteAddress={appAddress}
           to={`/app/${contentId}`}
+          // written as the app's address: the card and Open app go there
+          onCardClick={appAddress ? handleOpenApp : undefined}
           updatedAtSource={build?.isPublic ? 'publicVersion' : 'workspace'}
           onOpenForkHistory={setForkHistoryBuildId}
         />
@@ -367,6 +387,11 @@ function BuildRichTextEmbed({
       ) : null}
     </div>
   );
+
+  function handleOpenApp() {
+    if (openPublicAppAddress(appAddress)) return;
+    navigate(`/app/${contentId}`);
+  }
 }
 
 // A loaded app as the build cards want it: the app names its current owner as its uploader.
@@ -395,9 +420,11 @@ function getBuildPreviewInput(content: any, contentId: number) {
 // many apps (or apps still folded under "Show More") costs nothing until they are looked at. The
 // placeholder is exactly as tall as the card, so the box does not jump when the app arrives.
 export function LazyProfileAppEmbed({
+  appAddress,
   contentId,
   profileUserId
 }: {
+  appAddress?: PublicAppAddress | null;
   contentId: string;
   profileUserId: number;
 }) {
@@ -410,6 +437,7 @@ export function LazyProfileAppEmbed({
     <div ref={inViewRef} style={{ width: '100%' }}>
       {wasSeen ? (
         <MainContentComponent
+          appAddress={appAddress}
           contentType="build"
           contentId={contentId}
           isProfileApp
@@ -450,6 +478,7 @@ function StatusAppNote({ icon, text }: { icon?: string; text: string }) {
 }
 
 function CompactMainContentEmbedPreview({
+  appAddress,
   content,
   contentId,
   contentType,
@@ -463,6 +492,7 @@ function CompactMainContentEmbedPreview({
   theme,
   userId
 }: {
+  appAddress?: PublicAppAddress | null;
   content: any;
   contentId: number;
   contentType: string;
@@ -527,7 +557,8 @@ function CompactMainContentEmbedPreview({
           showActions
           style={previewStyle}
           onBuild={isOwner ? () => navigate(`/build/${contentId}`) : undefined}
-          onOpen={() => navigate(path)}
+          siteAddress={appAddress}
+          onOpen={() => openPublicAppAddress(appAddress) || navigate(path)}
         />
       );
     }
@@ -536,7 +567,7 @@ function CompactMainContentEmbedPreview({
       <BuildMiniCard
         build={buildPreview}
         interactiveBadges={false}
-        onOpen={() => navigate(path)}
+        onOpen={() => openPublicAppAddress(appAddress) || navigate(path)}
         variant="compactEmbed"
       />
     );

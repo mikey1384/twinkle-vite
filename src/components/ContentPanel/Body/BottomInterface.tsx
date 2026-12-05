@@ -471,6 +471,10 @@ export default function BottomInterface({
                 buttonTone="raised"
                 color="darkerGray"
                 linkPath={sharePath}
+                // an app's own address is offered first, like on its page
+                appBuildId={
+                  contentType === 'build' ? Number(contentId) || 0 : undefined
+                }
               />
             )}
           {editButtonShown &&

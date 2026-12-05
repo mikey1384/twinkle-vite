@@ -1,33 +1,62 @@
 import { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
+import type { PublicAppAddress } from '~/helpers/publicAppAddress';
 
-// <slug>.lumine.app -> the public app's build id (helpers/lumineAppEmbedLinks).
-// Answers are shared by every embed of the same address on the page. A found
-// app is remembered; "nothing live there" only briefly (an app just published
-// or renamed resolves once its address goes live a moment later), and a
-// failed request not at all, so the next mount asks again.
+// <slug>.lumine.app (helpers/lumineAppEmbedLinks) or a custom domain written
+// as a bare address -> the public app's build id and its canonical public
+// address (the API's choice: a live custom domain, else <slug>.lumine.app;
+// the embed card's Open app goes there). Answers are shared by every embed
+// of the same address on the page. A found app is remembered; "nothing live
+// there" only briefly (an app just published or renamed resolves once its
+// address goes live a moment later), and a failed request not at all, so
+// the next mount asks again.
 const MISSING_TTL_MS = 30_000;
-const answers = new Map<string, { buildId: number | null; at: number }>();
-const pending = new Map<string, Promise<number | null>>();
+interface Answer {
+  buildId: number | null;
+  address: PublicAppAddress | null;
+  at: number;
+}
+const answers = new Map<string, Answer>();
+const pending = new Map<string, Promise<Answer>>();
+
+export type LumineAppHostTarget = { slug: string } | { host: string };
 
 export type LumineAppHostResolution =
-  | { status: 'loading'; buildId: null }
-  | { status: 'resolved'; buildId: number }
-  | { status: 'missing'; buildId: null };
+  | { status: 'loading'; buildId: null; address: null }
+  | { status: 'resolved'; buildId: number; address: PublicAppAddress | null }
+  | { status: 'missing'; buildId: null; address: null };
 
-const LOADING: LumineAppHostResolution = { status: 'loading', buildId: null };
-const MISSING: LumineAppHostResolution = { status: 'missing', buildId: null };
+const LOADING: LumineAppHostResolution = {
+  status: 'loading',
+  buildId: null,
+  address: null
+};
+const MISSING: LumineAppHostResolution = {
+  status: 'missing',
+  buildId: null,
+  address: null
+};
+
+function targetKey(target?: LumineAppHostTarget | null) {
+  if (!target) return '';
+  if ('host' in target) return target.host ? `host:${target.host}` : '';
+  return target.slug ? `slug:${target.slug}` : '';
+}
+
+function toResolution(answer: Answer): LumineAppHostResolution {
+  return answer.buildId
+    ? { status: 'resolved', buildId: answer.buildId, address: answer.address }
+    : MISSING;
+}
 
 // Render reads any remembered answer (an instance never falls back to
-// loading); only the effect, on mount or a new slug, asks again when the
+// loading); only the effect, on mount or a new target, asks again when the
 // remembered "nothing live there" is stale. Entries are only ever replaced.
 function cachedResolution(key: string): LumineAppHostResolution | null {
   if (!key) return MISSING;
   const answer = answers.get(key);
   if (!answer) return null;
-  return answer.buildId
-    ? { status: 'resolved', buildId: answer.buildId }
-    : MISSING;
+  return toResolution(answer);
 }
 
 function isFreshAnswer(key: string) {
@@ -38,12 +67,14 @@ function isFreshAnswer(key: string) {
   return Boolean(answer.buildId) || Date.now() - answer.at < MISSING_TTL_MS;
 }
 
-export function useLumineAppHostBuildId(slug?: string | null): LumineAppHostResolution {
-  const resolveAppAddressSlug = useAppContext(
-    (v) => v.requestHelpers.resolveAppAddressSlug
+export function useLumineAppHostTarget(
+  target?: LumineAppHostTarget | null
+): LumineAppHostResolution {
+  const resolveAppAddress = useAppContext(
+    (v) => v.requestHelpers.resolveAppAddress
   );
-  const key = String(slug || '');
-  // Keyed by slug, so a changed slug never shows the previous slug's app.
+  const key = targetKey(target);
+  // Keyed by target, so a changed address never shows the previous one's app.
   const [fetched, setFetched] = useState<{
     key: string;
     resolution: LumineAppHostResolution;
@@ -53,22 +84,29 @@ export function useLumineAppHostBuildId(slug?: string | null): LumineAppHostReso
     let cancelled = false;
     let request = pending.get(key);
     if (!request) {
-      request = Promise.resolve(resolveAppAddressSlug(key))
-        .then((buildId: number | null) => {
-          const found = Number(buildId) > 0 ? Number(buildId) : null;
-          answers.set(key, { buildId: found, at: Date.now() });
-          return found;
+      const separator = key.indexOf(':');
+      const kind = key.slice(0, separator);
+      const value = key.slice(separator + 1);
+      request = Promise.resolve(
+        resolveAppAddress(kind === 'host' ? { host: value } : { slug: value })
+      )
+        .then((result: { buildId: number; address: PublicAppAddress | null } | null) => {
+          const buildId = Number(result?.buildId) > 0 ? Number(result?.buildId) : null;
+          const answer: Answer = {
+            buildId,
+            address: buildId ? result?.address || null : null,
+            at: Date.now()
+          };
+          answers.set(key, answer);
+          return answer;
         })
         .finally(() => pending.delete(key));
       pending.set(key, request);
     }
     request
-      .then((buildId) => {
+      .then((answer) => {
         if (cancelled) return;
-        setFetched({
-          key,
-          resolution: buildId ? { status: 'resolved', buildId } : MISSING
-        });
+        setFetched({ key, resolution: toResolution(answer) });
       })
       .catch(() => {
         if (!cancelled) setFetched({ key, resolution: MISSING });
@@ -76,7 +114,7 @@ export function useLumineAppHostBuildId(slug?: string | null): LumineAppHostReso
     return () => {
       cancelled = true;
     };
-  }, [key, resolveAppAddressSlug]);
+  }, [key, resolveAppAddress]);
 
   if (fetched?.key === key) return fetched.resolution;
   return cachedResolution(key) || LOADING;

@@ -16,7 +16,14 @@ import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { getEmbedSvgRepairImageUrl } from '~/helpers/embedSvgRepairHelpers';
 import { useContentState } from '~/helpers/hooks';
 import { processInternalLink } from '~/helpers/stringHelpers';
-import { parseLumineAppHostLink } from '~/helpers/lumineAppEmbedLinks';
+import {
+  parseAppDomainEmbedLink,
+  parseLumineAppHostLink
+} from '~/helpers/lumineAppEmbedLinks';
+import {
+  openPublicAppAddress,
+  type PublicAppAddress
+} from '~/helpers/publicAppAddress';
 import { LumineAppHostResolver } from '~/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed';
 import {
   getMarkdownEmbedFileInfo,
@@ -52,6 +59,7 @@ export function SubjectFileEmbedPreview({
 }
 
 export function MarkdownEmbedPreview({
+  appAddress,
   className,
   commentPreviewMaxTextLines,
   commentPreviewVariant,
@@ -62,6 +70,9 @@ export function MarkdownEmbedPreview({
   onNavigate,
   theme
 }: {
+  // written as the app's own address: its server-verified canonical
+  // address, where the app preview opens instead of /app/<id>
+  appAddress?: PublicAppAddress | null;
   className?: string;
   commentPreviewMaxTextLines?: number;
   commentPreviewVariant?: 'column' | 'compact';
@@ -72,8 +83,12 @@ export function MarkdownEmbedPreview({
   onNavigate: HomeFeedNestedNavigate;
   theme?: string;
 }) {
-  const lumineAppLink =
+  // <slug>.lumine.app, or an app's own domain written as a bare address
+  const lumineHostLink =
     embed.type === 'internal' ? parseLumineAppHostLink(embed.src) : null;
+  const lumineAppLink =
+    lumineHostLink ||
+    (embed.type === 'internal' ? parseAppDomainEmbedLink(embed.src) : null);
   if (lumineAppLink) {
     // <slug>.lumine.app: the same preview as /app/<id> once its public app
     // is known (card, classes, tap target), else a link card to the address
@@ -82,9 +97,11 @@ export function MarkdownEmbedPreview({
     } home-feed-card__rich-embed-internal home-feed-card__rich-embed-internal--build`;
     return (
       <LumineAppHostResolver
-        slug={lumineAppLink.slug}
-        renderApp={(buildId) => (
+        slug={lumineHostLink?.slug}
+        host={lumineHostLink ? undefined : lumineAppLink.host}
+        renderApp={(buildId, address) => (
           <MarkdownEmbedPreview
+            appAddress={address}
             className={className}
             commentPreviewMaxTextLines={commentPreviewMaxTextLines}
             commentPreviewVariant={commentPreviewVariant}
@@ -101,16 +118,16 @@ export function MarkdownEmbedPreview({
           internalPreviewVariant === 'compact' ? (
             // a small tile (a target comment's media slot): the tile fallback
             <div className={`${className || ''} fallback`}>
-              <Icon icon="rocket" />
-              <span>Lumine App</span>
+              <Icon icon={lumineHostLink ? 'rocket' : 'globe'} />
+              <span>{lumineHostLink ? 'Lumine App' : 'Website'}</span>
             </div>
           ) : (
             <div className={className} onClick={stopFeedCardNestedClick}>
               <FileDownload
                 fileName={lumineAppLink.host}
-                icon="rocket"
+                icon={lumineHostLink ? 'rocket' : 'globe'}
                 isPreview
-                kindLabel="Lumine app"
+                kindLabel={lumineHostLink ? 'Lumine app' : 'Website'}
                 metaLabel="OPEN"
                 src={lumineAppLink.origin}
                 theme={theme}
@@ -188,6 +205,7 @@ export function MarkdownEmbedPreview({
         <InternalComponent
           rootId={contentId}
           rootType={contentType}
+          appAddress={appAddress}
           buildPreviewVariant={internalPreviewVariant}
           commentPreviewMaxTextLines={commentPreviewMaxTextLines}
           commentPreviewVariant={commentPreviewVariant}
@@ -247,6 +265,7 @@ export function MarkdownEmbedPreview({
       }
     }
     event.stopPropagation();
+    if (openPublicAppAddress(appAddress)) return;
     const internalSrc = event.currentTarget.dataset.internalSrc;
     if (internalSrc) onNavigate(internalSrc, event.currentTarget);
   }

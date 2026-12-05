@@ -8,6 +8,10 @@ import URL from '~/constants/URL';
 import { UPDATE_NOTE_RELEASE_STATE_TIMEOUT_MS } from '~/helpers/buildUpdateNote';
 import { trackCoinSpend, trackEvent } from '~/helpers/analytics';
 import { getFileInfoFromFileName } from '~/helpers/stringHelpers';
+import {
+  normalizePublicAppAddress,
+  type PublicAppAddress
+} from '~/helpers/publicAppAddress';
 import type { BuildRuntimeSource } from '~/helpers/buildRuntimeSource';
 import {
   extractRewardRetryAfterSeconds,
@@ -21,6 +25,10 @@ import {
 } from '~/helpers/buildRewardRateLimitCooldown';
 import { normalizeBuildRuntimeAiDecisionError } from '~/helpers/errorMessageHelpers';
 import { runRewardBankGeneration } from '~/helpers/buildRewardBankRecovery';
+import {
+  xpSdkResultFromData,
+  xpSdkResultFromError
+} from '~/helpers/buildXpSdk';
 import { createRewardRuntimeRenewal } from '~/helpers/buildRewardRuntimeRenewal';
 import {
   queueRewardDiagnostic,
@@ -625,13 +633,32 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    // <slug>.lumine.app -> its public app's id, or null when no public app
-    // is live there; for embed cards of an app address in a post. Public (no
-    // auth). A failed request throws so the caller can retry it later.
-    async resolveAppAddressSlug(slug: string): Promise<number | null> {
-      const { data } = await request.get(`${URL}/build/app-address/resolve`, { params: { slug } });
+    // <slug>.lumine.app ({ slug }) or a verified custom domain ({ host }) ->
+    // its public app's id and canonical public address (the address its
+    // embed card opens), or null when no public app is live there; for embed
+    // cards of an app address in a post. Public (no auth). A failed request
+    // throws so the caller can retry it later.
+    async resolveAppAddress(
+      target: { slug: string } | { host: string }
+    ): Promise<{ buildId: number; address: PublicAppAddress | null } | null> {
+      const params = 'host' in target ? { host: target.host } : { slug: target.slug };
+      const { data } = await request.get(`${URL}/build/app-address/resolve`, { params });
       const buildId = Number(data?.buildId || 0);
-      return Number.isSafeInteger(buildId) && buildId > 0 ? buildId : null;
+      if (!(Number.isSafeInteger(buildId) && buildId > 0)) return null;
+      return { buildId, address: normalizePublicAppAddress(data?.address) };
+    },
+    // Public addresses of up to 40 apps at once ({ [buildId]: address | null }),
+    // so every Share menu that shares an app can offer its own address.
+    // Public (no auth). A failed request throws so the caller can retry.
+    async loadPublicAppAddresses(buildIds: number[]): Promise<Record<number, PublicAppAddress | null>> {
+      const { data } = await request.get(`${URL}/build/app-address/public`, {
+        params: { ids: buildIds.join(',') }
+      });
+      const result: Record<number, PublicAppAddress | null> = {};
+      for (const id of buildIds) {
+        result[id] = normalizePublicAppAddress(data?.addresses?.[id]);
+      }
+      return result;
     },
     async checkAppAddressSlug({ buildId, slug }: { buildId: number; slug?: string; }) {
       try {
@@ -3983,6 +4010,46 @@ export default function buildRequestHelpers({
         return data;
       } catch (error) {
         return handleError(error);
+      }
+    },
+
+    // Twinkle.xp: the signed-in member's own XP (twinkle-api
+    // controllers/build/routes/xp.ts decides who that is). Always resolves
+    // with { ok: true, ... } or the documented { ok: false, reason }.
+    async getBuildXpMine({ buildId, days }: { buildId: number; days?: number }) {
+      try {
+        const { data } = await request.get(`${URL}/build/${buildId}/xp/mine`, {
+          // No retries: a throttled or failed read answers the app at once.
+          ...getBuildRequestConfig({ maxRetries: 0 }),
+          params: { ...(days != null ? { days } : {}) }
+        });
+        return xpSdkResultFromData(data);
+      } catch (error) {
+        return xpSdkResultFromError(error);
+      }
+    },
+
+    async getBuildXpSprintProgress({
+      buildId,
+      since,
+      until
+    }: {
+      buildId: number;
+      since?: number | string;
+      until?: number | string;
+    }) {
+      try {
+        const { data } = await request.get(`${URL}/build/${buildId}/xp/sprint`, {
+          // No retries: a throttled or failed read answers the app at once.
+          ...getBuildRequestConfig({ maxRetries: 0 }),
+          params: {
+            ...(since != null ? { since } : {}),
+            ...(until != null ? { until } : {})
+          }
+        });
+        return xpSdkResultFromData(data);
+      } catch (error) {
+        return xpSdkResultFromError(error);
       }
     },
 

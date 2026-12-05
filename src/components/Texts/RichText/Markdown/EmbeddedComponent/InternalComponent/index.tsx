@@ -12,7 +12,11 @@ import AchievementUnlockComponent from './AchievementUnlockComponent';
 import AchievementComponent from './AchievementComponent';
 import OpenWandCard from '~/components/SponsoredHelp/OpenWandCard';
 import LumineAppHostEmbed from '../LumineAppHostEmbed';
-import { parseLumineAppHostLink } from '~/helpers/lumineAppEmbedLinks';
+import {
+  parseAppDomainEmbedLink,
+  parseLumineAppHostLink
+} from '~/helpers/lumineAppEmbedLinks';
+import type { PublicAppAddress } from '~/helpers/publicAppAddress';
 import type {
   RichTextEmbedPreviewMode,
   RichTextSubjectPreviewVariant
@@ -31,8 +35,12 @@ export default function InternalComponent({
   showProfileApps,
   showCompactCommentTypeLabel = true,
   subjectPreviewVariant,
-  theme
+  theme,
+  appAddress
 }: {
+  // the app's own address (server-verified) when this embed was written as
+  // that address: the app's card then opens there instead of /app/<id>
+  appAddress?: PublicAppAddress | null;
   buildPreviewVariant?: 'compact' | 'wide';
   commentPreviewMaxTextLines?: number;
   commentPreviewVariant?: 'column' | 'compact';
@@ -48,32 +56,38 @@ export default function InternalComponent({
   theme?: string;
 }) {
   const InnerComponent = useMemo(() => {
-    // A Lumine app's own address (<slug>.lumine.app) is the app: once
-    // resolved it renders as /app/<id> with every prop kept, so it gets the
-    // same card (status-message apps and profile rules included).
+    // A Lumine app's own address (<slug>.lumine.app, or its verified custom
+    // domain written as the bare address) is the app: once resolved it
+    // renders as /app/<id> with every prop kept, so it gets the same card
+    // (status-message apps and profile rules included), pointed at the
+    // app's canonical address as the API names it (never the written one).
     // (A Twinkle path, /..., is never one, even when it reads like a host.)
     const lumineAppLink = src.startsWith('/')
       ? null
       : parseLumineAppHostLink(src);
-    if (lumineAppLink && isProfileComponent && !showProfileApps) {
+    const appDomainLink =
+      lumineAppLink || src.startsWith('/') ? null : parseAppDomainEmbedLink(src);
+    const appAddressLink = lumineAppLink || appDomainLink;
+    if (appAddressLink && isProfileComponent && !showProfileApps) {
       // profile texts with no room for an app card keep a plain link
       return (
-        <a href={lumineAppLink.origin} target="_blank" rel="noopener noreferrer">
-          {lumineAppLink.host}
+        <a href={appAddressLink.origin} target="_blank" rel="noopener noreferrer">
+          {appAddressLink.host}
         </a>
       );
     }
-    if (lumineAppLink) {
+    if (appAddressLink) {
       return (
         <LumineAppHostEmbed
-          link={lumineAppLink}
+          link={appAddressLink}
           isPreview={isPreview}
           theme={theme}
-          renderApp={(buildId) => (
+          renderApp={(buildId, address) => (
             <InternalComponent
               rootId={rootId}
               rootType={rootType}
               src={`/app/${buildId}`}
+              appAddress={address}
               buildPreviewVariant={buildPreviewVariant}
               commentPreviewMaxTextLines={commentPreviewMaxTextLines}
               commentPreviewVariant={commentPreviewVariant}
@@ -115,6 +129,7 @@ export default function InternalComponent({
       ) {
         return (
           <LazyProfileAppEmbed
+            appAddress={appAddress}
             contentId={contentId}
             profileUserId={rootType === 'user' ? Number(rootId) || 0 : 0}
           />
@@ -140,6 +155,7 @@ export default function InternalComponent({
     if (['app', 'apps', 'build', 'builds'].includes(linkType) && contentId) {
       return (
         <MainContentComponent
+          appAddress={appAddress}
           contentType="build"
           contentId={contentId}
           buildPreviewVariant={buildPreviewVariant}
@@ -202,6 +218,7 @@ export default function InternalComponent({
     );
   }, [
     src,
+    appAddress,
     buildPreviewVariant,
     commentPreviewMaxTextLines,
     commentPreviewVariant,

@@ -378,15 +378,24 @@ function CommentMediaPreview({
       item.embed.internalInfo?.kind === 'build'
         ? item.embed.internalInfo.appSlug
         : undefined;
-    if (appSlug) {
-      // <slug>.lumine.app: the app's tile once its public app is known
+    const appHost =
+      item.embed.internalInfo?.kind === 'build'
+        ? item.embed.internalInfo.appHost
+        : undefined;
+    if (appSlug || appHost) {
+      // <slug>.lumine.app or an app's own domain: the app's tile once its
+      // public app is known
       const label = item.embed.internalInfo?.label || 'Lumine App';
       const embed = item.embed;
       return (
         <LumineAppHostResolver
           slug={appSlug}
+          host={appSlug ? undefined : appHost}
           renderApp={(buildId) => (
-            <MarkdownBuildPreview contentId={buildId} label={label} />
+            <MarkdownBuildPreview
+              contentId={buildId}
+              label={appSlug ? label : 'Lumine App'}
+            />
           )}
           renderLoading={() => <MarkdownLinkPreview embed={embed} />}
           renderMissing={() => <MarkdownLinkPreview embed={embed} />}

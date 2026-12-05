@@ -20,6 +20,9 @@ import {
   getBuildRelationshipLabels
 } from '~/helpers/buildRelationshipHelpers';
 import { useBuildCardData } from './useBuildCardData';
+import AppAddressChip from './AppAddressChip';
+import ShareButton from '~/components/Buttons/ShareButton';
+import type { PublicAppAddress } from '~/helpers/publicAppAddress';
 
 const miniCardClass = css`
   min-width: 0;
@@ -358,6 +361,8 @@ export default function BuildMiniCard({
   interactiveBadges = true,
   showActions = false,
   showFavoriteAction = false,
+  showShareAction = false,
+  siteAddress,
   style,
   variant = 'default',
   onBuild,
@@ -372,6 +377,12 @@ export default function BuildMiniCard({
   interactiveBadges?: boolean;
   showActions?: boolean;
   showFavoriteAction?: boolean;
+  // the same Share menu as every app card (with showActions)
+  showShareAction?: boolean;
+  // the app's own address, server-verified, when this card opens there (an
+  // embed written as the app's address); shown under the badge and offered
+  // first by Share
+  siteAddress?: PublicAppAddress | null;
   style?: React.CSSProperties;
   variant?: 'compactEmbed' | 'default' | 'thumbEmbed';
   onBuild?: (build: any) => void;
@@ -473,6 +484,11 @@ export default function BuildMiniCard({
               <Icon icon="rocket" />
               <span>Lumine App</span>
             </div>
+            {siteAddress ? (
+              <div className="build-mini-card__address" style={{ marginTop: '0.4rem', minWidth: 0 }}>
+                <AppAddressChip address={siteAddress} />
+              </div>
+            ) : null}
             <h3 className={cx(titleClass, 'build-mini-card__title')}>
               <span className="build-mini-card__title-text">
                 {displayTitle}
@@ -545,6 +561,28 @@ export default function BuildMiniCard({
                   }
                   onStart={(params) => onFavoriteStart?.(build, params)}
                 />
+              ) : null}
+              {showShareAction ? (
+                <span onClick={stopEvent} onKeyDown={stopEvent}>
+                  <ShareButton
+                    variant="compact"
+                    buttonVariant="ghost"
+                    buttonTone="flat"
+                    color="darkerGray"
+                    linkPath={`/app/${buildId}`}
+                    {...(siteAddress ? { siteAddress } : { appBuildId: Number(buildId) || 0 })}
+                    buttonStyle={{
+                      height: '2.35rem',
+                      minWidth: '2.35rem',
+                      padding: '0 0.6rem',
+                      borderRadius: '7px',
+                      border: '1px solid rgba(100, 116, 139, 0.24)',
+                      background: '#fff',
+                      color: '#334155',
+                      boxShadow: 'none'
+                    }}
+                  />
+                </span>
               ) : null}
             </div>
           ) : null}

@@ -90,6 +90,7 @@ import {
   type AiCardSummonGate,
   runAiCardSummonBridgeRequest
 } from '../helpers/aiCardSummonBridge';
+import { runXpSdkBridgeRequest } from '~/helpers/buildXpSdk';
 import {
   createBuildRuntimeImageGenerationController,
   createBuildRuntimeMusicGenerationController
@@ -4469,6 +4470,22 @@ export function useHostBridge({
               buildId: activeBuild.id,
               limit: payload?.limit,
               cursor: typeof payload?.cursor === 'string' ? payload.cursor : null
+            });
+            break;
+          }
+
+          case 'xp:get-mine':
+          case 'xp:get-sprint-progress': {
+            // The viewer's own XP only; the server decides who that is and
+            // never takes a member from the app (helpers/buildXpSdk.ts).
+            response = await runXpSdkBridgeRequest({
+              type,
+              payload,
+              buildId: activeBuild.id,
+              signedIn: Boolean(previewAuth.userIdRef.current),
+              getMine: (input) => requestRefs.getBuildXpMineRef.current(input),
+              getSprintProgress: (input) =>
+                requestRefs.getBuildXpSprintProgressRef.current(input)
             });
             break;
           }
