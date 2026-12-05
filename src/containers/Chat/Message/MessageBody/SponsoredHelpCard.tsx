@@ -142,7 +142,10 @@ export default function SponsoredHelpCard({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showsTour]);
-  const isSender = myId === request.senderId;
+  // the sponsor looking at someone else's help; a self-paid request (Do it
+  // again, the author's own Try it myself) is the member's own, so it reads
+  // as theirs ("Waiting for your OK", never "<your name> is deciding")
+  const isSender = myId === request.senderId && !isRecipient;
   const themeName = request.persona === 'ciel' ? 'pink' : 'logoBlue';
   const buttonVariant = request.persona === 'ciel' ? 'pink' : 'logoBlue';
   const statusLine = sponsoredHelpStatusLine(request, { isSender, isRecipient, variant });
@@ -196,8 +199,10 @@ export default function SponsoredHelpCard({
         bannerText={
           isWelcome
             ? `${persona} · welcome to Twinkle`
-            : request.openCardId
-              ? `From ${request.senderUsername}’s wand card${request.paidBy === 'self' ? ' · your own AI Energy' : ''}`
+            : request.ownOpenCard
+              ? 'Your wand card · trying it yourself'
+              : request.openCardId
+                ? `From ${request.senderUsername}’s wand card${request.paidBy === 'self' ? ' · your own AI Energy' : ''}`
               : `From ${request.senderUsername} · sponsored help`
         }
         chips={
@@ -223,7 +228,9 @@ export default function SponsoredHelpCard({
             <span>
               {isWelcome
                 ? `${persona} is getting it ready…`
-                : `${persona} is reading ${request.senderUsername}’s request…`}
+                : request.ownOpenCard
+                  ? `${persona} is reading your card…`
+                  : `${persona} is reading ${request.senderUsername}’s request…`}
             </span>
           </div>
         ) : request.summary ? (
@@ -262,7 +269,7 @@ export default function SponsoredHelpCard({
         ) : null}
         {isWelcome ? null : (
           <details className={requestDetailsClass}>
-            <summary>{request.senderUsername}’s request</summary>
+            <summary>{request.ownOpenCard ? 'Your card' : `${request.senderUsername}’s request`}</summary>
             <p>{request.task}</p>
           </details>
         )}

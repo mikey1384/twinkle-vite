@@ -971,6 +971,7 @@ registerMethods('chat', [
   'pressOpenWandCard',
   'shareOpenWandCard',
   'editOpenWandCard',
+  'tryOpenWandCardMyself',
   'closeOpenWandCard',
   'pressAllSponsoredHelp',
   'confirmAllSponsoredHelp',

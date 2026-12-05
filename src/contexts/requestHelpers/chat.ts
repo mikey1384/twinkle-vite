@@ -3087,6 +3087,21 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
+    // the author's "Try it myself": Zero/Ciel plans it for them in their own
+    // chat, on their own AI Energy; the card stays open for others.
+    // Returns { card, request } (request.assistantPathId is the chat).
+    async tryOpenWandCardMyself(openCardId: number) {
+      try {
+        const { data } = await request.post(
+          `${URL}/chat/sponsored-help/open-cards/${openCardId}/try`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async closeOpenWandCard(openCardId: number) {
       try {
         const { data } = await request.post(

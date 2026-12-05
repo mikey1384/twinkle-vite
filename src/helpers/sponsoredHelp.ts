@@ -42,6 +42,9 @@ export interface SponsoredHelpView {
   // whether the author's Energy or the member's own pays for it
   openCardId?: number;
   paidBy?: 'sponsor' | 'self';
+  // the card's own author doing it themselves ("Try it myself"): their own
+  // card, their own Energy, nobody sponsored it
+  ownOpenCard?: boolean;
   summary?: string;
   steps?: SponsoredHelpStep[];
   cannotDo?: string[];
@@ -127,6 +130,9 @@ export function sponsoredHelpStatusLine(
   }: { isSender: boolean; isRecipient: boolean; variant: 'dm' | 'assistant' }
 ) {
   const persona = sponsoredHelpPersonaName(request.persona);
+  // a self-paid request (Do it again, an open card's author trying it
+  // themselves) is the member's own: it never reads as someone else's
+  isSender = isSender && !isRecipient;
   switch (request.status) {
     case 'sent':
       if (variant === 'assistant' && request.failureCode) return 'Didn’t work this time';
@@ -498,7 +504,10 @@ export interface OpenWandCardView {
   viewer: 'author' | 'member' | 'guest';
   createdAt: number;
   perPersonPercent: number;
+  // the reader's own press; for the author, their latest "Try it myself"
   mine?: { requestId: number; status: string; paidBy: 'sponsor' | 'self'; assistantPathId: number } | null;
+  // the author only: the server says "Try it myself" can start a new try
+  canTry?: boolean;
   // the author only: false while it is a draft (only they can see it until
   // a posted Subject or Copy link publishes it)
   published?: boolean;
@@ -566,6 +575,23 @@ export function openWandEditState(
   const taskChanged = task !== String(card.task || '').replace(/\s+/g, ' ').trim();
   const changed = taskChanged || draft.persona !== card.persona || draft.sponsorCap !== Number(card.sponsorCap || 0);
   return { task, valid, changed, taskChanged, canSave: valid && changed };
+}
+
+// twinkle-api openCardRules.ts OPEN_CARD_TRY_ACTIVE_STATUSES
+export const OPEN_WAND_TRY_ACTIVE = ['sent', 'planning', 'asking', 'awaiting_confirm', 'running'];
+
+// The author's latest own try, as the card shows it: still going (open it),
+// done, or nothing to show (never started, or ended without a plan).
+export function openWandTryState(mine: OpenWandCardView['mine']) {
+  if (!mine) return null;
+  if (OPEN_WAND_TRY_ACTIVE.includes(mine.status)) {
+    // a try whose start never got going has no chat yet: Try it myself again
+    // resumes that same one on the server
+    if (!mine.assistantPathId) return null;
+    return { active: true, status: mine.status, assistantPathId: mine.assistantPathId };
+  }
+  if (mine.status === 'completed') return { active: false, status: mine.status, assistantPathId: mine.assistantPathId };
+  return null;
 }
 
 export function openWandPath(openCardId: number) {

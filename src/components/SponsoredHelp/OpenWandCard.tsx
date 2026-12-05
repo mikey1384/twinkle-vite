@@ -19,6 +19,7 @@ import {
   openWandClosedLine,
   openWandPath,
   openWandSpotsLine,
+  openWandTryState,
   sponsoredHelpPersonaName,
   type OpenWandCardView
 } from '~/helpers/sponsoredHelp';
@@ -32,6 +33,12 @@ import {
 // says so before they press. Every state is the server's: sponsored spots
 // left, own Energy (and why), "coming soon" for a domain card while domain
 // sales aren't open for this reader, closed. The same look as WandCard.
+//
+// The author's own view: Copy link, Edit, Stop new uses, and "Try it
+// myself" (twinkle-api tryOpenWandCardMyself) when the server says a try can
+// start (canTry). A try is the same plan-first help in the author's own
+// Zero/Ciel chat, always on their own AI Energy; the card stays open for
+// others. A try already going shows "Open my try" instead.
 //
 // asReader: the composer's live preview, drawn the way a reader sees it
 // (the author's own view has counts and Copy link instead of the button).
@@ -53,6 +60,7 @@ export default function OpenWandCard({
   const pressOpenWandCard = useAppContext((v) => v.requestHelpers.pressOpenWandCard);
   const closeOpenWandCard = useAppContext((v) => v.requestHelpers.closeOpenWandCard);
   const shareOpenWandCard = useAppContext((v) => v.requestHelpers.shareOpenWandCard);
+  const tryOpenWandCardMyself = useAppContext((v) => v.requestHelpers.tryOpenWandCardMyself);
   const onOpenSigninModal = useAppContext((v) => v.user.actions.onOpenSigninModal);
   const [loaded, setLoaded] = useState<OpenWandCardView | null>(
     initialCard && initialCard.openCardId === openCardId ? initialCard : null
@@ -146,6 +154,10 @@ export default function OpenWandCard({
       : card.reason;
   const author = card.senderUsername || 'A member';
   const spots = openWandSpotsLine(card);
+  // the author's own try (the server's `mine` for the author); one whose
+  // start never got going (no chat yet) shows Try it myself again
+  const myTry = viewer === 'author' && !asReader ? openWandTryState(card.mine) : null;
+  const showTry = viewer === 'author' && !asReader && state !== 'closed' && card.canTry === true && myTry?.active !== true;
 
   return (
     <div className={wrapClass} data-open-wand={card.openCardId} data-state={state} data-viewer={viewer}>
@@ -181,6 +193,15 @@ export default function OpenWandCard({
           <div className={taskMainClass}>
             <div className={taskClass}>{card.task}</div>
             <div className={lineClass}>{line()}</div>
+            {viewer === 'author' && (myTry || showTry) ? (
+              <div className={tryNoteClass} data-open-wand-try={myTry ? myTry.status : 'ready'}>
+                <Icon
+                  icon={myTry?.active ? 'comment' : 'play'}
+                  style={{ color: card.persona === 'ciel' ? Color.pink() : Color.logoBlue() }}
+                />
+                <span>{tryLine()}</span>
+              </div>
+            ) : null}
           </div>
         </div>
         {error ? (
@@ -237,10 +258,40 @@ export default function OpenWandCard({
     }
   }
 
+  // what the author's own try is doing, and what it means for the card
+  function tryLine() {
+    if (myTry?.active) {
+      return `You’re trying it yourself in your ${persona} chat, with your own AI Energy.${state === 'closed' ? '' : ' The card stays open for others.'}`;
+    }
+    if (myTry?.status === 'completed' && !showTry) return `You tried it yourself.`;
+    if (myTry?.status === 'completed') return `You tried it yourself. You can try it again with your own AI Energy.`;
+    return `Want to do it yourself? “Try it myself” uses your own AI Energy, and the card stays open for others.`;
+  }
+
   function renderActions() {
     if (viewer === 'author') {
       return (
         <>
+          {myTry?.active && myTry.assistantPathId ? (
+            <GameCTAButton
+              variant={buttonVariant}
+              size="sm"
+              icon="comment"
+              onClick={() => navigate(`/chat/${myTry.assistantPathId}`)}
+            >
+              Open my try
+            </GameCTAButton>
+          ) : showTry ? (
+            <GameCTAButton
+              variant={buttonVariant}
+              size="sm"
+              icon="play"
+              disabled={!!working}
+              onClick={handleTry}
+            >
+              {working === 'try' ? 'Starting…' : 'Try it myself'}
+            </GameCTAButton>
+          ) : null}
           <GameCTAButton variant="neutral" size="sm" icon={copied ? 'check' : 'link'} onClick={handleCopy}>
             {copied ? 'Copied' : 'Copy link'}
           </GameCTAButton>
@@ -325,6 +376,34 @@ export default function OpenWandCard({
       if (!mounted.current || viewKeyRef.current !== key) return;
       setError(pressError?.message || 'Something went wrong. Please try again.');
       // the refusal may have changed what the card should say
+      try {
+        const data = await loadOpenWandCard(openCardId);
+        if (mounted.current && viewKeyRef.current === key && data?.card) setCard(data.card);
+      } catch {
+        // keep the last server state
+      }
+    } finally {
+      if (mounted.current) setWorking('');
+    }
+  }
+
+  // The author's own try: the server makes (or returns) it and Zero/Ciel
+  // plans it in the author's chat; the card shows only the server's answer
+  async function handleTry() {
+    if (working || !card) return;
+    const key = viewKey;
+    setWorking('try');
+    setError('');
+    try {
+      const data = await tryOpenWandCardMyself(openCardId);
+      if (!mounted.current || viewKeyRef.current !== key) return;
+      if (data?.card) setCard(data.card);
+      const path = data?.request?.assistantPathId || data?.card?.mine?.assistantPathId;
+      if (path) navigate(`/chat/${path}`);
+    } catch (tryError: any) {
+      if (!mounted.current || viewKeyRef.current !== key) return;
+      setError(tryError?.message || 'Something went wrong. Please try again.');
+      // the refusal (stopped, battery low) may have changed the card
       try {
         const data = await loadOpenWandCard(openCardId);
         if (mounted.current && viewKeyRef.current === key && data?.card) setCard(data.card);
@@ -452,6 +531,21 @@ const lineClass = css`
   line-height: 1.5;
   color: ${Color.darkerGray()};
   overflow-wrap: anywhere;
+`;
+
+const tryNoteClass = css`
+  margin: 0.7rem 0 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 1.3rem;
+  line-height: 1.5;
+  color: ${Color.darkerGray()};
+  overflow-wrap: anywhere;
+  > svg {
+    flex-shrink: 0;
+    margin-top: 0.3rem;
+  }
 `;
 
 const mutedClass = css`
