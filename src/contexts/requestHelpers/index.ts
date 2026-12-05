@@ -80,6 +80,11 @@ registerMethods('inventory', [
 ]);
 
 registerMethods('build', [
+  'loadLumineMcpAuthorizationRequest',
+  'approveLumineMcpAuthorization',
+  'denyLumineMcpAuthorization',
+  'loadLumineMcpConnections',
+  'revokeLumineMcpConnection',
   'loadAppAddress',
   'checkAppAddressSlug',
   'resolveAppAddressSlug',

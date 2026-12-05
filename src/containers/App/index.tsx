@@ -160,6 +160,12 @@ const BuildThumbnailCaptureHost = lazyWithRetry(
 );
 const Chat = lazyWithRetry(() => import('~/containers/Chat'));
 const CliDeviceAuth = lazyWithRetry(() => import('~/containers/CliDeviceAuth'));
+const LumineMcpAuthorize = lazyWithRetry(
+  () => import('~/containers/LumineMcp/Authorize')
+);
+const LumineMcpConnections = lazyWithRetry(
+  () => import('~/containers/LumineMcp/Connections')
+);
 const LumineAppSignIn = lazyWithRetry(() => import('~/containers/LumineAppSignIn'));
 const OriginHandoff = lazyWithRetry(() => import('~/containers/OriginHandoff'));
 const DomainManage = lazyWithRetry(() => import('~/containers/DomainManage'));
@@ -1675,6 +1681,11 @@ export default function App() {
                   element={<BuildRuntimeKeepAliveRoute />}
                 />
                 <Route path="/cli" element={<CliDeviceAuth />} />
+                <Route path="/mcp/authorize" element={<LumineMcpAuthorize />} />
+                <Route
+                  path="/mcp/connections"
+                  element={<LumineMcpConnections />}
+                />
                 <Route path="/auth/handoff" element={<OriginHandoff />} />
                 <Route path="/lumine-app/signin" element={<LumineAppSignIn />} />
                 <Route path="/domain/parent" element={<DomainParentConsent />} />

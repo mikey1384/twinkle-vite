@@ -3336,6 +3336,61 @@ export default function buildRequestHelpers({
       }
     },
 
+    // Hosted Lumine MCP server: the consent page (/mcp/authorize) and the
+    // Connected AI Apps list (/mcp/connections).
+    async loadLumineMcpAuthorizationRequest(params: Record<string, string>) {
+      try {
+        const { data } = await request.get(
+          `${URL}/mcp/oauth/authorize/request`,
+          { params }
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async approveLumineMcpAuthorization(params: Record<string, string>) {
+      try {
+        const { data } = await request.post(
+          `${URL}/mcp/oauth/authorize/approve`,
+          params,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async denyLumineMcpAuthorization(params: Record<string, string>) {
+      try {
+        const { data } = await request.post(
+          `${URL}/mcp/oauth/authorize/deny`,
+          params
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadLumineMcpConnections() {
+      try {
+        const { data } = await request.get(`${URL}/mcp/connections`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async revokeLumineMcpConnection(connectionId: number) {
+      try {
+        const { data } = await request.delete(
+          `${URL}/mcp/connections/${connectionId}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async deleteBuild({
       buildId,
       confirmTitle

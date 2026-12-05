@@ -48,6 +48,8 @@ const HANDOFF_EXEMPT_PREFIXES = [
   '/verify',
   '/join',
   '/cli',
+  // AI app consent (OAuth state, PKCE challenge) and Connected AI Apps
+  '/mcp',
   '/signup/guardian',
   '/domain/parent',
   '/domains/manage',

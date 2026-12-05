@@ -226,7 +226,9 @@ test('runOriginHandoffBootstrap contingency mode hands off cleanly, exempts secr
     '/cli',
     '/signup/guardian',
     '/domain/parent',
-    '/domains/manage'
+    '/domains/manage',
+    '/mcp/authorize',
+    '/mcp/connections'
   ]) {
     assert.equal(isHandoffExemptPath(exempt), true, `must exempt ${exempt}`);
   }
