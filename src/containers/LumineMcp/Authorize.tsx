@@ -7,6 +7,13 @@ import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useKeyContext } from '~/contexts';
 import {
+  CANNOT_ITEMS,
+  SCOPE_INFO,
+  STUDY_SCOPE,
+  type McpScope,
+  parseScopes
+} from './scopes';
+import {
   bodyClass,
   buttonRowClass,
   canIconClass,
@@ -27,9 +34,11 @@ import {
 } from './styles';
 
 // The consent page an AI app (Claude, ChatGPT, Cursor...) opens when a member
-// connects it to Lumine through the hosted MCP server. The API validates
-// every parameter; this page only shows what the app asks for and sends the
-// member's answer back.
+// connects it to Twinkle through the hosted MCP server. The API validates
+// every parameter; this page only shows what the app asks for, one checkbox
+// per requested scope (Lumine Builds, Study Context), and sends the member's
+// answer back. The member may untick a scope; the API grants only what is
+// still ticked, and never more than the app asked for.
 const OAUTH_PARAM_NAMES = [
   'response_type',
   'client_id',
@@ -41,24 +50,13 @@ const OAUTH_PARAM_NAMES = [
   'resource'
 ];
 
-const CAN_ITEMS = [
-  'Read, edit, check, and save drafts of your own Lumine projects.',
-  'Look up how Twinkle’s app tools work, so your app is built right.'
-];
-
-const CANNOT_ITEMS = [
-  'Read your private chats or messages.',
-  'Spend your Coins or AI Energy.',
-  'Change your account or password.',
-  'Publish your apps or unlock rewards without your review.'
-];
-
 interface AuthorizationRequestInfo {
   appName: string;
   verified: boolean;
   claimedName: string;
   returnTo: string;
   scope: string;
+  scopes?: string[];
 }
 
 export default function LumineMcpAuthorize() {
@@ -85,6 +83,11 @@ export default function LumineMcpAuthorize() {
   const [actionError, setActionError] = useState('');
   const [approved, setApproved] = useState(false);
   const [cancelled, setCancelled] = useState(false);
+  const requestedScopes = useMemo<McpScope[]>(
+    () => requestedScopesOf(info),
+    [info]
+  );
+  const [selectedScopes, setSelectedScopes] = useState<McpScope[]>([]);
 
   useEffect(() => {
     loadRequestRef.current = loadRequest;
@@ -100,7 +103,10 @@ export default function LumineMcpAuthorize() {
     loadRequestRef
       .current(params)
       .then((data: any) => {
-        if (!cancelled) setInfo(data?.request || null);
+        if (cancelled) return;
+        const request = data?.request || null;
+        setInfo(request);
+        setSelectedScopes(defaultSelection(requestedScopesOf(request)));
       })
       .catch((error: any) => {
         if (!cancelled) {
@@ -126,8 +132,8 @@ export default function LumineMcpAuthorize() {
         <div className={logoRowClass}>
           <TwinkleLogo alwaysVisible linkHome={false} />
           <span className={eyebrowClass}>
-            <Icon icon="wand-magic-sparkles" />
-            Lumine
+            <Icon icon="link" />
+            AI app
           </span>
         </div>
         {framed ? (
@@ -180,26 +186,34 @@ export default function LumineMcpAuthorize() {
         ) : (
           <>
             <div>
-              <h1 className={titleClass}>Connect {appNameInline} to Lumine?</h1>
+              <h1 className={titleClass}>Connect {appNameInline} to Twinkle?</h1>
               <p className={bodyClass} style={{ marginTop: '0.6rem' }}>
-                {appName} wants to help you build your Lumine apps using your
+                {appName} wants to work with your Twinkle account using your
                 own AI subscription. It won’t use your Twinkle AI Energy.
               </p>
             </div>
             <AppIdentity info={info} />
             <div>
-              <h2 className={sectionLabelClass}>It CAN</h2>
-              <ul className={listClass}>
-                {CAN_ITEMS.map((item) => (
-                  <li key={item}>
-                    <Icon icon="check" className={canIconClass} />
-                    <span>{item}</span>
-                  </li>
+              <h2 className={sectionLabelClass}>
+                {requestedScopes.length > 1
+                  ? 'Choose what it can do'
+                  : 'What it can do'}
+              </h2>
+              <div className={scopeListClass}>
+                {requestedScopes.map((scope) => (
+                  <ScopeCard
+                    key={scope}
+                    scope={scope}
+                    selectable={requestedScopes.length > 1}
+                    checked={selectedScopes.includes(scope)}
+                    disabled={!!submitting}
+                    onToggle={() => handleToggleScope(scope)}
+                  />
                 ))}
-              </ul>
+              </div>
             </div>
             <div>
-              <h2 className={sectionLabelClass}>It CANNOT</h2>
+              <h2 className={sectionLabelClass}>It can never</h2>
               <ul className={listClass}>
                 {CANNOT_ITEMS.map((item) => (
                   <li key={item}>
@@ -224,6 +238,12 @@ export default function LumineMcpAuthorize() {
                 <span>Sign in to your Twinkle account to continue.</span>
               </p>
             )}
+            {userId && selectedScopes.length === 0 ? (
+              <p className={noteClass} role="status">
+                <Icon icon="exclamation-triangle" />
+                <span>Tick at least one box to allow, or press Cancel.</span>
+              </p>
+            ) : null}
             {actionError ? (
               <ErrorBox title="That didn’t work" message={actionError} />
             ) : null}
@@ -243,7 +263,7 @@ export default function LumineMcpAuthorize() {
                   variant="success"
                   size="lg"
                   style={{ width: '100%' }}
-                  disabled={!!submitting}
+                  disabled={!!submitting || selectedScopes.length === 0}
                   loading={submitting === 'allow'}
                   onClick={handleAllow}
                 >
@@ -266,12 +286,26 @@ export default function LumineMcpAuthorize() {
     </main>
   );
 
+  function handleToggleScope(scope: McpScope) {
+    if (requestedScopes.length < 2) return;
+    setSelectedScopes((current) =>
+      current.includes(scope)
+        ? current.filter((item) => item !== scope)
+        : requestedScopes.filter(
+            (item) => item === scope || current.includes(item)
+          )
+    );
+  }
+
   async function handleAllow() {
-    if (submitting || !userId) return;
+    if (submitting || !userId || selectedScopes.length === 0) return;
     setSubmitting('allow');
     setActionError('');
     try {
-      const data = await approve(params);
+      const data = await approve({
+        ...params,
+        granted_scope: selectedScopes.join(' ')
+      });
       setApproved(true);
       if (data?.redirectUrl) window.location.assign(data.redirectUrl);
     } catch (error: any) {
@@ -295,6 +329,71 @@ export default function LumineMcpAuthorize() {
       setSubmitting('');
     }
   }
+}
+
+function ScopeCard({
+  scope,
+  selectable,
+  checked,
+  disabled,
+  onToggle
+}: {
+  scope: McpScope;
+  selectable: boolean;
+  checked: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  const info = SCOPE_INFO[scope];
+  const inputId = `mcp-scope-${scope.replace(/[^a-z]/g, '-')}`;
+  const head = (
+    <>
+      <span className={scopeIconClass}>
+        <Icon icon={info.icon} />
+      </span>
+      <span className={scopeTitleClass}>
+        <b>{info.label}</b>
+        <span>{info.summary}</span>
+      </span>
+      {selectable ? (
+        <input
+          id={inputId}
+          type="checkbox"
+          className={scopeCheckboxClass}
+          checked={checked}
+          disabled={disabled}
+          onChange={onToggle}
+        />
+      ) : (
+        <span />
+      )}
+    </>
+  );
+  return (
+    <div
+      className={`${scopeCardClass} ${
+        !selectable || checked ? scopeCardOnClass : scopeCardOffClass
+      }`}
+    >
+      {selectable ? (
+        <label htmlFor={inputId} className={scopeHeadClass}>
+          {head}
+        </label>
+      ) : (
+        <div className={scopeHeadClass} style={{ cursor: 'default' }}>
+          {head}
+        </div>
+      )}
+      <ul className={listClass}>
+        {info.can.map((item) => (
+          <li key={item}>
+            <Icon icon="check" className={canIconClass} />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function AppIdentity({ info }: { info: AuthorizationRequestInfo }) {
@@ -338,6 +437,19 @@ function ErrorBox({ title, message }: { title: string; message: string }) {
       </div>
     </div>
   );
+}
+
+function requestedScopesOf(info: AuthorizationRequestInfo | null) {
+  return parseScopes(info ? (info.scopes || []).join(' ') || info.scope : '');
+}
+
+// What starts ticked: a single requested scope is the whole request; when an
+// app asks for both, Lumine Builds starts ticked and Study Context is an
+// explicit opt-in the member ticks themselves (apps often ask for every
+// scope a server offers).
+function defaultSelection(requested: McpScope[]) {
+  if (requested.length < 2) return requested;
+  return requested.filter((scope) => scope !== STUDY_SCOPE);
 }
 
 function readOAuthParams() {
@@ -434,4 +546,83 @@ const unverifiedBadgeClass = css`
   border: 1px solid ${Color.orange(0.45)};
   background: ${Color.orange(0.1)};
   color: #9a3412;
+`;
+
+const scopeListClass = css`
+  display: grid;
+  gap: 0.75rem;
+`;
+
+const scopeCardClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid ${Color.borderGray()};
+  border-radius: ${borderRadius};
+  background: #fff;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+`;
+
+const scopeCardOnClass = css`
+  border-color: ${Color.logoBlue(0.55)};
+  background: ${Color.logoBlue(0.05)};
+`;
+
+const scopeCardOffClass = css`
+  ul {
+    opacity: 0.55;
+  }
+`;
+
+const scopeHeadClass = css`
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.8rem;
+  align-items: center;
+  cursor: pointer;
+`;
+
+const scopeIconClass = css`
+  width: 2.5rem;
+  height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: ${Color.logoBlue(0.14)};
+  color: ${Color.logoBlue()};
+  font-size: 1.15rem;
+`;
+
+const scopeTitleClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+
+  b {
+    color: #172033;
+    font-size: 1.25rem;
+  }
+
+  span {
+    color: #556070;
+    font-size: 1.05rem;
+    line-height: 1.35;
+  }
+`;
+
+const scopeCheckboxClass = css`
+  width: 1.6rem;
+  height: 1.6rem;
+  margin: 0;
+  accent-color: ${Color.logoBlue()};
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${Color.logoBlue()};
+    outline-offset: 2px;
+  }
 `;

@@ -7,6 +7,7 @@ import ChatNotificationsItem from './ChatNotificationsItem';
 import BlockedUsersItem from './BlockedUsersItem';
 import WalkupsItem from './WalkupsItem';
 import ConnectedAppsItem from './ConnectedAppsItem';
+import ConnectedAiAppsItem from './ConnectedAiAppsItem';
 import FileSizeItem from './FileSizeItem';
 import ProfilePictureItem from './ProfilePictureItem';
 import AICardItem from './AICardItem';
@@ -182,6 +183,7 @@ export default function Store() {
           <BlockedUsersItem />
           <WalkupsItem loading={!myDataLoaded} />
           <ConnectedAppsItem loading={!myDataLoaded} />
+          <ConnectedAiAppsItem />
           <div data-scroll-anchor-id="home-settings:change-password">
             <ItemPanel
               itemKey="changePassword"

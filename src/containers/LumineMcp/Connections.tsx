@@ -18,15 +18,19 @@ import {
   sectionLabelClass,
   titleClass
 } from './styles';
+import { SCOPE_INFO, STUDY_SCOPE, parseScopes } from './scopes';
 
-// Connected AI Apps: every AI app the member connected to Lumine through the
-// hosted MCP server, each one disconnected with one tap. The list is the
+// Connected AI Apps: every AI app the member connected to Twinkle through the
+// hosted MCP server, with a badge for each thing it may do (Lumine Builds,
+// Study Context), each one disconnected with one tap. The list is the
 // server's; a disconnect is shown only after the server confirms it.
 interface LumineMcpConnection {
   id: number;
   appName: string;
   verified: boolean;
   returnTo: string;
+  scope?: string;
+  scopes?: string[];
   connectedAt: number;
   lastUsedAt: number | null;
 }
@@ -87,15 +91,16 @@ export default function LumineMcpConnections() {
         <div className={logoRowClass}>
           <TwinkleLogo alwaysVisible linkHome={false} />
           <span className={eyebrowClass}>
-            <Icon icon="wand-magic-sparkles" />
-            Lumine
+            <Icon icon="link" />
+            AI apps
           </span>
         </div>
         <div>
           <h1 className={titleClass}>Connected AI Apps</h1>
           <p className={bodyClass} style={{ marginTop: '0.6rem' }}>
-            AI apps you allowed to build your Lumine projects with your own AI
-            subscription. Disconnect any of them at any time.
+            AI apps you let into your Twinkle account with your own AI
+            subscription, and what each one can do. Disconnect any of them at
+            any time.
           </p>
         </div>
         {!userId ? (
@@ -136,6 +141,7 @@ export default function LumineMcpConnections() {
                       />
                     ) : null}
                   </div>
+                  <ScopeBadges connection={connection} />
                   {connection.verified ? null : (
                     <p className={unverifiedLineClass}>
                       <Icon icon="exclamation-triangle" />
@@ -184,8 +190,10 @@ export default function LumineMcpConnections() {
           <p className={noteClass}>
             <Icon icon="lock" />
             <span>
-              Connected apps can only work on your own Lumine projects. They
-              can’t read your chats, spend Coins or publish without you.
+              Connected apps only get what you allowed: your own Lumine
+              projects, a look at your own study progress, or both. They can’t
+              read your chats, see other members, spend Coins, or publish
+              without you.
             </span>
           </p>
         </div>
@@ -218,6 +226,58 @@ export default function LumineMcpConnections() {
     }
   }
 }
+
+function ScopeBadges({ connection }: { connection: LumineMcpConnection }) {
+  const scopes = parseScopes(
+    (connection.scopes || []).join(' ') || connection.scope || ''
+  );
+  if (scopes.length === 0) return null;
+  return (
+    <div className={badgeRowClass}>
+      {scopes.map((scope) => (
+        <span
+          key={scope}
+          className={`${badgeClass} ${
+            scope === STUDY_SCOPE ? studyBadgeClass : buildBadgeClass
+          }`}
+        >
+          <Icon icon={SCOPE_INFO[scope].icon} />
+          {SCOPE_INFO[scope].label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const badgeRowClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+`;
+
+const badgeClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  white-space: nowrap;
+`;
+
+const buildBadgeClass = css`
+  border: 1px solid ${Color.logoBlue(0.4)};
+  background: ${Color.logoBlue(0.1)};
+  color: #1d4ed8;
+`;
+
+const studyBadgeClass = css`
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.1);
+  color: #166534;
+`;
 
 const emptyClass = css`
   margin: 0;

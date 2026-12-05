@@ -33,21 +33,21 @@ export const DISTILLED_ESSENCE_GUIDES: Record<
   rare_spark: {
     itemName: 'Rare Spark',
     qualityLabel: 'Rare',
-    shortRule: 'Distill Rare AI Cards: Orange ×1 · Magenta ×2 · Gold ×3',
+    shortRule: 'Distill 1 Rare AI Card: Orange gives 1 · Magenta gives 2 · Gold gives 3',
     detailRule:
       'Open any unlisted normal Rare AI Card and tap Distill: Orange gives 1, Magenta gives 2, and Gold gives 3 Rare Sparks (no Burn XP, 0 Coins).'
   },
   elite_prism: {
     itemName: 'Elite Prism',
     qualityLabel: 'Elite',
-    shortRule: 'Distill Elite AI Cards: Magenta ×1 · Gold ×2',
+    shortRule: 'Distill 1 Elite AI Card: Magenta gives 1 · Gold gives 2',
     detailRule:
       'Open any unlisted normal Elite AI Card and tap Distill: Magenta gives 1 and Gold gives 2 Elite Prisms (no Burn XP, 0 Coins).'
   },
   solar_relic: {
     itemName: 'Solar Relic',
     qualityLabel: 'Legendary',
-    shortRule: 'Distill Legendary AI Cards: Magenta ×1 · Gold ×2',
+    shortRule: 'Distill 1 Legendary AI Card: Magenta gives 1 · Gold gives 2',
     detailRule:
       'Open any unlisted normal Legendary AI Card and tap Distill: Magenta gives 1 and Gold gives 2 Solar Relics (no Burn XP, 0 Coins).'
   }
