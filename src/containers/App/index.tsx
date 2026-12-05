@@ -49,6 +49,7 @@ import {
   isWebsiteAgentEnabledFor
 } from '~/constants/defaultValues';
 import WebsiteAgentSpotlight from './WebsiteAgentSpotlight';
+import WandSpotlightHost from './WandSpotlightHost';
 import { resetAssistantDock } from './AssistantDock/dockState';
 import { resetAssistantConversations } from './AssistantDock/conversationStore';
 import QuickAskHost from './QuickAsk/Host';
@@ -1953,6 +1954,14 @@ export default function App() {
         {isWebsiteAgentEnabledFor(Number(userId)) &&
           !sessionAccessBlocked &&
           !suppressShowcaseChrome && <WebsiteAgentSpotlight />}
+        {!!userId &&
+          isWebsiteAgentEnabledFor(Number(userId)) &&
+          !sessionAccessBlocked &&
+          !suppressShowcaseChrome && (
+            // the Wand demo's "show me the real one" (it draws with the
+            // spotlight above)
+            <WandSpotlightHost />
+          )}
         {!!userId && !sessionAccessBlocked && !suppressShowcaseChrome && (
           <Suspense fallback={null}>
             <AssistantDock />

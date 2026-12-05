@@ -12,7 +12,9 @@ import {
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { canMakeOpenWandCard, useWandConfig, type WandConfig } from './config';
 
-const composerWandBtnClass = css`
+// The golden Wand pill in comment boxes; the Wand demo in Zero/Ciel replies
+// (WandDemoCard) draws its pretend button with the same class.
+export const composerWandBtnClass = css`
   position: relative;
   height: var(--input-tool-size, calc(36 * var(--px)));
   min-width: var(--input-tool-size, calc(36 * var(--px)));

@@ -32,6 +32,8 @@ import TargetSubject from './TargetSubject';
 import TextMessage from './TextMessage';
 import { parseMessageSettings } from './messageSettings';
 import WebsiteAgentCard, { isWebsiteAgentCardData } from './WebsiteAgentCard';
+import WebsiteAgentDemo from '~/components/SponsoredHelp/WebsiteAgentDemo';
+import { readWebsiteAgentDemo } from '~/helpers/websiteAgentDemo';
 import { isWebsiteAgentEnabledFor } from '~/constants/defaultValues';
 import { getUserChatSquareColors } from '~/containers/Chat/Chess/helpers/theme';
 
@@ -177,6 +179,10 @@ export default function Content({
     targetSubject
   } = message;
   const parsedSettings = parseMessageSettings(settings);
+  const websiteAgentDemo = readWebsiteAgentDemo(
+    parsedSettings,
+    isCielMessage ? 'ciel' : 'zero'
+  );
 
   return (
     <div>
@@ -489,6 +495,10 @@ export default function Content({
               userCanEditThis={userCanEditThis}
             />
           )}
+          {isAIMessage &&
+            !isCurrentlyStreaming &&
+            isWebsiteAgentEnabledFor(Number(myId)) &&
+            websiteAgentDemo && <WebsiteAgentDemo demo={websiteAgentDemo} />}
           {isAIMessage &&
             !isCurrentlyStreaming &&
             isWebsiteAgentEnabledFor(Number(myId)) &&

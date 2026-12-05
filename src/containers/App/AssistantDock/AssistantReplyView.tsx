@@ -7,6 +7,7 @@ import ThinkingIndicator, {
   latestThoughtLine
 } from '~/containers/Chat/Message/MessageBody/TextMessage/ThinkingIndicator';
 import WebsiteAgentCard from '~/containers/Chat/Message/MessageBody/WebsiteAgentCard';
+import WebsiteAgentDemo from '~/components/SponsoredHelp/WebsiteAgentDemo';
 import {
   updateAssistantReplyCard,
   type AssistantNotice,
@@ -92,6 +93,7 @@ export default function AssistantReplyView({
           compact
         />
       ) : null}
+      {reply.done && reply.demo ? <WebsiteAgentDemo demo={reply.demo} /> : null}
       {reply.done && reply.card && reply.messageId ? (
         <div
           className={css`

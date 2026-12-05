@@ -30,6 +30,8 @@ interface Spotlight {
   element: Element;
   caption: string;
   waitForUser: boolean;
+  // how soon a spotlight nobody waits on fades (default a minute)
+  autoDismissMs?: number;
   finish(action: WebsiteAgentSpotlightAction): void;
 }
 
@@ -94,6 +96,57 @@ export function showWebsiteAgentSpotlight({
         'Something is on top of that (an open menu, drawer or dialog), so the user cannot see it. Close that first, then read the page again.'
     });
   }
+  return spotlightElement({ ref, element, caption, waitForUser, assistant });
+}
+
+// A spotlight on an element the website itself found (not one of Zero's or
+// Ciel's page refs): the Wand demo's "show me the real one" cue
+// (components/SponsoredHelp/wandSpotlight.ts). Same look and dismissal; it
+// ends when the element leaves the page, since there is no ref to follow,
+// and is skipped when something covers the element.
+export function showElementSpotlight({
+  element,
+  caption,
+  assistant = null,
+  autoDismissMs
+}: {
+  element: Element;
+  caption: string;
+  assistant?: 'Zero' | 'Ciel' | null;
+  autoDismissMs?: number;
+}) {
+  releaseScrollAnchorTopPin();
+  element.scrollIntoView({ block: 'center' });
+  // Like the agent path: never point a cutout at something the member
+  // cannot see or tap (an open menu, drawer or dialog sits on top).
+  if (isCoveredOnScreen(element)) {
+    return Promise.resolve({ shown: false });
+  }
+  return spotlightElement({
+    ref: '',
+    element,
+    caption,
+    waitForUser: false,
+    assistant,
+    autoDismissMs
+  });
+}
+
+function spotlightElement({
+  ref,
+  element,
+  caption,
+  waitForUser,
+  assistant,
+  autoDismissMs
+}: {
+  ref: string;
+  element: Element;
+  caption: string;
+  waitForUser: boolean;
+  assistant: 'Zero' | 'Ciel' | null;
+  autoDismissMs?: number;
+}): Promise<{ shown: boolean; userAction?: WebsiteAgentSpotlightAction }> {
   current?.finish('replaced');
   return new Promise((resolve) => {
     let settled = false;
@@ -103,6 +156,7 @@ export function showWebsiteAgentSpotlight({
       element,
       caption,
       waitForUser,
+      autoDismissMs,
       finish(action) {
         if (current === spotlight) setCurrent(null);
         if (settled) return;
@@ -464,7 +518,9 @@ function SpotlightLayer() {
       if (!spotlight!.element.isConnected) {
         // The page redrew it: follow the same element (same label, nearest
         // place) instead of dropping the step.
-        const found = findWebsiteAgentElement(spotlight!.ref);
+        const found = spotlight!.ref
+          ? findWebsiteAgentElement(spotlight!.ref)
+          : null;
         if (!found) {
           spotlight!.finish('navigated');
           return;
@@ -490,10 +546,13 @@ function SpotlightLayer() {
     }
     spotlight.element.addEventListener('click', handleClick, true);
     track();
-    // A spotlight nobody waits on fades after a minute.
+    // A spotlight nobody waits on fades after a minute (or its own time).
     const timer = spotlight.waitForUser
       ? undefined
-      : setTimeout(() => spotlight.finish('dismissed'), 60_000);
+      : setTimeout(
+          () => spotlight.finish('dismissed'),
+          spotlight.autoDismissMs ?? 60_000
+        );
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);

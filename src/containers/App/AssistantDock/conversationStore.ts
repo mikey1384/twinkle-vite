@@ -1,4 +1,8 @@
 import { newestAsyncTaskCard } from '~/helpers/asyncTaskCard';
+import {
+  readWebsiteAgentDemo,
+  type WebsiteAgentDemoData
+} from '~/helpers/websiteAgentDemo';
 import { socket } from '~/constants/sockets/api';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { applyCanonicalTextStreamUpdate } from '~/helpers/canonicalTextStream';
@@ -23,6 +27,8 @@ export interface AssistantReply {
   suggestions: string[] | null;
   // A question or approval the reply ends on, answered right where it shows.
   card: WebsiteAgentCardData | null;
+  // A tap-through feature demo shown with the reply (it waits on nothing).
+  demo?: WebsiteAgentDemoData | null;
   done: boolean;
   // A reply that is a reaction to the user's message instead of words
   // (a reaction key, like 'thumb').
@@ -267,7 +273,8 @@ function handleNewMessage({ message, channelId }: any) {
         suggestions: readAgentSuggestions(message?.settings),
         card: isWebsiteAgentCardData(message?.settings?.websiteAgentCard)
           ? message.settings.websiteAgentCard
-          : null
+          : null,
+        demo: readWebsiteAgentDemo(message?.settings)
       };
     },
     topicId
@@ -322,7 +329,8 @@ function handleEdit({ channelId, messageId, editedMessage, settings }: any) {
           suggestions: readAgentSuggestions(settings),
           card: isWebsiteAgentCardData(settings?.websiteAgentCard)
             ? newestAsyncTaskCard(current.card, settings.websiteAgentCard)
-            : null
+            : null,
+          demo: settings ? readWebsiteAgentDemo(settings) : current.demo
         }
       : current
   );
