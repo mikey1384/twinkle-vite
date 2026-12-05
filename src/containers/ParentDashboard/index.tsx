@@ -2,17 +2,28 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
-import ReflectionStatShape, {
-  REFLECTION_STAT_AXES,
-  type ReflectionStatAxis,
-  type ReflectionStatAxisShape
-} from '~/components/ReflectionStatShape';
 import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { useAppContext } from '~/contexts';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import AdminChildSwitcher, { type AdminCandidate } from './AdminChildSwitcher';
-import { detectParentLang, PARENT_COPY, type ParentLang } from './copy';
+import AppCover from './AppCover';
+import CheerDrawer from './CheerDrawer';
+import ExploreShowcase from './ExploreShowcase';
+import GrowthCard from './GrowthCard';
+import {
+  detectParentLang,
+  PARENT_COPY,
+  type ParentCopy,
+  type ParentLang
+} from './copy';
 import ParentBetaBar from './ParentBetaBar';
+import type {
+  CheerKind,
+  ConciergeNote,
+  DashboardPayload,
+  DashboardPreferences,
+  FocusAreaKey
+} from './types';
 import { useParentBetaGate } from './useParentBetaGate';
 import './parentDashboard.css';
 
@@ -23,169 +34,6 @@ interface StoredParentSession {
   token: string;
   expiresAt: number;
   emailMasked: string;
-}
-
-type FocusAreaKey =
-  | 'building'
-  | 'math_puzzles'
-  | 'vocab_grammar'
-  | 'creative_music_writing';
-
-type CheerKind = 'applause' | 'played_together' | 'proud_note';
-
-interface DashboardPreferences {
-  digestLang: ParentLang;
-  weeklyDigestEnabled: boolean;
-  coPlayRemindersEnabled: boolean;
-  focusAreas: FocusAreaKey[];
-  quietHoursStartHour: number | null;
-  quietHoursEndHour: number | null;
-  dailyScreenGoalMinutes: number;
-  encouragementBadgeEnabled: boolean;
-  updatedAt: number | null;
-}
-
-interface DashboardPayload {
-  version: string;
-  lang: ParentLang;
-  generatedAt: number;
-  child: {
-    userId: number;
-    username: string;
-    displayInitial: string;
-    joinDate: number;
-  };
-  viewer: {
-    accessMode:
-      | 'parent_session'
-      | 'owner_designated_live'
-      | 'owner_preview_simulated';
-    canWriteLive: boolean;
-    simulatedWrites: boolean;
-    parentEmailMasked: string | null;
-    ownerAdminUserId: number | null;
-    designatedByOwner: boolean;
-    linkedChildren: Array<{
-      userId: number;
-      username: string;
-      writeMode: 'live' | 'simulated';
-    }>;
-  };
-  plan: {
-    kind:
-      | 'lumine_pass_active'
-      | 'lumine_pass_trial'
-      | 'academy_enrolled'
-      | 'grandfathered_legacy'
-      | 'free_alumni'
-      | 'free_external';
-    statusLabel: { ko: string; en: string };
-    summary: { ko: string; en: string };
-    includedHighlights: Array<{ ko: string; en: string }>;
-    graduationNote: { ko: string; en: string } | null;
-    trialDaysLeft: number | null;
-    nextBillingDate: string | null;
-    cancelAtPeriodEnd: boolean;
-    includedDomainEligible: boolean;
-    termKey: string | null;
-    branchKey: string | null;
-    billingManageUrl: string;
-    upgradeUrl: string;
-    arenaExcludedFromPaidOffer: true;
-  };
-  portfolio: Array<{
-    buildId: number;
-    title: string;
-    thumbnailUrl: string | null;
-    playUrl: string;
-    hostLabel: string;
-    hasCustomDomain: boolean;
-    customDomain: string | null;
-    versionCount: number;
-    uniquePlayers: number;
-    updatedAt: number;
-    cheersCount: number;
-  }>;
-  learningSnapshots: {
-    alzebra: {
-      buildId: number;
-      milestonesEarned: number;
-      solvesCount: number;
-      lastPlayedAt: number | null;
-    };
-    wordBattle: {
-      wordsMasteredTotal: number;
-      wordsMastered7d: number;
-      recentMasteredWords: string[];
-    };
-    grammarbles: {
-      skillsMastered: number;
-      questsCleared: number;
-      worldsMastered: number;
-    };
-    mathLab: {
-      buildId: number;
-      puzzlesSolved: number;
-      persistedSolves: number;
-      lastPlayedAt: number | null;
-    };
-    logicAndArena: {
-      nonogramBuildId: number;
-      nonogramClears: number;
-      arenaEffortSessions: number;
-      arenaEffort30d: number;
-    };
-  };
-  weeklyRhythm: {
-    activeDays7d: number;
-    activeDays28d: number;
-    calendar7d: Array<{ date: string; active: boolean }>;
-    buildsUpdated14d: number;
-    wordsMastered7d: number;
-    mathGrammarMilestones7d: number;
-  };
-  fiveStatGrowth: {
-    shape: ReflectionStatAxisShape[];
-    leadingAxes: ReflectionStatAxis[];
-    activeAxesCount: number;
-  };
-  concierge: {
-    notes: Array<{
-      id: number;
-      source: 'entry' | 'piece_a_note';
-      weekKey: string;
-      headline: { ko: string; en: string };
-      body: { ko: string; en: string };
-      dinnerStarter: { ko: string; en: string };
-      featuredBuildIds: number[];
-      authorLabel: string;
-      publishedAt: number;
-      parentReadAt: number | null;
-    }>;
-    fallbackConversationStarter: {
-      ko: string;
-      en: string;
-      isLiveMentorNote: false;
-    };
-  };
-  controls: {
-    preferences: DashboardPreferences;
-    recentCheers: Array<{
-      id: number;
-      buildId: number;
-      buildTitle: string;
-      cheerKind: CheerKind;
-      noteText: string;
-      parentDisplayLabel: string;
-      lang: ParentLang;
-      createdAt: number;
-    }>;
-  };
-  privacyGuarantee: {
-    privateChatsExcluded: true;
-    privateDmsExcluded: true;
-    rawReflectionsExcluded: true;
-  };
 }
 
 const FOCUS_AREA_KEYS: FocusAreaKey[] = [
@@ -247,54 +95,202 @@ function isLocalPreviewHost() {
   return host === 'localhost' || host === '127.0.0.1';
 }
 
-function shortDayLabel(dateStr: string, lang: ParentLang): string {
-  const parts = dateStr.split('-').map(Number);
-  if (parts.length !== 3) return dateStr.slice(5);
-  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-  const koDays = ['일', '월', '화', '수', '목', '금', '토'];
-  const enDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const idx = dt.getUTCDay();
-  return lang === 'ko' ? koDays[idx] : enDays[idx];
+
+function greetingFor(t: ParentCopy, hour: number) {
+  if (hour >= 5 && hour < 12) return { text: t.greetMorning, night: false };
+  if (hour >= 12 && hour < 18) return { text: t.greetAfternoon, night: false };
+  if (hour >= 18) return { text: t.greetEvening, night: true };
+  return { text: t.greetLate, night: true };
 }
 
-// Solid Twinkle accents for app covers without a thumbnail (no gradients)
-const APP_ACCENTS = ['blue', 'green', 'gold', 'orange'] as const;
-
-function planBadgeClass(kind: DashboardPayload['plan']['kind']): string {
-  if (kind === 'academy_enrolled') return 'pd-plan-badge pd-plan-badge-academy';
-  if (kind === 'lumine_pass_active' || kind === 'grandfathered_legacy') {
-    return 'pd-plan-badge pd-plan-badge-active';
+function formatJoinDate(epochSeconds: number, lang: ParentLang) {
+  if (!Number.isFinite(epochSeconds) || epochSeconds <= 0) return '';
+  try {
+    return new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : 'en-US', {
+      year: 'numeric',
+      month: lang === 'ko' ? 'long' : 'short'
+    }).format(new Date(epochSeconds * 1000));
+  } catch {
+    return '';
   }
-  if (kind === 'lumine_pass_trial') return 'pd-plan-badge pd-plan-badge-trial';
-  return 'pd-plan-badge pd-plan-badge-free';
 }
 
-// Warm "dinner-table question" surface: a conversation icon + the question.
-function DinnerQuestion({ label, text }: { label: string; text: string }) {
+type PlanTone = 'active' | 'trial' | 'academy' | 'free';
+
+function planPill(
+  plan: DashboardPayload['plan'],
+  t: ParentCopy
+): { label: string; tone: PlanTone } {
+  switch (plan.kind) {
+    case 'lumine_pass_active':
+      return { label: t.planPillActive, tone: 'active' };
+    case 'lumine_pass_trial':
+      return {
+        label:
+          typeof plan.trialDaysLeft === 'number' && plan.trialDaysLeft >= 0
+            ? `${t.planPillTrial} · ${plan.trialDaysLeft}${
+                plan.trialDaysLeft === 1 ? t.planPillDayLeft : t.planPillDaysLeft
+              }`
+            : t.planPillTrial,
+        tone: 'trial'
+      };
+    case 'academy_enrolled':
+      return { label: t.planPillIncluded, tone: 'academy' };
+    case 'grandfathered_legacy':
+      return { label: t.planPillLegacy, tone: 'active' };
+    default:
+      return { label: t.planPillFree, tone: 'free' };
+  }
+}
+
+function samePreferences(a: DashboardPreferences, b: DashboardPreferences) {
   return (
-    <div className="pd-dinner-box">
+    a.digestLang === b.digestLang &&
+    a.weeklyDigestEnabled === b.weeklyDigestEnabled &&
+    a.coPlayRemindersEnabled === b.coPlayRemindersEnabled &&
+    a.encouragementBadgeEnabled === b.encouragementBadgeEnabled &&
+    a.dailyScreenGoalMinutes === b.dailyScreenGoalMinutes &&
+    a.quietHoursStartHour === b.quietHoursStartHour &&
+    a.quietHoursEndHour === b.quietHoursEndHour &&
+    a.focusAreas.length === b.focusAreas.length &&
+    a.focusAreas.every((area) => b.focusAreas.includes(area))
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" />
+    </svg>
+  );
+}
+
+function HeartIcon({ color = 'currentColor', size = 15 }: { color?: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
+      <path d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3 5 6.4 5c2.1 0 3.6 1.2 4.4 2.5h2.4C14 6.2 15.5 5 17.6 5 21 5 23 8.4 21.6 11.7 19.5 16.4 12 21 12 21z" />
+    </svg>
+  );
+}
+
+function CheckIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="m5 12.5 4.5 4.5L19 7.5"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// Rounded #fff7ed "dinner-table question" panel with a working Copy button.
+function DinnerQuestion({ t, text }: { t: ParentCopy; text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    },
+    []
+  );
+  useEffect(() => {
+    setCopied(false);
+  }, [text]);
+
+  async function handleCopy() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        document.body.removeChild(area);
+      }
+      setCopied(true);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <div className="pd-dinner">
       <span className="pd-dinner-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none">
+        <svg width="22" height="22" viewBox="0 0 22 22">
           <path
-            d="M4 6.8C4 5.8 4.8 5 5.8 5h8.4c1 0 1.8.8 1.8 1.8v5.4c0 1-.8 1.8-1.8 1.8H9l-3.4 2.8V14h0c-.9-.1-1.6-.9-1.6-1.8V6.8z"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
+            d="M4 4h14a2 2 0 012 2v8a2 2 0 01-2 2H9l-4 3.5V16H4a2 2 0 01-2-2V6a2 2 0 012-2z"
+            fill="#ff8c00"
           />
-          <path
-            d="M18.5 9.5h.2c.7 0 1.3.6 1.3 1.3v4.6c0 .7-.6 1.3-1.3 1.3H18v2.2l-2.8-2.2h-3.4"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <circle cx="7.5" cy="10" r="1.3" fill="#fff" />
+          <circle cx="11" cy="10" r="1.3" fill="#fff" />
+          <circle cx="14.5" cy="10" r="1.3" fill="#fff" />
         </svg>
       </span>
       <div className="pd-dinner-copy">
-        <div className="pd-dinner-label">{label}</div>
+        <div className="pd-dinner-label">{t.conciergeDinnerLabel}</div>
         <p className="pd-dinner-text">{text}</p>
+        <button
+          type="button"
+          className={`pd-mini pd-mini-orange${copied ? ' is-done' : ''}`}
+          onClick={handleCopy}
+        >
+          {copied ? (
+            <CheckIcon size={14} />
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <rect x="4" y="4" width="8" height="8" rx="2" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M2 9.5V3a1 1 0 011-1h6.5" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          )}
+          <span aria-live="polite">{copied ? t.conciergeCopied : t.conciergeCopy}</span>
+        </button>
       </div>
     </div>
+  );
+}
+
+function MarkReadButton({
+  t,
+  note,
+  busy,
+  onMarkRead
+}: {
+  t: ParentCopy;
+  note: ConciergeNote;
+  busy: boolean;
+  onMarkRead: (note: ConciergeNote) => void;
+}) {
+  if (note.parentReadAt) {
+    return (
+      <span className="pd-mini is-done" role="status">
+        <CheckIcon />
+        {t.conciergeReadDone}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="pd-mini"
+      disabled={busy}
+      onClick={() => onMarkRead(note)}
+    >
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.4" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+      {t.conciergeMarkRead}
+    </button>
   );
 }
 
@@ -355,18 +351,20 @@ export default function ParentDashboard({
   const [searchResults, setSearchResults] = useState<AdminCandidate[]>([]);
   const [searchingCandidates, setSearchingCandidates] = useState(false);
 
-  // Co-play / Cheer inline composer state
+  // Live Cheer Drawer state (open while activeCheerBuildId is set)
   const [activeCheerBuildId, setActiveCheerBuildId] = useState<number | null>(
     null
   );
   const [cheerKind, setCheerKind] = useState<CheerKind>('played_together');
   const [cheerNote, setCheerNote] = useState('');
   const [cheerBusy, setCheerBusy] = useState(false);
-  const [cheerStatus, setCheerStatus] = useState<{
-    buildId: number;
+  const [cheerError, setCheerError] = useState('');
+  const openCheerBuildIdRef = useRef<number | null>(null);
+  const [toast, setToast] = useState<{
     text: string;
     simulated: boolean;
   } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Canonical preferences form draft (syncs strictly from server response, never optimistic!)
   const [prefDraft, setPrefDraft] = useState<DashboardPreferences | null>(null);
@@ -390,6 +388,7 @@ export default function ParentDashboard({
   const t = PARENT_COPY[lang];
 
   activeChildIdRef.current = dashboard?.child?.userId ?? null;
+  openCheerBuildIdRef.current = activeCheerBuildId;
 
   const retireParentSession = useCallback((message?: string) => {
     fetchSeqRef.current += 1;
@@ -400,7 +399,7 @@ export default function ParentDashboard({
     setPrefDraft(null);
     setSelectedChildId(null);
     setActiveCheerBuildId(null);
-    setCheerStatus(null);
+    setToast(null);
     setPrefSavedBanner(null);
     if (message) setError(message);
   }, []);
@@ -413,6 +412,34 @@ export default function ParentDashboard({
     return () => {
       mountedRef.current = false;
     };
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
+
+  const showToast = useCallback((text: string, simulated: boolean) => {
+    setToast({ text, simulated });
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const openCheerDrawer = useCallback((buildId: number) => {
+    setActiveCheerBuildId(buildId);
+    setCheerError('');
+    setToast(null);
+  }, []);
+
+  const selectCheerApp = useCallback((buildId: number) => {
+    setActiveCheerBuildId(buildId);
+    setCheerError('');
+  }, []);
+
+  const closeCheerDrawer = useCallback(() => {
+    setActiveCheerBuildId(null);
   }, []);
 
   const handleSelectLang = useCallback((next: ParentLang) => {
@@ -498,7 +525,7 @@ export default function ParentDashboard({
       setPinnedAccounts([]);
       setSearchResults([]);
       setActiveCheerBuildId(null);
-      setCheerStatus(null);
+      setToast(null);
       setPrefSavedBanner(null);
       if (contextChanged) {
         saveStoredSession(null);
@@ -613,7 +640,7 @@ export default function ParentDashboard({
   const handleSelectChild = useCallback((childId: number) => {
     setSelectedChildId(childId);
     setActiveCheerBuildId(null);
-    setCheerStatus(null);
+    setToast(null);
     setPrefSavedBanner(null);
   }, []);
 
@@ -650,10 +677,14 @@ export default function ParentDashboard({
     setLinkSentMsg('');
   }
 
-  async function handleSubmitCheer(buildId: number) {
-    if (!dashboard || cheerBusy) return;
+  async function handleSubmitCheer() {
+    const buildId = activeCheerBuildId;
+    // Read-only simulated preview of a real member: cheers stay off entirely
+    if (!dashboard || cheerBusy || buildId === null) return;
+    if (dashboard.viewer.simulatedWrites) return;
     const targetChildId = dashboard.child.userId;
     setCheerBusy(true);
+    setCheerError('');
     setError('');
     try {
       const res = await sendCheer({
@@ -669,13 +700,12 @@ export default function ParentDashboard({
         return;
       }
       const simulated = Boolean(res?.simulated);
-      setCheerStatus({
-        buildId,
-        text: simulated ? t.cheerSavedSim : t.cheerSavedLive,
-        simulated
-      });
-      setCheerNote('');
-      setActiveCheerBuildId(null);
+      showToast(simulated ? t.cheerSavedSim : t.cheerSavedLive, simulated);
+      // Close and clear only if the drawer still shows the app just cheered
+      if (openCheerBuildIdRef.current === buildId) {
+        setCheerNote('');
+        setActiveCheerBuildId(null);
+      }
       if (res?.cheer) {
         setDashboard((prev) =>
           prev && prev.child.userId === targetChildId
@@ -702,7 +732,14 @@ export default function ParentDashboard({
       if (err?.code === 'parent_session_invalid') {
         retireParentSession(err?.message || 'Sign-in link expired.');
       } else {
-        setError(err?.message || 'Could not send cheer.');
+        const message = err?.message || 'Could not send cheer.';
+        // The drawer may be closed while the send is in flight: never drop
+        // the failure silently, show it on the page instead
+        if (openCheerBuildIdRef.current === buildId) {
+          setCheerError(message);
+        } else {
+          setError(message);
+        }
       }
     } finally {
       if (mountedRef.current) setCheerBusy(false);
@@ -822,9 +859,10 @@ export default function ParentDashboard({
     });
   }, []);
 
-  const leadingAxesSet = useMemo(
-    () => new Set(dashboard?.fiveStatGrowth?.leadingAxes || []),
-    [dashboard?.fiveStatGrowth?.leadingAxes]
+  const prefsDirty = Boolean(
+    prefDraft &&
+      dashboard &&
+      !samePreferences(prefDraft, dashboard.controls.preferences)
   );
 
   // Strict stealth beta gate: match Piece A by returning null while checking
@@ -837,831 +875,562 @@ export default function ParentDashboard({
   }
 
   const brandMark = isLumineHost ? 'Lumine' : t.brandTitle;
+  const greeting = greetingFor(t, new Date().getHours());
 
-  return (
-    <div className="pd-page">
-      <header className="pd-header">
-        <div className="pd-shell pd-header-inner">
-          <button
-            type="button"
-            className="pd-brand"
-            aria-label={`${brandMark} ${t.brandSub}`}
-            onClick={() => navigate(`/parent?lang=${lang}`)}
-          >
-            <span className="pd-brand-logo">
-              <TwinkleLogo
-                alwaysVisible
-                linkHome={false}
-                style={{ width: 'auto', height: 'auto' }}
-              />
-            </span>
-            <span className="pd-brand-divider" aria-hidden="true" />
-            <span className="pd-brand-sub">{t.brandSub}</span>
-          </button>
+  function renderMembershipAction(plan: DashboardPayload['plan']) {
+    if (plan.kind === 'lumine_pass_active' || plan.kind === 'lumine_pass_trial') {
+      return (
+        <a
+          className="pd-btn pd-btn-blue"
+          href={
+            isStage5Origin
+              ? `/billing/manage?lang=${lang}`
+              : appendLangParam(plan.billingManageUrl, lang)
+          }
+        >
+          {t.planManageBtn}
+        </a>
+      );
+    }
+    if (plan.kind === 'academy_enrolled' || plan.kind === 'grandfathered_legacy') {
+      return (
+        <a
+          className="pd-btn pd-btn-soft"
+          href={
+            isStage5Origin
+              ? `/lumine-pass?lang=${lang}`
+              : appendLangParam(plan.upgradeUrl, lang)
+          }
+        >
+          {t.planAcademyLearnMoreBtn}
+        </a>
+      );
+    }
+    return (
+      <a
+        className="pd-btn pd-btn-blue"
+        href={
+          isStage5Origin
+            ? `/lumine-pass?lang=${lang}`
+            : appendLangParam(plan.upgradeUrl, lang)
+        }
+      >
+        {t.planUpgradeBtn}
+      </a>
+    );
+  }
 
-          <div className="pd-header-right">
-            {authenticated && dashboard ? (
-              <nav className="pd-section-nav" aria-label="Parent Home sections">
-                <a className="pd-nav-btn" href="#pd-portfolio-heading">
-                  {t.navApps}
-                </a>
-                <a className="pd-nav-btn" href="#pd-fivestat-heading">
-                  {t.navGrowth}
-                </a>
-                <a className="pd-nav-btn" href="#pd-membership">
-                  {t.navMembership}
-                </a>
-              </nav>
-            ) : null}
-            {session ? (
-              <button
-                type="button"
-                className="pd-nav-btn"
-                onClick={handleSignOutParentSession}
-              >
-                {t.navSignOut}
-              </button>
-            ) : null}
-            <div className="pd-lang-toggle" role="group" aria-label="Language">
-              <button
-                type="button"
-                aria-pressed={lang === 'ko'}
-                onClick={() => handleSelectLang('ko')}
-              >
-                한국어
-              </button>
-              <button
-                type="button"
-                aria-pressed={lang === 'en'}
-                onClick={() => handleSelectLang('en')}
-              >
-                EN
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+  function renderDashboard(d: DashboardPayload) {
+    const childName = d.child.username;
+    const pill = planPill(d.plan, t);
+    const lastDay = d.weeklyRhythm.calendar7d[d.weeklyRhythm.calendar7d.length - 1];
+    const activeToday = Boolean(lastDay?.active);
+    const joinLabel = formatJoinDate(d.child.joinDate, lang);
+    const hasApps = d.portfolio.length > 0;
+    const notes = d.concierge.notes.slice(0, 3);
+    const leadNote = notes[0] || null;
+    const earlierNotes = notes.slice(1);
+    const readOnly = d.viewer.simulatedWrites;
 
-      {exchanging || (loadingView && !dashboard) ? (
-        <div className="pd-shell pd-main">
-          <Loading />
-        </div>
-      ) : !authenticated || !dashboard ? (
-        /* Passwordless Parent Sign-In View */
-        <main className="pd-shell-narrow pd-signin-wrap">
-          <section className="pd-card pd-signin-card">
-            <div className="pd-signin-brand">
-              <span className="pd-signin-logo">
-                <TwinkleLogo
-                  alwaysVisible
-                  linkHome={false}
-                  style={{ width: 'auto', height: 'auto' }}
-                />
-              </span>
-              <span className="pd-signin-eyebrow">{t.signInEyebrow}</span>
-            </div>
-            <h1 className="pd-signin-title">{t.signInTitle}</h1>
-            <p className="pd-sub">{t.signInLead}</p>
-
-            <div className="pd-privacy-banner pd-signin-privacy">
-              <span className="pd-privacy-dot" aria-hidden="true" />
-              <span>{t.privacyPill}</span>
-            </div>
-
-            {linkExchangeError || error ? (
-              <div className="pd-status-err" role="alert" style={{ marginTop: 14 }}>
-                {linkExchangeError || error}
-              </div>
-            ) : null}
-
-            {linkSentMsg ? (
-              <div
-                className="pd-note-card"
-                role="status"
-                style={{ marginTop: 18 }}
-              >
-                <h2 className="pd-h2">{t.signInSentTitle}</h2>
-                <p className="pd-note-text">{linkSentMsg}</p>
-                <p className="pd-sub">{t.signInSentHint}</p>
-                <div>
-                  <button
-                    type="button"
-                    className="pd-btn pd-btn-secondary pd-btn-sm"
-                    onClick={() => setLinkSentMsg('')}
-                  >
-                    {t.signInBack}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form className="pd-signin-form" onSubmit={handleSendSignInLink}>
-                <label className="pd-pref-label" htmlFor="pd-parent-email">
-                  {t.signInEmailLabel}
-                </label>
-                <input
-                  id="pd-parent-email"
-                  type="email"
-                  required
-                  className="pd-signin-input"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t.signInEmailPlaceholder}
-                />
-                <div className="pd-save-row">
-                  <button
-                    type="submit"
-                    className="pd-btn pd-btn-primary"
-                    disabled={sendingLink}
-                  >
-                    {sendingLink ? t.signInSending : t.signInSubmit}
-                  </button>
-                  <a
-                    className="pd-btn pd-btn-secondary"
-                    href={
-                      isStage5Origin
-                        ? `/lumine-pass?lang=${lang}`
-                        : `https://www.twinkle.network/lumine-pass?lang=${lang}`
-                    }
-                  >
-                    {t.signInOfferCta}
-                  </a>
-                </div>
-              </form>
-            )}
-          </section>
-        </main>
-      ) : (
-        /* Authenticated Parent Dashboard (Shared Canonical Payload for Parents & Owner Admin) */
-        <main className="pd-shell pd-main">
-          {dashboard.viewer.designatedByOwner ? (
-            <AdminChildSwitcher
-              lang={lang}
-              currentChildId={dashboard.child.userId}
-              currentChildUsername={dashboard.child.username}
-              simulatedWrites={dashboard.viewer.simulatedWrites}
-              pinnedAccounts={pinnedAccounts}
-              searchResults={searchResults}
-              searching={searchingCandidates}
-              onSelectChild={handleSelectChild}
-              onSearch={handleSearchCandidates}
-            />
-          ) : null}
-
-          {error ? (
+    return (
+      <main className="pd-main">
+        {error ? (
+          <div className="pd-shell">
             <div className="pd-status-err" role="alert">
               {error}
             </div>
-          ) : null}
+          </div>
+        ) : null}
 
-          {/* Hero: Child Identity + Enrolled-Free Academy / Alumni Builder Pass Lifecycle */}
-          <section className="pd-hero-grid">
-            <div className="pd-card pd-child-card">
-              <div>
-                <div className="pd-child-head">
-                  <div className="pd-avatar" aria-hidden="true">
-                    {dashboard.child.displayInitial}
-                  </div>
-                  <div>
-                    <h1 className="pd-child-name">{dashboard.child.username}</h1>
-                    <p className="pd-child-sub">
-                      {lang === 'ko'
-                        ? `${dashboard.child.username}${t.heroSubtitle}`
-                        : `${dashboard.child.username}${t.heroSubtitle}`}
-                    </p>
-                  </div>
-                </div>
-
-                {!dashboard.viewer.designatedByOwner &&
-                dashboard.viewer.linkedChildren.length > 1 ? (
-                  <div
-                    className="pd-child-switcher-row"
-                    style={{ marginTop: 14 }}
-                  >
-                    {dashboard.viewer.linkedChildren.map((kid) => (
-                      <button
-                        key={kid.userId}
-                        type="button"
-                        className={`pd-preset-chip${
-                          kid.userId === dashboard.child.userId
-                            ? ' is-active'
-                            : ''
-                        }`}
-                        onClick={() => handleSelectChild(kid.userId)}
-                      >
-                        {kid.username}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-
-                <div className="pd-hero-quick-stats">
-                  <div className="pd-quick-stat">
-                    <span className="pd-quick-stat-val">
-                      {dashboard.portfolio.length}
-                    </span>
-                    <span className="pd-quick-stat-lbl">{t.heroQuickApps}</span>
-                  </div>
-                  <div className="pd-quick-stat">
-                    <span className="pd-quick-stat-val">
-                      {dashboard.weeklyRhythm.activeDays7d}/7
-                    </span>
-                    <span className="pd-quick-stat-lbl">{t.heroQuickActive}</span>
-                  </div>
-                  <div className="pd-quick-stat">
-                    <span className="pd-quick-stat-val">
-                      {dashboard.learningSnapshots.wordBattle.wordsMasteredTotal}
-                    </span>
-                    <span className="pd-quick-stat-lbl">{t.heroQuickWords}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pd-privacy-banner">
-                <span className="pd-privacy-dot" aria-hidden="true" />
-                <span>{t.privacyPill}</span>
-              </div>
-            </div>
-
-            <div id="pd-membership" className="pd-card pd-plan-card">
-              <div>
-                <div className="pd-plan-eyebrow">{t.planSectionLabel}</div>
-                <div className={planBadgeClass(dashboard.plan.kind)}>
-                  {dashboard.plan.statusLabel[lang]}
-                </div>
-                <p className="pd-plan-summary">
-                  {dashboard.plan.summary[lang]}
-                </p>
-                {Array.isArray(dashboard.plan.includedHighlights) &&
-                dashboard.plan.includedHighlights.length > 0 ? (
-                  <ul className="pd-plan-highlights">
-                    {dashboard.plan.includedHighlights.map((item, idx) => (
-                      <li key={idx}>{item[lang]}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                {dashboard.plan.graduationNote ? (
-                  <div
-                    className="pd-plan-grad-note"
-                    style={{ marginTop: 10 }}
-                  >
-                    {dashboard.plan.graduationNote[lang]}
-                  </div>
-                ) : null}
-              </div>
-
-              <div>
-                <div className="pd-plan-actions">
-                  {dashboard.plan.kind === 'lumine_pass_active' ||
-                  dashboard.plan.kind === 'lumine_pass_trial' ? (
-                    <a
-                      className="pd-btn pd-btn-primary pd-btn-sm"
-                      href={
-                        isStage5Origin
-                          ? `/billing/manage?lang=${lang}`
-                          : appendLangParam(dashboard.plan.billingManageUrl, lang)
-                      }
-                    >
-                      {t.planManageBtn}
-                    </a>
-                  ) : dashboard.plan.kind === 'academy_enrolled' ||
-                    dashboard.plan.kind === 'grandfathered_legacy' ? (
-                    <a
-                      className="pd-btn pd-btn-secondary pd-btn-sm"
-                      href={
-                        isStage5Origin
-                          ? `/lumine-pass?lang=${lang}`
-                          : appendLangParam(dashboard.plan.upgradeUrl, lang)
-                      }
-                    >
-                      {t.planAcademyLearnMoreBtn}
-                    </a>
+        {/* ============ Above-the-fold 5/7 Studio Hero ============ */}
+        <section className="pd-hero" id="pd-apps" aria-labelledby="pd-hero-title">
+          <div className="pd-shell pd-grid12">
+            <div className="pd-hero-left">
+              <div className="pd-greet">
+                <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+                  {greeting.night ? (
+                    <path d="M20 5a11 11 0 1 0 7 17A9 9 0 0 1 20 5z" fill="#ffcb32" />
                   ) : (
-                    <a
-                      className="pd-btn pd-btn-primary pd-btn-sm"
-                      href={
-                        isStage5Origin
-                          ? `/lumine-pass?lang=${lang}`
-                          : appendLangParam(dashboard.plan.upgradeUrl, lang)
-                      }
-                    >
-                      {t.planUpgradeBtn}
-                    </a>
+                    <>
+                      <circle cx="16" cy="16" r="7" fill="#ffcb32" />
+                      <path
+                        d="M16 3v3.5M16 25.5V29M3 16h3.5M25.5 16H29M6.8 6.8l2.5 2.5M22.7 22.7l2.5 2.5M6.8 25.2l2.5-2.5M22.7 9.3l2.5-2.5"
+                        stroke="#ffcb32"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                      />
+                    </>
                   )}
+                </svg>
+                <span>{greeting.text}</span>
+              </div>
+
+              <div className="pd-kid">
+                <div className="pd-kid-av" aria-hidden="true">
+                  <span>{d.child.displayInitial}</span>
+                  {activeToday ? <i className="pd-kid-live" /> : null}
                 </div>
-                <p className="pd-plan-meta-note" style={{ marginTop: 8 }}>
-                  {!isStage5Origin ? `${t.planAcademyOriginNote} ` : ''}
-                  {t.planArenaExclusion}
-                </p>
+                <div className="pd-kid-copy">
+                  <b>{childName}</b>
+                  <span>
+                    {activeToday
+                      ? t.kidActiveToday
+                      : joinLabel
+                        ? `${t.kidMemberSince} ${joinLabel}`
+                        : `${childName}${t.heroSubtitle}`}
+                  </span>
+                </div>
+              </div>
+
+              {!d.viewer.designatedByOwner && d.viewer.linkedChildren.length > 1 ? (
+                <div className="pd-kid-switch" role="group">
+                  {d.viewer.linkedChildren.map((kid) => (
+                    <button
+                      key={kid.userId}
+                      type="button"
+                      className="pd-acct"
+                      aria-pressed={kid.userId === d.child.userId}
+                      onClick={() => handleSelectChild(kid.userId)}
+                    >
+                      <i className="pd-acct-dot" aria-hidden="true" />
+                      {kid.username}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <h1 id="pd-hero-title" className="pd-hero-title">
+                {hasApps ? t.heroTitlePre : t.heroTitleEmptyPre}
+                <span className="pd-hero-name">{childName}</span>
+                {hasApps ? t.heroTitlePost : t.heroTitleEmptyPost}
+              </h1>
+              <p className="pd-hero-sub">{t.heroLead}</p>
+
+              <div className="pd-stats">
+                <div className="pd-stat">
+                  <b className="pd-num">{d.portfolio.length}</b>
+                  <span>{t.heroQuickApps}</span>
+                </div>
+                <i className="pd-vr" aria-hidden="true" />
+                <div className="pd-stat">
+                  <b className="pd-num">
+                    {d.weeklyRhythm.activeDays7d}
+                    <small>/7</small>
+                  </b>
+                  <span>{t.heroQuickActive}</span>
+                </div>
+                <i className="pd-vr" aria-hidden="true" />
+                <div className="pd-stat">
+                  <b className="pd-num">
+                    {d.learningSnapshots.wordBattle.wordsMasteredTotal}
+                  </b>
+                  <span>{t.heroQuickWords}</span>
+                </div>
+              </div>
+
+              <div className="pd-trust">
+                <div className="pd-trust-row">
+                  <span className="pd-trust-ic is-gold" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 16 16">
+                      <path
+                        d="M8 1.5l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.3l-3.8 2 .7-4.3-3.1-3 4.3-.6z"
+                        fill="#ffcb32"
+                        stroke="#e0a800"
+                        strokeWidth="1"
+                      />
+                    </svg>
+                  </span>
+                  <span className="pd-trust-text">
+                    <i className={`pd-pdot is-${pill.tone}`} aria-hidden="true" />
+                    <b>{d.plan.statusLabel[lang]}</b>
+                  </span>
+                  <a href="#pd-membership">{t.trustManage}</a>
+                </div>
+                <div className="pd-trust-row">
+                  <span className="pd-trust-ic is-blue" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 16 16">
+                      <rect x="3" y="7" width="10" height="7.5" rx="2" fill="#418ceb" />
+                      <path
+                        d="M5.2 7V5.2a2.8 2.8 0 015.6 0V7"
+                        stroke="#418ceb"
+                        strokeWidth="1.7"
+                        fill="none"
+                      />
+                      <circle cx="8" cy="10.6" r="1.1" fill="#fff" />
+                    </svg>
+                  </span>
+                  <span className="pd-trust-text is-muted">{t.privacyPill}</span>
+                </div>
               </div>
             </div>
-          </section>
 
-          {/* Pillar 1: Playable Kid-Built App Portfolio */}
-          <section className="pd-card" aria-labelledby="pd-portfolio-heading">
-            <div className="pd-section-head">
-              <div>
-                <h2 id="pd-portfolio-heading" className="pd-h2">
-                  {t.portfolioTitle}
-                </h2>
-                <p className="pd-sub">{t.portfolioSub}</p>
+            <div className="pd-hero-right">
+              <div className="pd-shelf-head">
+                <h2 id="pd-portfolio-heading">{t.portfolioTitle}</h2>
+                <p>{t.portfolioSub}</p>
               </div>
-            </div>
 
-            {dashboard.portfolio.length === 0 ? (
-              <div className="pd-empty-box">
-                <h3>{t.portfolioEmptyTitle}</h3>
-                <p>{t.portfolioEmptyBody}</p>
-              </div>
-            ) : (
-              <div className="pd-portfolio-grid">
-                {dashboard.portfolio.map((app) => {
-                  const cheerOpen = activeCheerBuildId === app.buildId;
-                  const statusForCard =
-                    cheerStatus?.buildId === app.buildId ? cheerStatus : null;
-                  return (
-                    <article key={app.buildId} className="pd-app-card">
-                      <div
-                        className={`pd-app-cover pd-accent-${
-                          APP_ACCENTS[app.buildId % APP_ACCENTS.length]
-                        }`}
+              {hasApps ? (
+                <div className="pd-shelf">
+                  {d.portfolio.map((app, index) => (
+                    <article key={app.buildId} className="pd-card pd-app">
+                      <a
+                        className="pd-cover"
+                        href={app.playUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${t.portfolioPlayAria}: ${app.title}`}
                       >
-                        {app.thumbnailUrl ? (
-                          <img
-                            src={app.thumbnailUrl}
-                            alt={app.title}
-                            className="pd-app-thumb"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="pd-app-badge-art" aria-hidden="true">
-                            <span className="pd-app-badge-tile">
-                              <svg viewBox="0 0 24 24" fill="none">
-                                <rect
-                                  x="2.5"
-                                  y="6.5"
-                                  width="19"
-                                  height="11"
-                                  rx="5.5"
-                                  stroke="currentColor"
-                                  strokeWidth="1.8"
-                                />
-                                <path
-                                  d="M7.5 10v4M5.5 12h4"
-                                  stroke="currentColor"
-                                  strokeWidth="1.8"
-                                  strokeLinecap="round"
-                                />
-                                <circle cx="15.5" cy="11" r="1.2" fill="currentColor" />
-                                <circle cx="18" cy="13.2" r="1.2" fill="currentColor" />
-                              </svg>
-                            </span>
-                            <span className="pd-app-badge-initial">
-                              {app.title.slice(0, 1).toUpperCase()}
-                            </span>
-                          </div>
-                        )}
-                        {app.hasCustomDomain ? (
-                          <span className="pd-domain-badge">
-                            {t.portfolioCustomDomain}
-                          </span>
-                        ) : null}
-                      </div>
-
+                        <AppCover
+                          title={app.title}
+                          thumbnailUrl={app.thumbnailUrl}
+                          index={index}
+                        />
+                        <span className="pd-flag is-left">
+                          {app.hasCustomDomain ? (
+                            <>
+                              <span className="pd-flag-check">
+                                <CheckIcon size={11} />
+                              </span>
+                              {t.portfolioCustomDomain}
+                            </>
+                          ) : (
+                            <>
+                              <i className="pd-flag-square" aria-hidden="true" />
+                              {t.portfolioLumineApp}
+                            </>
+                          )}
+                        </span>
+                        <span className="pd-flag is-right pd-num">
+                          <i className="pd-flag-live" aria-hidden="true" />v
+                          {app.versionCount}
+                        </span>
+                      </a>
                       <div className="pd-app-body">
-                        <h3 className="pd-app-title">{app.title}</h3>
-                        <a
-                          className="pd-host-link"
-                          href={app.playUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {app.hostLabel}
-                        </a>
-                        <dl className="pd-app-metrics">
+                        <div>
+                          <h3 className="pd-app-title">{app.title}</h3>
+                          <a
+                            className="pd-domain"
+                            href={app.playUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <svg
+                              width="13"
+                              height="13"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              aria-hidden="true"
+                            >
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="M3 12h18M12 3c2.7 3 2.7 15 0 18M12 3c-2.7 3-2.7 15 0 18" />
+                            </svg>
+                            {app.hostLabel}
+                          </a>
+                        </div>
+                        <dl className="pd-app-stats">
                           <div>
-                            <dt>
-                              {t.portfolioUpdatesLabel}
-                            </dt>
-                            <dd>v{app.versionCount}</dd>
+                            <dd className="pd-num">v{app.versionCount}</dd>
+                            <dt>{t.portfolioUpdatesLabel}</dt>
                           </div>
+                          <i className="pd-vr" aria-hidden="true" />
                           <div>
+                            <dd className="pd-num">{app.uniquePlayers}</dd>
                             <dt>
-                              {lang === 'en' && app.uniquePlayers === 1
-                                ? 'player'
+                              {app.uniquePlayers === 1
+                                ? t.portfolioPlayerLabel
                                 : t.portfolioPlayersLabel}
                             </dt>
-                            <dd>
-                              {app.uniquePlayers}
-                              {lang === 'ko' ? (
-                                <span className="pd-metric-unit">명</span>
-                              ) : null}
-                            </dd>
                           </div>
+                          <i className="pd-vr" aria-hidden="true" />
                           <div>
+                            <dd className="pd-num">{app.cheersCount}</dd>
                             <dt>
-                              {lang === 'en' && app.cheersCount === 1
-                                ? 'cheer'
+                              {app.cheersCount === 1
+                                ? t.portfolioCheerLabel
                                 : t.portfolioCheersLabel}
                             </dt>
-                            <dd>{app.cheersCount}</dd>
                           </div>
                         </dl>
-                      </div>
-
-                      <div className="pd-app-actions">
-                        <a
-                          href={app.playUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="pd-btn pd-btn-play pd-btn-sm"
-                        >
-                          {t.portfolioPlayBtn}
-                        </a>
-                        <button
-                          type="button"
-                          className="pd-btn pd-btn-secondary pd-btn-sm"
-                          onClick={() => {
-                            setActiveCheerBuildId(cheerOpen ? null : app.buildId);
-                            setCheerStatus(null);
-                          }}
-                        >
-                          {t.portfolioCheerBtn}
-                        </button>
-                      </div>
-
-                      {statusForCard ? (
-                        <div
-                          style={{ padding: '0 20px 16px' }}
-                          className={
-                            statusForCard.simulated
-                              ? 'pd-status-sim'
-                              : 'pd-status-ok'
-                          }
-                          role="status"
-                        >
-                          {statusForCard.text}
+                        <div className="pd-app-actions">
+                          <a
+                            className="pd-btn pd-btn-green"
+                            href={app.playUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <PlayIcon />
+                            {t.portfolioPlayBtn}
+                          </a>
+                          <button
+                            type="button"
+                            className="pd-btn pd-btn-soft"
+                            onClick={() => openCheerDrawer(app.buildId)}
+                          >
+                            <HeartIcon color="#ff8c00" />
+                            {t.portfolioCheerBtn}
+                          </button>
                         </div>
-                      ) : null}
-
-                      {cheerOpen ? (
-                        <div className="pd-cheer-drawer">
-                          <div className="pd-pref-label">{t.cheerPromptTitle}</div>
-                          <div className="pd-cheer-kinds" role="group">
-                            {(
-                              [
-                                ['played_together', t.cheerKindPlayed],
-                                ['applause', t.cheerKindApplause],
-                                ['proud_note', t.cheerKindProud]
-                              ] as const
-                            ).map(([kindKey, label]) => (
-                              <button
-                                key={kindKey}
-                                type="button"
-                                className="pd-kind-chip"
-                                aria-pressed={cheerKind === kindKey}
-                                onClick={() => setCheerKind(kindKey)}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
-                          <input
-                            type="text"
-                            maxLength={240}
-                            className="pd-cheer-input"
-                            value={cheerNote}
-                            onChange={(e) => setCheerNote(e.target.value)}
-                            placeholder={t.cheerPlaceholder}
-                          />
-                          <div className="pd-cheer-row">
-                            <button
-                              type="button"
-                              className="pd-btn pd-btn-primary pd-btn-sm"
-                              disabled={cheerBusy}
-                              onClick={() => handleSubmitCheer(app.buildId)}
-                            >
-                              {t.cheerSendBtn}
-                            </button>
-                            <button
-                              type="button"
-                              className="pd-btn pd-btn-secondary pd-btn-sm"
-                              onClick={() => setActiveCheerBuildId(null)}
-                            >
-                              {t.cheerCancelBtn}
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
+                      </div>
                     </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Pillar 4: Daily Website Management Concierge Note & Dinner Starter */}
-          <section className="pd-card" aria-labelledby="pd-concierge-heading">
-            <div className="pd-section-head">
-              <div>
-                <h2 id="pd-concierge-heading" className="pd-h2">
-                  {t.conciergeTitle}
-                </h2>
-                <p className="pd-sub">{t.conciergeSub}</p>
-              </div>
-            </div>
-
-            <div className="pd-concierge-body">
-              {dashboard.concierge.notes.length > 0 ? (
-                dashboard.concierge.notes.slice(0, 3).map((note) => (
-                  <article
-                    key={`${note.source}-${note.id}`}
-                    className="pd-note-card"
-                  >
-                    <div className="pd-note-meta">
-                      <div className="pd-note-author">
-                        <span className="pd-note-author-mark" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" fill="none">
-                            <path
-                              d="M5 6.5h14v9H9.5L5 19V6.5z"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        </span>
-                        <span className="pd-note-author-text">
-                          <span className="pd-note-author-name">
-                            {note.authorLabel}
-                          </span>
-                          <span className="pd-note-date">{note.weekKey}</span>
-                        </span>
-                      </div>
-                      {note.parentReadAt ? (
-                        <span className="pd-status-ok">{t.conciergeReadDone}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="pd-btn pd-btn-secondary pd-btn-sm"
-                          disabled={readBusyKey === `${note.source}-${note.id}`}
-                          onClick={() =>
-                            handleMarkNoteRead(note.id, note.source)
-                          }
-                        >
-                          {t.conciergeMarkRead}
-                        </button>
-                      )}
-                    </div>
-                    <h3 className="pd-note-headline">{note.headline[lang]}</h3>
-                    <p className="pd-note-text">{note.body[lang]}</p>
-                    {note.dinnerStarter[lang] ? (
-                      <DinnerQuestion
-                        label={t.conciergeDinnerLabel}
-                        text={note.dinnerStarter[lang]}
-                      />
-                    ) : null}
-                  </article>
-                ))
+                  ))}
+                </div>
               ) : (
-                <div className="pd-note-card">
-                  <div className="pd-note-meta">
-                    <span className="pd-note-author-name">
-                      {t.conciergeFallbackBadge}
-                    </span>
-                  </div>
-                  <p className="pd-note-text">{t.conciergeNoLiveNote}</p>
-                  <DinnerQuestion
-                    label={t.conciergeDinnerLabel}
-                    text={dashboard.concierge.fallbackConversationStarter[lang]}
-                  />
+                <div className="pd-card pd-shelf-empty">
+                  <span className="pd-shelf-empty-art" aria-hidden="true">
+                    <AppCover title="" thumbnailUrl={null} index={2} />
+                  </span>
+                  <h3>{t.portfolioEmptyTitle}</h3>
+                  <p>{t.portfolioEmptyBody}</p>
                 </div>
               )}
             </div>
-          </section>
+          </div>
+        </section>
 
-          {/* Pillars 2 & 3: 5-Stat Growth Shape + Weekly Rhythm & Learning Snapshots */}
-          <section className="pd-growth-grid">
-            {/* Pillar 3: 5-Stat Growth Portrait + Weekly Rhythm */}
-            <div className="pd-card" aria-labelledby="pd-fivestat-heading">
-              <div className="pd-section-head">
-                <div>
-                  <h2 id="pd-fivestat-heading" className="pd-h2">
-                    {t.fiveStatTitle}
-                  </h2>
-                  <p className="pd-sub">{t.fiveStatSub}</p>
-                </div>
+        {/* ============ 7/5 Mentor Postcard + Family Membership ============ */}
+        <section className="pd-sec" id="pd-membership-sec">
+          <div className="pd-shell pd-grid12">
+            <article
+              className={`pd-card pd-postcard${
+                leadNote && !leadNote.parentReadAt ? ' is-unread' : ''
+              }`}
+              aria-labelledby="pd-concierge-heading"
+            >
+              <div className="pd-stamp" aria-hidden="true">
+                <svg width="38" height="38" viewBox="0 0 40 40">
+                  <path
+                    d="M20 4l4.5 9.5 10.5 1.3-7.7 7.2 2 10.4L20 27.3l-9.3 5.1 2-10.4L5 14.8l10.5-1.3z"
+                    fill="#ff8c00"
+                  />
+                </svg>
+              </div>
+              <div className="pd-eyebrow" id="pd-concierge-heading">
+                {t.conciergeEyebrow}
               </div>
 
-              <div className="pd-shape-wrap">
-                <ReflectionStatShape
-                  shape={dashboard.fiveStatGrowth.shape}
-                  maxWidth={290}
-                />
-              </div>
-
-              <div className="pd-stat-legend">
-                {REFLECTION_STAT_AXES.map((axis) => {
-                  const info = t.statLabels[axis];
-                  const isLead = leadingAxesSet.has(axis);
-                  return (
-                    <div
-                      key={axis}
-                      className={`pd-stat-item${isLead ? ' is-leading' : ''}`}
-                    >
-                      <span className="pd-stat-dot" aria-hidden="true" />
-                      <span className="pd-stat-text">
-                        <strong>{info.name}</strong>
-                        <span className="pd-stat-desc">{info.desc}</span>
-                      </span>
-                      {isLead ? (
-                        <span className="pd-stat-lead">{t.statLeadTag}</span>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pd-rhythm-block">
-                <h3 className="pd-h3">
-                  {t.rhythmTitle}
-                </h3>
-                <p className="pd-sub">
-                  {t.rhythmActiveDays}:{' '}
-                  <strong>
-                    {dashboard.weeklyRhythm.activeDays7d} / 7 {t.rhythmDaysUnit}
-                  </strong>{' '}
-                  · {t.rhythm28dLabel}:{' '}
-                  {lang === 'ko'
-                    ? `${dashboard.weeklyRhythm.activeDays28d}${t.rhythmDaysUnit}`
-                    : `${dashboard.weeklyRhythm.activeDays28d} ${t.rhythmDaysUnit}`}
-                </p>
-
-                <div className="pd-rhythm-strip" aria-label={t.rhythmTitle}>
-                  {dashboard.weeklyRhythm.calendar7d.map((day) => (
-                    <div
-                      key={day.date}
-                      className={`pd-day-pill${day.active ? ' is-active' : ''}`}
-                      title={day.date}
-                    >
-                      <span>{shortDayLabel(day.date, lang)}</span>
-                      <span className="pd-day-mark" aria-hidden="true" />
-                    </div>
-                  ))}
-                </div>
-
-                <div className="pd-rhythm-metrics">
-                  <div className="pd-mini-metric">
-                    <div className="pd-mini-metric-val">
-                      {dashboard.weeklyRhythm.buildsUpdated14d}
-                    </div>
-                    <div className="pd-mini-metric-lbl">
-                      {t.rhythmBuildsLabel}
-                    </div>
-                  </div>
-                  <div className="pd-mini-metric">
-                    <div className="pd-mini-metric-val">
-                      {dashboard.weeklyRhythm.wordsMastered7d}
-                    </div>
-                    <div className="pd-mini-metric-lbl">
-                      {t.rhythmWordsLabel}
-                    </div>
-                  </div>
-                  <div className="pd-mini-metric">
-                    <div className="pd-mini-metric-val">
-                      {dashboard.weeklyRhythm.mathGrammarMilestones7d}
-                    </div>
-                    <div className="pd-mini-metric-lbl">
-                      {t.rhythmMilestonesLabel}
-                    </div>
-                  </div>
-                  <div className="pd-mini-metric">
-                    <div className="pd-mini-metric-val">
-                      {dashboard.portfolio.length}
-                    </div>
-                    <div className="pd-mini-metric-lbl">{t.heroQuickApps}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Pillar 2: Longitudinal Learning & Curiosity Snapshots */}
-            <div className="pd-card" aria-labelledby="pd-learning-heading">
-              <div className="pd-section-head">
-                <div>
-                  <h2 id="pd-learning-heading" className="pd-h2">
-                    {t.learningTitle}
-                  </h2>
-                  <p className="pd-sub">{t.learningSub}</p>
-                </div>
-              </div>
-
-              <div className="pd-learning-list">
-                <div className="pd-learning-tile">
-                  <div className="pd-learning-row">
-                    <span className="pd-learning-name">{t.alzebraTitle}</span>
-                    <span className="pd-learning-num">
-                      {dashboard.learningSnapshots.alzebra.milestonesEarned}
+              {leadNote ? (
+                <>
+                  <div className="pd-author">
+                    <span className="pd-author-av" aria-hidden="true">
+                      <svg width="26" height="26" viewBox="0 0 26 26">
+                        <circle cx="13" cy="13" r="11" fill="#28b62c" />
+                        <path
+                          d="M13 6l1.8 3.9 4.2.5-3.1 2.9.8 4.2L13 15.4l-3.7 2.1.8-4.2L7 10.4l4.2-.5z"
+                          fill="#fff"
+                        />
+                      </svg>
                     </span>
+                    <div>
+                      <b>
+                        {leadNote.authorLabel}
+                        {!leadNote.parentReadAt ? (
+                          <i className="pd-unread" role="img" aria-label={t.conciergeUnread} />
+                        ) : null}
+                      </b>
+                      <span className="pd-num">{leadNote.weekKey}</span>
+                    </div>
                   </div>
-                  <div className="pd-learning-meta">
-                    {t.alzebraMetric} · {t.alzebraSub}:{' '}
-                    {dashboard.learningSnapshots.alzebra.solvesCount}
+                  <h3 className="pd-postcard-title">{leadNote.headline[lang]}</h3>
+                  <p className="pd-letter">{leadNote.body[lang]}</p>
+                  {leadNote.dinnerStarter[lang] ? (
+                    <DinnerQuestion t={t} text={leadNote.dinnerStarter[lang]} />
+                  ) : null}
+                  <div className="pd-post-foot">
+                    <span className="pd-sig">{t.conciergeSig}</span>
+                    <MarkReadButton
+                      t={t}
+                      note={leadNote}
+                      busy={readBusyKey === `${leadNote.source}-${leadNote.id}`}
+                      onMarkRead={(n) => handleMarkNoteRead(n.id, n.source)}
+                    />
                   </div>
-                </div>
 
-                <div className="pd-learning-tile">
-                  <div className="pd-learning-row">
-                    <span className="pd-learning-name">{t.wordBattleTitle}</span>
-                    <span className="pd-learning-num">
-                      {dashboard.learningSnapshots.wordBattle.wordsMasteredTotal}
-                    </span>
-                  </div>
-                  <div className="pd-learning-meta">
-                    {t.wordBattleMetric} · {t.wordBattleRecent}: +
-                    {dashboard.learningSnapshots.wordBattle.wordsMastered7d}
-                  </div>
-                  {dashboard.learningSnapshots.wordBattle.recentMasteredWords
-                    .length > 0 ? (
-                    <div className="pd-word-chips">
-                      {dashboard.learningSnapshots.wordBattle.recentMasteredWords.map(
-                        (word) => (
-                          <span key={word} className="pd-word-chip">
-                            {word}
-                          </span>
-                        )
-                      )}
+                  {earlierNotes.length > 0 ? (
+                    <div className="pd-earlier">
+                      <div className="pd-eyebrow">{t.conciergeEarlier}</div>
+                      {earlierNotes.map((note) => (
+                        <div key={`${note.source}-${note.id}`} className="pd-earlier-note">
+                          <div className="pd-earlier-head">
+                            <span className="pd-earlier-meta">
+                              <b>{note.headline[lang]}</b>
+                              <span className="pd-num">
+                                {note.authorLabel} · {note.weekKey}
+                              </span>
+                            </span>
+                            <MarkReadButton
+                              t={t}
+                              note={note}
+                              busy={readBusyKey === `${note.source}-${note.id}`}
+                              onMarkRead={(n) => handleMarkNoteRead(n.id, n.source)}
+                            />
+                          </div>
+                          <p>{note.body[lang]}</p>
+                          {note.dinnerStarter[lang] ? (
+                            <DinnerQuestion t={t} text={note.dinnerStarter[lang]} />
+                          ) : null}
+                        </div>
+                      ))}
                     </div>
                   ) : null}
-                </div>
+                </>
+              ) : (
+                <>
+                  <div className="pd-author">
+                    <span className="pd-author-av" aria-hidden="true">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path
+                          d="M5 6.5h14v9H9.5L5 19V6.5z"
+                          stroke="#28b62c"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    <div>
+                      <b>{t.conciergeFallbackBadge}</b>
+                    </div>
+                  </div>
+                  <p className="pd-letter">{t.conciergeNoLiveNote}</p>
+                  <DinnerQuestion
+                    t={t}
+                    text={d.concierge.fallbackConversationStarter[lang]}
+                  />
+                </>
+              )}
+            </article>
 
-                <div className="pd-learning-tile">
-                  <div className="pd-learning-row">
-                    <span className="pd-learning-name">
-                      {t.grammarblesTitle}
-                    </span>
-                    <span className="pd-learning-num">
-                      {dashboard.learningSnapshots.grammarbles.skillsMastered}
-                    </span>
-                  </div>
-                  <div className="pd-learning-meta">
-                    {t.grammarblesMetric} · {t.grammarblesSub}:{' '}
-                    {dashboard.learningSnapshots.grammarbles.questsCleared}
-                  </div>
-                </div>
-
-                <div className="pd-learning-tile">
-                  <div className="pd-learning-row">
-                    <span className="pd-learning-name">{t.mathLabTitle}</span>
-                    <span className="pd-learning-num">
-                      {dashboard.learningSnapshots.mathLab.puzzlesSolved}
-                    </span>
-                  </div>
-                  <div className="pd-learning-meta">
-                    {t.mathLabMetric} · {t.mathLabSub}:{' '}
-                    {dashboard.learningSnapshots.mathLab.persistedSolves}
-                  </div>
-                </div>
-
-                <div className="pd-learning-tile">
-                  <div className="pd-learning-row">
-                    <span className="pd-learning-name">{t.logicTitle}</span>
-                    <span className="pd-learning-num">
-                      {dashboard.learningSnapshots.logicAndArena.nonogramClears}
-                    </span>
-                  </div>
-                  <div className="pd-learning-meta">
-                    {t.logicMetric} · {t.logicSub}:{' '}
-                    {
-                      dashboard.learningSnapshots.logicAndArena
-                        .arenaEffortSessions
-                    }
-                  </div>
+            <article
+              id="pd-membership"
+              className="pd-card pd-member"
+              aria-labelledby="pd-member-title"
+            >
+              <div className="pd-eyebrow">{t.planSectionLabel}</div>
+              <div className="pd-member-top">
+                <span className="pd-pass" aria-hidden="true">
+                  <svg width="30" height="30" viewBox="0 0 30 30">
+                    <rect x="3" y="7" width="24" height="16" rx="4" fill="#fff" />
+                    <rect x="3" y="11" width="24" height="3" fill="#0f172a" />
+                    <rect x="6" y="17" width="9" height="2.5" rx="1.2" fill="#418ceb" />
+                    <circle cx="22" cy="18.5" r="2.4" fill="#61e265" />
+                  </svg>
+                </span>
+                <div>
+                  <h3 id="pd-member-title">{d.plan.statusLabel[lang]}</h3>
+                  <span className={`pd-plan-pill is-${pill.tone}`}>
+                    <i aria-hidden="true" />
+                    {pill.label}
+                  </span>
                 </div>
               </div>
-            </div>
-          </section>
+              <p className="pd-member-intro">{d.plan.summary[lang]}</p>
+              {Array.isArray(d.plan.includedHighlights) &&
+              d.plan.includedHighlights.length > 0 ? (
+                <ul className="pd-pillars">
+                  {d.plan.includedHighlights.map((item, idx) => (
+                    <li key={idx}>
+                      <span className="pd-chk" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 13 13">
+                          <path
+                            d="M2.5 6.8l2.6 2.6 5.4-5.6"
+                            stroke="#fff"
+                            strokeWidth="2.2"
+                            fill="none"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                      <span>{item[lang]}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {d.plan.graduationNote ? (
+                <p className="pd-grad-note">{d.plan.graduationNote[lang]}</p>
+              ) : null}
+              {d.plan.nextBillingDate &&
+              (d.plan.kind === 'lumine_pass_active' ||
+                d.plan.kind === 'lumine_pass_trial') ? (
+                <p className="pd-billing-line">
+                  {d.plan.cancelAtPeriodEnd
+                    ? t.planCancelAtEnd
+                    : `${t.planNextBilling} · ${d.plan.nextBillingDate}`}
+                </p>
+              ) : null}
+              <div className="pd-member-action">{renderMembershipAction(d.plan)}</div>
+              <p className="pd-footnote">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.2" />
+                  <path
+                    d="M12 11v5.5M12 7.5v.01"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span>
+                  {!isStage5Origin ? `${t.planAcademyOriginNote} ` : ''}
+                  {t.planArenaExclusion}
+                </span>
+              </p>
+            </article>
+          </div>
+        </section>
 
-          {/* Pillar 5: Parent Controls & Co-Play */}
-          <section className="pd-card" aria-labelledby="pd-controls-heading">
-            <div className="pd-section-head">
+        {/* ============ 5/7 Growth Pentagon + Exploration Showcase ============ */}
+        <section className="pd-sec" id="pd-growth" aria-labelledby="pd-fivestat-heading">
+          <div className="pd-shell">
+            <div className="pd-sec-head">
               <div>
-                <h2 id="pd-controls-heading" className="pd-h2">
-                  {t.controlsTitle}
-                </h2>
-                <p className="pd-sub">{t.controlsSub}</p>
+                <div className="pd-eyebrow">{t.growthEyebrow}</div>
+                <h2 id="pd-fivestat-heading">{t.fiveStatTitle}</h2>
+              </div>
+              <p>{t.fiveStatSub}</p>
+            </div>
+            <div className="pd-grid12">
+              <div className="pd-growth-col">
+                <GrowthCard
+                  t={t}
+                  lang={lang}
+                  fiveStatGrowth={d.fiveStatGrowth}
+                  weeklyRhythm={d.weeklyRhythm}
+                  appCount={d.portfolio.length}
+                />
+              </div>
+              <div className="pd-explore-col">
+                <ExploreShowcase t={t} snapshots={d.learningSnapshots} />
               </div>
             </div>
+          </div>
+        </section>
 
-            <div className="pd-controls-grid">
+        {/* ============ Parent Controls + Recent Parent Cheers ============ */}
+        <section className="pd-sec" id="pd-controls" aria-labelledby="pd-controls-heading">
+          <div className="pd-shell">
+            <div className="pd-sec-head">
+              <div>
+                <div className="pd-eyebrow">{t.controlsEyebrow}</div>
+                <h2 id="pd-controls-heading">{t.controlsTitle}</h2>
+              </div>
+              <p>{t.controlsSub}</p>
+            </div>
+            <div className="pd-grid12">
               {prefDraft ? (
-                <form className="pd-pref-form" onSubmit={handleSavePreferences}>
-                  <div className="pd-pref-group">
-                    <span className="pd-pref-label">{t.prefDigestLang}</span>
-                    <div className="pd-goal-row pd-seg" role="group">
+                <form className="pd-card pd-prefs" onSubmit={handleSavePreferences}>
+                  <div className="pd-row">
+                    <div className="pd-row-text">
+                      <h4 id="pd-pref-digest-lang">{t.prefDigestLang}</h4>
+                      <p>{t.prefDigestLangDesc}</p>
+                    </div>
+                    <div className="pd-seg" role="group" aria-labelledby="pd-pref-digest-lang">
                       {(['ko', 'en'] as const).map((dl) => (
                         <button
                           key={dl}
                           type="button"
-                          className="pd-focus-chip"
                           aria-pressed={prefDraft.digestLang === dl}
                           onClick={() =>
                             setPrefDraft((prev) =>
@@ -1675,90 +1444,75 @@ export default function ParentDashboard({
                     </div>
                   </div>
 
-                  <div className="pd-pref-group">
-                    <label className="pd-check-row">
-                      <input
-                        type="checkbox"
-                        checked={prefDraft.weeklyDigestEnabled}
-                        onChange={(e) =>
+                  {(
+                    [
+                      ['weeklyDigestEnabled', t.prefWeeklyDigest],
+                      ['coPlayRemindersEnabled', t.prefCoPlay],
+                      ['encouragementBadgeEnabled', t.prefCheerBadge]
+                    ] as const
+                  ).map(([key, label]) => (
+                    <div className="pd-row" key={key}>
+                      <div className="pd-row-text">
+                        <h4 id={`pd-pref-${key}`}>{label}</h4>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        className="pd-switch"
+                        aria-checked={prefDraft[key]}
+                        aria-labelledby={`pd-pref-${key}`}
+                        onClick={() =>
                           setPrefDraft((prev) =>
-                            prev
-                              ? { ...prev, weeklyDigestEnabled: e.target.checked }
-                              : prev
+                            prev ? { ...prev, [key]: !prev[key] } : prev
                           )
                         }
                       />
-                      <span>{t.prefWeeklyDigest}</span>
-                    </label>
-                    <label className="pd-check-row">
-                      <input
-                        type="checkbox"
-                        checked={prefDraft.coPlayRemindersEnabled}
-                        onChange={(e) =>
-                          setPrefDraft((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  coPlayRemindersEnabled: e.target.checked
-                                }
-                              : prev
-                          )
-                        }
-                      />
-                      <span>{t.prefCoPlay}</span>
-                    </label>
-                    <label className="pd-check-row">
-                      <input
-                        type="checkbox"
-                        checked={prefDraft.encouragementBadgeEnabled}
-                        onChange={(e) =>
-                          setPrefDraft((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  encouragementBadgeEnabled: e.target.checked
-                                }
-                              : prev
-                          )
-                        }
-                      />
-                      <span>{t.prefCheerBadge}</span>
-                    </label>
-                  </div>
+                    </div>
+                  ))}
 
-                  <div className="pd-pref-group">
-                    <span className="pd-pref-label">{t.prefFocusAreas}</span>
-                    <div className="pd-focus-chips">
+                  <div className="pd-row is-stack">
+                    <div className="pd-row-text">
+                      <h4 id="pd-pref-focus">
+                        {t.prefFocusAreas}{' '}
+                        <span className="pd-count-pill pd-num">
+                          {prefDraft.focusAreas.length}
+                        </span>
+                      </h4>
+                      <p>{t.prefFocusDesc}</p>
+                    </div>
+                    <div className="pd-nudges" role="group" aria-labelledby="pd-pref-focus">
                       {FOCUS_AREA_KEYS.map((area) => (
                         <button
                           key={area}
                           type="button"
-                          className="pd-focus-chip"
+                          className="pd-nudge"
                           aria-pressed={prefDraft.focusAreas.includes(area)}
                           onClick={() => toggleFocusArea(area)}
                         >
+                          <span className="pd-nudge-box" aria-hidden="true">
+                            <CheckIcon size={10} />
+                          </span>
                           {t.focusLabels[area]}
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  <div className="pd-pref-group">
-                    <span className="pd-pref-label">{t.prefDailyGoal}</span>
-                    <div className="pd-goal-row pd-seg" role="group">
+                  <div className="pd-row">
+                    <div className="pd-row-text">
+                      <h4 id="pd-pref-goal">{t.prefDailyGoal}</h4>
+                      <p>{t.prefDailyGoalDesc}</p>
+                    </div>
+                    <div className="pd-seg" role="group" aria-labelledby="pd-pref-goal">
                       {DAILY_GOAL_OPTIONS.map((mins) => (
                         <button
                           key={mins}
                           type="button"
-                          className="pd-focus-chip"
-                          aria-pressed={
-                            prefDraft.dailyScreenGoalMinutes === mins
-                          }
+                          className="pd-num"
+                          aria-pressed={prefDraft.dailyScreenGoalMinutes === mins}
                           onClick={() =>
                             setPrefDraft((prev) =>
-                              prev
-                                ? { ...prev, dailyScreenGoalMinutes: mins }
-                                : prev
+                              prev ? { ...prev, dailyScreenGoalMinutes: mins } : prev
                             )
                           }
                         >
@@ -1769,13 +1523,16 @@ export default function ParentDashboard({
                     </div>
                   </div>
 
-                  <div className="pd-pref-group">
-                    <label className="pd-pref-label" htmlFor="pd-quiet-select">
-                      {t.prefQuietHours}
-                    </label>
+                  <div className="pd-row">
+                    <div className="pd-row-text">
+                      <h4>
+                        <label htmlFor="pd-quiet-select">{t.prefQuietHours}</label>
+                      </h4>
+                      <p>{t.prefQuietDesc}</p>
+                    </div>
                     <select
                       id="pd-quiet-select"
-                      className="pd-select"
+                      className="pd-select pd-num"
                       value={
                         prefDraft.quietHoursStartHour === null
                           ? 'none'
@@ -1825,88 +1582,319 @@ export default function ParentDashboard({
                     </select>
                   </div>
 
-                  <div className="pd-save-row">
-                    <button
-                      type="submit"
-                      className="pd-btn pd-btn-primary"
-                      disabled={prefSaving}
-                    >
-                      {prefSaving ? t.prefSaving : t.prefSaveBtn}
-                    </button>
-                    {prefSavedBanner ? (
+                  <div className="pd-prefs-foot">
+                    {prefSavedBanner && !prefsDirty ? (
                       <span
-                        className={
-                          prefSavedBanner.simulated
-                            ? 'pd-status-sim'
-                            : 'pd-status-ok'
-                        }
+                        className={`pd-save-state${
+                          prefSavedBanner.simulated ? ' is-sim' : ''
+                        }`}
                         role="status"
                       >
+                        <i aria-hidden="true" />
                         {prefSavedBanner.text}
                       </span>
-                    ) : null}
+                    ) : (
+                      <span
+                        className={`pd-save-state${prefsDirty ? ' is-dirty' : ''}`}
+                        role="status"
+                      >
+                        <i aria-hidden="true" />
+                        {prefsDirty ? t.prefDirty : t.prefAllSaved}
+                      </span>
+                    )}
+                    <button
+                      type="submit"
+                      className="pd-btn pd-btn-blue"
+                      disabled={prefSaving}
+                    >
+                      <CheckIcon />
+                      {prefSaving ? t.prefSaving : t.prefSaveBtn}
+                    </button>
                   </div>
                 </form>
               ) : null}
 
-              <div className="pd-cheers-box">
-                <h3>{t.recentCheersTitle}</h3>
-                {dashboard.controls.recentCheers.length === 0 ? (
-                  <p className="pd-sub">{t.recentCheersEmpty}</p>
+              <aside className="pd-card pd-cheers" aria-labelledby="pd-cheers-title">
+                <div className="pd-card-h">
+                  <h3 id="pd-cheers-title">{t.recentCheersTitle}</h3>
+                  <span className="pd-count-pill pd-num">
+                    {d.controls.recentCheers.length}
+                  </span>
+                </div>
+                <p className="pd-card-note">{t.recentCheersSub}</p>
+                {d.controls.recentCheers.length === 0 ? (
+                  <p className="pd-cheers-empty">{t.recentCheersEmpty}</p>
                 ) : (
-                  dashboard.controls.recentCheers.map((ch) => (
-                    <div
-                      key={`${ch.id}-${ch.createdAt}`}
-                      className="pd-cheer-item"
-                    >
-                      <div className="pd-cheer-item-head">
-                        <span>{ch.buildTitle}</span>
-                        <span>{ch.parentDisplayLabel}</span>
-                      </div>
-                      <p className="pd-cheer-item-note">
-                        {ch.noteText ||
-                          (ch.cheerKind === 'played_together'
-                            ? t.cheerKindPlayed
-                            : ch.cheerKind === 'applause'
-                              ? t.cheerKindApplause
-                              : t.cheerKindProud)}
-                      </p>
-                    </div>
-                  ))
+                  <ul className="pd-cheer-list">
+                    {d.controls.recentCheers.map((ch) => (
+                      <li key={`${ch.id}-${ch.createdAt}`} className="pd-cheer">
+                        <div className="pd-cheer-app">
+                          <HeartIcon color="#ff8c00" size={12} />
+                          {ch.buildTitle}
+                        </div>
+                        <p className="pd-cheer-note">
+                          {ch.noteText ||
+                            (ch.cheerKind === 'played_together'
+                              ? t.cheerKindPlayed
+                              : ch.cheerKind === 'applause'
+                                ? t.cheerKindApplause
+                                : t.cheerKindProud)}
+                        </p>
+                        <div className="pd-cheer-by">
+                          <span className="pd-p-av" aria-hidden="true">
+                            {(ch.parentDisplayLabel || '·').slice(0, 1).toUpperCase()}
+                          </span>
+                          {ch.parentDisplayLabel}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 )}
+                {hasApps ? (
+                  <button
+                    type="button"
+                    className="pd-btn pd-btn-orange pd-cheers-send"
+                    onClick={() => openCheerDrawer(d.portfolio[0].buildId)}
+                  >
+                    <HeartIcon color="#fff" />
+                    {t.recentCheersSend}
+                  </button>
+                ) : null}
+              </aside>
+            </div>
+
+            {/* Hard Privacy Wall footer */}
+            <footer className="pd-priv">
+              <span className="pd-priv-ico" aria-hidden="true">
+                <svg width="34" height="34" viewBox="0 0 26 26">
+                  <path
+                    d="M13 2.5 21 5.6v6c0 5-3.4 9-8 10.4-4.6-1.4-8-5.4-8-10.4v-6z"
+                    fill="#28b62c"
+                  />
+                  <rect x="9.2" y="11" width="7.6" height="6" rx="1.6" fill="#fff" />
+                  <path
+                    d="M10.7 11V9.6a2.3 2.3 0 0 1 4.6 0V11"
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="1.4"
+                  />
+                </svg>
+              </span>
+              <div>
+                <h2>{t.privacyFooterTitle}</h2>
+                <p>{t.privacyFooterBody}</p>
+              </div>
+            </footer>
+          </div>
+        </section>
+
+        <CheerDrawer
+          t={t}
+          open={d.portfolio.some((app) => app.buildId === activeCheerBuildId)}
+          childName={childName}
+          apps={d.portfolio}
+          activeBuildId={activeCheerBuildId}
+          cheerKind={cheerKind}
+          cheerNote={cheerNote}
+          busy={cheerBusy}
+          readOnly={readOnly}
+          onSelectApp={selectCheerApp}
+          error={cheerError}
+          onSelectKind={setCheerKind}
+          onChangeNote={setCheerNote}
+          onSubmit={handleSubmitCheer}
+          onClose={closeCheerDrawer}
+        />
+      </main>
+    );
+  }
+
+  return (
+    <div className="pd-page" lang={lang}>
+      {authenticated && dashboard?.viewer.designatedByOwner ? (
+        <AdminChildSwitcher
+          lang={lang}
+          currentChildId={dashboard.child.userId}
+          currentChildUsername={dashboard.child.username}
+          simulatedWrites={dashboard.viewer.simulatedWrites}
+          pinnedAccounts={pinnedAccounts}
+          searchResults={searchResults}
+          searching={searchingCandidates}
+          onSelectChild={handleSelectChild}
+          onSearch={handleSearchCandidates}
+        />
+      ) : null}
+
+      <header className="pd-header">
+        <div className="pd-shell pd-header-inner">
+          <button
+            type="button"
+            className="pd-brand"
+            aria-label={`${brandMark} ${t.brandSub}`}
+            onClick={() => navigate(`/parent?lang=${lang}`)}
+          >
+            <span className="pd-brand-logo">
+              <TwinkleLogo
+                alwaysVisible
+                linkHome={false}
+                style={{ width: 'auto', height: 'auto' }}
+              />
+            </span>
+            <span className="pd-brand-divider" aria-hidden="true" />
+            <span className="pd-brand-sub">{t.brandSub}</span>
+          </button>
+
+          {authenticated && dashboard ? (
+            <nav className="pd-links" aria-label={t.navSectionsLabel}>
+              <a href="#pd-apps">{t.navApps}</a>
+              <a href="#pd-growth">{t.navGrowth}</a>
+              <a href="#pd-membership">{t.navMembership}</a>
+            </nav>
+          ) : null}
+
+          <div className="pd-header-right">
+            {session ? (
+              <button
+                type="button"
+                className="pd-signout"
+                onClick={handleSignOutParentSession}
+              >
+                {t.navSignOut}
+              </button>
+            ) : null}
+            <div className="pd-seg pd-lang-seg" role="group" aria-label={t.langLabel}>
+              <button
+                type="button"
+                aria-pressed={lang === 'ko'}
+                onClick={() => handleSelectLang('ko')}
+              >
+                한국어
+              </button>
+              <button
+                type="button"
+                aria-pressed={lang === 'en'}
+                onClick={() => handleSelectLang('en')}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {exchanging || (loadingView && !dashboard) ? (
+        <div className="pd-shell pd-loading">
+          <Loading />
+        </div>
+      ) : !authenticated || !dashboard ? (
+        /* Passwordless Parent Sign-In View */
+        <main className="pd-shell-narrow pd-signin-wrap">
+          <section className="pd-card pd-signin-card" aria-labelledby="pd-signin-title">
+            <div className="pd-signin-brand">
+              <span className="pd-signin-logo">
+                <TwinkleLogo
+                  alwaysVisible
+                  linkHome={false}
+                  style={{ width: 'auto', height: 'auto' }}
+                />
+              </span>
+              <span className="pd-eyebrow">{t.signInEyebrow}</span>
+            </div>
+            <h1 id="pd-signin-title" className="pd-signin-title">
+              {t.signInTitle}
+            </h1>
+            <p className="pd-signin-lead">{t.signInLead}</p>
+
+            <div className="pd-trust pd-signin-trust">
+              <div className="pd-trust-row">
+                <span className="pd-trust-ic is-blue" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 16 16">
+                    <rect x="3" y="7" width="10" height="7.5" rx="2" fill="#418ceb" />
+                    <path
+                      d="M5.2 7V5.2a2.8 2.8 0 015.6 0V7"
+                      stroke="#418ceb"
+                      strokeWidth="1.7"
+                      fill="none"
+                    />
+                    <circle cx="8" cy="10.6" r="1.1" fill="#fff" />
+                  </svg>
+                </span>
+                <span className="pd-trust-text is-muted">{t.privacyPill}</span>
               </div>
             </div>
-          </section>
 
-          {/* Hard Privacy Wall Footer Guarantee */}
-          <footer className="pd-privacy-footer">
-            <span className="pd-privacy-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <rect
-                  x="5"
-                  y="10.5"
-                  width="14"
-                  height="9.5"
-                  rx="2.6"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
+            {linkExchangeError || error ? (
+              <div className="pd-status-err" role="alert">
+                {linkExchangeError || error}
+              </div>
+            ) : null}
+
+            {linkSentMsg ? (
+              <div className="pd-signin-sent" role="status">
+                <h2>{t.signInSentTitle}</h2>
+                <p>{linkSentMsg}</p>
+                <p className="pd-signin-hint">{t.signInSentHint}</p>
+                <div>
+                  <button
+                    type="button"
+                    className="pd-btn pd-btn-soft"
+                    onClick={() => setLinkSentMsg('')}
+                  >
+                    {t.signInBack}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form className="pd-signin-form" onSubmit={handleSendSignInLink}>
+                <label className="pd-field-label" htmlFor="pd-parent-email">
+                  {t.signInEmailLabel}
+                </label>
+                <input
+                  id="pd-parent-email"
+                  type="email"
+                  required
+                  className="pd-signin-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t.signInEmailPlaceholder}
                 />
-                <path
-                  d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-                <circle cx="12" cy="15.2" r="1.3" fill="currentColor" />
-              </svg>
-            </span>
-            <div className="pd-privacy-copy">
-              <h3>{t.privacyFooterTitle}</h3>
-              <p>{t.privacyFooterBody}</p>
-            </div>
-          </footer>
+                <div className="pd-signin-actions">
+                  <button
+                    type="submit"
+                    className="pd-btn pd-btn-blue"
+                    disabled={sendingLink}
+                  >
+                    {sendingLink ? t.signInSending : t.signInSubmit}
+                  </button>
+                  <a
+                    className="pd-btn pd-btn-soft"
+                    href={
+                      isStage5Origin
+                        ? `/lumine-pass?lang=${lang}`
+                        : `https://www.twinkle.network/lumine-pass?lang=${lang}`
+                    }
+                  >
+                    {t.signInOfferCta}
+                  </a>
+                </div>
+              </form>
+            )}
+          </section>
         </main>
+      ) : (
+        renderDashboard(dashboard)
       )}
+
+      <div className={`pd-toast${toast ? ' is-show' : ''}`} role="status" aria-live="polite">
+        {toast ? (
+          <>
+            <i className={toast.simulated ? 'is-sim' : ''} aria-hidden="true">
+              <CheckIcon size={13} />
+            </i>
+            <span>{toast.text}</span>
+          </>
+        ) : null}
+      </div>
 
       {gate.status?.via !== 'public' ? (
         <ParentBetaBar

@@ -36,12 +36,60 @@ test('ParentDashboard CSS enforces zero gradients and authentic Twinkle sans-ser
     false,
     'No border-left callout stripes'
   );
+  assert.equal(/font-style\s*:\s*italic/i.test(css), false, 'No italic display type');
+  const fontFamilies = (css.match(/font-family\s*:[^;]+;/gi) || []).join(' ');
+  assert.equal(
+    /\bserif\b/i.test(fontFamilies.replace(/sans-serif/gi, '')),
+    false,
+    'No serif fonts'
+  );
+  assert.equal(css.includes('✦'), false);
+});
+
+test('ParentDashboard V6 renders only canonical payload data (no design-preview sample strings)', () => {
+  const dir = new URL('../src/containers/ParentDashboard/', import.meta.url);
+  const sources = [
+    'index.tsx',
+    'AppCover.tsx',
+    'CheerDrawer.tsx',
+    'GrowthCard.tsx',
+    'ExploreShowcase.tsx',
+    'AdminChildSwitcher.tsx'
+  ]
+    .map((file) => readFileSync(new URL(file, dir), 'utf8'))
+    .join('\n');
+  for (const sample of [
+    'SkyDash',
+    'Pixel Orbit',
+    'two-step equations',
+    'past-tense story',
+    'ratio and pattern',
+    '15×15',
+    'Mikey',
+    'catalyst'
+  ]) {
+    assert.equal(sources.includes(sample), false, `sample string leaked: ${sample}`);
+  }
+  // Hard privacy wall: the real ReflectionStatShape renders the growth shape
+  assert.equal(sources.includes('<ReflectionStatShape'), true);
+  assert.equal(/(?:linear|radial|conic)-gradient\s*\(/i.test(sources), false);
+  assert.equal(/<linearGradient|<radialGradient/i.test(sources), false);
+});
+
+test('ParentDashboard KO copy is formal and names 트윈클닷컴, never a bare 트윈클', () => {
+  const ko = JSON.stringify(PARENT_COPY.ko);
+  assert.equal(/트윈클(?!닷컴)/.test(ko), false);
+  assert.equal(ko.includes('트윈클닷컴'), true);
 });
 
 test('ParentDashboard bilingual KO/EN copy parity, privacy/학원법 guardrails, and zero internal battery jargon', () => {
-  const koKeys = Object.keys(PARENT_COPY.ko).sort();
-  const enKeys = Object.keys(PARENT_COPY.en).sort();
-  assert.deepEqual(koKeys, enKeys);
+  const keyPaths = (obj: Record<string, unknown>, prefix = ''): string[] =>
+    Object.entries(obj).flatMap(([key, value]) =>
+      value && typeof value === 'object'
+        ? keyPaths(value as Record<string, unknown>, `${prefix}${key}.`)
+        : [`${prefix}${key}`]
+    );
+  assert.deepEqual(keyPaths(PARENT_COPY.ko).sort(), keyPaths(PARENT_COPY.en).sort());
   assert.equal(PARENT_COPY.ko.privacyPill.includes('비공개'), true);
   assert.equal(PARENT_COPY.en.privacyPill.includes('Private'), true);
   assert.equal(PARENT_COPY.ko.planArenaExclusion.includes('Arena'), true);

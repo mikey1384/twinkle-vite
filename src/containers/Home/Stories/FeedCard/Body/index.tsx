@@ -62,6 +62,7 @@ import DailyGoalsPreview from './DailyGoalsPreview';
 import MeetupStepPreview from './MeetupStepPreview';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
 import VideoPreview from './VideoPreview';
+import { LumineAppHostResolver } from '~/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed';
 import {
   type FeedCardSizing,
   getDailyReflectionAnswerPreviewMaxLines,
@@ -91,6 +92,11 @@ type PreviewCommentMedia =
   | {
       contentId: number;
       kind: 'build';
+      label: string;
+    }
+  | {
+      appSlug: string;
+      kind: 'appHost';
       label: string;
     }
   | {
@@ -1409,6 +1415,24 @@ export function HomeFeedCommentPreview({
       );
     }
 
+    if (media.kind === 'appHost') {
+      // <slug>.lumine.app: the app's tile once its public app is known
+      return (
+        <LumineAppHostResolver
+          slug={media.appSlug}
+          renderApp={(buildId) => (
+            <PreviewCommentBuildMedia contentId={buildId} label={media.label} />
+          )}
+          renderLoading={() => (
+            <PreviewCommentFileMedia extension="" icon="rocket" />
+          )}
+          renderMissing={() => (
+            <PreviewCommentFileMedia extension="" icon="rocket" />
+          )}
+        />
+      );
+    }
+
     if (media.kind === 'subject') {
       return (
         <PreviewCommentSubjectMedia
@@ -1783,6 +1807,13 @@ function getPreviewCommentMedia(comment: Comment): PreviewCommentMedia | null {
       return {
         contentId: internalInfo.contentId,
         kind: 'build',
+        label: getInternalEmbedCommentLabel(internalInfo)
+      };
+    }
+    if (internalInfo?.kind === 'build' && internalInfo.appSlug) {
+      return {
+        appSlug: internalInfo.appSlug,
+        kind: 'appHost',
         label: getInternalEmbedCommentLabel(internalInfo)
       };
     }

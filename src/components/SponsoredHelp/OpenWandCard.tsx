@@ -12,6 +12,8 @@ import BuildMessageCard, {
   BuildMessageCardChip
 } from '~/containers/Chat/Message/MessageBody/BuildMessageCard';
 import { GUIDE_PICTURE } from '~/containers/App/WelcomeTour/Greeter';
+import SponsoredHelpModal from '~/containers/Chat/Modals/SponsoredHelpModal';
+import { useWandConfig } from './config';
 import {
   OPEN_WAND_SITE,
   openWandClosedLine,
@@ -68,6 +70,7 @@ export default function OpenWandCard({
   const [working, setWorking] = useState('');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -85,6 +88,7 @@ export default function OpenWandCard({
     setLoadFailed(false);
     setError('');
     setWorking('');
+    setEditing(false);
     if (!(openCardId > 0)) {
       setLoadFailed(true);
       return;
@@ -185,6 +189,15 @@ export default function OpenWandCard({
           </div>
         ) : null}
       </BuildMessageCard>
+      {editing && viewer === 'author' && state !== 'closed' ? (
+        <OpenWandEditModal
+          card={card}
+          onEdited={(next) => {
+            if (mounted.current) setCard(next);
+          }}
+          onHide={() => setEditing(false)}
+        />
+      ) : null}
       {onRemove ? (
         <button type="button" className={removeClass} onClick={onRemove}>
           <Icon icon="times" /> Remove
@@ -232,9 +245,23 @@ export default function OpenWandCard({
             {copied ? 'Copied' : 'Copy link'}
           </GameCTAButton>
           {state !== 'closed' ? (
-            <GameCTAButton variant="neutral" size="sm" loading={working === 'close'} onClick={handleClose}>
-              Stop new uses
-            </GameCTAButton>
+            <>
+              <GameCTAButton
+                variant="neutral"
+                size="sm"
+                icon="pencil-alt"
+                disabled={!!working}
+                onClick={() => {
+                  setError('');
+                  setEditing(true);
+                }}
+              >
+                Edit
+              </GameCTAButton>
+              <GameCTAButton variant="neutral" size="sm" loading={working === 'close'} onClick={handleClose}>
+                Stop new uses
+              </GameCTAButton>
+            </>
           ) : null}
         </>
       );
@@ -337,6 +364,34 @@ export default function OpenWandCard({
       setError('Couldn’t copy. The link is ' + `${OPEN_WAND_SITE}${openWandPath(card!.openCardId)}`);
     }
   }
+}
+
+// The author's Edit (twinkle-api editOpenWandCard): the same open-card sheet
+// filled in with this card. Its config (sponsor maximum, which picks are
+// offered) is read only once the author opens it.
+function OpenWandEditModal({
+  card,
+  onEdited,
+  onHide
+}: {
+  card: OpenWandCardView;
+  onEdited: (card: OpenWandCardView) => void;
+  onHide: () => void;
+}) {
+  const config = useWandConfig();
+  return (
+    <SponsoredHelpModal
+      open
+      openEditCard={card}
+      recipientUsername=""
+      objectiveMaxLength={config?.objectiveMaxLength}
+      openMaxSponsorCap={config?.openCardMaxSponsorCap}
+      openPerPersonPercent={card.perPersonPercent || config?.openCardPerPersonPercent}
+      openDomainHelpOpen={config?.domainHelpOpen === true}
+      onEdited={onEdited}
+      onHide={onHide}
+    />
+  );
 }
 
 function formatPercent(percent: number) {

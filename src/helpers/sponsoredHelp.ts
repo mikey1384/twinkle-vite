@@ -545,6 +545,29 @@ export function openWandPresetKey(task: string) {
   return OPEN_WAND_PRESETS.find((preset) => preset.text === task)?.key || '';
 }
 
+// Editing a posted open card (twinkle-api editOpenWandCard): the words the
+// server will store (spaces collapsed, as it does), and whether Save has
+// anything valid to send. The server re-checks everything; this only keeps
+// Save off until something really changed.
+export const OPEN_WAND_TASK_MIN = 3;
+
+export function openWandEditState(
+  card: Pick<OpenWandCardView, 'task' | 'persona' | 'sponsorCap'>,
+  draft: { task: string; persona: 'zero' | 'ciel'; sponsorCap: number },
+  maxSponsorCap = OPEN_WAND_MAX_SPONSOR_CAP
+) {
+  const task = String(draft.task || '').replace(/\s+/g, ' ').trim();
+  const valid =
+    task.length >= OPEN_WAND_TASK_MIN &&
+    (draft.persona === 'zero' || draft.persona === 'ciel') &&
+    Number.isInteger(draft.sponsorCap) &&
+    draft.sponsorCap >= 0 &&
+    draft.sponsorCap <= maxSponsorCap;
+  const taskChanged = task !== String(card.task || '').replace(/\s+/g, ' ').trim();
+  const changed = taskChanged || draft.persona !== card.persona || draft.sponsorCap !== Number(card.sponsorCap || 0);
+  return { task, valid, changed, taskChanged, canSave: valid && changed };
+}
+
 export function openWandPath(openCardId: number) {
   return `/wand/${openCardId}`;
 }

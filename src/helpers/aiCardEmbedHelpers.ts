@@ -1,5 +1,6 @@
 import { SITE_NAME } from '~/constants/siteBrand';
 import { parseBookLink } from './bookEmbedHelpers';
+import { parseLumineAppHostLink } from './lumineAppEmbedLinks';
 
 export type InternalEmbedPreviewKind =
   | 'achievement'
@@ -18,6 +19,9 @@ export type InternalEmbedPreviewKind =
   | 'video';
 
 export interface InternalEmbedPreviewInfo {
+  // a Lumine app's own address (<slug>.lumine.app): kind 'build' with no
+  // contentId until its slug is resolved (hooks/useLumineAppHostBuildId)
+  appSlug?: string;
   cardId?: number;
   contentId?: number;
   contentType?: string;
@@ -159,6 +163,17 @@ export function getAICardCollectionPreviewTitle({
 export function getInternalEmbedPreviewInfo(
   src: string
 ): InternalEmbedPreviewInfo | null {
+  const lumineAppLink = parseLumineAppHostLink(src);
+  if (lumineAppLink) {
+    return {
+      appSlug: lumineAppLink.slug,
+      contentType: 'build',
+      icon: 'rocket',
+      kind: 'build',
+      label: 'Lumine App',
+      normalizedSrc: lumineAppLink.href
+    };
+  }
   const parsed = parseInternalEmbedSrc(src);
   if (!parsed) return null;
 

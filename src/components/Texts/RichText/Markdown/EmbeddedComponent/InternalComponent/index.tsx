@@ -11,6 +11,8 @@ import SharedPromptComponent from './SharedPromptComponent';
 import AchievementUnlockComponent from './AchievementUnlockComponent';
 import AchievementComponent from './AchievementComponent';
 import OpenWandCard from '~/components/SponsoredHelp/OpenWandCard';
+import LumineAppHostEmbed from '../LumineAppHostEmbed';
+import { parseLumineAppHostLink } from '~/helpers/lumineAppEmbedLinks';
 import type {
   RichTextEmbedPreviewMode,
   RichTextSubjectPreviewVariant
@@ -46,10 +48,51 @@ export default function InternalComponent({
   theme?: string;
 }) {
   const InnerComponent = useMemo(() => {
+    // A Lumine app's own address (<slug>.lumine.app) is the app: once
+    // resolved it renders as /app/<id> with every prop kept, so it gets the
+    // same card (status-message apps and profile rules included).
+    // (A Twinkle path, /..., is never one, even when it reads like a host.)
+    const lumineAppLink = src.startsWith('/')
+      ? null
+      : parseLumineAppHostLink(src);
+    if (lumineAppLink && isProfileComponent && !showProfileApps) {
+      // profile texts with no room for an app card keep a plain link
+      return (
+        <a href={lumineAppLink.origin} target="_blank" rel="noopener noreferrer">
+          {lumineAppLink.host}
+        </a>
+      );
+    }
+    if (lumineAppLink) {
+      return (
+        <LumineAppHostEmbed
+          link={lumineAppLink}
+          isPreview={isPreview}
+          theme={theme}
+          renderApp={(buildId) => (
+            <InternalComponent
+              rootId={rootId}
+              rootType={rootType}
+              src={`/app/${buildId}`}
+              buildPreviewVariant={buildPreviewVariant}
+              commentPreviewMaxTextLines={commentPreviewMaxTextLines}
+              commentPreviewVariant={commentPreviewVariant}
+              embedPreviewMode={embedPreviewMode}
+              isPreview={isPreview}
+              isProfileComponent={isProfileComponent}
+              showProfileApps={showProfileApps}
+              showCompactCommentTypeLabel={showCompactCommentTypeLabel}
+              subjectPreviewVariant={subjectPreviewVariant}
+              theme={theme}
+            />
+          )}
+        />
+      );
+    }
     const urlParts = src.split('/');
     const linkType = urlParts[1];
     const linkSubType = urlParts[2];
-    const contentId = linkSubType?.split('?')?.[0];
+    const contentId = linkSubType?.split(/[?#]/)?.[0];
     const book = parseBookLink(src);
     const mainContentTypes = [
       'videos',

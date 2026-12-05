@@ -16,6 +16,7 @@ import {
   hasStructuredPreviewMarkdown
 } from '~/helpers/stringHelpers';
 import { isYouTubeVideoUrl } from '~/helpers/youtubeUrlHelpers';
+import { isLumineAppHostLink } from '~/helpers/lumineAppEmbedLinks';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { HOME_FEED_MARKDOWN_LINE_HEIGHT_REM } from './typography';
 
@@ -2812,6 +2813,11 @@ function getMarkdownEmbedType(src: string): MarkdownImageEmbed['type'] {
 }
 
 function isInternalEmbedSrc(src: string) {
+  // a Lumine app's own address is the app (its card), never an image
+  if (isLumineAppHostLink(src)) {
+    return true;
+  }
+
   const internalHostRegex =
     /^(https?:\/\/(?:www\.)?|www\.)(twin-kle\.com|twinkle\.network|localhost:3000)/;
 

@@ -625,6 +625,14 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
+    // <slug>.lumine.app -> its public app's id, or null when no public app
+    // is live there; for embed cards of an app address in a post. Public (no
+    // auth). A failed request throws so the caller can retry it later.
+    async resolveAppAddressSlug(slug: string): Promise<number | null> {
+      const { data } = await request.get(`${URL}/build/app-address/resolve`, { params: { slug } });
+      const buildId = Number(data?.buildId || 0);
+      return Number.isSafeInteger(buildId) && buildId > 0 ? buildId : null;
+    },
     async checkAppAddressSlug({ buildId, slug }: { buildId: number; slug?: string; }) {
       try {
         const { data } = await request.get(`${URL}/build/${buildId}/app-address/check`, { ...auth(), params: { slug } });

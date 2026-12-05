@@ -3060,6 +3060,33 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
+    // the author edits a posted card: new words are re-checked by the
+    // server; presses already made keep theirs. Returns { card }.
+    async editOpenWandCard(
+      openCardId: number,
+      {
+        task,
+        persona,
+        sponsorCap,
+        presetKey
+      }: {
+        task: string;
+        persona: 'zero' | 'ciel';
+        sponsorCap: number;
+        presetKey?: string;
+      }
+    ) {
+      try {
+        const { data } = await request.patch(
+          `${URL}/chat/sponsored-help/open-cards/${openCardId}`,
+          { task, persona, sponsorCap, presetKey },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async closeOpenWandCard(openCardId: number) {
       try {
         const { data } = await request.post(

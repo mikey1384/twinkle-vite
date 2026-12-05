@@ -82,6 +82,7 @@ registerMethods('inventory', [
 registerMethods('build', [
   'loadAppAddress',
   'checkAppAddressSlug',
+  'resolveAppAddressSlug',
   'renameAppAddress',
   'loadAppSigninInfo',
   'authorizeAppSignin',
@@ -960,6 +961,7 @@ registerMethods('chat', [
   'loadOpenWandCard',
   'pressOpenWandCard',
   'shareOpenWandCard',
+  'editOpenWandCard',
   'closeOpenWandCard',
   'pressAllSponsoredHelp',
   'confirmAllSponsoredHelp',

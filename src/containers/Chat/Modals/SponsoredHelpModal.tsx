@@ -9,12 +9,15 @@ import {
   OPEN_WAND_DEFAULT_SPONSOR_CAP,
   OPEN_WAND_MAX_SPONSOR_CAP,
   OPEN_WAND_PER_PERSON_PERCENT,
+  OPEN_WAND_PRESETS,
+  openWandEditState,
   openWandEnergyLine,
   openWandPresetKey,
   openWandPresetsFor,
   SPONSORED_HELP_MAX_OBJECTIVES,
   SPONSORED_HELP_OBJECTIVE_MAX,
   energyPercentLabel,
+  type OpenWandCardView,
   type SponsoredHelpPreview
 } from '~/helpers/sponsoredHelp';
 
@@ -54,6 +57,13 @@ const KIND_ICON: Record<string, string> = {
 // Ciel, how many people to sponsor (first come, first served; 0 allowed:
 // after them, or with 0, people use their own AI Energy), the honest worst
 // case, Insert.
+//
+// Open edit mode (openEditCard; the author's Edit on a posted card): the same
+// sheet filled in with the card's words, Zero or Ciel and sponsor count.
+// Save stays off until something valid changed; the server re-checks new
+// words like a new card and answers with the canonical card (onEdited), so
+// nothing here is shown before the server says so. Presses already made
+// keep the words they were made with.
 export default function SponsoredHelpModal({
   target,
   recipientUsername,
@@ -67,6 +77,8 @@ export default function SponsoredHelpModal({
   openMaxSponsorCap = OPEN_WAND_MAX_SPONSOR_CAP,
   openPerPersonPercent = OPEN_WAND_PER_PERSON_PERCENT,
   openDomainHelpOpen = false,
+  openEditCard = null,
+  onEdited,
   onInserted,
   onHide,
   onSent
@@ -84,6 +96,10 @@ export default function SponsoredHelpModal({
   openDomainHelpOpen?: boolean;
   // the open card was made: put its embed into the text
   onInserted?: (openCardId: number) => void;
+  // edit this posted open card instead of making one (see above)
+  openEditCard?: OpenWandCardView | null;
+  // the server's card after a saved edit
+  onEdited?: (card: OpenWandCardView) => void;
   recipientUsername: string;
   percents?: number[];
   maxObjectives?: number;
@@ -97,23 +113,35 @@ export default function SponsoredHelpModal({
   const sendSponsoredHelpCard = useAppContext((v) => v.requestHelpers.sendSponsoredHelpCard);
   const sendSponsoredHelp = useAppContext((v) => v.requestHelpers.sendSponsoredHelp);
   const createOpenWandCard = useAppContext((v) => v.requestHelpers.createOpenWandCard);
-  const [task, setTask] = useState('');
+  const editOpenWandCard = useAppContext((v) => v.requestHelpers.editOpenWandCard);
+  const editing = !!openEditCard;
+  const [task, setTask] = useState(openEditCard?.task || '');
   // one key per sheet: a retried Insert (double tap, slow network) returns
   // the same card instead of making a second one
   const [clientKey] = useState(
     () => `ow-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
   );
-  const [sponsorCap, setSponsorCap] = useState(Math.max(0, Math.min(openDefaultSponsorCap, openMaxSponsorCap)));
+  // an edited card may already sponsor more than this sheet's usual maximum
+  const maxSponsorCap = Math.max(openMaxSponsorCap, Math.min(openEditCard?.sponsorCap ?? 0, OPEN_WAND_MAX_SPONSOR_CAP));
+  const [sponsorCap, setSponsorCap] = useState(
+    openEditCard
+      ? Math.max(0, Number(openEditCard.sponsorCap) || 0)
+      : Math.max(0, Math.min(openDefaultSponsorCap, openMaxSponsorCap))
+  );
   const [objectives, setObjectives] = useState<string[]>(['']);
-  const [persona, setPersona] = useState<'zero' | 'ciel'>('zero');
+  const [persona, setPersona] = useState<'zero' | 'ciel'>(openEditCard?.persona === 'ciel' ? 'ciel' : 'zero');
   const [percent, setPercent] = useState(percents.includes(10) ? 10 : percents[0]);
   const [preview, setPreview] = useState<SponsoredHelpPreview | null>(null);
   const [working, setWorking] = useState('');
   const [error, setError] = useState('');
   const personaName = persona === 'ciel' ? 'Ciel' : 'Zero';
   const isComment = !target || !('channelId' in target);
-  const isOpen = open || !target;
+  const isOpen = open || editing || !target;
   const canInsert = task.trim().length >= 3 && !working;
+  const editState = openEditCard
+    ? openWandEditState(openEditCard, { task, persona, sponsorCap }, maxSponsorCap)
+    : null;
+  const canSave = !!editState?.canSave && !working;
   const filled = objectives.map((text) => text.trim()).filter(Boolean);
   const canCheck =
     filled.length > 0 && filled.every((text) => text.length >= 3) && !working;
@@ -125,10 +153,25 @@ export default function SponsoredHelpModal({
       modalKey="SponsoredHelpModal"
       isOpen
       onClose={onHide}
-      title={isOpen ? 'Add a wand card' : preview ? `${personaName}’s plan for ${who}` : `Have ${personaName} help ${who}`}
+      title={editing ? 'Edit wand card' : isOpen ? 'Add a wand card' : preview ? `${personaName}’s plan for ${who}` : `Have ${personaName} help ${who}`}
       size="md"
       footer={
-        isOpen ? (
+        editing ? (
+          <>
+            <Button variant="ghost" onClick={onHide} style={{ marginRight: '0.7rem' }}>
+              Cancel
+            </Button>
+            <Button
+              color={persona === 'ciel' ? 'pink' : 'logoBlue'}
+              loading={working === 'save'}
+              disabled={!canSave}
+              onClick={handleSave}
+            >
+              <Icon icon="check" style={{ marginRight: '0.7rem' }} />
+              Save changes
+            </Button>
+          </>
+        ) : isOpen ? (
           <>
             <Button variant="ghost" onClick={onHide} style={{ marginRight: '0.7rem' }}>
               Cancel
@@ -182,13 +225,22 @@ export default function SponsoredHelpModal({
   );
 
   function renderOpenCompose() {
-    const visiblePresets = openWandPresetsFor({ domainHelpOpen: openDomainHelpOpen });
+    // an edited card's own pick stays shown even if it is no longer offered
+    const offered = openWandPresetsFor({ domainHelpOpen: openDomainHelpOpen });
+    const visiblePresets = editing
+      ? OPEN_WAND_PRESETS.filter((preset) => offered.includes(preset) || preset.text === openEditCard?.task)
+      : offered;
     const selectedPreset = visiblePresets.find((preset) => preset.text === task) || null;
     const custom = !selectedPreset;
     const hasCustomTask = custom && task.trim().length > 0;
     return (
-      <div className={bodyClass} data-wand-open-compose>
-        {openContext === 'comment' ? (
+      <div className={bodyClass} data-wand-open-compose data-wand-open-edit={editing || undefined}>
+        {editing ? (
+          <p className={editNoteClass}>
+            <Icon icon="info-circle" />
+            <span>Existing uses stay as-is; changes apply to new uses.</span>
+          </p>
+        ) : openContext === 'comment' ? (
           <p className={noteClass}>
             {personaName} can help anyone who sees your comment.
           </p>
@@ -250,8 +302,8 @@ export default function SponsoredHelpModal({
             <button
               type="button"
               aria-label="More"
-              disabled={sponsorCap >= openMaxSponsorCap}
-              onClick={() => setSponsorCap((value) => Math.min(openMaxSponsorCap, value + 1))}
+              disabled={sponsorCap >= maxSponsorCap}
+              onClick={() => setSponsorCap((value) => Math.min(maxSponsorCap, value + 1))}
             >
               <Icon icon="plus" />
             </button>
@@ -263,7 +315,7 @@ export default function SponsoredHelpModal({
             <strong>{openWandEnergyLine(sponsorCap, openPerPersonPercent)}</strong>
             <span>
               {sponsorCap > 0
-                ? `The first ${sponsorCap === 1 ? 'person' : `${sponsorCap} people`} who press it use your Energy (never more than ${openPerPersonPercent}% each), and only what ${personaName} uses comes out. A spot is used when ${personaName} makes someone a plan, even if they then say No thanks. After that, people can still use the card with their own AI Energy. Making the card uses a little too.`
+                ? `The first ${sponsorCap === 1 ? 'person' : `${sponsorCap} people`} who press it use your Energy (never more than ${openPerPersonPercent}% each), and only what ${personaName} uses comes out. A spot is used when ${personaName} makes someone a plan, even if they then say No thanks. After that, people can still use the card with their own AI Energy. ${editing ? 'Changing the words uses a little too.' : 'Making the card uses a little too.'}`
                 : `Everyone who uses it pays with their own AI Energy.`}{' '}
               Each person can use it once and sees a plan before anything happens.
             </span>
@@ -293,6 +345,28 @@ export default function SponsoredHelpModal({
       }
     } catch (insertError: any) {
       setError(insertError?.message || 'Something went wrong. Please try again.');
+    } finally {
+      setWorking('');
+    }
+  }
+
+  async function handleSave() {
+    if (!openEditCard || !editState?.canSave || working) return;
+    setWorking('save');
+    setError('');
+    try {
+      const result = await editOpenWandCard(openEditCard.openCardId, {
+        task: editState.task,
+        presetKey: openWandPresetKey(editState.task) || undefined,
+        persona,
+        sponsorCap
+      });
+      if (result?.card?.openCardId === openEditCard.openCardId) {
+        onEdited?.(result.card);
+        onHide();
+      }
+    } catch (saveError: any) {
+      setError(saveError?.message || 'Something went wrong. Please try again.');
     } finally {
       setWorking('');
     }
@@ -810,6 +884,23 @@ const estimateClass = css`
 const overClass = css`
   color: ${Color.rose()} !important;
   font-weight: 600;
+`;
+
+const editNoteClass = css`
+  margin: 0;
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.9rem 1.1rem;
+  border-radius: 1rem;
+  background: ${Color.highlightGray()};
+  font-size: 1.3rem;
+  line-height: 1.45;
+  color: ${Color.darkerGray()};
+  > svg {
+    margin-top: 0.25rem;
+    color: ${Color.gray()};
+  }
 `;
 
 const errorClass = css`

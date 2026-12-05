@@ -41,6 +41,7 @@ import { timeSince } from '~/helpers/timeStampHelpers';
 import { css } from '@emotion/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 import useLinkPreviewBlocked from '~/components/PostedLinkGuard/useLinkPreviewBlocked';
+import { LumineAppHostResolver } from '~/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed';
 
 interface CompactCommentEmbedPreviewProps {
   className?: string;
@@ -370,6 +371,25 @@ function CommentMediaPreview({
         <MarkdownBuildPreview
           contentId={item.embed.internalInfo.contentId}
           label={item.embed.internalInfo.label}
+        />
+      );
+    }
+    const appSlug =
+      item.embed.internalInfo?.kind === 'build'
+        ? item.embed.internalInfo.appSlug
+        : undefined;
+    if (appSlug) {
+      // <slug>.lumine.app: the app's tile once its public app is known
+      const label = item.embed.internalInfo?.label || 'Lumine App';
+      const embed = item.embed;
+      return (
+        <LumineAppHostResolver
+          slug={appSlug}
+          renderApp={(buildId) => (
+            <MarkdownBuildPreview contentId={buildId} label={label} />
+          )}
+          renderLoading={() => <MarkdownLinkPreview embed={embed} />}
+          renderMissing={() => <MarkdownLinkPreview embed={embed} />}
         />
       );
     }

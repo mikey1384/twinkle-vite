@@ -12,7 +12,10 @@ export default function FileDownload({
   fileName,
   fileType,
   fileSizeLabel,
+  icon,
   isPreview,
+  kindLabel: kindLabelOverride,
+  metaLabel,
   openFile = true,
   src,
   theme
@@ -22,19 +25,27 @@ export default function FileDownload({
   fileName: string;
   fileSizeLabel?: string;
   fileType?: 'image' | 'audio' | 'video' | 'pdf' | 'text' | 'other' | string;
+  // A link card in the same frame (a Lumine app address no public app is
+  // live at): its own icon, kind line and meta label instead of the file's.
+  icon?: string;
   isPreview?: boolean;
+  kindLabel?: string;
+  metaLabel?: string;
   openFile?: boolean;
   src: string;
   theme?: string;
 }) {
-  const typeKey = useMemo(() => getFileIcon(fileType), [fileType]);
+  const typeKey = useMemo(
+    () => icon || getFileIcon(fileType),
+    [icon, fileType]
+  );
   const kindLabel = useMemo(
-    () => getFileKindLabel({ extension, fileType }),
-    [extension, fileType]
+    () => kindLabelOverride || getFileKindLabel({ extension, fileType }),
+    [kindLabelOverride, extension, fileType]
   );
   const extensionLabel = useMemo(
-    () => getFileExtensionLabel({ extension, fileName }),
-    [extension, fileName]
+    () => metaLabel || getFileExtensionLabel({ extension, fileName }),
+    [metaLabel, extension, fileName]
   );
   const { color: linkColor } = useRoleColor('link', {
     themeName: theme,

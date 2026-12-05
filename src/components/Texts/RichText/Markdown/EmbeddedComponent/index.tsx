@@ -10,6 +10,7 @@ import {
 } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 import { cloudFrontURL } from '~/constants/defaultValues';
+import { parseLumineAppHostLink } from '~/helpers/lumineAppEmbedLinks';
 import type {
   RichTextEmbedPreviewMode,
   RichTextSubjectPreviewVariant
@@ -50,6 +51,12 @@ function EmbeddedComponent({
     () => processInternalLink(src),
     [src]
   );
+  // ![](https://<slug>.lumine.app/) is a Lumine app, not an image or a file:
+  // InternalComponent resolves it to the app's card.
+  const lumineAppLink = useMemo(
+    () => (isInternalLink ? null : parseLumineAppHostLink(src)),
+    [isInternalLink, src]
+  );
   const isYouTube = useMemo(() => isValidYoutubeUrl(src), [src]);
   const [errorLoadingImage, setErrorLoadingImage] = useState(false);
 
@@ -70,10 +77,12 @@ function EmbeddedComponent({
 
   // a Lumine app in a status message is a short card: keep its row tight
   const isStatusAppCard =
-    Boolean(showProfileApps && isProfileComponent && isInternalLink) &&
-    ['app', 'apps', 'build', 'builds'].includes(
-      cleanReplacedLink.split('/')?.[1]
-    );
+    Boolean(showProfileApps && isProfileComponent) &&
+    (Boolean(lumineAppLink) ||
+      (isInternalLink &&
+        ['app', 'apps', 'build', 'builds'].includes(
+          cleanReplacedLink.split('/')?.[1]
+        )));
 
   const { ext, fileNameFromSrc, fileType } = useMemo(() => {
     const { extension, fileName, fileType } = getFileInfoFromUrl(src);
@@ -99,6 +108,7 @@ function EmbeddedComponent({
   // a chat bubble has to give it real width; this class is how it can tell.
   const sizesFromParent =
     isInternalLink ||
+    !!lumineAppLink ||
     (isYouTube && !!src) ||
     !(src && shouldAttemptImage && !errorLoadingImage);
 
@@ -108,6 +118,7 @@ function EmbeddedComponent({
     onlyTwinkleImages &&
     src &&
     !isInternalLink &&
+    !lumineAppLink &&
     !isYouTube &&
     !isTwinkleHost(href)
   ) {
@@ -136,13 +147,13 @@ function EmbeddedComponent({
         width: 100%;
       `}`}
     >
-      {isInternalLink ? (
+      {isInternalLink || lumineAppLink ? (
         <InternalComponent
           rootId={contentId}
           rootType={contentType}
           isProfileComponent={isProfileComponent}
           showProfileApps={showProfileApps}
-          src={cleanReplacedLink}
+          src={lumineAppLink ? lumineAppLink.href : cleanReplacedLink}
           embedPreviewMode={embedPreviewMode}
           subjectPreviewVariant={subjectPreviewVariant}
           isPreview={isPreview}

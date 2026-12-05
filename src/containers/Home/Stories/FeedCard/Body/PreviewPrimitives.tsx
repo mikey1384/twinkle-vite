@@ -16,6 +16,8 @@ import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { getEmbedSvgRepairImageUrl } from '~/helpers/embedSvgRepairHelpers';
 import { useContentState } from '~/helpers/hooks';
 import { processInternalLink } from '~/helpers/stringHelpers';
+import { parseLumineAppHostLink } from '~/helpers/lumineAppEmbedLinks';
+import { LumineAppHostResolver } from '~/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed';
 import {
   getMarkdownEmbedFileInfo,
   getSubjectTargetDescriptionEmbeds,
@@ -70,6 +72,55 @@ export function MarkdownEmbedPreview({
   onNavigate: HomeFeedNestedNavigate;
   theme?: string;
 }) {
+  const lumineAppLink =
+    embed.type === 'internal' ? parseLumineAppHostLink(embed.src) : null;
+  if (lumineAppLink) {
+    // <slug>.lumine.app: the same preview as /app/<id> once its public app
+    // is known (card, classes, tap target), else a link card to the address
+    const buildSlotClassName = `${
+      className || ''
+    } home-feed-card__rich-embed-internal home-feed-card__rich-embed-internal--build`;
+    return (
+      <LumineAppHostResolver
+        slug={lumineAppLink.slug}
+        renderApp={(buildId) => (
+          <MarkdownEmbedPreview
+            className={className}
+            commentPreviewMaxTextLines={commentPreviewMaxTextLines}
+            commentPreviewVariant={commentPreviewVariant}
+            contentId={contentId}
+            contentType={contentType}
+            embed={{ ...embed, src: `/app/${buildId}` }}
+            internalPreviewVariant={internalPreviewVariant}
+            onNavigate={onNavigate}
+            theme={theme}
+          />
+        )}
+        renderLoading={() => <div className={buildSlotClassName} />}
+        renderMissing={() =>
+          internalPreviewVariant === 'compact' ? (
+            // a small tile (a target comment's media slot): the tile fallback
+            <div className={`${className || ''} fallback`}>
+              <Icon icon="rocket" />
+              <span>Lumine App</span>
+            </div>
+          ) : (
+            <div className={className} onClick={stopFeedCardNestedClick}>
+              <FileDownload
+                fileName={lumineAppLink.host}
+                icon="rocket"
+                isPreview
+                kindLabel="Lumine app"
+                metaLabel="OPEN"
+                src={lumineAppLink.origin}
+                theme={theme}
+              />
+            </div>
+          )
+        }
+      />
+    );
+  }
   if (embed.type === 'internal') {
     const { isInternalLink, replacedLink } = processInternalLink(embed.src);
     const internalSrc = normalizeInternalEmbedSrc(
@@ -217,9 +268,7 @@ function HomeFeedWideSubjectEmbedPreview({
     contentId: subjectId,
     contentType: 'subject'
   });
-  const loadContent = useAppContext(
-    (v) => v.requestHelpers.loadFeedContent
-  );
+  const loadContent = useAppContext((v) => v.requestHelpers.loadFeedContent);
   const userId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const onInitContent = useContentContext((v) => v.actions.onInitContent);
