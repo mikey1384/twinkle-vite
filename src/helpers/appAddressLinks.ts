@@ -24,3 +24,12 @@ export function isCheckoutPagePath(pathname: string) {
 export function isShowcasePagePath(pathname: string) {
   return /^\/showcase(?:\/|$)/i.test(String(pathname || ''));
 }
+
+export function isLuminePassPagePath(pathname: string) {
+  const path = String(pathname || '');
+  return (
+    /^\/(?:lumine-pass|pass)(?:\/|$)/i.test(path) ||
+    /^\/billing\/manage(?:\/|$)/i.test(path) ||
+    /^\/term-pass(?:\/|$)/i.test(path)
+  );
+}

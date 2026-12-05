@@ -50,7 +50,11 @@ const HANDOFF_EXEMPT_PREFIXES = [
   '/cli',
   '/signup/guardian',
   '/domain/parent',
-  '/domains/manage'
+  '/domains/manage',
+  '/lumine-pass/parent',
+  '/lumine-pass/success',
+  '/billing/manage',
+  '/term-pass'
 ] as const;
 
 const ALLOWED_HANDOFF_PREF_KEYS = [

@@ -1,0 +1,688 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import InvalidPage from '~/components/InvalidPage';
+import Loading from '~/components/Loading';
+import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
+import { useAppContext } from '~/contexts';
+import { detectPassLang, PASS_COPY, type PassLang, type PassTierKey } from './copy';
+import PassBetaBar from './PassBetaBar';
+import { useOffenseBetaGate } from './useOffenseBetaGate';
+import './luminePass.css';
+
+const PASS_MANAGE_SESSION_KEY = 'twinkle-pass-manage-session';
+
+interface ManageSession {
+  token: string;
+  expiresAt: number;
+  emailMasked: string;
+}
+
+interface ManagedSubscription {
+  id: number;
+  childUsername: string;
+  priceTier: string;
+  billingInterval: 'month' | 'year';
+  status: string;
+  trialDaysLeft: number;
+  currency: 'USD';
+  amountCents: number;
+  cancelAtPeriodEnd: boolean;
+  nextBillingDate: string | null;
+  paidCyclesCount: number;
+  includedDomainEligible: boolean;
+  hasStripeCustomer: boolean;
+}
+
+function readStoredSession(): ManageSession | null {
+  try {
+    const raw = JSON.parse(
+      window.sessionStorage.getItem(PASS_MANAGE_SESSION_KEY) || 'null'
+    );
+    if (
+      raw &&
+      typeof raw.token === 'string' &&
+      Number(raw.expiresAt) * 1000 > Date.now() + 30_000
+    ) {
+      return raw;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function saveStoredSession(session: ManageSession | null) {
+  try {
+    if (session) {
+      window.sessionStorage.setItem(PASS_MANAGE_SESSION_KEY, JSON.stringify(session));
+    } else {
+      window.sessionStorage.removeItem(PASS_MANAGE_SESSION_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function isLocalPreviewHost() {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
+export default function BillingManage({
+  onAuthorizedChange
+}: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const gate = useOffenseBetaGate(onAuthorizedChange);
+
+  const requestLink = useAppContext(
+    (v) => v.requestHelpers.requestLuminePassManageLink
+  );
+  const startSession = useAppContext(
+    (v) => v.requestHelpers.startLuminePassManageSession
+  );
+  const loadSummary = useAppContext(
+    (v) => v.requestHelpers.loadLuminePassManageSummary
+  );
+  const openPortal = useAppContext(
+    (v) => v.requestHelpers.openLuminePassBillingPortal
+  );
+  const startCheckout = useAppContext(
+    (v) => v.requestHelpers.startLuminePassCheckout
+  );
+
+  const [lang, setLang] = useState<PassLang>(() => detectPassLang(location.search));
+  const [session, setSession] = useState<ManageSession | null>(() => readStoredSession());
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [exchanging, setExchanging] = useState(false);
+  const [subs, setSubs] = useState<ManagedSubscription[] | null>(null);
+  const [foundingRemaining, setFoundingRemaining] = useState<number | null>(null);
+  const [stripeCheckoutReady, setStripeCheckoutReady] = useState<boolean>(true);
+  const [error, setError] = useState('');
+  const [portalBusyId, setPortalBusyId] = useState(0);
+  const [upgradeSubId, setUpgradeSubId] = useState<number | null>(null);
+  const [upgradeTier, setUpgradeTier] = useState<PassTierKey>('founding_50');
+  const [upgradeConsent, setUpgradeConsent] = useState(false);
+  const [upgradeWithdrawal, setUpgradeWithdrawal] = useState(false);
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const mountedRef = useRef(true);
+  const exchangedTokensRef = useRef<Set<string>>(new Set());
+
+  const t = PASS_COPY[lang];
+  const isAcademyOrigin =
+    !isTwinkleNetworkHost && !isLumineHost && !isLocalPreviewHost();
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const handleSelectLang = useCallback((next: PassLang) => {
+    setLang(next);
+    try {
+      window.localStorage.setItem('twinkle-guardian-lang', next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Redirect off twin-kle.com in effect (never during render) while preserving #token hash!
+  useEffect(() => {
+    if (!gate.allowed || !isAcademyOrigin) return;
+    window.location.replace(
+      `https://www.twinkle.network${location.pathname}${location.search}${location.hash}`
+    );
+  }, [gate.allowed, isAcademyOrigin, location.hash, location.pathname, location.search]);
+
+  // Exchange 1-time #token=... link from email safely:
+  // - Track exchanged tokens in a ref so React StrictMode double-invoke or
+  //   location.hash stripping NEVER cancels/drops the in-flight exchange or
+  //   leaves the parent stuck on <Loading />.
+  // - Depend on location.hash so opening a fresh #token=... while already on
+  //   /billing/manage exchanges cleanly.
+  useEffect(() => {
+    if (!gate.allowed || isAcademyOrigin) return;
+    const hash = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+    const rawToken = (hash.get('token') || '').trim();
+    if (!rawToken || exchangedTokensRef.current.has(rawToken)) return;
+    exchangedTokensRef.current.add(rawToken);
+    setExchanging(true);
+    setError('');
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: '' },
+      { replace: true }
+    );
+    startSession({ token: rawToken, simulateLoggedOut: gate.simulateLoggedOut })
+      .then((res: any) => {
+        if (!mountedRef.current || !res?.sessionToken) return;
+        const next: ManageSession = {
+          token: res.sessionToken,
+          expiresAt: Number(res.expiresAt),
+          emailMasked: String(res.emailMasked || '')
+        };
+        saveStoredSession(next);
+        setSession(next);
+      })
+      .catch((err: any) => {
+        if (mountedRef.current) setError(err?.message || 'Sign-in link expired.');
+      })
+      .finally(() => {
+        if (mountedRef.current) setExchanging(false);
+      });
+  }, [
+    gate.allowed,
+    gate.simulateLoggedOut,
+    isAcademyOrigin,
+    location.hash,
+    location.pathname,
+    location.search,
+    navigate,
+    startSession
+  ]);
+
+  // Load canonical subscriptions for verified email session (or owner beta user)
+  useEffect(() => {
+    if (!gate.allowed || isAcademyOrigin) return;
+    if (!session && (!gate.userId || gate.simulateLoggedOut)) {
+      setSubs(null);
+      return;
+    }
+    let cancelled = false;
+    loadSummary({
+      sessionToken: session?.token,
+      simulateLoggedOut: gate.simulateLoggedOut
+    })
+      .then((res: any) => {
+        if (!cancelled) {
+          setSubs(Array.isArray(res?.subscriptions) ? res.subscriptions : []);
+          if (typeof res?.foundingRemaining === 'number') {
+            setFoundingRemaining(res.foundingRemaining);
+          }
+          if (typeof res?.stripeCheckoutReady === 'boolean') {
+            setStripeCheckoutReady(res.stripeCheckoutReady);
+          }
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          if (err?.code === 'manage_session_invalid') {
+            saveStoredSession(null);
+            setSession(null);
+            setSubs(null);
+          } else {
+            setError(err?.message || 'Failed to load billing summary.');
+          }
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [gate.allowed, gate.simulateLoggedOut, gate.userId, isAcademyOrigin, loadSummary, session]);
+
+  async function handleSendLink(e: React.FormEvent) {
+    e.preventDefault();
+    const target = email.trim();
+    if (!target || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await requestLink({
+        email: target,
+        lang,
+        simulateLoggedOut: gate.simulateLoggedOut
+      });
+      setSentTo(target);
+    } catch (err: any) {
+      setError(err?.message || 'Could not send sign-in link.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleOpenPortal(subId: number) {
+    if (!session || portalBusyId) return;
+    setPortalBusyId(subId);
+    setError('');
+    try {
+      const res = await openPortal({
+        sessionToken: session.token,
+        subscriptionId: subId,
+        simulateLoggedOut: gate.simulateLoggedOut
+      });
+      if (res?.url) {
+        window.location.assign(res.url);
+      }
+    } catch (err: any) {
+      if (err?.code === 'manage_session_invalid') {
+        saveStoredSession(null);
+        setSession(null);
+        setSubs(null);
+      }
+      setError(err?.message || 'Could not open Stripe Billing Portal.');
+    } finally {
+      setPortalBusyId(0);
+    }
+  }
+
+  async function handleUpgradeCheckout(subId: number) {
+    if (
+      !session ||
+      upgradeBusy ||
+      !stripeCheckoutReady ||
+      !upgradeConsent ||
+      !upgradeWithdrawal
+    ) {
+      return;
+    }
+    setUpgradeBusy(true);
+    setError('');
+    try {
+      const res = await startCheckout({
+        subscriptionId: subId,
+        manageSessionToken: session.token,
+        priceTier: upgradeTier,
+        lang,
+        withdrawalNoticeAccepted: upgradeWithdrawal,
+        consentAccepted: upgradeConsent,
+        consentCheckboxText: t.consentCheckbox,
+        simulateLoggedOut: gate.simulateLoggedOut
+      });
+      if (res?.checkoutUrl) {
+        window.location.assign(res.checkoutUrl);
+      }
+    } catch (err: any) {
+      if (err?.code === 'manage_session_invalid') {
+        saveStoredSession(null);
+        setSession(null);
+        setSubs(null);
+      }
+      setError(err?.message || 'Could not start USD Stripe Checkout.');
+    } finally {
+      setUpgradeBusy(false);
+    }
+  }
+
+  if (gate.checking) return null;
+
+  if (!gate.allowed) return <InvalidPage />;
+
+  if (isAcademyOrigin) return null;
+
+  return (
+    <div className="lp-page">
+      <header className="lp-header">
+        <div className="lp-shell-narrow lp-header-inner">
+          <button
+            type="button"
+            className="lp-brand"
+            onClick={() => navigate(`/lumine-pass?lang=${lang}`)}
+          >
+            <span className="lp-brand-mark">{t.brand}</span>
+            <span className="lp-brand-sub">{t.brandSub}</span>
+          </button>
+          <div className="lp-lang-toggle" role="group" aria-label="Language">
+            <button
+              type="button"
+              aria-pressed={lang === 'ko'}
+              onClick={() => handleSelectLang('ko')}
+            >
+              한국어
+            </button>
+            <button
+              type="button"
+              aria-pressed={lang === 'en'}
+              onClick={() => handleSelectLang('en')}
+            >
+              EN
+            </button>
+          </div>
+          <nav className="lp-nav" aria-label="Billing Navigation">
+            <button
+              type="button"
+              className="lp-nav-link"
+              onClick={() => navigate(`/lumine-pass?lang=${lang}`)}
+            >
+              {t.navOffer}
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <main className="lp-shell-narrow lp-section">
+        <div className="lp-card">
+          <span className="lp-eyebrow">{t.manageEyebrow}</span>
+          <h1 className="lp-h1" style={{ fontSize: 'clamp(1.5rem, 3.2vw, 2.15rem)' }}>
+            {t.manageTitle}
+          </h1>
+          <p className="lp-lead">{t.manageSub}</p>
+
+          {error ? <div className="lp-banner lp-banner-error">{error}</div> : null}
+
+          {exchanging ? (
+            <Loading />
+          ) : (
+            <div className="lp-form-grid">
+              {session ? (
+                <div className="lp-session-row">
+                  <span className="lp-trust-pill">{session.emailMasked}</span>
+                  <button
+                    type="button"
+                    className="lp-btn-secondary"
+                    onClick={() => {
+                      saveStoredSession(null);
+                      setSession(null);
+                      setSubs(null);
+                    }}
+                  >
+                    {t.manageSignOut}
+                  </button>
+                </div>
+              ) : null}
+
+              {session || (subs !== null && subs.length > 0 && gate.userId && !gate.simulateLoggedOut) ? (
+                subs === null ? (
+                  <Loading />
+                ) : subs.length === 0 ? (
+                  <div className="lp-banner lp-banner-warm">{t.manageNoSubs}</div>
+                ) : (
+                  <div className="lp-sub-list">
+                    {subs.map((sub) => (
+                      <article key={sub.id} className="lp-sub-card">
+                        <div className="lp-sub-top">
+                          <div>
+                            <strong>Lumine Builder Pass · {sub.childUsername}</strong>
+                            <div style={{ fontSize: '0.86rem', color: 'var(--lp-muted)' }}>
+                              {t.tierLabels[sub.priceTier] || sub.priceTier} · $
+                              {(sub.amountCents / 100).toFixed(2)} USD /{' '}
+                              {t.intervalLabels[sub.billingInterval] || sub.billingInterval}
+                            </div>
+                          </div>
+                          <span
+                            className={`lp-status-chip${
+                              sub.status === 'past_due' || sub.cancelAtPeriodEnd
+                                ? ' is-warn'
+                                : sub.status === 'canceled' || sub.status === 'trial_ended'
+                                  ? ' is-muted'
+                                  : ''
+                            }`}
+                          >
+                            {sub.status === 'active' && sub.cancelAtPeriodEnd
+                              ? lang === 'ko'
+                                ? '해지 예정'
+                                : 'Cancels at period end'
+                              : t.statusLabels[sub.status] || sub.status}
+                          </span>
+                        </div>
+
+                        <div className="lp-meta-grid">
+                          <div className="lp-meta-item">
+                            <span>
+                              {sub.status === 'active' && sub.cancelAtPeriodEnd
+                                ? lang === 'ko'
+                                  ? '구독 종료 예정일 (자동 갱신 없음)'
+                                  : "Ends on (won't renew)"
+                                : lang === 'ko'
+                                  ? '무료 체험 / 갱신'
+                                  : 'Trial / Renewal'}
+                            </span>
+                            <b>
+                              {sub.status === 'trial_active'
+                                ? t.activePassTrialLeft(sub.trialDaysLeft)
+                                : sub.nextBillingDate || '—'}
+                            </b>
+                          </div>
+                          <div className="lp-meta-item">
+                            <span>{lang === 'ko' ? '포함 맞춤 도메인' : 'Included Domain'}</span>
+                            <b>
+                              {sub.includedDomainEligible
+                                ? lang === 'ko'
+                                  ? '사용 가능 (무료)'
+                                  : 'Unlocked ($0)'
+                                : lang === 'ko'
+                                  ? '2개월차 갱신 시 제공 (연간은 첫날)'
+                                  : 'Unlocks Month 2 (Day 1 on Annual)'}
+                            </b>
+                          </div>
+                        </div>
+
+                        {session &&
+                        sub.hasStripeCustomer &&
+                        (sub.status === 'active' || sub.status === 'past_due') ? (
+                          <div>
+                            <button
+                              type="button"
+                              className="lp-btn-primary"
+                              disabled={portalBusyId === sub.id}
+                              onClick={() => void handleOpenPortal(sub.id)}
+                            >
+                              {portalBusyId === sub.id ? t.btnSending : t.manageOpenPortalBtn}
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            {sub.status === 'trial_active' ? (
+                              <div className="lp-banner" style={{ margin: 0 }}>
+                                {t.manageTrialNoCardNote}
+                              </div>
+                            ) : null}
+                            {session &&
+                            (sub.status === 'trial_active' ||
+                              sub.status === 'trial_ended' ||
+                              sub.status === 'checkout' ||
+                              sub.status === 'canceled' ||
+                              sub.status === 'refunded') ? (
+                              upgradeSubId === sub.id ? (
+                                <div className="lp-form-grid" style={{ marginTop: 10 }}>
+                                  <div className="lp-banner" style={{ margin: 0 }}>
+                                    {t.pricingDccBanner}
+                                  </div>
+                                  <div className="lp-plans" style={{ gridTemplateColumns: '1fr' }}>
+                                    {(['founding_50', 'standard', 'annual'] as PassTierKey[]).map(
+                                      (tierKey) => {
+                                        const p = t.plans[tierKey];
+                                        const soldOut =
+                                          tierKey === 'founding_50' &&
+                                          foundingRemaining !== null &&
+                                          foundingRemaining <= 0;
+                                        return (
+                                          <button
+                                            key={tierKey}
+                                            type="button"
+                                            disabled={soldOut}
+                                            aria-pressed={upgradeTier === tierKey}
+                                            className={`lp-plan-card${
+                                              upgradeTier === tierKey ? ' is-selected' : ''
+                                            }`}
+                                            onClick={() => setUpgradeTier(tierKey)}
+                                          >
+                                            <span className="lp-plan-name">{p.name}</span>
+                                            <span className="lp-plan-price-row">
+                                              <span className="lp-plan-price">{p.price}</span>
+                                              <span className="lp-plan-period">{p.period}</span>
+                                            </span>
+                                            <span className="lp-plan-krw">{p.krw}</span>
+                                            <span className="lp-plan-note">{p.domainNote}</span>
+                                            {tierKey === 'founding_50' &&
+                                            foundingRemaining !== null ? (
+                                              <span className="lp-plan-slots">
+                                                {soldOut
+                                                  ? t.foundingFull
+                                                  : t.foundingLeft(foundingRemaining, 50)}
+                                              </span>
+                                            ) : null}
+                                          </button>
+                                        );
+                                      }
+                                    )}
+                                  </div>
+                                  {!stripeCheckoutReady ? (
+                                    <div className="lp-banner lp-banner-warm" style={{ margin: 0 }}>
+                                      {t.stripePendingNotice}
+                                    </div>
+                                  ) : null}
+                                  <label className="lp-checkbox">
+                                    <input
+                                      type="checkbox"
+                                      checked={upgradeConsent}
+                                      onChange={(e) => setUpgradeConsent(e.target.checked)}
+                                    />
+                                    <span>{t.consentCheckbox}</span>
+                                  </label>
+                                  <label className="lp-checkbox">
+                                    <input
+                                      type="checkbox"
+                                      checked={upgradeWithdrawal}
+                                      onChange={(e) => setUpgradeWithdrawal(e.target.checked)}
+                                    />
+                                    <span>{t.withdrawalCheckbox}</span>
+                                  </label>
+                                  <div className="lp-hero-actions">
+                                    <button
+                                      type="button"
+                                      className="lp-btn-primary"
+                                      disabled={
+                                        upgradeBusy ||
+                                        !stripeCheckoutReady ||
+                                        !upgradeConsent ||
+                                        !upgradeWithdrawal
+                                      }
+                                      onClick={() => void handleUpgradeCheckout(sub.id)}
+                                    >
+                                      {upgradeBusy ? t.btnSending : t.btnSubscribeUsd}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="lp-btn-secondary"
+                                      onClick={() => setUpgradeSubId(null)}
+                                    >
+                                      {lang === 'ko' ? '닫기' : 'Close'}
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="lp-hero-actions" style={{ marginTop: 8 }}>
+                                  <button
+                                    type="button"
+                                    className="lp-btn-primary"
+                                    onClick={() => {
+                                      const foundingSoldOut =
+                                        foundingRemaining !== null && foundingRemaining <= 0;
+                                      const preferred: PassTierKey =
+                                        sub.priceTier === 'founding_50' ||
+                                        sub.priceTier === 'standard' ||
+                                        sub.priceTier === 'annual'
+                                          ? sub.priceTier
+                                          : 'founding_50';
+                                      setUpgradeSubId(sub.id);
+                                      setUpgradeTier(
+                                        preferred === 'founding_50' && foundingSoldOut
+                                          ? 'standard'
+                                          : preferred
+                                      );
+                                      setUpgradeConsent(false);
+                                      setUpgradeWithdrawal(false);
+                                    }}
+                                  >
+                                    {t.heroCtaSubscribe}
+                                  </button>
+                                  {sub.hasStripeCustomer ? (
+                                    <button
+                                      type="button"
+                                      className="lp-btn-secondary"
+                                      disabled={portalBusyId === sub.id}
+                                      onClick={() => void handleOpenPortal(sub.id)}
+                                    >
+                                      {portalBusyId === sub.id
+                                        ? t.btnSending
+                                        : t.manageOpenPortalBtn}
+                                    </button>
+                                  ) : null}
+                                </div>
+                              )
+                            ) : null}
+                          </>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )
+              ) : null}
+
+              {/* Always allow 1-time email sign-in when no verified billing email session exists,
+                  so signed-in adults or parents on a child's browser can always authenticate for 1-click Stripe portal. */}
+              {!session ? (
+                <form className="lp-form-grid" onSubmit={handleSendLink}>
+                  {sentTo ? (
+                    <div className="lp-banner">{t.manageLinkSent(sentTo)}</div>
+                  ) : null}
+                  <div className="lp-field">
+                    <label htmlFor="lp-manage-email">{t.manageEmailLabel}</label>
+                    <input
+                      id="lp-manage-email"
+                      type="email"
+                      required
+                      className="lp-input"
+                      placeholder={t.placeholderParentEmail}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                  <div className="lp-hero-actions">
+                    <button
+                      type="submit"
+                      className="lp-btn-primary"
+                      disabled={busy || !email.trim()}
+                    >
+                      {busy ? t.btnSending : t.manageSendLinkBtn}
+                    </button>
+                    <button
+                      type="button"
+                      className="lp-btn-secondary"
+                      onClick={() => navigate(`/domains/manage?lang=${lang}`)}
+                    >
+                      {t.manageDomainLink}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div>
+                  <button
+                    type="button"
+                    className="lp-btn-secondary"
+                    onClick={() => navigate(`/domains/manage?lang=${lang}`)}
+                  >
+                    {t.manageDomainLink}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <footer className="lp-footer">
+            <div>{t.footerSeller}</div>
+            <div>{t.footerLegal}</div>
+          </footer>
+        </div>
+      </main>
+
+      {gate.status?.via !== 'public' ? (
+        <PassBetaBar
+          lang={lang}
+          via={gate.status?.via || null}
+          isLoggedIn={Boolean(gate.userId)}
+          loggedOutPreview={gate.simulateLoggedOut || Boolean(gate.status?.loggedOutPreview)}
+          cookieActive={Boolean(gate.status?.cookieActive)}
+          busy={gate.busy}
+          onSelectLang={handleSelectLang}
+          onToggleSimulateLoggedOut={() => void gate.toggleSimulateLoggedOut()}
+          onClearCookie={() => void gate.clearBetaCookie()}
+        />
+      ) : null}
+    </div>
+  );
+}

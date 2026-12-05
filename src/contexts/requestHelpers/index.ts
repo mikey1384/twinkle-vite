@@ -415,7 +415,20 @@ registerMethods('build', [
   'disableOffenseBetaSession',
   'loadShowcaseBeta',
   'recordShowcaseEvent',
-  'loadOffenseBetaOgPreview'
+  'loadOffenseBetaOgPreview',
+  'loadLuminePassOffer',
+  'requestLuminePassParentApproval',
+  'loadLuminePassParentPreview',
+  'startLuminePassZeroCardTrial',
+  'declineLuminePassParentRequest',
+  'startLuminePassCheckout',
+  'loadLuminePassCheckoutStatus',
+  'requestLuminePassManageLink',
+  'startLuminePassManageSession',
+  'loadLuminePassManageSummary',
+  'openLuminePassBillingPortal',
+  'loadAcademyTermPassStatus',
+  'redeemAcademyTermPass'
 ]);
 
 registerMethods('community', [

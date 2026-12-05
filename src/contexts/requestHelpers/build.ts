@@ -8580,6 +8580,346 @@ export default function buildRequestHelpers({
       } catch (error) {
         return quietPurchaseError(error);
       }
+    },
+
+    // --- Offense Piece A: Lumine Builder Pass & Term Pass -----------------
+
+    async loadLuminePassOffer({
+      simulateLoggedOut = false
+    }: { simulateLoggedOut?: boolean } = {}) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.get(`${URL}/lumine-pass/offer`, {
+          ...authConfig,
+          withCredentials: true
+        });
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async requestLuminePassParentApproval({
+      payerEmail,
+      payerName,
+      lang = 'ko',
+      priceTier = 'founding_50'
+    }: {
+      payerEmail: string;
+      payerName?: string;
+      lang?: 'ko' | 'en';
+      priceTier?: 'founding_50' | 'standard' | 'annual';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/lumine-pass/parent-request`,
+          { payerEmail, payerName, lang, priceTier },
+          {
+            ...auth(),
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async loadLuminePassParentPreview({
+      token,
+      simulateLoggedOut = false
+    }: {
+      token: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.post(
+          `${URL}/lumine-pass/parent/preview`,
+          { token },
+          {
+            ...authConfig,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async startLuminePassZeroCardTrial({
+      token,
+      payerEmail,
+      payerName,
+      lang = 'ko',
+      priceTier = 'founding_50',
+      consentAccepted,
+      consentCheckboxText,
+      simulateLoggedOut = false
+    }: {
+      token?: string;
+      payerEmail?: string;
+      payerName?: string;
+      lang?: 'ko' | 'en';
+      priceTier?: 'founding_50' | 'standard' | 'annual';
+      consentAccepted: boolean;
+      consentCheckboxText?: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.post(
+          `${URL}/lumine-pass/trial/start`,
+          {
+            token,
+            payerEmail,
+            payerName,
+            lang,
+            priceTier,
+            consentAccepted,
+            consentCheckboxText
+          },
+          {
+            ...authConfig,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async declineLuminePassParentRequest({
+      token,
+      notMyChild = false,
+      simulateLoggedOut = false
+    }: {
+      token: string;
+      notMyChild?: boolean;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.post(
+          `${URL}/lumine-pass/parent/decline`,
+          { token, notMyChild },
+          {
+            ...authConfig,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async startLuminePassCheckout({
+      subscriptionId,
+      parentToken,
+      manageSessionToken,
+      priceTier,
+      payerEmail,
+      lang = 'ko',
+      withdrawalNoticeAccepted,
+      consentAccepted = false,
+      consentCheckboxText,
+      simulateLoggedOut = false
+    }: {
+      subscriptionId?: number;
+      parentToken?: string;
+      manageSessionToken?: string;
+      priceTier: 'founding_50' | 'standard' | 'annual';
+      payerEmail?: string;
+      lang?: 'ko' | 'en';
+      withdrawalNoticeAccepted: boolean;
+      consentAccepted?: boolean;
+      consentCheckboxText?: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const headers: Record<string, any> = {
+          ...(authConfig as any).headers,
+          ...(manageSessionToken ? { 'x-billing-session': manageSessionToken } : {})
+        };
+        const { data } = await request.post(
+          `${URL}/lumine-pass/checkout`,
+          {
+            subscriptionId,
+            parentToken,
+            manageSessionToken,
+            priceTier,
+            payerEmail,
+            lang,
+            withdrawalNoticeAccepted,
+            consentAccepted,
+            consentCheckboxText
+          },
+          {
+            ...authConfig,
+            headers,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async loadLuminePassCheckoutStatus({
+      sessionId,
+      simulateLoggedOut = false
+    }: {
+      sessionId: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.get(
+          `${URL}/lumine-pass/checkout/status?session_id=${encodeURIComponent(sessionId)}`,
+          {
+            ...authConfig,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async requestLuminePassManageLink({
+      email,
+      lang = 'ko',
+      simulateLoggedOut = false
+    }: {
+      email: string;
+      lang?: 'ko' | 'en';
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.post(
+          `${URL}/lumine-pass/manage/link`,
+          { email, lang },
+          {
+            ...authConfig,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async startLuminePassManageSession({
+      token,
+      simulateLoggedOut = false
+    }: {
+      token: string;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const { data } = await request.post(
+          `${URL}/lumine-pass/manage/session`,
+          { token },
+          {
+            ...authConfig,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async loadLuminePassManageSummary({
+      sessionToken,
+      simulateLoggedOut = false
+    }: {
+      sessionToken?: string;
+      simulateLoggedOut?: boolean;
+    } = {}) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const headers: Record<string, any> = {
+          ...(authConfig as any).headers,
+          ...(sessionToken ? { 'x-billing-session': sessionToken } : {})
+        };
+        const { data } = await request.get(`${URL}/lumine-pass/manage/summary`, {
+          ...authConfig,
+          headers,
+          withCredentials: true
+        });
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async openLuminePassBillingPortal({
+      sessionToken,
+      subscriptionId,
+      simulateLoggedOut = false
+    }: {
+      sessionToken: string;
+      subscriptionId: number;
+      simulateLoggedOut?: boolean;
+    }) {
+      try {
+        const authConfig = simulateLoggedOut ? {} : auth();
+        const headers: Record<string, any> = {
+          ...(authConfig as any).headers,
+          'x-billing-session': sessionToken
+        };
+        const { data } = await request.post(
+          `${URL}/lumine-pass/manage/portal`,
+          { subscriptionId },
+          {
+            ...authConfig,
+            headers,
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async loadAcademyTermPassStatus() {
+      try {
+        const { data } = await request.get(`${URL}/term-pass/status`, {
+          ...auth(),
+          withCredentials: true
+        });
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async redeemAcademyTermPass({ code }: { code: string }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/term-pass/redeem`,
+          { code },
+          {
+            ...auth(),
+            withCredentials: true
+          }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
     }
   };
 }

@@ -1067,7 +1067,7 @@ export default function Showcase({
                     type="button"
                     onClick={() => {
                       emitShowcaseEvent('pass_cta_click');
-                      showToast(copy.plan2BetaToast);
+                      navigate(`/lumine-pass?lang=${lang}`);
                     }}
                   >
                     {copy.plan2Cta}
