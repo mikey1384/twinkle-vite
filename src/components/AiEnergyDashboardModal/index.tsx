@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import LumineRescueEntry from '~/components/LumineRescueEntry';
+import LumineCliHighlight from '~/components/LumineCliHighlight';
 import { useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -526,6 +527,7 @@ export default function AiEnergyDashboardModal({
                   energySegments={energySegments}
                   heroDescription={overviewDescription}
                 />
+                <LumineCliHighlight onNavigateAway={onHide} />
                 <Community
                   communityAccentColor={communityAccentColor}
                   communityAccentSoft={communityAccentSoft}

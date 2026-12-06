@@ -4,6 +4,8 @@ import { css } from '@emotion/css';
 import API_URL from '~/constants/URL';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Icon from '~/components/Icon';
+import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
+import { APP_SHELL_HEADER_OFFSET_STYLE } from '~/constants/appShell';
 import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { SITE_NAME } from '~/constants/siteBrand';
@@ -45,6 +47,14 @@ export default function CliDeviceAuth() {
     !sessionLoading &&
     !approving;
   const isApproved = session?.status === 'approved';
+  // Only a Lumine CLI login that can save projects gets the local-building
+  // tip; other connected clients just see the plain confirmation.
+  const showLocalBuildTip =
+    isApproved &&
+    String(session?.clientName || '')
+      .trim()
+      .toLowerCase() === 'lumine cli' &&
+    (session?.scopes || []).includes('build:write');
 
   useEffect(() => {
     authRef.current = auth;
@@ -92,10 +102,17 @@ export default function CliDeviceAuth() {
     <main className={pageClass}>
       <section className={panelClass}>
         <div className={headerClass}>
-          <span className={eyebrowClass}>
-            <Icon icon="sparkles" />
-            {SITE_NAME} Build
-          </span>
+          <div className={brandRowClass}>
+            <TwinkleLogo
+              alwaysVisible
+              linkHome={false}
+              style={{ width: 'auto' }}
+            />
+            <span className={eyebrowClass}>
+              <Icon icon="laptop-code" />
+              {SITE_NAME} Build
+            </span>
+          </div>
           <h1 className={titleClass}>Connect Lumine</h1>
           <p className={bodyClass}>
             {isApproved
@@ -122,18 +139,45 @@ export default function CliDeviceAuth() {
           Only approve if you started Lumine yourself.
         </p>
         {isApproved ? (
-          <div className={successClass} role="status">
-            <span className={successIconClass}>
-              <Icon icon="check" />
-            </span>
-            <div>
-              <h2>You&rsquo;re connected!</h2>
-              <p>
-                All done &mdash; you can close this tab and go back to your
-                terminal.
-              </p>
+          <>
+            <div className={successClass} role="status">
+              <span className={successIconClass}>
+                <Icon icon="check" />
+              </span>
+              <div>
+                <h2>You&rsquo;re connected!</h2>
+                <p>
+                  All done &mdash; you can close this tab and go back to your
+                  terminal.
+                </p>
+              </div>
             </div>
-          </div>
+            {showLocalBuildTip ? (
+              <div className={nextStepClass} data-testid="cli-auth-next-step">
+                <h3>Build as long as you want, free</h3>
+                <p>
+                  Your own Claude, Gemini, or ChatGPT/Codex subscription can now
+                  edit your projects &mdash;{' '}
+                  <strong>$0 {SITE_NAME} AI Energy</strong>. In your terminal:
+                </p>
+                <ol>
+                  <li>
+                    <code>lumine</code> lets you pick one of your projects and
+                    downloads it. (<code>lumine pull 123</code> works too, using
+                    the number from the project&apos;s web address.)
+                  </li>
+                  <li>
+                    Open that folder with Claude Code, Gemini CLI, or Codex and
+                    ask for changes.
+                  </li>
+                  <li>
+                    <code>lumine save</code>, run inside the project folder,
+                    sends them back to {SITE_NAME}.
+                  </li>
+                </ol>
+              </div>
+            ) : null}
+          </>
         ) : (
           <>
             {userId && hasCompleteCode ? (
@@ -325,17 +369,12 @@ function formatCompactCliCode(compact: string) {
 }
 
 const pageClass = css`
-  min-height: 100%;
+  box-sizing: border-box;
+  min-height: calc(100vh - ${APP_SHELL_HEADER_OFFSET_STYLE});
   display: grid;
   place-items: center;
   padding: 4rem 1.25rem;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(248, 251, 255, 0.98),
-      rgba(255, 248, 252, 0.9)
-    ),
-    #f8fbff;
+  background: #f5f7fa;
 `;
 
 const panelClass = css`
@@ -344,10 +383,10 @@ const panelClass = css`
   flex-direction: column;
   gap: 1.2rem;
   padding: 2rem;
-  border: 1px solid rgba(65, 140, 235, 0.2);
+  border: 1px solid #e2e8f0;
   border-radius: ${borderRadius};
-  background: #fff;
-  box-shadow: 0 14px 35px rgba(15, 23, 42, 0.1);
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
 
   @media (max-width: ${mobileMaxWidth}) {
     padding: 1.4rem;
@@ -358,6 +397,14 @@ const headerClass = css`
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+`;
+
+const brandRowClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 `;
 
 const eyebrowClass = css`
@@ -492,6 +539,52 @@ const successClass = css`
     color: #166534;
     font-size: 1.15rem;
     line-height: 1.45;
+  }
+`;
+
+const nextStepClass = css`
+  padding: 1.1rem 1.15rem;
+  border: 1px solid #e2e8f0;
+  border-radius: ${borderRadius};
+  background: #f5f7fa;
+  color: #344055;
+
+  h3 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 1.3rem;
+    font-weight: 900;
+    line-height: 1.25;
+  }
+
+  p {
+    margin: 0.4rem 0 0;
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
+
+  strong {
+    color: #1d7a20;
+  }
+
+  ol {
+    margin: 0.6rem 0 0;
+    padding-left: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
+
+  code {
+    padding: 0.05rem 0.3rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.95em;
   }
 `;
 

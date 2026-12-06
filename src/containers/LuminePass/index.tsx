@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
+import LumineCliSetupModal from '~/components/LumineCliHighlight/SetupModal';
+import { LUMINE_MCP_CONNECTIONS_PATH } from '~/components/LumineCliHighlight/commands';
 import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { useAppContext } from '~/contexts';
 import { handoffToTwinkleOrigin } from '~/helpers/originHandoff';
@@ -16,6 +18,7 @@ import PassHeader from './PassHeader';
 import {
   AcademyIcon,
   CheckIcon,
+  ConnectLinkIcon,
   GrowthPentagon,
   InfoIcon,
   LockIcon,
@@ -125,6 +128,7 @@ export default function LuminePass({
   } | null>(null);
   const [trialMessage, setTrialMessage] = useState('');
   const [openFaq, setOpenFaq] = useState<number[]>([]);
+  const [byoModalOpen, setByoModalOpen] = useState(false);
   const trialBoxRef = useRef<HTMLDivElement | null>(null);
   const checkoutBoxRef = useRef<HTMLDivElement | null>(null);
 
@@ -699,6 +703,52 @@ export default function LuminePass({
                   <span>{t.switchBody}</span>
                 </div>
               </div>
+
+              <article
+                className="lp-card lp-byo"
+                aria-label={t.byoTitle}
+                data-testid="lumine-pass-byo-callout"
+              >
+                <span className="lp-byo-ico" aria-hidden="true">
+                  <ConnectLinkIcon />
+                </span>
+                <div className="lp-byo-body">
+                  <div className="lp-byo-tags">
+                    <span className="lp-tag is-green">{t.byoFreeTag}</span>
+                    <span className="lp-tag is-blue">{t.byoModeTag}</span>
+                  </div>
+                  <h3>{t.byoTitle}</h3>
+                  <p>{t.byoBody}</p>
+                </div>
+                <div className="lp-byo-actions">
+                  <button
+                    type="button"
+                    className="lp-btn-blue"
+                    onClick={() => setByoModalOpen(true)}
+                  >
+                    {t.byoCtaSetup}
+                  </button>
+                  <a
+                    href={LUMINE_MCP_CONNECTIONS_PATH}
+                    className="lp-btn-secondary"
+                    onClick={(event) => {
+                      if (
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey ||
+                        event.button !== 0
+                      ) {
+                        return;
+                      }
+                      event.preventDefault();
+                      navigate(LUMINE_MCP_CONNECTIONS_PATH);
+                    }}
+                  >
+                    {t.byoCtaManage}
+                  </a>
+                </div>
+              </article>
             </div>
           </section>
 
@@ -1077,6 +1127,13 @@ export default function LuminePass({
           </section>
         </main>
       )}
+
+      {byoModalOpen ? (
+        <LumineCliSetupModal
+          lang={lang}
+          onHide={() => setByoModalOpen(false)}
+        />
+      ) : null}
 
       {gate.status?.via !== 'public' ? (
         <PassBetaBar

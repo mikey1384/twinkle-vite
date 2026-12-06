@@ -6,7 +6,7 @@ import { css, keyframes } from '@emotion/css';
 import { Color } from '~/constants/css';
 import AIDisabledNotice from '~/components/AIDisabledNotice';
 import Button from '~/components/Button';
-import OwnAiCliNotice from './OwnAiCliNotice';
+import LumineCliHighlight from '~/components/LumineCliHighlight';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Icon from '~/components/Icon';
 import AppReferenceChips from './AppReferenceChips';
@@ -252,7 +252,11 @@ export default function Composer({
         />
       ) : null}
       {aiInputDisabled && !AI_FEATURES_DISABLED ? (
-        <OwnAiCliNotice buildId={buildId} />
+        <LumineCliHighlight
+          compact
+          buildId={buildId}
+          style={{ marginBottom: '0.6rem' }}
+        />
       ) : null}
       {energyModelSwitch ? (
         <div

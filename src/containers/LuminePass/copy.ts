@@ -162,6 +162,13 @@ export const PASS_COPY = {
     featureKeep: '아이가 만든 모든 작품 보관',
     switchTitle: '어학원과 멤버십 사이의 전환은 매끄럽습니다.',
     switchBody: '아이는 같은 계정, 친구, 게임, 도메인을 그대로 유지합니다. 결제 주체만 바뀝니다.',
+    byoFreeTag: '트윈클 AI 에너지 $0',
+    byoModeTag: '1클릭 연결 · 터미널 불필요',
+    byoTitle: '이미 Claude, ChatGPT, Cursor, Gemini를 구독 중이신가요?',
+    byoBody:
+      '터미널 없이 Claude, ChatGPT, Cursor, VS Code를 1클릭으로 연결하거나(아이패드·크롬북·웹 모두 가능), 컴퓨터에서 lumine-cli로 바로 작업할 수 있습니다. 가지고 계신 AI 구독으로 Lumine 앱을 만들고, 원하시면 읽기 전용 학습 맥락도 함께 연결해 보세요.',
+    byoCtaSetup: '내 AI 연결 방법 보기',
+    byoCtaManage: '연결된 AI 앱 관리',
     pillarsEyebrow: '포함 내용',
     pillarsTitle: '아이가 얻는 것, 그리고 부모님께서 보시는 것',
     pillarsSub:
@@ -477,6 +484,13 @@ export const PASS_COPY = {
     switchTitle: 'Moving between the Academy and membership is seamless.',
     switchBody:
       'Your child keeps the same account, friends, games, and domain. Only who pays changes.',
+    byoFreeTag: '$0 Twinkle AI Energy',
+    byoModeTag: '1-Click Connect · No terminal',
+    byoTitle: 'Already pay for Claude, ChatGPT, Cursor, or Gemini?',
+    byoBody:
+      'Connect Claude, ChatGPT, Cursor, or VS Code in 1 click (zero terminal — works on iPad, Chromebook, and web) or build from your computer with lumine-cli. Build your own Lumine apps — or turn on optional read-only Study Context — using your own AI subscription.',
+    byoCtaSetup: 'Connect your own AI',
+    byoCtaManage: 'Manage connected AI apps',
     pillarsEyebrow: 'What’s included',
     pillarsTitle: 'What your child gets — and what you get to see.',
     pillarsSub:

@@ -162,6 +162,25 @@ export function SwitchIcon() {
   );
 }
 
+export function ConnectLinkIcon() {
+  return (
+    <svg
+      width="26"
+      height="26"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#418ceb"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.2" />
+      <path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07l1.4-1.4" />
+    </svg>
+  );
+}
+
 export function ShieldIcon() {
   return (
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">

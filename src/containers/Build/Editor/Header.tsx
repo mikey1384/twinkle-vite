@@ -50,6 +50,7 @@ import type { BuildReleaseControl } from '~/components/Build/hooks/useRelease';
 import { getBuildRewardReviewManagementPath } from '~/helpers/buildRewardReviewCard';
 import Button from '~/components/Button';
 import SuggestTitleModal from './SuggestTitleModal';
+import LumineCliSetupModal from '~/components/LumineCliHighlight/SetupModal';
 import {
   BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY,
   BUILD_WORKSPACE_COMPACT_MEDIA_QUERY
@@ -675,6 +676,7 @@ export default function Header({
 }: HeaderProps) {
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [suggestTitleOpen, setSuggestTitleOpen] = useState(false);
+  const [byoSetupOpen, setByoSetupOpen] = useState(false);
   const location = useLocation();
   const banned = useKeyContext((v) => v.myState.banned);
   const runtimeBackState = React.useMemo(
@@ -879,6 +881,22 @@ export default function Header({
           </>
         ),
         onClick: onOpenCollaborationSettings
+      });
+    }
+    // Anyone who owns this workspace (main project or their own branch) can
+    // connect Claude, ChatGPT, Cursor, or VS Code in 1 click or pull locally
+    // with lumine-cli using their own AI subscription ($0 Twinkle AI Energy).
+    if (isOwner) {
+      items.push({
+        label: (
+          <>
+            <Icon icon="link" />
+            <span style={{ whiteSpace: 'nowrap' }}>
+              Connect your own AI (free)
+            </span>
+          </>
+        ),
+        onClick: () => setByoSetupOpen(true)
       });
     }
     if (isOwner && !isContributionFork && build.isPublic) {
@@ -1345,6 +1363,12 @@ export default function Header({
         onSaveBeforeRequest={onSaveRewardCode}
         hasUnsavedChanges={hasUnsavedRewardChanges}
       />
+      {byoSetupOpen && isOwner ? (
+        <LumineCliSetupModal
+          buildId={Number(build.id) || null}
+          onHide={() => setByoSetupOpen(false)}
+        />
+      ) : null}
       {suggestTitleOpen && canSuggestTitle ? (
         <SuggestTitleModal
           rootBuildId={Number(build.contributionRootBuildId || 0)}
