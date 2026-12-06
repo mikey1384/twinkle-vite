@@ -33,6 +33,7 @@ export default function RanAwayCard({
   const loadWordBattle = useAppContext((v) => v.requestHelpers.loadWordBattle);
   const startWordRehunt = useAppContext((v) => v.requestHelpers.startWordRehunt);
   const answerWordBattle = useAppContext((v) => v.requestHelpers.answerWordBattle);
+  const continueWordBattle = useAppContext((v) => v.requestHelpers.continueWordBattle);
   const loadWordBattleAudio = useAppContext((v) => v.requestHelpers.loadWordBattleAudio);
   const onUnlockWordDefinitions = useChatContext((v) => v.actions.onUnlockWordDefinitions);
   const [escape, setEscape] = useState<RehuntEscape | null>(null);
@@ -100,9 +101,10 @@ export default function RanAwayCard({
         }
       },
       answer: (args) => answerWordBattle({ ...args, rehunt: true }),
+      continueBattle: (args) => continueWordBattle({ ...args, rehunt: true }),
       loadAudio: (args) => loadWordBattleAudio({ ...args, rehunt: true })
     }),
-    [answerWordBattle, loadWordBattleAudio, startWordRehunt]
+    [answerWordBattle, continueWordBattle, loadWordBattleAudio, startWordRehunt]
   );
 
   function handleFinished(finished: BattleState) {

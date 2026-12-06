@@ -349,10 +349,19 @@ test(
         0,
         'footer hidden during reveal'
       );
-      // Click directly on top of the disabled TRUE/FALSE button box to verify tap-to-dismiss bubbles through
+      // Wrong answers NEVER auto-dismiss or dismiss on accidental tap over disabled toggles;
+      // the learner explicitly clicks Continue → to move to round 2.
+      await p1.waitForSelector('[data-testid="battle-wrong-continue"]', { timeout: 5000 });
       const disabledBox = await p1.getByTestId('battle-claim-0-false').boundingBox();
       assert.ok(disabledBox, 'disabled toggle button has bounding box');
       await p1.mouse.click(disabledBox.x + disabledBox.width / 2, disabledBox.y + disabledBox.height / 2);
+      await p1.waitForTimeout(300);
+      assert.equal(
+        await p1.locator('[data-testid="battle-wrong-continue"]').count(),
+        1,
+        'accidental tap on disabled toggle does not dismiss wrong-answer review'
+      );
+      await p1.getByTestId('battle-wrong-continue').click();
       // Wait for round 2 question to appear and verify claimPicks + STRIKE reset cleanly
       await p1.waitForSelector('[data-testid="battle-combo-strike"]', { timeout: 5000 });
       assert.equal(

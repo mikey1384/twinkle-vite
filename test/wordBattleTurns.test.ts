@@ -8,6 +8,7 @@ import {
   cardTier,
   eventHoldMs,
   eventLine,
+  formatRightAnswer,
   heartSlots,
   hpBand,
   pickMissedClaimReasons,
@@ -226,6 +227,21 @@ test('pickMissedClaimReasons surfaces only missed claims, caps mobile/desktop co
     }),
     { 0: reasons[0] }
   );
+});
+
+test('formatRightAnswer formats 1-claim truefalse, multi-claim truefalse, choices, and bee spellings', () => {
+  assert.equal(formatRightAnswer({ choices: undefined }, { answers: [false] }), 'FALSE');
+  assert.equal(formatRightAnswer({ choices: undefined }, { answers: [true] }), 'TRUE');
+  assert.equal(
+    formatRightAnswer({ choices: undefined }, { answers: [true, false, true] }),
+    'TRUE · FALSE · TRUE'
+  );
+  assert.equal(
+    formatRightAnswer({ choices: ['first', 'second', 'third', 'fourth'] }, { correctIndex: 2 }),
+    'third'
+  );
+  assert.equal(formatRightAnswer({ choices: undefined }, { spelling: 'undigestible' }), 'undigestible');
+  assert.equal(formatRightAnswer(null, null), '');
 });
 
 test('revealHoldDurationMs scales by text length, returns 0 on correct, and respects serverHoldMs cap', () => {

@@ -3420,7 +3420,8 @@ export default function chatRequestHelpers({
       answer,
       elapsedMs,
       practice,
-      rehunt
+      rehunt,
+      manualWrongContinue = true
     }: {
       playId: number;
       questionIndex: number;
@@ -3429,6 +3430,8 @@ export default function chatRequestHelpers({
       practice?: boolean;
       // A re-hunt's answer (playId is the re-hunt's own id).
       rehunt?: boolean;
+      // Hold next question server-side on wrong answers until manual Continue.
+      manualWrongContinue?: boolean;
     }) {
       try {
         const { data } = await request.post(
@@ -3438,6 +3441,34 @@ export default function chatRequestHelpers({
             questionIndex,
             answer,
             elapsedMs,
+            ...(practice ? { practice: true } : {}),
+            ...(rehunt ? { rehunt: true } : {}),
+            ...(manualWrongContinue ? { manualWrongContinue: true } : {})
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async continueWordBattle({
+      playId,
+      questionIndex,
+      practice,
+      rehunt
+    }: {
+      playId: number;
+      questionIndex?: number;
+      practice?: boolean;
+      rehunt?: boolean;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/chat/vocabulary/battle/continue`,
+          {
+            playId,
+            ...(typeof questionIndex === 'number' ? { questionIndex } : {}),
             ...(practice ? { practice: true } : {}),
             ...(rehunt ? { rehunt: true } : {})
           },

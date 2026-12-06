@@ -38,13 +38,13 @@ import {
   eventLine,
   FIRST_BATTLE_TIP,
   FOCUS_CAP,
+  formatRightAnswer,
   freeStrikeLine,
   heartSlots,
   hpBand,
   koLines,
   monsterTurnLine,
   pickMissedClaimReasons,
-  revealHoldDurationMs,
   TIER_TAGS,
   turnFlagText,
   answerVerdict
@@ -121,6 +121,7 @@ export interface BattleState {
   hearts?: number;
   questionIndex?: number;
   question?: BattleQuestion | null;
+  awaitingContinue?: boolean;
   servedAgoMs?: number;
   won?: boolean;
   loot?: BattleLoot;
@@ -179,6 +180,11 @@ export interface BattleApi {
     questionIndex: number;
     answer: number | Array<boolean | null> | string;
     elapsedMs?: number;
+    manualWrongContinue?: boolean;
+  }) => Promise<BattleState>;
+  continueBattle?: (args: {
+    playId: number;
+    questionIndex?: number;
   }) => Promise<BattleState>;
   loadAudio: (args: { playId: number; kind: 'word' | 'sentence' }) => Promise<Blob>;
 }
@@ -269,12 +275,23 @@ export default function BattleScreen({
   const [startAttempt, setStartAttempt] = useState(0);
   const [line, setLine] = useState('');
   const [typed, setTyped] = useState('');
-  const [holdingReveal, setHoldingReveal] = useState(false);
+  // Mikey 12-06 binding rule: wrong answers NEVER auto-advance on a timer.
+  // After the turn's feedback renders, battle progression pauses here until
+  // the learner explicitly clicks Continue (or presses Enter/Space).
+  const [manualContinue, setManualContinue] = useState<{
+    state: BattleState;
+    isFinal: boolean;
+    busy: boolean;
+    error: string;
+  } | null>(null);
+  const manualContinueRef = useRef(manualContinue);
+  manualContinueRef.current = manualContinue;
+  const manualContinueArmedAtRef = useRef(0);
+  const continuingRef = useRef(false);
   // Tapping the battle text finishes the current line and skips its hold
   // (card effects and stuns stay up long enough to read; a tap moves on).
   const skipTap = useRef(0);
   const skipWaiters = useRef(new Set<() => void>());
-  const revealWaiters = useRef(new Set<() => void>());
   const holdOrTap = useCallback(
     (ms: number) =>
       new Promise<void>((resolve) => {
@@ -290,34 +307,10 @@ export default function BattleScreen({
       }),
     []
   );
-  // Separate reveal hold waiter: tapping dismisses the rationale hold without
-  // incrementing skipTap, so it never skips the next narration line's typing.
-  const holdRevealOrTap = useCallback(
-    (ms: number) =>
-      new Promise<void>((resolve) => {
-        let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
-          revealWaiters.current.delete(finish);
-          resolve();
-        };
-        revealWaiters.current.add(finish);
-        wait(ms).then(finish);
-      }),
-    []
-  );
-  const dismissRevealHold = useCallback(() => {
-    for (const finish of [...revealWaiters.current]) finish();
-  }, []);
   const skipLine = useCallback(() => {
-    if (revealWaiters.current.size > 0) {
-      dismissRevealHold();
-      return;
-    }
     skipTap.current++;
     for (const finish of [...skipWaiters.current]) finish();
-  }, [dismissRevealHold]);
+  }, []);
   const [pose, setPose] = useState<MonsterPose>('idle');
   const [entered, setEntered] = useState(false);
   const [ranAway, setRanAway] = useState(false);
@@ -340,6 +333,8 @@ export default function BattleScreen({
   const [playerDodge, setPlayerDodge] = useState(false);
   const [finished, setFinished] = useState<BattleState | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const logOpenRef = useRef(logOpen);
+  logOpenRef.current = logOpen;
   const [cooldownWaived, setCooldownWaived] = useState(false);
   const [errorText, setErrorText] = useState('');
   // Engine 2: the meters (HP, half-hearts, focus), whose turn it is, a card
@@ -496,7 +491,8 @@ export default function BattleScreen({
       setSpellInput('');
       setAnswerReveal(null);
       setVerdict(null);
-      setHoldingReveal(false);
+      setManualContinue(null);
+      continuingRef.current = false;
       submittingRef.current = false;
       setPhase('talk');
       if (q.side) setTurnFlag(q.side);
@@ -551,9 +547,40 @@ export default function BattleScreen({
           }
         }
         if (cancelled) return;
+        if (
+          state.status === 'active' &&
+          state.awaitingContinue &&
+          !state.question &&
+          api.continueBattle &&
+          state.playId
+        ) {
+          state = await api.continueBattle({
+            playId: state.playId,
+            questionIndex: state.questionIndex
+          });
+          if (cancelled) return;
+          if (
+            state.status === 'active' &&
+            state.awaitingContinue &&
+            !state.question &&
+            state.stale
+          ) {
+            state = await api.continueBattle({
+              playId: state.playId || initial.playId || 0,
+              questionIndex: state.questionIndex
+            });
+            if (cancelled) return;
+          }
+        }
         if (state.status !== 'active') {
           setEntered(true);
           await finish(state);
+          return;
+        }
+        if (!state.question) {
+          setEntered(true);
+          setErrorText('The battle got out of sync. Tap Try again to resume.');
+          setPhase('error');
           return;
         }
         playIdRef.current = state.playId || 0;
@@ -571,7 +598,8 @@ export default function BattleScreen({
           setShake(true);
           setTimeout(() => mounted.current && setShake(false), 500);
         }
-        if (!state.servedAgoMs) {
+        const startingFirstQuestion = (state.questionIndex ?? state.question.index ?? 0) === 0;
+        if (!state.servedAgoMs && startingFirstQuestion) {
           const opening = practice
             ? rematchLines(word)
             : rehunt
@@ -581,7 +609,7 @@ export default function BattleScreen({
           // The gentle first v2 battle: a one-line tip under the encounter.
           if (state.battle?.firstBattle) setTip(FIRST_BATTLE_TIP);
         }
-        if (state.question) await askQuestion(state.question, state.servedAgoMs || 0);
+        await askQuestion(state.question, state.servedAgoMs || 0);
       } catch (error: any) {
         if (cancelled) return;
         console.error(error);
@@ -710,6 +738,103 @@ export default function BattleScreen({
     }
   }
 
+  const handleManualContinue = useCallback(async () => {
+    const pending = manualContinueRef.current;
+    if (!pending || continuingRef.current || !mounted.current) return;
+    continuingRef.current = true;
+    playBattleSound('select');
+    let nextState = pending.state;
+    let calledContinueApi = false;
+    if (
+      nextState.status === 'active' &&
+      nextState.awaitingContinue &&
+      !nextState.question &&
+      api.continueBattle &&
+      playIdRef.current
+    ) {
+      calledContinueApi = true;
+      setManualContinue((prev) => (prev ? { ...prev, busy: true, error: '' } : prev));
+      try {
+        nextState = await api.continueBattle({
+          playId: playIdRef.current,
+          questionIndex: nextState.questionIndex
+        });
+        // If another tab moved the battle forward to a newer paused question,
+        // retry once with the canonical server questionIndex.
+        if (
+          nextState.status === 'active' &&
+          nextState.awaitingContinue &&
+          !nextState.question &&
+          nextState.stale
+        ) {
+          nextState = await api.continueBattle({
+            playId: playIdRef.current,
+            questionIndex: nextState.questionIndex
+          });
+        }
+      } catch (error) {
+        console.error(error);
+        continuingRef.current = false;
+        if (mounted.current) {
+          setManualContinue((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  busy: false,
+                  error: 'Connection hiccup — tap Continue to try again.'
+                }
+              : prev
+          );
+        }
+        return;
+      }
+      if (!mounted.current) return;
+      if (nextState.battle) setMeter(nextState.battle);
+      if (typeof nextState.hearts === 'number') setHearts(nextState.hearts);
+      if (typeof nextState.aegisActive === 'boolean') {
+        setAegisActive(nextState.aegisActive);
+      }
+    }
+    setManualContinue(null);
+    continuingRef.current = false;
+    if (nextState.status === 'active') {
+      if (nextState.question) {
+        const resumedAgoMs = calledContinueApi
+          ? nextState.servedAgoMs || 0
+          : nextState.stale
+            ? nextState.servedAgoMs || 0
+            : 0;
+        await askQuestion(nextState.question, resumedAgoMs);
+        return;
+      }
+      setErrorText('The battle got out of sync. Tap Try again to resume.');
+      setPhase('error');
+      return;
+    }
+    await finish(nextState);
+  }, [api, askQuestion, finish]);
+
+  useEffect(() => {
+    if (!manualContinue) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (logOpenRef.current) return;
+      const pending = manualContinueRef.current;
+      if (!pending || pending.busy || continuingRef.current) return;
+      if (Date.now() < manualContinueArmedAtRef.current) return;
+      const target = event.target as HTMLElement | null;
+      const interactive = target?.closest?.('button, a, input, textarea, select');
+      if (interactive && interactive.getAttribute('data-testid') !== 'battle-wrong-continue') {
+        return;
+      }
+      event.preventDefault();
+      void handleManualContinue();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [manualContinue, handleManualContinue]);
+
   async function submit(answer: number | Array<boolean | null> | string, timedOutLocally = false) {
     const q = questionRef.current;
     if (!q || submittingRef.current || !playIdRef.current) return;
@@ -722,7 +847,8 @@ export default function BattleScreen({
         playId: playIdRef.current,
         questionIndex: q.index,
         answer,
-        elapsedMs
+        elapsedMs,
+        manualWrongContinue: true
       });
     } catch (error) {
       console.error(error);
@@ -746,8 +872,25 @@ export default function BattleScreen({
     if (state.engine === 2 && state.events) {
       await playTurn(state, q, localTimeoutFallback);
       if (!mounted.current) return;
-      if (state.status === 'active' && state.question) {
-        await askQuestion(state.question);
+      if (state.answered && !state.answered.correct) {
+        // NEVER auto-skip wrong answers: hold indefinitely until the player
+        // manually clicks Continue / See result (or presses Enter/Space).
+        manualContinueArmedAtRef.current = Date.now() + 250;
+        setManualContinue({
+          state,
+          isFinal: state.status !== 'active',
+          busy: false,
+          error: ''
+        });
+        return;
+      }
+      if (state.status === 'active') {
+        if (state.question) {
+          await askQuestion(state.question);
+          return;
+        }
+        setErrorText('The battle got out of sync. Tap Try again to resume.');
+        setPhase('error');
         return;
       }
       await finish(state);
@@ -772,50 +915,88 @@ export default function BattleScreen({
         setTimeout(() => mounted.current && setShake(false), 450);
         setLostHeart((state.hearts ?? hearts - 1));
         setHearts(state.hearts ?? Math.max(0, hearts - 1));
-        const inlineMap =
-          q.claims?.length && result.claimReasons?.length
-            ? pickMissedClaimReasons({
-                claimCount: q.claims.length,
-                claimPicks: claimPicksRef.current,
-                answers: result.answers,
-                claimReasons: result.claimReasons,
-                maxShown: narrow ? 1 : 2,
-                timedOut: effectiveTimedOut
-              })
-            : {};
-        const shownReasonText =
-          Object.values(inlineMap).join(' ') || result.rationale || '';
-        if (result.rationale) {
-          // Engine 1 already narrates missLine in the text window; keep the
-          // banner focused strictly on the crisp explanation without repeating it.
-          setVerdict({ correct: false, text: '', rationale: result.rationale });
-        }
-        const holdMs = revealHoldDurationMs({
-          correct: false,
-          text: shownReasonText,
-          serverHoldMs: result.revealHoldMs
+        const rightAnswer = formatRightAnswer(q, result);
+        setVerdict(
+          answerVerdict({
+            correct: false,
+            timedOut: effectiveTimedOut,
+            rightAnswer,
+            rationale: result.rationale,
+            events: [],
+            side: q.side
+          })
+        );
+        await say(missLine(word, effectiveTimedOut), 0);
+        setBurst(null);
+        if (!mounted.current) return;
+        setPose('idle');
+        setLostHeart(-1);
+        // NEVER auto-skip wrong answers on Engine 1 either.
+        manualContinueArmedAtRef.current = Date.now() + 250;
+        setManualContinue({
+          state,
+          isFinal,
+          busy: false,
+          error: ''
         });
-        if (holdMs > 0 && mounted.current) {
-          // Enter the tap-to-dismiss reveal hold immediately (zero dead-tap
-          // window while missLine types) and keep total hold <= server revealHoldMs.
-          const missText = missLine(word, effectiveTimedOut);
-          setLine(missText);
-          setTyped(missText);
-          setHoldingReveal(true);
-          await holdRevealOrTap(holdMs / speed);
-          if (mounted.current) setHoldingReveal(false);
-        } else {
-          await say(missLine(word, effectiveTimedOut), 900);
-        }
+        return;
       }
       setBurst(null);
       if (!mounted.current) return;
       setPose('idle');
       setLostHeart(-1);
     }
-    if (state.status === 'active' && state.question) {
-      // A stale reply's question has been open for servedAgoMs already.
-      await askQuestion(state.question, state.stale ? state.servedAgoMs || 0 : 0);
+    let calledContinueApi = false;
+    if (
+      state.status === 'active' &&
+      state.awaitingContinue &&
+      !state.question &&
+      api.continueBattle &&
+      playIdRef.current
+    ) {
+      calledContinueApi = true;
+      try {
+        state = await api.continueBattle({
+          playId: playIdRef.current,
+          questionIndex: state.questionIndex
+        });
+        if (
+          state.status === 'active' &&
+          state.awaitingContinue &&
+          !state.question &&
+          state.stale
+        ) {
+          state = await api.continueBattle({
+            playId: playIdRef.current,
+            questionIndex: state.questionIndex
+          });
+        }
+      } catch (error) {
+        console.error(error);
+        setErrorText('The connection fizzled. Close and open the word to carry on.');
+        setPhase('error');
+        return;
+      }
+      if (!mounted.current) return;
+      if (state.battle) setMeter(state.battle);
+      if (typeof state.hearts === 'number') setHearts(state.hearts);
+      if (typeof state.aegisActive === 'boolean') {
+        setAegisActive(state.aegisActive);
+      }
+    }
+    if (state.status === 'active') {
+      if (state.question) {
+        // A stale reply's question has been open for servedAgoMs already.
+        const resumedAgoMs = calledContinueApi
+          ? state.servedAgoMs || 0
+          : state.stale
+            ? state.servedAgoMs || 0
+            : 0;
+        await askQuestion(state.question, resumedAgoMs);
+        return;
+      }
+      setErrorText('The battle got out of sync. Tap Try again to resume.');
+      setPhase('error');
       return;
     }
     await finish(state);
@@ -827,15 +1008,12 @@ export default function BattleScreen({
   async function playTurn(state: BattleState, q: BattleQuestion, timedOutLocally = false) {
     const reduced = prefersReducedMotion();
     const pace = (ms: number) => (reduced ? Math.min(ms, 900) : ms) / speed;
-    let holdMs = 0;
     if (state.answered) {
       const effectiveTimedOut = Boolean(
         state.answered.timedOut || (!state.answered.correct && timedOutLocally)
       );
       setAnswerReveal({ ...state.answered, timedOut: effectiveTimedOut });
-      const rightAnswer =
-        state.answered.spelling ||
-        (typeof state.answered.correctIndex === 'number' ? q.choices?.[state.answered.correctIndex] || '' : '');
+      const rightAnswer = formatRightAnswer(q, state.answered);
       const nextVerdict = answerVerdict({
         correct: !!state.answered.correct,
         timedOut: effectiveTimedOut,
@@ -845,41 +1023,13 @@ export default function BattleScreen({
         side: q.side
       });
       setVerdict(nextVerdict);
-      if (!state.answered.correct) {
-        const inlineMap =
-          q.claims?.length && state.answered.claimReasons?.length
-            ? pickMissedClaimReasons({
-                claimCount: q.claims.length,
-                claimPicks: claimPicksRef.current,
-                answers: state.answered.answers,
-                claimReasons: state.answered.claimReasons,
-                maxShown: narrow ? 1 : 2,
-                timedOut: effectiveTimedOut
-              })
-            : {};
-        const shownReasonText =
-          Object.values(inlineMap).join(' ') || nextVerdict.rationale || '';
-        holdMs = revealHoldDurationMs({
-          correct: false,
-          text: shownReasonText,
-          serverHoldMs: state.answered.revealHoldMs
-        });
-      }
     }
     setTip('');
     // The command window stays up with the right answer marked while the
-    // turn plays: the card saves hearts, not learning. On a missed question
-    // with a rationale, hold long enough to read (scaled by length, skippable
-    // on tap, never shortened by reduced motion).
-    if (holdMs > 0) {
-      setHoldingReveal(true);
-      await holdRevealOrTap(holdMs / speed);
-      if (!mounted.current) return;
-      setHoldingReveal(false);
-    } else {
-      await wait(pace(450));
-      if (!mounted.current) return;
-    }
+    // turn plays: the card saves hearts, not learning. On wrong answers,
+    // submit() holds indefinitely after the turn's events until manual Continue.
+    await wait(pace(450));
+    if (!mounted.current) return;
     let local: BattleMeter | null = meterRef.current;
     const attacker = q.attacker?.word;
     const focusAfter = state.battle?.focus ?? 0;
@@ -1160,19 +1310,16 @@ export default function BattleScreen({
       claimPicks,
       answers: answerReveal.answers,
       claimReasons: answerReveal.claimReasons,
-      maxShown: narrow ? 1 : 2,
+      maxShown: question.claims.length,
       timedOut: !!answerReveal.timedOut
     });
-  }, [answerReveal, claimPicks, narrow, question]);
-  const inlineReasonIndices = Object.keys(inlineClaimReasons).map(Number);
-  const lastInlineReasonIndex = inlineReasonIndices.length
-    ? inlineReasonIndices[inlineReasonIndices.length - 1]
-    : -1;
+  }, [answerReveal, claimPicks, question]);
   const inlineReasonValues = Object.values(inlineClaimReasons);
   const showBannerRationale = Boolean(
     verdict && !verdict.correct && verdict.rationale && inlineReasonValues.length === 0
   );
   const showVerdictBanner = Boolean(verdict && (verdict.text || showBannerRationale));
+  const logSource = finished || (manualContinue?.isFinal ? manualContinue.state : null);
   const liveAnnouncement = [
     verdict?.text || '',
     showBannerRationale && verdict?.rationale ? verdict.rationale : '',
@@ -1403,10 +1550,8 @@ export default function BattleScreen({
             commandCls,
             question.side === 'monster' && commandItsCls,
             isTelegraphTurn && commandTelegraphCls,
-            isWeaknessTurn && commandWeaknessCls,
-            holdingReveal && commandHoldingCls
+            isWeaknessTurn && commandWeaknessCls
           )}
-          onClick={holdingReveal ? dismissRevealHold : undefined}
         >
           <div className={commandHeadCls}>
             <span className={commandNameCls}>
@@ -1417,9 +1562,15 @@ export default function BattleScreen({
             {question.side === 'monster' && question.attacker && !isTelegraphTurn && (
               <span className={commandTagCls}>{TIER_TAGS[question.attacker.tier] || ''}</span>
             )}
-            <div className={timerCls} aria-hidden>
-              <div className={timerFillCls} style={{ width: `${Math.round(timeShare * 100)}%` }} />
-            </div>
+            {manualContinue ? (
+              <span className={reviewNoTimerPillCls} data-testid="battle-review-no-timer">
+                REVIEW · NO TIMER
+              </span>
+            ) : (
+              <div className={timerCls} aria-hidden>
+                <div className={timerFillCls} style={{ width: `${Math.round(timeShare * 100)}%` }} />
+              </div>
+            )}
           </div>
           <div className={promptCls}>{renderPrompt(question.prompt)}</div>
           {!practice &&
@@ -1485,20 +1636,15 @@ export default function BattleScreen({
             <div
               className={cx(
                 verdictCls,
-                verdict.correct ? verdictRightCls : verdictWrongCls,
-                holdingReveal && verdictHoldingCls
+                verdict.correct ? verdictRightCls : verdictWrongCls
               )}
+              data-testid="battle-verdict"
             >
               {verdict.text && <div>{verdict.text}</div>}
               {showBannerRationale && verdict.rationale && (
                 <div className={verdictRationaleCls} data-testid="battle-rationale">
                   {verdict.rationale}
                 </div>
-              )}
-              {holdingReveal && (
-                <span className={verdictCaretCls} aria-hidden>
-                  ▼
-                </span>
               )}
             </div>
           )}
@@ -1583,7 +1729,13 @@ export default function BattleScreen({
                               disabled={phase !== 'question'}
                               onClick={() => handleClaim(i, value)}
                             >
-                              {chosen && <span aria-hidden="true">✓ </span>}
+                              {answerReveal && truth === value ? (
+                                <span aria-hidden="true">✓ </span>
+                              ) : answerReveal && chosen && truth !== value ? (
+                                <span aria-hidden="true">✗ </span>
+                              ) : chosen ? (
+                                <span aria-hidden="true">✓ </span>
+                              ) : null}
                               {label}
                             </button>
                           );
@@ -1595,11 +1747,6 @@ export default function BattleScreen({
                         <div className={claimReasonCls} data-testid="battle-claim-reason">
                           {inlineReason}
                         </div>
-                        {holdingReveal && !showVerdictBanner && i === lastInlineReasonIndex && (
-                          <span className={claimCaretCls} aria-hidden>
-                            ▼
-                          </span>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1690,6 +1837,47 @@ export default function BattleScreen({
               )}
             </form>
           )}
+          {manualContinue && (
+            <div
+              className={manualContinueFooterCls}
+              data-testid="battle-wrong-continue-bar"
+            >
+              <div className={manualContinueLeftCls}>
+                {manualContinue.error ? (
+                  <div className={manualContinueErrorCls} role="alert">
+                    {manualContinue.error}
+                  </div>
+                ) : manualContinue.isFinal ? (
+                  <button
+                    type="button"
+                    className={manualChallengeBtnCls}
+                    data-testid="battle-wrong-challenge"
+                    disabled={manualContinue.busy}
+                    onClick={() => setLogOpen(true)}
+                  >
+                    Review &amp; challenge
+                  </button>
+                ) : (
+                  <div className={manualContinueHintCls} data-testid="battle-wrong-challenge-hint">
+                    Disagree? Challenge it in <strong>Review battle</strong> after the fight.
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className={manualContinueBtnCls}
+                data-testid="battle-wrong-continue"
+                disabled={manualContinue.busy}
+                onClick={() => void handleManualContinue()}
+              >
+                {manualContinue.busy
+                  ? 'Loading…'
+                  : manualContinue.isFinal
+                    ? 'See result →'
+                    : 'Continue →'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1729,12 +1917,12 @@ export default function BattleScreen({
           </button>
         </div>
       )}
-      {logOpen && finished && (
+      {logOpen && logSource && (
         <BattleLogModal
           isOpen
-          wordId={finished.wordId || initial.wordId}
-          word={finished.word || initial.word}
-          wordLevel={finished.wordLevel || initial.wordLevel}
+          wordId={logSource.wordId || initial.wordId}
+          word={logSource.word || initial.word}
+          wordLevel={logSource.wordLevel || initial.wordLevel}
           initialMode={rehunt ? 'rehunt' : practice ? 'practice' : 'battle'}
           onClose={() => setLogOpen(false)}
           onCooldownWaived={() => setCooldownWaived(true)}
@@ -2064,17 +2252,28 @@ const commandCls = css`
   gap: 10px;
 `;
 
-const commandHoldingCls = css`
-  cursor: pointer;
-  button:disabled {
-    pointer-events: none;
-  }
-`;
-
 const commandHeadCls = css`
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+`;
+
+const reviewNoTimerPillCls = css`
+  margin-left: auto;
+  font-family: ${PIXEL_FONT};
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: 0.6px;
+  color: #ffd34d;
+  background: #1d1630;
+  border: 2px solid #7c6ba8;
+  padding: 4px 8px;
+  white-space: nowrap;
+  @media (max-width: 480px) {
+    font-size: 9px;
+    padding: 4px 6px;
+  }
 `;
 
 const commandNameCls = css`
@@ -2203,51 +2402,21 @@ const choiceMarkCls = css`
 const verdictCls = css`
   position: relative;
   margin: 6px 0 8px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   font-weight: 700;
   font-size: 14px;
+  line-height: 1.4;
   border: 2px solid;
-`;
-
-const verdictHoldingCls = css`
-  padding-right: 24px;
-  cursor: pointer;
+  user-select: text;
 `;
 
 const verdictRationaleCls = css`
-  margin-top: 3px;
-  font-size: 13px;
+  margin-top: 5px;
+  font-size: 13.5px;
   font-weight: 400;
-  line-height: 1.35;
-  color: rgba(255, 227, 232, 0.85);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-`;
-
-const verdictCaretCls = css`
-  position: absolute;
-  right: 7px;
-  bottom: 4px;
-  font-family: ${PIXEL_FONT};
-  font-size: 9px;
-  line-height: 1;
-  color: #ffd34d;
-  animation: verdict-caret-blink 0.9s steps(2) infinite;
-  @keyframes verdict-caret-blink {
-    0%,
-    49% {
-      opacity: 1;
-    }
-    50%,
-    100% {
-      opacity: 0.25;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
+  line-height: 1.45;
+  color: #ffe8ed;
+  overflow-wrap: anywhere;
 `;
 
 const srOnlyCls = css`
@@ -2318,26 +2487,125 @@ const claimReasonWrapCls = css`
 const claimReasonCls = css`
   flex: 1;
   min-width: 0;
-  font-size: 13px;
-  line-height: 1.35;
-  color: #d9cff0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #e6defa;
   border-left: 2px solid #ff3b5c;
-  padding-left: 6px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+  user-select: text;
 `;
 
-const claimCaretCls = css`
-  flex-shrink: 0;
+const manualContinueFooterCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 2px solid rgba(255, 255, 255, 0.16);
+  @media (max-width: 480px) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+  }
+`;
+
+const manualContinueLeftCls = css`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  @media (max-width: 480px) {
+    justify-content: stretch;
+  }
+`;
+
+const manualContinueHintCls = css`
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #c5b9e3;
+  strong {
+    color: #ffffff;
+    font-weight: 700;
+  }
+`;
+
+const manualContinueErrorCls = css`
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #ff9cb0;
+  font-weight: 600;
+`;
+
+const manualChallengeBtnCls = css`
   font-family: ${PIXEL_FONT};
-  font-size: 9px;
-  line-height: 1;
-  color: #ffd34d;
-  animation: verdict-caret-blink 0.9s steps(2) infinite;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
+  font-size: 10px;
+  line-height: 1.3;
+  min-height: 44px;
+  padding: 10px 14px;
+  color: #ffffff;
+  background: #2c2442;
+  border: 2px solid #a99fc4;
+  box-shadow: 0 3px 0 #120d1f;
+  cursor: pointer;
+  white-space: nowrap;
+  &:hover:not(:disabled) {
+    border-color: #ffd34d;
+    color: #ffd34d;
+  }
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #120d1f;
+  }
+  &:focus-visible {
+    outline: 2px solid #ffd34d;
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  @media (max-width: 480px) {
+    width: 100%;
+    text-align: center;
+  }
+`;
+
+const manualContinueBtnCls = css`
+  font-family: ${PIXEL_FONT};
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.8px;
+  min-height: 44px;
+  min-width: 156px;
+  padding: 10px 20px;
+  color: #3b2200;
+  background: #ffd34d;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 0 #b88a00;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
+  &:hover:not(:disabled) {
+    background: #ffe078;
+  }
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #b88a00;
+  }
+  &:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+  }
+  &:disabled {
+    opacity: 0.65;
+    cursor: default;
+  }
+  @media (max-width: 480px) {
+    width: 100%;
+    min-width: 0;
   }
 `;
 

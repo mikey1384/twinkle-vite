@@ -49,6 +49,7 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
   const startWordBattle = useAppContext((v) => v.requestHelpers.startWordBattle);
   const startWordRehunt = useAppContext((v) => v.requestHelpers.startWordRehunt);
   const answerWordBattle = useAppContext((v) => v.requestHelpers.answerWordBattle);
+  const continueWordBattle = useAppContext((v) => v.requestHelpers.continueWordBattle);
   const loadWordBattleAudio = useAppContext((v) => v.requestHelpers.loadWordBattleAudio);
   const onUnlockWordDefinitions = useChatContext((v) => v.actions.onUnlockWordDefinitions);
   const [header, setHeader] = useState<{
@@ -134,9 +135,10 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
         }
       },
       answer: (args) => answerWordBattle(args),
+      continueBattle: (args) => continueWordBattle(args),
       loadAudio: (args) => loadWordBattleAudio(args)
     }),
-    [answerWordBattle, loadWordBattleAudio, startWordBattle]
+    [answerWordBattle, continueWordBattle, loadWordBattleAudio, startWordBattle]
   );
   const rehuntApi: BattleApi = useMemo(
     () => ({
@@ -153,17 +155,19 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
         }
       },
       answer: (args) => answerWordBattle({ ...args, rehunt: true }),
+      continueBattle: (args) => continueWordBattle({ ...args, rehunt: true }),
       loadAudio: (args) => loadWordBattleAudio({ ...args, rehunt: true })
     }),
-    [answerWordBattle, loadWordBattleAudio, startWordRehunt]
+    [answerWordBattle, continueWordBattle, loadWordBattleAudio, startWordRehunt]
   );
   const rematchApi: BattleApi = useMemo(
     () => ({
       start: (id) => startWordBattle(id, undefined, true),
       answer: (args) => answerWordBattle({ ...args, practice: true }),
+      continueBattle: (args) => continueWordBattle({ ...args, practice: true }),
       loadAudio: (args) => loadWordBattleAudio(args)
     }),
-    [answerWordBattle, loadWordBattleAudio, startWordBattle]
+    [answerWordBattle, continueWordBattle, loadWordBattleAudio, startWordBattle]
   );
 
   const outOfBattles = header?.battlesLeft === 0;

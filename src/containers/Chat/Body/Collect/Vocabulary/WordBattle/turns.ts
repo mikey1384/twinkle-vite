@@ -277,6 +277,24 @@ export function turnFlagText(turn: 'player' | 'monster', word: string, free = fa
   return word.length <= 12 ? `${word.toUpperCase()}'S TURN` : 'ITS TURN';
 }
 
+// Formats the canonical right answer for the wrong-answer verdict banner across
+// every question type (multiple-choice, spelling bee, 1-claim and multi-claim
+// true/false).
+export function formatRightAnswer(
+  q: { choices?: string[] } | null | undefined,
+  answered?: { spelling?: string; correctIndex?: number; answers?: boolean[] } | null
+): string {
+  if (!answered) return '';
+  if (answered.spelling) return answered.spelling;
+  if (typeof answered.correctIndex === 'number') {
+    return q?.choices?.[answered.correctIndex] || '';
+  }
+  if (Array.isArray(answered.answers) && answered.answers.length > 0) {
+    return answered.answers.map((v) => (v ? 'TRUE' : 'FALSE')).join(' · ');
+  }
+  return '';
+}
+
 // The verdict under the question once the answer is in (Mikey 11-25, like
 // Grammar Quest): say plainly whether the pick was right, show the right
 // answer when it wasn't, tie it to what happens next, and carry a crisp

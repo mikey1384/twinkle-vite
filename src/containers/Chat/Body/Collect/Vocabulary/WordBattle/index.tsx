@@ -108,6 +108,7 @@ export default function WordBattleGate({
   const loadWordBattle = useAppContext((v) => v.requestHelpers.loadWordBattle);
   const startWordBattle = useAppContext((v) => v.requestHelpers.startWordBattle);
   const answerWordBattle = useAppContext((v) => v.requestHelpers.answerWordBattle);
+  const continueWordBattle = useAppContext((v) => v.requestHelpers.continueWordBattle);
   const loadWordBattleAudio = useAppContext((v) => v.requestHelpers.loadWordBattleAudio);
   const captureWordBattle = useAppContext((v) => v.requestHelpers.captureWordBattle);
   const readWordBattle = useAppContext((v) => v.requestHelpers.readWordBattle);
@@ -142,9 +143,10 @@ export default function WordBattleGate({
         }
       },
       answer: (args) => answerWordBattle(args),
+      continueBattle: (args) => continueWordBattle(args),
       loadAudio: (args) => loadWordBattleAudio(args)
     }),
-    [answerWordBattle, loadWordBattleAudio, startWordBattle, seenForm]
+    [answerWordBattle, continueWordBattle, loadWordBattleAudio, startWordBattle, seenForm]
   );
 
   useEffect(() => {
