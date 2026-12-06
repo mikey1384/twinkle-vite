@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { socket } from '~/constants/sockets/api';
-import { returnCardBurnXP } from '~/constants/defaultValues';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { queueCanonicalAICardBurnTransition } from '~/helpers/aiCardBurnTransition';
 import {
@@ -330,34 +329,11 @@ export default function useAICardSocket() {
               console.error(error);
               return undefined;
             });
-      // Only synthesize an explicit burn ritual when the server explicitly
-      // confirms isDistilled === false/0. If isDistilled is omitted (rolling
-      // deploy compatibility) or true, leave ritual undefined so
-      // queueCanonicalAICardBurnTransition honors distillInFlightCounts
-      // deferral or derives the canonical Distill ritual from isDistilled.
-      const explicitlyNotDistilled =
-        canonicalCard?.isDistilled === false ||
-        (canonicalCard?.isDistilled as unknown) === 0;
-      const socketBurnRitual =
-        canonicalCard &&
-        explicitlyNotDistilled &&
-        canonicalCard.level &&
-        canonicalCard.quality &&
-        canonicalCard.quality !== '???'
-          ? {
-              kind: 'burn' as const,
-              xpAwarded: returnCardBurnXP({
-                cardLevel: Number(canonicalCard.level),
-                cardQuality: canonicalCard.quality
-              })
-            }
-          : undefined;
       if (
         queueCanonicalAICardBurnTransition({
           cardId,
           card: canonicalCard,
-          onUpdateAICard,
-          ritual: socketBurnRitual
+          onUpdateAICard
         })
       ) {
         return;

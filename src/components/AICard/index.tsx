@@ -1,44 +1,40 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Card from './Card';
 import { useGesture } from '@use-gesture/react';
+import { cardProps } from '~/constants/defaultValues';
 import { useSpring } from '@react-spring/web';
 import { Card as CardType } from '~/types';
 import { isMobile, isTablet } from '~/helpers';
-import { prefersReducedMotion } from './collectorTheme';
+import $ from 'jquery';
 
 const deviceIsMobile = isMobile(navigator) || isTablet(navigator);
 
-const MAX_ROTATE_X = 14;
-const MAX_ROTATE_Y = 14;
+const $style = $('#animation');
+const MAX_ROTATE_X = 15;
+const MAX_ROTATE_Y = 15;
 
-const ROTATE_X_FACTOR = -0.055;
-const ROTATE_Y_FACTOR = 0.095;
+const ROTATE_X_FACTOR = -0.05;
+const ROTATE_Y_FACTOR = 0.1;
 
 export default function AICard({
   animateOnMouseLeave,
   card,
   compact = false,
   detailShown,
-  flippable = false,
   fullSize = false,
-  onClick,
-  ritualMuted = true
+  onClick
 }: {
   animateOnMouseLeave?: boolean;
   card: CardType;
   compact?: boolean;
   detailShown?: boolean;
-  flippable?: boolean;
   // The card's own detail view: show the original art, not a smaller copy.
   fullSize?: boolean;
   onClick?: () => void;
-  ritualMuted?: boolean;
 }) {
   const [isAnimated, setIsAnimated] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const CardRef = useRef<HTMLDivElement | null>(null);
-  const interactiveTiltEnabled = !deviceIsMobile && !compact;
-
+  const timerRef: React.RefObject<any> = useRef(null);
+  const CardRef: React.RefObject<any> = useRef(null);
   const [{ x, y, rotateX, rotateY, rotateZ }, api] = useSpring(() => ({
     rotateX: 0,
     rotateY: 0,
@@ -47,22 +43,11 @@ export default function AICard({
     zoom: 0,
     x: 0,
     y: 0,
-    config: { mass: 2, tension: 260, friction: 22 }
+    config: { mass: 2, tension: 250, friction: 20 }
   }));
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-    };
-  }, []);
-
   const bind = useGesture({
-    onMove: interactiveTiltEnabled
+    onMove: !deviceIsMobile
       ? ({ xy: [px, py] }) => {
-          if (prefersReducedMotion()) return;
           if (CardRef.current && CardRef.current.getBoundingClientRect) {
             const { left, top, width, height } =
               CardRef.current.getBoundingClientRect();
@@ -75,36 +60,30 @@ export default function AICard({
             return api.start({
               rotateX: calcX(relativeY),
               rotateY: calcY(relativeX),
-              scale: fullSize ? 1.04 : 1.07
+              scale: 1.1
             });
           }
         }
       : undefined,
-    onHover: interactiveTiltEnabled
+    onHover: !deviceIsMobile
       ? ({ hovering }) =>
           !hovering && api.start({ rotateX: 0, rotateY: 0, scale: 1 })
       : undefined
   });
 
   const cardStyle = useMemo(
-    () =>
-      interactiveTiltEnabled
-        ? {
-            transform: 'perspective(900px)',
-            x,
-            y,
-            rotateX,
-            rotateY,
-            rotateZ,
-            display: 'flex',
-            alignItems: 'center',
-            willChange: 'transform, opacity'
-          }
-        : {
-            display: 'flex',
-            alignItems: 'center'
-          },
-    [interactiveTiltEnabled, x, y, rotateX, rotateY, rotateZ]
+    () => ({
+      transform: 'perspective(600px)',
+      x,
+      y,
+      rotateX,
+      rotateY,
+      rotateZ,
+      display: 'flex',
+      alignItems: 'center',
+      willChange: 'transform, opacity'
+    }),
+    [x, y, rotateX, rotateY, rotateZ]
   );
 
   return (
@@ -113,11 +92,11 @@ export default function AICard({
         display: 'flex',
         justifyContent: 'center'
       }}
-      className="unselectable"
+      className={`unselectable`}
     >
       <div
         style={{
-          cursor: onClick || flippable ? 'pointer' : 'default'
+          cursor: onClick ? 'pointer' : 'default'
         }}
         onClick={onClick}
       >
@@ -126,78 +105,70 @@ export default function AICard({
           compact={compact}
           bind={bind}
           detailShown={detailShown}
-          flippable={flippable}
           fullSize={fullSize}
-          hasExternalClickHandler={!!onClick}
           innerRef={CardRef}
           isAnimated={isAnimated}
           cardStyle={cardStyle}
           onMouseLeave={handleMouseLeave}
           onMouseMove={handleMouseMove}
-          ritualMuted={ritualMuted}
         />
       </div>
     </div>
   );
 
   function calcX(py: number) {
-    let nextRotateX = py * ROTATE_X_FACTOR;
+    let rotateX = py * ROTATE_X_FACTOR;
 
-    if (Math.abs(nextRotateX) > MAX_ROTATE_X) {
-      nextRotateX = nextRotateX < 0 ? -MAX_ROTATE_X : MAX_ROTATE_X;
+    if (Math.abs(rotateX) > MAX_ROTATE_X) {
+      rotateX = rotateX < 0 ? -MAX_ROTATE_X : MAX_ROTATE_X;
     }
 
-    return nextRotateX;
+    return rotateX;
   }
 
   function calcY(px: number) {
-    let nextRotateY = px * ROTATE_Y_FACTOR;
+    let rotateY = px * ROTATE_Y_FACTOR;
 
-    if (Math.abs(nextRotateY) > MAX_ROTATE_Y) {
-      nextRotateY = nextRotateY < 0 ? -MAX_ROTATE_Y : MAX_ROTATE_Y;
+    if (Math.abs(rotateY) > MAX_ROTATE_Y) {
+      rotateY = rotateY < 0 ? -MAX_ROTATE_Y : MAX_ROTATE_Y;
     }
 
-    return nextRotateY;
+    return rotateY;
   }
 
   function handleMouseLeave() {
-    if (CardRef.current) {
-      CardRef.current.style.setProperty('--card-mx', '50%');
-      CardRef.current.style.setProperty('--card-my', '50%');
-      CardRef.current.style.setProperty('--card-sheen-opacity', '0');
-    }
-    if (animateOnMouseLeave && !card.isBurned && !prefersReducedMotion()) {
-      if (timerRef.current) clearTimeout(timerRef.current);
+    $style.html('');
+    if (animateOnMouseLeave && !card.isBurned) {
       timerRef.current = setTimeout(() => {
         setIsAnimated(true);
       }, 500);
     }
   }
 
-  function handleMouseMove(event: React.MouseEvent) {
-    if (!interactiveTiltEnabled || !CardRef.current || prefersReducedMotion()) {
-      return;
-    }
+  function handleMouseMove(event: any) {
     const { left, top, width, height } =
       CardRef.current.getBoundingClientRect();
-    if (!width || !height) return;
-    const pctX = Math.max(0, Math.min(100, ((event.clientX - left) / width) * 100));
-    const pctY = Math.max(0, Math.min(100, ((event.clientY - top) / height) * 100));
-    const distFromCenter = Math.hypot(pctX - 50, pctY - 50) / 70.71;
-    const sheenOpacity = Math.min(0.95, 0.35 + distFromCenter * 0.55);
-
-    CardRef.current.style.setProperty('--card-mx', `${pctX.toFixed(1)}%`);
-    CardRef.current.style.setProperty('--card-my', `${pctY.toFixed(1)}%`);
-    CardRef.current.style.setProperty(
-      '--card-sheen-opacity',
-      sheenOpacity.toFixed(2)
-    );
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
+    const px = event.clientX - left;
+    const py = event.clientY - top;
+    const percentageX = 50 - (px / width) * 100;
+    const percentageY = 50 - (py / height) * 100;
+    const grad_pos = `background-position: ${50 + (percentageX - 50) / 3}% ${
+      50 + (percentageY - 50) / 2
+    }% !important;`;
+    const sprk_pos = `background-position: ${50 + (percentageX - 50) / 15}% ${
+      50 + (percentageY - 50) / 15
+    }% !important;`;
+    const pa = 50 - px + (50 - py);
+    const p_opc = 20 + Math.abs(pa) * 1.5;
+    const opc = `opacity: ${p_opc / 100} !important;`;
+    const style = `
+          .card:hover:before { ${grad_pos} }
+          .card:hover:after { ${sprk_pos} ${opc} }
+        `;
+    if (cardProps[card.quality]?.includes('glossy')) {
+      $style.html(style);
     }
-    if (isAnimated) {
-      setIsAnimated(false);
-    }
+    clearTimeout(timerRef.current);
+    setIsAnimated(false);
   }
 }

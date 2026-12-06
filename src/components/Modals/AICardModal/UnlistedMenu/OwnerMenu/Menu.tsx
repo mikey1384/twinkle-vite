@@ -36,7 +36,6 @@ const burnPrice: Record<number, number> = {
 
 export default function Menu({
   burnXP,
-  cardIsBurning = false,
   cardLevel,
   cardQuality,
   craftBadge,
@@ -47,7 +46,6 @@ export default function Menu({
   xpNumberColor
 }: {
   burnXP: number | string;
-  cardIsBurning?: boolean;
   cardLevel: number;
   cardQuality: string;
   craftBadge: CardCraftBadge | null;
@@ -63,7 +61,6 @@ export default function Menu({
   const [distillModalShown, setDistillModalShown] = useState(false);
   const [distillError, setDistillError] = useState('');
   const distillReqIdRef = useRef<string>('');
-  const actionsLocked = isBurning || isDistilling || cardIsBurning;
   const banned = useKeyContext((v) => v.myState.banned);
   const appliedBurnPrice = useMemo(() => burnPrice[cardLevel], [cardLevel]);
   const hasEnoughTwinkleCoins = twinkleCoins >= appliedBurnPrice;
@@ -103,7 +100,7 @@ export default function Menu({
           onClick={() => onSetSellModalShown(true)}
           color="oceanBlue"
           variant="solid"
-          disabled={actionsLocked || !!banned?.aiCards}
+          disabled={isBurning || isDistilling || !!banned?.aiCards}
         >
           <Icon icon="shopping-cart" />
           <span style={{ marginLeft: '0.7rem' }}>List for sale</span>
@@ -148,7 +145,8 @@ export default function Menu({
           color="redOrange"
           disabled={
             !hasEnoughTwinkleCoins ||
-            actionsLocked ||
+            isBurning ||
+            isDistilling ||
             !!banned?.aiCards
           }
           variant="solid"
@@ -187,7 +185,7 @@ export default function Menu({
               }
             `}
           >
-            <b>Permanently uses up this card</b> to distill{' '}
+            Distill this{' '}
             <b
               style={{
                 color: Color[cardLevelHash[cardLevel]?.color || 'logoBlue']()
@@ -202,7 +200,7 @@ export default function Menu({
             >
               {distillYield.qualityLabel}
             </b>{' '}
-            into{' '}
+            card into{' '}
             <b>
               +{distillYield.quantity} {distillYield.itemName}
             </b>{' '}
@@ -215,7 +213,7 @@ export default function Menu({
               setDistillModalShown(true);
             }}
             color="purple"
-            disabled={actionsLocked || !!banned?.aiCards}
+            disabled={isDistilling || isBurning || !!banned?.aiCards}
             variant="solid"
           >
             <img
@@ -236,12 +234,7 @@ export default function Menu({
       {confirmModalShown && (
         <ConfirmModal
           modalOverModal
-          disabled={actionsLocked}
-          onHide={() => {
-            if (!actionsLocked) {
-              setConfirmModalShown(false);
-            }
-          }}
+          onHide={() => setConfirmModalShown(false)}
           title="Burn this card"
           descriptionFontSize="1.6rem"
           description={
@@ -274,7 +267,7 @@ export default function Menu({
           title="Distill card for Satchel Forge"
           confirmButtonLabel="Distill"
           confirmButtonColor="purple"
-          disabled={actionsLocked}
+          disabled={isDistilling}
           descriptionFontSize="1.5rem"
           description={
             <div className={distillConfirmWrapCls}>
@@ -316,17 +309,14 @@ export default function Menu({
                   />
                   +{distillYield.quantity} {distillYield.itemName}
                 </span>
-                <span className="distill-permanent-chip">
-                  Permanently uses up this card
-                </span>
               </div>
               <p className="distill-warn-text">
-                <b>Permanently uses up this card:</b> it will disappear from
-                your collection forever and crystallize into{' '}
+                This card will be <b>permanently consumed</b> and added to your
+                Twinkle Satchel as{' '}
                 <b>
                   +{distillYield.quantity} {distillYield.itemName}
                 </b>{' '}
-                in your Twinkle Satchel (tradable Forge catalyst).
+                (tradable Forge catalyst).
               </p>
               <div className="distill-no-xp-box">
                 <Icon
@@ -363,7 +353,6 @@ export default function Menu({
   );
 
   async function handleBurn() {
-    if (actionsLocked) return;
     setIsBurning(true);
     try {
       await onBurnConfirm();
@@ -374,7 +363,7 @@ export default function Menu({
   }
 
   async function handleDistill() {
-    if (actionsLocked) return;
+    if (isDistilling) return;
     setIsDistilling(true);
     setDistillError('');
     try {
@@ -458,17 +447,6 @@ const distillCardBadgeRowCls = css`
     width: 20px;
     height: 20px;
     image-rendering: pixelated;
-  }
-  .distill-permanent-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.35rem 0.8rem;
-    border-radius: 999px;
-    background: ${Color.rose(0.12)};
-    border: 1.5px solid ${Color.rose(0.55)};
-    color: ${Color.rose()};
-    font-size: 1.25rem;
-    font-weight: 800;
   }
 `;
 

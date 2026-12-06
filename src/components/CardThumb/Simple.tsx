@@ -93,30 +93,8 @@ export default function Simple({
             font-size: 1.1rem;
           `}
         >
-          {Boolean(Number(card.isDistilled)) ||
-          card.lastRitualResult?.kind === 'distill' ? (
-            <b
-              className={css`
-                color: #d8b4fe;
-                font-size: 0.85rem;
-                max-width: 100%;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-                padding: 0 2px;
-                @media (max-width: ${mobileMaxWidth}) {
-                  font-size: 0.68rem;
-                }
-              `}
-            >
-              Distilled
-            </b>
-          ) : (
-            <>
-              <b style={{ color: xpNumberColor }}>{displayedBurnXP}</b>
-              <b style={{ color: Color.gold(), marginLeft: '2px' }}>XP</b>
-            </>
-          )}
+          <b style={{ color: xpNumberColor }}>{displayedBurnXP}</b>
+          <b style={{ color: Color.gold(), marginLeft: '2px' }}>XP</b>
         </div>
       )}
     </div>
