@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import AICard from '~/components/AICard';
+import Button from '~/components/Button';
+import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
+import FilterBar from '~/components/FilterBar';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
+import { Color } from '~/constants/css';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
+import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   computeCommodityBuyQuote,
   computeSellerProceeds
@@ -18,6 +23,14 @@ import type {
 
 export type AuctionCategory = 'materials' | 'ai_cards';
 type RarityFilter = 'all' | 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+type CardColorFilter =
+  | 'all'
+  | 'blue'
+  | 'pink'
+  | 'orange'
+  | 'magenta'
+  | 'gold'
+  | 'black';
 type CardQualityFilter =
   | 'all'
   | 'common'
@@ -35,14 +48,168 @@ const RARITY_FILTERS: Array<{ key: RarityFilter; label: string }> = [
   { key: 'legendary', label: 'Legendary' }
 ];
 
+const CARD_COLOR_FILTERS: Array<{
+  key: CardColorFilter;
+  label: string;
+  swatch?: string;
+  swatchBorder?: string;
+}> = [
+  { key: 'all', label: 'All colors' },
+  { key: 'blue', label: 'Blue', swatch: Color.logoBlue() },
+  { key: 'pink', label: 'Pink', swatch: Color.pink() },
+  { key: 'orange', label: 'Orange', swatch: Color.orange() },
+  { key: 'magenta', label: 'Magenta', swatch: Color.magenta() },
+  {
+    key: 'gold',
+    label: 'Gold',
+    swatch: Color.gold(),
+    swatchBorder: 'rgba(161, 98, 7, 0.45)'
+  },
+  { key: 'black', label: 'Black', swatch: Color.midnightBlack() }
+];
+
 const CARD_QUALITY_FILTERS: Array<{ key: CardQualityFilter; label: string }> = [
-  { key: 'all', label: 'All Qualities' },
+  { key: 'all', label: 'All qualities' },
   { key: 'common', label: 'Common' },
   { key: 'superior', label: 'Superior' },
   { key: 'rare', label: 'Rare' },
   { key: 'elite', label: 'Elite' },
   { key: 'legendary', label: 'Legendary' }
 ];
+
+interface ThemeAccentPalette {
+  accent: string;
+  hover: string;
+  fg: string;
+  ink: string;
+  tint: string;
+  tintHover: string;
+  border: string;
+  buttonColorKey: string;
+}
+
+const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
+  logoBlue: {
+    accent: '#418ceb',
+    hover: '#327ad9',
+    fg: '#ffffff',
+    ink: '#2563eb',
+    tint: '#eaf3fe',
+    tintHover: '#dbeafe',
+    border: '#bfdbfe',
+    buttonColorKey: 'logoBlue'
+  },
+  green: {
+    accent: '#28b62c',
+    hover: '#209a24',
+    fg: '#ffffff',
+    ink: '#15803d',
+    tint: '#eaf8eb',
+    tintHover: '#dcfce7',
+    border: '#bbf7d0',
+    buttonColorKey: 'green'
+  },
+  orange: {
+    accent: '#f97316',
+    hover: '#e07600',
+    fg: '#ffffff',
+    ink: '#c2410c',
+    tint: '#fff7ed',
+    tintHover: '#ffedd5',
+    border: '#fed7aa',
+    buttonColorKey: 'orange'
+  },
+  pink: {
+    accent: '#ec4899',
+    hover: '#db2777',
+    fg: '#ffffff',
+    ink: '#be185d',
+    tint: '#fdf2f8',
+    tintHover: '#fce7f3',
+    border: '#fbcfe8',
+    buttonColorKey: 'pink'
+  },
+  black: {
+    accent: '#1e293b',
+    hover: '#0f172a',
+    fg: '#ffffff',
+    ink: '#1e293b',
+    tint: '#f1f5f9',
+    tintHover: '#e2e8f0',
+    border: '#cbd5e1',
+    buttonColorKey: 'black'
+  },
+  rose: {
+    accent: '#df0066',
+    hover: '#c20058',
+    fg: '#ffffff',
+    ink: '#be123c',
+    tint: '#fff1f5',
+    tintHover: '#ffe4e6',
+    border: '#fecdd3',
+    buttonColorKey: 'rose'
+  },
+  purple: {
+    accent: '#8b2be2',
+    hover: '#7920cb',
+    fg: '#ffffff',
+    ink: '#7e22ce',
+    tint: '#f5f0ff',
+    tintHover: '#ede9fe',
+    border: '#ddd6fe',
+    buttonColorKey: 'purple'
+  },
+  darkBlue: {
+    accent: '#0046c3',
+    hover: '#0039a3',
+    fg: '#ffffff',
+    ink: '#0046c3',
+    tint: '#eef3ff',
+    tintHover: '#dbeafe',
+    border: '#c7d7fe',
+    buttonColorKey: 'darkBlue'
+  },
+  vantaBlack: {
+    accent: '#09090b',
+    hover: '#18181b',
+    fg: '#ffffff',
+    ink: '#09090b',
+    tint: '#f4f4f5',
+    tintHover: '#e4e4e7',
+    border: '#d4d4d8',
+    buttonColorKey: 'vantaBlack'
+  },
+  red: {
+    accent: '#e53935',
+    hover: '#cc2c28',
+    fg: '#ffffff',
+    ink: '#c62828',
+    tint: '#fef2f2',
+    tintHover: '#fee2e2',
+    border: '#fecaca',
+    buttonColorKey: 'red'
+  },
+  gold: {
+    accent: '#ffcb32',
+    hover: '#f4bd18',
+    fg: '#422006',
+    ink: '#a16207',
+    tint: '#fff8e1',
+    tintHover: '#fef3c7',
+    border: '#fde68a',
+    buttonColorKey: 'gold'
+  },
+  platinum: {
+    accent: '#687280',
+    hover: '#545d6a',
+    fg: '#ffffff',
+    ink: '#3e4652',
+    tint: '#f1f4f8',
+    tintHover: '#e2e8f0',
+    border: '#cfd6e0',
+    buttonColorKey: 'platinum'
+  }
+};
 
 function makeAhRequestId(prefix: string, slug: string) {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -81,6 +248,23 @@ export default function AuctionHousePanel({
   const userId = useKeyContext((v) => v.myState.userId);
   const username = useKeyContext((v) => v.myState.username);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins) ?? 0;
+  const { themeName: activeThemeName } = useRoleColor(undefined);
+  const themePalette =
+    THEME_ACCENT_FALLBACKS[activeThemeName] || THEME_ACCENT_FALLBACKS.logoBlue;
+  const accentButtonColorKey = themePalette.buttonColorKey;
+  const themeFallbackVars = useMemo(
+    () =>
+      ({
+        '--ah-accent': themePalette.accent,
+        '--ah-accent-hover': themePalette.hover,
+        '--ah-accent-fg': themePalette.fg,
+        '--ah-accent-ink': themePalette.ink,
+        '--ah-accent-tint': themePalette.tint,
+        '--ah-accent-tint-hover': themePalette.tintHover,
+        '--ah-accent-border': themePalette.border
+      }) as React.CSSProperties,
+    [themePalette]
+  );
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const loadAuctionHouseCommodities = useAppContext(
     (v) => v.requestHelpers.loadAuctionHouseCommodities
@@ -98,6 +282,8 @@ export default function AuctionHousePanel({
 
   const detailRef = useRef<HTMLDivElement>(null);
   const bookSeqRef = useRef(0);
+  const cardsReqSeqRef = useRef(0);
+  const cardsLoadMoreInFlightRef = useRef(false);
   const buyingRef = useRef(false);
   const listingRef = useRef(false);
 
@@ -127,14 +313,15 @@ export default function AuctionHousePanel({
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
 
-  // AI Cards Marketplace state (backed by canonical /chat/aiCard/listed)
+  // AI Cards Marketplace state (server-filtered via /chat/aiCard/listed)
   const [listedCards, setListedCards] = useState<any[]>([]);
-  const [cardsLoaded, setCardsLoaded] = useState(false);
   const [cardsLoading, setCardsLoading] = useState(false);
   const [cardsLoadingMore, setCardsLoadingMore] = useState(false);
   const [cardsLoadMoreShown, setCardsLoadMoreShown] = useState(false);
   const [cardsError, setCardsError] = useState('');
   const [cardSearch, setCardSearch] = useState('');
+  const [debouncedCardSearch, setDebouncedCardSearch] = useState('');
+  const [cardColor, setCardColor] = useState<CardColorFilter>('all');
   const [cardQuality, setCardQuality] = useState<CardQualityFilter>('all');
 
   const refreshCommodities = useCallback(async () => {
@@ -165,35 +352,71 @@ export default function AuctionHousePanel({
     }
   }, [category, refreshCommodities]);
 
-  const loadCardsInitial = useCallback(async () => {
-    setCardsLoading(true);
-    setCardsError('');
-    try {
-      const res = await loadListedAICards({});
-      setListedCards(Array.isArray(res?.cards) ? res.cards : []);
-      setCardsLoadMoreShown(Boolean(res?.loadMoreShown));
-      setCardsLoaded(true);
-    } catch (err: any) {
-      setCardsError(
-        err?.message ||
-          err?.response?.data?.error ||
-          'Could not load listed AI Cards. Please try again.'
-      );
-    } finally {
-      setCardsLoading(false);
+  useEffect(() => {
+    const trimmed = cardSearch.trim();
+    if (!trimmed) {
+      setDebouncedCardSearch('');
+      return;
     }
-  }, [loadListedAICards]);
+    const timer = setTimeout(() => {
+      setDebouncedCardSearch(trimmed);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [cardSearch]);
+
+  const fetchListedCards = useCallback(
+    async ({
+      color,
+      quality,
+      search: searchTerm
+    }: {
+      color: CardColorFilter;
+      quality: CardQualityFilter;
+      search: string;
+    }) => {
+      const seq = ++cardsReqSeqRef.current;
+      cardsLoadMoreInFlightRef.current = false;
+      setCardsLoadingMore(false);
+      setCardsLoading(true);
+      setCardsError('');
+      try {
+        const res = await loadListedAICards({
+          color: color !== 'all' ? color : undefined,
+          quality: quality !== 'all' ? quality : undefined,
+          search: searchTerm || undefined
+        });
+        if (seq !== cardsReqSeqRef.current) return;
+        setListedCards(Array.isArray(res?.cards) ? res.cards : []);
+        setCardsLoadMoreShown(Boolean(res?.loadMoreShown));
+      } catch (err: any) {
+        if (seq !== cardsReqSeqRef.current) return;
+        setListedCards([]);
+        setCardsLoadMoreShown(false);
+        setCardsError(
+          err?.message ||
+            err?.response?.data?.error ||
+            'Could not load listed AI Cards. Please try again.'
+        );
+      } finally {
+        if (seq === cardsReqSeqRef.current) {
+          setCardsLoading(false);
+        }
+      }
+    },
+    [loadListedAICards]
+  );
 
   useEffect(() => {
-    if (
-      category === 'ai_cards' &&
-      !cardsLoaded &&
-      !cardsLoading &&
-      !cardsError
-    ) {
-      void loadCardsInitial();
-    }
-  }, [category, cardsLoaded, cardsLoading, cardsError, loadCardsInitial]);
+    if (category !== 'ai_cards') return;
+    void fetchListedCards({
+      color: cardColor,
+      quality: cardQuality,
+      search: debouncedCardSearch
+    });
+    return () => {
+      cardsReqSeqRef.current += 1;
+    };
+  }, [category, cardColor, cardQuality, debouncedCardSearch, fetchListedCards]);
 
   // React to deep-link intents from Satchel / Forge ("Sell on AH", "Buy on AH")
   useEffect(() => {
@@ -327,32 +550,25 @@ export default function AuctionHousePanel({
     [sellQty, parsedSellUnitPrice, feeRatePercent]
   );
 
+  // Server handles color, quality, and search filtering across all listed cards;
+  // hydrate locally from cardObj so real-time buys/burns/unlists reflect live.
   const visibleListedCards = useMemo(() => {
-    const q = cardSearch.trim().toLowerCase();
     return listedCards
       .map((c) => (cardObj?.[c.id] ? { ...c, ...cardObj[c.id] } : c))
-      .filter((c) => {
-        if (c.isBurned || c.isListed === 0) return false;
-        if (
-          cardQuality !== 'all' &&
-          String(c.quality || '').toLowerCase() !== cardQuality
-        ) {
-          return false;
-        }
-        if (
-          q &&
-          !String(c.word || '')
-            .toLowerCase()
-            .includes(q) &&
-          !String(c.owner?.username || '')
-            .toLowerCase()
-            .includes(q)
-        ) {
-          return false;
-        }
-        return true;
-      });
-  }, [listedCards, cardObj, cardQuality, cardSearch]);
+      .filter((c) => !c.isBurned && c.isListed !== 0);
+  }, [listedCards, cardObj]);
+
+  const hasActiveCardFilters =
+    cardColor !== 'all' ||
+    cardQuality !== 'all' ||
+    cardSearch.trim().length > 0;
+
+  function handleClearCardFilters() {
+    setCardColor('all');
+    setCardQuality('all');
+    setCardSearch('');
+    setDebouncedCardSearch('');
+  }
 
   function openSellSheet(slug?: string) {
     setPanelMode('sell');
@@ -461,15 +677,29 @@ export default function AuctionHousePanel({
   }
 
   async function handleLoadMoreCards() {
-    if (cardsLoadingMore || !listedCards.length) return;
+    if (
+      cardsLoading ||
+      cardsLoadingMore ||
+      cardsLoadMoreInFlightRef.current ||
+      !listedCards.length
+    ) {
+      return;
+    }
     const last = listedCards[listedCards.length - 1];
+    if (last?.askPrice == null || !last?.id) return;
+    const seq = cardsReqSeqRef.current;
+    cardsLoadMoreInFlightRef.current = true;
     setCardsLoadingMore(true);
     setCardsError('');
     try {
       const res = await loadListedAICards({
         lastPrice: last.askPrice,
-        lastId: last.id
+        lastId: last.id,
+        color: cardColor !== 'all' ? cardColor : undefined,
+        quality: cardQuality !== 'all' ? cardQuality : undefined,
+        search: debouncedCardSearch || undefined
       });
+      if (seq !== cardsReqSeqRef.current) return;
       const nextCards = Array.isArray(res?.cards) ? res.cards : [];
       setListedCards((prev) => {
         const seen = new Set(prev.map((c) => c.id));
@@ -477,13 +707,17 @@ export default function AuctionHousePanel({
       });
       setCardsLoadMoreShown(Boolean(res?.loadMoreShown));
     } catch (err: any) {
+      if (seq !== cardsReqSeqRef.current) return;
       setCardsError(
         err?.message ||
           err?.response?.data?.error ||
           'Could not load more AI Cards. Please try again.'
       );
     } finally {
-      setCardsLoadingMore(false);
+      if (seq === cardsReqSeqRef.current) {
+        cardsLoadMoreInFlightRef.current = false;
+        setCardsLoadingMore(false);
+      }
     }
   }
 
@@ -491,55 +725,74 @@ export default function AuctionHousePanel({
     buyQuote.totalCoins > 0 && twinkleCoins < buyQuote.totalCoins;
 
   return (
-    <div className={rootCls}>
+    <div className={rootCls} style={themeFallbackVars}>
       <div className={subNavRowCls}>
-        <div
-          className={categoryGroupCls}
-          role="tablist"
-          aria-label="Auction House categories"
+        <FilterBar
+          bordered
+          className={categoryFilterBarCls}
+          style={{
+            marginBottom: 0,
+            flex: '1 1 300px',
+            width: 'auto',
+            minWidth: 0
+          }}
         >
-          <button
-            type="button"
+          <nav
             role="tab"
+            tabIndex={0}
             aria-selected={category === 'materials'}
-            className={cx(
-              catPillCls,
-              category === 'materials' && catPillActiveCls
-            )}
+            className={category === 'materials' ? 'active' : ''}
             onClick={() => onChangeCategory('materials')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onChangeCategory('materials');
+              }
+            }}
           >
-            <Icon icon="cubes" />
+            <Icon icon="cubes" style={{ marginRight: '0.55rem' }} />
             <span>Materials &amp; Catalysts</span>
-          </button>
-          <button
-            type="button"
+          </nav>
+          <nav
             role="tab"
+            tabIndex={0}
             aria-selected={category === 'ai_cards'}
-            className={cx(
-              catPillCls,
-              category === 'ai_cards' && catPillActiveCls
-            )}
+            className={category === 'ai_cards' ? 'active' : ''}
             onClick={() => onChangeCategory('ai_cards')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onChangeCategory('ai_cards');
+              }
+            }}
           >
-            <Icon icon="cards-blank" />
+            <Icon icon="cards-blank" style={{ marginRight: '0.55rem' }} />
             <span>AI Cards</span>
-          </button>
-        </div>
+          </nav>
+        </FilterBar>
 
         {category === 'materials' && (
           <div className={actionGroupCls}>
-            <button
-              type="button"
-              className={secondaryBtnCls}
+            <Button
+              variant="outline"
+              color="darkerGray"
+              tone="flat"
+              uppercase={false}
+              size="sm"
+              className={themeOutlineBtnCls}
               onClick={() => void refreshCommodities()}
               aria-label="Refresh prices"
             >
               <Icon icon="sync" />
               <span>Refresh</span>
-            </button>
-            <button
-              type="button"
-              className={primaryBtnCls}
+            </Button>
+            <Button
+              variant="solid"
+              color={accentButtonColorKey}
+              tone="flat"
+              uppercase={false}
+              size="sm"
+              className={themeSolidBtnCls}
               onClick={() =>
                 panelMode === 'sell'
                   ? setPanelMode('buy')
@@ -552,8 +805,10 @@ export default function AuctionHousePanel({
               }
             >
               <Icon icon={panelMode === 'sell' ? 'chevron-left' : 'tag'} />
-              <span>{panelMode === 'sell' ? 'Back to Buy' : 'Sell Material'}</span>
-            </button>
+              <span>
+                {panelMode === 'sell' ? 'Back to buy' : 'Sell material'}
+              </span>
+            </Button>
           </div>
         )}
       </div>
@@ -579,32 +834,44 @@ export default function AuctionHousePanel({
         ) : bookError ? (
           <div className={errorBannerCls} role="alert">
             <span>{bookError}</span>
-            <button
-              type="button"
-              className={secondaryBtnCls}
+            <Button
+              variant="outline"
+              color="darkerGray"
+              tone="flat"
+              uppercase={false}
+              size="sm"
+              className={themeOutlineBtnCls}
               onClick={() => void refreshCommodities()}
             >
               Retry
-            </button>
+            </Button>
           </div>
         ) : (
           <>
             <div className={toolbarCls}>
               <div className={rarityRowCls}>
-                {RARITY_FILTERS.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    aria-pressed={rarityFilter === f.key}
-                    className={cx(
-                      chipBtnCls,
-                      rarityFilter === f.key && chipBtnActiveCls
-                    )}
-                    onClick={() => setRarityFilter(f.key)}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+                {RARITY_FILTERS.map((f) => {
+                  const isActive = rarityFilter === f.key;
+                  return (
+                    <Button
+                      key={f.key}
+                      variant={isActive ? 'soft' : 'outline'}
+                      shape="pill"
+                      size="sm"
+                      color={isActive ? accentButtonColorKey : 'darkerGray'}
+                      tone="flat"
+                      uppercase={false}
+                      aria-pressed={isActive}
+                      className={cx(
+                        filterChipBtnCls,
+                        isActive && filterChipActiveCls
+                      )}
+                      onClick={() => setRarityFilter(f.key)}
+                    >
+                      {f.label}
+                    </Button>
+                  );
+                })}
               </div>
               <input
                 type="search"
@@ -1013,13 +1280,17 @@ export default function AuctionHousePanel({
                                     {selectedCommodity.myListedQuantity}×) are
                                     active right now.
                                   </p>
-                                  <button
-                                    type="button"
-                                    className={secondaryBtnCls}
+                                  <Button
+                                    variant="outline"
+                                    color="darkerGray"
+                                    tone="flat"
+                                    uppercase={false}
+                                    size="sm"
+                                    className={themeOutlineBtnCls}
                                     onClick={onOpenMyTrades}
                                   >
                                     Manage in My Trades &amp; Bids
-                                  </button>
+                                  </Button>
                                 </>
                               ) : (
                                 <p>
@@ -1093,22 +1364,34 @@ export default function AuctionHousePanel({
                                       n <= maxBuyableFromBook &&
                                       arr.indexOf(n) === idx
                                   )
-                                  .map((n) => (
-                                    <button
-                                      key={n}
-                                      type="button"
-                                      className={cx(
-                                        chipBtnCls,
-                                        buyQty === n && chipBtnActiveCls
-                                      )}
-                                      disabled={buying}
-                                      onClick={() => setBuyQty(n)}
-                                    >
-                                      {n === maxBuyableFromBook && n > 10
-                                        ? `Max (${n})`
-                                        : `×${n}`}
-                                    </button>
-                                  ))}
+                                  .map((n) => {
+                                    const isSelected = buyQty === n;
+                                    return (
+                                      <Button
+                                        key={n}
+                                        variant={isSelected ? 'soft' : 'outline'}
+                                        shape="pill"
+                                        size="sm"
+                                        color={
+                                          isSelected
+                                            ? accentButtonColorKey
+                                            : 'darkerGray'
+                                        }
+                                        tone="flat"
+                                        uppercase={false}
+                                        className={cx(
+                                          filterChipBtnCls,
+                                          isSelected && filterChipActiveCls
+                                        )}
+                                        disabled={buying}
+                                        onClick={() => setBuyQty(n)}
+                                      >
+                                        {n === maxBuyableFromBook && n > 10
+                                          ? `Max (${n})`
+                                          : `×${n}`}
+                                      </Button>
+                                    );
+                                  })}
                               </div>
                             </div>
 
@@ -1213,20 +1496,28 @@ export default function AuctionHousePanel({
               </p>
             </div>
             <div className="cards-head-actions">
-              <button
-                type="button"
-                className={secondaryBtnCls}
+              <Button
+                variant="outline"
+                color="darkerGray"
+                tone="flat"
+                uppercase={false}
+                size="sm"
+                className={themeOutlineBtnCls}
                 onClick={() =>
                   onNavigateExternal('/ai-cards/?search[isBuyNow]=true')
                 }
               >
                 <Icon icon="magnifying-glass" />
-                <span>Full Card Explorer</span>
-              </button>
+                <span>Full card explorer</span>
+              </Button>
               {username && (
-                <button
-                  type="button"
-                  className={primaryBtnCls}
+                <Button
+                  variant="solid"
+                  color={accentButtonColorKey}
+                  tone="flat"
+                  uppercase={false}
+                  size="sm"
+                  className={themeSolidBtnCls}
                   onClick={() =>
                     onNavigateExternal(
                       `/ai-cards?search[owner]=${encodeURIComponent(username)}`
@@ -1234,37 +1525,121 @@ export default function AuctionHousePanel({
                   }
                 >
                   <Icon icon="tag" />
-                  <span>Sell My Cards</span>
-                </button>
+                  <span>Sell my cards</span>
+                </Button>
               )}
             </div>
           </div>
 
-          <div className={toolbarCls}>
-            <div className={rarityRowCls}>
-              {CARD_QUALITY_FILTERS.map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  aria-pressed={cardQuality === f.key}
-                  className={cx(
-                    chipBtnCls,
-                    cardQuality === f.key && chipBtnActiveCls
-                  )}
-                  onClick={() => setCardQuality(f.key)}
-                >
-                  {f.label}
-                </button>
-              ))}
+          <div className={cardFilterPanelCls}>
+            <div className={cardFilterRowCls}>
+              <span className={cardFilterLabelCls} id="ah-card-color-label">
+                Color
+              </span>
+              <div
+                className={cardFilterChipsCls}
+                role="group"
+                aria-labelledby="ah-card-color-label"
+              >
+                {CARD_COLOR_FILTERS.map((c) => {
+                  const isActive = cardColor === c.key;
+                  return (
+                    <Button
+                      key={c.key}
+                      variant={isActive ? 'soft' : 'outline'}
+                      shape="pill"
+                      size="sm"
+                      color={isActive ? accentButtonColorKey : 'darkerGray'}
+                      tone="flat"
+                      uppercase={false}
+                      aria-pressed={isActive}
+                      className={cx(
+                        filterChipBtnCls,
+                        isActive && filterChipActiveCls
+                      )}
+                      onClick={() => setCardColor(c.key)}
+                    >
+                      {c.swatch && (
+                        <span
+                          className={colorDotCls}
+                          aria-hidden="true"
+                          style={{
+                            backgroundColor: c.swatch,
+                            borderColor:
+                              c.swatchBorder || 'rgba(15, 23, 42, 0.18)'
+                          }}
+                        />
+                      )}
+                      <span>{c.label}</span>
+                    </Button>
+                  );
+                })}
+              </div>
             </div>
-            <input
-              type="search"
-              className={searchInputCls}
-              value={cardSearch}
-              onChange={(e) => setCardSearch(e.target.value)}
-              placeholder="Filter by word or seller..."
-              aria-label="Filter listed AI Cards"
-            />
+
+            <div className={cardFilterBottomRowCls}>
+              <div className={cardFilterRowCls} style={{ flex: '1 1 420px' }}>
+                <span
+                  className={cardFilterLabelCls}
+                  id="ah-card-quality-label"
+                >
+                  Quality
+                </span>
+                <div
+                  className={cardFilterChipsCls}
+                  role="group"
+                  aria-labelledby="ah-card-quality-label"
+                >
+                  {CARD_QUALITY_FILTERS.map((f) => {
+                    const isActive = cardQuality === f.key;
+                    return (
+                      <Button
+                        key={f.key}
+                        variant={isActive ? 'soft' : 'outline'}
+                        shape="pill"
+                        size="sm"
+                        color={isActive ? accentButtonColorKey : 'darkerGray'}
+                        tone="flat"
+                        uppercase={false}
+                        aria-pressed={isActive}
+                        className={cx(
+                          filterChipBtnCls,
+                          isActive && filterChipActiveCls
+                        )}
+                        onClick={() => setCardQuality(f.key)}
+                      >
+                        {f.label}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className={cardSearchWrapCls}>
+                <input
+                  type="search"
+                  className={cardSearchInputCls}
+                  value={cardSearch}
+                  onChange={(e) => setCardSearch(e.target.value)}
+                  placeholder="Search word, #id, or seller..."
+                  aria-label="Search listed AI Cards by word, card ID, or seller"
+                />
+                {hasActiveCardFilters &&
+                  (cardsLoading || visibleListedCards.length > 0) && (
+                    <Button
+                      variant="ghost"
+                      color="darkerGray"
+                      tone="flat"
+                      uppercase={false}
+                      size="sm"
+                      className={clearFilterBtnCls}
+                      onClick={handleClearCardFilters}
+                    >
+                      Clear
+                    </Button>
+                  )}
+              </div>
+            </div>
           </div>
 
           {cardsLoading ? (
@@ -1274,28 +1649,59 @@ export default function AuctionHousePanel({
           ) : cardsError && listedCards.length === 0 ? (
             <div className={errorBannerCls} role="alert">
               <span>{cardsError}</span>
-              <button
-                type="button"
-                className={secondaryBtnCls}
-                onClick={() => void loadCardsInitial()}
+              <Button
+                variant="outline"
+                color="darkerGray"
+                tone="flat"
+                uppercase={false}
+                size="sm"
+                className={themeOutlineBtnCls}
+                onClick={() =>
+                  void fetchListedCards({
+                    color: cardColor,
+                    quality: cardQuality,
+                    search: debouncedCardSearch
+                  })
+                }
               >
                 Retry
-              </button>
+              </Button>
             </div>
           ) : visibleListedCards.length === 0 ? (
             <div className={emptyCardCls}>
-              <p style={{ margin: '0 0 0.8rem' }}>
-                No listed AI Cards match that filter right now.
+              <p className="empty-copy">
+                {hasActiveCardFilters
+                  ? 'No listed AI Cards match your active filters right now.'
+                  : 'No AI Cards are listed for sale right now.'}
               </p>
-              <button
-                type="button"
-                className={secondaryBtnCls}
-                onClick={() =>
-                  onNavigateExternal('/ai-cards/?search[isBuyNow]=true')
-                }
-              >
-                Browse All AI Cards
-              </button>
+              <div className={emptyActionsCls}>
+                {hasActiveCardFilters && (
+                  <Button
+                    variant="soft"
+                    color={accentButtonColorKey}
+                    tone="flat"
+                    uppercase={false}
+                    size="sm"
+                    className={themeSoftBtnCls}
+                    onClick={handleClearCardFilters}
+                  >
+                    Clear filters
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  color="darkerGray"
+                  tone="flat"
+                  uppercase={false}
+                  size="sm"
+                  className={themeOutlineBtnCls}
+                  onClick={() =>
+                    onNavigateExternal('/ai-cards/?search[isBuyNow]=true')
+                  }
+                >
+                  Browse all AI cards
+                </Button>
+              </div>
             </div>
           ) : (
             <>
@@ -1312,14 +1718,16 @@ export default function AuctionHousePanel({
                     </div>
                     <div className="tile-meta">
                       <span className="tile-word">
-                        {card.word || `Card #${card.id}`}
+                        {card.word === '•••'
+                          ? `Mystery Card #${card.id}`
+                          : card.word || `Card #${card.id}`}
                       </span>
                       {card.askPrice ? (
                         <span className="tile-price">
                           {addCommasToNumber(card.askPrice)} Coins
                         </span>
                       ) : (
-                        <span className="tile-price muted">Make Offer</span>
+                        <span className="tile-price muted">Make offer</span>
                       )}
                     </div>
                   </button>
@@ -1328,30 +1736,37 @@ export default function AuctionHousePanel({
               {cardsError && (
                 <div className={errorBannerCls} role="alert">
                   <span>{cardsError}</span>
-                  <button
-                    type="button"
-                    className={secondaryBtnCls}
+                  <Button
+                    variant="outline"
+                    color="darkerGray"
+                    tone="flat"
+                    uppercase={false}
+                    size="sm"
+                    className={themeOutlineBtnCls}
                     disabled={cardsLoadingMore}
                     onClick={() =>
                       void (cardsLoadMoreShown
                         ? handleLoadMoreCards()
-                        : loadCardsInitial())
+                        : fetchListedCards({
+                            color: cardColor,
+                            quality: cardQuality,
+                            search: debouncedCardSearch
+                          }))
                     }
                   >
                     Retry
-                  </button>
+                  </Button>
                 </div>
               )}
               {cardsLoadMoreShown && (
                 <div className={loadMoreRowCls}>
-                  <button
-                    type="button"
-                    className={secondaryBtnCls}
-                    disabled={cardsLoadingMore}
+                  <LoadMoreButton
+                    label="Load more cards"
+                    color={accentButtonColorKey}
+                    className={themeLoadMoreBtnCls}
+                    loading={cardsLoadingMore}
                     onClick={() => void handleLoadMoreCards()}
-                  >
-                    {cardsLoadingMore ? 'Loading more...' : 'Load More Cards'}
-                  </button>
+                  />
                 </div>
               )}
             </>
@@ -1377,46 +1792,62 @@ const subNavRowCls = css`
   flex-wrap: wrap;
 `;
 
-const categoryGroupCls = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-`;
-
-const catPillCls = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
-
-  &:hover {
-    border-color: #94a3b8;
-    color: #0f172a;
+const categoryFilterBarCls = css`
+  && {
+    border: 1px solid var(--tw-line, #e2e8f0);
+    border-radius: var(--tw-radius-md, 12px);
+    background: var(--tw-well-hover, #f1f5f9);
+    padding: 4px;
+    min-height: 44px;
   }
-  &:focus-visible {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
-  }
-`;
 
-const catPillActiveCls = css`
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
-  &:hover {
-    background: #1e293b;
-    border-color: #1e293b;
-    color: #ffffff;
+  && > .nav-section {
+    gap: 4px;
+    overflow: visible;
+  }
+
+  && > .nav-section > nav {
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border-bottom: none;
+    font-size: 14px;
+    font-weight: 700;
+    color: #475569;
+    background: transparent;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    && > .nav-section > nav:not(.active):hover {
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--tw-ink, #0f172a);
+      border-bottom-color: transparent;
+    }
+  }
+
+  && > .nav-section > nav.active {
+    background: var(--tw-surface, #ffffff);
+    color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+    border-bottom: none;
+    box-shadow:
+      0 1px 3px rgba(15, 23, 42, 0.1),
+      0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+
+  && > .nav-section > nav.active::after {
+    display: none;
+  }
+
+  @media (max-width: 1024px) {
+    && > .nav-section > nav {
+      min-height: 44px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
   }
 `;
 
@@ -1427,74 +1858,125 @@ const actionGroupCls = css`
   flex-wrap: wrap;
 `;
 
-const primaryBtnCls = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid #2563eb;
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  &:hover:not(:disabled) {
-    background: #1d4ed8;
-    border-color: #1d4ed8;
+const themeSolidBtnCls = css`
+  && {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+    background: var(--tw-accent, var(--ah-accent, #418ceb));
+    border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+    color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
   }
-  &:disabled {
-    background: #e2e8f0;
-    border-color: #cbd5e1;
-    color: #475569;
-    cursor: not-allowed;
-  }
-  &:focus-visible {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
+
+  @media (hover: hover) and (pointer: fine) {
+    &&:hover:not(:disabled) {
+      background: var(--tw-accent-hover, var(--ah-accent-hover, #327ad9));
+      border-color: var(--tw-accent-hover, var(--ah-accent-hover, #327ad9));
+      color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
+    }
   }
 `;
 
-const secondaryBtnCls = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #1e293b;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  &:hover:not(:disabled) {
-    background: #f8fafc;
-    border-color: #94a3b8;
+const themeOutlineBtnCls = css`
+  && {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 14px;
+    background: var(--tw-surface, #ffffff);
+    border-color: var(--tw-line-strong, #cbd5e1);
+    color: var(--tw-ink-2, #1e293b);
   }
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+
+  @media (hover: hover) and (pointer: fine) {
+    &&:hover:not(:disabled) {
+      background: var(--tw-well, #f8fafc);
+      border-color: var(--tw-faint, #94a3b8);
+      color: var(--tw-ink, #0f172a);
+    }
   }
-  &:focus-visible {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
+`;
+
+const themeSoftBtnCls = css`
+  && {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+    background: var(--tw-accent-tint, var(--ah-accent-tint, #eaf3fe));
+    border-color: var(--tw-accent-border, var(--ah-accent-border, #bfdbfe));
+    color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &&:hover:not(:disabled) {
+      background: var(
+        --tw-accent-tint-hover,
+        var(--ah-accent-tint-hover, #dbeafe)
+      );
+      border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+      color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+    }
   }
 `;
 
 const fullPrimaryBtnCls = css`
-  ${primaryBtnCls};
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--tw-radius-sm, 10px);
+  border: 1px solid var(--tw-accent, var(--ah-accent, #418ceb));
+  background: var(--tw-accent, var(--ah-accent, #418ceb));
+  color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: var(--tw-accent-hover, var(--ah-accent-hover, #327ad9));
+      border-color: var(--tw-accent-hover, var(--ah-accent-hover, #327ad9));
+    }
+  }
+  &:disabled {
+    background: var(--tw-line, #e2e8f0);
+    border-color: var(--tw-line-strong, #cbd5e1);
+    color: var(--tw-muted, #475569);
+    cursor: not-allowed;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-accent, var(--ah-accent, #418ceb));
+    outline-offset: 2px;
+  }
 `;
 
 const inlineSellBtnCls = css`
-  ${secondaryBtnCls};
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
   margin-left: auto;
   padding: 0 0.9rem;
   flex-shrink: 0;
+  border-radius: var(--tw-radius-sm, 10px);
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-ink-2, #1e293b);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: var(--tw-well, #f8fafc);
+      border-color: var(--tw-faint, #94a3b8);
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-accent, var(--ah-accent, #418ceb));
+    outline-offset: 2px;
+  }
 `;
 
 const toolbarCls = css`
@@ -1514,61 +1996,207 @@ const rarityRowCls = css`
   max-width: 100%;
 `;
 
-const chipBtnCls = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 38px;
-  min-width: 44px;
-  padding: 0.35rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #475569;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  flex-shrink: 0;
-  white-space: nowrap;
-  @media (max-width: 1024px) {
-    min-height: 44px;
+const filterChipBtnCls = css`
+  && {
+    min-height: 36px;
     min-width: 44px;
-    padding: 0.35rem 0.75rem;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 700;
+    gap: 6px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    background: var(--tw-surface, #ffffff);
+    border-color: var(--tw-line-strong, #cbd5e1);
+    color: var(--tw-body, #334155);
   }
-  &:hover:not(:disabled) {
-    border-color: #94a3b8;
-    color: #0f172a;
+
+  @media (max-width: 1024px) {
+    && {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 12px;
+      font-size: 13px;
+    }
   }
-  &:focus-visible {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
+
+  @media (hover: hover) and (pointer: fine) {
+    &&:hover:not(:disabled) {
+      background: var(--tw-well, #f8fafc);
+      border-color: var(--tw-faint, #94a3b8);
+      color: var(--tw-ink, #0f172a);
+    }
   }
 `;
 
-const chipBtnActiveCls = css`
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #1d4ed8;
+const filterChipActiveCls = css`
+  && {
+    background: var(--tw-accent-tint, var(--ah-accent-tint, #eaf3fe));
+    border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+    color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &&:hover:not(:disabled) {
+      background: var(
+        --tw-accent-tint-hover,
+        var(--ah-accent-tint-hover, #dbeafe)
+      );
+      border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+      color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+    }
+  }
+`;
+
+const cardFilterPanelCls = css`
+  background: var(--tw-surface, #ffffff);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: var(--tw-radius-md, 12px);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  @media (max-width: 767px) {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+`;
+
+const cardFilterRowCls = css`
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  @media (max-width: 767px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+`;
+
+const cardFilterBottomRowCls = css`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+`;
+
+const cardFilterLabelCls = css`
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tw-muted, #64748b);
+  min-width: 48px;
+  padding-top: 9px;
+  flex-shrink: 0;
+  @media (max-width: 1024px) {
+    padding-top: 13px;
+  }
+  @media (max-width: 767px) {
+    min-width: 0;
+    padding-top: 0;
+  }
+`;
+
+const cardFilterChipsCls = css`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  @media (max-width: 767px) {
+    gap: 6px;
+  }
+`;
+
+const colorDotCls = css`
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  flex-shrink: 0;
+  display: inline-block;
+`;
+
+const cardSearchWrapCls = css`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 220px;
+  max-width: 300px;
+  min-width: 0;
+  @media (max-width: 767px) {
+    max-width: 100%;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+`;
+
+const cardSearchInputCls = css`
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--tw-radius-sm, 10px);
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-ink, #0f172a);
+  font-size: 14px;
+  line-height: 1.3;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  &::placeholder {
+    color: var(--tw-muted, #64748b);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-accent, var(--ah-accent, #418ceb));
+    outline-offset: 1px;
+    border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+  }
+  @media (max-width: 1024px) {
+    min-height: 44px;
+  }
+  @media (max-width: 767px) {
+    font-size: 16px;
+  }
+`;
+
+const clearFilterBtnCls = css`
+  && {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 13px;
+    flex-shrink: 0;
+    color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+  }
+  @media (max-width: 1024px) {
+    && {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
 `;
 
 const searchInputCls = css`
   min-height: 44px;
   padding: 0.55rem 0.95rem;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #0f172a;
+  border-radius: var(--tw-radius-sm, 10px);
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-ink, #0f172a);
   font-size: 14px;
   line-height: 1.3;
   flex: 1 1 200px;
   max-width: 280px;
   &::placeholder {
-    color: #64748b;
+    color: var(--tw-muted, #64748b);
   }
   &:focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid var(--tw-accent, var(--ah-accent, #418ceb));
     outline-offset: 1px;
-    border-color: #2563eb;
+    border-color: var(--tw-accent, var(--ah-accent, #418ceb));
   }
   @media (max-width: 767px) {
     font-size: 16px;
@@ -2043,13 +2671,24 @@ const loadingWrapCls = css`
 `;
 
 const emptyCardCls = css`
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  background: var(--tw-surface, #ffffff);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: var(--tw-radius-md, 12px);
   padding: 24px 16px;
   text-align: center;
-  color: #475569;
+  color: var(--tw-muted, #475569);
   font-size: 14px;
+  .empty-copy {
+    margin: 0 0 12px;
+  }
+`;
+
+const emptyActionsCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
 `;
 
 const emptyBoxCls = css`
@@ -2079,9 +2718,9 @@ const cardsWrapCls = css`
 `;
 
 const cardsHeaderCardCls = css`
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  background: var(--tw-surface, #ffffff);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: var(--tw-radius-md, 12px);
   padding: 14px 16px;
   display: flex;
   align-items: center;
@@ -2093,12 +2732,12 @@ const cardsHeaderCardCls = css`
       margin: 0 0 4px;
       font-size: 16px;
       font-weight: 800;
-      color: #0f172a;
+      color: var(--tw-ink, #0f172a);
     }
     p {
       margin: 0;
       font-size: 13px;
-      color: #475569;
+      color: var(--tw-muted, #475569);
     }
   }
   .cards-head-actions {
@@ -2120,9 +2759,9 @@ const cardGridCls = css`
 `;
 
 const aiCardTileCls = css`
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  background: var(--tw-surface, #ffffff);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: var(--tw-radius-md, 12px);
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
@@ -2131,15 +2770,17 @@ const aiCardTileCls = css`
   cursor: pointer;
   text-align: center;
   overflow: visible;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--tw-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
   transition: border-color 140ms ease, transform 120ms ease;
 
-  &:hover {
-    border-color: #2563eb;
-    transform: translateY(-2px);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+      transform: translateY(-2px);
+    }
   }
   &:focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid var(--tw-accent, var(--ah-accent, #418ceb));
     outline-offset: 2px;
   }
   .tile-card-frame {
@@ -2160,7 +2801,7 @@ const aiCardTileCls = css`
   .tile-word {
     font-size: 14px;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--tw-ink, #0f172a);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2168,11 +2809,11 @@ const aiCardTileCls = css`
   .tile-price {
     font-size: 13px;
     font-weight: 800;
-    color: #1d4ed8;
+    color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
     font-variant-numeric: tabular-nums;
   }
   .tile-price.muted {
-    color: #64748b;
+    color: var(--tw-muted, #64748b);
     font-weight: 600;
   }
 `;
@@ -2181,4 +2822,26 @@ const loadMoreRowCls = css`
   display: flex;
   justify-content: center;
   padding-top: 0.4rem;
+`;
+
+const themeLoadMoreBtnCls = css`
+  && {
+    min-height: 44px;
+    padding: 0 20px;
+    font-size: 14px;
+    background: var(--tw-accent-tint, var(--ah-accent-tint, #eaf3fe));
+    border-color: var(--tw-accent-border, var(--ah-accent-border, #bfdbfe));
+    color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &&:hover:not(:disabled) {
+      background: var(
+        --tw-accent-tint-hover,
+        var(--ah-accent-tint-hover, #dbeafe)
+      );
+      border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+      color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+    }
+  }
 `;

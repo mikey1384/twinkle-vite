@@ -2748,16 +2748,44 @@ export default function chatRequestHelpers({
     },
     async loadListedAICards({
       lastPrice,
-      lastId
+      lastId,
+      color,
+      quality,
+      search
     }: {
       lastPrice?: number;
       lastId?: number;
+      color?: string;
+      quality?: string;
+      search?: string;
     } = {}) {
       try {
-        let url = `${URL}/chat/aiCard/listed`;
-        if (lastPrice && lastId) {
-          url += `?lastPrice=${lastPrice}&lastId=${lastId}`;
+        const params = new URLSearchParams();
+        const parsedLastPrice = lastPrice != null ? Number(lastPrice) : NaN;
+        const parsedLastId = lastId != null ? Number(lastId) : NaN;
+        if (
+          Number.isFinite(parsedLastPrice) &&
+          parsedLastPrice >= 0 &&
+          Number.isFinite(parsedLastId) &&
+          parsedLastId > 0
+        ) {
+          params.set('lastPrice', String(parsedLastPrice));
+          params.set('lastId', String(parsedLastId));
         }
+        if (color && color !== 'all' && color !== 'any') {
+          params.set('color', color);
+        }
+        if (quality && quality !== 'all' && quality !== 'any') {
+          params.set('quality', quality);
+        }
+        const trimmedSearch = typeof search === 'string' ? search.trim() : '';
+        if (trimmedSearch) {
+          params.set('search', trimmedSearch);
+        }
+        const queryString = params.toString();
+        const url = `${URL}/chat/aiCard/listed${
+          queryString ? `?${queryString}` : ''
+        }`;
         const {
           data: { cards, loadMoreShown }
         } = await request.get(url, auth());
