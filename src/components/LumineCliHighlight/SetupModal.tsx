@@ -111,16 +111,16 @@ const MODAL_COPY = {
       'Clipboard is blocked. The setup prompt is shown and selected below so you can copy it.'
   },
   ko: {
-    modalTitle: '내 AI 구독으로 무료로 만들기',
-    freeBadge: '트윈클 AI 에너지 $0',
+    modalTitle: '가지고 있는 AI 구독으로 만들기',
+    freeBadge: '트윈클 AI 에너지 소모 없음',
     close: '닫기',
     tablistAria: 'AI 연결 방법 선택',
     tabConnect: '1클릭 연결',
     tabCli: '터미널 (lumine-cli)',
     connectLeadStrong: 'Claude, ChatGPT, Cursor, VS Code에서 바로 연결됩니다',
     connectLeadRest:
-      ' — 터미널 없이 아이패드·크롬북·웹에서도 사용할 수 있고, 가지고 계신 AI 구독을 쓰기 때문에 ',
-    connectLeadFree: '트윈클 AI 에너지가 0입니다',
+      ' — 터미널 없이 아이패드·크롬북·웹에서도 사용할 수 있고, 이미 사용 중인 AI 구독을 그대로 쓰기 때문에 ',
+    connectLeadFree: '트윈클 AI 에너지는 전혀 들지 않습니다',
     connectorLabel: '연결 주소',
     copyUrl: '주소 복사',
     copiedUrl: '복사됨!',
@@ -135,8 +135,8 @@ const MODAL_COPY = {
         body: '브라우저에 트윈클 권한 확인 화면이 열립니다. 허용할 항목을 고른 뒤 허용을 누르면 연결이 끝납니다.'
       },
       {
-        title: 'Lumine 앱을 만들거나 학습 맥락을 연결하세요',
-        body: '내 Lumine 앱을 자유롭게 만들거나, 원하면 읽기 전용 학습 맥락을 켜서 맞춤 튜터링에 활용할 수 있습니다. 트윈클 AI 에너지는 들지 않습니다.'
+        title: 'Lumine 앱을 만들거나 학습 기록을 연결해 보세요',
+        body: '내 Lumine 앱을 자유롭게 만들거나, 원하면 읽기 전용 학습 기록을 켜서 맞춤 튜터링에 활용할 수 있습니다. 트윈클 AI 에너지는 전혀 들지 않습니다.'
       }
     ],
     safetyHeading: '아이와 부모님을 위한 안전 장치',
@@ -150,8 +150,8 @@ const MODAL_COPY = {
     manageSub: '연결된 앱을 확인하거나 언제든 한 번에 연결을 해제할 수 있습니다.',
     cliLeadStrong: '컴퓨터 폴더에서 직접 작업하고 싶으신가요?',
     cliLeadRest:
-      ' 터미널에서 Claude Code, Gemini CLI, Codex와 함께 작업할 수 있으며 ',
-    cliLeadFree: '트윈클 AI 에너지가 0입니다',
+      ' 터미널에서 Claude Code, Gemini CLI, Codex와 함께 작업할 수 있으며, ',
+    cliLeadFree: '트윈클 AI 에너지는 전혀 들지 않습니다',
     cliAfterHeading: '트윈클에 변경 사항 저장하기',
     cliAfterPrefix: '내려받기 후 표시되는 폴더(',
     cliAfterMid: ')를 Claude Code, Gemini CLI 또는 Codex로 열고, 먼저 ',

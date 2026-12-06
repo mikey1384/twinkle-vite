@@ -12,6 +12,10 @@ import {
 // one the Newspaper app reads, so /showcase shows the real paper or nothing.
 export const TWINKLE_NEWSPAPER_BUILD_ID = 1929;
 
+export type ShowcaseNewsAttachmentKind = 'photo' | 'build' | 'ai_card' | 'arena_boss';
+
+const VALID_ATTACHMENT_KINDS = new Set<string>(['photo', 'build', 'ai_card', 'arena_boss']);
+
 export interface ShowcaseNewsStory {
   key: string;
   pageKey: string;
@@ -22,6 +26,7 @@ export interface ShowcaseNewsStory {
   sourceQuote: string;
   authorName: string;
   imageUrl: string | null;
+  imageKind: ShowcaseNewsAttachmentKind | null;
 }
 
 export interface ShowcaseNewsPage {
@@ -61,6 +66,12 @@ function normalizeStory(raw: any, pageKey: string): ShowcaseNewsStory | null {
     attachment && attachment.isImage
       ? toHttpsImage(attachment.thumbUrl) || toHttpsImage(attachment.url)
       : null;
+  const rawKind = toText(attachment?.kind, 32);
+  const imageKind: ShowcaseNewsAttachmentKind | null = imageUrl
+    ? VALID_ATTACHMENT_KINDS.has(rawKind)
+      ? (rawKind as ShowcaseNewsAttachmentKind)
+      : 'photo'
+    : null;
   const occurredAtNum = Number(raw.occurredAt);
   const occurredAtRaw =
     Number.isFinite(occurredAtNum) && occurredAtNum > 0 ? occurredAtNum : 0;
@@ -74,7 +85,8 @@ function normalizeStory(raw: any, pageKey: string): ShowcaseNewsStory | null {
     summary: toText(raw.summary, 1200),
     sourceQuote: toText(raw.sourceQuote, 600),
     authorName: toText(raw.author?.username, 80),
-    imageUrl
+    imageUrl,
+    imageKind
   };
 }
 
@@ -198,54 +210,123 @@ export function newsPageLabel(pageKey: string, lang: ShowcaseLang) {
     : labels.front;
 }
 
-function StoryArt({ story, size }: { story: ShowcaseNewsStory; size: 'lead' | 'thumb' }) {
-  const [failed, setFailed] = useState(false);
-  const tone = newsPageTone(story.pageKey);
-  if (story.imageUrl && !failed) {
+function artKindClass(kind: ShowcaseNewsAttachmentKind | null) {
+  if (kind === 'ai_card') return ' is-ai-card';
+  if (kind === 'arena_boss') return ' is-arena-boss';
+  if (kind === 'build') return ' is-build';
+  return '';
+}
+
+function LeadStoryCard({
+  story,
+  lang,
+  onOpen
+}: {
+  story: ShowcaseNewsStory;
+  lang: ShowcaseLang;
+  onOpen: (key: string) => void;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showArt = Boolean(story.imageUrl && failedSrc !== story.imageUrl);
+  if (showArt) {
     return (
+      <button type="button" className="ls-lead" onClick={() => onOpen(story.key)}>
+        <span className={`ls-lead-art${artKindClass(story.imageKind)}`}>
+          <img
+            src={story.imageUrl!}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedSrc(story.imageUrl)}
+          />
+        </span>
+        <Kicker pageKey={story.pageKey} lang={lang} />
+        <span className="ls-lead-h">{story.headline}</span>
+        {story.summary ? <span className="ls-dek">{story.summary}</span> : null}
+        <Byline story={story} lang={lang} />
+      </button>
+    );
+  }
+
+  const tone = newsPageTone(story.pageKey);
+  return (
+    <button
+      type="button"
+      className="ls-lead ls-lead-text"
+      onClick={() => onOpen(story.key)}
+    >
+      <span
+        className="ls-lead-badge"
+        style={{ background: tone.tint, color: tone.color }}
+      >
+        <i style={{ background: tone.color }} aria-hidden="true" />
+        {newsPageLabel(story.pageKey, lang)}
+      </span>
+      <span className="ls-lead-h">{story.headline}</span>
+      {story.summary ? (
+        <span className="ls-dek ls-dek-text">{story.summary}</span>
+      ) : null}
+      {story.sourceQuote ? (
+        <span className="ls-lead-quote">
+          “{story.sourceQuote}”
+          {story.authorName ? <small>— {story.authorName}</small> : null}
+        </span>
+      ) : null}
+      <Byline story={story} lang={lang} />
+    </button>
+  );
+}
+
+function BriefStoryCard({
+  story,
+  lang,
+  onOpen
+}: {
+  story: ShowcaseNewsStory;
+  lang: ShowcaseLang;
+  onOpen: (key: string) => void;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showArt = Boolean(story.imageUrl && failedSrc !== story.imageUrl);
+  return (
+    <button
+      type="button"
+      className={`ls-brief${showArt ? '' : ' is-text-only'}`}
+      onClick={() => onOpen(story.key)}
+    >
+      {showArt ? (
+        <span className={`ls-brief-art${artKindClass(story.imageKind)}`}>
+          <img
+            src={story.imageUrl!}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedSrc(story.imageUrl)}
+          />
+        </span>
+      ) : null}
+      <span className="ls-brief-txt">
+        <Kicker pageKey={story.pageKey} lang={lang} />
+        <span className="ls-brief-h">{story.headline}</span>
+        <Byline story={story} lang={lang} />
+      </span>
+    </button>
+  );
+}
+
+function ReaderStoryArt({ story }: { story: ShowcaseNewsStory }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (!story.imageUrl || failedSrc === story.imageUrl) return null;
+  return (
+    <span className={`ls-lead-art ls-r-art${artKindClass(story.imageKind)}`}>
       <img
         src={story.imageUrl}
         alt=""
         loading="lazy"
         decoding="async"
-        onError={() => setFailed(true)}
+        onError={() => setFailedSrc(story.imageUrl)}
       />
-    );
-  }
-  // Flat fallback illustration: a crisp mini front page in the section color.
-  return (
-    <svg
-      viewBox={size === 'lead' ? '0 0 640 336' : '0 0 72 72'}
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      {size === 'lead' ? (
-        <>
-          <rect width="640" height="336" fill={tone.tint} />
-          <rect x="150" y="48" width="340" height="240" rx="20" fill="#fff" stroke="#e2e8f0" strokeWidth="2" />
-          <rect x="182" y="80" width="150" height="14" rx="7" fill="#0f172a" />
-          <rect x="182" y="104" width="96" height="10" rx="5" fill="#cbd5e1" />
-          <rect x="182" y="134" width="132" height="92" rx="12" fill={tone.color} opacity=".85" />
-          <rect x="332" y="136" width="126" height="8" rx="4" fill="#cbd5e1" />
-          <rect x="332" y="154" width="110" height="8" rx="4" fill="#cbd5e1" />
-          <rect x="332" y="172" width="118" height="8" rx="4" fill="#cbd5e1" />
-          <rect x="332" y="190" width="90" height="8" rx="4" fill="#cbd5e1" />
-          <rect x="182" y="244" width="276" height="10" rx="5" fill="#e2e8f0" />
-          <circle cx="490" cy="70" r="26" fill="#ffcb32" />
-          <path d="M490 56l3.6 7.6 8.4 1-6.2 5.8 1.6 8.3-7.4-4.1-7.4 4.1 1.6-8.3-6.2-5.8 8.4-1z" fill="#fff" />
-        </>
-      ) : (
-        <>
-          <rect width="72" height="72" fill={tone.tint} />
-          <rect x="14" y="14" width="44" height="44" rx="8" fill="#fff" stroke="#e2e8f0" strokeWidth="1.5" />
-          <rect x="20" y="21" width="22" height="4" rx="2" fill="#0f172a" />
-          <rect x="20" y="30" width="14" height="14" rx="3" fill={tone.color} />
-          <rect x="38" y="31" width="14" height="3" rx="1.5" fill="#cbd5e1" />
-          <rect x="38" y="37" width="12" height="3" rx="1.5" fill="#cbd5e1" />
-          <rect x="20" y="49" width="32" height="3" rx="1.5" fill="#e2e8f0" />
-        </>
-      )}
-    </svg>
+    </span>
   );
 }
 
@@ -400,17 +481,9 @@ export function NewspaperSection({
                 </span>
               </div>
 
-              <div className="ls-front" key={tab}>
+              <div className={`ls-front${side.length ? '' : ' is-single'}`} key={tab}>
                 {lead ? (
-                  <button type="button" className="ls-lead" onClick={() => openReader(lead.key)}>
-                    <span className="ls-lead-art">
-                      <StoryArt story={lead} size="lead" />
-                    </span>
-                    <Kicker pageKey={lead.pageKey} lang={lang} />
-                    <span className="ls-lead-h">{lead.headline}</span>
-                    {lead.summary ? <span className="ls-dek">{lead.summary}</span> : null}
-                    <Byline story={lead} lang={lang} />
-                  </button>
+                  <LeadStoryCard story={lead} lang={lang} onOpen={openReader} />
                 ) : null}
                 {side.length ? (
                   <div className="ls-side">
@@ -418,21 +491,12 @@ export function NewspaperSection({
                       {tab === 'top' ? copy.npTopStories : newsPageLabel(tab, lang)}
                     </span>
                     {side.map((story) => (
-                      <button
+                      <BriefStoryCard
                         key={story.key}
-                        type="button"
-                        className="ls-brief"
-                        onClick={() => openReader(story.key)}
-                      >
-                        <span className="ls-brief-art">
-                          <StoryArt story={story} size="thumb" />
-                        </span>
-                        <span className="ls-brief-txt">
-                          <Kicker pageKey={story.pageKey} lang={lang} />
-                          <span className="ls-brief-h">{story.headline}</span>
-                          <Byline story={story} lang={lang} />
-                        </span>
-                      </button>
+                        story={story}
+                        lang={lang}
+                        onOpen={openReader}
+                      />
                     ))}
                   </div>
                 ) : null}
@@ -594,11 +658,7 @@ function NewspaperReader({
               <Kicker pageKey={story.pageKey} lang={lang} />
               <h2>{story.headline}</h2>
               <Byline story={story} lang={lang} />
-              {story.imageUrl ? (
-                <span className="ls-lead-art ls-r-art">
-                  <StoryArt story={story} size="lead" />
-                </span>
-              ) : null}
+              <ReaderStoryArt story={story} />
               {story.summary
                 ? story.summary
                     .split(/\n+/)
