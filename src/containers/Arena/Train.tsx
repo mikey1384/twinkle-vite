@@ -98,7 +98,12 @@ export default function Train({
         />
       </div>
       <TodayArenaGoals />
-      <button type="button" className={rowCls} onClick={onPlayAIStory}>
+      <button
+        type="button"
+        className={rowCls}
+        data-twinkle-guide="ai-story-row"
+        onClick={onPlayAIStory}
+      >
         <span className={badgeCls} style={{ background: ARENA.sky }}>
           <Icon icon="book-open" />
         </span>

@@ -202,7 +202,12 @@ export default function InternalComponent({
       );
     }
     if (linkType === 'wand' && Number(contentId) > 0) {
-      return <OpenWandCard openCardId={Number(contentId)} />;
+      return (
+        <OpenWandCard
+          openCardId={Number(contentId)}
+          align={rootType === 'chat' ? 'left' : 'center'}
+        />
+      );
     }
     if (linkType === 'shared-prompts') {
       return <SharedPromptComponent src={src} isPreview={isPreview} isChat={rootType === 'chat'} />;

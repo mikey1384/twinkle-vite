@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
-import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
+import AssistantFace from '~/components/AssistantFace';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import BuildMessageCard, { BuildMessageCardChip } from './BuildMessageCard';
@@ -12,11 +12,16 @@ import {
   type SponsoredHelpView,
   isSponsoredHelpBusy,
   confirmOpenState,
+  sponsoredHelpConfirmCtaLabel,
+  sponsoredHelpEnergyChipLabel,
   sponsoredHelpPersonaName,
   sponsoredHelpResultLabel,
   sponsoredHelpStatusLine,
   sponsoredHelpStepLabel
 } from '~/helpers/sponsoredHelp';
+import { sanitizeSafeTwinkleRoute } from '~/helpers/guideSpotlight';
+import { openAssistantDockForWand } from '~/containers/App/AssistantDock/dockState';
+import { closeQuickAsk } from '~/containers/App/QuickAsk/state';
 import { GUIDE_PICTURE } from '~/containers/App/WelcomeTour/Greeter';
 import { startWelcomeTour, welcomeTourProgress } from '~/containers/App/WelcomeTour/store';
 import WandActionBar, { WandQuietButton } from '~/components/SponsoredHelp/WandActionBar';
@@ -34,21 +39,31 @@ import {
 // helpers/sponsoredHelp/service.ts), in two places:
 // - variant 'dm': the sender's message in the 1:1 chat. The recipient gets
 //   the button; the sender sees whether it was used.
-// - variant 'assistant': the card in the recipient's own Zero/Ciel chat.
-//   It shows Zero/Ciel's summary of the validated plan (written by the
-//   model from the plan itself) with Confirm, Change and No thanks.
+// - variant 'assistant': the tactile Wand Action Card in the floating
+//   Zero/Ciel companion window (or full chat). Shows a crisp 1-2 line
+//   plain-language summary, clean Energy/Sponsor chip, and juicy
+//   "Let’s go! →" / "Show me! →" CTA with quiet "Tweak" and "Not now" links.
 // Every state comes from the server; the card polls while the server is
 // planning or running and never assumes an outcome.
 export default function SponsoredHelpCard({
   request: initialRequest,
   variant,
-  inMessageRow = false
+  inMessageRow = false,
+  inDock = false,
+  onSessionStarted,
+  onDismissDockCard,
+  onUserAction
 }: {
   request: SponsoredHelpView;
   variant: 'dm' | 'assistant';
   // inside the normal message row (author picture, name, time): no outer
   // padding of its own, aligned with the message text
   inMessageRow?: boolean;
+  // inside the floating AssistantDock companion window
+  inDock?: boolean;
+  onSessionStarted?: (request: SponsoredHelpView, sessionMessageId: number) => void;
+  onDismissDockCard?: () => void;
+  onUserAction?: () => void;
 }) {
   const myId = Number(useKeyContext((v) => v.myState.userId) || 0);
   const navigate = useNavigate();
@@ -181,6 +196,7 @@ export default function SponsoredHelpCard({
   }
 
   const steps = request.steps || [];
+  const visibleSteps = steps.filter((step) => step.action !== 'start_chat_session');
   const project = steps.find((step) => step.action === 'create_lumine_project');
   const result = request.result || {};
   const cardProject: WelcomeTourProject | null =
@@ -191,115 +207,184 @@ export default function SponsoredHelpCard({
           idea: String(result.idea || '')
         }
       : null;
+  const accentColor = request.persona === 'ciel' ? '#F3677B' : '#418CEB';
+  const accentShadowColor = request.persona === 'ciel' ? '#D6455D' : '#2B6EC4';
+  const accentTintBg = request.persona === 'ciel' ? '#FFF1F3' : '#EEF5FF';
+  const accentTintText = request.persona === 'ciel' ? '#B92942' : '#1E5EB3';
+  const energyChipText = sponsoredHelpEnergyChipLabel(request);
+  const confirmCtaLabel = sponsoredHelpConfirmCtaLabel({
+    steps,
+    summary: request.summary,
+    task: request.task,
+    isWelcome
+  });
+
+  const headingText = isWelcome
+    ? `Welcome to Twinkle!`
+    : request.status === 'planning'
+      ? `${persona} is getting it ready…`
+      : request.status === 'running'
+        ? `${persona} is on it!`
+        : request.status === 'completed'
+          ? 'All set!'
+          : request.status === 'declined'
+            ? 'Maybe next time'
+            : request.status === 'failed'
+              ? 'Something went wrong'
+              : `${persona} is ready to help`;
+
   return (
-    <div className={inMessageRow ? rowWrapClass : wrapClass} data-sponsored-help-card={request.id}>
-      <BuildMessageCard
-        themeName={themeName}
-        bannerIcon="wand-magic-sparkles"
-        bannerText={
-          isWelcome
-            ? `${persona} · welcome to Twinkle`
-            : request.ownOpenCard
-              ? 'Your wand card · trying it yourself'
-              : request.openCardId
-                ? `From ${request.senderUsername}’s wand card${request.paidBy === 'self' ? ' · your own AI Energy' : ''}`
-              : `From ${request.senderUsername} · sponsored help`
-        }
-        chips={
-          <>
-            <BuildMessageCardChip icon={isWelcome ? 'gift' : 'bolt'} themeName={themeName}>
-              {isWelcome
-                ? 'Free from Twinkle'
-                : request.paidBy === 'self'
-                  ? `Up to ${request.energyPercent}% of your AI Energy`
-                  : `${request.energyPercent}% AI Energy from ${request.senderUsername}`}
-            </BuildMessageCardChip>
-            {statusLine ? <BuildMessageCardChip muted>{statusLine}</BuildMessageCardChip> : null}
-          </>
-        }
-        actions={renderAssistantActions()}
-      >
-        {isWelcome && request.greeting ? (
-          <p className={summaryClass}>{request.greeting}</p>
-        ) : null}
-        {request.status === 'planning' ? (
-          <div className={thinkingClass}>
-            <Loading style={{ height: '2.4rem', width: '2.4rem', margin: 0 }} />
-            <span>
-              {isWelcome
-                ? `${persona} is getting it ready…`
-                : request.ownOpenCard
-                  ? `${persona} is reading your card…`
-                  : `${persona} is reading ${request.senderUsername}’s request…`}
-            </span>
-          </div>
-        ) : request.summary ? (
-          <p className={summaryClass}>{request.summary}</p>
-        ) : null}
-        {request.summary && steps.length > 0 && request.status !== 'planning' ? (
-          <ol className={stepsClass} aria-label="What will happen">
-            {steps.map((step, index) => (
-              <li key={index}>
-                <Icon
-                  icon={
-                    step.action === 'create_lumine_project'
-                      ? 'code-branch'
-                      : step.action === 'start_chat_session'
-                        ? 'comment'
-                        : 'arrow-right'
-                  }
-                />
-                <span>{sponsoredHelpStepLabel(step)}</span>
-              </li>
-            ))}
-          </ol>
-        ) : null}
-        {project && request.status !== 'planning' ? (
-          <div className={ideaClass}>
-            <button
-              type="button"
-              className={ideaToggleClass}
-              onClick={() => setIdeaShown((shown) => !shown)}
-            >
-              <Icon icon={ideaShown ? 'chevron-up' : 'chevron-down'} />
-              {ideaShown ? 'Hide' : 'Show'} what Lumine gets
-            </button>
-            {ideaShown ? <p className={ideaTextClass}>{project.idea}</p> : null}
-          </div>
-        ) : null}
-        {isWelcome ? null : (
-          <details className={requestDetailsClass}>
-            <summary>{request.ownOpenCard ? 'Your card' : `${request.senderUsername}’s request`}</summary>
-            <p>{request.task}</p>
-          </details>
-        )}
-        {changing && request.status === 'awaiting_confirm' ? (
-          <div className={changeClass}>
-            <textarea
-              aria-label="What should change?"
-              placeholder="What should change? (for example: call it Krill World)"
-              value={note}
-              maxLength={300}
-              onChange={(event) => setNote(event.target.value)}
+    <div
+      className={inDock ? dockWrapClass : inMessageRow ? rowWrapClass : wrapClass}
+      data-sponsored-help-card={request.id}
+      data-wand-action-card="v6"
+    >
+      <div className={v6CardClass}>
+        <div className={v6HeaderClass}>
+          <div className={v6HeaderLeftClass}>
+            <AssistantFace
+              assistant={persona as 'Zero' | 'Ciel'}
+              size={inDock ? '3.8rem' : '4.2rem'}
             />
-            <div className={changeActionsClass}>
-              <GameCTAButton
-                variant={request.persona === 'ciel' ? 'pink' : 'logoBlue'}
-                size="sm"
-                loading={working === 'change'}
-                disabled={note.trim().length < 2}
-                onClick={handleChange}
-              >
-                Update the plan
-              </GameCTAButton>
-              <GameCTAButton variant="neutral" size="sm" onClick={() => setChanging(false)}>
-                Never mind
-              </GameCTAButton>
+            <div className={v6TitleStackClass}>
+              <div className={v6TitleClass}>{headingText}</div>
+              <div className={v6ChipsRowClass}>
+                <span
+                  className={v6EnergyChipClass}
+                  style={{
+                    backgroundColor: accentTintBg,
+                    color: accentTintText
+                  }}
+                >
+                  <Icon
+                    icon={isWelcome ? 'gift' : request.ownOpenCard || request.paidBy === 'self' ? 'bolt' : 'wand-magic-sparkles'}
+                    style={{ fontSize: '1.05rem' }}
+                  />
+                  <span>{energyChipText}</span>
+                </span>
+                {statusLine &&
+                request.status !== 'awaiting_confirm' &&
+                request.status !== 'planning' &&
+                request.status !== 'running' ? (
+                  <span className={v6StatusChipClass}>{statusLine}</span>
+                ) : null}
+              </div>
             </div>
           </div>
-        ) : null}
-        {error ? <p className={errorClass}>{error}</p> : null}
-      </BuildMessageCard>
+          {inDock && onDismissDockCard && request.status !== 'planning' && request.status !== 'running' ? (
+            <button
+              type="button"
+              className={v6DismissBtnClass}
+              aria-label="Hide card"
+              onClick={onDismissDockCard}
+            >
+              <Icon icon="times" />
+            </button>
+          ) : null}
+        </div>
+
+        <div className={v6BodyClass}>
+          {isWelcome && request.greeting ? (
+            <p className={v6SummaryClass}>{request.greeting}</p>
+          ) : null}
+          {request.status === 'planning' ? (
+            <div className={thinkingClass}>
+              <Loading style={{ height: '2.2rem', width: '2.2rem', margin: 0 }} />
+              <span>
+                {isWelcome
+                  ? `${persona} is getting your tour ready…`
+                  : request.ownOpenCard
+                    ? `${persona} is checking your card…`
+                    : `${persona} is putting together a quick plan…`}
+              </span>
+            </div>
+          ) : request.summary ? (
+            <p className={v6SummaryClass}>{request.summary}</p>
+          ) : !isWelcome && request.task ? (
+            <p className={v6SummaryClass}>{request.task}</p>
+          ) : null}
+
+          {visibleSteps.length > 0 && request.status === 'awaiting_confirm' ? (
+            <div className={v6PillsWrapClass} aria-label="Where we’re headed">
+              {visibleSteps.map((step, index) => (
+                <span key={index} className={v6DestinationPillClass}>
+                  <Icon
+                    icon={
+                      step.action === 'create_lumine_project'
+                        ? 'code-branch'
+                        : 'arrow-right'
+                    }
+                    style={{ color: accentColor, fontSize: '1.1rem' }}
+                  />
+                  <span>{sponsoredHelpStepLabel(step)}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {project && request.status === 'awaiting_confirm' ? (
+            <div className={ideaClass}>
+              <button
+                type="button"
+                className={ideaToggleClass}
+                style={{ color: accentTintText }}
+                onClick={() => setIdeaShown((shown) => !shown)}
+              >
+                <Icon icon={ideaShown ? 'chevron-up' : 'chevron-down'} />
+                {ideaShown ? 'Hide' : 'Preview'} project idea
+              </button>
+              {ideaShown ? <p className={v6IdeaBoxClass}>{project.idea}</p> : null}
+            </div>
+          ) : null}
+
+          {changing && request.status === 'awaiting_confirm' ? (
+            <div className={changeClass}>
+              <textarea
+                aria-label="What would you like to tweak?"
+                placeholder="Tell Zero or Ciel what to tweak…"
+                value={note}
+                maxLength={300}
+                onChange={(event) => setNote(event.target.value)}
+              />
+              <div className={changeActionsClass}>
+                <button
+                  type="button"
+                  className={v6PrimaryCtaClass}
+                  style={{
+                    backgroundColor: accentColor,
+                    boxShadow: `0 3px 0 ${accentShadowColor}`
+                  }}
+                  disabled={working === 'change' || note.trim().length < 2}
+                  onClick={handleChange}
+                >
+                  {working === 'change' ? (
+                    <>
+                      <Icon icon="spinner" spin /> Updating…
+                    </>
+                  ) : (
+                    'Update plan'
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={v6QuietLinkClass}
+                  onClick={() => setChanging(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {error ? (
+            <p className={errorClass} role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+
+        {renderAssistantActions(accentColor, accentShadowColor, confirmCtaLabel)}
+      </div>
     </div>
   );
 
@@ -342,10 +427,10 @@ export default function SponsoredHelpCard({
         <WandActionBar
           model={model}
           variant={buttonVariant}
-          mainLabel={`Open in ${persona} chat`}
+          mainLabel={`Open with ${persona}`}
           mainIcon="comment"
           mainLoading={working === 'press'}
-          onMain={() => handlePress()}
+          onMain={() => openFloatingWand(request.id, request.assistantPathId)}
         />
       );
     }
@@ -365,27 +450,59 @@ export default function SponsoredHelpCard({
     return null;
   }
 
-  function renderAssistantActions() {
+  function renderAssistantActions(
+    accentColor: string,
+    accentShadowColor: string,
+    confirmCtaLabel: string
+  ) {
     if (!isRecipient) return null;
     const model = actionModel();
     if (request.status === 'awaiting_confirm' && !changing) {
-      // the plan's own confirmation: Confirm runs it, Change and No thanks
       return (
-        <WandActionBar
-          model={model}
-          variant={buttonVariant}
-          mainLabel="Confirm"
-          mainIcon="check"
-          mainLoading={working === 'confirm'}
-          onMain={steps.length > 0 ? handleConfirm : undefined}
-          onBackup={handleDecline}
-          backupLoading={working === 'decline'}
-          extras={
-            (request.changesLeft || 0) > 0 ? (
-              <WandQuietButton onClick={() => setChanging(true)}>Change</WandQuietButton>
-            ) : null
-          }
-        />
+        <div className={v6FooterClass} data-wand-actions="">
+          {steps.length > 0 ? (
+            <button
+              type="button"
+              className={v6PrimaryCtaClass}
+              style={{
+                backgroundColor: accentColor,
+                boxShadow: `0 3px 0 ${accentShadowColor}`
+              }}
+              disabled={!!working}
+              aria-busy={working === 'confirm' || undefined}
+              onClick={handleConfirm}
+            >
+              {working === 'confirm' ? (
+                <>
+                  <Icon icon="spinner" spin /> Starting…
+                </>
+              ) : (
+                confirmCtaLabel
+              )}
+            </button>
+          ) : null}
+          <div className={v6SecondaryRowClass}>
+            {(request.changesLeft || 0) > 0 ? (
+              <button
+                type="button"
+                className={v6QuietLinkClass}
+                disabled={!!working}
+                onClick={() => setChanging(true)}
+              >
+                Tweak
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={v6QuietLinkClass}
+              disabled={!!working}
+              aria-busy={working === 'decline' || undefined}
+              onClick={handleDecline}
+            >
+              Not now
+            </button>
+          </div>
+        </div>
       );
     }
     // The welcome card (Mikey 11-26): the main button runs the whole tour in
@@ -399,78 +516,145 @@ export default function SponsoredHelpCard({
         resumeKey: welcomeTourResumeKey(tourResumeState())
       });
       return (
-        <WandActionBar
-          model={model}
-          variant={buttonVariant}
-          mainLabel={button.progress ? 'Continue the tour' : undefined}
-          mainProgress={button.progress}
-          mainPortrait={GUIDE_PICTURE[request.persona]}
-          onMain={() => handleStartTour()}
-          onChapter={(stopKey) => handleStartTour(stopKey)}
-          onBackup={request.status === 'sent' ? handleDecline : undefined}
-          backupLoading={working === 'decline'}
-          extras={
-            cardProject ? (
-              <WandQuietButton onClick={handleOpenProject}>Open “{cardProject.title}”</WandQuietButton>
-            ) : request.status === 'completed' && result.path ? (
-              <WandQuietButton onClick={() => navigate(String(result.path))}>
-                {sponsoredHelpResultLabel(result)}
-              </WandQuietButton>
-            ) : null
-          }
-        />
+        <div className={v6FooterClass}>
+          <WandActionBar
+            model={model}
+            variant={buttonVariant}
+            mainLabel={button.progress ? 'Continue the tour' : undefined}
+            mainProgress={button.progress}
+            mainPortrait={GUIDE_PICTURE[request.persona]}
+            onMain={() => handleStartTour()}
+            onChapter={(stopKey) => handleStartTour(stopKey)}
+            onBackup={request.status === 'sent' ? handleDecline : undefined}
+            backupLoading={working === 'decline'}
+            extras={
+              cardProject ? (
+                <WandQuietButton onClick={handleOpenProject}>Open “{cardProject.title}”</WandQuietButton>
+              ) : request.status === 'completed' && result.path ? (
+                <WandQuietButton onClick={() => navigateSafePath(result.path)}>
+                  {sponsoredHelpResultLabel(result)}
+                </WandQuietButton>
+              ) : null
+            }
+          />
+        </div>
       );
     }
     if (isWelcome && request.status === 'sent') {
-      // the tour isn't available: the card's own first build
       return (
-        <WandActionBar
-          model={model}
-          variant={buttonVariant}
-          mainLabel={request.failureCode ? 'Try again' : 'Show me!'}
-          mainIcon="wand-magic-sparkles"
-          mainLoading={working === 'press'}
-          onMain={() => handlePress()}
-          onBackup={handleDecline}
-          backupLoading={working === 'decline'}
-        />
+        <div className={v6FooterClass} data-wand-actions="">
+          <button
+            type="button"
+            className={v6PrimaryCtaClass}
+            style={{
+              backgroundColor: accentColor,
+              boxShadow: `0 3px 0 ${accentShadowColor}`
+            }}
+            disabled={!!working}
+            onClick={() => handlePress()}
+          >
+            {working === 'press' ? (
+              <>
+                <Icon icon="spinner" spin /> Getting ready…
+              </>
+            ) : request.failureCode ? (
+              'Try again'
+            ) : (
+              'Show me! →'
+            )}
+          </button>
+          <div className={v6SecondaryRowClass}>
+            <button
+              type="button"
+              className={v6QuietLinkClass}
+              disabled={!!working}
+              onClick={handleDecline}
+            >
+              Not now
+            </button>
+          </div>
+        </div>
       );
     }
     if (request.status === 'sent' && request.failureCode) {
       return (
-        <WandActionBar
-          model={model}
-          variant={buttonVariant}
-          mainLabel="Try again"
-          mainIcon="redo"
-          mainLoading={working === 'press'}
-          onMain={() => handlePress()}
-        />
+        <div className={v6FooterClass} data-wand-actions="">
+          <button
+            type="button"
+            className={v6PrimaryCtaClass}
+            style={{
+              backgroundColor: accentColor,
+              boxShadow: `0 3px 0 ${accentShadowColor}`
+            }}
+            disabled={!!working}
+            onClick={() => handlePress()}
+          >
+            {working === 'press' ? (
+              <>
+                <Icon icon="spinner" spin /> Retrying…
+              </>
+            ) : (
+              'Try again'
+            )}
+          </button>
+        </div>
       );
     }
     if (request.status === 'completed' && result.buildId) {
       return (
-        <WandActionBar
-          model={model}
-          variant={buttonVariant}
-          mainLabel={`Open “${result.buildTitle}”`}
-          mainIcon="arrow-right"
-          onMain={() => openBuild(Number(result.buildId), result)}
-        />
+        <div className={v6FooterClass} data-wand-actions="">
+          <button
+            type="button"
+            className={v6PrimaryCtaClass}
+            style={{
+              backgroundColor: accentColor,
+              boxShadow: `0 3px 0 ${accentShadowColor}`
+            }}
+            onClick={() => openBuild(Number(result.buildId), result)}
+          >
+            Open “{result.buildTitle}” →
+          </button>
+        </div>
       );
     }
     if (request.status === 'completed' && result.path) {
       return (
-        <WandActionBar
-          model={model}
-          variant={buttonVariant}
-          mainLabel={sponsoredHelpResultLabel(result)}
-          mainIcon="arrow-right"
-          onMain={() => navigate(String(result.path))}
-        />
+        <div className={v6FooterClass} data-wand-actions="">
+          <button
+            type="button"
+            className={v6PrimaryCtaClass}
+            style={{
+              backgroundColor: accentColor,
+              boxShadow: `0 3px 0 ${accentShadowColor}`
+            }}
+            onClick={() => navigateSafePath(result.path)}
+          >
+            {sponsoredHelpResultLabel(result)} →
+          </button>
+        </div>
       );
     }
     return null;
+  }
+
+  function navigateSafePath(rawPath?: string) {
+    const safe = sanitizeSafeTwinkleRoute(String(rawPath || ''));
+    if (safe) navigate(safe);
+  }
+
+  function openFloatingWand(
+    requestId?: number,
+    assistantPathId?: number,
+    initialReq?: SponsoredHelpView
+  ) {
+    closeQuickAsk();
+    openAssistantDockForWand({
+      assistant: request.persona === 'ciel' ? 'Ciel' : 'Zero',
+      kind: 'request',
+      requestId: Number(requestId || request.id || 0) || undefined,
+      assistantPathId: Number(assistantPathId || request.assistantPathId || 0) || undefined,
+      initialRequest: initialReq
+    });
   }
 
   // where the tour stands: the server's state, or this account's newer
@@ -499,6 +683,7 @@ export default function SponsoredHelpCard({
 
   async function run(label: string, action: () => Promise<any>) {
     if (working) return null;
+    onUserAction?.();
     setWorking(label);
     setError('');
     try {
@@ -523,7 +708,9 @@ export default function SponsoredHelpCard({
   async function handlePress(memberChoice?: string) {
     const data = await run('press', () => pressSponsoredHelp(request.id, memberChoice));
     const pathId = Number(data?.request?.assistantPathId || request.assistantPathId || 0);
-    if (data && variant === 'dm' && pathId) navigate(`/chat/${pathId}`);
+    if (data && variant === 'dm' && (data?.request?.id || pathId)) {
+      openFloatingWand(data?.request?.id || request.id, pathId, data?.request);
+    }
   }
 
   async function handleConfirm() {
@@ -534,7 +721,11 @@ export default function SponsoredHelpCard({
     if (action?.type === 'open_build' && action.buildId) {
       navigate(`/build/${action.buildId}`, { state: confirmOpenState(action) });
     } else if (action?.type === 'navigate' && action.path) {
-      navigate(action.path);
+      navigateSafePath(action.path);
+    }
+    const sessionMessageId = Number(data?.request?.result?.sessionMessageId || 0);
+    if (data?.request && sessionMessageId > 0) {
+      onSessionStarted?.(data.request, sessionMessageId);
     }
   }
 
@@ -580,6 +771,219 @@ const rowWrapClass = css`
   }
 `;
 
+const dockWrapClass = css`
+  width: 100%;
+  min-width: 0;
+`;
+
+const v6CardClass = css`
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+`;
+
+const v6HeaderClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 1.1rem 1.2rem 0.8rem;
+  background: #ffffff;
+`;
+
+const v6HeaderLeftClass = css`
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+  flex: 1;
+`;
+
+const v6TitleStackClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  flex: 1;
+`;
+
+const v6TitleClass = css`
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.25;
+`;
+
+const v6ChipsRowClass = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+`;
+
+const v6EnergyChipClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+`;
+
+const v6StatusChipClass = css`
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  background: #f5f7fa;
+  color: #4b5563;
+`;
+
+const v6DismissBtnClass = css`
+  flex-shrink: 0;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 1.3rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  &:hover {
+    background: #f5f7fa;
+    color: #111827;
+  }
+`;
+
+const v6BodyClass = css`
+  padding: 0 1.2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+`;
+
+const v6SummaryClass = css`
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.5;
+  color: #1f2937;
+  word-break: break-word;
+`;
+
+const v6PillsWrapClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+`;
+
+const v6DestinationPillClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  background: #f5f7fa;
+  border: 1px solid #e2e8f0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #334155;
+`;
+
+const v6IdeaBoxClass = css`
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 0.95rem;
+  border-radius: 10px;
+  background: #f5f7fa;
+  border: 1px solid #e2e8f0;
+  font-size: 1.3rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #334155;
+`;
+
+const v6FooterClass = css`
+  padding: 0.85rem 1.2rem 1.15rem;
+  background: #f5f7fa;
+  border-top: 1px solid #e6edf5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
+`;
+
+const v6PrimaryCtaClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.85rem 1.6rem;
+  border: none;
+  border-radius: 11px;
+  color: #ffffff;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: transform 0.08s ease, filter 0.12s ease;
+  &:hover:not(:disabled) {
+    filter: brightness(1.04);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid #111827;
+    outline-offset: 2px;
+  }
+`;
+
+const v6SecondaryRowClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+`;
+
+const v6QuietLinkClass = css`
+  background: none;
+  border: none;
+  padding: 0.4rem 0.25rem;
+  font-size: 1.3rem;
+  font-weight: 650;
+  color: #4b5563;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: #cbd5e1;
+  text-underline-offset: 0.28rem;
+  &:hover:not(:disabled) {
+    color: #111827;
+    text-decoration-color: currentColor;
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+`;
+
 const taskClass = css`
   margin: 0.4rem 0 0;
   font-size: 1.5rem;
@@ -589,49 +993,17 @@ const taskClass = css`
   word-break: break-word;
 `;
 
-const summaryClass = css`
-  margin: 0.4rem 0 0;
-  font-size: 1.55rem;
-  line-height: 1.55;
-  color: ${Color.black()};
-  white-space: pre-wrap;
-  word-break: break-word;
-`;
-
 const thinkingClass = css`
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  font-size: 1.45rem;
-  color: ${Color.darkerGray()};
-  padding: 0.4rem 0;
-`;
-
-const stepsClass = css`
-  list-style: none;
-  margin: 1rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.7rem;
-    font-size: 1.35rem;
-    color: ${Color.darkerGray()};
-    background: ${Color.highlightGray()};
-    border-radius: 0.8rem;
-    padding: 0.6rem 0.9rem;
-    svg {
-      margin-top: 0.25rem;
-      color: ${Color.gray()};
-    }
-  }
+  font-size: 1.4rem;
+  color: #4b5563;
+  padding: 0.25rem 0;
 `;
 
 const ideaClass = css`
-  margin-top: 0.6rem;
+  margin-top: 0.2rem;
 `;
 
 const ideaToggleClass = css`
@@ -639,60 +1011,42 @@ const ideaToggleClass = css`
   border: none;
   padding: 0;
   cursor: pointer;
-  font-size: 1.3rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 700;
   color: ${Color.logoBlue()};
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-`;
-
-const ideaTextClass = css`
-  margin: 0.5rem 0 0;
-  font-size: 1.35rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: ${Color.darkerGray()};
-  border-left: 3px solid ${Color.borderGray()};
-  padding-left: 0.9rem;
-`;
-
-const requestDetailsClass = css`
-  margin-top: 0.8rem;
-  font-size: 1.3rem;
-  color: ${Color.gray()};
-  summary {
-    cursor: pointer;
-  }
-  p {
-    margin: 0.4rem 0 0;
-    white-space: pre-wrap;
-    word-break: break-word;
-    color: ${Color.darkerGray()};
-  }
+  gap: 0.45rem;
 `;
 
 const changeClass = css`
-  margin-top: 1rem;
+  margin-top: 0.4rem;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.7rem;
   textarea {
     width: 100%;
     min-height: 6rem;
-    font-size: 1.45rem;
-    padding: 0.8rem;
-    border-radius: 0.8rem;
-    border: 1px solid ${Color.borderGray()};
+    font-size: 1.4rem;
+    padding: 0.8rem 0.95rem;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
     resize: vertical;
     font-family: inherit;
+    box-sizing: border-box;
+    &:focus {
+      outline: none;
+      border-color: #418ceb;
+      box-shadow: 0 0 0 3px rgba(65, 140, 235, 0.14);
+    }
   }
 `;
 
 const changeActionsClass = css`
   display: flex;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 1rem;
   flex-wrap: wrap;
 `;
 

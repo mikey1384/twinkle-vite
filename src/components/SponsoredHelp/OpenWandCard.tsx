@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { useNavigate } from 'react-router-dom';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import WandActionBar from './WandActionBar';
 import { resolveWandActions } from './wandActions';
@@ -13,6 +12,8 @@ import BuildMessageCard, {
 } from '~/containers/Chat/Message/MessageBody/BuildMessageCard';
 import { GUIDE_PICTURE } from '~/containers/App/WelcomeTour/Greeter';
 import SponsoredHelpModal from '~/containers/Chat/Modals/SponsoredHelpModal';
+import { openAssistantDockForWand } from '~/containers/App/AssistantDock/dockState';
+import { closeQuickAsk } from '~/containers/App/QuickAsk/state';
 import { useWandConfig } from './config';
 import {
   OPEN_WAND_SITE,
@@ -46,16 +47,17 @@ export default function OpenWandCard({
   openCardId,
   initialCard = null,
   asReader = false,
+  align = 'center',
   onRemove
 }: {
   openCardId: number;
   initialCard?: OpenWandCardView | null;
   asReader?: boolean;
+  align?: 'center' | 'left';
   // the composer's preview: take the card out of the draft
   onRemove?: () => void;
 }) {
   const myId = Number(useKeyContext((v) => v.myState.userId) || 0);
-  const navigate = useNavigate();
   const loadOpenWandCard = useAppContext((v) => v.requestHelpers.loadOpenWandCard);
   const pressOpenWandCard = useAppContext((v) => v.requestHelpers.pressOpenWandCard);
   const closeOpenWandCard = useAppContext((v) => v.requestHelpers.closeOpenWandCard);
@@ -115,9 +117,11 @@ export default function OpenWandCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openCardId, myId]);
 
+  const alignStyle = align === 'left' ? { margin: 0 } : undefined;
+
   if (!card) {
     return (
-      <div className={wrapClass} data-open-wand={openCardId}>
+      <div className={wrapClass} style={alignStyle} data-open-wand={openCardId}>
         {loadFailed ? (
           <div className={mutedClass}>This wand card isn’t available.</div>
         ) : (
@@ -160,7 +164,7 @@ export default function OpenWandCard({
   const showTry = viewer === 'author' && !asReader && state !== 'closed' && card.canTry === true && myTry?.active !== true;
 
   return (
-    <div className={wrapClass} data-open-wand={card.openCardId} data-state={state} data-viewer={viewer}>
+    <div className={wrapClass} style={alignStyle} data-open-wand={card.openCardId} data-state={state} data-viewer={viewer}>
       <BuildMessageCard
         themeName={themeName}
         bannerIcon="wand-magic-sparkles"
@@ -268,6 +272,21 @@ export default function OpenWandCard({
     return `Want to do it yourself? “Try it myself” uses your own AI Energy, and the card stays open for others.`;
   }
 
+  function openFloatingWand(
+    requestId?: number,
+    assistantPathId?: number,
+    initialRequest?: any
+  ) {
+    closeQuickAsk();
+    openAssistantDockForWand({
+      assistant: card!.persona === 'ciel' ? 'Ciel' : 'Zero',
+      kind: 'request',
+      requestId: Number(requestId || 0) || undefined,
+      assistantPathId: Number(assistantPathId || 0) || undefined,
+      initialRequest
+    });
+  }
+
   function renderActions() {
     if (viewer === 'author') {
       return (
@@ -277,7 +296,9 @@ export default function OpenWandCard({
               variant={buttonVariant}
               size="sm"
               icon="comment"
-              onClick={() => navigate(`/chat/${myTry.assistantPathId}`)}
+              onClick={() =>
+                openFloatingWand(card!.mine?.requestId, myTry.assistantPathId)
+              }
             >
               Open my try
             </GameCTAButton>
@@ -328,9 +349,9 @@ export default function OpenWandCard({
           model={model}
           variant={buttonVariant}
           size="sm"
-          mainLabel={`Open in ${persona} chat`}
+          mainLabel={`Open with ${persona}`}
           mainIcon="comment"
-          onMain={() => navigate(`/chat/${mine.assistantPathId}`)}
+          onMain={() => openFloatingWand(mine.requestId, mine.assistantPathId)}
         />
       ) : null;
     }
@@ -371,7 +392,10 @@ export default function OpenWandCard({
       if (!mounted.current || viewKeyRef.current !== key) return;
       if (data?.card) setCard(data.card);
       const path = data?.request?.assistantPathId || data?.card?.mine?.assistantPathId;
-      if (path) navigate(`/chat/${path}`);
+      const reqId = Number(data?.request?.id || data?.card?.mine?.requestId || 0);
+      if (reqId || path) {
+        openFloatingWand(reqId, path, data?.request);
+      }
     } catch (pressError: any) {
       if (!mounted.current || viewKeyRef.current !== key) return;
       setError(pressError?.message || 'Something went wrong. Please try again.');
@@ -399,7 +423,10 @@ export default function OpenWandCard({
       if (!mounted.current || viewKeyRef.current !== key) return;
       if (data?.card) setCard(data.card);
       const path = data?.request?.assistantPathId || data?.card?.mine?.assistantPathId;
-      if (path) navigate(`/chat/${path}`);
+      const reqId = Number(data?.request?.id || data?.card?.mine?.requestId || 0);
+      if (reqId || path) {
+        openFloatingWand(reqId, path, data?.request);
+      }
     } catch (tryError: any) {
       if (!mounted.current || viewKeyRef.current !== key) return;
       setError(tryError?.message || 'Something went wrong. Please try again.');

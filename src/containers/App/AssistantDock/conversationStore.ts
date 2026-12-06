@@ -532,3 +532,35 @@ export function startAssistantReply(channelId: number, topicId = 0) {
   lastHeardAt.set(channelId, Date.now());
   setAssistantReply(channelId, { ...EMPTY_ASSISTANT_REPLY }, topicId);
 }
+
+// A Wand Card confirm just started a session on the server (`sessionMessageId`
+// is the synthetic user opening message). Because socket streaming events can
+// arrive before the HTTP confirm response resolves, never clobber a reply that
+// is already streaming or already arrived for this session.
+export function ensureAssistantReplyForSession(
+  channelId: number,
+  sessionMessageId: number,
+  topicId = 0
+) {
+  if (!(channelId > 0) || !(sessionMessageId > 0)) return;
+  followAssistantConversation(channelId, topicId);
+  const current = getAssistantReply(channelId, topicId);
+  if (current) {
+    if (!current.done) return;
+    if (current.messageId != null && current.messageId > sessionMessageId) {
+      return;
+    }
+  }
+  const lines = getAssistantTranscript(channelId, topicId);
+  if (
+    lines.some(
+      (line) =>
+        line.id > sessionMessageId &&
+        [ZERO_TWINKLE_ID, CIEL_TWINKLE_ID].map(Number).includes(line.userId)
+    )
+  ) {
+    return;
+  }
+  lastHeardAt.set(channelId, Date.now());
+  setAssistantReply(channelId, { ...EMPTY_ASSISTANT_REPLY }, topicId);
+}

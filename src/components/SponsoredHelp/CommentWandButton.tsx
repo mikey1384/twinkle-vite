@@ -140,6 +140,7 @@ export function CommentWandTrigger({
         aria-label={ariaLabel}
         title="Add a wand card"
         data-wand-trigger
+        data-twinkle-guide="wand-button"
         data-icon-only={iconOnly ? 'true' : undefined}
         disabled={disabled}
         className={cx(composerWandBtnClass, className, 'unselectable')}
@@ -206,24 +207,36 @@ export function CommentWandTrigger({
 export function CommentWandModal({
   isOpen,
   config,
+  openContext = 'comment',
+  defaultSponsorCap,
+  recipientUsername = '',
   onInserted,
   onHide
 }: {
   isOpen: boolean;
   config: WandConfig | null;
+  openContext?: 'subject' | 'comment' | 'chat' | 'dm';
+  defaultSponsorCap?: number;
+  recipientUsername?: string;
   onInserted: (openCardId: number) => void;
   onHide: () => void;
 }) {
   if (!isOpen) return null;
   const maxSponsorCap = config?.openCardMaxSponsorCap ?? OPEN_WAND_MAX_SPONSOR_CAP;
-  const defaultSponsorCap = Math.min(OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP, maxSponsorCap);
+  const resolvedDefaultSponsorCap = Math.max(
+    0,
+    Math.min(
+      defaultSponsorCap ?? OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP,
+      maxSponsorCap
+    )
+  );
   return (
     <SponsoredHelpModal
       open
-      openContext="comment"
-      recipientUsername=""
+      openContext={openContext}
+      recipientUsername={recipientUsername}
       objectiveMaxLength={config?.objectiveMaxLength}
-      openDefaultSponsorCap={defaultSponsorCap}
+      openDefaultSponsorCap={resolvedDefaultSponsorCap}
       openMaxSponsorCap={maxSponsorCap}
       openPerPersonPercent={config?.openCardPerPersonPercent}
       openDomainHelpOpen={config?.domainHelpOpen === true}

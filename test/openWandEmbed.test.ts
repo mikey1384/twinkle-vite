@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP,
   OPEN_WAND_DEFAULT_SPONSOR_CAP,
+  OPEN_WAND_DM_DEFAULT_SPONSOR_CAP,
   appendOpenWandEmbed,
   openWandEmbedMarkdown,
   openWandIdsInText,
@@ -57,9 +58,10 @@ test('the picks send their key; typed words send none', () => {
   assert.equal(openWandPresetKey('Get a domain please'), '');
 });
 
-test('comment wand defaults to 5 sponsored spots (separate from subject default of 10)', () => {
+test('wand defaults are 10 for posts, 5 for comments/group chats, and 1 for 1-on-1 DMs', () => {
   assert.equal(OPEN_WAND_DEFAULT_SPONSOR_CAP, 10);
   assert.equal(OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP, 5);
+  assert.equal(OPEN_WAND_DM_DEFAULT_SPONSOR_CAP, 1);
 });
 
 test('the domain pick shows only while domain sales are open to the member', () => {

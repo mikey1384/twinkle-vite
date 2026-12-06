@@ -172,3 +172,102 @@ export const composerSrOnlyClass = css`
   white-space: nowrap;
   border: 0;
 `;
+
+// Unified warm golden Open Wand pill in non-AI chat composers (Group Chats &
+// 1-on-1 DMs), matching CommentWandButton's golden Wand tokens and sibling
+// chat composer button heights with a >=44px mobile touch target via ::after.
+export const composerChatWandButtonClass = css`
+  &&&& {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 4rem;
+    padding: 0 1.2rem;
+    border-radius: 999px;
+    border: 1px solid rgba(217, 119, 6, 0.34);
+    background: #fef3c7;
+    color: #92400e;
+    font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
+    font-size: 1.4rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.08),
+      0 8px 16px rgba(15, 23, 42, 0.08);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+      background-color 0.14s ease,
+      border-color 0.14s ease,
+      color 0.14s ease,
+      opacity 0.14s ease;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+    }
+
+    svg {
+      color: #d97706;
+      font-size: 1.55rem;
+      flex-shrink: 0;
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${Color.logoBlue()};
+      outline-offset: 2px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        background: #fde68a;
+        border-color: rgba(180, 83, 9, 0.45);
+        color: #78350f;
+      }
+    }
+
+    &:active:not(:disabled) {
+      background: #fcd34d;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    @media (max-width: ${mobileMaxWidth}) {
+      height: 36px;
+      min-height: 36px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: clamp(12px, 1.4rem, 14px);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+
+      svg {
+        font-size: 14px;
+      }
+    }
+
+    @media (max-width: 359px) {
+      min-width: 36px;
+      padding: 0;
+
+      [data-wand-label] {
+        display: none;
+      }
+    }
+
+    @media (max-width: 340px) {
+      min-width: 30px;
+      height: 32px;
+      min-height: 32px;
+    }
+  }
+`;

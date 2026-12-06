@@ -339,6 +339,7 @@ export default function HomeMenuItems({
         </nav>
         {userId && <RecentGroupItems />}
         <nav
+          data-twinkle-guide="earn-entry"
           className={location.pathname === '/earn' ? 'active' : ''}
           onClick={() => navigate('/earn')}
         >

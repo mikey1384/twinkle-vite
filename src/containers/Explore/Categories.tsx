@@ -138,6 +138,9 @@ export default function Categories({
                 componentPath="Explore/Categories/Active"
               >
                 <nav
+                  data-twinkle-guide={
+                    contentType === 'ai-cards' ? 'ai-cards-entry' : undefined
+                  }
                   style={{
                     width: '100%',
                     textAlign: 'center'
@@ -198,7 +201,11 @@ export default function Categories({
                 key={contentType}
                 componentPath="Explore/Categories/Inactive"
               >
-                <nav>
+                <nav
+                  data-twinkle-guide={
+                    contentType === 'ai-cards' ? 'ai-cards-entry' : undefined
+                  }
+                >
                   <Link to={`/${contentType}`}>
                     {DisplayedIcon}
                     {exploreLabel}

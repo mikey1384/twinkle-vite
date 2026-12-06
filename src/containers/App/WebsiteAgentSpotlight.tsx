@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { css, keyframes } from '@emotion/css';
 import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
+import { APP_SHELL_HEADER_SELECTOR } from '~/constants/appShell';
 import {
   WEBSITE_AGENT_UI_ATTRIBUTE,
   countControlsUnder,
@@ -18,20 +19,29 @@ import {
   readWebsiteAgentPage
 } from '~/helpers/websiteAgentPage';
 import AssistantFace from '~/components/AssistantFace';
-import { openAssistantDock } from './AssistantDock/dockState';
+import { openAssistantDock, setAssistantDockMinimized } from './AssistantDock/dockState';
 import { releaseScrollAnchorTopPin } from '~/helpers/scrollAnchorRestorationCoordinator';
+import {
+  TWINKLE_GUIDE_TARGET_LABELS,
+  findGuideSpotlightTargetElement,
+  type TwinkleGuideTargetId
+} from '~/helpers/guideSpotlight';
 
 export type WebsiteAgentSpotlightAction =
   'next' | 'clicked' | 'ended' | 'dismissed' | 'navigated' | 'replaced';
 
 interface Spotlight {
   ref: string;
+  guideTarget?: TwinkleGuideTargetId;
   assistant: 'Zero' | 'Ciel' | null;
   element: Element;
   caption: string;
   waitForUser: boolean;
   // how soon a spotlight nobody waits on fades (default a minute)
   autoDismissMs?: number;
+  // guide spotlights are non-blocking: clicking away outside the callout
+  // card dismisses cleanly, and the floating dock stays accessible as a pill
+  dismissOnOutsideClick?: boolean;
   finish(action: WebsiteAgentSpotlightAction): void;
 }
 
@@ -132,31 +142,94 @@ export function showElementSpotlight({
   });
 }
 
+// Reusable platform-wide live UI spotlight (`spotlight_ui`): smoothly scrolls
+// a validated `data-twinkle-guide` anchor into view, draws a crisp animated
+// spotlight ring + friendly callout bubble that never blocks clicks, and
+// dismisses naturally on tap, click-away, or after ~10s. On phones (or when
+// the floating dock overlaps the anchor), automatically minimizes the dock
+// into its 1-tap Peek Pill so the kid has an unobstructed view and tap target.
+export function showGuideSpotlight({
+  target,
+  element,
+  caption,
+  assistant = null,
+  autoDismissMs = 10_000
+}: {
+  target: TwinkleGuideTargetId;
+  element: Element;
+  caption: string;
+  assistant?: 'Zero' | 'Ciel' | null;
+  autoDismissMs?: number;
+}) {
+  releaseScrollAnchorTopPin();
+  // Position synchronously before checking occlusion and dock overlap so
+  // getBoundingClientRect() reflects the real on-screen target box.
+  element.scrollIntoView({ block: 'center' });
+  if (isCoveredOnScreen(element)) {
+    return Promise.resolve({
+      shown: false,
+      error:
+        'Something is on top of that control (an open menu, drawer, or modal).'
+    });
+  }
+  if (typeof window !== 'undefined' && window.innerWidth <= 640) {
+    setAssistantDockMinimized(true);
+  } else {
+    const dock = document.querySelector('[data-assistant-dock="true"]');
+    if (dock) {
+      const targetRect = element.getBoundingClientRect();
+      const dockRect = dock.getBoundingClientRect();
+      const overlaps =
+        targetRect.left < dockRect.right &&
+        targetRect.right > dockRect.left &&
+        targetRect.top < dockRect.bottom &&
+        targetRect.bottom > dockRect.top;
+      if (overlaps) setAssistantDockMinimized(true);
+    }
+  }
+  return spotlightElement({
+    ref: '',
+    guideTarget: target,
+    element,
+    caption,
+    waitForUser: false,
+    assistant,
+    autoDismissMs,
+    dismissOnOutsideClick: true
+  });
+}
+
 function spotlightElement({
   ref,
+  guideTarget,
   element,
   caption,
   waitForUser,
   assistant,
-  autoDismissMs
+  autoDismissMs,
+  dismissOnOutsideClick = false
 }: {
   ref: string;
+  guideTarget?: TwinkleGuideTargetId;
   element: Element;
   caption: string;
   waitForUser: boolean;
   assistant: 'Zero' | 'Ciel' | null;
   autoDismissMs?: number;
+  dismissOnOutsideClick?: boolean;
 }): Promise<{ shown: boolean; userAction?: WebsiteAgentSpotlightAction }> {
   current?.finish('replaced');
   return new Promise((resolve) => {
     let settled = false;
     const spotlight: Spotlight = {
       ref,
+      guideTarget,
       assistant,
       element,
       caption,
       waitForUser,
       autoDismissMs,
+      dismissOnOutsideClick,
       finish(action) {
         if (current === spotlight) setCurrent(null);
         if (settled) return;
@@ -187,11 +260,9 @@ const CARD_WIDTH = 320;
 const SPOTLIGHT_PAD = 6;
 
 // Where the caption card goes: next to the element (below, above, right or
-// left, in that order of preference), on screen, off the element itself,
-// and wherever it hides the fewest other buttons and links, so it never sits
-// on the thing it tells the user to tap next.
-// The four places the caption card can go next to the element, on screen:
-// below, above, right, left (in that order of preference).
+// left, in that order of preference), kept on screen (including above any
+// bottom-pinned mobile nav bar), off the element itself, and wherever it hides
+// the fewest other buttons and links.
 function cardSpots({
   rect,
   cardHeight
@@ -201,10 +272,25 @@ function cardSpots({
 }) {
   const gap = SPOTLIGHT_PAD + 12;
   const width = Math.min(CARD_WIDTH, window.innerWidth - GUTTER * 2);
+  // Measure the real app shell header when pinned to the bottom (<= 767px
+  // mobile nav + safe-area inset) so the callout never overlaps nav tabs.
+  let bottomGutter = GUTTER;
+  if (typeof document !== 'undefined') {
+    const header = document.querySelector(APP_SHELL_HEADER_SELECTOR);
+    if (header) {
+      const headerRect = header.getBoundingClientRect();
+      if (headerRect.height > 0 && headerRect.top > window.innerHeight / 2) {
+        bottomGutter = Math.max(
+          GUTTER,
+          Math.ceil(window.innerHeight - headerRect.top) + 12
+        );
+      }
+    }
+  }
   const clampTop = (top: number) =>
     Math.min(
       Math.max(GUTTER, top),
-      Math.max(GUTTER, window.innerHeight - cardHeight - GUTTER)
+      Math.max(GUTTER, window.innerHeight - cardHeight - bottomGutter)
     );
   const clampLeft = (left: number) =>
     Math.min(
@@ -274,8 +360,9 @@ export function noteWebsiteAgentWorking(assistant: 'Zero' | 'Ciel' | null) {
   if (assistant) openAssistantDock(assistant);
 }
 
-// A spotlight or permission prompt of theirs is on screen (the chat window
-// steps aside meanwhile).
+// A spotlight or permission prompt of theirs is on screen (blocking prompts
+// hide the dock; non-blocking guide spotlights let the dock stay beside them
+// or shrink to its 1-tap Peek Pill).
 export function useWebsiteAgentOverlayActive() {
   const spotlight = useSyncExternalStore(
     (listener) => {
@@ -291,7 +378,49 @@ export function useWebsiteAgentOverlayActive() {
     },
     () => currentPrompt
   );
-  return !!spotlight || !!prompt;
+  return (!!spotlight && !spotlight.guideTarget) || !!prompt;
+}
+
+export function useGuideSpotlightState() {
+  const spotlight = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => current
+  );
+  const [targetNearBottom, setTargetNearBottom] = useState(false);
+
+  useEffect(() => {
+    if (!spotlight?.guideTarget) {
+      setTargetNearBottom(false);
+      return;
+    }
+    const update = () => {
+      if (!spotlight.element.isConnected || typeof window === 'undefined') {
+        setTargetNearBottom(false);
+        return;
+      }
+      const rect = spotlight.element.getBoundingClientRect();
+      setTargetNearBottom(rect.bottom > window.innerHeight * 0.65);
+    };
+    update();
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [spotlight]);
+
+  if (!spotlight?.guideTarget) {
+    return { active: false, targetLabel: '', targetNearBottom: false };
+  }
+  return {
+    active: true,
+    targetLabel: TWINKLE_GUIDE_TARGET_LABELS[spotlight.guideTarget] || 'Tour',
+    targetNearBottom
+  };
 }
 
 // A coin purchase Zero or Ciel ask about. Every word comes from the
@@ -516,11 +645,13 @@ function SpotlightLayer() {
     let frame = 0;
     function track() {
       if (!spotlight!.element.isConnected) {
-        // The page redrew it: follow the same element (same label, nearest
-        // place) instead of dropping the step.
-        const found = spotlight!.ref
-          ? findWebsiteAgentElement(spotlight!.ref)
-          : null;
+        // The page redrew it: follow the same element (same label/guide
+        // target, nearest place) instead of dropping the step.
+        const found = spotlight!.guideTarget
+          ? findGuideSpotlightTargetElement(spotlight!.guideTarget)
+          : spotlight!.ref
+            ? findWebsiteAgentElement(spotlight!.ref)
+            : null;
         if (!found) {
           spotlight!.finish('navigated');
           return;
@@ -545,6 +676,30 @@ function SpotlightLayer() {
       spotlight!.finish('clicked');
     }
     spotlight.element.addEventListener('click', handleClick, true);
+    let outsideTimer = 0;
+    let outsideAttached = false;
+    function handleOutsidePointer(event: PointerEvent) {
+      const targetNode = event.target as Node | null;
+      if (!targetNode) return;
+      if (cardRef.current?.contains(targetNode)) return;
+      if (spotlight!.element.contains(targetNode)) return;
+      // Clicking the floating companion window, Peek Pill, or Quick Ask never kills the tour
+      if (
+        targetNode instanceof Element &&
+        targetNode.closest(
+          '[data-assistant-dock="true"], [data-assistant-peek-pill], [data-quick-ask-window="true"]'
+        )
+      ) {
+        return;
+      }
+      spotlight!.finish('dismissed');
+    }
+    if (spotlight.dismissOnOutsideClick) {
+      outsideTimer = window.setTimeout(() => {
+        outsideAttached = true;
+        document.addEventListener('pointerdown', handleOutsidePointer, true);
+      }, 250);
+    }
     track();
     // A spotlight nobody waits on fades after a minute (or its own time).
     const timer = spotlight.waitForUser
@@ -556,6 +711,10 @@ function SpotlightLayer() {
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
+      window.clearTimeout(outsideTimer);
+      if (outsideAttached) {
+        document.removeEventListener('pointerdown', handleOutsidePointer, true);
+      }
       spotlight.element.removeEventListener('click', handleClick, true);
     };
   }, [spotlight]);
@@ -584,6 +743,7 @@ function SpotlightLayer() {
   return createPortal(
     <div {...{ [WEBSITE_AGENT_UI_ATTRIBUTE]: '' }}>
       <div
+        data-twinkle-spotlight-ring={spotlight.guideTarget || 'agent'}
         style={{
           top: rect.top - pad,
           left: rect.left - pad,
@@ -592,11 +752,14 @@ function SpotlightLayer() {
         }}
         className={css`
           position: fixed;
-          z-index: 2147483000;
+          z-index: ${spotlight.guideTarget ? 2147482990 : 2147483000};
           pointer-events: none;
           border-radius: ${borderRadius};
-          border: 2px solid ${Color.logoBlue()};
-          outline: 9999px solid rgba(15, 23, 42, 0.38);
+          border: ${spotlight.guideTarget ? '3px' : '2px'} solid
+            ${spotlight.assistant === 'Ciel' ? Color.pink() : Color.logoBlue()};
+          outline: ${spotlight.guideTarget
+            ? '9999px solid rgba(15, 23, 42, 0.22)'
+            : '9999px solid rgba(15, 23, 42, 0.38)'};
           animation: ${pulse} 1.8s ease-out infinite;
           transition:
             top 0.2s ease,
@@ -612,7 +775,7 @@ function SpotlightLayer() {
         style={{ left: cardLeft, top: cardTop }}
         className={css`
           position: fixed;
-          z-index: 2147483001;
+          z-index: ${spotlight.guideTarget ? 2147482991 : 2147483001};
           width: min(${CARD_WIDTH}px, calc(100vw - ${GUTTER * 2}px));
           padding: 1.1rem 1.2rem;
           border-radius: ${borderRadius};

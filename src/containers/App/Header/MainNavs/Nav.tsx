@@ -118,7 +118,8 @@ function Nav({
   style,
   variant,
   tabKind,
-  exactActive
+  exactActive,
+  guideTarget
 }: {
   alert?: boolean;
   className?: string;
@@ -135,6 +136,7 @@ function Nav({
   variant?: 'tab';
   tabKind?: 'pinned' | 'dynamic';
   exactActive?: boolean;
+  guideTarget?: string;
 }) {
   const AI_FEATURES_DISABLED = useViewContext(
     (v) => v.state.aiFeaturesDisabled
@@ -462,6 +464,7 @@ function Nav({
         }}
         onClick={handleNavClick}
         to={to}
+        data-twinkle-guide={guideTarget}
         draggable={variant === 'tab' ? false : undefined}
         aria-busy={navigationLoading || undefined}
       >

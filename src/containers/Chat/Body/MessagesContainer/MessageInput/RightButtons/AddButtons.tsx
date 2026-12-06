@@ -1,19 +1,16 @@
 import React, { useEffect, useId, useState } from 'react';
+import { cx } from '@emotion/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import UploadButton from '~/components/Buttons/UploadButton';
-import { useAppContext, useChatContext } from '~/contexts';
-import SponsoredHelpModal from '~/containers/Chat/Modals/SponsoredHelpModal';
+import { useAppContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
+  composerChatWandButtonClass,
   composerGlowButtonClass,
   composerGlowDotClass,
   composerSrOnlyClass
 } from '../composerStyles';
-
-// Whether "Have Zero/Ciel do this" is on (the server's sponsored_help switch),
-// read once per page load.
-let sponsoredHelpConfigPromise: Promise<any> | null = null;
 
 export default function AddButtons({
   channelId,
@@ -26,7 +23,9 @@ export default function AddButtons({
   onFileSelect,
   onFilesSelect,
   onSelectVideoButtonClick,
-  onSetTransactionModalShown
+  onSetTransactionModalShown,
+  onWandButtonClick,
+  wandButtonShown = false
 }: {
   channelId: number;
   currentTransactionId: number;
@@ -39,6 +38,8 @@ export default function AddButtons({
   onFilesSelect: (files: File[]) => void;
   onSelectVideoButtonClick: () => any;
   onSetTransactionModalShown: (v: boolean) => any;
+  onWandButtonClick?: () => void;
+  wandButtonShown?: boolean;
 }) {
   const [transactionButtonIsGlowing, setTransactionButtonIsGlowing] =
     useState(false);
@@ -68,39 +69,6 @@ export default function AddButtons({
   const loadPendingTransaction = useAppContext(
     (v) => v.requestHelpers.loadPendingTransaction
   );
-  const loadSponsoredHelpConfig = useAppContext(
-    (v) => v.requestHelpers.loadSponsoredHelpConfig
-  );
-  const channelMembers = useChatContext(
-    (v) => v.state.channelsObj?.[channelId]?.members
-  );
-  const [sponsoredHelpConfig, setSponsoredHelpConfig] = useState<any>(null);
-  const [sponsoredHelpShown, setSponsoredHelpShown] = useState(false);
-  const partner = Array.isArray(channelMembers)
-    ? channelMembers.find((member: any) => Number(member?.id) !== Number(myId))
-    : null;
-  const sponsoredHelpAvailable =
-    isTwoPeopleChannel &&
-    !isAIChannel &&
-    !!partner?.username &&
-    sponsoredHelpConfig?.enabled === true;
-
-  useEffect(() => {
-    if (!isTwoPeopleChannel || isAIChannel) return;
-    let cancelled = false;
-    const configPromise = (sponsoredHelpConfigPromise ||=
-      loadSponsoredHelpConfig().catch(() => {
-        sponsoredHelpConfigPromise = null;
-        return null;
-      }));
-    void configPromise.then((config: any) => {
-      if (!cancelled) setSponsoredHelpConfig(config);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isTwoPeopleChannel, isAIChannel]);
 
   useEffect(() => {
     if (isTwoPeopleChannel) {
@@ -116,6 +84,11 @@ export default function AddButtons({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelId, currentTransactionId]);
 
+  const showTradeButton =
+    isTwoPeopleChannel && isTradeButtonShown && !isAIChannel;
+  const showOpenWandButton =
+    !isAIChannel && wandButtonShown && Boolean(onWandButtonClick);
+
   return (
     <div
       data-composer-area="right"
@@ -125,7 +98,7 @@ export default function AddButtons({
         alignItems: 'center'
       }}
     >
-      {isTwoPeopleChannel && isTradeButtonShown && !isAIChannel && (
+      {showTradeButton && (
         <>
           <Button
             aria-label="Open trade"
@@ -155,31 +128,24 @@ export default function AddButtons({
           )}
         </>
       )}
-      {sponsoredHelpAvailable && (
-        <Button
-          aria-label="Have Zero or Ciel do something for them"
-          variant="soft"
-          tone="raised"
+      {showOpenWandButton && (
+        <button
+          type="button"
+          data-wand-trigger
+          aria-label={
+            isTwoPeopleChannel
+              ? 'Add a wand card to this chat'
+              : 'Add a wand card for anyone in this group chat'
+          }
+          title="Add a wand card"
           disabled={disabled}
-          onClick={() => setSponsoredHelpShown(true)}
-          color={baseButtonColorKey}
-          mobilePadding="0.5rem"
-          hoverColor={baseHoverColorKey}
-          style={{ marginLeft: isTradeButtonShown ? '0.5rem' : 0 }}
+          onClick={onWandButtonClick}
+          className={cx(composerChatWandButtonClass, 'unselectable')}
+          style={{ marginLeft: showTradeButton ? '0.5rem' : 0 }}
         >
-          <Icon size="lg" icon="wand-magic-sparkles" />
-        </Button>
-      )}
-      {sponsoredHelpShown && partner?.username && (
-        <SponsoredHelpModal
-          target={{ channelId }}
-          recipientUsername={partner.username}
-          percents={sponsoredHelpConfig?.percents}
-          maxObjectives={sponsoredHelpConfig?.maxObjectives}
-          objectiveMaxLength={sponsoredHelpConfig?.objectiveMaxLength}
-          cardsSupported={sponsoredHelpConfig?.cards === true}
-          onHide={() => setSponsoredHelpShown(false)}
-        />
+          <Icon icon="wand-magic-sparkles" />
+          <span data-wand-label>Wand</span>
+        </button>
       )}
       <UploadButton
         icon="upload"
@@ -191,7 +157,7 @@ export default function AddButtons({
         hoverColor={baseHoverColorKey}
         mobilePadding={isTwoPeopleChannel ? '0.5rem' : undefined}
         style={{
-          marginLeft: isTwoPeopleChannel && !isAIChannel ? '0.5rem' : 0
+          marginLeft: showTradeButton || showOpenWandButton ? '0.5rem' : 0
         }}
       />
       {!isAIChannel && (

@@ -342,6 +342,7 @@ export default function TopMenu({
                 variant="gold"
                 size="md"
                 shiny={false}
+                data-twinkle-guide="wordle-button"
                 onClick={handleWordleButtonClick}
               >
                 W{allGoalsAchieved ? '' : 'ordle'}
@@ -354,6 +355,7 @@ export default function TopMenu({
                 variant="purple"
                 size="md"
                 shiny={dailyQuestionShiny}
+                data-twinkle-guide="daily-reflection-entry"
                 onClick={handleDailyQuestionClick}
               >
                 {allGoalsAchieved ? 'Q' : "Today's Q"}

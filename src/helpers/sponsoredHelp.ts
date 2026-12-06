@@ -1,4 +1,5 @@
 import type { WandActionModel } from '../components/SponsoredHelp/wandActions';
+import { friendlyTwinklePageName } from './guideSpotlight';
 // Sponsored Zero/Ciel help requests (SponsoredHelpCard.tsx,
 // SponsoredHelpModal.tsx). Kept free of app imports so node tests can load
 // it. The view is the server's (twinkle-api helpers/sponsoredHelp/service.ts
@@ -101,23 +102,55 @@ export function readSponsoredHelpView(message: {
 
 export function sponsoredHelpStepLabel(step: SponsoredHelpStep) {
   if (step.action === 'create_lumine_project') {
-    return `New Lumine project “${step.title}”, and Lumine gets the idea`;
+    return `New Lumine project “${step.title}”`;
   }
   if (step.action === 'start_chat_session') {
-    return `Start in this chat: “${step.opening_message}”`;
+    return 'Guide you right here';
   }
   if (step.action === 'open_app_address') {
-    if (step.screen === 'buy') return `Open the buy screen for ${step.domain} on your app (you or your parent finish it)`;
-    if (step.screen === 'connect') return `Open “I already have one”${step.domain ? ` for ${step.domain}` : ''} on your app`;
-    if (step.screen === 'status') return 'Show how your app’s address is going';
-    return `Open name ideas for your app’s address${step.domain ? `, starting with “${step.domain}”` : ''}`;
+    if (step.screen === 'buy') return `Open the buy screen for ${step.domain} on your app`;
+    if (step.screen === 'connect') return `Connect ${step.domain || 'your web address'} to your app`;
+    if (step.screen === 'status') return 'Check your app’s web address';
+    return `Pick a web address for your app${step.domain ? ` (“${step.domain}”)` : ''}`;
   }
-  return `Open ${step.path}`;
+  return `Open ${friendlyTwinklePageName(step.path)}`;
 }
 
-// The button on a finished objective that opened an app's address screens.
+// Primary CTA wording for a Wand Action Card: warm, active, never "Confirm".
+export function sponsoredHelpConfirmCtaLabel({
+  steps = [],
+  summary = '',
+  task = '',
+  isWelcome = false
+}: {
+  steps?: SponsoredHelpStep[];
+  summary?: string;
+  task?: string;
+  isWelcome?: boolean;
+}) {
+  if (isWelcome) return 'Show me! →';
+  const combined = `${summary} ${task}`.toLowerCase();
+  const hasBuild = steps.some((step) => step.action === 'create_lumine_project');
+  if (!hasBuild && /\b(show|tour|walk\s*through|walkthrough|guide|how to|where to|demo|find)\b/.test(combined)) {
+    return 'Show me! →';
+  }
+  return 'Let’s go! →';
+}
+
+// Single plain-language Energy/Sponsor chip for the floating Wand Action Card.
+export function sponsoredHelpEnergyChipLabel(
+  request: Pick<SponsoredHelpView, 'isWelcome' | 'ownOpenCard' | 'paidBy' | 'senderUsername'>
+) {
+  if (request.isWelcome) return 'Free from Twinkle';
+  if (request.ownOpenCard || request.paidBy === 'self') return 'Uses your AI Energy';
+  const sponsor = String(request.senderUsername || '').trim();
+  return sponsor ? `Sponsored by @${sponsor}` : 'Sponsored';
+}
+
+// The button on a finished objective that opened a page or app address.
 export function sponsoredHelpResultLabel(result: SponsoredHelpView['result']) {
   if (result?.appAddress) return 'Open your app’s address';
+  if (result?.path) return `Open ${friendlyTwinklePageName(result.path)}`;
   return 'Open the page';
 }
 
@@ -518,8 +551,10 @@ export interface OpenWandCardView {
 
 // Mikey 11-26: "for this promotion i will sponsor up to 10"; 0 is allowed.
 // Mikey 12-03: comment/reply composers default to 5 sponsored spots (0–50).
+// Mikey 12-06: 1-on-1 DMs default to 1 sponsored spot (adjustable 0–50).
 export const OPEN_WAND_DEFAULT_SPONSOR_CAP = 10;
 export const OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP = 5;
+export const OPEN_WAND_DM_DEFAULT_SPONSOR_CAP = 1;
 export const OPEN_WAND_MAX_SPONSOR_CAP = 50;
 export const OPEN_WAND_PER_PERSON_PERCENT = 5;
 export const OPEN_WAND_SITE = 'https://www.twin-kle.com';

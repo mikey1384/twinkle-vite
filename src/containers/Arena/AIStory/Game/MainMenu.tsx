@@ -207,7 +207,12 @@ export default function MainMenu({
           <span className={levelLabelCls}>Story level</span>
           <span className={levelNowCls}>{levelHash[difficulty]}</span>
         </div>
-        <div className={levelsCls} role="radiogroup" aria-label="Story level">
+        <div
+          className={levelsCls}
+          role="radiogroup"
+          aria-label="Story level"
+          data-twinkle-guide="ai-story-level-picker"
+        >
           {Object.keys(levelHash).map((level) => {
             const on = Number(level) === difficulty;
             return (
@@ -226,7 +231,7 @@ export default function MainMenu({
             );
           })}
         </div>
-        <div className={tilesCls}>
+        <div className={tilesCls} data-twinkle-guide="ai-story-start-btn">
           {modes.map((mode) => {
             const done = mode.count >= mode.max;
             return (
@@ -234,6 +239,11 @@ export default function MainMenu({
                 key={mode.key}
                 type="button"
                 className={tileCls}
+                data-twinkle-guide={
+                  mode.key === 'read'
+                    ? 'ai-story-read-btn'
+                    : 'ai-story-listen-btn'
+                }
                 disabled={done || loadingTopic}
                 onClick={() => onStart(mode.key)}
               >

@@ -6,10 +6,11 @@ import {
 } from '~/helpers/navigationPopGuard';
 
 function isStoryLocation(url: URL) {
+  const activity = url.searchParams.get('play') || url.searchParams.get('tool');
   return (
     url.pathname.replace(/\/$/, '') === '/arena' &&
     url.searchParams.get('mode') === 'train' &&
-    url.searchParams.get('play') === 'ai-story'
+    activity === 'ai-story'
   );
 }
 

@@ -86,8 +86,8 @@ export default function SponsoredHelpModal({
   target?: SponsoredHelpTarget | null;
   // an open wand card (see above) instead of an addressed one
   open?: boolean;
-  // where the open card is being added (comment copy names the audience)
-  openContext?: 'subject' | 'comment';
+  // where the open card is being added (copy names the audience)
+  openContext?: 'subject' | 'comment' | 'chat' | 'dm';
   openDefaultSponsorCap?: number;
   openMaxSponsorCap?: number;
   openPerPersonPercent?: number;
@@ -243,6 +243,16 @@ export default function SponsoredHelpModal({
         ) : openContext === 'comment' ? (
           <p className={noteClass}>
             {personaName} can help anyone who sees your comment.
+          </p>
+        ) : openContext === 'chat' ? (
+          <p className={noteClass}>
+            {personaName} can help anyone in this chat.
+          </p>
+        ) : openContext === 'dm' ? (
+          <p className={noteClass}>
+            {personaName} can help
+            {recipientUsername ? ` ${recipientUsername}` : ' them'} — or anyone
+            you share the link with.
           </p>
         ) : null}
         <span className={labelClass}>What should {personaName} help with?</span>

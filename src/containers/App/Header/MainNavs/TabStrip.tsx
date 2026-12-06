@@ -25,6 +25,7 @@ export interface NavTabDescriptor {
   profileUsername?: string;
   buildAppId?: string;
   closable?: boolean;
+  guideTarget?: string;
 }
 
 export interface TabMenuItem {
@@ -1064,6 +1065,7 @@ export default function TabStrip({
           isHome={tab.isHome}
           isUsingChat={tab.isUsingChat}
           profileUsername={tab.profileUsername}
+          guideTarget={tab.guideTarget}
         >
           {tab.minimized ? null : tab.label}
         </Nav>
@@ -1102,6 +1104,7 @@ export default function TabStrip({
           alert={tab.alert}
           isHome={tab.isHome}
           isUsingChat={tab.isUsingChat}
+          guideTarget={tab.guideTarget}
         >
           {null}
         </Nav>

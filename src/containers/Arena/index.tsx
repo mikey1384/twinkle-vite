@@ -20,6 +20,7 @@ import Challenge from './Challenge';
 import AIStory from './AIStory';
 import BattleRunner from './BattleRunner';
 import { ARENA } from './theme';
+import { parseArenaQuery } from '~/helpers/guideSpotlight';
 
 // /arena: the "A" of the daily goals (Mikey 2026-10-24). Train on the left
 // holds everything that is not a real battle (AI Story, review, untimed
@@ -27,17 +28,12 @@ import { ARENA } from './theme';
 // mock exams under their real conditions. Like Grammarbles and Daily
 // Reflection, a page with two covers instead of a modal.
 
-type View = 'choose' | 'today' | 'train' | 'arena';
-
 export default function ArenaPage() {
   const userId = useKeyContext((v) => v.myState.userId);
   const navigate = useNavigate();
   useArenaPaperFonts();
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawView = searchParams.get('mode');
-  const view: View =
-    rawView === 'train' || rawView === 'arena' || rawView === 'today' ? rawView : 'choose';
-  const activity = view === 'train' ? searchParams.get('play') : null;
+  const { view, activity } = parseArenaQuery(searchParams);
   const battleId = Number(searchParams.get('battle')) || 0;
   // a Train re-sit or rematch of a finished paper (Mikey 11-01)
   const practiceId = view === 'train' ? Number(searchParams.get('practice')) || 0 : 0;

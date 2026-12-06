@@ -37,9 +37,15 @@ import {
 import {
   askWebsiteAgentPermission,
   noteWebsiteAgentWorking,
+  showGuideSpotlight,
   showWebsiteAgentSpotlight,
   type WebsiteAgentPurchase
 } from '~/containers/App/WebsiteAgentSpotlight';
+import {
+  findGuideSpotlightTargetElement,
+  isTwinkleGuideTarget,
+  sanitizeSafeTwinkleRoute
+} from '~/helpers/guideSpotlight';
 import { chatRealtimeChannelNeedsCanonicalSummary } from '~/helpers/chatUnreadProjection';
 import useChatLastReadReconciler from '~/helpers/hooks/useChatLastReadReconciler';
 import { useToast } from '~/contexts/Toast';
@@ -565,6 +571,73 @@ export default function useAISocket({
                 waitForUser: payload?.waitForUser === true,
                 assistant: toAgentAssistant(payload?.assistant)
               });
+            } else if (kind === 'spotlight_ui') {
+              const rawTarget = String(payload?.target || '').trim();
+              if (!isTwinkleGuideTarget(rawTarget)) {
+                result = { ok: false, error: 'Unknown guide spotlight target.' };
+              } else {
+                const rawNavigateTo =
+                  typeof payload?.navigateTo === 'string'
+                    ? payload.navigateTo.trim()
+                    : '';
+                const safeNav = rawNavigateTo
+                  ? sanitizeSafeTwinkleRoute(rawNavigateTo)
+                  : null;
+                if (rawNavigateTo && !safeNav) {
+                  result = { ok: false, error: 'Not a supported Twinkle page.' };
+                } else {
+                  const currentRoute = `${window.location.pathname}${window.location.search}`;
+                  if (safeNav && currentRoute !== safeNav) {
+                    navigate(safeNav);
+                    await new Promise((resolve) => setTimeout(resolve, 250));
+                  }
+                  const deadline = Date.now() + 4_000;
+                  let element = findGuideSpotlightTargetElement(rawTarget);
+                  while (!element && Date.now() < deadline) {
+                    await new Promise((resolve) => setTimeout(resolve, 150));
+                    element = findGuideSpotlightTargetElement(rawTarget);
+                  }
+                  if (!element) {
+                    result = {
+                      ok: false,
+                      target: rawTarget,
+                      path: `${window.location.pathname}${window.location.search}`,
+                      error:
+                        'That button is not visible on the current screen right now.'
+                    };
+                  } else {
+                    const autoDismissMs = Math.max(
+                      3_000,
+                      Math.min(15_000, Number(payload?.autoDismissMs) || 10_000)
+                    );
+                    const outcome: any = await showGuideSpotlight({
+                      target: rawTarget,
+                      element,
+                      caption: String(payload?.caption || '').slice(0, 200),
+                      assistant: toAgentAssistant(payload?.assistant),
+                      autoDismissMs
+                    });
+                    if (outcome?.shown === false) {
+                      result = {
+                        ok: false,
+                        shown: false,
+                        target: rawTarget,
+                        path: `${window.location.pathname}${window.location.search}`,
+                        error:
+                          outcome?.error ||
+                          'Something is covering that control on screen right now.'
+                      };
+                    } else {
+                      result = {
+                        ok: true,
+                        shown: true,
+                        target: rawTarget,
+                        path: `${window.location.pathname}${window.location.search}`
+                      };
+                    }
+                  }
+                }
+              }
             } else {
               result = { error: `Unknown request ${kind}.` };
             }

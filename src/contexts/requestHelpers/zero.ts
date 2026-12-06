@@ -215,6 +215,7 @@ export default function zeroRequestHelpers({
       sessionKey,
       message,
       askedAbout,
+      screenContext,
       signal,
       onEvent
     }: {
@@ -223,6 +224,8 @@ export default function zeroRequestHelpers({
       message: string;
       // what the member pressed Ask on (the server re-reads it as them)
       askedAbout?: Record<string, any> | null;
+      // allowlisted route + visible guide target IDs only
+      screenContext?: { path: string; visibleGuideTargets: string[] } | null;
       signal?: AbortSignal;
       onEvent?: (event: BuildRuntimeAiStreamEvent & Record<string, any>) => void;
     }) {
@@ -239,7 +242,8 @@ export default function zeroRequestHelpers({
           agent: agent || 'Zero',
           sessionKey: sessionKey || undefined,
           message,
-          ...(askedAbout ? { askedAbout } : {})
+          ...(askedAbout ? { askedAbout } : {}),
+          ...(screenContext ? { screenContext } : {})
         }),
         signal
       });

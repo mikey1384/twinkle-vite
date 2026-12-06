@@ -1406,7 +1406,8 @@ export default function MainNavs({
         key: 'missions',
         to: missionLinkTarget,
         imgLabel: 'tasks',
-        label: missionsLabel
+        label: missionsLabel,
+        guideTarget: 'missions-entry'
       },
       // Chat is always shown, even for chat-banned users: the Chat section is
       // now more than messaging, so a chat ban no longer hides the nav entry.
@@ -1421,7 +1422,8 @@ export default function MainNavs({
         key: 'build',
         to: buildLinkTarget,
         imgLabel: 'rocket-launch',
-        label: buildLabel
+        label: buildLabel,
+        guideTarget: 'lumine-build-entry'
       }
     };
     // during an account switch the committed order/minimized still belong
@@ -2090,6 +2092,7 @@ export default function MainNavs({
             to={missionLinkTarget}
             className="mobile"
             imgLabel="tasks"
+            guideTarget="missions-entry"
           />
         );
       case 'chat':
@@ -2109,6 +2112,7 @@ export default function MainNavs({
             to={buildLinkTarget}
             className="mobile"
             imgLabel="rocket-launch"
+            guideTarget="lumine-build-entry"
           />
         );
       default:

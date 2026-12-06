@@ -89,6 +89,11 @@ function EmbeddedComponent({
     subjectPreviewVariant === 'fullWidth' &&
     cleanReplacedLink.split('/')?.[1] === 'subjects';
 
+  const isChatWandCard =
+    isInternalLink &&
+    contentType === 'chat' &&
+    cleanReplacedLink.split('/')?.[1] === 'wand';
+
   // a Lumine app in a status message is a short card: keep its row tight
   const isStatusAppCard =
     Boolean(showProfileApps && isProfileComponent) &&
@@ -147,16 +152,18 @@ function EmbeddedComponent({
       }${sizesFromParent ? ' rich-text-embedded-component--fluid' : ''} ${css`
         display: flex;
         justify-content: center;
-        align-items: center;
+        align-items: ${isChatWandCard ? 'flex-start' : 'center'};
         flex-direction: column;
         padding: ${
             isFullWidthSubjectPreview ||
             (cleanReplacedLink.split('/')?.[1] === 'users' &&
               isProfileComponent)
               ? '0'
-              : isStatusAppCard
-                ? '0.35rem 0'
-                : '1rem'
+              : isChatWandCard
+                ? '0.4rem 0'
+                : isStatusAppCard
+                  ? '0.35rem 0'
+                  : '1rem'
           };
         width: 100%;
       `}`}

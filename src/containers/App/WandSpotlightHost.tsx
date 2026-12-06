@@ -11,7 +11,7 @@ import {
   withoutWandSpotlightParam,
   type WandSpotlightPersona
 } from '~/components/SponsoredHelp/wandSpotlight';
-import { showElementSpotlight } from './WebsiteAgentSpotlight';
+import { showGuideSpotlight } from './WebsiteAgentSpotlight';
 
 const FIND_EVERY_MS = 250;
 
@@ -55,7 +55,8 @@ export default function WandSpotlightHost() {
         `[${WAND_DEMO_ATTRIBUTE}], [${WEBSITE_AGENT_UI_ATTRIBUTE}]`
       );
       if (trigger) {
-        void showElementSpotlight({
+        void showGuideSpotlight({
+          target: 'wand-button',
           element: trigger,
           caption: wandSpotlightCaption(),
           assistant: request!.persona === 'ciel' ? 'Ciel' : 'Zero',

@@ -18,7 +18,8 @@ export default function GameCTAButton({
   'aria-label': ariaLabel,
   'aria-haspopup': ariaHasPopup,
   'aria-expanded': ariaExpanded,
-  'aria-controls': ariaControls
+  'aria-controls': ariaControls,
+  'data-twinkle-guide': dataTwinkleGuide
 }: {
   onClick: () => void;
   children?: React.ReactNode;
@@ -47,6 +48,7 @@ export default function GameCTAButton({
   'aria-haspopup'?: 'menu';
   'aria-expanded'?: boolean;
   'aria-controls'?: string;
+  'data-twinkle-guide'?: string;
 }) {
   const hasLabel = !!(
     children && !(typeof children === 'string' && children.trim().length === 0)
@@ -60,6 +62,7 @@ export default function GameCTAButton({
       aria-haspopup={ariaHasPopup}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
+      data-twinkle-guide={dataTwinkleGuide}
       onClick={onClick}
       className={cls}
       style={style}

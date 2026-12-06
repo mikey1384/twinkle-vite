@@ -62,6 +62,17 @@ import { dismissWebsiteAgentPrompts } from '~/containers/App/WebsiteAgentSpotlig
 import { topicPostingAccess } from '../../../topicPosting';
 import { getComposerActionCount, getComposerLayout } from './composerLayout';
 import { composerRowClass } from './composerStyles';
+import {
+  CommentWandModal,
+  useCommentOpenWand
+} from '~/components/SponsoredHelp/CommentWandButton';
+import WandDraftPreview from '~/components/SponsoredHelp/WandDraftPreview';
+import {
+  OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP,
+  OPEN_WAND_DM_DEFAULT_SPONSOR_CAP,
+  appendOpenWandEmbed,
+  openWandIdsInText
+} from '~/helpers/sponsoredHelp';
 
 const deviceIsMobileOS = isMobile(navigator);
 
@@ -245,6 +256,7 @@ export default function MessageInput({
     () => isZeroChannel || isCielChannel,
     [isZeroChannel, isCielChannel]
   );
+  const openWand = useCommentOpenWand({ disabled: isAIChannel });
   const aiInputDisabled = useMemo(
     () => AI_FEATURES_DISABLED && isAIChannel,
     [AI_FEATURES_DISABLED, isAIChannel]
@@ -348,6 +360,7 @@ export default function MessageInput({
   // so the message list leaves room for both.
   const agentSuggestionsRowRef = useRef<HTMLDivElement>(null);
   const aiUsagePolicyCardRef = useRef<HTMLDivElement | null>(null);
+  const wandDraftPreviewRef = useRef<HTMLDivElement | null>(null);
   const aiUsagePolicyHeightRef = useRef(0);
   const isAIChannelRef = useRef(false);
   const aiMessageSaveErrorContextRef = useRef({
@@ -390,6 +403,7 @@ export default function MessageInput({
       prevChannelId.current !== selectedChannelId ||
       prevSubchannelId.current !== subchannelId
     ) {
+      openWand.closeModal();
       onEnterComment({
         contentType: 'chat',
         contentId: prevChannelId.current,
@@ -443,6 +457,11 @@ export default function MessageInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [globalAiUsagePolicy, isAIChannel]);
 
+  const hasOpenWandDraft = useMemo(
+    () => !isAIChannel && openWandIdsInText(inputText).length > 0,
+    [isAIChannel, inputText]
+  );
+
   useEffect(() => {
     let animationFrame: number | null = null;
     const reportHeight = () => {
@@ -463,15 +482,17 @@ export default function MessageInput({
     scheduleHeightReport();
 
     const policyCard = aiUsagePolicyCardRef.current;
+    const wandDraftPreview = wandDraftPreviewRef.current;
     let observer: ResizeObserver | null = null;
     const suggestionsRow = agentSuggestionsRowRef.current;
     if (
-      (policyCard || suggestionsRow) &&
+      (policyCard || suggestionsRow || wandDraftPreview) &&
       typeof ResizeObserver !== 'undefined'
     ) {
       observer = new ResizeObserver(scheduleHeightReport);
       if (policyCard) observer.observe(policyCard);
       if (suggestionsRow) observer.observe(suggestionsRow);
+      if (wandDraftPreview) observer.observe(wandDraftPreview);
     }
 
     return () => {
@@ -489,6 +510,7 @@ export default function MessageInput({
     aiUsagePolicyLoadFailed,
     aiUsagePolicyLoading,
     aiUsageResetLoading,
+    hasOpenWandDraft,
     isAIChannel
   ]);
 
@@ -840,6 +862,7 @@ export default function MessageInput({
       getComposerLayout(
         getComposerActionCount({
           aiInputDisabled,
+          hasWandButton: openWand.available,
           hasWordleButton,
           isAIChannel,
           isRightButtonsShown,
@@ -852,6 +875,7 @@ export default function MessageInput({
       ),
     [
       aiInputDisabled,
+      openWand.available,
       hasWordleButton,
       isAIChannel,
       isRightButtonsShown,
@@ -965,6 +989,16 @@ export default function MessageInput({
               <Icon icon="times" />
             </button>
           </span>
+        </div>
+      )}
+      {hasOpenWandDraft && (
+        <div ref={wandDraftPreviewRef} className={wandDraftPreviewWrapCls}>
+          <WandDraftPreview
+            text={inputText}
+            align="left"
+            className={wandDraftPreviewInnerCls}
+            onChange={handleSetText}
+          />
         </div>
       )}
       <div ref={agentSuggestionsRowRef}>
@@ -1115,11 +1149,31 @@ export default function MessageInput({
             onSetFileObj={setFileObj}
             onSetTransactionModalShown={onSetTransactionModalShown}
             onSetUploadModalShown={setUploadModalShown}
+            onWandButtonClick={openWand.openModal}
             selectedChannelId={selectedChannelId}
             socketConnected={socketConnected}
+            wandButtonShown={openWand.available}
           />
         )}
       </div>
+      <CommentWandModal
+        isOpen={openWand.modalOpen && openWand.available && !isAIChannel}
+        config={openWand.config}
+        openContext={isTwoPeopleChannel ? 'dm' : 'chat'}
+        recipientUsername={isTwoPeopleChannel ? recipientUsername || '' : ''}
+        defaultSponsorCap={
+          isTwoPeopleChannel
+            ? OPEN_WAND_DM_DEFAULT_SPONSOR_CAP
+            : OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP
+        }
+        onInserted={(openCardId) => {
+          handleSetText(appendOpenWandEmbed(textRef.current || '', openCardId));
+          setTimeout(() => {
+            onHeightChange(innerRef.current?.clientHeight);
+          }, 0);
+        }}
+        onHide={openWand.closeModal}
+      />
       {alertModalShown && (
         <AlertModal
           title={
@@ -1450,6 +1504,16 @@ export default function MessageInput({
         agentSuggestionsRowRef.current.getBoundingClientRect().height
       );
     }
+    if (!isAIChannel && wandDraftPreviewRef.current) {
+      const { marginBottom, marginTop } = window.getComputedStyle(
+        wandDraftPreviewRef.current
+      );
+      height += Math.ceil(
+        wandDraftPreviewRef.current.getBoundingClientRect().height +
+          getPixelValue(marginTop) +
+          getPixelValue(marginBottom)
+      );
+    }
     if (height !== aiUsagePolicyHeightRef.current) {
       aiUsagePolicyHeightRef.current = height;
       onAiUsagePolicyHeightChange(height);
@@ -1521,4 +1585,18 @@ const aiUsagePolicyRetryTextCls = css`
     color: #334155;
     font-size: 1.15rem;
   }
+`;
+
+const wandDraftPreviewWrapCls = css`
+  margin: 0 0 0.7rem;
+  max-height: 30rem;
+  overflow-y: auto;
+  @media (max-width: ${mobileMaxWidth}) {
+    margin: 0 0 0.5rem;
+    max-height: 28rem;
+  }
+`;
+
+const wandDraftPreviewInnerCls = css`
+  margin-top: 0;
 `;

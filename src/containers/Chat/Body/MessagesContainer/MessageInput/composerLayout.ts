@@ -2,6 +2,7 @@ export type ComposerLayoutMode = 'inline' | 'stacked';
 
 export interface ComposerActionCountInput {
   aiInputDisabled: boolean;
+  hasWandButton?: boolean;
   hasWordleButton: boolean;
   isAIChannel: boolean;
   isRightButtonsShown: boolean;
@@ -14,11 +15,12 @@ export interface ComposerActionCountInput {
 
 export const STACKED_COMPOSER_ACTION_THRESHOLD = 3;
 
-// Counts deterministic composer actions visible on mobile (excluding Send/Stop
-// and the async sponsored-help Wand, which only appears in non-AI DMs that
-// already have 4+ actions and always stack).
+// Counts composer actions visible on mobile (excluding Send/Stop). When the
+// Open Wand button is shown in a non-AI group chat (Wand + Upload + Video = 3),
+// mobile cleanly stacks the action row under the full-width input box.
 export function getComposerActionCount({
   aiInputDisabled,
+  hasWandButton = false,
   hasWordleButton,
   isAIChannel,
   isRightButtonsShown,
@@ -47,6 +49,9 @@ export function getComposerActionCount({
     rightCount += 1; // Upload
     if (!isAIChannel) {
       rightCount += 1; // Attach video
+      if (hasWandButton) {
+        rightCount += 1; // Open Wand card
+      }
       if (twoPeople && isTradeButtonShown) {
         rightCount += 1; // Coins / Trade
       }

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { Color } from '~/constants/css';
 import { openWandIdsInText, removeOpenWandEmbed } from '~/helpers/sponsoredHelp';
 import OpenWandCard from './OpenWandCard';
@@ -9,18 +9,31 @@ import OpenWandCard from './OpenWandCard';
 // text). Nothing shows for a draft without one.
 export default function WandDraftPreview({
   text,
+  align = 'center',
+  className,
   onChange
 }: {
   text: string;
+  align?: 'center' | 'left';
+  className?: string;
   onChange: (text: string) => void;
 }) {
   const ids = useMemo(() => openWandIdsInText(text), [text]);
   if (!ids.length) return null;
   return (
-    <div className={wrapClass} data-wand-draft-preview>
+    <div
+      className={cx(wrapClass, className)}
+      data-wand-draft-preview
+    >
       <span className={captionClass}>How readers will see it</span>
       {ids.map((id) => (
-        <OpenWandCard key={id} openCardId={id} asReader onRemove={() => onChange(removeOpenWandEmbed(text, id))} />
+        <OpenWandCard
+          key={id}
+          openCardId={id}
+          asReader
+          align={align}
+          onRemove={() => onChange(removeOpenWandEmbed(text, id))}
+        />
       ))}
     </div>
   );

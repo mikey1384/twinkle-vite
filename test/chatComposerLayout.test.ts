@@ -66,6 +66,22 @@ test('mobile composer stacks for DM and General channels with 3+ actions', () =>
   });
   assert.equal(generalSubchannelWithTopic, 3);
   assert.equal(getComposerLayout(generalSubchannelWithTopic), 'stacked');
+
+  const groupChatWithWand = getComposerActionCount({
+    ...baseInput,
+    hasWandButton: true
+  });
+  assert.equal(groupChatWithWand, 3);
+  assert.equal(getComposerLayout(groupChatWithWand), 'stacked');
+
+  const dmAllWithWand = getComposerActionCount({
+    ...baseInput,
+    isTwoPeopleChannel: true,
+    isTradeButtonShown: true,
+    hasWandButton: true
+  });
+  assert.equal(dmAllWithWand, 6);
+  assert.equal(getComposerLayout(dmAllWithWand), 'stacked');
 });
 
 test('mobile composer stays inline for Group, AI, and restricted/read-only channels', () => {
@@ -76,7 +92,8 @@ test('mobile composer stays inline for Group, AI, and restricted/read-only chann
   const aiIdle = getComposerActionCount({
     ...baseInput,
     isAIChannel: true,
-    isTwoPeopleChannel: true
+    isTwoPeopleChannel: true,
+    hasWandButton: true
   });
   assert.equal(aiIdle, 1);
   assert.equal(getComposerLayout(aiIdle), 'inline');

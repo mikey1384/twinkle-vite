@@ -141,7 +141,9 @@ export default function AICards({
           }}
         >
           <nav onClick={handleFilterClick}>Word Master</nav>
-          <nav className="active">AI Cards</nav>
+          <nav className="active" data-twinkle-guide="ai-cards-entry">
+            AI Cards
+          </nav>
           <nav
             role="button"
             tabIndex={0}

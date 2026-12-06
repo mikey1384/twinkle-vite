@@ -15,6 +15,7 @@ import { v1 as uuidv1 } from 'uuid';
 import { generateFileName } from '~/helpers/stringHelpers';
 import { socket } from '~/constants/sockets/api';
 import { relayChatMessage } from '~/helpers/chatMessageSend';
+import { collectSafeScreenContext } from '~/helpers/guideSpotlight';
 import { dismissWebsiteAgentPrompts } from '../WebsiteAgentSpotlight';
 import {
   getAssistantAccountEpoch,
@@ -124,6 +125,43 @@ export default function useAssistantConversation({
       dismissWebsiteAgentPrompts();
       startAssistantReply(channelId, topicId);
       try {
+        const screenContext = collectSafeScreenContext();
+        const messageSettings: Record<string, any> = {};
+        if (askContext) {
+          const hasNonLabTarget = Boolean(
+            askContext.id ||
+              askContext.path ||
+              askContext.excerpt ||
+              askContext.tourStop ||
+              askContext.no ||
+              askContext.version ||
+              askContext.practiceId ||
+              askContext.step
+          );
+          const isPureConceptLab =
+            Boolean(askContext.activeLabContext) && !hasNonLabTarget;
+          if (!isPureConceptLab) {
+            messageSettings.askedAbout = {
+              kind: askContext.kind,
+              id: askContext.id,
+              rootType: askContext.rootType,
+              focus: askContext.focus,
+              no: askContext.no,
+              version: askContext.version,
+              step: askContext.step,
+              reviewLang: askContext.reviewLang,
+              label: askContext.label,
+              path: askContext.path,
+              excerpt: askContext.excerpt
+            };
+          }
+          if (askContext.activeLabContext) {
+            messageSettings.activeLabContext = askContext.activeLabContext;
+          }
+        }
+        if (screenContext) {
+          messageSettings.screenContext = screenContext;
+        }
         await saveChatMessage({
           // The same fields the chat page sends.
           message: {
@@ -132,48 +170,12 @@ export default function useAssistantConversation({
             channelId,
             isNotification: false,
             subjectId: topicId,
-            // what the member pressed "Ask" on; the server re-reads it as them
-            // and keeps only what it can verify. Pure Concept Lab attachments
-            // send only activeLabContext (never a synthetic unresolvable askedAbout).
-            ...(askContext
-              ? (() => {
-                  const hasNonLabTarget = Boolean(
-                    askContext.id ||
-                      askContext.path ||
-                      askContext.excerpt ||
-                      askContext.tourStop ||
-                      askContext.no ||
-                      askContext.version ||
-                      askContext.practiceId ||
-                      askContext.step
-                  );
-                  const isPureConceptLab =
-                    Boolean(askContext.activeLabContext) && !hasNonLabTarget;
-                  return {
-                    settings: {
-                      ...(!isPureConceptLab
-                        ? {
-                            askedAbout: {
-                              kind: askContext.kind,
-                              id: askContext.id,
-                              rootType: askContext.rootType,
-                              focus: askContext.focus,
-                              no: askContext.no,
-                              version: askContext.version,
-                              step: askContext.step,
-                              reviewLang: askContext.reviewLang,
-                              label: askContext.label,
-                              path: askContext.path,
-                              excerpt: askContext.excerpt
-                            }
-                          }
-                        : {}),
-                      ...(askContext.activeLabContext
-                        ? { activeLabContext: askContext.activeLabContext }
-                        : {})
-                    }
-                  };
-                })()
+            // what the member pressed "Ask" on + allowlisted current screen
+            // metadata (the server validates and drops anything unknown). Pure
+            // Concept Lab attachments send only activeLabContext (never a
+            // synthetic unresolvable askedAbout).
+            ...(Object.keys(messageSettings).length
+              ? { settings: messageSettings }
               : {})
           },
           targetMessageId: null,

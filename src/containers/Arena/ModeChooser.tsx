@@ -55,7 +55,12 @@ export default function ModeChooser({
         <h1>Arena</h1>
         <p>Train for it. Then battle the real thing.</p>
       </header>
-      <button type="button" className={todayCls} onClick={() => onPick('today')}>
+      <button
+        type="button"
+        className={todayCls}
+        data-twinkle-guide="arena-today-card"
+        onClick={() => onPick('today')}
+      >
         <span className={todayBadgeCls}>Q</span>
         <span className={todayTextCls}>
           <strong>Today’s Challenge</strong>
@@ -70,6 +75,9 @@ export default function ModeChooser({
             key={card.mode}
             type="button"
             className={cardCls}
+            data-twinkle-guide={
+              card.mode === 'train' ? 'arena-train-card' : 'arena-battles-card'
+            }
             onClick={() => onPick(card.mode)}
             aria-label={`Open ${card.title}`}
           >

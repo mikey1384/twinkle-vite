@@ -19,6 +19,8 @@ import AssistantFace from '~/components/AssistantFace';
 import RichText from '~/components/Texts/RichText';
 import AgentSuggestions from '~/containers/Chat/Body/MessagesContainer/MessageInput/AgentSuggestions';
 import { WEBSITE_AGENT_UI_ATTRIBUTE } from '~/helpers/websiteAgentPage';
+import { collectSafeScreenContext } from '~/helpers/guideSpotlight';
+import { useGuideSpotlightState } from '../WebsiteAgentSpotlight';
 import { EnergyChip, useDraggableWindow } from '../AssistantDock/frame';
 import { askIdeasFor } from '../AssistantDock/askIdeas';
 import {
@@ -138,7 +140,18 @@ export default function QuickAskWindow({
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState('');
   const [text, setText] = useState('');
+  const [minimized, setMinimized] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 640
+  );
+  const guideSpotlight = useGuideSpotlightState();
   const [sessionError, setSessionError] = useState('');
+
+  useEffect(() => {
+    const update = () => setIsNarrow(window.innerWidth <= 640);
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
   const sessionKeyRef = useRef('');
   const abortRef = useRef<AbortController | null>(null);
   const turnKeyRef = useRef(0);
@@ -169,7 +182,10 @@ export default function QuickAskWindow({
     void recordQuickAskOpen?.();
     inputRef.current?.focus();
     const timer = window.setTimeout(() => inputRef.current?.focus(), 50);
-    const stopFocus = subscribeQuickAskFocus(() => inputRef.current?.focus());
+    const stopFocus = subscribeQuickAskFocus(() => {
+      setMinimized(false);
+      window.setTimeout(() => inputRef.current?.focus(), 30);
+    });
     if (request.question.trim()) void handleSend(request.question);
     return () => {
       window.clearTimeout(timer);
@@ -206,23 +222,118 @@ export default function QuickAskWindow({
   useEffect(() => {
     if (handledRequestRef.current === request.nonce) return;
     handledRequestRef.current = request.nonce;
+    setMinimized(false);
     if (request.context) setContext(request.context);
     if (request.question.trim()) {
       // still answering: the new question waits in the box
       if (replying) setText(request.question);
       else void handleSend(request.question, request.context);
     }
-    inputRef.current?.focus();
+    window.setTimeout(() => inputRef.current?.focus(), 30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request.nonce]);
+
+  useEffect(() => {
+    if (guideSpotlight.active && window.innerWidth <= 640) {
+      setMinimized(true);
+    }
+  }, [guideSpotlight.active]);
+
+  if (minimized) {
+    const accent = agent === 'Ciel' ? Color.pink() : Color.logoBlue();
+    const peekAtTop = guideSpotlight.active && guideSpotlight.targetNearBottom;
+    const pillSubtitle = guideSpotlight.active && guideSpotlight.targetLabel
+      ? `Tap ${guideSpotlight.targetLabel}`
+      : replying
+        ? 'Answering…'
+        : 'Tap to open';
+    return createPortal(
+      <button
+        {...{ [WEBSITE_AGENT_UI_ATTRIBUTE]: '' }}
+        type="button"
+        data-assistant-peek-pill="quick-ask"
+        aria-label={`Open Quick Ask ${agent}`}
+        onClick={() => setMinimized(false)}
+        className={css`
+          position: fixed;
+          z-index: 2147482999;
+          right: ${peekAtTop ? '10px' : '12px'};
+          ${peekAtTop
+            ? 'top: 8px;'
+            : isNarrow
+              ? `bottom: calc(${APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE} + 12px);`
+              : 'bottom: 16px;'}
+          display: inline-flex;
+          align-items: center;
+          gap: ${peekAtTop ? '0.55rem' : '0.7rem'};
+          max-width: ${peekAtTop ? 'calc(100vw - 130px)' : 'calc(100vw - 24px)'};
+          padding: ${peekAtTop ? '0.35rem 1rem 0.35rem 0.45rem' : '0.6rem 1.2rem 0.6rem 0.7rem'};
+          border-radius: 999px;
+          border: 1.5px solid ${accent};
+          background: #ffffff;
+          color: #1f2937;
+          box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+          cursor: pointer;
+          font-family: inherit;
+          &:focus-visible {
+            outline: 2px solid ${accent};
+            outline-offset: 2px;
+          }
+        `}
+      >
+        <AssistantFace assistant={agent} size={peekAtTop ? '2.6rem' : '3.2rem'} />
+        <span
+          className={css`
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            min-width: 0;
+            text-align: left;
+          `}
+        >
+          <span
+            className={css`
+              font-size: ${peekAtTop ? '1.2rem' : '1.3rem'};
+              font-weight: 800;
+              color: ${accent};
+              line-height: 1.15;
+            `}
+          >
+            {agent}
+          </span>
+          {!peekAtTop ? (
+            <span
+              className={css`
+                font-size: 1.15rem;
+                font-weight: 600;
+                color: #4b5563;
+                max-width: 18rem;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+              `}
+            >
+              {pillSubtitle}
+            </span>
+          ) : null}
+        </span>
+        <Icon
+          icon={peekAtTop ? 'chevron-down' : 'chevron-up'}
+          style={{ color: accent, fontSize: '1.1rem' }}
+        />
+      </button>,
+      document.body
+    );
+  }
 
   return createPortal(
     <div
       {...{ [WEBSITE_AGENT_UI_ATTRIBUTE]: '' }}
+      data-quick-ask-window="true"
       ref={windowRef}
       role="dialog"
       aria-label={`Quick Ask ${agent}`}
-      onPointerDown={phone ? undefined : handleStart}
+      onPointerDown={isNarrow ? undefined : handleStart}
       onKeyDown={(event) => {
         // Escape closes only an idle, empty window, so a stray key never
         // throws away a reply or a half-typed question.
@@ -232,7 +343,7 @@ export default function QuickAskWindow({
         }
       }}
       style={
-        phone
+        isNarrow
           ? undefined
           : {
               top: position.y,
@@ -260,7 +371,7 @@ export default function QuickAskWindow({
           outline: 2px solid ${Color.logoBlue()};
           outline-offset: -3px;
         }
-        ${phone
+        ${isNarrow
           ? `
           left: 8px;
           right: 8px;
@@ -277,13 +388,13 @@ export default function QuickAskWindow({
       `}
     >
       <div
-        className={`${phone ? '' : 'draggable-area'} ${css`
+        className={`${isNarrow ? '' : 'draggable-area'} ${css`
           display: flex;
           align-items: stretch;
-          height: calc(${phone ? 60 : 72} * var(--px));
+          height: calc(${isNarrow ? 60 : 72} * var(--px));
           flex-shrink: 0;
-          touch-action: ${phone ? 'auto' : 'none'};
-          cursor: ${phone ? 'default' : 'move'};
+          touch-action: ${isNarrow ? 'auto' : 'none'};
+          cursor: ${isNarrow ? 'default' : 'move'};
           user-select: none;
         `}`}
       >
@@ -338,6 +449,29 @@ export default function QuickAskWindow({
         <div className={css`display: flex; align-items: center;`}>
           <EnergyChip />
         </div>
+        <button
+          type="button"
+          data-no-drag=""
+          aria-label={`Minimize Quick Ask ${agent}`}
+          title="Minimize"
+          onClick={() => setMinimized(true)}
+          className={css`
+            width: 36px;
+            flex-shrink: 0;
+            border: none;
+            border-left: 1px solid var(--ui-border);
+            background: none;
+            color: ${Color.darkGray()};
+            font-size: 1.4rem;
+            cursor: pointer;
+            &:hover {
+              background: ${Color.logoBlue(0.08)};
+              color: ${Color.logoBlue()};
+            }
+          `}
+        >
+          <Icon icon="chevron-down" />
+        </button>
         <button
           type="button"
           data-no-drag=""
@@ -694,6 +828,7 @@ export default function QuickAskWindow({
         sessionKey: sessionKeyRef.current,
         message: question,
         askedAbout: sentContext,
+        screenContext: collectSafeScreenContext(),
         signal: controller.signal,
         onEvent: (event: any) => {
           if (event.type === 'session') {

@@ -3,6 +3,7 @@ import {
   type ActiveLabContext
 } from '~/helpers/conceptLab';
 import { resetConceptLabStore } from '~/helpers/conceptLabStore';
+import { CHAT_ID_BASE_NUMBER } from '~/constants/defaultValues';
 
 // Whether Zero or Ciel's floating chat window is up. Their acting on the
 // page (taking the user somewhere, opening something, pointing) brings it up,
@@ -11,6 +12,41 @@ import { resetConceptLabStore } from '~/helpers/conceptLabStore';
 let dockAssistant: 'Zero' | 'Ciel' | null = null;
 let dockTopicId = 0;
 let accountEpoch = 0;
+let dockMinimized = false;
+
+export interface AssistantDockWandSession {
+  kind: 'request' | 'card';
+  requestId?: number;
+  cardId?: number;
+  channelId?: number;
+  initialRequest?: any;
+  initialCard?: any;
+  nonce: number;
+}
+let wandSession: AssistantDockWandSession | null = null;
+
+export function getAssistantDockWand() {
+  return wandSession;
+}
+export function clearAssistantDockWand() {
+  if (!wandSession) return;
+  wandSession = null;
+  listeners.forEach((listener) => listener());
+}
+export function updateAssistantDockWandChannel(channelId: number) {
+  const next = Number(channelId || 0);
+  if (!wandSession || !(next > 0) || wandSession.channelId === next) return;
+  wandSession = { ...wandSession, channelId: next };
+  listeners.forEach((listener) => listener());
+}
+export function getAssistantDockMinimized() {
+  return dockMinimized;
+}
+export function setAssistantDockMinimized(next: boolean) {
+  if (dockMinimized === next) return;
+  dockMinimized = next;
+  listeners.forEach((listener) => listener());
+}
 export function getAssistantAccountEpoch() {
   return accountEpoch;
 }
@@ -109,16 +145,65 @@ export function openAssistantDock(
   if (context !== undefined) askContext = context;
   if (context) askedFromItem = true;
   const changed = dockAssistant !== assistant;
+  const wasMinimized = dockMinimized;
+  const hadStaleWand = !!wandSession && (changed || context !== undefined);
+  if (hadStaleWand) wandSession = null;
+  dockMinimized = false;
   dockAssistant = assistant;
   // a new context must reach an already-open dock too
-  if (changed || topicChanged || context !== undefined)
+  if (changed || topicChanged || context !== undefined || wasMinimized || hadStaleWand)
     listeners.forEach((l) => l());
+}
+
+// Pressing a Wand Card opens the floating Zero/Ciel companion right over the
+// current page instead of pulling the member away to full-page /chat.
+export function openAssistantDockForWand({
+  assistant,
+  kind,
+  requestId,
+  cardId,
+  assistantPathId,
+  initialRequest,
+  initialCard
+}: {
+  assistant: 'Zero' | 'Ciel';
+  kind: 'request' | 'card';
+  requestId?: number;
+  cardId?: number;
+  assistantPathId?: number;
+  initialRequest?: any;
+  initialCard?: any;
+}) {
+  const pathNum = Number(assistantPathId || 0);
+  const channelId =
+    pathNum > Number(CHAT_ID_BASE_NUMBER)
+      ? pathNum - Number(CHAT_ID_BASE_NUMBER)
+      : 0;
+  if (dockAssistant) contexts.set(key(dockAssistant), askContext);
+  dockTopicId = 0;
+  lastTopics.set(assistant, 0);
+  askContext = null;
+  askedFromItem = true;
+  dockMinimized = false;
+  dockAssistant = assistant;
+  wandSession = {
+    kind,
+    ...(requestId ? { requestId: Number(requestId) } : {}),
+    ...(cardId ? { cardId: Number(cardId) } : {}),
+    ...(channelId > 0 ? { channelId } : {}),
+    ...(initialRequest ? { initialRequest } : {}),
+    ...(initialCard ? { initialCard } : {}),
+    nonce: Date.now() + Math.random()
+  };
+  listeners.forEach((listener) => listener());
 }
 
 export function closeAssistantDock() {
   if (dockAssistant) contexts.set(key(dockAssistant), askContext);
   askContext = null;
   askedFromItem = false;
+  wandSession = null;
+  dockMinimized = false;
   set(null);
 }
 
@@ -196,6 +281,8 @@ export function resetAssistantDock() {
   scrollPositions.clear();
   askContext = null;
   askedFromItem = false;
+  wandSession = null;
+  dockMinimized = false;
   view = {};
   dockTopicId = 0;
   dockAssistant = null;

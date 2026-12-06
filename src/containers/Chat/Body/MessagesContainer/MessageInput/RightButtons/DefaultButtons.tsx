@@ -19,8 +19,10 @@ export default function DefaultButtons({
   onSetTransactionModalShown,
   onSetUploadModalShown,
   onSelectVideoButtonClick,
+  onWandButtonClick,
   selectedChannelId,
-  socketConnected
+  socketConnected,
+  wandButtonShown = false
 }: {
   currentTransactionId: number;
   inputText: string;
@@ -38,8 +40,10 @@ export default function DefaultButtons({
   onSetFileObj: (fileObj: any) => void;
   onSetTransactionModalShown: (shown: boolean) => void;
   onSetUploadModalShown: (shown: boolean) => void;
+  onWandButtonClick?: () => void;
   selectedChannelId: number;
   socketConnected: boolean;
+  wandButtonShown?: boolean;
 }) {
   return (
     <>
@@ -60,7 +64,9 @@ export default function DefaultButtons({
         onFilesSelect={handleFilesSelect}
         onSelectVideoButtonClick={onSelectVideoButtonClick}
         onSetTransactionModalShown={onSetTransactionModalShown}
+        onWandButtonClick={onWandButtonClick}
         isTwoPeopleChannel={isTwoPeopleChannel}
+        wandButtonShown={wandButtonShown}
       />
       {!socketConnected && (
         <Loading

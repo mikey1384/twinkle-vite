@@ -353,7 +353,9 @@ export default function Vocabulary({
           <nav className={denShown ? 'active' : ''} onClick={() => setDenShown(true)}>
             Den
           </nav>
-          <nav onClick={handleFilterClick}>AI Cards</nav>
+          <nav data-twinkle-guide="ai-cards-entry" onClick={handleFilterClick}>
+            AI Cards
+          </nav>
           <nav
             role="button"
             tabIndex={0}

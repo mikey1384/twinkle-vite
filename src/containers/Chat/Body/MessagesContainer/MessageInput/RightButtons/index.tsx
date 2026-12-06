@@ -24,8 +24,10 @@ export default function RightButtons({
   onSetTransactionModalShown,
   onSetUploadModalShown,
   onSelectVideoButtonClick,
+  onWandButtonClick,
   selectedChannelId,
-  socketConnected
+  socketConnected,
+  wandButtonShown = false
 }: {
   buttonColor: string;
   currentTransactionId: number;
@@ -46,8 +48,10 @@ export default function RightButtons({
   onSetFileObj: (fileObj: any) => void;
   onSetTransactionModalShown: (shown: boolean) => void;
   onSetUploadModalShown: (shown: boolean) => void;
+  onWandButtonClick?: () => void;
   selectedChannelId: number;
   socketConnected: boolean;
+  wandButtonShown?: boolean;
 }) {
   const cancelAIMessage = useAppContext(
     (v) => v.requestHelpers.cancelAIMessage
@@ -123,8 +127,10 @@ export default function RightButtons({
           onSetFileObj={onSetFileObj}
           onSetTransactionModalShown={onSetTransactionModalShown}
           onSetUploadModalShown={onSetUploadModalShown}
+          onWandButtonClick={onWandButtonClick}
           selectedChannelId={selectedChannelId}
           socketConnected={socketConnected}
+          wandButtonShown={wandButtonShown}
         />
       </div>
     </>

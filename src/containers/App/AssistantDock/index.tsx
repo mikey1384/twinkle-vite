@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { css, keyframes } from '@emotion/css';
 import { Color } from '~/constants/css';
+import { APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE } from '~/constants/appShell';
 import {
   CHAT_ID_BASE_NUMBER,
   ZERO_TWINKLE_ID,
@@ -17,12 +18,19 @@ import {
   returnMaxUploadSize
 } from '~/constants/defaultValues';
 import { getChatReaction } from '~/constants/chatReactions';
-import { useChatContext, useKeyContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { isMobile } from '~/helpers';
 import { uiScale } from '~/helpers/uiScale';
 import Icon from '~/components/Icon';
+import Loading from '~/components/Loading';
 import AssistantFace from '~/components/AssistantFace';
 import RichText from '~/components/Texts/RichText';
+import SponsoredHelpCard from '~/containers/Chat/Message/MessageBody/SponsoredHelpCard';
+import WandCard from '~/components/SponsoredHelp/WandCard';
+import type {
+  SponsoredHelpCardView,
+  SponsoredHelpView
+} from '~/helpers/sponsoredHelp';
 import { latestThoughtLine } from '~/containers/Chat/Message/MessageBody/TextMessage/ThinkingIndicator';
 import AgentSuggestions from '~/containers/Chat/Body/MessagesContainer/MessageInput/AgentSuggestions';
 import { WEBSITE_AGENT_UI_ATTRIBUTE } from '~/helpers/websiteAgentPage';
@@ -33,7 +41,10 @@ import {
   updateAiVoiceContext,
   AI_VOICE_RESUME_MICROPHONE
 } from '~/helpers/aiVoiceCall';
-import { useWebsiteAgentOverlayActive } from '../WebsiteAgentSpotlight';
+import {
+  useGuideSpotlightState,
+  useWebsiteAgentOverlayActive
+} from '../WebsiteAgentSpotlight';
 import { EnergyChip, useDraggableWindow } from './frame';
 import AssistantReplyView, {
   AssistantReplyNotice
@@ -41,27 +52,34 @@ import AssistantReplyView, {
 import { askIdeasFor } from './askIdeas';
 import {
   attachAssistantConversationListeners,
+  ensureAssistantReplyForSession,
   getAssistantTranscript,
   subscribeAssistantReplies
 } from './conversationStore';
 import {
   clearAssistantAskContext,
+  clearAssistantDockWand,
   consumeAssistantAskContext,
   closeAssistantDock,
   openAssistantDock,
   getAssistantAskContext,
   getAssistantDockAskedFromItem,
   getAssistantDock,
+  getAssistantDockMinimized,
   getAssistantDockTopic,
+  getAssistantDockWand,
   getAssistantAccountEpoch,
   getAssistantDraft,
+  setAssistantDockMinimized,
   setAssistantDraft,
+  updateAssistantDockWandChannel,
   getAssistantWindowView,
   setAssistantWindowView,
   getAssistantScroll,
   setAssistantScroll,
   subscribeAssistantDock,
-  type AssistantAskContext
+  type AssistantAskContext,
+  type AssistantDockWandSession
 } from './dockState';
 import useAssistantConversation from './useAssistantConversation';
 import AssistantModeBar from '../QuickAsk/AssistantModeBar';
@@ -92,6 +110,14 @@ export default function AssistantDock() {
     subscribeAssistantDock,
     getAssistantDockAskedFromItem
   );
+  const wandSession = useSyncExternalStore(
+    subscribeAssistantDock,
+    getAssistantDockWand
+  );
+  const minimized = useSyncExternalStore(
+    subscribeAssistantDock,
+    getAssistantDockMinimized
+  );
   const voice = useSyncExternalStore(
     aiVoiceSession.subscribe,
     aiVoiceSession.getSnapshot
@@ -102,15 +128,17 @@ export default function AssistantDock() {
   const overlayActive = useWebsiteAgentOverlayActive();
   const modalOpen = useModalOpen(!!assistant);
   const location = useLocation();
-  const channelId = Number(
-    assistant === 'Ciel'
-      ? cielChannelId
-      : assistant === 'Zero'
-        ? zeroChannelId
-        : 0
-  );
+  const channelId =
+    Number(
+      assistant === 'Ciel'
+        ? cielChannelId
+        : assistant === 'Zero'
+          ? zeroChannelId
+          : 0
+    ) || Number(wandSession?.channelId || 0);
   const conversationOnScreen =
     location.pathname.startsWith('/chat') &&
+    channelId > 0 &&
     Number(selectedChannelId) === channelId;
   const hidden =
     (overlayActive && voice.phase === 'text') ||
@@ -118,14 +146,17 @@ export default function AssistantDock() {
       conversationOnScreen &&
       !modalOpen &&
       !askContext &&
-      !askedFromItem);
-  if (!assistant || !channelId) return null;
+      !askedFromItem &&
+      !wandSession);
+  if (!assistant || (!channelId && !wandSession)) return null;
   return createPortal(
     <DockWindow
       assistant={assistant}
       channelId={channelId}
       topicId={topicId}
       askContext={askContext}
+      wandSession={wandSession}
+      minimized={minimized}
       hidden={hidden}
       compact={overlayActive}
     />,
@@ -138,6 +169,8 @@ export function DockWindow({
   channelId,
   topicId,
   askContext,
+  wandSession = null,
+  minimized = false,
   hidden = false,
   compact = false
 }: {
@@ -145,11 +178,15 @@ export function DockWindow({
   channelId: number;
   topicId: number;
   askContext: AssistantAskContext | null;
+  wandSession?: AssistantDockWandSession | null;
+  minimized?: boolean;
   hidden?: boolean;
   compact?: boolean;
 }) {
   const navigate = useNavigate();
   const [phone] = useState(() => isMobile(navigator));
+  const isNarrow = useNarrowViewport();
+  const guideSpotlight = useGuideSpotlightState();
   const { position, viewport, windowRef, handleStart } = useDraggableWindow(
     getAssistantWindowView().position || {
       x: Math.max(
@@ -283,6 +320,10 @@ export function DockWindow({
     const timer = window.setTimeout(() => inputRef.current?.focus(), 50);
     return () => window.clearTimeout(timer);
   }, [askContext]);
+  useEffect(() => {
+    if (!wandSession) return;
+    setExpanded(true);
+  }, [wandSession]);
   // The attachment follows speech too. Pause the microphone until the server
   // has verified it; typing the next message never races ahead of that context.
   useEffect(() => {
@@ -341,18 +382,113 @@ export function DockWindow({
     askContext
   ]);
 
+  if (minimized && !hidden) {
+    const accent = assistant === 'Ciel' ? '#F3677B' : '#418CEB';
+    const peekAtTop = guideSpotlight.active && guideSpotlight.targetNearBottom;
+    const pillSubtitle = guideSpotlight.active && guideSpotlight.targetLabel
+      ? `Tap ${guideSpotlight.targetLabel}`
+      : voice.phase === 'voice'
+        ? voice.speaking
+          ? 'Speaking'
+          : 'Listening'
+        : replying
+          ? 'Working on it…'
+          : 'Tap to open';
+    return (
+      <button
+        {...{ [WEBSITE_AGENT_UI_ATTRIBUTE]: '' }}
+        type="button"
+        data-assistant-peek-pill="dock"
+        aria-label={`Open ${assistant} companion`}
+        onClick={() => setAssistantDockMinimized(false)}
+        className={css`
+          position: fixed;
+          z-index: ${active && compact ? 2147483003 : 2147482999};
+          right: ${peekAtTop ? '10px' : '12px'};
+          ${peekAtTop
+            ? 'top: 8px;'
+            : isNarrow
+              ? `bottom: calc(${APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE} + 12px);`
+              : 'bottom: 16px;'}
+          display: inline-flex;
+          align-items: center;
+          gap: ${peekAtTop ? '0.55rem' : '0.7rem'};
+          max-width: ${peekAtTop ? 'calc(100vw - 130px)' : 'calc(100vw - 24px)'};
+          padding: ${peekAtTop ? '0.35rem 1rem 0.35rem 0.45rem' : '0.6rem 1.2rem 0.6rem 0.7rem'};
+          border-radius: 999px;
+          border: 1.5px solid ${accent};
+          background: #ffffff;
+          color: #1f2937;
+          box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+          cursor: pointer;
+          font-family: inherit;
+          &:focus-visible {
+            outline: 2px solid ${accent};
+            outline-offset: 2px;
+          }
+        `}
+      >
+        <AssistantFace assistant={assistant} size={peekAtTop ? '2.6rem' : '3.2rem'} />
+        <span
+          className={css`
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            min-width: 0;
+            text-align: left;
+          `}
+        >
+          <span
+            className={css`
+              font-size: ${peekAtTop ? '1.2rem' : '1.3rem'};
+              font-weight: 800;
+              color: ${accent};
+              line-height: 1.15;
+            `}
+          >
+            {assistant}
+          </span>
+          {!peekAtTop ? (
+            <span
+              className={css`
+                font-size: 1.15rem;
+                font-weight: 600;
+                color: #4b5563;
+                max-width: 18rem;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+              `}
+            >
+              {pillSubtitle}
+            </span>
+          ) : null}
+        </span>
+        <Icon
+          icon={peekAtTop ? 'chevron-down' : 'chevron-up'}
+          style={{ color: accent, fontSize: '1.1rem' }}
+        />
+      </button>
+    );
+  }
+
   return (
     <div
       {...{ [WEBSITE_AGENT_UI_ATTRIBUTE]: '' }}
+      data-assistant-dock="true"
       ref={windowRef}
       role="dialog"
       aria-label={`Chat with ${assistant}`}
-      onPointerDown={handleStart}
-      style={{
-        top: position.y,
-        left: position.x,
-        display: hidden ? 'none' : 'flex'
-      }}
+      onPointerDown={isNarrow ? undefined : handleStart}
+      style={
+        isNarrow
+          ? { display: hidden ? 'none' : 'flex' }
+          : {
+              top: position.y,
+              left: position.x,
+              display: hidden ? 'none' : 'flex'
+            }
+      }
       className={css`
         position: fixed;
         z-index: ${active && compact ? 2147483003 : 2147482999};
@@ -366,6 +502,16 @@ export function DockWindow({
         box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
         overflow: hidden;
         animation: ${appear} 0.2s ease-out;
+        ${isNarrow
+          ? `
+          left: 8px;
+          right: 8px;
+          width: auto;
+          max-width: none;
+          bottom: calc(${APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE} + 8px);
+          max-height: calc(100dvh - ${APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE} - 24px);
+        `
+          : ''}
         @media (prefers-reduced-motion: reduce) {
           animation: none;
         }
@@ -376,13 +522,13 @@ export function DockWindow({
       `}
     >
       <div
-        className={`draggable-area ${css`
+        className={`${isNarrow ? '' : 'draggable-area'} ${css`
           display: flex;
           align-items: stretch;
-          height: calc(${phone ? 60 : 76} * var(--px));
+          height: calc(${isNarrow ? 60 : 76} * var(--px));
           flex-shrink: 0;
-          touch-action: none;
-          cursor: move;
+          touch-action: ${isNarrow ? 'auto' : 'none'};
+          cursor: ${isNarrow ? 'default' : 'move'};
           user-select: none;
         `}`}
       >
@@ -463,6 +609,29 @@ export function DockWindow({
         <div className={css`display: flex; align-items: center;`}>
           <EnergyChip />
         </div>
+        <button
+          type="button"
+          data-no-drag=""
+          aria-label={`Minimize ${assistant} window`}
+          title="Minimize to pill"
+          onClick={() => setAssistantDockMinimized(true)}
+          className={css`
+            width: 32px;
+            flex-shrink: 0;
+            border: none;
+            border-left: 1px solid var(--ui-border);
+            background: none;
+            color: ${Color.darkGray()};
+            font-size: 1.35rem;
+            cursor: pointer;
+            &:hover {
+              background: ${Color.logoBlue(0.08)};
+              color: ${Color.logoBlue()};
+            }
+          `}
+        >
+          <Icon icon="chevron-down" />
+        </button>
         <div
           data-no-drag=""
           className={css`
@@ -481,7 +650,9 @@ export function DockWindow({
                 ? 'Minimize conversation'
                 : `Close the chat with ${assistant}`
             }
-            onClick={() => (active ? setExpanded(false) : closeAssistantDock())}
+            onClick={() =>
+              active ? setAssistantDockMinimized(true) : closeAssistantDock()
+            }
           >
             <Icon icon={active ? 'minus' : 'times'} />
           </button>
@@ -489,7 +660,9 @@ export function DockWindow({
             type="button"
             className={windowButtonClass}
             aria-label={`Open the full chat with ${assistant}`}
+            disabled={!channelId}
             onClick={() => {
+              if (!channelId) return;
               if (active) setExpanded(false);
               else closeAssistantDock();
               navigate(
@@ -642,6 +815,20 @@ export function DockWindow({
             overflow-y: auto;
           `}
         >
+          {wandSession ? (
+            <DockWandCardHost
+              key={wandSession.nonce}
+              session={wandSession}
+              channelId={channelId}
+              onSessionStarted={(sessionMessageId, resolvedChannelId) => {
+                const targetChannel = resolvedChannelId || channelId;
+                if (targetChannel > 0) {
+                  updateAssistantDockWandChannel(targetChannel);
+                  ensureAssistantReplyForSession(targetChannel, sessionMessageId, 0);
+                }
+              }}
+            />
+          ) : null}
           {(reply || transcript.some((line) => line.content || line.notice)) && (
             <div
               ref={scrollRef}
@@ -1009,6 +1196,196 @@ export function DockWindow({
       continuation: true
     }).catch(() => {});
   }
+}
+
+function useNarrowViewport() {
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 640
+  );
+  useEffect(() => {
+    const update = () => setNarrow(window.innerWidth <= 640);
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return narrow;
+}
+
+function DockWandCardHost({
+  session,
+  channelId,
+  onSessionStarted
+}: {
+  session: AssistantDockWandSession;
+  channelId: number;
+  onSessionStarted: (sessionMessageId: number, resolvedChannelId?: number) => void;
+}) {
+  const loadSponsoredHelp = useAppContext(
+    (v) => v.requestHelpers.loadSponsoredHelp
+  );
+  const loadSponsoredHelpCard = useAppContext(
+    (v) => v.requestHelpers.loadSponsoredHelpCard
+  );
+  const [request, setRequest] = useState<SponsoredHelpView | null>(
+    session.kind === 'request' && session.initialRequest
+      ? (session.initialRequest as SponsoredHelpView)
+      : null
+  );
+  const [card, setCard] = useState<SponsoredHelpCardView | null>(
+    session.kind === 'card' && session.initialCard
+      ? (session.initialCard as SponsoredHelpCardView)
+      : null
+  );
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Prevent a slow mount refetch from clobbering state after the member taps
+  // Let's go! / Not now / Tweak on an immediately-rendered initial card.
+  const userActedRef = useRef(false);
+
+  const deriveChannelFromPath = (assistantPathId?: number) => {
+    const pathNum = Number(assistantPathId || 0);
+    return pathNum > Number(CHAT_ID_BASE_NUMBER)
+      ? pathNum - Number(CHAT_ID_BASE_NUMBER)
+      : 0;
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    userActedRef.current = false;
+    setLoadFailed(false);
+    // Always fetch the full recipient view on mount unless we already have a
+    // verified full recipient snapshot (`planHash`/steps for awaiting_confirm,
+    // or full recipient card view). `userActedRef` still prevents a slow mount
+    // refetch from overwriting a quick confirm/decline tap.
+    const initReq = session.initialRequest as SponsoredHelpView | undefined;
+    const initReqStatus = String(initReq?.status || '');
+    const hasFullRequest =
+      !!initReq &&
+      initReqStatus !== 'sent' &&
+      initReqStatus !== 'planning' &&
+      (initReqStatus !== 'awaiting_confirm' ||
+        (!!initReq.planHash && Array.isArray(initReq.steps)));
+    const needsRequestFetch =
+      session.kind === 'request' && !!session.requestId && !hasFullRequest;
+
+    const initCard = session.initialCard as SponsoredHelpCardView | undefined;
+    const hasFullCard =
+      !!initCard &&
+      initCard.viewer === 'recipient' &&
+      Array.isArray(initCard.objectives) &&
+      initCard.objectives.every(
+        (obj) =>
+          obj.status !== 'sent' &&
+          obj.status !== 'planning' &&
+          (obj.status !== 'awaiting_confirm' ||
+            (!!obj.planHash && Array.isArray(obj.steps)))
+      );
+    const needsCardFetch =
+      session.kind === 'card' && !!session.cardId && !hasFullCard;
+
+    if (needsRequestFetch && session.requestId) {
+      Promise.resolve(loadSponsoredHelp(session.requestId))
+        .then((data: any) => {
+          if (cancelled || userActedRef.current) return;
+          if (data?.request) {
+            setRequest(data.request);
+            const derived = deriveChannelFromPath(data.request.assistantPathId);
+            if (derived > 0) updateAssistantDockWandChannel(derived);
+          } else if (!session.initialRequest) {
+            setLoadFailed(true);
+          }
+        })
+        .catch(() => {
+          if (!cancelled && !userActedRef.current && !session.initialRequest) {
+            setLoadFailed(true);
+          }
+        });
+    } else if (needsCardFetch && session.cardId) {
+      Promise.resolve(loadSponsoredHelpCard(session.cardId))
+        .then((data: any) => {
+          if (cancelled || userActedRef.current) return;
+          if (data?.card) {
+            setCard(data.card);
+            const derived = deriveChannelFromPath(data.card.assistantPathId);
+            if (derived > 0) updateAssistantDockWandChannel(derived);
+          } else if (!session.initialCard) {
+            setLoadFailed(true);
+          }
+        })
+        .catch(() => {
+          if (!cancelled && !userActedRef.current && !session.initialCard) {
+            setLoadFailed(true);
+          }
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.kind, session.requestId, session.cardId, session.nonce]);
+
+  if (session.kind === 'request') {
+    if (!request) {
+      if (loadFailed) return null;
+      return (
+        <div
+          className={css`
+            background: #ffffff;
+            border: 1px solid #d9e2ec;
+            border-radius: 14px;
+            padding: 1.2rem;
+          `}
+        >
+          <Loading style={{ height: '3.6rem' }} />
+        </div>
+      );
+    }
+    return (
+      <SponsoredHelpCard
+        request={request}
+        variant="assistant"
+        inDock
+        onUserAction={() => {
+          userActedRef.current = true;
+        }}
+        onDismissDockCard={clearAssistantDockWand}
+        onSessionStarted={(updated, sessionMessageId) => {
+          const derived =
+            deriveChannelFromPath(updated?.assistantPathId) || channelId;
+          onSessionStarted(sessionMessageId, derived);
+        }}
+      />
+    );
+  }
+
+  if (!card) {
+    if (loadFailed) return null;
+    return (
+      <div
+        className={css`
+          background: #ffffff;
+          border: 1px solid #d9e2ec;
+          border-radius: 14px;
+          padding: 1.2rem;
+        `}
+      >
+        <Loading style={{ height: '3.6rem' }} />
+      </div>
+    );
+  }
+  return (
+    <WandCard
+      card={card}
+      place="assistant"
+      inDock
+      onUserAction={() => {
+        userActedRef.current = true;
+      }}
+      onDismissDockCard={clearAssistantDockWand}
+      onSessionStarted={(sessionMessageId, assistantPathId) => {
+        const derived = deriveChannelFromPath(assistantPathId) || channelId;
+        onSessionStarted(sessionMessageId, derived);
+      }}
+    />
+  );
 }
 
 function plainPreview(text: string) {

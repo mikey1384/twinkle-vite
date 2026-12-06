@@ -9,7 +9,12 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import BuildMessageCard, {
   BuildMessageCardChip
 } from '~/containers/Chat/Message/MessageBody/BuildMessageCard';
-import { openAssistantDock } from '~/containers/App/AssistantDock/dockState';
+import {
+  openAssistantDock,
+  openAssistantDockForWand
+} from '~/containers/App/AssistantDock/dockState';
+import { closeQuickAsk } from '~/containers/App/QuickAsk/state';
+import { sanitizeSafeTwinkleRoute } from '~/helpers/guideSpotlight';
 import { startAiVoiceCall } from '~/helpers/aiVoiceCall';
 import {
   againConfirmText,
@@ -22,6 +27,7 @@ import {
   confirmOpenState,
   objectiveStateLabel,
   projectOpenNavState,
+  sponsoredHelpConfirmCtaLabel,
   sponsoredHelpPersonaName,
   sponsoredHelpResultLabel,
   sponsoredHelpStepLabel,
@@ -52,11 +58,19 @@ type Place = 'dm' | 'comment' | 'assistant';
 export default function WandCard({
   card: initialCard,
   place,
-  inMessageRow = false
+  inMessageRow = false,
+  inDock = false,
+  onSessionStarted,
+  onDismissDockCard,
+  onUserAction
 }: {
   card: SponsoredHelpCardView;
   place: Place;
   inMessageRow?: boolean;
+  inDock?: boolean;
+  onSessionStarted?: (sessionMessageId: number, assistantPathId?: number) => void;
+  onDismissDockCard?: () => void;
+  onUserAction?: () => void;
 }) {
   const myId = Number(useKeyContext((v) => v.myState.userId) || 0);
   const navigate = useNavigate();
@@ -134,7 +148,7 @@ export default function WandCard({
 
   return (
     <div
-      className={inMessageRow ? rowWrapClass : wrapClass}
+      className={inDock ? dockWrapClass : inMessageRow ? rowWrapClass : wrapClass}
       data-wand-card={card.cardId}
       data-wand-place={place}
     >
@@ -152,6 +166,28 @@ export default function WandCard({
             <BuildMessageCardChip muted>
               {count > 1 ? `${done} of ${count} done` : done ? 'Done' : persona}
             </BuildMessageCardChip>
+            {inDock && onDismissDockCard && !busy ? (
+              <button
+                type="button"
+                aria-label="Hide card"
+                onClick={onDismissDockCard}
+                className={css`
+                  border: none;
+                  background: transparent;
+                  color: #6b7280;
+                  cursor: pointer;
+                  padding: 0.15rem 0.4rem;
+                  border-radius: 999px;
+                  font-size: 1.25rem;
+                  &:hover {
+                    background: #f1f5f9;
+                    color: #111827;
+                  }
+                `}
+              >
+                <Icon icon="times" />
+              </button>
+            ) : null}
           </>
         }
         actions={renderCardActions()}
@@ -267,22 +303,23 @@ export default function WandCard({
       );
     }
     if (objective.status === 'awaiting_confirm' || objective.status === 'running' || objective.status === 'completed') {
+      const visibleSteps = (objective.steps || []).filter(
+        (step) => step.action !== 'start_chat_session'
+      );
       return (
         <>
           {objective.summary && objective.status === 'awaiting_confirm' ? (
             <p className={summaryClass}>{objective.summary}</p>
           ) : null}
-          {objective.status === 'awaiting_confirm' && (objective.steps || []).length ? (
-            <ul className={stepsClass} aria-label="What will happen">
-              {(objective.steps || []).map((step, index) => (
+          {objective.status === 'awaiting_confirm' && visibleSteps.length ? (
+            <ul className={stepsClass} aria-label="Where we’re headed">
+              {visibleSteps.map((step, index) => (
                 <li key={index}>
                   <Icon
                     icon={
                       step.action === 'create_lumine_project'
                         ? 'code-branch'
-                        : step.action === 'start_chat_session'
-                          ? 'comment'
-                          : 'arrow-right'
+                        : 'arrow-right'
                     }
                   />
                   <span>{sponsoredHelpStepLabel(step)}</span>
@@ -336,49 +373,62 @@ export default function WandCard({
         );
       case 'open_chat':
         return (
-          <GameCTAButton key={key} variant="neutral" size="sm" icon="comment" onClick={openChat}>
-            Open in {persona} chat
+          <GameCTAButton key={key} variant="neutral" size="sm" icon="comment" onClick={() => openChat()}>
+            Open with {persona}
           </GameCTAButton>
         );
-      case 'confirm':
+      case 'confirm': {
+        const accentColor = card.persona === 'ciel' ? '#F3677B' : '#418CEB';
+        const accentShadowColor = card.persona === 'ciel' ? '#D6455D' : '#2B6EC4';
+        const ctaLabel = sponsoredHelpConfirmCtaLabel({
+          steps: objective.steps || [],
+          summary: objective.summary,
+          task: objective.text
+        });
         return (
-          <GameCTAButton
+          <button
             key={key}
-            variant={buttonVariant}
-            size="sm"
-            icon="check"
-            loading={working === key}
+            type="button"
+            className={tactileConfirmBtnClass}
+            style={{
+              backgroundColor: accentColor,
+              boxShadow: `0 3px 0 ${accentShadowColor}`
+            }}
+            disabled={!!working}
+            aria-busy={working === key || undefined}
             onClick={() => handleConfirm(objective)}
           >
-            Confirm
-          </GameCTAButton>
+            {working === key ? (
+              <>
+                <Icon icon="spinner" spin /> Starting…
+              </>
+            ) : (
+              ctaLabel
+            )}
+          </button>
         );
+      }
       case 'change':
         return (
-          <GameCTAButton
+          <WandQuietButton
             key={key}
-            variant="neutral"
-            size="sm"
-            icon="pencil-alt"
             onClick={() => {
               setNote('');
               setChangingId(objective.requestId);
             }}
           >
-            Change
-          </GameCTAButton>
+            Tweak
+          </WandQuietButton>
         );
       case 'decline':
         return (
-          <GameCTAButton
+          <WandQuietButton
             key={key}
-            variant="neutral"
-            size="sm"
             loading={working === key}
             onClick={() => run(key, () => declineSponsoredHelp(objective.requestId))}
           >
-            No thanks
-          </GameCTAButton>
+            Not now
+          </WandQuietButton>
         );
       case 'again':
         return (
@@ -401,7 +451,11 @@ export default function WandCard({
             size="sm"
             icon="arrow-right"
             onClick={() => {
-              if (!objective.result?.buildId) return navigate(String(objective.result?.path || '/'));
+              if (!objective.result?.buildId) {
+                const safe = sanitizeSafeTwinkleRoute(String(objective.result?.path || '/'));
+                if (safe) navigate(safe);
+                return;
+              }
               // opening never starts a run the member didn't choose: the idea
               // is sent only on Twinkle's free first run, otherwise it waits
               // unsent in the message box
@@ -498,7 +552,7 @@ export default function WandCard({
       backup: { label: 'No thanks', action: 'decline' }
     });
     const main = actions.confirmAll
-      ? { label: 'Confirm all', icon: 'check', loading: working === 'confirm-all', onClick: handleConfirmAll }
+      ? { label: 'Let’s do all! →', icon: '', loading: working === 'confirm-all', onClick: handleConfirmAll }
       : actions.doAll
         ? { label: undefined, icon: 'wand-magic-sparkles', loading: working === 'do-all', onClick: handleDoAll }
         : null;
@@ -530,6 +584,7 @@ export default function WandCard({
 
   async function run(label: string, action: () => Promise<any>) {
     if (working) return null;
+    onUserAction?.();
     setWorking(label);
     setError('');
     try {
@@ -556,19 +611,34 @@ export default function WandCard({
     }
   }
 
-  function openChat(pathId?: number) {
-    const id = Number(pathId || card.assistantPathId || 0);
-    if (id) navigate(`/chat/${id}`);
+  function openChat(pathId?: number, nextCard?: SponsoredHelpCardView) {
+    const id = Number(pathId || nextCard?.assistantPathId || card.assistantPathId || 0);
+    closeQuickAsk();
+    // Never seed the floating dock with a partial/stale DM or comment card
+    // view (which lacks recipient plans/steps/planHash): only pass a fresh
+    // full recipient view returned from the server, otherwise let the dock
+    // load the canonical recipient view via loadSponsoredHelpCard.
+    const fullRecipientCard =
+      nextCard && nextCard.viewer === 'recipient' ? nextCard : undefined;
+    openAssistantDockForWand({
+      assistant: card.persona === 'ciel' ? 'Ciel' : 'Zero',
+      kind: 'card',
+      cardId: card.cardId,
+      assistantPathId: id || undefined,
+      initialCard: fullRecipientCard
+    });
   }
 
   async function handlePress(objective: SponsoredHelpObjectiveView) {
     const data = await run(`press:${objective.requestId}`, () => pressSponsoredHelp(objective.requestId));
-    if (data && place !== 'assistant') openChat(Number(data?.request?.assistantPathId || 0));
+    if (data && place !== 'assistant') {
+      openChat(Number(data?.request?.assistantPathId || data?.card?.assistantPathId || 0), data?.card);
+    }
   }
 
   async function handleDoAll() {
     const data = await run('do-all', () => pressAllSponsoredHelp(card.cardId));
-    if (data && place !== 'assistant') openChat(Number(data?.card?.assistantPathId || 0));
+    if (data && place !== 'assistant') openChat(Number(data?.card?.assistantPathId || 0), data?.card);
   }
 
   async function handleAnswer(objective: SponsoredHelpObjectiveView, answer: string) {
@@ -591,21 +661,47 @@ export default function WandCard({
     const data = await run(`confirm:${objective.requestId}`, () =>
       confirmSponsoredHelp({ requestId: objective.requestId, planHash: objective.planHash || '' })
     );
-    followClientAction(data?.clientAction);
+    if (!data) return;
+    followClientAction(data.clientAction);
+    const sessionMessageId = Number(
+      data.request?.result?.sessionMessageId ||
+        (data.card?.objectives || []).find(
+          (o: any) => Number(o?.requestId) === Number(objective.requestId)
+        )?.result?.sessionMessageId ||
+        0
+    );
+    if (sessionMessageId > 0) {
+      onSessionStarted?.(
+        sessionMessageId,
+        Number(data.request?.assistantPathId || data.card?.assistantPathId || card.assistantPathId || 0)
+      );
+    }
   }
 
   async function handleConfirmAll() {
     const data = await run('confirm-all', () =>
       confirmAllSponsoredHelp({ cardId: card.cardId, planHashes: confirmAllPlanHashes(card) })
     );
-    followClientAction(data?.clientAction);
+    if (!data) return;
+    followClientAction(data.clientAction);
+    const sessionMessageId =
+      (data.card?.objectives || [])
+        .map((o: any) => Number(o?.result?.sessionMessageId || 0))
+        .find((id: number) => id > 0) || 0;
+    if (sessionMessageId > 0) {
+      onSessionStarted?.(
+        sessionMessageId,
+        Number(data.card?.assistantPathId || card.assistantPathId || 0)
+      );
+    }
   }
 
   function followClientAction(action: any) {
     if (action?.type === 'open_build' && action.buildId) {
       navigate(`/build/${action.buildId}`, { state: confirmOpenState(action) });
     } else if (action?.type === 'navigate' && action.path) {
-      navigate(action.path);
+      const safe = sanitizeSafeTwinkleRoute(String(action.path));
+      if (safe) navigate(safe);
     }
   }
 
@@ -680,6 +776,37 @@ export function CommentWandCard({
   if (!card) return <>{fallback}</>;
   return <WandCard card={card} place="comment" inMessageRow />;
 }
+
+const dockWrapClass = css`
+  width: 100%;
+  min-width: 0;
+`;
+
+const tactileConfirmBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.7rem 1.35rem;
+  border: none;
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 1.35rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.08s ease, filter 0.12s ease;
+  &:hover:not(:disabled) {
+    filter: brightness(1.04);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+`;
 
 const wrapClass = css`
   width: 100%;
