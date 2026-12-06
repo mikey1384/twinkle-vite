@@ -365,7 +365,7 @@ export default function Vocabulary({
               }
             }}
           >
-            Satchel
+            Trade
           </nav>
         </FilterBar>
       </div>
@@ -483,7 +483,8 @@ export default function Vocabulary({
       {satchelModalShown && (
         <SatchelModal
           isOpen={satchelModalShown}
-          initialTab="satchel"
+          initialTab="auction"
+          initialAuctionCategory="materials"
           onClose={() => setSatchelModalShown(false)}
         />
       )}

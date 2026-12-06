@@ -153,7 +153,7 @@ export default function AICards({
               }
             }}
           >
-            Satchel
+            Trade
           </nav>
         </FilterBar>
       </div>
@@ -227,7 +227,8 @@ export default function AICards({
       {satchelModalShown && (
         <SatchelModal
           isOpen={satchelModalShown}
-          initialTab="forge"
+          initialTab="auction"
+          initialAuctionCategory="ai_cards"
           onClose={() => setSatchelModalShown(false)}
         />
       )}

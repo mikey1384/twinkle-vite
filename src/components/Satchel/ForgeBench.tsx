@@ -7,47 +7,42 @@ import {
   DISTILLED_ESSENCE_GUIDES,
   isDistilledEssenceSlug
 } from '~/helpers/aiCardDistillation';
-import { getSatchelIconUri, getSatchelRarityMeta } from './itemArt';
+import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
 import type { ForgeRecipe, ForgeStatePayload } from './types';
 
 const QUALITY_BADGE_MAP: Record<
   string,
-  { label: string; color: string; bg: string; border: string; glow: string }
+  { label: string; color: string; bg: string; border: string }
 > = {
   common: {
     label: 'COMMON BLACK CARD',
-    color: '#f4f5fa',
-    bg: 'rgba(244, 245, 250, 0.12)',
-    border: '#9a9eb8',
-    glow: 'rgba(244, 245, 250, 0.25)'
+    color: '#334155',
+    bg: '#f1f5f9',
+    border: '#cbd5e1'
   },
   superior: {
     label: 'SUPERIOR BLACK CARD',
-    color: '#4be36d',
-    bg: 'rgba(75, 227, 109, 0.16)',
-    border: '#3ec75d',
-    glow: 'rgba(75, 227, 109, 0.36)'
+    color: '#15803d',
+    bg: '#f0fdf4',
+    border: '#86efac'
   },
   rare: {
     label: 'RARE BLACK CARD',
-    color: '#4da6ff',
-    bg: 'rgba(77, 166, 255, 0.18)',
-    border: '#3e92eb',
-    glow: 'rgba(77, 166, 255, 0.4)'
+    color: '#1d4ed8',
+    bg: '#eff6ff',
+    border: '#93c5fd'
   },
   elite: {
     label: 'ELITE BLACK CARD',
-    color: '#c27bff',
-    bg: 'rgba(194, 123, 255, 0.2)',
-    border: '#b262f5',
-    glow: 'rgba(194, 123, 255, 0.45)'
+    color: '#7e22ce',
+    bg: '#faf5ff',
+    border: '#d8b4fe'
   },
   legendary: {
     label: 'LEGENDARY BLACK CARD',
-    color: '#ffd34d',
-    bg: 'rgba(255, 211, 77, 0.22)',
-    border: '#f5b82e',
-    glow: 'rgba(255, 211, 77, 0.55)'
+    color: '#b45309',
+    bg: '#fffbeb',
+    border: '#fcd34d'
   }
 };
 
@@ -66,6 +61,7 @@ export default function ForgeBench({
   onForged,
   onInspectCard,
   onSelectMaterial,
+  onBuyMaterialOnAH,
   onOpenMyCards
 }: {
   forgeState: ForgeStatePayload;
@@ -73,6 +69,7 @@ export default function ForgeBench({
   onForged: () => Promise<void>;
   onInspectCard?: (cardId: number) => void;
   onSelectMaterial?: (itemSlug: string) => void;
+  onBuyMaterialOnAH?: (itemSlug: string, missingQty: number) => void;
   onOpenMyCards?: () => void;
 }) {
   const forgeRecipe = useAppContext((v) => v.requestHelpers.forgeRecipe);
@@ -98,7 +95,7 @@ export default function ForgeBench({
   useEffect(() => {
     if (initialRecipeSlug) {
       setSelectedSlug(initialRecipeSlug);
-      if (typeof window !== 'undefined' && window.innerWidth <= 767) {
+      if (typeof window !== 'undefined' && window.innerWidth <= 860) {
         requestAnimationFrame(() =>
           anvilRef.current?.scrollIntoView({
             behavior: 'smooth',
@@ -178,7 +175,7 @@ export default function ForgeBench({
   function selectRecipe(slug: string) {
     setSelectedSlug(slug);
     setError('');
-    if (typeof window !== 'undefined' && window.innerWidth <= 767) {
+    if (typeof window !== 'undefined' && window.innerWidth <= 860) {
       requestAnimationFrame(() =>
         anvilRef.current?.scrollIntoView({
           behavior: 'smooth',
@@ -269,8 +266,8 @@ export default function ForgeBench({
                 {revealResult.card.id && onInspectCard && (
                   <button
                     type="button"
-                    className={cx(ctaBtnCls, ctaGoldCls)}
-                    style={{ width: 'auto', padding: '0.7rem 1.3rem' }}
+                    className={cx(ctaBtnCls, ctaPrimaryCls)}
+                    style={{ width: 'auto', padding: '0.65rem 1.25rem' }}
                     onClick={() => onInspectCard(revealResult.card.id)}
                   >
                     <Icon icon="magnifying-glass" />
@@ -326,11 +323,6 @@ export default function ForgeBench({
                   aria-pressed={active}
                   onClick={() => selectRecipe(recipe.slug)}
                   className={cx(recipeCardCls, active && recipeCardActiveCls)}
-                  style={{
-                    borderColor: active ? qMeta.color : undefined,
-                    ['--r-color' as any]: qMeta.color,
-                    ['--r-glow' as any]: qMeta.glow
-                  }}
                 >
                   <div className="rc-top">
                     <span className="rc-tier" style={{ color: qMeta.color }}>
@@ -366,13 +358,13 @@ export default function ForgeBench({
 
           {transmuteRecipes.length > 0 && (
             <>
-              <div className={sectionHeadCls} style={{ marginTop: '1.4rem' }}>
+              <div className={sectionHeadCls} style={{ marginTop: '1.2rem' }}>
                 <span className="sec-title">Catalyst Transmutes</span>
                 <span className="sec-sub">Tradable forge catalysts</span>
               </div>
               <div className={recipeGridCls}>
                 {transmuteRecipes.map((recipe) => {
-                  const meta = getSatchelRarityMeta(recipe.rarity);
+                  const meta = getSatchelRarityLightMeta(recipe.rarity);
                   const active = selectedRecipe?.slug === recipe.slug;
                   const held = recipe.outputItemMeta?.owned ?? 0;
                   return (
@@ -385,11 +377,6 @@ export default function ForgeBench({
                         recipeCardCls,
                         active && recipeCardActiveCls
                       )}
-                      style={{
-                        borderColor: active ? meta.color : undefined,
-                        ['--r-color' as any]: meta.color,
-                        ['--r-glow' as any]: meta.glow
-                      }}
                     >
                       <div className="rc-top">
                         <span className="rc-transmute-head">
@@ -441,13 +428,12 @@ export default function ForgeBench({
 
           {quickCraftRecipes.length > 0 && (
             <>
-              <div className={sectionHeadCls} style={{ marginTop: '1.4rem' }}>
+              <div className={sectionHeadCls} style={{ marginTop: '1.2rem' }}>
                 <span className="sec-title">Quick Battle Crafts</span>
                 <span className="sec-sub">Fast Ink Dust brews</span>
               </div>
               <div className={quickGridCls}>
                 {quickCraftRecipes.map((recipe) => {
-                  const meta = getSatchelRarityMeta(recipe.rarity);
                   const active = selectedRecipe?.slug === recipe.slug;
                   const cap = recipe.outputItemMeta?.stackCap;
                   const held = recipe.outputItemMeta?.owned ?? 0;
@@ -462,11 +448,6 @@ export default function ForgeBench({
                         recipeCardCls,
                         active && recipeCardActiveCls
                       )}
-                      style={{
-                        borderColor: active ? meta.color : undefined,
-                        ['--r-color' as any]: meta.color,
-                        ['--r-glow' as any]: meta.glow
-                      }}
                     >
                       <div className="rc-top">
                         <img
@@ -480,7 +461,9 @@ export default function ForgeBench({
                           <span className="rc-ready">READY</span>
                         ) : cap != null ? (
                           <span className="rc-cap">
-                            {isFull ? `Full (${held}/${cap})` : `Held ${held}/${cap}`}
+                            {isFull
+                              ? `Full (${held}/${cap})`
+                              : `Held ${held}/${cap}`}
                           </span>
                         ) : null}
                       </div>
@@ -530,7 +513,7 @@ export default function ForgeBench({
             <div className="slots-label">Required Materials</div>
             <div className="slots-list">
               {selectedRecipe.ingredientsDetailed.map((ing) => {
-                const meta = getSatchelRarityMeta(ing.rarity);
+                const meta = getSatchelRarityLightMeta(ing.rarity);
                 const met = ing.missing === 0;
                 const craftableRecipeSlug =
                   (typeof ing.visualMeta?.craftedByRecipe === 'string' &&
@@ -538,77 +521,100 @@ export default function ForgeBench({
                     (r) => r.slug === ing.visualMeta?.craftedByRecipe
                   )
                     ? ing.visualMeta.craftedByRecipe
-                    : null) || recipeSlugByOutputItem.get(ing.itemSlug) || null;
+                    : null) ||
+                  recipeSlugByOutputItem.get(ing.itemSlug) ||
+                  null;
                 const distillGuide = isDistilledEssenceSlug(ing.itemSlug)
                   ? DISTILLED_ESSENCE_GUIDES[ing.itemSlug]
                   : null;
+                const canBuyOnAH =
+                  !met &&
+                  Boolean(onBuyMaterialOnAH) &&
+                  ing.tradable !== false &&
+                  !distillGuide;
                 const subHint = distillGuide
-                  ? distillGuide.shortRule
+                  ? 'Soulbound · Distill AI Cards or Arena Solo'
                   : craftableRecipeSlug
-                    ? 'Forged Catalyst · open recipe'
+                    ? 'Forged Catalyst · craft or buy on AH'
                     : ing.itemSlug === 'boss_lexicon_core'
-                      ? 'Drops from Word Battles (Lv 3–5) & Arena Bosses'
+                      ? 'Word Battles (Lv 3–5), Arena Bosses, or AH'
                       : ing.itemSlug === 'prismatic_lexicon_heart'
-                        ? 'Mythic drop from Lv 4–5 Word Battles & Normal/Hard Arena Boss first defeats'
+                        ? 'Lv 4–5 Word Battles, Arena Bosses, or AH'
                         : null;
                 return (
-                  <button
+                  <div
                     key={ing.itemSlug}
-                    type="button"
-                    className={cx('slot-row', met ? 'met' : 'short')}
-                    aria-label={
-                      craftableRecipeSlug
-                        ? `Open Forge recipe for ${ing.name} (${ing.available} of ${ing.required} available)`
-                        : `Inspect ${ing.name} in Satchel (${ing.available} of ${ing.required} available)`
-                    }
-                    onClick={() => {
-                      if (craftableRecipeSlug) {
-                        selectRecipe(craftableRecipeSlug);
-                      } else {
-                        onSelectMaterial?.(ing.itemSlug);
-                      }
-                    }}
+                    className={cx('slot-row-wrap', met ? 'met' : 'short')}
                   >
-                    <div
-                      className="slot-icon-box"
-                      style={{
-                        borderColor: meta.border,
-                        background: meta.bg
+                    <button
+                      type="button"
+                      className="slot-row-main"
+                      aria-label={
+                        craftableRecipeSlug
+                          ? `Open Forge recipe for ${ing.name} (${ing.available} of ${ing.required} available)`
+                          : `Inspect ${ing.name} in Satchel (${ing.available} of ${ing.required} available)`
+                      }
+                      onClick={() => {
+                        if (craftableRecipeSlug) {
+                          selectRecipe(craftableRecipeSlug);
+                        } else {
+                          onSelectMaterial?.(ing.itemSlug);
+                        }
                       }}
                     >
-                      <img
-                        src={getSatchelIconUri(ing.iconKey)}
-                        alt=""
-                        className="slot-icon"
-                      />
-                    </div>
-                    <div className="slot-info">
-                      <span className="slot-name" style={{ color: meta.color }}>
-                        {ing.name}
-                      </span>
-                      {subHint && <span className="slot-hint">{subHint}</span>}
-                      {ing.locked > 0 && (
-                        <span className="slot-locked">
-                          {ing.locked} escrowed in trade
+                      <div
+                        className="slot-icon-box"
+                        style={{
+                          borderColor: meta.border,
+                          background: meta.bg
+                        }}
+                      >
+                        <img
+                          src={getSatchelIconUri(ing.iconKey)}
+                          alt=""
+                          className="slot-icon"
+                        />
+                      </div>
+                      <div className="slot-info">
+                        <span
+                          className="slot-name"
+                          style={{ color: meta.color }}
+                        >
+                          {ing.name}
                         </span>
-                      )}
-                    </div>
-                    <div className="slot-count">
-                      <span className={met ? 'count-ok' : 'count-miss'}>
-                        {ing.available} / {ing.required}
-                      </span>
-                      <span className="slot-arrow" aria-hidden="true">
-                        {craftableRecipeSlug ? 'Craft →' : '→'}
-                      </span>
-                    </div>
-                  </button>
+                        {subHint && <span className="slot-hint">{subHint}</span>}
+                        {ing.locked > 0 && (
+                          <span className="slot-locked">
+                            {ing.locked} escrowed in trade
+                          </span>
+                        )}
+                      </div>
+                      <div className="slot-count">
+                        <span className={met ? 'count-ok' : 'count-miss'}>
+                          {ing.available} / {ing.required}
+                        </span>
+                      </div>
+                    </button>
+                    {canBuyOnAH && (
+                      <button
+                        type="button"
+                        className="slot-ah-btn"
+                        onClick={() =>
+                          onBuyMaterialOnAH?.(ing.itemSlug, ing.missing)
+                        }
+                      >
+                        Buy on AH
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
 
             {(() => {
-              const essenceIng = selectedRecipe.ingredientsDetailed.find((ing) =>
-                isDistilledEssenceSlug(ing.itemSlug)
+              const essenceIng = selectedRecipe.ingredientsDetailed.find(
+                (ing) =>
+                  ing.missing > 0 && isDistilledEssenceSlug(ing.itemSlug)
               );
               if (!essenceIng || !isDistilledEssenceSlug(essenceIng.itemSlug)) {
                 return null;
@@ -675,7 +681,7 @@ export default function ForgeBench({
                 onClick={handleForge}
                 className={cx(
                   ctaBtnCls,
-                  isBlackCardRecipe ? ctaGoldCls : ctaGreenCls
+                  isBlackCardRecipe ? ctaPrimaryCls : ctaSuccessCls
                 )}
               >
                 <Icon icon={forging ? 'spinner' : 'hammer'} spin={forging} />
@@ -692,8 +698,9 @@ export default function ForgeBench({
             </div>
 
             <p className="future-note">
-              Materials power today&apos;s Forge recipes, can be traded with
-              friends, and may unlock new combinations in future updates.
+              Materials power today&apos;s Forge recipes, can be bought or sold
+              on the Auction House, and may unlock new recipes in future
+              updates.
             </p>
           </div>
         )}
@@ -712,54 +719,56 @@ const ctaBtnCls = css`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.7rem;
+  gap: 8px;
   width: 100%;
-  min-height: 44px;
-  padding: 0.85rem 1.2rem;
+  min-height: 46px;
+  padding: 0 14px;
   border-radius: 10px;
-  border: 2px solid transparent;
-  font-size: 1.4rem;
+  border: 1px solid transparent;
+  font-size: 14px;
   font-weight: 800;
   cursor: pointer;
-  transition: filter 140ms ease, transform 120ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
 
-  &:hover:not(:disabled) {
-    filter: brightness(1.06);
-  }
-  &:active:not(:disabled) {
-    transform: translateY(1px);
-  }
   &:disabled {
-    opacity: 0.45;
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #475569;
     cursor: not-allowed;
   }
   &:focus-visible {
-    outline: 3px solid #ffffff;
+    outline: 2px solid #2563eb;
     outline-offset: 2px;
   }
 `;
 
-const ctaGoldCls = css`
-  background: linear-gradient(180deg, #ffe073 0%, #f5b82e 100%);
-  border-color: #fff2b8;
-  color: #120d1f;
-  box-shadow: 0 4px 16px rgba(255, 211, 77, 0.28);
+const ctaPrimaryCls = css`
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  &:hover:not(:disabled) {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+  }
 `;
 
-const ctaGreenCls = css`
-  background: linear-gradient(180deg, #6bf088 0%, #39c95d 100%);
-  border-color: #b8ffc9;
-  color: #0b1f10;
-  box-shadow: 0 4px 16px rgba(75, 227, 109, 0.25);
+const ctaSuccessCls = css`
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+  &:hover:not(:disabled) {
+    background: #166534;
+    border-color: #166534;
+  }
 `;
 
 const revealBannerCls = css`
-  background: linear-gradient(135deg, #241747 0%, #140e29 100%);
-  border: 2px solid #ffd34d;
-  border-radius: 12px;
-  padding: 1.2rem;
-  box-shadow: 0 0 24px rgba(255, 211, 77, 0.22);
-  color: #f4f1ff;
+  background: #ffffff;
+  border: 2px solid #2563eb;
+  border-radius: 14px;
+  padding: 1.25rem;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.12);
+  color: #0f172a;
 
   .reveal-header {
     display: flex;
@@ -773,23 +782,19 @@ const revealBannerCls = css`
     gap: 0.5rem;
     font-size: 1.15rem;
     font-weight: 800;
-    letter-spacing: 0.08em;
-    color: #ffd34d;
+    letter-spacing: 0.06em;
+    color: #1d4ed8;
   }
   .reveal-close {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
-    border: none;
-    border-radius: 6px;
-    min-width: 34px;
-    min-height: 34px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    min-width: 36px;
+    min-height: 36px;
     font-size: 1.8rem;
     cursor: pointer;
     line-height: 1;
-    &:focus-visible {
-      outline: 2px solid #ffd34d;
-      outline-offset: 2px;
-    }
   }
   .reveal-card-row {
     display: flex;
@@ -810,10 +815,6 @@ const revealBannerCls = css`
     &.interactive {
       cursor: pointer;
       border-radius: 10px;
-      &:focus-visible {
-        outline: 3px solid #ffd34d;
-        outline-offset: 3px;
-      }
     }
   }
   .reveal-card-info {
@@ -822,18 +823,18 @@ const revealBannerCls = css`
     h4 {
       margin: 0 0 0.4rem;
       font-size: 1.6rem;
-      color: #ffd34d;
+      color: #0f172a;
     }
     .reveal-word {
       margin: 0 0 0.5rem;
       font-size: 1.25rem;
-      color: #d7cff2;
+      color: #475569;
     }
     .reveal-prompt {
       margin: 0 0 0.9rem;
       font-size: 1.2rem;
       font-style: italic;
-      color: #ece8fa;
+      color: #334155;
       line-height: 1.45;
     }
   }
@@ -844,12 +845,12 @@ const revealBannerCls = css`
     h4 {
       margin: 0 0 0.25rem;
       font-size: 1.5rem;
-      color: #4be36d;
+      color: #15803d;
     }
     p {
       margin: 0;
-      font-size: 1.2rem;
-      color: #d7cff2;
+      font-size: 1.25rem;
+      color: #475569;
     }
   }
   .reveal-item-icon {
@@ -862,9 +863,9 @@ const revealBannerCls = css`
 const benchLayoutCls = css`
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 1.4rem;
+  gap: 1.25rem;
   align-items: start;
-  @media (max-width: 767px) {
+  @media (max-width: 860px) {
     grid-template-columns: minmax(0, 1fr);
   }
 `;
@@ -883,29 +884,29 @@ const sectionHeadCls = css`
   gap: 0.6rem;
   flex-wrap: wrap;
   .sec-title {
-    font-size: 1.35rem;
+    font-size: 15px;
     font-weight: 800;
-    color: #f4f1ff;
+    color: #0f172a;
   }
   .sec-pill {
-    font-size: 1.05rem;
+    font-size: 12px;
     font-weight: 700;
-    color: #ffd34d;
-    background: rgba(255, 211, 77, 0.14);
-    border: 1px solid rgba(255, 211, 77, 0.4);
+    color: #1d4ed8;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
     border-radius: 999px;
-    padding: 0.2rem 0.7rem;
+    padding: 2px 9px;
   }
   .sec-sub {
-    font-size: 1.1rem;
-    color: #a89ec9;
+    font-size: 13px;
+    color: #64748b;
   }
 `;
 
 const recipeGridCls = css`
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.65rem;
 `;
 
 const quickGridCls = css`
@@ -917,20 +918,20 @@ const quickGridCls = css`
 const recipeCardCls = css`
   text-align: left;
   width: 100%;
-  background: #171228;
-  border: 1.5px solid #30264f;
-  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   padding: 0.9rem 1rem;
-  color: #f4f1ff;
+  color: #0f172a;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 
   &:hover {
-    background: #20183a;
-    border-color: #6b58a6;
+    border-color: #94a3b8;
   }
   &:focus-visible {
-    outline: 2px solid #ffd34d;
+    outline: 2px solid #2563eb;
     outline-offset: 2px;
   }
   .rc-top {
@@ -941,51 +942,53 @@ const recipeCardCls = css`
     margin-bottom: 0.35rem;
   }
   .rc-tier {
-    font-size: 1.05rem;
+    font-size: 12px;
     font-weight: 800;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
   }
   .rc-ready {
-    font-size: 1rem;
+    font-size: 11px;
     font-weight: 800;
-    color: #0b1f10;
-    background: #4be36d;
+    color: #15803d;
+    background: #dcfce7;
     border-radius: 999px;
-    padding: 0.1rem 0.55rem;
+    padding: 2px 8px;
   }
   .rc-cap {
-    font-size: 1.05rem;
+    font-size: 12px;
     font-weight: 700;
-    color: #b7aed6;
+    color: #64748b;
     white-space: nowrap;
   }
   .rc-name {
-    font-size: 1.3rem;
+    font-size: 14px;
     font-weight: 700;
     line-height: 1.3;
-    margin-bottom: 0.45rem;
+    margin-bottom: 6px;
+    color: #0f172a;
   }
   .rc-ing-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 5px;
   }
   .rc-ing-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    font-size: 1.05rem;
+    gap: 4px;
+    font-size: 12px;
     font-weight: 700;
-    color: #c7bfe3;
-    background: #221a3c;
-    border: 1px solid #3b3060;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
     border-radius: 6px;
-    padding: 0.15rem 0.45rem;
+    padding: 2px 6px;
     font-variant-numeric: tabular-nums;
   }
   .rc-ing-chip.ok {
-    color: #9bf2b0;
-    border-color: rgba(75, 227, 109, 0.45);
+    color: #15803d;
+    background: #f0fdf4;
+    border-color: #86efac;
   }
   .rc-mini-icon {
     width: 14px;
@@ -1006,21 +1009,27 @@ const recipeCardCls = css`
 `;
 
 const recipeCardActiveCls = css`
-  background: #221942;
-  box-shadow: 0 0 0 1px var(--r-color), 0 0 16px var(--r-glow);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
 `;
 
 const anvilPanelCls = css`
-  background: #140f24;
-  border: 1.5px solid #362b5c;
-  border-radius: 12px;
-  padding: 1.3rem;
-  color: #f4f1ff;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.05rem 1.15rem;
+  color: #0f172a;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.75rem;
   min-width: 0;
+  position: sticky;
+  top: 0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   scroll-margin: 1.2rem 0;
+  @media (max-width: 860px) {
+    position: static;
+  }
 
   .anvil-head {
     display: flex;
@@ -1029,86 +1038,116 @@ const anvilPanelCls = css`
     gap: 0.5rem;
   }
   .quality-pill {
-    font-size: 1.05rem;
+    font-size: 12px;
     font-weight: 800;
-    letter-spacing: 0.05em;
-    padding: 0.25rem 0.7rem;
+    letter-spacing: 0.04em;
+    padding: 3px 9px;
     border-radius: 999px;
-    border: 1px solid #4c3f7a;
-    background: #231a40;
-    color: #d7cff2;
+    border: 1px solid #cbd5e1;
+    background: #f1f5f9;
+    color: #334155;
   }
   .style-pill {
-    font-size: 1.05rem;
+    font-size: 12px;
     font-weight: 700;
-    color: #9ed2ff;
-    background: rgba(77, 166, 255, 0.14);
-    border: 1px solid rgba(77, 166, 255, 0.35);
+    color: #1d4ed8;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
     border-radius: 999px;
-    padding: 0.25rem 0.7rem;
+    padding: 3px 9px;
   }
   .anvil-title {
     margin: 0;
-    font-size: 1.75rem;
+    font-size: 17px;
     font-weight: 800;
     line-height: 1.25;
+    color: #0f172a;
   }
   .anvil-desc {
     margin: 0;
-    font-size: 1.25rem;
-    line-height: 1.5;
-    color: #c8c0e4;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #475569;
   }
   .anvil-note {
-    font-size: 1.15rem;
-    line-height: 1.45;
-    color: #ffe38f;
-    background: rgba(255, 211, 77, 0.09);
-    border: 1px solid rgba(255, 211, 77, 0.28);
-    border-radius: 8px;
-    padding: 0.7rem 0.85rem;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #1e40af;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 8px 10px;
   }
   .slots-label {
-    font-size: 1.15rem;
+    font-size: 12px;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #a89ec9;
+    letter-spacing: 0.05em;
+    color: #64748b;
   }
   .slots-list {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0.6rem;
   }
-  .slot-row {
+  .slot-row-wrap {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
-    width: 100%;
+    gap: 0.55rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.45rem 0.65rem;
+    flex-wrap: wrap;
+  }
+  .slot-row-wrap.met {
+    border-color: #86efac;
+    background: #f0fdf4;
+  }
+  .slot-row-main {
+    flex: 1 1 200px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     text-align: left;
-    background: #1b1530;
-    border: 1px solid #322854;
-    border-radius: 9px;
-    padding: 0.65rem 0.8rem;
+    background: transparent;
+    border: none;
+    padding: 0.25rem;
     cursor: pointer;
     color: inherit;
-    transition: background 120ms ease;
-    &:hover {
-      background: #241c40;
-    }
+    min-height: 44px;
     &:focus-visible {
-      outline: 2px solid #ffd34d;
+      outline: 2px solid #2563eb;
       outline-offset: 2px;
+      border-radius: 8px;
     }
   }
-  .slot-row.met {
-    border-color: rgba(75, 227, 109, 0.38);
+  .slot-ah-btn {
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid #2563eb;
+    background: #ffffff;
+    color: #2563eb;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    &:hover {
+      background: #eff6ff;
+    }
+    &:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
   }
   .slot-icon-box {
     width: 38px;
     height: 38px;
     border-radius: 8px;
-    border: 1.5px solid;
+    border: 1px solid;
     display: grid;
     place-items: center;
     flex-shrink: 0;
@@ -1123,119 +1162,115 @@ const anvilPanelCls = css`
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 2px;
   }
   .slot-name {
-    font-size: 1.25rem;
+    font-size: 14px;
     font-weight: 700;
     overflow-wrap: anywhere;
   }
   .slot-hint {
-    font-size: 1.05rem;
+    font-size: 12px;
     line-height: 1.35;
-    color: #b4abd4;
+    color: #64748b;
   }
   .slot-locked {
-    font-size: 1.05rem;
-    color: #d6a4ff;
+    font-size: 12px;
+    color: #7e22ce;
+    font-weight: 600;
   }
   .distill-callout {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.7rem;
-    background: rgba(139, 92, 246, 0.14);
-    border: 1px solid rgba(194, 123, 255, 0.38);
-    border-radius: 9px;
-    padding: 0.7rem 0.9rem;
-    font-size: 1.15rem;
+    gap: 8px;
+    background: #faf5ff;
+    border: 1px solid #d8b4fe;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
     line-height: 1.45;
-    color: #e6dbff;
+    color: #581c87;
   }
   .distill-link-btn {
-    border: 1px solid rgba(194, 123, 255, 0.55);
-    background: rgba(194, 123, 255, 0.22);
-    color: #f6eeff;
-    font-size: 1.1rem;
-    font-weight: 800;
-    border-radius: 7px;
-    padding: 0.4rem 0.75rem;
+    border: 1px solid #a855f7;
+    background: #ffffff;
+    color: #7e22ce;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 8px;
+    min-height: 44px;
+    padding: 0 12px;
     cursor: pointer;
     white-space: nowrap;
     &:hover {
-      background: rgba(194, 123, 255, 0.34);
-    }
-    &:focus-visible {
-      outline: 2px solid #ffd34d;
-      outline-offset: 2px;
+      background: #f3e8ff;
     }
   }
   .slot-count {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    font-size: 1.3rem;
+    gap: 5px;
+    font-size: 14px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .slot-arrow {
-    font-size: 1.15rem;
-    color: #9e94bf;
-  }
   .count-ok {
-    color: #4be36d;
+    color: #15803d;
   }
   .count-miss {
-    color: #ff8c8c;
+    color: #b91c1c;
   }
   .word-picker-box {
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
     label {
-      font-size: 1.15rem;
+      font-size: 13px;
       font-weight: 700;
-      color: #c8c0e4;
+      color: #334155;
     }
     select {
       width: 100%;
-      background: #1c1633;
-      color: #f4f1ff;
-      border: 1px solid #3f3469;
-      border-radius: 8px;
-      padding: 0.65rem 0.8rem;
-      font-size: 1.25rem;
+      min-height: 44px;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.55rem 0.85rem;
+      font-size: 14px;
+      line-height: 1.3;
       @media (max-width: 767px) {
-        min-height: 42px;
         font-size: 16px;
       }
       &:focus-visible {
-        outline: 2px solid #ffd34d;
+        outline: 2px solid #2563eb;
         outline-offset: 2px;
       }
     }
   }
   .anvil-error {
-    color: #ff9c9c;
-    background: rgba(255, 80, 80, 0.14);
-    border: 1px solid rgba(255, 110, 110, 0.4);
-    border-radius: 8px;
-    padding: 0.7rem 0.85rem;
-    font-size: 1.2rem;
+    color: #991b1b;
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    font-size: 1.25rem;
+    font-weight: 600;
   }
   .anvil-hint {
-    font-size: 1.15rem;
-    color: #b7aed6;
+    font-size: 13px;
+    color: #64748b;
   }
   .anvil-cta {
-    margin-top: 0.2rem;
+    margin-top: 2px;
   }
   .future-note {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 13px;
     line-height: 1.45;
-    color: #9e94bf;
+    color: #64748b;
   }
 `;

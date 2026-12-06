@@ -97,6 +97,67 @@ export function getSatchelRarityMeta(rarity: string | undefined) {
   return SATCHEL_RARITY_META[key] || SATCHEL_RARITY_META.common;
 }
 
+// High-contrast light-surface rarity palette for V6 Trade / Auction House / Satchel UI
+// (#ffffff cards on #f5f7fa canvas, WCAG AA text contrast, zero gradients).
+export const SATCHEL_RARITY_LIGHT_META: Record<
+  SatchelRarity,
+  {
+    label: string;
+    color: string;
+    border: string;
+    bg: string;
+    badgeBg: string;
+  }
+> = {
+  poor: {
+    label: 'Curio',
+    color: '#475569',
+    border: '#cbd5e1',
+    bg: '#f1f5f9',
+    badgeBg: '#e2e8f0'
+  },
+  common: {
+    label: 'Common',
+    color: '#334155',
+    border: '#cbd5e1',
+    bg: '#f8fafc',
+    badgeBg: '#e2e8f0'
+  },
+  uncommon: {
+    label: 'Uncommon',
+    color: '#15803d',
+    border: '#86efac',
+    bg: '#f0fdf4',
+    badgeBg: '#dcfce7'
+  },
+  rare: {
+    label: 'Rare',
+    color: '#1d4ed8',
+    border: '#93c5fd',
+    bg: '#eff6ff',
+    badgeBg: '#dbeafe'
+  },
+  epic: {
+    label: 'Epic',
+    color: '#7e22ce',
+    border: '#d8b4fe',
+    bg: '#faf5ff',
+    badgeBg: '#f3e8ff'
+  },
+  legendary: {
+    label: 'Legendary',
+    color: '#b45309',
+    border: '#fcd34d',
+    bg: '#fffbeb',
+    badgeBg: '#fef3c7'
+  }
+};
+
+export function getSatchelRarityLightMeta(rarity: string | undefined) {
+  const key = (rarity || 'common').toLowerCase() as SatchelRarity;
+  return SATCHEL_RARITY_LIGHT_META[key] || SATCHEL_RARITY_LIGHT_META.common;
+}
+
 const INK = '#120d1f';
 
 export const SATCHEL_ICONS: Record<string, string> = {

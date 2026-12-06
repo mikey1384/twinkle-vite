@@ -105,6 +105,93 @@ export default function inventoryRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+    async loadAuctionHouseCommodities() {
+      try {
+        const { data } = await request.get(
+          `${URL}/inventory/ah/commodities`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async listAuctionHouseItem({
+      itemSlug,
+      quantity,
+      unitPriceCoins,
+      clientRequestId
+    }: {
+      itemSlug: string;
+      quantity: number;
+      unitPriceCoins: number;
+      clientRequestId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/list`,
+          { itemSlug, quantity, unitPriceCoins, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async buyAuctionHouseCommodity({
+      itemSlug,
+      quantity,
+      maxTotalCoins,
+      clientRequestId
+    }: {
+      itemSlug: string;
+      quantity: number;
+      maxTotalCoins: number;
+      clientRequestId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/buy`,
+          { itemSlug, quantity, maxTotalCoins, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async cancelAuctionHouseListing(listingId: number) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/cancel/${listingId}`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadMyAuctionHouseActivity() {
+      try {
+        const { data } = await request.get(`${URL}/inventory/ah/mine`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async reclaimExpiredAuctionListings() {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/reclaim`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     }
   };
 }

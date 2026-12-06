@@ -1,0 +1,91 @@
+import type { AuctionHousePriceLevel } from './types';
+
+export interface CommodityBuyQuote {
+  requestedQuantity: number;
+  filledQuantity: number;
+  shortfall: number;
+  totalCoins: number;
+  tierBreakdown: Array<{
+    unitPriceCoins: number;
+    quantity: number;
+    subtotalCoins: number;
+  }>;
+}
+
+export function computeCommodityBuyQuote(
+  priceLevels: AuctionHousePriceLevel[],
+  quantity: number
+): CommodityBuyQuote {
+  const safeQty = Math.max(0, Math.floor(Number(quantity) || 0));
+  if (safeQty <= 0 || !Array.isArray(priceLevels) || priceLevels.length === 0) {
+    return {
+      requestedQuantity: safeQty,
+      filledQuantity: 0,
+      shortfall: safeQty,
+      totalCoins: 0,
+      tierBreakdown: []
+    };
+  }
+
+  let remaining = safeQty;
+  let totalCoins = 0;
+  const tierBreakdown: CommodityBuyQuote['tierBreakdown'] = [];
+
+  for (const level of priceLevels) {
+    if (remaining <= 0) break;
+    const avail = Math.max(0, Math.floor(Number(level.quantity) || 0));
+    const unitPrice = Math.max(0, Math.floor(Number(level.unitPriceCoins) || 0));
+    if (avail <= 0 || unitPrice <= 0) continue;
+    const take = Math.min(remaining, avail);
+    const subtotalCoins = take * unitPrice;
+    tierBreakdown.push({
+      unitPriceCoins: unitPrice,
+      quantity: take,
+      subtotalCoins
+    });
+    totalCoins += subtotalCoins;
+    remaining -= take;
+  }
+
+  return {
+    requestedQuantity: safeQty,
+    filledQuantity: safeQty - remaining,
+    shortfall: remaining,
+    totalCoins,
+    tierBreakdown
+  };
+}
+
+export function computeSellerProceeds(
+  quantity: number,
+  unitPriceCoins: number,
+  feeRatePercent = 5
+): {
+  grossCoins: number;
+  feeCoins: number;
+  netCoins: number;
+} {
+  const qty = Math.max(0, Math.floor(Number(quantity) || 0));
+  const price = Math.max(0, Math.floor(Number(unitPriceCoins) || 0));
+  const grossCoins = qty * price;
+  const feeCoins = Math.floor((grossCoins * feeRatePercent) / 100);
+  const netCoins = grossCoins - feeCoins;
+  return { grossCoins, feeCoins, netCoins };
+}
+
+export function formatTimeRemaining(
+  expiresAtSeconds: number,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): string {
+  const diff = Math.floor(expiresAtSeconds - nowSeconds);
+  if (diff <= 0) return 'Expired';
+  const hours = Math.floor(diff / 3600);
+  const mins = Math.floor((diff % 3600) / 60);
+  if (hours >= 1) {
+    return `${hours}h ${mins}m left`;
+  }
+  if (mins >= 1) {
+    return `${mins}m left`;
+  }
+  return '<1m left';
+}

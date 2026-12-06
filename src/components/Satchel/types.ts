@@ -43,6 +43,7 @@ export interface ForgeIngredientDetail {
   itemSlug: string;
   name: string;
   rarity: SatchelRarity;
+  tradable?: boolean;
   iconKey: string;
   sourceTags?: string[];
   visualMeta?: Record<string, any> | null;
@@ -95,4 +96,96 @@ export interface ForgeStatePayload {
     updatedAt: number;
   };
   conqueredWords: Array<{ word: string; wordLevel: number }>;
+}
+
+export interface AuctionHousePriceLevel {
+  unitPriceCoins: number;
+  quantity: number;
+  listingCount: number;
+}
+
+export interface AuctionHouseCommodity {
+  itemSlug: string;
+  name: string;
+  category: SatchelItem['category'];
+  rarity: SatchelRarity;
+  iconKey: string;
+  flavorText: string;
+  lowestUnitPrice: number | null;
+  totalAvailable: number;
+  priceLevels: AuctionHousePriceLevel[];
+  marketLowestUnitPrice: number | null;
+  marketTotalAvailable: number;
+  myListedQuantity: number;
+  myAvailableQuantity: number;
+}
+
+export interface AuctionHouseCommoditiesPayload {
+  commodities: AuctionHouseCommodity[];
+  feeRatePercent: number;
+  listingDurationHours: number;
+  updatedAt: number;
+}
+
+export interface AuctionHouseListing {
+  id: number;
+  sellerUserId: number;
+  itemSlug: string;
+  itemName: string;
+  rarity: SatchelRarity;
+  iconKey: string;
+  quantityTotal: number;
+  quantityRemaining: number;
+  unitPriceCoins: number;
+  status: 'active' | 'sold' | 'cancelled' | 'expired';
+  expiresAt: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AuctionHouseFill {
+  tradeId: number;
+  listingId: number;
+  sellerUserId: number;
+  quantity: number;
+  unitPriceCoins: number;
+  grossCoins: number;
+  feeCoins: number;
+  sellerNetCoins: number;
+}
+
+export interface AuctionHouseTradeHistoryItem {
+  id: number;
+  listingId: number;
+  role: 'buy' | 'sell';
+  itemSlug: string;
+  itemName: string;
+  rarity: SatchelRarity;
+  iconKey: string;
+  quantity: number;
+  unitPriceCoins: number;
+  grossCoins: number;
+  feeCoins: number;
+  sellerNetCoins: number;
+  counterpartyUserId: number;
+  counterpartyUsername: string;
+  createdAt: number;
+}
+
+export interface ReclaimedExpiredItem {
+  listingId: number;
+  itemSlug: string;
+  itemName: string;
+  quantity: number;
+}
+
+export interface MyAuctionHousePayload {
+  activeListings: AuctionHouseListing[];
+  pastListings: AuctionHouseListing[];
+  recentTrades: AuctionHouseTradeHistoryItem[];
+  reclaimedItems: ReclaimedExpiredItem[];
+  maxActiveListings: number;
+  feeRatePercent: number;
+  listingDurationHours: number;
+  updatedAt: number;
 }

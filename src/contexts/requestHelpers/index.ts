@@ -76,7 +76,13 @@ registerMethods('inventory', [
   'loadForgeState',
   'forgeRecipe',
   'useBattleConsumable',
-  'loadTradeMaterials'
+  'loadTradeMaterials',
+  'loadAuctionHouseCommodities',
+  'listAuctionHouseItem',
+  'buyAuctionHouseCommodity',
+  'cancelAuctionHouseListing',
+  'loadMyAuctionHouseActivity',
+  'reclaimExpiredAuctionListings'
 ]);
 
 registerMethods('build', [
