@@ -32,10 +32,31 @@ export interface Attachment {
 
 export interface Card {
   askPrice: number;
+  burnRitual?: {
+    kind: 'burn';
+    xpAwarded: number | string;
+  } | {
+    kind: 'distill';
+    essenceSlug: 'rare_spark' | 'elite_prism' | 'solar_relic';
+    essenceName: string;
+    quantity: number;
+    iconKey: 'rare_spark' | 'elite_prism' | 'solar_relic';
+  } | null;
+  lastRitualResult?: {
+    kind: 'burn';
+    xpAwarded: number | string;
+  } | {
+    kind: 'distill';
+    essenceSlug: 'rare_spark' | 'elite_prism' | 'solar_relic';
+    essenceName: string;
+    quantity: number;
+    iconKey: 'rare_spark' | 'elite_prism' | 'solar_relic';
+  } | null;
   id: number;
   imagePath: string;
   isImageGenerating?: boolean;
   isBurned: boolean;
+  isDistilled?: boolean;
   isBurning?: boolean;
   level: number;
   owner: User;

@@ -4,6 +4,8 @@ import Icon from '~/components/Icon';
 import UsernameText from '~/components/Texts/UsernameText';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { returnCardBurnXP } from '~/constants/defaultValues';
+import { isUnrevealedTotalMystery } from '~/helpers/aiCardDisplay';
+import { getAICardDistillationYield } from '~/helpers/aiCardDistillation';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { Card, User } from '~/types';
@@ -12,13 +14,30 @@ export function BurnValue({
   burnXP,
   xpNumberColor,
   showExplanation = false,
-  isBurned = false
+  isBurned = false,
+  isDistilled = false,
+  distilledLabel = 'Satchel Essence'
 }: {
   burnXP: number | string;
   xpNumberColor: string;
   showExplanation?: boolean;
   isBurned?: boolean;
+  isDistilled?: boolean;
+  distilledLabel?: string;
 }) {
+  if (isBurned && isDistilled) {
+    return (
+      <div
+        className="compact-ai-card-preview__stat compact-ai-card-preview__stat--burn"
+        style={{ textAlign: 'center' }}
+      >
+        <div>Distilled into</div>
+        <div style={{ marginTop: 'var(--ai-card-value-gap, 0.5rem)' }}>
+          <b style={{ color: Color.purple() }}>{distilledLabel}</b>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className="compact-ai-card-preview__stat compact-ai-card-preview__stat--burn"
@@ -108,7 +127,7 @@ export default function AICardMarketDetails({ card }: { card: Partial<Card> }) {
   // Never guess: a card still loading has no level or quality yet, and a
   // level 1 common default showed a wrong burn value (356 XP) on trade cards.
   const burnXP =
-    card.quality === '???'
+    card.quality === '???' || isUnrevealedTotalMystery(card)
       ? '???'
       : !card.level || !card.quality
         ? '…'
@@ -116,6 +135,17 @@ export default function AICardMarketDetails({ card }: { card: Partial<Card> }) {
             cardLevel: Number(card.level),
             cardQuality: card.quality
           });
+  const isDistilled = Boolean(
+    card.isBurned &&
+      (Boolean(Number(card.isDistilled)) ||
+        card.lastRitualResult?.kind === 'distill')
+  );
+  const distilledYield = isDistilled
+    ? getAICardDistillationYield({
+        level: Number(card.level || 0),
+        quality: String(card.quality || '')
+      })
+    : null;
   return (
     <div
       className={`compact-ai-card-preview__market ${css`
@@ -149,11 +179,19 @@ export default function AICardMarketDetails({ card }: { card: Partial<Card> }) {
         burnXP={burnXP}
         xpNumberColor={xpNumberColor}
         isBurned={!!card.isBurned}
+        isDistilled={isDistilled}
+        distilledLabel={distilledYield?.itemName || 'Satchel Essence'}
       />
       {card.owner && (
         <CardOwner
           owner={card.owner}
-          label={card.isBurned ? 'Burned by' : 'Owned by'}
+          label={
+            card.isBurned
+              ? isDistilled
+                ? 'Distilled by'
+                : 'Burned by'
+              : 'Owned by'
+          }
         />
       )}
       {!card.isBurned && !!card.askPrice && (

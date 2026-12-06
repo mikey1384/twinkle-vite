@@ -229,7 +229,11 @@ export default function CardCraftModal({
   function getIneligibleReason(card: any) {
     if (!card) return 'This card could not be found.';
     if (Number(card.ownerId) !== Number(userId)) return 'This card is not yours.';
-    if (card.isBurned) return 'This card was burned.';
+    if (card.isBurned) {
+      return Boolean(Number(card.isDistilled))
+        ? 'This card was distilled.'
+        : 'This card was burned.';
+    }
     if (!isRevealed(card)) return 'Reveal this card (give it its picture) first.';
     if (!request.acceptedLevels.includes(Number(card.level)))
       return `This app does not take ${colourName(Number(card.level))} cards.`;

@@ -116,8 +116,15 @@ export default function CardThumb({
               font-size: 1.3rem;
             `}
           >
-            <b style={{ color: xpNumberColor }}>{displayedBurnXP}</b>
-            <b style={{ color: Color.gold(), marginLeft: '2px' }}>XP</b>
+            {Boolean(Number(card.isDistilled)) ||
+            card.lastRitualResult?.kind === 'distill' ? (
+              <b style={{ color: '#d8b4fe', fontSize: '1.1rem' }}>Distilled</b>
+            ) : (
+              <>
+                <b style={{ color: xpNumberColor }}>{displayedBurnXP}</b>
+                <b style={{ color: Color.gold(), marginLeft: '2px' }}>XP</b>
+              </>
+            )}
           </div>
         )}
       </div>

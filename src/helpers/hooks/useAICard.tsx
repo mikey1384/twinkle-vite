@@ -14,9 +14,14 @@ import {
   TOTAL_MYSTERY_CYCLE_SECONDS
 } from '~/components/AICard/totalMysteryGlow';
 import {
+  getAICardQualityMeta,
+  getAICardTierTheme
+} from '~/components/AICard/collectorTheme';
+import {
   getAICardDisplayEngine,
   getAICardDisplayPrompt,
-  getAICardDisplayWord
+  getAICardDisplayWord,
+  isUnrevealedTotalMystery
 } from '~/helpers/aiCardDisplay';
 
 const color1 = '#ec9bb6';
@@ -26,12 +31,10 @@ const color4 = '#8ec5d6';
 const color5 = '#b98cce';
 
 function totalMysteryGlowShadow(color: string) {
-  return `0px 0px 7px ${color},
-    0px 0px 7px ${color},
-    0 0 7px ${color},
-    0 0 7px ${color},
-    0 0 7px 2px rgba(255, 255, 255, 0.3),
-    0 35px 28px -22px rgba(15, 23, 42, 0.35)`;
+  return `0px 0px 8px ${color},
+    0px 0px 14px ${color},
+    0 0 8px 2px rgba(255, 255, 255, 0.32),
+    0 32px 26px -20px rgba(15, 23, 42, 0.42)`;
 }
 
 export default function useAICard(card: any, compact = false) {
@@ -41,17 +44,33 @@ export default function useAICard(card: any, compact = false) {
     cardColor,
     promptText,
     word,
-    engine
+    engine,
+    tierTheme,
+    qualityMeta
   } = useMemo(() => {
-    const mq = cardProps[card?.quality] || [];
-    const mp = qualityProps[card?.quality] || {};
+    const unrevealedTotalMystery = isUnrevealedTotalMystery({
+      quality: card?.quality,
+      isTotalMystery: card?.isTotalMystery,
+      isBurned: card?.isBurned,
+      imagePath: card?.imagePath
+    });
+    const effectiveQuality = unrevealedTotalMystery ? '???' : card?.quality;
+    const mq = cardProps[effectiveQuality] || [];
+    const mp = qualityProps[effectiveQuality] || {};
 
     const cardObj: any = card?.level ? cardLevelHash[card.level] : {};
     const derivedColor = Color[card?.isBurned ? 'black' : cardObj.color]?.();
+    const resolvedTierTheme = getAICardTierTheme(card?.level, card?.isBurned);
+    const resolvedQualityMeta = getAICardQualityMeta(
+      effectiveQuality,
+      card?.isBurned,
+      unrevealedTotalMystery
+    );
 
     function getPromptText(prompt = '', word = '', colorStr = '') {
       if (!word) return prompt;
-      const regex = new RegExp(word, 'gi');
+      const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escapedWord, 'gi');
       return prompt.replace(regex, (matched) => {
         return `<b style="color:${Color[colorStr]?.()}">${matched}</b>`;
       });
@@ -83,7 +102,9 @@ export default function useAICard(card: any, compact = false) {
       cardColor: derivedColor,
       promptText: finalPromptText,
       word,
-      engine: finalEngine
+      engine: finalEngine,
+      tierTheme: resolvedTierTheme,
+      qualityMeta: resolvedQualityMeta
     };
   }, [
     card?.quality,
@@ -97,156 +118,195 @@ export default function useAICard(card: any, compact = false) {
     card?.engine
   ]);
 
-  if (!card) return {};
-
-  const isGlowy = memoizedCardQuality.includes('glowy') && !card.isBurned;
-  const isGlossy = memoizedCardQuality.includes('glossy') && !card.isBurned;
-  const isGrad = memoizedCardQuality.includes('grad') && !card.isBurned;
-  const isSparky = memoizedCardQuality.includes('sparky') && !card.isBurned;
-  const isPrism = memoizedCardQuality.includes('prism') && !card.isBurned;
+  const isGlowy = memoizedCardQuality.includes('glowy') && !card?.isBurned;
+  const isGlossy = memoizedCardQuality.includes('glossy') && !card?.isBurned;
+  const isGrad = memoizedCardQuality.includes('grad') && !card?.isBurned;
+  const isSparky = memoizedCardQuality.includes('sparky') && !card?.isBurned;
+  const isPrism = memoizedCardQuality.includes('prism') && !card?.isBurned;
+  const isObsidianGold = tierTheme.isObsidianGold && !card?.isBurned;
   const qualityColor = memoizedQualityProps.color || cardColor;
   // Unrevealed total mystery card: quality is hidden, so the glow crossfades
   // through the four glowy quality colors instead of showing one.
-  const isTotalMystery = isTotalMysteryQuality(card.quality) && !card.isBurned;
-  const totalMysteryGlowFrames = isTotalMystery
-    ? totalMysteryCycleKeyframes(
-        (color) => `box-shadow: ${totalMysteryGlowShadow(color)};`
-      )
-    : '';
-  const totalMysteryGlowAnimation = isTotalMystery
-    ? `${totalMysteryGlowFrames} ${TOTAL_MYSTERY_CYCLE_SECONDS}s linear infinite`
-    : '';
+  const isTotalMystery =
+    (isTotalMysteryQuality(card?.quality) || isUnrevealedTotalMystery(card)) &&
+    !card?.isBurned;
+  const isBurnedFlag = Boolean(card?.isBurned);
 
-  return {
-    promptText,
-    word,
-    cardColor,
-    engine,
-    cardCss: css`
+  const cardCss = useMemo(() => {
+    const totalMysteryGlowFrames = isTotalMystery
+      ? totalMysteryCycleKeyframes(
+          (color) => `box-shadow: ${totalMysteryGlowShadow(color)};`
+        )
+      : '';
+    const totalMysteryGlowAnimation = isTotalMystery
+      ? `${totalMysteryGlowFrames} ${TOTAL_MYSTERY_CYCLE_SECONDS}s linear infinite`
+      : '';
+    const baseRimShadow = `inset 0 1px 0 ${tierTheme.innerBevelTop}, inset 0 -2px 5px ${tierTheme.innerBevelBottom}, 0 0 0 1px ${tierTheme.outerRim}`;
+
+    return css`
       .card {
-        will-change: transform, opacity, filter;
-        transform: translateZ(0);
+        --card-mx: 50%;
+        --card-my: 50%;
+        --card-sheen-opacity: 0;
+        ${compact ? '' : 'will-change: transform, opacity; transform: translateZ(0);'}
         touch-action: pan-y;
         position: relative;
         overflow: hidden;
-        border-radius: 5% / 3.5%;
+        border-radius: 5.5% / 3.8%;
         transform-origin: center;
+        background: ${tierTheme.stockGradient};
+        background-color: ${cardColor};
+        box-sizing: border-box;
 
         box-shadow: ${
           isPrism
-            ? `0px 0px 7px ${qualityColor},
-               0px 0px 10px ${qualityColor},
-               0 0 12px ${qualityColor},
-               0 0 15px ${qualityColor},
+            ? `${baseRimShadow},
+               0px 0px 8px ${qualityColor},
+               0px 0px 14px ${qualityColor},
+               0 0 18px ${qualityColor},
+               0 0 8px 2px rgba(255, 255, 255, 0.34),
+               0 26px 28px -18px rgba(15, 23, 42, 0.45)`
+            : isObsidianGold
+              ? `${baseRimShadow},
+               0 0 14px rgba(255, 212, 102, 0.35),
+               0 0 4px 1px rgba(255, 232, 160, 0.25),
+               0 26px 28px -18px rgba(5, 7, 22, 0.65)`
+              : isGlowy
+                ? `${baseRimShadow},
+               0px 0px 8px ${qualityColor},
+               0px 0px 12px ${qualityColor},
                0 0 7px 2px rgba(255, 255, 255, 0.3),
-               0 35px 28px -22px rgba(15, 23, 42, 0.35)`
-            : isGlowy
-              ? `0px 0px 7px ${qualityColor},
-               0px 0px 7px ${qualityColor},
-               0 0 7px ${qualityColor},
-               0 0 7px ${qualityColor},
-               0 0 7px 2px rgba(255, 255, 255, 0.3),
-               0 35px 28px -22px rgba(15, 23, 42, 0.35)`
-              : `-5px -5px 5px -5px ${cardColor},
-               3px 3px 3px -3px ${cardColor},
-               -5px -5px 7px -3px transparent,
-               5px 5px 7px -3px transparent,
-               0 0 3px 0px rgba(255, 255, 255, 0),
-               0 24px 22px -18px rgba(15, 23, 42, 0.35)`
+               0 26px 26px -18px rgba(15, 23, 42, 0.42)`
+                : `${baseRimShadow},
+               0 16px 24px -14px rgba(15, 23, 42, 0.42)`
         };
-
-        background-color: ${cardColor};
 
         ${isTotalMystery ? `animation: ${totalMysteryGlowAnimation};` : ''}
 
         transition:
-          transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-          box-shadow 0.2s ease;
+          transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+          box-shadow 0.24s ease;
 
         &:hover {
-          transform: translateY(-6px);
+          ${compact ? '' : 'transform: translateY(-5px);'}
           ${
             isPrism
               ? `box-shadow:
-                  -20px -20px 30px -25px ${qualityColor},
-                  20px 20px 30px -25px ${qualityColor},
-                  -7px -7px 10px -5px ${qualityColor},
-                  7px 7px 10px -5px ${qualityColor},
-                  0 0 20px 6px ${qualityColor},
-                  0 55px 35px -30px rgba(15, 23, 42, 0.5);`
-              : isGlowy
+                  ${baseRimShadow},
+                  -18px -18px 28px -22px ${qualityColor},
+                  18px 18px 28px -22px ${qualityColor},
+                  0 0 22px 6px ${qualityColor},
+                  0 42px 34px -24px rgba(15, 23, 42, 0.55);`
+              : isObsidianGold
                 ? `box-shadow:
-                  -20px -20px 30px -25px ${qualityColor},
-                  20px 20px 30px -25px ${qualityColor},
-                  -7px -7px 10px -5px ${qualityColor},
-                  7px 7px 10px -5px ${qualityColor},
-                  0 0 13px 4px rgba(255, 255, 255, 0.3),
-                  0 55px 35px -30px rgba(15, 23, 42, 0.5);`
-                : `box-shadow:
-                  -8px -8px 15px -10px ${cardColor},
-                  8px 8px 15px -10px ${cardColor},
-                  0 45px 30px -25px rgba(0, 0, 0, 0.4);`
-          }
-          ${
-            isGrad
-              ? `background-image: linear-gradient(
-                   115deg,
-                   transparent 20%,
-                   ${color1} 36%,
-                   ${color2} 43%,
-                   ${color3} 50%,
-                   ${color4} 57%,
-                   ${color5} 64%,
-                   transparent 80%
-                 );`
-              : ''
+                  ${baseRimShadow},
+                  0 0 22px rgba(255, 215, 108, 0.52),
+                  0 0 10px rgba(255, 238, 178, 0.35),
+                  0 40px 32px -24px rgba(4, 6, 20, 0.72);`
+                : isGlowy
+                  ? `box-shadow:
+                  ${baseRimShadow},
+                  -16px -16px 26px -22px ${qualityColor},
+                  16px 16px 26px -22px ${qualityColor},
+                  0 0 14px 4px rgba(255, 255, 255, 0.32),
+                  0 40px 32px -24px rgba(15, 23, 42, 0.52);`
+                  : `box-shadow:
+                  ${baseRimShadow},
+                  -6px -6px 14px -10px ${cardColor},
+                  6px 6px 14px -10px ${cardColor},
+                  0 34px 28px -20px rgba(15, 23, 42, 0.46);`
           }
         }
 
+        /* Specular pointer-tracked foil sheen + subtle gloss sweep */
         &:before {
           content: '';
           position: absolute;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          top: 0;
+          inset: 0;
           background-repeat: no-repeat;
-          background-position: 50% 50%;
-          background-size: 300% 300%;
-          opacity: 0.5;
-          mix-blend-mode: color-dodge;
-          transition: all 0.33s ease;
+          background-position: var(--card-mx) var(--card-my);
+          background-size: 240% 240%;
+          opacity: ${
+            isBurnedFlag
+              ? 0
+              : isObsidianGold
+                ? 0.46
+                : isGlossy || isGrad || isPrism
+                  ? 0.48
+                  : 0.24
+          };
+          mix-blend-mode: ${isObsidianGold ? 'screen' : 'color-dodge'};
+          transition: opacity 0.28s ease;
           pointer-events: none;
-          z-index: 2;
+          z-index: 4;
           ${
-            !card.isBurned
-              ? `background-image: linear-gradient(
-                   115deg,
-                   transparent 0%,
-                   ${color1} 25%,
-                   transparent 47%,
-                   transparent 53%,
-                   ${cardColor} 75%,
-                   transparent 100%
-                 );`
+            !isBurnedFlag
+              ? isObsidianGold
+                ? `background-image:
+                    radial-gradient(
+                      circle at var(--card-mx) var(--card-my),
+                      rgba(255, 236, 165, 0.45) 0%,
+                      rgba(218, 165, 52, 0.2) 28%,
+                      transparent 62%
+                    ),
+                    linear-gradient(
+                      118deg,
+                      transparent 18%,
+                      rgba(255, 233, 153, 0.28) 46%,
+                      rgba(255, 250, 224, 0.45) 50%,
+                      rgba(212, 162, 56, 0.22) 54%,
+                      transparent 80%
+                    );`
+                : isGrad
+                  ? `background-image:
+                    radial-gradient(
+                      circle at var(--card-mx) var(--card-my),
+                      rgba(255, 255, 255, 0.42) 0%,
+                      rgba(255, 255, 255, 0.14) 32%,
+                      transparent 64%
+                    ),
+                    linear-gradient(
+                      115deg,
+                      transparent 18%,
+                      ${color1} 36%,
+                      ${color2} 43%,
+                      ${color3} 50%,
+                      ${color4} 57%,
+                      ${color5} 64%,
+                      transparent 82%
+                    );`
+                  : `background-image:
+                    radial-gradient(
+                      circle at var(--card-mx) var(--card-my),
+                      rgba(255, 255, 255, 0.38) 0%,
+                      transparent 58%
+                    ),
+                    linear-gradient(
+                      115deg,
+                      transparent 12%,
+                      rgba(255, 255, 255, 0.22) 44%,
+                      ${tierTheme.foilPrimary} 50%,
+                      rgba(255, 255, 255, 0.18) 56%,
+                      transparent 86%
+                    );`
               : ''
           }
-          ${card.isBurned ? 'opacity: 1;' : 'filter: brightness(0.5) contrast(1);'}
-          ${isGlossy ? 'transition: none; animation: gloss 7s ease-in-out infinite;' : ''}
+          ${
+            !compact && (isGlossy || isObsidianGold) && !isBurnedFlag
+              ? 'animation: gloss 7.5s ease-in-out infinite;'
+              : ''
+          }
         }
 
         &:after {
           content: '';
           position: absolute;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          top: 0;
+          inset: 0;
           opacity: 0;
           mix-blend-mode: color-dodge;
-          transition: all 0.33s ease;
+          transition: opacity 0.33s ease;
           pointer-events: none;
-          z-index: 3;
+          z-index: 5;
         }
 
         ${
@@ -257,41 +317,40 @@ export default function useAICard(card: any, compact = false) {
               linear-gradient(
                 45deg,
                 transparent 0%,
-                rgba(255, 0, 0, 0.15) 10%,
-                rgba(255, 165, 0, 0.15) 20%,
-                rgba(255, 255, 0, 0.15) 30%,
-                rgba(0, 255, 0, 0.15) 40%,
-                rgba(0, 127, 255, 0.15) 50%,
-                rgba(75, 0, 130, 0.15) 60%,
-                rgba(148, 0, 211, 0.15) 70%,
+                rgba(255, 0, 0, 0.14) 10%,
+                rgba(255, 165, 0, 0.14) 20%,
+                rgba(255, 255, 0, 0.14) 30%,
+                rgba(0, 255, 0, 0.14) 40%,
+                rgba(0, 127, 255, 0.14) 50%,
+                rgba(75, 0, 130, 0.14) 60%,
+                rgba(148, 0, 211, 0.14) 70%,
                 transparent 80%,
                 transparent 100%
               ),
               conic-gradient(
                 from 0deg at 50% 50%,
-                #ff000070 0deg, #ff880070 30deg, #ffff0070 60deg,
-                #00ff0070 90deg, #00ffff70 120deg, #0088ff70 150deg,
-                #0000ff70 180deg, #8800ff70 210deg, #ff00ff70 240deg,
-                #ff008870 270deg, #ff000070 300deg, #ff880070 330deg, #ff000070 360deg
+                #ff000068 0deg, #ff880068 30deg, #ffff0068 60deg,
+                #00ff0068 90deg, #00ffff68 120deg, #0088ff68 150deg,
+                #0000ff68 180deg, #8800ff68 210deg, #ff00ff68 240deg,
+                #ff008868 270deg, #ff000068 300deg, #ff880068 330deg, #ff000068 360deg
               ),
               url(${sparklesUrl}),
               url(${holoUrl}),
               linear-gradient(
                 125deg,
-                #ff008460 15%,
-                #fca40050 30%,
-                #ffff0040 40%,
-                #00ff8a30 60%,
-                #00cfff50 70%,
-                #cc4cfa60 85%
+                #ff008455 15%,
+                #fca40045 30%,
+                #ffff0038 40%,
+                #00ff8a28 60%,
+                #00cfff45 70%,
+                #cc4cfa55 85%
               );
-            background-position: 50% 50%;
-            background-size: 300% 300%, 150% 150%, 160%, 160%, 100% 100%;
+            background-position: var(--card-mx) var(--card-my), 50% 50%, 50% 50%, 50% 50%, 50% 50%;
+            background-size: 280% 280%, 150% 150%, 160%, 160%, 100% 100%;
             background-blend-mode: overlay;
             filter: brightness(1) contrast(1) saturate(1.1);
-            transition: all 0.33s ease;
-            animation: holoRainbow 8s linear infinite, prismShift 12s ease-in-out infinite;
-            opacity: 0.8;
+            ${compact ? '' : 'animation: holoRainbow 9s linear infinite, prismShift 12s ease-in-out infinite;'}
+            opacity: ${compact ? 0.55 : 0.72};
           }
         `
             : isSparky
@@ -300,62 +359,197 @@ export default function useAICard(card: any, compact = false) {
             background-image:
               conic-gradient(
                 from 0deg at 50% 50%,
-                #ff000060 0deg, #ff880060 30deg, #ffff0060 60deg,
-                #00ff0060 90deg, #00ffff60 120deg, #0088ff60 150deg,
-                #0000ff60 180deg, #8800ff60 210deg, #ff00ff60 240deg,
-                #ff008860 270deg, #ff000060 300deg, #ff880060 330deg, #ff000060 360deg
+                #ff000058 0deg, #ff880058 30deg, #ffff0058 60deg,
+                #00ff0058 90deg, #00ffff58 120deg, #0088ff58 150deg,
+                #0000ff58 180deg, #8800ff58 210deg, #ff00ff58 240deg,
+                #ff008858 270deg, #ff000058 300deg, #ff880058 330deg, #ff000058 360deg
               ),
               url(${sparklesUrl}),
               url(${holoUrl}),
               linear-gradient(
                 125deg,
-                #ff008450 15%,
-                #fca40040 30%,
-                #ffff0030 40%,
+                #ff008448 15%,
+                #fca40038 30%,
+                #ffff0028 40%,
                 #00ff8a20 60%,
-                #00cfff40 70%,
-                #cc4cfa50 85%
+                #00cfff38 70%,
+                #cc4cfa48 85%
               );
             background-position: 50% 50%;
             background-size: 150% 150%, 160%, 160%, 100% 100%;
             background-blend-mode: overlay;
             filter: brightness(1) contrast(1);
-            transition: all 0.33s ease;
-            animation: holoRainbow 8s linear infinite;
-            opacity: 0.75;
+            ${compact ? '' : 'animation: holoRainbow 9s linear infinite;'}
+            opacity: ${compact ? 0.5 : 0.68};
           }
         `
               : ''
         }
 
         &:hover:after {
-          ${isPrism ? 'filter: brightness(1.1) contrast(1.1) saturate(1.2);' : !card.isBurned ? 'filter: brightness(1) contrast(1);' : ''}
-          opacity: 1;
+          ${isPrism ? 'filter: brightness(1.08) contrast(1.08) saturate(1.18);' : !isBurnedFlag ? 'filter: brightness(1) contrast(1);' : ''}
+          opacity: ${isPrism || isSparky ? 0.92 : 0};
         }
 
         &:hover:before {
           animation: none;
-          ${
-            isGrad
-              ? `background-image: linear-gradient(
-                   110deg,
-                   transparent 25%,
-                   ${color1} 48%,
-                   ${cardColor} 52%,
-                   transparent 75%
-                 );`
-              : ''
-          }
-          background-position: 50% 50%;
-          background-size: 250% 250%;
-          opacity: 0.88;
-          ${!card.isBurned ? 'filter: brightness(0.66) contrast(1.33);' : ''}
+          opacity: ${
+            isBurnedFlag
+              ? 0
+              : isObsidianGold
+                ? 'max(0.75, var(--card-sheen-opacity))'
+                : isGlossy || isGrad || isPrism
+                  ? 'max(0.72, var(--card-sheen-opacity))'
+                  : 'max(0.45, var(--card-sheen-opacity))'
+          };
           transition: none;
         }
 
-        &:hover:before,
-        &:hover:after {
-          animation: none;
+        &.is-flippable {
+          .card-face-front,
+          .card-face-back {
+            box-shadow: ${
+              isPrism
+                ? `${baseRimShadow},
+                   0px 0px 8px ${qualityColor},
+                   0px 0px 14px ${qualityColor},
+                   0 0 18px ${qualityColor},
+                   0 0 8px 2px rgba(255, 255, 255, 0.34),
+                   0 26px 28px -18px rgba(15, 23, 42, 0.45)`
+                : isObsidianGold
+                  ? `${baseRimShadow},
+                   0 0 16px rgba(255, 212, 102, 0.38),
+                   0 0 5px 1px rgba(255, 232, 160, 0.25),
+                   0 26px 28px -18px rgba(5, 7, 22, 0.65)`
+                  : isGlowy
+                    ? `${baseRimShadow},
+                   0px 0px 8px ${qualityColor},
+                   0px 0px 12px ${qualityColor},
+                   0 0 7px 2px rgba(255, 255, 255, 0.3),
+                   0 26px 26px -18px rgba(15, 23, 42, 0.42)`
+                    : `${baseRimShadow},
+                   0 18px 26px -14px rgba(15, 23, 42, 0.44)`
+            };
+            ${isTotalMystery ? `animation: ${totalMysteryGlowAnimation};` : ''}
+          }
+          .card-face-front:before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-repeat: no-repeat;
+            background-position: var(--card-mx) var(--card-my);
+            background-size: 240% 240%;
+            opacity: ${
+              isBurnedFlag
+                ? 0
+                : isObsidianGold
+                  ? 0.46
+                  : isGlossy || isGrad || isPrism
+                    ? 0.48
+                    : 0.22
+            };
+            mix-blend-mode: ${isObsidianGold ? 'screen' : 'color-dodge'};
+            pointer-events: none;
+            z-index: 6;
+            ${
+              !isBurnedFlag
+                ? isObsidianGold
+                  ? `background-image:
+                      radial-gradient(
+                        circle at var(--card-mx) var(--card-my),
+                        rgba(255, 236, 165, 0.45) 0%,
+                        rgba(218, 165, 52, 0.2) 28%,
+                        transparent 62%
+                      ),
+                      linear-gradient(
+                        118deg,
+                        transparent 18%,
+                        rgba(255, 233, 153, 0.28) 46%,
+                        rgba(255, 250, 224, 0.45) 50%,
+                        rgba(212, 162, 56, 0.22) 54%,
+                        transparent 80%
+                      );`
+                  : isGrad
+                    ? `background-image:
+                      radial-gradient(
+                        circle at var(--card-mx) var(--card-my),
+                        rgba(255, 255, 255, 0.42) 0%,
+                        rgba(255, 255, 255, 0.14) 32%,
+                        transparent 64%
+                      ),
+                      linear-gradient(
+                        115deg,
+                        transparent 18%,
+                        ${color1} 36%,
+                        ${color2} 43%,
+                        ${color3} 50%,
+                        ${color4} 57%,
+                        ${color5} 64%,
+                        transparent 82%
+                      );`
+                    : `background-image:
+                      radial-gradient(
+                        circle at var(--card-mx) var(--card-my),
+                        rgba(255, 255, 255, 0.42) 0%,
+                        transparent 58%
+                      ),
+                      linear-gradient(
+                        115deg,
+                        transparent 12%,
+                        rgba(255, 255, 255, 0.22) 44%,
+                        ${tierTheme.foilPrimary} 50%,
+                        rgba(255, 255, 255, 0.18) 56%,
+                        transparent 86%
+                      );`
+                : ''
+            }
+            ${
+              (isGlossy || isObsidianGold) && !isBurnedFlag
+                ? 'animation: gloss 7.5s ease-in-out infinite;'
+                : ''
+            }
+          }
+          &:hover .card-face-front:before {
+            animation: none;
+            opacity: ${
+              isBurnedFlag
+                ? 0
+                : isObsidianGold
+                  ? 'max(0.75, var(--card-sheen-opacity))'
+                  : isGlossy || isGrad || isPrism
+                    ? 'max(0.72, var(--card-sheen-opacity))'
+                    : 'max(0.45, var(--card-sheen-opacity))'
+            };
+          }
+          ${
+            isPrism || isSparky
+              ? `
+            .card-face-front:after {
+              content: '';
+              position: absolute;
+              inset: 0;
+              pointer-events: none;
+              z-index: 7;
+              mix-blend-mode: color-dodge;
+              background-image:
+                conic-gradient(
+                  from 0deg at 50% 50%,
+                  #ff000058 0deg, #ff880058 30deg, #ffff0058 60deg,
+                  #00ff0058 90deg, #00ffff58 120deg, #0088ff58 150deg,
+                  #0000ff58 180deg, #8800ff58 210deg, #ff00ff58 240deg,
+                  #ff008858 270deg, #ff000058 300deg, #ff880058 330deg, #ff000058 360deg
+                ),
+                url(${sparklesUrl}),
+                url(${holoUrl});
+              background-position: 50% 50%;
+              background-size: 150% 150%, 160%, 160%;
+              background-blend-mode: overlay;
+              animation: holoRainbow 9s linear infinite;
+              opacity: ${isPrism ? 0.65 : 0.56};
+            }
+          `
+              : ''
+          }
         }
 
         &.animated {
@@ -379,49 +573,67 @@ export default function useAICard(card: any, compact = false) {
           width: ${compact ? 'var(--ai-card-preview-art-width, 7.5rem)' : 'clamp(25vw, 16vh, 35vw)'};
           height: ${compact ? 'var(--ai-card-preview-art-height, 10.5rem)' : 'clamp(30vw, 25vh, 50vw)'};
         }
+
+        @media (prefers-reduced-motion: reduce) {
+          &:not(.ai-card-ritual-active) {
+            animation: none !important;
+          }
+          transition: box-shadow 0.2s ease !important;
+          &:before,
+          &:after,
+          .card-face-front,
+          .card-face-front:before,
+          .card-face-front:after,
+          .card-face-back {
+            animation: none !important;
+          }
+          &:hover {
+            transform: none !important;
+          }
+        }
       }
 
       @keyframes holoSparkle {
         0%,
         100% {
-          opacity: 0.75;
+          opacity: 0.72;
           background-position: 50% 50%;
-          filter: brightness(1.2) contrast(1.25);
+          filter: brightness(1.15) contrast(1.2);
         }
         5%,
         8% {
-          opacity: 1;
+          opacity: 0.95;
           background-position: 40% 40%;
-          filter: brightness(0.8) contrast(1.2);
+          filter: brightness(0.85) contrast(1.15);
         }
         13%,
         16% {
           opacity: 0.5;
           background-position: 50% 50%;
-          filter: brightness(1.2) contrast(0.8);
+          filter: brightness(1.15) contrast(0.85);
         }
         35%,
         38% {
-          opacity: 1;
+          opacity: 0.95;
           background-position: 60% 60%;
           filter: brightness(1) contrast(1);
         }
         55% {
-          opacity: 0.33;
+          opacity: 0.35;
           background-position: 45% 45%;
-          filter: brightness(1.2) contrast(1.25);
+          filter: brightness(1.15) contrast(1.2);
         }
       }
 
       @keyframes gloss {
         0%,
         100% {
-          background-position: 0% 50%;
-          opacity: 0.4;
+          background-position: 10% 40%;
+          opacity: 0.32;
         }
         50% {
-          background-position: 100% 50%;
-          opacity: 0.7;
+          background-position: 90% 60%;
+          opacity: 0.58;
         }
       }
 
@@ -437,31 +649,27 @@ export default function useAICard(card: any, compact = false) {
       @keyframes holoGradient {
         0%,
         100% {
-          opacity: 0.5;
+          opacity: 0.45;
           background-position: 50% 50%;
-          filter: brightness(0.5) contrast(1);
         }
         5%,
         9% {
-          background-position: 100% 100%;
-          opacity: 1;
-          filter: brightness(0.75) contrast(1.25);
+          background-position: 90% 90%;
+          opacity: 0.85;
         }
         13%,
         17% {
-          background-position: 0% 0%;
-          opacity: 0.88;
+          background-position: 10% 10%;
+          opacity: 0.78;
         }
         35%,
         39% {
-          background-position: 100% 100%;
-          opacity: 1;
-          filter: brightness(0.5) contrast(1);
+          background-position: 90% 90%;
+          opacity: 0.85;
         }
         55% {
-          background-position: 0% 0%;
-          opacity: 1;
-          filter: brightness(0.75) contrast(1.25);
+          background-position: 10% 10%;
+          opacity: 0.85;
         }
       }
 
@@ -472,18 +680,18 @@ export default function useAICard(card: any, compact = false) {
         }
         5%,
         8% {
-          transform: rotateZ(0deg) rotateX(6deg) rotateY(-20deg);
+          transform: rotateZ(0deg) rotateX(6deg) rotateY(-18deg);
         }
         13%,
         16% {
-          transform: rotateZ(0deg) rotateX(-9deg) rotateY(32deg);
+          transform: rotateZ(0deg) rotateX(-8deg) rotateY(24deg);
         }
         35%,
         38% {
-          transform: rotateZ(3deg) rotateX(12deg) rotateY(20deg);
+          transform: rotateZ(2.5deg) rotateX(10deg) rotateY(16deg);
         }
         55% {
-          transform: rotateZ(-3deg) rotateX(-12deg) rotateY(-27deg);
+          transform: rotateZ(-2.5deg) rotateX(-10deg) rotateY(-20deg);
         }
       }
 
@@ -506,6 +714,31 @@ export default function useAICard(card: any, compact = false) {
             50% 50%;
         }
       }
-    `
+    `;
+  }, [
+    cardColor,
+    compact,
+    isBurnedFlag,
+    isGlossy,
+    isGlowy,
+    isGrad,
+    isObsidianGold,
+    isPrism,
+    isSparky,
+    isTotalMystery,
+    qualityColor,
+    tierTheme
+  ]);
+
+  if (!card) return {};
+
+  return {
+    promptText,
+    word,
+    cardColor,
+    engine,
+    tierTheme,
+    qualityMeta,
+    cardCss
   };
 }

@@ -21,7 +21,10 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { returnCardBurnXP } from '~/constants/defaultValues';
 import { isTotalMysteryQuality } from '~/components/AICard/totalMysteryGlow';
-import { getAICardDisplayWord } from '~/helpers/aiCardDisplay';
+import {
+  getAICardDisplayWord,
+  isUnrevealedTotalMystery
+} from '~/helpers/aiCardDisplay';
 import {
   getConfirmedAICardImageTerminalState,
   getConfirmedAICardImageState,
@@ -37,6 +40,8 @@ import CraftedBadge, { useCardCraftBadge } from './CraftedBadge';
 import ListedMenu from './ListedMenu';
 import AICardDetails from '~/components/AICardDetails';
 import ShareButton from '~/components/Buttons/ShareButton';
+import { getSatchelIconUri } from '~/components/Satchel/itemArt';
+import { getAICardDistillationYield } from '~/helpers/aiCardDistillation';
 import { waitForSocketAuthReady } from '~/helpers/socketAuthReady';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 
@@ -239,6 +244,11 @@ export default function AICardModal({
     );
   }, [card?.imageGenerationStage, card?.isImageGenerating]);
 
+  const effectiveCardQuality = useMemo(() => {
+    if (!card) return null;
+    return isUnrevealedTotalMystery(card) ? '???' : card.quality ?? null;
+  }, [card]);
+
   // The open card as its modal shows it (word, level, quality, owner, listing,
   // offers, image status), for Zero and Ciel; a hidden mystery quality stays
   // the server's "???" and no offerer is named.
@@ -249,10 +259,11 @@ export default function AICardModal({
           id: card.id,
           word: getAICardDisplayWord(card).slice(0, 500) || null,
           level: card.level ?? null,
-          quality: card.quality ?? null,
+          quality: effectiveCardQuality,
           owner: card.owner?.username || null,
           ownedByYou: userIsOwner,
           burned: !!card.isBurned,
+          distilled: Boolean(Number(card.isDistilled)),
           isListed: !!card.isListed,
           askPrice: card.isListed ? (card.askPrice ?? null) : null,
           offerCount: visibleOfferGroups.reduce(
@@ -315,12 +326,17 @@ export default function AICardModal({
   const burnXP = useMemo<number | string>(() => {
     // A hidden quality's burn value would give the quality away, so show ???
     // until the card is revealed.
-    if (isTotalMysteryQuality(card?.quality)) return '???';
+    if (
+      isTotalMysteryQuality(card?.quality) ||
+      isUnrevealedTotalMystery(card)
+    ) {
+      return '???';
+    }
     return returnCardBurnXP({
       cardLevel: card?.level,
       cardQuality: card?.quality
     });
-  }, [card?.level, card?.quality]);
+  }, [card]);
 
   useEffect(() => {
     init();
@@ -433,6 +449,12 @@ export default function AICardModal({
     setCallingOpenAITime(0);
     setImageGenerationError('');
   }, [cardId]);
+
+  useEffect(() => {
+    if (card?.isBurned) {
+      setActiveTab('myMenu');
+    }
+  }, [card?.isBurned]);
 
   const rootPath = useMemo(() => {
     return location.pathname.replace(/\/$/, '');
@@ -576,7 +598,7 @@ export default function AICardModal({
                 }
               `}
             >
-              <AICard card={card} fullSize />
+              <AICard card={card} fullSize flippable ritualMuted={false} />
             </div>
             <div
               className={css`
@@ -683,17 +705,54 @@ export default function AICardModal({
                   }}
                 >
                   {card.isBurned ? (
-                    <div
-                      style={{
-                        fontWeight: 'bold',
-                        color: Color.darkerGray()
-                      }}
-                    >
-                      This card was burned
-                    </div>
+                    card.lastRitualResult?.kind === 'distill' ||
+                    Boolean(Number(card.isDistilled)) ? (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '0.6rem',
+                          fontWeight: 'bold',
+                          color: Color.darkerGray(),
+                          textAlign: 'center'
+                        }}
+                      >
+                        <img
+                          src={getSatchelIconUri(
+                            card.lastRitualResult?.kind === 'distill'
+                              ? card.lastRitualResult.iconKey
+                              : getAICardDistillationYield({
+                                  level: Number(card.level),
+                                  quality: String(card.quality || '')
+                                })?.iconKey || 'elite_prism'
+                          )}
+                          alt=""
+                          style={{
+                            width: '3rem',
+                            height: '3rem',
+                            imageRendering: 'pixelated'
+                          }}
+                        />
+                        <div>
+                          {card.lastRitualResult?.kind === 'distill'
+                            ? `This card was distilled into +${card.lastRitualResult.quantity} ${card.lastRitualResult.essenceName}`
+                            : 'This card was distilled'}
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          fontWeight: 'bold',
+                          color: Color.darkerGray()
+                        }}
+                      >
+                        This card was burned
+                      </div>
+                    )
                   ) : (
                     <>
-                      {!card.imagePath && userIsOwner && (
+                      {!card.imagePath && !card.isBurning && userIsOwner && (
                         <>
                           <GradientButton
                             loading={generatingImage}
@@ -739,8 +798,9 @@ export default function AICardModal({
                             key={card.id}
                             burnXP={burnXP}
                             cardId={card.id}
+                            cardIsBurning={!!card.isBurning}
                             cardLevel={card.level}
-                            cardQuality={card.quality}
+                            cardQuality={effectiveCardQuality || ''}
                             craftBadge={craftBadge}
                             userIsOwner={userIsOwner}
                             myId={userId}

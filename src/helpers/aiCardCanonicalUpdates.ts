@@ -1,4 +1,5 @@
 const AI_CARD_DISCLOSURE_FIELDS = [
+  'word',
   'style',
   'quality',
   'prompt',
@@ -25,6 +26,7 @@ export function getConfirmedAICardBurnState(card: unknown) {
   return pickAICardFields(card, [
     ...AI_CARD_DISCLOSURE_FIELDS,
     'isBurned',
+    'isDistilled',
     'burnTimeStamp'
   ]);
 }

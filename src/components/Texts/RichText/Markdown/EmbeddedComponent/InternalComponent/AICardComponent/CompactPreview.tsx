@@ -52,6 +52,16 @@ export function CompactThumb({
       />
     ) : !card.isBurned ? (
       <MysteryCardArt level={card.level} />
+    ) : Boolean(Number(card.isDistilled)) ||
+      card.lastRitualResult?.kind === 'distill' ? (
+      <div className="compact-ai-card-thumb__burned compact-ai-card-thumb__distilled">
+        {ownerName ? (
+          <strong className="compact-ai-card-thumb__burned-owner">
+            {ownerName}
+          </strong>
+        ) : null}
+        <span>distilled this card</span>
+      </div>
     ) : (
       <div className="compact-ai-card-thumb__burned">
         {ownerName ? (
@@ -247,5 +257,12 @@ const compactThumbClass = css`
   }
   .compact-ai-card-thumb__burned b span {
     color: ${Color.gold()};
+  }
+  .compact-ai-card-thumb__distilled {
+    background: linear-gradient(160deg, #16112c 0%, #26194a 100%);
+    color: #e9d5ff;
+  }
+  .compact-ai-card-thumb__distilled .compact-ai-card-thumb__burned-owner {
+    color: #d8b4fe;
   }
 `;
