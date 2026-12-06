@@ -50,7 +50,7 @@ export function matchedLaunchTarget(
       kind: 'social',
       hostUserId: match.host.id,
       hostUsername: match.host.username,
-      status: 'matched',
+      status: 'accepted',
       matchKey: match.matchKey,
       mode: match.mode
     }

@@ -27,7 +27,7 @@ import {
   visitLine
 } from '~/helpers/socialWalkups';
 
-const HANDOFF_BEAT_MS = 1800;
+const HANDOFF_BEAT_MS = 950;
 const ENDED_NOTE_MS = 4800;
 const RING_RADIUS = 18;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -83,9 +83,15 @@ const cornerLayerClass = css`
   > * {
     pointer-events: auto;
   }
+  &[data-chat-route='true'] {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+  }
   @media (max-width: 767px) {
     right: 12px;
     bottom: calc(var(--mobile-nav-footprint, 64px) + 12px);
+    &[data-chat-route='true'] {
+      bottom: calc(max(var(--mobile-nav-footprint, 64px), env(safe-area-inset-bottom, 0px)) + 88px);
+    }
   }
 `;
 
@@ -185,18 +191,19 @@ const cornerChipClass = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* Compact avatar+ring chip on narrow phones while keeping status readable for screen readers. */
-  &[data-state='waiting'] .chip-copy {
+  /* Keep waiting status copy visible and compact on phones so the chip never
+     reads as an unexplained stuck avatar spinner. */
+  &[data-state='waiting'] {
     @media (max-width: 520px) {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
+      gap: 8px;
+      padding: 6px 8px 6px 6px;
+      max-width: min(296px, calc(100vw - 24px));
+      .chip-title {
+        font-size: 13px;
+      }
+      .chip-sub {
+        font-size: 11px;
+      }
     }
   }
   .chip-actions {
@@ -427,6 +434,8 @@ export default function GlobalSocialChallengeBar() {
     buildId > 0 &&
     (location.pathname === `/app/${buildId}` ||
       location.pathname.startsWith(`/app/${buildId}/`));
+  const onChatRoute =
+    location.pathname === '/chat' || location.pathname.startsWith('/chat/');
   const gameModalOpen = Boolean(
     homeChessPuzzleModalShown ||
       chatChessPuzzleModalShown ||
@@ -457,7 +466,7 @@ export default function GlobalSocialChallengeBar() {
     setHandoffMatchKey(null);
   }, [userId]);
 
-  // When the host accepts: on passive pages play a warm 1.8s handoff beat
+  // When the host accepts: on passive pages play a brisk 0.95s handoff beat
   // before opening the match; mid-game (Grammarbles, Arena, game modal, or
   // another Build app) stay put and expand the corner chip to [Play] [Later].
   useEffect(() => {
@@ -502,7 +511,7 @@ export default function GlobalSocialChallengeBar() {
     visit
   ]);
 
-  // Complete the 1.8s passive-page handoff into /app/:buildId unless the user
+  // Complete the 0.95s passive-page handoff into /app/:buildId unless the user
   // tapped "Not now, stay here", started a game/modal, or the match was cancelled.
   useEffect(() => {
     if (
@@ -640,7 +649,7 @@ export default function GlobalSocialChallengeBar() {
     return null;
   }
 
-  // 1. Passive-page 1.8s accepted handoff card
+  // 1. Passive-page 0.95s accepted handoff card
   if (
     visit.status === 'matched' &&
     match?.matchKey &&
@@ -694,7 +703,11 @@ export default function GlobalSocialChallengeBar() {
     deferredMatchKey === match.matchKey
   ) {
     return (
-      <div className={cornerLayerClass} data-global-social-challenge="ready">
+      <div
+        className={cornerLayerClass}
+        data-global-social-challenge="ready"
+        data-chat-route={onChatRoute ? 'true' : undefined}
+      >
         <div className={cornerChipClass} data-state="ready" role="status">
           <span className="chip-ring-wrap">
             <svg className="chip-ring-svg" viewBox="0 0 40 40" aria-hidden>
@@ -747,7 +760,11 @@ export default function GlobalSocialChallengeBar() {
   // 3. Soft inline ending note when off Home (Home renders it inside LiveNow)
   if (isEndedStatus && !inlineHostMounted) {
     return (
-      <div className={cornerLayerClass} data-global-social-challenge="ended">
+      <div
+        className={cornerLayerClass}
+        data-global-social-challenge="ended"
+        data-chat-route={onChatRoute ? 'true' : undefined}
+      >
         <div className={cornerChipClass} data-state="ended" role="status">
           <span>{visitLine(visit)}</span>
         </div>
@@ -758,7 +775,11 @@ export default function GlobalSocialChallengeBar() {
   // 4. Waiting corner chip ONLY when no inline LiveNow button is visible on screen
   if (visit.status === 'waiting' && !inlineHostMounted) {
     return (
-      <div className={cornerLayerClass} data-global-social-challenge="waiting">
+      <div
+        className={cornerLayerClass}
+        data-global-social-challenge="waiting"
+        data-chat-route={onChatRoute ? 'true' : undefined}
+      >
         <div className={cornerChipClass} data-state="waiting" role="status">
           <span className="chip-ring-wrap">
             <svg className="chip-ring-svg" viewBox="0 0 40 40" aria-hidden>
