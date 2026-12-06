@@ -1,3 +1,9 @@
+import {
+  clearConceptLabHtmlCache,
+  type ActiveLabContext
+} from '~/helpers/conceptLab';
+import { resetConceptLabStore } from '~/helpers/conceptLabStore';
+
 // Whether Zero or Ciel's floating chat window is up. Their acting on the
 // page (taking the user somewhere, opening something, pointing) brings it up,
 // so the user can keep talking to them on that screen; the user's close puts
@@ -61,6 +67,8 @@ export interface AssistantAskContext {
   // server pays for the first tour's questions, twinkle-api
   // helpers/welcomeTour/freeAllowance.ts)
   tourStop?: string;
+  // Active Concept Lab live board state attached from chat or Math Lab
+  activeLabContext?: ActiveLabContext;
 }
 let askContext: AssistantAskContext | null = null;
 export function getAssistantAskContext() {
@@ -178,6 +186,8 @@ export function setAssistantWindowView(patch: Partial<typeof view>) {
 }
 export function resetAssistantDock() {
   accountEpoch++;
+  clearConceptLabHtmlCache();
+  resetConceptLabStore();
   homeAskAssistant = null;
   homeAskPrefill = null;
   lastTopics.clear();

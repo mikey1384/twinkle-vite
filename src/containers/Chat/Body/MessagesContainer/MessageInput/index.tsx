@@ -52,6 +52,12 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import AgentSuggestions, { readAgentSuggestions } from './AgentSuggestions';
+import {
+  clearAttachedConceptLab,
+  getAttachedConceptLab,
+  registerComposerFocusCallback,
+  subscribeConceptLabStore
+} from '~/helpers/conceptLabStore';
 import { dismissWebsiteAgentPrompts } from '~/containers/App/WebsiteAgentSpotlight';
 import { topicPostingAccess } from '../../../topicPosting';
 import { getComposerActionCount, getComposerLayout } from './composerLayout';
@@ -695,6 +701,18 @@ export default function MessageInput({
 
   const textIsEmpty = useMemo(() => stringIsEmpty(inputText), [inputText]);
 
+  const attachedConceptLab = useSyncExternalStore(
+    subscribeConceptLabStore,
+    () => (isAIChannel ? getAttachedConceptLab(selectedChannelId) : null)
+  );
+
+  useEffect(() => {
+    if (!isAIChannel || !(selectedChannelId > 0)) return;
+    return registerComposerFocusCallback(selectedChannelId, () => {
+      innerRef.current?.focus();
+    });
+  }, [isAIChannel, selectedChannelId, innerRef]);
+
   // Ideas above an empty message box in a Zero/Ciel chat: the latest reply's
   // own next-step ideas; starters only when the chat has been quiet a while
   // (they know nothing of the conversation, so right after one they'd be
@@ -890,6 +908,65 @@ export default function MessageInput({
         />
       ) : null}
       {renderAiUsagePolicy()}
+      {attachedConceptLab && (
+        <div
+          className={css`
+            display: flex;
+            align-items: center;
+            padding: 6px 12px 2px;
+          `}
+        >
+          <span
+            className={css`
+              display: inline-flex;
+              align-items: center;
+              gap: 8px;
+              max-width: 100%;
+              padding: 6px 10px 6px 12px;
+              border-radius: 999px;
+              background: #eff6ff;
+              border: 1px solid #bfdbfe;
+              color: #1d4ed8;
+              font-size: 13px;
+              font-weight: 600;
+            `}
+          >
+            <Icon icon="flask" />
+            <span
+              className={css`
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+              `}
+            >
+              Attached: {attachedConceptLab.summary || attachedConceptLab.title}
+            </span>
+            <button
+              type="button"
+              aria-label="Remove attached Concept Lab state"
+              onClick={() => clearAttachedConceptLab(selectedChannelId)}
+              className={css`
+                border: 0;
+                background: transparent;
+                color: #1d4ed8;
+                width: 24px;
+                height: 24px;
+                border-radius: 999px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                flex: 0 0 auto;
+                &:hover {
+                  background: #dbeafe;
+                }
+              `}
+            >
+              <Icon icon="times" />
+            </button>
+          </span>
+        </div>
+      )}
       <div ref={agentSuggestionsRowRef}>
         {suggestionsShown ? (
           <div

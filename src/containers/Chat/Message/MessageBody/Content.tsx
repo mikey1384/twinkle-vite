@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { css } from '@emotion/css';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -34,6 +34,12 @@ import { parseMessageSettings } from './messageSettings';
 import WebsiteAgentCard, { isWebsiteAgentCardData } from './WebsiteAgentCard';
 import WebsiteAgentDemo from '~/components/SponsoredHelp/WebsiteAgentDemo';
 import { readWebsiteAgentDemo } from '~/helpers/websiteAgentDemo';
+import {
+  readWebsiteAgentConceptLab,
+  readWebsiteAgentLabCommand
+} from '~/helpers/conceptLab';
+import { dispatchConceptLabCommand } from '~/helpers/conceptLabStore';
+import ConceptLabCard from '~/components/ConceptLab/ConceptLabCard';
 import { isWebsiteAgentEnabledFor } from '~/constants/defaultValues';
 import { getUserChatSquareColors } from '~/containers/Chat/Chess/helpers/theme';
 
@@ -183,6 +189,58 @@ export default function Content({
     parsedSettings,
     isCielMessage ? 'ciel' : 'zero'
   );
+  const websiteAgentConceptLab = readWebsiteAgentConceptLab(
+    parsedSettings,
+    isCielMessage ? 'ciel' : 'zero'
+  );
+  const websiteAgentLabCommand = readWebsiteAgentLabCommand(parsedSettings);
+  const labCmdId = websiteAgentLabCommand?.labId ?? 0;
+  const labCmdAction = websiteAgentLabCommand?.action ?? '';
+  const labCmdIssuedAt = websiteAgentLabCommand?.issuedAt ?? 0;
+  const labCmdPayloadJson = websiteAgentLabCommand
+    ? JSON.stringify(websiteAgentLabCommand.payload || {})
+    : '';
+
+  const wasStreamingRef = useRef(isCurrentlyStreaming);
+
+  useEffect(() => {
+    if (isCurrentlyStreaming) {
+      wasStreamingRef.current = true;
+      return;
+    }
+    // Only dispatch when this message actually transitioned from live streaming
+    // to complete (never replay persisted historical commands on reload, and
+    // never fail due to client-vs-server wall-clock skew).
+    if (!wasStreamingRef.current) {
+      return;
+    }
+    if (!isAIMessage || !labCmdId || !labCmdAction || !messageId) {
+      return;
+    }
+    let payload: Record<string, unknown> = {};
+    try {
+      payload = labCmdPayloadJson ? JSON.parse(labCmdPayloadJson) : {};
+    } catch {
+      payload = {};
+    }
+    dispatchConceptLabCommand(
+      {
+        labId: labCmdId,
+        action: labCmdAction,
+        payload,
+        issuedAt: labCmdIssuedAt
+      },
+      `${messageId}:${labCmdId}:${labCmdAction}:${labCmdIssuedAt}`
+    );
+  }, [
+    isAIMessage,
+    isCurrentlyStreaming,
+    messageId,
+    labCmdId,
+    labCmdAction,
+    labCmdIssuedAt,
+    labCmdPayloadJson
+  ]);
 
   return (
     <div>
@@ -499,6 +557,17 @@ export default function Content({
             !isCurrentlyStreaming &&
             isWebsiteAgentEnabledFor(Number(myId)) &&
             websiteAgentDemo && <WebsiteAgentDemo demo={websiteAgentDemo} />}
+          {isAIMessage &&
+            !isCurrentlyStreaming &&
+            isWebsiteAgentEnabledFor(Number(myId)) &&
+            websiteAgentConceptLab && (
+              <ConceptLabCard
+                lab={websiteAgentConceptLab}
+                channelId={channelId}
+                topicId={Number(message.subjectId) || 0}
+                assistantName={isCielMessage ? 'Ciel' : 'Zero'}
+              />
+            )}
           {isAIMessage &&
             !isCurrentlyStreaming &&
             isWebsiteAgentEnabledFor(Number(myId)) &&

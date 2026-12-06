@@ -4496,6 +4496,18 @@ export default function chatRequestHelpers({
       } catch (error) {
         return handleChatError(error);
       }
+    },
+
+    async loadConceptLab(labId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/concept-lab/${encodeURIComponent(String(labId))}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleChatError(error);
+      }
     }
   };
 }

@@ -133,25 +133,47 @@ export default function useAssistantConversation({
             isNotification: false,
             subjectId: topicId,
             // what the member pressed "Ask" on; the server re-reads it as them
-            // and keeps only what it can verify
+            // and keeps only what it can verify. Pure Concept Lab attachments
+            // send only activeLabContext (never a synthetic unresolvable askedAbout).
             ...(askContext
-              ? {
-                  settings: {
-                    askedAbout: {
-                      kind: askContext.kind,
-                      id: askContext.id,
-                      rootType: askContext.rootType,
-                      focus: askContext.focus,
-                      no: askContext.no,
-                      version: askContext.version,
-                      step: askContext.step,
-                      reviewLang: askContext.reviewLang,
-                      label: askContext.label,
-                      path: askContext.path,
-                      excerpt: askContext.excerpt
+              ? (() => {
+                  const hasNonLabTarget = Boolean(
+                    askContext.id ||
+                      askContext.path ||
+                      askContext.excerpt ||
+                      askContext.tourStop ||
+                      askContext.no ||
+                      askContext.version ||
+                      askContext.practiceId ||
+                      askContext.step
+                  );
+                  const isPureConceptLab =
+                    Boolean(askContext.activeLabContext) && !hasNonLabTarget;
+                  return {
+                    settings: {
+                      ...(!isPureConceptLab
+                        ? {
+                            askedAbout: {
+                              kind: askContext.kind,
+                              id: askContext.id,
+                              rootType: askContext.rootType,
+                              focus: askContext.focus,
+                              no: askContext.no,
+                              version: askContext.version,
+                              step: askContext.step,
+                              reviewLang: askContext.reviewLang,
+                              label: askContext.label,
+                              path: askContext.path,
+                              excerpt: askContext.excerpt
+                            }
+                          }
+                        : {}),
+                      ...(askContext.activeLabContext
+                        ? { activeLabContext: askContext.activeLabContext }
+                        : {})
                     }
-                  }
-                }
+                  };
+                })()
               : {})
           },
           targetMessageId: null,

@@ -9115,6 +9115,26 @@ export default function buildRequestHelpers({
       } catch (error) {
         return quietPurchaseError(error);
       }
+    },
+
+    async remixConceptLab(params: {
+      labId?: number;
+      source?: 'math_lab';
+      buildId?: number;
+      ruleId?: string;
+      setKey?: string;
+      title?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/remix-concept-lab`,
+          params,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     }
   };
 }

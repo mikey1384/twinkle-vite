@@ -87,6 +87,7 @@ import {
 import {
   authorizeTwinkleContentNavigation
 } from '../helpers/twinkleContentNavigation';
+import { openAssistantDock } from '~/containers/App/AssistantDock/dockState';
 import { runAppLinkBridgeRequest } from '../helpers/appLinkBridge';
 import {
   createAiCardSummonGate,
@@ -7019,6 +7020,90 @@ export function useHostBridge({
                 subjectId: payload?.subjectId,
                 token: notificationsWriteToken
               });
+            break;
+          }
+
+          case 'conceptLab:askAssistant': {
+            const viewer = getViewerInfo(previewAuth);
+            if (authHostRef?.current) {
+              throw createPreviewBridgeError(
+                'Zero and Ciel are available on Twinkle.',
+                'assistant_unavailable'
+              );
+            }
+            if (
+              !previewAuth.userIdRef.current ||
+              isGuestViewerActive(previewAuth) ||
+              !viewer.isLoggedIn ||
+              viewer.accountKind !== 'member'
+            ) {
+              throw createPreviewBridgeError(
+                'Sign in to Twinkle to ask Zero or Ciel about this Concept Lab.',
+                'twinkle_account_required'
+              );
+            }
+            // Require explicit user gesture (fail-closed) so a Build app can
+            // never silently hijack or pop open the Assistant Dock on load.
+            if (
+              typeof navigator === 'undefined' ||
+              !(navigator as any).userActivation?.isActive
+            ) {
+              throw createPreviewBridgeError(
+                'Tap the Ask Zero / Ciel button directly to open the assistant.',
+                'user_gesture_required'
+              );
+            }
+            const MATH_LAB_BUILD_ID = 2460;
+            const isMathLabApp = Number(activeBuild.id) === MATH_LAB_BUILD_ID;
+            const isOwnBuildPreview =
+              Number(activeBuild.userId) ===
+              Number(previewAuth.userIdRef.current);
+            if (!isMathLabApp && !isOwnBuildPreview) {
+              throw createPreviewBridgeError(
+                'Concept Lab assistant handoff is not enabled for this app.',
+                'concept_lab_handoff_not_allowed'
+              );
+            }
+            const assistant: 'Zero' | 'Ciel' =
+              payload?.assistant === 'Ciel' ? 'Ciel' : 'Zero';
+            const title = String(payload?.title || 'Math Lab Concept Lab')
+              .trim()
+              .slice(0, 120);
+            const summary = String(payload?.summary || title)
+              .trim()
+              .slice(0, 280);
+            const puzzlePrompt = String(payload?.puzzlePrompt || '')
+              .trim()
+              .slice(0, 500);
+            let state: Record<string, unknown> | null = null;
+            if (
+              payload?.state &&
+              typeof payload.state === 'object' &&
+              !Array.isArray(payload.state)
+            ) {
+              try {
+                const json = JSON.stringify(payload.state);
+                if (json && json.length <= 2048) {
+                  state = JSON.parse(json);
+                }
+              } catch {
+                state = null;
+              }
+            }
+            openAssistantDock(assistant, {
+              kind: 'page',
+              label: title,
+              path: `/app/${activeBuild.id}`,
+              excerpt: puzzlePrompt || summary,
+              activeLabContext: {
+                sourceKind: isMathLabApp ? 'math_lab' : 'zero_chat',
+                title,
+                summary,
+                ...(puzzlePrompt ? { puzzlePrompt } : {}),
+                ...(state ? { state } : {})
+              }
+            });
+            response = { ok: true, assistant };
             break;
           }
 

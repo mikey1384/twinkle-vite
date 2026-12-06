@@ -23,6 +23,10 @@ import { trackEvent } from '~/helpers/analytics';
 import { getChatProjectionActivityRevision } from '~/helpers/chatUnreadActivity';
 import { getChatTopicProjectionIds } from '~/helpers/chatTopicProjection';
 import {
+  clearAttachedConceptLab,
+  getAttachedConceptLab
+} from '~/helpers/conceptLabStore';
+import {
   CHAT_CATCH_UP_DEADLINE_MS,
   CHAT_RECOVERY_RETRY_REQUEUE_LIMIT,
   CHAT_RECOVERY_RETRY_REQUEUE_MS,
@@ -1605,6 +1609,10 @@ export default function MessagesContainer({
         !!crewAskFill &&
         crewAskFill.channelId === Number(selectedChannelId) &&
         isCrewAskSend({ filledText: crewAskFill.text, content });
+      const attachedLab = getAttachedConceptLab(Number(selectedChannelId));
+      if (attachedLab) {
+        clearAttachedConceptLab(Number(selectedChannelId));
+      }
       const message = {
         userId,
         username,
@@ -1612,7 +1620,14 @@ export default function MessagesContainer({
         content,
         channelId: selectedChannelId,
         subjectId: isTopicMessage ? topicId || appliedTopicId : null,
-        ...(crewAsk ? { crewAsk: true } : {})
+        ...(crewAsk ? { crewAsk: true } : {}),
+        ...(attachedLab
+          ? {
+              settings: {
+                activeLabContext: attachedLab
+              }
+            }
+          : {})
       };
       const messageId = uuidv1();
 

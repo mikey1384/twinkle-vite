@@ -8,6 +8,7 @@ import ThinkingIndicator, {
 } from '~/containers/Chat/Message/MessageBody/TextMessage/ThinkingIndicator';
 import WebsiteAgentCard from '~/containers/Chat/Message/MessageBody/WebsiteAgentCard';
 import WebsiteAgentDemo from '~/components/SponsoredHelp/WebsiteAgentDemo';
+import ConceptLabCard from '~/components/ConceptLab/ConceptLabCard';
 import {
   updateAssistantReplyCard,
   type AssistantNotice,
@@ -22,6 +23,7 @@ export default function AssistantReplyView({
   assistant,
   reply,
   channelId,
+  topicId = 0,
   contentKey,
   maxLines = 8,
   compactThinking = false,
@@ -30,6 +32,7 @@ export default function AssistantReplyView({
   assistant: 'Zero' | 'Ciel';
   reply: AssistantReply;
   channelId: number;
+  topicId?: number;
   // Distinguishes this surface's copy of the reply (Home box, dock).
   contentKey: string;
   maxLines?: number;
@@ -94,6 +97,16 @@ export default function AssistantReplyView({
         />
       ) : null}
       {reply.done && reply.demo ? <WebsiteAgentDemo demo={reply.demo} /> : null}
+      {reply.done && reply.conceptLab ? (
+        <ConceptLabCard
+          key={reply.conceptLab.id}
+          lab={reply.conceptLab}
+          channelId={channelId}
+          topicId={topicId}
+          inAssistantDock
+          assistantName={assistant}
+        />
+      ) : null}
       {reply.done && reply.card && reply.messageId ? (
         <div
           className={css`

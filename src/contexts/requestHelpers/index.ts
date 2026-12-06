@@ -446,7 +446,8 @@ registerMethods('build', [
   'loadLuminePassManageSummary',
   'openLuminePassBillingPortal',
   'loadAcademyTermPassStatus',
-  'redeemAcademyTermPass'
+  'redeemAcademyTermPass',
+  'remixConceptLab'
 ]);
 
 registerMethods('community', [
@@ -1044,6 +1045,7 @@ registerMethods('chat', [
   'checkIfAIFileSupported',
   'uploadFileOnChat',
   'saveChatMessageWithFileAttachment',
+  'loadConceptLab',
   'loadChatPins',
   'updateChatPin',
   'loadChatPinContext'

@@ -716,6 +716,7 @@ export function DockWindow({
                   assistant={assistant}
                   reply={reply}
                   channelId={channelId}
+                  topicId={topicId}
                   contentKey="assistant-dock"
                   maxLines={12}
                   compactThinking

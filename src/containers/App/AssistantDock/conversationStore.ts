@@ -3,6 +3,12 @@ import {
   readWebsiteAgentDemo,
   type WebsiteAgentDemoData
 } from '~/helpers/websiteAgentDemo';
+import {
+  readWebsiteAgentConceptLab,
+  readWebsiteAgentLabCommand,
+  type ConceptLabData
+} from '~/helpers/conceptLab';
+import { dispatchConceptLabCommand } from '~/helpers/conceptLabStore';
 import { socket } from '~/constants/sockets/api';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { applyCanonicalTextStreamUpdate } from '~/helpers/canonicalTextStream';
@@ -29,6 +35,8 @@ export interface AssistantReply {
   card: WebsiteAgentCardData | null;
   // A tap-through feature demo shown with the reply (it waits on nothing).
   demo?: WebsiteAgentDemoData | null;
+  // An interactive Concept Lab attached to the reply.
+  conceptLab?: ConceptLabData | null;
   done: boolean;
   // A reply that is a reaction to the user's message instead of words
   // (a reaction key, like 'thumb').
@@ -274,7 +282,8 @@ function handleNewMessage({ message, channelId }: any) {
         card: isWebsiteAgentCardData(message?.settings?.websiteAgentCard)
           ? message.settings.websiteAgentCard
           : null,
-        demo: readWebsiteAgentDemo(message?.settings)
+        demo: readWebsiteAgentDemo(message?.settings),
+        conceptLab: readWebsiteAgentConceptLab(message?.settings)
       };
     },
     topicId
@@ -317,6 +326,15 @@ function handleEdit({ channelId, messageId, editedMessage, settings }: any) {
     );
     listeners.forEach((fn) => fn());
   }
+  // Live socket delivery of ai_message_edited (never runs on history hydration),
+  // deduplicated per (messageId, labId, action, issuedAt) without wall-clock skew issues.
+  const cmd = settings ? readWebsiteAgentLabCommand(settings) : null;
+  if (cmd && cmd.labId && messageId) {
+    dispatchConceptLabCommand(
+      cmd,
+      `${messageId}:${cmd.labId}:${cmd.action}:${cmd.issuedAt}`
+    );
+  }
   updateReplyForMessage(Number(channelId), messageId, (current) =>
     // Next-step ideas can arrive a moment after the reply is done.
     current &&
@@ -330,7 +348,10 @@ function handleEdit({ channelId, messageId, editedMessage, settings }: any) {
           card: isWebsiteAgentCardData(settings?.websiteAgentCard)
             ? newestAsyncTaskCard(current.card, settings.websiteAgentCard)
             : null,
-          demo: settings ? readWebsiteAgentDemo(settings) : current.demo
+          demo: settings ? readWebsiteAgentDemo(settings) : current.demo,
+          conceptLab: settings
+            ? readWebsiteAgentConceptLab(settings)
+            : current.conceptLab
         }
       : current
   );
