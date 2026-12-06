@@ -29,7 +29,7 @@ export default function ExamCompanionChoice({ value, onChange, solo, disabled = 
         {assistant === 'solo' ? "I'll take it on alone" : `Do this with ${assistant}`}
       </button>)}
     </div>
-    <p>Same rewards whichever you choose. Zero and Ciel explain the ideas and help you work toward an answer.</p>
+    <p>Same XP, Coins, and standard boss loot whichever you choose. Zero and Ciel explain the ideas and help you work toward an answer — Solo runs also roll rare Satchel catalyst drops.</p>
     {value !== 'solo' && <p>Chat uses your usual AI Energy. The exam clock keeps running while you talk.</p>}
   </section>;
 }

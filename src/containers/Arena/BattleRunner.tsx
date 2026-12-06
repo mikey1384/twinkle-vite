@@ -37,6 +37,7 @@ import { reviewSteps } from './explanationSteps';
 import ParentEmailOffer from './ParentEmailOffer';
 import ArenaRewards from './Rewards';
 import ArenaBossLootStrip from './ArenaBossLootStrip';
+import ArenaBossReactionCard from './ArenaBossReactionCard';
 import MasteryProgress from './MasteryProgress';
 import { ANSWER_FLUSH_EVENT } from './useAnswerFlush';
 import C1ReadingPaper from './C1ReadingPaper';
@@ -1444,6 +1445,14 @@ function Result({ data }: { data: ArenaBattle }) {
         </strong>
       </div>
       <div className={rewardPanelCls}>
+        {battle.mode === 'battle' && !markingOpen && battle.winAt != null && (
+          <ArenaBossReactionCard
+            examKey={battle.exam.key}
+            examNameEn={battle.exam.nameEn}
+            won={battle.won}
+            soloCatalystSlug={battle.satchelLoot?.soloCatalystSlug}
+          />
+        )}
         {battle.masteryProgress && <MasteryProgress progress={battle.masteryProgress} />}
         {battle.mastery && <p role="status">{battle.mastery.version === 2 && battle.mastery.solo
           ? battle.marking?.pending || battle.reward?.rewardPending

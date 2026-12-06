@@ -38,9 +38,48 @@ export interface ArenaRewardOffer {
 
 export type ArenaRewardStatus = 'pending' | 'below_target' | 'below_skill_target' | 'daily_limit' | 'already_rewarded' | 'awarded';
 
+export type ArenaPrestigeTier =
+  | 'entry'
+  | 'mid'
+  | 'prestige'
+  | 'pinnacle'
+  | 'crown';
+
+export type ArenaSoloCatalystSlug =
+  | 'solar_relic'
+  | 'elite_prism'
+  | 'rare_spark';
+
+export interface ArenaSoloCatalystRateEntry {
+  itemSlug: ArenaSoloCatalystSlug;
+  name: string;
+  rarity: 'legendary' | 'epic' | 'rare';
+  chance: number;
+}
+
+export interface ArenaSoloCatalystDropOdds {
+  tier: ArenaPrestigeTier;
+  firstDefeat: boolean;
+  assisted: boolean;
+  dailyCapReached: boolean;
+  repeatsUsedToday: number;
+  repeatDailyLimit: number;
+  solarChance: number;
+  eliteChance: number;
+  rareChance: number;
+  drops: ArenaSoloCatalystRateEntry[];
+}
+
 export type ArenaBattlePreview =
   | { alreadyTaken: true; battleId: number; status: string; preview?: never }
-  | { alreadyTaken?: false; preview: ArenaRewardOffer & { token: string; practiceReplacement?: boolean } };
+  | {
+      alreadyTaken?: false;
+      preview: ArenaRewardOffer & {
+        token: string;
+        practiceReplacement?: boolean;
+        soloCatalystDrops?: ArenaSoloCatalystDropOdds;
+      };
+    };
 
 export interface ArenaExamSummary {
   key: string;
@@ -95,6 +134,7 @@ export interface ArenaBossLootItem {
 export interface ArenaBossLootSummary {
   firstDefeat: boolean;
   bossTier: number;
+  soloCatalystSlug?: ArenaSoloCatalystSlug | null;
   items: ArenaBossLootItem[];
 }
 

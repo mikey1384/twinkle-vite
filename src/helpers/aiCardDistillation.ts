@@ -33,23 +33,26 @@ export const DISTILLED_ESSENCE_GUIDES: Record<
   rare_spark: {
     itemName: 'Rare Spark',
     qualityLabel: 'Rare',
-    shortRule: 'Distill 1 Rare AI Card: Orange gives 1 · Magenta gives 2 · Gold gives 3',
+    shortRule:
+      'Distill 1 Rare AI Card: Orange gives 1 · Magenta gives 2 · Gold gives 3 — or earn a rare drop from passing Solo Arena exams',
     detailRule:
-      'Open any unlisted normal Rare AI Card and tap Distill: Orange gives 1, Magenta gives 2, and Gold gives 3 Rare Sparks (no Burn XP, 0 Coins).'
+      'Open any unlisted normal Rare AI Card and tap Distill (Orange gives 1, Magenta gives 2, Gold gives 3; no Burn XP, 0 Coins) — or earn a rare bonus drop by passing a Solo Arena exam.'
   },
   elite_prism: {
     itemName: 'Elite Prism',
     qualityLabel: 'Elite',
-    shortRule: 'Distill 1 Elite AI Card: Magenta gives 1 · Gold gives 2',
+    shortRule:
+      'Distill 1 Elite AI Card: Magenta gives 1 · Gold gives 2 — or earn a rare drop from passing higher-tier Solo Arena exams',
     detailRule:
-      'Open any unlisted normal Elite AI Card and tap Distill: Magenta gives 1 and Gold gives 2 Elite Prisms (no Burn XP, 0 Coins).'
+      'Open any unlisted normal Elite AI Card and tap Distill (Magenta gives 1, Gold gives 2; no Burn XP, 0 Coins) — or earn a rare bonus drop by passing a Normal/Hard Solo Arena exam.'
   },
   solar_relic: {
     itemName: 'Solar Relic',
     qualityLabel: 'Legendary',
-    shortRule: 'Distill 1 Legendary AI Card: Magenta gives 1 · Gold gives 2',
+    shortRule:
+      'Distill 1 Legendary AI Card: Magenta gives 1 · Gold gives 2 — or earn a rare drop from passing top-tier Solo Arena exams',
     detailRule:
-      'Open any unlisted normal Legendary AI Card and tap Distill: Magenta gives 1 and Gold gives 2 Solar Relics (no Burn XP, 0 Coins).'
+      'Open any unlisted normal Legendary AI Card and tap Distill (Magenta gives 1, Gold gives 2; no Burn XP, 0 Coins) — or earn a rare bonus drop by passing a higher-tier Solo Arena exam.'
   }
 };
 

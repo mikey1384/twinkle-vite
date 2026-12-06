@@ -1,17 +1,27 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import Icon from '~/components/Icon';
 import ArenaButton from './ArenaButton';
+import BossIntroCutscene from './BossIntroCutscene';
 import RewardOffer from './RewardOffer';
+import SoloCatalystDropStrip from './SoloCatalystDropStrip';
 import ExamCompanionChoice from './ExamCompanionChoice';
 import ComponentSchedule from './ComponentSchedule';
 import ExamScope from './ExamScope';
 import ScoreRules from './ScoreRules';
 import { useAppContext } from '~/contexts';
 import { arenaExamLimitMessage } from '~/helpers/arenaExamLimit';
+import { hasSeenBossIntro } from './soloCatalystDrops';
 import { ARENA } from './theme';
-import type { ArenaCompanion, ArenaBattlePreview, ArenaDifficulty, ArenaExamSummary, ArenaRewardOffer } from './types';
+import type {
+  ArenaCompanion,
+  ArenaBattlePreview,
+  ArenaDifficulty,
+  ArenaExamSummary,
+  ArenaRewardOffer,
+  ArenaSoloCatalystDropOdds
+} from './types';
 
 // The booklet's cover, read before the bell as in the real exam room: 교시,
 // 영역, the paper's size and time, the 유의사항 and a 필적 확인 문구. The clock
@@ -64,6 +74,7 @@ export default function CoverPage({
   length,
   difficulty,
   starting,
+  replayIntro = false,
   onStart,
   onOpenExisting,
   onCancel
@@ -72,12 +83,18 @@ export default function CoverPage({
   length: 'short' | 'medium' | 'full';
   difficulty: ArenaDifficulty;
   starting: boolean;
+  replayIntro?: boolean;
   onStart: (token: string, companion: ArenaCompanion) => Promise<any>;
   onOpenExisting: (battleId: number) => void;
   onCancel: () => void;
 }) {
   const prepareArenaBattle = useAppContext((v) => v.requestHelpers.prepareArenaBattle);
-  const [preview, setPreview] = useState<(ArenaRewardOffer & { token: string }) | null>(null);
+  const [preview, setPreview] = useState<
+    (ArenaRewardOffer & {
+      token: string;
+      soloCatalystDrops?: ArenaSoloCatalystDropOdds;
+    }) | null
+  >(null);
   const [existing, setExisting] = useState<{ battleId: number; status: string } | null>(null);
   const [preparing, setPreparing] = useState(true);
   const [previewError, setPreviewError] = useState('');
@@ -85,6 +102,17 @@ export default function CoverPage({
   const [notice, setNotice] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [companion, setCompanion] = useState<ArenaCompanion>('solo');
+  const [showIntro, setShowIntro] = useState(
+    () => replayIntro || !hasSeenBossIntro(exam.key)
+  );
+  const prevIntroKeyRef = useRef({ examKey: exam.key, replayIntro });
+  useEffect(() => {
+    const prev = prevIntroKeyRef.current;
+    if (prev.examKey !== exam.key || prev.replayIntro !== replayIntro) {
+      prevIntroKeyRef.current = { examKey: exam.key, replayIntro };
+      setShowIntro(replayIntro || !hasSeenBossIntro(exam.key));
+    }
+  }, [exam.key, replayIntro]);
   useEffect(() => {
     let cancelled = false;
     setPreview(null); setExisting(null); setPreparing(true); setPreviewError(''); setStartLimited(false);
@@ -116,17 +144,56 @@ export default function CoverPage({
   const english = exam.language === 'en' && !suneung;
   const rewardSection = <div className={rewardSectionCls}>
     {preparing && <p role="status"><Icon icon="spinner" pulse /> Checking available rewards…</p>}
-    {preview && <><RewardOffer offer={preview} /><ExamCompanionChoice value={companion} onChange={setCompanion} solo={!!preview.mastery?.solo} disabled={starting} /></>}
+    {preview && <>
+      <RewardOffer offer={preview} />
+      <ExamCompanionChoice value={companion} onChange={setCompanion} solo={!!preview.mastery?.solo} disabled={starting} />
+      <SoloCatalystDropStrip odds={preview.soloCatalystDrops} assisted={!preview.mastery?.solo && companion !== 'solo'} tone="light" />
+    </>}
     {existing && <p>{existing.status === 'finished' ? 'You have already taken this paper. Your result and review are ready.' : 'You already have a sitting of this paper.'}{existing.status !== 'finished' && length === 'full' && !!exam.components?.length && ' New sittings use the section clocks shown above; your saved sitting keeps its original timing.'}</p>}
     {notice && <p role="status">{notice}</p>}
     {previewError && <p role="alert">{previewError} {!startLimited && <button type="button" onClick={() => setRefresh(value => value + 1)}>Try again</button>}</p>}
   </div>;
 
+  if (showIntro) {
+    return (
+      <BossIntroCutscene
+        exam={exam}
+        length={length}
+        difficulty={difficulty}
+        preview={preview}
+        existing={existing}
+        preparing={preparing}
+        starting={starting}
+        previewError={previewError}
+        startLimited={startLimited}
+        notice={notice}
+        companion={companion}
+        onChangeCompanion={setCompanion}
+        onRetryPreview={() => setRefresh((value) => value + 1)}
+        onBeginExam={handleStart}
+        onOpenCover={() => setShowIntro(false)}
+        onCancel={onCancel}
+      />
+    );
+  }
+
+  const replayIntroBar = (
+    <div className={coverTopBarCls}>
+      <button
+        type="button"
+        className={replayIntroBtnCls}
+        onClick={() => setShowIntro(true)}
+      >
+        <Icon icon="play" /> Replay Boss Intro
+      </button>
+    </div>
+  );
 
   if (english) {
     return (
       <div className={backdropCls} role="dialog" aria-label="Exam cover">
         <section className={coverCls}>
+          {replayIntroBar}
           <p className={kickerCls}>Twinkle practice test</p>
           <h2 className={titleCls}>{exam.nameEn || exam.name}</h2>
           <ExamScope examKey={exam.key} />
@@ -248,6 +315,7 @@ export default function CoverPage({
   return (
     <div className={backdropCls} role="dialog" aria-label="Exam cover">
       <section className={coverCls}>
+        {replayIntroBar}
         <p className={kickerCls}>Twinkle 모의고사 문제지</p>
         {period && <p className={periodCls}>제 {period} 교시</p>}
         <h2 className={titleCls}>
@@ -478,4 +546,29 @@ const cancelCls = css`
   color: ${ARENA.inkSoft};
   cursor: pointer;
   text-decoration: underline;
+`;
+
+const coverTopBarCls = css`
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -0.4rem;
+`;
+
+const replayIntroBtnCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1.5px solid ${ARENA.ink};
+  background: #f5efe2;
+  color: ${ARENA.ink};
+  font-family: sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  cursor: pointer;
+  &:hover {
+    background: #ebe2ce;
+  }
 `;

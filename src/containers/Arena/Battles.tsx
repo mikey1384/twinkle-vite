@@ -64,6 +64,7 @@ export default function Battles({
   const [cover, setCover] = useState<{
     examKey: string;
     length: 'short' | 'medium' | 'full';
+    replayIntro?: boolean;
   } | null>(null);
   const coverExam = cover
     ? state?.exams.find((exam) => exam.key === cover.examKey)
@@ -221,13 +222,50 @@ export default function Battles({
                         BOSS {exam.code}
                         {exam.codeLabel ? ` · ${exam.codeLabel}` : ''}
                       </span>
-                      <button
-                        type="button"
-                        className={recordsLinkCls}
-                        onClick={() => onOpenRecords(exam.key)}
-                      >
-                        <Icon icon="trophy" /> Records
-                      </button>
+                      <div className={codeActionsCls}>
+                        {!exam.access && (() => {
+                          const activeDiff = modes[exam.key] || 'normal';
+                          const diffMeta = exam.difficulties.find(
+                            (d) => d.difficulty === activeDiff
+                          );
+                          const playableLengths = exam.lengths.filter((l) => {
+                            const r = l.rewards?.[activeDiff];
+                            return (
+                              r?.nextPaperAvailable !== false &&
+                              !r?.mastery?.pending
+                            );
+                          });
+                          const preferredLength = (
+                            ['full', 'medium', 'short'] as const
+                          ).find((len) =>
+                            playableLengths.some((l) => l.length === len)
+                          );
+                          if (!diffMeta?.ready || !preferredLength) return null;
+                          return (
+                            <button
+                              type="button"
+                              className={recordsLinkCls}
+                              title={`Replay ${boss?.nameEn || exam.nameEn} boss intro`}
+                              onClick={() =>
+                                setCover({
+                                  examKey: exam.key,
+                                  length: preferredLength,
+                                  replayIntro: true
+                                })
+                              }
+                            >
+                              <Icon icon="play" /> Intro
+                            </button>
+                          );
+                        })()}
+                        <button
+                          type="button"
+                          className={recordsLinkCls}
+                          onClick={() => onOpenRecords(exam.key)}
+                        >
+                          <Icon icon="trophy" /> Records
+                        </button>
+                      </div>
                     </div>
                     <strong>
                       {exam.name}{exam.nameEn !== exam.name && <> <small>{exam.nameEn}</small></>}
@@ -317,10 +355,12 @@ export default function Battles({
       ))}
       {cover && coverExam && (!examKey || cover.examKey === examKey) && (
         <CoverPage
+          key={`${cover.examKey}:${cover.length}:${cover.replayIntro ? 'intro' : 'cover'}`}
           exam={coverExam}
           length={cover.length}
           difficulty={modes[cover.examKey] || 'normal'}
           starting={starting === `${cover.examKey}:${cover.length}`}
+          replayIntro={cover.replayIntro}
           onStart={(token, companion) => handleStart(cover.examKey, cover.length, token, companion)}
           onOpenExisting={(id) => { setCover(null); onStart(id); }}
           onCancel={() => setCover(null)}
@@ -564,6 +604,13 @@ const codeRowCls = css`
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
+  flex-wrap: wrap;
+`;
+
+const codeActionsCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
 `;
 
 const recordsLinkCls = css`
