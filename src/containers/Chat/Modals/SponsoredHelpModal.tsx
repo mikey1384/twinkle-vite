@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
@@ -12,11 +12,13 @@ import {
   OPEN_WAND_PRESETS,
   openWandEditState,
   openWandEnergyLine,
+  openWandModalCopy,
   openWandPresetKey,
   openWandPresetsFor,
   SPONSORED_HELP_MAX_OBJECTIVES,
   SPONSORED_HELP_OBJECTIVE_MAX,
   energyPercentLabel,
+  type OpenWandContext,
   type OpenWandCardView,
   type SponsoredHelpPreview
 } from '~/helpers/sponsoredHelp';
@@ -87,15 +89,15 @@ export default function SponsoredHelpModal({
   // an open wand card (see above) instead of an addressed one
   open?: boolean;
   // where the open card is being added (copy names the audience)
-  openContext?: 'subject' | 'comment' | 'chat' | 'dm';
+  openContext?: OpenWandContext;
   openDefaultSponsorCap?: number;
   openMaxSponsorCap?: number;
   openPerPersonPercent?: number;
   // domain sales are open to this member (config.domainHelpOpen): only then
   // is the domain pick offered
   openDomainHelpOpen?: boolean;
-  // the open card was made: put its embed into the text
-  onInserted?: (openCardId: number) => void;
+  // the open card was made: insert into draft or send immediately in chat
+  onInserted?: (openCardId: number) => void | Promise<void>;
   // edit this posted open card instead of making one (see above)
   openEditCard?: OpenWandCardView | null;
   // the server's card after a saved edit
@@ -134,9 +136,27 @@ export default function SponsoredHelpModal({
   const [preview, setPreview] = useState<SponsoredHelpPreview | null>(null);
   const [working, setWorking] = useState('');
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+  const submitLockRef = useRef(false);
+  const onInsertedRef = useRef(onInserted);
+  const onHideRef = useRef(onHide);
+  onInsertedRef.current = onInserted;
+  onHideRef.current = onHide;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const personaName = persona === 'ciel' ? 'Ciel' : 'Zero';
   const isComment = !target || !('channelId' in target);
   const isOpen = open || editing || !target;
+  const openModalCopy = openWandModalCopy(openContext);
+  const dismissBlocked = working === 'insert';
+  const handleClose = () => {
+    if (dismissBlocked) return;
+    onHide();
+  };
   const canInsert = task.trim().length >= 3 && !working;
   const editState = openEditCard
     ? openWandEditState(openEditCard, { task, persona, sponsorCap }, maxSponsorCap)
@@ -152,8 +172,11 @@ export default function SponsoredHelpModal({
     <Modal
       modalKey="SponsoredHelpModal"
       isOpen
-      onClose={onHide}
-      title={editing ? 'Edit wand card' : isOpen ? 'Add a wand card' : preview ? `${personaName}’s plan for ${who}` : `Have ${personaName} help ${who}`}
+      onClose={handleClose}
+      showCloseButton={!dismissBlocked}
+      closeOnBackdropClick={!dismissBlocked}
+      closeOnEscape={!dismissBlocked}
+      title={editing ? 'Edit wand card' : isOpen ? openModalCopy.title : preview ? `${personaName}’s plan for ${who}` : `Have ${personaName} help ${who}`}
       size="md"
       footer={
         editing ? (
@@ -173,7 +196,12 @@ export default function SponsoredHelpModal({
           </>
         ) : isOpen ? (
           <>
-            <Button variant="ghost" onClick={onHide} style={{ marginRight: '0.7rem' }}>
+            <Button
+              variant="ghost"
+              disabled={dismissBlocked}
+              onClick={handleClose}
+              style={{ marginRight: '0.7rem' }}
+            >
               Cancel
             </Button>
             <Button
@@ -183,7 +211,7 @@ export default function SponsoredHelpModal({
               onClick={handleInsert}
             >
               <Icon icon="wand-magic-sparkles" style={{ marginRight: '0.7rem' }} />
-              Insert card
+              {openModalCopy.submitLabel}
             </Button>
           </>
         ) : preview ? (
@@ -337,7 +365,9 @@ export default function SponsoredHelpModal({
   }
 
   async function handleInsert() {
-    if (!canInsert) return;
+    if (!canInsert || submitLockRef.current) return;
+    submitLockRef.current = true;
+    let handedOff = false;
     setWorking('insert');
     setError('');
     try {
@@ -350,13 +380,25 @@ export default function SponsoredHelpModal({
         clientKey
       });
       if (result?.openCardId) {
-        onInserted?.(Number(result.openCardId));
-        onHide();
+        handedOff = true;
+        await onInsertedRef.current?.(Number(result.openCardId));
+        if (mountedRef.current) {
+          onHideRef.current();
+        }
+      } else if (mountedRef.current) {
+        setError('Something went wrong. Please try again.');
       }
     } catch (insertError: any) {
-      setError(insertError?.message || 'Something went wrong. Please try again.');
+      if (mountedRef.current) {
+        setError(insertError?.message || 'Something went wrong. Please try again.');
+      }
     } finally {
-      setWorking('');
+      if (!handedOff) {
+        submitLockRef.current = false;
+      }
+      if (mountedRef.current) {
+        setWorking('');
+      }
     }
   }
 

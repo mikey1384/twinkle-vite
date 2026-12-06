@@ -656,6 +656,29 @@ export function removeOpenWandEmbed(text: string, openCardId: number) {
     .replace(/^\n+|\n+$/g, '');
 }
 
+export type OpenWandContext = 'subject' | 'comment' | 'chat' | 'dm';
+
+export function isChatOpenWandContext(
+  openContext: OpenWandContext = 'subject'
+) {
+  return openContext === 'chat' || openContext === 'dm';
+}
+
+export function openWandModalCopy(openContext: OpenWandContext = 'subject') {
+  if (isChatOpenWandContext(openContext)) {
+    return {
+      title: 'Send a wand card',
+      submitLabel: 'Send wand card',
+      instantSend: true
+    };
+  }
+  return {
+    title: 'Add a wand card',
+    submitLabel: 'Insert card',
+    instantSend: false
+  };
+}
+
 // The text with the card's embed on a line of its own at the end.
 export function appendOpenWandEmbed(text: string, openCardId: number) {
   const current = String(text || '').replace(/\s+$/, '');

@@ -134,10 +134,10 @@ export default function AddButtons({
           data-wand-trigger
           aria-label={
             isTwoPeopleChannel
-              ? 'Add a wand card to this chat'
-              : 'Add a wand card for anyone in this group chat'
+              ? 'Send a wand card to this chat'
+              : 'Send a wand card for anyone in this group chat'
           }
-          title="Add a wand card"
+          title="Send a wand card"
           disabled={disabled}
           onClick={onWandButtonClick}
           className={cx(composerChatWandButtonClass, 'unselectable')}

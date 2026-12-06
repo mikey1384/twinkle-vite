@@ -7,7 +7,8 @@ import { Color } from '~/constants/css';
 import { useKeyContext } from '~/contexts';
 import {
   OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP,
-  OPEN_WAND_MAX_SPONSOR_CAP
+  OPEN_WAND_MAX_SPONSOR_CAP,
+  type OpenWandContext
 } from '~/helpers/sponsoredHelp';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { canMakeOpenWandCard, useWandConfig, type WandConfig } from './config';
@@ -215,10 +216,10 @@ export function CommentWandModal({
 }: {
   isOpen: boolean;
   config: WandConfig | null;
-  openContext?: 'subject' | 'comment' | 'chat' | 'dm';
+  openContext?: OpenWandContext;
   defaultSponsorCap?: number;
   recipientUsername?: string;
-  onInserted: (openCardId: number) => void;
+  onInserted: (openCardId: number) => void | Promise<void>;
   onHide: () => void;
 }) {
   if (!isOpen) return null;

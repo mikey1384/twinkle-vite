@@ -66,13 +66,11 @@ import {
   CommentWandModal,
   useCommentOpenWand
 } from '~/components/SponsoredHelp/CommentWandButton';
-import WandDraftPreview from '~/components/SponsoredHelp/WandDraftPreview';
 import {
   OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP,
-  OPEN_WAND_DM_DEFAULT_SPONSOR_CAP,
-  appendOpenWandEmbed,
-  openWandIdsInText
+  OPEN_WAND_DM_DEFAULT_SPONSOR_CAP
 } from '~/helpers/sponsoredHelp';
+import { sendChatOpenWandCard, type ChatSendResult } from './chatWandSend';
 
 const deviceIsMobileOS = isMobile(navigator);
 
@@ -360,9 +358,16 @@ export default function MessageInput({
   // so the message list leaves room for both.
   const agentSuggestionsRowRef = useRef<HTMLDivElement>(null);
   const aiUsagePolicyCardRef = useRef<HTMLDivElement | null>(null);
-  const wandDraftPreviewRef = useRef<HTMLDivElement | null>(null);
   const aiUsagePolicyHeightRef = useRef(0);
   const isAIChannelRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const [wandModalOrigin, setWandModalOrigin] = useState<{
+    channelId: number;
+    subchannelId: number;
+    selectedTab: string;
+    topicId: number;
+    originText: string;
+  } | null>(null);
   const aiMessageSaveErrorContextRef = useRef({
     selectedChannelId,
     selectedTab,
@@ -404,10 +409,11 @@ export default function MessageInput({
       prevSubchannelId.current !== subchannelId
     ) {
       openWand.closeModal();
+      clearTimeout(timerRef2.current);
       onEnterComment({
         contentType: 'chat',
         contentId: prevChannelId.current,
-        targetKey: subchannelId,
+        targetKey: prevSubchannelId.current,
         text: textRef.current
       });
       handleSetText('');
@@ -457,11 +463,6 @@ export default function MessageInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [globalAiUsagePolicy, isAIChannel]);
 
-  const hasOpenWandDraft = useMemo(
-    () => !isAIChannel && openWandIdsInText(inputText).length > 0,
-    [isAIChannel, inputText]
-  );
-
   useEffect(() => {
     let animationFrame: number | null = null;
     const reportHeight = () => {
@@ -482,17 +483,15 @@ export default function MessageInput({
     scheduleHeightReport();
 
     const policyCard = aiUsagePolicyCardRef.current;
-    const wandDraftPreview = wandDraftPreviewRef.current;
     let observer: ResizeObserver | null = null;
     const suggestionsRow = agentSuggestionsRowRef.current;
     if (
-      (policyCard || suggestionsRow || wandDraftPreview) &&
+      (policyCard || suggestionsRow) &&
       typeof ResizeObserver !== 'undefined'
     ) {
       observer = new ResizeObserver(scheduleHeightReport);
       if (policyCard) observer.observe(policyCard);
       if (suggestionsRow) observer.observe(suggestionsRow);
-      if (wandDraftPreview) observer.observe(wandDraftPreview);
     }
 
     return () => {
@@ -510,7 +509,6 @@ export default function MessageInput({
     aiUsagePolicyLoadFailed,
     aiUsagePolicyLoading,
     aiUsageResetLoading,
-    hasOpenWandDraft,
     isAIChannel
   ]);
 
@@ -536,25 +534,43 @@ export default function MessageInput({
   }, [aiUsagePolicy, isAIChannel]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return function saveTextBeforeUnmount() {
+      isMountedRef.current = false;
+      clearTimeout(timerRef2.current);
       onEnterComment({
         contentType: 'chat',
         contentId: prevChannelId.current,
-        targetKey: subchannelId,
+        targetKey: prevSubchannelId.current,
         text: textRef.current
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A suggestion tap sends its own text through the same path as typing.
+  // A suggestion tap or instant wand card sends its own text through the same
+  // canonical path as typing.
   const handleSendMsg = useCallback(
-    async (overrideText?: unknown) => {
+    async (
+      overrideText?: unknown,
+      options?: { suppressDefaultErrorAlert?: boolean }
+    ): Promise<ChatSendResult> => {
       const messageText =
         typeof overrideText === 'string' ? overrideText : inputText;
-      if (loading) return;
-      if (aiInputDisabled) return;
-      if (stringIsEmpty(messageText)) return;
+      if (loading) return { sent: false, reason: 'loading' };
+      if (aiInputDisabled) return { sent: false, reason: 'disabled' };
+      if (stringIsEmpty(messageText)) return { sent: false, reason: 'empty' };
+      const postingBlocked =
+        isRestrictedChannel ||
+        !!topicPostingNotice ||
+        (isOwnerPostingOnly && selectedTab !== 'topic' && !isOwner);
+      if (postingBlocked) {
+        return {
+          sent: false,
+          reason: 'restricted',
+          errorMessage: topicPostingNotice || undefined
+        };
+      }
       // Checked on the text being sent (a suggestion tap overrides the input),
       // before either path: a voice call sends over the socket directly.
       const sendLengthError = getChatMessageLengthError(messageText);
@@ -562,7 +578,11 @@ export default function MessageInput({
         if (typeof overrideText === 'string') {
           setOverrideLengthError(sendLengthError);
         }
-        return;
+        return {
+          sent: false,
+          reason: 'too_long',
+          errorMessage: sendLengthError
+        };
       }
 
       const callTopicId = selectedTab === 'topic' ? topicId : 0;
@@ -571,8 +591,10 @@ export default function MessageInput({
         (isAIChannel && aiVoiceSession.getSnapshot().phase !== 'text') ||
         getVoiceDelivery(callMessage, selectedChannelId, callTopicId)
       ) {
-        if (banned?.aiChat) return;
-        if (inputCoolingDown.current) return;
+        if (banned?.aiChat) return { sent: false, reason: 'banned' };
+        if (inputCoolingDown.current) {
+          return { sent: false, reason: 'cooling_down' };
+        }
         inputCoolingDown.current = true;
         const callChannelId = selectedChannelId;
         const callSubchannelId = subchannelId;
@@ -601,6 +623,7 @@ export default function MessageInput({
                 text: ''
               });
           }
+          return { sent: true };
         } catch (error) {
           setAlertModalTitle('Message not sent');
           setAlertModalContent(
@@ -609,83 +632,122 @@ export default function MessageInput({
               : 'Your draft is kept. Please try again.'
           );
           setAlertModalShown(true);
+          return {
+            sent: false,
+            reason: 'error',
+            errorMessage: error instanceof Error ? error.message : undefined
+          };
         } finally {
           startCoolingDown(500);
         }
-        return;
       }
 
       const currentAiUsagePolicy = aiUsagePolicyRef.current;
       if (isAIChannelRef.current) {
         if (!currentAiUsagePolicy) {
-          setAlertModalTitle('AI Energy');
-          setAlertModalContent(
-            'Checking AI Energy. Please try again in a moment.'
-          );
-          setAlertModalShown(true);
-          return;
+          if (!options?.suppressDefaultErrorAlert) {
+            setAlertModalTitle('AI Energy');
+            setAlertModalContent(
+              'Checking AI Energy. Please try again in a moment.'
+            );
+            setAlertModalShown(true);
+          }
+          return { sent: false, reason: 'ai_policy_loading' };
         }
       }
 
       if (inputCoolingDown.current) {
         resetCoolingDown(700);
-        return;
+        return { sent: false, reason: 'cooling_down' };
       }
 
       // Lock immediately to prevent race condition with rapid clicks
       inputCoolingDown.current = true;
 
-      if (isExceedingCharLimit) {
+      if (!socketConnected) {
         inputCoolingDown.current = false;
-        return;
+        return { sent: false, reason: 'disconnected' };
       }
 
-      if (!socketConnected || isAIActuallyStreaming) {
+      if (isAIActuallyStreaming) {
         inputCoolingDown.current = false;
-        return;
+        return { sent: false, reason: 'ai_streaming' };
+      }
+
+      // Human-chat ban only blocks human channels; AI channels use aiChat.
+      if ((!isAIChannel && banned?.chat) || (isAIChannel && banned?.aiChat)) {
+        inputCoolingDown.current = false;
+        return { sent: false, reason: 'banned' };
       }
 
       startCoolingDown(500);
-
-      // Human-chat ban only blocks human channels; AI channels use aiChat.
-      if (!isAIChannel && banned?.chat) return;
-      if (isAIChannel && banned?.aiChat) return;
 
       innerRef.current?.focus();
 
       // Sending something new answers any open Zero/Ciel prompt with "not now".
       if (isAIChannel) dismissWebsiteAgentPrompts();
+      const sendChannelId = selectedChannelId;
+      const sendSubchannelId = subchannelId;
       const submittedMessage = finalizeEmoji(messageText);
       try {
-        if (selectedChannelId === 0) {
+        if (sendChannelId === 0) {
           handleSetText('');
         }
         await onMessageSubmit({
           message: submittedMessage,
-          subchannelId,
+          subchannelId: sendSubchannelId,
           selectedTab,
           topicId
         });
-        handleSetText('');
+        if (
+          isMountedRef.current &&
+          prevChannelId.current === sendChannelId &&
+          prevSubchannelId.current === sendSubchannelId
+        ) {
+          handleSetText('');
+          clearTimeout(timerRef2.current);
+          onSetTextAreaHeight(0);
+        }
         onEnterComment({
           contentType: 'chat',
-          contentId: selectedChannelId,
-          targetKey: subchannelId,
+          contentId: sendChannelId,
+          targetKey: sendSubchannelId,
           text: ''
         });
+        return { sent: true };
       } catch (error: any) {
         console.error(error);
-        if (selectedChannelId === 0) {
+        if (
+          sendChannelId === 0 &&
+          isMountedRef.current &&
+          prevChannelId.current === sendChannelId &&
+          prevSubchannelId.current === sendSubchannelId
+        ) {
           handleSetText(submittedMessage);
         }
         if (error?.aiUsagePolicy) {
           applyConfirmedAiUsagePolicy(error.aiUsagePolicy);
         }
-        if (error?.code?.startsWith?.('zero_ciel_ai_') || error?.message) {
-          setAlertModalTitle('AI Energy');
-          setAlertModalContent(error?.message || 'Unable to send AI message.');
+        if (
+          isMountedRef.current &&
+          !options?.suppressDefaultErrorAlert &&
+          (error?.code?.startsWith?.('zero_ciel_ai_') || error?.message)
+        ) {
+          setAlertModalTitle(isAIChannel ? 'AI Energy' : 'Message not sent');
+          setAlertModalContent(
+            error?.message ||
+              (isAIChannel
+                ? 'Unable to send AI message.'
+                : 'Unable to send message right now.')
+          );
           setAlertModalShown(true);
         }
+        return {
+          sent: false,
+          reason: 'error',
+          errorMessage:
+            typeof error?.message === 'string' ? error.message : undefined
+        };
       }
 
       function resetCoolingDown(delay = 500) {
@@ -707,14 +769,28 @@ export default function MessageInput({
       aiInputDisabled,
       banned?.chat,
       banned?.aiChat,
+      isAIChannel,
+      isAIActuallyStreaming,
+      isOwner,
+      isOwnerPostingOnly,
+      isRestrictedChannel,
       selectedChannelId,
+      selectedTab,
       subchannelId,
+      topicId,
+      topicPostingNotice,
       innerRef,
       loading,
+      onEnterComment,
+      onMessageSubmit,
+      onSetTextAreaHeight,
       socketConnected,
       inputText
     ]
   );
+
+  const handleSendMsgRef = useRef(handleSendMsg);
+  handleSendMsgRef.current = handleSendMsg;
 
   const hasWordleButton = useMemo(
     () => selectedChannelId === GENERAL_CHAT_ID && !subchannelId,
@@ -991,16 +1067,6 @@ export default function MessageInput({
           </span>
         </div>
       )}
-      {hasOpenWandDraft && (
-        <div ref={wandDraftPreviewRef} className={wandDraftPreviewWrapCls}>
-          <WandDraftPreview
-            text={inputText}
-            align="left"
-            className={wandDraftPreviewInnerCls}
-            onChange={handleSetText}
-          />
-        </div>
-      )}
       <div ref={agentSuggestionsRowRef}>
         {suggestionsShown ? (
           <div
@@ -1149,7 +1215,7 @@ export default function MessageInput({
             onSetFileObj={setFileObj}
             onSetTransactionModalShown={onSetTransactionModalShown}
             onSetUploadModalShown={setUploadModalShown}
-            onWandButtonClick={openWand.openModal}
+            onWandButtonClick={handleOpenWandModal}
             selectedChannelId={selectedChannelId}
             socketConnected={socketConnected}
             wandButtonShown={openWand.available}
@@ -1166,12 +1232,9 @@ export default function MessageInput({
             ? OPEN_WAND_DM_DEFAULT_SPONSOR_CAP
             : OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP
         }
-        onInserted={(openCardId) => {
-          handleSetText(appendOpenWandEmbed(textRef.current || '', openCardId));
-          setTimeout(() => {
-            onHeightChange(innerRef.current?.clientHeight);
-          }, 0);
-        }}
+        onInserted={(openCardId) =>
+          handleWandCardInserted(openCardId, wandModalOrigin)
+        }
         onHide={openWand.closeModal}
       />
       {alertModalShown && (
@@ -1484,6 +1547,106 @@ export default function MessageInput({
     setAlertModalShown(true);
   }
 
+  function handleOpenWandModal() {
+    setWandModalOrigin({
+      channelId: selectedChannelId,
+      subchannelId,
+      selectedTab,
+      topicId: selectedTab === 'topic' ? Number(topicId) || 0 : 0,
+      originText: textRef.current || ''
+    });
+    openWand.openModal();
+  }
+
+  async function handleWandCardInserted(
+    openCardId: number,
+    originSnapshot: {
+      channelId: number;
+      subchannelId: number;
+      selectedTab: string;
+      topicId: number;
+      originText: string;
+    } | null
+  ) {
+    const origin = originSnapshot || {
+      channelId: selectedChannelId,
+      subchannelId,
+      selectedTab,
+      topicId: selectedTab === 'topic' ? Number(topicId) || 0 : 0,
+      originText: textRef.current || ''
+    };
+    const {
+      channelId: originChannelId,
+      subchannelId: originSubchannelId,
+      selectedTab: originSelectedTab,
+      topicId: originTopicId,
+      originText
+    } = origin;
+    const isSameComposer = () => {
+      if (!isMountedRef.current || isAIChannelRef.current) return false;
+      const current = aiMessageSaveErrorContextRef.current;
+      return (
+        prevChannelId.current === originChannelId &&
+        prevSubchannelId.current === originSubchannelId &&
+        current.selectedChannelId === originChannelId &&
+        current.subchannelId === originSubchannelId
+      );
+    };
+    const isSameTarget = () => {
+      if (!isSameComposer()) return false;
+      const current = aiMessageSaveErrorContextRef.current;
+      const currentTopicId =
+        current.selectedTab === 'topic' ? Number(current.topicId) || 0 : 0;
+      return (
+        current.selectedTab === originSelectedTab &&
+        currentTopicId === originTopicId
+      );
+    };
+    await sendChatOpenWandCard({
+      existingText: isSameComposer() ? textRef.current || '' : originText,
+      openCardId,
+      isSameTarget,
+      isSameComposer,
+      sendMessage: (messageText) =>
+        handleSendMsgRef.current(messageText, {
+          suppressDefaultErrorAlert: true
+        }),
+      onFallbackDraft: (draftText) => {
+        handleSetText(draftText);
+        clearTimeout(timerRef2.current);
+        onEnterComment({
+          contentType: 'chat',
+          contentId: originChannelId,
+          targetKey: originSubchannelId,
+          text: draftText
+        });
+        setTimeout(() => {
+          onHeightChange(innerRef.current?.clientHeight);
+        }, 0);
+      },
+      onFallbackAlert: ({ title, content }) => {
+        setAlertModalTitle(title);
+        setAlertModalContent(content);
+        setAlertModalShown(true);
+      },
+      onSaveOriginDraft: (draftText) => {
+        if (
+          !isMountedRef.current ||
+          (prevChannelId.current === originChannelId &&
+            prevSubchannelId.current === originSubchannelId)
+        ) {
+          clearTimeout(timerRef2.current);
+        }
+        onEnterComment({
+          contentType: 'chat',
+          contentId: originChannelId,
+          targetKey: originSubchannelId,
+          text: draftText
+        });
+      }
+    });
+  }
+
   async function handleUploadModalTextMessageSubmit(params: any) {
     return onMessageSubmit(params);
   }
@@ -1502,16 +1665,6 @@ export default function MessageInput({
     if (isAIChannel && agentSuggestionsRowRef.current) {
       height += Math.ceil(
         agentSuggestionsRowRef.current.getBoundingClientRect().height
-      );
-    }
-    if (!isAIChannel && wandDraftPreviewRef.current) {
-      const { marginBottom, marginTop } = window.getComputedStyle(
-        wandDraftPreviewRef.current
-      );
-      height += Math.ceil(
-        wandDraftPreviewRef.current.getBoundingClientRect().height +
-          getPixelValue(marginTop) +
-          getPixelValue(marginBottom)
       );
     }
     if (height !== aiUsagePolicyHeightRef.current) {
@@ -1585,18 +1738,4 @@ const aiUsagePolicyRetryTextCls = css`
     color: #334155;
     font-size: 1.15rem;
   }
-`;
-
-const wandDraftPreviewWrapCls = css`
-  margin: 0 0 0.7rem;
-  max-height: 30rem;
-  overflow-y: auto;
-  @media (max-width: ${mobileMaxWidth}) {
-    margin: 0 0 0.5rem;
-    max-height: 28rem;
-  }
-`;
-
-const wandDraftPreviewInnerCls = css`
-  margin-top: 0;
 `;
