@@ -19,6 +19,17 @@ export const BRIDGE_BUILDER_BAR_LEARNING_DAYS = 3;
 export const BRIDGE_BUILDER_BAR_LEARNING_XP = 10_000;
 export const BRIDGE_BUILDER_BAR_DAYS_BEFORE = 30;
 export const BRIDGE_BUILDER_BAR_DAYS_AFTER = 14;
+// Bridge Builder Path 4: App Ambassador & Friend / Creator Code (Mikey, 2026-12-06).
+// Mirror: twinkle-api/constants/meetupQuest.ts.
+export const BRIDGE_AMBASSADOR_UNLOCK_TARGET = 3;
+export const BRIDGE_AMBASSADOR_MILESTONES = [3, 10, 25] as const;
+export const BRIDGE_AMBASSADOR_MILESTONE_COINS: Record<number, number> = {
+  3: 500,
+  10: 1500,
+  25: 3500
+};
+export const BRIDGE_AMBASSADOR_WELCOME_COINS = 200;
+export const BRIDGE_AMBASSADOR_WINDOW_DAYS = 14;
 // The Dark Citadel private-room invite: minutes of play together while the
 // friend is a guest (twinkle-api helpers/build/completion/worldCoplay.ts)
 // before Twinkle offers them Join Twinkle

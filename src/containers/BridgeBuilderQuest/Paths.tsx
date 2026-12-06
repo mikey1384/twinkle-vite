@@ -6,15 +6,15 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import { QuestNote } from './StepCard';
 import type { CrewView } from './types';
 
-// Bridge Builder's two paths (Mikey 2026-11-25: crew + tour are the key ways;
-// the 7-person check-in repeated the crew, and the original Face to Face rule
-// stays valid as an unpromoted footnote). Either one earns it.
+// Bridge Builder's independent paths (Crew, Minecraft Tour, and App Ambassador;
+// plus the original Face to Face rule as a valid footnote). Completing ANY ONE
+// path earns the achievement; paths are never mixed.
 export function PathsIntro({ title }: { title: string }) {
   return (
     <section className={introClass}>
       <h1 className={introTitleClass}>{title}</h1>
       <p className={introTextClass}>
-        Two ways to earn it. Finish <b>either one</b> and it&apos;s yours:
+        Three ways to earn it. Finish <b>any one</b> and it&apos;s yours:
       </p>
       <ol className={introListClass}>
         <li>
@@ -23,6 +23,10 @@ export function PathsIntro({ title }: { title: string }) {
         <li>
           <b>Show friends around:</b> take 7 Twinkle friends on the tour of
           Twinkle Minecraft World.
+        </li>
+        <li>
+          <b>App Ambassador:</b> share Lumine apps or your Creator Code to bring
+          3 new learners who stay active.
         </li>
       </ol>
       <p className={footnoteClass}>

@@ -6,6 +6,11 @@ import { trackEvent } from '~/helpers/analytics';
 import { useLocation } from 'react-router-dom';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { cancelRedirectTarget, codeRedirectTarget, parsedOrigin } from './handBack';
+import {
+  getStoredAmbassadorAttribution,
+  parseAmbassadorParams,
+  saveAmbassadorAttribution
+} from '~/helpers/ambassadorAttribution';
 
 // /lumine-app/signin?app=<id>&origin=<app address>&challenge=…&state=…&return=…
 // "Sign in with Twinkle" for a Lumine app on its own address. The member is
@@ -27,6 +32,21 @@ export default function LumineAppSignIn() {
   const returnUrl = params.get('return') || '';
   // an app account linking Twinkle (the code is traded at app-session/link)
   const link = params.get('link') === '1';
+  const parsedAmb = parseAmbassadorParams(location.search);
+  const storedAmb = getStoredAmbassadorAttribution();
+  useEffect(() => {
+    if (parsedAmb.by || parsedAmb.token) {
+      saveAmbassadorAttribution({
+        code: parsedAmb.by || undefined,
+        token: parsedAmb.token || undefined,
+        buildId: buildId > 0 ? buildId : undefined
+      });
+    }
+  }, [parsedAmb.by, parsedAmb.token, buildId]);
+  // Preserve first-touch attribution atomically: if a stored attribution exists
+  // (from localStorage or the first-party cookie), never mix it with a later ?by=.
+  const initialReferralCode = storedAmb ? storedAmb.code || '' : parsedAmb.by || '';
+  const initialAmbassadorToken = storedAmb ? storedAmb.token || '' : parsedAmb.token || '';
   const userId = useKeyContext((v) => v.myState.userId);
   const username = useKeyContext((v) => v.myState.username);
   const onOpenSigninModal = useAppContext((v) => v.user.actions.onOpenSigninModal);
@@ -149,6 +169,8 @@ export default function LumineAppSignIn() {
             appTitle={app.title}
             lang={lang}
             t={SIGNIN_TEXT[lang]}
+            initialReferralCode={initialReferralCode}
+            ambassadorToken={initialAmbassadorToken}
             onBack={() => setSigningUp(false)}
             onCreated={(account) => {
               onSignup(account);

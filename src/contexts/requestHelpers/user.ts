@@ -849,6 +849,52 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    async loadBridgeAmbassador() {
+      try {
+        const { data } = await request.get(
+          `${URL}/user/meetup-quest/ambassador`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async validateBridgeAmbassadorCode(code: string) {
+      try {
+        const { data } = await request.get(
+          `${URL}/user/bridge-ambassador/validate-code?code=${encodeURIComponent(
+            code
+          )}`
+        );
+        return data;
+      } catch {
+        return { valid: false, handle: null };
+      }
+    },
+    async recordBridgeAmbassadorVisit({
+      buildId,
+      host,
+      by
+    }: {
+      buildId?: number | null;
+      host?: string | null;
+      by?: string | null;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/bridge-ambassador/visit`,
+          {
+            ...(buildId ? { buildId } : {}),
+            ...(host ? { host } : {}),
+            ...(by ? { by } : {})
+          }
+        );
+        return data;
+      } catch {
+        return { attributed: false, token: null };
+      }
+    },
     // Bridge Builder path 3: start a tour with a named friend, or answer one
     async startBridgeTour(username: string) {
       try {
@@ -2697,7 +2743,9 @@ export default function userRequestHelpers({
       birthYear,
       birthMonth,
       guardianConsent,
-      userType
+      userType,
+      referralCode,
+      ambassadorToken
     }: {
       branchName: string;
       className: string;
@@ -2713,6 +2761,8 @@ export default function userRequestHelpers({
       birthMonth?: number;
       guardianConsent?: { consentId: number; secret: string };
       userType: string;
+      referralCode?: string;
+      ambassadorToken?: string;
     }) {
       let data;
       try {
@@ -2738,7 +2788,9 @@ export default function userRequestHelpers({
             guardianConsentSecret: invite ? guardianConsent?.secret : undefined,
             password,
             passphrase,
-            userType
+            userType,
+            ...(referralCode ? { referralCode } : {}),
+            ...(ambassadorToken ? { ambassadorToken } : {})
           },
           {
             headers: {
@@ -3436,7 +3488,9 @@ export default function userRequestHelpers({
       birthYear,
       birthMonth,
       email,
-      guardianConsent
+      guardianConsent,
+      referralCode,
+      ambassadorToken
     }: {
       invite: string;
       username: string;
@@ -3446,6 +3500,8 @@ export default function userRequestHelpers({
       // optional, for password resets
       email?: string;
       guardianConsent?: { consentId: number; secret: string };
+      referralCode?: string;
+      ambassadorToken?: string;
     }) {
       let data;
       try {
@@ -3459,7 +3515,9 @@ export default function userRequestHelpers({
             birthMonth,
             ...(email ? { email } : {}),
             guardianConsentId: guardianConsent?.consentId,
-            guardianConsentSecret: guardianConsent?.secret
+            guardianConsentSecret: guardianConsent?.secret,
+            ...(referralCode ? { referralCode } : {}),
+            ...(ambassadorToken ? { ambassadorToken } : {})
           },
           {
             headers: {

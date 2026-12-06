@@ -1,17 +1,45 @@
 import { BOSSES, bossCardURL } from './bosses';
 import type { BossExpression } from './soloCatalystDrops';
 
-export const PILOT_EXPRESSION_BOSSES = new Set<string>([
-  'sat-math',
-  'suneung-eng',
-  'lsat'
-]);
-
-const PILOT_SPRITE_BG: Record<string, string> = {
+export const BOSS_EXPRESSION_BACKDROPS: Record<string, string> = {
+  'a2-key-schools': '#5ed6af',
+  'c1-advanced': '#317d77',
+  'gmat-quant': '#e1c087',
+  'gmat-verbal': '#802150',
+  'hanja-kta-6': '#51667c',
+  'ielts-academic': '#1955db',
+  'khist-cert-advanced': '#339fef',
+  'khist-cert-basic': '#4cbf61',
+  'kmc-prelim-m1': '#db1729',
+  lsat: '#037b47',
+  'lt-eng-e6': '#1cb7d8',
+  'lt-math-e6': '#ad6937',
+  'naesin-h1-eng': '#f270a5',
+  'naesin-h1-intsci': '#aada1d',
+  'naesin-h1-intsoc': '#8a941e',
+  'naesin-h1-kor': '#ad2f21',
+  'naesin-h1-math': '#194693',
   'sat-math': '#ae78d7',
+  'sat-rw': '#701624',
+  'ssat-elementary-3': '#f0ae2e',
+  'ssat-elementary-4': '#43a597',
+  'ssat-middle': '#4672b0',
+  'ssat-upper': '#7c538b',
   'suneung-eng': '#8879b9',
-  lsat: '#037b47'
+  'suneung-khist': '#fa5d30',
+  'suneung-kor': '#e9ac0f',
+  'suneung-math': '#10a5a1',
+  'suneung28-intsci': '#d1347b',
+  'suneung28-intsoc': '#f2620a',
+  'toefl-ibt': '#ea6c0c',
+  'toefl-junior': '#bcbec1',
+  'toeic-lr': '#1e5b6d',
+  'tosel-ba': '#f3d310'
 };
+
+export const PILOT_EXPRESSION_BOSSES = new Set<string>(
+  Object.keys(BOSS_EXPRESSION_BACKDROPS)
+);
 
 export function hasPilotExpressions(examKey: string): boolean {
   return PILOT_EXPRESSION_BOSSES.has(examKey);
@@ -21,7 +49,7 @@ export function bossSpriteBackdrop(
   examKey: string,
   fallbackColor: string
 ): string {
-  return PILOT_SPRITE_BG[examKey] || fallbackColor;
+  return BOSS_EXPRESSION_BACKDROPS[examKey] || fallbackColor;
 }
 
 export function bossExpressionURL(

@@ -28,7 +28,8 @@ const APPROVAL_TITLES: Record<string, string> = {
   dob: 'Birthdate check',
   mentor: 'Teacher application',
   meetup: 'Meetup check',
-  bridgeTour: 'Bridge Builder unlock'
+  bridgeTour: 'Bridge Builder unlock',
+  bridgeAmbassador: 'Bridge Builder unlock'
 };
 
 function ago(seconds?: number | null) {

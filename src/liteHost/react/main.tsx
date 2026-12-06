@@ -41,6 +41,7 @@ import AppAccountSheet from './AppAccountSheet';
 import { createGuestStore } from '../guestStore';
 import { installFrameFocusKeeper } from '../frameFocus';
 import { createLiteHostTelemetry } from '../telemetry';
+import { captureLiteHostAmbassadorAttribution } from '../ambassadorAttribution';
 import { LITE_HOST_TEXT, liteHostLang } from '../text';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import {
@@ -217,6 +218,10 @@ async function start() {
   });
   setHostTelemetryCallback((event) => telemetry.trackFunnel(event));
   telemetry.start();
+  // Capture ?by=<handle> or direct custom-domain attribution for Bridge Builder.
+  if (!session.get()) {
+    captureLiteHostAmbassadorAttribution(config);
+  }
 
   const requestHelpers = requestHelpersFactory((error) =>
     Promise.reject(normalizeHttpRequestError(error))

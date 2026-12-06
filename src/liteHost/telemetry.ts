@@ -5,6 +5,7 @@
 import { USER_ACTIVITY_INPUT_EVENT } from '~/helpers/userActivity';
 import type { BuildRuntimeObservationState } from '~/containers/Build/types/runtimeObservationTypes';
 import type { LiteHostConfig } from './session';
+import { appendLiteHostAmbassadorParams } from './ambassadorAttribution';
 
 export type LiteHostFunnelEvent =
   | 'badge_open'
@@ -70,6 +71,7 @@ export function buildLiteHostOutboundUrl(
     url.searchParams.set('from', 'lumine_host');
     url.searchParams.set('build', String(config.buildId));
     url.searchParams.set('surface', detectLiteHostSurface(resolvedHost, config.root));
+    appendLiteHostAmbassadorParams(url, config.buildId);
     return url.toString();
   } catch {
     return baseUrl;

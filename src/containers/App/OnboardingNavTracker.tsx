@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAppContext, useKeyContext } from '~/contexts';
+import {
+  parseAmbassadorParams,
+  saveAmbassadorAttribution
+} from '~/helpers/ambassadorAttribution';
 
 // Bridge Builder beta watch (Mikey 11-21): where a friend someone brought to
 // Twinkle goes in their first two weeks. Only accounts younger than 14 days
@@ -31,7 +35,41 @@ export default function OnboardingNavTracker() {
   const trackOnboardingNav = useAppContext(
     (v) => v.requestHelpers.trackOnboardingNav
   );
+  const recordBridgeAmbassadorVisit = useAppContext(
+    (v) => v.requestHelpers.recordBridgeAmbassadorVisit
+  );
   const sent = useRef({ userId: 0, routes: new Set<string>() });
+
+  // Capture ?by=<handle> or ?amb=<token> on landing for signed-out visitors
+  // (14-day first-party cookie + localStorage; never blocks navigation).
+  useEffect(() => {
+    if (userId) return;
+    const { by, token } = parseAmbassadorParams(location.search);
+    if (!by && !token) return;
+    const appMatch = /^\/app\/(\d+)/.exec(location.pathname);
+    const queryBuildId = Number(new URLSearchParams(location.search).get('build') || 0);
+    const buildId = appMatch ? Number(appMatch[1]) : queryBuildId > 0 ? queryBuildId : null;
+    const saved = saveAmbassadorAttribution({
+      code: by || undefined,
+      token: token || undefined,
+      buildId
+    });
+    if (by && !token && !saved?.token) {
+      void recordBridgeAmbassadorVisit({ buildId, by })
+        .then((res: any) => {
+          if (res?.attributed && res?.token) {
+            saveAmbassadorAttribution({
+              code: res.referralCode || by,
+              token: res.token,
+              buildId,
+              domainKind: res.domainKind || undefined
+            });
+          }
+        })
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.search, userId]);
 
   useEffect(() => {
     if (!userId || !joinDate) return;

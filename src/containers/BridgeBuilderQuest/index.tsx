@@ -22,6 +22,7 @@ import { QuestNote } from './StepCard';
 import { backLinkClass, pageWidthClass, sectionClass } from './pageStyles';
 import CheckinCard from './Checkin/CheckinCard';
 import TourCard from './TourCard';
+import AmbassadorCard from './AmbassadorCard';
 import { CrewPathCard, PathsIntro } from './Paths';
 import type { CrewInvitation, DirectoryCrew, MeetupQuestData } from './types';
 import {
@@ -191,6 +192,7 @@ export default function BridgeBuilderQuest({
                 }}
               />
               <TourCard />
+              <AmbassadorCard />
               <CheckinCard achievementTitle={achievementTitle} onlyIfStarted />
             </>
           )}

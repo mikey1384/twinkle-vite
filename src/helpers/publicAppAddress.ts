@@ -39,24 +39,29 @@ export function normalizePublicAppAddress(raw: unknown): PublicAppAddress | null
 }
 
 export interface AppShareOption {
-  key: 'site' | 'twinkle' | 'site-embed' | 'twinkle-embed';
+  key: 'site' | 'site-ambassador' | 'twinkle' | 'site-embed' | 'twinkle-embed';
   icon: string;
   label: string;
   detail?: string;
   text: string;
 }
 
+const AMBASSADOR_HANDLE_RE = /^[A-Za-z0-9_.-]{2,32}$/;
+
 // Every Share menu that shares a Lumine app offers the same rows, in the
 // same order: the app's own address first (it is the app's real home, and
-// what makes its maker proud), then the Twinkle page, then embeds of each.
+// what makes its maker proud), optional Ambassador link (?by=handle) when
+// signed in, then the Twinkle page, then embeds of each.
 // An embed of the app's address opens the app's own site from any post;
 // an embed of the Twinkle page opens the app's Twinkle page.
 export function getShareOptions({
   shareUrl,
-  siteAddress
+  siteAddress,
+  ambassadorHandle
 }: {
   shareUrl: string;
   siteAddress?: PublicAppAddress | null;
+  ambassadorHandle?: string | null;
 }): AppShareOption[] {
   const site = normalizePublicAppAddress(siteAddress);
   if (!site) {
@@ -71,14 +76,28 @@ export function getShareOptions({
     ];
   }
   const twinkleDisplay = shareUrl.replace(/^https?:\/\/(www\.)?/, '');
-  return [
+  const cleanHandle = String(ambassadorHandle || '').trim();
+  const validHandle = AMBASSADOR_HANDLE_RE.test(cleanHandle) ? cleanHandle : '';
+  const options: AppShareOption[] = [
     {
       key: 'site',
       icon: 'globe',
       label: `Copy ${site.host}`,
       detail: "The app's own website",
       text: site.url
-    },
+    }
+  ];
+  if (validHandle) {
+    const ambassadorUrl = `${site.url}?by=${encodeURIComponent(validHandle)}`;
+    options.push({
+      key: 'site-ambassador',
+      icon: 'user-plus',
+      label: 'Copy Ambassador link',
+      detail: `${site.host}/?by=${validHandle}`,
+      text: ambassadorUrl
+    });
+  }
+  options.push(
     {
       key: 'twinkle',
       icon: 'link',
@@ -100,7 +119,8 @@ export function getShareOptions({
       detail: `Opens ${twinkleDisplay}`,
       text: `![](${shareUrl})`
     }
-  ];
+  );
+  return options;
 }
 
 // Opens the app's own site in a new tab (the card stays where it is).

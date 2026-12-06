@@ -410,3 +410,55 @@ export interface TourScreen {
   rejected: boolean;
   nextStep: TourNextStep;
 }
+
+// Bridge Builder path 4 (twinkle-api controllers/user/services/bridgeAmbassador.ts):
+// App Ambassador & Friend / Creator Code
+export type AmbassadorNextStep = 'unlocked' | 'friend_learning' | 'share_app';
+
+export interface AmbassadorMilestone {
+  target: number;
+  rewardCoins: number;
+  reached: boolean;
+  awardedAt: number;
+}
+
+export interface AmbassadorReferralItem {
+  id: number;
+  role: 'ambassador' | 'creator' | 'both';
+  domainKind: 'free' | 'domain' | 'code';
+  status: 'pending' | 'qualified' | 'expired';
+  learningDays: number;
+  targetDays: number;
+  xpMet: boolean;
+  daysLeft: number;
+  createdAt: number;
+  qualifiedAt: number;
+  appTitle: string | null;
+}
+
+export interface AmbassadorShareApp {
+  buildId: number;
+  title: string;
+  url: string;
+  host: string;
+  kind: 'domain' | 'free';
+  isOwn: boolean;
+}
+
+export interface AmbassadorScreen {
+  target: number;
+  qualifiedCount: number;
+  creatorQualifiedCount?: number;
+  inProgressCount: number;
+  reviewPending?: boolean;
+  unlocked: boolean;
+  earnedViaAmbassador: boolean;
+  creatorCode: string;
+  welcomeCoins: number;
+  bar: { days: number; xp: number; windowDays: number };
+  milestones: AmbassadorMilestone[];
+  nextMilestone: { target: number; rewardCoins: number } | null;
+  referrals: AmbassadorReferralItem[];
+  shareApps: AmbassadorShareApp[];
+  nextStep: AmbassadorNextStep;
+}

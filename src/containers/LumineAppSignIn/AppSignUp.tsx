@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import GuardianConsent from '~/containers/Signin/SignUpForm/GuardianConsent';
+import FriendCodeField from '~/containers/Signin/SignUpForm/MainForm/FriendCodeField';
 import { useAppContext } from '~/contexts';
+import {
+  clearAmbassadorAttribution,
+  normalizeReferralCode
+} from '~/helpers/ambassadorAttribution';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { isValidUsername } from '~/helpers/stringHelpers';
 import {
@@ -56,6 +61,8 @@ export default function AppSignUp({
   appTitle,
   lang,
   t,
+  initialReferralCode = '',
+  ambassadorToken = '',
   onBack,
   onCreated
 }: {
@@ -64,6 +71,8 @@ export default function AppSignUp({
   appTitle: string;
   lang: SignInLang;
   t: SignInText;
+  initialReferralCode?: string;
+  ambassadorToken?: string;
   onBack: () => void;
   onCreated: (account: any) => void;
 }) {
@@ -124,19 +133,24 @@ export default function AppSignUp({
     return (
       <AccountStep
         t={t}
+        lang={lang}
         appTitle={appTitle}
+        initialReferralCode={initialReferralCode}
         onBack={() => setStep(consent ? 'guardian' : 'birth')}
-        onSubmit={async ({ username, password, email }) => {
+        onSubmit={async ({ username, password, email, referralCode }) => {
           let account;
+          const cleanCode = normalizeReferralCode(referralCode);
           try {
             account = await signupFromApp({
-            invite: pass.token,
-            username,
-            password,
-            email,
-            birthYear: birth.birthYear,
-            birthMonth: birth.birthMonth,
-            guardianConsent: consent || undefined
+              invite: pass.token,
+              username,
+              password,
+              email,
+              birthYear: birth.birthYear,
+              birthMonth: birth.birthMonth,
+              guardianConsent: consent || undefined,
+              ...(cleanCode ? { referralCode: cleanCode } : {}),
+              ...(ambassadorToken ? { ambassadorToken } : {})
             });
           } catch (error: any) {
             // someone on this device said they're under 14 lately: a parent
@@ -149,6 +163,7 @@ export default function AppSignUp({
           }
           writePass(buildId, null);
           clearGuardianConsent();
+          clearAmbassadorAttribution();
           onCreated(account);
         }}
       />
@@ -246,19 +261,29 @@ function BirthStep({
 
 function AccountStep({
   t,
+  lang,
   appTitle,
+  initialReferralCode,
   onBack,
   onSubmit
 }: {
   t: SignInText;
+  lang: SignInLang;
   appTitle: string;
+  initialReferralCode: string;
   onBack: () => void;
-  onSubmit: (values: { username: string; password: string; email: string }) => Promise<void>;
+  onSubmit: (values: {
+    username: string;
+    password: string;
+    email: string;
+    referralCode: string;
+  }) => Promise<void>;
 }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
+  const [referralCode, setReferralCode] = useState(initialReferralCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (
@@ -274,7 +299,7 @@ function AccountStep({
         setBusy(true);
         setError('');
         try {
-          await onSubmit({ username: name, password, email });
+          await onSubmit({ username: name, password, email, referralCode });
         } catch (err) {
           setError(getErrorMessage(err, t.failed));
           setBusy(false);
@@ -322,6 +347,12 @@ function AccountStep({
         <input type="email" value={email} autoComplete="email" onChange={(event) => setEmail(event.target.value.trim())} />
         <small>{t.emailHint}</small>
       </label>
+      <FriendCodeField
+        value={referralCode}
+        onChange={setReferralCode}
+        variant="app"
+        lang={lang === 'ko' ? 'ko' : 'en'}
+      />
       {error && <p className={errorClass}>{error}</p>}
       <button type="submit" disabled={busy || !username || !password} className={primaryClass}>
         {busy ? t.creating : t.create}

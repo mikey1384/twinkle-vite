@@ -115,10 +115,15 @@ export default function ApproveModal({
                 the check-in evidence before revoking the achievement.
               </p>
             )}
-            {target.type === 'bridgeTour' && (
+            {(target.type === 'bridgeTour' ||
+              target.type === 'bridgeAmbassador') && (
               <div style={{ textAlign: 'left' }}>
                 <p>
-                  Review the tour evidence for <b>{target.username}</b>.
+                  Review the{' '}
+                  {target.type === 'bridgeAmbassador'
+                    ? 'App Ambassador'
+                    : 'tour'}{' '}
+                  evidence for <b>{target.username}</b>.
                 </p>
                 <pre
                   className={css`
@@ -174,7 +179,9 @@ export default function ApproveModal({
                 disabled={
                   submitting ||
                   (target.type === 'meetup' && !fingerprint) ||
-                  (target.type === 'bridgeTour' && !target.reviewFingerprint)
+                  ((target.type === 'bridgeTour' ||
+                    target.type === 'bridgeAmbassador') &&
+                    !target.reviewFingerprint)
                 }
                 loading={submitting && !isApproved}
                 onClick={() =>
@@ -193,7 +200,9 @@ export default function ApproveModal({
                 disabled={
                   submitting ||
                   (target.type === 'meetup' && !fingerprint) ||
-                  (target.type === 'bridgeTour' && !target.reviewFingerprint)
+                  ((target.type === 'bridgeTour' ||
+                    target.type === 'bridgeAmbassador') &&
+                    !target.reviewFingerprint)
                 }
                 loading={submitting && isApproved}
                 onClick={() =>
@@ -236,7 +245,9 @@ export default function ApproveModal({
                 />
                 {target.status.toUpperCase()}
               </div>
-              {target.type !== 'meetup' && target.type !== 'bridgeTour' && (
+              {target.type !== 'meetup' &&
+                target.type !== 'bridgeTour' &&
+                target.type !== 'bridgeAmbassador' && (
                 <div
                   className={css`
                     margin-top: 1rem;
@@ -341,7 +352,7 @@ export default function ApproveModal({
       data.orderId = parseGuardianItem(target.content).orderId || undefined;
     }
     if (target.type === 'meetup') data.fingerprint = fingerprint;
-    if (target.type === 'bridgeTour')
+    if (target.type === 'bridgeTour' || target.type === 'bridgeAmbassador')
       data.fingerprint = target.reviewFingerprint;
     try {
       const status = await approveRequest({

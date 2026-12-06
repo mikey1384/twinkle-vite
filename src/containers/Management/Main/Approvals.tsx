@@ -76,9 +76,14 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
         if (!active) return;
         if (
           item.status === 'pending' &&
-          ['dob', 'meetup', 'meetupRevocation', 'bridgeTour', 'domainGuardian'].includes(
-            item.type
-          )
+          [
+            'dob',
+            'meetup',
+            'meetupRevocation',
+            'bridgeTour',
+            'bridgeAmbassador',
+            'domainGuardian'
+          ].includes(item.type)
         ) {
           setApprovalModalTarget(item);
           setRequestMessage('');
@@ -162,9 +167,13 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
             {approvalItems
               .filter((_: any, index: number) => index < numApprovalItemsShown)
               .map((item: any) => {
-                const canDecide = ['dob', 'meetup', 'bridgeTour', 'domainGuardian'].includes(
-                  item.type
-                )
+                const canDecide = [
+                  'dob',
+                  'meetup',
+                  'bridgeTour',
+                  'bridgeAmbassador',
+                  'domainGuardian'
+                ].includes(item.type)
                   ? isOwner
                   : canManage;
                 let displayedItemContent = item.content;
@@ -306,7 +315,7 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
   );
 
   function openApproval(item: any) {
-    if (item.type === 'bridgeTour') {
+    if (item && (item.type === 'bridgeTour' || item.type === 'bridgeAmbassador')) {
       const next = new URLSearchParams(searchParams);
       next.delete('bridgeRevocation');
       next.set('approval', String(item.id));

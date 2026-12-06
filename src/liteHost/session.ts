@@ -3,6 +3,7 @@
 // The app pass and refresh token live in this origin's localStorage (the
 // app's code runs on another origin and can never read them).
 import { getTwinkleDeviceId } from '~/helpers/userDataHelpers';
+import { appendLiteHostAmbassadorParams } from './ambassadorAttribution';
 
 // Canonical Twinkle production web origins that may host /lumine-app/signin.
 // Accepting all four when a hosted app's baked host.html points to any of them
@@ -471,6 +472,7 @@ export function createSessionStore(
     url.searchParams.set('state', state);
     url.searchParams.set('return', returnUrl);
     if (link) url.searchParams.set('link', '1');
+    appendLiteHostAmbassadorParams(url, config.buildId);
     const popup = window.open(url.toString(), 'lumine-signin', 'width=460,height=640');
     if (!popup) {
       // Popup blocked: the sign-in page redirects back here with the code.

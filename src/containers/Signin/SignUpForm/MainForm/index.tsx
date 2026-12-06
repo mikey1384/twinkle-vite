@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Username from './Username';
 import Password from './Password';
 import NameAndEmail from './NameAndEmail';
+import FriendCodeField from './FriendCodeField';
 import Button from '~/components/Button';
 import GoogleAuthButton, {
   useGoogleOAuthClientId
@@ -15,6 +16,11 @@ import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { clearSignupInvite } from '~/helpers/signupPasses';
+import {
+  clearAmbassadorAttribution,
+  getStoredAmbassadorAttribution,
+  normalizeReferralCode
+} from '~/helpers/ambassadorAttribution';
 import { css } from '@emotion/css';
 const createMyAccountLabel = 'Create my account!';
 const passwordPages = ['username', 'password', 'name_and_email'];
@@ -123,6 +129,10 @@ export default function MainForm({
   const [errorMessage, setErrorMessage] = useState('');
   const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const [signingUp, setSigningUp] = useState(false);
+  const [storedAttribution] = useState(() => getStoredAmbassadorAttribution());
+  const [referralCode, setReferralCode] = useState(
+    () => storedAttribution?.code || ''
+  );
 
   // If Google OAuth is disabled/killed on the server, go straight to username.
   useEffect(() => {
@@ -399,6 +409,7 @@ export default function MainForm({
               </div>
             </div>
           )}
+          <FriendCodeField value={referralCode} onChange={setReferralCode} />
         </div>
       )}
       {displayedPage === 'username' && (
@@ -418,23 +429,26 @@ export default function MainForm({
         />
       )}
       {displayedPage === 'name_and_email' && (
-        <NameAndEmail
-          branchName={branchName}
-          classLabel={classLabel}
-          firstname={firstname}
-          lastname={lastname}
-          email={email}
-          verifiedEmail={verifiedEmail}
-          onSetFirstname={onSetFirstname}
-          onSetLastname={onSetLastname}
-          onSetBranchName={onSetBranchName}
-          onSetClassLabel={onSetClassLabel}
-          onSetEmail={onSetEmail}
-          onSetVerifiedEmail={onSetVerifiedEmail}
-          onSetHasEmailError={onSetHasEmailError}
-          onSetHasNameError={onSetHasNameError}
-          userType={userType}
-        />
+        <>
+          <NameAndEmail
+            branchName={branchName}
+            classLabel={classLabel}
+            firstname={firstname}
+            lastname={lastname}
+            email={email}
+            verifiedEmail={verifiedEmail}
+            onSetFirstname={onSetFirstname}
+            onSetLastname={onSetLastname}
+            onSetBranchName={onSetBranchName}
+            onSetClassLabel={onSetClassLabel}
+            onSetEmail={onSetEmail}
+            onSetVerifiedEmail={onSetVerifiedEmail}
+            onSetHasEmailError={onSetHasEmailError}
+            onSetHasNameError={onSetHasNameError}
+            userType={userType}
+          />
+          <FriendCodeField value={referralCode} onChange={setReferralCode} />
+        </>
       )}
       {errorMessage && (
         <p style={{ color: 'red', textAlign: 'center', marginTop: '1rem' }}>
@@ -559,6 +573,9 @@ export default function MainForm({
       setSigningUp(true);
       setErrorMessage('');
       const usingGoogle = displayedPage === 'google_finish' && isGoogleSignup;
+      const cleanReferralCode = normalizeReferralCode(referralCode);
+      const latestAttribution =
+        getStoredAmbassadorAttribution() || storedAttribution;
       const data = await signup({
         firstname: firstname.trim(),
         lastname: lastname.trim(),
@@ -573,9 +590,14 @@ export default function MainForm({
         birthYear,
         birthMonth,
         guardianConsent,
-        userType
+        userType,
+        ...(cleanReferralCode ? { referralCode: cleanReferralCode } : {}),
+        ...(latestAttribution?.token
+          ? { ambassadorToken: latestAttribution.token }
+          : {})
       });
       if (invite) clearSignupInvite();
+      clearAmbassadorAttribution();
       onSignup(data);
       onSetUserState({ userId: data.id, newState: data });
       setAnalyticsUser(data);

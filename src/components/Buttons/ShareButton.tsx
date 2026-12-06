@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
+import { useKeyContext } from '~/contexts';
 import { usePublicAppAddress } from '~/helpers/hooks/usePublicAppAddress';
 import {
   getShareOptions,
@@ -113,6 +114,7 @@ export default function ShareButton({
     };
   }, []);
 
+  const username = useKeyContext((v) => v.myState.username);
   // a surface that passed siteAddress (even null) already knows; look up only otherwise
   const lookedUpAddress = usePublicAppAddress(
     siteAddress === undefined ? appBuildId : 0
@@ -121,7 +123,8 @@ export default function ShareButton({
   const shareUrl = `${window.location.origin}${normalizedPath}`;
   const options = getShareOptions({
     shareUrl,
-    siteAddress: siteAddress === undefined ? lookedUpAddress : siteAddress
+    siteAddress: siteAddress === undefined ? lookedUpAddress : siteAddress,
+    ambassadorHandle: username || undefined
   });
 
   return (

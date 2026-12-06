@@ -57,6 +57,11 @@ export interface BuildReachPayload {
     total: number;
   }>;
   tracking: { sourceSplitSince: string | null; sourceSplitCoversWindow: boolean };
+  bridgeImpact?: {
+    signups: number;
+    qualified: number;
+    inProgress: number;
+  };
   share: {
     url: string | null;
     host: string | null;
@@ -179,6 +184,15 @@ export function BuildReachModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildId, attempt]);
 
+  async function handleOpenBridgeBuilder() {
+    if (hasUnsavedChanges && onSaveChanges) {
+      const saved = await onSaveChanges().catch(() => false);
+      if (!mountedRef.current || !saved) return;
+    }
+    onClose();
+    navigate('/achievements/bridge-builder');
+  }
+
   return (
     <Modal
       modalKey="BuildReach"
@@ -197,6 +211,7 @@ export function BuildReachModal({
         onRetry={() => setAttempt((value) => value + 1)}
         onClose={onClose}
         onOpenDomain={handleOpenDomain}
+        onOpenBridgeBuilder={handleOpenBridgeBuilder}
       />
     </Modal>
   );
@@ -208,7 +223,8 @@ export function BuildReachDashboard({
   error,
   onRetry,
   onClose,
-  onOpenDomain
+  onOpenDomain,
+  onOpenBridgeBuilder
 }: {
   appTitle: string;
   data: BuildReachPayload | null;
@@ -216,6 +232,7 @@ export function BuildReachDashboard({
   onRetry?: () => void;
   onClose?: () => void;
   onOpenDomain?: () => Promise<string>;
+  onOpenBridgeBuilder?: () => void;
 }) {
   const [period, setPeriod] = useState<Period>('week');
 
@@ -252,13 +269,18 @@ export function BuildReachDashboard({
           <Icon icon="spinner" pulse /> Counting your visitors…
         </div>
       ) : data.allTime.total === 0 && data.last28Days.total === 0 ? (
-        <EmptyState data={data} onOpenDomain={onOpenDomain} />
+        <EmptyState
+          data={data}
+          onOpenDomain={onOpenDomain}
+          onOpenBridgeBuilder={onOpenBridgeBuilder}
+        />
       ) : (
         <Filled
           data={data}
           period={period}
           onPeriod={setPeriod}
           onOpenDomain={onOpenDomain}
+          onOpenBridgeBuilder={onOpenBridgeBuilder}
         />
       )}
     </div>
@@ -267,10 +289,12 @@ export function BuildReachDashboard({
 
 function EmptyState({
   data,
-  onOpenDomain
+  onOpenDomain,
+  onOpenBridgeBuilder
 }: {
   data: BuildReachPayload;
   onOpenDomain?: () => Promise<string>;
+  onOpenBridgeBuilder?: () => void;
 }) {
   return (
     <>
@@ -288,6 +312,12 @@ function EmptyState({
           from, and who came back to play again.
         </p>
       </div>
+      {data.bridgeImpact ? (
+        <BridgeImpactCard
+          impact={data.bridgeImpact}
+          onOpenBridgeBuilder={onOpenBridgeBuilder}
+        />
+      ) : null}
       <ShareCard data={data} onOpenDomain={onOpenDomain} />
     </>
   );
@@ -297,12 +327,14 @@ function Filled({
   data,
   period,
   onPeriod,
-  onOpenDomain
+  onOpenDomain,
+  onOpenBridgeBuilder
 }: {
   data: BuildReachPayload;
   period: Period;
   onPeriod: (period: Period) => void;
   onOpenDomain?: () => Promise<string>;
+  onOpenBridgeBuilder?: () => void;
 }) {
   const current = period === 'week' ? data.thisWeek : data.last28Days;
   const returning =
@@ -388,6 +420,13 @@ function Filled({
           note="About how many visited on 2 or more days"
         />
       </div>
+
+      {data.bridgeImpact ? (
+        <BridgeImpactCard
+          impact={data.bridgeImpact}
+          onOpenBridgeBuilder={onOpenBridgeBuilder}
+        />
+      ) : null}
 
       <section className={cardClass} aria-labelledby="reach-chart-title">
         <div className={sectionHeadClass}>
@@ -1286,6 +1325,62 @@ const emptyClass = css`
   }
 `;
 
+function BridgeImpactCard({
+  impact,
+  onOpenBridgeBuilder
+}: {
+  impact: { signups: number; qualified: number; inProgress: number };
+  onOpenBridgeBuilder?: () => void;
+}) {
+  return (
+    <section className={cardClass} aria-labelledby="reach-bridge-impact-title">
+      <div className={bridgeHeadClass}>
+        <div>
+          <h3 id="reach-bridge-impact-title" className={bridgeTitleClass}>
+            <Icon icon="award" style={{ color: BLUE }} /> Bridge Impact
+          </h3>
+          <p className={bridgeSubClass}>
+            New Twinkle learners who joined from this app (counts only — visitor
+            identities stay private).
+          </p>
+        </div>
+        {onOpenBridgeBuilder ? (
+          <button
+            type="button"
+            className={bridgeLinkBtnClass}
+            onClick={onOpenBridgeBuilder}
+          >
+            Bridge Builder progress <Icon icon="arrow-right" />
+          </button>
+        ) : null}
+      </div>
+      <div className={bridgeMetricsClass}>
+        <div className={bridgeMetricTileClass}>
+          <span className={bridgeMetricLabelClass}>Sign-ups from this app</span>
+          <b className={bridgeMetricValueClass}>
+            {formatReachCount(impact.signups)}
+          </b>
+        </div>
+        <div className={bridgeMetricTileClass}>
+          <span className={bridgeMetricLabelClass}>Active learners qualified</span>
+          <b
+            className={bridgeMetricValueClass}
+            style={{ color: impact.qualified > 0 ? '#1f7a24' : INK }}
+          >
+            {formatReachCount(impact.qualified)}
+          </b>
+        </div>
+        <div className={bridgeMetricTileClass}>
+          <span className={bridgeMetricLabelClass}>In progress</span>
+          <b className={bridgeMetricValueClass}>
+            {formatReachCount(impact.inProgress)}
+          </b>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const emptyIconClass = css`
   display: inline-flex;
   align-items: center;
@@ -1296,4 +1391,87 @@ const emptyIconClass = css`
   background: rgba(65, 140, 235, 0.12);
   color: ${BLUE};
   font-size: 2.2rem;
+`;
+
+const bridgeHeadClass = css`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.2rem;
+`;
+
+const bridgeTitleClass = css`
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: ${INK};
+`;
+
+const bridgeSubClass = css`
+  margin: 0.35rem 0 0;
+  font-size: 1.3rem;
+  line-height: 1.45;
+  color: ${MUTED};
+`;
+
+const bridgeLinkBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid ${BORDER};
+  background: ${CANVAS};
+  color: ${BLUE};
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  &:hover {
+    background: #eaf2fd;
+    border-color: #b7d3f8;
+  }
+  &:focus-visible {
+    outline: 2px solid ${BLUE};
+    outline-offset: 2px;
+  }
+`;
+
+const bridgeMetricsClass = css`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+const bridgeMetricTileClass = css`
+  background: ${CANVAS};
+  border: 1px solid ${BORDER};
+  border-radius: 10px;
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+`;
+
+const bridgeMetricLabelClass = css`
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: ${MUTED};
+`;
+
+const bridgeMetricValueClass = css`
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: ${INK};
+  font-variant-numeric: tabular-nums;
 `;
