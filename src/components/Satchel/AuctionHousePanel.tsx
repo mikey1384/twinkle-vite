@@ -1004,8 +1004,8 @@ export default function AuctionHousePanel({
                           right now.
                         </p>
                         <p className="muted-note">
-                          Note: Rare Sparks, Elite Prisms, and Solar Relics are
-                          Soulbound and cannot be listed.
+                          Note: Soulbound items (such as Quick Battle Crafts and
+                          trophies) cannot be listed.
                         </p>
                       </div>
                     ) : (

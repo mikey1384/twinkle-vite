@@ -530,10 +530,11 @@ export default function ForgeBench({
                 const canBuyOnAH =
                   !met &&
                   Boolean(onBuyMaterialOnAH) &&
-                  ing.tradable !== false &&
-                  !distillGuide;
+                  ing.tradable !== false;
                 const subHint = distillGuide
-                  ? 'Soulbound · Distill AI Cards or Arena Solo'
+                  ? ing.tradable === false
+                    ? 'Soulbound · Distill AI Cards or Arena Solo'
+                    : 'Distill AI Cards, Arena Solo, or AH'
                   : craftableRecipeSlug
                     ? 'Forged Catalyst · craft or buy on AH'
                     : ing.itemSlug === 'boss_lexicon_core'
