@@ -30,6 +30,10 @@ export interface LumineSceneProps {
 
 type PreviewFrameKey = 'primary' | 'secondary';
 
+const INSTANCE_IFRAME_ALLOW = /\bfullscreen\b/i.test(BUILD_APP_IFRAME_ALLOW)
+  ? BUILD_APP_IFRAME_ALLOW.replace(/\bfullscreen\b[^;]*/gi, "fullscreen 'none'")
+  : `${BUILD_APP_IFRAME_ALLOW}; fullscreen 'none'`;
+
 const previewStageClass = css`
   position: relative;
   width: 100%;
@@ -255,6 +259,7 @@ const emptyPreviewBodyStyle: React.CSSProperties = {
 
 export default function PreviewStage({
   audioMuted,
+  isInstance = false,
   accessError,
   onRetryAccess,
   activePreviewFrame,
@@ -280,6 +285,7 @@ export default function PreviewStage({
   onPreviewFrameLoad
 }: {
   audioMuted: boolean;
+  isInstance?: boolean;
   accessError?: string | null;
   onRetryAccess?: () => void;
   activePreviewFrame: PreviewFrameKey;
@@ -356,10 +362,11 @@ export default function PreviewStage({
             title="App preview"
             name={buildPreviewFrameWindowName(
               runtimePreviewFrameNonce,
-              audioMuted
+              audioMuted,
+              isInstance
             )}
-            allow={BUILD_APP_IFRAME_ALLOW}
-            allowFullScreen
+            allow={isInstance ? INSTANCE_IFRAME_ALLOW : BUILD_APP_IFRAME_ALLOW}
+            allowFullScreen={!isInstance}
             sandbox={getRuntimePreviewIframeSandbox(runtimePreviewFrameSrc)}
             onLoad={() => onPreviewFrameLoad('primary', runtimePreviewFrameSrc)}
             className={previewIframeClass}

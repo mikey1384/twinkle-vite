@@ -196,6 +196,7 @@ registerMethods('build', [
   'loadBuildRuntimeUploads',
   'deleteBuildRuntimeUpload',
   'loadRuntimeBuild',
+  'loadBuildInstanceRuntime',
   'loadBuildAppMcpSession',
   'connectBuildAppMcpRuntime',
   'pollBuildAppMcpCall',

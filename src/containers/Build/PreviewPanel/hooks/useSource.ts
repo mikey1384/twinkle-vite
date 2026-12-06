@@ -9,6 +9,7 @@ import {
   buildPreviewFrameSrc,
   canUseSameOriginBuildPreviewSandbox
 } from '~/helpers/buildPreviewOriginHelpers';
+import { appendInstanceParamsToPreviewSrc } from '../helpers/buildInstanceBridge';
 
 interface PreviewSrcState {
   key: string;
@@ -190,6 +191,8 @@ export function useRuntimePreviewSrc({
   enabled,
   previewSrcOverride,
   appMcpSessionId,
+  isInstance = false,
+  instanceEntryParams,
   requireSignedAccess,
   userId,
   previewAuth,
@@ -199,6 +202,8 @@ export function useRuntimePreviewSrc({
   enabled: boolean;
   previewSrcOverride: string | null;
   appMcpSessionId?: string | null;
+  isInstance?: boolean;
+  instanceEntryParams?: Record<string, string> | null;
   requireSignedAccess: boolean;
   userId: number | null;
   previewAuth: PreviewHostBridgeAuth;
@@ -211,15 +216,27 @@ export function useRuntimePreviewSrc({
     (Number(build.userId) === Number(userId) ||
       build.canOpenContributionWorkspace === true);
   const signed = !build.isPublic || requireSignedAccess || hasWorkspaceAccess;
+  const rawBaseSrc =
+    enabled && !previewSrcOverride
+      ? appendPreviewQueryParam(
+          buildPreviewBaseSrc(build),
+          'appMcpSession',
+          appMcpSessionId
+        )
+      : null;
+  const instanceFlaggedSrc =
+    rawBaseSrc && isInstance
+      ? appendPreviewQueryParam(rawBaseSrc, 'twinkleInstance', '1')
+      : rawBaseSrc;
+  const baseSrc =
+    instanceFlaggedSrc && instanceEntryParams
+      ? appendInstanceParamsToPreviewSrc(
+          instanceFlaggedSrc,
+          instanceEntryParams
+        )
+      : instanceFlaggedSrc;
   const src = usePreviewAccess({
-    baseSrc:
-      enabled && !previewSrcOverride
-        ? appendPreviewQueryParam(
-            buildPreviewBaseSrc(build),
-            'appMcpSession',
-            appMcpSessionId
-          )
-        : null,
+    baseSrc,
     signed,
     userId,
     previewAuth,

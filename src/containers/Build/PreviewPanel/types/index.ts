@@ -172,6 +172,14 @@ export interface PreviewPanelProps {
     ready: boolean,
     payload: { codeSignature: string | null; previewSrc: string | null }
   ) => void;
+  // Mounted inside a parent app's Twinkle.app.enterInstance overlay (max
+  // nesting depth = 1). Child instances cannot call enterInstance again and
+  // call onExitInstance when the child invokes Twinkle.app.exitInstance().
+  isInstance?: boolean;
+  instanceEntryParams?: Record<string, string> | null;
+  onExitInstance?: (payload?: Record<string, unknown>) => void;
+  onEscapeInstance?: () => void;
+  onInstanceFrameReady?: () => void;
 }
 
 export interface PreviewPanelHandle {

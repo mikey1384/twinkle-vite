@@ -132,11 +132,12 @@ export function isAllowedBuildPreviewMessageOrigin({
 
 export function buildPreviewFrameWindowName(
   messageNonce: string | null | undefined,
-  audioMuted = false
+  audioMuted = false,
+  isInstance = false
 ) {
   const normalizedMessageNonce = String(messageNonce || '').trim();
   return normalizedMessageNonce
-    ? `twinkle-build-preview:${normalizedMessageNonce}${audioMuted ? ':audio-muted' : ''}`
+    ? `twinkle-build-preview:${normalizedMessageNonce}${audioMuted ? ':audio-muted' : ''}${isInstance ? ':instance' : ''}`
     : undefined;
 }
 

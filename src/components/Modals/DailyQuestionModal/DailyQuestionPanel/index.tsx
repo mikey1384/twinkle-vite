@@ -33,8 +33,7 @@ import {
   MIN_GRADING_DURATION_MS,
   MIN_RESPONSE_LENGTH,
   PROGRESS_MILESTONE_HOLD,
-  PROGRESS_TICK_MS,
-  QUESTION_PROGRESS_DURATIONS
+  PROGRESS_TICK_MS
 } from './constants';
 import GradingResult from './GradingResult';
 import PictureDayScreen, { type PictureDayState } from './PictureDayScreen';
@@ -255,8 +254,10 @@ export default function DailyQuestionPanel({
   const [inactivityTimer, setInactivityTimer] = useState(INACTIVITY_LIMIT);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [loadingMessage, setLoadingMessage] = useState('');
+  const [loadingStageVersion, setLoadingStageVersion] = useState(0);
   const [gradingProgress, setGradingProgress] = useState(0);
   const [gradingMessage, setGradingMessage] = useState('');
+  const [gradingStageVersion, setGradingStageVersion] = useState(0);
   const [gradingResult, setGradingResult] =
     useState<DailyQuestionGradingResultState | null>(null);
   const [currentStreak, setCurrentStreak] = useState(0);
@@ -387,11 +388,11 @@ export default function DailyQuestionPanel({
 
   const typingMetadataRef = useRef<TypingMetadata>(createEmptyTypingMetadata());
   const loadingProgressRef = useRef(0);
-  const loadingTargetRef = useRef(0);
+  const loadingMessageRef = useRef('');
   const gradingProgressRef = useRef(0);
   const gradingTargetRef = useRef(0);
-  const loadingAnimationRef = useRef<NodeJS.Timeout | null>(null);
   const gradingAnimationRef = useRef<NodeJS.Timeout | null>(null);
+  const modeRef = useRef(mode);
   const getDailyQuestionRef = useRef(getDailyQuestion);
   const submitDailyQuestionResponseRef = useRef(submitDailyQuestionResponse);
   const recoverDailyQuestionSubmissionRef = useRef(
@@ -402,6 +403,7 @@ export default function DailyQuestionPanel({
   const onApplyTodayStatsProgressRef = useRef(onApplyTodayStatsProgress);
 
   responseRef.current = response;
+  modeRef.current = mode;
   getDailyQuestionRef.current = getDailyQuestion;
   submitDailyQuestionResponseRef.current = submitDailyQuestionResponse;
   recoverDailyQuestionSubmissionRef.current = recoverDailyQuestionSubmission;
@@ -472,27 +474,46 @@ export default function DailyQuestionPanel({
 
     function handleQuestionProgress({
       step,
-      progress
+      progress,
+      mode: eventMode
     }: {
       step: string;
       progress: number;
+      mode?: DailyReflectionMode;
     }) {
-      setLoadingMessage(step);
+      if (eventMode && eventMode !== modeRef.current) {
+        return;
+      }
 
-      const duration =
-        progress <= 33
-          ? QUESTION_PROGRESS_DURATIONS.early
-          : progress <= 66
-            ? QUESTION_PROGRESS_DURATIONS.middle
-            : QUESTION_PROGRESS_DURATIONS.late;
-      animateProgress(
-        loadingProgressRef,
-        loadingTargetRef,
-        progress,
-        setLoadingProgress,
-        loadingAnimationRef,
-        duration
+      const numericProgress = Number(progress);
+      const clampedProgress = Number.isFinite(numericProgress)
+        ? Math.max(0, Math.min(100, numericProgress))
+        : loadingProgressRef.current;
+      if (
+        Number.isFinite(numericProgress) &&
+        clampedProgress < loadingProgressRef.current
+      ) {
+        return;
+      }
+      const nextProgress = Math.max(
+        loadingProgressRef.current,
+        clampedProgress
       );
+      const normalizedStep = typeof step === 'string' ? step.trim() : '';
+      const didAdvance =
+        nextProgress > loadingProgressRef.current ||
+        (Boolean(normalizedStep) &&
+          normalizedStep !== loadingMessageRef.current);
+
+      if (normalizedStep) {
+        loadingMessageRef.current = normalizedStep;
+        setLoadingMessage(normalizedStep);
+      }
+      loadingProgressRef.current = nextProgress;
+      setLoadingProgress(nextProgress);
+      if (didAdvance) {
+        setLoadingStageVersion((version) => version + 1);
+      }
     }
 
     function handleGradingProgress({
@@ -505,6 +526,7 @@ export default function DailyQuestionPanel({
       durationMs?: number;
     }) {
       setGradingMessage(step);
+      setGradingStageVersion((version) => version + 1);
       const duration =
         typeof durationMs === 'number' && durationMs > 0
           ? Math.max(
@@ -528,9 +550,6 @@ export default function DailyQuestionPanel({
     return () => {
       socket.off('daily_question_progress', handleQuestionProgress);
       socket.off('daily_question_grading_progress', handleGradingProgress);
-      if (loadingAnimationRef.current) {
-        clearInterval(loadingAnimationRef.current);
-      }
       if (gradingAnimationRef.current) {
         clearInterval(gradingAnimationRef.current);
       }
@@ -823,17 +842,14 @@ export default function DailyQuestionPanel({
     if (!userId) return;
 
     loadingProgressRef.current = 0;
-    loadingTargetRef.current = 0;
-    if (loadingAnimationRef.current) {
-      clearInterval(loadingAnimationRef.current);
-      loadingAnimationRef.current = null;
-    }
+    loadingMessageRef.current = 'Loading...';
 
     setScreen('loading');
     setError(null);
     setRecoveryNotice(null);
     setLoadingProgress(0);
     setLoadingMessage('Loading...');
+    setLoadingStageVersion((version) => version + 1);
 
     const requestId = Date.now();
     const currentRequestRef = { id: requestId, cancelled: false };
@@ -850,6 +866,7 @@ export default function DailyQuestionPanel({
           return;
         }
 
+        loadingProgressRef.current = 100;
         setLoadingProgress(100);
         setQuestionId(data.questionId);
         setQuestion(data.question);
@@ -1619,6 +1636,8 @@ export default function DailyQuestionPanel({
       <ProgressScreen
         text={loadingMessage || "Loading today's question..."}
         progress={loadingProgress}
+        stageKey={loadingStageVersion}
+        reassuranceText="Taking a moment to craft something thoughtful for you…"
       />
     );
   }
@@ -1718,6 +1737,8 @@ export default function DailyQuestionPanel({
       <ProgressScreen
         text={gradingMessage || 'Evaluating your response...'}
         progress={gradingProgress}
+        stageKey={gradingStageVersion}
+        reassuranceText="Taking a moment to read your reflection carefully…"
       />
     );
   }

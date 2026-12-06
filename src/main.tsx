@@ -21,6 +21,7 @@ import { startMemberTrace } from './helpers/memberTrace';
 import { installNavigationPopGuard } from './helpers/navigationPopGuard';
 import { markAppScrollOwnershipTaken } from './helpers/scrollAnchorRestorationCoordinator';
 import installDomMutationGuard from './helpers/installDomMutationGuard';
+import { installHostTrustedInputWatcher } from './helpers/hostTrustedInput';
 import { startPageDeathTracker } from './helpers/pageDeathTracker';
 import { registerChatPushServiceWorkerIfEnabled } from './helpers/desktopNotifications';
 import { runOriginHandoffBootstrap } from './helpers/originHandoff';
@@ -573,6 +574,7 @@ library.add(
     // sandboxed embeds can block history access
   }
   installDomMutationGuard();
+  installHostTrustedInputWatcher();
   startPageDeathTracker();
   registerChatPushServiceWorkerIfEnabled();
 

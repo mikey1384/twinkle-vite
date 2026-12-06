@@ -35,6 +35,18 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'rewards:explanation-vote',
   'rewards:explanation-delete',
   'rewards:rematch-claim',
+  'rewards:bank-report',
+  'minecraft:design-save',
+  'minecraft:design-update',
+  'minecraft:design-delete',
+  'minecraft:placement-build',
+  'minecraft:zero-stop',
+  'minecraft:zero-undo',
+  'minecraft:link-code',
+  'minecraft:link-unlink',
+  'minecraft:chat-send',
+  'minecraft:chat-mute',
+  'minecraft:set-role',
   'coins:charge',
   'coins:purchase-batch',
   'coins:make-offer',
@@ -63,6 +75,9 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'app:navigate',
   'app:open-content',
   'app:open-link',
+  'app:enter-instance',
+  'app:exit-instance',
+  'app:instance-escape',
   'app-tools:register',
   'app-tools:complete',
   'characters:chat',
@@ -146,4 +161,72 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
 
 export function isMutatingPreviewRequestType(type: string) {
   return MUTATING_PREVIEW_REQUEST_TYPES.has(type);
+}
+
+// Default-deny background visibility policy: when !previewHostVisibleRef.current
+// (e.g. a parent app suspended behind an enterInstance overlay), ONLY this
+// explicit allowlist of safe read-only, lifecycle-suspend, and teardown RPCs
+// may run. Every mutating, billing, UI, Minecraft-write, auth, navigation, or
+// future unknown RPC is blocked centrally by default.
+const BACKGROUND_ALLOWED_PREVIEW_REQUEST_TYPES = new Set([
+  // Bootstrap / metadata / capability queries
+  'init',
+  'mount:get',
+  'capabilities:get',
+  'host:supports',
+  'app-tools:register',
+  'app-tools:complete',
+  // Lifecycle suspend / checkpointing
+  'lifecycle:status',
+  'lifecycle:snapshot',
+  'lifecycle:clear',
+  // Graceful teardown / keepalive while hidden
+  'world:heartbeat',
+  'world:leave',
+  'live:stop',
+  'live:leave',
+  'live:status',
+  'live:list',
+  'replay:leave',
+  'chat:unsubscribe',
+  'app:exit-instance',
+  'app:instance-escape',
+  // Structured-return handlers enforcing their own !previewHostVisible refusal
+  'app:enter-instance',
+  'app:open-link',
+  'aiCards:summon',
+  // Safe read-only state/storage queries (no UI, no billing, no mutations)
+  'auth:watch',
+  'auth:describe-players',
+  'private-db:get',
+  'private-db:list',
+  'user-db:query',
+  'shared-db:get-topics',
+  'shared-db:get-entries',
+  'shared-db:query-entries',
+  'shared-db:get-entries-by-ids',
+  'shared-db:kv-get',
+  'shared-db:kv-list',
+  'coins:balance',
+  'coins:receipts',
+  'coins:offers',
+  'leaderboards:get',
+  'leaderboards:list',
+  'files:list',
+  'media:clip-status',
+  'media:list-clips',
+  'media:usage',
+  'news:get-current',
+  'news:list-editions',
+  'news:get-edition',
+  'cardCraft:status',
+  'cardCraft:list',
+  'cardCraft:get',
+  'ai:list-prompts',
+  'ai:coverage'
+]);
+
+export function isForegroundOnlyPreviewRequestType(type: string) {
+  if (!type) return false;
+  return !BACKGROUND_ALLOWED_PREVIEW_REQUEST_TYPES.has(type);
 }

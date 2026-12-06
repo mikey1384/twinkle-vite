@@ -2485,6 +2485,29 @@ export default function buildRequestHelpers({
       }
     },
 
+    async loadBuildInstanceRuntime(buildId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/instance`,
+          auth()
+        );
+        return { ok: true as const, data };
+      } catch (error: any) {
+        const status = Number(error?.response?.status || error?.status || 0);
+        const serverReason = String(error?.response?.data?.reason || '').trim();
+        if (
+          status === 429 ||
+          (status === 403 && serverReason === 'not_allowed')
+        ) {
+          return { ok: false as const, reason: 'not_allowed' as const };
+        }
+        if (status === 404 || status === 400 || serverReason === 'not_found') {
+          return { ok: false as const, reason: 'not_found' as const };
+        }
+        return { ok: false as const, reason: 'cancelled' as const };
+      }
+    },
+
     async loadBuildAppMcpSession(buildId: number, sessionId: string) {
       try {
         const { data } = await request.get(

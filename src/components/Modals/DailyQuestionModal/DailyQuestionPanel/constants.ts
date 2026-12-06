@@ -3,11 +3,7 @@ export const MIN_RESPONSE_LENGTH = 50;
 export const MAX_RESPONSE_LENGTH = 12_000;
 export const PROGRESS_TICK_MS = 80;
 export const PROGRESS_MILESTONE_HOLD = 0.8;
-export const QUESTION_PROGRESS_DURATIONS = {
-  early: 45000,
-  middle: 30000,
-  late: 35000
-} as const;
+export const DAILY_QUESTION_STAGE_REASSURANCE_DELAY_MS = 12_000;
 export const GRADING_DURATION_MULTIPLIER = 1.25;
 export const MIN_GRADING_DURATION_MS = 12000;
 export const STREAK_REPAIR_COST = 100000;

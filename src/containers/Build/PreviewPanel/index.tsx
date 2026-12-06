@@ -63,6 +63,8 @@ import {
   resolveViewerAgeTier
 } from './helpers/previewBridgeAuth';
 import PreviewStage, { BuildLiveHostSafetyControls } from './PreviewStage';
+import BuildInstanceOverlay from './BuildInstanceOverlay';
+import useBuildInstanceOverlay from './hooks/useBuildInstanceOverlay';
 import ProjectFileInputs from './ProjectFileInputs';
 import AgentManualPaneLoader from './AgentManualPaneLoader';
 import { createPortal } from 'react-dom';
@@ -119,8 +121,14 @@ const runtimePanelClass = css`
   overflow: hidden;
 `;
 
+const instanceChildPanelClass = css`
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+`;
+
 const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
-  function PreviewPanel(
+  function PreviewPanelInner(
     {
       className,
       build,
@@ -162,7 +170,12 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       viewerOverride = null,
       rewardProposalReviewId = null,
       rewardReviewPreview = null,
-      onCaptureReadyChange
+      onCaptureReadyChange,
+      isInstance = false,
+      instanceEntryParams = null,
+      onExitInstance,
+      onEscapeInstance,
+      onInstanceFrameReady
     }: PreviewPanelProps,
     ref
   ) {
@@ -606,6 +619,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       useRef<BuildRuntimeExplorationPlan | null>(
         normalizeRuntimeExplorationPlan(runtimeExplorationPlan)
       );
+    const effectivePreviewHostVisibleRef = useRef(runtimeHostVisible !== false);
     const previewAuth = useRef({
       buildRef,
       isOwnerRef,
@@ -616,7 +630,16 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       guestSessionIdRef,
       buildApiTokenRef,
       getBuildApiTokenRef,
-      setGuestRestrictionBannerVisible
+      setGuestRestrictionBannerVisible: (
+        next: React.SetStateAction<boolean>
+      ) => {
+        setGuestRestrictionBannerVisible((prev) => {
+          const resolved = typeof next === 'function' ? next(prev) : next;
+          return resolved && !effectivePreviewHostVisibleRef.current
+            ? prev
+            : resolved;
+        });
+      }
     }).current;
     buildRef.current = build;
     isOwnerRef.current = isOwner;
@@ -804,6 +827,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       enabled: runtimeOnly && hasRuntimePreview,
       previewSrcOverride: normalizedPreviewSrcOverride,
       appMcpSessionId,
+      isInstance,
+      instanceEntryParams,
       requireSignedAccess: requireSignedPreviewAccess,
       onAccessError: setRuntimeAccessError,
       retryNonce: previewAccessRetryNonce,
@@ -825,14 +850,62 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       build,
       previewProjectFilesRevision
     );
+    const onExitInstanceRef = useRef<
+      ((payload?: Record<string, unknown>) => void) | null
+    >(onExitInstance || null);
+    onExitInstanceRef.current = onExitInstance || null;
+    const onEscapeInstanceRef = useRef<(() => void) | null>(
+      onEscapeInstance || null
+    );
+    onEscapeInstanceRef.current = onEscapeInstance || null;
+    const onInstanceFrameReadyRef = useRef<(() => void) | null>(
+      onInstanceFrameReady || null
+    );
+    onInstanceFrameReadyRef.current = onInstanceFrameReady || null;
+    const parentPreviewVisible =
+      runtimeHostVisible !== false && (runtimeOnly || viewMode === 'preview');
+    const canHostBuildInstance =
+      !isInstance &&
+      !mountContext &&
+      !viewerOverride &&
+      !captureScratch &&
+      !appMcpSessionId &&
+      !rewardProposalReviewId &&
+      !rewardReviewPreview &&
+      activeBuildLiveSafetyHostSessions.length === 0 &&
+      parentPreviewVisible;
+    const restoreParentInstanceFocusRef = useRef<(() => void) | null>(null);
+    const {
+      activeInstance,
+      enterInstanceHostRef,
+      flushPendingInstanceResolution,
+      handleReturnClick,
+      handleChildExitInstance,
+      handleChildEscapeInstance,
+      handleChildFrameReady
+    } = useBuildInstanceOverlay({
+      enabled: canHostBuildInstance,
+      parentBuildId: Number(build.id),
+      viewerUserId: resolvedUserId || null,
+      parentHostVisible: parentPreviewVisible,
+      onRestoreParentFocus: () => restoreParentInstanceFocusRef.current?.()
+    });
+    const instanceOverlayActive = Boolean(activeInstance);
     const previewHostEnabled = runtimeHostVisible !== false;
     const previewHostVisible = previewHostEnabled;
     const previewAudioMuted = audioMuted || memberAudioMuted;
+    const effectivePreviewHostVisible =
+      previewHostVisible && !instanceOverlayActive;
+    effectivePreviewHostVisibleRef.current = effectivePreviewHostVisible;
     // Only Twinkle-owned visibility may pause, mute, or retire the iframe.
     // Browser tab and desktop switches leave the active app running and audible;
     // the browser remains responsible for native background throttling.
+    // While an enterInstance overlay is active, the parent iframe stays mounted
+    // (never suspended/unloaded) so coordinates, WebGL state, and chunks stay
+    // intact for instant return.
     const previewFrameSuspended =
       !preventFrameSuspend &&
+      !instanceOverlayActive &&
       !previewHostEnabled &&
       previewLifecycleState === 'suspended';
 
@@ -882,6 +955,32 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         : normalizedPreviewSrcOverride || workspacePreviewSrc,
       onPreviewFrameRetiredRef
     });
+    restoreParentInstanceFocusRef.current = () => {
+      const frame =
+        activePreviewFrame === 'secondary'
+          ? secondaryIframeRef.current
+          : primaryIframeRef.current;
+      if (!frame) return;
+      try {
+        frame.focus({ preventScroll: true });
+      } catch {
+        frame.focus();
+      }
+    };
+
+    useEffect(() => {
+      if (
+        isInstance &&
+        (!hasRuntimePreview || previewFrameReady.primary || runtimeAccessError)
+      ) {
+        onInstanceFrameReadyRef.current?.();
+      }
+    }, [
+      hasRuntimePreview,
+      isInstance,
+      previewFrameReady.primary,
+      runtimeAccessError
+    ]);
 
     useEffect(() => {
       const focusController = createIframeFocusController({
@@ -1018,13 +1117,25 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       previewTransitioning
     ]);
 
+    const prevInstanceOverlayActiveRef = useRef(false);
     useEffect(() => {
-      if (!previewSrc) return;
+      if (!previewSrc) {
+        if (!instanceOverlayActive) {
+          flushPendingInstanceResolution();
+        }
+        return;
+      }
+      const visibilityReason =
+        instanceOverlayActive || prevInstanceOverlayActiveRef.current
+          ? 'instance'
+          : 'host';
+      prevInstanceOverlayActiveRef.current = instanceOverlayActive;
       const message = {
         source: 'twinkle-parent',
         type: 'host-visibility:update',
         payload: {
-          visible: previewHostVisible
+          visible: previewHostVisible && !instanceOverlayActive,
+          reason: visibilityReason
         }
       };
       const previewFrames = [
@@ -1063,7 +1174,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         // became ready while hidden, re-deliver matchReady cleanly (the SDK
         // deduplicates by matchKey so it fires at most once).
         if (
-          previewHostVisible &&
+          effectivePreviewHostVisible &&
           runtimeOnly &&
           appLifecycleSource === 'published' &&
           Number(resolvedUserId) > 0 &&
@@ -1087,9 +1198,13 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
           }
         }
       }
+      if (!instanceOverlayActive) {
+        flushPendingInstanceResolution();
+      }
     }, [
       appLifecycleSource,
       build.id,
+      flushPendingInstanceResolution,
       previewSrc,
       previewFrameReady.primary,
       previewFrameReady.secondary,
@@ -1098,6 +1213,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       previewFrameMetaRef,
       primaryIframeRef,
       previewHostVisible,
+      effectivePreviewHostVisible,
+      instanceOverlayActive,
       resolvedUserId,
       runtimeOnly,
       secondaryIframeRef
@@ -1143,7 +1260,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
 
     useHostBridge({
       runtimeOnly,
-      previewHostVisible,
+      previewHostVisible: effectivePreviewHostVisible,
+      instanceOverlayActive,
       appLifecycleSource,
       captureScratch,
       previewSrcOverride: normalizedPreviewSrcOverride,
@@ -1189,6 +1307,10 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       requestBuildAppLinkRef,
       requestCardCraftSelectionRef,
       aiCardSummonHostRef,
+      isInstance,
+      enterInstanceHostRef,
+      onExitInstanceRef,
+      onEscapeInstanceRef,
       onBuildLiveSafetyHostSessionsChange: setActiveBuildLiveSafetyHostSessions,
       requestBuildLiveSafetyStopRef,
       onAppTextEntryRef
@@ -1476,6 +1598,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
           {runtimeOnly ? (
             <PreviewStage
               audioMuted={previewAudioMuted}
+              isInstance={isInstance}
               activePreviewFrame={activePreviewFrame}
               codeWorkspaceAvailable={codeWorkspaceAvailable}
               isOwner={isOwner}
@@ -1599,7 +1722,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
           )}
         </div>
         <GuestRestrictionBanner
-          visible={guestRestrictionBannerVisible}
+          visible={guestRestrictionBannerVisible && effectivePreviewHostVisible}
           userId={resolvedUserId}
           message={GUEST_RESTRICTION_BANNER_TEXT}
           onOpenSigninModal={onOpenSigninModal}
@@ -1619,6 +1742,45 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         {projectFileConfirmModal}
         {restoreVersionConfirmModal}
         {hostConfirmationModals}
+        {activeInstance ? (
+          <BuildInstanceOverlay
+            parentTitle={String(build.title || '')}
+            targetTitle={
+              activeInstance.title ||
+              String(activeInstance.build?.title || 'App')
+            }
+            loading={!activeInstance.build || !activeInstance.frameReady}
+            onReturn={handleReturnClick}
+          >
+            {activeInstance.build ? (
+              <PreviewPanel
+                key={activeInstance.sessionKey}
+                className={instanceChildPanelClass}
+                build={activeInstance.build}
+                code={activeInstance.code}
+                projectFiles={activeInstance.projectFiles}
+                isOwner={false}
+                runtimeOnly
+                isInstance
+                instanceEntryParams={activeInstance.params}
+                onExitInstance={handleChildExitInstance}
+                onEscapeInstance={handleChildEscapeInstance}
+                onInstanceFrameReady={() =>
+                  handleChildFrameReady(activeInstance.sessionKey)
+                }
+                appLifecycleSource={null}
+                requireSignedPreviewAccess={false}
+                runtimeHostVisible
+                preventFrameSuspend
+                audioMuted={previewAudioMuted}
+                capabilitySnapshot={activeInstance.capabilitySnapshot}
+                onReplaceCode={() => {}}
+                onApplyRestoredProjectFiles={() => {}}
+                onSaveProjectFiles={async () => ({ success: false })}
+              />
+            ) : null}
+          </BuildInstanceOverlay>
+        ) : null}
       </div>
     );
   }

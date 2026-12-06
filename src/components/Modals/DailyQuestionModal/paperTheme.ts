@@ -113,12 +113,18 @@ export const paperWorkingDotsCls = css`
     height: 0.8rem;
     border-radius: 50%;
     background: ${PAPER.accent};
-    animation: ${breathe} 1.2s ease-in-out infinite;
+    animation: ${breathe} 1.4s ease-in-out infinite;
   }
   span:nth-of-type(2) {
-    animation-delay: 0.2s;
+    animation-delay: 0.22s;
   }
   span:nth-of-type(3) {
-    animation-delay: 0.4s;
+    animation-delay: 0.44s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    span {
+      animation: none;
+      opacity: 0.78;
+    }
   }
 `;

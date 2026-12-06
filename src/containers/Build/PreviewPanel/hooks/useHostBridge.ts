@@ -68,7 +68,10 @@ import type {
   BuildMediaActionConfirmationRequest,
   UsePreviewHostBridgeArgs
 } from '../types/previewHostBridgeTypes';
-import { isMutatingPreviewRequestType } from '../helpers/previewRequestPolicy';
+import {
+  isForegroundOnlyPreviewRequestType,
+  isMutatingPreviewRequestType
+} from '../helpers/previewRequestPolicy';
 import { runBuildRuntimeCoinRequest } from '../helpers/buildRuntimeCoins';
 import {
   createLandGrantKeeper,
@@ -90,6 +93,17 @@ import {
   type AiCardSummonGate,
   runAiCardSummonBridgeRequest
 } from '../helpers/aiCardSummonBridge';
+import {
+  createInstanceGate,
+  getLastHostTrustedInputAt,
+  INSTANCE_STALE_ACTIVATION_WINDOW_MS,
+  type InstanceGate,
+  runEnterInstanceBridgeRequest,
+  runExitInstanceBridgeRequest,
+  runInstanceEscapeBridgeRequest,
+  wasDifferentIframeRecentlyActivated
+} from '../helpers/buildInstanceBridge';
+import { modalStack } from '~/helpers/modalStack';
 import { runXpSdkBridgeRequest } from '~/helpers/buildXpSdk';
 import {
   createBuildRuntimeImageGenerationController,
@@ -241,6 +255,7 @@ function isBridgeNonceRequestOpen(frameMeta: PreviewFrameMeta) {
 // Bounded per page load so a misbehaving build can never flood the socket/db.
 let worldBridgeTelemetryCount = 0;
 const WORLD_BRIDGE_TELEMETRY_CAP = 200;
+let activeChessBridgeUsers = 0;
 
 function emitWorldBridgeTelemetry(data: {
   buildId?: number | null;
@@ -267,6 +282,7 @@ function emitWorldBridgeTelemetry(data: {
 export function useHostBridge({
   runtimeOnly,
   previewHostVisible = true,
+  instanceOverlayActive = false,
   appLifecycleSource,
   captureScratch = null,
   previewSrcOverride,
@@ -309,6 +325,10 @@ export function useHostBridge({
   requestBuildAppLinkRef,
   requestCardCraftSelectionRef,
   aiCardSummonHostRef,
+  isInstance = false,
+  enterInstanceHostRef,
+  onExitInstanceRef,
+  onEscapeInstanceRef,
   onBuildLiveSafetyHostSessionsChange,
   requestBuildLiveSafetyStopRef,
   appHelperRelayStateRef,
@@ -339,6 +359,10 @@ export function useHostBridge({
   runtimeOnlyRef.current = runtimeOnly;
   const previewHostVisibleRef = useRef(previewHostVisible);
   previewHostVisibleRef.current = previewHostVisible;
+  const instanceOverlayActiveRef = useRef(instanceOverlayActive);
+  instanceOverlayActiveRef.current = instanceOverlayActive;
+  const isInstanceRef = useRef(isInstance);
+  isInstanceRef.current = isInstance;
   const appLifecycleSourceRef = useRef(appLifecycleSource || null);
   appLifecycleSourceRef.current = appLifecycleSource || null;
   // Meet people in apps (Twinkle.social): only the viewer's own run of a
@@ -617,6 +641,10 @@ export function useHostBridge({
   if (!aiCardSummonGateRef.current) {
     aiCardSummonGateRef.current = createAiCardSummonGate();
   }
+  const enterInstanceGateRef = useRef<InstanceGate | null>(null);
+  if (!enterInstanceGateRef.current) {
+    enterInstanceGateRef.current = createInstanceGate();
+  }
 
   useEffect(() => {
     const chatSubscriptions = new Map<string, Set<Window>>();
@@ -640,6 +668,7 @@ export function useHostBridge({
       sourceWindow: Window;
       expiryTimer: number | null;
     }
+    let usedBuildChessEngine = false;
     const activeBuildLiveSafetyGrants = new Map<
       string,
       ActiveBuildLiveSafetyGrant
@@ -1186,6 +1215,12 @@ export function useHostBridge({
         saveReplay,
         resourceId
       });
+      if (!previewHostVisibleRef.current) {
+        throw createPreviewBridgeError(
+          'Media actions are only allowed from the active foreground app.',
+          'BACKGROUND_ACTION_BLOCKED'
+        );
+      }
       const confirmedForWindow = confirmedMediaActionKeys.get(sourceWindow);
       if (confirmedForWindow?.has(confirmationKey)) {
         return;
@@ -1263,6 +1298,12 @@ export function useHostBridge({
       payload: any;
       runtimeGrant: string | null;
     }) {
+      if (!previewHostVisibleRef.current) {
+        throw createPreviewBridgeError(
+          'Card crafting is only allowed from the active foreground app.',
+          'BACKGROUND_ACTION_BLOCKED'
+        );
+      }
       if (navigator.userActivation?.isActive !== true) {
         throw createPreviewBridgeError(
           'Crafting must start from a tap or click in the app.',
@@ -1662,6 +1703,28 @@ export function useHostBridge({
         });
       }
     });
+
+    function assertOwnedWorldSession(
+      rawSessionId: unknown,
+      sessionSourceWindow: Window,
+      expectedBuildId: number
+    ) {
+      const normalizedSessionId = String(rawSessionId || '').trim();
+      const session = normalizedSessionId
+        ? activeWorldSessions.get(normalizedSessionId)
+        : null;
+      if (
+        !session ||
+        session.sourceWindow !== sessionSourceWindow ||
+        session.buildId !== expectedBuildId
+      ) {
+        throw createPreviewBridgeError(
+          'World session does not belong to this app frame.',
+          'WORLD_SESSION_NOT_OWNED'
+        );
+      }
+      return normalizedSessionId;
+    }
 
     function isSocialAvailable() {
       return (
@@ -2123,6 +2186,8 @@ export function useHostBridge({
     async function handleAiImageGenerationStatus(payload: any) {
       const payloadRequestId = String(payload?.requestId || '').trim();
       if (!payloadRequestId) return;
+      const payloadBuildId = Number(payload?.buildId || 0);
+      if (payloadBuildId > 0 && payloadBuildId !== Number(buildId)) return;
       for (const target of activeAiImageStatusTargets.values()) {
         if (payloadRequestId !== target.requestId) continue;
         let forwardedPayload = payload;
@@ -2476,6 +2541,18 @@ export function useHostBridge({
           },
           previewMessageTargetOrigin
         );
+        sourceWindow.postMessage(
+          {
+            source: 'twinkle-parent',
+            type: 'host-visibility:update',
+            previewNonce: previewMessageNonce,
+            payload: {
+              visible: previewHostVisibleRef.current,
+              reason: instanceOverlayActiveRef.current ? 'instance' : 'host'
+            }
+          },
+          previewMessageTargetOrigin
+        );
       }
       const targetFrame = messageTargetFrameRef.current;
       const targetWindow =
@@ -2522,7 +2599,7 @@ export function useHostBridge({
       if (type === 'runtime-user-activity') {
         // The source window, origin, nonce and current frame were verified above.
         // The reporter additionally requires this to be the foreground public app.
-        if (runtimeOnly && fromTargetWindow) {
+        if (runtimeOnly && fromTargetWindow && previewHostVisibleRef.current) {
           window.dispatchEvent(
             new CustomEvent(USER_ACTIVITY_INPUT_EVENT, {
               detail: { buildId: activeBuildId }
@@ -2534,7 +2611,7 @@ export function useHostBridge({
 
       if (type === 'keyboard:focus') {
         // Source window, origin, nonce and current frame verified above.
-        if (fromTargetWindow) {
+        if (fromTargetWindow && previewHostVisibleRef.current) {
           onAppTextEntryRef.current?.(payload?.editing === true, sourceWindow);
         }
         return;
@@ -2669,6 +2746,14 @@ export function useHostBridge({
             username: scratchViewer?.username ?? null,
             profilePicUrl: scratchViewer?.profilePicUrl ?? null
           });
+        } else if (
+          !previewHostVisibleRef.current &&
+          isForegroundOnlyPreviewRequestType(String(type || ''))
+        ) {
+          throw createPreviewBridgeError(
+            'This action is only allowed from the active foreground app.',
+            'BACKGROUND_ACTION_BLOCKED'
+          );
         } else switch (type) {
           case 'app-tools:register': {
             const handlerNames = Array.isArray(payload?.handlerNames)
@@ -2854,6 +2939,7 @@ export function useHostBridge({
               // Twinkle.auth.surface: twin-kle.com (and previews), or the
               // app's own address or domain (the lite host)
               surface: authHostRef?.current?.surface || 'twinkle',
+              isInstance: Boolean(isInstanceRef.current),
               mount: mountContextRef.current,
               launchTarget: launchTargetRef.current,
               capabilities: capabilitySnapshotRef.current,
@@ -2963,8 +3049,38 @@ export function useHostBridge({
                 'INVALID_NAVIGATION_TARGET'
               );
             }
+            let resolvedNavigateSrc = nextPreviewSrc;
+            if (isInstanceRef.current) {
+              const pinnedVersionId = Number(
+                activeBuild.publishedArtifactVersionId || 0
+              );
+              const expectedPrefix = `/build/preview/build/${activeBuild.id}/version/${pinnedVersionId}`;
+              let nextUrl: URL | null = null;
+              try {
+                nextUrl = new URL(nextPreviewSrc, window.location.origin);
+              } catch {
+                nextUrl = null;
+              }
+              const nextPathname = nextUrl?.pathname || '';
+              if (
+                !(pinnedVersionId > 0) ||
+                !nextUrl ||
+                (nextPathname !== expectedPrefix &&
+                  !nextPathname.startsWith(`${expectedPrefix}/`))
+              ) {
+                throw createPreviewBridgeError(
+                  'Navigation inside an app instance must stay within the published version',
+                  'INVALID_NAVIGATION_TARGET'
+                );
+              }
+              // Keep the server/host instance signal across internal child navigations.
+              nextUrl.searchParams.set('twinkleInstance', '1');
+              resolvedNavigateSrc = /^[a-z][a-z0-9+.-]*:/i.test(nextPreviewSrc)
+                ? nextUrl.toString()
+                : `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
+            }
             const navigatedPreviewSrc =
-              navigatePreviewFrameRef.current?.(nextPreviewSrc) || null;
+              navigatePreviewFrameRef.current?.(resolvedNavigateSrc) || null;
             if (!navigatedPreviewSrc) {
               throw createPreviewBridgeError(
                 'Navigation target is invalid',
@@ -2976,6 +3092,12 @@ export function useHostBridge({
           }
 
           case 'app:open-content': {
+            if (isInstanceRef.current) {
+              throw createPreviewBridgeError(
+                'Opening other Twinkle pages is unavailable inside an app instance. Return to the parent app first.',
+                'INSTANCE_NAVIGATION_BLOCKED'
+              );
+            }
             const navigationDecision = authorizeTwinkleContentNavigation({
               currentOrigin: window.location.origin,
               target: payload?.url,
@@ -3000,6 +3122,10 @@ export function useHostBridge({
             // shows its own sheet; the tab opens from the viewer's tap on
             // Open there (components/Build/AppLink/useAppLinkConfirm.tsx).
             // The steps live in helpers/appLinkBridge.ts.
+            if (!previewHostVisibleRef.current) {
+              response = { opened: false, target: 'external', blocked: true };
+              break;
+            }
             const linkResult = await runAppLinkBridgeRequest({
               payload,
               capture: Boolean(captureScratchStore),
@@ -3009,13 +3135,102 @@ export function useHostBridge({
                 Boolean(normalizeAllowedBuildPreviewFrameSrc(url.href))
             });
             if (linkResult.navigateUrl) {
+              if (isInstanceRef.current) {
+                response = {
+                  opened: false,
+                  target: 'twinkle',
+                  blocked: true
+                };
+                break;
+              }
               pendingHostNavigationUrl = linkResult.navigateUrl;
             }
             response = linkResult.response;
             break;
           }
 
+          case 'app:enter-instance': {
+            const enterInstanceGate =
+              enterInstanceGateRef.current || createInstanceGate();
+            const sourceIframeEl =
+              sourceFrame === 'primary'
+                ? primaryIframeRef.current
+                : secondaryIframeRef.current;
+            const isFinePointerHover =
+              typeof window !== 'undefined' &&
+              typeof window.matchMedia === 'function' &&
+              window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+            const sourceFocusedOrHovered = Boolean(
+              sourceIframeEl &&
+                (document.activeElement === sourceIframeEl ||
+                  !isFinePointerHover ||
+                  sourceIframeEl.matches(':hover'))
+            );
+            const otherFrameActive = Boolean(
+              !sourceFocusedOrHovered ||
+                (typeof HTMLIFrameElement !== 'undefined' &&
+                  document.activeElement instanceof HTMLIFrameElement &&
+                  document.activeElement !== sourceIframeEl) ||
+                wasDifferentIframeRecentlyActivated(
+                  sourceIframeEl,
+                  INSTANCE_STALE_ACTIVATION_WINDOW_MS
+                )
+            );
+            response = await runEnterInstanceBridgeRequest({
+              payload,
+              isInstance: Boolean(isInstanceRef.current),
+              host: authHostRef ? 'lite' : 'website',
+              currentBuildId: Number(activeBuild.id),
+              agentControlled: appMcpControlsThisTab(),
+              capture: Boolean(captureScratchStore),
+              disabled: !previewHostVisibleRef.current,
+              hostVisible: previewHostVisibleRef.current,
+              otherFrameActive,
+              modalOpenCount: modalStack.getOpenCount(),
+              userActivationActive: navigator.userActivation?.isActive === true,
+              lastHostInputAt: getLastHostTrustedInputAt(),
+              gate: enterInstanceGate,
+              instanceHost: enterInstanceHostRef?.current,
+              releasePointerLock: () => {
+                try {
+                  // Call unconditionally: cross-origin iframe pointer locks
+                  // report top.document.pointerLockElement === null.
+                  if (typeof document.exitPointerLock === 'function') {
+                    document.exitPointerLock();
+                  }
+                } catch {
+                  // Best-effort pointer lock release.
+                }
+              }
+            });
+            break;
+          }
+
+          case 'app:exit-instance': {
+            response = runExitInstanceBridgeRequest({
+              payload,
+              isInstance: Boolean(isInstanceRef.current),
+              onExitInstance: onExitInstanceRef?.current
+            });
+            break;
+          }
+
+          case 'app:instance-escape': {
+            response = runInstanceEscapeBridgeRequest({
+              isInstance: Boolean(isInstanceRef.current),
+              modalOpenCount: modalStack.getOpenCount(),
+              onEscapeInstance: onEscapeInstanceRef?.current
+            });
+            break;
+          }
+
           case 'host:reload': {
+            if (isInstanceRef.current) {
+              throw createPreviewBridgeError(
+                'Reloading the host page is unavailable inside an app instance. Return to the parent app first.',
+                'INSTANCE_NAVIGATION_BLOCKED'
+              );
+            }
             // The SDK's "Twinkle was updated" notice in the frame: its Reload
             // button asks here, because the sandbox cannot navigate this page.
             const reloadDecision = decideHostReload({
@@ -3325,6 +3540,12 @@ export function useHostBridge({
           }
 
           case 'ai:generate-music': {
+            if (!previewHostVisibleRef.current) {
+              throw createPreviewBridgeError(
+                'AI music generation is only allowed from the active foreground app.',
+                'BACKGROUND_ACTION_BLOCKED'
+              );
+            }
             if (!previewAuth.userIdRef.current) {
               triggerGuestRestriction(previewAuth);
               throw createPreviewBridgeError(
@@ -3399,6 +3620,12 @@ export function useHostBridge({
           }
 
           case 'ai:generate-image': {
+            if (!previewHostVisibleRef.current) {
+              throw createPreviewBridgeError(
+                'AI image generation is only allowed from the active foreground app.',
+                'BACKGROUND_ACTION_BLOCKED'
+              );
+            }
             if (!previewAuth.userIdRef.current) {
               triggerGuestRestriction(previewAuth);
               throw createPreviewBridgeError(
@@ -3682,6 +3909,10 @@ export function useHostBridge({
 
           case 'chess:best-move':
           case 'chess:evaluate':
+            if (!usedBuildChessEngine) {
+              usedBuildChessEngine = true;
+              activeChessBridgeUsers += 1;
+            }
             response = await evaluateBuildChessPosition(payload);
             break;
 
@@ -4427,6 +4658,10 @@ export function useHostBridge({
           }
 
           case 'aiCards:summon': {
+            if (!previewHostVisibleRef.current) {
+              response = { ok: false, reason: 'unavailable' };
+              break;
+            }
             // The app's theme/prompt hints are never forwarded: Twinkle
             // picks the card (helpers/aiCardSummonBridge.ts).
             const summonSignedIn = Boolean(previewAuth.userIdRef.current);
@@ -5460,10 +5695,15 @@ export function useHostBridge({
           }
 
           case 'world:update-presence': {
+            const ownedSessionId = assertOwnedWorldSession(
+              payload?.sessionId,
+              sourceWindow,
+              activeBuild.id
+            );
             response = await emitBuildRuntimeWorldRequest(
               'build_app_world_update_presence',
               {
-                sessionId: payload?.sessionId,
+                sessionId: ownedSessionId,
                 presence: payload?.presence
               }
             );
@@ -5471,10 +5711,15 @@ export function useHostBridge({
           }
 
           case 'world:send': {
+            const ownedSessionId = assertOwnedWorldSession(
+              payload?.sessionId,
+              sourceWindow,
+              activeBuild.id
+            );
             response = await emitBuildRuntimeWorldRequest(
               'build_app_world_send',
               {
-                sessionId: payload?.sessionId,
+                sessionId: ownedSessionId,
                 action: payload?.action
               }
             );
@@ -5482,6 +5727,11 @@ export function useHostBridge({
           }
 
           case 'world:edit': {
+            const ownedSessionId = assertOwnedWorldSession(
+              payload?.sessionId,
+              sourceWindow,
+              activeBuild.id
+            );
             // Twinkle.land live edit: packed cells from the frame, checked by
             // Twinkle against held plots; the ack says what was refused.
             const editGrant =
@@ -5493,7 +5743,10 @@ export function useHostBridge({
             try {
               response = await emitBuildRuntimeWorldRequest(
                 'build_app_world_edit',
-                worldEditPayload(payload, editGrant)
+                worldEditPayload(
+                  { ...(payload || {}), sessionId: ownedSessionId },
+                  editGrant
+                )
               );
             } catch (error: any) {
               // The website's own socket budget: same answer as the server's
@@ -5511,23 +5764,33 @@ export function useHostBridge({
           }
 
           case 'world:heartbeat': {
+            const ownedSessionId = assertOwnedWorldSession(
+              payload?.sessionId,
+              sourceWindow,
+              activeBuild.id
+            );
             response = await emitBuildRuntimeWorldRequest(
               'build_app_world_heartbeat',
               {
-                sessionId: payload?.sessionId
+                sessionId: ownedSessionId
               }
             );
             break;
           }
 
           case 'world:leave': {
+            const ownedSessionId = assertOwnedWorldSession(
+              payload?.sessionId,
+              sourceWindow,
+              activeBuild.id
+            );
             response = await emitBuildRuntimeWorldRequest(
               'build_app_world_leave',
               {
-                sessionId: payload?.sessionId
+                sessionId: ownedSessionId
               }
             );
-            forgetWorldSession(payload?.sessionId);
+            forgetWorldSession(ownedSessionId);
             break;
           }
 
@@ -6519,6 +6782,17 @@ export function useHostBridge({
           case 'coins:withdraw-offer':
           case 'coins:offers':
           case 'coins:record-blocks': {
+            if (
+              !previewHostVisibleRef.current &&
+              type !== 'coins:balance' &&
+              type !== 'coins:receipts' &&
+              type !== 'coins:offers'
+            ) {
+              throw createPreviewBridgeError(
+                'Coin actions are only allowed from the active foreground app.',
+                'BACKGROUND_ACTION_BLOCKED'
+              );
+            }
             // A guest in a published app: answered here, no network call
             // (standalone-compat F4). Reads say "sign in to earn Coins";
             // spending shows the small sign-in bar and rejects.
@@ -6757,16 +7031,12 @@ export function useHostBridge({
               String(type)
             );
             if (!relay) {
-              // The SDK only sends types its host was released with, so an
-              // unknown type almost always means this tab is running an older
-              // website than the app's SDK (a tab parked on an app is never
-              // silently reloaded, to keep the app's state). Say how to fix
-              // it, with a code apps can check, and arm the update if a
-              // newer build is deployed.
-              void armUpdateIfDeployedBundleNewer();
-              // The frame's SDK now tells the player and may ask this page
-              // to reload (host:reload).
-              noteHostUpdateRequired();
+              if (!isInstanceRef.current) {
+                void armUpdateIfDeployedBundleNewer();
+                // The frame's SDK now tells the player and may ask this page
+                // to reload (host:reload).
+                noteHostUpdateRequired();
+              }
               throw createPreviewBridgeError(
                 `This page needs to be reloaded to use this feature (${String(type)}). Refresh the page and try again.`,
                 'host_update_required'
@@ -6955,7 +7225,12 @@ export function useHostBridge({
       if (onPreviewFrameRetiredRef.current === handlePreviewFrameRetired) {
         onPreviewFrameRetiredRef.current = null;
       }
-      disposeBuildChessEngine();
+      if (usedBuildChessEngine) {
+        activeChessBridgeUsers = Math.max(0, activeChessBridgeUsers - 1);
+        if (activeChessBridgeUsers === 0) {
+          disposeBuildChessEngine();
+        }
+      }
     };
   }, [
     appMcpSessionId,
@@ -6992,6 +7267,9 @@ export function useHostBridge({
     requestBuildLiveSafetyStopRef,
     requestCardCraftSelectionRef,
     aiCardSummonHostRef,
+    enterInstanceHostRef,
+    onExitInstanceRef,
+    onEscapeInstanceRef,
     runtimeExplorationPlanRef,
     runtimeOnly,
     secondaryIframeRef,

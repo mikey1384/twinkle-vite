@@ -26,6 +26,7 @@ import type {
 } from './appHelperTypes';
 import type { PreviewHostBridgeRequestRefs } from '../helpers/previewBridgeRequestRefs';
 import type { AiCardSummonHost } from '../helpers/aiCardSummonBridge';
+import type { EnterInstanceHost } from '../helpers/buildInstanceBridge';
 import type {
   AppLinkBridgeHandlerRequest,
   AppLinkBridgeResult
@@ -72,6 +73,7 @@ export interface BuildLiveSafetyStopRequest {
 export interface UsePreviewHostBridgeArgs {
   runtimeOnly: boolean;
   previewHostVisible?: boolean;
+  instanceOverlayActive?: boolean;
   appLifecycleSource?: string | null;
   // a Lumine capture's throwaway SDK store (helpers/previewCaptureScratch.ts)
   captureScratch?: PreviewCaptureScratch | null;
@@ -159,6 +161,15 @@ export interface UsePreviewHostBridgeArgs {
   // only; unset on an app's own address (lite host), where the bridge
   // answers { ok: false, reason: 'open_on_twinkle' }.
   aiCardSummonHostRef?: RefObject<AiCardSummonHost | null>;
+  // Twinkle.app.enterInstance / exitInstance / isInstance:
+  // isInstance=true when this bridge serves a child inside an enterInstance
+  // overlay (enforces max nesting depth = 1 and routes exitInstance back).
+  isInstance?: boolean;
+  enterInstanceHostRef?: RefObject<EnterInstanceHost | null>;
+  onExitInstanceRef?: RefObject<
+    ((payload?: Record<string, unknown>) => void) | null
+  >;
+  onEscapeInstanceRef?: RefObject<(() => void) | null>;
   onBuildLiveSafetyHostSessionsChange: (
     sessions: BuildLiveSafetyHostSession[]
   ) => void;
