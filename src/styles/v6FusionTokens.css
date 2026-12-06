@@ -1,0 +1,42 @@
+/* Canonical V6 Fusion design tokens shared across /lumine-pass, /showcase, and /parent.
+ * Flat fills only — crisp #f5f7fa canvas, white rounded cards, cool slate wells & hairlines,
+ * authentic Twinkle Logo Blue / Green / Orange / Gold palette. Zero gradients, zero beige.
+ */
+:root {
+  --v6-canvas: #f5f7fa;
+  --v6-card: #ffffff;
+  --v6-well: #f8fafc;
+  --v6-well2: #f1f5f9;
+  --v6-line: #e2e8f0;
+  --v6-line2: #edf1f6;
+  --v6-ink: #0f172a;
+  --v6-ink2: #1e293b;
+  --v6-body: #334155;
+  --v6-muted: #64748b;
+  --v6-faint: #94a3b8;
+  --v6-blue: #418ceb;
+  --v6-blue-ink: #2a6fc9;
+  --v6-blue-tint: #eaf3fe;
+  --v6-blue-press: #2e6ec2;
+  --v6-green: #28b62c;
+  --v6-green-ink: #1f8f23;
+  --v6-green-tint: #eaf8eb;
+  --v6-logo-green: #61e265;
+  --v6-green-press: #1d8a20;
+  --v6-orange: #ff8c00;
+  --v6-orange-ink: #c2410c;
+  --v6-orange-tint: #fff7ed;
+  --v6-orange-line: #fed7aa;
+  --v6-gold: #ffcb32;
+  --v6-gold-ink: #a16207;
+  --v6-gold-tint: #fff8e1;
+  --v6-r-md: 16px;
+  --v6-r-sm: 12px;
+  --v6-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 2px 8px rgba(15, 23, 42, 0.04);
+  --v6-shadow-2: 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 30px rgba(15, 23, 42, 0.07);
+  --v6-shadow-3: 0 2px 4px rgba(15, 23, 42, 0.05),
+    0 22px 48px rgba(15, 23, 42, 0.12);
+  --v6-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

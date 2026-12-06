@@ -9,6 +9,7 @@ import type { PublicAppAddress } from '~/helpers/publicAppAddress';
 // for a few minutes, so a feed full of cards costs one small request, and a
 // failed request is not remembered (the next mount asks again).
 const ANSWER_TTL_MS = 5 * 60_000;
+const MAX_CACHE_ENTRIES = 500;
 const BATCH_MAX = 40;
 const answers = new Map<number, { address: PublicAppAddress | null; at: number }>();
 const pending = new Map<number, Promise<PublicAppAddress | null>>();
@@ -20,6 +21,39 @@ let queued: Array<{
 let flushScheduled = false;
 
 type Loader = (buildIds: number[]) => Promise<Record<number, PublicAppAddress | null>>;
+
+function rememberAnswer(buildId: number, address: PublicAppAddress | null, at = Date.now()) {
+  if (answers.has(buildId)) answers.delete(buildId);
+  if (answers.size >= MAX_CACHE_ENTRIES) {
+    for (const [key, entry] of answers) {
+      if (at - entry.at >= ANSWER_TTL_MS) answers.delete(key);
+    }
+    while (answers.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = answers.keys().next().value;
+      if (oldestKey === undefined) break;
+      answers.delete(oldestKey);
+    }
+  }
+  answers.set(buildId, { address, at });
+}
+
+// Seeded by useLumineAppHostTarget whenever a host/slug resolves to a buildId,
+// avoiding a redundant GET /build/app-address/public request when ShareButton mounts.
+export function seedPublicAppAddress(
+  buildId: number,
+  address: PublicAppAddress | null
+) {
+  const id = Number(buildId);
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+  rememberAnswer(id, address);
+}
+
+export function resetPublicAppAddressCacheForTests() {
+  answers.clear();
+  pending.clear();
+  queued = [];
+  flushScheduled = false;
+}
 
 function isFresh(buildId: number) {
   const answer = answers.get(buildId);
@@ -41,7 +75,7 @@ function scheduleFlush(load: Loader) {
           const at = Date.now();
           for (const entry of chunk) {
             const address = result?.[entry.buildId] || null;
-            answers.set(entry.buildId, { address, at });
+            rememberAnswer(entry.buildId, address, at);
             entry.resolve(address);
           }
         })

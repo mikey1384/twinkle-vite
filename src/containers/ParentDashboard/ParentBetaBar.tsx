@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React from 'react';
+import OffenseBetaDock from '~/components/Offense/OffenseBetaDock';
 import type { ParentLang } from './copy';
 
 export default function ParentBetaBar({
@@ -23,87 +23,25 @@ export default function ParentBetaBar({
   onToggleSimulateLoggedOut: () => void;
   onClearCookie: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const navigate = useNavigate();
-
   return (
-    <aside className="pd-beta-dock" aria-label="Piece C Owner Beta Controls">
-      <button
-        type="button"
-        className="pd-beta-toggle"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((v) => !v)}
-      >
-        <span className="pd-beta-dot" aria-hidden="true" />
-        <span>
-          Beta C{loggedOutPreview ? ' · Logged-out' : via ? ` · ${via}` : ''}
-        </span>
-      </button>
-
-      {expanded ? (
-        <div className="pd-beta-panel">
-          <div className="pd-beta-row">
-            <span className="pd-beta-label">Lang</span>
-            <div className="pd-beta-seg">
-              <button
-                type="button"
-                aria-pressed={lang === 'ko'}
-                onClick={() => onSelectLang('ko')}
-              >
-                한국어
-              </button>
-              <button
-                type="button"
-                aria-pressed={lang === 'en'}
-                onClick={() => onSelectLang('en')}
-              >
-                English
-              </button>
-            </div>
-          </div>
-
-          <div className="pd-beta-row">
-            <span className="pd-beta-label">Views</span>
-            <div className="pd-beta-links">
-              <button type="button" onClick={() => navigate(`/showcase?lang=${lang}`)}>
-                Showcase
-              </button>
-              <button type="button" onClick={() => navigate(`/lumine-pass?lang=${lang}`)}>
-                Lumine Pass
-              </button>
-              <button type="button" onClick={() => navigate(`/billing/manage?lang=${lang}`)}>
-                Billing
-              </button>
-              <button type="button" onClick={() => navigate('/')}>
-                Twinkle Home
-              </button>
-            </div>
-          </div>
-
-          <div className="pd-beta-actions">
-            {isLoggedIn ? (
-              <button
-                type="button"
-                className={`pd-beta-btn${loggedOutPreview ? ' is-active' : ''}`}
-                disabled={busy}
-                onClick={onToggleSimulateLoggedOut}
-              >
-                {loggedOutPreview ? 'Exit Logged-Out Sim' : 'Simulate Logged-Out'}
-              </button>
-            ) : null}
-            {cookieActive ? (
-              <button
-                type="button"
-                className="pd-beta-btn pd-beta-btn-quiet"
-                disabled={busy}
-                onClick={onClearCookie}
-              >
-                Clear Cookie
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-    </aside>
+    <OffenseBetaDock
+      ariaLabel="Piece C Owner Beta Controls"
+      badgeLabel="Beta C"
+      lang={lang}
+      via={via}
+      isLoggedIn={isLoggedIn}
+      loggedOutPreview={loggedOutPreview}
+      cookieActive={cookieActive}
+      busy={busy}
+      navLinks={[
+        { label: 'Showcase', to: `/showcase?lang=${lang}` },
+        { label: 'Lumine Pass', to: `/lumine-pass?lang=${lang}` },
+        { label: 'Billing', to: `/billing/manage?lang=${lang}` },
+        { label: 'Twinkle Home', to: '/' }
+      ]}
+      onSelectLang={onSelectLang}
+      onToggleSimulateLoggedOut={onToggleSimulateLoggedOut}
+      onClearCookie={onClearCookie}
+    />
   );
 }

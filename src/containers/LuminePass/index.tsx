@@ -38,7 +38,7 @@ import {
   SwitchIcon,
   TickIcon
 } from './passVisuals';
-import { useOffenseBetaGate } from './useOffenseBetaGate';
+import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
 interface OfferPlan {

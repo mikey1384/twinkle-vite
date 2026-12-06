@@ -6,7 +6,7 @@ import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { useAppContext } from '~/contexts';
 import { detectPassLang, PASS_COPY, type PassLang } from './copy';
 import PassHeader from './PassHeader';
-import { useOffenseBetaGate } from './useOffenseBetaGate';
+import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
 const MAX_STATUS_POLLS = 20;

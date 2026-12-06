@@ -24,7 +24,7 @@ import type {
   DashboardPreferences,
   FocusAreaKey
 } from './types';
-import { useParentBetaGate } from './useParentBetaGate';
+import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './parentDashboard.css';
 
 const PARENT_SESSION_STORAGE_KEY = 'twinkle-parent-dashboard-session';
@@ -299,7 +299,7 @@ export default function ParentDashboard({
 }: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const gate = useParentBetaGate(onAuthorizedChange);
+  const gate = useOffenseBetaGate(onAuthorizedChange);
 
   const requestAccessLink = useAppContext(
     (v) => v.requestHelpers.requestParentDashboardLink

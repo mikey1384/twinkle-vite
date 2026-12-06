@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { PublicAppAddress } from '~/helpers/publicAppAddress';
+import { seedPublicAppAddress } from './usePublicAppAddress';
 
 // <slug>.lumine.app (helpers/lumineAppEmbedLinks) or a custom domain written
 // as a bare address -> the public app's build id and its canonical public
 // address (the API's choice: a live custom domain, else <slug>.lumine.app;
 // the embed card's Open app goes there). Answers are shared by every embed
-// of the same address on the page. A found app is remembered; "nothing live
-// there" only briefly (an app just published or renamed resolves once its
-// address goes live a moment later), and a failed request not at all, so
-// the next mount asks again.
+// of the same address on the page. Found apps refresh after 5 minutes (so a
+// newly bought custom domain or slug rename picks up without a full reload);
+// "nothing live there" refreshes after 30s; failed requests are never cached.
 const MISSING_TTL_MS = 30_000;
+const RESOLVED_TTL_MS = 5 * 60_000;
+const MAX_CACHE_ENTRIES = 500;
 interface Answer {
   buildId: number | null;
   address: PublicAppAddress | null;
@@ -18,6 +20,31 @@ interface Answer {
 }
 const answers = new Map<string, Answer>();
 const pending = new Map<string, Promise<Answer>>();
+
+function rememberAnswer(key: string, answer: Answer) {
+  if (answers.has(key)) answers.delete(key);
+  if (answers.size >= MAX_CACHE_ENTRIES) {
+    const now = answer.at;
+    for (const [candidateKey, candidate] of answers) {
+      const ttl = candidate.buildId ? RESOLVED_TTL_MS : MISSING_TTL_MS;
+      if (now - candidate.at >= ttl) answers.delete(candidateKey);
+    }
+    while (answers.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = answers.keys().next().value;
+      if (oldestKey === undefined) break;
+      answers.delete(oldestKey);
+    }
+  }
+  answers.set(key, answer);
+  if (answer.buildId) {
+    seedPublicAppAddress(answer.buildId, answer.address);
+  }
+}
+
+export function resetLumineAppHostTargetCacheForTests() {
+  answers.clear();
+  pending.clear();
+}
 
 export type LumineAppHostTarget = { slug: string } | { host: string };
 
@@ -50,8 +77,8 @@ function toResolution(answer: Answer): LumineAppHostResolution {
 }
 
 // Render reads any remembered answer (an instance never falls back to
-// loading); only the effect, on mount or a new target, asks again when the
-// remembered "nothing live there" is stale. Entries are only ever replaced.
+// loading); only the effect, on mount or a new target, refreshes stale
+// entries. Cache eviction happens only at the 500-entry bound in rememberAnswer.
 function cachedResolution(key: string): LumineAppHostResolution | null {
   if (!key) return MISSING;
   const answer = answers.get(key);
@@ -62,9 +89,10 @@ function cachedResolution(key: string): LumineAppHostResolution | null {
 function isFreshAnswer(key: string) {
   const answer = answers.get(key);
   if (!answer) return false;
-  // a stale "missing" stays readable (other mounted embeds of the address
-  // keep showing it) until the refetch overwrites it
-  return Boolean(answer.buildId) || Date.now() - answer.at < MISSING_TTL_MS;
+  // Stale entries stay readable (other mounted embeds of the address keep
+  // showing them without flashing back to loading) until the refetch overwrites.
+  const ttl = answer.buildId ? RESOLVED_TTL_MS : MISSING_TTL_MS;
+  return Date.now() - answer.at < ttl;
 }
 
 export function useLumineAppHostTarget(
@@ -80,7 +108,18 @@ export function useLumineAppHostTarget(
     resolution: LumineAppHostResolution;
   } | null>(null);
   useEffect(() => {
-    if (!key || isFreshAnswer(key)) return;
+    if (!key) return;
+    if (isFreshAnswer(key)) {
+      // Snapshot fresh cache hits into component state so later 500-entry
+      // eviction never turns a mounted embed back into LOADING.
+      const hit = cachedResolution(key);
+      if (hit) {
+        setFetched((prev) =>
+          prev?.key === key ? prev : { key, resolution: hit }
+        );
+      }
+      return;
+    }
     let cancelled = false;
     let request = pending.get(key);
     if (!request) {
@@ -97,7 +136,7 @@ export function useLumineAppHostTarget(
             address: buildId ? result?.address || null : null,
             at: Date.now()
           };
-          answers.set(key, answer);
+          rememberAnswer(key, answer);
           return answer;
         })
         .finally(() => pending.delete(key));
@@ -109,7 +148,10 @@ export function useLumineAppHostTarget(
         setFetched({ key, resolution: toResolution(answer) });
       })
       .catch(() => {
-        if (!cancelled) setFetched({ key, resolution: MISSING });
+        // Preserve any previously resolved cached card on a transient refresh error.
+        if (!cancelled && !cachedResolution(key)) {
+          setFetched({ key, resolution: MISSING });
+        }
       });
     return () => {
       cancelled = true;

@@ -12,7 +12,7 @@ import {
 } from './copy';
 import PassBetaBar from './PassBetaBar';
 import PassHeader from './PassHeader';
-import { useOffenseBetaGate } from './useOffenseBetaGate';
+import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
 interface ParentPreviewData {

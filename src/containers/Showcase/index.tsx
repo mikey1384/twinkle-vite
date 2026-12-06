@@ -4,7 +4,7 @@ import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
 import { useAppContext } from '~/contexts';
 import { trackEvent, type AnalyticsEventName } from '~/helpers/analytics';
-import { useMyState } from '~/helpers/hooks';
+import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import BetaTesterBar, { type BetaOgPreviewPayload } from './BetaTesterBar';
 import { ShowcasePosterArt } from './cardArt';
 import {
@@ -26,13 +26,6 @@ import PassHeader from '~/containers/LuminePass/PassHeader';
 import '~/containers/LuminePass/luminePass.css';
 import './showcase.css';
 
-interface BetaStatus {
-  allowed: boolean;
-  loggedOutPreview: boolean;
-  via: 'user' | 'cookie' | 'public' | null;
-  cookieActive?: boolean;
-}
-
 export default function Showcase({
   onAuthorizedChange
 }: {
@@ -40,16 +33,6 @@ export default function Showcase({
 } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { userId } = useMyState();
-  const loadOffenseBetaStatus = useAppContext(
-    (v) => v.requestHelpers.loadOffenseBetaStatus
-  );
-  const enableOffenseBetaSession = useAppContext(
-    (v) => v.requestHelpers.enableOffenseBetaSession
-  );
-  const disableOffenseBetaSession = useAppContext(
-    (v) => v.requestHelpers.disableOffenseBetaSession
-  );
   const loadShowcaseBeta = useAppContext(
     (v) => v.requestHelpers.loadShowcaseBeta
   );
@@ -72,13 +55,10 @@ export default function Showcase({
     initialEntry.mode
   );
   const [fromSlug, setFromSlug] = useState<string>(initialEntry.from);
-  const [simulateLoggedOut, setSimulateLoggedOut] = useState(false);
-
-  const [betaStatus, setBetaStatus] = useState<BetaStatus | null>(null);
-  const [checkingBeta, setCheckingBeta] = useState(true);
-  const [betaBusy, setBetaBusy] = useState(false);
 
   const [games, setGames] = useState<ShowcaseGameItem[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [proof, setProof] = useState<ShowcaseProofStats>({
     publishedAppsCount: 640,
     peerPlayPercent: 98
@@ -95,8 +75,31 @@ export default function Showcase({
   const preconnectedOriginsRef = useRef<Set<string>>(new Set());
   const stripShownRef = useRef(false);
   const viewTrackedRef = useRef(false);
-  const requestSeqRef = useRef(0);
-  const prevUserIdRef = useRef(userId);
+  const catalogSeqRef = useRef(0);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 3000);
+  }, []);
+
+  const gate = useOffenseBetaGate(onAuthorizedChange, {
+    onNotice: showToast,
+    requireLoggedOutPreviewOnSimulate: true
+  });
+  const {
+    userId,
+    status: betaStatus,
+    checking: checkingGate,
+    busy: betaBusy,
+    simulateLoggedOut,
+    toggleSimulateLoggedOut: handleToggleSimulateLoggedOut,
+    clearBetaCookie: handleClearCookie
+  } = gate;
+  const checkingBeta =
+    checkingGate ||
+    loadingCatalog ||
+    (Boolean(betaStatus?.allowed) && !catalogLoaded);
 
   // Sync URL query params into entryMode/fromSlug/lang when navigated
   useEffect(() => {
@@ -108,28 +111,11 @@ export default function Showcase({
     if (qLang === 'ko' || qLang === 'en') setLang(qLang);
   }, [location.search]);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 3000);
-  }, []);
-
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    onAuthorizedChange?.(Boolean(betaStatus?.allowed));
-  }, [betaStatus?.allowed, onAuthorizedChange]);
-
-  useEffect(() => {
-    return () => {
-      onAuthorizedChange?.(false);
-    };
-  }, [onAuthorizedChange]);
-
 
   useEffect(() => {
     if (!betaStatus?.allowed) return;
@@ -143,25 +129,19 @@ export default function Showcase({
     };
   }, [betaStatus?.allowed, lang]);
 
-  // Check Owner-Only Beta Gate + load live showcase catalog with monotonic seq guard
-  const refreshBetaAndCatalog = useCallback(
-    async (simLoggedOut: boolean) => {
-      const seq = ++requestSeqRef.current;
-      setCheckingBeta(true);
-      try {
-        const status = (await loadOffenseBetaStatus({
-          simulateLoggedOut: simLoggedOut
-        })) as BetaStatus;
-        if (seq !== requestSeqRef.current) return;
-        setBetaStatus(status);
-        if (!status?.allowed) {
-          setGames([]);
-          return;
-        }
-        const catalog = await loadShowcaseBeta({
-          simulateLoggedOut: simLoggedOut
-        });
-        if (seq !== requestSeqRef.current) return;
+  // Load live showcase catalog whenever the shared beta gate authorizes access.
+  useEffect(() => {
+    const seq = ++catalogSeqRef.current;
+    if (!betaStatus?.allowed) {
+      setGames([]);
+      setCatalogLoaded(false);
+      setLoadingCatalog(false);
+      return;
+    }
+    setLoadingCatalog(true);
+    loadShowcaseBeta({ simulateLoggedOut })
+      .then((catalog: any) => {
+        if (seq !== catalogSeqRef.current) return;
         if (Array.isArray(catalog?.games)) {
           setGames(catalog.games);
         }
@@ -172,38 +152,17 @@ export default function Showcase({
             peerPlayPercent: Number(catalog.proof.peerPlayPercent) || 98
           });
         }
-      } catch {
-        if (seq !== requestSeqRef.current) return;
-        setBetaStatus({
-          allowed: false,
-          loggedOutPreview: false,
-          via: null
-        });
-      } finally {
-        if (seq === requestSeqRef.current) {
-          setCheckingBeta(false);
+      })
+      .catch(() => {
+        // Keep last valid state or empty shelf on transient catalog error
+      })
+      .finally(() => {
+        if (seq === catalogSeqRef.current) {
+          setCatalogLoaded(true);
+          setLoadingCatalog(false);
         }
-      }
-    },
-    [loadOffenseBetaStatus, loadShowcaseBeta]
-  );
-
-  useEffect(() => {
-    if (prevUserIdRef.current !== userId) {
-      prevUserIdRef.current = userId;
-      requestSeqRef.current += 1;
-      setBetaStatus(null);
-      setGames([]);
-      if (simulateLoggedOut) {
-        // Never carry logged-out cookie simulation across an account switch:
-        // resetting here re-runs this effect with the new user's JWT so a
-        // non-beta user cannot inherit a leftover beta cookie.
-        setSimulateLoggedOut(false);
-        return;
-      }
-    }
-    void refreshBetaAndCatalog(simulateLoggedOut);
-  }, [refreshBetaAndCatalog, simulateLoggedOut, userId]);
+      });
+  }, [betaStatus?.allowed, loadShowcaseBeta, simulateLoggedOut]);
 
   const emitShowcaseEvent = useCallback(
     (
@@ -307,64 +266,6 @@ export default function Showcase({
       // ignore invalid URL
     }
   }, []);
-
-  const handleToggleSimulateLoggedOut = useCallback(async () => {
-    setBetaBusy(true);
-    try {
-      if (!simulateLoggedOut) {
-        if (!betaStatus?.cookieActive) {
-          await enableOffenseBetaSession();
-        }
-        // Verify the SameSite=Lax HttpOnly beta cookie is actually sent on this
-        // origin (requires same-site origin with API, e.g. www.twinkle.network)
-        // before dropping the Authorization header so Mikey is never kicked to 404.
-        const probe = (await loadOffenseBetaStatus({
-          simulateLoggedOut: true
-        })) as BetaStatus;
-        if (!probe?.allowed || !probe.loggedOutPreview) {
-          showToast(
-            'Logged-out cookie preview requires the same-site origin as the API.'
-          );
-          return;
-        }
-        setSimulateLoggedOut(true);
-      } else {
-        setSimulateLoggedOut(false);
-      }
-    } catch (error: any) {
-      showToast(error?.message || 'Failed to toggle logged-out preview');
-    } finally {
-      setBetaBusy(false);
-    }
-  }, [
-    betaStatus?.cookieActive,
-    enableOffenseBetaSession,
-    loadOffenseBetaStatus,
-    showToast,
-    simulateLoggedOut
-  ]);
-
-  const handleClearCookie = useCallback(async () => {
-    setBetaBusy(true);
-    try {
-      await disableOffenseBetaSession();
-      if (simulateLoggedOut) {
-        setSimulateLoggedOut(false);
-      } else {
-        await refreshBetaAndCatalog(false);
-      }
-      showToast('Beta preview cookie cleared.');
-    } catch (error: any) {
-      showToast(error?.message || 'Failed to clear beta cookie');
-    } finally {
-      setBetaBusy(false);
-    }
-  }, [
-    disableOffenseBetaSession,
-    refreshBetaAndCatalog,
-    showToast,
-    simulateLoggedOut
-  ]);
 
   const handleSelectEntry = useCallback(
     (mode: ShowcaseEntryMode, from?: string) => {

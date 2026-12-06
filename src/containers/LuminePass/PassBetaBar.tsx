@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React from 'react';
+import OffenseBetaDock, {
+  type OffenseBetaRow
+} from '~/components/Offense/OffenseBetaDock';
 import type { PassLang } from './copy';
 
 export type OriginPreviewMode = 'stage5' | 'academy_wall';
@@ -29,112 +31,50 @@ export default function PassBetaBar({
   onToggleSimulateLoggedOut: () => void;
   onClearCookie: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const navigate = useNavigate();
+  const extraRows: OffenseBetaRow[] =
+    onSelectOriginPreview && originPreview
+      ? [
+          {
+            label: 'Origin',
+            options: [
+              {
+                key: 'stage5',
+                label: 'twinkle.network',
+                pressed: originPreview === 'stage5',
+                onClick: () => onSelectOriginPreview('stage5')
+              },
+              {
+                key: 'academy_wall',
+                label: 'twin-kle.com wall',
+                pressed: originPreview === 'academy_wall',
+                onClick: () => onSelectOriginPreview('academy_wall')
+              }
+            ]
+          }
+        ]
+      : [];
 
   return (
-    <aside className="lp-beta-dock" aria-label="Piece A Owner Beta Controls">
-      <button
-        type="button"
-        className="lp-beta-toggle"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((v) => !v)}
-      >
-        <span className="lp-beta-dot" aria-hidden="true" />
-        <span>
-          Beta A{loggedOutPreview ? ' · Logged-out' : via ? ` · ${via}` : ''}
-        </span>
-      </button>
-
-      {expanded ? (
-        <div className="lp-beta-panel">
-          <div className="lp-beta-row">
-            <span className="lp-beta-label">Lang</span>
-            <div className="lp-beta-seg">
-              <button
-                type="button"
-                aria-pressed={lang === 'ko'}
-                onClick={() => onSelectLang('ko')}
-              >
-                한국어
-              </button>
-              <button
-                type="button"
-                aria-pressed={lang === 'en'}
-                onClick={() => onSelectLang('en')}
-              >
-                English
-              </button>
-            </div>
-          </div>
-
-          {onSelectOriginPreview && originPreview ? (
-            <div className="lp-beta-row">
-              <span className="lp-beta-label">Origin</span>
-              <div className="lp-beta-seg">
-                <button
-                  type="button"
-                  aria-pressed={originPreview === 'stage5'}
-                  onClick={() => onSelectOriginPreview('stage5')}
-                >
-                  twinkle.network
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={originPreview === 'academy_wall'}
-                  onClick={() => onSelectOriginPreview('academy_wall')}
-                >
-                  twin-kle.com wall
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="lp-beta-row">
-            <span className="lp-beta-label">Views</span>
-            <div className="lp-beta-links">
-              <button type="button" onClick={() => navigate(`/lumine-pass?lang=${lang}`)}>
-                Offer
-              </button>
-              <button type="button" onClick={() => navigate(`/lumine-pass/parent?lang=${lang}`)}>
-                Parent
-              </button>
-              <button type="button" onClick={() => navigate(`/billing/manage?lang=${lang}`)}>
-                Manage
-              </button>
-              <button type="button" onClick={() => navigate(`/term-pass?lang=${lang}`)}>
-                Term Pass
-              </button>
-              <button type="button" onClick={() => navigate(`/showcase?lang=${lang}`)}>
-                Showcase
-              </button>
-            </div>
-          </div>
-
-          <div className="lp-beta-actions">
-            {isLoggedIn ? (
-              <button
-                type="button"
-                className={`lp-beta-btn${loggedOutPreview ? ' is-active' : ''}`}
-                disabled={busy}
-                onClick={onToggleSimulateLoggedOut}
-              >
-                {loggedOutPreview ? 'Exit Logged-Out Sim' : 'Simulate Logged-Out'}
-              </button>
-            ) : null}
-            {cookieActive ? (
-              <button
-                type="button"
-                className="lp-beta-btn lp-beta-btn-quiet"
-                disabled={busy}
-                onClick={onClearCookie}
-              >
-                Clear Cookie
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-    </aside>
+    <OffenseBetaDock
+      ariaLabel="Piece A Owner Beta Controls"
+      badgeLabel="Beta A"
+      lang={lang}
+      via={via}
+      isLoggedIn={isLoggedIn}
+      loggedOutPreview={loggedOutPreview}
+      cookieActive={cookieActive}
+      busy={busy}
+      extraRows={extraRows}
+      navLinks={[
+        { label: 'Offer', to: `/lumine-pass?lang=${lang}` },
+        { label: 'Parent', to: `/lumine-pass/parent?lang=${lang}` },
+        { label: 'Manage', to: `/billing/manage?lang=${lang}` },
+        { label: 'Term Pass', to: `/term-pass?lang=${lang}` },
+        { label: 'Showcase', to: `/showcase?lang=${lang}` }
+      ]}
+      onSelectLang={onSelectLang}
+      onToggleSimulateLoggedOut={onToggleSimulateLoggedOut}
+      onClearCookie={onClearCookie}
+    />
   );
 }

@@ -130,15 +130,20 @@ test('every embed surface routes lumine.app addresses to the app card', () => {
   assert.match(read('src/contexts/requestHelpers/index.ts'), /'loadPublicAppAddresses'/);
 });
 
-test('a "nothing live here" answer expires; found apps stay cached', () => {
+test('host resolution cache expires stale entries in effect, bounds size, and seeds public app addresses', () => {
   const hook = read('src/helpers/hooks/useLumineAppHostBuildId.ts');
   assert.match(hook, /const MISSING_TTL_MS = 30_000;/);
-  assert.match(hook, /return Boolean\(answer\.buildId\) \|\| Date\.now\(\) - answer\.at < MISSING_TTL_MS;/);
-  // entries are only ever replaced, never deleted (other mounted embeds read them)
-  assert.doesNotMatch(hook, /answers\.delete/);
+  assert.match(hook, /const RESOLVED_TTL_MS = 5 \* 60_000;/);
+  assert.match(hook, /const MAX_CACHE_ENTRIES = 500;/);
+  assert.match(hook, /const ttl = answer\.buildId \? RESOLVED_TTL_MS : MISSING_TTL_MS;\s*return Date\.now\(\) - answer\.at < ttl;/);
+  assert.match(hook, /seedPublicAppAddress\(answer\.buildId, answer\.address\)/);
   // expiry only in the effect: render never turns a settled answer back into loading
-  assert.match(hook, /if \(!key \|\| isFreshAnswer\(key\)\) return;/);
+  assert.match(hook, /if \(isFreshAnswer\(key\)\) \{/);
+  assert.match(hook, /if \(!cancelled && !cachedResolution\(key\)\)/);
   assert.match(hook, /if \(fetched\?\.key === key\) return fetched\.resolution;\s*return cachedResolution\(key\) \|\| LOADING;/);
   const cachedFn = hook.slice(hook.indexOf('function cachedResolution'), hook.indexOf('function isFreshAnswer'));
   assert.doesNotMatch(cachedFn, /delete/);
+  const publicHook = read('src/helpers/hooks/usePublicAppAddress.ts');
+  assert.match(publicHook, /const MAX_CACHE_ENTRIES = 500;/);
+  assert.match(publicHook, /export function seedPublicAppAddress/);
 });

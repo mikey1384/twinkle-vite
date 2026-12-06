@@ -206,9 +206,13 @@ export default function LumineMcpConnections() {
     setRevokingId(connectionId);
     setError('');
     try {
-      await revokeConnection(connectionId);
-      const data: any = await loadConnections();
-      setConnections(data?.connections || []);
+      const revoked: any = await revokeConnection(connectionId);
+      if (Array.isArray(revoked?.connections)) {
+        setConnections(revoked.connections);
+      } else {
+        const data: any = await loadConnections();
+        setConnections(data?.connections || []);
+      }
     } catch (revokeError: any) {
       setError(revokeError?.message || 'Could not disconnect this app.');
     } finally {

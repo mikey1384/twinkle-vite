@@ -1807,114 +1807,8 @@
   animation: ls-glow 3.2s ease-in-out infinite;
 }
 
-/* ---------- Owner beta tester bar (owner-only, never public) ---------- */
-.ls-beta-dock {
-  position: fixed;
-  bottom: 14px;
-  right: 14px;
-  z-index: 90;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.ls-beta-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  background: var(--lp-ink);
-  color: #fff;
-  border-radius: 10px;
-  padding: 6px 11px;
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
-}
-
-.ls-beta-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--lp-logo-green);
-}
-
-.ls-beta-panel {
-  width: min(350px, calc(100vw - 24px));
-  background: var(--lp-ink);
-  color: #e2e8f0;
-  border-radius: 14px;
-  padding: 12px;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.35);
-  display: grid;
-  gap: 10px;
-  font-size: 12px;
-}
-
-.ls-beta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.ls-beta-label {
-  color: var(--lp-faint);
-  font-weight: 700;
-}
-
-.ls-beta-seg {
-  display: inline-flex;
-  background: #020617;
-  border-radius: 9px;
-  padding: 2px;
-}
-
-.ls-beta-seg button {
-  border: 0;
-  background: none;
-  color: #cbd5e1;
-  padding: 3px 8px;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.ls-beta-seg button[aria-pressed='true'] {
-  background: #fff;
-  color: var(--lp-ink);
-}
-
-.ls-beta-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ls-beta-btn {
-  border: 1px solid #334155;
-  background: #1e293b;
-  color: #f1f5f9;
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ls-beta-btn.is-active {
-  background: var(--lp-blue);
-  border-color: var(--lp-blue);
-  color: #fff;
-}
-
-.ls-beta-btn-quiet {
-  background: transparent;
-}
-
+/* Owner beta dock base styles live in components/Offense/offenseBetaDock.css;
+ * keep Showcase's Kakao OG preview drawer styles below. */
 .ls-beta-og {
   border-top: 1px solid #334155;
   padding-top: 10px;
@@ -2224,14 +2118,6 @@
 
   .ls-open-tab {
     display: none;
-  }
-
-  /* In-flow inside the footer on phones: never floats over buttons or copy */
-  .ls-beta-dock {
-    position: static;
-    margin-top: 18px;
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 

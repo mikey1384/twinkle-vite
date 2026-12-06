@@ -7,7 +7,7 @@ import { useAppContext } from '~/contexts';
 import { detectPassLang, PASS_COPY, type PassLang, type PassTierKey } from './copy';
 import PassBetaBar from './PassBetaBar';
 import PassHeader from './PassHeader';
-import { useOffenseBetaGate } from './useOffenseBetaGate';
+import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
 const PASS_MANAGE_SESSION_KEY = 'twinkle-pass-manage-session';

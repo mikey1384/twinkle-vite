@@ -1,3 +1,5 @@
+@import '../../styles/v6FusionTokens.css';
+
 /* Offense Piece C — Lumine for Parents (Parent Home) · V6 Fusion (V3 × V5)
  * Backbone: the authentic Twinkle website theme, crisp and cool.
  * - Cool canvas (#f5f7fa) → white rounded cards with soft layered shadow →
@@ -11,49 +13,46 @@
  */
 
 .pd-page {
-  --pd-canvas: #f5f7fa;
-  --pd-card: #ffffff;
-  --pd-well: #f8fafc;
-  --pd-well2: #f1f5f9;
-  --pd-line: #e2e8f0;
-  --pd-line2: #edf1f6;
-  --pd-ink: #0f172a;
-  --pd-ink2: #1e293b;
-  --pd-body: #334155;
-  --pd-muted: #64748b;
-  --pd-faint: #94a3b8;
-  --pd-blue: #418ceb;
-  --pd-blue-ink: #2a6fc9;
-  --pd-blue-tint: #eaf3fe;
-  --pd-blue-press: #2e6ec2;
-  --pd-green: #28b62c;
-  --pd-green-ink: #1f8f23;
-  --pd-green-tint: #eaf8eb;
-  --pd-green-press: #1d8a20;
-  --pd-logo-green: #61e265;
-  --pd-orange: #ff8c00;
-  --pd-orange-ink: #c2410c;
-  --pd-orange-tint: #fff7ed;
-  --pd-orange-line: #fed7aa;
+  --pd-canvas: var(--v6-canvas);
+  --pd-card: var(--v6-card);
+  --pd-well: var(--v6-well);
+  --pd-well2: var(--v6-well2);
+  --pd-line: var(--v6-line);
+  --pd-line2: var(--v6-line2);
+  --pd-ink: var(--v6-ink);
+  --pd-ink2: var(--v6-ink2);
+  --pd-body: var(--v6-body);
+  --pd-muted: var(--v6-muted);
+  --pd-faint: var(--v6-faint);
+  --pd-blue: var(--v6-blue);
+  --pd-blue-ink: var(--v6-blue-ink);
+  --pd-blue-tint: var(--v6-blue-tint);
+  --pd-blue-press: var(--v6-blue-press);
+  --pd-green: var(--v6-green);
+  --pd-green-ink: var(--v6-green-ink);
+  --pd-green-tint: var(--v6-green-tint);
+  --pd-green-press: var(--v6-green-press);
+  --pd-logo-green: var(--v6-logo-green);
+  --pd-orange: var(--v6-orange);
+  --pd-orange-ink: var(--v6-orange-ink);
+  --pd-orange-tint: var(--v6-orange-tint);
+  --pd-orange-line: var(--v6-orange-line);
   --pd-orange-press: #d97400;
-  --pd-gold: #ffcb32;
-  --pd-gold-ink: #a16207;
-  --pd-gold-tint: #fff8e1;
+  --pd-gold: var(--v6-gold);
+  --pd-gold-ink: var(--v6-gold-ink);
+  --pd-gold-tint: var(--v6-gold-tint);
   --pd-gold-line: #fde68a;
   --pd-navy: #1e2a5a;
   --pd-danger: #b91c1c;
   --pd-danger-tint: #fef2f2;
   --pd-danger-line: #fecaca;
   --pd-r-lg: 24px;
-  --pd-r-md: 16px;
-  --pd-r-sm: 12px;
-  --pd-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04),
-    0 2px 8px rgba(15, 23, 42, 0.04);
-  --pd-shadow-2: 0 1px 2px rgba(15, 23, 42, 0.04),
-    0 10px 30px rgba(15, 23, 42, 0.07);
-  --pd-shadow-3: 0 2px 4px rgba(15, 23, 42, 0.05),
-    0 22px 48px rgba(15, 23, 42, 0.12);
-  --pd-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pd-r-md: var(--v6-r-md);
+  --pd-r-sm: var(--v6-r-sm);
+  --pd-shadow-1: var(--v6-shadow-1);
+  --pd-shadow-2: var(--v6-shadow-2);
+  --pd-shadow-3: var(--v6-shadow-3);
+  --pd-ease: var(--v6-ease);
 
   min-height: 100vh;
   background-color: var(--pd-canvas);
@@ -76,7 +75,7 @@
   box-sizing: border-box;
 }
 
-.pd-page :where(h1, h2, h3, h4) {
+:where(.pd-page) :where(h1, h2, h3, h4) {
   margin: 0;
   color: var(--pd-ink);
   font-weight: 800;
@@ -84,16 +83,16 @@
   line-height: 1.15;
 }
 
-.pd-page :where(p, dl, dd, ul) {
+:where(.pd-page) :where(p, dl, dd, ul) {
   margin: 0;
 }
 
-.pd-page :where(button, input, select, textarea) {
+:where(.pd-page) :where(button, input, select, textarea) {
   font: inherit;
   color: inherit;
 }
 
-.pd-page :where(a) {
+:where(.pd-page) :where(a) {
   color: inherit;
 }
 
@@ -2505,7 +2504,7 @@
   position: fixed;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.32);
-  z-index: 80;
+  z-index: 100;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.3s;
@@ -2518,7 +2517,7 @@
 
 .pd-drawer {
   position: fixed;
-  z-index: 90;
+  z-index: 110;
   top: 0;
   right: 0;
   height: 100%;
@@ -2741,7 +2740,7 @@
   position: fixed;
   left: 50%;
   bottom: 28px;
-  z-index: 100;
+  z-index: 120;
   transform: translate(-50%, 20px);
   opacity: 0;
   background-color: var(--pd-ink);
@@ -2875,124 +2874,7 @@
   color: var(--pd-muted);
 }
 
-/* ---------- Owner beta dock ---------- */
-.pd-beta-dock {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.pd-beta-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background-color: var(--pd-ink2);
-  color: #ffffff;
-  border: 1px solid #0f172a;
-  border-radius: 999px;
-  padding: 8px 13px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
-}
-
-.pd-beta-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: var(--pd-green);
-}
-
-.pd-beta-panel {
-  width: 280px;
-  max-width: calc(100vw - 32px);
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 14px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pd-beta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pd-beta-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--pd-muted);
-}
-
-.pd-beta-seg {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.pd-beta-seg button,
-.pd-beta-links button {
-  border: 1px solid #cbd5e1;
-  background-color: var(--pd-well);
-  color: var(--pd-ink2);
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.pd-beta-seg button[aria-pressed='true'] {
-  background-color: var(--pd-blue);
-  border-color: var(--pd-blue);
-  color: #ffffff;
-}
-
-.pd-beta-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  justify-content: flex-end;
-}
-
-.pd-beta-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.pd-beta-btn {
-  flex: 1;
-  border: 1px solid var(--pd-blue-press);
-  background-color: var(--pd-blue);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 7px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.pd-beta-btn.is-active {
-  background-color: var(--pd-orange);
-  border-color: var(--pd-orange-press);
-}
-
-.pd-beta-btn-quiet {
-  background-color: var(--pd-well);
-  border-color: #cbd5e1;
-  color: var(--pd-ink2);
-}
+/* Owner beta dock styles live in components/Offense/offenseBetaDock.css */
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1120px) {
@@ -3298,11 +3180,6 @@
 
   .pd-toast {
     bottom: 76px;
-  }
-
-  .pd-beta-toggle {
-    padding: 6px 10px;
-    font-size: 11px;
   }
 }
 

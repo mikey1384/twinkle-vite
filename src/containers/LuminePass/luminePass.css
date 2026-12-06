@@ -1,3 +1,5 @@
+@import '../../styles/v6FusionTokens.css';
+
 /* Twinkle Family Membership — /lumine-pass, /lumine-pass/parent,
  * /lumine-pass/success, /billing/manage, /term-pass.
  * V6 Fusion look shared with /showcase: crisp #f5f7fa canvas, white 20px cards,
@@ -6,42 +8,42 @@
  */
 
 .lp-page {
-  --lp-canvas: #f5f7fa;
-  --lp-card: #ffffff;
-  --lp-well: #f8fafc;
-  --lp-well2: #f1f5f9;
-  --lp-line: #e2e8f0;
-  --lp-line2: #edf1f6;
-  --lp-ink: #0f172a;
-  --lp-ink2: #1e293b;
-  --lp-body: #334155;
-  --lp-muted: #64748b;
-  --lp-faint: #94a3b8;
-  --lp-blue: #418ceb;
-  --lp-blue-ink: #2a6fc9;
-  --lp-blue-tint: #eaf3fe;
-  --lp-blue-press: #2e6ec2;
-  --lp-green: #28b62c;
-  --lp-green-ink: #1f8f23;
-  --lp-green-tint: #eaf8eb;
-  --lp-logo-green: #61e265;
-  --lp-green-press: #1d8a20;
-  --lp-orange: #ff8c00;
-  --lp-orange-ink: #c2410c;
-  --lp-orange-tint: #fff7ed;
-  --lp-orange-line: #fed7aa;
-  --lp-gold: #ffcb32;
-  --lp-gold-ink: #a16207;
-  --lp-gold-tint: #fff8e1;
+  --lp-canvas: var(--v6-canvas);
+  --lp-card: var(--v6-card);
+  --lp-well: var(--v6-well);
+  --lp-well2: var(--v6-well2);
+  --lp-line: var(--v6-line);
+  --lp-line2: var(--v6-line2);
+  --lp-ink: var(--v6-ink);
+  --lp-ink2: var(--v6-ink2);
+  --lp-body: var(--v6-body);
+  --lp-muted: var(--v6-muted);
+  --lp-faint: var(--v6-faint);
+  --lp-blue: var(--v6-blue);
+  --lp-blue-ink: var(--v6-blue-ink);
+  --lp-blue-tint: var(--v6-blue-tint);
+  --lp-blue-press: var(--v6-blue-press);
+  --lp-green: var(--v6-green);
+  --lp-green-ink: var(--v6-green-ink);
+  --lp-green-tint: var(--v6-green-tint);
+  --lp-logo-green: var(--v6-logo-green);
+  --lp-green-press: var(--v6-green-press);
+  --lp-orange: var(--v6-orange);
+  --lp-orange-ink: var(--v6-orange-ink);
+  --lp-orange-tint: var(--v6-orange-tint);
+  --lp-orange-line: var(--v6-orange-line);
+  --lp-gold: var(--v6-gold);
+  --lp-gold-ink: var(--v6-gold-ink);
+  --lp-gold-tint: var(--v6-gold-tint);
   --lp-danger: #b42318;
   --lp-danger-tint: #fef3f2;
   --lp-r-lg: 20px;
-  --lp-r-md: 16px;
-  --lp-r-sm: 12px;
-  --lp-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.04);
-  --lp-shadow-2: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px rgba(15, 23, 42, 0.07);
-  --lp-shadow-3: 0 2px 4px rgba(15, 23, 42, 0.05), 0 22px 48px rgba(15, 23, 42, 0.12);
-  --lp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lp-r-md: var(--v6-r-md);
+  --lp-r-sm: var(--v6-r-sm);
+  --lp-shadow-1: var(--v6-shadow-1);
+  --lp-shadow-2: var(--v6-shadow-2);
+  --lp-shadow-3: var(--v6-shadow-3);
+  --lp-ease: var(--v6-ease);
 
   min-height: 100vh;
   background: var(--lp-canvas);
@@ -321,10 +323,6 @@
   line-height: 1.65;
   margin: 0 0 18px !important;
   max-width: 64ch;
-}
-
-.lp-muted {
-  color: var(--lp-muted);
 }
 
 .lp-tag {
@@ -1822,99 +1820,7 @@
   color: var(--lp-ink);
 }
 
-/* ---------- Owner beta dock (owner-only, never public) ---------- */
-.lp-beta-dock {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  max-width: calc(100vw - 32px);
-}
-
-.lp-beta-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--lp-ink);
-  color: #fff;
-  border: 0;
-  border-radius: 12px;
-  padding: 9px 14px;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
-}
-
-.lp-beta-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--lp-logo-green);
-}
-
-.lp-beta-panel {
-  width: 312px;
-  max-width: calc(100vw - 32px);
-  background: var(--lp-ink);
-  color: #e2e8f0;
-  border-radius: 16px;
-  padding: 14px;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.34);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.lp-beta-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.lp-beta-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--lp-faint);
-}
-
-.lp-beta-seg,
-.lp-beta-links,
-.lp-beta-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.lp-beta-seg button,
-.lp-beta-links button,
-.lp-beta-btn {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f1f5f9;
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.lp-beta-seg button[aria-pressed='true'],
-.lp-beta-btn.is-active {
-  background: var(--lp-blue);
-  border-color: var(--lp-blue);
-  color: #fff;
-}
-
-.lp-beta-btn-quiet {
-  color: #cbd5e1;
-}
+/* Owner beta dock styles live in components/Offense/offenseBetaDock.css */
 
 /* ---------- Responsive ---------- */
 @media (pointer: coarse) {
@@ -1980,17 +1886,9 @@
 }
 
 @media (max-width: 640px) {
-  /* Owner beta dock sits in-flow after the footer on phones so it never
-     floats over CTAs or consent text */
+  /* Owner beta dock sits in-flow after the footer on phones (offenseBetaDock.css) */
   .lp-page {
     padding-bottom: 24px;
-  }
-
-  .lp-beta-dock {
-    position: static;
-    max-width: none;
-    align-items: flex-start;
-    margin: 8px 20px 0;
   }
 
   .lp-page {

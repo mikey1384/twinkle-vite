@@ -16,6 +16,14 @@ test('ParentDashboard route matcher and origin handoff exemption', () => {
 });
 
 test('ParentDashboard CSS enforces zero gradients and authentic Twinkle sans-serif (zero serif/AI cliches)', () => {
+  const tokensCss = readFileSync(
+    new URL('../src/styles/v6FusionTokens.css', import.meta.url),
+    'utf8'
+  );
+  const dockCss = readFileSync(
+    new URL('../src/components/Offense/offenseBetaDock.css', import.meta.url),
+    'utf8'
+  );
   const css = readFileSync(
     new URL(
       '../src/containers/ParentDashboard/parentDashboard.css',
@@ -23,27 +31,25 @@ test('ParentDashboard CSS enforces zero gradients and authentic Twinkle sans-ser
     ),
     'utf8'
   );
-  assert.equal(/(?:linear|radial|conic)-gradient\s*\(/i.test(css), false);
-  assert.equal(/Fraunces|Playfair|Noto Serif/i.test(css), false);
-  assert.equal(css.includes('#418ceb'), true, 'Must use Twinkle Logo Blue');
+  const combined = `${tokensCss}\n${dockCss}\n${css}`;
+  assert.equal(/(?:linear|radial|conic)-gradient\s*\(/i.test(combined), false);
+  assert.equal(/Fraunces|Playfair|Noto Serif/i.test(combined), false);
+  assert.equal(tokensCss.includes('--v6-blue: #418ceb;'), true, 'Must define Twinkle Logo Blue token');
+  assert.equal(tokensCss.includes('--v6-canvas: #f5f7fa;'), true, 'Must define the cool Twinkle canvas token');
+  assert.equal(css.includes('--pd-canvas: var(--v6-canvas);'), true, 'ParentDashboard must map --pd-canvas to --v6-canvas');
   assert.equal(
-    css.includes('--pd-canvas: #f5f7fa;'),
-    true,
-    'Must use the cool Twinkle canvas'
-  );
-  assert.equal(
-    /border-left\s*:/i.test(css),
+    /border-left\s*:/i.test(combined),
     false,
     'No border-left callout stripes'
   );
-  assert.equal(/font-style\s*:\s*italic/i.test(css), false, 'No italic display type');
-  const fontFamilies = (css.match(/font-family\s*:[^;]+;/gi) || []).join(' ');
+  assert.equal(/font-style\s*:\s*italic/i.test(combined), false, 'No italic display type');
+  const fontFamilies = (combined.match(/font-family\s*:[^;]+;/gi) || []).join(' ');
   assert.equal(
     /\bserif\b/i.test(fontFamilies.replace(/sans-serif/gi, '')),
     false,
     'No serif fonts'
   );
-  assert.equal(css.includes('✦'), false);
+  assert.equal(combined.includes('✦'), false);
 });
 
 test('ParentDashboard V6 renders only canonical payload data (no design-preview sample strings)', () => {
