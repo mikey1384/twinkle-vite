@@ -9,7 +9,15 @@ import BattleLogModal from './BattleLogModal';
 import ExploringScene, { EncounterFlash, useExplorePhase } from './ExploringScene';
 import { resetTimeLabel } from './lines';
 import RanAwayCard from './RanAwayCard';
-import { nextWakeStage, readingMs, WAKE_JOLT_MS, WakeStage, wakeLine } from './wake';
+import {
+  canSkipWakeGate,
+  nextPreparePollDecision,
+  nextWakeStage,
+  readingMs,
+  WAKE_JOLT_MS,
+  WakeStage,
+  wakeLine
+} from './wake';
 
 const PIXEL_FONT = "'Press Start 2P', monospace";
 
@@ -154,6 +162,7 @@ export default function WordBattleGate({
     let cancelled = false;
     let timer: number | undefined;
     let tries = 0;
+    setFailed(false);
     async function load() {
       try {
         const next: BattleState = await loadWordBattle(wordId);
@@ -164,8 +173,15 @@ export default function WordBattleGate({
         // The monster's questions are being written the first time anyone
         // opens this word: check again shortly.
         // An older API answers 'preparing' while it writes the questions.
-        if (next?.status === 'preparing' && tries++ < 60) {
+        const pollDecision = nextPreparePollDecision({
+          status: next?.status,
+          tries
+        });
+        if (pollDecision === 'poll') {
+          tries += 1;
           timer = window.setTimeout(load, 1500);
+        } else if (pollDecision === 'fail') {
+          setFailed(true);
         }
       } catch (error) {
         console.error(error);
@@ -192,6 +208,7 @@ export default function WordBattleGate({
 
   const level = Math.max(1, Math.min(5, Number(state?.wordLevel || wordObj?.wordLevel || wordObj?.battle?.wordLevel) || 3));
   const ready = !!state && (state.status === 'ready' || state.status === 'active');
+  const unavailable = state?.status === 'unavailable' || state?.status === 'off';
   // A battle already under way skips the wake-up: it is awake and waiting.
   const active = state?.status === 'active';
   // Already awake when the gate first loads (its battle was written before):
@@ -202,8 +219,8 @@ export default function WordBattleGate({
   const { stage, setStage, advance } = useWakeStage({
     ready,
     skip: active || awakeAtOpen.current === true,
-    // Nothing advances before the first state arrives.
-    stopped: failed || !state,
+    // Nothing advances before the first state arrives, or when failed/unavailable.
+    stopped: failed || unavailable || !state,
     word
   });
   const awake = stage === 'wake' || stage === 'awake';
@@ -214,7 +231,14 @@ export default function WordBattleGate({
   const pastLimit = state?.status === 'ready' && state.battlesLeft === 0;
   const captured = state?.captured === true;
   const canCapture = state?.status === 'ready' && state.captured === false;
-  const skippable = !awake && !failed;
+  const skippable = canSkipWakeGate({
+    hasState: Boolean(state),
+    ready,
+    stage,
+    failed,
+    unavailable,
+    pastLimit
+  });
   const gateRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -298,15 +322,21 @@ export default function WordBattleGate({
             : undefined
         }
       >
-        <div className={cx(gateMonsterCls, awake && gateMonsterAwakeCls)}>
+        <div className={cx(gateMonsterCls, awake && !unavailable && !failed && gateMonsterAwakeCls)}>
           <MonsterSprite
             word={word}
             level={level}
             scale={2}
-            pose={POSE_FOR[stage]}
-            label={awake ? undefined : 'A sleeping word monster'}
+            pose={unavailable || failed ? 'sleep' : POSE_FOR[stage]}
+            label={
+              unavailable
+                ? 'No battle available'
+                : awake && !failed
+                  ? undefined
+                  : 'A sleeping word monster'
+            }
           />
-          {asleep && (
+          {asleep && !unavailable && !failed && (
             <div className={cx(zzzCls, stage === 'stir' && zzzPopCls)} aria-hidden="true">
               <span>z</span>
               <span>z</span>
@@ -318,26 +348,47 @@ export default function WordBattleGate({
           <div className={gateTitleCls}>
             {!state && !failed
               ? '\u00a0'
-              : active
-                ? `${word.toUpperCase()} is waiting!`
-                : pastLimit
-                  ? "Today's battles are used up!"
-                  : wakeLine(stage, word)}
+              : unavailable
+                ? 'No battle right now'
+                : failed
+                  ? wakeLine('sleep', word)
+                  : active
+                    ? `${word.toUpperCase()} is waiting!`
+                    : pastLimit
+                      ? "Today's battles are used up!"
+                      : wakeLine(stage, word)}
           </div>
           <div className={gateSubCls}>
-            {failed
-              ? 'It is fast asleep right now. Try again soon.'
-              : pastLimit
-                ? captured
-                  ? `${word.toUpperCase()} waits in your Den. Battles are back at ${resetTimeLabel(state?.resetAt)}.`
-                  : 'Capture it to battle later with full loot, or just read it now (no loot for this word, ever).'
-                : captured && awake
-                  ? 'Captured! It waits in your Den, or beat it now to see what it means.'
-                  : awake
-                    ? 'Beat it to see what it means. Two questions, two hearts.'
-                    : 'Something is sleeping here...'}
+            {unavailable
+              ? 'No battle available for this word right now.'
+              : failed
+                ? 'It is fast asleep right now. Try again soon.'
+                : pastLimit
+                  ? captured
+                    ? `${word.toUpperCase()} waits in your Den. Battles are back at ${resetTimeLabel(state?.resetAt)}.`
+                    : 'Capture it to battle later with full loot, or just read it now (no loot for this word, ever).'
+                  : captured && awake
+                    ? 'Captured! It waits in your Den, or beat it now to see what it means.'
+                    : awake
+                      ? 'Beat it to see what it means. Two questions, two hearts.'
+                      : 'Something is sleeping here...'}
           </div>
-          {pastLimit ? (
+          {unavailable ? null : failed ? (
+            <div className={gateActionsCls}>
+              <button
+                ref={buttonRef}
+                type="button"
+                className={gateSecondaryButtonCls}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setFailed(false);
+                  setReloadKey((key) => key + 1);
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          ) : pastLimit ? (
             <div className={gateActionsCls}>
               {canCapture && (
                 <button

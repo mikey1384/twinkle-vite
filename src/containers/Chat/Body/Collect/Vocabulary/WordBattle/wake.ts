@@ -33,3 +33,41 @@ export function nextWakeStage(stage: WakeStage, ready: boolean): WakeStage | nul
   if (!ready && stage === 'peek') return 'stir';
   return STAGE_ORDER[STAGE_ORDER.indexOf(stage) + 1];
 }
+
+export const MAX_PREPARE_POLL_TRIES = 60;
+
+export function nextPreparePollDecision({
+  status,
+  tries,
+  maxTries = MAX_PREPARE_POLL_TRIES
+}: {
+  status?: string | null;
+  tries: number;
+  maxTries?: number;
+}): 'poll' | 'fail' | 'stop' {
+  if (status !== 'preparing') return 'stop';
+  return tries < maxTries ? 'poll' : 'fail';
+}
+
+export function canSkipWakeGate({
+  hasState,
+  ready,
+  stage,
+  failed,
+  unavailable,
+  pastLimit
+}: {
+  hasState: boolean;
+  ready: boolean;
+  stage: WakeStage;
+  failed: boolean;
+  unavailable: boolean;
+  pastLimit: boolean;
+}): boolean {
+  if (!hasState || failed || unavailable || pastLimit) return false;
+  if (stage === 'wake' || stage === 'awake') return false;
+  // Before the battle is ready, advance() stops at 'peek' (one cracked eye),
+  // so never show or wire a dead "tap to skip" affordance there.
+  if (!ready && stage === 'peek') return false;
+  return true;
+}
