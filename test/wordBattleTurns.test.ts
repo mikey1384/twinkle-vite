@@ -6,6 +6,8 @@ import {
   BattleMeter,
   cardBanner,
   cardTier,
+  computePromptRevealDelayMs,
+  computeQuestionWindowMs,
   eventHoldMs,
   eventLine,
   formatRightAnswer,
@@ -250,4 +252,101 @@ test('revealHoldDurationMs scales by text length, returns 0 on correct, and resp
   assert.equal(revealHoldDurationMs({ correct: false, text: 'short' }), 1800);
   assert.equal(revealHoldDurationMs({ correct: false, text: 'x'.repeat(100) }), 3200);
   assert.equal(revealHoldDurationMs({ correct: false, text: 'x'.repeat(100), serverHoldMs: 2400 }), 2400);
+});
+
+test('computeQuestionWindowMs anchors visible countdown to wall-clock delivery time', () => {
+  const t0 = 1_700_000_000_000;
+  // Normal visible intro within revealDelayMs + introAllowanceMs stays full 100%
+  assert.equal(
+    computeQuestionWindowMs({
+      timeLimitMs: 15000,
+      revealDelayMs: 1500,
+      deliveredAtMs: t0,
+      nowMs: t0 + 2200,
+      introAllowanceMs: 1000
+    }),
+    15000
+  );
+  // Tab hidden 10s during intro typing shrinks visible bar honestly
+  assert.equal(
+    computeQuestionWindowMs({
+      timeLimitMs: 15000,
+      revealDelayMs: 1500,
+      deliveredAtMs: t0,
+      nowMs: t0 + 10500,
+      introAllowanceMs: 1000
+    }),
+    7000
+  );
+  // Tab hidden past entire timeLimitMs drops to 0 (no fake 3000ms floor)
+  assert.equal(
+    computeQuestionWindowMs({
+      timeLimitMs: 15000,
+      revealDelayMs: 1500,
+      deliveredAtMs: t0,
+      nowMs: t0 + 25000,
+      introAllowanceMs: 1000
+    }),
+    0
+  );
+  // Resumed question (introAllowanceMs = 0) subtracts elapsed time past revealDelayMs
+  assert.equal(
+    computeQuestionWindowMs({
+      timeLimitMs: 15000,
+      revealDelayMs: 1500,
+      deliveredAtMs: t0 - 5000,
+      nowMs: t0 + 1000,
+      introAllowanceMs: 0
+    }),
+    10500
+  );
+});
+
+test('computePromptRevealDelayMs preserves prompt-first pause on Q0/telegraph and skips when wall-clock burned', () => {
+  const t0 = 1_700_000_000_000;
+  // Q0 visible after 3.8s of opening encounter + commandLine still gets full 1100ms prompt pause
+  assert.equal(
+    computePromptRevealDelayMs({
+      revealDelayMs: 1500,
+      deliveredAtMs: t0,
+      nowMs: t0 + 3800,
+      introAllowanceMs: 4200,
+      speed: 1
+    }),
+    1100
+  );
+  // Telegraph Q_{N+1} after 2.1s of warning line still gets full 1100ms prompt pause
+  assert.equal(
+    computePromptRevealDelayMs({
+      revealDelayMs: 1500,
+      deliveredAtMs: t0,
+      nowMs: t0 + 2100,
+      introAllowanceMs: 2400,
+      speed: 1
+    }),
+    1100
+  );
+  // Tab hidden 10s during intro typing skips redundant reveal wait (0ms)
+  assert.equal(
+    computePromptRevealDelayMs({
+      revealDelayMs: 1500,
+      deliveredAtMs: t0,
+      nowMs: t0 + 10000,
+      introAllowanceMs: 1600,
+      speed: 1
+    }),
+    0
+  );
+  // Resumed question skips reveal wait immediately
+  assert.equal(
+    computePromptRevealDelayMs({
+      revealDelayMs: 1500,
+      deliveredAtMs: t0 - 2000,
+      nowMs: t0 + 500,
+      resumedAgoMs: 2000,
+      introAllowanceMs: 0,
+      speed: 1
+    }),
+    0
+  );
 });

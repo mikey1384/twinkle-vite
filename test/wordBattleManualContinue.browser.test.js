@@ -37,7 +37,11 @@ const api = {
   },
   continueBattle: async (payload) => {
     window.__continueCalls.push(payload);
-    return config.continueResponses.shift();
+    const next = config.continueResponses.shift();
+    if (next && next.__throwError) {
+      throw new Error(next.__throwError);
+    }
+    return next;
   },
   loadAudio: async () => new Blob()
 };
@@ -280,10 +284,11 @@ test(
       assert.equal(await page.locator('[data-testid="battle-review-no-timer"]').count(), 1);
       assert.equal(await page.locator('[data-testid="battle-wrong-challenge-hint"]').count(), 1);
 
-      // Verify manualWrongContinue: true was sent to API
+      // Verify manualWrongContinue: true and deferNextQuestion: true were sent to API
       const answerCalls = await page.evaluate(() => window.__answerCalls);
       assert.equal(answerCalls.length, 1);
       assert.equal(answerCalls[0].manualWrongContinue, true);
+      assert.equal(answerCalls[0].deferNextQuestion, true);
 
       // Wait 2.2 seconds and confirm it STILL has NOT auto-skipped or called continueBattle!
       await page.waitForTimeout(2200);
@@ -356,6 +361,271 @@ test(
       assert.ok(metrics.btnHeight >= 44, `Continue button height ${metrics.btnHeight}px >= 44px`);
       assert.deepEqual(eMob, []);
       await pMob.close();
+    } finally {
+      await browser.close();
+    }
+  }
+);
+
+test(
+  'correct answer defers next question until tab is visible, recovers cleanly from auto-continue network hiccup, and anchors timer to wall clock',
+  { timeout: 120000 },
+  async () => {
+    const browser = await launchBrowser();
+    try {
+      const q0 = {
+        index: 0,
+        type: 'meaning',
+        side: 'player',
+        prompt: 'What does “seer” really mean?',
+        choices: ['A prophet or visionary', 'A heavy iron anchor', 'A winter gust', 'A flat river boat'],
+        timeLimitMs: 15000,
+        revealDelayMs: 0
+      };
+      const q1 = {
+        index: 1,
+        type: 'meaning',
+        side: 'monster',
+        attacker: { word: 'brisk', tier: 'seen' },
+        prompt: 'What does “brisk” really mean?',
+        choices: ['Quick and energetic', 'Damp and foggy', 'Quiet and sleepy', 'Bent and rusty'],
+        timeLimitMs: 15000,
+        revealDelayMs: 0
+      };
+      const q2 = {
+        index: 2,
+        type: 'meaning',
+        side: 'player',
+        prompt: 'Pick the meaning of “seer”.',
+        choices: ['Someone said to foresee the future', 'A kitchen spoon', 'A stone bridge', 'A loud drum'],
+        timeLimitMs: 15000,
+        revealDelayMs: 0
+      };
+      const baseMeter = {
+        mhp: 9,
+        mmax: 9,
+        php: 6,
+        pmax: 6,
+        focus: 0,
+        turn: 'player',
+        questionsLeft: 5,
+        maxQuestions: 5,
+        firstBattle: false,
+        plain: false
+      };
+      const config = {
+        initial: {
+          status: 'active',
+          engine: 2,
+          playId: 6714,
+          wordId: 901,
+          word: 'seer',
+          wordLevel: 4,
+          hearts: 3,
+          servedAgoMs: 1,
+          battle: baseMeter,
+          question: q0
+        },
+        answerResponses: [
+          {
+            status: 'active',
+            engine: 2,
+            playId: 6714,
+            wordId: 901,
+            word: 'seer',
+            wordLevel: 4,
+            hearts: 3,
+            questionIndex: 1,
+            awaitingContinue: true,
+            question: null,
+            battle: { ...baseMeter, mhp: 6, focus: 1, turn: 'monster', questionsLeft: 4 },
+            answered: { questionIndex: 0, correct: true, timedOut: false, correctIndex: 0 },
+            events: [{ kind: 'attack', damage: 3, crit: false, endure: false, focusBonus: 0 }]
+          },
+          {
+            status: 'active',
+            engine: 2,
+            playId: 6714,
+            wordId: 901,
+            word: 'seer',
+            wordLevel: 4,
+            hearts: 3,
+            questionIndex: 2,
+            awaitingContinue: true,
+            question: null,
+            battle: { ...baseMeter, mhp: 6, focus: 2, turn: 'player', questionsLeft: 3 },
+            answered: { questionIndex: 1, correct: true, timedOut: false, correctIndex: 0 },
+            events: [{ kind: 'dodge' }]
+          }
+        ],
+        continueResponses: [
+          {
+            status: 'active',
+            engine: 2,
+            playId: 6714,
+            wordId: 901,
+            word: 'seer',
+            wordLevel: 4,
+            hearts: 3,
+            questionIndex: 1,
+            servedAgoMs: 0,
+            battle: { ...baseMeter, mhp: 6, focus: 1, turn: 'monster', questionsLeft: 4 },
+            question: q1
+          },
+          { __throwError: 'transient_network_error' },
+          {
+            status: 'active',
+            engine: 2,
+            playId: 6714,
+            wordId: 901,
+            word: 'seer',
+            wordLevel: 4,
+            hearts: 3,
+            questionIndex: 2,
+            servedAgoMs: 9000,
+            battle: { ...baseMeter, mhp: 6, focus: 2, turn: 'player', questionsLeft: 3 },
+            question: q2
+          }
+        ]
+      };
+
+      const { page, errors } = await openPage(browser, config, { width: 1280, height: 900 });
+      await page.waitForSelector('[data-testid="battle-choice"]', { timeout: 10000 });
+
+      // Override document.hidden to simulate switching tabs during Turn 0 animations
+      await page.evaluate(() => {
+        window.__fakeHidden = false;
+        Object.defineProperty(document, 'hidden', {
+          configurable: true,
+          get: () => window.__fakeHidden
+        });
+      });
+
+      // Answer Q0 correctly, then immediately background the tab
+      await page.getByTestId('battle-choice').nth(0).click();
+      await page.evaluate(() => {
+        window.__fakeHidden = true;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      // Wait 600ms while hidden: continueBattle MUST NOT be called while tab is hidden
+      await page.waitForTimeout(600);
+      assert.equal(
+        await page.evaluate(() => window.__continueCalls.length),
+        0,
+        'continueBattle is NEVER called while tab is hidden during Turn 0 animations'
+      );
+
+      // Return to the tab -> auto-continue fires and delivers Q1
+      await page.evaluate(() => {
+        window.__fakeHidden = false;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await page.waitForFunction(
+        () => document.body.textContent?.includes('What does “brisk” really mean?'),
+        null,
+        { timeout: 10000 }
+      );
+      assert.equal(
+        await page.evaluate(() => window.__continueCalls.length),
+        1,
+        'auto-continue fires once tab becomes visible'
+      );
+
+      // Answer Q1 correctly -> first continueBattle throws transient error -> recoverable Continue UI
+      await page.getByTestId('battle-choice').nth(0).click();
+      await page.waitForSelector('[data-testid="battle-wrong-continue"]', { timeout: 10000 });
+      assert.match(
+        (await page.getByTestId('battle-review-no-timer').textContent()) || '',
+        /NEXT TURN · NO TIMER/,
+        'auto-continue error pill clarifies NEXT TURN · NO TIMER'
+      );
+      assert.equal(
+        await page.locator('[data-testid="battle-wrong-challenge-hint"]').count(),
+        0,
+        'correct answer continue retry never shows wrong-answer challenge hint'
+      );
+
+      // Click Continue -> retries continueBattle and loads Q2 (with servedAgoMs: 9000 -> bar <= 50%)
+      await page.getByTestId('battle-wrong-continue').click();
+      await page.waitForFunction(
+        () => document.body.textContent?.includes('Pick the meaning of “seer”.'),
+        null,
+        { timeout: 10000 }
+      );
+      await page.waitForSelector('[data-testid="battle-choice"]', { timeout: 10000 });
+      const barWidthPct = await page.evaluate(() => {
+        const fill = document.querySelector('[aria-hidden="true"] > div');
+        if (!fill) return -1;
+        const m = String(fill.getAttribute('style') || '').match(/width:\s*(\d+)%/);
+        return m ? Number(m[1]) : -1;
+      });
+      assert.ok(
+        barWidthPct >= 0 && barWidthPct <= 50,
+        `wall-clock anchored timer reflects servedAgoMs (got ${barWidthPct}%, expected <= 50%)`
+      );
+      assert.deepEqual(errors, []);
+      await page.close();
+
+      // Post-continue wall-clock expiry: when servedAgoMs already exceeds timeLimitMs,
+      // BattleScreen expires immediately and submits elapsedMs >= timeLimitMs (never
+      // triggering false clientTimeBelowFloor anti-cheat flagging).
+      const expiredConfig = {
+        initial: {
+          status: 'active',
+          engine: 2,
+          playId: 6715,
+          wordId: 901,
+          word: 'seer',
+          wordLevel: 4,
+          hearts: 3,
+          servedAgoMs: 20000,
+          battle: baseMeter,
+          question: q2
+        },
+        answerResponses: [
+          {
+            status: 'lost',
+            reason: 'ko',
+            engine: 2,
+            playId: 6715,
+            wordId: 901,
+            word: 'seer',
+            wordLevel: 4,
+            hearts: 0,
+            won: false,
+            battle: { ...baseMeter, php: 0, turn: null, questionsLeft: 0 },
+            answered: {
+              questionIndex: 2,
+              correct: false,
+              timedOut: true,
+              correctIndex: 0,
+              rationale: 'A seer is someone said to foresee the future.'
+            },
+            events: [{ kind: 'miss', timedOut: true }]
+          }
+        ],
+        continueResponses: []
+      };
+      const { page: pExp, errors: eExp } = await openPage(browser, expiredConfig, {
+        width: 1280,
+        height: 900
+      });
+      await pExp.waitForSelector('[data-testid="battle-wrong-continue"]', { timeout: 10000 });
+      const expCalls = await pExp.evaluate(() => window.__answerCalls);
+      assert.equal(expCalls.length, 1, 'wall-clock expired question auto-submits once');
+      assert.equal(expCalls[0].answer, -1, 'submits timeout sentinel');
+      assert.ok(
+        expCalls[0].elapsedMs >= q2.timeLimitMs,
+        `expired local timeout sends elapsedMs >= timeLimitMs (got ${expCalls[0].elapsedMs})`
+      );
+      assert.match(
+        (await pExp.getByTestId('battle-review-no-timer').textContent()) || '',
+        /REVIEW ANSWER · NO TIMER/,
+        'timeout review pill clearly reads REVIEW ANSWER · NO TIMER'
+      );
+      assert.deepEqual(eExp, []);
+      await pExp.close();
     } finally {
       await browser.close();
     }

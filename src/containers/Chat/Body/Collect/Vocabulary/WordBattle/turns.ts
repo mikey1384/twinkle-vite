@@ -440,3 +440,56 @@ export function revealHoldDurationMs({
   }
   return computed;
 }
+
+// Keeps the prompt-before-choices reading pause intact on normal visible turns
+// (including Q0's opening lines and telegraph / bee intros) while skipping
+// redundant delay once wall-clock time has burned past the pre-reveal budget.
+export function computePromptRevealDelayMs({
+  revealDelayMs,
+  deliveredAtMs,
+  nowMs,
+  resumedAgoMs = 0,
+  introAllowanceMs = 0,
+  speed = 1
+}: {
+  revealDelayMs: number;
+  deliveredAtMs: number;
+  nowMs: number;
+  resumedAgoMs?: number;
+  introAllowanceMs?: number;
+  speed?: number;
+}): number {
+  if (resumedAgoMs > 0) return 0;
+  const safeReveal = Math.max(0, Number(revealDelayMs) || 0);
+  const rawPromptPauseMs = Math.max(0, safeReveal - 400);
+  if (rawPromptPauseMs <= 0) return 0;
+  const preRevealBudgetMs = safeReveal + Math.max(0, Number(introAllowanceMs) || 0);
+  const elapsedMs = Math.max(0, nowMs - deliveredAtMs);
+  const remainingPreRevealMs = Math.max(0, preRevealBudgetMs - elapsedMs);
+  return Math.min(rawPromptPauseMs, remainingPreRevealMs) / Math.max(0.01, Number(speed) || 1);
+}
+
+// Anchors the visible question countdown to wall-clock delivery time once a
+// question has been served, accounting for revealDelayMs + any server-granted
+// intro allowance so backgrounding the tab after delivery never draws a false
+// 100% timer bar.
+export function computeQuestionWindowMs({
+  timeLimitMs,
+  revealDelayMs,
+  deliveredAtMs,
+  nowMs,
+  introAllowanceMs = 0
+}: {
+  timeLimitMs: number;
+  revealDelayMs: number;
+  deliveredAtMs: number;
+  nowMs: number;
+  introAllowanceMs?: number;
+}): number {
+  const safeLimit = Math.max(0, Number(timeLimitMs) || 0);
+  const wallElapsedMs = Math.max(0, nowMs - deliveredAtMs);
+  const allowedBeforeClockMs =
+    Math.max(0, Number(revealDelayMs) || 0) + Math.max(0, Number(introAllowanceMs) || 0);
+  const burnedAfterRevealMs = Math.max(0, wallElapsedMs - allowedBeforeClockMs);
+  return Math.max(0, Math.min(safeLimit, safeLimit - burnedAfterRevealMs));
+}

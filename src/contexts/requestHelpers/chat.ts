@@ -3460,7 +3460,8 @@ export default function chatRequestHelpers({
       elapsedMs,
       practice,
       rehunt,
-      manualWrongContinue = true
+      manualWrongContinue = true,
+      deferNextQuestion = true
     }: {
       playId: number;
       questionIndex: number;
@@ -3471,6 +3472,9 @@ export default function chatRequestHelpers({
       rehunt?: boolean;
       // Hold next question server-side on wrong answers until manual Continue.
       manualWrongContinue?: boolean;
+      // Withhold next question server-side on both right and wrong answers until
+      // Turn N animations finish and /battle/continue starts Q_{N+1}'s clock.
+      deferNextQuestion?: boolean;
     }) {
       try {
         const { data } = await request.post(
@@ -3482,7 +3486,8 @@ export default function chatRequestHelpers({
             elapsedMs,
             ...(practice ? { practice: true } : {}),
             ...(rehunt ? { rehunt: true } : {}),
-            ...(manualWrongContinue ? { manualWrongContinue: true } : {})
+            ...(manualWrongContinue ? { manualWrongContinue: true } : {}),
+            ...(deferNextQuestion ? { deferNextQuestion: true } : {})
           },
           auth()
         );

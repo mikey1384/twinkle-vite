@@ -34,6 +34,8 @@ import {
   applyEvent,
   BattleMeter,
   cardKoLine,
+  computePromptRevealDelayMs,
+  computeQuestionWindowMs,
   eventHoldMs,
   eventLine,
   FIRST_BATTLE_TIP,
@@ -181,6 +183,7 @@ export interface BattleApi {
     answer: number | Array<boolean | null> | string;
     elapsedMs?: number;
     manualWrongContinue?: boolean;
+    deferNextQuestion?: boolean;
   }) => Promise<BattleState>;
   continueBattle?: (args: {
     playId: number;
@@ -283,6 +286,7 @@ export default function BattleScreen({
     isFinal: boolean;
     busy: boolean;
     error: string;
+    reason: 'wrong_review' | 'continue_error';
   } | null>(null);
   const manualContinueRef = useRef(manualContinue);
   manualContinueRef.current = manualContinue;
@@ -369,6 +373,32 @@ export default function BattleScreen({
   const submittingRef = useRef(false);
   const questionRef = useRef<BattleQuestion | null>(null);
   const audioUrls = useRef<Record<string, string>>({});
+  const visibilityCleanupsRef = useRef(new Set<() => void>());
+
+  const waitUntilVisible = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        if (typeof document === 'undefined' || !document.hidden) {
+          resolve();
+          return;
+        }
+        let settled = false;
+        const finishWait = () => {
+          if (settled) return;
+          settled = true;
+          document.removeEventListener('visibilitychange', onShow);
+          visibilityCleanupsRef.current.delete(finishWait);
+          resolve();
+        };
+        const onShow = () => {
+          if (document.hidden) return;
+          finishWait();
+        };
+        visibilityCleanupsRef.current.add(finishWait);
+        document.addEventListener('visibilitychange', onShow);
+      }),
+    []
+  );
 
   useEffect(() => {
     if (practice || !loadSatchel || !userId) return;
@@ -407,8 +437,11 @@ export default function BattleScreen({
   useEffect(() => {
     mounted.current = true;
     const urls = audioUrls.current;
+    const cleanups = visibilityCleanupsRef.current;
     return () => {
       mounted.current = false;
+      for (const cleanup of [...cleanups]) cleanup();
+      cleanups.clear();
       Object.values(urls).forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
@@ -480,7 +513,30 @@ export default function BattleScreen({
   );
 
   const askQuestion = useCallback(
-    async (q: BattleQuestion, resumedAgoMs = 0) => {
+    async (
+      q: BattleQuestion,
+      options?:
+        | number
+        | {
+            resumedAgoMs?: number;
+            deliveredAtMs?: number;
+            introAllowanceMs?: number;
+          }
+    ) => {
+      const resumedAgoMs =
+        typeof options === 'number' ? options : options?.resumedAgoMs || 0;
+      const deliveredAtMs =
+        typeof options === 'object' && typeof options.deliveredAtMs === 'number'
+          ? options.deliveredAtMs
+          : Date.now() - resumedAgoMs;
+      const introAllowanceMs =
+        typeof options === 'object' && typeof options.introAllowanceMs === 'number'
+          ? options.introAllowanceMs
+          : resumedAgoMs > 0
+            ? 0
+            : q.telegraph
+              ? 2400
+              : 1600;
       questionRef.current = q;
       setQuestion(q);
       setRevealed(false);
@@ -509,16 +565,30 @@ export default function BattleScreen({
       );
       if (!mounted.current) return;
       setPhase('question');
-      const delay = resumedAgoMs ? 0 : Math.max(0, q.revealDelayMs - 400) / speed;
-      await wait(delay);
+      const delay = computePromptRevealDelayMs({
+        revealDelayMs: q.revealDelayMs,
+        deliveredAtMs,
+        nowMs: Date.now(),
+        resumedAgoMs,
+        introAllowanceMs,
+        speed
+      });
+      if (delay > 0) await wait(delay);
       if (!mounted.current) return;
-      revealAtRef.current = Date.now();
-      const initialWindowMs = Math.max(3000, q.timeLimitMs - resumedAgoMs);
-      deadlineRef.current = revealAtRef.current + initialWindowMs;
+      const nowMs = Date.now();
+      revealAtRef.current = nowMs;
+      const initialWindowMs = computeQuestionWindowMs({
+        timeLimitMs: q.timeLimitMs,
+        revealDelayMs: q.revealDelayMs,
+        deliveredAtMs,
+        nowMs,
+        introAllowanceMs
+      });
+      deadlineRef.current = nowMs + initialWindowMs;
       setRevealed(true);
       setRemainingMs(initialWindowMs);
       setPouchNotice('');
-      if (q.type === 'bee') void playClip('word');
+      if (q.type === 'bee' && initialWindowMs > 0) void playClip('word');
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [say, speed, word]
@@ -531,6 +601,8 @@ export default function BattleScreen({
       try {
         let state = initial;
         if (state.status === 'ready') {
+          await waitUntilVisible();
+          if (cancelled) return;
           state = await api.start(initial.wordId);
           let polls = 0;
           while (
@@ -539,6 +611,8 @@ export default function BattleScreen({
             polls++ < PREPARE_MAX_POLLS
           ) {
             await wait(PREPARE_POLL_MS);
+            if (cancelled) return;
+            await waitUntilVisible();
             if (cancelled) return;
             state = await api.start(initial.wordId);
           }
@@ -554,6 +628,8 @@ export default function BattleScreen({
           api.continueBattle &&
           state.playId
         ) {
+          await waitUntilVisible();
+          if (cancelled) return;
           state = await api.continueBattle({
             playId: state.playId,
             questionIndex: state.questionIndex
@@ -583,6 +659,7 @@ export default function BattleScreen({
           setPhase('error');
           return;
         }
+        const deliveredAtMs = Date.now() - (state.servedAgoMs || 0);
         playIdRef.current = state.playId || 0;
         setHearts(state.hearts ?? 2);
         if (typeof state.aegisActive === 'boolean') {
@@ -609,7 +686,16 @@ export default function BattleScreen({
           // The gentle first v2 battle: a one-line tip under the encounter.
           if (state.battle?.firstBattle) setTip(FIRST_BATTLE_TIP);
         }
-        await askQuestion(state.question, state.servedAgoMs || 0);
+        await askQuestion(state.question, {
+          resumedAgoMs: state.servedAgoMs || 0,
+          deliveredAtMs,
+          introAllowanceMs:
+            !state.servedAgoMs && startingFirstQuestion
+              ? state.engine === 2
+                ? 4200
+                : 3000
+              : undefined
+        });
       } catch (error: any) {
         if (cancelled) return;
         console.error(error);
@@ -626,23 +712,30 @@ export default function BattleScreen({
   // The answer window: a timeout sends an empty answer (the server marks it).
   useEffect(() => {
     if (phase !== 'question' || !revealed || !question) return;
+    const expireNow = () => {
+      setRemainingMs(0);
+      const claimLen = question.claims?.length ?? claimPicksRef.current.length;
+      const claimSnapshot = Array.from({ length: claimLen }, (_, idx) =>
+        typeof claimPicksRef.current[idx] === 'boolean' ? claimPicksRef.current[idx] : null
+      );
+      void submit(
+        question.type === 'truefalse'
+          ? claimSnapshot
+          : question.type === 'bee'
+            ? ''
+            : -1,
+        true
+      );
+    };
+    if (deadlineRef.current - Date.now() <= 0) {
+      expireNow();
+      return;
+    }
     const id = window.setInterval(() => {
       const left = deadlineRef.current - Date.now();
       if (left <= 0) {
         window.clearInterval(id);
-        setRemainingMs(0);
-        const claimLen = question.claims?.length ?? claimPicksRef.current.length;
-        const claimSnapshot = Array.from({ length: claimLen }, (_, idx) =>
-          typeof claimPicksRef.current[idx] === 'boolean' ? claimPicksRef.current[idx] : null
-        );
-        void submit(
-          question.type === 'truefalse'
-            ? claimSnapshot
-            : question.type === 'bee'
-              ? ''
-              : -1,
-          true
-        );
+        expireNow();
         return;
       }
       setRemainingMs(left);
@@ -745,6 +838,7 @@ export default function BattleScreen({
     playBattleSound('select');
     let nextState = pending.state;
     let calledContinueApi = false;
+    let deliveredAtMs = Date.now() - (nextState.servedAgoMs || 0);
     if (
       nextState.status === 'active' &&
       nextState.awaitingContinue &&
@@ -752,6 +846,11 @@ export default function BattleScreen({
       api.continueBattle &&
       playIdRef.current
     ) {
+      await waitUntilVisible();
+      if (!mounted.current) {
+        continuingRef.current = false;
+        return;
+      }
       calledContinueApi = true;
       setManualContinue((prev) => (prev ? { ...prev, busy: true, error: '' } : prev));
       try {
@@ -772,6 +871,7 @@ export default function BattleScreen({
             questionIndex: nextState.questionIndex
           });
         }
+        deliveredAtMs = Date.now() - (nextState.servedAgoMs || 0);
       } catch (error) {
         console.error(error);
         continuingRef.current = false;
@@ -794,6 +894,7 @@ export default function BattleScreen({
       if (typeof nextState.aegisActive === 'boolean') {
         setAegisActive(nextState.aegisActive);
       }
+      if (nextState.huntStreak) setHuntStreak(nextState.huntStreak);
     }
     setManualContinue(null);
     continuingRef.current = false;
@@ -804,7 +905,21 @@ export default function BattleScreen({
           : nextState.stale
             ? nextState.servedAgoMs || 0
             : 0;
-        await askQuestion(nextState.question, resumedAgoMs);
+        await askQuestion(nextState.question, {
+          resumedAgoMs,
+          deliveredAtMs: calledContinueApi || nextState.stale ? deliveredAtMs : Date.now()
+        });
+        return;
+      }
+      if (nextState.awaitingContinue && api.continueBattle) {
+        manualContinueArmedAtRef.current = Date.now() + 250;
+        setManualContinue({
+          state: nextState,
+          isFinal: false,
+          busy: false,
+          error: 'Tap Continue to load the next turn.',
+          reason: 'continue_error'
+        });
         return;
       }
       setErrorText('The battle got out of sync. Tap Try again to resume.');
@@ -812,7 +927,7 @@ export default function BattleScreen({
       return;
     }
     await finish(nextState);
-  }, [api, askQuestion, finish]);
+  }, [api, askQuestion, finish, waitUntilVisible]);
 
   useEffect(() => {
     if (!manualContinue) return;
@@ -835,11 +950,101 @@ export default function BattleScreen({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [manualContinue, handleManualContinue]);
 
+  async function advanceDeferredState(state: BattleState, receivedAtMs = Date.now()) {
+    let nextState = state;
+    let calledContinueApi = false;
+    let deliveredAtMs = receivedAtMs - (nextState.servedAgoMs || 0);
+    if (
+      nextState.status === 'active' &&
+      nextState.awaitingContinue &&
+      !nextState.question &&
+      api.continueBattle &&
+      playIdRef.current
+    ) {
+      // Never start Q_{N+1}'s server clock while the tab is still backgrounded.
+      await waitUntilVisible();
+      if (!mounted.current) return;
+      calledContinueApi = true;
+      try {
+        nextState = await api.continueBattle({
+          playId: playIdRef.current,
+          questionIndex: nextState.questionIndex
+        });
+        if (!mounted.current) return;
+        if (
+          nextState.status === 'active' &&
+          nextState.awaitingContinue &&
+          !nextState.question &&
+          nextState.stale
+        ) {
+          nextState = await api.continueBattle({
+            playId: playIdRef.current,
+            questionIndex: nextState.questionIndex
+          });
+          if (!mounted.current) return;
+        }
+        deliveredAtMs = Date.now() - (nextState.servedAgoMs || 0);
+      } catch (error) {
+        console.error(error);
+        if (!mounted.current) return;
+        // Surface a recoverable Continue button instead of soft-locking on a
+        // transient network hiccup between turns.
+        manualContinueArmedAtRef.current = Date.now() + 250;
+        setManualContinue({
+          state: nextState,
+          isFinal: false,
+          busy: false,
+          error: 'Connection hiccup — tap Continue to load the next turn.',
+          reason: 'continue_error'
+        });
+        return;
+      }
+      if (nextState.battle) setMeter(nextState.battle);
+      if (typeof nextState.hearts === 'number') setHearts(nextState.hearts);
+      if (typeof nextState.aegisActive === 'boolean') {
+        setAegisActive(nextState.aegisActive);
+      }
+      if (nextState.huntStreak) setHuntStreak(nextState.huntStreak);
+    }
+    if (nextState.status === 'active') {
+      if (nextState.question) {
+        const resumedAgoMs = calledContinueApi
+          ? nextState.servedAgoMs || 0
+          : nextState.stale
+            ? nextState.servedAgoMs || 0
+            : 0;
+        await askQuestion(nextState.question, {
+          resumedAgoMs,
+          deliveredAtMs: calledContinueApi || nextState.stale ? deliveredAtMs : Date.now()
+        });
+        return;
+      }
+      if (nextState.awaitingContinue && api.continueBattle) {
+        manualContinueArmedAtRef.current = Date.now() + 250;
+        setManualContinue({
+          state: nextState,
+          isFinal: false,
+          busy: false,
+          error: 'Tap Continue to load the next turn.',
+          reason: 'continue_error'
+        });
+        return;
+      }
+      setErrorText('The battle got out of sync. Tap Try again to resume.');
+      setPhase('error');
+      return;
+    }
+    await finish(nextState);
+  }
+
   async function submit(answer: number | Array<boolean | null> | string, timedOutLocally = false) {
     const q = questionRef.current;
     if (!q || submittingRef.current || !playIdRef.current) return;
     submittingRef.current = true;
-    const elapsedMs = Math.max(0, Date.now() - revealAtRef.current);
+    const rawElapsedMs = Math.max(0, Date.now() - revealAtRef.current);
+    const elapsedMs = timedOutLocally
+      ? Math.max(rawElapsedMs, q.timeLimitMs)
+      : rawElapsedMs;
     setPhase('talk');
     let state: BattleState;
     try {
@@ -848,7 +1053,8 @@ export default function BattleScreen({
         questionIndex: q.index,
         answer,
         elapsedMs,
-        manualWrongContinue: true
+        manualWrongContinue: true,
+        deferNextQuestion: Boolean(api.continueBattle)
       });
     } catch (error) {
       console.error(error);
@@ -857,6 +1063,7 @@ export default function BattleScreen({
       return;
     }
     if (!mounted.current) return;
+    const answerReceivedAtMs = Date.now();
     if (state.answered?.aegisShielded) {
       setAegisActive(false);
     } else if (typeof state.aegisActive === 'boolean') {
@@ -880,20 +1087,12 @@ export default function BattleScreen({
           state,
           isFinal: state.status !== 'active',
           busy: false,
-          error: ''
+          error: '',
+          reason: 'wrong_review'
         });
         return;
       }
-      if (state.status === 'active') {
-        if (state.question) {
-          await askQuestion(state.question);
-          return;
-        }
-        setErrorText('The battle got out of sync. Tap Try again to resume.');
-        setPhase('error');
-        return;
-      }
-      await finish(state);
+      await advanceDeferredState(state, answerReceivedAtMs);
       return;
     }
     // A stale engine-2 reply (a repeat) carries no events: just its meters.
@@ -937,7 +1136,8 @@ export default function BattleScreen({
           state,
           isFinal,
           busy: false,
-          error: ''
+          error: '',
+          reason: 'wrong_review'
         });
         return;
       }
@@ -946,60 +1146,7 @@ export default function BattleScreen({
       setPose('idle');
       setLostHeart(-1);
     }
-    let calledContinueApi = false;
-    if (
-      state.status === 'active' &&
-      state.awaitingContinue &&
-      !state.question &&
-      api.continueBattle &&
-      playIdRef.current
-    ) {
-      calledContinueApi = true;
-      try {
-        state = await api.continueBattle({
-          playId: playIdRef.current,
-          questionIndex: state.questionIndex
-        });
-        if (
-          state.status === 'active' &&
-          state.awaitingContinue &&
-          !state.question &&
-          state.stale
-        ) {
-          state = await api.continueBattle({
-            playId: playIdRef.current,
-            questionIndex: state.questionIndex
-          });
-        }
-      } catch (error) {
-        console.error(error);
-        setErrorText('The connection fizzled. Close and open the word to carry on.');
-        setPhase('error');
-        return;
-      }
-      if (!mounted.current) return;
-      if (state.battle) setMeter(state.battle);
-      if (typeof state.hearts === 'number') setHearts(state.hearts);
-      if (typeof state.aegisActive === 'boolean') {
-        setAegisActive(state.aegisActive);
-      }
-    }
-    if (state.status === 'active') {
-      if (state.question) {
-        // A stale reply's question has been open for servedAgoMs already.
-        const resumedAgoMs = calledContinueApi
-          ? state.servedAgoMs || 0
-          : state.stale
-            ? state.servedAgoMs || 0
-            : 0;
-        await askQuestion(state.question, resumedAgoMs);
-        return;
-      }
-      setErrorText('The battle got out of sync. Tap Try again to resume.');
-      setPhase('error');
-      return;
-    }
-    await finish(state);
+    await advanceDeferredState(state, answerReceivedAtMs);
   }
 
   // Engine 2: the server's events for this answer, in order. The right
@@ -1564,7 +1711,9 @@ export default function BattleScreen({
             )}
             {manualContinue ? (
               <span className={reviewNoTimerPillCls} data-testid="battle-review-no-timer">
-                REVIEW · NO TIMER
+                {manualContinue.reason === 'continue_error'
+                  ? 'NEXT TURN · NO TIMER'
+                  : 'REVIEW ANSWER · NO TIMER'}
               </span>
             ) : (
               <div className={timerCls} aria-hidden>
@@ -1846,6 +1995,12 @@ export default function BattleScreen({
                 {manualContinue.error ? (
                   <div className={manualContinueErrorCls} role="alert">
                     {manualContinue.error}
+                  </div>
+                ) : manualContinue.reason === 'continue_error' ? (
+                  <div className={manualContinueHintCls}>
+                    {manualContinue.busy
+                      ? 'Loading next turn…'
+                      : 'Ready for the next turn.'}
                   </div>
                 ) : manualContinue.isFinal ? (
                   <button
