@@ -1,9 +1,16 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import useAICard from '~/helpers/hooks/useAICard';
 import useSizedImage from '~/helpers/hooks/useSizedImage';
 import { isFreshAICardArt } from '~/helpers/sizedImages';
+import { isUnrevealedTotalMystery } from '~/helpers/aiCardDisplay';
+import { isEdition2AICard } from '~/helpers/aiCardQualityLayers';
+import { isTotalMysteryQuality } from '~/components/AICard/totalMysteryGlow';
 import MysteryCardArt from '~/components/AICard/MysteryCardArt';
+import CardBack, { type AICardDefinitionItem } from '~/components/AICard/CardBack';
+import AICardRitualEffect, {
+  type AICardRitualPayload
+} from '~/components/AICard/AICardRitualEffect';
 import UsernameText from '~/components/Texts/UsernameText';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
@@ -11,9 +18,29 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { cloudFrontURL, returnCardBurnXP } from '~/constants/defaultValues';
+import { getAICardDistillationYield } from '~/helpers/aiCardDistillation';
 import { animated, type AnimatedProps } from '@react-spring/web';
 import { isMobile, isTablet } from '~/helpers';
 import { Card as CardType } from '~/types';
+
+const MAX_CACHED_DEFINITIONS = 120;
+const wordDefinitionCache = new Map<
+  number,
+  { word: string | null; definitions: AICardDefinitionItem[] }
+>();
+
+function cacheCardDefinition(
+  cardId: number,
+  entry: { word: string | null; definitions: AICardDefinitionItem[] }
+) {
+  if (wordDefinitionCache.size >= MAX_CACHED_DEFINITIONS) {
+    const oldestKey = wordDefinitionCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      wordDefinitionCache.delete(oldestKey);
+    }
+  }
+  wordDefinitionCache.set(cardId, entry);
+}
 
 export default function Card({
   bind,
@@ -21,25 +48,45 @@ export default function Card({
   cardStyle,
   compact = false,
   detailShown,
+  flippable = false,
   fullSize = false,
   innerRef,
+  initialFlipped = false,
   isAnimated,
+  onFlipChange,
   onMouseLeave,
-  onMouseMove
+  onMouseMove,
+  overrideDefinitions
 }: {
   bind: () => any;
   card: CardType;
   cardStyle: AnimatedProps<React.ComponentPropsWithoutRef<'div'>>['style'];
   compact?: boolean;
   detailShown?: boolean;
+  flippable?: boolean;
   fullSize?: boolean;
   innerRef: any;
+  initialFlipped?: boolean;
   isAnimated: boolean;
+  onFlipChange?: (flipped: boolean) => void;
   onMouseLeave: () => void;
   onMouseMove: (event: any) => void;
+  overrideDefinitions?: AICardDefinitionItem[];
 }) {
   const [tapped, setTapped] = useState(false);
+  const [isFlipped, setIsFlipped] = useState(Boolean(flippable && initialFlipped));
+  const [definitions, setDefinitions] = useState<AICardDefinitionItem[]>(
+    overrideDefinitions || card?.wordDefinitions || []
+  );
+  const [loadingDefinitions, setLoadingDefinitions] = useState(false);
+  const [serverSealed, setServerSealed] = useState(false);
+  const lastFetchedCardIdRef = useRef<number | null>(null);
+  const prevSealedMysteryRef = useRef<boolean>(false);
+
   const loadAICard = useAppContext((v) => v.requestHelpers.loadAICard);
+  const loadAICardDefinition = useAppContext(
+    (v) => v.requestHelpers.loadAICardDefinition
+  );
   const cardState = useChatContext((v) => v.state.cardObj[card.id]);
   const onUpdateAICard = useChatContext((v) => v.actions.onUpdateAICard);
   const userLinkColor = useKeyContext((v) => v.theme.userLink.color);
@@ -52,10 +99,12 @@ export default function Card({
     async function initCard() {
       try {
         const { card: loadedCard } = await loadAICard(card.id);
-        onUpdateAICard({
-          cardId: card.id,
-          newState: loadedCard
-        });
+        if (loadedCard) {
+          onUpdateAICard({
+            cardId: card.id,
+            newState: loadedCard
+          });
+        }
       } catch (error) {
         console.error(error);
       }
@@ -70,14 +119,175 @@ export default function Card({
     [card, cardState]
   );
 
-  const burnXP = useMemo(
-    () =>
-      returnCardBurnXP({
-        cardLevel: finalCard?.level,
-        cardQuality: finalCard?.quality
-      }),
-    [finalCard?.level, finalCard?.quality]
+  const isEdition2 = isEdition2AICard(finalCard);
+  const effectiveFlippable = Boolean(flippable && isEdition2);
+
+  const isSealedMystery = useMemo(
+    () => isUnrevealedTotalMystery(finalCard),
+    [finalCard]
   );
+
+  // Reset flip & definition fetch state when switching cards or when card is Classic (edition 1).
+  useEffect(() => {
+    setIsFlipped(Boolean(effectiveFlippable && initialFlipped));
+    setServerSealed(false);
+    setLoadingDefinitions(false);
+    lastFetchedCardIdRef.current = null;
+    if (overrideDefinitions) {
+      setDefinitions(overrideDefinitions);
+    } else if (finalCard?.wordDefinitions) {
+      setDefinitions(finalCard.wordDefinitions);
+    } else {
+      setDefinitions([]);
+    }
+  }, [card?.id, effectiveFlippable, initialFlipped]);
+
+  // When a Total Mystery card reveals in-place (isSealedMystery transitions true -> false),
+  // clear any stale sealed flag so the next/current flip fetches its real definition.
+  useEffect(() => {
+    if (prevSealedMysteryRef.current && !isSealedMystery) {
+      setServerSealed(false);
+      lastFetchedCardIdRef.current = null;
+    }
+    prevSealedMysteryRef.current = isSealedMystery;
+  }, [isSealedMystery]);
+
+  useEffect(() => {
+    if (finalCard.isBurning && isFlipped) {
+      setIsFlipped(false);
+      onFlipChange?.(false);
+    }
+  }, [finalCard.isBurning]);
+
+  // Lazy-fetch real word dictionary definitions on first flip (Edition 2+ only, never for Classic or sealed Total Mystery!).
+  useEffect(() => {
+    if (!effectiveFlippable || !isFlipped || isSealedMystery) {
+      setLoadingDefinitions(false);
+      return;
+    }
+    if (overrideDefinitions) {
+      setServerSealed(false);
+      setLoadingDefinitions(false);
+      setDefinitions(overrideDefinitions);
+      return;
+    }
+    if (finalCard.wordDefinitions?.length) {
+      setServerSealed(false);
+      setLoadingDefinitions(false);
+      setDefinitions(finalCard.wordDefinitions);
+      return;
+    }
+    const numericId = Number(finalCard.id);
+    if (!numericId) {
+      setLoadingDefinitions(false);
+      return;
+    }
+
+    const cached = wordDefinitionCache.get(numericId);
+    if (cached) {
+      setServerSealed(false);
+      setLoadingDefinitions(false);
+      setDefinitions(cached.definitions);
+      return;
+    }
+    if (lastFetchedCardIdRef.current === numericId || !loadAICardDefinition) {
+      return;
+    }
+
+    let cancelled = false;
+    let settled = false;
+    lastFetchedCardIdRef.current = numericId;
+    setLoadingDefinitions(true);
+
+    void Promise.resolve(loadAICardDefinition(numericId))
+      .then((data: any) => {
+        settled = true;
+        if (cancelled) return;
+        if (data?.sealed) {
+          setServerSealed(true);
+          setDefinitions([]);
+          // Allow retry on subsequent flips once reveal propagates.
+          lastFetchedCardIdRef.current = null;
+          return;
+        }
+        setServerSealed(false);
+        const loaded = Array.isArray(data?.definitions) ? data.definitions : [];
+        setDefinitions(loaded);
+        cacheCardDefinition(numericId, {
+          word: typeof data?.word === 'string' ? data.word : null,
+          definitions: loaded
+        });
+      })
+      .catch(() => {
+        settled = true;
+        if (!cancelled) {
+          lastFetchedCardIdRef.current = null;
+        }
+      })
+      .finally(() => {
+        settled = true;
+        if (!cancelled) {
+          setLoadingDefinitions(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (!settled) {
+        lastFetchedCardIdRef.current = null;
+        setLoadingDefinitions(false);
+      }
+    };
+  }, [
+    effectiveFlippable,
+    isFlipped,
+    isSealedMystery,
+    finalCard.id,
+    finalCard.wordDefinitions,
+    overrideDefinitions
+  ]);
+
+  const burnXP = useMemo<number | string>(() => {
+    if (isTotalMysteryQuality(finalCard?.quality) || !finalCard?.quality) {
+      return '???';
+    }
+    const computed = returnCardBurnXP({
+      cardLevel: finalCard?.level,
+      cardQuality: finalCard?.quality
+    });
+    return Number.isFinite(computed) ? computed : '???';
+  }, [finalCard?.level, finalCard?.quality]);
+
+  const activeRitual: AICardRitualPayload | null = useMemo(() => {
+    if (!finalCard.isBurning || finalCard.isBurned) return null;
+    if (finalCard.burnRitual) return finalCard.burnRitual;
+    if (finalCard.isDistilled) {
+      const yieldSpec = getAICardDistillationYield({
+        level: Number(finalCard.level),
+        quality: String(finalCard.quality || '')
+      });
+      return {
+        kind: 'distill',
+        essenceSlug: yieldSpec?.itemSlug || 'elite_prism',
+        essenceName: yieldSpec?.itemName || 'Satchel Essence',
+        quantity: yieldSpec?.quantity || 1,
+        iconKey: yieldSpec?.iconKey || 'elite_prism'
+      };
+    }
+    return {
+      kind: 'burn',
+      xpAwarded: burnXP
+    };
+  }, [
+    finalCard.isBurning,
+    finalCard.isBurned,
+    finalCard.burnRitual,
+    finalCard.isDistilled,
+    finalCard.level,
+    finalCard.quality,
+    burnXP
+  ]);
+
   const imageExists = useMemo(
     () => !!finalCard.imagePath || !!finalCard.imageGenerationPreviewUrl,
     [finalCard.imagePath, finalCard.imageGenerationPreviewUrl]
@@ -93,6 +303,7 @@ export default function Card({
     }
     return `${cloudFrontURL}${finalCard.imagePath}`;
   }, [finalCard.imagePath, finalCard.imageGenerationPreviewUrl]);
+
   // Lists, the feed and collections draw the card small: they get the copy of
   // the art that fits (helpers/sizedImages.ts). The card's own detail view
   // (fullSize) and art saved moments ago keep the original. One hook per <img>.
@@ -114,14 +325,41 @@ export default function Card({
       finalCard?.engine === 'image-2' ||
       finalCard?.engine === 'image-2.5' ||
       finalCard?.engine === 'image-2.6' ||
-      // A reveal-in-progress is always an OpenAI image generation, so apply the
-      // cover/contain treatment while the preview streams in — before the
-      // canonical engine is committed on completion. This avoids letterboxing
-      // the streaming preview without persisting a speculative engine value.
       !!finalCard?.imageGenerationInProgress,
     [finalCard?.engine, finalCard?.imageGenerationInProgress]
   );
-  const { cardCss, cardColor, word } = useAICard(finalCard, compact);
+
+  const { cardCss, cardColor, word, layers } = useAICard(finalCard, compact);
+  const isGoldFrame = Number(finalCard.level) === 5 && !finalCard.isBurned;
+  const canFlipNow = effectiveFlippable && !compact && !finalCard.isBurning;
+  // Both Classic (edition = 1) and Edition 2+ use the classic red->yellow burn animation
+  // and classic purple distill animation; Edition 2+ additionally plays Burn/Distill SFX
+  // and floats the crisp centered DISTILLED catalyst badge over the purple dissolve.
+  const isBurningNow =
+    !!finalCard.isBurning && !finalCard.isBurned && activeRitual?.kind === 'burn';
+  const isDistillingNow =
+    !!finalCard.isBurning &&
+    !finalCard.isBurned &&
+    activeRitual?.kind === 'distill';
+  const useClassicWrapperBurn = !isEdition2 && isBurningNow;
+  const useClassicWrapperDistill = !isEdition2 && isDistillingNow;
+  const useEd2FaceBurn = isEdition2 && isBurningNow;
+  const useEd2FaceDistill = isEdition2 && isDistillingNow;
+  const showEd2RitualEffect = !!activeRitual && isEdition2;
+
+  function toggleFlip(event?: React.MouseEvent) {
+    if (!canFlipNow) return;
+    if (event) {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('a')) return;
+      event.stopPropagation();
+    }
+    setIsFlipped((prev) => {
+      const next = !prev;
+      onFlipChange?.(next);
+      return next;
+    });
+  }
 
   return (
     <div className={cardCss}>
@@ -133,10 +371,17 @@ export default function Card({
         onTouchStart={() => handleTap(true)}
         onTouchEnd={() => handleTap(false)}
         onTouchCancel={() => handleTap(false)}
-        style={cardStyle}
-        className={`card${isAnimated ? ' animated' : ''} ${
-          finalCard.isBurning && !finalCard.isBurned
-            ? css`
+        onClick={canFlipNow ? toggleFlip : undefined}
+        style={{
+          ...cardStyle,
+          cursor: canFlipNow ? 'pointer' : undefined
+        }}
+        data-card-edition={isEdition2 ? '2' : '1'}
+        data-card-quality={finalCard.quality || 'common'}
+        data-card-flipped={isFlipped && effectiveFlippable ? 'true' : 'false'}
+        className={`card${isAnimated ? ' animated' : ''}${
+          useClassicWrapperBurn
+            ? ` ${css`
                 animation: burning 2s linear;
                 animation-fill-mode: forwards;
                 &:hover {
@@ -149,13 +394,11 @@ export default function Card({
                     box-shadow: 0 0 10px red;
                     filter: blur(0);
                   }
-
                   50% {
                     background-color: yellow;
                     box-shadow: 0 0 10px yellow;
                     filter: blur(5px);
                   }
-
                   100% {
                     background-color: red;
                     box-shadow: 0 0 10px red;
@@ -163,191 +406,425 @@ export default function Card({
                     opacity: 0;
                   }
                 }
-              `
-            : ''
+              `}`
+            : useClassicWrapperDistill
+              ? ` ${css`
+                  animation: classicDistilling 2s linear;
+                  animation-fill-mode: forwards;
+                  &:hover {
+                    animation: classicDistilling 2s linear !important;
+                    animation-fill-mode: forwards !important;
+                  }
+                  @keyframes classicDistilling {
+                    0% {
+                      background-color: #7c3aed;
+                      box-shadow: 0 0 12px #9333ea;
+                      filter: blur(0);
+                    }
+                    50% {
+                      background-color: #d8b4fe;
+                      box-shadow: 0 0 14px #c084fc;
+                      filter: blur(5px);
+                    }
+                    100% {
+                      background-color: #6d28d9;
+                      box-shadow: 0 0 12px #7c3aed;
+                      filter: blur(10px);
+                      opacity: 0;
+                    }
+                  }
+                `}`
+              : ''
         }`}
       >
         <div
-          className={css`
-            position: relative;
-            overflow: hidden;
-            width: 100%;
-            height: ${compact ? '75%' : 'calc(100% - 110px)'};
-            display: flex;
-            align-items: center;
-            @media (max-width: ${mobileMaxWidth}) {
-              height: ${compact ? '75%' : 'calc(100% - 55px)'};
-            }
-          `}
+          className={`card-flipper${
+            isFlipped && effectiveFlippable ? ' card-flipper--flipped' : ''
+          }`}
         >
-          {imageExists && !finalCard.isBurned ? (
-            isOpenAiImage ? (
-              <>
-                <img
-                  loading="lazy"
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    transition: 'opacity 0.2s ease'
-                  }}
-                  decoding="async"
-                  {...coverArtProps}
-                />
-                <img
-                  loading="lazy"
-                  className={css`
-                    position: absolute;
-                    inset: 0;
-                    width: 100%;
-                    height: 100%;
-                    object-fit: contain;
-                    transition: opacity 0.2s ease;
-                    opacity: ${tapped ? 1 : 0};
-                    @media (hover: hover) {
-                      .card:hover & {
-                        opacity: 1;
+          {/* Material-specific physical bezel radiance (plastic car-lens scatter vs. heated-iron
+              incandescent metal radiance — omitted on Common, Classic, and during Burn/Distill) */}
+          {isEdition2 &&
+            !finalCard.isBurned &&
+            !finalCard.isBurning &&
+            (layers?.isGlowy || layers?.isTotalMystery || serverSealed) && (
+              <div
+                className={`card-bevel-radiance${
+                  isSealedMystery || serverSealed
+                    ? ' card-bevel-radiance--mystery'
+                    : ''
+                }`}
+                aria-hidden="true"
+              />
+            )}
+
+          {/* FRONT FACE — Classic (edition 1) exact 2.7.37 look; Edition 2+ strict additive craft */}
+          <div
+            className={`card-face card-face--front${
+              useEd2FaceBurn
+                ? ` ${css`
+                    animation: ed2ClassicBurning 2s linear forwards !important;
+                    @keyframes ed2ClassicBurning {
+                      0% {
+                        background-color: red;
+                        box-shadow: 0 0 10px red;
+                        filter: blur(0);
+                      }
+                      50% {
+                        background-color: yellow;
+                        box-shadow: 0 0 10px yellow;
+                        filter: blur(5px);
+                      }
+                      100% {
+                        background-color: red;
+                        box-shadow: 0 0 10px red;
+                        filter: blur(10px);
+                        opacity: 0;
                       }
                     }
-                  `}
-                  decoding="async"
-                  {...containArtProps}
-                />
-              </>
-            ) : (
-              <img
-                loading="lazy"
-                decoding="async"
-                style={{ width: '100%' }}
-                {...containArtProps}
-              />
-            )
-          ) : !finalCard.isBurned ? (
-            <MysteryCardArt level={finalCard.level} />
-          ) : null}
-          {!!finalCard.isBurned && (
+                  `}`
+                : useEd2FaceDistill
+                  ? ` ${css`
+                      animation: ed2ClassicDistilling 2s linear forwards !important;
+                      @keyframes ed2ClassicDistilling {
+                        0% {
+                          background-color: #7c3aed;
+                          box-shadow: 0 0 12px #9333ea;
+                          filter: blur(0);
+                        }
+                        50% {
+                          background-color: #d8b4fe;
+                          box-shadow: 0 0 14px #c084fc;
+                          filter: blur(5px);
+                        }
+                        100% {
+                          background-color: #6d28d9;
+                          box-shadow: 0 0 12px #7c3aed;
+                          filter: blur(10px);
+                          opacity: 0;
+                        }
+                      }
+                    `}`
+                  : ''
+            }`}
+            style={{
+              pointerEvents: isFlipped && effectiveFlippable ? 'none' : 'auto'
+            }}
+            aria-hidden={isFlipped && effectiveFlippable ? true : undefined}
+          >
             <div
               className={css`
-                font-size: ${compact ? '1.1rem' : '1.6rem'};
+                position: relative;
+                overflow: hidden;
+                width: 100%;
+                height: ${compact ? '75%' : 'calc(100% - 110px)'};
+                display: flex;
+                align-items: center;
                 @media (max-width: ${mobileMaxWidth}) {
-                  font-size: ${compact ? '1.1rem' : '1.2rem'};
+                  height: ${compact ? '75%' : 'calc(100% - 55px)'};
                 }
               `}
-              style={{
-                width: '100%',
-                background: '#fff',
-                textAlign: 'center',
-                padding: compact ? '0.5rem' : '1rem'
-              }}
             >
-              {finalCard.isDistilled ? (
-                compact ? (
-                  <div>
-                    <b>Distilled</b>
-                  </div>
-                ) : (
+              {imageExists && !finalCard.isBurned ? (
+                isOpenAiImage ? (
                   <>
-                    <div>
-                      <UsernameText
-                        color={Color[userLinkColor]()}
-                        user={{
-                          username: finalCard.owner?.username,
-                          id: finalCard.owner?.id
-                        }}
-                      />
-                    </div>
-                    <div style={{ marginTop: '0.5rem' }}>
-                      distilled this card
-                    </div>
+                    <img
+                      loading="lazy"
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        transition: 'opacity 0.2s ease'
+                      }}
+                      decoding="async"
+                      {...coverArtProps}
+                    />
+                    <img
+                      loading="lazy"
+                      className={css`
+                        position: absolute;
+                        inset: 0;
+                        width: 100%;
+                        height: 100%;
+                        object-fit: contain;
+                        transition: opacity 0.2s ease;
+                        opacity: ${tapped ? 1 : 0};
+                        @media (hover: hover) {
+                          .card:hover & {
+                            opacity: 1;
+                          }
+                        }
+                      `}
+                      decoding="async"
+                      {...containArtProps}
+                    />
                   </>
+                ) : (
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    style={{ width: '100%' }}
+                    {...containArtProps}
+                  />
                 )
-              ) : (
-                <>
-                  {!compact && (
-                    <>
+              ) : !finalCard.isBurned ? (
+                <MysteryCardArt level={finalCard.level} />
+              ) : null}
+
+              {!!finalCard.isBurned && (
+                <div
+                  className={css`
+                    font-size: ${compact ? '1.1rem' : '1.6rem'};
+                    @media (max-width: ${mobileMaxWidth}) {
+                      font-size: ${compact ? '1.1rem' : '1.2rem'};
+                    }
+                  `}
+                  style={{
+                    width: '100%',
+                    background: '#fff',
+                    textAlign: 'center',
+                    padding: compact ? '0.5rem' : '1rem'
+                  }}
+                >
+                  {finalCard.isDistilled ? (
+                    compact ? (
                       <div>
-                        <UsernameText
-                          color={Color[userLinkColor]()}
-                          user={{
-                            username: finalCard.owner?.username,
-                            id: finalCard.owner?.id
-                          }}
-                        />
+                        <b>Distilled</b>
                       </div>
-                      <div style={{ marginTop: '0.5rem' }}>
-                        burned this card and earned
+                    ) : (
+                      <>
+                        <div>
+                          <UsernameText
+                            color={Color[userLinkColor]()}
+                            user={{
+                              username: finalCard.owner?.username,
+                              id: finalCard.owner?.id
+                            }}
+                          />
+                        </div>
+                        <div style={{ marginTop: '0.5rem' }}>
+                          distilled this card
+                        </div>
+                      </>
+                    )
+                  ) : (
+                    <>
+                      {!compact && (
+                        <>
+                          <div>
+                            <UsernameText
+                              color={Color[userLinkColor]()}
+                              user={{
+                                username: finalCard.owner?.username,
+                                id: finalCard.owner?.id
+                              }}
+                            />
+                          </div>
+                          <div style={{ marginTop: '0.5rem' }}>
+                            burned this card and earned
+                          </div>
+                        </>
+                      )}
+                      <div style={compact ? undefined : { marginTop: '0.5rem' }}>
+                        <b style={{ color: Color[xpNumberColor]() }}>
+                          {typeof burnXP === 'number'
+                            ? addCommasToNumber(burnXP)
+                            : burnXP}
+                        </b>{' '}
+                        <b style={{ color: Color.gold() }}>XP</b>
                       </div>
                     </>
                   )}
-                  <div style={compact ? undefined : { marginTop: '0.5rem' }}>
-                    <b style={{ color: Color[xpNumberColor]() }}>
-                      {addCommasToNumber(burnXP)}
-                    </b>{' '}
-                    <b style={{ color: Color.gold() }}>XP</b>
-                  </div>
-                </>
+                </div>
               )}
+            </div>
+
+            {detailShown && !finalCard.isBurned && (
+              <div
+                className={css`
+                  font-size: 1.5rem;
+                  @media (max-width: ${mobileMaxWidth}) {
+                    font-size: 1.2rem;
+                  }
+                `}
+                style={{
+                  color: '#fff',
+                  padding: '1rem',
+                  bottom: 0,
+                  position: 'absolute',
+                  background: Color.black(0.9),
+                  height: '30%',
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'column',
+                  zIndex: 8
+                }}
+              >
+                <div>
+                  #{finalCard.id}
+                  {word ? (
+                    <div style={{ display: 'inline' }}>
+                      {' '}
+                      <b style={{ color: card.level === 6 ? '#fff' : cardColor }}>
+                        {word}
+                      </b>
+                    </div>
+                  ) : null}
+                </div>
+                <div>
+                  Owned by <UsernameText color="#fff" user={finalCard.owner} />
+                </div>
+                {finalCard.askPrice ? (
+                  <div>
+                    price:{' '}
+                    <b style={{ color: Color.gold() }}>
+                      <Icon icon="coins" />
+                      <span style={{ marginLeft: '2px' }}>
+                        {addCommasToNumber(finalCard.askPrice)}
+                      </span>
+                    </b>
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {/* Strict Additive Quality Layers — Edition 2+ ONLY (Classic edition = 1 keeps frozen 2.7.37 pseudo-elements) */}
+            {isEdition2 && layers?.isGlossy && (
+              <div className="card-layer-satin" aria-hidden="true" />
+            )}
+            {isEdition2 && layers?.isGrad && (
+              <div className="card-layer-prism-sweep" aria-hidden="true" />
+            )}
+            {isEdition2 && layers?.isPrism && (
+              <div className="card-layer-inner-shine" aria-hidden="true" />
+            )}
+            {isEdition2 && (layers?.isPrism || layers?.isSparky) && (
+              <>
+                <div className="card-layer-holo" aria-hidden="true" />
+                <div className="card-layer-micro-vortex" aria-hidden="true" />
+              </>
+            )}
+            {isEdition2 && (layers?.isTotalMystery || serverSealed) && (
+              <div className="card-layer-mystery-foil" aria-hidden="true" />
+            )}
+            {isEdition2 &&
+              (layers?.isGlowy || layers?.isTotalMystery || serverSealed) && (
+                <div
+                  className={`card-layer-chrome${
+                    serverSealed ? ' card-layer-chrome--mystery' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+
+            {/* Quiet, icon-only flip affordance in the lower colored margin (Edition 2+ flippable view only) */}
+            {canFlipNow && !detailShown && (
+              <button
+                type="button"
+                tabIndex={isFlipped ? -1 : 0}
+                onClick={toggleFlip}
+                aria-label={
+                  isSealedMystery || serverSealed
+                    ? 'Flip card to inspect sealed back'
+                    : `Flip card to read definition of ${word || finalCard.word}`
+                }
+                title="Flip card"
+                className={css`
+                  position: absolute;
+                  right: 10px;
+                  bottom: 8px;
+                  z-index: 9;
+                  border: none;
+                  border-radius: 6px;
+                  background: transparent;
+                  padding: 3px 5px;
+                  cursor: pointer;
+                  font-size: 1.35rem;
+                  line-height: 1;
+                  color: ${isGoldFrame
+                    ? 'rgba(24, 24, 27, 0.56)'
+                    : 'rgba(255, 255, 255, 0.54)'};
+                  opacity: 0.65;
+                  transition: opacity 0.2s ease, transform 0.2s ease;
+                  .card:hover &,
+                  &:hover {
+                    opacity: 1;
+                  }
+                  &:focus-visible {
+                    opacity: 1;
+                    outline: 1.5px solid
+                      ${isGoldFrame
+                        ? 'rgba(24, 24, 27, 0.72)'
+                        : 'rgba(255, 255, 255, 0.85)'};
+                    outline-offset: 2px;
+                  }
+                  &:hover {
+                    transform: rotate(28deg);
+                  }
+                  @media (max-width: ${mobileMaxWidth}) {
+                    right: 6px;
+                    bottom: 3px;
+                    font-size: 1.05rem;
+                  }
+                `}
+              >
+                ↻
+              </button>
+            )}
+          </div>
+
+          {/* BACK FACE — Edition 2+ ONLY (Classic edition = 1 is strictly single-sided vintage) */}
+          {effectiveFlippable && (
+            <div
+              className={`card-face card-face--back${
+                isSealedMystery || serverSealed
+                  ? ' card-face--back-mystery'
+                  : ''
+              }`}
+              style={{ pointerEvents: isFlipped ? 'auto' : 'none' }}
+              aria-hidden={!isFlipped ? true : undefined}
+            >
+              <CardBack
+                card={finalCard}
+                word={word || ''}
+                definitions={definitions}
+                loadingDefinitions={loadingDefinitions}
+                sealed={isSealedMystery || serverSealed}
+                isBackVisible={isFlipped}
+                onFlipBack={toggleFlip}
+              />
+              {(isSealedMystery || serverSealed) ? (
+                <div
+                  className="card-layer-chrome card-layer-chrome--mystery"
+                  aria-hidden="true"
+                />
+              ) : layers?.isGlowy ? (
+                <div className="card-layer-chrome" aria-hidden="true" />
+              ) : null}
             </div>
           )}
         </div>
-        {detailShown && !finalCard.isBurned && (
-          <div
-            className={css`
-              font-size: 1.5rem;
-              @media (max-width: ${mobileMaxWidth}) {
-                font-size: 1.2rem;
-              }
-            `}
-            style={{
-              color: '#fff',
-              padding: '1rem',
-              bottom: 0,
-              position: 'absolute',
-              background: Color.black(0.9),
-              height: '30%',
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexDirection: 'column'
-            }}
-          >
-            <div>
-              #{finalCard.id}
-              {word ? (
-                <div style={{ display: 'inline' }}>
-                  {' '}
-                  <b style={{ color: card.level === 6 ? '#fff' : cardColor }}>
-                    {word}
-                  </b>
-                </div>
-              ) : null}
-            </div>
-            <div>
-              Owned by <UsernameText color="#fff" user={finalCard.owner} />
-            </div>
-            {finalCard.askPrice ? (
-              <div>
-                price:{' '}
-                <b style={{ color: Color.gold() }}>
-                  <Icon icon="coins" />
-                  <span style={{ marginLeft: '2px' }}>
-                    {addCommasToNumber(finalCard.askPrice)}
-                  </span>
-                </b>
-              </div>
-            ) : null}
-          </div>
+
+        {/* Edition 2+ Burn SFX + crisp unblurred centered DISTILLED catalyst badge & SFX */}
+        {showEd2RitualEffect && activeRitual && (
+          <AICardRitualEffect
+            cardId={finalCard.id}
+            ritual={activeRitual}
+            compact={compact}
+            playSound={fullSize}
+          />
         )}
       </animated.div>
     </div>
   );
 
-  function handleTap(tapped: boolean) {
+  function handleTap(isTapped: boolean) {
     if (isMobile(navigator) || isTablet(navigator)) {
-      setTapped(tapped);
+      setTapped(isTapped);
     }
   }
 }

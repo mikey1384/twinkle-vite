@@ -4,6 +4,7 @@ import type { CardCraftBadge } from '../../CraftedBadge';
 
 export default function OwnerMenu({
   burnXP,
+  cardIsBurning = false,
   cardLevel,
   cardQuality,
   craftBadge,
@@ -14,6 +15,7 @@ export default function OwnerMenu({
   xpNumberColor
 }: {
   burnXP: number | string;
+  cardIsBurning?: boolean;
   cardLevel: number;
   cardQuality: string;
   craftBadge: CardCraftBadge | null;
@@ -27,6 +29,7 @@ export default function OwnerMenu({
     <div style={{ width: '100%', marginTop: 0 }}>
       <Menu
         burnXP={burnXP}
+        cardIsBurning={cardIsBurning}
         cardLevel={cardLevel}
         cardQuality={cardQuality}
         craftBadge={craftBadge}

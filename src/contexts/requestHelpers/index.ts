@@ -962,6 +962,7 @@ registerMethods('chat', [
   'loadMyListedAICards',
   'loadMyAICardCollections',
   'loadAICard',
+  'loadAICardDefinition',
   'loadPendingTransaction',
   'loadSponsoredHelpConfig',
   'sendSponsoredHelp',

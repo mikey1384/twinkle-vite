@@ -576,7 +576,7 @@ export default function AICardModal({
                 }
               `}
             >
-              <AICard card={card} fullSize />
+              <AICard key={card.id} card={card} fullSize flippable />
             </div>
             <div
               className={css`
@@ -741,6 +741,7 @@ export default function AICardModal({
                             key={card.id}
                             burnXP={burnXP}
                             cardId={card.id}
+                            cardIsBurning={!!card.isBurning}
                             cardLevel={card.level}
                             cardQuality={card.quality}
                             craftBadge={craftBadge}

@@ -2848,6 +2848,17 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
+    async loadAICardDefinition(cardId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/aiCard/definition?cardId=${cardId}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // Sponsored Zero/Ciel help buttons (twinkle-api
     // helpers/sponsoredHelp/service.ts).
     async loadSponsoredHelpConfig() {

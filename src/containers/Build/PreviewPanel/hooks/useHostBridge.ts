@@ -54,6 +54,7 @@ import {
   syncPreviewRuntimeUploadsState
 } from '../helpers/previewBridgeMessaging';
 import { buildRuntimeWorldAdmission } from '../helpers/buildRuntimeWorldAdmission';
+import { emitBuildRuntimeWorldSocketRequest } from '../helpers/buildRuntimeWorldEmit';
 import {
   assertDecisionSawImages,
   serializeBuildDecisionImages
@@ -199,20 +200,6 @@ function getBuildRuntimeWorldViewerIdentityKey(
     return `guest:${viewer.id || ''}`;
   }
   return `anonymous:${viewer.isOwner ? 'owner' : 'viewer'}`;
-}
-
-function shouldUseReliableBuildRuntimeWorldEmit(eventName: string) {
-  return (
-    eventName === 'build_app_world_join' ||
-    eventName === 'build_app_world_leave' ||
-    // A dropped land edit would leave the editor's change unconfirmed.
-    eventName === 'build_app_world_edit'
-  );
-}
-
-function isBuildRuntimeWorldSocketWritable() {
-  const transport = (socket as any).io?.engine?.transport;
-  return socket.connected && (!transport || transport.writable !== false);
 }
 
 function createPreviewBridgeError(message: string, code: string) {
@@ -1866,73 +1853,17 @@ export function useHostBridge({
     function emitBuildRuntimeWorldRequest(
       eventName: string,
       payload: Record<string, any>,
-      timeoutMs = 8000
+      timeoutMs?: number
     ) {
-      return new Promise<Record<string, any>>((resolve, reject) => {
-        const useReliableEmit =
-          shouldUseReliableBuildRuntimeWorldEmit(eventName);
-        if (!socket.connected) {
-          reject(
-            createPreviewBridgeError(
-              'Socket is not connected',
-              'WORLD_SOCKET_DISCONNECTED'
-            )
-          );
-          return;
-        }
-        if (useReliableEmit && !isBuildRuntimeWorldSocketWritable()) {
-          reject(
-            createPreviewBridgeError(
-              'Socket transport is not ready',
-              'WORLD_SOCKET_NOT_READY'
-            )
-          );
-          return;
-        }
-        const admission = buildRuntimeWorldAdmission.admit(eventName);
-        if (!admission.admitted) {
-          reject(
-            createPreviewBridgeError(
-              `World updates are arriving too quickly. Drop this transient update and try again in ${admission.retryAfterMs}ms.`,
-              'WORLD_EVENT_RATE_LIMITED'
-            )
-          );
-          return;
-        }
-        let settled = false;
-        const timeout = window.setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          reject(
-            createPreviewBridgeError(
-              'World request timed out',
-              'WORLD_REQUEST_TIMED_OUT'
-            )
-          );
-        }, timeoutMs);
-        const emitter = useReliableEmit ? socket : socket.volatile;
-        emitter.emit(eventName, payload, (response: any) => {
-          if (settled) return;
-          settled = true;
-          window.clearTimeout(timeout);
-          if (!response?.ok) {
-            const serverError = createPreviewBridgeError(
-              response?.error || 'World request failed',
-              response?.code || 'WORLD_REQUEST_FAILED'
-            ) as Error & { reachedServer?: boolean };
-            // The server's details (land_throttled's retryAfterSeconds) go to
-            // the frame like the HTTP path's (review L1), so the app waits
-            // as long as Twinkle asked.
-            attachWorldAckDetails(serverError, response);
-            // The backend acked with a failure (room full / validation / auth),
-            // so it already recorded its own join telemetry row. Mark it so we
-            // don't ALSO log a client-side "bridge" failure for the same event.
-            serverError.reachedServer = true;
-            reject(serverError);
-            return;
-          }
-          resolve(response);
-        });
+      return emitBuildRuntimeWorldSocketRequest({
+        socket,
+        eventName,
+        payload,
+        timeoutMs,
+        admission: buildRuntimeWorldAdmission,
+        createError: createPreviewBridgeError,
+        attachAckDetails: (serverError, response) =>
+          attachWorldAckDetails(serverError, response)
       });
     }
 
@@ -5707,7 +5638,13 @@ export function useHostBridge({
               'build_app_world_update_presence',
               {
                 sessionId: ownedSessionId,
-                presence: payload?.presence
+                presence: payload?.presence,
+                ...(payload?.slimPresenceAck === true
+                  ? { slimPresenceAck: true }
+                  : {}),
+                ...(payload?.includePlayer === true
+                  ? { includePlayer: true }
+                  : {})
               }
             );
             break;

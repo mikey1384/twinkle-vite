@@ -53,20 +53,31 @@ export interface Card {
     iconKey: 'rare_spark' | 'elite_prism' | 'solar_relic';
   } | null;
   id: number;
+  edition?: number;
+  creator?: User | null;
+  creatorId?: number;
   imagePath: string;
   isImageGenerating?: boolean;
   isBurned: boolean;
   isDistilled?: boolean;
   isBurning?: boolean;
+  isMysteryCard?: boolean;
+  isTotalMystery?: boolean | number;
   level: number;
   owner: User;
   ownerId: number;
+  prompt?: string;
   // '???' is the server-side sentinel for an unrevealed total mystery card
   // whose quality stays hidden until the image reveal.
   quality: 'common' | 'superior' | 'rare' | 'elite' | 'legendary' | '???';
   style: string;
   timeStamp: number;
   word: string;
+  wordDefinitions?: Array<{
+    id?: number;
+    partOfSpeech: string;
+    definition: string;
+  }>;
   engine?: string;
 }
 export interface Comment {

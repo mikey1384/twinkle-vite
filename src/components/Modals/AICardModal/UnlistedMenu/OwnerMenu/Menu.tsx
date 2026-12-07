@@ -36,6 +36,7 @@ const burnPrice: Record<number, number> = {
 
 export default function Menu({
   burnXP,
+  cardIsBurning = false,
   cardLevel,
   cardQuality,
   craftBadge,
@@ -46,6 +47,7 @@ export default function Menu({
   xpNumberColor
 }: {
   burnXP: number | string;
+  cardIsBurning?: boolean;
   cardLevel: number;
   cardQuality: string;
   craftBadge: CardCraftBadge | null;
@@ -100,7 +102,7 @@ export default function Menu({
           onClick={() => onSetSellModalShown(true)}
           color="oceanBlue"
           variant="solid"
-          disabled={isBurning || isDistilling || !!banned?.aiCards}
+          disabled={isBurning || isDistilling || cardIsBurning || !!banned?.aiCards}
         >
           <Icon icon="shopping-cart" />
           <span style={{ marginLeft: '0.7rem' }}>List for sale</span>
@@ -147,6 +149,7 @@ export default function Menu({
             !hasEnoughTwinkleCoins ||
             isBurning ||
             isDistilling ||
+            cardIsBurning ||
             !!banned?.aiCards
           }
           variant="solid"
@@ -213,7 +216,7 @@ export default function Menu({
               setDistillModalShown(true);
             }}
             color="purple"
-            disabled={isDistilling || isBurning || !!banned?.aiCards}
+            disabled={isDistilling || isBurning || cardIsBurning || !!banned?.aiCards}
             variant="solid"
           >
             <img
