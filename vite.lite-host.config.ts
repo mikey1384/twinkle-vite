@@ -32,8 +32,99 @@ function currentManifest(): Plugin {
 // Website modules the lite host swaps for its own small versions (same
 // exports), so Twinkle's boxes come without the whole website around them.
 export const LITE_HOST_SHIMS: Record<string, string> = {
-  'src/components/ErrorBoundary.tsx': 'src/liteHost/react/shims/ErrorBoundary.tsx'
+  'src/components/ErrorBoundary.tsx': 'src/liteHost/react/shims/ErrorBoundary.tsx',
+  'src/components/AiEnergyCard.tsx': 'src/liteHost/react/shims/AiEnergyCard.tsx'
 };
+
+// Packages and full-website modules that must NEVER be pulled into the shared
+// LiteHost bundle. Because LiteHost uses `inlineDynamicImports: true` under a
+// strict no-`unsafe-eval` CSP, pulling in website-only stacks like
+// AiEnergyDashboardModal -> RichText -> ImageModal -> heic2any bloats host.js
+// by >4 MB and eagerly spawns libheif blob workers that throw CSP EvalError on
+// every hosted app boot.
+export const FORBIDDEN_LITE_HOST_PACKAGES = [
+  'heic2any',
+  'pdfjs-dist',
+  'gifshot'
+] as const;
+
+export const FORBIDDEN_LITE_HOST_SRC_PREFIXES = [
+  'src/components/AiEnergyDashboardModal/',
+  'src/components/LumineRescueEntry',
+  'src/components/Texts/RichText/',
+  'src/components/UserPopup/',
+  'src/components/PdfAttachment/',
+  'src/components/Modals/ImageModal/'
+] as const;
+
+export function matchForbiddenLiteHostModule(id: string): string | null {
+  const clean = id.split('?')[0].replace(/\\/g, '/');
+  for (const pkg of FORBIDDEN_LITE_HOST_PACKAGES) {
+    if (
+      clean === pkg ||
+      clean.startsWith(`${pkg}/`) ||
+      clean.includes(`/node_modules/${pkg}/`)
+    ) {
+      return `package "${pkg}"`;
+    }
+  }
+  for (const prefix of FORBIDDEN_LITE_HOST_SRC_PREFIXES) {
+    if (clean === prefix || clean.startsWith(prefix) || clean.includes(`/${prefix}`)) {
+      return `website-only module "${prefix}"`;
+    }
+  }
+  return null;
+}
+
+function liteHostBundleGuard(): Plugin {
+  return {
+    name: 'lumine-lite-host-bundle-guard',
+    enforce: 'post',
+    resolveId(source, importer) {
+      const hit = matchForbiddenLiteHostModule(source);
+      if (hit) {
+        this.error(
+          `LiteHost bundle guard blocked ${hit} (imported as "${source}" from "${importer || 'entry'}"). ` +
+            'Add a lightweight LiteHost shim in LITE_HOST_SHIMS or decouple the shared component.'
+        );
+      }
+      return null;
+    },
+    load(id) {
+      const hit = matchForbiddenLiteHostModule(id);
+      if (hit) {
+        this.error(
+          `LiteHost bundle guard blocked ${hit} (${id}). ` +
+            'Add a lightweight LiteHost shim in LITE_HOST_SHIMS or decouple the shared component.'
+        );
+      }
+      return null;
+    },
+    moduleParsed(info) {
+      const hit = matchForbiddenLiteHostModule(info.id);
+      if (hit) {
+        const importers = info.importers?.length ? ` (imported by ${info.importers.join(', ')})` : '';
+        this.error(
+          `LiteHost bundle guard blocked ${hit} (${info.id})${importers}. ` +
+            'Add a lightweight LiteHost shim in LITE_HOST_SHIMS or decouple the shared component.'
+        );
+      }
+    },
+    buildEnd() {
+      for (const id of this.getModuleIds()) {
+        const hit = matchForbiddenLiteHostModule(id);
+        if (hit) {
+          const info = this.getModuleInfo(id);
+          const importers = info?.importers?.length ? ` (imported by ${info.importers.join(', ')})` : '';
+          this.error(
+            `LiteHost bundle guard blocked ${hit} (${id})${importers}. ` +
+              'Add a lightweight LiteHost shim in LITE_HOST_SHIMS or decouple the shared component.'
+          );
+        }
+      }
+    }
+  };
+}
 
 function liteHostShims(): Plugin {
   const map = new Map(
@@ -43,7 +134,7 @@ function liteHostShims(): Plugin {
     name: 'lumine-lite-host-shims',
     enforce: 'pre',
     async resolveId(source, importer, options) {
-      if (!importer || importer.includes('/src/liteHost/react/shims/')) return null;
+      if (!importer || importer.replace(/\\/g, '/').includes('/src/liteHost/react/shims/')) return null;
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
       const target = resolved && map.get(resolved.id.split('?')[0]);
       return target || null;
@@ -97,6 +188,6 @@ export default defineConfig(({ mode }) => {
       }
     }
   },
-  plugins: [liteHostShims(), react(), currentManifest()]
+  plugins: [liteHostShims(), liteHostBundleGuard(), react(), currentManifest()]
   };
 });
