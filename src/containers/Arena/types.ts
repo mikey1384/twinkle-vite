@@ -177,6 +177,8 @@ export interface ArenaBattleSummary {
   startedAt: number;
   finishedAt: number | null;
   satchelLoot?: ArenaBossLootSummary | null;
+  // true when a finished submission had zero answered items
+  answerKeyWithheld?: boolean;
 }
 
 export interface ArenaMarkingSummary {
@@ -399,6 +401,10 @@ export interface ArenaPracticeRun {
   deckReviews: number;
   // essays, spoken answers and unscored writing a run leaves out
   leftOut: number;
+  // true when a finished run had zero answered items
+  answerKeyWithheld?: boolean;
+  // true when a legacy practice run came from a blank-submitted source battle
+  sourceAnswerKeyWithheld?: boolean;
 }
 
 // One finished timed paper on Train's shelf (API loadTrainPapers)
@@ -418,6 +424,7 @@ export interface ArenaTrainPaper {
   markingPending?: boolean;
   finishedAt: number;
   cleared: boolean;
+  answerKeyWithheld?: boolean;
   resit: { misses: number; fixed: number; open: { id: number; timed: boolean } | null } | null;
   rematch: {
     unlocksAt: number;

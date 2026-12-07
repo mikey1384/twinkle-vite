@@ -22,6 +22,7 @@ export default function C1ReadingPaper({
   passages,
   answers,
   finished,
+  showReview = true,
   disabled = finished,
   onMark,
   renderReview,
@@ -31,6 +32,7 @@ export default function C1ReadingPaper({
   passages: ArenaBattle['passages'];
   answers: Record<number, number | string | null>;
   finished: boolean;
+  showReview?: boolean;
   onMark: (no: number, value: number | string | null) => void;
   disabled?: boolean;
   renderReview: (item: ArenaItem) => React.ReactNode;
@@ -196,7 +198,7 @@ export default function C1ReadingPaper({
       {questionNav}
       {task}
       {renderHelp && <div className={questionNavCls}>{(active.part === 4 ? [current] : active.items).map(item => <div key={item.no}>Question {item.display || item.no} {renderHelp(item)}</div>)}</div>}
-      {finished && (
+      {finished && showReview && (
         <section className={reviewCls} aria-label="Answer explanations">
           {(active.part === 4 ? [current] : active.items).map((item) => (
             <div key={item.no}>

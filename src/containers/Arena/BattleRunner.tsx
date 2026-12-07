@@ -283,6 +283,7 @@ export default function BattleRunner({
   }, [battleId, practiceId]);
 
   const finished = data?.battle.status === 'finished';
+  const answerKeyWithheld = !!data?.battle.answerKeyWithheld;
   // another submit of this paper is being graded (a second tab, or a reply
   // that was lost): the paper waits for it instead of looking open
   const grading = data?.battle.status === 'grading';
@@ -485,6 +486,11 @@ export default function BattleRunner({
         />
       )}
       {finished && (practice ? <PracticeResult data={data} onOpenPractice={onOpenPractice} onExit={onExit} /> : <Result data={data} />)}
+      {finished && answerKeyWithheld && (
+        <p role="status" className={withheldBannerCls}>
+          Answer key isn&apos;t shown for blank submissions. Try answering at least one question to review solutions!
+        </p>
+      )}
       {!finished && !takingBreak && component?.allowEarlyFinish === false && remaining !== 0 && <p className={draftStatusCls}>You can review this section until its clock runs out. {component.index + 1 < component.count ? 'The next section or break opens automatically.' : 'Your saved answers are then submitted.'}</p>}
       {takingBreak && <section className={centerCls} role="status">
         <h2>{component.name}</h2>
@@ -543,9 +549,9 @@ export default function BattleRunner({
             </span>
           </div>
           {readingItems.length > 0 && <C1ReadingPaper
-            items={readingItems} passages={data.passages} answers={shownAnswers} finished={finished} disabled={finished || submitting || grading || remaining === 0}
+            items={readingItems} passages={data.passages} answers={shownAnswers} finished={finished} showReview={!answerKeyWithheld} disabled={finished || submitting || grading || remaining === 0}
             onMark={handleMark}
-            renderHelp={!finished && !noHelp ? item => <AskAgentButton showLabelOnMobile assistant={data.battle.companion === 'solo' ? undefined : data.battle.companion}
+            renderHelp={!finished && !noHelp && !practice?.sourceAnswerKeyWithheld ? item => <AskAgentButton showLabelOnMobile assistant={data.battle.companion === 'solo' ? undefined : data.battle.companion}
               context={{ kind: 'arenaBattleItem', id: data.battle.id, practiceId: practice?.id, no: item.no, label: `question ${item.display || item.no}`, path: practice ? `/arena?mode=train&practice=${practice.id}` : `/arena?mode=arena&battle=${data.battle.id}` }} /> : undefined}
             renderReview={item => <PaperItem item={item} passage={null} marked={answers[item.no] ?? null} finished reviewOnly
               audioControls={false} allPointTags={false} letters reviewLang={reviewLang} onMark={() => {}}
@@ -607,7 +613,7 @@ export default function BattleRunner({
                     onRequestMarking={handleRequestMarking}
                     assistant={data.battle.companion === 'solo' ? undefined : data.battle.companion}
                     ask={
-                      (finished || !noHelp)
+                      (finished ? !answerKeyWithheld : !noHelp && !practice?.sourceAnswerKeyWithheld)
                         ? {
                             kind: 'arenaBattleItem',
                             id: data.battle.id,
@@ -754,7 +760,7 @@ export default function BattleRunner({
             <strong>{component ? `Submit ${component.name}?` : 'Submit your answers?'}</strong>
             <p>
               {answeredCount < data.items.length
-                ? `${data.items.length - answeredCount} questions are still blank. Blank answers are wrong.`
+                ? `${data.items.length - answeredCount} questions are still blank. Blank answers are wrong.${answeredCount === 0 && !component ? " Blank submissions don't show the answer key." : ''}`
                 : 'Your answers will be graded now.'}
             </p>
             {component && <p>You cannot return to this component. Unused time does not carry over.</p>}
@@ -1029,7 +1035,7 @@ export function PaperItem({
     {!reviewOnly && item.heading && <div className={cx(sectionNoteCls, wideItemCls)}>
       <h3>{item.heading.title}</h3><p>{item.heading.directions}</p>
     </div>}
-    {!reviewOnly && item.passageFirst && suppliedPassage && <div className={cx(itemCls, passageCls, wideItemCls)}><PaperText text={suppliedPassage.body} /></div>}
+    {!reviewOnly && item.passageFirst && suppliedPassage && suppliedPassage.body.trim() && <div className={cx(itemCls, passageCls, wideItemCls)}><PaperText text={suppliedPassage.body} /></div>}
     <article className={cx(itemCls, (item.fullWidth || item.marked || item.written) && wideItemCls, item.visual && picturesSideBySide(item.visual as unknown as Visual) && pictureItemCls)}>
       {!reviewOnly && <>
       {passage && listening && audioControls && (
@@ -1094,7 +1100,7 @@ export function PaperItem({
           <div className={artPendingCls}>(그림 / 도표)</div>
         )
       )}
-      {passage && !listening && !problemLayout && !(item.heard && !finished) && (
+      {passage && passage.body.trim() && !listening && !problemLayout && !(item.heard && !finished) && (
         <div className={passageCls}>
           {isDialogue(passage.body) ? (
             <DialogueText text={passage.body} />
@@ -1203,7 +1209,7 @@ export function PaperItem({
             {item.choices.map((choice, index) => {
               const chosen = marked === index;
               const isKey = finished && item.key === index;
-              const wrongPick = finished && chosen && item.key !== index;
+              const wrongPick = finished && chosen && item.key != null && item.key !== index;
               return (
                 <li key={index}>
                   <button
@@ -1525,7 +1531,7 @@ function Result({ data }: { data: ArenaBattle }) {
           )}
           {/* private coaching (Mikey 10-24, Daily Reflection's way): the
               result and every miss go to Zero or Ciel's chat */}
-          {(['zero', 'ciel'] as const).map((target) => (
+          {!battle.answerKeyWithheld && (['zero', 'ciel'] as const).map((target) => (
             <ArenaButton
               key={target}
               tone="paper"
@@ -1801,6 +1807,17 @@ const digitalPaperCls = css`
 `;
 
 const draftStatusCls = css`margin:0;padding:.5rem 1.6rem;background:#fff7dc;color:#604910;font-size:1.3rem;`;
+
+const withheldBannerCls = css`
+  margin: 0;
+  padding: 0.75rem 1.6rem;
+  background: #fff7dc;
+  color: #604910;
+  border-bottom: 2px solid ${ARENA.line};
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-align: center;
+`;
 
 const columnsCls = css`
   column-count: 2;
