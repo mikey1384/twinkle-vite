@@ -4,6 +4,7 @@ import { GUIDE_PICTURE } from './Greeter';
 import MakeChoice from './MakeChoice';
 import { TourApps, TourArenaExams } from './StopExtras';
 import {
+  clampWelcomeStopIndex,
   lumineStopFor,
   type StopMark,
   type WelcomeTourData,
@@ -40,7 +41,7 @@ import {
 const TYPE_MS_PER_CHAR = 22;
 
 // One tour stop: the guide on the panel's corner, the stop strip (jump to any
-// stop, seen or not), "2 of 6", the guide's line typed out, the stop's extra
+// stop, seen or not), "2 of 3", the guide's line typed out, the stop's extra
 // (their first project or make something, the apps, the Arena's exams), and
 // Ask / Back / Next, with Skip tour in the corner. The last Next shows the
 // "You've seen it all!" moment.
@@ -93,7 +94,8 @@ export default function TourPanel({
   // the guide's chat window is open: the panel moves to the other side
   besideDock?: boolean;
 }) {
-  const stop = stops[index];
+  const safeIndex = clampWelcomeStopIndex(index, stops.length);
+  const stop = stops[safeIndex];
   const allSeen = stops.every((item) => visited.includes(item.key));
   // a full finish says so; with stops skipped, the chips are the way back
   const line = finishing
@@ -131,7 +133,7 @@ export default function TourPanel({
   useEffect(() => {
     const chip = stripRef.current?.querySelector<HTMLElement>('[data-mark="current"]');
     chip?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
-  }, [index]);
+  }, [safeIndex]);
 
   // Focus (review 11-26 #8): into the panel when it opens and onto the new
   // heading at every stop, so a control that disappears (Back on stop two,
@@ -139,11 +141,11 @@ export default function TourPanel({
   // stays non-modal: the page remains usable around it.
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-  }, [index, finishing]);
+  }, [safeIndex, finishing]);
 
   if (!stop) return null;
   const typing = typed < line.length;
-  const isLast = index === stops.length - 1;
+  const isLast = safeIndex === stops.length - 1;
   return (
     <div className={tourDockClass} data-welcome-tour-panel="" data-beside-dock={besideDock ? 'true' : undefined}>
       <div
@@ -170,7 +172,7 @@ export default function TourPanel({
                 <button
                   key={item.key}
                   type="button"
-                  aria-current={!finishing && i === index ? 'step' : undefined}
+                  aria-current={!finishing && i === safeIndex ? 'step' : undefined}
                   className={stripChipClass}
                   data-mark={mark}
                   onClick={() => onJump(i)}
@@ -198,8 +200,8 @@ export default function TourPanel({
           ) : null}
           <span style={{ flex: 1 }} />
           {finishing ? null : (
-            <span className={badgeClass} aria-label={`Stop ${index + 1} of ${stops.length}`}>
-              {index + 1} of {stops.length}
+            <span className={badgeClass} aria-label={`Stop ${safeIndex + 1} of ${stops.length}`}>
+              {safeIndex + 1} of {stops.length}
             </span>
           )}
         </div>
@@ -243,7 +245,7 @@ export default function TourPanel({
             </button>
           ) : null}
           <span className="spacer" />
-          {!finishing && index > 0 ? (
+          {!finishing && safeIndex > 0 ? (
             <button type="button" className={skipButtonClass} onClick={onBack}>
               <Icon icon="arrow-left" /> Back
             </button>

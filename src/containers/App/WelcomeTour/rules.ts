@@ -158,6 +158,41 @@ export function orderWelcomeStops(
   return [...stops.filter((stop) => stop.key !== 'chat'), ...chat];
 }
 
+const LEGACY_STUDENT_STOP_KEYS = new Set(['apps', 'words', 'grammarbles', 'arena']);
+const LEGACY_TEACHER_STOP_KEYS = new Set([
+  'chat',
+  'words',
+  'grammarbles',
+  'arena',
+  'apps',
+  'rewards',
+  'videos'
+]);
+
+// Clamps any out-of-range stop index (e.g. >= 3 from the old 6-9 stop tours)
+// cleanly into [0, stopsLength - 1] so the UI never hits an undefined stop.
+export function clampWelcomeStopIndex(index: number, stopsLength: number) {
+  if (!(stopsLength > 0) || !Number.isFinite(index)) return 0;
+  return Math.min(stopsLength - 1, Math.max(0, Math.floor(index)));
+}
+
+// Finds a stopKey in the current stop list, clamping legacy stop keys from the
+// old 6-stop student / 9-stop teacher tours onto Stop 3 ('play' / 'practice').
+export function resolveWelcomeStopIndex(stops: { key: string }[], stopKey: string) {
+  if (!stopKey || !stops.length) return -1;
+  const exact = stops.findIndex((stop) => stop.key === stopKey);
+  if (exact >= 0) return exact;
+  if (LEGACY_STUDENT_STOP_KEYS.has(stopKey)) {
+    const play = stops.findIndex((stop) => stop.key === 'play');
+    if (play >= 0) return play;
+  }
+  if (LEGACY_TEACHER_STOP_KEYS.has(stopKey)) {
+    const practice = stops.findIndex((stop) => stop.key === 'practice');
+    if (practice >= 0) return practice;
+  }
+  return -1;
+}
+
 export type StopMark = 'done' | 'skipped' | 'current' | 'upcoming';
 
 export function stopMarks({
@@ -171,8 +206,9 @@ export function stopMarks({
   done: string[];
   skipped: string[];
 }): StopMark[] {
+  const safeIndex = clampWelcomeStopIndex(index, stops.length);
   return stops.map((stop, i) => {
-    if (i === index) return 'current';
+    if (i === safeIndex) return 'current';
     if (done.includes(stop.key)) return 'done';
     if (skipped.includes(stop.key)) return 'skipped';
     return 'upcoming';
@@ -258,7 +294,7 @@ export function welcomeTourButton({
   stops: { key: string }[];
   resumeKey: string;
 }) {
-  const at = resumeKey ? stops.findIndex((stop) => stop.key === resumeKey) : -1;
+  const at = resolveWelcomeStopIndex(stops, resumeKey);
   if (at > 0) {
     return { label: `Continue the tour with ${guideName}`, progress: `${at + 1} of ${stops.length}` };
   }

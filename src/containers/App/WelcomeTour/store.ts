@@ -53,7 +53,7 @@ export function startWelcomeTour(options: WelcomeTourOpenOptions = {}) {
 
 // The tour state the server last CONFIRMED for this tab's account (the
 // answer to each step), so the welcome card's button can say "Continue the
-// tour · 3 of 6" without asking again. Tagged with the account: another
+// tour · 2 of 3" without asking again. Tagged with the account: another
 // account signed in on this tab never reads it (rules.ts
 // newerWelcomeTourState), and runId/runSeq keep an older answer from
 // replacing a newer one.

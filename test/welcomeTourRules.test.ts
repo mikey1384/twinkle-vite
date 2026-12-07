@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  clampWelcomeStopIndex,
   composeMakeIdea,
   isWelcomeBlockedSurface,
   makeTitleFor,
   orderWelcomeStops,
+  resolveWelcomeStopIndex,
   stopMarks,
   welcomeBannerReady,
   welcomeGreetingLine,
@@ -213,4 +215,65 @@ test('money: an idea not sent waits unsent in the box, with the server’s plain
     initialNotice: 'Not free.'
   });
   assert.deepEqual(confirmOpenState({ initialPrompt: 'Make a game.' }), { initialPrompt: 'Make a game.' });
+});
+
+test('3-stop tours: out-of-range legacy indices and removed stop keys clamp cleanly onto Stop 3', () => {
+  const studentStops = ['chat', 'lumine', 'play'].map(stop);
+  const teacherStops = ['my_classes', 'class_game', 'practice'].map(stop);
+
+  // Starting on /chat still moves Chat to the end of the 3-stop student tour
+  assert.deepEqual(
+    orderWelcomeStops(studentStops, '/chat/12').map((s) => s.key),
+    ['lumine', 'play', 'chat']
+  );
+  // Teacher tour has no Chat stop, so its 3-stop order stays unchanged on /chat
+  assert.deepEqual(
+    orderWelcomeStops(teacherStops, '/chat/12').map((s) => s.key),
+    ['my_classes', 'class_game', 'practice']
+  );
+
+  // Out-of-range numeric indices (e.g. >= 3 from old 6-9 stop tours) clamp to [0, length - 1]
+  assert.equal(clampWelcomeStopIndex(3, 3), 2);
+  assert.equal(clampWelcomeStopIndex(5, 3), 2);
+  assert.equal(clampWelcomeStopIndex(8, 3), 2);
+  assert.equal(clampWelcomeStopIndex(-2, 3), 0);
+  assert.equal(clampWelcomeStopIndex(Number.NaN, 3), 0);
+  assert.equal(clampWelcomeStopIndex(4, 0), 0);
+
+  // stopMarks clamps an out-of-range index onto the last stop cleanly
+  assert.deepEqual(stopMarks({ stops: studentStops, index: 5, done: ['chat', 'lumine'], skipped: [] }), [
+    'done',
+    'done',
+    'current'
+  ]);
+
+  // Legacy student stop keys clamp cleanly onto Stop 3 ('play'), even when reordered on /chat
+  for (const legacy of ['apps', 'words', 'grammarbles', 'arena']) {
+    assert.equal(resolveWelcomeStopIndex(studentStops, legacy), 2, legacy);
+    assert.deepEqual(welcomeTourButton({ guideName: 'Ciel', stops: studentStops, resumeKey: legacy }), {
+      label: 'Continue the tour with Ciel',
+      progress: '3 of 3'
+    });
+  }
+  const reorderedStudent = orderWelcomeStops(studentStops, '/chat/12');
+  assert.equal(resolveWelcomeStopIndex(reorderedStudent, 'arena'), 1);
+
+  // Legacy teacher stop keys clamp cleanly onto Stop 3 ('practice')
+  for (const legacy of ['chat', 'words', 'grammarbles', 'arena', 'apps', 'rewards', 'videos']) {
+    assert.equal(resolveWelcomeStopIndex(teacherStops, legacy), 2, legacy);
+    assert.deepEqual(welcomeTourButton({ guideName: 'Zero', stops: teacherStops, resumeKey: legacy }), {
+      label: 'Continue the tour with Zero',
+      progress: '3 of 3'
+    });
+  }
+
+  // Cross-variant / unknown keys stay unresolved so the button cleanly offers Start
+  assert.equal(resolveWelcomeStopIndex(studentStops, 'videos'), -1);
+  assert.equal(resolveWelcomeStopIndex(studentStops, 'my_classes'), -1);
+  assert.equal(resolveWelcomeStopIndex(teacherStops, 'lumine'), -1);
+  assert.equal(resolveWelcomeStopIndex(studentStops, 'bogus'), -1);
+  assert.deepEqual(welcomeTourButton({ guideName: 'Zero', stops: studentStops, resumeKey: 'videos' }), {
+    label: 'Start the tour with Zero',
+    progress: ''
+  });
 });

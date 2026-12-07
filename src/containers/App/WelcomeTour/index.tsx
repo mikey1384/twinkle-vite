@@ -12,6 +12,7 @@ import { saveHomeCallAssistant } from '~/helpers/aiVoiceCall';
 import Greeter from './Greeter';
 import TourPanel from './TourPanel';
 import {
+  clampWelcomeStopIndex,
   isBuildEditorPath,
   isWelcomeBlockedSurface,
   lumineStopFor,
@@ -19,6 +20,7 @@ import {
   newerWelcomeTourState,
   orderWelcomeStops,
   projectOpenNavState,
+  resolveWelcomeStopIndex,
   stopMarks,
   welcomeBannerReady,
   welcomeGreetingLine,
@@ -206,7 +208,8 @@ export default function WelcomeTourHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openRequest, userId]);
 
-  const stop = stops[index];
+  const safeIndex = clampWelcomeStopIndex(index, stops.length);
+  const stop = stops[safeIndex];
   // Each stop opens its page (unless the member just left it to build).
   useEffect(() => {
     if (mode !== 'tour' || !stop || finishing) return;
@@ -225,8 +228,8 @@ export default function WelcomeTourHost() {
     const from = awaitingReturnFrom.current;
     if (!from || mode !== 'tour' || blocked || isBuildEditorPath(location.pathname)) return;
     awaitingReturnFrom.current = '';
-    if (stops[index]?.key !== from) return;
-    if (index < stops.length - 1) goTo(index + 1);
+    if (stops[safeIndex]?.key !== from) return;
+    if (safeIndex < stops.length - 1) goTo(safeIndex + 1);
     else finish();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, blocked, location.pathname]);
@@ -242,8 +245,8 @@ export default function WelcomeTourHost() {
   }, [mode, stop?.key, guide]);
 
   const marks = useMemo(
-    () => stopMarks({ stops, index, done: visited, skipped: [] }),
-    [stops, index, visited]
+    () => stopMarks({ stops, index: safeIndex, done: visited, skipped: [] }),
+    [stops, safeIndex, visited]
   );
 
   if (!userId || !data) return null;
@@ -273,7 +276,7 @@ export default function WelcomeTourHost() {
           <TourPanel
             guide={guide}
             stops={stops}
-            index={index}
+            index={safeIndex}
             marks={marks}
             visited={visited}
             replay={replay}
@@ -283,7 +286,7 @@ export default function WelcomeTourHost() {
             makeError={makeError}
             lumine={lumineStopFor(data, projectHint)}
             onJump={(next) => goTo(next)}
-            onBack={() => goTo(index - 1)}
+            onBack={() => goTo(safeIndex - 1)}
             onNext={handleNext}
             onAsk={handleAsk}
             onSkipTour={handleSkipTour}
@@ -351,10 +354,7 @@ export default function WelcomeTourHost() {
     const ordered = orderWelcomeStops(source.tour.stops, location.pathname, {
       keepOrder: open.keepOrder
     });
-    const startAt = Math.max(
-      0,
-      ordered.findIndex((item) => item.key === open.stopKey)
-    );
+    const startAt = Math.max(0, resolveWelcomeStopIndex(ordered, open.stopKey));
     setGuide(picked);
     // The guide they pick becomes the Home page's default call partner
     // (the chooser under the call button). Mikey 11-25.
@@ -390,8 +390,8 @@ export default function WelcomeTourHost() {
       closeTour();
       return;
     }
-    if (index >= stops.length - 1) return finish();
-    goTo(index + 1);
+    if (safeIndex >= stops.length - 1) return finish();
+    goTo(safeIndex + 1);
   }
 
   // Skip tour: ends this run here; the welcome card's button picks up at
