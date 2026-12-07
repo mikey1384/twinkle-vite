@@ -61,11 +61,20 @@ const SPARKLES = [
   { top: '46%', left: '98%', delay: '2.3s' }
 ];
 
-// "Brought N people to Twinkle": the honour plaque at the top of a profile.
+// "Brought N people to Twinkle": the honour plaque (opened on demand from the
+// cover badge modal, not rendered on the Profile front page).
 // Nothing at zero, on anyone's profile, your own included: the invite tip
 // was taken off the profile page (Mikey, 2026-09-28); recruiting is tracked
 // through the Face to Face achievement instead.
-export default function BroughtFriends({ profile }: { profile: any }) {
+export default function BroughtFriends({
+  profile,
+  inModal = false,
+  onNavigate
+}: {
+  profile: any;
+  inModal?: boolean;
+  onNavigate?: () => void;
+}) {
   const referrals = readReferrals(profile?.referrals);
   if (!referrals) return null;
   const { count, recent } = referrals;
@@ -78,19 +87,35 @@ export default function BroughtFriends({ profile }: { profile: any }) {
     : 1;
   const tierVars = { '--bf-tier': tier.color } as React.CSSProperties;
 
+  function handleLinkClick(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (
+      !onNavigate ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    onNavigate();
+  }
+
   return (
     <ErrorBoundary componentPath="Profile/Body/Home/BroughtFriends">
       <section
-        id={BROUGHT_FRIENDS_ANCHOR_ID}
+        id={inModal ? undefined : BROUGHT_FRIENDS_ANCHOR_ID}
         aria-label={broughtFriendsHeadline(count)}
         style={tierVars}
         className={css`
           position: relative;
+          width: 100%;
           overflow: hidden;
-          margin-bottom: 1.5rem;
-          border-radius: ${borderRadius};
+          margin-bottom: ${inModal ? '0' : '1.5rem'};
+          border-radius: ${inModal ? '0' : borderRadius};
           background: ${PLAQUE_BG};
-          border: 1px solid var(--bf-tier);
+          border: ${inModal ? 'none' : '1px solid var(--bf-tier)'};
           color: #fff;
           @media (max-width: ${mobileMaxWidth}) {
             border-radius: 0;
@@ -274,6 +299,7 @@ export default function BroughtFriends({ profile }: { profile: any }) {
                 <Link
                   key={person.userId}
                   to={`/users/${person.username}`}
+                  onClick={handleLinkClick}
                   className={css`
                     display: inline-flex;
                     align-items: center;
@@ -356,7 +382,10 @@ export default function BroughtFriends({ profile }: { profile: any }) {
         >
           <Icon icon="user-plus" style={{ marginRight: '0.6rem' }} />
           Earned when friends join {SITE_NAME}: play{' '}
-          <Link to={DARK_CITADEL_PRIVATE_ROOM_PATH}>The Dark Citadel</Link> with them
+          <Link to={DARK_CITADEL_PRIVATE_ROOM_PATH} onClick={handleLinkClick}>
+            The Dark Citadel
+          </Link>{' '}
+          with them
           in a private room, let them sign up from your Bridge Builder check-in
           code, or vouch for them on our Minecraft server (moderators).
         </div>

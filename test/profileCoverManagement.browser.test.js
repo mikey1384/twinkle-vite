@@ -43,6 +43,7 @@ async function compileFixture() {
     '~/components/ChessLevelBadge': 'export default ()=>null;',
     '~/components/BroughtFriendsBadge': 'export default ()=>null;',
     '~/components/BroughtFriendsBadge/tiers': `export const BROUGHT_FRIENDS_ANCHOR_ID='friends'; export const readReferrals=x=>x;`,
+    './Body/Home/BroughtFriends': 'export default ()=>null;',
     '~/components/ThemeCoverBackdrop': `import React from 'react'; export default ({cover})=><div style={{position:'absolute',inset:0,background:'#7397b4'}} data-cover-image={cover.photoUrl||''}/>;`,
     '~/components/PlatinumSurface/styles': `export const platinumCoverInk=()=>({color:'#fff',shadow:'none'});`,
     '~/components/ChatSafety/ReportMessageModal': `import React from 'react'; export default ({coverKey,onHide})=><div data-cover-report>{coverKey}<button onClick={onHide}>Close report</button></div>;`,

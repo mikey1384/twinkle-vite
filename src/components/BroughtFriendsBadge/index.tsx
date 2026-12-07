@@ -50,11 +50,15 @@ export default function BroughtFriendsBadge({
       type="button"
       aria-label={label}
       onClick={() => {
-        if (deviceIsMobile) showLabel();
-        onClick?.();
+        if (onClick) {
+          setTitleContext(null);
+          onClick();
+        } else if (deviceIsMobile) {
+          showLabel();
+        }
       }}
-      onMouseOver={showLabel}
-      onMouseLeave={() => setTitleContext(null)}
+      onMouseOver={deviceIsMobile ? undefined : showLabel}
+      onMouseLeave={deviceIsMobile ? undefined : () => setTitleContext(null)}
       style={
         {
           '--bf-tier': tier.color,

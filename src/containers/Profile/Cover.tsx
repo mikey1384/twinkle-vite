@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { releaseScrollAnchorTopPin } from '~/helpers/scrollAnchorRestorationCoordinator';
 import ProfilePic from '~/components/ProfilePic';
 import ColorSelector from '~/components/ColorSelector';
 import Button from '~/components/Button';
@@ -15,14 +14,14 @@ import UserTitle from '~/components/Texts/UserTitle';
 import AchievementBadges from '~/components/AchievementBadges';
 import ChessLevelBadge from '~/components/ChessLevelBadge';
 import BroughtFriendsBadge from '~/components/BroughtFriendsBadge';
-import {
-  BROUGHT_FRIENDS_ANCHOR_ID,
-  readReferrals
-} from '~/components/BroughtFriendsBadge/tiers';
+import { readReferrals } from '~/components/BroughtFriendsBadge/tiers';
+import Modal from '~/components/Modal';
+import BroughtFriends from './Body/Home/BroughtFriends';
 import UsernameHistoryModal from '~/components/Modals/UsernameHistoryModal';
 import { css, cx } from '@emotion/css';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { cloudFrontURL, MAX_PROFILE_PIC_SIZE } from '~/constants/defaultValues';
+import { SITE_NAME } from '~/constants/siteBrand';
 import { isMobile } from '~/helpers';
 import { useAppContext, useKeyContext, useChatContext } from '~/contexts';
 import ScopedTheme from '~/theme/ScopedTheme';
@@ -73,6 +72,8 @@ export default function Cover({
     username
   } = profile;
   const [alertModalShown, setAlertModalShown] = useState(false);
+  const [broughtFriendsModalShown, setBroughtFriendsModalShown] =
+    useState(false);
   const [usernameHistoryShown, setUsernameHistoryShown] = useState(false);
   const [colorSelectorShown, setColorSelectorShown] = useState(false);
   // platinum stays marked New inside the panel that announced it
@@ -142,6 +143,10 @@ export default function Cover({
     onSelectTheme(profileTheme || 'logoBlue');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    setBroughtFriendsModalShown(false);
+  }, [profileId]);
 
   useEffect(() => {
     // the profile payload carries referrals; a profile first loaded elsewhere
@@ -687,15 +692,30 @@ export default function Cover({
             onHide={() => setUsernameHistoryShown(false)}
           />
         )}
+        {broughtFriendsModalShown && referralCount > 0 && (
+          <Modal
+            modalKey="BroughtFriendsModal"
+            isOpen
+            size="lg"
+            title={`Brought to ${SITE_NAME}`}
+            bodyPadding={0}
+            onClose={() => setBroughtFriendsModalShown(false)}
+          >
+            <BroughtFriends
+              profile={profile}
+              inModal
+              onNavigate={() => setBroughtFriendsModalShown(false)}
+            />
+          </Modal>
+        )}
       </ScopedTheme>
     </ErrorBoundary>
   );
 
   function handleBroughtFriendsClick() {
-    releaseScrollAnchorTopPin();
-    document
-      .getElementById(BROUGHT_FRIENDS_ANCHOR_ID)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (referralCount > 0) {
+      setBroughtFriendsModalShown(true);
+    }
   }
 
   function handleOpenThemes() {
