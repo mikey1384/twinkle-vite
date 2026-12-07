@@ -522,8 +522,7 @@ export default function useAICard(card: any, compact = false) {
             transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
             box-shadow 0.2s ease;
 
-          &:hover {
-            transform: translateY(-6px);
+          &[data-touch-tilting='true'] {
             ${isPrism
               ? `box-shadow:
                   -20px -20px 30px -25px ${qualityColor},
@@ -556,6 +555,44 @@ export default function useAICard(card: any, compact = false) {
                    transparent 80%
                  );`
               : ''}
+          }
+
+          @media (hover: hover) {
+            &:hover {
+              transform: translateY(-6px);
+              ${isPrism
+                ? `box-shadow:
+                    -20px -20px 30px -25px ${qualityColor},
+                    20px 20px 30px -25px ${qualityColor},
+                    -7px -7px 10px -5px ${qualityColor},
+                    7px 7px 10px -5px ${qualityColor},
+                    0 0 20px 6px ${qualityColor},
+                    0 55px 35px -30px rgba(15, 23, 42, 0.5);`
+                : isGlowy
+                  ? `box-shadow:
+                    -20px -20px 30px -25px ${qualityColor},
+                    20px 20px 30px -25px ${qualityColor},
+                    -7px -7px 10px -5px ${qualityColor},
+                    7px 7px 10px -5px ${qualityColor},
+                    0 0 13px 4px rgba(255, 255, 255, 0.3),
+                    0 55px 35px -30px rgba(15, 23, 42, 0.5);`
+                  : `box-shadow:
+                    -8px -8px 15px -10px ${cardColor},
+                    8px 8px 15px -10px ${cardColor},
+                    0 45px 30px -25px rgba(0, 0, 0, 0.4);`}
+              ${isGrad
+                ? `background-image: linear-gradient(
+                     115deg,
+                     transparent 20%,
+                     ${classicColor1} 36%,
+                     ${classicColor2} 43%,
+                     ${classicColor3} 50%,
+                     ${classicColor4} 57%,
+                     ${classicColor5} 64%,
+                     transparent 80%
+                   );`
+                : ''}
+            }
           }
 
           &:before {
@@ -679,7 +716,7 @@ export default function useAICard(card: any, compact = false) {
           `
               : ''}
 
-          &:hover:after {
+          &[data-touch-tilting='true']:after {
             ${isPrism
               ? 'filter: brightness(1.1) contrast(1.1) saturate(1.2);'
               : !card.isBurned
@@ -690,7 +727,7 @@ export default function useAICard(card: any, compact = false) {
               : 'opacity: 1;'}
           }
 
-          &:hover:before {
+          &[data-touch-tilting='true']:before {
             animation: none;
             ${isGrad
               ? `background-image: linear-gradient(
@@ -708,9 +745,45 @@ export default function useAICard(card: any, compact = false) {
             transition: none;
           }
 
-          &:hover:before,
-          &:hover:after {
+          &[data-touch-tilting='true']:before,
+          &[data-touch-tilting='true']:after {
             animation: none;
+          }
+
+          @media (hover: hover) {
+            &:hover:after {
+              ${isPrism
+                ? 'filter: brightness(1.1) contrast(1.1) saturate(1.2);'
+                : !card.isBurned
+                  ? 'filter: brightness(1) contrast(1);'
+                  : ''}
+              ${isGlossy
+                ? 'background-position: var(--classic-sprk-pos); opacity: var(--classic-sprk-opc);'
+                : 'opacity: 1;'}
+            }
+
+            &:hover:before {
+              animation: none;
+              ${isGrad
+                ? `background-image: linear-gradient(
+                     110deg,
+                     transparent 25%,
+                     ${classicColor1} 48%,
+                     ${cardColor} 52%,
+                     transparent 75%
+                   );`
+                : ''}
+              background-position: ${isGlossy ? 'var(--classic-grad-pos)' : '50% 50%'};
+              background-size: 250% 250%;
+              opacity: 0.88;
+              ${!card.isBurned ? 'filter: brightness(0.66) contrast(1.33);' : ''}
+              transition: none;
+            }
+
+            &:hover:before,
+            &:hover:after {
+              animation: none;
+            }
           }
 
           &.animated {
@@ -1071,8 +1144,14 @@ export default function useAICard(card: any, compact = false) {
         border-radius: inherit;
       }
 
-      .card:hover .card-face {
+      .card[data-touch-tilting='true'] .card-face {
         box-shadow: ${hoverFaceShadow};
+      }
+
+      @media (hover: hover) {
+        .card:hover .card-face {
+          box-shadow: ${hoverFaceShadow};
+        }
       }
 
       /* Layer 2 (Rare+): Soft directional satin sheen driven by 3D specular glare + Fresnel.
@@ -1104,7 +1183,7 @@ export default function useAICard(card: any, compact = false) {
         transition: opacity 0.22s ease;
       }
 
-      .card:hover .card-layer-satin {
+      .card[data-touch-tilting='true'] .card-layer-satin {
         background-position:
           50% 50%,
           var(--glare-x, 50%) var(--glare-y, 50%);
@@ -1113,6 +1192,19 @@ export default function useAICard(card: any, compact = false) {
           : isGlossy
             ? 'calc(0.42 + var(--fresnel, 0) * 0.34)'
             : 0};
+      }
+
+      @media (hover: hover) {
+        .card:hover .card-layer-satin {
+          background-position:
+            50% 50%,
+            var(--glare-x, 50%) var(--glare-y, 50%);
+          opacity: ${isPrism
+            ? 'calc(0.2 + var(--fresnel, 0) * 0.18)'
+            : isGlossy
+              ? 'calc(0.42 + var(--fresnel, 0) * 0.34)'
+              : 0};
+        }
       }
 
       /* Layer 3 (Elite+): Pure color-dodge specular directional refraction glint
@@ -1139,8 +1231,14 @@ export default function useAICard(card: any, compact = false) {
         transition: opacity 0.22s ease;
       }
 
-      .card:hover .card-layer-prism-sweep {
+      .card[data-touch-tilting='true'] .card-layer-prism-sweep {
         opacity: ${isGrad ? 'calc(0.42 + var(--fresnel, 0) * 0.38)' : 0};
+      }
+
+      @media (hover: hover) {
+        .card:hover .card-layer-prism-sweep {
+          opacity: ${isGrad ? 'calc(0.42 + var(--fresnel, 0) * 0.38)' : 0};
+        }
       }
 
       /* Layer 4a (Legendary): Pure color-dodge backlit diagonal inner shine
@@ -1170,11 +1268,20 @@ export default function useAICard(card: any, compact = false) {
         transition: opacity 0.22s ease, filter 0.22s ease;
       }
 
-      .card:hover .card-layer-inner-shine {
+      .card[data-touch-tilting='true'] .card-layer-inner-shine {
         animation: none;
         background-position: var(--glare-x, 50%) var(--glare-y, 50%);
         filter: brightness(calc(0.62 + var(--fresnel, 0) * 0.26)) contrast(1.24);
         opacity: ${isPrism ? 'calc(0.72 + var(--fresnel, 0) * 0.22)' : 0};
+      }
+
+      @media (hover: hover) {
+        .card:hover .card-layer-inner-shine {
+          animation: none;
+          background-position: var(--glare-x, 50%) var(--glare-y, 50%);
+          filter: brightness(calc(0.62 + var(--fresnel, 0) * 0.26)) contrast(1.24);
+          opacity: ${isPrism ? 'calc(0.72 + var(--fresnel, 0) * 0.22)' : 0};
+        }
       }
 
       /* Layer 4 (Legendary): 100% original Edition 2 Velvet Starlight Nebula stack
@@ -1239,7 +1346,7 @@ export default function useAICard(card: any, compact = false) {
         transition: opacity 0.22s ease, filter 0.22s ease;
       }
 
-      .card:hover .card-layer-holo {
+      .card[data-touch-tilting='true'] .card-layer-holo {
         animation: none;
         background-position:
           var(--glare-x, 50%) var(--glare-y, 50%),
@@ -1253,6 +1360,24 @@ export default function useAICard(card: any, compact = false) {
         filter: brightness(calc(1.08 + var(--fresnel, 0) * 0.14)) contrast(1.12)
           saturate(calc(1.2 + var(--fresnel, 0) * 0.16))
           hue-rotate(var(--diffraction-hue, 0deg));
+      }
+
+      @media (hover: hover) {
+        .card:hover .card-layer-holo {
+          animation: none;
+          background-position:
+            var(--glare-x, 50%) var(--glare-y, 50%),
+            50% 50%,
+            calc(50% + (var(--glare-x, 50%) - 50%) * -0.22)
+              calc(50% + (var(--glare-y, 50%) - 50%) * -0.22),
+            calc(50% + (var(--glare-x, 50%) - 50%) * 0.28)
+              calc(50% + (var(--glare-y, 50%) - 50%) * 0.28),
+            50% 50%;
+          opacity: ${isPrism || isSparky ? 1 : 0};
+          filter: brightness(calc(1.08 + var(--fresnel, 0) * 0.14)) contrast(1.12)
+            saturate(calc(1.2 + var(--fresnel, 0) * 0.16))
+            hue-rotate(var(--diffraction-hue, 0deg));
+        }
       }
 
       /* Layer 4b (Legendary): Polyrhythmic rapid inward-flowing micro-sparkle vortex
@@ -1273,11 +1398,20 @@ export default function useAICard(card: any, compact = false) {
         transition: opacity 0.22s ease;
       }
 
-      .card:hover .card-layer-micro-vortex {
+      .card[data-touch-tilting='true'] .card-layer-micro-vortex {
         background-position:
           calc(50% + (var(--glare-x, 50%) - 50%) * -0.1)
           calc(50% + (var(--glare-y, 50%) - 50%) * -0.1);
         opacity: ${isPrism || isSparky ? 1 : 0};
+      }
+
+      @media (hover: hover) {
+        .card:hover .card-layer-micro-vortex {
+          background-position:
+            calc(50% + (var(--glare-x, 50%) - 50%) * -0.1)
+            calc(50% + (var(--glare-y, 50%) - 50%) * -0.1);
+          opacity: ${isPrism || isSparky ? 1 : 0};
+        }
       }
 
       /* Sealed Total Mystery (Edition 2+): 100% neutral Starman pearlescent diagonal satin foil sheen */
@@ -1312,12 +1446,22 @@ export default function useAICard(card: any, compact = false) {
         transition: opacity 0.22s ease;
       }
 
-      .card:hover .card-layer-mystery-foil {
+      .card[data-touch-tilting='true'] .card-layer-mystery-foil {
         animation: none;
         background-position:
           50% 50%,
           var(--glare-x, 50%) var(--glare-y, 50%);
         opacity: ${isTotalMystery ? 'calc(0.56 + var(--fresnel, 0) * 0.32)' : 0};
+      }
+
+      @media (hover: hover) {
+        .card:hover .card-layer-mystery-foil {
+          animation: none;
+          background-position:
+            50% 50%,
+            var(--glare-x, 50%) var(--glare-y, 50%);
+          opacity: ${isTotalMystery ? 'calc(0.56 + var(--fresnel, 0) * 0.32)' : 0};
+        }
       }
 
       /* Layer 1 (Real Physical Card Material Ladder — Edition 2+):
@@ -1438,10 +1582,18 @@ export default function useAICard(card: any, compact = false) {
         }
       }
 
-      .card:hover .card-layer-chrome {
+      .card[data-touch-tilting='true'] .card-layer-chrome {
         filter: ${isMetalBezel
           ? 'brightness(calc(1.03 + var(--bevel-bloom, 0) * 0.22)) saturate(calc(1.03 + var(--bevel-bloom, 0) * 0.14))'
           : 'brightness(calc(1.02 + var(--bevel-bloom, 0) * 0.12))'};
+      }
+
+      @media (hover: hover) {
+        .card:hover .card-layer-chrome {
+          filter: ${isMetalBezel
+            ? 'brightness(calc(1.03 + var(--bevel-bloom, 0) * 0.22)) saturate(calc(1.03 + var(--bevel-bloom, 0) * 0.14))'
+            : 'brightness(calc(1.02 + var(--bevel-bloom, 0) * 0.12))'};
+        }
       }
 
       /* Translucent plastic car-lens cadence: calm clear rest -> smooth inner illumination -> soft fade */

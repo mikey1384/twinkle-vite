@@ -22,6 +22,7 @@ import { getAICardDistillationYield } from '~/helpers/aiCardDistillation';
 import { animated, type AnimatedProps } from '@react-spring/web';
 import { isMobile, isTablet } from '~/helpers';
 import { Card as CardType } from '~/types';
+import { composeTouchTiltCardHandlers } from './touchTilt';
 
 const MAX_CACHED_DEFINITIONS = 120;
 const wordDefinitionCache = new Map<
@@ -53,10 +54,19 @@ export default function Card({
   innerRef,
   initialFlipped = false,
   isAnimated,
+  onClearPendingClickSuppression,
   onFlipChange,
   onMouseLeave,
   onMouseMove,
-  overrideDefinitions
+  onMousePointerActivity,
+  onTouchLostPointerCapture,
+  onTouchPointerCancel,
+  onTouchPointerDown,
+  onTouchPointerMove,
+  onTouchPointerUp,
+  overrideDefinitions,
+  shouldSuppressClick,
+  touchTiltEnabled = false
 }: {
   bind: () => any;
   card: CardType;
@@ -68,10 +78,19 @@ export default function Card({
   innerRef: any;
   initialFlipped?: boolean;
   isAnimated: boolean;
+  onClearPendingClickSuppression?: () => void;
   onFlipChange?: (flipped: boolean) => void;
   onMouseLeave: () => void;
   onMouseMove: (event: any) => void;
+  onMousePointerActivity?: () => void;
+  onTouchLostPointerCapture?: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onTouchPointerCancel?: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onTouchPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onTouchPointerMove?: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onTouchPointerUp?: (event: React.PointerEvent<HTMLDivElement>) => void;
   overrideDefinitions?: AICardDefinitionItem[];
+  shouldSuppressClick?: () => boolean;
+  touchTiltEnabled?: boolean;
 }) {
   const [tapped, setTapped] = useState(false);
   const [isFlipped, setIsFlipped] = useState(Boolean(flippable && initialFlipped));
@@ -351,7 +370,10 @@ export default function Card({
     if (!canFlipNow) return;
     if (event) {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('a')) return;
+      if (target && event.currentTarget && !event.currentTarget.contains(target)) {
+        return;
+      }
+      if (target?.closest('a, [data-feed-card-interactive="true"]')) return;
       event.stopPropagation();
     }
     setIsFlipped((prev) => {
@@ -361,20 +383,53 @@ export default function Card({
     });
   }
 
+  const gestureProps = bind() || {};
+  const touchTiltPointerProps = touchTiltEnabled
+    ? composeTouchTiltCardHandlers<
+        React.PointerEvent<HTMLDivElement>,
+        React.MouseEvent<HTMLDivElement>
+      >({
+        gestureProps,
+        onTouchPointerDown,
+        onTouchPointerMove,
+        onTouchPointerUp,
+        onTouchPointerCancel,
+        onTouchLostPointerCapture,
+        onMousePointerActivity,
+        onClearPendingClickSuppression,
+        shouldSuppressClick
+      })
+    : {};
+
   return (
     <div className={cardCss}>
       <animated.div
-        {...bind()}
+        {...gestureProps}
+        {...touchTiltPointerProps}
         ref={innerRef}
         onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}
         onTouchStart={() => handleTap(true)}
-        onTouchEnd={() => handleTap(false)}
-        onTouchCancel={() => handleTap(false)}
+        onTouchEnd={(event) => {
+          if (event.touches.length === 0) {
+            handleTap(false);
+          }
+        }}
+        onTouchCancel={(event) => {
+          if (event.touches.length === 0) {
+            handleTap(false);
+          }
+        }}
         onClick={canFlipNow ? toggleFlip : undefined}
         style={{
           ...cardStyle,
-          cursor: canFlipNow ? 'pointer' : undefined
+          cursor: canFlipNow ? 'pointer' : undefined,
+          ...(touchTiltEnabled
+            ? {
+                touchAction: 'none',
+                WebkitTouchCallout: 'none'
+              }
+            : undefined)
         }}
         data-card-edition={isEdition2 ? '2' : '1'}
         data-card-quality={finalCard.quality || 'common'}
@@ -530,6 +585,7 @@ export default function Card({
                   <>
                     <img
                       loading="lazy"
+                      draggable={false}
                       style={{
                         position: 'absolute',
                         inset: 0,
@@ -543,6 +599,7 @@ export default function Card({
                     />
                     <img
                       loading="lazy"
+                      draggable={false}
                       className={css`
                         position: absolute;
                         inset: 0;
@@ -564,6 +621,7 @@ export default function Card({
                 ) : (
                   <img
                     loading="lazy"
+                    draggable={false}
                     decoding="async"
                     style={{ width: '100%' }}
                     {...containArtProps}

@@ -576,7 +576,7 @@ export default function AICardModal({
                 }
               `}
             >
-              <AICard key={card.id} card={card} fullSize flippable />
+              <AICard key={card.id} card={card} fullSize flippable touchTilt />
             </div>
             <div
               className={css`

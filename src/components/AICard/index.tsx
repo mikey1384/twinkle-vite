@@ -10,20 +10,33 @@ import { isTotalMysteryQuality } from '~/components/AICard/totalMysteryGlow';
 import { useChatContext } from '~/contexts';
 import { prefersReducedMotion } from './AICardRitualEffect';
 import type { AICardDefinitionItem } from './CardBack';
+import {
+  CLASSIC_MAX_ROTATE_X,
+  CLASSIC_MAX_ROTATE_Y,
+  CLASSIC_ROTATE_X_FACTOR,
+  CLASSIC_ROTATE_Y_FACTOR,
+  beginTouchTilt,
+  clearCompatibilityMouseIgnore,
+  clearPendingTouchClickSuppression,
+  computeClassicGlossyVars,
+  computeClassicTouchTilt,
+  computeEd2TiltTarget,
+  computeNormalizedCardPoint,
+  createTouchTiltGestureState,
+  endTouchTilt,
+  isInteractiveCardTarget,
+  isTouchOrPenPointer,
+  markTouchMouseIgnore,
+  moveTouchTilt,
+  resetTouchTiltGesture,
+  shouldIgnoreCompatibilityMouseEvent,
+  shouldSuppressClickForPointerEndType,
+  shouldSuppressTouchTiltClick
+} from './touchTilt';
 
 const deviceIsMobile =
   typeof navigator !== 'undefined' &&
   (isMobile(navigator) || isTablet(navigator));
-
-const MAX_ROTATE_X = 14;
-const MAX_ROTATE_Y = 16;
-const COMMON_MAX_ROTATE_X = 5;
-const COMMON_MAX_ROTATE_Y = 6;
-
-const CLASSIC_MAX_ROTATE_X = 15;
-const CLASSIC_MAX_ROTATE_Y = 15;
-const ROTATE_X_FACTOR = -0.05;
-const ROTATE_Y_FACTOR = 0.1;
 
 const ED2_OPTICS_CSS_VARS = [
   '--glare-x',
@@ -83,7 +96,8 @@ export default function AICard({
   initialFlipped = false,
   onClick,
   onFlipChange,
-  overrideDefinitions
+  overrideDefinitions,
+  touchTilt = false
 }: {
   animateOnMouseLeave?: boolean;
   card: CardType;
@@ -96,14 +110,19 @@ export default function AICard({
   onClick?: () => void;
   onFlipChange?: (flipped: boolean) => void;
   overrideDefinitions?: AICardDefinitionItem[];
+  // Explicit inspection-surface opt-in (AICardModal only) so grids/feeds never hijack scrolling.
+  touchTilt?: boolean;
 }) {
   const [isAnimated, setIsAnimated] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const WrapperRef = useRef<HTMLDivElement | null>(null);
   const CardRef = useRef<HTMLDivElement | null>(null);
+  const touchGestureRef = useRef(createTouchTiltGestureState());
+  const windowPointerFallbackCleanupRef = useRef<(() => void) | null>(null);
   const cardState = useChatContext((v) => v.state.cardObj[card.id]);
   const resolvedQuality = cardState?.quality ?? card?.quality;
   const resolvedIsBurned = Boolean(cardState?.isBurned ?? card?.isBurned);
+  const resolvedIsBurning = Boolean(cardState?.isBurning ?? card?.isBurning);
   const resolvedEdition = cardState?.edition ?? card?.edition;
   const isEdition2 = isEdition2AICard({ edition: resolvedEdition });
 
@@ -117,6 +136,9 @@ export default function AICard({
     !resolvedIsBurned &&
     Boolean(cardProps[resolvedQuality]?.includes('glossy'));
   const reducedMotion = prefersReducedMotion();
+  const touchTiltEnabled = Boolean(
+    touchTilt && !reducedMotion && !resolvedIsBurning
+  );
 
   const hasEd2TiltCraftRef = useRef(hasEd2TiltCraft);
   hasEd2TiltCraftRef.current = hasEd2TiltCraft;
@@ -310,10 +332,25 @@ export default function AICard({
       s.rafId = window.requestAnimationFrame(stepEd2Spring);
     }
   }
+  const wakeEd2SpringRef = useRef(wakeEd2Spring);
+  wakeEd2SpringRef.current = wakeEd2Spring;
+
+  // Classic Edition (edition = 1) keeps its exact original react-spring + useGesture physics untouched.
+  const [{ x, y, rotateX, rotateY, rotateZ, scale }, api] = useSpring(() => ({
+    rotateX: 0,
+    rotateY: 0,
+    rotateZ: 0,
+    scale: 1,
+    zoom: 0,
+    x: 0,
+    y: 0,
+    config: { mass: 2, tension: 250, friction: 20 }
+  }));
 
   useEffect(() => {
     const springState = springRef.current;
-    const clearEd2Runtime = () => {
+    const touchGestureState = touchGestureRef.current;
+    const clearTiltRuntime = () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -335,33 +372,99 @@ export default function AICard({
       springState.targetLift = 0;
       springState.targetScale = 1;
       springState.lastTime = 0;
+      windowPointerFallbackCleanupRef.current?.();
+      windowPointerFallbackCleanupRef.current = null;
+      resetTouchTiltGesture(touchGestureState);
+      if (!isEdition2) {
+        api.start({ rotateX: 0, rotateY: 0, scale: 1, immediate: true });
+      }
       if (CardRef.current) {
-        CardRef.current.style.transform = '';
-        for (const prop of ED2_OPTICS_CSS_VARS) {
-          CardRef.current.style.removeProperty(prop);
+        delete CardRef.current.dataset.touchTilting;
+        if (isEdition2) {
+          CardRef.current.style.transform = '';
+          for (const prop of ED2_OPTICS_CSS_VARS) {
+            CardRef.current.style.removeProperty(prop);
+          }
+        } else {
+          CardRef.current.style.setProperty('--classic-grad-pos', '50% 50%');
+          CardRef.current.style.setProperty('--classic-sprk-pos', '50% 50%');
+          CardRef.current.style.setProperty('--classic-sprk-opc', '1');
         }
       }
     };
-    clearEd2Runtime();
-    return clearEd2Runtime;
-  }, [isEdition2, card?.id, reducedMotion, resolvedIsBurned]);
+    clearTiltRuntime();
 
-  // Classic Edition (edition = 1) keeps its exact original react-spring + useGesture physics untouched.
-  const [{ x, y, rotateX, rotateY, rotateZ }, api] = useSpring(() => ({
-    rotateX: 0,
-    rotateY: 0,
-    rotateZ: 0,
-    scale: 1,
-    zoom: 0,
-    x: 0,
-    y: 0,
-    config: { mass: 2, tension: 250, friction: 20 }
-  }));
+    const handleInterruptedSession = () => {
+      if (touchGestureState.activePointerId === null) return;
+      windowPointerFallbackCleanupRef.current?.();
+      windowPointerFallbackCleanupRef.current = null;
+      resetTouchTiltGesture(touchGestureState);
+      if (CardRef.current) {
+        delete CardRef.current.dataset.touchTilting;
+      }
+      if (isEdition2) {
+        springState.targetRx = 0;
+        springState.targetRy = 0;
+        springState.targetLift = 0;
+        springState.targetScale = 1;
+        if (!reducedMotion) {
+          wakeEd2SpringRef.current();
+        }
+      } else {
+        api.start({ rotateX: 0, rotateY: 0, scale: 1 });
+        if (CardRef.current) {
+          CardRef.current.style.setProperty('--classic-grad-pos', '50% 50%');
+          CardRef.current.style.setProperty('--classic-sprk-pos', '50% 50%');
+          CardRef.current.style.setProperty('--classic-sprk-opc', '1');
+        }
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        handleInterruptedSession();
+      }
+    };
+
+    if (touchTiltEnabled && typeof window !== 'undefined') {
+      window.addEventListener('blur', handleInterruptedSession);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+      }
+    }
+
+    return () => {
+      if (touchTiltEnabled && typeof window !== 'undefined') {
+        window.removeEventListener('blur', handleInterruptedSession);
+        if (typeof document !== 'undefined') {
+          document.removeEventListener(
+            'visibilitychange',
+            handleVisibilityChange
+          );
+        }
+      }
+      clearTiltRuntime();
+    };
+  }, [
+    isEdition2,
+    card?.id,
+    reducedMotion,
+    resolvedIsBurned,
+    touchTiltEnabled,
+    api
+  ]);
 
   const bind = useGesture({
     onMove:
       !isEdition2 && !deviceIsMobile && !reducedMotion
         ? ({ xy: [px, py] }) => {
+            if (
+              shouldIgnoreCompatibilityMouseEvent(
+                touchGestureRef.current,
+                Date.now()
+              )
+            ) {
+              return;
+            }
             if (CardRef.current && CardRef.current.getBoundingClientRect) {
               const { left, top, width, height } =
                 CardRef.current.getBoundingClientRect();
@@ -372,15 +475,24 @@ export default function AICard({
               return api.start({
                 rotateX: calcClassicX(relativeY),
                 rotateY: calcClassicY(relativeX),
-                scale: 1.1
+                scale: 1
               });
             }
           }
         : undefined,
     onHover:
       !isEdition2 && !deviceIsMobile && !reducedMotion
-        ? ({ hovering }) =>
-            !hovering && api.start({ rotateX: 0, rotateY: 0, scale: 1 })
+        ? ({ hovering }) => {
+            if (
+              shouldIgnoreCompatibilityMouseEvent(
+                touchGestureRef.current,
+                Date.now()
+              )
+            ) {
+              return;
+            }
+            return !hovering && api.start({ rotateX: 0, rotateY: 0, scale: 1 });
+          }
         : undefined
   });
 
@@ -398,9 +510,10 @@ export default function AICard({
             rotateX,
             rotateY,
             rotateZ,
+            scale,
             willChange: 'transform, opacity'
           },
-    [isEdition2, card?.id, x, y, rotateX, rotateY, rotateZ]
+    [isEdition2, card?.id, x, y, rotateX, rotateY, rotateZ, scale]
   );
 
   return (
@@ -429,17 +542,42 @@ export default function AICard({
           innerRef={CardRef}
           isAnimated={isAnimated}
           cardStyle={cardStyle}
+          onClearPendingClickSuppression={
+            touchTiltEnabled ? handleClearPendingClickSuppression : undefined
+          }
           onFlipChange={onFlipChange}
           onMouseLeave={handleMouseLeave}
           onMouseMove={handleMouseMove}
+          onMousePointerActivity={
+            touchTiltEnabled ? handleMousePointerActivity : undefined
+          }
+          onTouchLostPointerCapture={
+            touchTiltEnabled ? handleTouchPointerEnd : undefined
+          }
+          onTouchPointerCancel={
+            touchTiltEnabled ? handleTouchPointerEnd : undefined
+          }
+          onTouchPointerDown={
+            touchTiltEnabled ? handleTouchPointerDown : undefined
+          }
+          onTouchPointerMove={
+            touchTiltEnabled ? handleTouchPointerMove : undefined
+          }
+          onTouchPointerUp={
+            touchTiltEnabled ? handleTouchPointerEnd : undefined
+          }
           overrideDefinitions={overrideDefinitions}
+          shouldSuppressClick={
+            touchTiltEnabled ? handleShouldSuppressClick : undefined
+          }
+          touchTiltEnabled={touchTiltEnabled}
         />
       </div>
     </div>
   );
 
   function calcClassicX(py: number) {
-    let next = py * ROTATE_X_FACTOR;
+    let next = py * CLASSIC_ROTATE_X_FACTOR;
     if (Math.abs(next) > CLASSIC_MAX_ROTATE_X) {
       next = next < 0 ? -CLASSIC_MAX_ROTATE_X : CLASSIC_MAX_ROTATE_X;
     }
@@ -447,14 +585,215 @@ export default function AICard({
   }
 
   function calcClassicY(px: number) {
-    let next = px * ROTATE_Y_FACTOR;
+    let next = px * CLASSIC_ROTATE_Y_FACTOR;
     if (Math.abs(next) > CLASSIC_MAX_ROTATE_Y) {
       next = next < 0 ? -CLASSIC_MAX_ROTATE_Y : CLASSIC_MAX_ROTATE_Y;
     }
     return next;
   }
 
+  function applyTiltAtPoint(
+    clientX: number,
+    clientY: number,
+    source: 'mouse' | 'touch'
+  ) {
+    const boundsEl = WrapperRef.current || CardRef.current;
+    if (!CardRef.current || !boundsEl || reducedMotion) return;
+    const point = computeNormalizedCardPoint(
+      clientX,
+      clientY,
+      boundsEl.getBoundingClientRect()
+    );
+    if (!point) return;
+
+    if (isEdition2) {
+      const target = computeEd2TiltTarget({
+        normX: point.normX,
+        normY: point.normY,
+        hasTiltCraft: hasEd2TiltCraft
+      });
+      const s = springRef.current;
+      s.targetRx = target.targetRx;
+      s.targetRy = target.targetRy;
+      s.targetLift = target.targetLift;
+      s.targetScale = target.targetScale;
+      wakeEd2Spring();
+    } else {
+      if (source === 'touch') {
+        const classicTilt = computeClassicTouchTilt({
+          normX: point.normX,
+          normY: point.normY
+        });
+        api.start({
+          rotateX: classicTilt.rotateX,
+          rotateY: classicTilt.rotateY,
+          scale: classicTilt.scale
+        });
+      }
+      if (isClassicGlossy) {
+        const glossyVars = computeClassicGlossyVars(point);
+        CardRef.current.style.setProperty(
+          '--classic-grad-pos',
+          glossyVars.gradPos
+        );
+        CardRef.current.style.setProperty(
+          '--classic-sprk-pos',
+          glossyVars.sprkPos
+        );
+        CardRef.current.style.setProperty(
+          '--classic-sprk-opc',
+          glossyVars.sprkOpc
+        );
+      }
+    }
+
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (isAnimated) {
+      setIsAnimated(false);
+    }
+  }
+
+  function resetTouchTiltToRest() {
+    if (CardRef.current) {
+      delete CardRef.current.dataset.touchTilting;
+    }
+    if (isEdition2) {
+      const s = springRef.current;
+      s.targetRx = 0;
+      s.targetRy = 0;
+      s.targetLift = 0;
+      s.targetScale = 1;
+      if (!reducedMotion) {
+        wakeEd2Spring();
+      }
+    } else {
+      api.start({ rotateX: 0, rotateY: 0, scale: 1 });
+      if (CardRef.current) {
+        CardRef.current.style.setProperty('--classic-grad-pos', '50% 50%');
+        CardRef.current.style.setProperty('--classic-sprk-pos', '50% 50%');
+        CardRef.current.style.setProperty('--classic-sprk-opc', '1');
+      }
+    }
+  }
+
+  function attachWindowPointerFallback(pointerId: number) {
+    windowPointerFallbackCleanupRef.current?.();
+    windowPointerFallbackCleanupRef.current = null;
+    if (typeof window === 'undefined') return;
+
+    const handleWindowPointerEnd = (nativeEvent: PointerEvent) => {
+      if (nativeEvent.pointerId !== pointerId) return;
+      cleanup();
+      const { ended } = endTouchTilt(touchGestureRef.current, {
+        pointerId: nativeEvent.pointerId,
+        now: Date.now(),
+        suppressClick: shouldSuppressClickForPointerEndType(nativeEvent.type)
+      });
+      if (ended) {
+        resetTouchTiltToRest();
+      }
+    };
+    const cleanup = () => {
+      window.removeEventListener('pointerup', handleWindowPointerEnd);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd);
+      if (windowPointerFallbackCleanupRef.current === cleanup) {
+        windowPointerFallbackCleanupRef.current = null;
+      }
+    };
+    windowPointerFallbackCleanupRef.current = cleanup;
+    window.addEventListener('pointerup', handleWindowPointerEnd);
+    window.addEventListener('pointercancel', handleWindowPointerEnd);
+  }
+
+  function handleTouchPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (!touchTiltEnabled) return;
+    if (!isTouchOrPenPointer(event.pointerType)) {
+      clearPendingTouchClickSuppression(touchGestureRef.current);
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (target && !event.currentTarget.contains(target)) {
+      clearPendingTouchClickSuppression(touchGestureRef.current);
+      return;
+    }
+    if (isInteractiveCardTarget(target)) {
+      clearPendingTouchClickSuppression(touchGestureRef.current);
+      markTouchMouseIgnore(touchGestureRef.current, Date.now());
+      return;
+    }
+    const { started } = beginTouchTilt(touchGestureRef.current, {
+      pointerId: event.pointerId,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      isPrimary: event.isPrimary
+    });
+    if (!started) return;
+    windowPointerFallbackCleanupRef.current?.();
+    windowPointerFallbackCleanupRef.current = null;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      attachWindowPointerFallback(event.pointerId);
+    }
+    if (CardRef.current) {
+      CardRef.current.dataset.touchTilting = 'true';
+    }
+    applyTiltAtPoint(event.clientX, event.clientY, 'touch');
+  }
+
+  function handleTouchPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!touchTiltEnabled || !isTouchOrPenPointer(event.pointerType)) return;
+    const { active } = moveTouchTilt(touchGestureRef.current, {
+      pointerId: event.pointerId,
+      clientX: event.clientX,
+      clientY: event.clientY
+    });
+    if (!active) return;
+    applyTiltAtPoint(event.clientX, event.clientY, 'touch');
+  }
+
+  function handleTouchPointerEnd(event: React.PointerEvent<HTMLDivElement>) {
+    const { ended } = endTouchTilt(touchGestureRef.current, {
+      pointerId: event.pointerId,
+      now: Date.now(),
+      suppressClick: shouldSuppressClickForPointerEndType(event.type)
+    });
+    if (!ended) return;
+    windowPointerFallbackCleanupRef.current?.();
+    windowPointerFallbackCleanupRef.current = null;
+    if (event.type === 'pointerup' || event.type === 'pointercancel') {
+      try {
+        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      } catch {
+        // Ignore if pointer capture was already released by the browser.
+      }
+    }
+    resetTouchTiltToRest();
+  }
+
+  function handleMousePointerActivity() {
+    clearCompatibilityMouseIgnore(touchGestureRef.current);
+  }
+
+  function handleClearPendingClickSuppression() {
+    clearPendingTouchClickSuppression(touchGestureRef.current);
+  }
+
+  function handleShouldSuppressClick() {
+    return shouldSuppressTouchTiltClick(touchGestureRef.current, Date.now());
+  }
+
   function handleMouseLeave() {
+    if (
+      shouldIgnoreCompatibilityMouseEvent(touchGestureRef.current, Date.now())
+    ) {
+      return;
+    }
     if (isEdition2) {
       // Smoothly coast card tilt + reflection glare + Fresnel + diffraction hue back to rest!
       const s = springRef.current;
@@ -490,48 +829,17 @@ export default function AICard({
   }
 
   function handleMouseMove(event: React.MouseEvent<HTMLDivElement>) {
-    const boundsEl = WrapperRef.current || CardRef.current;
-    if (!CardRef.current || !boundsEl || reducedMotion || deviceIsMobile) return;
-    const { left, top, width, height } = boundsEl.getBoundingClientRect();
-    if (!width || !height) return;
-    const px = Math.max(0, Math.min(width, event.clientX - left));
-    const py = Math.max(0, Math.min(height, event.clientY - top));
-
-    if (isEdition2) {
-      const normX = (px / width) * 2 - 1; // -1 .. +1
-      const normY = (py / height) * 2 - 1; // -1 .. +1
-      const maxX = hasEd2TiltCraft ? MAX_ROTATE_X : COMMON_MAX_ROTATE_X;
-      const maxY = hasEd2TiltCraft ? MAX_ROTATE_Y : COMMON_MAX_ROTATE_Y;
-      const s = springRef.current;
-      s.targetRx = -normY * maxX;
-      s.targetRy = normX * maxY;
-      s.targetLift = -4;
-      s.targetScale = hasEd2TiltCraft ? 1.035 : 1.01;
-      wakeEd2Spring();
-    } else if (isClassicGlossy) {
-      const percentageX = 50 - (px / width) * 100;
-      const percentageY = 50 - (py / height) * 100;
-      const gradPos = `${(50 + (percentageX - 50) / 3).toFixed(1)}% ${(
-        50 +
-        (percentageY - 50) / 2
-      ).toFixed(1)}%`;
-      const sprkPos = `${(50 + (percentageX - 50) / 15).toFixed(1)}% ${(
-        50 +
-        (percentageY - 50) / 15
-      ).toFixed(1)}%`;
-      const pa = 50 - px + (50 - py);
-      const pOpc = Math.min(1, (20 + Math.abs(pa) * 1.5) / 100);
-      CardRef.current.style.setProperty('--classic-grad-pos', gradPos);
-      CardRef.current.style.setProperty('--classic-sprk-pos', sprkPos);
-      CardRef.current.style.setProperty('--classic-sprk-opc', pOpc.toFixed(2));
+    const nativeMouse = event.nativeEvent as MouseEvent & {
+      sourceCapabilities?: { firesTouchEvents?: boolean };
+    };
+    if (
+      reducedMotion ||
+      deviceIsMobile ||
+      nativeMouse?.sourceCapabilities?.firesTouchEvents ||
+      shouldIgnoreCompatibilityMouseEvent(touchGestureRef.current, Date.now())
+    ) {
+      return;
     }
-
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (isAnimated) {
-      setIsAnimated(false);
-    }
+    applyTiltAtPoint(event.clientX, event.clientY, 'mouse');
   }
 }
