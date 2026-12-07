@@ -131,17 +131,30 @@ export default function ModeChooser({
                 <div className={cardLineCls}>{item.line}</div>
                 <div className={statusRowCls}>
                   {status?.answered ? (
-                    <span className={doneCls}>
-                      <Icon icon="check" /> Done today
+                    <span key="done" className={doneCls}>
+                      <Icon icon="check" />
+                      <span>Done today</span>
+                    </span>
+                  ) : status?.generating ? (
+                    <span key="generating" className={pendingCls}>
+                      <span>
+                        {trainingAxis
+                          ? `Preparing ${REFLECTION_STAT_LABELS[trainingAxis as ReflectionStatAxis] || ''} question…`
+                          : 'Preparing today’s reflection…'}
+                      </span>
                     </span>
                   ) : status?.started ? (
-                    <span className={pendingCls}>
-                      {trainingAxis
-                        ? `Training ${REFLECTION_STAT_LABELS[trainingAxis as ReflectionStatAxis] || ''} today`
-                        : 'Waiting for your answer'}
+                    <span key="started" className={pendingCls}>
+                      <span>
+                        {trainingAxis
+                          ? `Training ${REFLECTION_STAT_LABELS[trainingAxis as ReflectionStatAxis] || ''} today`
+                          : 'Waiting for your answer'}
+                      </span>
                     </span>
                   ) : (
-                    <span className={pendingCls}>Not started today</span>
+                    <span key="idle" className={pendingCls}>
+                      <span>Not started today</span>
+                    </span>
                   )}
                   <span className={openCls}>
                     {status?.answered ? 'See it' : 'Open'}

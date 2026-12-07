@@ -628,6 +628,7 @@ registerMethods('content', [
   'updateAIImageCollection',
   'deleteAIImageCollection',
   'getDailyQuestion',
+  'getDailyQuestionGenerationStatus',
   'submitDailyQuestionResponse',
   'recoverDailyQuestionSubmission',
   'shareDailyQuestionResponse',

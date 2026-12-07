@@ -12,12 +12,16 @@ export function DailyQuestionContent({
   onHide,
   onCompactCardChange,
   mode = 'classic',
-  trainingAxis = null
+  trainingAxis = null,
+  initialLoadingProgress = null,
+  initialLoadingDayIndex = null
 }: {
   onHide: () => void;
   onCompactCardChange?: (compact: boolean) => void;
   mode?: 'classic' | 'training';
   trainingAxis?: string | null;
+  initialLoadingProgress?: { step: string; progress: number } | null;
+  initialLoadingDayIndex?: number | null;
 }) {
   const AI_FEATURES_DISABLED = useViewContext(
     (v) => v.state.aiFeaturesDisabled
@@ -76,6 +80,8 @@ export function DailyQuestionContent({
           onCompactCardChange={onCompactCardChange}
           mode={mode}
           trainingAxis={trainingAxis}
+          initialLoadingProgress={initialLoadingProgress}
+          initialLoadingDayIndex={initialLoadingDayIndex}
         />
       )}
     </>

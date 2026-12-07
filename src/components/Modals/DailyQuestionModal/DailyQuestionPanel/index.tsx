@@ -13,7 +13,11 @@ import {
   REFLECTION_STAT_LABELS,
   type ReflectionStatAxis
 } from '~/components/ReflectionStatShape';
-import { PAPER, paperSecondaryButtonCls } from '../paperTheme';
+import {
+  PAPER,
+  paperPrimaryButtonCls,
+  paperSecondaryButtonCls
+} from '../paperTheme';
 import { useAppContext, useKeyContext, useNotiContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
@@ -24,9 +28,15 @@ import {
   DAILY_QUESTION_GRADING_UNAVAILABLE_NOTICE,
   DAILY_QUESTION_POLISH_UNAVAILABLE_CODE,
   DAILY_QUESTION_POLISH_UNAVAILABLE_NOTICE,
+  DAILY_QUESTION_READY_MIN_WAIT_BEFORE_RECOVERY_MS,
+  DAILY_QUESTION_READY_SETTLE_GRACE_MS,
   DAILY_QUESTION_RECOVERY_MAX_ATTEMPTS,
   DAILY_QUESTION_RECOVERY_NOT_FOUND_RETRY_LIMIT,
   DAILY_QUESTION_RECOVERY_POLL_MS,
+  DAILY_QUESTION_SLOW_LOAD_ACTION_DELAY_MS,
+  DAILY_QUESTION_STATUS_INITIAL_SYNC_DELAY_MS,
+  DAILY_QUESTION_STATUS_POLL_INTERVAL_MS,
+  DAILY_QUESTION_ZERO_PROGRESS_ACTION_DELAY_MS,
   GRADING_DURATION_MULTIPLIER,
   INACTIVITY_LIMIT,
   MAX_RESPONSE_LENGTH,
@@ -39,6 +49,13 @@ import GradingResult from './GradingResult';
 import PictureDayScreen, { type PictureDayState } from './PictureDayScreen';
 import { dailyPictureJobs } from '~/helpers/dailyPictureJobs';
 import ProgressScreen from './ProgressScreen';
+import {
+  clearDailyQuestionLoadingProgress,
+  DAILY_QUESTION_MAX_PENDING_PROGRESS,
+  getCurrentDailyQuestionDayIndex,
+  readDailyQuestionLoadingProgress,
+  recordDailyQuestionLoadingProgress
+} from './helpers/loadingProgressStore';
 import { getFocusLabel, getVibeLabel } from './helpers/questionPreferences';
 import StartScreen from './StartScreen';
 import {
@@ -199,7 +216,9 @@ export default function DailyQuestionPanel({
   onClose,
   onCompactCardChange,
   mode = 'classic',
-  trainingAxis = null
+  trainingAxis = null,
+  initialLoadingProgress = null,
+  initialLoadingDayIndex = null
 }: {
   onClose: () => void;
   // Notifies the host paper container when a compact Start Card (Picture Day /
@@ -210,6 +229,8 @@ export default function DailyQuestionPanel({
   // whose question trains the stat picked for today (written on first load)
   mode?: DailyReflectionMode;
   trainingAxis?: string | null;
+  initialLoadingProgress?: { step: string; progress: number } | null;
+  initialLoadingDayIndex?: number | null;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const profileTheme = useKeyContext((v) => v.myState.profileTheme);
@@ -220,10 +241,16 @@ export default function DailyQuestionPanel({
   const getDailyTrainingQuestion = useAppContext(
     (v) => v.requestHelpers.getDailyTrainingQuestion
   );
-  const getDailyQuestion =
+  const getDailyQuestionGenerationStatus = useAppContext(
+    (v) => v.requestHelpers.getDailyQuestionGenerationStatus
+  );
+  const getDailyQuestion = (options?: { signal?: AbortSignal }) =>
     mode === 'training'
-      ? () => getDailyTrainingQuestion({ axis: trainingAxis })
-      : getClassicDailyQuestion;
+      ? getDailyTrainingQuestion({
+          axis: trainingAxis,
+          signal: options?.signal
+        })
+      : getClassicDailyQuestion(options);
   const submitDailyQuestionResponse = useAppContext(
     (v) => v.requestHelpers.submitDailyQuestionResponse
   );
@@ -255,6 +282,8 @@ export default function DailyQuestionPanel({
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [loadingMessage, setLoadingMessage] = useState('');
   const [loadingStageVersion, setLoadingStageVersion] = useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [showSlowLoadAction, setShowSlowLoadAction] = useState(false);
   const [gradingProgress, setGradingProgress] = useState(0);
   const [gradingMessage, setGradingMessage] = useState('');
   const [gradingStageVersion, setGradingStageVersion] = useState(0);
@@ -387,13 +416,22 @@ export default function DailyQuestionPanel({
   >(async () => {});
 
   const typingMetadataRef = useRef<TypingMetadata>(createEmptyTypingMetadata());
+  const screenRef = useRef<Screen>(screen);
   const loadingProgressRef = useRef(0);
   const loadingMessageRef = useRef('');
+  const loadingStartedAtRef = useRef(Date.now());
+  const autoRecoveredReadyRef = useRef(false);
   const gradingProgressRef = useRef(0);
   const gradingTargetRef = useRef(0);
   const gradingAnimationRef = useRef<NodeJS.Timeout | null>(null);
+  const userIdRef = useRef(userId);
   const modeRef = useRef(mode);
+  const initialLoadingProgressRef = useRef(initialLoadingProgress);
+  const initialLoadingDayIndexRef = useRef(initialLoadingDayIndex);
   const getDailyQuestionRef = useRef(getDailyQuestion);
+  const getDailyQuestionGenerationStatusRef = useRef(
+    getDailyQuestionGenerationStatus
+  );
   const submitDailyQuestionResponseRef = useRef(submitDailyQuestionResponse);
   const recoverDailyQuestionSubmissionRef = useRef(
     recoverDailyQuestionSubmission
@@ -403,13 +441,87 @@ export default function DailyQuestionPanel({
   const onApplyTodayStatsProgressRef = useRef(onApplyTodayStatsProgress);
 
   responseRef.current = response;
+  screenRef.current = screen;
+  userIdRef.current = userId;
   modeRef.current = mode;
+  initialLoadingProgressRef.current = initialLoadingProgress;
+  initialLoadingDayIndexRef.current = initialLoadingDayIndex;
   getDailyQuestionRef.current = getDailyQuestion;
+  getDailyQuestionGenerationStatusRef.current =
+    getDailyQuestionGenerationStatus;
   submitDailyQuestionResponseRef.current = submitDailyQuestionResponse;
   recoverDailyQuestionSubmissionRef.current = recoverDailyQuestionSubmission;
   simplifyDailyQuestionRef.current = simplifyDailyQuestion;
   onSetUserStateRef.current = onSetUserState;
   onApplyTodayStatsProgressRef.current = onApplyTodayStatsProgress;
+
+  const applyLoadingProgress = useCallback(
+    (
+      step: unknown,
+      progress: unknown,
+      options?: { allowRegress?: boolean; dayIndex?: number }
+    ) => {
+      if (screenRef.current !== 'loading') {
+        return;
+      }
+      const allowRegress = Boolean(options?.allowRegress);
+      const numericProgress = Number(progress);
+      // Cap pending progress at 98% until the HTTP question payload arrives so
+      // ProgressScreen stays active and Try again remains available if delivery stalls.
+      const clampedProgress = Number.isFinite(numericProgress)
+        ? Math.max(
+            0,
+            Math.min(DAILY_QUESTION_MAX_PENDING_PROGRESS, numericProgress)
+          )
+        : loadingProgressRef.current;
+      if (
+        !allowRegress &&
+        Number.isFinite(numericProgress) &&
+        clampedProgress < loadingProgressRef.current
+      ) {
+        return;
+      }
+      const nextProgress = allowRegress
+        ? clampedProgress
+        : Math.max(loadingProgressRef.current, clampedProgress);
+      const normalizedStep = typeof step === 'string' ? step.trim() : '';
+      const didAdvance =
+        nextProgress !== loadingProgressRef.current ||
+        (Boolean(normalizedStep) &&
+          normalizedStep !== loadingMessageRef.current);
+
+      if (normalizedStep) {
+        loadingMessageRef.current = normalizedStep;
+        setLoadingMessage(normalizedStep);
+      }
+      loadingProgressRef.current = nextProgress;
+      setLoadingProgress(nextProgress);
+      if (didAdvance) {
+        setLoadingStageVersion((version) => version + 1);
+      }
+      if (normalizedStep && Number.isFinite(numericProgress)) {
+        recordDailyQuestionLoadingProgress({
+          userId: userIdRef.current,
+          mode: modeRef.current,
+          step: normalizedStep,
+          progress: nextProgress,
+          allowRegress,
+          ...(typeof options?.dayIndex === 'number'
+            ? { dayIndex: options.dayIndex }
+            : {})
+        });
+      }
+    },
+    []
+  );
+
+  const handleRetryLoad = useCallback(() => {
+    clearDailyQuestionLoadingProgress(userIdRef.current, modeRef.current);
+    loadingStartedAtRef.current = Date.now();
+    setError(null);
+    setShowSlowLoadAction(false);
+    setLoadAttempt((attempt) => attempt + 1);
+  }, []);
 
   useEffect(() => {
     function animateProgress(
@@ -481,39 +593,13 @@ export default function DailyQuestionPanel({
       progress: number;
       mode?: DailyReflectionMode;
     }) {
-      if (eventMode && eventMode !== modeRef.current) {
-        return;
-      }
-
-      const numericProgress = Number(progress);
-      const clampedProgress = Number.isFinite(numericProgress)
-        ? Math.max(0, Math.min(100, numericProgress))
-        : loadingProgressRef.current;
       if (
-        Number.isFinite(numericProgress) &&
-        clampedProgress < loadingProgressRef.current
+        screenRef.current !== 'loading' ||
+        (eventMode && eventMode !== modeRef.current)
       ) {
         return;
       }
-      const nextProgress = Math.max(
-        loadingProgressRef.current,
-        clampedProgress
-      );
-      const normalizedStep = typeof step === 'string' ? step.trim() : '';
-      const didAdvance =
-        nextProgress > loadingProgressRef.current ||
-        (Boolean(normalizedStep) &&
-          normalizedStep !== loadingMessageRef.current);
-
-      if (normalizedStep) {
-        loadingMessageRef.current = normalizedStep;
-        setLoadingMessage(normalizedStep);
-      }
-      loadingProgressRef.current = nextProgress;
-      setLoadingProgress(nextProgress);
-      if (didAdvance) {
-        setLoadingStageVersion((version) => version + 1);
-      }
+      applyLoadingProgress(step, progress);
     }
 
     function handleGradingProgress({
@@ -554,7 +640,7 @@ export default function DailyQuestionPanel({
         clearInterval(gradingAnimationRef.current);
       }
     };
-  }, []);
+  }, [applyLoadingProgress]);
 
   const isMountedRef = useRef(true);
   useEffect(() => {
@@ -838,17 +924,111 @@ export default function DailyQuestionPanel({
   returnToDraftStartScreenRef.current = returnToDraftStartScreen;
   recoverPendingSubmissionRef.current = recoverPendingSubmission;
 
+  const initialLoadingStep = initialLoadingProgress?.step;
+  const initialLoadingValue = initialLoadingProgress?.progress;
+
+  useEffect(() => {
+    if (
+      !userId ||
+      screen !== 'loading' ||
+      error ||
+      loadAttempt > 0 ||
+      !initialLoadingStep ||
+      typeof initialLoadingValue !== 'number'
+    ) {
+      return;
+    }
+    const todayDayIndex = getCurrentDailyQuestionDayIndex();
+    if (
+      typeof initialLoadingDayIndex === 'number' &&
+      initialLoadingDayIndex !== todayDayIndex
+    ) {
+      return;
+    }
+    applyLoadingProgress(
+      initialLoadingStep,
+      Number.isFinite(initialLoadingValue)
+        ? Math.max(
+            0,
+            Math.min(DAILY_QUESTION_MAX_PENDING_PROGRESS, initialLoadingValue)
+          )
+        : loadingProgressRef.current,
+      { dayIndex: todayDayIndex }
+    );
+  }, [
+    userId,
+    screen,
+    error,
+    loadAttempt,
+    initialLoadingStep,
+    initialLoadingValue,
+    initialLoadingDayIndex,
+    applyLoadingProgress
+  ]);
+
   useEffect(() => {
     if (!userId) return;
 
-    loadingProgressRef.current = 0;
-    loadingMessageRef.current = 'Loading...';
+    const abortController = new AbortController();
+    const todayDayIndex = getCurrentDailyQuestionDayIndex();
+    if (loadAttempt === 0) {
+      loadingStartedAtRef.current = Date.now();
+    }
 
+    const storedProgress = readDailyQuestionLoadingProgress(
+      userId,
+      mode,
+      Date.now(),
+      todayDayIndex
+    );
+    const propProgress = loadAttempt === 0 ? initialLoadingProgressRef.current : null;
+    const propDayIndex = initialLoadingDayIndexRef.current;
+    const propMatchesDay =
+      typeof propDayIndex !== 'number' || propDayIndex === todayDayIndex;
+    const hydratedProgress =
+      propMatchesDay &&
+      propProgress &&
+      typeof propProgress.step === 'string' &&
+      propProgress.step.trim() &&
+      Number.isFinite(Number(propProgress.progress)) &&
+      (!storedProgress || Number(propProgress.progress) > storedProgress.progress)
+        ? {
+            step: propProgress.step.trim(),
+            progress: Math.max(
+              0,
+              Math.min(
+                DAILY_QUESTION_MAX_PENDING_PROGRESS,
+                Number(propProgress.progress)
+              )
+            )
+          }
+        : storedProgress
+          ? {
+              step: storedProgress.step,
+              progress: Math.max(
+                0,
+                Math.min(
+                  DAILY_QUESTION_MAX_PENDING_PROGRESS,
+                  storedProgress.progress
+                )
+              )
+            }
+          : null;
+
+    const initialStep = hydratedProgress?.step || 'Loading...';
+    const initialProgress = hydratedProgress?.progress || 0;
+    loadingProgressRef.current = initialProgress;
+    loadingMessageRef.current = initialStep;
+
+    screenRef.current = 'loading';
     setScreen('loading');
     setError(null);
     setRecoveryNotice(null);
-    setLoadingProgress(0);
-    setLoadingMessage('Loading...');
+    if (loadAttempt === 0) {
+      setShowSlowLoadAction(false);
+    }
+    setLoadingProgress(initialProgress);
+    setLoadingMessage(initialStep);
     setLoadingStageVersion((version) => version + 1);
 
     const requestId = Date.now();
@@ -857,15 +1037,21 @@ export default function DailyQuestionPanel({
     async function loadDailyQuestion() {
       try {
         const loadStartedAt = Date.now();
-        const data = await getDailyQuestionRef.current();
+        const data = await getDailyQuestionRef.current({
+          signal: abortController.signal
+        });
 
         if (!isMountedRef.current || currentRequestRef.cancelled) return;
 
         if (data.error) {
+          clearDailyQuestionLoadingProgress(userId, mode);
           setError(data.error);
           return;
         }
 
+        clearDailyQuestionLoadingProgress(userId, mode);
+        autoRecoveredReadyRef.current = false;
+        setShowSlowLoadAction(false);
         loadingProgressRef.current = 100;
         setLoadingProgress(100);
         setQuestionId(data.questionId);
@@ -990,6 +1176,7 @@ export default function DailyQuestionPanel({
         }
       } catch (err: any) {
         if (!isMountedRef.current || currentRequestRef.cancelled) return;
+        clearDailyQuestionLoadingProgress(userId, mode);
         console.error('Failed to load daily question:', err);
         setError(
           err?.message || 'Failed to load daily question. Please try again.'
@@ -1001,9 +1188,145 @@ export default function DailyQuestionPanel({
 
     return () => {
       currentRequestRef.cancelled = true;
+      abortController.abort();
     };
     // the page remounts the panel per mode (key), so mode is fixed per mount
-  }, [userId, mode]);
+  }, [userId, mode, loadAttempt]);
+
+  useEffect(() => {
+    if (!userId || screen !== 'loading' || error) return;
+
+    let cancelled = false;
+    let pollInFlight = false;
+    let readyGraceTimer: number | null = null;
+    const pollAbortController = new AbortController();
+    const attemptStartedAt = Date.now();
+    const elapsedTotalMs = Math.max(0, attemptStartedAt - loadingStartedAtRef.current);
+
+    const zeroProgressRemainingMs = Math.max(
+      0,
+      DAILY_QUESTION_ZERO_PROGRESS_ACTION_DELAY_MS - elapsedTotalMs
+    );
+    const zeroProgressTimer = window.setTimeout(() => {
+      if (!cancelled && loadingProgressRef.current <= 0) {
+        setShowSlowLoadAction(true);
+      }
+    }, zeroProgressRemainingMs);
+
+    const slowLoadRemainingMs = Math.max(
+      0,
+      DAILY_QUESTION_SLOW_LOAD_ACTION_DELAY_MS - elapsedTotalMs
+    );
+    const slowLoadTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        setShowSlowLoadAction(true);
+      }
+    }, slowLoadRemainingMs);
+
+    async function syncGenerationStatus() {
+      if (cancelled || pollInFlight) return;
+      pollInFlight = true;
+      try {
+        const status = await getDailyQuestionGenerationStatusRef.current({
+          mode,
+          signal: pollAbortController.signal
+        });
+        if (cancelled || !isMountedRef.current || !status) return;
+        const statusDayIndex =
+          typeof status.dayIndex === 'number'
+            ? status.dayIndex
+            : getCurrentDailyQuestionDayIndex();
+
+        if (
+          status.status === 'generating' &&
+          typeof status.step === 'string' &&
+          typeof status.progress === 'number'
+        ) {
+          // Canonical server stage overrides a stale 98% client hydration if a
+          // new generation has started from an earlier stage.
+          const shouldResetStaleHigh =
+            loadingProgressRef.current >= DAILY_QUESTION_MAX_PENDING_PROGRESS &&
+            status.progress < DAILY_QUESTION_MAX_PENDING_PROGRESS;
+          applyLoadingProgress(status.step, status.progress, {
+            allowRegress: shouldResetStaleHigh,
+            dayIndex: statusDayIndex
+          });
+          return;
+        }
+
+        if (status.status === 'ready') {
+          // Hold at 98% until the question payload actually arrives so the bar
+          // stays active and recovery remains available if the primary mobile
+          // connection stalled right before the response was delivered.
+          applyLoadingProgress(
+            status.step || "Today's question is ready!",
+            DAILY_QUESTION_MAX_PENDING_PROGRESS,
+            { dayIndex: statusDayIndex }
+          );
+          if (!autoRecoveredReadyRef.current && readyGraceTimer === null) {
+            const minWaitRemainingMs = Math.max(
+              0,
+              DAILY_QUESTION_READY_MIN_WAIT_BEFORE_RECOVERY_MS -
+                (Date.now() - attemptStartedAt)
+            );
+            const delayMs = Math.max(
+              DAILY_QUESTION_READY_SETTLE_GRACE_MS,
+              minWaitRemainingMs
+            );
+            readyGraceTimer = window.setTimeout(() => {
+              readyGraceTimer = null;
+              if (cancelled || !isMountedRef.current) return;
+              autoRecoveredReadyRef.current = true;
+              setLoadAttempt((attempt) => attempt + 1);
+            }, delayMs);
+          }
+          return;
+        }
+
+        if (
+          status.status === 'idle' &&
+          loadingProgressRef.current <= 0 &&
+          Date.now() - loadingStartedAtRef.current >= 15_000
+        ) {
+          setShowSlowLoadAction(true);
+        }
+      } catch {
+        // Non-fatal fallback poll: leave the primary request and socket intact.
+      } finally {
+        pollInFlight = false;
+      }
+    }
+
+    const initialDelayMs =
+      loadingProgressRef.current > 0
+        ? 0
+        : DAILY_QUESTION_STATUS_INITIAL_SYNC_DELAY_MS;
+    const initialSyncTimer = window.setTimeout(() => {
+      void syncGenerationStatus();
+    }, initialDelayMs);
+
+    const pollInterval = window.setInterval(() => {
+      void syncGenerationStatus();
+    }, DAILY_QUESTION_STATUS_POLL_INTERVAL_MS);
+
+    function handleSocketReconnect() {
+      void syncGenerationStatus();
+    }
+    socket.on('connect', handleSocketReconnect);
+
+    return () => {
+      cancelled = true;
+      pollAbortController.abort();
+      window.clearTimeout(zeroProgressTimer);
+      window.clearTimeout(slowLoadTimer);
+      window.clearTimeout(initialSyncTimer);
+      window.clearInterval(pollInterval);
+      if (readyGraceTimer !== null) {
+        window.clearTimeout(readyGraceTimer);
+      }
+      socket.off('connect', handleSocketReconnect);
+    };
+  }, [userId, mode, screen, error, loadAttempt, applyLoadingProgress]);
 
   useEffect(() => {
     // Word Day and Picture Day have no inactivity pressure: nothing auto-submits.
@@ -1618,15 +1941,32 @@ export default function DailyQuestionPanel({
             margin: '0 0 1.4rem'
           }}
         >
-          {error}
+          <span>{error}</span>
         </p>
-        <button
-          type="button"
-          className={paperSecondaryButtonCls}
-          onClick={onClose}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.9rem',
+            flexWrap: 'wrap'
+          }}
         >
-          Back
-        </button>
+          <button
+            type="button"
+            className={paperPrimaryButtonCls}
+            onClick={handleRetryLoad}
+          >
+            <span>Try again</span>
+          </button>
+          <button
+            type="button"
+            className={paperSecondaryButtonCls}
+            onClick={onClose}
+          >
+            <span>Back</span>
+          </button>
+        </div>
       </div>
     );
   }
@@ -1638,6 +1978,10 @@ export default function DailyQuestionPanel({
         progress={loadingProgress}
         stageKey={loadingStageVersion}
         reassuranceText="Taking a moment to craft something thoughtful for you…"
+        slowActionVisible={showSlowLoadAction}
+        slowActionText="Taking longer than usual — you can keep waiting or try again."
+        slowActionLabel="Try again"
+        onSlowAction={handleRetryLoad}
       />
     );
   }

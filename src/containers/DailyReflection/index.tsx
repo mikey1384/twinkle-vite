@@ -18,15 +18,29 @@ import { paperSecondaryButtonCls } from '~/components/Modals/DailyQuestionModal/
 // covers). Classic is the reflection as it always was; Training trains the
 // stat picked for today. One reflection per mode per day.
 
+export interface DailyReflectionModeProgress {
+  step: string;
+  progress: number;
+}
+
 export interface DailyReflectionModes {
+  dayIndex?: number;
   // dayType: today's Word Day / Advice Day / Picture Day, so the Classic card
   // can show it
   classic: {
     started: boolean;
     answered: boolean;
     dayType?: 'keyword' | 'advice' | 'picture' | null;
+    generating?: boolean;
+    progress?: DailyReflectionModeProgress | null;
   };
-  training: { started: boolean; answered: boolean; axis: string | null };
+  training: {
+    started: boolean;
+    answered: boolean;
+    axis: string | null;
+    generating?: boolean;
+    progress?: DailyReflectionModeProgress | null;
+  };
 }
 
 type View = 'choose' | 'classic' | 'training' | 'pictures';
@@ -61,11 +75,18 @@ export default function DailyReflectionPage() {
     };
 
     async function init() {
-      const data = await loadDailyReflectionModes();
-      if (cancelled) return;
-      if (data && !data.error && data.classic && data.training) {
-        setModes(data);
-      } else {
+      try {
+        const data = await loadDailyReflectionModes();
+        if (cancelled) return;
+        if (data && !data.error && data.classic && data.training) {
+          setModes(data);
+        } else {
+          setModes(null);
+          setModesFailed(true);
+        }
+      } catch {
+        if (cancelled) return;
+        setModes(null);
         setModesFailed(true);
       }
     }
@@ -139,6 +160,12 @@ export default function DailyReflectionPage() {
                 key={view}
                 mode={view === 'training' ? 'training' : 'classic'}
                 trainingAxis={view === 'training' ? trainingAxis : null}
+                initialLoadingProgress={
+                  view === 'training'
+                    ? modes?.training.progress || null
+                    : modes?.classic.progress || null
+                }
+                initialLoadingDayIndex={modes?.dayIndex ?? null}
                 onCompactCardChange={(compact) =>
                   setCompactView((current) =>
                     compact ? view : current === view ? null : current

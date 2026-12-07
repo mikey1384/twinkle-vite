@@ -3765,13 +3765,41 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
-    async getDailyQuestion() {
+    async getDailyQuestion({
+      signal
+    }: { forceFresh?: boolean; signal?: AbortSignal } = {}) {
       try {
         const { data } = await request.get(`${URL}/content/daily-question`, {
           ...auth(),
           timeout: 195000,
-          meta: { allowExtendedTimeout: true, enforceTimeout: false }
+          ...(signal ? { signal } : {}),
+          meta: {
+            allowExtendedTimeout: true,
+            enforceTimeout: false,
+            collapseKey: null
+          }
         });
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async getDailyQuestionGenerationStatus({
+      mode = 'classic',
+      signal
+    }: { mode?: 'classic' | 'training'; signal?: AbortSignal } = {}) {
+      try {
+        const { data } = await request.get(
+          `${URL}/content/daily-question/generation-status?mode=${encodeURIComponent(
+            mode
+          )}`,
+          {
+            ...auth(),
+            timeout: 10000,
+            ...(signal ? { signal } : {}),
+            meta: { collapseKey: null, maxRetries: 0 }
+          }
+        );
         return data;
       } catch (error) {
         return handleError(error);
@@ -4024,7 +4052,14 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
-    async getDailyTrainingQuestion({ axis }: { axis?: string | null } = {}) {
+    async getDailyTrainingQuestion({
+      axis,
+      signal
+    }: {
+      axis?: string | null;
+      forceFresh?: boolean;
+      signal?: AbortSignal;
+    } = {}) {
       try {
         const { data } = await request.get(
           `${URL}/content/daily-question/training${
@@ -4033,7 +4068,12 @@ export default function contentRequestHelpers({
           {
             ...auth(),
             timeout: 195000,
-            meta: { allowExtendedTimeout: true, enforceTimeout: false }
+            ...(signal ? { signal } : {}),
+            meta: {
+              allowExtendedTimeout: true,
+              enforceTimeout: false,
+              collapseKey: null
+            }
           }
         );
         return data;

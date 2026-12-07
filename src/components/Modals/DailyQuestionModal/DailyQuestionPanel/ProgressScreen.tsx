@@ -2,7 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import PaperProgress from '../PaperProgress';
-import { PAPER, paperWorkingDotsCls } from '../paperTheme';
+import {
+  PAPER,
+  paperSecondaryButtonCls,
+  paperWorkingDotsCls
+} from '../paperTheme';
 import { DAILY_QUESTION_STAGE_REASSURANCE_DELAY_MS } from './constants';
 
 const containerCls = css`
@@ -71,6 +75,28 @@ const reassuranceVisibleCls = css`
   transform: translateY(0);
 `;
 
+const slowActionWrapCls = css`
+  margin-top: 0.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+`;
+
+const slowActionTextCls = css`
+  margin: 0;
+  max-width: calc(420 * var(--px));
+  font-family: ${PAPER.serif};
+  font-style: italic;
+  font-size: 1.4rem;
+  line-height: 1.5;
+  color: ${PAPER.inkSoft};
+  text-align: center;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.3rem;
+  }
+`;
+
 const srOnlyCls = css`
   position: absolute;
   width: 1px;
@@ -90,13 +116,21 @@ export default function ProgressScreen({
   progress,
   stageKey,
   reassuranceText,
-  reassuranceDelayMs = DAILY_QUESTION_STAGE_REASSURANCE_DELAY_MS
+  reassuranceDelayMs = DAILY_QUESTION_STAGE_REASSURANCE_DELAY_MS,
+  slowActionVisible = false,
+  slowActionText,
+  slowActionLabel = 'Try again',
+  onSlowAction
 }: {
   text: string;
   progress: number;
   stageKey?: string | number;
   reassuranceText?: string;
   reassuranceDelayMs?: number;
+  slowActionVisible?: boolean;
+  slowActionText?: string;
+  slowActionLabel?: string;
+  onSlowAction?: () => void;
 }) {
   const clamped = Math.max(0, Math.min(100, Number(progress) || 0));
   const isComplete = clamped >= 100;
@@ -116,22 +150,45 @@ export default function ProgressScreen({
     };
   }, [effectiveStageKey, reassuranceText, reassuranceDelayMs, isComplete]);
 
+  const showSlowAction = Boolean(
+    slowActionVisible && onSlowAction && !isComplete
+  );
   const isReassuranceVisible = Boolean(
-    reassuranceText && showReassurance && !isComplete
+    reassuranceText && showReassurance && !isComplete && !showSlowAction
   );
 
   return (
     <div className={containerCls}>
-      <span className={paperWorkingDotsCls} aria-hidden>
+      <span className={paperWorkingDotsCls} aria-hidden="true">
         <span />
         <span />
         <span />
       </span>
-      <p className={titleCls}>{text}</p>
+      {/* Dedicated span wrappers shield dynamic text updates from mobile
+          in-app auto-translators (e.g. Naver/Chrome) that wrap bare text
+          nodes in <font> elements. */}
+      <p className={titleCls}>
+        <span>{text}</span>
+      </p>
       <div className={progressWrapCls}>
         <PaperProgress progress={clamped} active={!isComplete} />
       </div>
-      {reassuranceText ? (
+      {showSlowAction ? (
+        <div className={slowActionWrapCls}>
+          {slowActionText ? (
+            <p className={slowActionTextCls}>
+              <span>{slowActionText}</span>
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className={paperSecondaryButtonCls}
+            onClick={onSlowAction}
+          >
+            <span>{slowActionLabel}</span>
+          </button>
+        </div>
+      ) : reassuranceText ? (
         <>
           <p
             className={cx(
@@ -140,10 +197,10 @@ export default function ProgressScreen({
             )}
             aria-hidden="true"
           >
-            {reassuranceText}
+            <span>{reassuranceText}</span>
           </p>
           <span className={srOnlyCls} aria-live="polite">
-            {isReassuranceVisible ? reassuranceText : ''}
+            <span>{isReassuranceVisible ? reassuranceText : ''}</span>
           </span>
         </>
       ) : null}
