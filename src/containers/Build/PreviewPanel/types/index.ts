@@ -43,6 +43,7 @@ export interface Build {
   // the build's published release (runtime payload; absent when none)
   publishedArtifactVersionId?: number | null;
   isPublic?: boolean | number | null;
+  publicAddress?: { kind: 'domain' | 'free'; host: string; url: string } | null;
   canOpenContributionWorkspace?: boolean;
   updatedAt?: number | null;
   // Server-issued hash of the canonical project files this client last
@@ -180,6 +181,7 @@ export interface PreviewPanelProps {
   onExitInstance?: (payload?: Record<string, unknown>) => void;
   onEscapeInstance?: () => void;
   onInstanceFrameReady?: () => void;
+  onPreviewBootStatusChange?: (status: PreviewBootStatus) => void;
 }
 
 export interface PreviewPanelHandle {
@@ -228,6 +230,15 @@ export interface PreviewFrameMeta {
 }
 
 export type PreviewFrameKey = 'primary' | 'secondary';
+
+export type PreviewBootStatus = 'loading' | 'ready' | 'failed';
+
+export interface PreviewBootFailure {
+  previewHost: string;
+  hadOnLoad: boolean;
+  attempt: number;
+  elapsedMs: number;
+}
 
 export interface PreviewFrameRetiredPayload {
   frame: PreviewFrameKey;

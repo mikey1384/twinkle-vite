@@ -49,6 +49,7 @@ const INSTANCE_PARAM_KEY_RE = /^[A-Za-z0-9_.-]{1,48}$/;
 const RESERVED_INSTANCE_PARAM_KEYS = new Set([
   'buildapitoken',
   'previewrev',
+  'previewretry',
   'appmcpsession',
   'twinklebridgeloadid',
   'twinkleinstance',

@@ -116,6 +116,9 @@ export interface UsePreviewHostBridgeArgs {
   };
   previewTransitioningRef: RefObject<boolean>;
   onPreviewFrameRetiredRef: RefObject<PreviewFrameRetiredHandler | null>;
+  onPreviewFrameBridgeConfirmedRef?: RefObject<
+    ((frame: 'primary' | 'secondary') => void) | null
+  >;
   primaryIframeRef: RefObject<HTMLIFrameElement | null>;
   secondaryIframeRef: RefObject<HTMLIFrameElement | null>;
   setRuntimeObservationState: Dispatch<

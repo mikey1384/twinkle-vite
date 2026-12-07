@@ -55,6 +55,7 @@ import { settledSocialLaunchTarget } from '~/helpers/socialWalkups';
 import type { Content } from '~/types';
 import PreviewPanel from '../PreviewPanel';
 import type {
+  PreviewBootStatus,
   PreviewLaunchTarget,
   PreviewMountContext
 } from '../PreviewPanel/types';
@@ -1063,6 +1064,7 @@ interface BuildRuntimeProps {
     build: RuntimeBuild,
     runtimeSource: BuildRuntimeSource
   ) => void;
+  onRuntimePreviewBootStatusChange?: (status: PreviewBootStatus) => void;
   runtimeIsActive?: boolean;
 }
 
@@ -1071,6 +1073,7 @@ export default function BuildRuntime({
   initialLoadFromWriter = false,
   locationOverride,
   onRuntimeBuildLoaded,
+  onRuntimePreviewBootStatusChange,
   runtimeIsActive = true
 }: BuildRuntimeProps = {}) {
   const { buildId: routeBuildId } = useParams();
@@ -3133,6 +3136,7 @@ export default function BuildRuntime({
                     appHelperCompact={compactActions}
                     appHelperHideIdleButton={isMobilePortrait}
                     onAiUsagePolicyUpdate={applyRuntimeAiUsagePolicyUpdate}
+                    onPreviewBootStatusChange={onRuntimePreviewBootStatusChange}
                     onReplaceCode={() => {}}
                     onApplyRestoredProjectFiles={() => {}}
                     onSaveProjectFiles={async () => ({ success: false })}

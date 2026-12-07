@@ -42,6 +42,7 @@ import { getBuildPreviewMessageTargetOrigin } from '~/helpers/buildPreviewOrigin
 import { type BuildAgentAssetCreateOptions } from '~/containers/Build/helpers/agentWorkspaceAssets';
 import type {
   EditableProjectFile,
+  PreviewBootStatus,
   PreviewPanelHandle,
   PreviewFrameRetiredHandler,
   PreviewPanelProps
@@ -175,7 +176,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       instanceEntryParams = null,
       onExitInstance,
       onEscapeInstance,
-      onInstanceFrameReady
+      onInstanceFrameReady,
+      onPreviewBootStatusChange
     }: PreviewPanelProps,
     ref
   ) {
@@ -611,6 +613,9 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
     const onPreviewFrameRetiredRef = useRef<PreviewFrameRetiredHandler | null>(
       null
     );
+    const onPreviewFrameBridgeConfirmedRef = useRef<
+      ((frame: 'primary' | 'secondary') => void) | null
+    >(null);
     const hydratedBuildIdRef = useRef<number | null>(null);
     const capabilitySnapshotRef = useRef<BuildCapabilitySnapshot | null>(
       capabilitySnapshot
@@ -934,6 +939,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       handlePreviewFrameLoad,
       messageTargetFrameRef,
       navigatePreviewFrameRef,
+      previewBootError,
       previewCodeSignatureRef,
       previewFrameMetaRef,
       previewFrameReady,
@@ -943,17 +949,24 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       previewTransitioning,
       previewTransitioningRef,
       primaryIframeRef,
+      retryPreviewFrame,
       secondaryIframeRef
     } = useFrameManager({
       buildId: build.id,
       runtimeOnly,
+      hasPublicAddress: Boolean(build.publicAddress?.url),
+      watchdogActive:
+        effectivePreviewHostVisible &&
+        pageVisible &&
+        (runtimeOnly || viewMode === 'preview'),
       previewCodeSignature,
       runtimePreviewSrc: previewFrameSuspended ? null : runtimePreviewSrc,
       viewerKey: previewViewerKey,
       workspacePreviewSrc: previewFrameSuspended
         ? null
         : normalizedPreviewSrcOverride || workspacePreviewSrc,
-      onPreviewFrameRetiredRef
+      onPreviewFrameRetiredRef,
+      onPreviewFrameBridgeConfirmedRef
     });
     restoreParentInstanceFocusRef.current = () => {
       const frame =
@@ -968,16 +981,61 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       }
     };
 
+    const onPreviewBootStatusChangeRef = useRef(
+      onPreviewBootStatusChange || null
+    );
+    onPreviewBootStatusChangeRef.current = onPreviewBootStatusChange || null;
+    const lastReportedBootStatusRef = useRef<PreviewBootStatus | null>(null);
+    const activeAccessError = runtimeOnly
+      ? !runtimePreviewSrc
+        ? runtimeAccessError
+        : null
+      : !workspacePreviewSrc
+        ? workspaceAccessError
+        : null;
+    const canonicalPreviewBootStatus: PreviewBootStatus | null =
+      activeAccessError || previewBootError
+        ? 'failed'
+        : previewFrameReady[activePreviewFrame]
+          ? 'ready'
+          : previewSrc || previewFrameSources[activePreviewFrame]
+            ? 'loading'
+            : null;
+    useEffect(() => {
+      if (!canonicalPreviewBootStatus) return;
+      if (lastReportedBootStatusRef.current === canonicalPreviewBootStatus) {
+        return;
+      }
+      lastReportedBootStatusRef.current = canonicalPreviewBootStatus;
+      onPreviewBootStatusChangeRef.current?.(canonicalPreviewBootStatus);
+    }, [canonicalPreviewBootStatus]);
+
+    function handleRetryPreviewBoot() {
+      const tokenState = buildApiTokenRef.current;
+      if (
+        tokenState &&
+        Number(tokenState.expiresAt || 0) * 1000 <= Date.now() + 30_000
+      ) {
+        buildApiTokenRef.current = null;
+        setPreviewAccessRetryNonce((nonce) => nonce + 1);
+      }
+      retryPreviewFrame();
+    }
+
     useEffect(() => {
       if (
         isInstance &&
-        (!hasRuntimePreview || previewFrameReady.primary || runtimeAccessError)
+        (!hasRuntimePreview ||
+          previewFrameReady.primary ||
+          previewBootError ||
+          runtimeAccessError)
       ) {
         onInstanceFrameReadyRef.current?.();
       }
     }, [
       hasRuntimePreview,
       isInstance,
+      previewBootError,
       previewFrameReady.primary,
       runtimeAccessError
     ]);
@@ -1293,6 +1351,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       previewFrameSourcesRef,
       previewTransitioningRef,
       onPreviewFrameRetiredRef,
+      onPreviewFrameBridgeConfirmedRef,
       primaryIframeRef,
       secondaryIframeRef,
       setRuntimeObservationState,
@@ -1624,6 +1683,9 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
               onRetryAccess={() =>
                 setPreviewAccessRetryNonce((nonce) => nonce + 1)
               }
+              previewBootError={previewBootError}
+              onRetryPreviewBoot={handleRetryPreviewBoot}
+              publicAddress={build.publicAddress || null}
               variant="runtime"
               onOpenRuntimeIssueProjectFile={openRuntimeIssueProjectFile}
               onPreviewFrameLoad={handlePreviewFrameLoad}
@@ -1656,6 +1718,9 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
               onRetryAccess={() =>
                 setPreviewAccessRetryNonce((nonce) => nonce + 1)
               }
+              previewBootError={previewBootError}
+              onRetryPreviewBoot={handleRetryPreviewBoot}
+              publicAddress={build.publicAddress || null}
               variant="workspace"
               lumineScene={lumineScene}
               onOpenRuntimeIssueProjectFile={openRuntimeIssueProjectFile}

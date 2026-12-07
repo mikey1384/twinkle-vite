@@ -312,6 +312,7 @@ export function useHostBridge({
   previewFrameSourcesRef,
   previewTransitioningRef,
   onPreviewFrameRetiredRef,
+  onPreviewFrameBridgeConfirmedRef,
   primaryIframeRef,
   secondaryIframeRef,
   setRuntimeObservationState,
@@ -2518,6 +2519,7 @@ export function useHostBridge({
             bridgeConfirmed: true
           }
         };
+        onPreviewFrameBridgeConfirmedRef?.current?.(sourceFrame);
         // This page measures the phone keyboard for the frame
         // (useAppFrameKeyboard): say so, which also lets the frame's SDK
         // start reporting its text-field focus (keyboard:focus). Older pages
@@ -7340,6 +7342,7 @@ export function useHostBridge({
     previewFrameSourcesRef,
     previewTransitioningRef,
     onPreviewFrameRetiredRef,
+    onPreviewFrameBridgeConfirmedRef,
     primaryIframeRef,
     requestRefs,
     runtimeUploadsSyncRef,

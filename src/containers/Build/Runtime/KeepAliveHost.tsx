@@ -36,6 +36,12 @@ import BuildRuntime from '.';
 import type { RuntimeBuild } from './types';
 import { getActiveBuildViewEvent } from './helpers/buildViewTracking';
 import {
+  shouldKeepInactiveRuntimeSession,
+  shouldResetReturningRuntimeSession,
+  type KeepAlivePreviewBootStatus
+} from './helpers/keepAliveSessionHealth';
+import type { PreviewBootStatus } from '../PreviewPanel/types';
+import {
   getBuildViewAnalyticsParams,
   type BuildViewAnalyticsPayload
 } from '~/helpers/buildViewAnalytics';
@@ -99,6 +105,7 @@ interface RuntimeSession {
   key: string;
   location: Location;
   loaded: boolean;
+  previewBootStatus: KeepAlivePreviewBootStatus;
   loadFromWriter: boolean;
   publishedVersionId: number | null;
   // projectFilesHash of the saved files a workspace preview is showing.
@@ -165,6 +172,7 @@ function createRuntimeSession({
     key: createRuntimeSessionKey(buildId, runtimeSource),
     location,
     loaded: false,
+    previewBootStatus: 'unreported',
     loadFromWriter,
     publishedVersionId: null,
     workspaceFilesHash: null,
@@ -255,9 +263,11 @@ export default function BuildRuntimeKeepAliveHost() {
         : null,
     [activeBuildId, isRuntimeRoute, sessions]
   );
+  const previousActiveBuildIdRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     if (!isRuntimeRoute || !activeBuildId) return;
+    const isReturningToBuild = previousActiveBuildIdRef.current !== activeBuildId;
     const existingForAuth = sessionsRef.current.find(
       (s) => s.buildId === activeBuildId
     );
@@ -284,7 +294,10 @@ export default function BuildRuntimeKeepAliveHost() {
       const ownedByDifferentAuthState =
         !!existing.userId && existing.userId !== currentUserId;
       const sourceChanged = existing.runtimeSource !== activeRuntimeSource;
-      const replacement = ownedByDifferentAuthState || sourceChanged
+      const failedPreviewBoot =
+        isReturningToBuild && shouldResetReturningRuntimeSession(existing);
+      const replacement =
+        ownedByDifferentAuthState || sourceChanged || failedPreviewBoot
         ? createRuntimeSession({
             buildId: activeBuildId,
             location,
@@ -307,6 +320,10 @@ export default function BuildRuntimeKeepAliveHost() {
     isRuntimeRoute,
     location
   ]);
+
+  useLayoutEffect(() => {
+    previousActiveBuildIdRef.current = isRuntimeRoute ? activeBuildId : null;
+  }, [activeBuildId, isRuntimeRoute]);
 
   // Use the dedicated published-version endpoint: unlike the runtime loader,
   // it neither records another view nor loads the owner's workspace.
@@ -502,16 +519,21 @@ export default function BuildRuntimeKeepAliveHost() {
     });
   }, [activeBuildId, currentUserId, isRuntimeRoute]);
 
-  // Never keep a half-loaded session alive in the background: if we leave the
-  // runtime area while a session never finished loading, discard it (it would
-  // otherwise linger as a stuck, blank hidden layer).
+  // Never keep a half-loaded, unconfirmed, or failed preview session alive in
+  // the background: if we leave this app (to Chat or to another app tab) while
+  // its preview never confirmed the SDK bridge or failed, discard it so
+  // returning to the tab starts fresh instead of pinning a dead error frame.
   useEffect(() => {
-    if (isRuntimeRoute) return;
     setSessions((current) => {
-      const next = current.filter((s) => s.loaded);
+      const next = current.filter((s) => {
+        if (isRuntimeRoute && Number(activeBuildId) === Number(s.buildId)) {
+          return true;
+        }
+        return shouldKeepInactiveRuntimeSession(s);
+      });
       return next.length === current.length ? current : next;
     });
-  }, [isRuntimeRoute, sessions]);
+  }, [activeBuildId, isRuntimeRoute, sessions]);
 
   // Once the nav owner has published a reliable app-tab list, hidden runtime
   // sessions without a corresponding tab are unreachable. Tear them down
@@ -560,7 +582,7 @@ export default function BuildRuntimeKeepAliveHost() {
     if (killingActiveRoute) {
       navigate('/build', { replace: true });
     }
-  }, [killBuildAppSession, isRuntimeRoute, activeBuildId, navigate]);
+  }, [killBuildAppSession, isRuntimeRoute, activeBuildId, currentUserId, navigate]);
 
   // Phones: unload hidden apps that would crowd memory (see
   // PHONE_HIDDEN_APP_LIMIT). The app is asked for a last snapshot first.
@@ -571,7 +593,7 @@ export default function BuildRuntimeKeepAliveHost() {
     if (!deviceIsPhoneOrTablet) return;
     const hidden = sessions.filter(
       (s) =>
-        s.loaded &&
+        shouldKeepInactiveRuntimeSession(s) &&
         !(isRuntimeRoute && Number(activeBuildId) === Number(s.buildId)) &&
         !unloadingRef.current.has(s.key)
     );
@@ -641,6 +663,21 @@ export default function BuildRuntimeKeepAliveHost() {
     );
   }, [activeBuildId, activeSession, isRuntimeRoute]);
 
+  function handleRuntimePreviewBootStatusChange(
+    sessionKey: string,
+    status: PreviewBootStatus
+  ) {
+    setSessions((current) => {
+      let changed = false;
+      const next = current.map((s) => {
+        if (s.key !== sessionKey || s.previewBootStatus === status) return s;
+        changed = true;
+        return { ...s, previewBootStatus: status };
+      });
+      return changed ? next : current;
+    });
+  }
+
   function handleRuntimeBuildLoaded(
     sessionKey: string,
     build: RuntimeBuild,
@@ -701,7 +738,8 @@ export default function BuildRuntimeKeepAliveHost() {
               // layer blocks silent client-update reloads (opaque iframe
               // state). Keep the attribute names in ~/constants/appShell.
               [BUILD_RUNTIME_KEEPALIVE_LAYER_ATTR]: 'true',
-              [BUILD_RUNTIME_SESSION_LOADED_ATTR]: s.loaded ? 'true' : 'false'
+              [BUILD_RUNTIME_SESSION_LOADED_ATTR]:
+                s.loaded && s.previewBootStatus !== 'failed' ? 'true' : 'false'
             }}
           >
             <BuildRuntime
@@ -711,6 +749,9 @@ export default function BuildRuntimeKeepAliveHost() {
               locationOverride={isActive ? location : s.location}
               onRuntimeBuildLoaded={(build, runtimeSource) =>
                 handleRuntimeBuildLoaded(s.key, build, runtimeSource)
+              }
+              onRuntimePreviewBootStatusChange={(status) =>
+                handleRuntimePreviewBootStatusChange(s.key, status)
               }
               runtimeIsActive={isActive}
             />

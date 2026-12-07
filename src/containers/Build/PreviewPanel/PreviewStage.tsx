@@ -5,7 +5,10 @@ import GameProgressBar from '~/components/GameProgressBar';
 import { BUILD_APP_IFRAME_ALLOW } from '~/helpers/buildIframePermissions';
 import { buildPreviewFrameWindowName } from '~/helpers/buildPreviewOriginHelpers';
 import type { BuildRuntimeObservationIssue } from '../types/runtimeObservationTypes';
-import type { PreviewFrameMeta } from './types';
+import type {
+  PreviewBootFailure,
+  PreviewFrameMeta
+} from './types';
 import type {
   BuildLiveSafetyHostSession,
   BuildLiveSafetyStopRequest
@@ -257,11 +260,149 @@ const emptyPreviewBodyStyle: React.CSSProperties = {
   opacity: 0.6
 };
 
+const previewRecoveryBackdropClass = css`
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #fafbff;
+  z-index: 2;
+`;
+
+const previewRecoveryCardClass = css`
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: 28px 24px;
+  border: 1px solid var(--ui-border, #d8e1ee);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--chat-text, #14233d);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+`;
+
+const previewRecoveryIconWrapClass = css`
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: rgba(65, 140, 235, 0.12);
+  color: #285d9e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+`;
+
+const previewRecoveryTitleClass = css`
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--chat-text, #14233d);
+`;
+
+const previewRecoverySubtitleClass = css`
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--chat-text, #475569);
+  opacity: 0.78;
+`;
+
+const previewRecoveryActionsClass = css`
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+`;
+
+const previewRecoveryPrimaryButtonClass = css`
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid #285d9e;
+  border-radius: 10px;
+  background: #285d9e;
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  &:hover {
+    background: #1f4c84;
+    border-color: #1f4c84;
+  }
+  &:focus-visible {
+    outline: 3px solid #f2b73a;
+    outline-offset: 2px;
+  }
+`;
+
+const previewRecoverySecondaryLinkClass = css`
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--ui-border, #c7d4e6);
+  border-radius: 10px;
+  background: #fff;
+  color: #18385d;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  &:hover {
+    background: #f4f8ff;
+    border-color: #9bb8dd;
+  }
+  &:focus-visible {
+    outline: 3px solid #f2b73a;
+    outline-offset: 2px;
+  }
+`;
+
+function getSafeExternalUrl(rawUrl: string | null | undefined): string | null {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function PreviewStage({
   audioMuted,
   isInstance = false,
   accessError,
   onRetryAccess,
+  previewBootError = null,
+  onRetryPreviewBoot,
+  publicAddress = null,
   activePreviewFrame,
   codeWorkspaceAvailable,
   isOwner,
@@ -288,6 +429,9 @@ export default function PreviewStage({
   isInstance?: boolean;
   accessError?: string | null;
   onRetryAccess?: () => void;
+  previewBootError?: PreviewBootFailure | null;
+  onRetryPreviewBoot?: () => void;
+  publicAddress?: { kind: 'domain' | 'free'; host: string; url: string } | null;
   activePreviewFrame: PreviewFrameKey;
   codeWorkspaceAvailable: boolean;
   isOwner: boolean;
@@ -346,6 +490,17 @@ export default function PreviewStage({
     );
   }
   if (variant === 'runtime') {
+    if (previewBootError) {
+      return (
+        <div className={previewStageClass}>
+          <PreviewBootRecoverySurface
+            variant={variant}
+            publicAddress={publicAddress}
+            onRetry={onRetryPreviewBoot}
+          />
+        </div>
+      );
+    }
     if (!shouldShowRuntimePreviewStage) {
       return <EmptyPreviewState body="This build has no code yet" />;
     }
@@ -390,6 +545,20 @@ export default function PreviewStage({
       note={lumineScene.note}
     />
   ) : null;
+  if (previewBootError) {
+    if (lumineStage) {
+      return <div className={previewStageClass}>{lumineStage}</div>;
+    }
+    return (
+      <div className={previewStageClass}>
+        <PreviewBootRecoverySurface
+          variant={variant}
+          publicAddress={publicAddress}
+          onRetry={onRetryPreviewBoot}
+        />
+      </div>
+    );
+  }
   if (!shouldShowWorkspacePreviewStage) {
     if (lumineStage) {
       return <div className={previewStageClass}>{lumineStage}</div>;
@@ -609,6 +778,68 @@ function PreviewLoadingSurface() {
   return (
     <div className={previewPreloadSurfaceClass}>
       <GameProgressBar />
+    </div>
+  );
+}
+
+function PreviewBootRecoverySurface({
+  variant,
+  publicAddress,
+  onRetry
+}: {
+  variant: 'runtime' | 'workspace';
+  publicAddress?: { kind: 'domain' | 'free'; host: string; url: string } | null;
+  onRetry?: () => void;
+}) {
+  const safePublicUrl = getSafeExternalUrl(publicAddress?.url);
+  return (
+    <div
+      className={previewRecoveryBackdropClass}
+      role="alert"
+      data-testid="build-preview-boot-recovery"
+    >
+      <div className={previewRecoveryCardClass}>
+        <div className={previewRecoveryIconWrapClass} aria-hidden="true">
+          <Icon icon="exclamation-circle" />
+        </div>
+        <h2 className={previewRecoveryTitleClass}>
+          {variant === 'runtime'
+            ? 'Couldn’t load this app right now'
+            : 'Couldn’t load the preview right now'}
+        </h2>
+        <p className={previewRecoverySubtitleClass}>
+          This can happen if a school or home network blocks embedded app
+          previews, or after a brief connection drop.
+        </p>
+        <div className={previewRecoveryActionsClass}>
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              className={previewRecoveryPrimaryButtonClass}
+            >
+              <Icon icon="redo" />
+              <span>Try again</span>
+            </button>
+          ) : null}
+          {safePublicUrl ? (
+            <a
+              href={safePublicUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={
+                publicAddress?.host
+                  ? `Open ${publicAddress.host}`
+                  : 'Open directly'
+              }
+              className={previewRecoverySecondaryLinkClass}
+            >
+              <span>Open directly</span>
+              <Icon icon="external-link-alt" />
+            </a>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

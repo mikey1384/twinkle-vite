@@ -1,11 +1,13 @@
 import {
   type RefObject,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState
 } from 'react';
 import type {
+  PreviewBootFailure,
   PreviewFrameKey,
   PreviewFrameMeta,
   PreviewFrameRetiredHandler,
@@ -17,11 +19,20 @@ import {
   getBuildPreviewMessageTargetOrigin
 } from '~/helpers/buildPreviewOriginHelpers';
 import { isOwnerTraceActive, recordOwnerTrace } from '~/helpers/ownerTrace';
+import {
+  extractPreviewHost,
+  reportPreviewLoadFailure
+} from '~/helpers/previewLoadTelemetry';
+import {
+  createPreviewBootWatchdog,
+  type PreviewBootWatchdog
+} from '../helpers/previewBootWatchdog';
 
 const PREVIEW_SEED_CACHE_TTL_MS = 10 * 60 * 1000;
 const PREVIEW_SEED_CACHE_MAX_ENTRIES = 8;
 const PREVIEW_BRIDGE_NONCE_REQUEST_TTL_MS = 35 * 1000;
 const PREVIEW_TOKEN_REFRESH_QUERY_PARAMS = ['buildApiToken'];
+const PREVIEW_RETRY_QUERY_PARAM = 'previewRetry';
 
 const previewSeedCache = new Map<number, PreviewSeedCacheEntry>();
 
@@ -110,6 +121,27 @@ function createPreviewFrameBridgeLoadId() {
   }
 }
 
+function createPreviewRetryToken(attempt: number) {
+  return `${attempt}-${createPreviewFrameBridgeLoadId().slice(0, 8)}`;
+}
+
+function appendPreviewRetryParam(src: string, retryToken: string) {
+  const trimmedSrc = String(src || '').trim();
+  if (!trimmedSrc || !retryToken) return trimmedSrc;
+
+  try {
+    const parsedUrl = new URL(trimmedSrc, window.location.href);
+    parsedUrl.searchParams.set(PREVIEW_RETRY_QUERY_PARAM, retryToken);
+    return formatPreviewFrameSrc(parsedUrl, trimmedSrc);
+  } catch {
+    const [withoutHash, hash = ''] = trimmedSrc.split('#');
+    const [path, search = ''] = withoutHash.split('?');
+    const params = new URLSearchParams(search);
+    params.set(PREVIEW_RETRY_QUERY_PARAM, retryToken);
+    return `${path}?${params.toString()}${hash ? `#${hash}` : ''}`;
+  }
+}
+
 function createEmptyPreviewFrameMeta(): PreviewFrameMeta {
   return {
     buildId: null,
@@ -178,6 +210,7 @@ function normalizePreviewFrameSrcForTokenRefreshComparison(
   for (const paramName of PREVIEW_TOKEN_REFRESH_QUERY_PARAMS) {
     parsedUrl.searchParams.delete(paramName);
   }
+  parsedUrl.searchParams.delete(PREVIEW_RETRY_QUERY_PARAM);
   return parsedUrl.toString();
 }
 
@@ -283,11 +316,16 @@ function appendPreviewFrameBridgeLoadId(src: string, bridgeLoadId: string) {
 interface UsePreviewFrameManagerArgs {
   buildId: number;
   runtimeOnly: boolean;
+  hasPublicAddress?: boolean;
+  watchdogActive?: boolean;
   previewCodeSignature: string | null;
   runtimePreviewSrc: string | null;
   viewerKey: string;
   workspacePreviewSrc: string | null;
   onPreviewFrameRetiredRef?: RefObject<PreviewFrameRetiredHandler | null>;
+  onPreviewFrameBridgeConfirmedRef?: RefObject<
+    ((frame: PreviewFrameKey) => void) | null
+  >;
 }
 
 function notifyPreviewFrameRetired({
@@ -317,11 +355,14 @@ function notifyPreviewFrameRetired({
 export function useFrameManager({
   buildId,
   runtimeOnly,
+  hasPublicAddress = false,
+  watchdogActive = true,
   previewCodeSignature,
   runtimePreviewSrc,
   viewerKey,
   workspacePreviewSrc,
-  onPreviewFrameRetiredRef
+  onPreviewFrameRetiredRef,
+  onPreviewFrameBridgeConfirmedRef
 }: UsePreviewFrameManagerArgs) {
   const [activePreviewFrame, setActivePreviewFrame] =
     useState<PreviewFrameKey>('primary');
@@ -340,11 +381,32 @@ export function useFrameManager({
     secondary: false
   });
   const [previewTransitioning, setPreviewTransitioning] = useState(false);
+  const [previewBootError, setPreviewBootError] =
+    useState<PreviewBootFailure | null>(null);
+  const [retryState, setRetryState] = useState<{
+    attempt: number;
+    nonce: string;
+    sessionKey: string;
+  }>(() => ({
+    attempt: 1,
+    nonce: '',
+    sessionKey: createPreviewFrameMessageNonce()
+  }));
   const primaryIframeRef = useRef<HTMLIFrameElement>(null);
   const secondaryIframeRef = useRef<HTMLIFrameElement>(null);
   const activePreviewFrameRef = useRef<PreviewFrameKey>('primary');
   const messageTargetFrameRef = useRef<PreviewFrameKey>('primary');
   const previewTransitioningRef = useRef(false);
+  const previewBootErrorRef = useRef<PreviewBootFailure | null>(null);
+  previewBootErrorRef.current = previewBootError;
+  const retryAttemptRef = useRef(retryState.attempt);
+  retryAttemptRef.current = retryState.attempt;
+  const retrySessionKeyRef = useRef(retryState.sessionKey);
+  retrySessionKeyRef.current = retryState.sessionKey;
+  const runtimeOnlyRef = useRef(runtimeOnly);
+  runtimeOnlyRef.current = runtimeOnly;
+  const hasPublicAddressRef = useRef(hasPublicAddress);
+  hasPublicAddressRef.current = hasPublicAddress;
   const previewFrameMetaRef = useRef<{
     primary: PreviewFrameMeta;
     secondary: PreviewFrameMeta;
@@ -370,6 +432,15 @@ export function useFrameManager({
   const buildIdRef = useRef(buildId);
   const viewerKeyRef = useRef(viewerKey);
   const canonicalPreviewSrcRef = useRef<string | null>(null);
+  const lastBaseResetRef = useRef<{
+    baseSrc: string | null;
+    buildId: number;
+    viewerKey: string;
+  }>({
+    baseSrc: null,
+    buildId,
+    viewerKey
+  });
   const navigatePreviewFrameRef = useRef<((src: string) => string | null) | null>(
     null
   );
@@ -382,8 +453,210 @@ export function useFrameManager({
     () => (runtimeOnly ? runtimePreviewSrc : workspacePreviewSrc),
     [runtimeOnly, runtimePreviewSrc, workspacePreviewSrc]
   );
-  const previewSrc = parentNavigation?.src || canonicalPreviewSrc;
+  const basePreviewSrc = parentNavigation?.src || canonicalPreviewSrc;
+  const previewSrc = useMemo(
+    () =>
+      basePreviewSrc && retryState.nonce
+        ? appendPreviewRetryParam(basePreviewSrc, retryState.nonce)
+        : basePreviewSrc,
+    [basePreviewSrc, retryState.nonce]
+  );
   const previewBridgeLoadId = parentNavigation?.bridgeLoadId || null;
+  const currentPreviewSrcRef = useRef<string | null>(previewSrc);
+  currentPreviewSrcRef.current = previewSrc;
+  const watchdogActiveRef = useRef(watchdogActive);
+  watchdogActiveRef.current = watchdogActive;
+  const revealPreviewFrameRef = useRef<
+    (frame: PreviewFrameKey, expectedSrc: string | null) => void
+  >(() => undefined);
+  const watchdogRef = useRef<PreviewBootWatchdog | null>(null);
+
+  const getWatchdog = useCallback((): PreviewBootWatchdog => {
+    if (!watchdogRef.current) {
+      watchdogRef.current = createPreviewBootWatchdog({
+        active: watchdogActiveRef.current,
+        onReveal: (frame, src) => {
+          revealPreviewFrameRef.current(frame, src);
+        },
+        onAutoRetry: ({
+          frame,
+          src,
+          attempt,
+          nextAttempt,
+          hadOnLoad,
+          elapsedMs
+        }) => {
+          // Ignore timeouts from superseded frames (e.g., workspace saved a new
+          // rev while an older frame was still booting).
+          if (
+            previewFrameSourcesRef.current[frame] !== src ||
+            currentPreviewSrcRef.current !== src
+          ) {
+            return;
+          }
+          reportPreviewLoadFailure({
+            buildId: buildIdRef.current,
+            previewSrc: src,
+            variant: runtimeOnlyRef.current ? 'runtime' : 'workspace',
+            stage: 'initial_timeout',
+            hadOnLoad,
+            attempt,
+            elapsedMs,
+            hasPublicAddress: hasPublicAddressRef.current,
+            sessionKey: retrySessionKeyRef.current
+          });
+          if (isOwnerTraceActive()) {
+            recordOwnerTrace('build-frame', {
+              phase: 'bridge-timeout',
+              stage: 'initial_timeout',
+              frame,
+              attempt,
+              hadOnLoad,
+              elapsedMs
+            });
+          }
+          // Clear the dead unconfirmed frame before mounting the fresh retry so
+          // chrome-error://chromewebdata/ never remains in the DOM.
+          notifyPreviewFrameRetired({
+            frame,
+            onPreviewFrameRetiredRef,
+            primaryIframeRef,
+            reason: 'replaced',
+            secondaryIframeRef
+          });
+          revokePreviewUrl(src);
+          const nextSources = {
+            ...previewFrameSourcesRef.current,
+            [frame]: null
+          };
+          previewFrameSourcesRef.current = nextSources;
+          setPreviewFrameSources(nextSources);
+          previewFrameMetaRef.current = {
+            ...previewFrameMetaRef.current,
+            [frame]: createEmptyPreviewFrameMeta()
+          };
+          const nextReady = {
+            ...previewFrameReadyRef.current,
+            [frame]: false
+          };
+          previewFrameReadyRef.current = nextReady;
+          setPreviewFrameReady(nextReady);
+          const resolvedNextAttempt = nextAttempt || attempt + 1;
+          retryAttemptRef.current = resolvedNextAttempt;
+          setRetryState({
+            attempt: resolvedNextAttempt,
+            nonce: createPreviewRetryToken(resolvedNextAttempt),
+            sessionKey: retrySessionKeyRef.current
+          });
+        },
+        onFinalFailure: ({ frame, src, attempt, hadOnLoad, elapsedMs }) => {
+          if (
+            previewFrameSourcesRef.current[frame] !== src ||
+            currentPreviewSrcRef.current !== src
+          ) {
+            return;
+          }
+          reportPreviewLoadFailure({
+            buildId: buildIdRef.current,
+            previewSrc: src,
+            variant: runtimeOnlyRef.current ? 'runtime' : 'workspace',
+            stage: 'final_failure',
+            hadOnLoad,
+            attempt,
+            elapsedMs,
+            hasPublicAddress: hasPublicAddressRef.current,
+            sessionKey: retrySessionKeyRef.current
+          });
+          if (isOwnerTraceActive()) {
+            recordOwnerTrace('build-frame', {
+              phase: 'bridge-timeout',
+              stage: 'final_failure',
+              frame,
+              attempt,
+              hadOnLoad,
+              elapsedMs
+            });
+          }
+          watchdogRef.current?.clearFrame('primary');
+          watchdogRef.current?.clearFrame('secondary');
+          const currentSources = previewFrameSourcesRef.current;
+          for (const key of ['primary', 'secondary'] as const) {
+            if (!currentSources[key]) continue;
+            notifyPreviewFrameRetired({
+              frame: key,
+              onPreviewFrameRetiredRef,
+              primaryIframeRef,
+              reason: 'cleared',
+              secondaryIframeRef
+            });
+            revokePreviewUrl(currentSources[key]);
+          }
+          const clearedSources = { primary: null, secondary: null };
+          previewFrameSourcesRef.current = clearedSources;
+          setPreviewFrameSources(clearedSources);
+          previewFrameMetaRef.current = {
+            primary: createEmptyPreviewFrameMeta(),
+            secondary: createEmptyPreviewFrameMeta()
+          };
+          const clearedReady = { primary: false, secondary: false };
+          previewFrameReadyRef.current = clearedReady;
+          setPreviewFrameReady(clearedReady);
+          previewTransitioningRef.current = false;
+          setPreviewTransitioning(false);
+          const failure: PreviewBootFailure = {
+            previewHost: extractPreviewHost(src),
+            hadOnLoad,
+            attempt,
+            elapsedMs
+          };
+          previewBootErrorRef.current = failure;
+          setPreviewBootError(failure);
+        }
+      });
+    }
+    return watchdogRef.current;
+  }, [onPreviewFrameRetiredRef, primaryIframeRef, secondaryIframeRef]);
+
+  useEffect(() => {
+    getWatchdog().setActive(watchdogActive);
+  }, [getWatchdog, watchdogActive]);
+
+  useEffect(() => {
+    const previous = lastBaseResetRef.current;
+    const identityChanged =
+      previous.buildId !== buildId || previous.viewerKey !== viewerKey;
+    const srcChanged =
+      previous.baseSrc !== basePreviewSrc &&
+      !isPreviewFrameTokenOnlyRefresh(previous.baseSrc, basePreviewSrc);
+    lastBaseResetRef.current = {
+      baseSrc: basePreviewSrc,
+      buildId,
+      viewerKey
+    };
+    if (!identityChanged && !srcChanged) return;
+    const watchdog = getWatchdog();
+    if (identityChanged) {
+      watchdog.clearFrame('primary');
+      watchdog.clearFrame('secondary');
+    } else {
+      if (!previewFrameReadyRef.current.primary) {
+        watchdog.clearFrame('primary');
+      }
+      if (!previewFrameReadyRef.current.secondary) {
+        watchdog.clearFrame('secondary');
+      }
+    }
+    const nextSessionKey = createPreviewFrameMessageNonce();
+    retrySessionKeyRef.current = nextSessionKey;
+    retryAttemptRef.current = 1;
+    previewBootErrorRef.current = null;
+    setPreviewBootError(null);
+    setRetryState({
+      attempt: 1,
+      nonce: '',
+      sessionKey: nextSessionKey
+    });
+  }, [basePreviewSrc, buildId, getWatchdog, viewerKey]);
 
   useEffect(() => {
     const previousCanonicalPreviewSrc = canonicalPreviewSrcRef.current;
@@ -436,7 +709,7 @@ export function useFrameManager({
     let inactiveSrc = currentSources[inactiveFrame];
     let seededFromCache = false;
 
-    if (!activeSrc && !inactiveSrc && previewCodeSignature) {
+    if (!activeSrc && !inactiveSrc && previewCodeSignature && !previewBootError) {
       const cached = takeCachedPreviewSeed(
         buildId,
         previewCodeSignature,
@@ -471,6 +744,8 @@ export function useFrameManager({
     }
 
     if (!previewSrc) {
+      getWatchdog().clearFrame('primary');
+      getWatchdog().clearFrame('secondary');
       clearCachedPreviewSeed(buildId);
       if (currentSources.primary) {
         notifyPreviewFrameRetired({
@@ -515,7 +790,16 @@ export function useFrameManager({
       return;
     }
 
+    if (previewBootError) {
+      return;
+    }
+
     if (seededFromCache) {
+      getWatchdog().startAttempt({
+        frame: activeFrame,
+        src: activeSrc || previewSrc,
+        attempt: retryAttemptRef.current
+      });
       revokePreviewUrl(previewSrc);
       previewTransitioningRef.current = false;
       setPreviewTransitioning(false);
@@ -612,6 +896,14 @@ export function useFrameManager({
       setActivePreviewFrame('primary');
       previewTransitioningRef.current = !shouldPreservePrimaryFrame;
       setPreviewTransitioning(!shouldPreservePrimaryFrame);
+      getWatchdog().clearFrame('secondary');
+      if (!shouldPreservePrimaryFrame && nextPrimarySrc) {
+        getWatchdog().startAttempt({
+          frame: 'primary',
+          src: nextPrimarySrc,
+          attempt: retryAttemptRef.current
+        });
+      }
       return;
     }
 
@@ -641,6 +933,11 @@ export function useFrameManager({
       messageTargetFrameRef.current = activeFrame;
       previewTransitioningRef.current = true;
       setPreviewTransitioning(true);
+      getWatchdog().startAttempt({
+        frame: activeFrame,
+        src: previewSrc,
+        attempt: retryAttemptRef.current
+      });
       return;
     }
 
@@ -664,6 +961,38 @@ export function useFrameManager({
             viewerKey
           }
         };
+      }
+      // If reverting back to an already-active src while a background frame
+      // was loading a different src, retire the stale background frame and
+      // cancel its watchdog so it cannot later time out against the live view.
+      if (previewSrc === activeSrc && inactiveSrc && inactiveSrc !== activeSrc) {
+        getWatchdog().clearFrame(inactiveFrame);
+        notifyPreviewFrameRetired({
+          frame: inactiveFrame,
+          onPreviewFrameRetiredRef,
+          primaryIframeRef,
+          reason: 'cleared',
+          secondaryIframeRef
+        });
+        revokePreviewUrl(inactiveSrc);
+        const nextSources = {
+          ...currentSources,
+          [inactiveFrame]: null
+        };
+        previewFrameSourcesRef.current = nextSources;
+        setPreviewFrameSources(nextSources);
+        previewFrameMetaRef.current = {
+          ...previewFrameMetaRef.current,
+          [inactiveFrame]: createEmptyPreviewFrameMeta()
+        };
+        const nextReady = {
+          ...previewFrameReadyRef.current,
+          [inactiveFrame]: false
+        };
+        previewFrameReadyRef.current = nextReady;
+        setPreviewFrameReady(nextReady);
+        previewTransitioningRef.current = false;
+        setPreviewTransitioning(false);
       }
       return;
     }
@@ -689,7 +1018,67 @@ export function useFrameManager({
       return;
     }
 
+    // If the active frame never revealed yet, replace it in place instead of
+    // leaving an unconfirmed stale frame mounted beside a second watchdog.
+    if (!previewFrameReadyRef.current[activeFrame]) {
+      getWatchdog().clearFrame(activeFrame);
+      getWatchdog().clearFrame(inactiveFrame);
+      notifyPreviewFrameRetired({
+        frame: activeFrame,
+        onPreviewFrameRetiredRef,
+        primaryIframeRef,
+        reason: 'replaced',
+        secondaryIframeRef
+      });
+      revokePreviewUrl(activeSrc);
+      if (inactiveSrc && inactiveSrc !== activeSrc && inactiveSrc !== previewSrc) {
+        notifyPreviewFrameRetired({
+          frame: inactiveFrame,
+          onPreviewFrameRetiredRef,
+          primaryIframeRef,
+          reason: 'cleared',
+          secondaryIframeRef
+        });
+        revokePreviewUrl(inactiveSrc);
+      }
+      const nextSources = {
+        ...currentSources,
+        [activeFrame]: previewSrc,
+        [inactiveFrame]: null
+      };
+      previewFrameSourcesRef.current = nextSources;
+      setPreviewFrameSources(nextSources);
+      previewFrameMetaRef.current = {
+        ...previewFrameMetaRef.current,
+        [activeFrame]: createPreviewFrameMeta({
+          buildId,
+          bridgeLoadId: previewBridgeLoadId,
+          codeSignature: previewCodeSignature,
+          messageNonce: createPreviewFrameMessageNonce(),
+          viewerKey
+        }),
+        [inactiveFrame]: createEmptyPreviewFrameMeta()
+      };
+      const nextReady = {
+        ...previewFrameReadyRef.current,
+        [activeFrame]: false,
+        [inactiveFrame]: false
+      };
+      previewFrameReadyRef.current = nextReady;
+      setPreviewFrameReady(nextReady);
+      messageTargetFrameRef.current = activeFrame;
+      previewTransitioningRef.current = true;
+      setPreviewTransitioning(true);
+      getWatchdog().startAttempt({
+        frame: activeFrame,
+        src: previewSrc,
+        attempt: retryAttemptRef.current
+      });
+      return;
+    }
+
     if (inactiveSrc && inactiveSrc !== previewSrc) {
+      getWatchdog().clearFrame(inactiveFrame);
       notifyPreviewFrameRetired({
         frame: inactiveFrame,
         onPreviewFrameRetiredRef,
@@ -725,9 +1114,16 @@ export function useFrameManager({
     messageTargetFrameRef.current = activeFrame;
     previewTransitioningRef.current = true;
     setPreviewTransitioning(true);
+    getWatchdog().startAttempt({
+      frame: inactiveFrame,
+      src: previewSrc,
+      attempt: retryAttemptRef.current
+    });
   }, [
     buildId,
+    getWatchdog,
     onPreviewFrameRetiredRef,
+    previewBootError,
     previewCodeSignature,
     previewBridgeLoadId,
     previewSrc,
@@ -881,6 +1277,8 @@ export function useFrameManager({
 
   useEffect(() => {
     return () => {
+      watchdogRef.current?.dispose();
+      watchdogRef.current = null;
       const activeFrame = activePreviewFrameRef.current;
       const sources = previewFrameSourcesRef.current;
       const ready = previewFrameReadyRef.current;
@@ -890,6 +1288,7 @@ export function useFrameManager({
       const shouldCacheActive =
         Boolean(activeSrc) &&
         ready[activeFrame] &&
+        Boolean(activeMeta?.bridgeConfirmed) &&
         Boolean(activeMeta?.codeSignature) &&
         activeMeta?.buildId === buildIdRef.current;
 
@@ -920,7 +1319,7 @@ export function useFrameManager({
     };
   }, []);
 
-  function handlePreviewFrameLoad(
+  function revealPreviewFrame(
     frame: 'primary' | 'secondary',
     expectedSrc: string | null
   ) {
@@ -933,6 +1332,10 @@ export function useFrameManager({
     };
     previewFrameReadyRef.current = nextReadyState;
     setPreviewFrameReady(nextReadyState);
+    if (previewBootErrorRef.current) {
+      previewBootErrorRef.current = null;
+      setPreviewBootError(null);
+    }
     const boot = frameBootRef.current[frame];
     if (
       boot &&
@@ -944,42 +1347,12 @@ export function useFrameManager({
       recordOwnerTrace('build-frame', {
         phase: 'load',
         frame,
+        bridgeConfirmed: true,
         msSinceSrcSet: Date.now() - boot.at,
         rafTicksSinceSrc: boot.rafTicks
       });
       // One load per src: a same-src reload is not a new boot.
       boot.loaded = true;
-    }
-
-    const loadedMeta = previewFrameMetaRef.current[frame];
-    if (loadedMeta.hasLoaded) {
-      notifyPreviewFrameRetired({
-        frame,
-        onPreviewFrameRetiredRef,
-        primaryIframeRef,
-        reason: 'navigated',
-        secondaryIframeRef
-      });
-      previewFrameMetaRef.current = {
-        ...previewFrameMetaRef.current,
-        [frame]: {
-          // Keep the nonce stable because PreviewStage uses it as the
-          // iframe key/mount signal for the current browsing context.
-          ...loadedMeta,
-          bridgeLoadId: null,
-          bridgeConfirmed: false,
-          bridgeNonceRequestOpen: false,
-          bridgeNonceRequestExpiresAt: null
-        }
-      };
-    } else if (loadedMeta.bridgeNonceRequestOpen || !loadedMeta.hasLoaded) {
-      previewFrameMetaRef.current = {
-        ...previewFrameMetaRef.current,
-        [frame]: {
-          ...loadedMeta,
-          hasLoaded: true
-        }
-      };
     }
 
     const activeFrame = activePreviewFrameRef.current;
@@ -1004,6 +1377,7 @@ export function useFrameManager({
         secondaryIframeRef
       });
     }
+    getWatchdog().clearFrame(activeFrame);
     setActivePreviewFrame(frame);
     activePreviewFrameRef.current = frame;
     messageTargetFrameRef.current = frame;
@@ -1031,6 +1405,104 @@ export function useFrameManager({
     previewFrameReadyRef.current = nextReady;
     setPreviewFrameReady(nextReady);
   }
+  revealPreviewFrameRef.current = revealPreviewFrame;
+
+  function handlePreviewFrameBridgeConfirmed(frame: 'primary' | 'secondary') {
+    const src = previewFrameSourcesRef.current[frame];
+    if (!src) return;
+    const result = getWatchdog().noteBridgeConfirmed(frame);
+    if (result?.shouldReveal) {
+      revealPreviewFrame(frame, result.src || src);
+      return;
+    }
+    if (
+      !previewFrameReadyRef.current[frame] &&
+      previewFrameMetaRef.current[frame].hasLoaded
+    ) {
+      revealPreviewFrame(frame, src);
+    }
+  }
+
+  if (onPreviewFrameBridgeConfirmedRef) {
+    onPreviewFrameBridgeConfirmedRef.current = handlePreviewFrameBridgeConfirmed;
+  }
+  useEffect(() => {
+    return () => {
+      if (onPreviewFrameBridgeConfirmedRef) {
+        onPreviewFrameBridgeConfirmedRef.current = null;
+      }
+    };
+  }, [onPreviewFrameBridgeConfirmedRef]);
+
+  function handlePreviewFrameLoad(
+    frame: 'primary' | 'secondary',
+    expectedSrc: string | null
+  ) {
+    if (!expectedSrc) return;
+    const sources = previewFrameSourcesRef.current;
+    if (sources[frame] !== expectedSrc) return;
+
+    const loadedMeta = previewFrameMetaRef.current[frame];
+    if (loadedMeta.hasLoaded && previewFrameReadyRef.current[frame]) {
+      notifyPreviewFrameRetired({
+        frame,
+        onPreviewFrameRetiredRef,
+        primaryIframeRef,
+        reason: 'navigated',
+        secondaryIframeRef
+      });
+      previewFrameMetaRef.current = {
+        ...previewFrameMetaRef.current,
+        [frame]: {
+          // Keep the nonce stable because PreviewStage uses it as the
+          // iframe key/mount signal for the current browsing context.
+          ...loadedMeta,
+          bridgeLoadId: null,
+          bridgeConfirmed: false,
+          bridgeNonceRequestOpen: false,
+          bridgeNonceRequestExpiresAt: null
+        }
+      };
+      return;
+    }
+
+    if (loadedMeta.bridgeNonceRequestOpen || !loadedMeta.hasLoaded) {
+      previewFrameMetaRef.current = {
+        ...previewFrameMetaRef.current,
+        [frame]: {
+          ...loadedMeta,
+          hasLoaded: true
+        }
+      };
+    }
+
+    // Never reveal on raw <iframe onLoad> alone: Chromium fires onLoad even for
+    // chrome-error://chromewebdata/. Gate reveal on SDK bridge confirmation.
+    const { shouldReveal } =
+      getWatchdog().noteFrameLoad(frame, expectedSrc);
+    if (
+      !previewFrameReadyRef.current[frame] &&
+      (shouldReveal || previewFrameMetaRef.current[frame].bridgeConfirmed)
+    ) {
+      revealPreviewFrame(frame, expectedSrc);
+    }
+  }
+
+  function retryPreviewFrame() {
+    const watchdog = getWatchdog();
+    watchdog.clearFrame('primary');
+    watchdog.clearFrame('secondary');
+    const nextSessionKey = createPreviewFrameMessageNonce();
+    retrySessionKeyRef.current = nextSessionKey;
+    retryAttemptRef.current = 1;
+    previewBootErrorRef.current = null;
+    setPreviewBootError(null);
+    setRetryState({
+      attempt: 1,
+      nonce: createPreviewRetryToken(1),
+      sessionKey: nextSessionKey
+    });
+  }
 
   function navigatePreviewFrame(src: string) {
     const normalizedSrc = String(src || '').trim();
@@ -1048,19 +1520,22 @@ export function useFrameManager({
 
   return {
     activePreviewFrame,
+    handlePreviewFrameBridgeConfirmed,
     handlePreviewFrameLoad,
     messageTargetFrameRef,
     navigatePreviewFrameRef,
+    previewBootError,
     previewCodeSignatureRef,
     previewFrameMetaRef,
     previewFrameReady,
     previewFrameReadyRef,
     previewFrameSources,
     previewFrameSourcesRef,
-    previewSrc,
+    previewSrc: basePreviewSrc,
     previewTransitioning,
     previewTransitioningRef,
     primaryIframeRef,
+    retryPreviewFrame,
     secondaryIframeRef
   };
 }
