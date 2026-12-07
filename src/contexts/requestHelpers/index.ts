@@ -167,6 +167,7 @@ registerMethods('build', [
   'requestBuildCoinPreview',
   'requestBuildLand',
   'requestBuildLandPublic',
+  'requestBuildRuntimeRtcIceServers',
   'renewBuildRuntimeGrant',
   'requestBuildCardCraft',
   'requestBuildCardCraftPreview',

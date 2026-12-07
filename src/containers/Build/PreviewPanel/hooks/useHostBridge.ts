@@ -55,6 +55,7 @@ import {
 } from '../helpers/previewBridgeMessaging';
 import { buildRuntimeWorldAdmission } from '../helpers/buildRuntimeWorldAdmission';
 import { emitBuildRuntimeWorldSocketRequest } from '../helpers/buildRuntimeWorldEmit';
+import { createBuildRuntimeRtcTransportManager } from '../helpers/buildRuntimeRtcTransport';
 import {
   assertDecisionSawImages,
   serializeBuildDecisionImages
@@ -1758,6 +1759,85 @@ export function useHostBridge({
         payload,
         getTargetBridge: getMessageTargetBridgeForWindow
       });
+      // When a local session is superseded by another tab or replaced, tear
+      // down its host-owned RTC transport immediately after forwarding the event.
+      const ev = payload?.event;
+      if (
+        ev?.type === 'player.left' &&
+        (ev.reason === 'superseded' || ev.reason === 'replaced') &&
+        ev.sessionId &&
+        activeWorldSessions.has(String(ev.sessionId))
+      ) {
+        forgetWorldSession(ev.sessionId);
+      }
+    }
+
+    const rtcTransport = createBuildRuntimeRtcTransportManager({
+      fetchIceServers: ({ buildId, sessionId }) =>
+        requestRefs.requestBuildRuntimeRtcIceServersRef.current({
+          buildId,
+          sessionId
+        }),
+      sendSignal: ({ sessionId, targetSessionId, signalType, payload }) =>
+        emitBuildRuntimeWorldRequest('build_app_world_rtc_signal', {
+          sessionId,
+          targetSessionId,
+          signalType,
+          payload
+        }),
+      isViewerLoggedIn: () => Boolean(getViewerInfo(previewAuth).isLoggedIn),
+      isHostVisible: () => Boolean(previewHostVisibleRef.current),
+      isSessionActive: (sid) => activeWorldSessions.has(sid),
+      onDatagram: ({ sessionId, peerId, packet }) => {
+        const owned = activeWorldSessions.get(sessionId);
+        if (!owned?.sourceWindow) return;
+        const targetBridge = getMessageTargetBridgeForWindow(owned.sourceWindow);
+        owned.sourceWindow.postMessage(
+          {
+            source: 'twinkle-parent',
+            type: 'netcode:datagram',
+            payload: { sessionId, peerId, packet },
+            previewNonce: targetBridge.previewNonce
+          },
+          targetBridge.targetOrigin
+        );
+      },
+      onTransportChange: ({ sessionId, peerId, transport, reason }) => {
+        const owned = activeWorldSessions.get(sessionId);
+        if (!owned?.sourceWindow) return;
+        const targetBridge = getMessageTargetBridgeForWindow(owned.sourceWindow);
+        owned.sourceWindow.postMessage(
+          {
+            source: 'twinkle-parent',
+            type: 'netcode:transport',
+            payload: { sessionId, peerId, transport, reason },
+            previewNonce: targetBridge.previewNonce
+          },
+          targetBridge.targetOrigin
+        );
+      }
+    });
+
+    function handleBuildRuntimeWorldRtcSignal(payload: any) {
+      const targetSessionId = String(payload?.targetSessionId || '').trim();
+      if (!targetSessionId) return;
+      const owned = activeWorldSessions.get(targetSessionId);
+      if (!owned) return;
+      if (
+        payload?.buildId &&
+        Number(payload.buildId) !== Number(owned.buildId)
+      ) {
+        return;
+      }
+      void rtcTransport.handleRemoteSignal({
+        buildId: owned.buildId,
+        signal: {
+          fromSessionId: String(payload?.fromSessionId || '').trim(),
+          targetSessionId,
+          signalType: payload?.signalType,
+          payload: payload?.payload || {}
+        }
+      });
     }
 
     // Server-made Twinkle.land events (cells.changed / cells.reset /
@@ -1820,6 +1900,7 @@ export function useHostBridge({
       if (activeWorldSessions.size === 0) return;
       const sessionIdsByWindow = new Map<Window, string[]>();
       for (const [sessionId, session] of activeWorldSessions) {
+        rtcTransport.closeSession(sessionId, reason);
         if (leaveServer && socket.connected) {
           socket.emit('build_app_world_leave', { sessionId });
         }
@@ -1864,6 +1945,17 @@ export function useHostBridge({
         createError: createPreviewBridgeError,
         attachAckDetails: (serverError, response) =>
           attachWorldAckDetails(serverError, response)
+      }).catch((error: any) => {
+        const code = String(error?.code || '');
+        if (
+          payload?.sessionId &&
+          (code === 'WORLD_SESSION_ENDED' ||
+            code === 'WORLD_SESSION_NOT_FOUND' ||
+            code === 'WORLD_SESSION_SUPERSEDED')
+        ) {
+          forgetWorldSession(payload.sessionId);
+        }
+        throw error;
       });
     }
 
@@ -1904,7 +1996,11 @@ export function useHostBridge({
     }
 
     function forgetWorldSession(sessionId: unknown) {
-      activeWorldSessions.delete(String(sessionId || '').trim());
+      const normalized = String(sessionId || '').trim();
+      if (normalized) {
+        rtcTransport.closeSession(normalized, 'session-forgotten');
+      }
+      activeWorldSessions.delete(normalized);
     }
 
     function leaveWorldSessionsForWindow(sourceWindow: Window | null) {
@@ -1912,6 +2008,7 @@ export function useHostBridge({
       const sessionIds: string[] = [];
       for (const [sessionId, session] of Array.from(activeWorldSessions)) {
         if (session.sourceWindow !== sourceWindow) continue;
+        rtcTransport.closeSession(sessionId, 'frame-retired');
         socket.emit('build_app_world_leave', { sessionId });
         activeWorldSessions.delete(sessionId);
         sessionIds.push(sessionId);
@@ -1927,6 +2024,7 @@ export function useHostBridge({
 
     function leaveAllWorldSessions() {
       for (const sessionId of activeWorldSessions.keys()) {
+        rtcTransport.closeSession(sessionId, 'sessions-left');
         socket.emit('build_app_world_leave', { sessionId });
       }
       activeWorldSessions.clear();
@@ -2551,6 +2649,45 @@ export function useHostBridge({
         return;
       }
 
+      if (type === 'netcode:datagram') {
+        // Hot-path 60 Hz unreliable UDP datagram (source window, origin,
+        // nonce and active frame verified above; no Promise round-trip).
+        if (!fromTargetWindow || !previewHostVisibleRef.current) return;
+        const rawSessionId = String(payload?.sessionId || '').trim();
+        const peerId = String(payload?.peerId || '').trim();
+        if (!rawSessionId || !peerId) return;
+        const owned = activeWorldSessions.get(rawSessionId);
+        if (
+          !owned ||
+          owned.sourceWindow !== sourceWindow ||
+          owned.buildId !== activeBuildId
+        ) {
+          return;
+        }
+        const sendStatus = rtcTransport.sendDatagram({
+          sessionId: rawSessionId,
+          peerId,
+          packet: payload?.packet
+        });
+        if (sendStatus === 'not-open') {
+          sourceWindow.postMessage(
+            {
+              source: 'twinkle-parent',
+              type: 'netcode:transport',
+              payload: {
+                sessionId: rawSessionId,
+                peerId,
+                transport: 'websocket',
+                reason: 'datachannel-not-open'
+              },
+              previewNonce: previewMessageNonce
+            },
+            previewMessageTargetOrigin
+          );
+        }
+        return;
+      }
+
       if (type === 'runtime-observation') {
         handleRuntimeObservationPreviewMessage({
           activeBuildId,
@@ -2880,8 +3017,12 @@ export function useHostBridge({
               explorationPlan: runtimeExplorationPlanRef.current,
               // What this page can do beyond the messages every page knows.
               // The SDK keeps Twinkle.social quietly off without 'social';
-              // 'social-decline': this page passes social.decline on.
-              hostFeatures: isSocialAvailable() ? ['social', 'social-decline'] : [],
+              // 'social-decline': this page passes social.decline on;
+              // 'netcode': this page manages IP-private TURN UDP DataChannels.
+              hostFeatures: [
+                ...(isSocialAvailable() ? ['social', 'social-decline'] : []),
+                'netcode'
+              ],
               // The viewer's saved place in this app (Twinkle.app.lifecycle):
               // { kind: 'return' | 'new_visit', state, savedAt, ageMs, reason }
               // or null; a new visit carries only the app's unfinished work.
@@ -5734,6 +5875,48 @@ export function useHostBridge({
             break;
           }
 
+          case 'netcode:connect': {
+            const ownedSessionId = assertOwnedWorldSession(
+              payload?.sessionId,
+              sourceWindow,
+              activeBuild.id
+            );
+            const peerId = String(payload?.peerId || '').trim();
+            if (!peerId) {
+              throw createPreviewBridgeError(
+                'peerId is required',
+                'NETCODE_INVALID_PEER'
+              );
+            }
+            response = await rtcTransport.connectPeer({
+              buildId: activeBuild.id,
+              sessionId: ownedSessionId,
+              peerId
+            });
+            break;
+          }
+
+          case 'netcode:disconnect': {
+            const rawSessionId = String(payload?.sessionId || '').trim();
+            const owned = rawSessionId
+              ? activeWorldSessions.get(rawSessionId)
+              : null;
+            if (
+              owned &&
+              owned.sourceWindow === sourceWindow &&
+              owned.buildId === activeBuild.id
+            ) {
+              const peerId = String(payload?.peerId || '').trim();
+              if (peerId) {
+                rtcTransport.closePeer(rawSessionId, peerId, 'client-disconnect');
+              } else {
+                rtcTransport.closeSession(rawSessionId, 'client-disconnect');
+              }
+            }
+            response = { ok: true };
+            break;
+          }
+
           case 'private-db:compare-and-set': {
             const guestDb = isGuestViewerActive(previewAuth)
               ? guestPrivateDbRef?.current
@@ -7180,6 +7363,7 @@ export function useHostBridge({
     );
     socket.on('build_app_chat_event', handleBuildRuntimeChatEvent);
     socket.on('build_app_world_event', handleBuildRuntimeWorldEvent);
+    socket.on('build_app_world_rtc_signal', handleBuildRuntimeWorldRtcSignal);
     socket.on('build_app_land_event', handleBuildRuntimeLandEvent);
     socket.on('disconnect', handleBuildRuntimeWorldSocketDisconnect);
     socket.on(
@@ -7204,6 +7388,7 @@ export function useHostBridge({
       );
       socket.off('build_app_chat_event', handleBuildRuntimeChatEvent);
       socket.off('build_app_world_event', handleBuildRuntimeWorldEvent);
+      socket.off('build_app_world_rtc_signal', handleBuildRuntimeWorldRtcSignal);
       socket.off('build_app_land_event', handleBuildRuntimeLandEvent);
       socket.off('disconnect', handleBuildRuntimeWorldSocketDisconnect);
       socket.off(
@@ -7229,6 +7414,7 @@ export function useHostBridge({
       }
       activeAiImageStatusTargets.clear();
       leaveAllWorldSessions();
+      rtcTransport.destroy();
       for (const active of activeBuildLiveSafetyGrants.values()) {
         if (active.expiryTimer !== null) {
           window.clearTimeout(active.expiryTimer);

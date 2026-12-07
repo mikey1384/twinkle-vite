@@ -7,6 +7,7 @@ export interface PreviewHostBridgeRequestRefs {
   requestBuildCoinPreviewRef: AsyncRequestRef;
   requestBuildLandRef: AsyncRequestRef;
   requestBuildLandPublicRef: AsyncRequestRef;
+  requestBuildRuntimeRtcIceServersRef: AsyncRequestRef;
   renewBuildRuntimeGrantRef: AsyncRequestRef;
   requestBuildCardCraftRef: AsyncRequestRef;
   requestBuildCardCraftPreviewRef: AsyncRequestRef;

@@ -108,6 +108,14 @@ export default function useAppRequests({
   );
   const requestBuildLandPublicRef = useRef(requestBuildLandPublic);
   requestBuildLandPublicRef.current = requestBuildLandPublic;
+  const requestBuildRuntimeRtcIceServers = useAppContext(
+    (v) => v.requestHelpers.requestBuildRuntimeRtcIceServers
+  );
+  const requestBuildRuntimeRtcIceServersRef = useRef(
+    requestBuildRuntimeRtcIceServers
+  );
+  requestBuildRuntimeRtcIceServersRef.current =
+    requestBuildRuntimeRtcIceServers;
   const renewBuildRuntimeGrant = useAppContext(
     (v) => v.requestHelpers.renewBuildRuntimeGrant
   );
@@ -669,6 +677,7 @@ export default function useAppRequests({
     requestBuildCoinPreviewRef,
     requestBuildLandRef,
     requestBuildLandPublicRef,
+    requestBuildRuntimeRtcIceServersRef,
     renewBuildRuntimeGrantRef,
     requestBuildCardCraftRef,
     requestBuildCardCraftPreviewRef,

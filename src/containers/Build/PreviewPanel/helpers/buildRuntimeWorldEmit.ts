@@ -13,7 +13,9 @@ export function shouldUseReliableBuildRuntimeWorldEmit(eventName: string) {
     eventName === 'build_app_world_join' ||
     eventName === 'build_app_world_leave' ||
     // A dropped land edit would leave the editor's change unconfirmed.
-    eventName === 'build_app_world_edit'
+    eventName === 'build_app_world_edit' ||
+    // WebRTC SDP/ICE signaling must not be dropped by volatile emits.
+    eventName === 'build_app_world_rtc_signal'
   );
 }
 

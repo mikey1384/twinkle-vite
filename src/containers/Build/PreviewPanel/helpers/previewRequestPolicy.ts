@@ -156,7 +156,9 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'world:leave',
   'world:send',
   'world:update-presence',
-  'world:edit'
+  'world:edit',
+  'netcode:connect',
+  'netcode:disconnect'
 ]);
 
 export function isMutatingPreviewRequestType(type: string) {
@@ -183,6 +185,7 @@ const BACKGROUND_ALLOWED_PREVIEW_REQUEST_TYPES = new Set([
   // Graceful teardown / keepalive while hidden
   'world:heartbeat',
   'world:leave',
+  'netcode:disconnect',
   'live:stop',
   'live:leave',
   'live:status',

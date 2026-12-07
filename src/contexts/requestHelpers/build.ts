@@ -1864,6 +1864,23 @@ export default function buildRequestHelpers({
         throw toCardCraftRequestError(error, operation === 'edit' ? 'Could not save the blocks.' : 'Could not read the land.');
       }
     },
+    async requestBuildRuntimeRtcIceServers({
+      buildId,
+      sessionId
+    }: {
+      buildId: number;
+      sessionId: string;
+    }) {
+      const { data } = await request.post(
+        `${URL}/build/${buildId}/runtime/rtc/ice-servers`,
+        { buildId, sessionId },
+        {
+          ...getBuildRequestConfig({ maxRetries: 0 }),
+          headers: auth().headers
+        }
+      );
+      return data;
+    },
     // A fresh published-runtime grant for the same mounted version (it lives
     // an hour; a land world can stay open longer).
     async renewBuildRuntimeGrant({
