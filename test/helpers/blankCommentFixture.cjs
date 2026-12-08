@@ -39,7 +39,7 @@ function fixture({ base } = {}) {
     '~/contexts': {
       useKeyContext: fn => fn({ myState: { userId: viewerId, level: 1 }, helpers: { checkUserChange: id => id !== viewerId } }),
       useContentContext: fn => fn({ state, actions }),
-      useAppContext: fn => fn({ requestHelpers: actions }),
+      useAppContext: fn => fn({ requestHelpers: actions, user: { actions } }),
       useHomeContext: fn => fn({ actions })
     },
     '~/helpers/hooks': {

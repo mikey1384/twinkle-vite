@@ -98,7 +98,8 @@ export default function contentRequestHelpers({
       );
       if (!Array.isArray(data?.results)) return [];
       return data.results.map((result: any, index: number) =>
-        items[index]?.contentType === 'comment' &&
+        (items[index]?.contentType === 'comment' ||
+          items[index]?.contentType === 'subject') &&
         result &&
         result.error !== true
           ? { ...result, requestStartedAt }
@@ -857,8 +858,7 @@ export default function contentRequestHelpers({
       isPinnedComment?: boolean;
     }) {
       try {
-        // Comment bodies are viewer-scoped snapshots. Preserve request order
-        // across initial hydration, unlock recovery, and socket/thread updates.
+        // A socket edit can land while this subject or comment is loading.
         const requestStartedAt = getLiveObservedAt();
         const { data } = await request.get(
           `${URL}/content?contentId=${contentId}&contentType=${contentType}${
@@ -866,7 +866,7 @@ export default function contentRequestHelpers({
           }${isPinnedComment ? '&isPinnedComment=1' : ''}`,
           auth()
         );
-        return contentType === 'comment' && data
+        return (contentType === 'comment' || contentType === 'subject') && data
           ? { ...data, requestStartedAt }
           : data;
       } catch (error) {

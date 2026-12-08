@@ -16,6 +16,7 @@ import {
   clearAchievementProgressEventMemory,
   consumeAchievementProgressEvent
 } from './achievementProgressEventDedupe';
+import { extractLiveCommentFields } from '~/helpers/liveComments';
 import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
 interface AdminTelemetryEvent {
   message?: string;
@@ -72,6 +73,7 @@ export default function useNotiSocket({
   const fetchNotifications = useAppContext(
     (v) => v.requestHelpers.fetchNotifications
   );
+  const loadContent = useAppContext((v) => v.requestHelpers.loadContent);
   const loadCoins = useAppContext((v) => v.requestHelpers.loadCoins);
   const loadRewards = useAppContext((v) => v.requestHelpers.loadRewards);
   const userIdRef = useRef(userId);
@@ -99,6 +101,8 @@ export default function useNotiSocket({
   }, [userId]);
 
   useEffect(() => {
+    let active = true;
+    const pendingEdits = new Map<string, object>();
     socket.on('build_deleted', handleBuildDeleted);
     socket.on('content_closed', handleContentClose);
     socket.on('content_edited', handleEditContent);
@@ -125,6 +129,7 @@ export default function useNotiSocket({
     socket.on('new_recommendation_posted', handleNewRecommendation);
 
     return function cleanUp() {
+      active = false;
       socket.off('achievement_progress', handleAchievementProgress);
       socket.off('build_deleted', handleBuildDeleted);
       socket.off('content_closed', handleContentClose);
@@ -192,20 +197,46 @@ export default function useNotiSocket({
       onOpenContent({ contentId, contentType });
     }
 
-    function handleEditContent({
+    async function handleEditContent({
       contentType,
       contentId,
-      newState
+      newState,
+      refresh
     }: {
       contentType: string;
       contentId: number;
       newState: any;
+      refresh?: boolean;
     }) {
-      onEditContent({
-        contentType,
-        contentId,
-        data: newState
-      });
+      const key = contentType + contentId;
+      if (!refresh) {
+        pendingEdits.delete(key);
+        onEditContent({ contentType, contentId, data: newState });
+        return;
+      }
+      if (!userId || !hasContentInState({ contentType, contentId })) return;
+      const request = loadContent({ contentType, contentId });
+      pendingEdits.set(key, request);
+      try {
+        const data = await request;
+        if (
+          !active || pendingEdits.get(key) !== request || !data ||
+          data.notFound || data.error || userIdRef.current !== userId
+        ) return;
+        const cached = getContentStateSnapshot()[key];
+        if (cached?.liveObservedAt > data.requestStartedAt) return;
+        const patch: Record<string, any> = contentType === 'url'
+          ? { description: data.description }
+          : extractLiveCommentFields(data);
+        // A rich edit can clear a cached draft, but only the detail hydration
+        // with its request timestamp may populate one.
+        if (patch.originalContent != null) delete patch.originalContent;
+        onEditContent({ contentType, contentId, data: patch });
+      } catch (error) {
+        console.error('Could not refresh edited content', error);
+      } finally {
+        if (pendingEdits.get(key) === request) pendingEdits.delete(key);
+      }
     }
 
     function handleMissionRewards({
@@ -359,7 +390,7 @@ export default function useNotiSocket({
       if (
         recommenderId === userId ||
         uploaderId === userId ||
-        shouldUpdateRecommendations(target)
+        hasContentInState(target)
       ) {
         onRecommendContent({
           recommendations,
@@ -369,7 +400,7 @@ export default function useNotiSocket({
       }
     }
 
-    function shouldUpdateRecommendations(target: {
+    function hasContentInState(target: {
       contentId: number;
       contentType: string;
     }) {

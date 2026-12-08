@@ -96,3 +96,38 @@ test('recommendation notifications show the stored award above the target and no
   assert.match(render(50000), /\+50,000 XP[\s\S]*recommended your[\s\S]*Thoughtful note/);
   assert.doesNotMatch(render(0), /\+[^<]+ XP/);
 });
+
+test('subject edits survive older hydration and a later request can refresh the subject', () => {
+  let state = {};
+  let now = 20;
+  const live = { getLiveObservedAt: () => now };
+  const reduce = compile('src/contexts/Content/reducer.ts', {
+    '~/constants/defaultValues': { defaultContentState: {} },
+    uuid: {}, './idListHelpers': {}, '~/helpers/liveComments': live,
+    '~/helpers/contentPageSeed': {}, './spoilerState': {}
+  }).default;
+  const actions = compile('src/contexts/Content/actions.ts', {
+    '~/helpers/liveComments': live,
+    '~/helpers/rewardLevelRevision': { reconcileHydratedRewardLevels: ({ data }) => data }
+  }).default(action => { state = reduce(state, action); });
+  const target = { contentType: 'subject', contentId: 7 };
+  const old = { title: 'old', description: 'old', content: 'old', isAiPolished: true, originalContent: 'removed' };
+  const edited = { title: 'new', description: '', content: 'new', isAiPolished: false, originalContent: null };
+
+  actions.onEditContent({ ...target, data: { originalContent: null } });
+  actions.onInitContent({ ...target, ...old, requestStartedAt: 10 });
+  assert.equal(state.subject7.originalContent, null);
+  assert.equal(state.subject7.title, 'old');
+
+  now = 30;
+  actions.onEditSubject({ subjectId: 7, editedSubject: edited });
+  for (const requestStartedAt of [25, undefined]) {
+    actions.onInitContent({ ...target, ...old, viewCount: 9, requestStartedAt });
+    for (const [field, value] of Object.entries(edited)) assert.equal(state.subject7[field], value);
+    assert.equal(state.subject7.liveObservedAt, 30);
+    assert.equal(state.subject7.viewCount, 9);
+  }
+  actions.onInitContent({ ...target, title: 'later', requestStartedAt: 40 });
+  assert.equal(state.subject7.title, 'later');
+  assert.equal(state.subject7.liveObservedAt, 40);
+});

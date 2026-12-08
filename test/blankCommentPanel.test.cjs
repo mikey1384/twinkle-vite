@@ -70,6 +70,27 @@ test('comment reads carry their request start through delayed responses', async 
   assert.deepEqual(await pending, { ...canonical, requestStartedAt: 100 });
 });
 
+test('single and batched subject hydrations carry the time each request started', async () => {
+  let finish;
+  let clock = 10;
+  const request = () => new Promise(resolve => { finish = resolve; });
+  const helpers = compile('src/contexts/requestHelpers/content.ts', name => {
+    if (name === './axiosInstance') return { get: request, post: request };
+    if (name === '~/helpers/liveComments') return { getLiveObservedAt: () => clock };
+    if (name === '~/helpers/contentBatch') return compile('src/helpers/contentBatch.ts', () => ({}));
+    return {};
+  }).default({ auth: () => ({}), handleError: error => { throw error; } });
+  const subject = { contentType: 'subject', contentId: 1 };
+  const detail = helpers.loadContent(subject);
+  clock = 20;
+  finish({ data: subject });
+  assert.deepEqual(await detail, { ...subject, requestStartedAt: 10 });
+  const batch = helpers.loadFeedContentBatch([subject]);
+  clock = 30;
+  finish({ data: { results: [subject] } });
+  assert.deepEqual(await batch, [{ ...subject, requestStartedAt: 20 }]);
+});
+
 test('comment page seeds and live thread snapshots retain redaction, then clear it on canonical refresh', () => {
   const modules = {};
   function load(file) {

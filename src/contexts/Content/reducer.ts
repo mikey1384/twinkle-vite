@@ -15,6 +15,8 @@ type RewardCapsUpdater = (
   rewardCaps: RewardCaps | undefined
 ) => RewardCaps | undefined;
 
+const liveSubjectFields = ['title', 'description', 'originalContent', 'isAiPolished', 'content'];
+
 function rewardTargetMatches({
   candidateId,
   candidateType,
@@ -377,7 +379,24 @@ export default function ContentReducer(
   switch (action.type) {
     case 'RESET_CONTENT':
       return {};
-    case 'INIT_CONTENT':
+    case 'INIT_CONTENT': {
+      let liveFields = {};
+      if (prevContentState.liveObservedAt > (action.requestStartedAt ?? 0)) {
+        if (action.contentType === 'subject') {
+          // Embedded subjects can arrive without a request timestamp. Only
+          // fields already observed on the subject take precedence over them.
+          liveFields = Object.fromEntries(
+            [...liveSubjectFields, 'liveObservedAt']
+              .filter((field) => prevContentState[field] !== undefined)
+              .map((field) => [field, prevContentState[field]])
+          );
+        } else if (action.contentType === 'comment' && action.requestStartedAt) {
+          liveFields = {
+            ...extractLiveCommentFields(prevContentState),
+            liveObservedAt: prevContentState.liveObservedAt
+          };
+        }
+      }
       return {
         ...state,
         [contentKey]: {
@@ -387,21 +406,13 @@ export default function ContentReducer(
           typeof action.data.content === 'string'
             ? { secretHidden: Boolean(action.data.secretHidden) }
             : {}),
-          // A reload can finish after a newer socket/thread snapshot. Hydrate
-          // its other fields without rolling back the live body or redaction.
-          ...(action.contentType === 'comment' &&
-          action.requestStartedAt &&
-          prevContentState.liveObservedAt > action.requestStartedAt
-            ? {
-                ...extractLiveCommentFields(prevContentState),
-                liveObservedAt: prevContentState.liveObservedAt
-              }
-            : {}),
+          ...liveFields,
           loaded: true,
           contentId: action.contentId,
           contentType: action.contentType
         }
       };
+    }
     case 'SEED_CONTENT_PAGE':
       // A loaded entry is already the full copy; a seed never replaces it.
       if (prevContentState.loaded) return state;

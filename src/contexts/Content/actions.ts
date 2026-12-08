@@ -8,11 +8,7 @@ import {
   reconcileSubjectRewardLevelSnapshots
 } from '~/helpers/rewardLevelRevision';
 
-// Records when this client observed a comment copy, so the content entry can
-// tell a fresh response from a stale one. Only comments need it: they are the
-// content type rendered from snapshots (feed rows, embeds) alongside a live
-// entry, so they are the only one where two copies compete.
-function stampLiveComment({
+function stampLiveContent({
   contentType,
   data,
   observedAt
@@ -21,8 +17,8 @@ function stampLiveComment({
   data: object;
   observedAt?: number;
 }) {
-  if (contentType !== 'comment') return data;
-  return { ...data, liveObservedAt: observedAt || getLiveObservedAt() };
+  if (contentType !== 'comment' && contentType !== 'subject') return data;
+  return { ...data, liveObservedAt: observedAt ?? getLiveObservedAt() };
 }
 
 function getRewardLevelRevision(data: object) {
@@ -265,10 +261,7 @@ export default function ContentActions(
         type: 'EDIT_CONTENT',
         contentType,
         contentId,
-        // An edit is the newest copy of this comment this client has seen, so
-        // the entry records when it arrived; a feed page built before it can
-        // then be recognised as older instead of overwriting it.
-        data: stampLiveComment({ contentType, data })
+        data: stampLiveContent({ contentType, data })
       });
       return true;
     },
@@ -290,7 +283,7 @@ export default function ContentActions(
         type: 'EDIT_CONTENT',
         contentType: 'subject',
         contentId: subjectId,
-        data: editedSubject
+        data: stampLiveContent({ contentType: 'subject', data: editedSubject })
       });
     },
     onIncreaseNumCoinsEarned({
@@ -337,9 +330,9 @@ export default function ContentActions(
         contentId: numericContentId,
         contentType,
         requestStartedAt,
-        data: stampLiveComment({
+        data: stampLiveContent({
           contentType,
-          observedAt: requestStartedAt,
+          observedAt: requestStartedAt ?? (contentType === 'subject' ? 0 : undefined),
           data: reconcileHydratedRewardLevels({
             contentId: numericContentId,
             contentType,

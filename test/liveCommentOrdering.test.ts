@@ -199,7 +199,7 @@ test('every server response that carries comments feeds the rule', () => {
   // edits and canonical loads stamp when they were observed
   assert.match(actionsSource, /onEditComment\([\s\S]*?liveObservedAt: getLiveObservedAt\(\)/);
   assert.match(actionsSource, /type: 'LOAD_COMMENTS',[\s\S]*?observedAt: getLiveObservedAt\(\)/);
-  assert.match(actionsSource, /data: stampLiveComment\(\{ contentType, data \}\)/);
+  assert.match(actionsSource, /data: stampLiveContent\(\{ contentType, data \}\)/);
   // every feed row that reaches a card was stamped at request time
   assert.equal(
     requestSource.match(/withFeedRowsObservedAt\(/g)?.length,
