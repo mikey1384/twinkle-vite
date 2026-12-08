@@ -218,3 +218,93 @@ test('Hottest Today prefetches past ten and opens and votes on canonical moments
     await browser.close();
   }
 });
+
+test('Hottest Today docks full-height prev/next rails to opposite edges and swipes', { timeout: 45_000 }, async () => {
+  const script = await bundleCarousel();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try {
+    for (const [width, height] of [[390, 844], [1280, 800]]) {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true });
+      const page = await context.newPage();
+      page.setDefaultTimeout(4000);
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      // Same slot as Home/Stories/Featured: 80% wide, 17rem tall.
+      await page.setContent('<style>html{font-size:10px}body{margin:0}#root{width:80vw;height:17rem}</style><div id="root"></div>');
+      await page.addScriptTag({ content: script });
+      await page.waitForFunction(() => !!window.pending['2:0']);
+      await page.evaluate(() => window.pending['2:0']({
+        items: [1, 2, 3].map(id => ({
+          id, contentType: 'moment', category: 'arena', title: 'Rail moment ' + id,
+          uploader: { username: 'A_really_long_username_here' },
+          signalLabel: '12 cheers today', path: '/arena', helpfulCount: 12
+        })),
+        hasMore: false, nextOffset: null
+      }));
+      await page.getByText('#1', { exact: true }).waitFor();
+      const previous = page.getByRole('button', { name: 'Previous spotlight item' });
+      const next = page.getByRole('button', { name: 'Next spotlight item' });
+      const geometry = await page.evaluate(() => {
+        const card = document.querySelector('[data-testid="home-spotlight-carousel"]');
+        const box = el => el.getBoundingClientRect().toJSON();
+        const [prev, content, nxt] = [...card.children].map(box);
+        const overflow = [...card.querySelectorAll('*')].some(el => {
+          const r = el.getBoundingClientRect();
+          return r.width && (r.left < content.left - 0.5 || r.right > content.right + 0.5) &&
+            !el.closest('[aria-label$="spotlight item"]');
+        });
+        return {
+          card: box(card), prev, content, next: nxt, overflow,
+          scroll: card.scrollWidth - card.clientWidth,
+          docScroll: document.documentElement.scrollWidth - window.innerWidth
+        };
+      });
+      const { card, prev, content } = geometry;
+      const label = `${width}px`;
+      assert.ok(Math.abs(prev.left - card.left) <= 1.5, label);
+      assert.ok(Math.abs(geometry.next.right - card.right) <= 1.5, label);
+      for (const rail of [prev, geometry.next]) {
+        assert.ok(rail.width >= 36, `${label} rail width ${rail.width}`);
+        assert.ok(rail.height >= 100 && rail.height >= card.height - 3, `${label} rail height ${rail.height}`);
+      }
+      assert.ok(prev.right <= content.left + 0.5 && content.right <= geometry.next.left + 0.5, label);
+      assert.ok(geometry.next.left - prev.right > 150, `${label} rails sit far apart`);
+      assert.equal(geometry.overflow, false, `${label} content stays between the rails`);
+      assert.ok(geometry.scroll <= 0 && geometry.docScroll <= 0, `${label} no horizontal overflow`);
+
+      await next.click();
+      await page.getByText('#2', { exact: true }).waitFor();
+      await previous.click();
+      await page.getByText('#1', { exact: true }).waitFor();
+      await previous.click();
+      await page.getByText('#3', { exact: true }).waitFor();
+      await next.click();
+      await page.getByText('#1', { exact: true }).waitFor();
+
+      const swipe = (dx, dy) => page.evaluate(([dx, dy]) => {
+        const target = document.querySelector('[data-testid="home-spotlight-carousel"] h3');
+        const r = target.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const touch = (cx, cy) => new Touch({ identifier: 1, target, clientX: cx, clientY: cy });
+        const start = touch(x, y), end = touch(x + dx, y + dy);
+        target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [start], changedTouches: [start] }));
+        target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [end] }));
+      }, [dx, dy]);
+      const counter = () => page.locator('[data-testid="home-spotlight-carousel"]').getByText(/^#\d+$/).innerText();
+      await swipe(-80, 6);
+      await page.getByText('#2', { exact: true }).waitFor();
+      await swipe(70, -10);
+      await page.getByText('#1', { exact: true }).waitFor();
+      await swipe(-30, 0); // too short
+      await swipe(-60, 70); // vertical scroll wins
+      assert.equal(await counter(), '#1');
+      await swipe(-60, 30);
+      await page.getByText('#2', { exact: true }).waitFor();
+      assert.equal(await page.locator('output').innerText(), '/', 'swipes never open the item');
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

@@ -112,8 +112,8 @@ const cardClass = css`
   gap: 0.85rem;
   padding: 1.15rem 1.35rem;
   border-radius: 14px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  background: var(--tw-surface, #ffffff);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   box-sizing: border-box;
   overflow: hidden;
@@ -121,6 +121,91 @@ const cardClass = css`
     padding: 0.95rem 1.05rem;
     gap: 0.65rem;
     border-radius: 12px;
+  }
+`;
+
+// The live carousel: full-height prev/next rails docked to the card's far
+// edges (the pre-refresh Featured layout), content in between. Big, far-apart
+// targets are what make browsing on a phone effortless.
+const shellClass = css`
+  height: 100%;
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  border-radius: 14px;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  background: var(--tw-surface, #ffffff);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  box-sizing: border-box;
+  overflow: hidden;
+  @media (max-width: ${mobileMaxWidth}) {
+    border-radius: 12px;
+  }
+`;
+
+const contentClass = css`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 1.15rem 1.35rem;
+  box-sizing: border-box;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0.95rem 0.95rem;
+    gap: 0.65rem;
+  }
+`;
+
+const railClass = css`
+  flex: 0 0 38px;
+  width: 38px;
+  min-width: 36px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: var(--tw-well, #f8fafc);
+  color: var(--tw-muted, #64748b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+  &[data-side='previous'] {
+    border-right: 1px solid var(--tw-line, #e2e8f0);
+  }
+  &[data-side='next'] {
+    border-left: 1px solid var(--tw-line, #e2e8f0);
+  }
+  &:hover {
+    background: var(--tw-well-hover, #f1f5f9);
+    color: var(--tw-ink, #0f172a);
+  }
+  &:active {
+    background: #e2e8f0;
+    color: var(--tw-ink, #0f172a);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-accent, #418ceb);
+    outline-offset: -3px;
+  }
+  &:disabled {
+    cursor: default;
+    color: var(--tw-faint, #94a3b8);
+    background: var(--tw-well, #f8fafc);
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    flex-basis: 36px;
+    width: 36px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 `;
 
@@ -209,33 +294,6 @@ const counterClass = css`
   margin-right: 0.15rem;
   @media (max-width: ${mobileMaxWidth}) {
     font-size: 1.08rem;
-  }
-`;
-
-const navBtnClass = css`
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #334155;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 1.1rem;
-  transition:
-    background 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease;
-  &:hover {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #0f172a;
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    width: 2.4rem;
-    height: 2.4rem;
   }
 `;
 
@@ -507,6 +565,7 @@ function SpotlightCarousel({
   >({});
   const [visit] = useState(spotlightVisit);
   const element = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const currentIndexRef = useRef(currentIndex);
   const advanceAfterLoad = useRef<'next' | 'auto' | null>(null);
   const knownItems = useRef<Set<string>>(
@@ -712,6 +771,9 @@ function SpotlightCarousel({
   const mediaUrl = activeItem.coverUrl || activeItem.thumbUrl || null;
   const imageKey = `${activeItem.contentType}:${activeItem.id}:${mediaUrl || ''}`;
   const showMedia = Boolean(mediaUrl && !brokenImages[imageKey]);
+  const navigable = items.length > 1 || nextOffset !== null;
+  const loadingNext =
+    requestedOffset !== null && currentIndex === items.length - 1;
 
   return (
     <ErrorBoundary componentPath="Home/Stories/Featured/Spotlight">
@@ -724,117 +786,142 @@ function SpotlightCarousel({
         onFocus={() => setPaused(true)}
         onBlur={() => setPaused(false)}
       >
-        <div className={cardClass} data-testid="home-spotlight-carousel">
-          <div className={topBarClass}>
-            <span className={hotBadgeClass}>
-              <Icon icon="fire" />
-              <span>Hottest Today</span>
-            </span>
-            <div className={controlsGroupClass}>
-              <span className={counterClass}>#{currentIndex + 1}</span>
-              {(items.length > 1 || nextOffset !== null) && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Previous spotlight item"
-                    className={navBtnClass}
-                    disabled={!currentIndex && nextOffset !== null}
-                    onClick={handlePrevious}
-                  >
-                    <Icon icon="chevron-left" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next spotlight item"
-                    className={navBtnClass}
-                    onClick={() => handleNext('next')}
-                  >
-                    <Icon icon="chevron-right" />
-                  </button>
-                </>
-              )}
-              <Link to="/explore" className={exploreLinkClass}>
-                <span>Explore</span>
-                <Icon icon="arrow-right" />
-              </Link>
-            </div>
-          </div>
-
-          <Link
-            to={activeItem.path}
-            className={bodyLinkClass}
-            onClick={handleOpen}
+        <div className={shellClass} data-testid="home-spotlight-carousel">
+          {navigable && (
+            <button
+              type="button"
+              aria-label="Previous spotlight item"
+              data-side="previous"
+              className={railClass}
+              disabled={!currentIndex && nextOffset !== null}
+              onClick={handlePrevious}
+            >
+              <Icon icon="chevron-left" />
+            </button>
+          )}
+          <div
+            className={contentClass}
+            onTouchStart={navigable ? handleTouchStart : undefined}
+            onTouchEnd={navigable ? handleTouchEnd : undefined}
+            onTouchCancel={() => {
+              touchStart.current = null;
+            }}
           >
-            {showMedia && mediaUrl ? (
-              <div
-                className={thumbWrapClass}
-                data-shape={thumbShapes[imageKey] || 'square'}
-                data-loaded={thumbShapes[imageKey] ? 'true' : 'false'}
-              >
-                <img
-                  src={mediaUrl}
-                  alt={activeItem.title}
-                  onLoad={(event) => {
-                    const { naturalWidth, naturalHeight } = event.currentTarget;
-                    const shape = spotlightThumbShape(
-                      naturalWidth,
-                      naturalHeight
-                    );
-                    setThumbShapes((prev) =>
-                      prev[imageKey] === shape
-                        ? prev
-                        : { ...prev, [imageKey]: shape }
-                    );
-                  }}
-                  onError={() =>
-                    setBrokenImages((prev) => ({ ...prev, [imageKey]: true }))
-                  }
-                />
-              </div>
-            ) : null}
-            <div className={textColClass}>
-              <span className={typeBadgeClass}>
-                <Icon icon={badgeIcon} />
-                {badgeLabel}
+            <div className={topBarClass}>
+              <span className={hotBadgeClass}>
+                <Icon icon="fire" />
+                <span>Hottest Today</span>
               </span>
-              <h3 className={titleClass}>{activeItem.title}</h3>
-              {activeItem.description ? (
-                <p className={descClass}>{activeItem.description}</p>
-              ) : null}
+              <div className={controlsGroupClass}>
+                <span className={counterClass}>#{currentIndex + 1}</span>
+                <Link to="/explore" className={exploreLinkClass}>
+                  <span>Explore</span>
+                  <Icon icon="arrow-right" />
+                </Link>
+              </div>
             </div>
-          </Link>
-          <div className={metaRowClass}>
-            <span className={authorClass}>{activeItem.uploader?.username}</span>
-            {activeItem.uploader?.username && activeItem.signalLabel && (
-              <span aria-hidden="true">·</span>
-            )}
-            <span className={signalClass}>{activeItem.signalLabel}</span>
-            {activeItem.contentType === 'moment' && (
-              <button
-                type="button"
-                className={helpfulClass}
-                style={{ marginLeft: 'auto' }}
-                aria-pressed={!!activeItem.isHelpful}
-                title={
-                  userId
-                    ? 'Mark this moment as helpful'
-                    : 'Sign in to mark this moment as helpful'
-                }
-                disabled={savingHelpful !== null}
-                onClick={handleHelpful}
-              >
-                <Icon icon="thumbs-up" />
-                Helpful
-                {activeItem.helpfulCount ? ` ${activeItem.helpfulCount}` : ''}
-              </button>
+
+            <Link
+              to={activeItem.path}
+              className={bodyLinkClass}
+              onClick={handleOpen}
+            >
+              {showMedia && mediaUrl ? (
+                <div
+                  className={thumbWrapClass}
+                  data-shape={thumbShapes[imageKey] || 'square'}
+                  data-loaded={thumbShapes[imageKey] ? 'true' : 'false'}
+                >
+                  <img
+                    src={mediaUrl}
+                    alt={activeItem.title}
+                    onLoad={(event) => {
+                      const { naturalWidth, naturalHeight } =
+                        event.currentTarget;
+                      const shape = spotlightThumbShape(
+                        naturalWidth,
+                        naturalHeight
+                      );
+                      setThumbShapes((prev) =>
+                        prev[imageKey] === shape
+                          ? prev
+                          : { ...prev, [imageKey]: shape }
+                      );
+                    }}
+                    onError={() =>
+                      setBrokenImages((prev) => ({
+                        ...prev,
+                        [imageKey]: true
+                      }))
+                    }
+                  />
+                </div>
+              ) : null}
+              <div className={textColClass}>
+                <span className={typeBadgeClass}>
+                  <Icon icon={badgeIcon} />
+                  {badgeLabel}
+                </span>
+                <h3 className={titleClass}>{activeItem.title}</h3>
+                {activeItem.description ? (
+                  <p className={descClass}>{activeItem.description}</p>
+                ) : null}
+              </div>
+            </Link>
+            <div className={metaRowClass}>
+              <span className={authorClass}>
+                {activeItem.uploader?.username}
+              </span>
+              {activeItem.uploader?.username && activeItem.signalLabel && (
+                <span aria-hidden="true">·</span>
+              )}
+              <span className={signalClass}>{activeItem.signalLabel}</span>
+              {activeItem.contentType === 'moment' && (
+                <button
+                  type="button"
+                  className={helpfulClass}
+                  style={{ marginLeft: 'auto' }}
+                  aria-pressed={!!activeItem.isHelpful}
+                  title={
+                    userId
+                      ? 'Mark this moment as helpful'
+                      : 'Sign in to mark this moment as helpful'
+                  }
+                  disabled={savingHelpful !== null}
+                  onClick={handleHelpful}
+                >
+                  <Icon icon="thumbs-up" />
+                  Helpful
+                  {activeItem.helpfulCount
+                    ? ` ${activeItem.helpfulCount}`
+                    : ''}
+                </button>
+              )}
+            </div>
+            {helpfulError === activeItem.id &&
+              activeItem.contentType === 'moment' && (
+                <span role="status">Couldn’t update Helpful. Try again.</span>
+              )}
+            {failedOffset !== null && currentIndex === items.length - 1 && (
+              <span role="status">
+                Couldn’t load more. Press Next to retry.
+              </span>
             )}
           </div>
-          {helpfulError === activeItem.id &&
-            activeItem.contentType === 'moment' && (
-              <span role="status">Couldn’t update Helpful. Try again.</span>
-            )}
-          {failedOffset !== null && currentIndex === items.length - 1 && (
-            <span role="status">Couldn’t load more. Press Next to retry.</span>
+          {navigable && (
+            <button
+              type="button"
+              aria-label="Next spotlight item"
+              data-side="next"
+              className={railClass}
+              aria-busy={loadingNext || undefined}
+              onClick={() => handleNext('next')}
+            >
+              <Icon
+                icon={loadingNext ? 'spinner' : 'chevron-right'}
+                pulse={loadingNext || undefined}
+              />
+            </button>
           )}
           {cardId !== null && (
             <React.Suspense fallback={null}>
@@ -845,6 +932,27 @@ function SpotlightCarousel({
       </div>
     </ErrorBoundary>
   );
+
+  function handleTouchStart(event: React.TouchEvent<HTMLDivElement>) {
+    const touch = event.touches[0];
+    touchStart.current =
+      event.touches.length === 1 && touch
+        ? { x: touch.clientX, y: touch.clientY }
+        : null;
+  }
+
+  function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    const start = touchStart.current;
+    touchStart.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    // Horizontal flicks only: vertical page scrolls and taps fall through.
+    if (Math.abs(dx) < 44 || Math.abs(dx) <= Math.abs(dy) * 1.4) return;
+    if (dx < 0) return handleNext('next');
+    if (currentIndex || nextOffset === null) handlePrevious();
+  }
 
   function handlePrevious() {
     advanceAfterLoad.current = null;

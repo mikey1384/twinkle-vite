@@ -172,19 +172,16 @@ export default function Badge({
           aria-hidden="true"
           className={css`
             position: absolute;
-            top: -5px;
-            right: -5px;
-            width: 1.6rem;
-            height: 1.6rem;
+            right: 4px;
+            bottom: 3px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border-radius: 50%;
-            background: #22c55e;
-            color: #fff;
-            font-size: 0.9rem;
-            text-shadow: none;
-            box-shadow: 0 0 0 2px #fff;
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 0.85rem;
+            line-height: 1;
+            text-shadow: 0 1px 2px rgba(15, 23, 42, 0.28);
+            pointer-events: none;
           `}
         >
           <Icon icon="check" />

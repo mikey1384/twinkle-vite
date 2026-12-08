@@ -1054,18 +1054,33 @@ function RichText({
                 css`
                   && {
                     ${isStatusMsg
-                      ? `
-                        background: rgba(255, 255, 255, 0.14);
-                        border-color: rgba(255, 255, 255, 0.3);
-                        color: #ffffff;
-                        @media (hover: hover) and (pointer: fine) {
-                          &:hover {
-                            background: rgba(255, 255, 255, 0.24);
-                            border-color: rgba(255, 255, 255, 0.45);
-                            color: #ffffff;
+                      ? readMoreColor === 'black' ||
+                        readMoreColor === '#000' ||
+                        readMoreColor === '#000000'
+                        ? `
+                          background: rgba(15, 23, 42, 0.06);
+                          border-color: rgba(15, 23, 42, 0.22);
+                          color: #0f172a;
+                          @media (hover: hover) and (pointer: fine) {
+                            &:not(:disabled):hover {
+                              background: rgba(15, 23, 42, 0.12);
+                              border-color: rgba(15, 23, 42, 0.34);
+                              color: #0f172a;
+                            }
                           }
-                        }
-                      `
+                        `
+                        : `
+                          background: rgba(255, 255, 255, 0.14);
+                          border-color: rgba(255, 255, 255, 0.34);
+                          color: #ffffff;
+                          @media (hover: hover) and (pointer: fine) {
+                            &:not(:disabled):hover {
+                              background: rgba(255, 255, 255, 0.26);
+                              border-color: rgba(255, 255, 255, 0.56);
+                              color: #ffffff;
+                            }
+                          }
+                        `
                       : ''}
                   }
                 `

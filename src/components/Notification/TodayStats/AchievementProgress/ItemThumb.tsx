@@ -148,19 +148,19 @@ export default function ItemThumb({
             aria-label="Unlocked"
             className={css`
               position: absolute;
-              right: 3px;
-              bottom: 3px;
+              right: 2px;
+              bottom: 2px;
               z-index: 2;
-              width: 1.7rem;
-              height: 1.7rem;
+              width: 1.4rem;
+              height: 1.4rem;
               display: inline-flex;
               align-items: center;
               justify-content: center;
-              border-radius: 50%;
-              background: #22c55e;
-              color: #fff;
-              font-size: 0.95rem;
-              box-shadow: 0 0 0 2px #fff;
+              border-radius: 5px;
+              background: rgba(15, 23, 42, 0.72);
+              color: #4ade80;
+              font-size: 0.85rem;
+              line-height: 1;
             `}
           >
             <Icon icon="check" />
