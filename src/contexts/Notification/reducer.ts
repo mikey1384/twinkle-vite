@@ -447,6 +447,7 @@ export default function NotiReducer(
           loading: true,
           xpEarned: 0,
           coinsEarned: 0,
+          kpGainedToday: 0,
           showXPRankings: false,
           todayXPRankingLoaded: false,
           todayXPRanking: [],

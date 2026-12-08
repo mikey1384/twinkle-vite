@@ -25,7 +25,8 @@ async function bundleCarousel() {
         },
         onUpdateSelectedChannelId: id => window.events.push(id)
       }});
-      export const useHomeContext = select => select({actions: {
+      export const useHomeContext = select => select({state: window.homeState, actions: {
+        onSetSpotlightCache: cache => window.dispatchHome({type: 'SET_SPOTLIGHT_CACHE', cache}),
         onSetChessPuzzleModalShown: () => window.events.push('chess')
       }});`,
     '~/components/ErrorBoundary': 'export default ({children}) => children;',
@@ -45,6 +46,8 @@ async function bundleCarousel() {
       stdin: { resolveDir: repo, loader: 'tsx', contents: `
         import React from 'react';
         import {createRoot} from 'react-dom/client';
+        import {flushSync} from 'react-dom';
+        import homeReducer from './src/contexts/Home/reducer';
         import {MemoryRouter, useLocation} from 'react-router-dom';
         import Spotlight from './src/containers/Home/Stories/Featured/Spotlight';
         window.measurements = [];
@@ -66,9 +69,13 @@ async function bundleCarousel() {
           const {pathname, search} = useLocation();
           return <output>{pathname}{search}</output>;
         }
+        window.homeState = {spotlightCache: null};
+        window.dispatchHome = action => { window.homeState = homeReducer(window.homeState, action); };
         window.show = viewer => {
+          if (window.viewer !== viewer) window.dispatchHome({type: 'RESET_FEEDS'});
           window.viewer = viewer;
-          root.render(<MemoryRouter><Spotlight /><Location /></MemoryRouter>);
+          flushSync(() => root.render(<MemoryRouter><Spotlight /><Location /></MemoryRouter>));
+          return document.body.innerText;
         };
         window.show(2);` },
       bundle: true,
@@ -195,11 +202,17 @@ test('Hottest Today prefetches past ten and opens and votes on canonical moments
       ['moment', 'initial'], ['moment', 'manual'], ['moment', 'manual'], ['moment', 'manual']
     ]);
     await helpful.click();
-    await page.evaluate(() => window.show(0));
+    assert.equal(await page.evaluate(() => window.homeState.spotlightCache.viewerId), 2);
+    assert.doesNotMatch(await page.evaluate(() => window.show(0)), /Moment 1/);
+    assert.equal(await page.evaluate(() => window.homeState.spotlightCache), null);
     await resolve('0:0', { items: [{ ...first[0], helpfulCount: 4 }], hasMore: false });
     await resolve('helpful', { isHelpful: true, helpfulCount: 17 });
     await page.getByRole('button', { name: 'Helpful 4', pressed: false }).click();
     assert.equal(await page.evaluate(() => window.events.at(-1)), 'signin');
+    assert.equal(await page.evaluate(() => window.homeState.spotlightCache.viewerId), 0);
+    assert.doesNotMatch(await page.evaluate(() => window.show(2)), /Moment 1/);
+    await loading.waitFor();
+    assert.equal(await page.evaluate(() => window.homeState.spotlightCache), null);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

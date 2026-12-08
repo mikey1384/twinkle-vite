@@ -82,15 +82,23 @@ export default function ContentDisplay({
   return (
     <ErrorBoundary componentPath="ContentPanel/Body/MainContent/ContentDisplay">
       <div
-        style={{
-          marginTop: contentType === 'subject' && filePath ? '0.5rem' : '1rem',
-          padding: '1rem',
-          marginBottom: isEditing || contentType === 'bounty'
-            ? 0
-            : contentType !== 'video' && !secretHidden
-              ? '1rem'
-              : 0
-        }}
+        style={
+          contentType === 'picture' && !isEditing
+            ? // picture posts (Wave 2): caption and photo frame sit flush on
+              // the heading / divider / action-bar column
+              { marginTop: '0.9rem', padding: 0, marginBottom: '0.8rem' }
+            : {
+                marginTop:
+                  contentType === 'subject' && filePath ? '0.5rem' : '1rem',
+                padding: '1rem',
+                marginBottom:
+                  isEditing || contentType === 'bounty'
+                    ? 0
+                    : contentType !== 'video' && !secretHidden
+                      ? '1rem'
+                      : 0
+              }
+        }
       >
         {isEditing ? (
           <>

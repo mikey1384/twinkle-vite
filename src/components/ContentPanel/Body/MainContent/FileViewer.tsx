@@ -54,6 +54,7 @@ export default function FileViewer({
       filePath={filePath}
       fileSize={fileSize}
       thumbUrl={thumbUrl}
+      framedImage={contentType === 'subject'}
       userIsUploader={userIsUploader}
       onMediaPause={() =>
         onSetMediaStarted({ contentType, contentId, started: false })

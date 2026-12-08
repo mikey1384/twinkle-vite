@@ -236,6 +236,7 @@ export default function CallZero({
   );
   const aiFeaturesLoaded = useViewContext((v) => v.state.aiFeaturesLoaded);
   const userId = useKeyContext((v) => v.myState.userId);
+  const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const isAdmin = useKeyContext((v) => v.myState.isAdmin);
   const getCurrentNextDayTimeStamp = useAppContext(
     (v) => v.requestHelpers.getCurrentNextDayTimeStamp
@@ -848,6 +849,7 @@ export default function CallZero({
     const newNextDayTimeStamp = toValidNextDayTimeStamp(
       await getCurrentNextDayTimeStamp()
     );
+    if (checkUserChange(userId)) return;
     if (newNextDayTimeStamp === null) {
       console.error('Failed to resolve next day timestamp for call rollover');
       return;
@@ -858,6 +860,7 @@ export default function CallZero({
     if (!userId) return;
     try {
       const todayStatsFromServer = await fetchTodayStats();
+      if (checkUserChange(userId)) return;
       onHydrateTodayStats({
         todayStats: buildTodayStatsFromResponse(todayStatsFromServer)
       });

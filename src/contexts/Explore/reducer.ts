@@ -8,6 +8,39 @@ export default function ExploreReducer(
   }
 ) {
   switch (action.type) {
+    case 'PATCH_DISCOVER': {
+      // A reset carries the whole initial snapshot (see discoverSnapshot.ts);
+      // a patch for another viewer never merges into this one's shelves.
+      const current = state.discover || {};
+      if (!action.reset && current.viewerId !== action.viewerId) return state;
+      const base = action.reset ? {} : current;
+      return {
+        ...state,
+        discover: { ...base, ...action.patch, viewerId: action.viewerId }
+      };
+    }
+    case 'SET_DISCOVER_PENDING_UPDATE': {
+      const current = state.discover || {};
+      if (current.viewerId !== action.viewerId) return state;
+      return {
+        ...state,
+        discover: { ...current, pendingUpdate: action.pendingUpdate }
+      };
+    }
+    case 'APPLY_DISCOVER_PENDING_UPDATE': {
+      const current = state.discover || {};
+      if (!current.pendingUpdate) return state;
+      return {
+        ...state,
+        discover: {
+          ...current,
+          ...current.pendingUpdate.shelves,
+          loaded: true,
+          fetchedAt: current.pendingUpdate.fetchedAt,
+          pendingUpdate: null
+        }
+      };
+    }
     case 'CHANGE_PLAYLIST_VIDEOS':
       return {
         ...state,
@@ -524,6 +557,7 @@ export default function ExploreReducer(
     case 'RESET_SUBJECTS':
       return {
         ...state,
+        discover: null,
         subjects: {
           ...state.subjects,
           byUsers: [],

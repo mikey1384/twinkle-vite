@@ -108,6 +108,7 @@ export default function HomeReducer(
     case 'RESET_FEEDS':
       return {
         ...state,
+        spotlightCache: null,
         category: 'uploads',
         currentFeaturedIndex: 0,
         displayOrder: 'desc',
@@ -203,6 +204,11 @@ export default function HomeReducer(
       return {
         ...state,
         previewGroups: action.groups
+      };
+    case 'SET_SPOTLIGHT_CACHE':
+      return {
+        ...state,
+        spotlightCache: action.cache
       };
     case 'SET_CHESS_PUZZLE_MODAL_SHOWN':
       return {

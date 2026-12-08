@@ -7,6 +7,7 @@ import EmptyStateMessage from '~/components/EmptyStateMessage';
 import MissionItem from './MissionItem';
 import { css } from '@emotion/css';
 import { useAppContext } from '~/contexts';
+import { shelfHeaderLink } from '../../Showcase';
 
 const missionProgressLabel = 'Mission Progress';
 const completeLabel = 'Complete';
@@ -140,12 +141,17 @@ export default function MissionProgress({
         title={title}
         loaded={missionsLoaded}
         style={style}
+        button={
+          showcaseOwner !== undefined ? (
+            <Link
+              className={shelfHeaderLink}
+              to={`/users/${username}/achievements`}
+            >
+              See all →
+            </Link>
+          ) : undefined
+        }
       >
-        {showcaseOwner !== undefined && (
-          <Link to={`/users/${username}/achievements`}>
-            All mission progress →
-          </Link>
-        )}
         <FilterBar
           color={selectedTheme}
           style={{ fontSize: '1.5rem', height: '5rem' }}

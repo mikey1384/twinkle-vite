@@ -125,6 +125,7 @@ export default function notificationRequestHelpers({
           dailyQuestionCompleted,
           xpEarned,
           coinsEarned,
+          kpGainedToday,
           nextDayTimeStamp,
           nextMission,
           standardTimeStamp
@@ -142,6 +143,9 @@ export default function notificationRequestHelpers({
           dailyQuestionCompleted,
           xpEarned,
           coinsEarned,
+          // KP gained today (positive ledger entries, same day as XP/Coins);
+          // an older API without it reads as 0
+          kpGainedToday: Math.max(0, Number(kpGainedToday) || 0),
           nextDayTimeStamp,
           nextMission,
           standardTimeStamp

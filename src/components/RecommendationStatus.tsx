@@ -14,6 +14,10 @@ import { css } from '@emotion/css';
 const recommendedByLabel = 'Recommended by';
 const youLabel = 'you';
 const NOTE_MAX_LENGTH = 140;
+// Notes this short have nothing to polish yet (the API counts Unicode code
+// points, so an emoji is one).
+const NOTE_POLISH_MIN_LENGTH = 10;
+const codePointLength = (text: string) => Array.from(text).length;
 const NOTE_POLL_INTERVAL_MS = 1000;
 const NOTE_POLL_DEADLINE_MS = 13_000;
 const validWeights: readonly number[] = [0, ...RECOMMENDATION_BOOST_MULTIPLIERS];
@@ -125,6 +129,37 @@ const noteActionBtnCss = css`
     padding: 0 calc(10 * var(--px));
     font-size: calc(12.5 * var(--px));
   }
+`;
+
+const notePolishBtnCss = css`
+  && {
+    --tw-action-h: calc(30 * var(--px));
+    padding: 0 calc(10 * var(--px));
+    font-size: calc(12.5 * var(--px));
+    gap: calc(4 * var(--px));
+  }
+`;
+
+const noteUndoCss = css`
+  padding: 0 calc(2 * var(--px));
+  border: 0;
+  background: transparent;
+  color: var(--tw-karma-ink, #78350f);
+  font-family: var(--tw-font-ui);
+  font-size: calc(12.5 * var(--px));
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+`;
+
+const noteHintCss = css`
+  color: var(--tw-muted, #64748b);
+  font-size: calc(12 * var(--px));
 `;
 
 const listButtonCss = css`
@@ -289,10 +324,20 @@ export default function RecommendationStatus({
   const loadRecommendationNoteStatus = useAppContext(
     (v) => v.requestHelpers.loadRecommendationNoteStatus
   );
+  const polishWriting = useAppContext((v) => v.requestHelpers.polishWriting);
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [savingNote, setSavingNote] = useState(false);
+  // Inline polish: the note is simply replaced (no "AI-polished" mark, Mikey
+  // 12-09); the member's own wording is kept for one-tap Undo.
+  const [polishingNote, setPolishingNote] = useState(false);
+  const [noteBeforePolish, setNoteBeforePolish] = useState<string | null>(
+    null
+  );
+  const [notePolishHint, setNotePolishHint] = useState('');
+  const polishRequest = useRef(0);
+  const polishInFlight = useRef(false);
   const [noteError, setNoteError] = useState('');
   const [noteReward, setNoteReward] = useState<RecommendationNoteReward | null>(null);
   const saveInFlight = useRef(false);
@@ -326,12 +371,14 @@ export default function RecommendationStatus({
   const hasMyRecommendation = Boolean(myRecommendation);
   useEffect(() => {
     setEditingNote(false);
+    resetNotePolish();
     saveInFlight.current = false;
     setSavingNote(false);
     setNoteError('');
     setNoteReward(null);
     return () => {
       noteRequest.current += 1;
+      polishRequest.current += 1;
     };
   }, [userId, contentId, contentType, rootType, hasMyRecommendation]);
 
@@ -453,6 +500,7 @@ export default function RecommendationStatus({
   }, [needsSavedStatus, contentId, contentType, rootType, userId]);
 
   useEffect(() => {
+    resetNotePolish();
     if (showNoteBar) {
       setNoteText(
         typeof myRecommendation?.reason === 'string'
@@ -465,7 +513,7 @@ export default function RecommendationStatus({
       }, 90);
       return () => window.clearTimeout(focusTimer);
     }
-  }, [showNoteBar, myRecommendation?.reason]);
+  }, [showNoteBar, myRecommendation?.reason, userId, contentId, contentType, rootType]);
 
   const baseFontSize = compact
     ? 'calc(13 * var(--px))'
@@ -666,19 +714,51 @@ export default function RecommendationStatus({
               aria-label="Recommendation note"
               placeholder="Write why it stood out…"
               value={noteText}
-              disabled={savingNote}
+              disabled={savingNote || polishingNote}
               onChange={(e) => {
                 setNoteText(e.target.value);
                 if (noteError) setNoteError('');
+                // their own edit replaces the polished wording
+                if (noteBeforePolish !== null) setNoteBeforePolish(null);
+                if (notePolishHint) setNotePolishHint('');
               }}
             />
+            {noteBeforePolish !== null ? (
+              <button
+                type="button"
+                className={noteUndoCss}
+                disabled={savingNote}
+                onClick={handleUndoNotePolish}
+              >
+                Undo
+              </button>
+            ) : (
+              <TactileActionButton
+                type="button"
+                variant="neutral"
+                size="compact"
+                className={notePolishBtnCss}
+                title="Polish with AI"
+                aria-label="Polish note with AI"
+                loading={polishingNote}
+                disabled={
+                  savingNote ||
+                  polishingNote ||
+                  codePointLength(noteText.trim()) < NOTE_POLISH_MIN_LENGTH
+                }
+                onClick={handlePolishNote}
+              >
+                {!polishingNote && <span aria-hidden="true">✨</span>}
+                <span>Polish</span>
+              </TactileActionButton>
+            )}
             <TactileActionButton
               type="submit"
               variant="karmaSolid"
               size="compact"
               className={noteActionBtnCss}
               loading={savingNote}
-              disabled={savingNote || !noteText.trim()}
+              disabled={savingNote || polishingNote || !noteText.trim()}
             >
               {canEarnNoteReward ? 'Save (+100 KP)' : 'Save'}
             </TactileActionButton>
@@ -696,6 +776,10 @@ export default function RecommendationStatus({
           {noteError ? (
             <div style={{ color: '#b91c1c', fontSize: 'calc(12 * var(--px))' }}>
               {noteError}
+            </div>
+          ) : notePolishHint ? (
+            <div className={noteHintCss} role="status">
+              {notePolishHint}
             </div>
           ) : null}
         </div>
@@ -753,7 +837,7 @@ export default function RecommendationStatus({
 
   async function handleSaveNote(e: React.FormEvent) {
     e.preventDefault();
-    if (!canEditNote || !contentId || !userId || saveInFlight.current) return;
+    if (!canEditNote || !contentId || !userId || saveInFlight.current || polishInFlight.current) return;
     const trimmed = noteText.trim();
     if (!trimmed) {
       handleDismiss();
@@ -782,6 +866,7 @@ export default function RecommendationStatus({
       setNoteReward(isSelfRecommended ? {} : response?.noteReward ?? {});
       onNoteSaved?.(response);
       setEditingNote(false);
+      resetNotePolish();
       onDismissNote?.();
     } catch (error: any) {
       console.error(error);
@@ -804,9 +889,71 @@ export default function RecommendationStatus({
     }
   }
 
+  async function handlePolishNote() {
+    const source = noteText.trim();
+    if (
+      saveInFlight.current ||
+      polishInFlight.current ||
+      codePointLength(source) < NOTE_POLISH_MIN_LENGTH
+    ) {
+      return;
+    }
+    polishInFlight.current = true;
+    const request = ++polishRequest.current;
+    setPolishingNote(true);
+    setNoteError('');
+    setNotePolishHint('');
+    try {
+      const result = await polishWriting(source, {
+        context: 'recommendation_note'
+      });
+      if (request !== polishRequest.current) return;
+      const polished = String(result?.polishedText || '')
+        .trim()
+        .slice(0, NOTE_MAX_LENGTH)
+        .trim();
+      if (!polished || result?.unchanged || polished === source) {
+        setNotePolishHint('Your note reads well as it is.');
+        return;
+      }
+      setNoteBeforePolish(noteText);
+      setNoteText(polished);
+    } catch (error: any) {
+      if (request !== polishRequest.current) return;
+      console.error(error);
+      setNoteError(
+        error?.response?.status === 429 || error?.status === 429
+          ? 'Daily polish limit reached.'
+          : 'Couldn’t polish this note. Please try again.'
+      );
+    } finally {
+      if (request === polishRequest.current) {
+        polishInFlight.current = false;
+        setPolishingNote(false);
+      }
+    }
+  }
+
+  function handleUndoNotePolish() {
+    if (noteBeforePolish === null) return;
+    setNoteText(noteBeforePolish);
+    setNoteBeforePolish(null);
+    setNotePolishHint('');
+    inputRef.current?.focus();
+  }
+
+  function resetNotePolish() {
+    polishRequest.current++;
+    polishInFlight.current = false;
+    setPolishingNote(false);
+    setNoteBeforePolish(null);
+    setNotePolishHint('');
+  }
+
   function handleDismiss() {
     setEditingNote(false);
     setNoteError('');
+    resetNotePolish();
     onDismissNote?.();
   }
 }

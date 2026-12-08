@@ -38,6 +38,19 @@ export default function SegmentedToggle<Value extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
+      onKeyDown={(event) => {
+        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+        const index = buttons.indexOf(event.target as HTMLButtonElement);
+        if (index < 0) return;
+        event.preventDefault();
+        const last = buttons.length - 1;
+        const target = event.key === 'Home' ? 0 : event.key === 'End' ? last :
+          (index + (event.key === 'ArrowRight' ? 1 : last)) % buttons.length;
+        buttons[target].focus();
+        buttons[target].click();
+      }}
       className={className ? `${rootClass} ${className}` : rootClass}
       style={style}
     >

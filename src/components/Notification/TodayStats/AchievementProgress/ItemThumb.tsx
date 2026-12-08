@@ -95,7 +95,19 @@ export default function ItemThumb({
         display: flex;
         justify-content: center;
         align-items: center;
+        position: relative;
+        /* Crisp rounded tile (Mikey 12-09): the progress shade and badge art
+           clip to the same corners. */
+        border-radius: 10px;
         overflow: hidden;
+        box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08),
+          0 2px 0 rgba(15, 23, 42, 0.08);
+        transition: transform 0.12s ease;
+        @media (hover: hover) and (pointer: fine) {
+          &:hover {
+            transform: translateY(-1px);
+          }
+        }
       `}
     >
       <div
@@ -131,19 +143,49 @@ export default function ItemThumb({
             strokeDashoffset={strokeDashoffset || 0}
           />
         </svg>
-        <div
-          className={css`
-            position: absolute;
-            font-size: 1.3rem;
-            font-weight: bold;
-            bottom: 0px;
-            right: 3px;
-            z-index: 2;
-            color: white;
-          `}
-        >
-          {isUnlocked ? <Icon icon="check" size="lg" /> : <>{progress || 0}%</>}
-        </div>
+        {isUnlocked ? (
+          <span
+            aria-label="Unlocked"
+            className={css`
+              position: absolute;
+              right: 3px;
+              bottom: 3px;
+              z-index: 2;
+              width: 1.7rem;
+              height: 1.7rem;
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              border-radius: 50%;
+              background: #22c55e;
+              color: #fff;
+              font-size: 0.95rem;
+              box-shadow: 0 0 0 2px #fff;
+            `}
+          >
+            <Icon icon="check" />
+          </span>
+        ) : (
+          <div
+            className={css`
+              position: absolute;
+              right: 3px;
+              bottom: 3px;
+              z-index: 2;
+              padding: 0.1rem 0.35rem;
+              border-radius: 6px;
+              background: rgba(15, 23, 42, 0.72);
+              color: #fff;
+              font-family: var(--tw-font-ui);
+              font-size: 1rem;
+              font-weight: 700;
+              line-height: 1.3;
+              font-variant-numeric: tabular-nums;
+            `}
+          >
+            {progress || 0}%
+          </div>
+        )}
         <img
           ref={ThumbLabelContainerRef}
           src={badgeSrc}

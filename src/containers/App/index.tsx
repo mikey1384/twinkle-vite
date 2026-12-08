@@ -506,6 +506,7 @@ export default function App() {
     profilePicUrl,
     sessionInterruption,
     signinModalShown,
+    karmaPoints,
     twinkleCoins,
     twinkleXP,
     isAdmin,
@@ -1115,6 +1116,7 @@ export default function App() {
   }, [userId]);
 
   useEffect(() => {
+    let cancelled = false;
     if (userId) {
       handleLoadTodayStats();
     }
@@ -1124,22 +1126,23 @@ export default function App() {
       }
       try {
         const todayStatsFromServer = await fetchTodayStats();
-        if (checkUserChange(userId)) return;
+        if (cancelled || checkUserChange(userId)) return;
         onHydrateTodayStats({
           todayStats: buildTodayStatsFromResponse(todayStatsFromServer)
         });
       } catch (error) {
-        if (!checkUserChange(userId)) {
+        if (!cancelled && !checkUserChange(userId)) {
           console.error('Failed to load today stats:', error);
         }
       } finally {
-        if (!checkUserChange(userId)) {
+        if (!cancelled && !checkUserChange(userId)) {
           onSetTodayStatsLoading(false);
         }
       }
     }
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [twinkleXP, twinkleCoins, userId]);
+  }, [twinkleXP, twinkleCoins, karmaPoints, userId]);
 
   useEffect(() => {
     if (sessionInterruption) setMobileMenuShown(false);
@@ -1509,6 +1512,7 @@ export default function App() {
 
   useLayoutEffect(() => {
     if (prevUserId.current === userId) return;
+    onResetTodayStats();
     onResetChat(Number(prevUserId.current || 0));
     onResetContent();
     onResetFeeds();
@@ -1526,7 +1530,6 @@ export default function App() {
     onClearFileUploadProgress();
     onSetUploadingFile(false);
     onResetSharedPrompts();
-    onResetTodayStats();
     if (!userId) {
       onResetNumNewNotis();
     }
@@ -2087,6 +2090,7 @@ export default function App() {
     const newNextDayTimeStamp = toValidNextDayTimeStamp(
       await getCurrentNextDayTimeStamp()
     );
+    if (checkUserChange(userId)) return;
     if (newNextDayTimeStamp === null) {
       console.error('Failed to resolve next day timestamp for app rollover');
       return;

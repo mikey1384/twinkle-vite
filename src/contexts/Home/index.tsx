@@ -30,7 +30,16 @@ export const initialHomeState = {
   uploadingFile: false,
   leaderboardsObj: {},
   grammarLoadingStatus: '',
-  grammarGenerationProgress: null as null | { current: number; total: number }
+  grammarGenerationProgress: null as null | { current: number; total: number },
+  // Home's Spotlight carousel as last shown, so coming back to Home paints it
+  // at once (keyed by viewer; Spotlight ignores another viewer's copy).
+  spotlightCache: null as null | {
+    viewerId: number;
+    items: any[];
+    nextOffset: number | null;
+    currentIndex: number;
+    fetchedAt: number;
+  }
 };
 
 export function HomeContextProvider({ children }: { children: ReactNode }) {

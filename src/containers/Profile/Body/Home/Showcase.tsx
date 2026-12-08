@@ -45,6 +45,21 @@ export const shelfGrid = css`
     grid-template-columns: minmax(0, 1fr);
   }
 `;
+// The header link every Profile Showcase shelf uses ("See all →"), shared so
+// SectionPanel-based shelves (Mission Progress) match the plain shelves.
+export const shelfHeaderLink = css`
+  color: var(--tw-tab-ink, #1d4ed8);
+  font-family: var(--tw-font-ui, Inter, sans-serif);
+  font-weight: 600;
+  font-size: 1.3rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-decoration: none;
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+`;
 const shelf = css`
   padding: 16px;
   border-radius: 14px;

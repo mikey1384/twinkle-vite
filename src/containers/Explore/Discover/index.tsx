@@ -4,7 +4,24 @@ import { Link, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { cloudFrontURL } from '~/constants/defaultValues';
-import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import {
+  useAppContext,
+  useChatContext,
+  useExploreContext,
+  useKeyContext
+} from '~/contexts';
+import {
+  discoverHasSnapshot,
+  discoverNeedsRefresh,
+  discoverShelvesDiffer,
+  fetchDiscoverSnapshot,
+  initialDiscoverState,
+  loadDiscoverShelves,
+  pickDiscoverShelves,
+  refreshDisplayedShelves,
+  type DiscoverHelpers,
+  type DiscoverState
+} from '~/contexts/Explore/discoverSnapshot';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import AICard from '~/components/AICard';
 import AICardModal from '~/components/Modals/AICardModal';
@@ -18,8 +35,6 @@ import { isRevealedDiscoverCard } from '~/helpers/aiCardDisplay';
 import { timeSince } from '~/helpers/timeStampHelpers';
 
 const MIN_SHELF_ITEMS = 4;
-const MAX_SHELF_ITEMS = 8;
-const FRESH_WINDOW_SECONDS = 90 * 86_400;
 
 const QUALITY_RANK: Record<string, number> = {
   black: 6,
@@ -41,6 +56,71 @@ const discoverWrapClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     gap: 24px;
     margin-top: 16px;
+  }
+`;
+
+// Sticks to the top of the scroller so it stays in reach mid-scroll; the
+// shelves under it only change when the viewer taps it.
+const updatePillRowClass = css`
+  position: sticky;
+  top: 12px;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  /* cancels the wrap's gap: the pill appearing never moves the shelves */
+  margin-bottom: -32px;
+  @media (max-width: ${mobileMaxWidth}) {
+    margin-bottom: -24px;
+  }
+`;
+
+const updatePillClass = css`
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-ink-2, #1e293b);
+  box-shadow: var(--tw-shadow-pop);
+  font-family: var(--tw-font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.08s ease;
+  svg {
+    font-size: 12px;
+    color: var(--tw-tab-ink, #2563eb);
+  }
+  .dot {
+    color: var(--tw-faint, #94a3b8);
+  }
+  b {
+    color: var(--tw-tab-ink, #2563eb);
+    font-weight: 700;
+  }
+  &:hover {
+    background: var(--tw-well-hover, #f1f5f9);
+    border-color: #cbd5e1;
+  }
+  &:active {
+    transform: translateY(1px);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow:
+      var(--tw-shadow-pop),
+      0 0 0 3px var(--tw-accent-ring, rgba(37, 99, 235, 0.25));
   }
 `;
 
@@ -458,35 +538,6 @@ function stripExcerpt(text: string): string {
     .trim();
 }
 
-function getItemTimestamp(item: any): number {
-  return Number(
-    item?.lastInteraction ||
-      item?.timeStamp ||
-      item?.updatedAt ||
-      item?.createdAt ||
-      0
-  );
-}
-
-function selectFreshOrRecent(items: any[], limit = MAX_SHELF_ITEMS): any[] {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const cutoff = nowSec - FRESH_WINDOW_SECONDS;
-  const deduped: any[] = [];
-  const seen = new Set<string>();
-  for (const item of items) {
-    if (!item?.id) continue;
-    const key = String(item.id);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deduped.push(item);
-  }
-  const fresh = deduped.filter((item) => {
-    const ts = getItemTimestamp(item);
-    return ts === 0 || ts >= cutoff;
-  });
-  return fresh.slice(0, limit);
-}
-
 function ShowcaseColumnCard({
   title,
   headerControl,
@@ -612,6 +663,7 @@ export default function Discover() {
 function DiscoverShelves() {
   const navigate = useNavigate();
   const cardObj = useChatContext((v) => v.state.cardObj);
+  const viewerId = Number(useKeyContext((v) => v.myState.userId) || 0);
 
   const loadAICards = useAppContext((v) => v.requestHelpers.loadAICards);
   const loadDiscoverAICards = useAppContext(
@@ -629,159 +681,117 @@ function DiscoverShelves() {
   const loadRecommendedUploads = useAppContext(
     (v) => v.requestHelpers.loadRecommendedUploads
   );
-  const loadFeaturedPlaylists = useAppContext(
-    (v) => v.requestHelpers.loadFeaturedPlaylists
-  );
-  const loadContinueWatching = useAppContext(
-    (v) => v.requestHelpers.loadContinueWatching
+  const loadDiscoverVideos = useAppContext(
+    (v) => v.requestHelpers.loadDiscoverVideos
   );
   const loadPublicBuilds = useAppContext(
     (v) => v.requestHelpers.loadPublicBuilds
   );
-
-  const [loading, setLoading] = useState(true);
-  const [discoverSpotlightCard, setDiscoverSpotlightCard] = useState<any | null>(
-    null
+  const loadFeeds = useAppContext((v) => v.requestHelpers.loadFeeds);
+  const discoverState = useExploreContext(
+    (v) => v.state.discover as DiscoverState | undefined
   );
-  const [freshCards, setFreshCards] = useState<any[]>([]);
-  const [buyNowCards, setBuyNowCards] = useState<any[]>([]);
+  const onPatchDiscover = useExploreContext((v) => v.actions.onPatchDiscover);
+  const onSetDiscoverPendingUpdate = useExploreContext(
+    (v) => v.actions.onSetDiscoverPendingUpdate
+  );
+  const onApplyDiscoverPendingUpdate = useExploreContext(
+    (v) => v.actions.onApplyDiscoverPendingUpdate
+  );
+  // Another viewer's snapshot is never shown.
+  const discover: DiscoverState =
+    discoverState && discoverState.viewerId === viewerId
+      ? discoverState
+      : initialDiscoverState;
+  const discoverRef = useRef(discover);
+  discoverRef.current = discover;
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  const {
+    spotlightCard: discoverSpotlightCard,
+    featuredCards: freshCards,
+    buyNowCards,
+    subjects,
+    videos,
+    builds,
+    reflections,
+    reflectionsStatus,
+    loaded,
+    pendingUpdate
+  } = discover;
   const [aiCardTab, setAiCardTab] = useState<'featured' | 'forSale'>(
     'featured'
   );
-  const [subjects, setSubjects] = useState<any[]>([]);
-  const [videos, setVideos] = useState<any[]>([]);
-  const [builds, setBuilds] = useState<any[]>([]);
   const [activeCardId, setActiveCardId] = useState<number | null>(null);
 
+  // On each visit: no snapshot yet loads it shelf by shelf; a stale one
+  // refreshes quietly in the background and never replaces what is shown.
   useEffect(() => {
     let cancelled = false;
-    const markPrimarySettled = () => {
-      if (!cancelled) setLoading(false);
+    const isCancelled = () => cancelled;
+    const helpers: DiscoverHelpers = {
+      loadAICards,
+      loadDiscoverAICards,
+      loadFilteredAICards,
+      loadFeaturedSubjects,
+      loadByUserUploads,
+      loadRecommendedUploads,
+      loadDiscoverVideos,
+      loadPublicBuilds,
+      loadFeeds
     };
-
-    async function loadFeaturedCards() {
-      const ranked = await loadDiscoverAICards?.({ limit: 12 }).catch(() => null);
-      if (cancelled) return;
-      const rankedCards = Array.isArray(ranked?.cards)
-        ? ranked.cards.filter(isRevealedDiscoverCard)
-        : [];
-      if (rankedCards.length || isRevealedDiscoverCard(ranked?.spotlightCard)) {
-        setDiscoverSpotlightCard(ranked?.spotlightCard || rankedCards[0]);
-        setFreshCards(rankedCards.slice(0, MAX_SHELF_ITEMS));
-        return;
-      }
-      const fallback = await loadAICards();
-      if (!cancelled && Array.isArray(fallback?.cards)) {
-        setFreshCards(
-          fallback.cards.filter(isRevealedDiscoverCard).slice(0, MAX_SHELF_ITEMS)
-        );
-      }
+    const current = discoverRef.current;
+    if (!discoverHasSnapshot(current, viewerId)) {
+      // fetchedAt stays 0 until every shelf has answered: a visit cut short
+      // loads again next time instead of keeping a half-filled snapshot.
+      const startedAt = Date.now();
+      onPatchDiscover({
+        viewerId,
+        reset: true,
+        patch: { ...initialDiscoverState }
+      });
+      void loadDiscoverShelves(helpers, {
+        isCancelled,
+        onShelf: (patch) => onPatchDiscover({ viewerId, patch })
+      }).then(() => {
+        if (!cancelled) {
+          onPatchDiscover({
+            viewerId,
+            patch: { loaded: true, fetchedAt: startedAt }
+          });
+        }
+      });
+    } else if (discoverNeedsRefresh(current, viewerId)) {
+      void refreshInBackground();
     }
 
-    void loadFeaturedCards().catch(() => {}).finally(markPrimarySettled);
-
-    Promise.resolve(
-      loadFilteredAICards({
-        filters: { isBuyNow: 'true' },
-        limit: 12
-      })
-    )
-      .then((res: any) => {
-        if (cancelled) return;
-        if (Array.isArray(res?.cards)) {
-          setBuyNowCards(
-            res.cards.filter(isRevealedDiscoverCard).slice(0, MAX_SHELF_ITEMS)
-          );
-        }
-      })
-      .catch(() => {})
-      .finally(markPrimarySettled);
-
-    Promise.allSettled([
-      loadFeaturedSubjects(),
-      loadByUserUploads({ contentType: 'subject', limit: 10 }),
-      loadRecommendedUploads({ contentType: 'subject', limit: 10 })
-    ])
-      .then(([featuredRes, byUserRes, recRes]) => {
-        if (cancelled) return;
-        const combined: any[] = [];
-        if (featuredRes.status === 'fulfilled' && Array.isArray(featuredRes.value)) {
-          combined.push(...featuredRes.value);
-        }
-        if (
-          byUserRes.status === 'fulfilled' &&
-          Array.isArray(byUserRes.value?.results)
-        ) {
-          combined.push(...byUserRes.value.results);
-        }
-        if (
-          recRes.status === 'fulfilled' &&
-          Array.isArray(recRes.value?.results)
-        ) {
-          combined.push(...recRes.value.results);
-        }
-        setSubjects(selectFreshOrRecent(combined, 6));
-      })
-      .catch(() => {})
-      .finally(markPrimarySettled);
-
-    Promise.allSettled([loadContinueWatching(), loadFeaturedPlaylists()])
-      .then(([continueRes, playlistsRes]) => {
-        if (cancelled) return;
-        const combinedVideos: any[] = [];
-        if (
-          continueRes.status === 'fulfilled' &&
-          Array.isArray(continueRes.value?.videos)
-        ) {
-          combinedVideos.push(...continueRes.value.videos);
-        }
-        if (
-          playlistsRes.status === 'fulfilled' &&
-          Array.isArray(playlistsRes.value)
-        ) {
-          for (const pl of playlistsRes.value) {
-            if (Array.isArray(pl?.playlist)) {
-              for (const vid of pl.playlist) {
-                combinedVideos.push(vid);
-              }
-            }
-          }
-        }
-        const dedupedVideos: any[] = [];
-        const seenVid = new Set<number>();
-        for (const v of combinedVideos) {
-          const vidId = Number(v?.id || 0);
-          if (!vidId || seenVid.has(vidId)) continue;
-          seenVid.add(vidId);
-          dedupedVideos.push(v);
-          if (dedupedVideos.length >= MAX_SHELF_ITEMS) break;
-        }
-        setVideos(dedupedVideos);
-      })
-      .catch(() => {});
-
-    if (loadPublicBuilds) {
-      Promise.resolve(loadPublicBuilds({ sort: 'popular', limit: 8 }))
-        .then((res: any) => {
-          if (cancelled) return;
-          const list = Array.isArray(res?.builds)
-            ? res.builds
-            : Array.isArray(res?.results)
-              ? res.results
-              : [];
-          setBuilds(selectFreshOrRecent(list, MAX_SHELF_ITEMS));
-        })
-        .catch(() => {});
+    async function refreshInBackground() {
+      const startedAt = Date.now();
+      const shown = pickDiscoverShelves(discoverRef.current);
+      const next = await fetchDiscoverSnapshot(helpers, shown, isCancelled);
+      if (cancelled) return;
+      const latest = discoverRef.current;
+      if (latest.viewerId !== viewerId) return;
+      if (discoverShelvesDiffer(pickDiscoverShelves(latest), next)) {
+        onSetDiscoverPendingUpdate({
+          viewerId,
+          pendingUpdate: { shelves: next, fetchedAt: startedAt }
+        });
+      } else {
+        // The shelves retained their members. Refresh their content in place.
+        onPatchDiscover({
+          viewerId,
+          patch: { ...refreshDisplayedShelves(latest, next), fetchedAt: startedAt, pendingUpdate: null }
+        });
+      }
     }
 
     return () => {
       cancelled = true;
     };
-  }, [
-    loadAICards, loadDiscoverAICards, loadFilteredAICards, loadFeaturedSubjects,
-    loadByUserUploads, loadRecommendedUploads, loadContinueWatching,
-    loadFeaturedPlaylists, loadPublicBuilds
-  ]);
+    // Runs once per visit (the parent remounts it for another viewer).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const spotlightCard = useMemo(() => {
     // A live update can burn or seal a card after its shelf was fetched.
@@ -808,7 +818,13 @@ function DiscoverShelves() {
   const aiCardsSeeAllTo =
     aiCardTab === 'forSale' ? '/ai-cards/?search[isBuyNow]=true' : '/ai-cards';
 
-  if (loading && !freshCards.length && !builds.length && !subjects.length && !videos.length) {
+  if (
+    !loaded &&
+    !freshCards.length &&
+    !builds.length &&
+    !subjects.length &&
+    !videos.length
+  ) {
     return (
       <div style={{ padding: '48px 0' }}>
         <Loading text="Loading Discover..." />
@@ -818,7 +834,28 @@ function DiscoverShelves() {
 
   return (
     <ErrorBoundary componentPath="Explore/Discover">
-      <div className={discoverWrapClass} data-testid="explore-discover-view">
+      <div
+        ref={wrapRef}
+        className={discoverWrapClass}
+        data-testid="explore-discover-view"
+      >
+        {pendingUpdate ? (
+          <div className={updatePillRowClass}>
+            <button
+              type="button"
+              className={updatePillClass}
+              data-testid="discover-update-pill"
+              onClick={handleApplyUpdate}
+            >
+              <Icon icon="arrow-up" />
+              <span>New updates available</span>
+              <span aria-hidden="true" className="dot">
+                ·
+              </span>
+              <b>Refresh</b>
+            </button>
+          </div>
+        ) : null}
         {/* 1. Single Non-Autoplaying Editorial Spotlight Banner */}
         {spotlightCard ? (
           <section
@@ -1112,12 +1149,12 @@ function DiscoverShelves() {
           </section>
         ) : null}
 
-        <SharedReflections />
+        <SharedReflections feeds={reflections} status={reflectionsStatus} />
 
-        {/* 4. Featured Videos Shelf */}
+        {/* 4. Trending Videos Shelf: fresh, actively recommended videos */}
         {videos.length >= MIN_SHELF_ITEMS ? (
           <HorizontalShelf
-            title="Featured Videos"
+            title="Trending Videos"
             seeAllTo="/videos"
             testId="discover-shelf-videos"
           >
@@ -1146,6 +1183,13 @@ function DiscoverShelves() {
       </div>
     </ErrorBoundary>
   );
+  function handleApplyUpdate() {
+    onApplyDiscoverPendingUpdate();
+    const top = wrapRef.current?.getBoundingClientRect?.().top;
+    if (typeof top === 'number' && top < 0) {
+      wrapRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }
+  }
   function openCard(id: number, tab: 'featured'|'for_sale') {
     trackEvent('discover_select', {shelf:'cards',action:'open',tab,content_type:'card'});
     setActiveCardId(Number(id));
@@ -1216,24 +1260,13 @@ const reflectionShelfCardClass = css`
   }
 `;
 
-function SharedReflections() {
-  const loadFeeds = useAppContext((v) => v.requestHelpers.loadFeeds);
-  const [feeds, setFeeds] = useState<any[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  useEffect(() => {
-    const controller = new AbortController();
-    loadFeeds({ filter: 'dailyReflection', orderBy: 'timeStamp', signal: controller.signal })
-      .then((response: any) => {
-        if (!controller.signal.aborted) {
-          setFeeds((response?.data?.feeds || response?.feeds || []).slice(0, 8));
-          setStatus('ready');
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus('error');
-      });
-    return () => controller.abort();
-  }, [loadFeeds]);
+function SharedReflections({
+  feeds,
+  status
+}: {
+  feeds: any[];
+  status: 'loading' | 'ready' | 'error';
+}) {
   return (
     <div
       className={css`

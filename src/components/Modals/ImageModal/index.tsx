@@ -18,6 +18,7 @@ import { Color } from '~/constants/css';
 
 export default function ImageModal({
   caption = '',
+  altText,
   hasCaption,
   onEditCaption,
   onHide,
@@ -35,6 +36,7 @@ export default function ImageModal({
   className
 }: {
   caption?: string;
+  altText?: string;
   hasCaption?: boolean;
   onEditCaption?: (caption: string) => void | Promise<void>;
   onHide: () => void;
@@ -239,6 +241,7 @@ export default function ImageModal({
           }}
         >
           <img
+            alt={altText || caption || fileName || 'Full-size image'}
             loading="lazy"
             style={{
               maxWidth: '100%',

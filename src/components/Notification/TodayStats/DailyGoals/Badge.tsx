@@ -86,48 +86,110 @@ export default function Badge({
     };
   }, []);
 
+  const size = compact ? 38 : 42;
+  const label =
+    children === 'W' ? 'Wordle' : children === 'G' ? 'Grammarbles' : 'Arena';
+
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-label={`${label}${isAchieved ? ' (done today)' : ''}`}
+      title={label}
       onClick={handleBadgeClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          handleBadgeClick();
+        }
+      }}
       className={css`
         display: inline-flex;
         justify-content: center;
         align-items: center;
         position: relative;
-        width: ${compact ? '38px' : '40px'};
-        height: ${compact ? '38px' : '40px'};
-        margin: ${compact ? '0.15rem' : '0.5rem'};
-        border-radius: 50%;
+        width: ${size}px;
+        height: ${size}px;
+        margin: ${compact ? '0.15rem' : '0.4rem'};
+        /* Crisp tactile tile (Mikey 12-09): same goal colors, rounded
+           square, a soft lip instead of flat oversized circles. */
+        border-radius: 12px;
         color: white;
-        font-weight: bold;
-        box-shadow: none;
+        font-family: var(--tw-font-ui);
+        font-size: ${compact ? '1.45rem' : '1.55rem'};
+        font-weight: 800;
+        text-shadow: 0 1px 1px rgba(15, 23, 42, 0.22);
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+          0 2px 0 rgba(15, 23, 42, 0.14);
         cursor: ${loadingWordle ? 'default' : 'pointer'};
-        transition: background-color 0.3s ease, transform 0.3s ease;
+        transition:
+          background-color 0.3s ease,
+          transform 0.18s ease,
+          box-shadow 0.18s ease;
         transform: ${isAmped ? 'scale(1.1)' : 'scale(1)'};
         background: ${background};
+        outline: none;
 
         @media (hover: hover) and (pointer: fine) {
           &:hover {
-            transform: scale(1.1);
+            transform: translateY(-1px) scale(1.06);
+            box-shadow:
+              inset 0 0 0 1px rgba(255, 255, 255, 0.32),
+              0 3px 0 rgba(15, 23, 42, 0.14);
             ${!isAchieved && !isAmped && !loadingWordle && inactiveGradient
               ? `background: ${inactiveGradient};`
               : ''}
           }
         }
+        &:active {
+          transform: translateY(1px);
+          box-shadow:
+            inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+            0 1px 0 rgba(15, 23, 42, 0.14);
+        }
+        &:focus-visible {
+          box-shadow:
+            inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+            0 0 0 3px rgba(37, 99, 235, 0.35);
+        }
         touch-action: manipulation;
         -webkit-tap-highlight-color: transparent;
         ${compact
           ? `&::after {
-          /* Keep a 42px tap target around the smaller circle. */
+          /* Keep a 42px tap target around the smaller tile. */
           content: '';
           position: absolute;
           inset: -2px;
-          border-radius: 50%;
+          border-radius: 14px;
         }`
           : ''}
       `}
     >
       {loadingWordle ? <Icon icon="spinner" pulse /> : children}
+      {isAchieved && !isAmped && !loadingWordle ? (
+        <span
+          aria-hidden="true"
+          className={css`
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 1.6rem;
+            height: 1.6rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: #22c55e;
+            color: #fff;
+            font-size: 0.9rem;
+            text-shadow: none;
+            box-shadow: 0 0 0 2px #fff;
+          `}
+        >
+          <Icon icon="check" />
+        </span>
+      ) : null}
     </div>
   );
 

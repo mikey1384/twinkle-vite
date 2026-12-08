@@ -37,6 +37,7 @@ export default function VideoThumb({
   const { getColor: getUserLinkColor } = useRoleColor('userLink', {
     fallback: 'logoBlue'
   });
+  const likeCount = video.likeCount ?? video.likes?.length ?? 0;
   const linkColor = getLinkColor();
   const userLinkColor = getUserLinkColor();
   const { isDeleted } = useContentState({
@@ -168,11 +169,11 @@ export default function VideoThumb({
                     <div style={{ display: 'inline' }}>
                       {addedByLabel} <UsernameText user={user} />
                     </div>
-                    {video.likes?.length > 0 && (
+                    {likeCount > 0 && (
                       <div style={{ marginTop: '0.4rem' }}>
                         <Icon icon="thumbs-up" />
                         &nbsp;&times;&nbsp;
-                        {video.likes.length}
+                        {likeCount}
                       </div>
                     )}
                   </div>

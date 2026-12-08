@@ -172,6 +172,9 @@ export const panelPreviewStyles = `
   .home-feed-card__panel-preview--size-media {
     height: max(22rem, 220px);
   }
+  .home-feed-card__panel-preview--size-picture-post {
+    height: max(46rem, 460px);
+  }
   .home-feed-card__panel-preview--url,
   .home-feed-card__panel-preview--size-url {
     height: max(25rem, 250px);

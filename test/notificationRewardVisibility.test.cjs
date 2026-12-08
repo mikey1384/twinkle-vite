@@ -23,7 +23,7 @@ function fixture() {
   const CollectButton = () => null;
   const RewardItem = () => null;
   const MyRank = () => null;
-  const key = { myState: { userId: 7, twinkleXP: 7269788, twinkleCoins: 100 } };
+  const key = { helpers: { checkUserChange: id => id !== key.myState.userId }, myState: { userId: 7, twinkleXP: 7269788, twinkleCoins: 100 } };
   const noti = {
     state: {
       notiObj: { 7: { notifications: [], rewards: [] } },

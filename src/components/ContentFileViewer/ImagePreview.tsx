@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useState } from 'react';
 import Icon from '~/components/Icon';
+import MediaFrame from '~/components/MediaFrame';
 import ImageModal from '~/components/Modals/ImageModal';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
@@ -18,6 +19,7 @@ function ImagePreview({
   isReplaceable,
   fillPreview = false,
   fillUnavailablePreview = false,
+  framed = false,
   previewObjectFit
 }: {
   compactMode?: boolean;
@@ -32,6 +34,8 @@ function ImagePreview({
   isReplaceable?: boolean;
   fillPreview?: boolean;
   fillUnavailablePreview?: boolean;
+  // Wave 2 (12-09): flush 14px rounded frame for a subject's attached image
+  framed?: boolean;
   previewObjectFit?: React.CSSProperties['objectFit'];
 }) {
   const [imageModalShown, setImageModalShown] = useState(false);
@@ -99,6 +103,48 @@ function ImagePreview({
     );
   }
 
+  const imageModal = imageModalShown ? (
+    <ImageModal
+      onHide={() => setImageModalShown(false)}
+      userIsUploader={userIsUploader}
+      fileName={fileName}
+      src={appliedSrc}
+      downloadSrc={originalSrc || appliedSrc}
+      contentType={contentType}
+      contentId={contentId}
+      isReplaceable={isReplaceable}
+    />
+  ) : null;
+
+  if (framed && !compactMode && !isThumb && !fillPreview) {
+    return (
+      <>
+        <div className={framedWrapClass} data-framed-image="true">
+          <MediaFrame
+            src={appliedSrc}
+            alt={fileName || 'Attached image'}
+            fit="natural"
+            maxHeight="680px"
+            mobileMaxHeight="min(680px, 78vh)"
+            zoomable={!disableImageModal}
+            onError={handleImageError}
+          />
+          {!disableImageModal && (
+            <button
+              type="button"
+              aria-label={`View full image: ${fileName || 'Attached image'}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                setImageModalShown(true);
+              }}
+            />
+          )}
+        </div>
+        {imageModal}
+      </>
+    );
+  }
+
   return (
     <div
       style={{
@@ -142,18 +188,7 @@ function ImagePreview({
         }}
         onError={handleImageError}
       />
-      {imageModalShown && (
-        <ImageModal
-          onHide={() => setImageModalShown(false)}
-          userIsUploader={userIsUploader}
-          fileName={fileName}
-          src={appliedSrc}
-          downloadSrc={originalSrc || appliedSrc}
-          contentType={contentType}
-          contentId={contentId}
-          isReplaceable={isReplaceable}
-        />
-      )}
+      {imageModal}
     </div>
   );
 
@@ -170,5 +205,20 @@ function ImagePreview({
     setImageWorks(false);
   }
 }
+
+const framedWrapClass = css`
+  position: relative;
+  > button {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: transparent;
+    border: 0;
+    border-radius: 14px;
+    cursor: zoom-in;
+  }
+  width: 100%;
+  min-width: 0;
+`;
 
 export default memo(ImagePreview);

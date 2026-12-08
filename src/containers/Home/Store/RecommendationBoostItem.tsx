@@ -183,7 +183,7 @@ export default function RecommendationBoostItem({
       unlocking={unlocking}
       onUnlock={handleUpgrade}
       itemKey="recommendationBoost"
-      itemName={ITEM_NAMES[Math.min(currentLvl, ITEM_NAMES.length - 1)]}
+      itemName={currentLvl < MAX_LEVEL ? ITEM_NAMES[currentLvl] : undefined}
       itemDescription={description}
       loading={loading}
       style={style}

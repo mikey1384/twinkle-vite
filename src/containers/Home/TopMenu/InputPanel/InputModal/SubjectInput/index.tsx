@@ -45,9 +45,12 @@ import {
 import ThumbnailPicker from '~/components/ThumbnailPicker';
 import DraftSaveIndicator from '~/components/DraftSaveIndicator';
 import DraftTabs from './DraftTabs';
+import { createAttachWandFlow } from './attachWandFlow';
 import SponsoredHelpModal from '~/containers/Chat/Modals/SponsoredHelpModal';
 import WandDraftPreview from '~/components/SponsoredHelp/WandDraftPreview';
 import { canMakeOpenWandCard, useWandConfig } from '~/components/SponsoredHelp/config';
+import { CommentWandTrigger } from '~/components/SponsoredHelp/CommentWandButton';
+import { TactileActionButton } from '~/components/ContentActions';
 import { appendOpenWandEmbed } from '~/helpers/sponsoredHelp';
 import { useToast } from '~/contexts/Toast';
 import usePostDrafts, {
@@ -62,9 +65,82 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 const BodyRef = document.scrollingElement || document.documentElement;
 const enterDescriptionOptionalLabel = `Enter Description (Optional, you don't need to write this)`;
 const postLabel = 'Post!';
-const postSubjectLabel = 'Post a subject users can talk about';
 const postSubjectPlaceholder = 'A subject users can talk about';
 const secretMessageLabel = 'Secret Message';
+
+// One composer (like InputForm): the title and description share a single
+// shell, with Attach / Wand / Polish in its toolbar and Secret Message + Post!
+// on the footer below it.
+const composerShellCls = css`
+  width: 100%;
+  background: var(--tw-surface, #ffffff);
+  border: 1.5px solid var(--tw-line, #e2e8f0);
+  border-radius: 12px;
+  transition:
+    border-color 0.2s var(--tw-ease, ease),
+    box-shadow 0.2s var(--tw-ease, ease);
+  &:focus-within {
+    border-color: var(--tw-focus-border, #64748b);
+    box-shadow: 0 0 0 3px var(--tw-focus-ring, rgba(15, 23, 42, 0.08));
+  }
+  &[data-has-error='true'] {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+  }
+`;
+
+const composerTitleCls = css`
+  width: 100%;
+  font-weight: 700;
+  &:focus {
+    box-shadow: none !important;
+  }
+`;
+
+const composerAttachmentCls = css`
+  display: flex;
+  padding: 0 1rem 0.8rem;
+  font-size: 1.1rem;
+`;
+
+const composerBodyCls = css`
+  border-top: 1px solid var(--tw-well-hover, #f1f5f9);
+  padding: 0 0.2rem;
+  textarea {
+    font-size: 1.6rem;
+  }
+`;
+
+const composerToolbarCls = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem 0.7rem;
+  border-top: 1px solid var(--tw-well-hover, #f1f5f9);
+`;
+
+const composerSpacerCls = css`
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+`;
+
+const composerLimitCls = css`
+  color: #dc2626;
+  font-size: 1.2rem;
+  font-weight: 700;
+`;
+
+const composerFooterCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--tw-line, #e2e8f0);
+`;
 
 function SubjectInput({
   draftIdRef,
@@ -121,13 +197,7 @@ function SubjectInput({
   const banned = useKeyContext((v) => v.myState.banned);
   const userId = useKeyContext((v) => v.myState.userId);
   const successRole = useRoleColor('success', { fallback: 'green' });
-  const buttonRole = useRoleColor('button', { fallback: 'logoBlue' });
-  const buttonHoverRole = useRoleColor('buttonHovered', {
-    fallback: buttonRole.colorKey
-  });
   const successColorKey = successRole.colorKey;
-  const buttonColorKey = buttonRole.colorKey;
-  const buttonHoverColorKey = buttonHoverRole.colorKey || buttonColorKey;
   const fileUploadProgress = useHomeContext((v) => v.state.fileUploadProgress);
   const secretAttachmentUploadProgress = useHomeContext(
     (v) => v.state.secretAttachmentUploadProgress
@@ -174,8 +244,17 @@ function SubjectInput({
   const { attachment, secretAttachment } = details;
 
   const [attachContentModalShown, setAttachContentModalShown] = useState(false);
-  // an open wand card for the description (the attach modal's "Wand card")
+  // an open wand card for the description (the composer's Wand button or
+  // the attach modal's "Wand card")
   const [wandSheetShown, setWandSheetShown] = useState(false);
+  // Opened from the attach modal: cancelling the wand card goes back there
+  // (Mikey 12-09) instead of dropping both; inserting one closes both.
+  const [attachWandFlow] = useState(() =>
+    createAttachWandFlow({
+      setAttachShown: setAttachContentModalShown,
+      setWandShown: setWandSheetShown
+    })
+  );
   const wandConfig = useWandConfig();
   const [description, setDescription] = useState(details.description);
   const writing = useWritingProvenance({
@@ -424,131 +503,144 @@ function SubjectInput({
             onNew={startNewDraft}
             onDelete={removeDraft}
           />
-          <div>
-            <p
-              className={css`
-                color: ${Color.darkerGray()};
-                margin-bottom: 1rem;
-                font-size: 2rem;
-                font-weight: bold;
-              `}
-            >
-              {postSubjectLabel}
-            </p>
-            <div
-              style={{
-                display: 'flex',
-                width: '100%',
-                alignItems: 'center',
-                justifyContent: 'space-between'
+          <div
+            className={composerShellCls}
+            data-has-error={
+              titleExceedsCharLimit || descriptionExceedsCharLimit
+                ? 'true'
+                : undefined
+            }
+          >
+            <Input
+              aria-label={postSubjectPlaceholder}
+              placeholder={postSubjectPlaceholder}
+              readOnly={!!draftsBusy || submittingSubject}
+              value={title}
+              onPaste={writing.recordPaste}
+              onChange={handleTitleInputChange}
+              onDrop={(e: React.DragEvent) => e.preventDefault()}
+              onKeyUp={(event: any) => {
+                // a key let go while a draft is switching isn't an edit
+                if (draftsBusy) return;
+                handleSetTitle(addEmoji(event.target.value));
               }}
-            >
-              <div style={{ width: '100%' }}>
-                <Input
-                  placeholder={postSubjectPlaceholder}
-                  readOnly={!!draftsBusy || submittingSubject}
-                  value={title}
-                  onPaste={writing.recordPaste}
-                  onChange={handleTitleInputChange}
-                  onDrop={(e: React.DragEvent) => e.preventDefault()}
-                  onKeyUp={(event: any) => {
-                    // a key let go while a draft is switching isn't an edit
-                    if (draftsBusy) return;
-                    handleSetTitle(addEmoji(event.target.value));
+              className={composerTitleCls}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                padding: '1rem 1.1rem',
+                ...(titleExceedsCharLimit ? { color: Color.red() } : {})
+              }}
+            />
+            {attachment ? (
+              <div className={composerAttachmentCls}>
+                <Attachment
+                  attachment={attachment}
+                  embedUploading={embedUploading}
+                  onDragStart={() => {
+                    const file = attachment?.file;
+                    if (file) {
+                      setDraggedFile(file);
+                    }
                   }}
-                  style={titleExceedsCharLimit?.style}
+                  onDragEnd={() => setDraggedFile(undefined)}
+                  onDragEmbed={handleDragEmbed}
+                  onThumbnailLoad={handleThumbnailLoad}
+                  onClose={() => onSetSubjectAttachment(null)}
                 />
               </div>
-              <div style={{ marginLeft: '1rem', fontSize: '1.1rem' }}>
-                {attachment ? (
-                  <Attachment
-                    attachment={attachment}
-                    embedUploading={embedUploading}
-                    onDragStart={() => {
-                      const file = attachment?.file;
-                      if (file) {
-                        setDraggedFile(file);
-                      }
-                    }}
-                    onDragEnd={() => setDraggedFile(undefined)}
-                    onDragEmbed={handleDragEmbed}
-                    onThumbnailLoad={handleThumbnailLoad}
-                    onClose={() => onSetSubjectAttachment(null)}
-                  />
-                ) : (
-                  <Button
-                    variant="soft"
-                    tone="raised"
-                    color={buttonColorKey}
-                    hoverColor={buttonHoverColorKey}
-                    onClick={() => setAttachContentModalShown(true)}
-                  >
-                    <Icon size="lg" icon="plus" />
-                  </Button>
-                )}
-              </div>
-            </div>
-            <div style={{ marginTop: '1rem' }}>
-              <span
-                style={{
-                  fontSize: '1.2rem',
-                  color:
-                    title.length > charLimit.subject.title
-                      ? 'red'
-                      : Color.darkerGray()
-                }}
-              >
-                {titleExceedsCharLimit?.message}
-              </span>
-            </div>
-            {attachment?.contentType === 'file' && (
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center'
-                }}
-              >
-                <SwitchButton
-                  checked={!!isMadeByUser}
-                  label={
-                    <>
-                      I made this <b>{fileType}</b> myself
-                    </>
-                  }
-                  labelStyle={{ fontSize: '1.5rem' }}
-                  onChange={() => handleSetIsMadeByUser(!isMadeByUser)}
-                  style={{ marginRight: '1rem' }}
+            ) : null}
+            {descriptionFieldShown && (
+              <div className={composerBodyCls}>
+                <Textarea
+                  draggedFile={draggedFile}
+                  onDrop={handleDrop}
+                  disableFocusGlow
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    marginBottom: 0
+                  }}
+                  hasError={!!descriptionExceedsCharLimit}
+                  readOnly={!!draftsBusy || submittingSubject}
+                  value={description}
+                  minRows={4}
+                  placeholder={enterDescriptionOptionalLabel}
+                  onPaste={writing.recordPaste}
+                  onChange={(event: any) => {
+                    writing.recordEdit(event.target.value);
+                    handleSetDescription(addEmoji(event.target.value));
+                  }}
+                  onKeyUp={(event: any) => {
+                    if (draftsBusy) return;
+                    if (event.key === ' ') {
+                      handleSetDescription(addEmoji(event.target.value));
+                    }
+                  }}
+                />
+                <WritingPolishPreview
+                  writing={writing}
+                  disabled={!!draftsBusy || submittingSubject}
                 />
               </div>
             )}
+            <div className={composerToolbarCls}>
+              {!attachment && (
+                <TactileActionButton
+                  variant="neutral"
+                  aria-label="Attach a file, video or link"
+                  title="Attach a file, video or link"
+                  onClick={handleOpenAttachModal}
+                >
+                  <Icon icon="paperclip" />
+                  <span>Attach</span>
+                </TactileActionButton>
+              )}
+              {descriptionFieldShown && canMakeOpenWandCard(wandConfig) && (
+                <CommentWandTrigger
+                  variant="composer"
+                  disabled={!!draftsBusy || submittingSubject}
+                  onClick={() => handleOpenWand({ fromAttach: false })}
+                />
+              )}
+              {descriptionFieldShown && (
+                <WritingPolishButton
+                  writing={writing}
+                  disabled={!!draftsBusy || submittingSubject}
+                />
+              )}
+              <span className={composerSpacerCls}>
+                {titleExceedsCharLimit ? (
+                  <span role="alert" className={composerLimitCls}>
+                    {titleExceedsCharLimit.message}
+                  </span>
+                ) : null}
+              </span>
+            </div>
           </div>
+          {attachment?.contentType === 'file' && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                marginTop: '1rem'
+              }}
+            >
+              <SwitchButton
+                checked={!!isMadeByUser}
+                label={
+                  <>
+                    I made this <b>{fileType}</b> myself
+                  </>
+                }
+                labelStyle={{ fontSize: '1.5rem' }}
+                onChange={() => handleSetIsMadeByUser(!isMadeByUser)}
+                style={{ marginRight: '1rem' }}
+              />
+            </div>
+          )}
           {descriptionFieldShown && (
             <div style={{ position: 'relative' }}>
-              <Textarea
-                draggedFile={draggedFile}
-                onDrop={handleDrop}
-                style={{
-                  marginTop: '1rem'
-                }}
-                hasError={!!descriptionExceedsCharLimit}
-                readOnly={!!draftsBusy || submittingSubject}
-                value={description}
-                minRows={4}
-                placeholder={enterDescriptionOptionalLabel}
-                onPaste={writing.recordPaste}
-                onChange={(event: any) => {
-                  writing.recordEdit(event.target.value);
-                  handleSetDescription(addEmoji(event.target.value));
-                }}
-                onKeyUp={(event: any) => {
-                  if (draftsBusy) return;
-                  if (event.key === ' ') {
-                    handleSetDescription(addEmoji(event.target.value));
-                  }
-                }}
-              />
-              <WritingPolishButton writing={writing} disabled={!!draftsBusy || submittingSubject} />
-              <WritingPolishPreview writing={writing} disabled={!!draftsBusy || submittingSubject} />
               {descriptionExceedsCharLimit && (
                 <small style={{ color: 'red' }}>
                   {descriptionExceedsCharLimit.message}
@@ -624,12 +716,11 @@ function SubjectInput({
                   )}
                 </>
               )}
-              <div style={{ marginTop: '1rem' }} className="button-container">
+              <div className={composerFooterCls}>
                 <SwitchButton
                   checked={hasSecretAnswer}
                   label={secretMessageLabel}
                   onChange={() => handleSetHasSecretAnswer(!hasSecretAnswer)}
-                  style={{ marginRight: '1rem' }}
                 />
                 <Button
                   variant="solid"
@@ -675,10 +766,7 @@ function SubjectInput({
         onHide={() => setAttachContentModalShown(false)}
         onAddWandCard={
           canMakeOpenWandCard(wandConfig)
-            ? () => {
-                setAttachContentModalShown(false);
-                setWandSheetShown(true);
-              }
+            ? () => handleOpenWand({ fromAttach: true })
             : undefined
         }
         onConfirm={(content: any) => {
@@ -696,12 +784,13 @@ function SubjectInput({
           openPerPersonPercent={wandConfig?.openCardPerPersonPercent}
           openDomainHelpOpen={wandConfig?.domainHelpOpen === true}
           onInserted={(openCardId) => {
+            attachWandFlow.markInserted();
             handleSetDescriptionFieldShown(true);
             handleSetDescription(
               appendOpenWandEmbed(descriptionRef.current || '', openCardId)
             );
           }}
-          onHide={() => setWandSheetShown(false)}
+          onHide={handleWandHide}
         />
       ) : null}
       <div
@@ -715,6 +804,18 @@ function SubjectInput({
       </div>
     </ErrorBoundary>
   );
+
+  function handleOpenAttachModal() {
+    setAttachContentModalShown(true);
+  }
+
+  function handleOpenWand({ fromAttach }: { fromAttach: boolean }) {
+    attachWandFlow.open({ fromAttach });
+  }
+
+  function handleWandHide() {
+    attachWandFlow.hide();
+  }
 
   function handleDrop(
     filePath: string,

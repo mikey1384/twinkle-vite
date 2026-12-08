@@ -35,7 +35,9 @@ export default function GameCTAButton({
     | 'pink'
     | 'orange'
     | 'gold'
-    | 'purple';
+    | 'purple'
+    | 'reward'
+    | 'teal';
   size?: 'sm' | 'md' | 'lg' | 'xl';
   shiny?: boolean;
   toggled?: boolean;
@@ -55,7 +57,9 @@ export default function GameCTAButton({
   );
   const showIcon = Boolean(icon);
   const baseCls = getButtonCls({ variant, size, shiny, toggled });
-  const cls = arcade ? `${baseCls} ${getArcadeCls(variant)}` : baseCls;
+  const cls = arcade
+    ? `${baseCls} ${getArcadeCls(variant as keyof typeof arcadeColors)}`
+    : baseCls;
   return (
     <button
       aria-label={ariaLabel}
@@ -99,7 +103,9 @@ function getButtonCls({
     | 'pink'
     | 'orange'
     | 'gold'
-    | 'purple';
+    | 'purple'
+    | 'reward'
+    | 'teal';
   size: 'sm' | 'md' | 'lg' | 'xl';
   shiny: boolean;
   toggled: boolean;
@@ -171,6 +177,22 @@ function getButtonCls({
       hover: '#7e22ce',
       active: '#6b21a8',
       shadow: '#6b21a8'
+    },
+    // Collect Rewards: the reward gradient as a crisp tactile button.
+    reward: {
+      bg: 'linear-gradient(120deg, #7c3aed 0%, #2563eb 52%, #db2777 100%)',
+      border: '#6d28d9',
+      hover: 'linear-gradient(120deg, #6d28d9 0%, #1d4ed8 52%, #be185d 100%)',
+      active: 'linear-gradient(120deg, #5b21b6 0%, #1e40af 52%, #9d174d 100%)',
+      shadow: '#4c1d95'
+    },
+    // Daily Bonus
+    teal: {
+      bg: 'linear-gradient(120deg, #0e7490 0%, #0ea5e9 100%)',
+      border: '#0e7490',
+      hover: 'linear-gradient(120deg, #155e75 0%, #0284c7 100%)',
+      active: 'linear-gradient(120deg, #164e63 0%, #0369a1 100%)',
+      shadow: '#155e75'
     }
   } as const;
   const sz = {

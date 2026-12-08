@@ -2,6 +2,7 @@ import React, { useReducer, ReactNode, useMemo } from 'react';
 import { createContext } from '../selectableContext';
 import ExploreActions from './actions';
 import ExploreReducer from './reducer';
+import { initialDiscoverState } from './discoverSnapshot';
 
 export const ExploreContext = createContext({});
 export const initialExploreState = {
@@ -78,6 +79,8 @@ export const initialExploreState = {
     showingRecommendedVideos: false,
     reorderFeaturedPlaylistsShown: false
   },
+  // Explore's Discover shelves as last shown (see discoverSnapshot.ts)
+  discover: initialDiscoverState,
   prevUserId: null
 };
 

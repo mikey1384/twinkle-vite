@@ -21,6 +21,7 @@ export default function ContentFileViewer({
   disableImageModal,
   fillUnavailablePreview,
   fillPreview,
+  framedImage,
   userIsUploader,
   onMediaPause = () => null,
   onMediaPlay = () => null,
@@ -44,6 +45,7 @@ export default function ContentFileViewer({
   disableImageModal?: boolean;
   fillUnavailablePreview?: boolean;
   fillPreview?: boolean;
+  framedImage?: boolean;
   userIsUploader?: boolean;
   onMediaPause?: () => void;
   onMediaPlay?: () => void;
@@ -104,6 +106,7 @@ export default function ContentFileViewer({
               contentId={contentId}
               disableImageModal={disableImageModal}
               fillPreview={fillPreview}
+              framed={framedImage}
               fillUnavailablePreview={fillUnavailablePreview}
               previewObjectFit={previewObjectFit}
               isReplaceable={

@@ -4,13 +4,27 @@ import SubjectInput from './SubjectInput';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
+import SegmentedToggle from '~/components/Buttons/SegmentedToggle';
+import { css } from '@emotion/css';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
-import { useAppContext, useInputContext, useKeyContext } from '~/contexts';
+import {
+  useAppContext,
+  useHomeContext,
+  useInputContext,
+  useKeyContext
+} from '~/contexts';
+import { hasPendingPostLink } from '../postFormPrefill';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import {
   forgetPostDraft,
   waitForPostDraftSaves
 } from './SubjectInput/usePostDrafts';
+
+type PostTab = 'subject' | 'link';
+
+const tabsCls = css`
+  margin: 0 0 0.4rem;
+`;
 
 export default function InputModal({
   isOpen,
@@ -21,6 +35,20 @@ export default function InputModal({
 }) {
   const { pendingAction, runAction } = usePendingAction();
   const subject = useInputContext((v) => v.state.subject);
+  const content = useInputContext((v) => v.state.content);
+  const inputModalType = useHomeContext((v) => v.state.inputModalType);
+  // Subject | Link or Video. Both forms stay mounted (hidden when not
+  // chosen) so drafts, typed text and uploads carry across tab switches.
+  // Each opening picks the tab: a link typed on Home (or a link draft with
+  // no subject) opens the link tab.
+  const [tab, setTab] = useState<PostTab>('subject');
+  const [openSeen, setOpenSeen] = useState(false);
+  if (isOpen && !openSeen) {
+    setOpenSeen(true);
+    setTab(pickInitialTab());
+  } else if (!isOpen && openSeen) {
+    setOpenSeen(false);
+  }
   const userId = useKeyContext((v) => v.myState.userId);
   const checkDrafts = useAppContext((v) => v.requestHelpers.checkDrafts);
   const deleteDraft = useAppContext((v) => v.requestHelpers.deleteDraft);
@@ -103,6 +131,20 @@ export default function InputModal({
         }
       >
         <div style={{ width: '100%' }}>
+          <SegmentedToggle<PostTab>
+            ariaLabel="Post type"
+            className={tabsCls}
+            value={tab}
+            options={[
+              { value: 'subject', label: 'Subject', icon: 'comment' },
+              { value: 'link', label: 'Link or Video', icon: 'link' }
+            ]}
+            onChange={setTab}
+          />
+          <div
+            role="tabpanel"
+            style={tab === 'subject' ? undefined : { display: 'none' }}
+          >
           <SubjectInput
             title={title}
             titleRef={titleRef}
@@ -114,11 +156,27 @@ export default function InputModal({
             draftIdRef={draftIdRef}
             onModalHide={onHide}
           />
-          <ContentInput onModalHide={onHide} />
+          </div>
+          <div
+            role="tabpanel"
+            style={tab === 'link' ? undefined : { display: 'none' }}
+          >
+            <ContentInput onModalHide={onHide} />
+          </div>
         </div>
       </Modal>
     </ErrorBoundary>
   );
+
+  function pickInitialTab(): PostTab {
+    if (inputModalType === 'file') return 'subject';
+    if (hasPendingPostLink()) return 'link';
+    const linkDraft = !stringIsEmpty(content?.form?.url || '');
+    const subjectDraft =
+      !stringIsEmpty(subject?.details?.title || '') ||
+      !stringIsEmpty(subject?.details?.description || '');
+    return linkDraft && !subjectDraft ? 'link' : 'subject';
+  }
 
   function handleClose() {
     return runAction('close', closeAndCleanDraft);

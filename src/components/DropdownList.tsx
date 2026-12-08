@@ -5,14 +5,12 @@ import React, {
   useState
 } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { Color } from '~/constants/css';
 import { Z_INDEX } from '~/constants/zIndex';
 import { modalStack } from '~/helpers/modalStack';
 import { css } from '@emotion/css';
 import { createPortal } from 'react-dom';
 import { useOutsideClick } from '~/helpers/hooks';
 import { isMobile } from '~/helpers';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const deviceIsMobile = isMobile(navigator);
 
@@ -75,7 +73,7 @@ export default function DropdownList({
   // Extra attributes for the list (role, id, aria-label, key handling).
   listProps?: React.HTMLAttributes<HTMLUListElement>;
 }) {
-  const MenuRef = useRef(null);
+  const MenuRef = useRef<HTMLDivElement>(null);
   const [portalContainer] = useState<HTMLElement | null>(() => {
     if (typeof document === 'undefined') return null;
     const element = document.createElement('div');
@@ -103,42 +101,27 @@ export default function DropdownList({
   const isReversed = useMemo(() => {
     return window.innerHeight / 2 - y < 0;
   }, [y]);
-  const viewportFitStyle = useMemo<React.CSSProperties | null>(() => {
-    if (!fitToViewport) return null;
-    const edge = 8;
-    const gap = 5;
-    const roomX = displaysToTheRight
-      ? window.innerWidth - x - edge
-      : x + xAdjustment + width - edge;
-    const roomY = isReversed
-      ? y - gap - edge
-      : window.innerHeight - (y + height + gap) - edge;
-    return {
-      maxWidth: Math.max(160, roomX),
-      maxHeight: Math.max(120, roomY),
-      overflowY: 'auto',
-      overscrollBehavior: 'contain'
-    };
-  }, [
-    displaysToTheRight,
-    fitToViewport,
-    height,
-    isReversed,
-    width,
-    x,
-    xAdjustment,
-    y
-  ]);
-  const { getColor: getFilterColor } = useRoleColor('filter', {
-    fallback: 'logoBlue'
-  });
-  const highlightBg = useMemo(
-    () => getFilterColor(0.14) || Color.highlightGray(),
-    [getFilterColor]
-  );
-  const highlightBorder = useMemo(
-    () => getFilterColor(0.32) || Color.borderGray(),
-    [getFilterColor]
+  const edge = 8;
+  const horizontalAnchor = Math.max(edge, Math.min(window.innerWidth - edge,
+    displaysToTheRight ? x : x + xAdjustment + width));
+  const verticalAnchor = Math.max(edge, Math.min(window.innerHeight - edge,
+    isReversed ? y - 5 : y + height + 5));
+  const roomX = fitToViewport
+    ? (displaysToTheRight ? window.innerWidth - horizontalAnchor : horizontalAnchor) - edge
+    : window.innerWidth - 2 * edge;
+  const roomY = (isReversed ? verticalAnchor : window.innerHeight - verticalAnchor) - edge;
+  const maxWidth = `min(${cssLength(style.maxWidth ?? (fitToViewport ? roomX : Math.max(360, width)))}, ${roomX}px)`;
+  const viewportStyle: React.CSSProperties = {
+    ...style,
+    minWidth: `min(${cssLength(style.minWidth ?? Math.max(180, width))}, ${maxWidth})`,
+    maxWidth,
+    maxHeight: `min(${cssLength(style.maxHeight ?? roomY)}, ${roomY}px)`,
+    overflowY: 'auto',
+    overscrollBehavior: 'contain'
+  };
+  // Menus with their own interactive children handle their own focus.
+  const plainItems = !listProps && React.Children.toArray(children).every(
+    child => React.isValidElement(child) && (child.type === 'li' || child.type === 'hr')
   );
 
   useLayoutEffect(() => {
@@ -168,6 +151,12 @@ export default function DropdownList({
     };
   }, [portalContainer]);
 
+  useLayoutEffect(() => {
+    if (plainItems && portalRoot) {
+      MenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus({ preventScroll: true });
+    }
+  }, [plainItems, portalRoot]);
+
   const resolvedZIndex =
     zIndex ?? modalStack.getOverlayZIndexAboveModals(Z_INDEX.dropdown);
 
@@ -177,6 +166,7 @@ export default function DropdownList({
       style={{
         zIndex: resolvedZIndex,
         top: 0,
+        left: 0,
         position: 'fixed',
         pointerEvents: 'none'
       }}
@@ -191,55 +181,90 @@ export default function DropdownList({
           {...listProps}
           ref={innerRef}
           translate="no"
-          style={viewportFitStyle ? { ...style, ...viewportFitStyle } : style}
+          style={viewportStyle}
+          role={listProps?.role ?? (plainItems ? 'menu' : undefined)}
+          onKeyDown={plainItems ? handleMenuKey : listProps?.onKeyDown}
           onMouseEnter={onMouseEnter}
           onMouseLeave={onMouseLeave}
           className={`${css`
             position: absolute;
-            left: ${`${
-              displaysToTheRight
-                ? `${x}px`
-                : `CALC(${x + xAdjustment}px + ${width}px)`
-            }`};
-            top: ${isReversed
-              ? `CALC(${y}px - 0.5rem)`
-              : `CALC(${y}px + ${height}px + 0.5rem)`};
+            left: ${horizontalAnchor}px;
+            top: ${verticalAnchor}px;
             z-index: 10;
-            padding: 0.6rem;
             margin: 0;
             transform: translate(
-              ${displaysToTheRight ? 0 : '-100%'},
+              clamp(calc(8px - ${horizontalAnchor}px), ${displaysToTheRight ? '0px' : '-100%'}, calc(100vw - 8px - ${horizontalAnchor}px - 100%)),
               ${isReversed ? '-100%' : 0}
             );
             list-style: none;
-            background: #fff;
-            border: 1px solid var(--ui-border);
-            border-radius: 12px;
-            box-shadow: 0 22px 45px -24px rgba(15, 23, 42, 0.32);
+            /* One crisp menu surface site-wide, matching Chat's ActionMenu. */
+            padding: 6px;
+            background: var(--tw-surface, #ffffff);
+            border: 1px solid var(--tw-line, #e2e8f0);
+            border-radius: var(--tw-radius-md, 12px);
+            box-shadow: var(
+              --tw-shadow-pop,
+              0 12px 32px -12px rgba(15, 23, 42, 0.28),
+              0 2px 6px rgba(15, 23, 42, 0.06)
+            );
+            font-family: var(--tw-font-ui);
             font-weight: 600;
             display: flex;
             flex-direction: column;
-            gap: 0.35rem;
+            gap: 4px;
+            /* Size to the longest label (no mid-label wraps near a screen
+               edge), never wider than the viewport. */
+            width: max-content;
             min-width: ${Math.max(180, width)}px;
+            max-width: min(360px, calc(100vw - 16px));
+            box-sizing: border-box;
             li {
               width: 100%;
-              border-radius: 9px;
-              padding: 0.9rem 1.1rem;
-              text-align: center;
-              font-size: 1.45rem;
-              color: ${Color.darkGray()};
+              flex-shrink: 0;
+              border-radius: 8px;
+              padding: 9px 12px;
+              text-align: left;
+              font-family: var(--tw-font-ui);
+              font-size: calc(14 * var(--px));
+              font-weight: 600;
+              line-height: 1.4;
+              color: var(--tw-ink-2, #1e293b);
               cursor: pointer;
-              transition: background 0.15s ease, color 0.15s ease,
-                box-shadow 0.15s ease;
+              transition: background-color 0.15s ease, color 0.15s ease;
               display: flex;
               align-items: center;
-              justify-content: center;
-              gap: 0.75rem;
+              justify-content: flex-start;
+              gap: 10px;
+              svg {
+                width: 18px;
+                flex-shrink: 0;
+                font-size: calc(15 * var(--px));
+              }
               @media (hover: hover) and (pointer: fine) {
                 &:hover {
-                  background: ${highlightBg};
-                  color: ${Color.black()};
-                  box-shadow: inset 0 0 0 1px ${highlightBorder};
+                  background: var(--tw-well-hover, #f1f5f9);
+                  color: var(--tw-ink, #0f172a);
+                }
+              }
+              &:focus-visible {
+                outline: none;
+                background: var(--tw-well-hover, #f1f5f9);
+                box-shadow: inset 0 0 0 2px var(--tw-accent-ring, #cbd5e1);
+              }
+              &[data-tone='danger'] {
+                color: var(--tw-danger-ink, #b91c1c);
+              }
+              &[data-separated],
+              &.dropdown-separated {
+                position: relative;
+                margin-top: 5px;
+                &::before {
+                  content: '';
+                  position: absolute;
+                  top: -5px;
+                  left: 4px;
+                  right: 4px;
+                  border-top: 1px solid var(--tw-line, #e2e8f0);
                 }
               }
               a {
@@ -247,9 +272,24 @@ export default function DropdownList({
                 color: inherit;
               }
             }
+            hr,
+            [role='separator'] {
+              flex-shrink: 0;
+              align-self: stretch;
+              width: auto;
+              height: 0;
+              margin: 2px 4px;
+              border: 0;
+              border-top: 1px solid var(--tw-line, #e2e8f0);
+            }
           `} ${className || ''} notranslate`}
         >
-          {children}
+          {plainItems ? React.Children.map(children, child => {
+            if (!React.isValidElement<React.LiHTMLAttributes<HTMLLIElement>>(child) || child.type !== 'li') return child;
+            return React.cloneElement(child, {
+              role: 'menuitem', tabIndex: -1
+            });
+          }) : children}
         </ul>
       </div>
     </ErrorBoundary>
@@ -258,4 +298,30 @@ export default function DropdownList({
   return portalRoot && portalContainer
     ? createPortal(dropdownContent, portalContainer)
     : dropdownContent;
+  function handleMenuKey(event: React.KeyboardEvent<HTMLUListElement>) {
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'));
+    const target = event.target as HTMLElement;
+    const index = items.indexOf(target.closest<HTMLElement>('[role="menuitem"]')!);
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      const trigger = triggerRef?.current;
+      const button = trigger?.matches('button, [tabindex]') ? trigger : trigger?.querySelector<HTMLElement>('button, [tabindex]');
+      onHideMenu();
+      button?.focus({ preventScroll: true });
+      if (event.key === 'Tab') return;
+    } else if (index < 0) return;
+    else if (event.key === 'Enter' || event.key === ' ') {
+      (items[index].querySelector<HTMLElement>('a[href],button') || items[index]).click();
+    }
+    else if (event.key === 'ArrowDown') items[(index + 1) % items.length].focus();
+    else if (event.key === 'ArrowUp') items[(index + items.length - 1) % items.length].focus();
+    else if (event.key === 'Home') items[0].focus();
+    else if (event.key === 'End') items[items.length - 1].focus();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
+function cssLength(value: string | number) {
+  return typeof value === 'number' ? `${value}px` : value;
 }

@@ -1,4 +1,9 @@
-import React, { useMemo } from 'react';
+import React, {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import Icon from '~/components/Icon';
 import Button from '~/components/Button';
 import ProgressBar from '~/components/ProgressBar';
@@ -10,6 +15,28 @@ import { useKeyContext } from '~/contexts';
 import { homePanelClass } from '~/theme/homePanels';
 import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
 import { KARMA_ITEM_EMBLEMS } from './karmaItemEmblems';
+import MaxLevelItemInfo from './MaxLevelItemInfo';
+import { celebrationBadgeClass } from './celebrationBadge';
+import {
+  BAR_EASE_TRANSITION,
+  BAR_FILL_HOLD_MS,
+  CELEBRATION_MS,
+  celebrationKeepsProgressBar,
+  detectKarmaUpgrade,
+  shouldShowItemHeader,
+  upgradeWasRequested,
+  type KarmaUpgradeCelebration
+} from './karmaUpgradeCelebration';
+
+type BarPhase = 'idle' | 'fill' | 'reset' | 'ease';
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 export default function ItemPanel({
   children,
@@ -33,7 +60,8 @@ export default function ItemPanel({
   children?: React.ReactNode;
   currentLvl?: number;
   itemKey: string;
-  itemName: string;
+  // omitted when the item's max-level body carries its own title
+  itemName?: string;
   itemDescription?: React.ReactNode;
   isLeveled?: boolean;
   maxLvl?: number;
@@ -119,9 +147,128 @@ export default function ItemPanel({
   );
 
   const emblemSrc = KARMA_ITEM_EMBLEMS[itemKey] || null;
-  const showHeader = Boolean(
-    itemName && (locked || !hideHeaderWhenUnlocked)
-  );
+  const showHeader = shouldShowItemHeader({
+    itemName, locked: Boolean(locked), hideHeaderWhenUnlocked,
+    isLeveled, currentLvl, maxLvl, hasMaxLevelBody: Boolean(userId && children)
+  });
+
+  const upgradeRequestedAtRef = useRef<number | null>(null);
+  const snapshotRef = useRef({ userId, notUnlocked: Boolean(notUnlocked), level: currentLvl || 0 });
+  const [celebration, setCelebration] = useState<
+    (KarmaUpgradeCelebration & { key: number; reducedMotion: boolean }) | null
+  >(null);
+  const [barPhase, setBarPhase] = useState<BarPhase>('idle');
+  const timersRef = useRef<number[]>([]);
+  const frameRef = useRef<number | null>(null);
+
+  function clearAnimation() {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+    if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+  }
+
+  useLayoutEffect(() => clearAnimation, []);
+
+  useLayoutEffect(() => {
+    const next = { userId, notUnlocked: Boolean(notUnlocked), level: currentLvl || 0 };
+    const prev = snapshotRef.current;
+    snapshotRef.current = next;
+    if (prev.userId !== userId) {
+      clearAnimation();
+      upgradeRequestedAtRef.current = null;
+      setCelebration(null);
+      setBarPhase('idle');
+      return;
+    }
+    if (!upgradeWasRequested(upgradeRequestedAtRef.current, Date.now())) return;
+    const detected = detectKarmaUpgrade({ prev, next, isLeveled, maxLvl });
+    if (!detected) return;
+    upgradeRequestedAtRef.current = null;
+    const reducedMotion = prefersReducedMotion();
+    clearAnimation();
+    setCelebration({ ...detected, key: Date.now(), reducedMotion });
+    const keepsBar = celebrationKeepsProgressBar({
+      kind: detected.kind, isLeveled, level: next.level, maxLvl
+    });
+    if (keepsBar && !reducedMotion) {
+      setBarPhase('fill');
+      timersRef.current.push(window.setTimeout(() => {
+        setBarPhase('reset');
+        // Let the empty bar paint before easing to the next tier.
+        frameRef.current = window.requestAnimationFrame(() => {
+          frameRef.current = window.requestAnimationFrame(() => {
+            frameRef.current = null;
+            setBarPhase('ease');
+          });
+        });
+      }, BAR_FILL_HOLD_MS));
+    } else {
+      setBarPhase('idle');
+    }
+    timersRef.current.push(window.setTimeout(() => {
+      clearAnimation();
+      setCelebration(null);
+      setBarPhase('idle');
+    }, CELEBRATION_MS));
+  }, [currentLvl, isLeveled, maxLvl, notUnlocked, userId]);
+
+  // The badge replaces a status line without moving anything: the footer
+  // status beside the Upgrade button the member just pressed, else the
+  // max-level body's status pill, else the header's status slot, else a
+  // corner of the card.
+  const showsFooter = Boolean(userId) && Boolean(locked);
+  const showsBody = Boolean(userId) && !locked;
+  const maxLevelBody =
+    showsBody &&
+    React.isValidElement(children) &&
+    children.type === MaxLevelItemInfo
+      ? (children as React.ReactElement<
+          React.ComponentProps<typeof MaxLevelItemInfo>
+        >)
+      : null;
+  const badgePlacement: 'footer' | 'body' | 'header' | 'corner' = showsFooter
+    ? 'footer'
+    : maxLevelBody
+      ? 'body'
+      : showHeader
+        ? 'header'
+        : 'corner';
+  const renderedChildren =
+    maxLevelBody && celebration
+      ? React.cloneElement(maxLevelBody, {
+          celebrationLabel: celebration.label,
+          celebrationKey: celebration.key
+        })
+      : children;
+  const celebrationBadge = celebration ? (
+    <span
+      key={`badge-${celebration.key}`}
+      className={celebrationBadgeClass}
+      role="status"
+    >
+      {celebration.label}
+    </span>
+  ) : null;
+
+  const displayedProgress =
+    barPhase === 'fill' ? 100 : barPhase === 'reset' ? 0 : unlockProgress;
+  const barTransition =
+    barPhase === 'fill'
+      ? 'width 0.2s ease-out'
+      : barPhase === 'reset'
+        ? 'none'
+        : BAR_EASE_TRANSITION;
+  const barColor =
+    barPhase === 'fill' ? '#f59e0b' : isReady ? '#16a34a' : '';
+  const barFillStyle: React.CSSProperties | undefined =
+    barPhase === 'fill'
+      ? {
+          boxShadow:
+            '0 0 12px rgba(245, 158, 11, 0.75), inset 0 0 6px rgba(255, 255, 255, 0.55)',
+          background: 'linear-gradient(90deg, #f59e0b, #fbbf24, #fde68a)'
+        }
+      : undefined;
   const progressStartLabel = isLeveled
     ? displayedPreviouslyRequiredKarmaPoints
       ? `Level ${currentLvl || 1} · ${displayedPreviouslyRequiredKarmaPoints} KP`
@@ -135,14 +282,38 @@ export default function ItemPanel({
 
   return (
     <div
-      className={`${homePanelClass} ${settingsPanelCardClass}`}
+      className={`${homePanelClass} ${settingsPanelCardClass}${
+        celebration
+          ? ` ${
+              celebration.reducedMotion
+                ? celebratingStillClass
+                : celebratingClass
+            }`
+          : ''
+      }`}
       style={panelStyle}
+      data-celebrating={celebration ? celebration.kind : undefined}
     >
+      {celebration && (
+        <>
+          {!celebration.reducedMotion && (
+            <span
+              key={`shimmer-${celebration.key}`}
+              className={shimmerLayerClass}
+              aria-hidden="true"
+            />
+          )}
+          {badgePlacement === 'corner' && (
+            <span className={celebrationCornerClass}>{celebrationBadge}</span>
+          )}
+        </>
+      )}
       {showHeader && (
         <div className={headerRowClass}>
           <div className={titleGroupClass}>
             {emblemSrc ? (
               <span
+                data-karma-emblem
                 className={`${emblemTileClass} ${
                   locked
                     ? isReady
@@ -151,7 +322,7 @@ export default function ItemPanel({
                     : emblemTileUnlockedClass
                 }`}
               >
-                <img src={emblemSrc} alt={itemName} />
+                <img src={emblemSrc} alt={itemName || ''} />
                 {isLeveled && (currentLvl || 0) > 0 ? (
                   <span className={emblemLevelBadgeClass}>
                     Lv.{currentLvl}
@@ -159,7 +330,10 @@ export default function ItemPanel({
                 ) : null}
               </span>
             ) : locked && onUnlock ? (
-              <span className={isReady ? readyIconBadgeClass : lockedIconBadgeClass}>
+              <span
+                data-karma-emblem
+                className={isReady ? readyIconBadgeClass : lockedIconBadgeClass}
+              >
                 {upgradeIcon && notUpgraded ? (
                   <span className={compactCustomIconClass}>{upgradeIcon}</span>
                 ) : (
@@ -169,12 +343,17 @@ export default function ItemPanel({
             ) : null}
             <span className={titleTextClass}>{itemName}</span>
           </div>
-          {locked && requiredKarmaPoints ? (
-            <span className={isReady ? readyPillClass : reqPillClass}>
+          {badgePlacement === 'header' && celebrationBadge ? (
+            celebrationBadge
+          ) : locked && requiredKarmaPoints ? (
+            <span
+              data-karma-status-pill
+              className={isReady ? readyPillClass : reqPillClass}
+            >
               {requirementLabel}
             </span>
           ) : !locked && unlockedStatusLabel ? (
-            <span className={readyPillClass}>
+            <span data-karma-status-pill className={readyPillClass}>
               <Icon icon="check" style={{ marginRight: '0.4rem' }} />
               {unlockedStatusLabel}
             </span>
@@ -197,15 +376,19 @@ export default function ItemPanel({
           <>
             {requiredKarmaPoints ? (
               <ProgressBar
-                color={isReady ? '#16a34a' : ''}
-                progress={unlockProgress}
+                color={barColor}
+                progress={displayedProgress}
+                fillTransition={barTransition}
+                fillStyle={barFillStyle}
                 startLabel={progressStartLabel}
                 endLabel={progressEndLabel}
               />
             ) : null}
 
             <div className={unlockFooterRowClass}>
-              {requiredKarmaPoints ? (
+              {badgePlacement === 'footer' && celebrationBadge ? (
+                celebrationBadge
+              ) : requiredKarmaPoints ? (
                 <p className={isReady ? readyStatusTextClass : shortfallTextClass}>
                   {isReady ? (
                     <>
@@ -238,6 +421,7 @@ export default function ItemPanel({
                   shape="rounded"
                   size="md"
                   onClick={async () => {
+                    upgradeRequestedAtRef.current = Date.now();
                     await onUnlock();
                   }}
                 >
@@ -250,7 +434,7 @@ export default function ItemPanel({
             </div>
           </>
         ) : (
-          children
+          renderedChildren
         ))}
     </div>
   );
@@ -262,6 +446,100 @@ const settingsPanelCardClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     border-radius: 0;
   }
+`;
+
+const celebrationGold = 'rgba(245, 158, 11, 0.55)';
+
+const celebratingClass = css`
+  animation: karmaCardGlow ${CELEBRATION_MS}ms ease-out both;
+  [data-karma-emblem] {
+    animation: karmaEmblemPop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  @keyframes karmaCardGlow {
+    0% {
+      box-shadow: 0 0 0 0 ${celebrationGold};
+    }
+    18% {
+      box-shadow:
+        0 0 0 2px ${celebrationGold},
+        0 8px 28px rgba(245, 158, 11, 0.22);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+    }
+  }
+  @keyframes karmaEmblemPop {
+    0% {
+      transform: scale(1);
+      box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+    }
+    45% {
+      transform: scale(1.12);
+      box-shadow:
+        0 0 0 3px rgba(251, 191, 36, 0.85),
+        0 0 18px rgba(245, 158, 11, 0.55);
+    }
+    100% {
+      transform: scale(1);
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    [data-karma-emblem] {
+      animation: none;
+    }
+  }
+`;
+
+// reduced motion: the badge alone, plus a static gold ring on the emblem
+const celebratingStillClass = css`
+  [data-karma-emblem] {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.7);
+  }
+`;
+
+const shimmerLayerClass = css`
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  &::before {
+    content: '';
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 45%;
+    background: linear-gradient(
+      105deg,
+      rgba(253, 230, 138, 0) 0%,
+      rgba(253, 230, 138, 0.55) 45%,
+      rgba(255, 251, 235, 0.85) 50%,
+      rgba(253, 230, 138, 0.55) 55%,
+      rgba(253, 230, 138, 0) 100%
+    );
+    transform: translateX(-120%) skewX(-12deg);
+    animation: karmaShimmer 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.08s both;
+  }
+  @keyframes karmaShimmer {
+    to {
+      transform: translateX(340%) skewX(-12deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+`;
+
+const celebrationCornerClass = css`
+  position: absolute;
+  top: 1.2rem;
+  right: 1.4rem;
+  z-index: 3;
+  pointer-events: none;
 `;
 
 const headerRowClass = css`

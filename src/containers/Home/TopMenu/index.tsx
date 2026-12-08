@@ -44,6 +44,19 @@ const ARENA_KEY = getNavigationLocationKey(ARENA_PATH);
 
 const NO_DAILY_GOALS: string[] = [];
 
+// One height and corner for every quick action (A / G / W / Q, Collect
+// Rewards, Upload, Chess, Omok), matching the Boost status bar above them.
+const QUICK_ACTION_STYLE: React.CSSProperties = {
+  height: '3.6rem',
+  minHeight: '3.6rem',
+  borderRadius: '1rem',
+  boxSizing: 'border-box'
+};
+const QUICK_ACTION_ICON_STYLE: React.CSSProperties = {
+  ...QUICK_ACTION_STYLE,
+  minWidth: '4.4rem'
+};
+
 export default function TopMenu({
   onInputModalButtonClick,
   onPlayGrammarGame,
@@ -309,12 +322,21 @@ export default function TopMenu({
             }
           `}
         >
-          <div style={{ display: 'flex', gap: '1rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.8rem'
+            }}
+          >
             <ErrorBoundary componentPath="Home/Stories/TopMenu/ArenaButton">
               <GameCTAButton
                 icon="wand-magic-sparkles"
                 variant="logoBlue"
                 size="md"
+                style={QUICK_ACTION_STYLE}
                 shiny={false}
                 disabled={navPendingTarget === ARENA_KEY}
                 loading={navLoadingTarget === ARENA_KEY}
@@ -329,6 +351,7 @@ export default function TopMenu({
                 icon="spell-check"
                 variant="magenta"
                 size="md"
+                style={QUICK_ACTION_STYLE}
                 shiny={false}
                 onClick={handlePlayGrammarGame}
               >
@@ -341,6 +364,7 @@ export default function TopMenu({
                 icon="puzzle-piece"
                 variant="gold"
                 size="md"
+                style={QUICK_ACTION_STYLE}
                 shiny={false}
                 data-twinkle-guide="wordle-button"
                 onClick={handleWordleButtonClick}
@@ -354,6 +378,7 @@ export default function TopMenu({
                 icon="lightbulb"
                 variant="purple"
                 size="md"
+                style={QUICK_ACTION_STYLE}
                 shiny={dailyQuestionShiny}
                 data-twinkle-guide="daily-reflection-entry"
                 onClick={handleDailyQuestionClick}
@@ -362,30 +387,23 @@ export default function TopMenu({
                 {dailyQuestionCompleted ? ' ✓' : ''}
               </GameCTAButton>
             </ErrorBoundary>
-            {allGoalsAchieved && (
-              <div
-                style={{
-                  marginLeft: '1rem',
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
-              >
-                {isDailyBonusButtonShown ? (
-                  <DailyBonusButton />
-                ) : (
-                  <CollectRewardsButton
-                    isChecked={!!todayStats?.dailyRewardResultViewed}
-                  />
-                )}
-              </div>
-            )}
+            {allGoalsAchieved &&
+              (isDailyBonusButtonShown ? (
+                <DailyBonusButton style={QUICK_ACTION_STYLE} />
+              ) : (
+                <CollectRewardsButton
+                  isChecked={!!todayStats?.dailyRewardResultViewed}
+                  style={QUICK_ACTION_STYLE}
+                />
+              ))}
           </div>
-          <div style={{ display: 'flex', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
             <ErrorBoundary componentPath="Home/Stories/TopMenu/PostPicsButton">
               <GameCTAButton
                 icon="upload"
                 variant="success"
                 size="md"
+                style={QUICK_ACTION_ICON_STYLE}
                 shiny={false}
                 onClick={() => {
                   if (!userId) return onOpenSigninModal();
@@ -402,6 +420,7 @@ export default function TopMenu({
                   todayStats.unansweredChessMsgChannelId ? 'orange' : 'neutral'
                 }
                 size="md"
+                style={QUICK_ACTION_ICON_STYLE}
                 shiny={false}
                 loading={loadingChess}
                 onClick={handleChessButtonClick}
@@ -414,6 +433,7 @@ export default function TopMenu({
                 <GameCTAButton
                   variant="orange"
                   size="md"
+                  style={QUICK_ACTION_ICON_STYLE}
                   shiny={false}
                   loading={loadingOmok}
                   onClick={handleNavigateToOmokMessage}

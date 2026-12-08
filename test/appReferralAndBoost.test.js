@@ -56,6 +56,7 @@ test('boost retries PUT the same displayed next tier and the maximum sends no re
   const myState = { userId: 4, recommendationBoostLvl: 0 };
   const Boost = compile('src/containers/Home/Store/RecommendationBoostItem.tsx', {
     react: view.hooks, '@emotion/css': { css }, './ItemPanel': noop, './MaxLevelItemInfo': noop,
+    '~/helpers/analytics': { trackEvent: noop },
     '~/components/Icon': noop, '~/helpers/stringHelpers': { addCommasToNumber: String },
     '~/constants/css': {}, '~/constants/defaultValues': {
       karmaPointTable: { recommendationBoost: [30000, 50000, 100000] },

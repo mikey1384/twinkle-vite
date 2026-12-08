@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import Button from '~/components/Button';
-import UploadButton from '~/components/Buttons/UploadButton';
 import Icon from '~/components/Icon';
+import UploadModal from '~/components/Modals/UploadModal';
+import { css } from '@emotion/css';
 import AlertModal from '~/components/Modals/AlertModal';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { isMobile, returnImageFileFromUrl } from '~/helpers';
@@ -9,8 +9,10 @@ import {
   needsImageConversion,
   convertToWebFriendlyFormat
 } from '~/helpers/imageHelpers';
-import { Color } from '~/constants/css';
-import { getFileInfoFromFileName } from '~/helpers/stringHelpers';
+import {
+  addCommasToNumber,
+  getFileInfoFromFileName
+} from '~/helpers/stringHelpers';
 import { useInputContext, useKeyContext } from '~/contexts';
 import {
   FILE_UPLOAD_XP_REQUIREMENT,
@@ -19,10 +21,133 @@ import {
   MOD_LEVEL
 } from '~/constants/defaultValues';
 import { SITE_NAME } from '~/constants/siteBrand';
-const fromTwinkleWebsiteLabel = `from ${SITE_NAME} Website`;
 const videoLabel = 'Video';
 const linkLabel = 'Link';
 const wandCardLabel = 'Wand card';
+
+// Balanced tactile option cards (Mikey 12-09): one grid, every option the
+// same size and weight, clean full-perimeter surfaces.
+const optionGridCls = css`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  width: 100%;
+  @media (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+const TONES = {
+  blue: { bg: '#eff6ff', ink: '#2563eb' },
+  red: { bg: '#fef2f2', ink: '#dc2626' },
+  pink: { bg: '#fdf2f8', ink: '#db2777' },
+  gold: { bg: '#fffbeb', ink: '#d97706' }
+} as const;
+
+const optionCardCls = css`
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  width: 100%;
+  min-height: 7.6rem;
+  padding: 1.3rem 1.4rem;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: 12px;
+  background: var(--tw-surface, #ffffff);
+  box-shadow: 0 2px 0 var(--tw-line, #e2e8f0);
+  color: var(--tw-ink-2, #1e293b);
+  font-family: var(--tw-font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
+  .option-icon {
+    flex: 0 0 auto;
+    width: 4.4rem;
+    height: 4.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    font-size: 1.9rem;
+  }
+  .option-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+  .option-text b {
+    font-size: 1.55rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .option-text span {
+    font-size: 1.25rem;
+    color: var(--tw-muted, #64748b);
+    line-height: 1.35;
+  }
+  &:hover:not(:disabled) {
+    background: var(--tw-well, #f8fafc);
+    border-color: #cbd5e1;
+  }
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow:
+      0 2px 0 var(--tw-line, #e2e8f0),
+      0 0 0 3px var(--tw-accent-ring, rgba(37, 99, 235, 0.25));
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+`;
+
+function OptionCard({
+  icon,
+  tone,
+  title,
+  description,
+  disabled = false,
+  onClick
+}: {
+  icon: string;
+  tone: keyof typeof TONES;
+  title: string;
+  description: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const colors = TONES[tone];
+  return (
+    <button
+      type="button"
+      className={optionCardCls}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <span
+        className="option-icon"
+        style={{ background: colors.bg, color: colors.ink }}
+        aria-hidden="true"
+      >
+        <Icon icon={icon} />
+      </span>
+      <span className="option-text">
+        <b>{title}</b>
+        <span>{description}</span>
+      </span>
+    </button>
+  );
+}
 const deviceIsMobile = isMobile(navigator);
 
 export default function StartScreen({
@@ -51,130 +176,59 @@ export default function StartScreen({
     if (twinkleXP >= FILE_UPLOAD_XP_REQUIREMENT) return false;
     return true;
   }, [level, twinkleXP]);
-  const fromYourLabel = <>from Your {deviceIsMobile ? 'Device' : 'Computer'}</>;
+  const [uploadModalShown, setUploadModalShown] = useState(false);
+  const deviceLabel = deviceIsMobile ? 'device' : 'computer';
 
   return (
     <ErrorBoundary
       componentPath="Home/Stories/InputPanel/SubjectInput/AttachContentModal/StartScreen"
-      style={{ display: 'flex', width: '100%' }}
+      style={{ width: '100%' }}
     >
-      <div
-        style={{
-          // on a computer the site column takes more room for three buttons
-          width: onAddWandCard && !deviceIsMobile ? '38%' : '50%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center'
-        }}
-      >
-        <div
-          style={{
-            fontWeight: 'bold',
-            fontSize: '2rem',
-            color: Color.black()
-          }}
-        >
-          {fromYourLabel}
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: '1.5rem'
-          }}
-        >
-          <UploadButton
-            onFileSelect={handleUpload}
-            disabled={disabled}
-            style={{
-              fontSize: deviceIsMobile ? '1.8rem' : '3.5rem',
-              padding: deviceIsMobile ? '1rem' : '1.5rem'
-            }}
-            color="blue"
-            buttonProps={{ variant: 'soft', tone: 'raised' }}
+      <div className={optionGridCls} data-testid="attach-content-options">
+        <OptionCard
+          icon="upload"
+          tone="blue"
+          title={`Upload from ${deviceLabel}`}
+          description={
+            disabled
+              ? `Requires ${addCommasToNumber(FILE_UPLOAD_XP_REQUIREMENT)} XP`
+              : 'Photos, videos and files'
+          }
+          disabled={disabled}
+          onClick={() => setUploadModalShown(true)}
+        />
+        <OptionCard
+          icon="film"
+          tone="red"
+          title={`${SITE_NAME} ${videoLabel}`}
+          description={`A video already on ${SITE_NAME}`}
+          onClick={() => navigateTo('selectVideo')}
+        />
+        <OptionCard
+          icon="link"
+          tone="pink"
+          title={`${SITE_NAME} ${linkLabel}`}
+          description={`A webpage already on ${SITE_NAME}`}
+          onClick={() => navigateTo('selectLink')}
+        />
+        {onAddWandCard ? (
+          <OptionCard
+            icon="wand-magic-sparkles"
+            tone="gold"
+            title={wandCardLabel}
+            description="Sponsor help for anyone who reads it"
+            onClick={onAddWandCard}
           />
-        </div>
+        ) : null}
       </div>
-      <div
-        style={{
-          width: onAddWandCard && !deviceIsMobile ? '62%' : '50%',
-          flexDirection: 'column',
-          alignItems: 'center',
-          display: 'flex',
-          marginLeft: '1rem'
+      <UploadModal
+        isOpen={uploadModalShown}
+        onHide={() => setUploadModalShown(false)}
+        onFileSelect={(file: File) => {
+          setUploadModalShown(false);
+          void handleUpload(file);
         }}
-      >
-        <div
-          style={{
-            fontWeight: 'bold',
-            fontSize: '2rem',
-            color: Color.black()
-          }}
-        >
-          {fromTwinkleWebsiteLabel}
-        </div>
-        <div
-          style={{
-            marginTop: deviceIsMobile ? '1.5rem' : '2.5rem',
-            display: 'flex',
-            flexDirection: deviceIsMobile ? 'column' : 'row',
-            gap: deviceIsMobile ? '0.75rem' : '0'
-          }}
-        >
-          <Button
-            variant="soft"
-            tone="raised"
-            style={{
-              fontSize: deviceIsMobile ? '1.2rem' : '2rem',
-              padding: deviceIsMobile ? '0.75rem 1rem' : undefined
-            }}
-            color="logoBlue"
-            onClick={() => navigateTo('selectVideo')}
-          >
-            <Icon icon="film" />
-            <span style={{ marginLeft: deviceIsMobile ? '0.5rem' : '1rem' }}>
-              {videoLabel}
-            </span>
-          </Button>
-          <Button
-            variant="soft"
-            tone="raised"
-            style={{
-              fontSize: deviceIsMobile ? '1.2rem' : '2rem',
-              marginLeft: deviceIsMobile ? '0.75rem' : '1rem',
-              padding: deviceIsMobile ? '0.75rem 1rem' : undefined
-            }}
-            color="pink"
-            onClick={() => navigateTo('selectLink')}
-          >
-            <Icon icon="link" />
-            <span style={{ marginLeft: deviceIsMobile ? '0.5rem' : '1rem' }}>
-              {linkLabel}
-            </span>
-          </Button>
-          {onAddWandCard ? (
-            <Button
-              variant="soft"
-              tone="raised"
-              style={{
-                fontSize: deviceIsMobile ? '1.2rem' : '2rem',
-                whiteSpace: 'nowrap',
-                marginLeft: deviceIsMobile ? '0.75rem' : '1rem',
-                padding: deviceIsMobile ? '0.75rem 1rem' : undefined
-              }}
-              color="purple"
-              onClick={onAddWandCard}
-            >
-              <Icon icon="wand-magic-sparkles" />
-              <span style={{ marginLeft: deviceIsMobile ? '0.5rem' : '1rem' }}>
-                {wandCardLabel}
-              </span>
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      />
       <AlertModal
         isOpen={alertModalShown}
         title="File is too large"
@@ -188,7 +242,7 @@ export default function StartScreen({
   );
 
   async function handleUpload(fileObj: File) {
-    if (fileObj.size / mb > maxSize) {
+    if (fileObj.size > maxSize) {
       return setAlertModalShown(true);
     }
     const { fileType } = getFileInfoFromFileName(fileObj.name);

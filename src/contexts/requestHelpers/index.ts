@@ -489,6 +489,7 @@ registerMethods('content', [
   'batchSellAICards',
   'loadAICards',
   'loadDiscoverAICards',
+  'loadDiscoverVideos',
   'loadFilteredAICards',
   'loadComments',
   'loadCommentsByPoster',

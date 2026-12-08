@@ -172,7 +172,6 @@ export default function SubjectInputForm({
                   {`${descriptionMaxChar} character limit exceeded`}
                 </small>
               )}
-              <WritingPolishButton writing={writing} disabled={submitting} />
               <WritingPolishPreview writing={writing} disabled={submitting} />
               {isSubject && (
                 <SecretMessageInput
@@ -204,12 +203,19 @@ export default function SubjectInputForm({
             style={{
               marginTop: '1rem',
               display: 'flex',
-              justifyContent: 'center'
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.8rem'
             }}
           >
+            {/* Polish sits on the footer with the actions, not an orphan row */}
+            {!uploadingFile && (
+              <WritingPolishButton writing={writing} disabled={submitting} />
+            )}
+            <span style={{ flex: 1 }} />
             <Button
               variant="ghost"
-              style={{ fontSize: '1.7rem', marginRight: '1rem' }}
+              style={{ fontSize: '1.7rem' }}
               disabled={submitting}
               onClick={handleCancel}
             >

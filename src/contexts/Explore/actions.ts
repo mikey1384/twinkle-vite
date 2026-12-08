@@ -2,6 +2,41 @@ import { Dispatch } from '~/types';
 
 export default function ExploreActions(dispatch: Dispatch) {
   return {
+    // Discover: a new snapshot for this viewer (reset: true starts over).
+    onPatchDiscover({
+      viewerId,
+      patch,
+      reset = false
+    }: {
+      viewerId: number;
+      patch: Record<string, any>;
+      reset?: boolean;
+    }) {
+      return dispatch({
+        type: 'PATCH_DISCOVER',
+        viewerId,
+        patch,
+        reset
+      });
+    },
+    onSetDiscoverPendingUpdate({
+      viewerId,
+      pendingUpdate
+    }: {
+      viewerId: number;
+      pendingUpdate: { shelves: Record<string, any>; fetchedAt: number } | null;
+    }) {
+      return dispatch({
+        type: 'SET_DISCOVER_PENDING_UPDATE',
+        viewerId,
+        pendingUpdate
+      });
+    },
+    onApplyDiscoverPendingUpdate() {
+      return dispatch({
+        type: 'APPLY_DISCOVER_PENDING_UPDATE'
+      });
+    },
     onChangeSearchInput(text: string) {
       return dispatch({
         type: 'CHANGE_SEARCH_INPUT',

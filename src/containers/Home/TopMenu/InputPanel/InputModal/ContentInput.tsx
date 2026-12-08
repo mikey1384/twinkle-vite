@@ -6,12 +6,11 @@ import Input from '~/components/Texts/Input';
 import Banner from '~/components/Banner';
 import RewardLevelForm from '~/components/Forms/RewardLevelForm';
 import Link from '~/components/Link';
-import Checkbox from '~/components/Checkbox';
+import SegmentedToggle from '~/components/Buttons/SegmentedToggle';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Loading from '~/components/Loading';
 import Icon from '~/components/Icon';
 import { PanelStyle } from './Styles';
-import { Color } from '~/constants/css';
 import { css } from '@emotion/css';
 import { scrollElementToCenter } from '~/helpers';
 import {
@@ -35,9 +34,34 @@ import { SITE_NAME, SITE_URL_LABEL } from '~/constants/siteBrand';
 const BodyRef = document.scrollingElement || document.documentElement;
 const enterDescriptionOptionalLabel = `Enter Description (Optional, you don't need to write this)`;
 const enterTitleHereLabel = 'Enter Title Here';
-const postContentLabel = 'Share webpages or YouTube videos';
+const postContentLabel = 'Share a webpage or a YouTube video';
 const copyAndPasteUrlLabel = 'Copy and paste a URL address here';
-const youtubeVideoLabel = 'YouTube Video';
+const LINK_TYPE_OPTIONS = [
+  { value: 'webpage', label: 'Webpage', icon: 'globe' },
+  { value: 'video', label: 'YouTube video', icon: 'film' }
+] as const;
+const linkTypeRowCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+  > span {
+    color: #475569;
+    font-family: var(--tw-font-ui);
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+`;
+const fieldLabelCls = css`
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #475569;
+  font-family: var(--tw-font-ui);
+  font-size: 1.3rem;
+  font-weight: 700;
+`;
 const alreadyPostedTextClass = css`
   display: flex;
   flex-direction: column;
@@ -119,6 +143,7 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
     urlError: prevUrlError,
     ytDetails
   } = content;
+  const urlCheckVersion = useRef(0);
   const alreadyPostedRef = useRef(prevAlreadyPosted);
   const [alreadyPosted, setAlreadyPosted] = useState(prevAlreadyPosted);
   const titleRef = useRef(form.title);
@@ -231,6 +256,9 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
 
   useEffect(() => {
     return function saveFormBeforeUnmount() {
+      urlCheckVersion.current = -1;
+      clearTimeout(checkContentExistsTimerRef.current);
+      clearTimeout(showHelperMessageTimerRef.current);
       onSetContentAlreadyPosted(alreadyPostedRef.current);
       onSetContentIsVideo(contentIsVideoRef.current);
       onSetContentDescription(descriptionRef.current);
@@ -250,16 +278,20 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
       componentPath="Home/Stories/InputPanel/ContentInput"
       className={PanelStyle}
     >
-      <p
-        className={css`
-          color: ${Color.darkerGray()};
-          margin-bottom: 1rem;
-          font-size: 2rem;
-          font-weight: bold;
-        `}
-      >
-        {postContentLabel}
-      </p>
+      <div className={linkTypeRowCls}>
+        <span>{postContentLabel}</span>
+        <SegmentedToggle
+          size="sm"
+          ariaLabel="Link type"
+          value={contentIsVideo ? 'video' : 'webpage'}
+          options={LINK_TYPE_OPTIONS}
+          onChange={(next) => {
+            if ((next === 'video') === contentIsVideo) return;
+            setUrlError('');
+            handleSetContentIsVideo(next === 'video');
+          }}
+        />
+      </div>
       {urlError && (
         <Banner color={warningColorKey} style={{ marginBottom: '1rem' }}>
           {urlError}
@@ -313,15 +345,6 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
           </div>
         </Banner>
       )}
-      <Checkbox
-        label={`${youtubeVideoLabel}:`}
-        onClick={() => {
-          setUrlError('');
-          handleSetContentIsVideo(!contentIsVideo);
-        }}
-        style={{ marginTop: '1rem' }}
-        checked={contentIsVideo}
-      />
       {!urlHelperIsEmpty && (
         <span
           style={{
@@ -346,14 +369,7 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
           <div className="unselectable" style={{ position: 'relative' }}>
             {titleFieldShown && (
               <ErrorBoundary componentPath="Home/Stories/InputPanel/ContentInput/TitleField">
-                <span
-                  style={{
-                    fontWeight: 'bold',
-                    fontSize: '2rem'
-                  }}
-                >
-                  Title:
-                </span>
+                <span className={fieldLabelCls}>Title</span>
                 <Input
                   value={title}
                   onChange={handleSetTitle}
@@ -507,10 +523,11 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
     handleSetContentDescriptionFieldShown(urlIsValid);
     handleSetContentUrlError('');
     handleSetContentUrlHelper('');
+    const version = ++urlCheckVersion.current;
+    clearTimeout(checkContentExistsTimerRef.current);
     if (urlIsValid) {
-      clearTimeout(checkContentExistsTimerRef.current);
       checkContentExistsTimerRef.current = setTimeout(
-        () => handleCheckUrl(text),
+        () => handleCheckUrl(text, version).catch(console.error),
         600
       );
     }
@@ -521,14 +538,12 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
           ? ''
           : `A URL is a website's internet address. ${SITE_NAME} Website's URL is <a href="https://${SITE_URL_LABEL}" target="_blank">${SITE_URL_LABEL}</a>. You can find a webpage's URL at the <b>top area of your browser</b>. Copy a URL you want to share and paste it to the box above.`
       );
-      handleSetTitle(
-        !urlIsValid && !stringIsEmpty(text) && text.length > 3 ? text : title
-      );
+      if (!urlIsValid && !stringIsEmpty(text) && text.length > 3) handleSetTitle(text);
       handleSetContentTitleFieldShown(!stringIsEmpty(text));
     }, 300);
   }
 
-  async function handleCheckUrl(url: string) {
+  async function handleCheckUrl(url: string, version: number) {
     const isVideo = isValidYoutubeUrl(url);
     const {
       exists,
@@ -538,6 +553,7 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
       url,
       contentType: isVideo ? 'video' : 'url'
     });
+    if (version !== urlCheckVersion.current) return;
     if (details) {
       if (!stringIsEmpty(details.ytTitle)) {
         handleSetTitle(details.ytTitle);

@@ -736,6 +736,26 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    // Explore Discover's Trending Videos: recent, actively recommended public
+    // videos ranked by the API (GET /content/discover/videos, limit 1-24,
+    // default 12), in render order.
+    async loadDiscoverVideos({
+      limit = 12,
+      signal
+    }: { limit?: number; signal?: AbortSignal } = {}) {
+      try {
+        const { data } = await request.get(
+          `${URL}/content/discover/videos?limit=${Math.max(
+            1,
+            Math.min(24, Math.trunc(Number(limit) || 12))
+          )}`,
+          { ...auth(), signal }
+        );
+        return { videos: Array.isArray(data?.videos) ? data.videos : [] };
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadFilteredAICards({
       lastInteraction,
       lastPrice,
@@ -3013,8 +3033,18 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
-    async polishWriting(text: string): Promise<{ polishedText: string; unchanged: boolean }> {
-      const { data } = await request.post(`${URL}/content/polish-writing`, { text }, auth());
+    // context 'recommendation_note' polishes a short (<= 140 char) note on a
+    // recommendation; it is never marked as AI-polished.
+    async polishWriting(
+      text: string,
+      options?: { context?: 'post' | 'recommendation_note' }
+    ): Promise<{ polishedText: string; unchanged: boolean }> {
+      const context = options?.context;
+      const { data } = await request.post(
+        `${URL}/content/polish-writing`,
+        context ? { text, context } : { text },
+        auth()
+      );
       return data;
     },
     async uploadComment({

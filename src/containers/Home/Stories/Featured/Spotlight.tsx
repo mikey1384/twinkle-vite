@@ -1,4 +1,5 @@
 import { spotlightVisit } from '~/helpers/spotlightAnalytics';
+import { readSpotlightCache, type SpotlightCache } from './spotlightCache';
 import { countBand } from '~/helpers/analyticsEvents';
 import { observeForeground } from '~/helpers/analyticsExposure';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,6 +22,10 @@ import {
   useKeyContext
 } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
+import {
+  spotlightThumbShape,
+  type SpotlightThumbShape
+} from './spotlightThumbShape';
 
 const AICardModal = lazyWithRetry(
   () => import('~/components/Modals/AICardModal')
@@ -288,27 +293,55 @@ const bodyLinkClass = css`
   }
 `;
 
+// One tile height; the width follows the artwork (spotlightThumbShape) so a
+// wide Quest painting or a 3:4 boss portrait is never cut to a square.
 const thumbWrapClass = css`
-  width: 8.6rem;
-  height: 8.6rem;
+  --spotlight-thumb-h: 8.6rem;
+  position: relative;
+  height: var(--spotlight-thumb-h);
+  width: var(--spotlight-thumb-h);
   flex-shrink: 0;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(15, 23, 42, 0.1);
   background: #f1f5f9;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   display: flex;
   align-items: center;
   justify-content: center;
-  @media (max-width: ${mobileMaxWidth}) {
-    width: 6.8rem;
-    height: 6.8rem;
-    border-radius: 8px;
+  transition: width 0.18s ease;
+  &[data-shape='wide'] {
+    width: calc(var(--spotlight-thumb-h) * 1.6);
+  }
+  &[data-shape='portrait'] {
+    width: calc(var(--spotlight-thumb-h) * 0.78);
+    img {
+      object-position: center 22%;
+    }
   }
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
+    opacity: 1;
+    transition: opacity 0.18s ease;
+  }
+  &[data-loaded='false'] img {
+    opacity: 0;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    --spotlight-thumb-h: 6.8rem;
+    border-radius: 8px;
+    &[data-shape='wide'] {
+      width: calc(var(--spotlight-thumb-h) * 1.45);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    img {
+      transition: none;
+    }
   }
 `;
 
@@ -435,22 +468,62 @@ function SpotlightCarousel({
     (v) => v.actions.onUpdateSelectedChannelId
   );
   const showWordle = useChatContext((v) => v.actions.onSetWordleModalShown);
-  const [items, setItems] = useState<HomeSpotlightItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [nextOffset, setNextOffset] = useState<number | null>(null);
-  const [requestedOffset, setRequestedOffset] = useState<number | null>(0);
+  const spotlightCache: SpotlightCache<HomeSpotlightItem> | null =
+    useHomeContext((v) => v.state?.spotlightCache) ?? null;
+  const onSetSpotlightCache = useHomeContext(
+    (v) => v.actions.onSetSpotlightCache
+  );
+  const viewerId = Number(userId || 0);
+  // Read once on mount: a carousel this viewer saw recently paints at 0ms.
+  const [cached] = useState(() =>
+    readSpotlightCache<HomeSpotlightItem>(spotlightCache, viewerId)
+  );
+  const [items, setItems] = useState<HomeSpotlightItem[]>(
+    () => cached?.items || []
+  );
+  const [loaded, setLoaded] = useState(!!cached);
+  const [currentIndex, setCurrentIndex] = useState(() =>
+    cached
+      ? Math.min(
+          Math.max(0, Number(cached.currentIndex) || 0),
+          cached.items.length - 1
+        )
+      : 0
+  );
+  const [nextOffset, setNextOffset] = useState<number | null>(
+    () => cached?.nextOffset ?? null
+  );
+  const [requestedOffset, setRequestedOffset] = useState<number | null>(
+    cached ? null : 0
+  );
   const [failedOffset, setFailedOffset] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [cardId, setCardId] = useState<number | null>(null);
   const [savingHelpful, setSavingHelpful] = useState<number | null>(null);
   const [helpfulError, setHelpfulError] = useState<number | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [thumbShapes, setThumbShapes] = useState<
+    Record<string, SpotlightThumbShape>
+  >({});
   const [visit] = useState(spotlightVisit);
   const element = useRef<HTMLDivElement>(null);
-  const currentIndexRef = useRef(0);
+  const currentIndexRef = useRef(currentIndex);
   const advanceAfterLoad = useRef<'next' | 'auto' | null>(null);
-  const knownItems = useRef(new Set<string>());
+  const knownItems = useRef<Set<string>>(
+    new Set(
+      (cached?.items || []).map((item) => `${item.contentType}:${item.id}`)
+    )
+  );
+  const fetchedAtRef = useRef(cached?.fetchedAt || 0);
+  // Persist the displayed slide while it belongs to this viewer. An old
+  // carousel must never write its snapshot back during logout cleanup.
+  useEffect(() => {
+    if (!items.length || !onSetSpotlightCache) return;
+    onSetSpotlightCache({
+      viewerId, items, nextOffset, currentIndex, fetchedAt: fetchedAtRef.current
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewerId, items, nextOffset, currentIndex]);
 
   useEffect(() => {
     currentIndexRef.current = currentIndex;
@@ -482,6 +555,7 @@ function SpotlightCarousel({
           res.nextOffset > offset
             ? res.nextOffset
             : null;
+        if (offset === 0) fetchedAtRef.current = Date.now();
         setItems((previous) => [...previous, ...fresh]);
         setNextOffset(cursor);
         if (advanceAfterLoad.current && (fresh.length || cursor === null)) {
@@ -692,10 +766,26 @@ function SpotlightCarousel({
             onClick={handleOpen}
           >
             {showMedia && mediaUrl ? (
-              <div className={thumbWrapClass}>
+              <div
+                className={thumbWrapClass}
+                data-shape={thumbShapes[imageKey] || 'square'}
+                data-loaded={thumbShapes[imageKey] ? 'true' : 'false'}
+              >
                 <img
                   src={mediaUrl}
                   alt={activeItem.title}
+                  onLoad={(event) => {
+                    const { naturalWidth, naturalHeight } = event.currentTarget;
+                    const shape = spotlightThumbShape(
+                      naturalWidth,
+                      naturalHeight
+                    );
+                    setThumbShapes((prev) =>
+                      prev[imageKey] === shape
+                        ? prev
+                        : { ...prev, [imageKey]: shape }
+                    );
+                  }}
                   onError={() =>
                     setBrokenImages((prev) => ({ ...prev, [imageKey]: true }))
                   }

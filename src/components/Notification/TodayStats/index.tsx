@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import KarmaStoreChip from '~/components/KarmaStoreChip';
+import { Link } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
+import { Color } from '~/constants/css';
 import { useNotiContext, useAppContext, useKeyContext } from '~/contexts';
 import { isCommunityFundRechargeAvailable } from '~/helpers/aiEnergy';
 import { formatTodayAmount } from './todayAmounts';
@@ -26,9 +27,18 @@ import { FULL_RECHARGE_COST } from '~/components/AiEnergyDashboardModal/helpers'
 // profile color is kept for accents, not repeated on every title.
 const TODAY_TITLE_COLOR = '#1e293b';
 const DEFAULT_PROGRESS_COLOR = 'rgba(65, 140, 235, 1)';
-const DEFAULT_XP_NUMBER_COLOR = 'rgba(97, 226, 101, 1)';
-const DEFAULT_REWARD_COLOR = 'rgba(255, 203, 50, 1)';
-const DEFAULT_RECOMMENDATION_COLOR = 'rgba(245, 190, 70, 1)';
+// XP and Coin colors never follow the profile theme (Mikey 12-06): XP is the
+// logo green number with a gold "XP", Coins the canonical orange.
+const XP_NUMBER_COLOR = Color.logoGreen();
+const XP_LABEL_COLOR = Color.gold();
+const COIN_COLOR = Color.orange();
+const KP_STAR_COLOR = '#f59e0b';
+
+// "+1,234" / "+124.6K"; nothing gained yet reads "+0" (never a bare 0).
+function formatGain(value: number) {
+  const amount = formatTodayAmount(value);
+  return Number(value) === 0 ? { text: '+0', exact: null } : amount;
+}
 
 // Today's Progress lives in columns, never the full window: the phone menu
 // drawer (70%), Home's right column (27%), Explore's side panel (31rem, 20rem
@@ -61,50 +71,96 @@ const container = css`
   }
 `;
 
-// Title and amounts on one line beside the trophy when they fit; otherwise the
-// amounts drop to their own line under the title.
-const compactHeader = css`
+// One header row: the title, then the rank pill (trophy) on the right.
+const headerRowCls = css`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.8rem;
   width: 100%;
-  .today-titles {
+  .today-title {
     flex: 1 1 auto;
     min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.6rem;
-    row-gap: 0.1rem;
-  }
-  .today-titles > b {
-    font-size: 1.6rem;
-    white-space: nowrap;
-  }
-  .today-amounts {
-    display: inline-flex;
-    flex-wrap: wrap;
-    column-gap: 0.8rem;
-    font-size: 1.3rem;
-    font-weight: bold;
-  }
-  .today-amounts > span {
+    margin: 0;
+    font-family: var(--tw-font-ui);
+    font-size: 1.7rem;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
     white-space: nowrap;
   }
   > button {
     flex: 0 0 auto;
   }
-  @container today-card (min-width: 34rem) {
-    gap: 1rem;
-    .today-titles {
-      column-gap: 1rem;
+`;
+
+// Today's gains: +XP, +Coins and +KP (today's, never the lifetime total) as
+// three even chips; they wrap two-and-one in the narrowest columns.
+const gainsStripCls = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 1rem;
+  .today-gain {
+    flex: 1 1 0;
+    min-width: max-content;
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.65rem 0.9rem;
+    border: 1px solid var(--tw-line, #e2e8f0);
+    border-radius: 10px;
+    background: var(--tw-surface, #ffffff);
+    box-shadow: 0 1px 0 var(--tw-line, #e2e8f0);
+    font-family: var(--tw-font-ui);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .today-gain b {
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+  .today-gain small {
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  a.today-gain {
+    color: var(--tw-karma-ink, #78350f);
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      transform 0.08s ease;
+    &:hover,
+    &:focus-visible {
+      background: #fffbeb;
+      border-color: var(--tw-karma-border, #fde68a);
+      text-decoration: none;
+    }
+    &:active {
+      transform: translateY(1px);
+    }
+    &[data-zero='true'] {
+      color: var(--tw-muted, #64748b);
     }
   }
-  @container today-card (max-width: 20.9rem) {
-    /* Tablet side panels (20rem): the title wraps rather than overflow. */
-    .today-titles > b {
-      white-space: normal;
+  .today-gain .kp-star {
+    align-self: center;
+    color: ${KP_STAR_COLOR};
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+  @container today-card (max-width: 25.9rem) {
+    gap: 0.5rem;
+    .today-gain {
+      padding: 0.55rem 0.7rem;
+    }
+    .today-gain b {
+      font-size: 1.4rem;
     }
   }
 `;
@@ -114,6 +170,10 @@ const compactHeader = css`
 // Wide cards (34rem+): one row, badges after a hairline divider. DailyGoals'
 // root steps aside (display: contents) so its rows are grid items; anything
 // else it shows (streak repair, "Great job") spans the full width below.
+const goalsRowCls = css`
+  margin-top: 0.4rem;
+`;
+
 const goalsAndBadgesCompactCls = css`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -155,28 +215,6 @@ const goalsAndBadgesCompactCls = css`
   }
 `;
 
-const header = css`
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  width: 100%;
-  margin-bottom: 0.5rem;
-  @media (max-width: 1024px) {
-    /* Stack title and button on tablets and below */
-    flex-direction: column;
-    align-items: center;
-    /* Hide the left spacer to remove empty row */
-    > div:first-child {
-      display: none !important;
-    }
-    /* Center the trophy button under the title */
-    > div:last-child {
-      justify-content: center !important;
-      margin-top: 0.5rem;
-      width: 100%;
-    }
-  }
-`;
 const buttonRankTextClass = css`
   font-size: 1.2rem;
   font-weight: 700;
@@ -189,15 +227,15 @@ const buttonRankTextOnlyClass = css`
   font-weight: 700;
 `;
 
+// Energy sits in the card itself under a hairline (no box inside the box).
 const aiEnergyPanelCls = css`
-  margin: 1rem auto 0.9rem;
-  max-width: 40rem;
-  padding: 1rem 1.05rem 1.05rem;
-  border: 1px solid var(--ui-border);
-  border-radius: 1.25rem;
-  background: rgba(255, 255, 255, 0.98);
-  @container today-card (max-width: 25.9rem) {
-    padding: 0.8rem 0.7rem 0.9rem;
+  margin: 1.2rem 0 0;
+  padding: 1.2rem 0 0;
+  border-top: 1px solid var(--tw-line, #e2e8f0);
+  > * {
+    max-width: 40rem;
+    margin-left: auto;
+    margin-right: auto;
   }
 `;
 
@@ -252,20 +290,10 @@ export default function TodayStats({
   const todayProgressRole = useRoleColor('todayProgressText', {
     fallback: 'logoBlue'
   });
-  const xpNumberRole = useRoleColor('xpNumber', { fallback: 'logoGreen' });
   const buttonRole = useRoleColor('button', { fallback: 'logoBlue' });
-  const recommendationRole = useRoleColor('recommendation', {
-    fallback: 'brownOrange'
-  });
 
   const todayProgressColor =
     todayProgressRole.getColor() || DEFAULT_PROGRESS_COLOR;
-  const xpNumberColor = xpNumberRole.getColor() || DEFAULT_XP_NUMBER_COLOR;
-
-  const rewardColor = DEFAULT_REWARD_COLOR;
-
-  const coinsColor =
-    recommendationRole.getColor() || DEFAULT_RECOMMENDATION_COLOR;
 
   const buttonColor = buttonRole.colorKey;
   const myId = useKeyContext((v) => v.myState.userId);
@@ -335,6 +363,7 @@ export default function TodayStats({
       ? {
           xpEarned: Number(todayStats.xpEarned || 0),
           coinsEarned: Number(todayStats.coinsEarned || 0),
+          kpGainedToday: Math.max(0, Number(todayStats.kpGainedToday) || 0),
           todayRank: myTodayRank,
           dailyTasksDone: {
             wordle: (todayStats.achievedDailyGoals || []).includes('W'),
@@ -379,9 +408,11 @@ export default function TodayStats({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [todayStats?.xpEarned, todayStats?.loaded]);
 
-  const xpAmount = formatTodayAmount(Number(todayStats?.xpEarned || 0));
-  const coinsAmount = formatTodayAmount(Number(todayStats?.coinsEarned || 0));
+  const xpAmount = formatGain(Number(todayStats?.xpEarned || 0));
+  const coinsAmount = formatGain(Number(todayStats?.coinsEarned || 0));
   const coinsLabel = Number(todayStats?.coinsEarned) === 1 ? 'Coin' : 'Coins';
+  const kpGainedToday = Math.max(0, Number(todayStats?.kpGainedToday) || 0);
+  const kpAmount = formatGain(kpGainedToday);
 
   const trophyButton = (
     <Button
@@ -392,12 +423,12 @@ export default function TodayStats({
       }
       color={buttonColor}
       style={{
-        minWidth: '3.5rem',
-        height: 'fit-content',
-        marginTop: '0.2rem',
-        padding: myTodayRank ? '0.3rem 0.5rem' : '0.5rem',
-        fontSize: myTodayRank ? '1.5rem' : 'inherit',
-        fontWeight: myTodayRank ? 'bold' : 'normal'
+        minWidth: '3.6rem',
+        height: '3.2rem',
+        padding: myTodayRank ? '0 0.9rem' : '0 0.8rem',
+        borderRadius: '999px',
+        fontSize: myTodayRank ? '1.4rem' : '1.3rem',
+        fontWeight: myTodayRank ? 800 : 'normal'
       }}
       variant={todayStats?.showXPRankings ? 'solid' : 'soft'}
       tone={!todayStats?.showXPRankings ? 'raised' : undefined}
@@ -433,86 +464,58 @@ export default function TodayStats({
         >
           {todayStats?.loaded ? (
             <div>
-              {compact ? (
-                <div className={compactHeader}>
-                  <div className="today-titles">
-                    <b style={{ color: TODAY_TITLE_COLOR }}>
-                      {`Today's Progress`}
-                    </b>
-                    <span className="today-amounts">
-                      <span
-                        style={{ color: xpNumberColor }}
-                        title={
-                          xpAmount.exact ? `${xpAmount.exact} XP` : undefined
-                        }
-                      >
-                        {xpAmount.text} <b style={{ color: rewardColor }}>XP</b>
-                      </span>
-                      <span
-                        style={{ color: coinsColor }}
-                        title={
-                          coinsAmount.exact
-                            ? `${coinsAmount.exact} ${coinsLabel}`
-                            : undefined
-                        }
-                      >
-                        {coinsAmount.text} {coinsLabel}
-                      </span>
-                      <KarmaStoreChip />
-                    </span>
-                  </div>
-                  {trophyButton}
-                </div>
-              ) : (
-                <div className={header}>
-                  <div style={{ flex: 1 }}></div>
-                  <div style={{ flex: 1, textAlign: 'center' }}>
-                    <b
-                      className="today-title"
-                      style={{
-                        fontSize: '1.7rem',
-                        color: TODAY_TITLE_COLOR,
-                        whiteSpace: 'nowrap'
-                      }}
-                    >{`Today's Progress`}</b>
-                    <div style={{ marginTop: '0.3rem' }}>
-                      <p
-                        style={{ fontWeight: 'bold', color: xpNumberColor }}
-                        title={
-                          xpAmount.exact ? `${xpAmount.exact} XP` : undefined
-                        }
-                      >
-                        <span>{xpAmount.text}</span>{' '}
-                        <b style={{ color: rewardColor }}>XP</b>
-                      </p>
-                      <p
-                        style={{ fontWeight: 'bold', color: coinsColor }}
-                        title={
-                          coinsAmount.exact
-                            ? `${coinsAmount.exact} ${coinsLabel}`
-                            : undefined
-                        }
-                      >
-                        {coinsAmount.text} {coinsLabel}
-                      </p>
-                      <KarmaStoreChip />
-                    </div>
-                  </div>
-                  <div
-                    style={{
-                      flex: 1,
-                      display: 'flex',
-                      justifyContent: 'flex-end'
-                    }}
-                  >
-                    {trophyButton}
-                  </div>
-                </div>
-              )}
+              <div className={headerRowCls}>
+                <h3
+                  className="today-title"
+                  style={{ color: TODAY_TITLE_COLOR }}
+                >{`Today's Progress`}</h3>
+                {trophyButton}
+              </div>
+              <div className={gainsStripCls} aria-label="Today's gains">
+                <span
+                  className="today-gain"
+                  title={xpAmount.exact ? `${xpAmount.exact} XP` : undefined}
+                >
+                  <b style={{ color: XP_NUMBER_COLOR }}>{xpAmount.text}</b>{' '}
+                  <small style={{ color: XP_LABEL_COLOR }}>XP</small>
+                </span>
+                <span
+                  className="today-gain"
+                  title={
+                    coinsAmount.exact
+                      ? `${coinsAmount.exact} ${coinsLabel}`
+                      : undefined
+                  }
+                >
+                  <b style={{ color: COIN_COLOR }}>{coinsAmount.text}</b>{' '}
+                  <small style={{ color: COIN_COLOR }}>{coinsLabel}</small>
+                </span>
+                <Link
+                  className="today-gain"
+                  to="/settings"
+                  data-zero={kpGainedToday === 0 ? 'true' : undefined}
+                  title="Earned today · Open Karma Store"
+                  aria-label={`${
+                    kpAmount.exact || kpAmount.text
+                  } KP earned today. Open Karma Store`}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <span className="kp-star" aria-hidden="true">
+                    ★
+                  </span>
+                  <b>{kpAmount.text}</b>{' '}
+                  <small>KP</small>
+                </Link>
+              </div>
               {/* One stable tree in both layouts: switching compact only swaps
                 CSS, so AchievementProgress (which loads achievements on
                 mount) and any open achievement window never remount. */}
-              <div className={compact ? goalsAndBadgesCompactCls : undefined}>
+              <div
+                className={cx(
+                  goalsRowCls,
+                  compact && goalsAndBadgesCompactCls
+                )}
+              >
                 <DailyGoals
                   compact={compact}
                   achievedGoals={todayStats.achievedDailyGoals || []}

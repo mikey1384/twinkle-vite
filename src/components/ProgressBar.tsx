@@ -14,7 +14,9 @@ export default function ProgressBar({
   theme,
   text,
   startLabel,
-  endLabel
+  endLabel,
+  fillTransition,
+  fillStyle
 }: {
   className?: string;
   compactMode?: boolean;
@@ -26,6 +28,9 @@ export default function ProgressBar({
   text?: React.ReactNode;
   startLabel?: string | null;
   endLabel?: string | null;
+  // optional override of the fill's width transition and extra fill styling
+  fillTransition?: string;
+  fillStyle?: React.CSSProperties;
 }) {
   const {
     color: roleColor,
@@ -87,8 +92,9 @@ export default function ProgressBar({
                 progress >= 100 && !noBorderRadius ? innerBorderRadius : 0,
               borderBottomRightRadius:
                 progress >= 100 && !noBorderRadius ? innerBorderRadius : 0,
-              transition: 'width 0.5s',
-              zIndex: 1
+              transition: fillTransition ?? 'width 0.5s',
+              zIndex: 1,
+              ...fillStyle
             }}
           >
           </section>

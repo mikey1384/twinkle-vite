@@ -1,6 +1,7 @@
 import React from 'react';
 import { css } from '@emotion/css';
 import { useAppContext } from '~/contexts';
+import { TactileActionButton } from '~/components/ContentActions';
 import type useWritingProvenance from '~/helpers/hooks/useWritingProvenance';
 
 interface Props {
@@ -8,26 +9,18 @@ interface Props {
   disabled?: boolean;
 }
 
-const chip = css`
-  border: 1px solid #dddaf2;
-  border-radius: 999px;
-  background: #f6f5fd;
-  color: #504881;
-  font: inherit;
-  font-size: 1.2rem;
-  font-weight: 600;
-  padding: 0.45rem 0.8rem;
-  white-space: nowrap;
-  cursor: pointer;
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
+// The same tactile toolbar button as Attach and Wand, so ✨ Polish always
+// sits in a composer's toolbar row rather than floating on its own.
+const polishBtnCls = css`
+  && {
+    gap: calc(5 * var(--px));
   }
 `;
 const strip = css`
   background: #f7f7fc;
   color: #424052;
-  border-radius: 0.8rem;
+  border: 1px solid #ebeaf5;
+  border-radius: 10px;
   font-size: 1.35rem;
   line-height: 1.5;
   padding: 0.8rem 1rem;
@@ -39,8 +32,10 @@ const strip = css`
     max-height: 18rem;
     overflow: auto;
   }
-  & button + button {
-    margin-left: 0.5rem;
+  .polish-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 `;
 
@@ -48,33 +43,32 @@ export function WritingPolishButton({ writing, disabled }: Props) {
   const request = useAppContext((v) => v.requestHelpers.polishWriting);
   if (writing.polished) {
     return (
-      <button
-        type="button"
-        className={chip}
+      <TactileActionButton
+        variant="neutral"
+        className={polishBtnCls}
         disabled={disabled}
         onClick={writing.revert}
       >
-        ✨ <span data-polish-label>AI-polished · </span>Revert
-      </button>
+        <span aria-hidden="true">✨</span>
+        <span>
+          <span data-polish-label>AI-polished · </span>Revert
+        </span>
+      </TactileActionButton>
     );
   }
   return (
-    <button
-      type="button"
-      className={chip}
+    <TactileActionButton
+      variant="neutral"
+      className={polishBtnCls}
       title="Polish with AI"
       aria-label="Polish with AI"
+      loading={writing.pending}
       disabled={disabled || !writing.canPolish || writing.pending}
       onClick={() => void writing.polish(request)}
     >
-      {writing.pending ? (
-        '…'
-      ) : (
-        <>
-          ✨<span data-polish-label> Polish</span>
-        </>
-      )}
-    </button>
+      {!writing.pending && <span aria-hidden="true">✨</span>}
+      <span data-polish-label>Polish</span>
+    </TactileActionButton>
   );
 }
 
@@ -85,17 +79,23 @@ export function WritingPolishPreview({ writing, disabled }: Props) {
       {writing.preview ? (
         <>
           <p>{writing.preview}</p>
-          <button
-            type="button"
-            className={chip}
-            disabled={disabled}
-            onClick={writing.accept}
-          >
-            Use polished
-          </button>
-          <button type="button" className={chip} onClick={writing.dismiss}>
-            Keep original
-          </button>
+          <div className="polish-actions">
+            <TactileActionButton
+              variant="accent"
+              size="compact"
+              disabled={disabled}
+              onClick={writing.accept}
+            >
+              Use polished
+            </TactileActionButton>
+            <TactileActionButton
+              variant="neutral"
+              size="compact"
+              onClick={writing.dismiss}
+            >
+              Keep original
+            </TactileActionButton>
+          </div>
         </>
       ) : (
         writing.notice

@@ -219,6 +219,20 @@ export default function HomeActions(dispatch: Dispatch) {
         progress
       });
     },
+    onSetSpotlightCache(
+      cache: {
+        viewerId: number;
+        items: any[];
+        nextOffset: number | null;
+        currentIndex: number;
+        fetchedAt: number;
+      } | null
+    ) {
+      return dispatch({
+        type: 'SET_SPOTLIGHT_CACHE',
+        cache
+      });
+    },
     onSetChessPuzzleModalShown(shown: boolean) {
       return dispatch({
         type: 'SET_CHESS_PUZZLE_MODAL_SHOWN',

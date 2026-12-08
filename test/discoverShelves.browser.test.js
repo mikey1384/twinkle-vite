@@ -8,12 +8,31 @@ const { chromium } = require(
   process.env.PLAYWRIGHT_MODULE || '/Users/mikey/.npm-packages/lib/node_modules/playwright'
 );
 
+// Discover keeps its shelves in ExploreContext: the fixture runs the real
+// Explore reducer and actions behind a tiny external store.
+const EXPLORE_CONTEXT_STUB = `
+  import React from 'react';
+  import reduce from './src/contexts/Explore/reducer';
+  import makeActions from './src/contexts/Explore/actions';
+  import { initialDiscoverState } from './src/contexts/Explore/discoverSnapshot';
+  let state = { discover: initialDiscoverState };
+  const listeners = new Set();
+  const actions = makeActions(action => {
+    state = reduce(state, action);
+    listeners.forEach(listener => listener());
+  });
+  window.exploreActions = actions;
+  window.exploreState = () => state;
+  const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
+  export const useExploreContext = select =>
+    select({ state: React.useSyncExternalStore(subscribe, () => state), actions });
+  export const useKeyContext = select => select({myState: {userId: window.viewer}});
+  export const useChatContext = select => select({state: {cardObj: {}}});
+  export const useAppContext = select => select({requestHelpers: window.requests});`;
+
 test('Discover drops all prior shelves synchronously and filters ranked, sale and fallback cards', async () => {
   const stubs = {
-    '~/contexts': `
-      export const useKeyContext = select => select({myState: {userId: window.viewer}});
-      export const useChatContext = select => select({state: {cardObj: {}}});
-      export const useAppContext = select => select({requestHelpers: window.requests});`,
+    '~/contexts': EXPLORE_CONTEXT_STUB,
     '~/components/ErrorBoundary': 'export default ({children}) => children;',
     '~/components/AICard': 'export default ({card}) => card.word + " offer:" + (card.myOffer || 0);',
     '~/components/VideoThumb': 'export default ({video}) => video.title;',
@@ -38,8 +57,8 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
       const pending = new Map();
       window.requests = Object.fromEntries([
         'loadAICards','loadDiscoverAICards','loadFilteredAICards','loadFeaturedSubjects',
-        'loadByUserUploads','loadRecommendedUploads','loadContinueWatching',
-        'loadFeaturedPlaylists','loadPublicBuilds'
+        'loadByUserUploads','loadRecommendedUploads','loadDiscoverVideos',
+        'loadPublicBuilds'
       ].map(name => [name, () => new Promise(resolve => pending.set(window.viewer + name, resolve))]));
       window.requests.loadFeeds = async () => ({ data: { feeds: [{
         contentId: 84, feedUploader: { id: 12, username: 'learner' }, previewContent: { question: 'Reflection ' + window.viewer, description: 'I learned to draw.', streakAtTime: 5, uploader: { id: 12 } }
@@ -56,7 +75,7 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
       builder.onResolve({ filter: /^~\// }, ({ path }) => {
         if (Object.hasOwn(stubs, path)) return { path, namespace: 'fixture' };
       });
-      builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: stubs[path] }));
+      builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: stubs[path], resolveDir: process.cwd(), loader: 'tsx' }));
     } }]
   });
   await stop();
@@ -81,8 +100,9 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     await resolve(1, 'loadFilteredAICards', { cards: [{ ...card, word: 'first-sale' }] });
     await subjects(1, named('first-subject'));
     await resolve(1, 'loadPublicBuilds', { builds: named('first-build') });
-    await resolve(1, 'loadFeaturedPlaylists', []);
-    await resolve(1, 'loadContinueWatching', { videos: named('first-video') });
+    await resolve(1, 'loadDiscoverVideos', { videos: named('first-video') });
+    await page.getByRole('heading', { name: 'Trending Videos' }).waitFor();
+    assert.equal(await page.getByText('Featured Videos').count(), 0);
     await page.getByRole('button', { name: 'For Sale' }).click();
     const reflection = page.getByTestId('discover-shelf-reflections').locator('a[href="/daily-reflections/84"]');
     await reflection.waitFor();
@@ -118,6 +138,130 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     await page.getByTestId('explore-discover-view').waitFor({ state: 'attached' });
     assert.equal(await page.getByTestId('discover-spotlight').count(), 0);
     assert.doesNotMatch(await page.locator('body').innerText(), /first-|second-|offer:99/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Back to Discover paints the cached shelves at once; a stale return refreshes silently behind a pill', async () => {
+  const stubs = {
+    '~/contexts': EXPLORE_CONTEXT_STUB,
+    '~/components/ErrorBoundary': 'export default ({children}) => children;',
+    '~/components/AICard': 'export default ({card}) => card.word;',
+    '~/components/VideoThumb': 'export default ({video}) => video.title;',
+    '~/components/Loading': 'export default () => "loading";',
+    '~/components/Button': 'export default ({children}) => children;',
+    '~/components/Icon': 'export default () => null;',
+    '~/components/Texts/UsernameText': 'export default () => null;',
+    '~/components/Modals/AICardModal': 'export default () => null;',
+    '~/constants/defaultValues': 'export const cloudFrontURL = "";',
+    '~/constants/css': 'export const mobileMaxWidth = "767px";',
+    '~/helpers/stringHelpers': 'export const capitalize = String, addCommasToNumber = String;',
+    '~/helpers/timeStampHelpers': 'export const timeSince = String;'
+  };
+  const bundle = await build({
+    stdin: { contents: `
+      import React from 'react';
+      import {createRoot} from 'react-dom/client';
+      import {flushSync} from 'react-dom';
+      import {MemoryRouter} from 'react-router-dom';
+      import Discover from './src/containers/Explore/Discover';
+      const root = createRoot(document.body.appendChild(document.createElement('main')));
+      window.viewer = 7;
+      window.calls = [];
+      window.round = 'first';
+      const rows = (name, start = 1) => Array.from({ length: 4 }, (_, i) => ({ id: start + i, title: name + i }));
+      const data = () => window.round === 'first' ? {
+        subjects: rows('first-subject'), videos: rows('first-video'), builds: rows('first-build')
+      } : window.round === 'same' ? {
+        subjects: rows('same-subject'), videos: rows('same-video'), builds: rows('same-build')
+      } : {
+        subjects: rows('new-subject', 50), videos: rows('new-video', 60), builds: rows('new-build', 70)
+      };
+      const track = (name, value) => { window.calls.push(name); return Promise.resolve(value); };
+      window.requests = {
+        loadAICards: () => track('loadAICards', { cards: [] }),
+        loadDiscoverAICards: () => track('loadDiscoverAICards', { cards: [] }),
+        loadFilteredAICards: () => track('loadFilteredAICards', { cards: [] }),
+        loadFeaturedSubjects: () => track('loadFeaturedSubjects', data().subjects),
+        loadByUserUploads: () => track('loadByUserUploads', {}),
+        loadRecommendedUploads: () => track('loadRecommendedUploads', {}),
+        loadDiscoverVideos: () => track('loadDiscoverVideos', { videos: data().videos }),
+        loadPublicBuilds: () => track('loadPublicBuilds', { builds: data().builds }),
+        loadFeeds: () => track('loadFeeds', { data: { feeds: [] } })
+      };
+      window.show = shown => {
+        flushSync(() => root.render(shown ? <MemoryRouter><Discover /></MemoryRouter> : null));
+        return document.body.innerText;
+      };
+      window.age = ms => window.exploreActions.onPatchDiscover({
+        viewerId: 7, patch: { fetchedAt: window.exploreState().discover.fetchedAt - ms }
+      });
+    `, resolveDir: process.cwd(), loader: 'tsx' },
+    bundle: true, write: false, define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.PROD': 'false' },
+    plugins: [{ name: 'shelf-fixture', setup(builder) {
+      builder.onResolve({ filter: /^~\// }, ({ path }) => {
+        if (Object.hasOwn(stubs, path)) return { path, namespace: 'fixture' };
+      });
+      builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: stubs[path], resolveDir: process.cwd(), loader: 'tsx' }));
+    } }]
+  });
+  await stop();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    const show = shown => page.evaluate(shown => window.show(shown), shown);
+    const calls = () => page.evaluate(() => window.calls.length);
+    const fetchedAt = () => page.evaluate(() => window.exploreState().discover.fetchedAt);
+
+    assert.equal(await show(true), 'loading');
+    await page.getByRole('heading', { name: 'Trending Videos' }).waitFor();
+    await page.waitForFunction(() => window.exploreState().discover.fetchedAt > 0);
+    const firstCalls = await calls();
+
+    // Leave and come back within the window: painted in the same frame, no
+    // loader, no request.
+    await show(false);
+    const back = await show(true);
+    assert.doesNotMatch(back, /loading/);
+    for (const label of ['first-subject0', 'first-video0', 'first-build0']) assert.ok(back.includes(label), label);
+    await page.waitForTimeout(50);
+    assert.equal(await calls(), firstCalls, 'a fresh snapshot is not refetched');
+
+    // Stale return with new content: the old shelves stay put, a pill offers
+    // the new snapshot, and only a tap applies it.
+    await show(false);
+    await page.evaluate(() => { window.round = 'new'; });
+    await page.evaluate(() => window.age(3 * 60 * 1000));
+    const stale = await show(true);
+    assert.ok(stale.includes('first-video0'), 'stale shelves paint at once');
+    assert.doesNotMatch(stale, /loading/);
+    const pill = page.getByTestId('discover-update-pill');
+    await pill.waitFor();
+    assert.match(await pill.innerText(), /New updates available\s*·\s*Refresh/);
+    let body = await page.locator('body').innerText();
+    assert.ok(body.includes('first-video0') && !body.includes('new-video0'), 'nothing replaced mid-scroll');
+    await pill.click();
+    await page.getByText('new-video0').waitFor();
+    body = await page.locator('body').innerText();
+    assert.ok(!body.includes('first-video0'));
+    assert.equal(await pill.count(), 0);
+
+    // Stale return with the same items: refreshed quietly, no pill.
+    await show(false);
+    await page.evaluate(() => window.age(3 * 60 * 1000));
+    const before = await fetchedAt();
+    await show(true);
+    await page.waitForFunction(old => window.exploreState().discover.fetchedAt > old, before);
+    assert.equal(await page.getByTestId('discover-update-pill').count(), 0);
+    assert.ok((await page.locator('body').innerText()).includes('new-video0'));
+
+    // The video shelf never falls back to Continue Watching or playlists.
+    assert.equal(await page.evaluate(() => window.calls.some(name => /ContinueWatching|FeaturedPlaylists/.test(name))), false);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

@@ -454,16 +454,17 @@ export default function DailyGoals({
         <div
           className={css`
             text-align: center;
-            margin-top: 1.2rem;
-            margin-bottom: 1rem;
+            margin-top: 1rem;
+            margin-bottom: 0.4rem;
           `}
         >
           <p
             className={css`
-              font-size: 1.2rem;
-              font-weight: bold;
-              color: #333;
-              margin-bottom: 1rem;
+              font-family: var(--tw-font-ui);
+              font-size: 1.3rem;
+              font-weight: 700;
+              color: #1e293b;
+              margin-bottom: 0.8rem;
             `}
           >
             {`Great job! You've completed the daily goals!`}

@@ -55,6 +55,7 @@ export type FeedCardSize =
   | 'media-attachment'
   | 'media-attachment-with-text'
   | 'pass'
+  | 'picture-post'
   | 'profile'
   | 'reflection'
   | 'reflection-tall'
@@ -220,6 +221,9 @@ const PANEL_HEIGHT_REM: Record<
   'media-attachment': { desktop: 40, mobile: 25 },
   'media-attachment-with-text': { desktop: 45, mobile: 31 },
   pass: { desktop: 18.5, mobile: 17.5 },
+  // Picture posts (Wave 2, 12-09): caption above a flush 14px media frame
+  // that fills the rest of the slot (GalleryPicture compact)
+  'picture-post': { desktop: 46, mobile: 42 },
   profile: { desktop: 24, mobile: 23 },
   reflection: { desktop: 27, mobile: 27 },
   'reflection-tall': { desktop: 34, mobile: 32 },
@@ -837,7 +841,7 @@ function getMainPanelSize({
     return getPlainSubjectPanelSize(content);
   }
 
-  if (kind === 'picture') return 'media';
+  if (kind === 'picture') return 'picture-post';
   if (kind === 'bounty') return 'bounty';
   if (kind === 'domain-launch') return 'domain-launch';
 
@@ -1372,6 +1376,7 @@ function getFeedCardFrameSize({
     mainSize === 'ai-story-listening' ||
     mainSize === 'ai-story-reading' ||
     mainSize === 'media' ||
+    mainSize === 'picture-post' ||
     mainSize === 'media-attachment' ||
     mainSize === 'media-attachment-with-text' ||
     mainSize === 'url' ||

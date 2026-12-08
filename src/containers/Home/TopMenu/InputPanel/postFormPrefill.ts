@@ -13,3 +13,9 @@ export function takePendingPostLink() {
   pendingLink = null;
   return link;
 }
+
+// Whether a link is waiting (the post form opens on its link tab), without
+// taking it.
+export function hasPendingPostLink() {
+  return !!pendingLink;
+}

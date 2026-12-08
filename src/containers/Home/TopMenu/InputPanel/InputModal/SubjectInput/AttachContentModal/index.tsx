@@ -5,7 +5,7 @@ import StartScreen from './StartScreen';
 import SelectAttachmentScreen from './SelectAttachmentScreen';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
-const attachContentToSubjectLabel = 'Attach a content to your subject';
+const attachContentToSubjectLabel = 'Attach to your subject';
 const backLabel = 'Back';
 const cancelLabel = 'Cancel';
 const confirmLabel = 'Confirm';

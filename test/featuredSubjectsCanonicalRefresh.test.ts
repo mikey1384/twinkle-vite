@@ -121,7 +121,12 @@ test('Featured consumers apply confirmed responses and wait for Explore loads', 
     /featuredSubjects === true[\s\S]*invalidateFeaturedSubjectsRequests\(\)[\s\S]*refreshFeaturedSubjects\(\);[\s\S]*return;/
   );
   assert.match(socketSource, /refreshFeaturedSubjects[\s\S]*loadLatestCanonicalFeaturedSubjects/);
-  assert.match(discoverSource, /loadFeaturedSubjects\(\)[\s\S]*?if \(cancelled\) return;[\s\S]*?setSubjects\(/);
+  // Discover's shelves load through the Explore snapshot loader: a response
+  // that lands after the visit ended (or for another viewer) is dropped.
+  const discoverSnapshotSource = source('../src/contexts/Explore/discoverSnapshot.ts');
+  assert.match(discoverSource, /const isCancelled = \(\) => cancelled;[\s\S]*?loadDiscoverShelves\(helpers, \{\s*isCancelled/);
+  assert.match(discoverSnapshotSource, /const emit = [\s\S]*?if \(!isCancelled\(\)\) onShelf\(patch\);/);
+  assert.match(discoverSnapshotSource, /helpers\.loadFeaturedSubjects\(\)[\s\S]*?emit\(\{ subjects:/);
   assert.match(
     exploreSource,
     /await Promise\.allSettled\([\s\S]*onSetSubjectsLoaded\(true\)/

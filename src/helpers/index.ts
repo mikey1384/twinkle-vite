@@ -261,6 +261,7 @@ export function buildTodayStatsForNextDay(
     aiUsagePolicy: null,
     xpEarned: 0,
     coinsEarned: 0,
+    kpGainedToday: 0,
     ...dailyTaskPatch,
     dailyTaskBestStreak: Math.max(
       dailyTaskPatch.dailyTaskBestStreak,
@@ -314,6 +315,7 @@ export function buildTodayStatsFromResponse({
   dailyQuestionCompleted,
   xpEarned,
   coinsEarned,
+  kpGainedToday,
   nextMission,
   standardTimeStamp,
   nextDayTimeStamp
@@ -336,6 +338,7 @@ export function buildTodayStatsFromResponse({
     dailyQuestionCompleted,
     xpEarned,
     coinsEarned,
+    kpGainedToday,
     nextDayTimeStamp,
     nextMission,
     standardTimeStamp,

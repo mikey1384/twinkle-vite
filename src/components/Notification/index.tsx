@@ -45,6 +45,7 @@ export default function Notification({
   );
   const loadRewards = useAppContext((v) => v.requestHelpers.loadRewards);
   const userId = useKeyContext((v) => v.myState.userId);
+  const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const myNotiState = useNotiContext((v) =>
     userId ? v.state?.notiObj?.[userId] : null
   );
@@ -386,6 +387,7 @@ export default function Notification({
     const resolvedNextDayTimeStamp = toValidNextDayTimeStamp(
       newNextDayTimeStamp ?? (await getCurrentNextDayTimeStamp())
     );
+    if (checkUserChange(userId)) return;
     if (resolvedNextDayTimeStamp === null) {
       console.error('Failed to resolve next day timestamp for Today Stats rollover');
       return;
@@ -399,6 +401,7 @@ export default function Notification({
     if (!userId) return;
     try {
       const todayStatsFromServer = await fetchTodayStats();
+      if (checkUserChange(userId)) return;
       onHydrateTodayStats({
         todayStats: buildTodayStatsFromResponse(todayStatsFromServer)
       });

@@ -165,8 +165,8 @@ test(
         const thumbnail = page
           .locator('img[src$="/profile/711/garden.jpg"]')
           .first();
+        // the profile thumbnail links straight to the permalink (ca589e0f1)
         await thumbnail.click({ timeout: 30000 });
-        await page.getByRole('link', { name: 'View post & comments' }).click();
         await page.waitForURL('**/pictures/837');
         const figure = page
           .locator('figure')
@@ -174,7 +174,7 @@ test(
         await figure.waitFor();
         assert.ok(
           await figure
-            .locator('img')
+            .locator('img.media-frame__image')
             .evaluate(async (img) => {
                 await img.decode();
                 return img.naturalWidth > 0;
@@ -186,6 +186,12 @@ test(
             .first()
             .isVisible()
         );
+        await figure.getByRole('button', { name: 'View full picture' }).click();
+        const download = page.getByRole('button', { name: 'Download', exact: true });
+        await download.waitFor();
+        assert.equal(await page.getByAltText(picture.caption, { exact: true }).count(), 2);
+        await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+        await download.waitFor({ state: 'detached' });
         for (const name of ['Like', 'Comment', 'Recommend']) {
           assert.ok(
             await page

@@ -89,6 +89,9 @@ export const mobilePreviewStyles = `
     .home-feed-card__panel-preview--size-media {
       height: max(20rem, 200px);
     }
+    .home-feed-card__panel-preview--size-picture-post {
+      height: max(42rem, 420px);
+    }
     .home-feed-card__panel-preview--url,
     .home-feed-card__panel-preview--size-url {
       height: max(23rem, 230px);

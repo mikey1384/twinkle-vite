@@ -4,6 +4,7 @@ import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { KARMA_ITEM_EMBLEMS } from './karmaItemEmblems';
+import { celebrationBadgeClass } from './celebrationBadge';
 
 const wrapperClass = css`
   width: 100%;
@@ -145,7 +146,9 @@ export default function MaxLevelItemInfo({
   description,
   statusLabel,
   actionTo,
-  actionLabel
+  actionLabel,
+  celebrationLabel,
+  celebrationKey
 }: {
   icon: string;
   itemKey?: string;
@@ -155,6 +158,9 @@ export default function MaxLevelItemInfo({
   statusLabel?: string;
   actionTo?: string;
   actionLabel?: string;
+  // ItemPanel's upgrade badge, shown in the status slot for a moment
+  celebrationLabel?: string;
+  celebrationKey?: number;
 }) {
   const resolvedStatus =
     statusLabel || (/level\s*\d+/i.test(title) ? 'Max Level' : 'Unlocked');
@@ -164,23 +170,33 @@ export default function MaxLevelItemInfo({
       <div className={topRowClass}>
         <div className={titleGroupClass}>
           {emblemSrc ? (
-            <span className={emblemTileClass}>
+            <span data-karma-emblem className={emblemTileClass}>
               <img src={emblemSrc} alt={title} />
               {levelBadge ? (
                 <span className={emblemLevelBadgeClass}>{levelBadge}</span>
               ) : null}
             </span>
           ) : (
-            <span className={iconBadgeClass}>
+            <span data-karma-emblem className={iconBadgeClass}>
               <Icon icon={icon} />
             </span>
           )}
           <span className={titleClass}>{title}</span>
         </div>
-        <span className={statusPillClass}>
-          <Icon icon="check" />
-          <span>{resolvedStatus}</span>
-        </span>
+        {celebrationLabel ? (
+          <span
+            key={`badge-${celebrationKey}`}
+            className={celebrationBadgeClass}
+            role="status"
+          >
+            {celebrationLabel}
+          </span>
+        ) : (
+          <span data-karma-status-pill className={statusPillClass}>
+            <Icon icon="check" />
+            <span>{resolvedStatus}</span>
+          </span>
+        )}
       </div>
       {description ? <div className={descriptionClass}>{description}</div> : null}
       {actionTo && actionLabel ? (

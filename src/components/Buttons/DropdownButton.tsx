@@ -221,6 +221,7 @@ export default function DropdownButton({
       }
       return (
         <li
+          aria-disabled={prop.disabled || undefined}
           style={prop.style}
           className={`${css`
             opacity: ${prop.disabled && 0.3};

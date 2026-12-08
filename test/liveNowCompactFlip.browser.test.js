@@ -70,7 +70,7 @@ const actions=bag();
 // just because the fixture re-rendered.
 const myState={userId:7,username:'viewer',karmaPoints:1350,isAchievementsLoaded:true,twinkleCoins:10,communityFunds:0,communityFundsLoaded:true,profileTheme:'logoBlue'};
 const keyHelpers=bag({},noop);const missionState={myAttempts:{}};const userObj={};
-const todayStats={loaded:true,xpEarned:1250,coinsEarned:85,achievedDailyGoals:['W'],aiUsagePolicy:{dayIndex:1,energyPercent:64,energySegments:5,energyRemaining:64,resetCost:1000,currentMode:'full_quality'},showXPRankings:false};
+const todayStats={loaded:true,xpEarned:1250,coinsEarned:85,kpGainedToday:240,achievedDailyGoals:['W'],aiUsagePolicy:{dayIndex:1,energyPercent:64,energySegments:5,energyRemaining:64,resetCost:1000,currentMode:'full_quality'},showXPRankings:false};
 function useValues(){
   const f=useContext(Context);
   return useMemo(()=>({
@@ -195,7 +195,12 @@ test(
       await page.addScriptTag({ content: script });
       await page.locator('img[alt="Badge"]').first().waitFor();
       await page.waitForFunction(() => window.achievementLoads === 1);
-      const storeLink = page.getByRole('link', { name: '★ 1,350 KP', exact: true });
+      // Today's KP gain (never the 1,350 lifetime total) opens the Karma Store.
+      const storeLink = page.getByRole('link', {
+        name: '+240 KP earned today. Open Karma Store',
+        exact: true
+      });
+      assert.equal(await page.getByText('1,350').count(), 0);
       assert.equal(await storeLink.getAttribute('href'), '/settings');
       // Remember the exact badge element: a remount would replace it.
       await page.evaluate(() => {
