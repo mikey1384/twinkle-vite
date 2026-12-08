@@ -67,7 +67,12 @@ const shelf = css`
   a,
   button {
     color: var(--tw-tab-ink, #1d4ed8);
-    font-weight: 700;
+    font-weight: 600;
+    font-size: 1.3rem;
+  }
+  header strong {
+    font-size: 1.3rem;
+    font-weight: 600;
   }
   button {
     border: 0;

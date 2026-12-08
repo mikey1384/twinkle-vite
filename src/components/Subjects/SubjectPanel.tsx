@@ -341,7 +341,7 @@ export default function SubjectPanel({
             })}
           </RichText>
         )}
-        {!onEdit && <WritingProvenanceBadge {...provenance} />}
+        {!onEdit && <WritingProvenanceBadge {...provenance} contentType="subject" contentId={subjectId} />}
         {subjectHasSecretMessage && !onEdit && (
           <SecretAnswer
             style={{ marginTop: '1rem' }}

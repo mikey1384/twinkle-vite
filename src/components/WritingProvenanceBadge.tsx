@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
 import { css } from '@emotion/css';
+import { useContentContext } from '~/contexts';
 import type { WritingProvenanceFields } from '~/types';
 
 const metadataClass = css`
@@ -46,8 +47,15 @@ export default function WritingProvenanceBadge({
   typingDurationSec,
   isCopyPasted,
   isAiPolished,
-  originalContent
-}: WritingProvenanceFields) {
+  originalContent: snapshotDraft,
+  contentId,
+  contentType
+}: WritingProvenanceFields & { contentId?: number; contentType?: string }) {
+  // An edit can invalidate the original while this feed card still holds its snapshot.
+  const draftRemoved = useContentContext((v) =>
+    contentId && contentType ? v.state[contentType + contentId]?.originalContent === null : false
+  );
+  const originalContent = draftRemoved ? null : snapshotDraft;
   const [expanded, setExpanded] = useState(false);
   const draftId = useId();
   const seconds = Math.floor(typingDurationSec || 0);

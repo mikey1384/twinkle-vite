@@ -1,10 +1,11 @@
 const { assert, test, compile, driver, find, nodes, css } = require('./helpers/chatDialogHarness.cjs');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-function fixture() {
+function fixture(state = {}) {
   const ui = driver();
   const Badge = compile('src/components/WritingProvenanceBadge.tsx', {
     react: ui.hooks,
+    '~/contexts': { useContentContext: select => select({state}) },
     '@emotion/css': { css: () => 'metadata' }
   }).default;
   return (fields) => ui.render(() => Badge(fields));
@@ -35,6 +36,43 @@ test('polish disclosure toggles the original draft as plain text', () => {
     button.props.onClick({ stopPropagation() {} });
   }
   assert.equal(nodes(render({ isAiPolished: true }), node => node.type === 'button').length, 0);
+});
+
+test('a draft removal closes an expanded badge even on an older subject card', () => {
+  const state = {};
+  const render = fixture(state);
+  const fields = { contentType: 'subject', contentId: 11, isAiPolished: true, originalContent: 'remove this' };
+  find(render(fields), node => node.type === 'button').props.onClick({stopPropagation() {}});
+  assert.equal(find(render(fields), node => node.type === 'p').props.hidden, false);
+  state.subject11 = {originalContent: null};
+  const updated = renderToStaticMarkup(render(fields));
+  assert.match(updated, /AI-polished/);
+  assert.doesNotMatch(updated, /Original draft|remove this|button/);
+});
+
+test('editing a comment patches its canonical entry and each embedded copy', () => {
+  const original = {id: 7, content: 'old', originalContent: 'removed draft'};
+  let state = {
+    video7: {contentType:'video',contentId:7,content:'video',comments:[original],
+      targetObj:{comment:original},subjects:[{id:9,comments:[{id:8,replies:[original]}]}]}
+  };
+  const live = {getLiveObservedAt: () => 9};
+  const reduce = compile('src/contexts/Content/reducer.ts', {
+    '~/constants/defaultValues': {defaultContentState:{comments:[],subjects:[]}},
+    uuid:{}, './idListHelpers':{}, '~/helpers/liveComments':live,
+    '~/helpers/contentPageSeed':{}, './spoilerState':{}
+  }).default;
+  const actions = compile('src/contexts/Content/actions.ts', {
+    '~/helpers/liveComments':live,'~/helpers/rewardLevelRevision':{}
+  }).default(action => { state=reduce(state,action); });
+  actions.onEditComment({commentId:7,editedComment:'new'});
+  const video = state.video7;
+  for (const copy of [state.comment7,video.comments[0],video.targetObj.comment,video.subjects[0].comments[0].replies[0]]) {
+    assert.equal(copy.originalContent,null);
+    assert.equal(copy.content,'new');
+  }
+  assert.equal(state.comment7.liveObservedAt,9);
+  assert.equal(video.content,'video');
 });
 
 test('recommendation notifications show the stored award above the target and note', () => {

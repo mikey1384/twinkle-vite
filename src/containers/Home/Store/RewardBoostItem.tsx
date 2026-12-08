@@ -212,15 +212,13 @@ export default function RewardBoostItem({
   async function handleUpgrade() {
     setUnlocking(true);
     try {
-      const success = await upgradeRewardBoost();
-      if (success) {
+      const result = await upgradeRewardBoost(Number(rewardBoostLvl) + 1);
+      if (result?.success) {
         onSetUserState({
           userId,
           newState: {
-            rewardBoostLvl: Math.min(
-              Number(rewardBoostLvl) + 1,
-              Number(item.maxLvl)
-            )
+            rewardBoostLvl: result.rewardBoostLvl,
+            karmaPoints: result.karmaPoints
           }
         });
       }

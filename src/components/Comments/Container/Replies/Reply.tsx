@@ -535,7 +535,7 @@ function Reply({
                       </RichText>
                     ) : null}
                     {!reply.secretHidden && !reply.isNotification && !isDeleteNotification && (
-                      <WritingProvenanceBadge {...reply} />
+                      <WritingProvenanceBadge {...reply} contentType="comment" contentId={reply.id} />
                     )}
                     <div
                       className="comment__content-spacer"

@@ -51,7 +51,10 @@ export default function ReflectionStats({
     if (owner && compact) return compact('Share your reflection stats');
     return owner ? (
       <SectionPanel loaded title="Reflection Stats">
-        <Link to="/daily-reflection">
+        <Link to="/daily-reflection" className={css`
+          font-size: 1.3rem;
+          font-weight: 600;
+        `}>
           Write a reflection and choose whether to share your stats →
         </Link>
       </SectionPanel>

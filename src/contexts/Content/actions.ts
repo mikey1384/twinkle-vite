@@ -234,10 +234,10 @@ export default function ContentActions(
       editedComment: string;
     }) {
       return dispatch({
-        type: 'EDIT_COMMENT',
-        commentId,
-        editedComment,
-        observedAt: getLiveObservedAt()
+        type: 'EDIT_CONTENT',
+        contentType: 'comment',
+        contentId: commentId,
+        data: { content: editedComment, originalContent: null, liveObservedAt: getLiveObservedAt() }
       });
     },
     onEditContent({
@@ -283,13 +283,14 @@ export default function ContentActions(
       editedSubject,
       subjectId
     }: {
-      editedSubject: string;
+      editedSubject: object;
       subjectId: number;
     }) {
       return dispatch({
-        type: 'EDIT_SUBJECT',
-        editedSubject,
-        subjectId
+        type: 'EDIT_CONTENT',
+        contentType: 'subject',
+        contentId: subjectId,
+        data: editedSubject
       });
     },
     onIncreaseNumCoinsEarned({

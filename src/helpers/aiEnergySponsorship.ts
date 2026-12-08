@@ -10,6 +10,7 @@ export const AI_ENERGY_SPONSOR_REVALIDATE_DELAY_MS = 45 * 1000;
 // keep current.
 export const LIVE_COMMENT_FIELDS = [
   'content',
+  'originalContent',
   'secretHidden',
   'fileName',
   'filePath',
@@ -142,5 +143,6 @@ export function mergeLiveCommentState(comment: any, liveContentState: any) {
     }
   }
   if (!Object.keys(livePatch).length) return comment;
+  if (comment.secretHidden || livePatch.secretHidden) livePatch.originalContent = null;
   return { ...comment, ...livePatch };
 }

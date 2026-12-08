@@ -77,6 +77,15 @@ export function isNavTabKey(value: string): value is NavTabKey {
 // sanitizers accept untrusted input (localStorage or the server's navTabs blob)
 // and return safe values
 
+function isInternalNavPath(path: unknown): path is string {
+  return (
+    typeof path === 'string' &&
+    path.startsWith('/') &&
+    !path.startsWith('//') &&
+    !/[\\\p{Cc}]/u.test(path)
+  );
+}
+
 export function sanitizeCustomNavTabs(raw: any): CustomNavTab[] {
   if (!Array.isArray(raw)) return [];
   const tabs: CustomNavTab[] = [];
@@ -84,8 +93,7 @@ export function sanitizeCustomNavTabs(raw: any): CustomNavTab[] {
     if (
       entry &&
       typeof entry.id === 'string' &&
-      typeof entry.to === 'string' &&
-      entry.to.startsWith('/') &&
+      isInternalNavPath(entry.to) &&
       typeof entry.icon === 'string' &&
       typeof entry.label === 'string' &&
       !tabs.some((tab) => tab.id === entry.id)

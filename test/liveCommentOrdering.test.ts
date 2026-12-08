@@ -197,7 +197,7 @@ test('every server response that carries comments feeds the rule', () => {
   assert.ok(createEntrySource, 'createLiveCommentEntry must exist');
   assert.doesNotMatch(createEntrySource[0], /loaded/);
   // edits and canonical loads stamp when they were observed
-  assert.match(actionsSource, /type: 'EDIT_COMMENT',[\s\S]*?observedAt: getLiveObservedAt\(\)/);
+  assert.match(actionsSource, /onEditComment\([\s\S]*?liveObservedAt: getLiveObservedAt\(\)/);
   assert.match(actionsSource, /type: 'LOAD_COMMENTS',[\s\S]*?observedAt: getLiveObservedAt\(\)/);
   assert.match(actionsSource, /data: stampLiveComment\(\{ contentType, data \}\)/);
   // every feed row that reaches a card was stamped at request time

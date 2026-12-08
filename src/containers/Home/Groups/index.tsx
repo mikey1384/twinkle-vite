@@ -230,7 +230,7 @@ export default function Groups() {
           display: flex;
           flex-direction: column;
           width: 100%;
-          padding: 16px;
+          padding: 16px 0;
           background: #f8fafc;
           gap: 12px;
           @media (max-width: ${mobileMaxWidth}) {

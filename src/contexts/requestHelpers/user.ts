@@ -3228,12 +3228,12 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    async upgradeRewardBoost() {
+    async upgradeRewardBoost(targetLevel: number) {
       try {
-        const {
-          data: { success }
-        } = await request.put(`${URL}/user/upgrade/rewardBoost`, null, auth());
-        return success;
+        const { data } = await request.put(
+          `${URL}/user/upgrade/rewardBoost`, { targetLevel }, auth()
+        );
+        return data;
       } catch (error) {
         return handleError(error);
       }

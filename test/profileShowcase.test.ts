@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { sanitizeCustomNavTabs } from '../src/helpers/navTabOrder';
 import {
   applyPreset,
   getSectionModes,
@@ -23,4 +24,10 @@ test('presets cover every profile shelf and use supported display modes', () => 
       )
     );
   }
+});
+
+test('pinned tabs keep dynamic internal paths and discard unsafe saved destinations', () => {
+  const paths = ['/subjects/42?q=test#reply', '/app/my-work', '/reflections', '//outside.example', '/\\outside.example', '/a\tb', '/a\u007fb'];
+  const tabs = paths.map(to => ({ id: to, to, icon: 'star', label: 'Page', pinned: true }));
+  assert.deepEqual(sanitizeCustomNavTabs(tabs).map(tab => tab.to), paths.slice(0, 3));
 });

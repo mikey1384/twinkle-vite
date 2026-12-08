@@ -15,6 +15,7 @@ test('paid confirmation requires a debit and expires at the canonical website-da
   const midnight = beforeReset + 2000;
   let available = 0;
   const writes = [];
+  const resets = [];
   const ackKey = 'twinkle:paidRecommendAck:19';
   const storage = new Map([[ackKey, '1']]); // Old permanent acknowledgment.
   const account = { userId: 19 };
@@ -33,6 +34,7 @@ test('paid confirmation requires a debit and expires at the canonical website-da
     },
     recommendContent: async (req) => {
       writes.push(req.confirmPaid);
+      resets.push(req.confirmPaidResetAt);
       if (!available && (!req.confirmPaid || coins < 1000)) throw Object.assign(new Error(), {
         quote: { code: 'paid_recommend_confirmation_required', coinCost: 1000, picks: status().picks, newTwinkleCoins: coins }
       });
@@ -72,13 +74,17 @@ test('paid confirmation requires a debit and expires at the canonical website-da
   confirmModal().props.onHide();
   assert.deepEqual(writes, []);
   await render().toggleRecommend();
+  // A refresh in another surface can change the store while this quote is open.
+  store.applyPickResponse({picksV2: true, picks: {...status().picks, resetAt: midnight / 1000 + 86400}});
   await confirmModal().props.onConfirm();
   assert.deepEqual(writes, [true]);
+  assert.deepEqual(resets, [midnight / 1000]);
   assert.equal(balances.at(-1).newState.twinkleCoins, 200);
   assert.equal(storage.get(ackKey), String(midnight / 1000));
   coins = 1200;
   await render().toggleRecommend();
   assert.deepEqual(writes, [true,true]);
+  assert.deepEqual(resets, [midnight / 1000, midnight / 1000]);
   assert.equal(render().notice, '');
   assert.equal(render().confirmPaid, undefined);
   await render().toggleRecommend();

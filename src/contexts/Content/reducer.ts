@@ -286,7 +286,7 @@ function reconcileContentRewards({
 }
 
 // A comment entry this store creates itself still has to be a full content
-// entry: EDIT_COMMENT and friends walk `comments` on every key unguarded.
+// entry: Content updates walk `comments` on every key unguarded.
 function createLiveCommentEntry(contentId: number) {
   return {
     ...defaultContentState,
@@ -640,79 +640,6 @@ export default function ContentReducer(
       }
       return newState;
     }
-    case 'EDIT_COMMENT': {
-      const newState = { ...state };
-      const contentKeys = Object.keys(newState);
-      for (const contentKey of contentKeys) {
-        const prevContentState = newState[contentKey];
-        const editedThisEntry = prevContentState.contentId === action.commentId;
-        newState[contentKey] = {
-          ...prevContentState,
-          // This client just wrote the edit, so its entry is the newest copy —
-          // stamp it or a feed page fetched before the edit could undo it.
-          ...(editedThisEntry && action.observedAt
-            ? { liveObservedAt: action.observedAt }
-            : {}),
-          content: editedThisEntry
-            ? action.editedComment
-            : prevContentState.content,
-          comments: prevContentState.comments.map((comment: Comment) => ({
-            ...comment,
-            content:
-              comment.id === action.commentId
-                ? action.editedComment
-                : comment.content,
-            replies: (comment.replies || []).map((reply) =>
-              reply.id === action.commentId
-                ? {
-                    ...reply,
-                    content: action.editedComment
-                  }
-                : reply
-            )
-          })),
-          targetObj: prevContentState.targetObj
-            ? {
-                ...prevContentState.targetObj,
-                comment: prevContentState.targetObj.comment
-                  ? {
-                      ...prevContentState.targetObj.comment,
-                      comments:
-                        prevContentState.targetObj.comment.comments?.map(
-                          (comment: Comment) =>
-                            comment.id === action.commentId
-                              ? {
-                                  ...comment,
-                                  content: action.editedComment
-                                }
-                              : comment
-                        )
-                    }
-                  : undefined
-              }
-            : undefined,
-          subjects: prevContentState.subjects?.map((subject: Subject) => ({
-            ...subject,
-            comments: subject.comments?.map((comment) => ({
-              ...comment,
-              content:
-                comment.id === action.commentId
-                  ? action.editedComment
-                  : comment.content,
-              replies: (comment.replies || []).map((reply) =>
-                reply.id === action.commentId
-                  ? {
-                      ...reply,
-                      content: action.editedComment
-                    }
-                  : reply
-              )
-            }))
-          }))
-        };
-      }
-      return newState;
-    }
     case 'EDIT_CONTENT': {
       const newState = { ...state };
       const contentKeys = Object.keys(newState);
@@ -760,7 +687,7 @@ export default function ContentReducer(
               ...(subjectMatches ? action.data : {}),
               comments:
                 action.contentType === 'comment'
-                  ? subject.comments.map((comment) => {
+                  ? subject.comments?.map((comment) => {
                       const commentMatches = comment.id === action.contentId;
                       return {
                         ...comment,
@@ -894,29 +821,6 @@ export default function ContentReducer(
                   : undefined
               }
             : undefined
-        };
-      }
-      return newState;
-    }
-    case 'EDIT_SUBJECT': {
-      const newState = { ...state };
-      const contentKeys = Object.keys(newState);
-      for (const contentKey of contentKeys) {
-        const prevContentState = newState[contentKey];
-        const contentMatches =
-          prevContentState.contentId === action.subjectId &&
-          prevContentState.contentType === 'subject';
-        newState[contentKey] = {
-          ...prevContentState,
-          ...(contentMatches ? action.editedSubject : {}),
-          subjects: prevContentState.subjects?.map((subject: Subject) =>
-            subject.id === action.subjectId
-              ? {
-                  ...subject,
-                  ...action.editedSubject
-                }
-              : subject
-          )
         };
       }
       return newState;

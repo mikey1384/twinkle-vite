@@ -83,6 +83,11 @@ export default function SettingsUnlocks({ items }: { items: ProfileUnlock[] }) {
             gap: 9px;
             line-height: 1.25;
           }
+          header strong {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #0f172a;
+          }
           p {
             color: #475569;
             font-size: 1.3rem;
@@ -91,9 +96,9 @@ export default function SettingsUnlocks({ items }: { items: ProfileUnlock[] }) {
           footer {
             margin-top: auto;
             display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            align-items: center;
+            flex-direction: column;
+            gap: 4px;
+            align-items: flex-start;
             font-size: 1.2rem;
           }
           a {

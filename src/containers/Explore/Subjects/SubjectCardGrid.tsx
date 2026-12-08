@@ -121,7 +121,7 @@ export default function SubjectCardGrid({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <h3 className={titleClass}>{subject.title}</h3>
               {excerpt ? <p className={excerptClass}>{excerpt}</p> : null}
-              {!subject.secretHidden && <WritingProvenanceBadge {...subject} />}
+              {!subject.secretHidden && <WritingProvenanceBadge {...subject} contentType="subject" contentId={subject.id} />}
             </div>
 
             <div className={metaRowClass}>

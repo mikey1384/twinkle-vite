@@ -11,7 +11,7 @@ const confirmLabel = 'Confirm';
 export default function ConfirmModal({
   disabled = false,
   description = areYouSureLabel,
-  descriptionFontSize = '2.5rem',
+  descriptionFontSize = '1.55rem',
   onHide,
   title,
   onConfirm,
@@ -55,7 +55,7 @@ export default function ConfirmModal({
       onClose={handleClose}
       hasHeader
       title={title}
-      size="md"
+      size="sm"
       modalLevel={modalLevel}
       closeOnBackdropClick={!submitting}
       closeOnEscape={!submitting}
@@ -66,7 +66,7 @@ export default function ConfirmModal({
             <Button
               loading={submitting}
               disabled={disabled}
-              style={{ marginRight: '1.5rem' }}
+              style={{ marginRight: '0.8rem' }}
               color={appliedConfirmColor}
               onClick={handleConfirm}
             >
@@ -81,7 +81,7 @@ export default function ConfirmModal({
             <Button
               variant="ghost"
               disabled={submitting}
-              style={{ marginRight: '0.7rem' }}
+              style={{ marginRight: '0.8rem' }}
               onClick={handleClose}
             >
               {cancelLabel}
@@ -101,11 +101,11 @@ export default function ConfirmModal({
       <div
         style={{
           fontSize: descriptionFontSize,
-          paddingTop: 0,
-          minHeight: '15rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
+          lineHeight: 1.55,
+          color: '#475569',
+          padding: '0.6rem 0 1rem',
+          textAlign: 'left',
+          overflowWrap: 'anywhere'
         }}
       >
         {description}

@@ -15,7 +15,7 @@ function hasAcknowledgedPaidRecommend(userId: number, resetAt?: number) {
     return (
       Number.isSafeInteger(ackResetAt) &&
       ackResetAt * 1000 > Date.now() &&
-      (resetAt === undefined || ackResetAt === Math.floor(resetAt))
+      ackResetAt === resetAt
     );
   } catch {
     return false;
@@ -79,7 +79,7 @@ export function useRecommendAction({
   const intentKey = JSON.stringify([userId, contentType, contentId, rootType]);
   const currentTarget = useRef(intentKey);
   currentTarget.current = intentKey;
-  const [paidIntent, setPaidIntent] = useState('');
+  const [paidIntent, setPaidIntent] = useState<{ key: string; resetAt: number } | null>(null);
   const [notice, setNotice] = useState('');
   const [burstNonce, setBurstNonce] = useState(0);
   const mountedRef = useRef(true);
@@ -96,7 +96,7 @@ export function useRecommendAction({
     setJustRecommended(false);
     setWelcomeKarma(0);
     setNotice('');
-    setPaidIntent('');
+    setPaidIntent(null);
   }, [intentKey]);
 
   const isRecommendedByUser = useMemo(
@@ -115,7 +115,8 @@ export function useRecommendAction({
   );
 
   const updateRecommendation = useCallback(
-    async (confirmPaid: boolean) => {
+    async (quotedResetAt?: number) => {
+      const confirmPaid = quotedResetAt !== undefined;
       if (!userId) {
         onOpenSigninModal();
         return;
@@ -129,7 +130,7 @@ export function useRecommendAction({
         (nextRecommended &&
           !isOwnContent &&
           hasAcknowledgedPaidRecommend(requestUserId, picks?.resetAt));
-      setPaidIntent('');
+      setPaidIntent(null);
       setLoading(true);
       setNotice('');
       try {
@@ -160,7 +161,7 @@ export function useRecommendAction({
           rootType,
           uploaderId,
           shouldRecommend: nextRecommended,
-          ...(autoConfirmPaid ? { confirmPaid: true } : {})
+          ...(autoConfirmPaid ? { confirmPaid: true, confirmPaidResetAt: quotedResetAt ?? picks?.resetAt } : {})
         });
         if (checkUserChange(requestUserId)) return;
         if (confirmPaid && Number(response?.chargedCoins) > 0) {
@@ -258,7 +259,7 @@ export function useRecommendAction({
             `Today's free pick is used. Extra picks cost ${cost} Coins (you have ${balance}).`
           );
         } else {
-          setPaidIntent(intentKey);
+          setPaidIntent({ key: intentKey, resetAt: quote.picks.resetAt });
           setNotice(
             `Today's free pick is used. Add a thoughtful note for +100 KP (not refundable).`
           );
@@ -292,7 +293,7 @@ export function useRecommendAction({
     (event?: React.MouseEvent<HTMLButtonElement>) => {
       event?.preventDefault();
       event?.stopPropagation();
-      return updateRecommendation(false);
+      return updateRecommendation();
     },
     [updateRecommendation]
   );
@@ -328,7 +329,7 @@ export function useRecommendAction({
   }, []);
 
   const dismissNotice = useCallback(() => {
-    setPaidIntent('');
+    setPaidIntent(null);
     setNotice('');
   }, []);
 
@@ -345,7 +346,7 @@ export function useRecommendAction({
       : 0,
     toggleRecommend,
     confirmPaid:
-      paidIntent === intentKey ? () => updateRecommendation(true) : undefined,
+      paidIntent?.key === intentKey ? () => updateRecommendation(paidIntent.resetAt) : undefined,
     handleNoteSaved,
     dismissNote,
     dismissNotice

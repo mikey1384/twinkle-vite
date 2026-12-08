@@ -2746,6 +2746,7 @@ export default function contentRequestHelpers({
       currentRecommendations,
       shouldRecommend,
       confirmPaid,
+      confirmPaidResetAt,
       uploaderId,
       reason
     }: {
@@ -2755,6 +2756,7 @@ export default function contentRequestHelpers({
       currentRecommendations?: any[];
       shouldRecommend: boolean;
       confirmPaid?: boolean;
+      confirmPaidResetAt?: number;
       uploaderId: number;
       reason?: string;
     }) {
@@ -2768,7 +2770,7 @@ export default function contentRequestHelpers({
             currentRecommendations,
             uploaderId,
             shouldRecommend,
-            ...(confirmPaid === true ? { confirmPaid: true } : {}),
+            ...(confirmPaid === true ? { confirmPaid: true, confirmPaidResetAt } : {}),
             ...(reason ? { reason } : {})
           },
           auth()
