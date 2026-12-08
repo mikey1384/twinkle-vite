@@ -4,6 +4,8 @@ import Small from './Small';
 import { Content } from '~/types';
 
 export default function AchievementItem({
+  hideAchievers,
+  isOwner = true,
   isSmall,
   isNotification,
   isThumb,
@@ -11,6 +13,8 @@ export default function AchievementItem({
   thumbSize,
   style
 }: {
+  hideAchievers?: boolean;
+  isOwner?: boolean;
   isSmall?: boolean;
   isNotification?: boolean;
   isThumb?: boolean;
@@ -27,6 +31,8 @@ export default function AchievementItem({
     />
   ) : (
     <Big
+      hideAchievers={hideAchievers}
+      isOwner={isOwner}
       isThumb={isThumb}
       isNotification={isNotification}
       achievement={achievement}

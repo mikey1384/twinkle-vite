@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import { getTactileActionClass } from '~/components/ContentActions';
 import SponsoredHelpModal from '~/containers/Chat/Modals/SponsoredHelpModal';
-import { Color } from '~/constants/css';
 import { useKeyContext } from '~/contexts';
 import {
   OPEN_WAND_COMMENT_DEFAULT_SPONSOR_CAP,
@@ -13,73 +13,23 @@ import {
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { canMakeOpenWandCard, useWandConfig, type WandConfig } from './config';
 
-// The golden Wand pill in comment boxes; the Wand demo in Zero/Ciel replies
-// (WandDemoCard) draws its pretend button with the same class.
-export const composerWandBtnClass = css`
-  position: relative;
-  height: var(--input-tool-size, calc(36 * var(--px)));
-  min-width: var(--input-tool-size, calc(36 * var(--px)));
-  padding: 0 calc(11 * var(--px));
-  border-radius: 999px;
-  border: none;
-  background: #fef3c7;
-  color: #92400e;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(4.5 * var(--px));
-  cursor: pointer;
-  font-family: inherit;
-  font-size: calc(13 * var(--px));
-  font-weight: 700;
-  line-height: 1;
-  flex-shrink: 0;
-  white-space: nowrap;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  transition:
-    background-color 0.14s ease,
-    color 0.14s ease,
-    opacity 0.14s ease;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: calc(-4 * var(--px));
-  }
-
-  svg {
-    color: #d97706;
-    font-size: var(--input-wand-icon-size, calc(14.5 * var(--px)));
-    flex-shrink: 0;
-  }
-
-  &[data-icon-only='true'] {
-    padding: 0;
-    width: var(--input-tool-size, calc(36 * var(--px)));
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled) {
-      background: #fde68a;
-      color: #78350f;
+// The golden Wand button in comment boxes; builds on TactileActionButton's
+// shared wand variant so every composer shares exact height, corners, and lip.
+export const composerWandBtnClass = cx(
+  getTactileActionClass({ variant: 'wand' }),
+  css`
+    && {
+      gap: calc(5 * var(--px));
+      svg {
+        font-size: var(--input-wand-icon-size, calc(14 * var(--px)));
+      }
+      &[data-icon-only='true'] {
+        padding: 0;
+        width: var(--tw-action-h);
+      }
     }
-  }
-
-  &:active:not(:disabled) {
-    background: #fcd34d;
-  }
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-`;
+  `
+);
 
 // Open wand card state for a comment/reply composer: works on every comment
 // surface (own posts, others' posts, replies, Build drawers, reflections,
@@ -161,8 +111,9 @@ export function CommentWandTrigger({
         aria-label={ariaLabel}
         title="Add a wand card"
         variant="soft"
-        tone="raised"
-        shape="pill"
+        tone="flat"
+        tactile={false}
+        shape="rounded"
         size="sm"
         uppercase={false}
         color={color}
@@ -172,6 +123,7 @@ export function CommentWandTrigger({
         style={{
           height: '3rem',
           padding: '0 1rem',
+          borderRadius: 'calc(8 * var(--px))',
           fontSize: '1.25rem',
           fontWeight: 700,
           ...style

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import GradientButton from '~/components/Buttons/GradientButton';
 import Modal from '~/components/Modal';
+import ModalFooter from '~/components/Modal/Footer';
 import Button from '~/components/Button';
 import AICard from '~/components/AICard';
 import OfferModal from './OfferModal';
@@ -39,6 +39,53 @@ import AICardDetails from '~/components/AICardDetails';
 import ShareButton from '~/components/Buttons/ShareButton';
 import { waitForSocketAuthReady } from '~/helpers/socketAuthReady';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
+
+const cardPagerClass = css`
+  display: inline-flex;
+  align-items: center;
+  height: var(--tw-btn-h-sm, calc(34 * var(--px)));
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: var(--tw-radius-pill, 9999px);
+  background: var(--tw-surface, #ffffff);
+  padding: calc(2 * var(--px));
+  flex: none;
+`;
+
+const cardPagerLinkClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4 * var(--px));
+  height: calc(28 * var(--px));
+  padding: 0 calc(10 * var(--px));
+  border-radius: var(--tw-radius-pill, 9999px);
+  font-family: var(--tw-font-ui);
+  font-size: calc(13 * var(--px));
+  font-weight: 600;
+  color: var(--tw-body, #334155);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s var(--tw-ease),
+    color 0.15s var(--tw-ease);
+
+  &:hover {
+    background: var(--tw-well-hover, #f1f5f9);
+    color: var(--tw-ink, #0f172a);
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--tw-accent-ring);
+  }
+`;
+
+const cardPagerSepClass = css`
+  width: 1px;
+  height: calc(16 * var(--px));
+  background: var(--tw-line, #e2e8f0);
+  margin: 0 calc(1 * var(--px));
+`;
 
 type CardImageStage =
   | 'not_started'
@@ -478,78 +525,8 @@ export default function AICardModal({
           )}
         </div>
       }
-      footer={
-        <>
-          <ShareButton
-            variant="full"
-            buttonVariant="ghost"
-            linkPath={`/ai-cards/?cardId=${cardId}`}
-          />
-          {/* Opened from the summon post itself, the button would lead nowhere. */}
-          {!!card?.hasSummonPost &&
-            location.pathname !== `/ai-card-summons/${cardId}` && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  onHide();
-                  navigate(`/ai-card-summons/${cardId}`);
-                }}
-              >
-                <Icon icon="comments" />
-                <span style={{ marginLeft: '0.7rem' }}>Summon post</span>
-              </Button>
-            )}
-          <div
-            className={css`
-              font-size: 1.5rem;
-              @media (max-width: ${mobileMaxWidth}) {
-                font-size: 1.2rem;
-              }
-            `}
-            style={{
-              flexGrow: 1,
-              display: 'flex',
-              justifyContent: 'center'
-            }}
-          >
-            <div>
-              {prevCardId && rootPath.includes('ai-cards') ? (
-                <Link
-                  style={{
-                    opacity: loading ? 0.5 : 1,
-                    textDecoration: 'none',
-                    fontWeight: 'bold',
-                    color: Color[linkColor]()
-                  }}
-                  to={`./?cardId=${prevCardId}`}
-                >
-                  <Icon style={{ marginRight: '1rem' }} icon="chevron-left" />
-                  Prev
-                </Link>
-              ) : null}
-              {nextCardId && rootPath.includes('ai-cards') ? (
-                <Link
-                  style={{
-                    opacity: loading ? 0.5 : 1,
-                    marginLeft: '5rem',
-                    fontWeight: 'bold',
-                    color: Color[linkColor]()
-                  }}
-                  to={`./?cardId=${nextCardId}`}
-                >
-                  Next
-                  <Icon style={{ marginLeft: '1rem' }} icon="chevron-right" />
-                </Link>
-              ) : null}
-            </div>
-          </div>
-          <Button variant="ghost" onClick={onHide}>
-            Close
-          </Button>
-        </>
-      }
     >
-      <div style={{ width: '100%' }}>
+      <div style={{ width: '100%', paddingBottom: '1.6rem' }}>
         {card ? (
           <div
             className={css`
@@ -620,19 +597,7 @@ export default function AICardModal({
               `}
             >
               {showMenuTabs ? (
-                <FilterBar
-                  className={css`
-                    font-size: 1.5rem !important;
-                    height: 4.5rem !important;
-                    @media (max-width: ${mobileMaxWidth}) {
-                      font-size: 1.1rem !important;
-                      height: 3rem !important;
-                      && > .nav-section > nav {
-                        padding: 0.7rem 1rem;
-                      }
-                    }
-                  `}
-                >
+                <FilterBar bordered>
                   <nav
                     className={activeTab === 'myMenu' ? 'active' : ''}
                     onClick={() => {
@@ -672,15 +637,19 @@ export default function AICardModal({
                 />
               ) : (
                 <div
-                  style={{
-                    width: '100%',
-                    height: showMenuTabs ? 'CALC(100% - 4.5rem)' : '100%',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    flexDirection: 'column',
-                    gap: card.isBurned ? 0 : '1.5rem'
-                  }}
+                  className={css`
+                    width: 100%;
+                    height: ${showMenuTabs ? 'calc(100% - 4.5rem)' : '100%'};
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    flex-direction: column;
+                    gap: ${card.isBurned ? '0' : '1.5rem'};
+                    @media (max-width: ${mobileMaxWidth}) {
+                      height: auto;
+                      padding: 1.2rem 0 0.8rem;
+                    }
+                  `}
                 >
                   {card.isBurned ? (
                     <div
@@ -697,22 +666,24 @@ export default function AICardModal({
                     <>
                       {!card.imagePath && userIsOwner && (
                         <>
-                          <GradientButton
+                          <Button
+                            variant="solid"
+                            size="lg"
+                            color="theme"
+                            stretch
                             loading={generatingImage}
                             onClick={handleGenerateImage}
-                            fontSize="1.5rem"
-                            mobileFontSize="1.1rem"
                           >
                             {buttonLabel}
-                          </GradientButton>
+                          </Button>
                           {imageGenerationError && (
                             <div
                               className={css`
                                 max-width: 32rem;
-                                color: ${Color.rose()};
-                                font-weight: bold;
+                                color: var(--tw-danger-ink, #b91c1c);
+                                font-weight: 600;
                                 text-align: center;
-                                font-size: 1.25rem;
+                                font-size: calc(13 * var(--px));
                               `}
                             >
                               {imageGenerationError}
@@ -799,6 +770,67 @@ export default function AICardModal({
           onConfirm={handleWithdrawOffer}
         />
       )}
+      <ModalFooter
+        start={
+          <>
+            <ShareButton
+              variant="full"
+              buttonVariant="ghost"
+              size="sm"
+              linkPath={`/ai-cards/?cardId=${cardId}`}
+            />
+            {/* Opened from the summon post itself, the button would lead nowhere. */}
+            {!!card?.hasSummonPost &&
+              location.pathname !== `/ai-card-summons/${cardId}` && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="comments"
+                  onClick={() => {
+                    onHide();
+                    navigate(`/ai-card-summons/${cardId}`);
+                  }}
+                >
+                  Summon post
+                </Button>
+              )}
+          </>
+        }
+        center={
+          rootPath.includes('ai-cards') && (prevCardId || nextCardId) ? (
+            <div className={cardPagerClass}>
+              {prevCardId ? (
+                <Link
+                  className={cardPagerLinkClass}
+                  style={{ opacity: loading ? 0.5 : 1 }}
+                  to={`./?cardId=${prevCardId}`}
+                >
+                  <Icon icon="chevron-left" />
+                  <span>Prev</span>
+                </Link>
+              ) : null}
+              {prevCardId && nextCardId ? (
+                <span className={cardPagerSepClass} aria-hidden="true" />
+              ) : null}
+              {nextCardId ? (
+                <Link
+                  className={cardPagerLinkClass}
+                  style={{ opacity: loading ? 0.5 : 1 }}
+                  to={`./?cardId=${nextCardId}`}
+                >
+                  <span>Next</span>
+                  <Icon icon="chevron-right" />
+                </Link>
+              ) : null}
+            </div>
+          ) : null
+        }
+        end={
+          <Button variant="outline" size="sm" onClick={onHide}>
+            Close
+          </Button>
+        }
+      />
     </Modal>
   );
 

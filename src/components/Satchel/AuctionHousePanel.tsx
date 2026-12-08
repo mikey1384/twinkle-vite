@@ -193,7 +193,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     accent: '#ffcb32',
     hover: '#f4bd18',
     fg: '#422006',
-    ink: '#a16207',
+    ink: '#422006',
     tint: '#fff8e1',
     tintHover: '#fef3c7',
     border: '#fde68a',
@@ -789,7 +789,7 @@ export default function AuctionHousePanel({
             <Button
               variant="solid"
               color={accentButtonColorKey}
-              tone="flat"
+              tone="raised"
               uppercase={false}
               size="sm"
               className={themeSolidBtnCls}
@@ -991,7 +991,7 @@ export default function AuctionHousePanel({
                       <div>
                         <h3 className="panel-title">List Material for Sale</h3>
                         <p className="panel-sub">
-                          48-hour listing · {feeRatePercent}% AH fee on sales · 0
+                          48-hour listing · {feeRatePercent}% trade fee on sales · 0
                           fee to cancel
                         </p>
                       </div>
@@ -1229,7 +1229,7 @@ export default function AuctionHousePanel({
                               }
                             >
                               <Icon icon="tag" />
-                              <span>Sell</span>
+                              <span>Sell yours</span>
                             </button>
                           )}
                         </div>
@@ -1293,10 +1293,30 @@ export default function AuctionHousePanel({
                                   </Button>
                                 </>
                               ) : (
-                                <p>
-                                  No sellers have listed {selectedCommodity.name}{' '}
-                                  yet.
-                                </p>
+                                <>
+                                  <p>
+                                    No sellers have listed{' '}
+                                    {selectedCommodity.name} yet.
+                                  </p>
+                                  {selectedCommodity.myAvailableQuantity > 0 && (
+                                    <Button
+                                      variant="solid"
+                                      color={accentButtonColorKey}
+                                      tone="raised"
+                                      uppercase={false}
+                                      size="sm"
+                                      className={themeSolidBtnCls}
+                                      onClick={() =>
+                                        openSellSheet(
+                                          selectedCommodity.itemSlug
+                                        )
+                                      }
+                                    >
+                                      <Icon icon="tag" />
+                                      <span>Sell yours</span>
+                                    </Button>
+                                  )}
+                                </>
                               )}
                             </div>
                           )}
@@ -1794,9 +1814,9 @@ const subNavRowCls = css`
 
 const categoryFilterBarCls = css`
   && {
-    border: 1px solid var(--tw-line, #e2e8f0);
-    border-radius: var(--tw-radius-md, 12px);
-    background: var(--tw-well-hover, #f1f5f9);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 11px;
+    background: #f1f5f9;
     padding: 4px;
     min-height: 44px;
   }
@@ -1809,7 +1829,7 @@ const categoryFilterBarCls = css`
   && > .nav-section > nav {
     min-height: 36px;
     padding: 6px 14px;
-    border-radius: 8px;
+    border-radius: 7px;
     border-bottom: none;
     font-size: 14px;
     font-weight: 700;
@@ -1861,19 +1881,37 @@ const actionGroupCls = css`
 const themeSolidBtnCls = css`
   && {
     min-height: 44px;
-    padding: 0 14px;
+    padding: 0 16px;
     font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    border-radius: 10px;
     background: var(--tw-accent, var(--ah-accent, #418ceb));
-    border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+    border: 1px solid var(--tw-accent-lip, var(--ah-accent-hover, #2563b8));
+    border-bottom: 3px solid var(--tw-accent-lip, var(--ah-accent-hover, #2563b8));
     color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform 100ms ease,
+      box-shadow 140ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
     &&:hover:not(:disabled) {
       background: var(--tw-accent-hover, var(--ah-accent-hover, #327ad9));
-      border-color: var(--tw-accent-hover, var(--ah-accent-hover, #327ad9));
+      border-color: var(--tw-accent-lip, var(--ah-accent-hover, #2563b8));
+      border-bottom-color: var(--tw-accent-lip, var(--ah-accent-hover, #2563b8));
       color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
     }
+  }
+
+  &&:active:not(:disabled) {
+    transform: translateY(1px);
+    border-bottom-width: 1px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
   }
 `;
 
@@ -1956,22 +1994,33 @@ const inlineSellBtnCls = css`
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 40px;
   margin-left: auto;
-  padding: 0 0.9rem;
+  padding: 0 14px;
   flex-shrink: 0;
-  border-radius: var(--tw-radius-sm, 10px);
-  border: 1px solid var(--tw-line-strong, #cbd5e1);
-  background: var(--tw-surface, #ffffff);
-  color: var(--tw-ink-2, #1e293b);
+  white-space: nowrap;
+  border-radius: 10px;
+  border: 1px solid var(--tw-accent-lip, var(--ah-accent-hover, #2563b8));
+  border-bottom: 3px solid var(--tw-accent-lip, var(--ah-accent-hover, #2563b8));
+  background: var(--tw-accent, var(--ah-accent, #418ceb));
+  color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
   font-size: 14px;
   font-weight: 700;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.12);
   cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    transform 100ms ease,
+    box-shadow 140ms ease;
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled) {
-      background: var(--tw-well, #f8fafc);
-      border-color: var(--tw-faint, #94a3b8);
+      background: var(--tw-accent-hover, var(--ah-accent-hover, #327ad9));
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.16);
     }
+  }
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+    border-bottom-width: 1px;
   }
   &:focus-visible {
     outline: 2px solid var(--tw-accent, var(--ah-accent, #418ceb));

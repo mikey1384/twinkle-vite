@@ -4,8 +4,8 @@ import Icon from '~/components/Icon';
 import Input from '~/components/Texts/Input';
 import Link from '~/components/Link';
 import ProgressBar from '~/components/ProgressBar';
-import { css, cx } from '@emotion/css';
-import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
+import { css } from '@emotion/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import {
   DONOR_ACHIEVEMENT_THRESHOLD,
   karmaPointTable
@@ -13,10 +13,133 @@ import {
 import { useKeyContext, useAppContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import ItemPanel from './ItemPanel';
-import { homePanelClass } from '~/theme/homePanels';
-import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
 import { SITE_NAME } from '~/constants/siteBrand';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
+
+const innerStackClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+`;
+
+const innerCardClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1.4rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 1.1rem 1.15rem;
+  }
+`;
+
+const completedCardClass = css`
+  border-color: #fde68a;
+  background: #fffbeb;
+`;
+
+const subCardHeaderClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+`;
+
+const subCardTitleClass = css`
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--tw-ink, #0f172a);
+`;
+
+const balanceBadgeClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: ${Color.brownOrange()};
+  font-variant-numeric: tabular-nums;
+`;
+
+const fieldGroupClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+`;
+
+const fieldLabelClass = css`
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #475569;
+`;
+
+const inputRowClass = css`
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    flex-direction: column;
+  }
+`;
+
+const inputWrapClass = css`
+  flex: 1 1 auto;
+  min-width: 0;
+  input {
+    border-radius: 10px !important;
+    height: 4.2rem;
+    font-size: 1.5rem;
+    padding: 0 1.2rem;
+    background: #ffffff;
+  }
+`;
+
+const errorTextClass = css`
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: #dc2626;
+`;
+
+const progressMetaRowClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+`;
+
+const helperCopyClass = css`
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.5;
+  color: #64748b;
+`;
+
+const completedCopyClass = css`
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.55;
+  color: #334155;
+`;
+
+const completedThanksClass = css`
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: #92400e;
+`;
 
 export default function DonorLicenseItem({
   karmaPoints,
@@ -43,8 +166,7 @@ export default function DonorLicenseItem({
   const [unlocking, setUnlocking] = useState(false);
 
   const donationAmountNumber = useMemo(() => {
-    const num = parseInt(donationAmount.replace(/,/g, '')) || 0;
-    return num;
+    return parseInt(donationAmount.replace(/,/g, '')) || 0;
   }, [donationAmount]);
 
   const insufficientCoins = useMemo(() => {
@@ -56,7 +178,10 @@ export default function DonorLicenseItem({
   }, [donationAmountNumber, insufficientCoins, donating]);
 
   const progress = useMemo(() => {
-    return Math.ceil(100 * (donatedCoins / DONOR_ACHIEVEMENT_THRESHOLD));
+    return Math.min(
+      100,
+      Math.ceil(100 * (donatedCoins / DONOR_ACHIEVEMENT_THRESHOLD))
+    );
   }, [donatedCoins]);
 
   const achievementCompleted = useMemo(() => {
@@ -85,35 +210,20 @@ export default function DonorLicenseItem({
     { background: true }
   );
 
-  const { panelVars: basePanelVars } = useHomePanelVars(0.08, {
-    neutralSurface: true
-  });
-  const panelVars = useMemo(
-    () =>
-      ({
-        ...basePanelVars,
-        ['--home-panel-gap' as const]: '2rem',
-        ...style
-      } as React.CSSProperties),
-    [basePanelVars, style]
-  );
-
   if (!canDonate) {
     return (
       <ItemPanel
         itemKey="donate"
         itemName="Donor License"
         itemDescription={
-          <div>
-            <p style={{ marginBottom: '1rem' }}>
-              Unlock the ability to donate your {SITE_NAME} Coins and work toward
-              the{' '}
-              <Link to="/achievements" style={{ fontWeight: 'bold' }}>
-                Big Donor
-              </Link>{' '}
-              achievement.
-            </p>
-          </div>
+          <span>
+            Unlock the ability to donate your {SITE_NAME} Coins and work toward
+            the{' '}
+            <Link to="/achievements" style={{ fontWeight: 700 }}>
+              Big Donor
+            </Link>{' '}
+            achievement.
+          </span>
         }
         locked={true}
         karmaPoints={karmaPoints}
@@ -126,324 +236,159 @@ export default function DonorLicenseItem({
   }
 
   return (
-    <div
-      className={cx(
-        homePanelClass,
-        css`
-          padding: 2rem;
-          gap: 2rem;
-          @media (max-width: ${mobileMaxWidth}) {
-            padding: 1.5rem;
-          }
-        `
-      )}
-      style={panelVars}
+    <ItemPanel
+      itemKey="donate"
+      itemName="Donor License"
+      itemDescription={
+        <span>
+          By donating, you make it possible for others to recharge{' '}
+          <strong>AI Energy</strong> for Zero and Ciel.
+        </span>
+      }
+      showDescriptionWhenUnlocked
+      unlockedStatusLabel="Licensed Donor"
+      locked={false}
+      karmaPoints={karmaPoints}
+      loading={loading}
+      style={style}
     >
-      <div
-        className={css`
-          display: flex;
-          align-items: center;
-          margin-bottom: 2rem;
-        `}
-      >
-        <Icon
-          icon="heart"
-          className={css`
-            color: ${Color.rose()};
-            margin-right: 1rem;
-            font-size: 2.5rem;
-            filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
-          `}
-        />
-        <div>
-          <h2
-            className={css`
-              font-size: 2.2rem;
-              font-weight: 700;
-              color: ${Color.black()};
-              margin: 0;
-              letter-spacing: -0.02em;
-              text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
-            `}
-          >
-            You are a Licensed Donor
-          </h2>
-          <p
-            className={css`
-              margin: 0.5rem 0 0 0;
-              color: ${Color.darkGray()};
-              font-size: 1.4rem;
-              font-weight: 500;
-            `}
-          >
-            By donating, you make it possible for others to recharge{' '}
-            <strong>AI Energy</strong> for Zero and Ciel.
-          </p>
-        </div>
-      </div>
+      <div className={innerStackClass}>
+        <div className={innerCardClass}>
+          <div className={subCardHeaderClass}>
+            <h3 className={subCardTitleClass}>
+              <Icon icon="coins" style={{ color: Color.brownOrange() }} />
+              <span>Donate {SITE_NAME} Coins</span>
+            </h3>
+            <span className={balanceBadgeClass}>
+              <Icon icon="coins" />
+              <span>{addCommasToNumber(twinkleCoins || 0)} available</span>
+            </span>
+          </div>
 
-      <div
-        className={css`
-          background: linear-gradient(
-            135deg,
-            #fff 0%,
-            ${Color.wellGray()} 100%
-          );
-          border-radius: ${borderRadius};
-          padding: 1.5rem;
-          box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.03),
-            inset 0 -1px 2px rgba(0, 0, 0, 0.02);
-          border: 1px solid rgba(0, 0, 0, 0.01);
-        `}
-      >
-        <h3
-          className={css`
-            font-size: 1.7rem;
-            font-weight: 600;
-            color: ${Color.black()};
-            margin: 0 0 1.5rem 0;
-            display: flex;
-            align-items: center;
-            text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
-          `}
-        >
-          <Icon
-            icon="coins"
-            className={css`
-              margin-right: 0.8rem;
-              color: ${Color.orange()};
-              font-size: 1.8rem;
-              filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
-            `}
-          />
-          Donate {SITE_NAME} Coins
-        </h3>
-
-        <div
-          className={css`
-            margin-bottom: 1.5rem;
-          `}
-        >
-          <label
-            className={css`
-              display: block;
-              font-size: 1.4rem;
-              font-weight: 500;
-              color: ${Color.darkGray()};
-              margin-bottom: 0.8rem;
-            `}
-          >
-            Amount to Donate
-          </label>
-          <Input
-            placeholder="Enter amount (e.g., 1,000)..."
-            value={donationAmount}
-            onChange={handleAmountChange}
-            style={{
-              fontSize: '1.6rem',
-              padding: '1rem'
-            }}
-          />
-          {donationAmount && (
-            <div
-              className={css`
-                margin-top: 0.8rem;
-                font-size: 1.3rem;
-                color: ${insufficientCoins ? Color.red() : Color.darkGray()};
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-              `}
-            >
-              <span>
-                Balance:{' '}
-                <strong>{addCommasToNumber(twinkleCoins || 0)} coins</strong>
-              </span>
-              {insufficientCoins && (
-                <span
-                  className={css`
-                    color: ${Color.red()};
-                    font-weight: 600;
-                  `}
-                >
-                  Not enough coins!
+          <div className={fieldGroupClass}>
+            <label htmlFor="donor-amount-input" className={fieldLabelClass}>
+              Amount to donate
+            </label>
+            <div className={inputRowClass}>
+              <div className={inputWrapClass}>
+                <Input
+                  id="donor-amount-input"
+                  placeholder="Enter amount (e.g., 1,000)"
+                  value={donationAmount}
+                  onChange={handleAmountChange}
+                />
+              </div>
+              <Button
+                color="brownOrange"
+                variant="solid"
+                tone="raised"
+                shape="rounded"
+                size="md"
+                disabled={!canMakeDonation}
+                loading={donating}
+                onClick={handleDonate}
+                style={{ minHeight: '4.2rem', whiteSpace: 'nowrap' }}
+              >
+                <Icon icon="heart" />
+                <span>
+                  Donate
+                  {donationAmount
+                    ? ` ${addCommasToNumber(donationAmountNumber)}`
+                    : ''}{' '}
+                  Coins
                 </span>
-              )}
+              </Button>
             </div>
-          )}
+            {insufficientCoins && (
+              <div className={errorTextClass} role="alert">
+                Not enough coins — you have{' '}
+                {addCommasToNumber(twinkleCoins || 0)} {SITE_NAME} Coins.
+              </div>
+            )}
+          </div>
         </div>
 
-        <Button
-          color="pinkOrange"
-          variant="soft"
-          tone="raised"
-          disabled={!canMakeDonation}
-          loading={donating}
-          onClick={handleDonate}
-          stretch
-        >
-          <Icon
-            icon="heart"
-            className={css`
-              margin-right: 0.8rem;
-              filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
-            `}
-          />
-          Donate {donationAmount ? addCommasToNumber(donationAmountNumber) : ''}{' '}
-          Coins
-        </Button>
-
         <div
-          className={css`
-            margin-top: 1.5rem;
-            padding: 1.2rem;
-            background: ${achievementCompleted
-              ? 'linear-gradient(135deg, #fff 0%, #f8fffe 50%, #fff 100%)'
-              : '#fff'};
-            border-radius: ${borderRadius};
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05),
-              inset 0 1px 0 rgba(255, 255, 255, 0.8);
-            border: ${achievementCompleted
-              ? `2px solid ${Color.gold()}`
-              : '1px solid rgba(0, 0, 0, 0.01)'};
-          `}
+          className={`${innerCardClass} ${
+            achievementCompleted ? completedCardClass : ''
+          }`}
         >
-          <div
-            className={css`
-              display: flex;
-              align-items: center;
-              margin-bottom: 1rem;
-            `}
-          >
-            <Icon
-              icon={achievementCompleted ? 'crown' : 'trophy'}
-              className={css`
-                color: ${achievementCompleted ? Color.gold() : Color.orange()};
-                margin-right: 0.8rem;
-                font-size: 1.6rem;
-                filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
-              `}
-            />
-            <span
-              className={css`
-                font-size: 1.5rem;
-                font-weight: 600;
-                color: ${Color.black()};
-                text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
-              `}
-            >
-              {achievementCompleted ? (
-                <>
-                  🎉{' '}
-                  <Link to="/achievements" style={{ fontWeight: 600 }}>
-                    Big Donor Achievement
-                  </Link>{' '}
-                  Unlocked!
-                </>
-              ) : (
-                <>
-                  Progress toward{' '}
-                  <Link to="/achievements" style={{ fontWeight: 600 }}>
-                    Big Donor Achievement
-                  </Link>
-                </>
-              )}
+          <div className={subCardHeaderClass}>
+            <h3 className={subCardTitleClass}>
+              <Icon
+                icon={achievementCompleted ? 'crown' : 'trophy'}
+                style={{
+                  color: achievementCompleted
+                    ? Color.gold()
+                    : Color.brownOrange()
+                }}
+              />
+              <span>
+                {achievementCompleted ? (
+                  <>
+                    <Link to="/achievements" style={{ fontWeight: 700 }}>
+                      Big Donor
+                    </Link>{' '}
+                    Achievement Unlocked
+                  </>
+                ) : (
+                  <>
+                    Progress toward{' '}
+                    <Link to="/achievements" style={{ fontWeight: 700 }}>
+                      Big Donor
+                    </Link>
+                  </>
+                )}
+              </span>
+            </h3>
+            <span className={balanceBadgeClass}>
+              <Icon icon="coins" />
+              <span>{addCommasToNumber(donatedCoins)} donated</span>
             </span>
           </div>
 
           {achievementCompleted ? (
-            <div
-              className={css`
-                text-align: center;
-                padding: 1.5rem;
-                background: linear-gradient(
-                  135deg,
-                  ${Color.gold()}15 0%,
-                  ${Color.gold()}05 100%
-                );
-                border-radius: ${borderRadius};
-                border: 1px solid ${Color.gold()}30;
-              `}
-            >
-              <div
-                className={css`
-                  font-size: 3rem;
-                  margin-bottom: 0.5rem;
-                `}
-              >
-                👑
-              </div>
-              <h3
-                className={css`
-                  margin: 0 0 0.8rem 0;
-                  font-weight: bold;
-                  font-size: 1.8rem;
-                  color: ${Color.black()};
-                  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
-                `}
-              >
-                Congratulations!
-              </h3>
-              <p
-                className={css`
-                  margin: 0 0 1rem 0;
-                  font-size: 1.4rem;
-                  color: ${Color.darkGray()};
-                  line-height: 1.4;
-                `}
-              >
-                You've donated{' '}
-                <strong>{addCommasToNumber(donatedCoins)}</strong> {SITE_NAME} Coins
-                and achieved the prestigious{' '}
-                <Link to="/achievements" style={{ fontWeight: 'bold' }}>
+            <>
+              <p className={completedCopyClass}>
+                You’ve donated{' '}
+                <strong>{addCommasToNumber(donatedCoins)}</strong> {SITE_NAME}{' '}
+                Coins and unlocked the{' '}
+                <Link to="/achievements" style={{ fontWeight: 700 }}>
                   Big Donor
                 </Link>{' '}
-                status!
+                achievement.
               </p>
-              <p
-                className={css`
-                  margin: 0;
-                  font-size: 1.3rem;
-                  color: ${Color.logoBlue()};
-                  font-weight: 600;
-                `}
-              >
-                Thank you for your incredible generosity to the {SITE_NAME}
-                community! 💙
+              <p className={completedThanksClass}>
+                Thank you for supporting the {SITE_NAME} community!
               </p>
-            </div>
+            </>
           ) : (
-            <div style={{ width: '100%' }}>
-              <h3
-                className={css`
-                  margin-bottom: 0.5rem;
-                  font-weight: bold;
-                  font-size: 1.4rem;
-                  color: ${Color.black()};
-                `}
-              >
-                {SITE_NAME} Coins donated: {addCommasToNumber(donatedCoins)}
-              </h3>
-              <ProgressBar progress={progress} />
-              <p
-                className={css`
-                  margin: 0.8rem 0 0 0;
-                  font-size: 1.2rem;
-                  color: ${Color.darkGray()};
-                  line-height: 1.4;
-                `}
-              >
+            <>
+              <div className={progressMetaRowClass}>
+                <span>
+                  {addCommasToNumber(donatedCoins)} /{' '}
+                  {addCommasToNumber(DONOR_ACHIEVEMENT_THRESHOLD)} {SITE_NAME}{' '}
+                  Coins
+                </span>
+                <span>{progress}%</span>
+              </div>
+              <ProgressBar
+                progress={progress}
+                color={Color.brownOrange()}
+                style={{ marginTop: 0 }}
+              />
+              <p className={helperCopyClass}>
                 Donate{' '}
                 <strong>
                   {addCommasToNumber(DONOR_ACHIEVEMENT_THRESHOLD)}
                 </strong>{' '}
-                total coins to unlock this achievement
+                total {SITE_NAME} Coins to unlock the Big Donor achievement.
               </p>
-            </div>
+            </>
           )}
         </div>
       </div>
-    </div>
+    </ItemPanel>
   );
 
   async function handleUnlock() {
@@ -467,13 +412,15 @@ export default function DonorLicenseItem({
 
     setDonating(true);
     try {
-      const { coins, donatedCoins } = await makeDonation(donationAmountNumber);
+      const { coins, donatedCoins: updatedDonatedCoins } = await makeDonation(
+        donationAmountNumber
+      );
 
       onSetUserState({
         userId,
         newState: {
           twinkleCoins: coins,
-          donatedCoins
+          donatedCoins: updatedDonatedCoins
         }
       });
       setDonationAmount('');

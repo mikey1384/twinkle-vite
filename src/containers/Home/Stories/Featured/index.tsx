@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import FeaturedSubjects from './Subjects';
+import Spotlight from './Spotlight';
 import CallZero from './CallZero';
 import useHomeCallAssistant from './useHomeCallAssistant';
 import AssistantQuickAsk from './AssistantQuickAsk';
@@ -120,7 +120,7 @@ export default function Featured() {
             }
           `}
         >
-          <FeaturedSubjects isLoggedIn={!!userId} />
+          <Spotlight isLoggedIn={!!userId} />
         </div>
         <div
           className={css`

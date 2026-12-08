@@ -56,5 +56,11 @@ assert.match(
 );
 // a stable empty object, so memoized consumers do not see a new {} each render
 assert.match(source, /feedPreviewContent = feed\?\.previewContent \|\| EMPTY_PREVIEW_CONTENT;/);
+// Even when /content/batch returns { notFound: true } without contentId/contentType,
+// onInitContent must target this card's exact key so it collapses instead of staying a permanent skeleton.
+assert.match(
+  source,
+  /onInitContent\(\{\s*contentId,\s*contentType,\s*\.\.\.\(feed\?\.feedId \? \{ \.\.\.data, feedId: feed\.feedId \} : data\)\s*\}\)/
+);
 
 console.log('Home feed card hydration verifier passed.');

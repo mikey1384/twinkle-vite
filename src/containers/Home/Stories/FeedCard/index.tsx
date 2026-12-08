@@ -10,6 +10,11 @@ import Body, {
   getRenderableHomeFeedPreviewComments
 } from './Body';
 import Actions from './Actions';
+import RecommendationStatus from '~/components/RecommendationStatus';
+import {
+  RecommendNotice,
+  useRecommendAction
+} from '~/components/ContentActions';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
 import {
@@ -27,22 +32,14 @@ import {
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import {
   useContentState,
-  useLiveComment,
-  useMyLevel
+  useLiveComment
 } from '~/helpers/hooks';
-import {
-  determineUserCanRewardThis,
-  determineXpButtonDisabled
-} from '~/helpers';
 import { getFeedRowObservedAt } from '~/helpers/liveComments';
 import {
   getContentPanelCommentActionLabel,
-  getContentPanelRewardActionBlockedReason,
   isContentPanelCommentActionEnabled,
   isContentPanelLikeActionEnabled,
   isContentPanelRecommendActionEnabled,
-  isContentPanelRewardActionEnabled,
-  isContentPanelRewardActionSupported,
   isHomeFeedRecommendActionSupported
 } from '~/helpers/contentActionAvailability';
 import {
@@ -60,10 +57,7 @@ import { getFeedCardSizing, type FeedCardSizing } from './helpers/sizing';
 import { latestArenaResult } from './helpers/arenaResult';
 import { chooseHomeFeedPreviewComment } from './helpers/previewComments';
 import { suppressGhostTapAfterNavigation } from './helpers/ghostTap';
-import {
-  getHomeFeedFinalRewardLevel,
-  type HomeFeedActionType
-} from './helpers/actionState';
+import { type HomeFeedActionType } from './helpers/actionState';
 import {
   createHomeFeedActionIntent,
   createHomeFeedNavigationState
@@ -80,6 +74,7 @@ import {
   takeOwnerTraceTap
 } from '~/helpers/ownerTrace';
 import { homeFeedHydrationPacer } from './hydrationPacer';
+import { useContentDwellTracker } from '~/helpers/hooks/useContentDwellTracker';
 
 const SHOWCASE_CARD_CLASS = 'home-feed-card--showcase';
 const HOME_FEED_CARD_LAYOUT_CACHE_LIMIT = 600;
@@ -94,14 +89,24 @@ const EMPTY_PREVIEW_COMMENTS: any[] = [];
 
 const askCornerClass = css`
   position: absolute;
-  top: 1.2rem;
-  right: 1.2rem;
+  top: 0.2rem;
+  right: 0;
   z-index: 2;
   display: inline-flex;
   @media (max-width: ${mobileMaxWidth}) {
-    top: 1rem;
+    top: 0.15rem;
     right: 1rem;
   }
+`;
+
+const headRowWrapClass = css`
+  position: relative;
+  width: 100%;
+`;
+
+const contextHeaderSlotClass = css`
+  width: 100%;
+  box-sizing: border-box;
 `;
 
 // Home feed kinds the agent can read (twinkle-api websiteAgent/askedContent.ts)
@@ -128,6 +133,7 @@ const ASK_NOUNS: Record<string, string> = {
 export default memo(HomeFeedCard);
 
 function HomeFeedCard({
+  contextHeader,
   feed,
   feedAnchorId,
   homeFeedAnchorKey,
@@ -136,6 +142,7 @@ function HomeFeedCard({
   totalCount,
   theme
 }: {
+  contextHeader?: React.ReactNode;
   feed: any;
   feedAnchorId?: string;
   homeFeedAnchorKey?: string;
@@ -170,8 +177,6 @@ function HomeFeedCard({
   const profileTheme = useKeyContext((v) => v.myState.profileTheme);
   const level = useKeyContext((v) => v.myState.level);
   const userId = useKeyContext((v) => v.myState.userId);
-  const { canReward } = useMyLevel();
-  const likeContent = useAppContext((v) => v.requestHelpers.likeContent);
   const loadFeedContent = useAppContext(
     (v) => v.requestHelpers.loadFeedContent
   );
@@ -181,14 +186,11 @@ function HomeFeedCard({
   );
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const onInitContent = useContentContext((v) => v.actions.onInitContent);
-  const onLikeContent = useContentContext((v) => v.actions.onLikeContent);
   const onLoadComments = useContentContext((v) => v.actions.onLoadComments);
   const onSyncServerComments = useContentContext(
     (v) => v.actions.onSyncServerComments
   );
   const contentState = useContentState({ contentId, contentType });
-  const [likeLoading, setLikeLoading] = useState(false);
-  const [likeBurstNonce, setLikeBurstNonce] = useState(0);
   const [primaryTextTruncated, setPrimaryTextTruncated] = useState(false);
   const loadingRef = useRef<string | null>(null);
   const previewCommentLoadingRef = useRef<string | null>(null);
@@ -398,7 +400,7 @@ function HomeFeedCard({
   useOwnerFeedCardFrameCount(contentType, isOwnerTraceActive() ? {
     feed, visibility: nearViewportRef.current, content: contentState, preview: livePreviewComment,
     shown: contentShown, theme: theme || profileTheme, level,
-    likeLoading, truncated: primaryTextTruncated, placeholderHeight
+    likeLoading: false, truncated: primaryTextTruncated, placeholderHeight
   } : undefined);
   const shouldHydrate =
     contentId > 0 && Boolean(contentType) && !contentState.loaded;
@@ -449,6 +451,8 @@ function HomeFeedCard({
         releaseHydration();
         if (checkUserChange(requestUserId)) return;
         onInitContent({
+          contentId,
+          contentType,
           ...(feed?.feedId ? { ...data, feedId: feed.feedId } : data)
         });
         if (data.rootObj) {
@@ -478,10 +482,6 @@ function HomeFeedCard({
     feed?.rootType,
     feed?.feedId
   ]);
-
-  useEffect(() => {
-    setLikeLoading(false);
-  }, [userId]);
 
   useEffect(() => {
     const requestKey = `${userId || 0}:${contentType}:${contentId}:preview-comments`;
@@ -628,19 +628,12 @@ function HomeFeedCard({
     [appliedContent.rootType, contentId, contentType]
   );
   const likes = Array.isArray(appliedContent.likes) ? appliedContent.likes : [];
-  const rewards = Array.isArray(appliedContent.rewards)
-    ? appliedContent.rewards
-    : [];
   const recommendations = Array.isArray(appliedContent.recommendations)
     ? appliedContent.recommendations
     : [];
   const likesCount = Number(
     appliedContent.likes?.length || appliedContent.numLikes || 0
   );
-  const rewardsCount = getHomeFeedRewardsCount({
-    fallbackCount: appliedContent.numRewards,
-    rewards
-  });
   const recommendationsCount = Number(
     recommendations.length || appliedContent.numRecommendations || 0
   );
@@ -648,69 +641,33 @@ function HomeFeedCard({
     contentType === 'build'
       ? undefined
       : normalizeViewCount(appliedContent.viewCount);
-  const likedByUser = likes.some(
-    (like: any) => Number(like.id) === Number(userId)
-  );
-  const rewardedByUser = rewards.some(
-    (reward: any) => Number(reward.rewarderId) === Number(userId)
-  );
   const recommendedByUser = recommendations.some(
     (recommendation: any) => Number(recommendation.userId) === Number(userId)
   );
-  const finalRewardLevel = getHomeFeedFinalRewardLevel({
-    content: appliedContent,
-    rootObj
-  });
-  const userCanRewardThis = determineUserCanRewardThis({
-    userLevel: level,
-    canReward,
-    recommendations,
-    uploader: appliedContent.uploader,
-    userId
-  });
-  const xpButtonDisabled = determineXpButtonDisabled({
-    rewardLevel: finalRewardLevel,
-    rewards,
-    myId: userId,
-    xpRewardInterfaceShown: false
+  useContentDwellTracker({
+    targetRef: PanelRef,
+    contentType,
+    contentId,
+    authorId: Number(appliedContent.uploader?.id || feed?.uploaderId || 0),
+    alreadyRecommended: recommendedByUser,
+    mode: 'feed',
+    enabled: Boolean(userId && appliedContent.loaded && !showcase)
   });
   const signInRequired = !userId;
   const actionsReady = Boolean(appliedContent.loaded);
   const secretHidden = sizing.flags.secretHidden;
-  const likeDisabled =
-    likeLoading ||
-    !isContentPanelLikeActionEnabled({
-      actionsReady,
-      contentType,
-      secretHidden
-    });
+  const likeDisabled = !isContentPanelLikeActionEnabled({
+    actionsReady,
+    contentType,
+    secretHidden
+  });
   const commentDisabled = !isContentPanelCommentActionEnabled({
     actionsReady,
     contentType,
     secretHidden
   });
-  const rewardShown =
-    isContentPanelRewardActionSupported(contentType) && !secretHidden;
   const recommendShown =
     isHomeFeedRecommendActionSupported(contentType) && !secretHidden;
-  const rewardDisableReason = getContentPanelRewardActionBlockedReason({
-    actionsReady,
-    contentType,
-    secretHidden,
-    userCanRewardThis,
-    userId,
-    uploaderId: appliedContent.uploader?.id,
-    xpButtonDisabled
-  });
-  const rewardDisabled =
-    rewardShown &&
-    !isContentPanelRewardActionEnabled({
-      actionsReady,
-      contentType,
-      secretHidden,
-      userCanRewardThis,
-      xpButtonDisabled
-    });
   const recommendDisabled =
     recommendShown &&
     !isContentPanelRecommendActionEnabled({
@@ -718,6 +675,14 @@ function HomeFeedCard({
       contentType,
       secretHidden
     });
+  const recommendAction = useRecommendAction({
+    contentId,
+    contentType,
+    rootType: appliedContent.rootType || feed?.rootType,
+    uploaderId: Number(appliedContent.uploader?.id || feed?.uploaderId || 0),
+    recommendations,
+    disabled: !recommendShown || recommendDisabled
+  });
   const commentLabel = getContentPanelCommentActionLabel(contentType);
   const appliedTheme = theme || profileTheme;
 
@@ -767,38 +732,48 @@ function HomeFeedCard({
               onPointerUp={handleCardPointerUp}
             >
               {isDomainLaunchCard ? <DomainLaunchSparkles /> : null}
-              {!showcase && appliedContent.loaded && askContext && !signInRequired ? (
-                // the card's top-right corner, beside the author line: the
-                // actions row below is already full
-                <span
-                  className={`${askCornerClass} home-feed-card__ask`}
+              {!showcase && contextHeader ? (
+                <div
+                  className={contextHeaderSlotClass}
                   data-feed-card-interactive="true"
                   onClick={(event) => event.stopPropagation()}
                 >
-                  <AskAgentButton
-                    context={askContext}
-                    style={{ padding: '0.45rem 0.9rem', fontSize: '1.3rem' }}
-                  />
-                </span>
+                  {contextHeader}
+                </div>
               ) : null}
-              {showcase ? null : appliedContent.loaded ? (
-                <Heading
-                  compactFeed
-                  feedActivityType={feed?.feedActivityType}
-                  feedTimeStamp={feed?.timeStamp}
-                  feedUploader={feed?.feedUploader}
-                  showActualDate={false}
-                  theme={appliedTheme}
-                  contentObj={appliedContent}
-                  action={headingAction}
-                />
-              ) : (
-                <div className="heading home-feed-card__heading-skeleton">
-                  <div className="home-feed-card__avatar-skeleton" />
-                  <div className="home-feed-card__heading-lines">
-                    <div />
-                    <span />
-                  </div>
+              {showcase ? null : (
+                <div className={headRowWrapClass}>
+                  {appliedContent.loaded && askContext && !signInRequired ? (
+                    // the card's top-right corner, beside the author line: the
+                    // actions row below is already full
+                    <span
+                      className={`${askCornerClass} home-feed-card__ask`}
+                      data-feed-card-interactive="true"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <AskAgentButton context={askContext} />
+                    </span>
+                  ) : null}
+                  {appliedContent.loaded ? (
+                    <Heading
+                      compactFeed
+                      feedActivityType={feed?.feedActivityType}
+                      feedTimeStamp={feed?.timeStamp}
+                      feedUploader={feed?.feedUploader}
+                      showActualDate={false}
+                      theme={appliedTheme}
+                      contentObj={appliedContent}
+                      action={headingAction}
+                    />
+                  ) : (
+                    <div className="heading home-feed-card__heading-skeleton">
+                      <div className="home-feed-card__avatar-skeleton" />
+                      <div className="home-feed-card__heading-lines">
+                        <div />
+                        <span />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
               <Body
@@ -813,33 +788,64 @@ function HomeFeedCard({
               />
               {showcase ? null : (
                 <Actions
-                  likeBurstNonce={isDomainLaunchCard ? likeBurstNonce : 0}
                   commentDisabled={commentDisabled}
                   commentLabel={commentLabel}
                   commentsCount={commentsCount}
-                  likedByUser={likedByUser}
+                  contentId={contentId}
+                  contentType={contentType}
                   likeDisabled={likeDisabled}
-                  likeLoading={likeLoading}
+                  likes={likes}
                   likesCount={likesCount}
                   onComment={handleCommentActionClick}
-                  onLike={handleLikeActionClick}
                   onOpen={handleOpenButtonClick}
+                  onRequireSignIn={onOpenSigninModal}
                   openProminent={primaryTextTruncated}
                   onRecommend={handleRecommendActionClick}
-                  onReward={handleRewardActionClick}
-                  recommendedByUser={recommendedByUser}
+                  recommendBurstNonce={recommendAction.burstNonce}
+                  recommendedByUser={recommendAction.isRecommendedByUser}
                   recommendDisabled={recommendDisabled}
+                  recommendLoading={recommendAction.loading}
                   recommendShown={recommendShown}
                   recommendationsCount={recommendationsCount}
-                  rewardedByUser={rewardedByUser}
-                  rewardDisableReason={rewardDisableReason}
-                  rewardDisabled={rewardDisabled}
-                  rewardShown={rewardShown}
-                  rewardsCount={rewardsCount}
+                  rootType={appliedContent.rootType || feed?.rootType}
                   signInRequired={signInRequired}
+                  theme={appliedTheme}
                   viewCount={viewCount}
                 />
               )}
+              {!showcase && (
+                <RecommendNotice
+                  message={recommendAction.notice}
+                  onDismiss={recommendAction.dismissNotice}
+                />
+              )}
+              {!showcase &&
+              (recommendAction.justRecommended ||
+                recommendAction.isRecommendedByUser) &&
+              recommendations.length > 0 ? (
+                <div
+                  data-feed-card-interactive="true"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <RecommendationStatus
+                    compact
+                    contentId={contentId}
+                    contentType={contentType}
+                    rootType={appliedContent.rootType || feed?.rootType}
+                    uploaderId={Number(
+                      appliedContent.uploader?.id || feed?.uploaderId || 0
+                    )}
+                    recommendations={recommendations}
+                    theme={appliedTheme}
+                    allowNoteEdit
+                    justRecommended={recommendAction.justRecommended}
+                    welcomeKarma={recommendAction.welcomeKarma}
+                    onNoteSaved={recommendAction.handleNoteSaved}
+                    onDismissNote={recommendAction.dismissNote}
+                    style={{ marginTop: '0.65rem', marginBottom: 0 }}
+                  />
+                </div>
+              ) : null}
               {!showcase &&
               appliedContent.loaded &&
               sizing.card.hasCommentPreview ? (
@@ -962,61 +968,17 @@ function HomeFeedCard({
     navigateToContentPageFromHomeFeed(event.currentTarget);
   }
 
-  async function handleLikeActionClick(
-    event: React.MouseEvent<HTMLButtonElement>
-  ) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (shouldSuppressPopupDismissNavigation(event.nativeEvent)) return;
-    if (signInRequired) {
-      onOpenSigninModal();
-      return;
-    }
-    if (likeDisabled) return;
-
-    const requestUserId = userId;
-    const wasLiked = likedByUser;
-    try {
-      setLikeLoading(true);
-      const newLikes = await likeContent({
-        id: contentId,
-        contentType,
-        rootType: appliedContent.rootType || feed?.rootType
-      });
-      if (checkUserChange(requestUserId)) return;
-      onLikeContent({ likes: newLikes, contentId, contentType });
-      if (
-        isDomainLaunchCard &&
-        !wasLiked &&
-        Array.isArray(newLikes) &&
-        newLikes.some((like: any) => Number(like?.id) === Number(requestUserId))
-      ) {
-        setLikeBurstNonce((prev) => prev + 1);
-      }
-    } catch (error) {
-      if (checkUserChange(requestUserId)) return;
-      console.error(error);
-    } finally {
-      if (!checkUserChange(requestUserId)) {
-        setLikeLoading(false);
-      }
-    }
-  }
-
   function handleCommentActionClick(
     event: React.MouseEvent<HTMLButtonElement>
   ) {
     handleNavigationActionClick(event, 'comment');
   }
 
-  function handleRewardActionClick(event: React.MouseEvent<HTMLButtonElement>) {
-    handleNavigationActionClick(event, 'reward');
-  }
-
   function handleRecommendActionClick(
     event: React.MouseEvent<HTMLButtonElement>
   ) {
-    handleNavigationActionClick(event, 'recommend');
+    if (shouldSuppressPopupDismissNavigation(event.nativeEvent)) return;
+    void recommendAction.toggleRecommend(event);
   }
 
   function handleNavigationActionClick(
@@ -1031,7 +993,6 @@ function HomeFeedCard({
       return;
     }
     if (action === 'comment' && commentDisabled) return;
-    if (action === 'reward' && (!rewardShown || rewardDisabled)) return;
     if (action === 'recommend' && (!recommendShown || recommendDisabled)) {
       return;
     }
@@ -1567,25 +1528,6 @@ function getHomeFeedPreviewCommentCount(content: any) {
   return Array.isArray(content?.comments) ? content.comments.length : 0;
 }
 
-function getHomeFeedRewardsCount({
-  fallbackCount,
-  rewards
-}: {
-  fallbackCount?: number | string | null;
-  rewards: any[];
-}) {
-  if (!Array.isArray(rewards) || rewards.length === 0) {
-    return Number(fallbackCount || 0);
-  }
-
-  const totalRewardAmount = rewards.reduce((total, reward) => {
-    const rewardAmount = Number(reward?.rewardAmount);
-    return total + (Number.isFinite(rewardAmount) ? rewardAmount : 0);
-  }, 0);
-
-  return Number(totalRewardAmount || fallbackCount || rewards.length || 0);
-}
-
 function getHomeFeedSecretHidden({
   content,
   rootObj,
@@ -1734,6 +1676,9 @@ const placeholderClass = css`
   box-sizing: border-box;
   width: 100%;
   height: var(--home-feed-card-height);
+  &:has([data-open-wand]) {
+    min-height: 0;
+  }
   @media (min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) {
     &.home-feed-card--tablet-media-attachment {
       height: var(--home-feed-card-mobile-height);
@@ -1761,10 +1706,15 @@ const cardClass = css`
   /* Preview slots keep their budgets; the frame can grow with its footer. */
   height: auto;
   min-height: var(--home-feed-card-height);
-  padding: 1rem 1rem 0.85rem 1.2rem;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
-  background: #fff;
+  padding: calc(16 * var(--px)) calc(18 * var(--px)) calc(14 * var(--px));
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: calc(12 * var(--px));
+  background: var(--tw-surface, #ffffff);
+  box-shadow: var(
+    --tw-shadow-card,
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 2px 8px rgba(15, 23, 42, 0.04)
+  );
   cursor: pointer;
   overflow: hidden;
   /* useCardWindow replaces far-off-screen cards with measured placeholders.
@@ -1875,6 +1825,9 @@ const cardClass = css`
       border-bottom: 0;
     }
   }
+  &:has([data-open-wand]) {
+    min-height: 0;
+  }
   @media (min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) {
     &.home-feed-card--tablet-media-attachment {
       min-height: var(--home-feed-card-mobile-height);
@@ -1894,10 +1847,10 @@ const cardClass = css`
   }
   /* room for the Ask corner button, only when it actually shows (it hides
      itself for members without the agent) */
-  &:has(> .home-feed-card__ask button) > .heading {
+  &:has(.home-feed-card__ask button) .heading {
     padding-right: 11.5rem;
     @media (max-width: ${mobileMaxWidth}) {
-      padding-right: 4.6rem;
+      padding-right: 5.2rem;
     }
   }
   .heading.compact-feed {
@@ -1950,6 +1903,9 @@ const cardClass = css`
     min-height: 0;
     margin-top: 0.1rem;
     overflow: hidden;
+  }
+  &:has([data-open-wand]) {
+    min-height: 0;
   }
   @media (min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) {
     &.home-feed-card--tablet-media-attachment .heading {
@@ -2013,16 +1969,24 @@ const cardClass = css`
   }
   @media (max-width: ${mobileMaxWidth}) {
     min-height: var(--home-feed-card-mobile-height);
+    &:has([data-open-wand]) {
+      min-height: 0;
+    }
     gap: max(0.75rem, 7.5px);
-    padding: max(0.75rem, 7.5px) 0 max(0.2rem, 2px) 0;
+    padding: max(0.95rem, 9.5px) 0 max(1.05rem, 10.5px) 0;
     border-left: 0;
     border-right: 0;
     border-radius: 0;
+    box-shadow: none;
     .heading,
     > div:not(.dl-card-overlay),
     > section {
       padding-left: 1rem;
       padding-right: 1rem;
+    }
+    > div:has(> .heading) {
+      padding-left: 0;
+      padding-right: 0;
     }
     .title {
       font-size: 1.94rem;

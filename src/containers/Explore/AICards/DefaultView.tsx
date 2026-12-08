@@ -1,8 +1,22 @@
 import React, { useState } from 'react';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import AICard from '~/components/AICard';
 import Loading from '~/components/Loading';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import { useExploreContext } from '~/contexts';
+
+const aiCardGridClass = css`
+  width: 100%;
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 16px;
+  @media (max-width: ${mobileMaxWidth}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+`;
 
 export default function DefaultView({
   cards,
@@ -25,47 +39,47 @@ export default function DefaultView({
   );
   const [loadingMore, setLoadingMore] = useState(false);
 
-  return (
-    <div
-      style={{
-        padding: '0 3rem',
-        marginTop: '3rem',
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'center'
-      }}
-    >
-      {loading ? (
+  if (loading) {
+    return (
+      <div style={{ padding: '48px 0' }}>
         <Loading />
-      ) : (
-        cards.map((card) => (
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ width: '100%' }}>
+      <div className={aiCardGridClass} data-testid="ai-cards-grid">
+        {cards.map((card) => (
           <div
             key={card.id}
             data-scroll-anchor-id={`explore-ai-cards:default:${card.id}`}
             data-scroll-anchor-secondary-id={String(card.id)}
             data-scroll-anchor-content-key={`ai-card:${card.id}`}
-            style={{ margin: '1rem' }}
+            style={{ width: '100%', minWidth: 0 }}
           >
             <AICard
               card={cardObj[card.id] ? cardObj[card.id] : card}
+              fluid
               onClick={() => {
                 const searchParams = new URLSearchParams(search);
-                searchParams.append('cardId', card.id);
+                searchParams.set('cardId', String(card.id));
                 const decodedURL = decodeURIComponent(searchParams.toString());
                 navigate(`./?${decodedURL}`);
               }}
               detailShown
             />
           </div>
-        ))
-      )}
-      {loadMoreShown && !loading && (
+        ))}
+      </div>
+      {loadMoreShown ? (
         <div
           style={{
-            flex: '0 0 100%',
+            width: '100%',
             display: 'flex',
             justifyContent: 'center',
-            marginTop: '5rem'
+            marginTop: '3.2rem',
+            marginBottom: '4rem'
           }}
         >
           <LoadMoreButton
@@ -74,6 +88,8 @@ export default function DefaultView({
             onClick={handleLoadMoreAICards}
           />
         </div>
+      ) : (
+        <div style={{ height: '4rem' }} />
       )}
     </div>
   );

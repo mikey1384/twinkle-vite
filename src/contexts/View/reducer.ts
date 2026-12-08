@@ -6,7 +6,6 @@ import { SITE_NAME } from '~/constants/siteBrand';
 
 export interface ViewState {
   pageVisible: boolean;
-  exploreCategory: 'subjects' | 'videos' | 'links' | 'ai-cards';
   contentPath: string;
   contentNav: string;
   missionNav: string;
@@ -95,7 +94,6 @@ export interface ViewAction {
   key?: string;
   disabled?: boolean;
   visible?: boolean;
-  category?: ViewState['exploreCategory'];
   path?: string;
   nav?: string;
   title?: string;
@@ -154,11 +152,6 @@ export default function ViewReducer(
       return {
         ...state,
         pageVisible: action.visible!
-      };
-    case 'SET_EXPLORE_CATEGORY':
-      return {
-        ...state,
-        exploreCategory: action.category!
       };
     case 'SET_CONTENT_PATH':
       return {

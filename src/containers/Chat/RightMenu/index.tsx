@@ -87,11 +87,11 @@ function RightMenu({
             max-width: ${chatType === VOCAB_CHAT_TYPE ||
             chatType === AI_CARD_CHAT_TYPE
               ? '48vw'
-              : '40vw'};
+              : '35vw'};
             width: ${chatType === VOCAB_CHAT_TYPE ||
             chatType === AI_CARD_CHAT_TYPE
               ? '48vw'
-              : '40vw'};
+              : '35vw'};
             max-height: none;
             -webkit-overflow-scrolling: auto;
           }

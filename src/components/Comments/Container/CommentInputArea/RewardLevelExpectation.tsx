@@ -1,8 +1,11 @@
 import React, { useMemo } from 'react';
 import Icon from '~/components/Icon';
-import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { useKeyContext } from '~/contexts';
+import { resolveAutoRewardXp } from '~/constants/defaultValues';
+import { addCommasToNumber } from '~/helpers/stringHelpers';
+
 export default function RewardLevelExpectation({
   rewardLevel
 }: {
@@ -15,22 +18,27 @@ export default function RewardLevelExpectation({
   const rewardLevelExpectation = useMemo(() => {
     switch (rewardLevel) {
       case 3:
-        return 'Moderate Effort';
+        return 'moderate effort';
       case 4:
-        return 'A Lot of Effort';
+        return 'a lot of effort';
       case 5:
-        return 'Huge Effort';
+        return 'deep, thorough effort';
       default:
         return '';
     }
   }, [rewardLevel]);
+  const xpAmount = useMemo(
+    () => addCommasToNumber(resolveAutoRewardXp(rewardLevel)),
+    [rewardLevel]
+  );
   const rewardLevelExpectationLabel = useMemo(() => {
     return (
       <>
-        Put {rewardLevelExpectation} Into Your Response to Get Recommendations
+        Put {rewardLevelExpectation} into your response to earn an automatic{' '}
+        <strong style={{ color: '#16a34a' }}>+{xpAmount} XP</strong> reward.
       </>
     );
-  }, [rewardLevelExpectation]);
+  }, [rewardLevelExpectation, xpAmount]);
 
   const rewardLevelExplanation = useMemo(() => {
     if (rewardLevelExpectation === '') {
@@ -71,13 +79,11 @@ export default function RewardLevelExpectation({
   return (
     <div
       className={css`
-        padding: 0.9rem 1.1rem;
-        background: #fff;
-        border: 1px solid var(--ui-border);
-        border-radius: ${borderRadius};
+        padding: 0.95rem 1.2rem;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: calc(8 * var(--px));
         margin-bottom: 1rem;
-        border-left: 4px solid
-          ${(Color as any)[rewardColor]?.() || Color.logoBlue()};
       `}
     >
       {rewardLevelExplanation}

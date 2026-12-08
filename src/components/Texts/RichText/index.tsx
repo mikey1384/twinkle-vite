@@ -14,6 +14,7 @@ import {
   shouldRenderRichTextLiterally
 } from './helpers/renderMode';
 import AIAudioButton from './AIAudioButton';
+import { getTactileActionClass } from '~/components/ContentActions';
 import ChatMessageTools from './ChatMessageTools';
 import { isReadAloudEligible, readAloudText } from './readAloud';
 import InvisibleTextContainer, {
@@ -392,17 +393,15 @@ function RichText({
   const embedPreview = Boolean(embedPreviewMode);
   const {
     color: linkColor,
-    colorKey: linkColorKey,
     themeName
   } = useRoleColor('link', {
     themeName: theme,
     fallback: 'logoBlue'
   });
-  const { color: statusMsgLinkColor, colorKey: statusMsgLinkColorKey } =
-    useRoleColor('statusMsgLink', {
-      themeName,
-      fallback: linkColor
-    });
+  const { color: statusMsgLinkColor } = useRoleColor('statusMsgLink', {
+    themeName,
+    fallback: linkColor
+  });
   const { color: listItemMarkerColor } = useRoleColor('listItemMarker', {
     themeName,
     fallback: 'darkerGray'
@@ -706,12 +705,6 @@ function RichText({
     () => (isStatusMsg ? statusMsgListItemMarkerColor : listItemMarkerColor),
     [isStatusMsg, listItemMarkerColor, statusMsgListItemMarkerColor]
   );
-
-  const showMoreButtonColorKey = useMemo(() => {
-    if (readMoreColor) return 'logoBlue';
-    if (isStatusMsg) return statusMsgLinkColorKey || 'white';
-    return linkColorKey || 'logoBlue';
-  }, [isStatusMsg, linkColorKey, readMoreColor, statusMsgLinkColorKey]);
 
   useEffect(() => {
     let resizeObserver: any;
@@ -1026,118 +1019,110 @@ function RichText({
           {markdownContent}
         </ErrorBoundary>
       </div>
-      <div
-        className={css`
-          height: auto;
-          display: flex;
-          align-items: center;
-          justify-content: ${
-            isShowMoreButtonCentered ? 'center' : 'flex-start'
-          };
-        `}
-      >
-        {isOverflown && !isPreview && (
-          <Button
-            variant="soft"
-            tone="raised"
-            shape="pill"
-            size="sm"
-            uppercase={false}
-            color={showMoreButtonColorKey}
-            style={{
-              marginTop: '1rem',
-              ...(showMoreButtonStyle || {}),
-              ...(readMoreColor ? { color: readMoreColor } : {})
-            }}
-            onClick={() => {
-              setMinHeight(isExpanded ? 0 : minHeight);
-              setPresentationState((state) => {
-                const nextIsExpanded = !state.isExpanded;
-                isExpandedRef.current = nextIsExpanded;
-                return { ...state, isExpanded: nextIsExpanded };
-              });
-            }}
-          >
-            <Icon icon={isExpanded ? 'chevron-up' : 'chevron-down'} />
-            <span>{isExpanded ? 'Show Less' : 'Show More'}</span>
-          </Button>
-        )}
-      </div>
-      {readAloudToolsShown &&
-        (contentType === 'chat' ? (
-          <ChatMessageTools
-            text={text}
-            voice={voice}
-            contentKey={`${contentId}-${contentType}-${section}`}
-            audioShown={isAudioButtonShown}
-          />
-        ) : (
-          <>
-            {toolsPlacement === 'inline' ? (
+      {((isOverflown && !isPreview) ||
+        (readAloudToolsShown &&
+          contentType !== 'chat' &&
+          toolsPlacement === 'inline')) && (
+        <div
+          className={css`
+            height: auto;
+            display: flex;
+            align-items: center;
+            gap: calc(8 * var(--px));
+            margin-top: 0.45rem;
+            justify-content: ${
+              isOverflown &&
+              !isPreview &&
+              readAloudToolsShown &&
+              contentType !== 'chat' &&
+              toolsPlacement === 'inline'
+                ? 'space-between'
+                : isOverflown && !isPreview
+                  ? isShowMoreButtonCentered
+                    ? 'center'
+                    : 'flex-start'
+                  : 'flex-end'
+            };
+          `}
+        >
+          {isOverflown && !isPreview && (
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              className={cx(
+                getTactileActionClass({ variant: 'subtle' }),
+                css`
+                  && {
+                    ${isStatusMsg
+                      ? `
+                        background: rgba(255, 255, 255, 0.14);
+                        border-color: rgba(255, 255, 255, 0.3);
+                        color: #ffffff;
+                        @media (hover: hover) and (pointer: fine) {
+                          &:hover {
+                            background: rgba(255, 255, 255, 0.24);
+                            border-color: rgba(255, 255, 255, 0.45);
+                            color: #ffffff;
+                          }
+                        }
+                      `
+                      : ''}
+                  }
+                `
+              )}
+              style={{
+                ...(showMoreButtonStyle || {}),
+                ...(readMoreColor ? { color: readMoreColor } : {})
+              }}
+              onClick={() => {
+                setMinHeight(isExpanded ? 0 : minHeight);
+                setPresentationState((state) => {
+                  const nextIsExpanded = !state.isExpanded;
+                  isExpandedRef.current = nextIsExpanded;
+                  return { ...state, isExpanded: nextIsExpanded };
+                });
+              }}
+            >
+              <Icon icon={isExpanded ? 'chevron-up' : 'chevron-down'} />
+              <span>{isExpanded ? 'Show less' : 'Show more'}</span>
+            </button>
+          )}
+          {readAloudToolsShown &&
+            contentType !== 'chat' &&
+            toolsPlacement === 'inline' && (
               <div
                 role="group"
                 aria-label="Message reading tools"
                 className={cx(
                   css`
-                    margin-top: 0.7rem;
                     display: flex;
                     justify-content: flex-end;
                     align-items: center;
-                    gap: 0.5rem;
+                    gap: calc(6 * var(--px));
                   `,
                   aiActionClassName
                 )}
               >
                 {isAIMessage && (
                   <Button
-                    variant="soft"
-                    tone="raised"
+                    variant="outline"
+                    tone="flat"
+                    tactile={false}
+                    size="sm"
+                    shape="rounded"
                     onClick={handleCopyMessage}
                     aria-label={copySuccess ? 'Message copied' : 'Copy message'}
                     style={{
-                      padding: '0.5rem 0.7rem',
+                      width: 'calc(36 * var(--px))',
+                      minWidth: 'calc(36 * var(--px))',
+                      height: 'calc(36 * var(--px))',
+                      minHeight: 'calc(36 * var(--px))',
+                      padding: 0,
+                      borderRadius: 'calc(8 * var(--px))',
+                      borderColor: 'var(--tw-line, #e2e8f0)',
                       lineHeight: 1
                     }}
-                    color="darkerGray"
-                  >
-                    <Icon icon={copySuccess ? 'check' : 'copy'} />
-                  </Button>
-                )}
-                {isAudioButtonShown && (
-                  <AIAudioButton
-                    contentKey={`${contentId}-${contentType}-${section}`}
-                    text={spokenText}
-                    voice={voice}
-                  />
-                )}
-              </div>
-            ) : (
-              <div
-                role="group"
-                aria-label="Message reading tools"
-                className={cx(
-                  css`
-                    position: absolute;
-                    bottom: -3rem;
-                    right: 0;
-                    display: flex;
-                    align-items: center;
-                    gap: 0.5rem;
-                  `,
-                  aiActionClassName
-                )}
-              >
-                {isAIMessage && (
-                  <Button
-                    variant="soft"
-                    tone="raised"
-                    onClick={handleCopyMessage}
-                    aria-label={copySuccess ? 'Message copied' : 'Copy message'}
-                    style={{
-                      padding: '0.5rem 0.7rem',
-                      lineHeight: 1
-                    }}
-                    color="darkerGray"
+                    color="neutral"
                   >
                     <Icon icon={copySuccess ? 'check' : 'copy'} />
                   </Button>
@@ -1151,8 +1136,65 @@ function RichText({
                 )}
               </div>
             )}
-          </>
-        ))}
+        </div>
+      )}
+      {readAloudToolsShown &&
+        (contentType === 'chat' ? (
+          <ChatMessageTools
+            text={text}
+            voice={voice}
+            contentKey={`${contentId}-${contentType}-${section}`}
+            audioShown={isAudioButtonShown}
+          />
+        ) : toolsPlacement === 'floating' ? (
+          <div
+            role="group"
+            aria-label="Message reading tools"
+            className={cx(
+              css`
+                position: absolute;
+                bottom: -3rem;
+                right: 0;
+                display: flex;
+                align-items: center;
+                gap: calc(6 * var(--px));
+              `,
+              aiActionClassName
+            )}
+          >
+            {isAIMessage && (
+              <Button
+                variant="outline"
+                tone="flat"
+                tactile={false}
+                size="sm"
+                shape="rounded"
+                onClick={handleCopyMessage}
+                aria-label={copySuccess ? 'Message copied' : 'Copy message'}
+                style={{
+                  width: 'calc(36 * var(--px))',
+                  minWidth: 'calc(36 * var(--px))',
+                  height: 'calc(36 * var(--px))',
+                  minHeight: 'calc(36 * var(--px))',
+                  padding: 0,
+                  borderRadius: 'calc(8 * var(--px))',
+                  borderColor: 'var(--tw-line, #e2e8f0)',
+                  lineHeight: 1
+                }}
+                color="neutral"
+              >
+                <Icon icon={copySuccess ? 'check' : 'copy'} />
+              </Button>
+            )}
+            {isAudioButtonShown && (
+              <AIAudioButton
+                contentKey={`${contentId}-${contentType}-${section}`}
+                text={spokenText}
+                voice={voice}
+              />
+            )}
+          </div>
+        ) : null)}
     </ErrorBoundary>
   );
 

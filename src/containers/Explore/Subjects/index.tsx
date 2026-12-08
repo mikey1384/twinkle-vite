@@ -12,7 +12,6 @@ import {
 import { loadLatestCanonicalFeaturedSubjects } from '~/helpers/featuredSubjects';
 
 export default function Subjects() {
-  const canPinPlaylists = useKeyContext((v) => v.myState.canPinPlaylists);
   const userId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const loadByUserUploads = useAppContext(
@@ -148,12 +147,11 @@ export default function Subjects() {
   return (
     <ErrorBoundary componentPath="Explore/Subjects">
       <div>
-        {((featuredLoaded && featureds.length > 0) || canPinPlaylists) && (
+        {featuredLoaded && featureds.length > 0 && (
           <Featured
             loaded={featuredLoaded}
             expanded={featuredExpanded}
             subjects={featureds}
-            onSubmit={onLoadFeaturedSubjects}
             onExpand={() => onSetFeaturedSubjectsExpanded(true)}
           />
         )}

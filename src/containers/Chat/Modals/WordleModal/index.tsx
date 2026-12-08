@@ -452,8 +452,11 @@ export default function WordleModal({
           >
             <div ref={filterBarRef}>
               <FilterBar
+                variant="underline"
                 style={{
-                  height: '5rem'
+                  height: '5rem',
+                  marginBottom: 0,
+                  paddingRight: '3.6rem'
                 }}
               >
                 <nav

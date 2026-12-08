@@ -1,15 +1,13 @@
 import React from 'react';
 import { cx } from '@emotion/css';
-import Button from '~/components/Button';
-import FriendButton from '~/components/FriendButton';
+import FriendButton, { type FriendState } from '~/components/FriendButton';
 import Icon from '~/components/Icon';
+import TactileActionButton, {
+  getTactileActionClass
+} from '~/components/ContentActions/TactileActionButton';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import MessagesButton from './MessagesButton';
 import {
-  actionButtonClass,
-  actionButtonFlexLargeClass,
-  actionButtonFlexMediumClass,
-  actionButtonFullWidthClass,
   actionButtonsLayoutClass,
   actionsContainerClass,
   cardsButtonClass,
@@ -18,9 +16,14 @@ import {
   chatButtonClass,
   chatLabel,
   editBioLabel,
+  friendButtonClass,
   lastActiveClass,
   lastOnlineLabel,
   messageButtonClass,
+  ownActionsLayoutClass,
+  panelActionClass,
+  panelActionFullWidthClass,
+  panelActionLongLabelClass,
   profileButtonClass,
   profileLabel
 } from './styles';
@@ -70,37 +73,21 @@ export default function ActionButtons({
     <>
       {canEdit ? (
         <div className={actionsContainerClass}>
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '0.6rem',
-              justifyContent: 'flex-start'
-            }}
-          >
-            <Button
+          <div className={ownActionsLayoutClass}>
+            <TactileActionButton
               onClick={onOpenProfilePicModal}
-              className={cx(actionButtonClass, actionButtonFlexLargeClass)}
-              color="logoBlue"
-              hoverColor="mediumBlue"
-              variant="solid"
-              tone="raised"
-              uppercase={false}
+              className={panelActionClass}
             >
               <Icon icon="camera" />
               <span>{changePicLabel}</span>
-            </Button>
-            <Button
+            </TactileActionButton>
+            <TactileActionButton
               onClick={handleEditBioClick}
-              className={cx(actionButtonClass, actionButtonFlexMediumClass)}
-              variant="solid"
-              tone="raised"
-              color="purple"
-              hoverColor="mediumPurple"
-              uppercase={false}
+              className={panelActionClass}
             >
-              {editBioLabel}
-            </Button>
+              <Icon icon="pencil-alt" />
+              <span>{editBioLabel}</span>
+            </TactileActionButton>
             <MessagesButton
               commentsShown={commentsShown}
               loading={loadingComments}
@@ -108,17 +95,7 @@ export default function ActionButtons({
               myId={userId}
               onMessagesButtonClick={onMessagesButtonClick}
               numMessages={numMessages}
-              className={cx(
-                actionButtonClass,
-                messageButtonClass,
-                actionButtonFullWidthClass
-              )}
-              iconColor="rgba(255,255,255,0.92)"
-              textColor="rgba(255,255,255,0.95)"
-              buttonColor="orange"
-              buttonHoverColor="mediumOrange"
-              buttonVariant="solid"
-              buttonTone="raised"
+              className={cx(panelActionClass, panelActionFullWidthClass)}
             />
           </div>
         </div>
@@ -126,79 +103,45 @@ export default function ActionButtons({
       {expandable && userId !== profileId ? (
         <div
           className={actionButtonsLayoutClass}
-          style={{ marginTop: noBio ? '2rem' : '1rem' }}
+          style={{ marginTop: noBio ? '1rem' : 0 }}
         >
-          <Button
-            className={cx(
-              actionButtonClass,
-              profileButtonClass,
-              actionButtonFlexMediumClass
-            )}
-            variant="solid"
-            tone="raised"
-            color="logoBlue"
-            hoverColor="mediumBlue"
-            uppercase={false}
+          <TactileActionButton
+            className={cx(panelActionClass, profileButtonClass)}
             disabled={!profileUsername}
             onClick={onOpenProfile}
           >
-            <Icon icon="user" color="rgba(255,255,255,0.92)" />
+            <Icon icon="user" />
             <span>{profileLabel}</span>
-          </Button>
-          <Button
-            className={cx(
-              actionButtonClass,
-              cardsButtonClass,
-              actionButtonFlexMediumClass
-            )}
-            variant="solid"
-            tone="raised"
-            color="purple"
-            hoverColor="mediumPurple"
-            uppercase={false}
+          </TactileActionButton>
+          <TactileActionButton
+            className={cx(panelActionClass, cardsButtonClass)}
             disabled={!profileUsername}
             onClick={onOpenCards}
           >
-            <Icon icon="cards-blank" color="rgba(255,255,255,0.92)" />
+            <Icon icon="cards-blank" />
             <span>{cardsLabel}</span>
-          </Button>
-          <Button
-            className={cx(
-              actionButtonClass,
-              chatButtonClass,
-              actionButtonFlexMediumClass
-            )}
-            variant="solid"
-            tone="raised"
-            color="green"
-            hoverColor="lightGreen"
-            uppercase={false}
+          </TactileActionButton>
+          {/* the one calm accent in the row */}
+          <TactileActionButton
+            variant="accent"
+            className={cx(panelActionClass, chatButtonClass)}
             loading={chatLoading}
-            disabled={chatLoading || !profileUsername}
+            disabled={!profileUsername}
             onClick={onTalkClick}
           >
-            <Icon icon="comments" color="rgba(255,255,255,0.92)" />
+            {chatLoading ? null : <Icon icon="comments" />}
             <span>{chatLabel}</span>
-          </Button>
+          </TactileActionButton>
           <FriendButton
             userId={profileId}
             variant="panel"
-            buttonProps={{
-              className: cx(
-                actionButtonClass,
-                profileButtonClass,
-                actionButtonFlexMediumClass
-              ),
-              variant: 'solid',
-              color: 'pink',
-              uppercase: false
-            }}
+            buttonProps={getFriendButtonProps}
           />
           <MessagesButton
             className={cx(
-              actionButtonClass,
-              messageButtonClass,
-              actionButtonFullWidthClass
+              panelActionClass,
+              panelActionFullWidthClass,
+              messageButtonClass
             )}
             commentsShown={commentsShown}
             loading={loadingComments}
@@ -206,12 +149,6 @@ export default function ActionButtons({
             myId={userId}
             onMessagesButtonClick={onMessagesButtonClick}
             numMessages={numMessages}
-            iconColor="rgba(255,255,255,0.92)"
-            textColor="rgba(255,255,255,0.95)"
-            buttonColor="orange"
-            buttonHoverColor="mediumOrange"
-            buttonVariant="solid"
-            buttonTone="raised"
           />
         </div>
       ) : null}
@@ -231,4 +168,20 @@ export default function ActionButtons({
     }
     onOpenBioEditModal();
   }
+}
+
+// Neutral until there is a link; "Friends" / "Requested" get the soft tint.
+function getFriendButtonProps(state: FriendState) {
+  return {
+    uppercase: false,
+    className: getTactileActionClass({
+      variant:
+        state === 'friends' || state === 'requested' ? 'accentTint' : 'neutral',
+      className: cx(
+        panelActionClass,
+        friendButtonClass,
+        state === 'incoming' && panelActionLongLabelClass
+      )
+    })
+  };
 }

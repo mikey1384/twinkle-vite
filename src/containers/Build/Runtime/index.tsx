@@ -360,6 +360,13 @@ const headerToggleClass = css`
   &:disabled {
     cursor: default;
   }
+  @media (max-width: ${mobileMaxWidth}) {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+    font-size: 12px;
+  }
 `;
 
 const headerRevealZoneClass = css`
@@ -600,34 +607,47 @@ const headerVisitsClass = css`
 `;
 
 // The owner's visit count is a quiet button into the Visits dashboard: same
-// type as the plain count, with a small chart icon and a hover underline.
+// type as the plain count, with a small chart icon and a comfortable hit area.
 const headerVisitsButtonClass = css`
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   min-width: 0;
   max-width: 100%;
-  padding: 0;
+  padding: 2px 6px;
+  margin-left: -6px;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
-  border-radius: 6px;
-  &:hover > span:first-of-type {
-    opacity: 1;
-    text-decoration: underline;
+  border-radius: 8px;
+  transition: background-color 0.15s var(--tw-ease, ease);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -10px -2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--tw-well-hover, #f1f5f9);
+    }
+    &:hover > span:first-of-type {
+      opacity: 1;
+      text-decoration: underline;
+    }
   }
   &:focus-visible {
-    outline: 2px solid #418ceb;
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
   }
 `;
 
 const headerVisitsChartIconClass = css`
   flex: none;
   font-size: 1rem;
-  color: #418ceb;
+  color: var(--tw-accent-ink, #2563eb);
 `;
 
 // On the narrowest phones the title column is too tight for a seven-digit
@@ -649,19 +669,19 @@ const headerVisitsValueClass = css`
 `;
 
 // Visits and the app's own address share one quiet row: inline after the
-// byline on wide screens, the second line of the stacked title on a phone.
+// byline on wide screens, cleanly separated with hairline rhythm above 520px.
 const headerSubRowClass = css`
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 1rem;
   min-width: 0;
   max-width: 100%;
 `;
 
 // The app's official address (Mikey 11-28): a bought domain when it is live,
-// else the free lumine.app one. It yields first when the row runs out of room
-// (ellipsis, never a sheared glyph), and a bought domain reads a touch
-// stronger than the free address because it is the maker's own name.
+// else the free lumine.app one. Hidden on <= 520px mobile where ShareButton
+// right beside it already surfaces the live address on tap 1, preventing
+// [chart-line] + [globe] collision in narrow mobile top-navs.
 const headerAddressClass = css`
   display: inline-flex;
   align-items: center;
@@ -676,10 +696,14 @@ const headerAddressClass = css`
   &:hover,
   &:focus-visible {
     opacity: 1;
+    color: var(--tw-accent-ink, #2563eb);
     text-decoration: underline;
   }
   @media (max-width: ${mobileMaxWidth}) {
     font-size: 0.95rem;
+  }
+  @media (max-width: 520px) {
+    display: none;
   }
 `;
 

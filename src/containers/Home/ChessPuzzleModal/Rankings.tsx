@@ -74,24 +74,25 @@ export default function Rankings({ isActive = true }: { isActive?: boolean }) {
     >
       {!!myRank && (
         <FilterBar
+          bordered
           style={{
-            width: '100%',
-            height: '5.2rem',
-            fontSize: '1.6rem',
-            marginBottom: 0
+            width: 'calc(100% - 3rem)',
+            maxWidth: '28rem',
+            height: '3.8rem',
+            fontSize: '1.4rem',
+            marginTop: '1.2rem',
+            marginBottom: '0.4rem'
           }}
         >
           <nav
             className={rankingsTab === 'all' ? 'active' : ''}
             onClick={() => setRankingsTab('all')}
-            style={{ paddingBottom: '0.4rem' }}
           >
             {myRankingLabel}
           </nav>
           <nav
             className={rankingsTab === 'top30' ? 'active' : ''}
             onClick={() => setRankingsTab('top30')}
-            style={{ paddingBottom: '0.4rem' }}
           >
             {top30Label}
           </nav>

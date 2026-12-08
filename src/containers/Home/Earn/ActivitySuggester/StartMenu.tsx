@@ -6,13 +6,8 @@ import { useHomeContext } from '~/contexts';
 import { css } from '@emotion/css';
 import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
 
-
-// The three community ways to earn, as cards in the same language as the
-// Bounties shelf: a coloured header with the icon, a title, one line, and
-// one pill button. The actions and their flows are the ones the page has
-// always had.
 const ACTIONS: Array<{
-  key: 'subject' | 'recommend' | 'reward';
+  key: 'subject' | 'secondLook';
   icon: string;
   title: string;
   blurb: string;
@@ -28,20 +23,13 @@ const ACTIONS: Array<{
     color: 'logoBlue'
   },
   {
-    key: 'recommend',
+    key: 'secondLook',
     icon: 'heart',
-    title: 'Recommend Posts',
-    blurb: 'Recommend great posts by other members.',
-    button: 'Recommend Posts',
-    color: 'brownOrange'
-  },
-  {
-    key: 'reward',
-    icon: 'certificate',
-    title: 'Reward Posts',
-    blurb: 'Reward posts that deserve a little extra.',
-    button: 'Reward Posts',
-    color: 'pink'
+    title: 'Worth recommending?',
+    blurb:
+      'Posts you spent time reading or ones another member recommended for a second look.',
+    button: 'Take a look',
+    color: 'orange'
   }
 ];
 
@@ -61,7 +49,7 @@ export default function StartMenu() {
                 color={action.color}
                 variant="solid"
                 tone="flat"
-                shape="pill"
+                shape="rounded"
                 size="md"
                 stretch
                 style={{ marginTop: 'auto' }}

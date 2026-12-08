@@ -13,6 +13,7 @@ export default function Achievements() {
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const [myAchievementsObj, setMyAchievementsObj] = useState<{
     [key: string]: {
+      unlockedAt?: number | null;
       milestones?: { name: string; completed: boolean }[];
       progressObj?: {
         label: string;
@@ -124,6 +125,7 @@ export default function Achievements() {
               <AchievementItem
                 achievement={{
                   ...achievementsObj[key],
+                  unlockedAt: myAchievementsObj[key]?.unlockedAt,
                   milestones: myAchievementsObj[key]?.milestones,
                   progressObj: myAchievementsObj[key]?.progressObj,
                   phases: myAchievementsObj[key]?.phases

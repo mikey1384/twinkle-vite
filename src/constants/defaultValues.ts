@@ -467,8 +467,25 @@ export const karmaPointTable: any = {
     9: 8_000
   },
   donate: 20_000,
-  moreToCome: 30_000
+  recommendationBoost: {
+    0: 30_000,
+    1: 50_000,
+    2: 100_000
+  }
 };
+export const RECOMMENDATION_BOOST_MULTIPLIERS = [1, 2, 3, 5] as const;
+export const AUTO_REWARD_XP_BY_EFFORT_LEVEL: Record<number, number> = {
+  1: 500,
+  2: 800,
+  3: 1200,
+  4: 1600,
+  5: 2000
+};
+export function resolveAutoRewardXp(effortLevel?: number | null): number {
+  const numeric = Math.floor(Number(effortLevel || 0));
+  const clamped = !Number.isFinite(numeric) || numeric <= 1 ? 1 : Math.min(5, numeric);
+  return AUTO_REWARD_XP_BY_EFFORT_LEVEL[clamped] || 500;
+}
 export const MAX_NUM_SUMMONS = 3;
 export const maxSizes = [500, 600, 700, 800, 900, 1000, 1500, 2000];
 export const returnMaxUploadSize = (fileUploadLvl: number): number => {

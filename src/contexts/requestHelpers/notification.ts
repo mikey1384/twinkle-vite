@@ -184,10 +184,13 @@ export default function notificationRequestHelpers({
         return handleError(error);
       }
     },
-    async loadMoreRewards(lastId: number) {
+    async loadMoreRewards(lastId: number | string, lastTimeStamp?: number) {
       try {
+        const cursorTimeStamp = Number(lastTimeStamp || 0);
         const { data } = await request.get(
-          `${URL}/notification/more/rewards?lastId=${lastId}`,
+          `${URL}/notification/more/rewards?lastId=${encodeURIComponent(
+            String(lastId)
+          )}${cursorTimeStamp ? `&lastTimeStamp=${cursorTimeStamp}` : ''}`,
           auth()
         );
         return data;

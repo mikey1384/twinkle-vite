@@ -135,8 +135,10 @@ export default function ChessPuzzleModal({ onHide }: { onHide: () => void }) {
     >
       <div style={{ width: '100%' }}>
         <FilterBar
+          variant="underline"
           style={{
-            height: '5rem'
+            height: '4.6rem',
+            marginBottom: 0
           }}
         >
           <nav

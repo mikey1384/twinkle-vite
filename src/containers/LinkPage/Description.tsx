@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
 import UsernameText from '~/components/Texts/UsernameText';
 import DropdownButton from '~/components/Buttons/DropdownButton';
-import ShareButton from '~/components/Buttons/ShareButton';
 import RichText from '~/components/Texts/RichText';
 import ReadAloudButton from '~/components/Texts/RichText/ReadAloudButton';
 import Button from '~/components/Button';
@@ -232,44 +231,30 @@ export default function Description({
   }, []);
 
   return (
-    <div style={{ position: 'relative', padding: '2rem 1rem 0 1rem' }}>
-      <ShareButton
-        variant="compact"
-        linkPath={`/links/${linkId}`}
-        style={{ position: 'absolute', top: '1rem', left: '1rem' }}
-      />
-      {editButtonShown && !isEditing && (
-        <DropdownButton
-          variant="solid"
-          tone="raised"
-          icon="chevron-down"
-          color="darkerGray"
-          style={{ position: 'absolute', top: '1rem', right: '1rem' }}
-          menuProps={editMenuItems}
-        />
-      )}
+    <div style={{ position: 'relative', padding: '1.6rem 1.4rem 0 1.4rem' }}>
       <div
         style={{
           display: 'flex',
-          justifyContent: 'center',
-          flexDirection: 'column',
-          alignItems: 'center',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: '1rem',
           width: '100%'
         }}
       >
         <div
           style={{
-            width: '100%',
+            flex: '1 1 auto',
+            minWidth: 0,
             display: 'flex',
-            alignItems: 'center',
-            flexDirection: 'column'
+            flexDirection: 'column',
+            gap: '0.45rem'
           }}
         >
           {isEditing ? (
             <>
               <Input
                 className={css`
-                  width: 80%;
+                  width: 100%;
                 `}
                 style={titleExceedsCharLimit?.style}
                 placeholder={`${enterTitleLabel}...`}
@@ -290,39 +275,47 @@ export default function Description({
           ) : (
             <h2
               className={css`
-                margin: 0 0 0.5rem 0;
-                font-size: 2.2rem;
+                margin: 0;
+                font-size: 2.1rem;
+                font-weight: 800;
                 line-height: 1.25;
-                text-align: center;
+                letter-spacing: -0.015em;
+                color: #0f172a;
                 word-break: break-word;
               `}
             >
               {title}
             </h2>
           )}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.85rem',
+              flexWrap: 'wrap',
+              color: '#64748b'
+            }}
+          >
+            <small style={{ fontSize: '1.3rem' }}>
+              {addedByLabel} <UsernameText user={uploader} /> (
+              {timeSince(timeStamp)})
+            </small>
+            {!isEditing && (
+              <ReadAloudButton
+                text={description || ''}
+                contentKey={`url-${linkId}-description`}
+                voice={assistantVoiceForUserId(uploader?.id)}
+              />
+            )}
+          </div>
         </div>
-        <div
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '1rem',
-            flexWrap: 'wrap'
-          }}
-        >
-          <small>
-            {addedByLabel} <UsernameText user={uploader} /> (
-            {timeSince(timeStamp)})
-          </small>
-          {!isEditing && (
-            <ReadAloudButton
-              text={description || ''}
-              contentKey={`url-${linkId}-description`}
-              voice={assistantVoiceForUserId(uploader?.id)}
-            />
-          )}
-        </div>
+        {editButtonShown && !isEditing && (
+          <DropdownButton
+            icon="ellipsis-h"
+            style={{ display: 'inline-flex', flexShrink: 0 }}
+            menuProps={editMenuItems}
+          />
+        )}
       </div>
       <div
         style={{

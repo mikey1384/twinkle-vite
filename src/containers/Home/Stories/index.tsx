@@ -33,6 +33,7 @@ import {
   saveHomeFeedLifelineAnchor,
   takeHomeFeedLifeline
 } from '~/helpers/homeFeedLifeline';
+import { getNewestFeedLastInteraction } from '~/helpers/homeFeedFreshness';
 import { getStoredItem } from '~/helpers/userDataHelpers';
 import { HOME_FEED_PERFORMANCE_FORCE_KEY } from '~/constants/defaultValues';
 import { resetAppShellScroll } from '~/helpers/appShellScroll';
@@ -49,7 +50,7 @@ const homeFeedNewPostsScrollResetSuppressionMs = 1200;
 
 const categoryObj: Record<string, any> = {
   uploads: {
-    filter: 'subject',
+    filter: 'all',
     orderBy: 'lastInteraction'
   },
   recommended: {
@@ -68,6 +69,50 @@ const categoryObj: Record<string, any> = {
 };
 
 type HomeFeedLoadMoreSource = 'button' | 'scroll';
+
+// Healthy Home Feed (picks redesign). Whether the server's gem feed is on is
+// remembered for 30 minutes (across reloads), so a cold Home load makes one
+// request, not two in a row. Unknown: both are asked in parallel.
+const GEM_FEED_STATE_KEY = 'twinkle:gem-feed-state';
+const GEM_FEED_STATE_TTL_MS = 30 * 60 * 1000;
+
+function readGemFeedState(): boolean | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GEM_FEED_STATE_KEY) || 'null');
+    if (!saved || Date.now() - Number(saved.at) > GEM_FEED_STATE_TTL_MS) return null;
+    return Boolean(saved.on);
+  } catch {
+    return null;
+  }
+}
+
+function writeGemFeedState(on: boolean) {
+  try {
+    localStorage.setItem(GEM_FEED_STATE_KEY, JSON.stringify({ on, at: Date.now() }));
+  } catch {
+    // storage unavailable: the next load just asks again
+  }
+}
+
+interface GemFeedHomePage extends HomeFeedPage {
+  gemFeedCursor: { anchor: number; nextOffset: number } | null;
+}
+
+function toGemFeedHomePage(data: any): GemFeedHomePage | null {
+  if (!data?.gemFeed || !Array.isArray(data.feeds)) return null;
+  const anchor = Number(data.anchor);
+  const nextOffset = Number(data.nextOffset);
+  const loadMoreButton =
+    Boolean(data.loadMoreButton) &&
+    !data.caughtUp &&
+    Number.isFinite(anchor) &&
+    Number.isFinite(nextOffset);
+  return {
+    feeds: data.feeds,
+    loadMoreButton,
+    gemFeedCursor: loadMoreButton ? { anchor, nextOffset } : null
+  };
+}
 
 interface HomeFeedLoadMoreFeedback {
   message: string;
@@ -290,6 +335,7 @@ function getHomeFeedAnchorPart(label: string, value: unknown) {
 export default function Stories() {
   const loadingMoreRef = useRef(false);
   const loadFeeds = useAppContext((v) => v.requestHelpers.loadFeeds);
+  const loadGemFeed = useAppContext((v) => v.requestHelpers.loadGemFeed);
   const loadNewFeeds = useAppContext((v) => v.requestHelpers.loadNewFeeds);
   const recordHomeFeedPerformance = useAppContext(
     (v) => v.requestHelpers.recordHomeFeedPerformance
@@ -331,27 +377,24 @@ export default function Stories() {
   );
 
   const [loadingFeeds, setLoadingFeeds] = useState(false);
-  const [loadingFilteredFeeds, setLoadingFilteredFeeds] = useState(false);
-  const [loadingCategorizedFeeds, setLoadingCategorizedFeeds] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFeedback, setLoadMoreFeedback] =
     useState<HomeFeedLoadMoreFeedback | null>(null);
   const [loadingNewFeeds, setLoadingNewFeeds] = useState(false);
-  const categoryRef: React.RefObject<any> = useRef(null);
+  const [gemFeedActive, setGemFeedActive] = useState(false);
+  const categoryRef: React.RefObject<any> = useRef(category);
   const ContainerRef = useRef(null);
   const FeedListRef = useRef<HTMLDivElement | null>(null);
-  const subFilterRef = useRef<string | null>(null);
+  const subFilterRef = useRef<string | null>(subFilter);
   const displayOrderRef = useRef(displayOrder);
   const numNewPostsRef = useRef(numNewPosts);
   const mountedRef = useRef(true);
+  const feedRequestSeqRef = useRef(0);
   const loadMoreGenerationRef = useRef(0);
   const loadMoreRequestCountRef = useRef(0);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
 
-  const loadingPosts = useMemo(
-    () => loadingFeeds || loadingFilteredFeeds || loadingCategorizedFeeds,
-    [loadingCategorizedFeeds, loadingFeeds, loadingFilteredFeeds]
-  );
+  const loadingPosts = loadingFeeds;
 
   const { panelVars } = useHomePanelVars(0.08);
   const feedListClass = useMemo(
@@ -426,13 +469,13 @@ export default function Stories() {
   const feedItemCustomClass = useMemo(
     () => css`
       /* spacing only; no background, no border */
-      padding: 0.4rem 1.1rem;
+      padding: 0.55rem 0.9rem;
       transition: background 0.15s ease;
       &:first-of-type {
         padding-top: 0;
       }
       @media (max-width: ${mobileMaxWidth}) {
-        padding: 0.3rem 0;
+        padding: 0.65rem 0;
       }
     `,
     []
@@ -457,11 +500,10 @@ export default function Stories() {
     loadMoreAbortRef.current?.abort();
     loadMoreAbortRef.current = null;
     loadMoreGenerationRef.current += 1;
+    feedRequestSeqRef.current += 1;
     loadingMoreRef.current = false;
     setLoadMoreFeedback(null);
     setLoadingFeeds(false);
-    setLoadingFilteredFeeds(false);
-    setLoadingCategorizedFeeds(false);
     setLoadingMore(false);
     setLoadingNewFeeds(false);
   }, [userId]);
@@ -497,11 +539,25 @@ export default function Stories() {
       saveHomeFeedLifeline(userId, {
         feeds,
         loadMoreButton: Boolean(loadMoreButton),
-        feedPaginationCursor
+        feedPaginationCursor,
+        gemFeed: gemFeedActive
+          ? {
+              anchor: feedPaginationCursor?.gemFeed?.anchor || 0,
+              nextOffset: feedPaginationCursor?.gemFeed?.nextOffset ?? null,
+              caughtUp: !loadMoreButton
+            }
+          : null
       });
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [feedPaginationCursor, feeds, lifelineView, loadMoreButton, userId]);
+  }, [
+    feedPaginationCursor,
+    feeds,
+    gemFeedActive,
+    lifelineView,
+    loadMoreButton,
+    userId
+  ]);
   useEffect(() => {
     if (!lifelineView) return;
     let timer: number | null = null;
@@ -530,11 +586,12 @@ export default function Stories() {
     const retryDelay = 1000;
 
     if (!loaded) {
-      handleLoadFeeds();
+      const seq = ++feedRequestSeqRef.current;
+      handleLoadFeeds(0, seq);
     }
 
-    async function handleLoadFeeds(attempts = 0) {
-      if (!mountedRef.current) return;
+    async function handleLoadFeeds(attempts = 0, seq = feedRequestSeqRef.current) {
+      if (!mountedRef.current || feedRequestSeqRef.current !== seq) return;
       const requestUserId = userId;
       if (shouldIgnoreStoryRequest(requestUserId)) return;
 
@@ -542,40 +599,61 @@ export default function Stories() {
       // where the viewer was instead of starting from the top.
       const lifeline = attempts === 0 ? takeHomeFeedLifeline(requestUserId) : null;
       if (lifeline) {
-        categoryRef.current = 'recommended';
-        onChangeCategory('recommended');
+        categoryRef.current = 'uploads';
+        subFilterRef.current = 'all';
+        onChangeCategory('uploads');
         onChangeSubFilter('all');
         onResetNumNewPosts();
         if (lifeline.anchor) seedSavedScrollAnchor(lifeline.anchor);
+        setGemFeedActive(false);
         onLoadFeeds(lifeline.page);
         return;
       }
 
+      let willRetry = false;
       setLoadingFeeds(true);
       try {
-        categoryRef.current = 'recommended';
-        onChangeCategory('recommended');
+        categoryRef.current = 'uploads';
+        subFilterRef.current = 'all';
+        onChangeCategory('uploads');
         onChangeSubFilter('all');
         onResetNumNewPosts();
 
-        const { data } = await loadFeeds({ isRecommended: true });
-        if (!shouldIgnoreStoryRequest(requestUserId)) {
+        const { data } = await loadFeeds({
+          filter: 'all',
+          order: 'desc',
+          orderBy: categoryObj.uploads.orderBy
+        });
+        if (
+          !shouldIgnoreStoryRequest(requestUserId) &&
+          feedRequestSeqRef.current === seq
+        ) {
           applyCanonicalHomeFeedPage({
             data,
-            category: 'recommended',
+            category: 'uploads',
             displayOrder: 'desc',
-            orderBy: categoryObj.recommended.orderBy,
+            orderBy: categoryObj.uploads.orderBy,
             subFilter: 'all'
           });
         }
       } catch (error: any) {
-        if (shouldIgnoreStoryRequest(requestUserId)) return;
+        if (
+          shouldIgnoreStoryRequest(requestUserId) ||
+          feedRequestSeqRef.current !== seq
+        ) {
+          return;
+        }
         console.error(error);
         if (attempts < maxRetries) {
-          setTimeout(() => handleLoadFeeds(attempts + 1), retryDelay);
+          willRetry = true;
+          setTimeout(() => handleLoadFeeds(attempts + 1, seq), retryDelay);
         }
       } finally {
-        if (!shouldIgnoreStoryRequest(requestUserId)) {
+        if (
+          !willRetry &&
+          !shouldIgnoreStoryRequest(requestUserId) &&
+          feedRequestSeqRef.current === seq
+        ) {
           setLoadingFeeds(false);
         }
       }
@@ -625,13 +703,32 @@ export default function Stories() {
           category={category}
           changeCategory={handleChangeCategory}
           displayOrder={displayOrder}
+          gemFeedActive={gemFeedActive}
           selectedFilter={subFilter}
           applyFilter={handleApplyFilter}
           setDisplayOrder={handleDisplayOrder}
         />
         <div style={{ width: '100%' }}>
           {loadingPosts ? <Loading text="Loading Posts..." /> : null}
-          {loaded && feeds?.length === 0 && !loadingPosts ? (
+          {loaded &&
+          feeds?.length === 0 &&
+          !loadingPosts &&
+          gemFeedActive &&
+          category === 'recommended' ? (
+            loadMoreButton ? (
+              // Every gem on this page was hidden for this viewer.
+              <LoadMoreButton
+                style={{ marginTop: '0.6rem' }}
+                onClick={handleLoadMoreButtonClick}
+                loading={loadingMore}
+                filled
+              />
+            ) : (
+              <GemFeedCaughtUp
+                onSeeAllPosts={() => handleChangeCategory('uploads')}
+              />
+            )
+          ) : loaded && feeds?.length === 0 && !loadingPosts ? (
             <div
               style={{
                 width: '100%',
@@ -727,6 +824,26 @@ export default function Stories() {
                         </div>
                       ) : null;
                     }
+                    const cardContextHeader =
+                      feed.contentType === 'dailyReflection' &&
+                      category !== 'dailyReflections' ? (
+                      <div className={contextRowClass}>
+                        <span className={contextMetaLabelClass}>
+                          <Icon
+                            icon="book-open"
+                            style={{ color: 'var(--tw-accent-ink, #2563eb)' }}
+                          />
+                          <span>Daily Reflection</span>
+                        </span>
+                        <button
+                          type="button"
+                          className={contextLinkClass}
+                          onClick={() => navigate('/reflections')}
+                        >
+                          See all Reflections
+                        </button>
+                      </div>
+                    ) : null;
                     return feed.contentId ? (
                       <div
                         key={panelKey}
@@ -749,6 +866,7 @@ export default function Stories() {
                             }`}
                           >
                             <HomeFeedCard
+                              contextHeader={cardContextHeader}
                               homeFeedAnchorKey={homeFeedAnchorKey}
                               feedAnchorId={feedAnchorId}
                               feed={feed}
@@ -758,6 +876,7 @@ export default function Stories() {
                           </div>
                         ) : (
                           <HomeFeedCard
+                            contextHeader={cardContextHeader}
                             homeFeedAnchorKey={homeFeedAnchorKey}
                             feedAnchorId={feedAnchorId}
                             feed={feed}
@@ -784,6 +903,12 @@ export default function Stories() {
                                 } earned`}
                           </button>
                         ) : null}
+                        {feed.homeCardKind === 'auto' &&
+                        Number(feed.autoDigestCount) > 1 ? (
+                          <div className={autoDigestNoteClass}>
+                            +{Number(feed.autoDigestCount) - 1} more like this today
+                          </div>
+                        ) : null}
                       </div>
                     ) : null;
                   }
@@ -808,6 +933,13 @@ export default function Stories() {
                     filled
                   />
                 ) : null}
+                {!loadMoreButton &&
+                category === 'recommended' &&
+                gemFeedActive ? (
+                  <GemFeedCaughtUp
+                    onSeeAllPosts={() => handleChangeCategory('uploads')}
+                  />
+                ) : null}
                 <div
                   className={css`
                     display: ${loadMoreButton ? 'none' : 'block'};
@@ -829,25 +961,40 @@ export default function Stories() {
   async function handleApplyFilter(filter: string) {
     const maxRetries = 3;
     const retryDelay = 1000;
-    let success = false;
     const requestUserId = userId;
 
-    if (filter !== subFilterRef.current) {
+    if (filter !== subFilterRef.current || categoryRef.current !== 'uploads') {
+      const seq = ++feedRequestSeqRef.current;
       subFilterRef.current = filter || null;
-      await attemptLoad();
+      await attemptLoad(0, seq);
     }
 
-    async function attemptLoad(attempts = 0) {
+    async function attemptLoad(attempts = 0, seq = feedRequestSeqRef.current) {
+      let willRetry = false;
       try {
-        if (shouldIgnoreStoryRequest(requestUserId)) return;
-        setLoadingFilteredFeeds(true);
+        if (
+          shouldIgnoreStoryRequest(requestUserId) ||
+          feedRequestSeqRef.current !== seq
+        ) {
+          return;
+        }
+        setLoadingFeeds(true);
         categoryRef.current = 'uploads';
         onChangeCategory('uploads');
         onChangeSubFilter(filter);
         onResetNumNewPosts();
 
-        const { data, filter: newFilter } = await loadFeeds({ filter });
-        if (shouldIgnoreStoryRequest(requestUserId)) return;
+        const { data, filter: newFilter } = await loadFeeds({
+          filter,
+          order: 'desc',
+          orderBy: categoryObj.uploads.orderBy
+        });
+        if (
+          shouldIgnoreStoryRequest(requestUserId) ||
+          feedRequestSeqRef.current !== seq
+        ) {
+          return;
+        }
 
         if (
           subFilterRef.current === newFilter &&
@@ -861,21 +1008,27 @@ export default function Stories() {
             subFilter: filter
           });
           onSetDisplayOrder('desc');
-          success = true;
         }
       } catch (error: any) {
-        if (shouldIgnoreStoryRequest(requestUserId)) return;
+        if (
+          shouldIgnoreStoryRequest(requestUserId) ||
+          feedRequestSeqRef.current !== seq
+        ) {
+          return;
+        }
         console.error(error);
         if (attempts < maxRetries) {
+          willRetry = true;
           await new Promise((resolve) => setTimeout(resolve, retryDelay));
-          return attemptLoad(attempts + 1);
+          return attemptLoad(attempts + 1, seq);
         }
       } finally {
         if (
+          !willRetry &&
           !shouldIgnoreStoryRequest(requestUserId) &&
-          (success || attempts >= maxRetries)
+          feedRequestSeqRef.current === seq
         ) {
-          setLoadingFilteredFeeds(false);
+          setLoadingFeeds(false);
         }
       }
     }
@@ -918,6 +1071,17 @@ export default function Stories() {
             orderBy: requestOrderBy,
             scopeKey: requestScopeKey
           });
+    if (
+      requestCategory === 'recommended' &&
+      feedPaginationCursor?.scopeKey === requestScopeKey &&
+      feedPaginationCursor.gemFeed
+    ) {
+      await handleLoadMoreGems({
+        gemCursor: feedPaginationCursor.gemFeed,
+        scopeKey: requestScopeKey
+      });
+      return;
+    }
     const shouldRecordPerformance = shouldSampleHomeFeedClientPerformance();
     const clientRequestId = shouldRecordPerformance
       ? createHomeFeedClientRequestId()
@@ -1114,7 +1278,7 @@ export default function Stories() {
 
   async function handleLoadMoreButtonClick() {
     if (loadMoreFeedback?.recovery === 'reset') {
-      await handleChangeCategory('recommended');
+      await handleChangeCategory('uploads');
       return;
     }
     if (loadMoreFeedback?.recovery === 'refresh') {
@@ -1219,29 +1383,48 @@ export default function Stories() {
   }
 
   async function handleChangeCategory(newCategory: string) {
+    const appElement = document.getElementById('App');
+    if (appElement) appElement.scrollTop = 0;
     const maxRetries = 3;
     const retryDelay = 1000;
-    let success = false;
     const requestUserId = userId;
+    const seq = ++feedRequestSeqRef.current;
 
-    await attemptLoadFeeds();
+    await attemptLoadFeeds(0, seq);
 
-    async function attemptLoadFeeds(attempts = 0) {
+    async function attemptLoadFeeds(attempts = 0, reqSeq = seq) {
+      let willRetry = false;
       try {
-        if (shouldIgnoreStoryRequest(requestUserId)) return;
+        if (
+          shouldIgnoreStoryRequest(requestUserId) ||
+          feedRequestSeqRef.current !== reqSeq
+        ) {
+          return;
+        }
         categoryRef.current = newCategory;
+        subFilterRef.current = categoryObj[newCategory].filter || null;
         onResetNumNewPosts();
-        setLoadingCategorizedFeeds(true);
+        setLoadingFeeds(true);
         onChangeCategory(newCategory);
         onChangeSubFilter(categoryObj[newCategory].filter);
 
-        const { filter: loadedFilter, data } = await loadFeeds({
-          order: 'desc',
-          filter: categoryObj[newCategory].filter,
-          orderBy: categoryObj[newCategory].orderBy,
-          isRecommended: categoryObj[newCategory].isRecommended
-        });
-        if (shouldIgnoreStoryRequest(requestUserId)) return;
+        const loadCategoryPage = () =>
+          loadFeeds({
+            order: 'desc',
+            filter: categoryObj[newCategory].filter,
+            orderBy: categoryObj[newCategory].orderBy,
+            isRecommended: categoryObj[newCategory].isRecommended
+          });
+        const { filter: loadedFilter, data } =
+          newCategory === 'recommended'
+            ? await loadRecommendedFirstPage(loadCategoryPage)
+            : await loadCategoryPage();
+        if (
+          shouldIgnoreStoryRequest(requestUserId) ||
+          feedRequestSeqRef.current !== reqSeq
+        ) {
+          return;
+        }
 
         if (
           loadedFilter === categoryObj[categoryRef.current].filter &&
@@ -1255,21 +1438,27 @@ export default function Stories() {
             subFilter: categoryObj[newCategory].filter
           });
           onSetDisplayOrder('desc');
-          success = true;
         }
       } catch (error: any) {
-        if (shouldIgnoreStoryRequest(requestUserId)) return;
+        if (
+          shouldIgnoreStoryRequest(requestUserId) ||
+          feedRequestSeqRef.current !== reqSeq
+        ) {
+          return;
+        }
         console.error(error);
         if (attempts < maxRetries) {
+          willRetry = true;
           await new Promise((resolve) => setTimeout(resolve, retryDelay));
-          return attemptLoadFeeds(attempts + 1);
+          return attemptLoadFeeds(attempts + 1, reqSeq);
         }
       } finally {
         if (
+          !willRetry &&
           !shouldIgnoreStoryRequest(requestUserId) &&
-          (success || attempts >= maxRetries)
+          feedRequestSeqRef.current === reqSeq
         ) {
-          setLoadingCategorizedFeeds(false);
+          setLoadingFeeds(false);
         }
       }
     }
@@ -1282,7 +1471,7 @@ export default function Stories() {
       if (!loadingNewFeeds) {
         setLoadingNewFeeds(true);
         const data = await loadNewFeeds({
-          lastInteraction: feeds[0] ? feeds[0].lastInteraction : 0
+          lastInteraction: getNewestFeedLastInteraction(feeds)
         });
         if (shouldIgnoreStoryRequest(requestUserId)) return;
 
@@ -1345,12 +1534,17 @@ export default function Stories() {
 
     try {
       setLoadingNewFeeds(true);
-      const { data: refreshedFeeds } = await loadFeeds({
-        filter: currentFilter,
-        order: currentDisplayOrder,
-        orderBy: currentOrderBy,
-        isRecommended
-      });
+      const loadRefreshedPage = () =>
+        loadFeeds({
+          filter: currentFilter,
+          order: currentDisplayOrder,
+          orderBy: currentOrderBy,
+          isRecommended
+        });
+      const { data: refreshedFeeds } =
+        currentCategory === 'recommended'
+          ? await loadRecommendedFirstPage(loadRefreshedPage)
+          : await loadRefreshedPage();
       if (shouldIgnoreStoryRequest(requestUserId)) return;
       if (categoryRef.current !== currentCategory) return;
       if (
@@ -1390,11 +1584,20 @@ export default function Stories() {
     }
   }
 
-  async function handleDisplayOrder() {
+  async function handleDisplayOrder(requestedOrder?: string) {
     const requestUserId = userId;
-    const newDisplayOrder = displayOrder === 'desc' ? 'asc' : 'desc';
-    const initialFilter =
-      category === 'uploads' ? subFilter : categoryObj[category].filter;
+    const seq = ++feedRequestSeqRef.current;
+    const requestCategory = categoryRef.current || category;
+    const newDisplayOrder =
+      requestedOrder === 'asc' || requestedOrder === 'desc'
+        ? requestedOrder
+        : displayOrder === 'desc'
+          ? 'asc'
+          : 'desc';
+    const requestSubFilter =
+      requestCategory === 'uploads'
+        ? subFilterRef.current || subFilter
+        : categoryObj[requestCategory].filter;
     if (newDisplayOrder === 'asc') {
       onResetNumNewPosts();
       onSetFeedsOutdated(false);
@@ -1403,25 +1606,44 @@ export default function Stories() {
     try {
       const { data, filter } = await loadFeeds({
         order: newDisplayOrder,
-        orderBy: categoryObj[category].orderBy,
-        filter: initialFilter
+        orderBy: categoryObj[requestCategory].orderBy,
+        filter: requestSubFilter,
+        isRecommended: categoryObj[requestCategory].isRecommended
       });
-      if (shouldIgnoreStoryRequest(requestUserId)) return;
-      if (filter === initialFilter) {
+      if (
+        shouldIgnoreStoryRequest(requestUserId) ||
+        feedRequestSeqRef.current !== seq
+      ) {
+        return;
+      }
+      if (
+        filter === requestSubFilter &&
+        categoryRef.current === requestCategory &&
+        (requestCategory !== 'uploads' ||
+          subFilterRef.current === requestSubFilter)
+      ) {
         applyCanonicalHomeFeedPage({
           data,
-          category,
+          category: requestCategory,
           displayOrder: newDisplayOrder,
-          orderBy: categoryObj[category].orderBy,
-          subFilter
+          orderBy: categoryObj[requestCategory].orderBy,
+          subFilter: requestSubFilter
         });
         onSetDisplayOrder(newDisplayOrder);
       }
     } catch (error) {
-      if (shouldIgnoreStoryRequest(requestUserId)) return;
+      if (
+        shouldIgnoreStoryRequest(requestUserId) ||
+        feedRequestSeqRef.current !== seq
+      ) {
+        return;
+      }
       console.error(error);
     } finally {
-      if (!shouldIgnoreStoryRequest(requestUserId)) {
+      if (
+        !shouldIgnoreStoryRequest(requestUserId) &&
+        feedRequestSeqRef.current === seq
+      ) {
         setLoadingFeeds(false);
       }
     }
@@ -1457,17 +1679,142 @@ export default function Stories() {
     loadingMoreRef.current = false;
     setLoadingMore(false);
     setLoadMoreFeedback(null);
-    const nextCursor = getHomeFeedPaginationCursor({
-      feeds: canonicalPage.feeds,
-      filter:
-        nextCategory === 'uploads'
-          ? nextSubFilter || 'all'
-          : categoryObj[nextCategory]?.filter || nextSubFilter || 'all',
-      orderBy,
-      page: canonicalPage,
-      scopeKey
-    });
+    const gemFeedCursor =
+      nextCategory === 'recommended'
+        ? (data as Partial<GemFeedHomePage>)?.gemFeedCursor
+        : undefined;
+    const isGemPage =
+      nextCategory === 'recommended' &&
+      Object.prototype.hasOwnProperty.call(data as object, 'gemFeedCursor');
+    setGemFeedActive(isGemPage);
+    const nextCursor = isGemPage
+      ? gemFeedCursor
+        ? toGemPaginationCursor(scopeKey, gemFeedCursor)
+        : null
+      : getHomeFeedPaginationCursor({
+          feeds: canonicalPage.feeds,
+          filter:
+            nextCategory === 'uploads'
+              ? nextSubFilter || 'all'
+              : categoryObj[nextCategory]?.filter || nextSubFilter || 'all',
+          orderBy,
+          page: canonicalPage,
+          scopeKey
+        });
     onLoadFeeds({ ...canonicalPage, feedPaginationCursor: nextCursor });
+  }
+
+  // Recommended, picks redesign: the gem feed when the server has it on,
+  // otherwise the legacy recommended page from `loadLegacy`.
+  async function loadRecommendedFirstPage(
+    loadLegacy: () => Promise<{ data: any; filter?: string }>
+  ): Promise<{ data: any; filter?: string }> {
+    const known = readGemFeedState();
+    if (known === false) return loadLegacy();
+    const gemRequest = loadGemFeed({ offset: 0 }).then(
+      (data: any) => toGemFeedHomePage(data),
+      (error: unknown) => {
+        console.error('Gem feed failed, using the recommended feed:', error);
+        return undefined;
+      }
+    );
+    if (known === true) {
+      const gemPage = await gemRequest;
+      if (gemPage) {
+        writeGemFeedState(true);
+        return { data: gemPage, filter: categoryObj.recommended.filter };
+      }
+      if (gemPage === null) writeGemFeedState(false);
+      return loadLegacy();
+    }
+    const legacyRequest = loadLegacy();
+    // Unhandled-rejection guard; the legacy result is awaited below if used.
+    legacyRequest.catch(() => undefined);
+    const gemPage = await gemRequest;
+    if (gemPage) {
+      writeGemFeedState(true);
+      return { data: gemPage, filter: categoryObj.recommended.filter };
+    }
+    if (gemPage === null) writeGemFeedState(false);
+    return legacyRequest;
+  }
+
+  function toGemPaginationCursor(
+    scopeKey: string,
+    gemCursor: { anchor: number; nextOffset: number }
+  ): HomeFeedPaginationCursor {
+    return {
+      feedId: 0,
+      lastRewardLevel: 0,
+      lastTimeStamp: 0,
+      lastViewDuration: 0,
+      scopeKey,
+      gemFeed: gemCursor
+    };
+  }
+
+  async function handleLoadMoreGems({
+    gemCursor,
+    scopeKey
+  }: {
+    gemCursor: { anchor: number; nextOffset: number };
+    scopeKey: string;
+  }) {
+    if (!loadMoreButton || loadingMoreRef.current) return;
+    const requestUserId = userId;
+    const loadMoreRequestCount = loadMoreRequestCountRef.current + 1;
+    loadMoreRequestCountRef.current = loadMoreRequestCount;
+    const loadMoreGeneration = loadMoreGenerationRef.current;
+    loadingMoreRef.current = true;
+    setLoadMoreFeedback(null);
+    setLoadingMore(true);
+    try {
+      const data = await loadGemFeed({
+        offset: gemCursor.nextOffset,
+        anchor: gemCursor.anchor
+      });
+      if (
+        shouldIgnoreStoryRequest(requestUserId) ||
+        loadMoreGenerationRef.current !== loadMoreGeneration ||
+        loadMoreRequestCountRef.current !== loadMoreRequestCount ||
+        categoryRef.current !== 'recommended'
+      ) {
+        return;
+      }
+      const gemPage = toGemFeedHomePage(data);
+      if (!gemPage) {
+        setLoadMoreFeedback({
+          message: 'Reload Recommended Feed',
+          recovery: 'reset',
+          tone: 'error'
+        });
+        return;
+      }
+      onLoadMoreFeeds({
+        feeds: gemPage.feeds,
+        loadMoreButton: gemPage.loadMoreButton,
+        feedPaginationCursor: gemPage.gemFeedCursor
+          ? toGemPaginationCursor(scopeKey, gemPage.gemFeedCursor)
+          : null
+      });
+    } catch (error) {
+      if (shouldIgnoreStoryRequest(requestUserId)) return;
+      console.error(error);
+      setLoadMoreFeedback({
+        message: 'Could not load more posts — Try Again',
+        recovery: 'continue',
+        tone: 'error'
+      });
+    } finally {
+      if (
+        !shouldIgnoreStoryRequest(requestUserId) &&
+        loadMoreGenerationRef.current === loadMoreGeneration &&
+        loadMoreRequestCountRef.current === loadMoreRequestCount
+      ) {
+        setLoadingMore(false);
+        loadingMoreRef.current = false;
+      }
+    }
   }
 
   function shouldIgnoreStoryRequest(requestUserId: number | null | undefined) {
@@ -1479,4 +1826,97 @@ export default function Stories() {
       suppressAnchorRestoresMs: homeFeedNewPostsScrollResetSuppressionMs
     });
   }
+}
+
+const contextRowClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(10 * var(--px));
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 0 calc(4 * var(--px));
+  @media (max-width: 640px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: calc(6 * var(--px));
+  }
+`;
+
+const contextMetaLabelClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--px));
+  font-family: var(--tw-font-ui);
+  font-size: calc(13 * var(--px));
+  font-weight: 600;
+  color: var(--tw-muted, #64748b);
+`;
+
+const contextLinkClass = css`
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  padding: calc(2 * var(--px)) 0;
+  font-family: var(--tw-font-ui);
+  font-size: calc(12.5 * var(--px));
+  font-weight: 600;
+  color: var(--tw-accent-ink, #2563eb);
+  cursor: pointer;
+  white-space: nowrap;
+  &:hover {
+    text-decoration: underline;
+  }
+  &:focus-visible {
+    outline: 2px solid #334155;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  @media (max-width: 640px) {
+    align-self: flex-end;
+  }
+`;
+
+const autoDigestNoteClass = css`
+  padding: 0.6rem 0.4rem 0;
+  font-size: calc(13 * var(--px));
+  color: var(--tw-muted, #64748b);
+`;
+
+const caughtUpClass = css`
+  margin-top: 1.2rem;
+  padding: 2rem 1.6rem;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: var(--tw-radius-lg, 16px);
+  background: var(--tw-surface, #ffffff);
+  box-shadow: var(--tw-shadow-card);
+  text-align: center;
+  font-family: var(--tw-font-ui);
+  font-size: calc(15 * var(--px));
+  line-height: 1.6;
+  color: var(--tw-body, #334155);
+  button {
+    margin-top: 0.4rem;
+    border: 0;
+    background: none;
+    padding: 0.2rem 0;
+    font: inherit;
+    font-weight: 700;
+    color: var(--tw-accent-ink, #2563eb);
+    cursor: pointer;
+  }
+  button:hover {
+    text-decoration: underline;
+  }
+`;
+
+function GemFeedCaughtUp({ onSeeAllPosts }: { onSeeAllPosts: () => void }) {
+  return (
+    <div className={caughtUpClass} data-testid="gem-feed-caught-up">
+      <div>You’re caught up on today’s recommendations.</div>
+      <button type="button" onClick={onSeeAllPosts}>
+        See everything →
+      </button>
+    </div>
+  );
 }

@@ -7,7 +7,7 @@ import Button from '~/components/Button';
 import SwitchButton from '~/components/Buttons/SwitchButton';
 import Icon from '~/components/Icon';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
-import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { isMobile, isTablet } from '~/helpers';
 import { getThisDevicePushPlatform } from '~/helpers/pushDevicePlatform';
 import type {
@@ -39,22 +39,22 @@ const deviceIsIos =
   (/Macintosh/i.test(navigator.userAgent) && 'ontouchend' in document);
 
 const sectionClass = css`
-  margin-top: 1.7rem;
+  margin-top: 1.4rem;
 `;
 
 const sectionTitleClass = css`
   margin: 0;
-  color: ${Color.darkerGray()};
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  color: #64748b;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 `;
 
 const sectionDescriptionClass = css`
   margin: 0.35rem 0 0;
-  color: ${Color.darkGray()};
-  font-size: 1.1rem;
+  color: #64748b;
+  font-size: 1.3rem;
   line-height: 1.45;
 `;
 
@@ -62,59 +62,62 @@ const settingRowClass = css`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.4rem;
-  margin-top: 0.85rem;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
-  background: ${Color.wellGray(0.18)};
+  gap: 1.2rem;
+  margin-top: 0.75rem;
+  padding: 1.05rem 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
 
   @media (max-width: ${mobileMaxWidth}) {
     align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 0.95rem 1.05rem;
   }
 `;
 
 const settingCopyClass = css`
   min-width: 0;
-  flex: 1;
+  flex: 1 1 18rem;
 `;
 
 const settingLabelClass = css`
-  color: ${Color.darkerGray()};
-  font-size: 1.2rem;
-  font-weight: 700;
+  color: var(--tw-ink, #0f172a);
+  font-size: 1.45rem;
+  font-weight: 600;
 `;
 
 const settingDescriptionClass = css`
   margin-top: 0.25rem;
-  color: ${Color.darkGray()};
-  font-size: 1.1rem;
-  line-height: 1.4;
+  color: #64748b;
+  font-size: 1.3rem;
+  line-height: 1.45;
 `;
 
 const selectClass = css`
   flex: none;
   min-width: 14rem;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
-  background: ${Color.white()};
-  color: ${Color.darkerGray()};
-  font-size: 1.1rem;
-  font-weight: 700;
-  padding: 0.75rem 2.6rem 0.75rem 0.9rem;
+  height: 3.6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--tw-ink, #0f172a);
+  font-size: 1.3rem;
+  font-weight: 600;
+  padding: 0 2.6rem 0 1rem;
 `;
 
 const errorClass = css`
   margin-top: 1rem;
-  color: ${Color.rose()};
-  font-size: 1.1rem;
-  font-weight: 700;
+  color: #dc2626;
+  font-size: 1.35rem;
+  font-weight: 600;
 `;
 
 const noticeClass = css`
   margin: 0.6rem 0 0;
-  color: ${Color.brown()};
-  font-size: 1.1rem;
+  color: #92400e;
+  font-size: 1.3rem;
   font-weight: 600;
   line-height: 1.45;
 `;
@@ -123,56 +126,65 @@ const switchWithActionClass = css`
   flex: none;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.85rem;
 `;
 
 const statusRowClass = css`
   display: flex;
   align-items: flex-start;
   gap: 1rem;
-  margin-top: 1.3rem;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
-  background: ${Color.wellGray(0.18)};
+  margin-top: 0.25rem;
+  padding: 1.05rem 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0.95rem 1.05rem;
+  }
 `;
 
 const statusIconClass = css`
   flex: none;
-  margin-top: 0.15rem;
-  font-size: 1.5rem;
+  margin-top: 0.2rem;
+  font-size: 1.55rem;
 `;
 
 const statusTitleClass = css`
-  color: ${Color.darkerGray()};
-  font-size: 1.3rem;
-  font-weight: 800;
+  color: var(--tw-ink, #0f172a);
+  font-size: 1.45rem;
+  font-weight: 700;
 `;
 
 const statusDescriptionClass = css`
   margin-top: 0.25rem;
-  color: ${Color.darkGray()};
-  font-size: 1.1rem;
+  color: #64748b;
+  font-size: 1.3rem;
   line-height: 1.45;
 `;
 
 const disclosureButtonClass = css`
-  width: 100%;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  margin-top: 0.85rem;
-  padding: 0.75rem;
-  border: 0;
-  background: transparent;
-  color: ${Color.darkerGray()};
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+  padding: 0.65rem 1.15rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
   cursor: pointer;
-  font-size: 1.1rem;
-  font-weight: 700;
+  font-size: 1.35rem;
+  font-weight: 600;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 
   &:hover {
-    color: ${Color.logoBlue()};
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
   }
 
   &:focus-visible {
@@ -329,6 +341,7 @@ export default function ChatNotificationsItem({
         itemKey="desktopNotifications"
         itemName="Notification settings"
         itemDescription={`Choose what ${SITE_NAME} should notify you about on each device.`}
+        showDescriptionWhenUnlocked
         loading={loading}
       >
         {renderPushStatus()}

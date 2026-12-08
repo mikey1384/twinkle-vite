@@ -1,6 +1,5 @@
 import React from 'react';
-import GradientButton from '~/components/Buttons/GradientButton';
-import Icon from '~/components/Icon';
+import Button from '~/components/Button';
 
 export default function UserView({
   onStartClick,
@@ -24,12 +23,15 @@ export default function UserView({
           justifyContent: 'center'
         }}
       >
-        <GradientButton style={{ marginLeft: '1rem' }} onClick={onStartClick}>
-          <Icon icon="star" />
-          <span style={{ marginLeft: '1rem' }}>
-            {tutorialButtonLabel || 'Show Tutorial'}
-          </span>
-        </GradientButton>
+        <Button
+          variant="solid"
+          size="lg"
+          color="theme"
+          icon="star"
+          onClick={onStartClick}
+        >
+          {tutorialButtonLabel || 'Show tutorial'}
+        </Button>
       </div>
     </div>
   );

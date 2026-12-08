@@ -60,12 +60,14 @@ export default function Body({
             min-width: 0;
             width: auto;
           }
-          @media (max-width: ${mobileMaxWidth}) {
-            width: ${isUsingCollectSection ? '100vw' : '90vw'};
-            touch-action: pan-y;
+          @media (max-width: 900px) {
             ${!isUsingCollectSection
               ? 'display: flex; flex-direction: column;'
               : ''}
+          }
+          @media (max-width: ${mobileMaxWidth}) {
+            width: 100vw;
+            touch-action: pan-y;
           }
         `)}
       >

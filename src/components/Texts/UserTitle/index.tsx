@@ -28,26 +28,17 @@ export default function UserTitle({
   const { level } = useUserLevel(user);
   const [titleSelectionModalShown, setTitleSelectionModalShown] =
     useState(false);
-  const appliedUserLevel = useMemo(() => {
-    return level > 1 ? level : user.authLevel ? user.authLevel + 1 : 1;
-  }, [level, user.authLevel]);
-  const userTitle = useMemo(() => {
-    if (user.title) return user.title;
-    if (user.userType) {
-      return user.userType.includes('teacher') ? 'teacher' : user.userType;
-    }
-    return '';
-  }, [user.title, user.userType]);
+  const appliedUserLevel = level > 1 ? level : 1;
+  const userTitle = user.title || '';
 
   const appliedUserTitle = useMemo(() => {
-    if ((user.authLevel || 0) + 1 > level || appliedUserLevel <= 1) {
-      return userTitle;
-    }
     if (userTitle) {
-      return `${userTitle} (lv ${appliedUserLevel})`;
+      return appliedUserLevel > 1
+        ? `${userTitle} (lv ${appliedUserLevel})`
+        : userTitle;
     }
     return appliedUserLevel > 1 ? `lv ${appliedUserLevel} user` : '';
-  }, [appliedUserLevel, level, user.authLevel, userTitle]);
+  }, [appliedUserLevel, userTitle]);
 
   return appliedUserTitle ? (
     <div className={className} style={style}>

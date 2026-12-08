@@ -62,8 +62,8 @@ export default function Rankings({
       color: inherit;
       font: inherit;
       width: 100%;
-      min-height: 44px;
-      padding: 8px;
+      min-height: 3.0rem;
+      padding: 0 0.8rem;
       cursor: pointer;
     }
     button:focus-visible {
@@ -89,11 +89,14 @@ export default function Rankings({
     <div className={containerClass}>
       {!!myRank && (
         <FilterBar
+          bordered
           style={{
-            width: '100%',
-            height: '4.5rem',
-            fontSize: '1.6rem',
-            marginBottom: 0
+            width: 'calc(100% - 3rem)',
+            maxWidth: '28rem',
+            height: '3.8rem',
+            fontSize: '1.4rem',
+            marginTop: '1.2rem',
+            marginBottom: '0.4rem'
           }}
         >
           <nav className={rankingsTab === 'all' ? 'active' : ''}>

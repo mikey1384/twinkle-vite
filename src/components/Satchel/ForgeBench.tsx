@@ -534,13 +534,13 @@ export default function ForgeBench({
                 const subHint = distillGuide
                   ? ing.tradable === false
                     ? 'Soulbound · Distill AI Cards or Arena Solo'
-                    : 'Distill AI Cards, Arena Solo, or AH'
+                    : 'Distill AI Cards, Arena Solo, or Trade'
                   : craftableRecipeSlug
-                    ? 'Forged Catalyst · craft or buy on AH'
+                    ? 'Forged Catalyst · craft or buy in Trade'
                     : ing.itemSlug === 'boss_lexicon_core'
-                      ? 'Word Battles (Lv 3–5), Arena Bosses, or AH'
+                      ? 'Word Battles (Lv 3–5), Arena Bosses, or Trade'
                       : ing.itemSlug === 'prismatic_lexicon_heart'
-                        ? 'Lv 4–5 Word Battles, Arena Bosses, or AH'
+                        ? 'Lv 4–5 Word Battles, Arena Bosses, or Trade'
                         : null;
                 return (
                   <div
@@ -604,7 +604,7 @@ export default function ForgeBench({
                           onBuyMaterialOnAH?.(ing.itemSlug, ing.missing)
                         }
                       >
-                        Buy on AH
+                        Buy in Trade
                       </button>
                     )}
                   </div>

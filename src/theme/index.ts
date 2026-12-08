@@ -70,10 +70,186 @@ export interface PagePack {
   bg: string; // body/page background
 }
 
+export interface AccentPack {
+  accent: string;
+  hover: string;
+  press: string;
+  lip: string;
+  fg: string;
+  ink: string;
+  tint: string;
+  tintHover: string;
+  border: string;
+  ring: string;
+}
+
 export interface ThemeTokens {
   general: GeneralPack;
   chat: ChatPack;
   page: PagePack;
+}
+
+export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
+  logoBlue: {
+    accent: '#418ceb',
+    hover: '#327ad9',
+    press: '#2a6fc9',
+    lip: '#2563b8',
+    fg: '#ffffff',
+    ink: '#2563eb',
+    tint: '#eaf3fe',
+    tintHover: '#dbeafe',
+    border: '#bfdbfe',
+    ring: 'rgba(65, 140, 235, 0.22)'
+  },
+  green: {
+    accent: '#28b62c',
+    hover: '#209a24',
+    press: '#1b851f',
+    lip: '#177a1b',
+    fg: '#ffffff',
+    ink: '#15803d',
+    tint: '#eaf8eb',
+    tintHover: '#dcfce7',
+    border: '#bbf7d0',
+    ring: 'rgba(40, 182, 44, 0.22)'
+  },
+  orange: {
+    accent: '#ff8c00',
+    hover: '#e07600',
+    press: '#cc6a00',
+    lip: '#b85d00',
+    fg: '#ffffff',
+    ink: '#c2410c',
+    tint: '#fff7ed',
+    tintHover: '#ffedd5',
+    border: '#fed7aa',
+    ring: 'rgba(255, 140, 0, 0.22)'
+  },
+  pink: {
+    accent: '#ec4899',
+    hover: '#db2777',
+    press: '#c61d68',
+    lip: '#be185d',
+    fg: '#ffffff',
+    ink: '#be185d',
+    tint: '#fdf2f8',
+    tintHover: '#fce7f3',
+    border: '#fbcfe8',
+    ring: 'rgba(236, 72, 153, 0.22)'
+  },
+  black: {
+    accent: '#1e293b',
+    hover: '#0f172a',
+    press: '#090f1d',
+    lip: '#020617',
+    fg: '#ffffff',
+    ink: '#1e293b',
+    tint: '#f1f5f9',
+    tintHover: '#e2e8f0',
+    border: '#cbd5e1',
+    ring: 'rgba(30, 41, 59, 0.20)'
+  },
+  rose: {
+    accent: '#df0066',
+    hover: '#c7005b',
+    press: '#b00050',
+    lip: '#9c0047',
+    fg: '#ffffff',
+    ink: '#df0066',
+    tint: '#fff1f7',
+    tintHover: '#ffe4ef',
+    border: '#fbcfe0',
+    ring: 'rgba(223, 0, 102, 0.20)'
+  },
+  purple: {
+    accent: '#8b2be2',
+    hover: '#7920cb',
+    press: '#6b1cb6',
+    lip: '#5f17a3',
+    fg: '#ffffff',
+    ink: '#8b2be2',
+    tint: '#f5f0ff',
+    tintHover: '#ede9fe',
+    border: '#ddd6fe',
+    ring: 'rgba(139, 43, 226, 0.20)'
+  },
+  darkBlue: {
+    accent: '#0046c3',
+    hover: '#0039a3',
+    press: '#00318c',
+    lip: '#002a7a',
+    fg: '#ffffff',
+    ink: '#0046c3',
+    tint: '#eef3ff',
+    tintHover: '#dbeafe',
+    border: '#c7d7fe',
+    ring: 'rgba(0, 70, 195, 0.20)'
+  },
+  vantaBlack: {
+    accent: '#09090b',
+    hover: '#18181b',
+    press: '#000000',
+    lip: '#000000',
+    fg: '#ffffff',
+    ink: '#09090b',
+    tint: '#f4f4f5',
+    tintHover: '#e4e4e7',
+    border: '#d4d4d8',
+    ring: 'rgba(9, 9, 11, 0.20)'
+  },
+  red: {
+    accent: '#e53935',
+    hover: '#cc2c28',
+    press: '#b82420',
+    lip: '#a61f1c',
+    fg: '#ffffff',
+    ink: '#c62828',
+    tint: '#fef2f2',
+    tintHover: '#fee2e2',
+    border: '#fecaca',
+    ring: 'rgba(229, 57, 53, 0.20)'
+  },
+  gold: {
+    accent: '#ffd700',
+    hover: '#e6c300',
+    press: '#d4b000',
+    lip: '#cca300',
+    fg: '#ffffff',
+    ink: '#e5a800',
+    tint: '#fffbe6',
+    tintHover: '#fef3c7',
+    border: '#f5d042',
+    ring: 'rgba(255, 215, 0, 0.30)'
+  },
+  platinum: {
+    accent: '#687280',
+    hover: '#545d6a',
+    press: '#48505c',
+    lip: '#3e4652',
+    fg: '#ffffff',
+    ink: '#3e4652',
+    tint: '#f1f4f8',
+    tintHover: '#e2e8f0',
+    border: '#cfd6e0',
+    ring: 'rgba(104, 114, 128, 0.22)'
+  }
+};
+
+export function getThemeAccentVars(theme: ThemeName): Record<string, string> {
+  const a = themeAccentRegistry[theme] || themeAccentRegistry.logoBlue;
+  return {
+    '--tw-accent': a.accent,
+    '--tw-accent-hover': a.hover,
+    '--tw-accent-press': a.press,
+    '--tw-accent-lip': a.lip,
+    '--tw-accent-fg': a.fg,
+    '--tw-accent-ink': a.ink,
+    '--tw-accent-tint': a.tint,
+    '--tw-accent-tint-hover': a.tintHover,
+    '--tw-accent-border': a.border,
+    '--tw-accent-ring': a.ring
+  };
 }
 
 export interface RoleToken {
@@ -160,13 +336,13 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
   },
   rose: {
     general: {
-      bg: 'rgba(255, 0, 127, 1)',
-      disabledBg: 'rgba(255, 0, 127, 0.5)',
-      hoverBg: 'rgba(230, 0, 115, 1)',
+      bg: 'rgba(223, 0, 102, 1)',
+      disabledBg: 'rgba(223, 0, 102, 0.5)',
+      hoverBg: 'rgba(194, 0, 88, 1)',
       text: 'rgba(255, 255, 255, 1)',
-      border: 'rgba(204, 0, 102, 1)',
-      disabledBorder: 'rgba(230, 0, 115, 0.5)',
-      rewardStatusBg: 'rgba(230, 0, 115, 0.5)',
+      border: 'rgba(153, 0, 70, 1)',
+      disabledBorder: 'rgba(194, 0, 88, 0.5)',
+      rewardStatusBg: 'rgba(194, 0, 88, 0.5)',
       rewardStatusGradient: 'rgba(255, 255, 255, 0.1)',
       perfectStarColor: 'rgba(255, 215, 0, 1)'
     },
@@ -204,13 +380,13 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
   },
   purple: {
     general: {
-      bg: 'rgba(128, 0, 128, 1)',
-      disabledBg: 'rgba(128, 0, 128, 0.5)',
-      hoverBg: 'rgba(115, 0, 115, 1)',
+      bg: 'rgba(139, 43, 226, 1)',
+      disabledBg: 'rgba(139, 43, 226, 0.5)',
+      hoverBg: 'rgba(121, 32, 203, 1)',
       text: 'rgba(255, 255, 255, 1)',
-      border: 'rgba(102, 0, 102, 1)',
-      disabledBorder: 'rgba(115, 0, 115, 0.5)',
-      rewardStatusBg: 'rgba(115, 0, 115, 0.5)',
+      border: 'rgba(95, 23, 163, 1)',
+      disabledBorder: 'rgba(121, 32, 203, 0.5)',
+      rewardStatusBg: 'rgba(121, 32, 203, 0.5)',
       rewardStatusGradient: 'rgba(255, 255, 255, 0.1)',
       perfectStarColor: 'rgba(255, 215, 0, 1)'
     },
@@ -226,13 +402,13 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
   },
   black: {
     general: {
-      bg: 'rgba(0, 0, 0, 1)',
-      disabledBg: 'rgba(0, 0, 0, 0.5)',
-      hoverBg: 'rgba(51, 51, 51, 1)',
+      bg: 'rgba(30, 41, 59, 1)',
+      disabledBg: 'rgba(30, 41, 59, 0.5)',
+      hoverBg: 'rgba(15, 23, 42, 1)',
       text: 'rgba(255, 255, 255, 1)',
-      border: 'rgba(44, 44, 44, 1)',
-      disabledBorder: 'rgba(51, 51, 51, 0.5)',
-      rewardStatusBg: 'rgba(51, 51, 51, 0.5)',
+      border: 'rgba(2, 6, 23, 1)',
+      disabledBorder: 'rgba(30, 41, 59, 0.5)',
+      rewardStatusBg: 'rgba(30, 41, 59, 0.5)',
       rewardStatusGradient: 'rgba(255, 255, 255, 0.1)',
       perfectStarColor: 'rgba(255, 215, 0, 1)'
     },
@@ -244,17 +420,17 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(192, 192, 192, 1)'
     },
-    page: { bg: 'rgba(255, 248, 248, 1)' }
+    page: { bg: 'rgba(245, 247, 250, 1)' }
   },
   red: {
     general: {
-      bg: 'rgba(240, 100, 70, 1)',
-      disabledBg: 'rgba(240, 100, 70, 0.5)',
-      hoverBg: 'rgba(240, 50, 0, 1)',
+      bg: 'rgba(229, 57, 53, 1)',
+      disabledBg: 'rgba(229, 57, 53, 0.5)',
+      hoverBg: 'rgba(204, 44, 40, 1)',
       text: 'rgba(255, 255, 255, 1)',
-      border: 'rgba(204, 0, 0, 1)',
-      disabledBorder: 'rgba(229, 0, 0, 0.5)',
-      rewardStatusBg: 'rgba(204, 0, 0, 0.5)',
+      border: 'rgba(166, 31, 28, 1)',
+      disabledBorder: 'rgba(204, 44, 40, 0.5)',
+      rewardStatusBg: 'rgba(204, 44, 40, 0.5)',
       rewardStatusGradient: 'rgba(255, 255, 255, 0.1)',
       perfectStarColor: 'rgba(255, 215, 0, 1)'
     },
@@ -270,13 +446,13 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
   },
   darkBlue: {
     general: {
-      bg: 'rgba(0, 0, 139, 1)',
-      disabledBg: 'rgba(0, 0, 139, 0.5)',
-      hoverBg: 'rgba(0, 0, 119, 1)',
+      bg: 'rgba(0, 70, 195, 1)',
+      disabledBg: 'rgba(0, 70, 195, 0.5)',
+      hoverBg: 'rgba(0, 57, 163, 1)',
       text: 'rgba(255, 255, 255, 1)',
-      border: 'rgba(0, 0, 102, 1)',
-      disabledBorder: 'rgba(0, 0, 119, 0.5)',
-      rewardStatusBg: 'rgba(0, 51, 153, 0.5)',
+      border: 'rgba(0, 42, 122, 1)',
+      disabledBorder: 'rgba(0, 57, 163, 0.5)',
+      rewardStatusBg: 'rgba(0, 57, 163, 0.5)',
       rewardStatusGradient: 'rgba(205, 225, 255, 0.1)',
       perfectStarColor: 'rgba(255, 215, 0, 1)'
     },
@@ -429,10 +605,10 @@ function buildThemeRoles(color: ThemeName): RoleTokens {
           green: 'lightYellowGreen',
           rose: 'cranberry',
           red: 'redOrange',
-          black: 'darkerGray',
+          black: 'black',
           vantaBlack: 'black',
           gold: 'logoBlue',
-          platinum: 'logoBlue'
+          platinum: 'darkPlatinum'
         },
         color
       )
@@ -481,13 +657,11 @@ function buildThemeRoles(color: ThemeName): RoleTokens {
       color: pickColor(
         {
           gold: 'darkerGray',
-          orange: 'darkerGray',
-          logoBlue: 'darkerGray',
           platinum: 'darkPlatinum'
         },
         color
       ),
-      opacity: pickNumber({ gold: 1, orange: 1, logoBlue: 1, platinum: 1 }, 0.7)
+      opacity: 1
     },
     filterText: {
       color: 'white',
@@ -498,7 +672,6 @@ function buildThemeRoles(color: ThemeName): RoleTokens {
       color: pickColor(
         {
           gold: 'darkerGray',
-          orange: 'black',
           vantaBlack: 'vantaBlack',
           platinum: 'darkPlatinum'
         },
@@ -508,10 +681,10 @@ function buildThemeRoles(color: ThemeName): RoleTokens {
     generalChat: {
       color: pickColor(
         {
-          black: 'darkBlue',
-          vantaBlack: 'darkBlue',
+          black: 'black',
+          vantaBlack: 'vantaBlack',
           gold: 'logoBlue',
-          platinum: 'logoBlue'
+          platinum: 'darkPlatinum'
         },
         color
       )
@@ -716,23 +889,12 @@ export function getThemeRoles(color: ThemeName): RoleTokens {
 export function applyThemeVars(theme: ThemeName) {
   const tokens = themeRegistry[theme] || themeRegistry.logoBlue;
   const root = document.documentElement;
-  const setAlpha = (rgba: string, a: number) => {
-    const m = rgba.match(
-      /rgba\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)/i
-    );
-    if (!m) return rgba;
-    const [_, r, g, b] = m;
-    return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, a))})`;
-  };
   root.style.setProperty('--theme-bg', tokens.general.bg);
   root.style.setProperty('--theme-hover-bg', tokens.general.hoverBg);
   root.style.setProperty('--theme-text', tokens.general.text);
   root.style.setProperty('--theme-border', tokens.general.border);
-  root.style.setProperty('--ui-border', setAlpha(tokens.general.border, 0.35));
-  root.style.setProperty(
-    '--ui-border-strong',
-    setAlpha(tokens.general.border, 0.8)
-  );
+  root.style.setProperty('--ui-border', 'rgba(203, 213, 225, 0.78)');
+  root.style.setProperty('--ui-border-strong', 'rgba(148, 163, 184, 0.65)');
   root.style.setProperty('--theme-disabled-bg', tokens.general.disabledBg);
   root.style.setProperty(
     '--theme-disabled-border',
@@ -754,6 +916,11 @@ export function applyThemeVars(theme: ThemeName) {
   root.style.setProperty('--chat-hover-title-bg', tokens.chat.hoverTitleBg);
   root.style.setProperty('--chat-text', tokens.chat.text);
   root.style.setProperty('--chat-border', tokens.chat.border);
+
+  const accentVars = getThemeAccentVars(theme);
+  for (const [key, value] of Object.entries(accentVars)) {
+    root.style.setProperty(key, value);
+  }
 
   const basePageBg = tokens.page.bg;
   const mobilePageBg =
@@ -807,6 +974,7 @@ export function getScopedThemeVars(theme: ThemeName): Record<string, string> {
     return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, a))})`;
   };
   return {
+    ...getThemeAccentVars(theme),
     ['--theme-bg']: t.general.bg,
     ['--theme-hover-bg']: t.general.hoverBg,
     ['--theme-text']: t.general.text,

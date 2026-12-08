@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
 import { useKeyContext } from '~/contexts';
-import { isSupermod } from '~/helpers';
 const clearLabel = 'Clear';
 
 export default function RewardLevelForm({
@@ -10,7 +9,6 @@ export default function RewardLevelForm({
   extendedRewardLevels,
   icon = 'star',
   isMadeByUser,
-  isFromContentInput,
   isFromSubjectInput,
   themed,
   rewardLevel,
@@ -28,7 +26,6 @@ export default function RewardLevelForm({
   onSetRewardLevel: (rewardLevel: number) => void;
   style?: React.CSSProperties;
 }) {
-  const level = useKeyContext((v) => v.myState.level);
   const rewardLevelFormColor = useKeyContext(
     (v) => v.theme.rewardLevelForm.color
   );
@@ -43,14 +40,9 @@ export default function RewardLevelForm({
       if (isFromSubjectInput && isMadeByUser) {
         onSetRewardLevel(1);
       }
-      if (isFromContentInput && isSupermod(level)) {
-        onSetRewardLevel(4);
-      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    level,
-    isFromContentInput,
     isFromSubjectInput,
     isMadeByUser,
     alreadyPosted

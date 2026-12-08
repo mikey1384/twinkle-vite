@@ -2,12 +2,12 @@ import React, { useMemo } from 'react';
 import Icon from '~/components/Icon';
 import {
   Color,
-  borderRadius,
   desktopMinWidth,
   mobileMaxWidth,
   tabletMaxWidth
 } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
+import { resolveAutoRewardXp } from '~/constants/defaultValues';
 import { css } from '@emotion/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
@@ -57,11 +57,11 @@ export default function RewardLevelBar({
   }, [rewardLevel]);
 
   const xpAmountLabel = useMemo(() => {
-    return addCommasToNumber(rewardLevel * 2000);
+    return addCommasToNumber(resolveAutoRewardXp(rewardLevel));
   }, [rewardLevel]);
 
   const earnUpToLabel = useMemo(() => {
-    return `Earn up to ${xpAmountLabel} XP`;
+    return `Earn +${xpAmountLabel} XP`;
   }, [xpAmountLabel]);
   const accessibilityLabel = useMemo(() => {
     return `${rewardLevelLabel} ${rewardLevel}. ${earnUpToLabel}`;
@@ -80,7 +80,7 @@ export default function RewardLevelBar({
         align-items: center;
         column-gap: 0.75rem;
         border: none;
-        border-radius: ${borderRadius};
+        border-radius: calc(8 * var(--px));
         font-weight: 600;
         width: auto;
         max-width: 100%;

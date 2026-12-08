@@ -36,11 +36,14 @@ export interface AchievementPhase {
 
 export default function ItemPanel({
   ap,
+  hideAchievers = false,
+  isOwner = true,
   itemId,
   itemName,
   isThumb,
   isNotification,
   isUnlocked,
+  unlockedAt,
   description,
   unlockMessage,
   requirements = [],
@@ -53,11 +56,14 @@ export default function ItemPanel({
   style
 }: {
   ap: number;
+  hideAchievers?: boolean;
+  isOwner?: boolean;
   itemId: number;
   itemName: string;
   isThumb?: boolean;
   isNotification?: boolean;
   isUnlocked?: boolean;
+  unlockedAt?: number | null;
   description?: string;
   unlockMessage?: string;
   requirements?: React.ReactNode[];
@@ -112,14 +118,47 @@ export default function ItemPanel({
     [ap]
   );
 
+  const formattedUnlockedDate = useMemo(() => {
+    if (!unlockedAt || !Number.isFinite(Number(unlockedAt))) return '';
+    const ms =
+      Number(unlockedAt) > 1e12
+        ? Number(unlockedAt)
+        : Number(unlockedAt) * 1000;
+    const date = new Date(ms);
+    if (Number.isNaN(date.getTime())) return '';
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    }).format(date);
+  }, [unlockedAt]);
+
   const progress = useMemo(() => {
-    if (progressObj) {
+    if (progressObj && progressObj.targetValue > 0) {
       const { currentValue, targetValue } = progressObj;
-      return Math.ceil(100 * (currentValue / targetValue));
+      return Math.min(100, Math.max(0, Math.ceil(100 * (currentValue / targetValue))));
     } else {
       return 0;
     }
   }, [progressObj]);
+
+  const hasActiveProgress = useMemo(() => {
+    if (isUnlocked) return false;
+    if (progressObj && progressObj.currentValue > 0) return true;
+    if (milestones && milestones.some((m) => m.completed)) return true;
+    if (
+      phases &&
+      phases.some(
+        (p) =>
+          p.completed ||
+          (typeof p.currentValue === 'number' &&
+            p.currentValue > (p.floor || 0))
+      )
+    ) {
+      return true;
+    }
+    return false;
+  }, [isUnlocked, milestones, phases, progressObj]);
 
   const phasesShown = !!(phases && phases.length > 0 && !isUnlocked);
   // Phases reveal sequentially: show every completed phase plus the first
@@ -151,8 +190,9 @@ export default function ItemPanel({
   }, [itemId]);
 
   useEffect(() => {
+    if (hideAchievers) return;
     fetchAccomplishers();
-  }, [fetchAccomplishers]);
+  }, [fetchAccomplishers, hideAchievers]);
 
   const displayedAchieversLength = useMemo(
     () => addCommasToNumber(achievers.length),
@@ -261,21 +301,55 @@ export default function ItemPanel({
               )}
               {!isNotification &&
                 (isUnlocked ? (
-                  <Icon
-                    color={Color.green()}
+                  <span
                     className={css`
-                      margin-left: 1rem;
+                      display: inline-flex;
+                      align-items: center;
+                      gap: 0.45rem;
+                      margin-left: 0.8rem;
+                      padding: 0.25rem 0.8rem;
+                      border-radius: 9999px;
+                      background: var(--tw-success-tint, #eaf8eb);
+                      border: 1px solid var(--tw-success-border, #bbf7d0);
+                      color: var(--tw-success-ink, #15803d);
+                      font-size: 1.2rem;
+                      font-weight: 700;
+                      vertical-align: middle;
                     `}
-                    icon="check"
-                  />
+                  >
+                    <Icon icon="check" />
+                    <span>
+                      Unlocked
+                      {formattedUnlockedDate ? ` · ${formattedUnlockedDate}` : ''}
+                    </span>
+                  </span>
                 ) : (
-                  <Icon
-                    color={Color.darkGray()}
+                  <span
                     className={css`
-                      margin-left: 1rem;
+                      display: inline-flex;
+                      align-items: center;
+                      gap: 0.45rem;
+                      margin-left: 0.8rem;
+                      padding: 0.25rem 0.8rem;
+                      border-radius: 9999px;
+                      background: ${hasActiveProgress
+                        ? 'var(--tw-accent-tint, #eaf3fe)'
+                        : 'var(--tw-well, #f8fafc)'};
+                      border: 1px solid
+                        ${hasActiveProgress
+                          ? 'var(--tw-accent-border, #bfdbfe)'
+                          : 'var(--tw-line, #e2e8f0)'};
+                      color: ${hasActiveProgress
+                        ? 'var(--tw-accent-ink, #2563eb)'
+                        : 'var(--tw-muted, #64748b)'};
+                      font-size: 1.2rem;
+                      font-weight: 700;
+                      vertical-align: middle;
                     `}
-                    icon="lock"
-                  />
+                  >
+                    <Icon icon={hasActiveProgress ? 'chart-line' : 'lock'} />
+                    <span>{hasActiveProgress ? 'In Progress' : 'Locked'}</span>
+                  </span>
                 ))}
             </span>
           </h2>
@@ -292,7 +366,7 @@ export default function ItemPanel({
               `}
             >
               {/* help earning one you do not have yet */}
-              {!isUnlocked && (
+              {isOwner && !isUnlocked && (
                 <AskAgentButton
                   label="How do I earn this?"
                   style={{ padding: '0.4rem 0.9rem' }}
@@ -457,6 +531,9 @@ export default function ItemPanel({
               >
                 {progressObj.label ? `${progressObj.label}: ` : ''}
                 {addCommasToNumber(progressObj.currentValue)}
+                {progressObj.targetValue
+                  ? ` / ${addCommasToNumber(progressObj.targetValue)}`
+                  : ''}
               </h3>
               <ProgressBar progress={progress} />
             </div>
@@ -532,13 +609,16 @@ export default function ItemPanel({
               >
                 {progressObj.label ? `${progressObj.label}: ` : ''}
                 {addCommasToNumber(progressObj.currentValue)}
+                {progressObj.targetValue
+                  ? ` / ${addCommasToNumber(progressObj.targetValue)}`
+                  : ''}
               </h3>
               <ProgressBar progress={progress} />
             </div>
           )}
         </div>
       )}
-      {achievers.length > 0 && (
+      {!hideAchievers && achievers.length > 0 && (
         <div
           className={css`
             grid-area: accomplishers;

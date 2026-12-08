@@ -30,6 +30,7 @@ export default function Streaks({
       `}
     >
       <FilterBar
+        bordered
         className={css`
           > .nav-section > nav {
             padding: 0;
@@ -41,25 +42,27 @@ export default function Streaks({
             background: transparent;
             color: inherit;
             font: inherit;
-            font-size: calc(16 * var(--px));
-            line-height: 1.4;
+            font-size: 1.4rem;
+            line-height: 1.3;
             width: 100%;
-            min-height: 44px;
-            padding: 8px;
-            white-space: normal;
+            min-height: 3.0rem;
+            padding: 0 0.8rem;
+            white-space: nowrap;
             cursor: pointer;
           }
           > .nav-section > nav > button:focus-visible {
             outline: 2px solid currentColor;
             outline-offset: -3px;
-            border-radius: 4px;
+            border-radius: 6px;
           }
         `}
         style={{
-          width: '100%',
-          height: '4.5rem',
-          fontSize: '1.6rem',
-          marginBottom: 0
+          width: 'calc(100% - 3rem)',
+          maxWidth: '34rem',
+          height: '3.8rem',
+          fontSize: '1.4rem',
+          marginTop: '1.2rem',
+          marginBottom: '0.4rem'
         }}
       >
         <nav className={streaksTab === 'win' ? 'active' : ''}>

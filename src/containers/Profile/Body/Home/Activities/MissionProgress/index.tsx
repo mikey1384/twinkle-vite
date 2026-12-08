@@ -18,6 +18,7 @@ export default function MissionProgress({
   selectedMissionListTab,
   selectedTheme,
   style,
+  title = missionProgressLabel,
   userId,
   username
 }: {
@@ -26,6 +27,7 @@ export default function MissionProgress({
   selectedMissionListTab: string;
   selectedTheme: string;
   style?: React.CSSProperties;
+  title?: string;
   userId: number;
   username: string;
 }) {
@@ -106,7 +108,7 @@ export default function MissionProgress({
       <SectionPanel
         elevated
         customColorTheme={selectedTheme}
-        title={missionProgressLabel}
+        title={title}
         loaded={missionsLoaded}
         style={style}
       >

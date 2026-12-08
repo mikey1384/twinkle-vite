@@ -808,8 +808,7 @@ function BoostGuideRow({ row, focus }: { row: BoostRow; focus: Focus }) {
         margin: -0.15rem -0.2rem;
         border-radius: 0.9rem;
         background: ${Color.white()};
-        border: 1px solid ${frameColor};
-        border-left: 3px solid ${borderColor};
+        border: 1px solid ${borderColor || frameColor};
 
         @media (max-width: ${mobileMaxWidth}) {
           align-items: center;
@@ -1026,7 +1025,7 @@ function buildWordleRow(wordle: any, isLoading = false): BoostRow {
   };
 }
 
-function buildGrammarblesRow(grammarbles: any, isLoading = false): BoostRow {
+export function buildGrammarblesRow(grammarbles: any, isLoading = false): BoostRow {
   if (isLoading) {
     return buildLoadingRow({
       label: 'Grammarbles',
@@ -1045,6 +1044,8 @@ function buildGrammarblesRow(grammarbles: any, isLoading = false): BoostRow {
     Number(grammarbles?.levelCap) || FALLBACK_DAILY_TASK_LEVEL_CAP;
   const basicAchieved = !!grammarbles?.basicQualified;
   const excellenceAchieved = !!grammarbles?.excellenceQualified;
+  const basicVia = String(grammarbles?.basicVia || '');
+  const excellenceVia = String(grammarbles?.excellenceVia || '');
   const comparisonScore =
     Number.isFinite(Number(grammarbles?.comparisonScore)) &&
     Number(grammarbles?.comparisonScore) > 0
@@ -1052,47 +1053,56 @@ function buildGrammarblesRow(grammarbles: any, isLoading = false): BoostRow {
       : null;
   const comparisonScoreLabel =
     comparisonScore !== null ? addCommasToNumber(comparisonScore) : null;
+  const questExcellenceClause =
+    'or clear a current Quest stop with 100% or a boss with A+';
+
   let title = basicAchieved
-    ? `Lv${currentLevel} cleared`
-    : `Clear Lv${currentLevel}`;
+    ? basicVia === 'quest'
+      ? 'Cleared via Grammar Quest'
+      : `Classic Lv${currentLevel} cleared`
+    : `Clear Classic Lv${currentLevel}, or a current Quest stop (70%+) or boss (B+)`;
   let description = 'Excellence target unavailable right now.';
-  switch (grammarbles?.excellenceMode) {
-    case 'baseline':
-      description =
-        currentLevel >= levelCap
-          ? excellenceAchieved
-            ? `Lv${levelCap} cleared — Excellence!`
-            : `Excellence: clear all ${levelCap} levels.`
-          : `Excellence: clear Lv${currentLevel + 1}.`;
-      break;
-    case 'score-or-next-level':
-      description = comparisonScoreLabel
-        ? `Excellence: beat ${comparisonScoreLabel} on Lv${currentLevel}, or clear Lv${currentLevel + 1}.`
-        : `Excellence: beat your usual Lv${currentLevel} score, or clear Lv${currentLevel + 1}.`;
-      break;
-    case 'total-score':
-      description = comparisonScoreLabel
-        ? `Excellence: beat ${comparisonScoreLabel} across all ${levelCap} levels.`
-        : `Excellence: beat your usual Lv${levelCap}-clear total.`;
-      break;
-    case 'score':
-      description = comparisonScoreLabel
-        ? `Excellence: beat ${comparisonScoreLabel}.`
-        : "Excellence: beat yesterday's score.";
-      break;
-    case 'next-level':
-      description = `Excellence: clear Lv${Math.min(currentLevel + 1, levelCap)}.`;
-      break;
-    case 'all-perfect':
-      description = excellenceAchieved
-        ? `All ${levelCap} levels perfect!`
-        : `Excellence: get a perfect score on all ${levelCap} levels.`;
-      break;
-    case 'none':
-      title = 'Status unavailable';
-      break;
-    default:
-      title = 'Status unavailable';
+  if (excellenceAchieved && excellenceVia === 'quest') {
+    description = 'Grammar Quest — Excellence!';
+  } else {
+    switch (grammarbles?.excellenceMode) {
+      case 'baseline':
+        description =
+          currentLevel >= levelCap
+            ? excellenceAchieved
+              ? `Classic Lv${levelCap} cleared — Excellence!`
+              : `Excellence: clear all ${levelCap} Classic levels, ${questExcellenceClause}.`
+            : `Excellence: clear Classic Lv${currentLevel + 1}, ${questExcellenceClause}.`;
+        break;
+      case 'score-or-next-level':
+        description = comparisonScoreLabel
+          ? `Excellence: beat ${comparisonScoreLabel} on Classic Lv${currentLevel}, clear Classic Lv${currentLevel + 1}, ${questExcellenceClause}.`
+          : `Excellence: beat your usual Classic Lv${currentLevel} score, clear Classic Lv${currentLevel + 1}, ${questExcellenceClause}.`;
+        break;
+      case 'total-score':
+        description = comparisonScoreLabel
+          ? `Excellence: beat ${comparisonScoreLabel} across all ${levelCap} Classic levels, ${questExcellenceClause}.`
+          : `Excellence: beat your usual Classic Lv${levelCap}-clear total, ${questExcellenceClause}.`;
+        break;
+      case 'score':
+        description = comparisonScoreLabel
+          ? `Excellence: beat ${comparisonScoreLabel} in Classic, ${questExcellenceClause}.`
+          : `Excellence: beat yesterday's Classic score, ${questExcellenceClause}.`;
+        break;
+      case 'next-level':
+        description = `Excellence: clear Classic Lv${Math.min(currentLevel + 1, levelCap)}, ${questExcellenceClause}.`;
+        break;
+      case 'all-perfect':
+        description = excellenceAchieved
+          ? `All ${levelCap} Classic levels perfect!`
+          : `Excellence: get a perfect score on all ${levelCap} Classic levels, ${questExcellenceClause}.`;
+        break;
+      case 'none':
+        title = 'Status unavailable';
+        break;
+      default:
+        title = 'Status unavailable';
+    }
   }
 
   return {

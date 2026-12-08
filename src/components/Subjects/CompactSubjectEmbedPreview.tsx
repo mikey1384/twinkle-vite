@@ -1,7 +1,7 @@
 import React from 'react';
 import Icon from '~/components/Icon';
 import { Color, borderRadius } from '~/constants/css';
-import { cardLevelHash } from '~/constants/defaultValues';
+import { cardLevelHash, resolveAutoRewardXp } from '~/constants/defaultValues';
 import { addCommasToNumber, getPlainPreviewText } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 
@@ -127,7 +127,7 @@ function CompactSubjectEffortBadge({
         </>
       )}
       <span className="compact-subject-embed-preview__effort-xp compact-main-content-embed__effort-xp">
-        {addCommasToNumber(level * 2000)} XP
+        +{addCommasToNumber(resolveAutoRewardXp(level))} XP
       </span>
     </span>
   );

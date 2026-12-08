@@ -24,7 +24,9 @@ export default function ContentPreview({
   contentObj,
   style,
   hideUploader,
-  disableImageModal = false
+  disableImageModal = false,
+  embedded = false,
+  headerTrailing
 }: {
   contentObj: {
     id: number;
@@ -51,6 +53,8 @@ export default function ContentPreview({
   style?: React.CSSProperties;
   hideUploader?: boolean;
   disableImageModal?: boolean;
+  embedded?: boolean;
+  headerTrailing?: React.ReactNode;
 }) {
   const {
     id: contentId,
@@ -142,27 +146,34 @@ export default function ContentPreview({
 
   const containerClass = useMemo(
     () => css`
-      border: 1px solid var(--ui-border);
-      border-radius: ${borderRadius};
-      background: #fff;
-      padding: 1.6rem;
+      border: 1px solid ${embedded ? '#e2e8f0' : 'var(--ui-border)'};
+      border-radius: ${embedded ? 'calc(12 * var(--px))' : borderRadius};
+      background: ${embedded ? '#f8fafc' : '#fff'};
+      padding: ${embedded ? '1.35rem 1.5rem' : '1.6rem'};
       display: flex;
       flex-direction: column;
-      gap: 1.2rem;
-      transition: border-color 0.18s ease;
+      gap: ${embedded ? '0.9rem' : '1.2rem'};
+      transition:
+        border-color 0.18s ease,
+        background-color 0.18s ease;
       cursor: pointer;
       @media (hover: hover) and (pointer: fine) {
         &:hover {
-          border-color: var(--ui-border-strong);
+          border-color: ${embedded ? '#94a3b8' : 'var(--ui-border-strong)'};
+          ${embedded ? 'background: #f1f5f9;' : ''}
         }
       }
       @media (max-width: ${mobileMaxWidth}) {
+        ${embedded
+          ? 'padding: 1.15rem 1.25rem;'
+          : `
         border-left: 0;
         border-right: 0;
         border-radius: 0;
+        `}
       }
     `,
-    []
+    [embedded]
   );
 
   const headerClass = css`
@@ -388,6 +399,29 @@ export default function ContentPreview({
       );
     }
 
+    if (contentType === 'subject') {
+      // Subjects (e.g. Earn "Gems waiting for a second look"): title first,
+      // then the description.
+      return (
+        <div className={previewContentClass}>
+          {title && <div className={storyTitleClass}>{title}</div>}
+          {description ? (
+            <RichText
+              isPreview
+              disableImageModal={disableImageModal}
+              maxLines={4}
+              contentId={contentId}
+              contentType={contentType}
+              section="preview"
+              style={{ color: Color.black() }}
+            >
+              {description}
+            </RichText>
+          ) : null}
+        </div>
+      );
+    }
+
     if (contentType === 'build') {
       return (
         <BuildMiniCard
@@ -423,7 +457,7 @@ export default function ContentPreview({
 
   return (
     <div
-      style={{ ...cardVars, ...style }}
+      style={embedded ? style : { ...cardVars, ...style }}
       className={containerClass}
       onClick={handleNavigate}
       onKeyDown={handleKeyDown}
@@ -433,7 +467,7 @@ export default function ContentPreview({
       {!hideUploader && (
         <div className={headerClass}>
           <div
-            style={{ width: '3.8rem', display: 'flex', alignItems: 'center' }}
+            style={{ width: '3.8rem', display: 'flex', alignItems: 'center', flexShrink: 0 }}
           >
             <ProfilePic
               style={{ width: '100%' }}
@@ -441,7 +475,7 @@ export default function ContentPreview({
               profilePicUrl={uploader.profilePicUrl}
             />
           </div>
-          <div className={metaClass}>
+          <div className={metaClass} style={{ flex: 1, minWidth: 0 }}>
             {uploader.username && (
               <div className={uploaderRowClass}>
                 <span className={uploaderLabelClass}>
@@ -450,6 +484,14 @@ export default function ContentPreview({
               </div>
             )}
           </div>
+          {headerTrailing ? (
+            <div
+              style={{ flexShrink: 0 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {headerTrailing}
+            </div>
+          ) : null}
         </div>
       )}
       {contentType !== 'aiStory' &&

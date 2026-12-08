@@ -39,7 +39,7 @@ export const composerGlowButtonClass = css`
 export const composerRowClass = css`
   display: flex;
 
-  @media (max-width: ${mobileMaxWidth}) {
+  @media (max-width: 900px) {
     &[data-composer-layout='inline'] {
       align-items: center;
     }

@@ -15,7 +15,7 @@ export default function Checkbox({
   backgroundColor?: string;
   className?: string;
   checked: boolean;
-  label?: string;
+  label?: React.ReactNode;
   onClick: () => void;
   style?: React.CSSProperties;
   textIsClickable?: boolean;

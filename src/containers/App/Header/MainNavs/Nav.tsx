@@ -89,6 +89,23 @@ export function navTargetIsActive({
   if (to.startsWith('/management') && pathname.startsWith('/management')) {
     return true;
   }
+  const explorePrefixes = [
+    '/explore',
+    '/ai-cards',
+    '/subjects',
+    '/videos',
+    '/links',
+    '/reflections'
+  ];
+  const toSection = `/${(to || '').split('/')[1] || ''}`;
+  const pathSection = `/${(pathname || '').split('/')[1] || ''}`;
+  if (
+    explorePrefixes.includes(toSection) &&
+    explorePrefixes.includes(pathSection) &&
+    (pathname === pathSection || pathname === `${pathSection}/`)
+  ) {
+    return true;
+  }
   return pathname + (search || '') === to;
 }
 
@@ -526,8 +543,12 @@ function Nav({
       onResetGroups();
     }
     if (
-      ['/videos', '/links', '/subjects', '/ai-cards'].includes(to) &&
-      ['/videos', '/links', '/subjects', '/ai-cards'].includes(pathname)
+      ['/explore', '/videos', '/links', '/subjects', '/ai-cards'].includes(
+        to
+      ) &&
+      ['/explore', '/videos', '/links', '/subjects', '/ai-cards'].includes(
+        pathname
+      )
     ) {
       onClearAICardsLoaded();
       onClearLinksLoaded();

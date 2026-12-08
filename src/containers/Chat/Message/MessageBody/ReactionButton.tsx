@@ -86,9 +86,10 @@ export default function ReactionButton({
           aria-expanded={reactionsMenuShown}
           aria-controls={pickerId}
           className={`menu-button ${messageControlClass}`}
-          color="darkerGray"
-          variant="solid"
-          tone="raised"
+          color="neutral"
+          variant="outline"
+          tone="flat"
+          size="sm"
           onClick={(event) => {
             clearTimeout(closeTimerRef.current);
             event?.stopPropagation();

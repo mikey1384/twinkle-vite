@@ -1,5 +1,16 @@
+@import './styles/twinkleUiTokens.css';
+
 * {
   box-sizing: border-box;
+}
+
+*:focus:not(:focus-visible) {
+  outline: none;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--tw-focus-border, rgba(100, 116, 139, 0.55));
+  outline-offset: 2px;
 }
 
 html,

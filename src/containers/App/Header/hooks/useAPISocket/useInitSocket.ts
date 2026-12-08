@@ -23,6 +23,7 @@ import {
   flushChatBootstrapHistory
 } from '~/helpers/chatBootstrapDebug';
 import { readAuthToken, getTwinkleDeviceId } from '~/helpers/userDataHelpers';
+import { getNewestFeedLastInteraction } from '~/helpers/homeFeedFreshness';
 import {
   browserReportsOffline,
   markBrowserNetworkOffline,
@@ -651,12 +652,12 @@ export default function useInitSocket({
       pendingHydrateFromOutdatedRef.current = false;
       return;
     }
-    const newestVisibleFeed = feeds?.[0];
-    if (!newestVisibleFeed?.lastInteraction) return;
+    const newestLastInteraction = getNewestFeedLastInteraction(feeds);
+    if (!newestLastInteraction) return;
 
     pendingHydrateFromOutdatedRef.current = false;
     if (numNewPosts === 0) {
-      void hydrateNumNewPostsIfNeeded(newestVisibleFeed.lastInteraction);
+      void hydrateNumNewPostsIfNeeded(newestLastInteraction);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displayOrder, feeds, feedsOutdated, numNewPosts]);
@@ -693,18 +694,20 @@ export default function useInitSocket({
           return;
         }
 
-        const firstFeed = feedsRef.current?.[0];
+        const newestLastInteraction = getNewestFeedLastInteraction(
+          feedsRef.current
+        );
         const currentCategory = categoryRef.current;
         const currentSubFilter = subFilterRef.current;
         if (
-          firstFeed?.lastInteraction &&
+          newestLastInteraction > 0 &&
           (currentCategory === 'uploads' || currentCategory === 'recommended')
         ) {
           isCheckingOutdatedRef.current = true;
           lastOutdatedCheckRef.current = now;
           try {
             const outdated = await checkIfHomeOutdated({
-              lastInteraction: firstFeed.lastInteraction,
+              lastInteraction: newestLastInteraction,
               category: currentCategory,
               subFilter: currentSubFilter
             });
@@ -714,7 +717,7 @@ export default function useInitSocket({
             if (!flag && withFallback && currentCategory === 'uploads') {
               try {
                 const newFeeds = await loadNewFeeds({
-                  lastInteraction: firstFeed.lastInteraction
+                  lastInteraction: newestLastInteraction
                 });
                 flag = Array.isArray(newFeeds)
                   ? newFeeds.length > 0
@@ -722,7 +725,7 @@ export default function useInitSocket({
               } catch {}
             }
             if (flag) {
-              await hydrateNumNewPostsIfNeeded(firstFeed.lastInteraction);
+              await hydrateNumNewPostsIfNeeded(newestLastInteraction);
             }
             onSetFeedsOutdated(flag);
           } catch {
@@ -1149,11 +1152,13 @@ export default function useInitSocket({
         return;
       }
       onSetFeedsOutdated(true);
-      const firstFeed = feedsRef.current?.[0];
-      if (firstFeed?.lastInteraction) {
+      const newestLastInteraction = getNewestFeedLastInteraction(
+        feedsRef.current
+      );
+      if (newestLastInteraction > 0) {
         pendingHydrateFromOutdatedRef.current = false;
         if (numNewPostsRef.current === 0) {
-          void hydrateNumNewPostsIfNeeded(firstFeed.lastInteraction);
+          void hydrateNumNewPostsIfNeeded(newestLastInteraction);
         }
         return;
       }

@@ -758,7 +758,8 @@ const cardClass = css`
     color: #64748b;
   }
   &[data-accent='note'] {
-    border-left: 4px solid #2563eb;
+    background: #f8fafc;
+    border-color: #cbd5e1;
   }
   @media (max-width: ${mobileMaxWidth}) {
     padding: 1rem 1.1rem;

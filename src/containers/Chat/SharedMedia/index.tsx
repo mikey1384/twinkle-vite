@@ -16,12 +16,11 @@ import {
 export default function SharedMedia({
   channelId,
   channelPath,
-  channelName,
   currentTopic
 }: {
   channelId: number;
   channelPath: string;
-  channelName: string;
+  channelName?: string;
   currentTopic?: { id: number; title: string };
 }) {
   const readItem = useAppContext(
@@ -114,7 +113,6 @@ export default function SharedMedia({
       )}
       {shown && (
         <Browser
-          channelName={channelName}
           page={media.page}
           loading={media.loading}
           error={error || media.error}

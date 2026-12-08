@@ -193,7 +193,7 @@ const PAGE_TONES: Record<string, { color: string; tint: string }> = {
   front: { color: '#418ceb', tint: '#eaf3fe' },
   community: { color: '#28b62c', tint: '#eaf8eb' },
   notices: { color: '#ff8c00', tint: '#fff7ed' },
-  scores: { color: '#a16207', tint: '#fff8e1' },
+  scores: { color: '#422006', tint: '#fff8e1' },
   marketplace: { color: '#64748b', tint: '#f1f5f9' }
 };
 

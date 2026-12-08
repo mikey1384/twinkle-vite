@@ -31,13 +31,13 @@ export const rewardPanelClass = css`
   fieldset,
   article {
     border: 1px solid ${Color.borderGray()};
-    border-radius: 10px;
+    border-radius: 12px;
     padding: 1.2rem 1.4rem;
     min-width: 0;
     background: #fff;
   }
   article {
-    border-left: 4px solid var(--section-panel-accent, ${Color.logoBlue()});
+    background: #f8fafc;
   }
   label {
     display: grid;

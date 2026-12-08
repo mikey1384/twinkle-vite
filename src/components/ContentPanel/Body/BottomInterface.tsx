@@ -2,20 +2,20 @@ import React, { useMemo } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import LikeButton from '~/components/Buttons/LikeButton';
 import StarButton from '~/components/Buttons/StarButton';
-import Button from '~/components/Button';
 import Likers from '~/components/Likers';
 import DropdownButton from '~/components/Buttons/DropdownButton';
-import RewardButton from '~/components/Buttons/RewardButton';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
 import ShareButton from '~/components/Buttons/ShareButton';
 import Icon from '~/components/Icon';
-import ViewCount from '~/components/ViewCount';
-import { css } from '@emotion/css';
 import {
-  mobileMaxWidth,
-  tabletMaxWidth,
-  desktopMinWidth
-} from '~/constants/css';
+  ContentActionBar,
+  ContentActionGroup,
+  ContentActionSpacer,
+  RecommendActionButton,
+  TactileActionButton,
+  ViewCountWell
+} from '~/components/ContentActions';
+import { css } from '@emotion/css';
 import { ADMIN_USER_ID } from '~/constants/defaultValues';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import {
@@ -25,17 +25,14 @@ import {
 } from '~/helpers';
 import {
   getContentPanelCommentActionLabel,
-  getContentPanelRewardActionBlockedReason,
-  isContentPanelRewardActionEnabled,
-  isContentPanelRewardActionSupported
+  isContentPanelRewardActionEnabled
 } from '~/helpers/contentActionAvailability';
 import { hasSubjectSecretSignal } from '~/helpers/subjectSecretHelpers';
 import { normalizeViewCount } from '~/helpers/viewCount';
+
 const editLabel = 'Edit';
 const removeLabel = 'Remove';
-// what the Ask button calls each kind of content (the server re-reads it as the
-// member; websiteAgent/askedContent.ts). AI cards keep their own controls and
-// get their Ask button in a separate block below.
+
 const askableContentLabels: Record<string, string> = {
   comment: 'this comment',
   subject: 'this post',
@@ -64,59 +61,12 @@ const nonEditableContentTypes = [
   'sharedTopic'
 ];
 
-const bottomInterfaceCSS = css`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  .left {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    button,
-    span {
-      font-size: 1.4rem;
-    }
-    @media (max-width: ${mobileMaxWidth}) {
-      gap: 0.5rem;
-      button,
-      span {
-        font-size: 1.1rem;
-      }
-    }
-  }
-  .right {
-    flex-grow: 1;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 1rem;
-    @media (max-width: ${mobileMaxWidth}) {
-      gap: 0.4rem;
-      button {
-        font-size: 1.1rem;
-      }
-    }
-  }
-  /* Hide Like/Comment labels on tablet and smaller */
-  @media (max-width: ${tabletMaxWidth}) {
-    .left .button-label {
-      display: none;
-    }
-  }
-  /* Hide Reward label on tablet (both orientations) */
-  @media (min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) {
-    .left .reward-button-label {
-      display: none;
-    }
-  }
-`;
-
 export default function BottomInterface({
   userLevel,
   autoExpand,
   canDelete,
   canEdit,
-  canReward,
+  canReward: _canReward,
   commentsShown,
   CommentInputAreaRef,
   contentObj,
@@ -129,11 +79,12 @@ export default function BottomInterface({
   onSetDeleteConfirmModalShown,
   onSetIsEditing,
   onSetRewardLevel,
-  onSetRecommendationInterfaceShown,
+  onRecommendClick,
+  recommendLoading,
+  recommendBurstNonce = 0,
   onSetUserListModalShown,
   onSetXpRewardInterfaceShown,
-  recommendationInterfaceShown,
-  rewardColor,
+  rewardColor: _rewardColor,
   secretHidden,
   subjectUploaderId,
   theme,
@@ -157,11 +108,12 @@ export default function BottomInterface({
   onSetCloseConfirmModalShown: (status: boolean) => void;
   onSetDeleteConfirmModalShown: (status: boolean) => void;
   onSetIsEditing: (state: object) => void;
-  onSetRecommendationInterfaceShown: (status: boolean) => void;
+  onRecommendClick: (event?: React.MouseEvent<HTMLButtonElement>) => void;
+  recommendLoading?: boolean;
+  recommendBurstNonce?: number;
   onSetRewardLevel: (level: number) => void;
   onSetUserListModalShown: (arg: boolean) => void;
   onSetXpRewardInterfaceShown: (state: object) => void;
-  recommendationInterfaceShown: boolean;
   rewardColor: string;
   secretHidden: boolean;
   subjectUploaderId: number;
@@ -176,16 +128,18 @@ export default function BottomInterface({
     contentType,
     filePath,
     isNotification,
-    likes,
+    likes = [],
     numComments,
     numReplies,
-    rewards,
+    recommendations = [],
+    rewards = [],
     rewardLevel,
     targetObj,
     uploader = {},
     viewCount,
     views
   } = contentObj;
+
   const sharePath = useMemo(() => {
     if (contentType === 'bounty') return `/bounties/${contentId}`;
     if (contentType === 'aiCard') return `/ai-card-summons/${contentId}`;
@@ -205,6 +159,7 @@ export default function BottomInterface({
           }s/${contentId}`;
     return `/${contentPath}`;
   }, [contentType, contentId]);
+
   const isRewardedByUser = useMemo(() => {
     return (
       rewards.filter(
@@ -212,6 +167,7 @@ export default function BottomInterface({
       ).length > 0
     );
   }, [rewards, userId]);
+
   const xpButtonDisabled = useMemo(
     () =>
       determineXpButtonDisabled({
@@ -231,7 +187,6 @@ export default function BottomInterface({
     if (contentType === 'aiStory') return false;
     if (contentType === 'build') return false;
     if (userId === uploader.id) return true;
-    // dailyReflection can only be deleted by the uploader or admin
     if (contentType === 'dailyReflection') {
       return userId === ADMIN_USER_ID;
     }
@@ -274,8 +229,6 @@ export default function BottomInterface({
     if (contentType === 'aiStory') return false;
     if (contentType === 'build') return false;
     if (contentType === 'bounty') return false;
-    // Only the author edits their own shared reflection (never moderators):
-    // the edit replaces the shown text and is labelled "Edited".
     if (contentType === 'dailyReflection') {
       return !!userId && userId === uploader.id;
     }
@@ -352,42 +305,23 @@ export default function BottomInterface({
     userId
   ]);
 
-  const editButtonShown = useMemo(() => {
-    return !!editMenuItems?.length;
-  }, [editMenuItems?.length]);
-  const displayViewCount = useMemo(() => {
-    return normalizeViewCount(viewCount, views);
-  }, [viewCount, views]);
-  const viewCountShown = displayViewCount > 10;
-
+  const editButtonShown = editMenuItems.length > 0;
+  const displayViewCount = useMemo(
+    () => normalizeViewCount(viewCount, views),
+    [viewCount, views]
+  );
+  const commentCount = Number(numComments || numReplies || 0);
   const numCommentsShown = useMemo(() => {
-    if (commentsShown || autoExpand) {
-      return false;
-    }
-    return Number(numComments) > 0 || Number(numReplies) > 0;
-  }, [autoExpand, commentsShown, numComments, numReplies]);
+    if (commentsShown || autoExpand) return false;
+    return commentCount > 0;
+  }, [autoExpand, commentCount, commentsShown]);
 
   if (isEditing || isNotification) {
     return null;
   }
 
   const deviceIsTablet = isTablet(navigator);
-  // The likers/view-count strip renders only when it has something to say.
-  // It used to render unconditionally, and its empty margins created a
-  // phantom gap under the action row that per-content-type hacks (like the
-  // shared-prompt likers-under-the-Like-button column) then fought over.
-  const bottomStatsRowShown = likes.length > 0 || viewCountShown;
   const commentActionLabel = getContentPanelCommentActionLabel(contentType);
-  const rewardActionSupported =
-    isContentPanelRewardActionSupported(contentType);
-  const rewardActionBlockedReason = getContentPanelRewardActionBlockedReason({
-    contentType,
-    secretHidden,
-    userCanRewardThis,
-    userId,
-    uploaderId: uploader.id,
-    xpButtonDisabled
-  });
   const rewardActionEnabled = isContentPanelRewardActionEnabled({
     contentType,
     secretHidden,
@@ -399,65 +333,101 @@ export default function BottomInterface({
     <div
       className="bottom-interface"
       style={{
-        // The gap below the action row is owned here, unconditionally. It used
-        // to be whatever content happened to render underneath (the likers
-        // strip, a recommendation banner), so the comment input sat flush
-        // against the Like button whenever that content was absent.
-        marginBottom: '1.5rem'
+        marginBottom: '1.2rem'
       }}
     >
-      <div
-        style={{ marginTop: secretHidden ? '0.5rem' : '1.5rem' }}
-        className={`${bottomInterfaceCSS}`}
+      <ContentActionBar
+        wrap
+        style={{
+          marginTop: secretHidden ? '0.5rem' : '1.2rem',
+          paddingTop: 'calc(10 * var(--px))',
+          borderTop: '1px solid var(--tw-line, #e2e8f0)'
+        }}
       >
-        <div className="left">
+        <ContentActionGroup wrap>
           {!secretHidden && contentType !== 'aiCard' && (
             <LikeButton
               contentType={contentType}
               contentId={contentId}
               likes={likes}
+              count={likes.length}
+              showCount
+              showZeroCount={false}
+              responsiveLabel
               rootType={contentObj.rootType}
               key="likeButton"
               onClick={handleLikeClick}
               theme={theme}
-              labelClassName="button-label"
               hideLabel={deviceIsTablet}
             />
           )}
           {!secretHidden && (
-            <Button
+            <TactileActionButton
+              variant="neutral"
+              iconOnlyOnMobile={!numCommentsShown}
               loading={pendingAction === 'handleCommentButtonClick'}
               key="commentButton"
-              variant="ghost"
+              aria-label={commentActionLabel}
+              title={commentActionLabel}
               onClick={handleCommentButtonClick}
             >
-              <Icon icon="comment-alt" />
+              {pendingAction !== 'handleCommentButtonClick' && (
+                <Icon icon="comment-alt" />
+              )}
               {!deviceIsTablet && (
-                <span className="button-label" style={{ marginLeft: '0.7rem' }}>
+                <span className="tw-action-label--responsive">
                   {commentActionLabel}
                 </span>
               )}
               {numCommentsShown ? (
-                <span
-                  className={css`
-                    margin-left: 0.5rem;
-                  `}
-                >
-                  ({numComments || numReplies})
-                </span>
+                <span className="tw-action-count">{commentCount}</span>
               ) : null}
-            </Button>
+            </TactileActionButton>
           )}
-          {rewardActionSupported && !secretHidden && (
-            <RewardButton
-              labelClassName="reward-button-label"
-              hideLabel={deviceIsTablet}
-              contentId={contentId}
-              contentType={contentType}
-              disableReason={rewardActionBlockedReason}
-              theme={theme}
-            />
-          )}
+          {!secretHidden &&
+            contentType !== 'aiCard' &&
+            contentType !== 'domainLaunch' && (
+              <RecommendActionButton
+                isRecommendedByUser={isRecommendedByUser}
+                count={recommendations.length}
+                showLabel={!deviceIsTablet}
+                showCount
+                loading={recommendLoading}
+                burstNonce={recommendBurstNonce}
+                onClick={onRecommendClick}
+              />
+            )}
+          {!secretHidden &&
+            !!userId &&
+            askableContentLabels[contentType] &&
+            (contentType !== 'comment' ||
+              !stringIsEmpty(contentObj.content)) && (
+              <AskAgentButton
+                context={{
+                  kind: contentType,
+                  id: contentId,
+                  ...(contentType === 'pass' && contentObj.rootType
+                    ? { rootType: String(contentObj.rootType) }
+                    : {}),
+                  label: askableContentLabels[contentType]
+                }}
+              />
+            )}
+          {!secretHidden &&
+            contentType === 'aiCard' &&
+            !!userId && (
+              <AskAgentButton
+                context={{
+                  kind: contentType,
+                  id: contentId,
+                  label: 'this AI card'
+                }}
+              />
+            )}
+        </ContentActionGroup>
+        <ContentActionSpacer />
+        <ContentActionGroup>
+          <ViewCountWell count={displayViewCount} minimumCount={10} />
           {!secretHidden &&
             contentType !== 'pass' &&
             contentType !== 'xpChange' &&
@@ -467,47 +437,14 @@ export default function BottomInterface({
             contentType !== 'sharedTopic' && (
               <ShareButton
                 variant="compact"
-                buttonVariant="solid"
-                buttonTone="raised"
-                color="darkerGray"
                 linkPath={sharePath}
-                // an app's own address is offered first, like on its page
                 appBuildId={
                   contentType === 'build' ? Number(contentId) || 0 : undefined
                 }
               />
             )}
-          {editButtonShown &&
-          !isNotification &&
-          !nonEditableContentTypes.includes(contentType) ? (
-            <DropdownButton
-              variant="solid"
-              tone="raised"
-              color="darkerGray"
-              style={{ display: 'inline-block' }}
-              menuProps={editMenuItems}
-            />
-          ) : null}
-        </div>
-        {!secretHidden &&
-          contentType !== 'aiCard' &&
-          contentType !== 'domainLaunch' && (
-          <div
-            className={`right ${css`
-              position: relative;
-              margin-right: 0;
-            `}`}
-          >
-            <Button
-              color={rewardColor}
-              variant={isRecommendedByUser ? 'solid' : 'soft'}
-              tone="raised"
-              disabled={recommendationInterfaceShown}
-              onClick={() => onSetRecommendationInterfaceShown(true)}
-            >
-              <Icon icon="heart" />
-            </Button>
-            {(contentType === 'subject' ||
+          {!secretHidden &&
+            (contentType === 'subject' ||
               contentType === 'video' ||
               contentType === 'url') && (
               <StarButton
@@ -521,49 +458,23 @@ export default function BottomInterface({
                 uploader={uploader}
               />
             )}
-            {!!userId &&
-              askableContentLabels[contentType] &&
-              (contentType !== 'comment' ||
-                !stringIsEmpty(contentObj.content)) && (
-                <AskAgentButton
-                  context={{
-                    kind: contentType,
-                    id: contentId,
-                    ...(contentType === 'pass' && contentObj.rootType
-                      ? { rootType: String(contentObj.rootType) }
-                      : {}),
-                    label: askableContentLabels[contentType]
-                  }}
-                />
-              )}
-          </div>
-        )}
-        {!secretHidden &&
-          (contentType === 'aiCard' || contentType === 'domainLaunch') &&
-          !!userId && (
-            // AI card and domain launch pages keep their own controls without
-            // Recommend/Star; only Ask joins them
-            <div className="right">
-              <AskAgentButton
-                context={{
-                  kind: contentType,
-                  id: contentId,
-                  label:
-                    contentType === 'aiCard'
-                      ? 'this AI card'
-                      : askableContentLabels[contentType]
-                }}
-              />
-            </div>
-          )}
-      </div>
-      {bottomStatsRowShown && (
+          {editButtonShown &&
+          !isNotification &&
+          !nonEditableContentTypes.includes(contentType) ? (
+            <DropdownButton
+              icon="ellipsis-h"
+              style={{ display: 'inline-flex' }}
+              menuProps={editMenuItems}
+            />
+          ) : null}
+        </ContentActionGroup>
+      </ContentActionBar>
+      {likes.length > 0 && (
         <div
           className={css`
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin-top: 0.7rem;
+            margin-top: calc(7 * var(--px));
           `}
         >
           <Likers
@@ -573,26 +484,13 @@ export default function BottomInterface({
             onLinkClick={() => onSetUserListModalShown(true)}
             theme={theme}
           />
-          {viewCountShown && (
-            <ViewCount
-              count={displayViewCount}
-              minimumCount={10}
-              showIcon={false}
-              className={css`
-                font-weight: bold;
-                font-size: 1.7rem;
-              `}
-            />
-          )}
         </div>
       )}
     </div>
   );
 
   function handleCommentButtonClick(
-
     ...args: Parameters<typeof handleCommentButtonClickRequest>
-
   ) {
     return runAction('handleCommentButtonClick', () =>
       handleCommentButtonClickRequest(...args)
@@ -614,10 +512,6 @@ export default function BottomInterface({
         contentId,
         shown: !isUnlike
       });
-    } else {
-      if (!isRecommendedByUser && !canReward) {
-        onSetRecommendationInterfaceShown(!isUnlike);
-      }
     }
     if (!isUnlike && !commentsShown) {
       onExpandComments();

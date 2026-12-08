@@ -23,7 +23,7 @@ import TargetDailyGoalsContent from './TargetDailyGoalsContent';
 import TargetSharedTopicContent from './TargetSharedTopicContent';
 import TargetDailyReflectionContent from './TargetDailyReflectionContent';
 import { css } from '@emotion/css';
-import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
+import { mobileMaxWidth, borderRadius } from '~/constants/css';
 import { placeholderHeights } from '~/constants/state';
 import {
   isMeasuredHeight,
@@ -32,6 +32,7 @@ import {
 } from '~/helpers/lazyPlaceholder';
 import { useContentState, useLazyLoad } from '~/helpers/hooks';
 import { useRecordContentPageView } from '~/helpers/hooks/useRecordContentPageView';
+import { useContentDwellTracker } from '~/helpers/hooks/useContentDwellTracker';
 import { contentPageSeedCanRender } from '~/helpers/contentPageSeed';
 import { subjectBookAvailabilityUnknown } from '~/helpers/bookEmbedHelpers';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
@@ -319,6 +320,24 @@ export default function ContentPanel({
     rootType: appliedRootType
   });
 
+  useContentDwellTracker({
+    targetRef: PanelRef,
+    contentType,
+    contentId,
+    authorId: Number(
+      contentState?.uploader?.id || contentState?.userId || 0
+    ),
+    alreadyRecommended: Array.isArray(contentState?.recommendations)
+      ? contentState.recommendations.some(
+          (r: any) => Number(r?.userId) === Number(userId)
+        )
+      : false,
+    mode: isContentPage ? 'detail' : 'feed',
+    enabled: Boolean(
+      userId && loaded && !notFound && !isDeleted && !isDeleteNotification
+    )
+  });
+
   // A content page's panel is the page itself, always at the top of it: it
   // must not wait for the intersection observer (which reports only after the
   // first paint) or the page paints empty on mount. In a list, the empty
@@ -363,10 +382,15 @@ export default function ContentPanel({
       width: 100%;
       min-width: 0;
       max-width: 100%;
-      background: #fff;
-      border: 1px solid var(--ui-border);
-      border-radius: ${borderRadius};
-      padding: 0.8rem 1rem 0.8rem 1.2rem;
+      background: var(--tw-surface, #ffffff);
+      border: 1px solid var(--tw-line, #e2e8f0);
+      border-radius: calc(12 * var(--px));
+      box-shadow: var(
+        --tw-shadow-card,
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 2px 8px rgba(15, 23, 42, 0.04)
+      );
+      padding: calc(18 * var(--px)) calc(20 * var(--px)) calc(16 * var(--px));
       &:last-child {
         margin-bottom: 0;
       }
@@ -374,8 +398,8 @@ export default function ContentPanel({
       .heading {
         display: flex;
         align-items: center;
-        gap: 0.9rem;
-        padding: 0.2rem 0.2rem 0.6rem 0.2rem;
+        gap: calc(11 * var(--px));
+        padding: 0 0 calc(8 * var(--px));
         width: 100%;
         min-width: 0;
         border-bottom: none;
@@ -384,34 +408,38 @@ export default function ContentPanel({
         width: 100%;
         min-width: 0;
         max-width: 100%;
-        font-size: 1.65rem;
+        font-size: 1.55rem;
         padding: 0;
         z-index: 10;
         .bottom-interface {
-          padding: 0.6rem 0 0 0;
+          padding: calc(8 * var(--px)) 0 0;
           display: flex;
           flex-direction: column;
         }
       }
-      /* container spacing only; separators handled by outer wrapper */
-      padding: 1rem 1rem 1rem 1.2rem;
       .content-panel__likes {
         font-weight: 600;
-        color: ${Color.darkerGray()};
-        font-size: 1.2rem;
-        line-height: 1;
+        color: var(--tw-muted, #64748b);
+        font-size: 1.25rem;
+        line-height: 1.3;
       }
       .subject {
-        font-size: 1.9rem;
+        font-family: var(--tw-font-display, 'Ubuntu', 'Inter', sans-serif);
+        font-size: 2.1rem;
         font-weight: 700;
+        color: var(--tw-ink, #0f172a);
+        line-height: 1.3;
+        letter-spacing: -0.005em;
         white-space: pre-wrap;
         overflow-wrap: break-word;
         word-break: break-word;
-        margin: 0 0 1rem 0;
+        margin: calc(6 * var(--px)) 0 calc(10 * var(--px)) 0;
       }
       .title {
-        font-size: 1.6rem;
-        font-weight: 600;
+        font-family: var(--tw-font-display, 'Ubuntu', 'Inter', sans-serif);
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: var(--tw-ink, #0f172a);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: pre-wrap;
@@ -421,15 +449,20 @@ export default function ContentPanel({
       .timestamp {
         display: inline-block;
         margin-top: 0.2rem;
-        font-size: 1.1rem;
-        color: ${Color.gray()};
+        font-size: 1.2rem;
+        color: var(--tw-muted, #64748b);
       }
       @media (max-width: ${mobileMaxWidth}) {
         border-radius: 0;
-        border: none;
+        border-width: 1px 0;
+        box-shadow: none;
+        padding: calc(14 * var(--px)) calc(16 * var(--px));
         width: 100%;
+        .subject {
+          font-size: 1.85rem;
+        }
         .body {
-          font-size: 1.75rem;
+          font-size: 1.55rem;
         }
       }
     `,

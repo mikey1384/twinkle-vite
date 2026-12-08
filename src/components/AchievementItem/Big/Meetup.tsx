@@ -16,11 +16,24 @@ import { FACE_TO_FACE_RECRUIT_TARGET } from '~/constants/meetupQuest';
 export const BRIDGE_BUILDER_QUEST_PATH = '/achievements/bridge-builder';
 
 export default function Meetup({
+  hideAchievers,
+  isOwner = true,
   isThumb,
   isNotification,
-  data: { id, ap, title, description, unlockMessage },
+  data: {
+    id,
+    ap,
+    title,
+    description,
+    unlockMessage,
+    progressObj,
+    isUnlocked,
+    unlockedAt
+  },
   style
 }: {
+  hideAchievers?: boolean;
+  isOwner?: boolean;
   isThumb?: boolean;
   isNotification?: boolean;
   data: {
@@ -29,7 +42,9 @@ export default function Meetup({
     title: string;
     description: string;
     unlockMessage: string;
-    progressObj: { label: string; currentValue: number; targetValue: number };
+    progressObj?: { label: string; currentValue: number; targetValue: number };
+    isUnlocked?: boolean;
+    unlockedAt?: number | null;
   };
   style?: React.CSSProperties;
 }) {
@@ -50,9 +65,13 @@ export default function Meetup({
     stepLabel?: string;
   } | null>(null);
   const questShown = !isThumb && !isNotification;
+  const resolvedUnlocked =
+    typeof isUnlocked === 'boolean'
+      ? isUnlocked
+      : unlockedAchievementIds.includes(id);
 
   useEffect(() => {
-    if (!questShown || !userId) return;
+    if (!questShown || !userId || !isOwner) return;
     trackMeetupQuestView('card_view');
     let active = true;
     loadMyMeetupQuestSummary()
@@ -66,20 +85,24 @@ export default function Meetup({
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [questShown, userId]);
+  }, [questShown, userId, isOwner]);
 
   return (
     <ErrorBoundary componentPath="AchievementItems/Big/Meetup">
       <ItemPanel
+        hideAchievers={hideAchievers}
+        isOwner={isOwner}
         isThumb={isThumb}
         isNotification={isNotification}
         itemId={id}
         style={style}
         ap={ap}
-        isUnlocked={unlockedAchievementIds.includes(id)}
+        isUnlocked={resolvedUnlocked}
+        unlockedAt={unlockedAt}
         itemName={title}
         description={description}
         unlockMessage={unlockMessage}
+        progressObj={progressObj}
         anyOf
         requirements={[
           <>Crew: make a crew with Twinkle friends and meet up together.</>,
@@ -107,7 +130,7 @@ export default function Meetup({
                   <Icon icon="arrow-right" style={{ marginRight: '0.5rem' }} />
                   How it works
                 </Button>
-                {!!quest?.crewId && (
+                {isOwner && !!quest?.crewId && (
                   <Button
                     size="sm"
                     variant="soft"

@@ -50,6 +50,7 @@ export default function Mission({
     repeatXpReward: number;
     repeatable: boolean;
     repeatCoinReward: number;
+    isHidden?: boolean | number;
   };
 }) {
   const isAdmin = useKeyContext((v) => v.myState.isAdmin);
@@ -513,6 +514,7 @@ export default function Mission({
               xpReward={mission.xpReward}
               coinReward={mission.coinReward}
               myAttempt={myAttempt}
+              isLegacy={Boolean(Number(mission.isHidden))}
               style={{ marginTop: '3rem' }}
             />
           </ErrorBoundary>

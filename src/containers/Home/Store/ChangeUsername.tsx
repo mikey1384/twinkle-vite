@@ -1,20 +1,64 @@
 import React, { useEffect, useRef, useMemo, useState } from 'react';
+import { css } from '@emotion/css';
 import Input from '~/components/Texts/Input';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
-import Loading from '~/components/Loading';
 import { socket } from '~/constants/sockets/api';
-import { Color } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { priceTable } from '~/constants/defaultValues';
 import { validateUsername, stringIsEmpty } from '~/helpers/stringHelpers';
 import { setStoredItem } from '~/helpers/userDataHelpers';
 import { SITE_NAME } from '~/constants/siteBrand';
-const changeLabel = 'Change';
+
+const changeLabel = 'Change username';
 const notEnoughTwinkleCoinsLabel = `You don't have enough ${SITE_NAME} Coins`;
-const enterNewUsernameLabel = 'Enter New Username';
+const enterNewUsernameLabel = 'Enter new username';
 const usernameAvailableLabel = 'This username is available';
 const usernameAlreadyTakenLabel = 'That username is already taken';
+
+const wrapClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+`;
+
+const formRowClass = css`
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    flex-direction: column;
+  }
+`;
+
+const inputWrapClass = css`
+  flex: 1 1 auto;
+  min-width: 0;
+  input {
+    border-radius: 10px !important;
+    height: 4.2rem;
+    font-size: 1.5rem;
+    padding: 0 1.2rem;
+    background: #ffffff;
+  }
+`;
+
+const statusRowClass = css`
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.3rem;
+  min-height: 2rem;
+`;
+
+const coinCostClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.35rem;
+  font-weight: 700;
+`;
 
 export default function ChangeUsername({
   style
@@ -75,59 +119,67 @@ export default function ChangeUsername({
   }, [newUsername]);
 
   return (
-    <div style={style}>
-      <div>
-        <Input
-          name="username-to-change-to"
-          maxLength={20}
-          placeholder={`${enterNewUsernameLabel}...`}
-          onChange={setNewUsername}
-          value={newUsername}
-        />
+    <div className={wrapClass} style={style}>
+      <div className={formRowClass}>
+        <div className={inputWrapClass}>
+          <Input
+            name="username-to-change-to"
+            maxLength={20}
+            placeholder={`${enterNewUsernameLabel}...`}
+            onChange={setNewUsername}
+            value={newUsername}
+          />
+        </div>
+        <Button
+          loading={changing}
+          variant={disabled ? 'outline' : 'solid'}
+          tone={disabled ? 'flat' : 'raised'}
+          shape="rounded"
+          size="md"
+          color={disabled ? 'neutral' : 'success'}
+          disabled={disabled || changing}
+          onClick={handleChangeUsername}
+          style={{ minHeight: '4.2rem', whiteSpace: 'nowrap' }}
+        >
+          <span>{changeLabel}</span>
+          <span
+            className={coinCostClass}
+            style={{
+              color: disabled ? Color.brownOrange() : '#fef3c7'
+            }}
+          >
+            (<Icon icon="coins" />
+            <span>{priceTable.username}</span>)
+          </span>
+        </Button>
       </div>
-      <div
-        style={{
-          position: 'relative',
-          marginTop: '0.5rem'
-        }}
-      >
-        {loading && (
-          <Loading style={{ position: 'absolute', height: 0, top: '2rem' }} />
-        )}
+      {(loading || usernameAvailable || errorMessage) && (
         <div
+          className={statusRowClass}
           style={{
-            position: 'absolute',
-            top: 0,
-            color: usernameAvailable ? Color.green() : 'red',
-            fontSize: '1.3rem',
-            fontWeight: usernameAvailable ? 'bold' : 'normal'
+            color: loading
+              ? '#64748b'
+              : usernameAvailable
+                ? Color.green()
+                : '#dc2626',
+            fontWeight: usernameAvailable ? 700 : 600
           }}
         >
-          {usernameAvailable ? usernameAvailableLabel : errorMessage}
+          {loading ? (
+            <>
+              <Icon icon="spinner" pulse />
+              <span>Checking availability…</span>
+            </>
+          ) : usernameAvailable ? (
+            <>
+              <Icon icon="check-circle" />
+              <span>{usernameAvailableLabel}</span>
+            </>
+          ) : (
+            <span>{errorMessage}</span>
+          )}
         </div>
-        <div
-          style={{ width: '100%', display: 'flex', justifyContent: 'flex-end' }}
-        >
-          <Button
-            loading={changing}
-            variant="soft"
-            tone="raised"
-            style={{ marginTop: '0.5rem' }}
-            color="green"
-            disabled={disabled || changing}
-            onClick={handleChangeUsername}
-          >
-            {changeLabel}
-            <div style={{ marginLeft: '0.7rem' }}>
-              (<Icon icon="coins" />
-              <span style={{ marginLeft: '0.5rem' }}>
-                {priceTable.username}
-              </span>
-              )
-            </div>
-          </Button>
-        </div>
-      </div>
+      )}
     </div>
   );
 

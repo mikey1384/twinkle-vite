@@ -33,6 +33,21 @@ export const mainPreviewStyles = `
       height: auto;
     }
   }
+  &.home-feed-card__body:has([data-open-wand]) {
+    flex-basis: auto;
+    height: auto;
+    min-height: 0;
+    padding-bottom: 0.4rem;
+    > .home-feed-card__panel-preview,
+    .home-feed-card__subject-preview,
+    .home-feed-card__subject-main,
+    .home-feed-card__subject-copy {
+      height: auto;
+    }
+    [data-open-wand] {
+      margin: 0.6rem auto 0.4rem;
+    }
+  }
   .home-feed-card__secret-preview {
     display: flex;
     align-items: center;
@@ -1557,9 +1572,10 @@ export const mainPreviewStyles = `
   .home-feed-card__build-preview {
     box-sizing: border-box;
     height: 100%;
-    padding: 0.85rem 1rem;
-    border-left: 0.45rem solid var(--home-feed-build-accent, ${Color.logoBlue()});
-    background: #fff;
+    padding: 1.05rem 1.2rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
   }
   .home-feed-card__url-copy p,
   .home-feed-card__video-copy p {

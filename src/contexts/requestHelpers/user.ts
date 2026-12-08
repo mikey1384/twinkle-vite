@@ -1877,6 +1877,18 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    async loadProfileAchievements(userId: number) {
+      try {
+        const config = token?.() ? auth() : undefined;
+        const { data } = await request.get(
+          `${URL}/user/achievements/profile?userId=${userId}`,
+          config
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadAchievementsByUserId(userId: number) {
       try {
         const { data } = await request.get(
@@ -2012,21 +2024,51 @@ export default function userRequestHelpers({
     },
     async loadKarmaPoints() {
       try {
+        const { data } = await request.get(`${URL}/user/karma`, auth());
         const {
-          data: {
-            karmaPoints,
-            numTwinklesRewarded,
-            numApprovedRecommendations,
-            numPostsRewarded,
-            numRecommended
-          }
-        } = await request.get(`${URL}/user/karma`, auth());
+          karmaPoints,
+          numTwinklesRewarded,
+          numApprovedRecommendations,
+          numPostsRewarded,
+          numRecommended,
+          numSponsoredBuildHandoffs
+        } = data;
         return {
           karmaPoints,
           numTwinklesRewarded,
           numApprovedRecommendations,
           numPostsRewarded,
-          numRecommended
+          numRecommended,
+          numSponsoredBuildHandoffs,
+          // Picks redesign (server-driven; absent on the legacy formula).
+          picksV2: Boolean(data.picksV2),
+          userId: data.userId,
+          legacyKarma: data.legacyKarma,
+          scoutKarma: data.scoutKarma,
+          creatorKarma: data.creatorKarma,
+          sponsorKarma: data.sponsorKarma,
+          welcomeScoutKarma: data.welcomeScoutKarma,
+          recommendNoteKarma: data.recommendNoteKarma,
+          peerHelperKarma: data.peerHelperKarma,
+          creatorRippleKarma: data.creatorRippleKarma,
+          appReferralKarma: data.appReferralKarma,
+          adjustmentKarma: data.adjustmentKarma,
+          validatedScoutCount: data.validatedScoutCount,
+          validatedCreatorCount: data.validatedCreatorCount,
+          thoughtfulNoteCount: data.thoughtfulNoteCount,
+          peerHelperCount: data.peerHelperCount,
+          creatorRippleCount: data.creatorRippleCount,
+          appReferralCount: data.appReferralCount,
+          picks: data.picks,
+          pendingPicks: data.pendingPicks,
+          launchpad: data.launchpad || null,
+          recommendationBoostLvl:
+            typeof data.recommendationBoostLvl === 'number'
+              ? data.recommendationBoostLvl
+              : undefined,
+          recentRecommendations: Array.isArray(data.recentRecommendations)
+            ? data.recentRecommendations
+            : []
         };
       } catch (error) {
         return handleError(error);
@@ -2402,7 +2444,14 @@ export default function userRequestHelpers({
     }) {
       try {
         const {
-          data: { alreadyRewarded, reward, netCoins, rewardCaps, rewards }
+          data: {
+            alreadyRewarded,
+            reward,
+            netCoins,
+            rewardCaps,
+            rewards,
+            pairCapReached
+          }
         } = await request.post(
           `${URL}/user/reward`,
           {
@@ -2423,7 +2472,14 @@ export default function userRequestHelpers({
             timeout: 30_000
           }
         );
-        return { alreadyRewarded, reward, netCoins, rewardCaps, rewards };
+        return {
+          alreadyRewarded,
+          reward,
+          netCoins,
+          rewardCaps,
+          rewards,
+          pairCapReached: Boolean(pairCapReached)
+        };
       } catch (error) {
         return handleError(error);
       }
@@ -2562,18 +2618,6 @@ export default function userRequestHelpers({
         };
       } catch {
         return { status: 'pending' as const, domain: '' };
-      }
-    },
-    async setDefaultSearchFilter(filter: string) {
-      try {
-        const { data } = await request.post(
-          `${URL}/user/searchFilter`,
-          { filter },
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
       }
     },
     async setBuildQuickAccessMode(mode: 'recent' | 'favorites') {
@@ -3191,6 +3235,18 @@ export default function userRequestHelpers({
           data: { success }
         } = await request.put(`${URL}/user/upgrade/rewardBoost`, null, auth());
         return success;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async upgradeRecommendationBoost() {
+      try {
+        const { data } = await request.put(
+          `${URL}/user/upgrade/recommendationBoost`,
+          null,
+          auth()
+        );
+        return data;
       } catch (error) {
         return handleError(error);
       }

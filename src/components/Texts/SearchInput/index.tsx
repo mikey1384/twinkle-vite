@@ -1,6 +1,6 @@
 import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { Color, borderRadius } from '~/constants/css';
+import { Color } from '~/constants/css';
 import Input from '../Input';
 import Icon from '~/components/Icon';
 import DropdownList from './DropdownList';
@@ -99,13 +99,12 @@ export default function SearchInput({
     fallback: 'logoBlue'
   });
   const resolvedBorderColor = useMemo(() => {
-    if (!borderColor && !searchColor) return undefined;
-    const appliedColor = borderColor || searchColor;
-    const candidate = Color[appliedColor as keyof typeof Color];
+    if (!borderColor) return undefined;
+    const candidate = Color[borderColor as keyof typeof Color];
     if (typeof candidate === 'function') return candidate();
     if (typeof candidate === 'string') return candidate;
-    return appliedColor;
-  }, [borderColor, searchColor]);
+    return borderColor;
+  }, [borderColor]);
 
   const appliedAddonColor = useMemo(() => {
     if (!addonColor && !searchColor) return Color.gray();
@@ -124,7 +123,7 @@ export default function SearchInput({
         width: 100%;
         svg,
         input {
-          font-size: ${inputFontSize || '2.3rem'};
+          font-size: ${inputFontSize || '1.45rem'};
         }
       `} ${className || ''}`}
       ref={SearchInputRef}
@@ -134,36 +133,56 @@ export default function SearchInput({
         className={css`
           position: relative;
           width: 100%;
-          height: ${inputHeight || '4.3rem'};
+          height: ${inputHeight || '4.2rem'};
           display: flex;
           align-items: center;
-          background: #fff;
-          border: 1px solid ${resolvedBorderColor || 'var(--ui-border)'};
-          border-radius: ${borderRadius};
-          transition: border-color 0.18s ease;
+          background: #ffffff;
+          border: 1px solid ${resolvedBorderColor || '#cbd5e1'};
+          border-radius: 10px;
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+          transition:
+            background-color 0.16s ease,
+            border-color 0.16s ease,
+            box-shadow 0.16s ease;
+          &:hover {
+            border-color: ${resolvedBorderColor || '#94a3b8'};
+          }
           &:focus-within {
-            border-color: var(--ui-border-strong);
+            background: #ffffff;
+            border-color: var(--tw-accent, #418ceb);
+            box-shadow: 0 0 0 3px
+              var(--tw-accent-ring, rgba(65, 140, 235, 0.18));
+            > .search-input__icon {
+              color: ${addonColor ? appliedAddonColor : 'var(--tw-accent, #418ceb)'};
+            }
+          }
+          input::placeholder {
+            color: #64748b;
+            opacity: 1;
           }
         `}
       >
         <Icon
           icon="search"
-          className={css`
+          className={`search-input__icon ${css`
             position: absolute;
-            left: 1rem;
-            font-size: 1.6rem; /* keep icon size consistent regardless of parent font-size */
-            color: ${appliedAddonColor};
-          `}
+            left: 1.25rem;
+            font-size: 1.4rem;
+            color: ${addonColor ? appliedAddonColor : '#64748b'};
+            pointer-events: none;
+            transition: color 0.16s ease;
+          `}`}
         />
         <Input
           style={{
             height: inputHeight || '100%',
             width: '100%',
-            paddingLeft: '4.2rem',
-            paddingRight: draftValue ? '4.4rem' : undefined,
+            paddingLeft: '3.6rem',
+            paddingRight: draftValue ? '3.4rem' : '1.2rem',
             border: 'none',
             background: 'transparent',
-            boxShadow: 'none'
+            boxShadow: 'none',
+            color: '#0f172a'
           }}
           autoFocus={autoFocus}
           inputRef={innerRef}
@@ -186,23 +205,23 @@ export default function SearchInput({
               top: 50%;
               right: 0;
               transform: translateY(-50%);
-              width: 4.4rem;
-              height: 4.4rem;
+              width: 3.4rem;
+              height: 3.4rem;
               display: flex;
               align-items: center;
               justify-content: center;
               padding: 0;
               border: none;
               background: transparent;
-              color: ${Color.gray()};
+              color: #94a3b8;
               cursor: pointer;
               &:hover {
-                color: ${Color.darkerGray()};
+                color: #334155;
               }
             `}
           >
             {/* inline size: panels that restyle the search svg keep it */}
-            <Icon icon="times" style={{ fontSize: '1.4rem' }} />
+            <Icon icon="times" style={{ fontSize: '1.3rem' }} />
           </button>
         ) : null}
       </div>

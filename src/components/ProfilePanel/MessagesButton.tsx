@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
-import Button from '~/components/Button';
+import React from 'react';
 import Icon from '~/components/Icon';
+import TactileActionButton from '~/components/ContentActions/TactileActionButton';
+import { actionCountClass } from './styles';
 
 export default function MessagesButton({
   commentsShown,
@@ -9,15 +10,8 @@ export default function MessagesButton({
   myId,
   onMessagesButtonClick,
   numMessages,
-  style = {},
-  variant = 'button',
-  className,
-  iconColor,
-  textColor,
-  buttonColor,
-  buttonHoverColor,
-  buttonVariant,
-  buttonTone
+  style,
+  className
 }: {
   commentsShown: boolean;
   loading: boolean;
@@ -26,85 +20,33 @@ export default function MessagesButton({
   onMessagesButtonClick: () => void;
   numMessages: number;
   style?: React.CSSProperties;
-  variant?: 'button' | 'action';
   className?: string;
-  iconColor?: string;
-  textColor?: string;
-  buttonColor?: string;
-  buttonHoverColor?: string;
-  buttonVariant?: 'solid' | 'soft' | 'outline' | 'ghost';
-  buttonTone?: 'flat' | 'raised';
 }) {
-  const leaveMessageLabel = useMemo(() => {
-    return (
-      <>
-        {profileId === myId ? '' : 'Leave '}
-        Message
-      </>
-    );
-  }, [profileId, myId]);
-
-  const disabled = loading || (commentsShown && profileId === myId);
-  const iconTint = iconColor || undefined;
-  const baseLabelStyle: React.CSSProperties = textColor
-    ? { color: textColor }
-    : {};
-  const actionLabelStyle: React.CSSProperties = {
-    marginLeft: '0.6rem',
-    ...baseLabelStyle
-  };
-  const buttonLabelStyle = baseLabelStyle;
-
-  if (variant === 'action') {
-    return (
-      <button
-        type="button"
-        className={className}
-        style={style}
-        onClick={() => {
-          if (!disabled) {
-            onMessagesButtonClick();
-          }
-        }}
-        disabled={disabled}
-      >
-        {loading ? (
-          <Icon icon="spinner" pulse color={iconTint} />
-        ) : (
-          <Icon icon="comment-alt" color={iconTint} />
-        )}
-        <span style={actionLabelStyle}>
-          {leaveMessageLabel}
-          {profileId === myId && Number(numMessages) > 0 && !commentsShown
-            ? `${numMessages > 1 ? 's' : ''}`
-            : ''}
-          {Number(numMessages) > 0 && !commentsShown ? ` (${numMessages})` : ''}
-        </span>
-      </button>
-    );
-  }
+  const isOwnProfile = profileId === myId;
+  const count = Number(numMessages) || 0;
+  const countShown = count > 0 && !commentsShown;
+  const label = isOwnProfile
+    ? `Message${countShown && count > 1 ? 's' : ''}`
+    : 'Leave Message';
 
   return (
-    <Button
+    <TactileActionButton
       loading={loading}
+      disabled={commentsShown && isOwnProfile}
       style={style}
-      disabled={commentsShown && profileId === myId}
-      color={buttonColor || 'logoBlue'}
-      hoverColor={buttonHoverColor}
-      variant={buttonVariant}
-      tone={buttonTone}
-      uppercase={false}
-      onClick={onMessagesButtonClick}
       className={className}
+      onClick={onMessagesButtonClick}
     >
-      <Icon icon="comment-alt" color={iconTint} />
-      <span style={buttonLabelStyle}>
-        {leaveMessageLabel}
-        {profileId === myId && Number(numMessages) > 0 && !commentsShown
-          ? `${numMessages > 1 ? 's' : ''}`
-          : ''}
-        {Number(numMessages) > 0 && !commentsShown ? ` (${numMessages})` : ''}
-      </span>
-    </Button>
+      {loading ? null : <Icon icon="comment-alt" />}
+      <span>{label}</span>
+      {countShown ? (
+        <span
+          className={actionCountClass}
+          aria-label={`${count} message${count === 1 ? '' : 's'}`}
+        >
+          {count}
+        </span>
+      ) : null}
+    </TactileActionButton>
   );
 }

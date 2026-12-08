@@ -5,11 +5,24 @@ import ItemPanel from './ItemPanel';
 import { useKeyContext } from '~/contexts';
 
 export default function Mission({
+  hideAchievers,
   isNotification,
+  isOwner = true,
   isThumb,
-  data: { id, ap, title, description, unlockMessage, milestones },
+  data: {
+    id,
+    ap,
+    title,
+    description,
+    unlockMessage,
+    milestones,
+    isUnlocked,
+    unlockedAt
+  },
   style
 }: {
+  hideAchievers?: boolean;
+  isOwner?: boolean;
   isThumb?: boolean;
   isNotification?: boolean;
   data: {
@@ -19,17 +32,26 @@ export default function Mission({
     description: string;
     unlockMessage: string;
     milestones: { name: string; completed: boolean }[];
+    isUnlocked?: boolean;
+    unlockedAt?: number | null;
   };
   style?: React.CSSProperties;
 }) {
   const unlockedAchievementIds = useKeyContext(
     (v) => v.myState.unlockedAchievementIds
   );
+  const resolvedUnlocked =
+    typeof isUnlocked === 'boolean'
+      ? isUnlocked
+      : unlockedAchievementIds.includes(id);
   return (
     <ItemPanel
       ap={ap}
+      hideAchievers={hideAchievers}
+      isOwner={isOwner}
       isThumb={isThumb}
-      isUnlocked={unlockedAchievementIds.includes(id)}
+      isUnlocked={resolvedUnlocked}
+      unlockedAt={unlockedAt}
       itemId={id}
       itemName={title}
       isNotification={isNotification}

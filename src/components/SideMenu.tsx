@@ -116,15 +116,20 @@ export default function SideMenu({
           display: flex;
           align-items: center;
           text-align: ${isRight ? 'right' : 'center'};
-          width: 100%;
+          width: ${isCardVariant ? 'calc(100% - 2rem)' : '100%'};
           justify-content: ${isRight ? 'flex-end' : 'center'};
           flex-direction: row;
           padding-inline: ${isCardVariant ? '1.6rem' : '1.5rem'};
           color: ${Color.darkGray()};
           text-decoration: none;
           gap: 0.8rem;
+          outline: none;
           transition: background 0.18s ease, color 0.18s ease,
             border-color 0.18s ease, box-shadow 0.18s ease, transform 0.06s ease;
+          &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px ${outlineAccent};
+          }
         }
         @media (hover: hover) and (pointer: fine) {
           > nav:hover {
@@ -172,13 +177,18 @@ export default function SideMenu({
           display: flex;
           align-items: center;
           text-align: center;
-          width: 100%;
+          width: ${isCardVariant ? 'calc(100% - 2rem)' : '100%'};
           justify-content: center;
           color: ${Color.darkGray()};
           text-decoration: none;
           gap: 0.8rem;
+          outline: none;
           transition: background 0.18s ease, color 0.18s ease,
             border-color 0.18s ease, box-shadow 0.18s ease, transform 0.06s ease;
+          &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px ${outlineAccent};
+          }
         }
         @media (hover: hover) and (pointer: fine) {
           > a:hover {

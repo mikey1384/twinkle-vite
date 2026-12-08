@@ -50,6 +50,7 @@ const sectionTitles = new Map([
   ['playlists', 'Playlists'],
   ['privacy', 'Privacy'],
   ['prompts', 'Prompts'],
+  ['reflections', 'Daily Reflections'],
   ['reset', 'Reset Password'],
   ['settings', 'Settings'],
   ['signup', 'Guardian Consent'],

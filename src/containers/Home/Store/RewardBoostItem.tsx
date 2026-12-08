@@ -3,7 +3,7 @@ import ItemPanel from './ItemPanel';
 import Icon from '~/components/Icon';
 import MaxLevelItemInfo from './MaxLevelItemInfo';
 import { css } from '@emotion/css';
-import { Color, Theme } from '~/constants/css';
+import { Color, Theme, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { videoRewardHash } from '~/constants/defaultValues';
 import { SITE_NAME } from '~/constants/siteBrand';
@@ -36,17 +36,15 @@ const item = {
     );
 
     return (
-      <div style={{ paddingTop: '1.5rem', paddingBottom: '1.5rem' }} key={key}>
-        <p>{descriptionLabel}</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }} key={key}>
+        <p style={{ margin: 0 }}>{descriptionLabel}</p>
         <div
-          style={{
-            width: '100%',
-            marginTop: '3rem',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            position: 'relative'
-          }}
+          className={css`
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+          `}
         >
           {rewardLevels.map((rewardLevel, index) => {
             const levelToken = Theme()[`level${rewardLevel}`];
@@ -54,123 +52,104 @@ const item = {
               (levelToken && levelToken.color) || 'logoBlue';
             const levelColorFn = Color[levelColorKey] || Color.logoBlue;
             const levelColor = levelColorFn();
-            const levelBorder = levelColorFn();
             return (
               <div
                 key={index}
-                style={{
-                  display: 'flex',
-                  width: '80%',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginTop: index === 0 ? 0 : '1rem'
-                }}
+                className={css`
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  gap: 1rem;
+                  padding: 0.7rem 1rem;
+                  border-radius: 10px;
+                  border: 1px solid #e2e8f0;
+                  background: #f8fafc;
+                  font-variant-numeric: tabular-nums;
+                  @media (max-width: ${mobileMaxWidth}) {
+                    flex-wrap: wrap;
+                    gap: 0.55rem 0.8rem;
+                    padding: 0.65rem 0.85rem;
+                  }
+                `}
               >
                 <div
-                  style={{
-                    display: 'flex',
-                    width: '9rem',
-                    justifyContent: 'center',
-                    alignItems: 'center'
-                  }}
+                  className={css`
+                    height: 2.3rem;
+                    min-width: 7.4rem;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 0 0.7rem;
+                    border-radius: 6px;
+                    background: ${levelColor};
+                    color: #ffffff;
+                    flex-shrink: 0;
+                  `}
                 >
-                  <div
-                    className={css`
-                      height: 2.4rem;
-                      display: inline-flex;
-                      align-items: center;
-                      justify-content: center;
-                      padding: 0 0.8rem;
-                      border-radius: 9999px;
-                      background: ${levelColor};
-                      border: 1px solid ${levelBorder};
-                      color: #fff;
-                    `}
-                  >
-                    <div style={{ fontSize: '1.1rem', lineHeight: 1, whiteSpace: 'nowrap' }}>
-                      {[...Array(rewardLevel)].map((_, i) => (
-                        <Icon key={i} style={{ verticalAlign: 0 }} icon="star" />
-                      ))}
-                    </div>
+                  <div style={{ fontSize: '1.05rem', lineHeight: 1, whiteSpace: 'nowrap' }}>
+                    {[...Array(rewardLevel)].map((_, i) => (
+                      <Icon key={i} style={{ verticalAlign: 0 }} icon="star" />
+                    ))}
                   </div>
                 </div>
                 <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    marginLeft: '3rem',
-                    flexGrow: 1
-                  }}
+                  className={css`
+                    display: flex;
+                    align-items: center;
+                    justify-content: flex-end;
+                    gap: 0.85rem;
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    font-size: 1.35rem;
+                    @media (max-width: ${mobileMaxWidth}) {
+                      justify-content: flex-start;
+                      font-size: 1.25rem;
+                      gap: 0.55rem;
+                    }
+                  `}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      width: '95%',
-                      alignItems: 'center'
-                    }}
-                  >
-                  <div
-                      style={{ width: '45%', textAlign: 'right' }}
-                    >
-                    <span style={{ color: Color.logoGreen() }}>
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    <span style={{ color: Color.logoGreen(), fontWeight: 700 }}>
                       {(videoRewardHash[keyNumber]?.xp || 0) * rewardLevel}
                     </span>{' '}
-                    <span style={{ color: Color.gold() }}>
+                    <span style={{ color: Color.gold(), fontWeight: 700 }}>
                       XP
                     </span>
                     {rewardLevel > 2 ? (
-                      <span>
-                        {`, `}
-                        <span
-                          style={{
-                            marginLeft: '0.5rem',
-                            color: Color.brownOrange()
-                          }}
-                        >
-                          <Icon icon="coins" />{' '}
-                          {videoRewardHash[keyNumber]?.coin}
-                        </span>
+                      <span
+                        style={{
+                          marginLeft: '0.55rem',
+                          color: Color.brownOrange(),
+                          fontWeight: 700
+                        }}
+                      >
+                        <Icon icon="coins" />{' '}
+                        {videoRewardHash[keyNumber]?.coin}
                       </span>
                     ) : null}
-                  </div>
-                    <div
-                      style={{
-                        width: '10%',
-                        textAlign: 'center',
-                        color: Color.green()
-                      }}
-                    >
-                      <Icon icon="arrow-right" />
-                    </div>
-                    <div
-                      style={{
-                      width: '45%',
-                      fontWeight: 700,
-                      textAlign: 'left'
-                      }}
-                    >
+                  </span>
+                  <Icon
+                    icon="arrow-right"
+                    style={{ color: Color.green(), flexShrink: 0 }}
+                  />
+                  <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                     <span style={{ color: Color.logoGreen() }}>
                       {videoRewardHash[keyNumber + 1]?.xp * rewardLevel}
                     </span>{' '}
                     <span style={{ color: Color.gold() }}>XP</span>
                     {rewardLevel > 2 ? (
-                      <span>
-                        {`, `}
-                        <span
-                          style={{
-                            marginLeft: '0.5rem',
-                            color: Color.brownOrange(),
-                            fontWeight: 700
-                          }}
-                        >
-                          <Icon icon="coins" />{' '}
-                          {videoRewardHash[keyNumber + 1]?.coin}
-                        </span>
+                      <span
+                        style={{
+                          marginLeft: '0.55rem',
+                          color: Color.brownOrange(),
+                          fontWeight: 700
+                        }}
+                      >
+                        <Icon icon="coins" />{' '}
+                        {videoRewardHash[keyNumber + 1]?.coin}
                       </span>
                     ) : null}
-                    </div>
-                  </div>
+                  </span>
                 </div>
               </div>
             );
@@ -200,7 +179,7 @@ export default function RewardBoostItem({
     if (!videoRewardHash[rewardBoostLvl]) {
       return '';
     }
-    return `You can now earn (reward level × ${videoRewardHash[rewardBoostLvl].xp}) XP and ${videoRewardHash[rewardBoostLvl].coin} ${SITE_NAME} Coins per minute while watching XP Videos`;
+    return `Earn up to ${videoRewardHash[rewardBoostLvl].xp} XP per Effort Level star plus ${videoRewardHash[rewardBoostLvl].coin} ${SITE_NAME} Coins every minute while watching XP Videos.`;
   }, [rewardBoostLvl]);
 
   return (
@@ -221,7 +200,10 @@ export default function RewardBoostItem({
     >
       <MaxLevelItemInfo
         icon="bolt"
-        title="XP Video Reward Boost - Level 10"
+        itemKey="rewardBoost"
+        levelBadge="Lv.10"
+        title="XP Video Reward Boost"
+        statusLabel="Max Level · Lv. 10"
         description={maxLevelItemDescriptionLabel}
       />
     </ItemPanel>

@@ -1,10 +1,15 @@
 import React from 'react';
+import Discover from './Discover';
 import AICards from './AICards';
 import Videos from './Videos';
 import Links from './Links';
 import Subjects from './Subjects';
+import Reflections from './Reflections';
 
 export default function DisplayedContent({ category }: { category: string }) {
+  if (category === 'discover') {
+    return <Discover />;
+  }
   if (category === 'ai-cards') {
     return <AICards />;
   }
@@ -16,6 +21,9 @@ export default function DisplayedContent({ category }: { category: string }) {
   }
   if (category === 'subjects') {
     return <Subjects />;
+  }
+  if (category === 'reflections') {
+    return <Reflections />;
   }
   return null;
 }

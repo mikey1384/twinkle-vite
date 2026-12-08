@@ -3,6 +3,8 @@ import Loading from '~/components/Loading';
 import NotEnoughKarmaInstructions from './NotEnoughKarmaInstructions';
 import EnoughKarmaInstructions from './EnoughKarmaInstructions';
 import FinalStep from './FinalStep';
+import StarterPickStep from './StarterPickStep';
+import { usePicksState } from '~/helpers/picksStore';
 import { karmaPointTable } from '~/constants/defaultValues';
 import { useAppContext, useViewContext, useKeyContext } from '~/contexts';
 
@@ -16,6 +18,12 @@ export default function TwinkleStore({ mission }: { mission: any }) {
     (v) => v.requestHelpers.loadKarmaPoints
   );
   const loadMyData = useAppContext((v) => v.requestHelpers.loadMyData);
+  const loadPicksStatus = useAppContext(
+    (v) => v.requestHelpers.loadPicksStatus
+  );
+  const { picksV2 } = usePicksState(loadPicksStatus, {
+    enabled: Boolean(userId)
+  });
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const pageVisible = useViewContext((v) => v.state.pageVisible);
   const [loadingKarma, setLoadingKarma] = useState(false);
@@ -47,7 +55,7 @@ export default function TwinkleStore({ mission }: { mission: any }) {
   return loadingKarma ? (
     <Loading />
   ) : canChangeUsername ? (
-    <FinalStep mission={mission} userId={userId} />
+    <FinalStep mission={mission} userId={userId} picksV2={picksV2} />
   ) : (
     <div
       style={{
@@ -69,6 +77,12 @@ export default function TwinkleStore({ mission }: { mission: any }) {
       >
         {hasEnoughKarmaPoints ? (
           <EnoughKarmaInstructions requiredKarmaPoints={requiredKarmaPoints} />
+        ) : picksV2 ? (
+          <StarterPickStep
+            unlockProgress={unlockProgress}
+            requiredKarmaPoints={requiredKarmaPoints}
+            karmaPoints={karmaPoints}
+          />
         ) : (
           <NotEnoughKarmaInstructions
             unlockProgress={unlockProgress}

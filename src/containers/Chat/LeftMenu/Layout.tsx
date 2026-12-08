@@ -5,10 +5,7 @@ import { SPLIT_NAVIGATION_MEDIA_QUERY } from '../constants/layout';
 import { chatPanelClass } from '../containers';
 import ResizeHandle from './ResizeHandle';
 import useNavigationLayout from './hooks/useNavigationLayout';
-import {
-  DEFAULT_WIDTHS,
-  RESIZE_HANDLE_WIDTH
-} from './helpers/navigationSizing';
+import { DEFAULT_WIDTHS } from './helpers/navigationSizing';
 
 export default function Layout({
   controls,
@@ -46,7 +43,7 @@ export default function Layout({
           position: relative;
 
           @media (max-width: ${mobileMaxWidth}) {
-            width: 40vw;
+            width: 35vw;
             flex-shrink: 1;
             touch-action: pan-y;
           }
@@ -57,19 +54,19 @@ export default function Layout({
               width: calc(
                 var(--chat-channel-width, calc(${DEFAULT_WIDTHS.channels} * var(--px))) +
                   var(--chat-context-width, calc(${DEFAULT_WIDTHS.context} * var(--px))) +
-                  ${RESIZE_HANDLE_WIDTH + 2}px
+                  2px
               );
               grid-template-columns:
                 var(--chat-channel-width, calc(${DEFAULT_WIDTHS.channels} * var(--px)))
-                ${RESIZE_HANDLE_WIDTH}px var(
+                var(
                   --chat-context-width,
                   calc(${DEFAULT_WIDTHS.context} * var(--px))
                 );
               grid-template-rows: minmax(0, auto) auto minmax(11rem, 1fr);
               grid-template-areas:
-                'controls . context'
-                'filters . context'
-                'channels . context';
+                'controls context'
+                'filters context'
+                'channels context';
             }
           }
         `

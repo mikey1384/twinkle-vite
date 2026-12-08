@@ -64,6 +64,8 @@ export default function ProfilePictureItem({
     >
       <MaxLevelItemInfo
         icon="image"
+        itemKey="profilePicture"
+        levelBadge="Lv.7"
         title={`${profilePicturesLabel} - Level 7`}
         description={youCanNowPostUpToLabel}
       />

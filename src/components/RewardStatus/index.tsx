@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useState, useMemo, useCallback } from 'react';
 import { css } from '@emotion/css';
-import { mobileMaxWidth, Color, borderRadius } from '~/constants/css';
+import { mobileMaxWidth, Color } from '~/constants/css';
 import Icon from '~/components/Icon';
 import { addCommasToNumber, stringIsEmpty } from '~/helpers/stringHelpers';
 import { returnMaxRewards } from '~/constants/defaultValues';
@@ -122,7 +122,7 @@ function RewardStatus({
       min-height: 3.6rem;
       background: ${containerBg};
       border: 1px solid ${containerBorder};
-      border-radius: ${borderRadius};
+      border-radius: calc(8 * var(--px));
       @media (max-width: ${mobileMaxWidth}) {
         font-size: ${mobileFontSize};
         padding: ${mobilePadding};
@@ -151,7 +151,7 @@ function RewardStatus({
       gap: 0.45rem;
       background: #fff;
       color: ${Color.darkBlueGray()};
-      border-radius: 999px;
+      border-radius: calc(6 * var(--px));
       padding: ${badgePadding};
       font-weight: 700;
       letter-spacing: 0.18px;

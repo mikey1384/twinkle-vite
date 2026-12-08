@@ -857,7 +857,7 @@ export default function SatchelModal({
                                         }
                                       >
                                         <Icon icon="tag" />
-                                        <span>Sell on AH</span>
+                                        <span>Sell in Trade</span>
                                       </button>
                                     )}
                                     <button
@@ -868,7 +868,7 @@ export default function SatchelModal({
                                       }
                                     >
                                       <Icon icon="shopping-bag" />
-                                      <span>Buy on AH</span>
+                                      <span>Buy in Trade</span>
                                     </button>
                                   </div>
                                 )}
@@ -1189,17 +1189,17 @@ const primaryTabBtnCls = css`
 `;
 
 const primaryTabActiveCls = css`
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #ffffff;
+  background: var(--tw-accent, #2563eb);
+  border-color: var(--tw-accent, #2563eb);
+  color: var(--tw-accent-fg, #ffffff);
   &:hover {
-    background: #1d4ed8;
-    border-color: #1d4ed8;
-    color: #ffffff;
+    background: var(--tw-accent-hover, #1d4ed8);
+    border-color: var(--tw-accent-hover, #1d4ed8);
+    color: var(--tw-accent-fg, #ffffff);
   }
   .tab-badge {
-    background: #ffffff;
-    color: #1d4ed8;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--tw-accent-ink, #1d4ed8);
   }
 `;
 

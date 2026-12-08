@@ -1,0 +1,114 @@
+@import './v6FusionTokens.css';
+
+/* ============================================================================
+ * Twinkle Global UI System Tokens (Step 2A)
+ * Single source of truth for flat surfaces, tactile controls, geometry, and
+ * active profileTheme accent variables (--tw-accent* are updated live on :root
+ * by applyThemeVars() in src/theme/index.ts).
+ *
+ * Guardrails: flat crisp fills only — 0 gradients, 0 border-left accent stripes,
+ * 0 beige/serif clutter.
+ * ============================================================================ */
+:root {
+  /* Surfaces & Neutrals (inherited from V6 Fusion) */
+  --tw-canvas: var(--v6-canvas, #f5f7fa);
+  --tw-surface: var(--v6-card, #ffffff);
+  --tw-well: var(--v6-well, #f8fafc);
+  --tw-well-hover: var(--v6-well2, #f1f5f9);
+  --tw-line: var(--v6-line, #e2e8f0);
+  --tw-line-strong: #cbd5e1;
+  --tw-ink: var(--v6-ink, #0f172a);
+  --tw-ink-2: var(--v6-ink2, #1e293b);
+  --tw-body: var(--v6-body, #334155);
+  --tw-muted: var(--v6-muted, #64748b);
+  --tw-faint: var(--v6-faint, #94a3b8);
+
+  /* Active profileTheme Accent Tokens (default: logoBlue; overwritten by applyThemeVars) */
+  --tw-accent: #418ceb;
+  --tw-accent-hover: #327ad9;
+  --tw-accent-press: #2a6fc9;
+  --tw-accent-lip: #2563b8;
+  --tw-accent-fg: #ffffff;
+  --tw-accent-ink: #2563eb;
+  --tw-accent-tint: #eaf3fe;
+  --tw-accent-tint-hover: #dbeafe;
+  --tw-accent-border: #bfdbfe;
+  --tw-accent-ring: rgba(65, 140, 235, 0.22);
+
+  /* Semantic Invariants (NEVER overridden by profileTheme) */
+  --tw-wand-bg: #fef3c7;
+  --tw-wand-bg-hover: #fde68a;
+  --tw-wand-bg-active: #fcd34d;
+  --tw-wand-ink: #92400e;
+  --tw-wand-icon: #d97706;
+
+  --tw-danger: #dc2626;
+  --tw-danger-hover: #b91c1c;
+  --tw-danger-lip: #991b1b;
+  --tw-danger-tint: #fef2f2;
+  --tw-danger-tint-hover: #fee2e2;
+  --tw-danger-border: #fecaca;
+  --tw-danger-ink: #b91c1c;
+
+  --tw-success: #16a34a;
+  --tw-success-hover: #15803d;
+  --tw-success-lip: #166534;
+  --tw-success-tint: #eaf8eb;
+  --tw-success-tint-hover: #dcfce7;
+  --tw-success-border: #bbf7d0;
+  --tw-success-ink: #15803d;
+
+  --tw-karma-bg: #fffbeb;
+  --tw-karma-bg-hover: #fef3c7;
+  --tw-karma-border: #fde68a;
+  --tw-karma-ink: #78350f;
+  --tw-karma-star: #f59e0b;
+
+  /* Calm eye-friendly focus tokens for large white inputs & search bars */
+  --tw-focus-border: #64748b;
+  --tw-focus-ring: rgba(15, 23, 42, 0.08);
+
+  --tw-forge-bg: #f3e8ff;
+  --tw-forge-bg-hover: #e9d5ff;
+  --tw-forge-border: #d8b4fe;
+  --tw-forge-ink: #6d28d9;
+
+  --tw-reward-bg: #fdf2f8;
+  --tw-reward-bg-hover: #fce7f3;
+  --tw-reward-border: #fbcfe8;
+  --tw-reward-ink: #be185d;
+
+  /* Geometry & Tactile Motion */
+  --tw-font-ui: 'Inter', -apple-system, BlinkMacSystemFont, Helvetica, Arial,
+    sans-serif;
+  --tw-font-display: 'Ubuntu', 'Inter', sans-serif;
+  --tw-radius-sm: calc(10 * var(--px));
+  --tw-radius-md: calc(12 * var(--px));
+  --tw-radius-lg: calc(16 * var(--px));
+  --tw-radius-pill: 9999px;
+
+  --tw-btn-h-sm: calc(34 * var(--px));
+  --tw-btn-h-md: calc(40 * var(--px));
+  --tw-btn-h-lg: calc(46 * var(--px));
+  --tw-btn-lip-h: calc(2 * var(--px));
+  --tw-btn-gap-sm: calc(6 * var(--px));
+  --tw-btn-gap-md: calc(7 * var(--px));
+  --tw-btn-gap-lg: calc(8 * var(--px));
+
+  --tw-shadow-card: var(
+    --v6-shadow-1,
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 2px 8px rgba(15, 23, 42, 0.04)
+  );
+  --tw-shadow-pop: var(
+    --v6-shadow-2,
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 30px rgba(15, 23, 42, 0.07)
+  );
+  --tw-shadow-modal: var(
+    --v6-shadow-3,
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 22px 48px rgba(15, 23, 42, 0.12)
+  );
+  --tw-ease: var(--v6-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}

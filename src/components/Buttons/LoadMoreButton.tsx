@@ -1,92 +1,68 @@
-import React, { useMemo } from 'react';
-import Button from '~/components/Button';
+import React from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { css } from '@emotion/css';
-import { useKeyContext } from '~/contexts';
-import ScopedTheme from '~/theme/ScopedTheme';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { resolveColorValue } from '~/theme/resolveColor';
+import { TactileActionButton } from '~/components/ContentActions';
+import { css, cx } from '@emotion/css';
 
 const loadMoreLabel = 'Load More';
-const loadingLabel = 'Loading';
+const loadingLabel = 'Loading…';
+
+const wrapClass = css`
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+`;
 
 export default function LoadMoreButton({
+  className,
   label,
   loading,
-  color: overrideColor,
+  color: _overrideColor,
+  filled: _filled,
   onClick,
-  theme,
-  ...props
+  style,
+  theme: _theme,
+  disabled,
+  ...rest
 }: {
+  className?: string;
   label?: string;
   loading?: boolean;
   color?: string;
+  filled?: boolean;
+  disabled?: boolean;
   onClick: () => any;
+  style?: React.CSSProperties;
   theme?: string;
   [key: string]: any;
 }) {
-  const profileTheme = useKeyContext((v) => v.myState.profileTheme);
   const {
-    themeName,
-    color: themedColorValue,
-    colorKey: themedColorKey
-  } = useRoleColor('loadMoreButton', {
-    themeName: theme || profileTheme,
-    fallback: 'lightBlue'
-  });
-  const { buttonColorKey, buttonColorValue } = useMemo(() => {
-    const overrideValue = overrideColor
-      ? resolveColorValue(overrideColor)
-      : undefined;
-    if (overrideColor && overrideValue) {
-      return {
-        buttonColorKey: overrideColor,
-        buttonColorValue: overrideValue
-      };
-    }
-    const resolvedKey = themedColorKey || 'lightBlue';
-    const resolvedValue =
-      themedColorValue ||
-      resolveColorValue(resolvedKey) ||
-      resolveColorValue('lightBlue') ||
-      '#4aa3ff';
-    return {
-      buttonColorKey: overrideColor || resolvedKey,
-      buttonColorValue: overrideValue || resolvedValue
-    };
-  }, [overrideColor, themedColorKey, themedColorValue]);
-  const scopedStyle = useMemo(
-    () =>
-      ({
-        '--role-loadMoreButton-color': buttonColorValue
-      } as React.CSSProperties),
-    [buttonColorValue]
-  );
+    variant: _variant,
+    tone: _tone,
+    shape: _shape,
+    size: _size,
+    stretch: _stretch,
+    uppercase: _uppercase,
+    tactile: _tactile,
+    ...buttonProps
+  } = rest;
+
   return (
     <ErrorBoundary componentPath="LoadMoreButton">
-      <ScopedTheme
-        theme={themeName}
-        roles={['loadMoreButton']}
-        style={scopedStyle}
-        className={css`
-          width: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        `}
-      >
-        <Button
-          color={buttonColorKey}
+      <div className={wrapClass}>
+        <TactileActionButton
+          {...buttonProps}
+          variant="neutral"
+          size="block"
+          loading={Boolean(loading)}
+          disabled={Boolean(disabled || loading)}
           onClick={onClick}
-          variant="soft"
-          shape="pill"
-          uppercase={false}
-          {...props}
-          loading={!!loading}
+          className={cx('tw-load-more-btn', className)}
+          style={style}
         >
-          {loading ? loadingLabel : label || loadMoreLabel}
-        </Button>
-      </ScopedTheme>
+          <span>{loading ? loadingLabel : label || loadMoreLabel}</span>
+        </TactileActionButton>
+      </div>
     </ErrorBoundary>
   );
 }

@@ -73,6 +73,7 @@ export default function ThisMonth({
     <ErrorBoundary componentPath="Notification/MainFeeds/Rankings/ThisMonth">
       {loggedIn && (
         <FilterBar
+          bordered
           className={notiFilterBar}
           style={{
             height: '4.5rem',

@@ -5,10 +5,12 @@ import { useAppContext } from '~/contexts';
 import { achievementIdToType } from '~/constants/defaultValues';
 
 export default function AchievementBadges({
+  onClick,
   style,
   thumbSize,
   unlockedAchievementIds = []
 }: {
+  onClick?: () => void;
   style?: React.CSSProperties;
   thumbSize?: string;
   unlockedAchievementIds: number[];
@@ -33,12 +35,27 @@ export default function AchievementBadges({
       componentPath="ProfilePanel/AchievementBadges"
     >
       <div
+        role={onClick ? 'button' : undefined}
+        tabIndex={onClick ? 0 : undefined}
+        aria-label={onClick ? 'View achievements' : undefined}
+        onClick={onClick}
+        onKeyDown={
+          onClick
+            ? (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onClick();
+                }
+              }
+            : undefined
+        }
         style={{
           width: 'auto',
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: '0.5rem'
+          gap: '0.5rem',
+          cursor: onClick ? 'pointer' : undefined
         }}
       >
         {achievements.map((achievement) =>

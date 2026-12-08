@@ -116,9 +116,10 @@ export default function ActionMenu({
         aria-expanded={shown}
         aria-controls={id}
         className={`${className} ${messageControlClass}`}
-        color="darkerGray"
-        variant="solid"
-        tone="raised"
+        color="neutral"
+        variant="outline"
+        tone="flat"
+        size="sm"
         onClick={(event) => {
           event?.stopPropagation();
           setShown((current) => !current);
@@ -245,10 +246,10 @@ const optionsClass = css`
   gap: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid #dce3ed;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: var(--tw-radius-md, 12px);
+  background: var(--tw-surface, #ffffff);
+  box-shadow: var(--tw-shadow-pop);
 `;
 
 const optionClass = css`
@@ -263,8 +264,8 @@ const optionClass = css`
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #253247;
-  font-family: inherit;
+  color: var(--tw-ink-2, #1e293b);
+  font-family: var(--tw-font-ui);
   font-size: calc(14 * var(--px));
   font-weight: 600;
   line-height: 1.4;
@@ -278,7 +279,7 @@ const optionClass = css`
     color: var(--chat-action-accent, currentColor);
   }
   &[data-tone='danger'] {
-    color: #b42318;
+    color: var(--tw-danger-ink, #b91c1c);
   }
   &[data-separated] {
     position: relative;
@@ -289,19 +290,19 @@ const optionClass = css`
       top: -5px;
       left: 4px;
       right: 4px;
-      border-top: 1px solid #dce3ed;
+      border-top: 1px solid var(--tw-line, #e2e8f0);
     }
   }
   &:hover:not(:disabled) {
-    background: #eef2f7;
+    background: var(--tw-well-hover, #f1f5f9);
   }
   &:focus-visible {
-    outline: 2px solid #334155;
-    outline-offset: -2px;
-    background: #eef2f7;
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--tw-accent-ring);
+    background: var(--tw-well-hover, #f1f5f9);
   }
   &:disabled {
-    color: #64748b;
+    color: var(--tw-muted, #64748b);
     cursor: default;
   }
 `;

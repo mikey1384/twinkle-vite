@@ -235,7 +235,6 @@ export default function MainNavs({
   onMobileMenuOpen,
   pathname,
   search,
-  defaultSearchFilter,
   totalRewardAmount,
   onSetBalanceModalShown
 }: {
@@ -247,7 +246,6 @@ export default function MainNavs({
   onMobileMenuOpen: () => void;
   pathname: string;
   search: string;
-  defaultSearchFilter: string;
   onSetBalanceModalShown: () => void;
   totalRewardAmount: number;
 }) {
@@ -259,7 +257,6 @@ export default function MainNavs({
     (v) => v.myState.state?.buildStudio?.section
   );
   const userLoaded = useAppContext((v) => v.user.state.loaded);
-  const exploreCategory = useViewContext((v) => v.state.exploreCategory);
   const contentPath = useViewContext((v) => v.state.contentPath);
   const contentNav = useViewContext((v) => v.state.contentNav);
   const missionNav = useViewContext((v) => v.state.missionNav);
@@ -814,9 +811,6 @@ export default function MainNavs({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, userLoaded, sessionStateArrived, serverNavTabs, navScope]);
-  const onSetExploreCategory = useViewContext(
-    (v) => v.actions.onSetExploreCategory
-  );
   const onSetContentPath = useViewContext((v) => v.actions.onSetContentPath);
   const onSetContentNav = useViewContext((v) => v.actions.onSetContentNav);
   const onSetMissionNav = useViewContext((v) => v.actions.onSetMissionNav);
@@ -834,7 +828,6 @@ export default function MainNavs({
     (v) => v.state.favoriteChannelIds
   );
   const chatClassChannelIds = useChatContext((v) => v.state.classChannelIds);
-  const loaded = useRef(false);
   const isMissionSection = useMemo(
     () => pathname.startsWith('/missions'),
     [pathname]
@@ -1265,20 +1258,8 @@ export default function MainNavs({
     } else {
       dismissedDynamicProfileTabRef.current = null;
     }
-    if (['links', 'videos', 'subjects', 'ai-cards'].includes(section)) {
-      onSetExploreCategory(`${section}${search ? `/${search}` : ''}`);
-      loaded.current = true;
-    } else if (!loaded.current && defaultSearchFilter) {
-      onSetExploreCategory(
-        ['videos', 'subjects', 'links', 'ai-cards'].includes(
-          defaultSearchFilter
-        )
-          ? defaultSearchFilter
-          : 'subjects'
-      );
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultSearchFilter, managementLevel, pathname, search, userId]);
+  }, [managementLevel, pathname, search, userId]);
 
   const contentIconType = useMemo(
     () => iconForContentNav(contentNav),
@@ -1382,7 +1363,7 @@ export default function MainNavs({
       },
       explore: {
         key: 'explore',
-        to: `/${exploreCategory}`,
+        to: '/explore',
         imgLabel: 'search',
         label: exploreLabel
       },
@@ -1551,7 +1532,6 @@ export default function MainNavs({
     chatButtonPath,
     chatMatch,
     desktopContentTab,
-    exploreCategory,
     homeNav,
     isTabletPortrait,
     lastActivePrimaryKey,
@@ -2080,7 +2060,7 @@ export default function MainNavs({
         return (
           <Nav
             key="explore"
-            to={`/${exploreCategory}`}
+            to="/explore"
             className="mobile"
             imgLabel="search"
           />

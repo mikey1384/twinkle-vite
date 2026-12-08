@@ -2,12 +2,12 @@ import React from 'react';
 import { css, cx } from '@emotion/css';
 import FilterBar from '~/components/FilterBar';
 import Icon from '~/components/Icon';
-import { borderRadius } from '~/constants/css';
 
 export interface TabFilterOption<T extends string = string> {
   value: T;
   label: string;
   icon?: string;
+  title?: string;
 }
 
 interface TabFilterProps<T extends string = string> {
@@ -25,185 +25,122 @@ interface TabFilterProps<T extends string = string> {
 }
 
 const defaultTabFilterClass = css`
-  --build-tab-accent: var(
-    --role-filterActive-color,
-    var(--role-filter-color, #1d4ed8)
-  );
-  --build-tab-accent-soft: color-mix(
-    in srgb,
-    var(--build-tab-accent) 14%,
-    transparent
-  );
-  --build-tab-accent-hover: color-mix(
-    in srgb,
-    var(--build-tab-accent) 8%,
-    transparent
-  );
-  margin: -0.7rem 0 1.4rem;
-  border: 1px solid var(--ui-border, rgba(65, 140, 235, 0.24));
-  border-radius: ${borderRadius};
-  padding: 0.35rem;
-  background: #fff;
-
-  > .nav-section > nav {
-    border-bottom: none !important;
-    border-radius: 10px;
-    transition:
-      background-color 0.15s ease,
-      color 0.15s ease,
-      transform 0.15s ease;
-  }
-
-  > .nav-section > nav > a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  > .nav-section > nav.active {
-    background: var(--build-tab-accent-soft);
-    color: var(--build-tab-accent) !important;
-  }
-
-  > .nav-section > nav:not(.active):hover {
-    background: var(--build-tab-accent-hover);
-    transform: translateY(-1px);
-  }
-`;
-
-const compactTabFilterClass = css`
-  --build-tab-accent: var(
-    --role-filterActive-color,
-    var(--role-filter-color, #1d4ed8)
-  );
-  --build-tab-accent-soft: color-mix(
-    in srgb,
-    var(--build-tab-accent) 14%,
-    transparent
-  );
-  --build-tab-accent-hover: color-mix(
-    in srgb,
-    var(--build-tab-accent) 8%,
-    transparent
-  );
-  margin: 0;
-  border: 0;
-  border-bottom: 1px solid var(--ui-border, rgba(65, 140, 235, 0.16));
-  border-radius: 0;
-  padding: 0.35rem;
-  background: #fff;
-
-  > .nav-section {
-    gap: 0.35rem;
-  }
-
-  > .nav-section > nav {
-    min-width: max-content;
-    border-bottom: none !important;
-    border-radius: 9px;
-    padding: 0.52rem 0.55rem;
-    transition:
-      background-color 0.15s ease,
-      color 0.15s ease;
-  }
-
-  > .nav-section > nav > a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  > .nav-section > nav.active {
-    background: var(--build-tab-accent-soft);
-    color: var(--build-tab-accent) !important;
-  }
-
-  > .nav-section > nav:not(.active):hover {
-    background: var(--build-tab-accent-hover);
-  }
-`;
-
-// Doubled (&&) so these rules beat FilterBar's own class, which is generated
-// at render time and therefore inserted after this module-level class; at
-// equal specificity FilterBar's padding (larger still on phones) used to win
-// and the mini strip came out nearly twice its intended height.
-const miniTabFilterClass = css`
-  --build-tab-accent: var(
-    --role-filterActive-color,
-    var(--role-filter-color, #1d4ed8)
-  );
-  --build-tab-accent-soft: color-mix(
-    in srgb,
-    var(--build-tab-accent) 14%,
-    transparent
-  );
-  --build-tab-accent-hover: color-mix(
-    in srgb,
-    var(--build-tab-accent) 8%,
-    transparent
-  );
   && {
-    margin: 0;
-    border: 0;
-    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 0;
-    padding: 0.25rem 0.35rem;
-    background: #f8fbff;
+    margin: -0.7rem 0 1.4rem;
+    padding: 4px;
+    border-radius: 11px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: #f1f5f9;
   }
 
   && > .nav-section {
-    gap: 0.3rem;
+    gap: 4px;
   }
 
   && > .nav-section > nav {
-    min-width: max-content;
-    border-bottom: none !important;
-    border-radius: 999px;
-    padding: 0.42rem 0.55rem;
-    transition:
-      background-color 0.15s ease,
-      color 0.15s ease;
+    min-height: 3.2rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 7px;
+    font-size: 1.25rem;
   }
 
   && > .nav-section > nav > a {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-  }
-
-  && > .nav-section > nav.active {
-    background: var(--build-tab-accent-soft);
-    color: var(--build-tab-accent) !important;
-    box-shadow:
-      inset 0 0 0 1px
-        color-mix(in srgb, var(--build-tab-accent) 24%, transparent),
-      0 1px 5px rgba(15, 23, 42, 0.08);
-  }
-
-  && > .nav-section > nav:not(.active):hover {
-    background: var(--build-tab-accent-hover);
+    gap: 0.45rem;
   }
 `;
 
-// Doubled to match the density classes it refines.
+const compactTabFilterClass = css`
+  && {
+    margin: 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 4px;
+    background: #f1f5f9;
+  }
+
+  && > .nav-section {
+    gap: 3px;
+  }
+
+  && > .nav-section > nav {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 3rem;
+    padding: 0.4rem 0.45rem;
+    border-radius: 7px;
+    font-size: 1.2rem;
+  }
+
+  && > .nav-section > nav > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+`;
+
+// Doubled (&&) so these rules beat FilterBar's own class, which is generated
+// at render time and therefore inserted after this module-level class.
+const miniTabFilterClass = css`
+  && {
+    margin: 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 3px 4px;
+    background: #f1f5f9;
+  }
+
+  && > .nav-section {
+    gap: 3px;
+  }
+
+  && > .nav-section > nav {
+    min-width: max-content;
+    min-height: 2.6rem;
+    border-radius: 7px;
+    padding: 0.35rem 0.85rem;
+    font-size: 1.2rem;
+  }
+
+  && > .nav-section > nav > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+`;
+
+// Concentric standalone segmented control track (11px outer - 4px pad = 7px inner).
 const roundedTabFilterClass = css`
   && {
-    border: 1px solid var(--ui-border, rgba(65, 140, 235, 0.24));
-    border-radius: 999px;
-    background: #fff;
-    box-shadow: 0 1px 5px rgba(15, 23, 42, 0.08);
-    overflow: hidden;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 11px;
+    padding: 4px;
+    background: #f1f5f9;
+    box-shadow: none;
+  }
+
+  && > .nav-section > nav {
+    border-radius: 7px;
   }
 `;
 
 const wrapTabFilterClass = css`
-  > .nav-section {
+  && > .nav-section {
     flex-wrap: wrap;
     overflow-x: visible;
-    row-gap: 0.3rem;
+    row-gap: 4px;
   }
 
-  > .nav-section > nav {
+  && > .nav-section > nav {
     flex: 0 0 auto;
   }
 `;
@@ -226,6 +163,7 @@ export default function TabFilter<T extends string = string>({
       : defaultTabFilterClass;
   return (
     <FilterBar
+      bordered={rounded || density === 'default'}
       className={cx(
         densityClass,
         wrap && wrapTabFilterClass,
@@ -237,16 +175,17 @@ export default function TabFilter<T extends string = string>({
         height: wrap
           ? 'auto'
           : isMini
-            ? '2.75rem'
+            ? '3.2rem'
             : isCompact
-              ? '3.15rem'
-              : '3.4rem',
-        fontSize: '1.1rem'
+              ? '3.8rem'
+              : '4rem',
+        fontSize: '1.2rem'
       }}
     >
       {tabs.map((tab) => (
         <nav
           key={tab.value}
+          title={tab.title || tab.label}
           className={activeTab === tab.value ? 'active' : ''}
           onClick={() => onChange(tab.value)}
         >

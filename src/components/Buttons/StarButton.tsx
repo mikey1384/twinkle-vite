@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useContentState } from '~/helpers/hooks';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import DropdownList from '~/components/DropdownList';
 import RewardLevelModal from '~/components/Modals/RewardLevelModal';
@@ -20,7 +20,7 @@ export default function StarButton({
   defaultDescription,
   filePath,
   rewardLevel,
-  filled,
+  filled: _filled,
   onSetRewardLevel,
   onToggleByUser,
   uploader,
@@ -111,17 +111,21 @@ export default function StarButton({
         style={{ position: 'relative', height: '100%', marginLeft }}
         ref={StarButtonRef}
       >
-        <Button
+        <TactileActionButton
+          variant="neutral"
+          iconOnly
           style={otherStyles}
-          variant={!!rewardLevel || byUser || filled ? 'solid' : 'soft'}
-          tone="raised"
-          color={
-            !!rewardLevel && byUser ? 'gold' : byUser ? 'orange' : 'brownOrange'
-          }
+          title="Effort level & attribution"
+          aria-label="Effort level & attribution"
           onClick={onClick}
         >
-          <Icon icon="star" />
-        </Button>
+          <Icon
+            icon="sliders-h"
+            style={
+              rewardLevel || byUser ? { color: '#334155' } : undefined
+            }
+          />
+        </TactileActionButton>
         {!!dropdownContext && (
           <DropdownList
             dropdownContext={dropdownContext}

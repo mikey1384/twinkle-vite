@@ -2,7 +2,6 @@ import React, { useId, useMemo } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useChatContext, useKeyContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { OmokCell, OmokColor } from '~/containers/Chat/Omok/helpers';
 import {
   getActiveGameMessageId,
@@ -16,8 +15,8 @@ import {
 } from './composerStyles';
 
 export default function LeftButtons({
-  buttonColor,
-  buttonHoverColor,
+  buttonColor: _buttonColor,
+  buttonHoverColor: _buttonHoverColor,
   hasWordleButton,
   isChessBanned,
   isRestrictedChannel,
@@ -46,19 +45,6 @@ export default function LeftButtons({
   onWordleButtonClick: () => void;
   topicId: number;
 }) {
-  const alertRole = useRoleColor('alert', { fallback: 'gold' });
-  const isGoldTheme = alertRole.themeName === 'gold';
-  const isOrangeTheme = alertRole.themeName === 'orange';
-  const baseButtonColorKey = isGoldTheme
-    ? 'bluerGray'
-    : isOrangeTheme
-      ? 'darkGray'
-      : buttonColor;
-  const baseHoverColorKey = isGoldTheme
-    ? 'darkBluerGray'
-    : isOrangeTheme
-      ? 'darkerGray'
-      : buttonHoverColor;
   const chessTurnDescId = useId();
   const omokTurnDescId = useId();
   const selectedChannelId = useChatContext((v) => v.state.selectedChannelId);
@@ -167,11 +153,10 @@ export default function LeftButtons({
               chessButtonIsGlowing ? composerGlowButtonClass : undefined
             }
             disabled={loading || isChessBanned || isRestrictedChannel}
-            variant="soft"
-            tone="raised"
+            variant="outline"
+            tone="flat"
+            color="neutral"
             onClick={onChessButtonClick}
-            color={baseButtonColorKey}
-            hoverColor={baseHoverColorKey}
           >
             <Icon size="lg" icon={['fas', 'chess']} />
             {chessButtonIsGlowing && (
@@ -190,11 +175,10 @@ export default function LeftButtons({
               omokButtonIsGlowing ? composerGlowButtonClass : undefined
             }
             disabled={loading || isChessBanned || isRestrictedChannel}
-            variant="soft"
-            tone="raised"
+            variant="outline"
+            tone="flat"
+            color="neutral"
             onClick={onOmokButtonClick}
-            color={baseButtonColorKey}
-            hoverColor={baseHoverColorKey}
             // Avoid extra spacing between split label children (O + mok)
             // by zeroing out Button's internal gap
             style={{
@@ -218,11 +202,10 @@ export default function LeftButtons({
           aria-label="Play Wordle"
           disabled={loading || !nextDayTimeStamp}
           loading={!nextDayTimeStamp}
-          variant="soft"
-          tone="raised"
+          variant="outline"
+          tone="flat"
+          color="neutral"
           onClick={onWordleButtonClick}
-          color={baseButtonColorKey}
-          hoverColor={baseHoverColorKey}
           // Avoid extra spacing between split label children (W + ordle)
           // by zeroing out Button's internal gap
           style={{ gap: 0 }}
@@ -237,11 +220,10 @@ export default function LeftButtons({
           style={{
             marginLeft: isTwoPeopleChannel || hasWordleButton ? '0.5rem' : 0
           }}
-          variant="soft"
-          tone="raised"
+          variant="outline"
+          tone="flat"
+          color="neutral"
           onClick={onTopicButtonClick}
-          color={baseButtonColorKey}
-          hoverColor={baseHoverColorKey}
         >
           <Icon
             size={isTwoPeopleChannel || hasWordleButton ? '' : 'lg'}

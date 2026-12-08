@@ -273,10 +273,10 @@ export default function LinkItem({
       {!onEdit && editButtonShown && (
         <div>
           <DropdownButton
-            variant="solid"
-            tone="raised"
-            icon="chevron-down"
-            color="darkerGray"
+            variant="ghost"
+            size="sm"
+            icon="ellipsis-h"
+            color="neutral"
             menuProps={editMenuItems}
           />
         </div>

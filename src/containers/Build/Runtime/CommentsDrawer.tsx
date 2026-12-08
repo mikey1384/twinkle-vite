@@ -300,7 +300,7 @@ export const runtimeCommentsClass = css`
 `;
 
 export const runtimeCommentsInputFormClass = css`
-  --input-shell-radius: calc(12 * var(--px));
+  --input-shell-radius: calc(10 * var(--px));
   --input-shell-pad: calc(3 * var(--px));
   --input-tool-size: calc(32 * var(--px));
   --input-toolbar-h: calc(40 * var(--px));

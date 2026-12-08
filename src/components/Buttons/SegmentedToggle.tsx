@@ -84,19 +84,17 @@ function getRootClass({
   disabled: boolean;
 }) {
   const safeCount = Math.max(1, optionCount);
-  const minHeight = size === 'sm' ? '2.6rem' : '3rem';
-  const minColumnWidth = size === 'sm' ? '6.1rem' : '6.8rem';
+  const minColumnWidth = size === 'sm' ? 'calc(64 * var(--px))' : 'calc(76 * var(--px))';
   return css`
     display: inline-grid;
     grid-template-columns: repeat(${safeCount}, minmax(${minColumnWidth}, 1fr));
     align-items: stretch;
-    gap: 0.25rem;
-    min-height: ${minHeight};
-    padding: 0.25rem;
-    border-radius: 999px;
-    border: none;
-    background: #eaf0f7;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    gap: calc(2 * var(--px));
+    padding: calc(3 * var(--px));
+    border-radius: var(--tw-radius-md, calc(12 * var(--px)));
+    border: 1px solid var(--tw-line, #e2e8f0);
+    background: var(--tw-well-hover, #f1f5f9);
+    max-width: 100%;
     ${disabled ? 'opacity: 0.65;' : ''}
   `;
 }
@@ -108,81 +106,75 @@ function getOptionClass({
   selected: boolean;
   size: 'sm' | 'md';
 }) {
-  const fontSize = '1.1rem';
-  const padding = size === 'sm' ? '0.4rem 0.68rem' : '0.45rem 0.75rem';
-  const activeBackground = 'linear-gradient(180deg, #5aa3fb 0%, #418CEB 100%)';
-  const inactiveBackground = '#ffffff';
-  const activeBorder = '#0046C3';
-  const inactiveBorder = '#c9d4e3';
-  const inactiveShadow = '#bcc7d7';
-  const restingShadow = selected ? 'none' : `0 2px 0 ${inactiveShadow}`;
-  const restingTransform = selected ? 'translateY(2px)' : 'translateY(0)';
-  const hoverShadow = selected ? 'none' : `0 1px 0 ${inactiveShadow}`;
-  const hoverTransform = selected ? 'translateY(2px)' : 'translateY(1px)';
+  const height = size === 'sm' ? 'calc(28 * var(--px))' : 'calc(32 * var(--px))';
+  const fontSize = size === 'sm' ? 'calc(12.5 * var(--px))' : 'calc(13 * var(--px))';
+  const padX = size === 'sm' ? 'calc(10 * var(--px))' : 'calc(12 * var(--px))';
 
   return css`
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.42rem;
+    gap: calc(6 * var(--px));
     width: 100%;
-    min-height: 100%;
-    padding: ${padding};
-    border-radius: 999px;
-    border: 2px solid ${selected ? activeBorder : inactiveBorder};
-    background: ${selected ? activeBackground : inactiveBackground};
-    color: ${selected ? '#ffffff' : '#334155'};
-    box-shadow: ${restingShadow};
-    transform: ${restingTransform};
+    min-height: ${height};
+    padding: 0 ${padX};
+    border-radius: calc(9 * var(--px));
+    border: 0;
+    background: ${selected ? 'var(--tw-accent, #418ceb)' : 'transparent'};
+    color: ${selected
+      ? 'var(--tw-accent-fg, #ffffff)'
+      : 'var(--tw-muted, #64748b)'};
+    box-shadow: ${selected
+      ? '0 1px 0 var(--tw-accent-lip, #2563b8)'
+      : 'none'};
+    font-family: var(--tw-font-ui);
     font-size: ${fontSize};
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
     transition:
-      transform 0.15s ease,
-      box-shadow 0.15s ease,
-      background 0.15s ease;
+      background-color 0.15s var(--tw-ease),
+      color 0.15s var(--tw-ease),
+      box-shadow 0.15s var(--tw-ease);
 
-    &:hover:not(:disabled) {
-      transform: ${hoverTransform};
-      box-shadow: ${hoverShadow};
-    }
-
-    &:active:not(:disabled) {
-      transform: translateY(2px);
-      box-shadow: none;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        ${selected
+          ? 'background: var(--tw-accent-hover, #327ad9);'
+          : 'color: var(--tw-ink, #0f172a);'}
+      }
     }
 
     &:focus-visible {
-      outline: 2px solid rgba(65, 140, 235, 0.45);
-      outline-offset: 1px;
+      outline: none;
+      box-shadow: 0 0 0 3px var(--tw-accent-ring);
     }
 
     &:disabled {
       cursor: not-allowed;
       opacity: 0.65;
-      transform: none;
-      box-shadow: none;
     }
   `;
 }
 
 const attentionDotClass = css`
   position: absolute;
-  top: -0.55rem;
-  right: -0.3rem;
-  width: 1.8rem;
-  height: 1.8rem;
+  top: -0.45rem;
+  right: -0.25rem;
+  width: 1.6rem;
+  height: 1.6rem;
   border-radius: 50%;
   border: 2px solid #fff;
-  background: #418ceb;
-  color: #fff;
+  background: var(--tw-accent, #418ceb);
+  color: var(--tw-accent-fg, #ffffff);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  font-size: 0.8rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
   pointer-events: none;
 `;
 

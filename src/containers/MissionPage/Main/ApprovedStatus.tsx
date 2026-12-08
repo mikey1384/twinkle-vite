@@ -3,6 +3,7 @@ import FileViewer from '~/components/FileViewer';
 import UsernameText from '~/components/Texts/UsernameText';
 import Button from '~/components/Button';
 import MissionStatusCard from '~/components/MissionStatusCard';
+import LegacyMissionBanner from './MissionModule/components/LegacyMissionBanner';
 import RichText from '~/components/Texts/RichText';
 import { useMissionContext } from '~/contexts';
 import { borderRadius, Color } from '~/constants/css';
@@ -11,6 +12,7 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function ApprovedStatus({
   isTask,
+  isLegacy,
   xpReward,
   coinReward,
   missionId,
@@ -19,6 +21,7 @@ export default function ApprovedStatus({
   style
 }: {
   isTask?: boolean;
+  isLegacy?: boolean;
   xpReward?: number;
   coinReward?: number;
   missionId: number;
@@ -61,6 +64,9 @@ export default function ApprovedStatus({
         ...style
       }}
     >
+      {isLegacy && myAttempt.status === 'fail' ? (
+        <LegacyMissionBanner style={{ width: '100%' }} />
+      ) : null}
       <MissionStatusCard
         status={
           myAttempt.status === 'pass'
@@ -85,12 +91,14 @@ export default function ApprovedStatus({
                 ? 'You completed all the steps and earned your reward!'
                 : 'Great work! Your submission has been approved.')
             : myAttempt.status === 'fail'
-            ? 'Take another look and give it another shot.'
+            ? isLegacy
+              ? 'This mission has been retired and is no longer accepting new attempts.'
+              : 'Take another look and give it another shot.'
             : undefined
         }
         rewards={rewards}
         footer={
-          myAttempt.status === 'fail' ? (
+          myAttempt.status === 'fail' && !isLegacy ? (
             <Button
               color={successColor}
               onClick={() =>

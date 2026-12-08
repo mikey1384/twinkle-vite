@@ -71,18 +71,19 @@ function getBuildOwnerProfileTheme(
 
 const wideCardClass = css`
   width: 100%;
+  max-width: 100%;
   min-width: 0;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(14rem, 22rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(13rem, 21rem);
   gap: 1rem;
   align-items: stretch;
   padding: 1.25rem;
-  border: 1px solid var(--ui-border, rgba(20, 35, 60, 0.16));
-  border-left: 0.38rem solid var(--build-card-accent, #418ceb);
-  border-radius: 8px;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: 12px;
   background: #fff;
   color: var(--chat-text, #1f2937);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.07);
+  box-shadow: var(--tw-shadow-card, 0 2px 8px rgba(15, 23, 42, 0.05));
 
   &.embedded {
     padding: 0;
@@ -102,7 +103,7 @@ const wideCardClass = css`
   }
 
   &.no-preview {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   }
 
   &.no-preview.no-actions {
@@ -197,13 +198,16 @@ const appBadgeClass = css`
   display: inline-flex;
   align-items: center;
   gap: 0.48rem;
-  padding: 0.34rem 0.7rem;
+  padding: 0.34rem 0.72rem;
   border-radius: 999px;
-  border: 1px solid rgba(65, 140, 235, 0.3);
-  background: rgba(65, 140, 235, 0.12);
-  color: #1d4ed8;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  color: #334155;
   font-size: 1.05rem;
-  font-weight: 900;
+  font-weight: 800;
+  svg {
+    color: var(--tw-accent-ink, #475569);
+  }
 `;
 
 const titleClass = css`
@@ -370,19 +374,23 @@ const tagChipClass = css`
   display: inline-flex;
   align-items: center;
   gap: 0.38rem;
-  padding: 0.32rem 0.62rem;
-  border: 1px solid rgba(99, 102, 241, 0.32);
+  padding: 0.32rem 0.66rem;
+  border: 1px solid #cbd5e1;
   border-radius: 999px;
-  background: rgba(99, 102, 241, 0.12);
-  color: #4338ca;
+  background: #f8fafc;
+  color: #334155;
   font: inherit;
   font-size: 1rem;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
 
   &.clickable {
     cursor: pointer;
+    &:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
   }
 `;
 
@@ -412,12 +420,31 @@ const actionRowClass = css`
   justify-content: center;
   gap: 0.6rem;
 
+  > span {
+    display: flex;
+    width: 100%;
+  }
+
+  > span > button {
+    width: 100% !important;
+  }
+
   @media (max-width: ${mobileMaxWidth}) {
     grid-area: actions;
     flex-direction: row;
     align-items: center;
+    justify-content: flex-start;
     flex-wrap: wrap;
     gap: 0.55rem;
+
+    > span {
+      display: inline-flex;
+      width: auto;
+    }
+
+    > span > button {
+      width: auto !important;
+    }
   }
 `;
 
@@ -429,7 +456,7 @@ const favoriteActionClass = css`
   }
 
   @media (max-width: ${mobileMaxWidth}) {
-    height: 2.75rem;
+    height: 3.2rem;
     width: auto;
   }
 `;
@@ -437,25 +464,31 @@ const favoriteActionClass = css`
 const actionButtonClass = css`
   appearance: none;
   height: 3.2rem;
-  min-width: 14rem;
+  min-width: 12.6rem;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
   padding: 0 1rem;
-  border: 1px solid rgba(100, 116, 139, 0.22);
-  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
   background: #fff;
-  color: #334155;
+  color: #1e293b;
   font-size: 1.15rem;
-  font-weight: 950;
+  font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
 
-  @media (max-width: ${mobileMaxWidth}) {
-    height: 2.7rem;
+  @media (max-width: 1024px) {
     min-width: 0;
-    padding: 0 0.88rem;
-    font-size: 1.05rem;
+  }
+
+  @media (max-width: ${mobileMaxWidth}) {
+    height: 3.2rem;
+    min-width: 0;
+    padding: 0 0.95rem;
+    font-size: 1.15rem;
   }
 
   &:disabled {
@@ -464,15 +497,19 @@ const actionButtonClass = css`
   }
 
   &.primary {
-    background: #050505;
-    border-color: #050505;
+    background: #0f172a;
+    border-color: #0f172a;
     color: #fff;
   }
 
   &.blue {
-    background: rgba(65, 140, 235, 0.12);
-    border-color: rgba(65, 140, 235, 0.32);
-    color: #1d4ed8;
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+    &:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
   }
 
   &.purple {

@@ -268,10 +268,11 @@ export default function Notification({
           <div style={{ position: 'relative' }}>
             {userId && (notificationsLoaded || numNewNotis > 0) && (
               <FilterBar
+                bordered
                 className={notiFilterBar}
                 style={{
-                  fontSize: '1.6rem',
-                  height: '5rem',
+                  fontSize: '1.5rem',
+                  height: '4.4rem',
                   ...(loadingNotifications && activeTab === 'reward'
                     ? { marginBottom: 0 }
                     : {})
@@ -297,20 +298,19 @@ export default function Notification({
                 >
                   {rankingsLabel}
                 </nav>
-                {rewards.length > 0 && (
-                  <nav
-                    className={`${activeFeedTab === 'reward' ? 'active' : ''} ${
-                      totalRewardedTwinkles + totalRewardedTwinkleCoins > 0 &&
-                      'super-alert'
-                    }`}
-                    onClick={() => {
-                      userChangedTab.current = true;
-                      setActiveTab('reward');
-                    }}
-                  >
-                    Rewards
-                  </nav>
-                )}
+                <nav
+                  className={`${activeFeedTab === 'reward' ? 'active' : ''} ${
+                    totalRewardedTwinkles + totalRewardedTwinkleCoins > 0
+                      ? 'super-alert'
+                      : ''
+                  }`}
+                  onClick={() => {
+                    userChangedTab.current = true;
+                    setActiveTab('reward');
+                  }}
+                >
+                  Rewards
+                </nav>
               </FilterBar>
             )}
             <div style={{ position: 'relative' }}>

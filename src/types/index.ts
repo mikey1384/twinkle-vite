@@ -254,6 +254,7 @@ export interface User {
   profilePicUrl?: string;
   profileFirstRow?: string;
   rewardBoostLvl?: number;
+  recommendationBoostLvl?: number;
   state?: any;
   twinkleCoins?: number;
   twinkleXP?: number;

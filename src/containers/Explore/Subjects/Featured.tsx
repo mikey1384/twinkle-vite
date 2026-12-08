@@ -1,117 +1,91 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
+import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import ContentListItem from '~/components/ContentListItem';
-import SectionPanel from '~/components/SectionPanel';
-import SelectFeaturedSubjects from '../Modals/SelectFeaturedSubjects';
-import ReorderFeaturedSubjects from '../Modals/ReorderFeaturedSubjects';
-import Button from '~/components/Button';
-import { useKeyContext } from '~/contexts';
+import SubjectCardGrid from './SubjectCardGrid';
+import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
+import Loading from '~/components/Loading';
 import { trackEvent } from '~/helpers/analytics';
 
-const featuredLabel = 'Featured';
+const featuredLabel = 'Featured Subjects';
 const noFeaturedSubjectsLabel = 'No Featured Subjects';
-const reorderLabel = 'Reorder';
-const selectLabel = 'Select';
+
+const sectionClass = css`
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+`;
+
+const headerClass = css`
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+`;
+
+const headingClass = css`
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #0f172a;
+`;
 
 export default function Featured({
   loaded,
   expanded,
   subjects,
-  onExpand,
-  onSubmit
+  onExpand
 }: {
   loaded: boolean;
   expanded: boolean;
   subjects: any[];
   onExpand: () => void;
-  onSubmit: (arg0: any) => any;
 }) {
-  const userId = useKeyContext((v) => v.myState.userId);
-  const canPinPlaylists = useKeyContext((v) => v.myState.canPinPlaylists);
-  const [reorderModalShown, setReorderModalShown] = useState(false);
-  const [selectModalShown, setSelectModalShown] = useState(false);
   const shownSubjects = useMemo(() => {
     if (expanded) {
       return subjects;
     }
-    return subjects.length > 0 ? subjects.slice(0, 3) : [];
+    return subjects.length > 0 ? subjects.slice(0, 4) : [];
   }, [subjects, expanded]);
 
   return (
     <ErrorBoundary componentPath="Explore/Subjects/Featured">
-      <SectionPanel
-        title={featuredLabel}
-        loadMoreButtonShown={!expanded && subjects.length > 3}
-        onLoadMore={onExpand}
-        button={
-          userId && canPinPlaylists ? (
-            <div style={{ display: 'flex' }}>
-              <Button
-                variant="solid"
-                tone="raised"
-                color="darkerGray"
-                disabled={!loaded}
-                style={{ marginLeft: 'auto' }}
-                onClick={() => setSelectModalShown(true)}
-              >
-                {selectLabel}
-              </Button>
-              <Button
-                variant="solid"
-                tone="raised"
-                color="darkerGray"
-                disabled={!loaded}
-                style={{ marginLeft: '1rem' }}
-                onClick={() => setReorderModalShown(true)}
-              >
-                {reorderLabel}
-              </Button>
-            </div>
-          ) : null
-        }
-        isEmpty={subjects.length === 0}
-        emptyMessage={noFeaturedSubjectsLabel}
-        loaded={loaded}
-      >
-        {shownSubjects.map((subject, index) => (
-          <div
-            key={subject.id}
-            data-scroll-anchor-id={`explore-subjects:featured:${subject.id}`}
-            data-scroll-anchor-secondary-id={String(subject.id)}
-            data-scroll-anchor-content-key={`subject:${subject.id}`}
-          >
-            <ContentListItem
-              style={{ marginBottom: '1rem' }}
-              contentObj={subject}
-              onOpen={() =>
-                trackEvent('featured_click', {
-                  content_id: subject.id,
-                  content_type: subject.contentType,
-                  position: index + 1,
-                  board_size: subjects.length,
-                  surface: 'explore'
-                })
-              }
-            />
+      <section className={sectionClass}>
+        <div className={headerClass}>
+          <h2 className={headingClass}>{featuredLabel}</h2>
+        </div>
+
+        {!loaded ? (
+          <Loading />
+        ) : shownSubjects.length === 0 ? (
+          <div style={{ fontSize: '14px', color: '#64748b' }}>
+            {noFeaturedSubjectsLabel}
           </div>
-        ))}
-      </SectionPanel>
-      {selectModalShown && (
-        <SelectFeaturedSubjects
-          subjects={subjects}
-          onHide={() => setSelectModalShown(false)}
-          onSubmit={(selectedSubjects) => {
-            onSubmit(selectedSubjects);
-            setSelectModalShown(false);
-          }}
-        />
-      )}
-      {reorderModalShown && (
-        <ReorderFeaturedSubjects
-          subjectIds={subjects.map((subject) => subject.id)}
-          onHide={() => setReorderModalShown(false)}
-        />
-      )}
+        ) : (
+          <SubjectCardGrid
+            subjects={shownSubjects}
+            anchorPrefix="featured"
+            onOpenSubject={(subject, index) =>
+              trackEvent('featured_click', {
+                content_id: subject.id,
+                content_type: subject.contentType,
+                position: index + 1,
+                board_size: subjects.length,
+                surface: 'explore'
+              })
+            }
+          />
+        )}
+
+        {!expanded && subjects.length > 4 ? (
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
+            <LoadMoreButton filled onClick={onExpand} />
+          </div>
+        ) : null}
+      </section>
     </ErrorBoundary>
   );
 }

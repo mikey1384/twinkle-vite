@@ -30,6 +30,7 @@ export default function SearchBox({
   return category === 'ai-cards' ? null : (
     <SearchInput
       style={style}
+      inputHeight="4.4rem"
       innerRef={innerRef}
       placeholder={placeholderLabel}
       onChange={onChangeSearchInput}

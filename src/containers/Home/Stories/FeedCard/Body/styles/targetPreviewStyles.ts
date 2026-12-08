@@ -636,11 +636,10 @@ export const targetPreviewStyles = `
       height: 100%;
       min-height: 0;
       overflow: hidden;
-      padding: 0.74rem 0.88rem;
-      border: 0;
-      border-left: 0.35rem solid var(--home-feed-target-accent, ${Color.logoBlue()});
-      border-radius: 0;
-      background: #fff;
+      padding: 0.85rem 1rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #f8fafc;
       box-shadow: none;
     }
     .home-feed-card__target-preview .home-feed-card__ai-story-preview--target {

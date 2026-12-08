@@ -1,5 +1,5 @@
 import React from 'react';
-import { ViewAction, ViewState } from './reducer';
+import { ViewAction } from './reducer';
 import { RememberedCinemaLevel } from '~/constants/cinema';
 
 export default function ViewActions(dispatch: React.Dispatch<ViewAction>) {
@@ -20,12 +20,6 @@ export default function ViewActions(dispatch: React.Dispatch<ViewAction>) {
       return dispatch({
         type: 'CHANGE_PAGE_VISIBILITY',
         visible
-      });
-    },
-    onSetExploreCategory(category: ViewState['exploreCategory']) {
-      return dispatch({
-        type: 'SET_EXPLORE_CATEGORY',
-        category
       });
     },
     onSetContentNav(nav: string) {

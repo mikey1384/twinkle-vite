@@ -150,15 +150,15 @@ export default function AssistantQuickAsk({
           align-items: center;
           gap: 0.8rem;
           padding: 0.5rem 0.6rem 0.5rem 0.7rem;
-          background: #fff;
-          border: 1px solid ${Color.logoBlue(0.3)};
+          background: var(--tw-surface, #ffffff);
+          border: 1.5px solid var(--tw-line-strong, #cbd5e1);
           border-radius: 999px;
           transition:
             border-color 0.15s ease,
             box-shadow 0.15s ease;
           &:focus-within {
-            border-color: ${Color.logoBlue(0.6)};
-            box-shadow: 0 0 0 3px ${Color.logoBlue(0.12)};
+            border-color: var(--tw-focus-border, #64748b);
+            box-shadow: 0 0 0 3px var(--tw-focus-ring, rgba(15, 23, 42, 0.08));
           }
         `}
       >
@@ -198,12 +198,16 @@ export default function AssistantQuickAsk({
             padding: 0.55rem 1.3rem;
             font-size: 1.35rem;
             font-weight: 700;
-            color: #fff;
-            background: ${Color.logoBlue()};
+            color: var(--tw-accent-fg, #ffffff);
+            background: var(--tw-accent, #418ceb);
+            box-shadow: 0 2px 0 var(--tw-accent-lip, #2563b8);
             cursor: pointer;
             flex-shrink: 0;
             &:disabled {
-              opacity: 0.45;
+              background: #e2e8f0;
+              color: #64748b;
+              box-shadow: none;
+              opacity: 1;
               cursor: default;
             }
           `}

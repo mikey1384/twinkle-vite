@@ -42,6 +42,7 @@ export default function Rankings({ loadingFeeds }: { loadingFeeds: boolean }) {
     <ErrorBoundary componentPath="Notification/MainFeeds/Ranking/index">
       {userId && (
         <FilterBar
+          bordered
           className={notiFilterBar}
           style={{
             height: '4.5rem',

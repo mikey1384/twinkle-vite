@@ -329,7 +329,6 @@ export function useMyState() {
   const collectType = useAppContext((v) => v.user.state.myState.collectType);
   const lastChatPath = useAppContext((v) => v.user.state.myState.lastChatPath);
   const hideWatched = useAppContext((v) => v.user.state.myState.hideWatched);
-  const searchFilter = useAppContext((v) => v.user.state.myState.searchFilter);
   const buildQuickAccessMode = useAppContext(
     (v) => v.user.state.myState.buildQuickAccessMode
   );
@@ -386,7 +385,6 @@ export function useMyState() {
           buildQuickAccessMode,
           hideWatched,
           lastChatPath,
-          searchFilter,
           wordleStrictMode,
           missions: {
             ...(myStateFromUserObj?.state?.missions || {}),
@@ -401,6 +399,7 @@ export function useMyState() {
           unlockedAchievementIds: [],
           missions: {},
           rewardBoostLvl: 0,
+          recommendationBoostLvl: 0,
           signinModalShown,
           isAdmin:
             Number(visibleStoredItems.managementLevel || 0) >=
@@ -423,7 +422,6 @@ export function useMyState() {
     missions,
     myStateFromUserObj,
     notifications,
-    searchFilter,
     sessionInterruption,
     signinModalShown,
     visibleStoredItems,

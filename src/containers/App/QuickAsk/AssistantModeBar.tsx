@@ -1,6 +1,5 @@
 import React from 'react';
 import { css, cx } from '@emotion/css';
-import { Color } from '~/constants/css';
 import type { AssistantMode } from './assistantMode';
 
 // The Temporary / Saved switch every Zero/Ciel surface shows (the floating
@@ -83,9 +82,9 @@ export default function AssistantModeBar({
               color: #5b6880;
               cursor: pointer;
               &[aria-checked='true'] {
-                background: #fff;
-                color: ${Color.logoBlue()};
-                box-shadow: 0 1px 2px #0002;
+                background: var(--tw-surface, #ffffff);
+                color: var(--tw-accent-ink, #2563eb);
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
               }
               &:disabled {
                 cursor: default;

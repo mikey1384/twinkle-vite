@@ -34,7 +34,6 @@ export const sharedMediaModalClass = cx(
 );
 
 export default function SharedMediaBrowser({
-  channelName,
   page,
   loading,
   error,
@@ -49,7 +48,6 @@ export default function SharedMediaBrowser({
   onMore,
   onRetry
 }: {
-  channelName: string;
   page: SharedMediaPage;
   loading: boolean;
   error: string;
@@ -91,14 +89,9 @@ export default function SharedMediaBrowser({
             position: sticky;
             top: 0;
             z-index: 1;
-            padding: 0 24px 16px;
+            padding: 14px 24px 16px;
             background: white;
             border-bottom: 1px solid #e9edf2;
-          }
-          .media-channel {
-            margin: 0 0 14px;
-            color: #64748b;
-            overflow-wrap: anywhere;
           }
           .media-filters {
             display: flex;
@@ -149,7 +142,7 @@ export default function SharedMediaBrowser({
           }
           button:focus-visible,
           select:focus-visible {
-            outline: 2px solid #418ceb;
+            outline: 2px solid var(--tw-focus-border, #64748b);
             outline-offset: 2px;
           }
           .media-results {
@@ -251,7 +244,7 @@ export default function SharedMediaBrowser({
           }
           @media (max-width: 600px) {
             .media-tools {
-              padding: 0 16px 12px;
+              padding: 12px 16px;
             }
             .media-results {
               padding: 16px;
@@ -277,7 +270,6 @@ export default function SharedMediaBrowser({
         `}
       >
         <div className="media-tools">
-          <p className="media-channel">{channelName}</p>
           <div className="media-filters">
             <div
               className="media-tabs"

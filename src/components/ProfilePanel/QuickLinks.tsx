@@ -4,12 +4,9 @@ import { processedURL } from '~/helpers/stringHelpers';
 import { openOutsideLink } from '~/helpers/pagePostedLinkGuard';
 import {
   quickLinkClass,
-  quickLinksClass,
-  quickLinkThemes
+  quickLinkIconColors,
+  quickLinksClass
 } from './styles';
-
-type QuickLinkTheme =
-  (typeof quickLinkThemes)[keyof typeof quickLinkThemes];
 
 export default function QuickLinks({
   cardsEnabled,
@@ -24,36 +21,37 @@ export default function QuickLinks({
 }) {
   return (
     <div className={quickLinksClass}>
-      <div
+      <button
+        type="button"
         className={quickLinkClass}
-        style={getQuickLinkStyle(quickLinkThemes.aiCards, {
-          opacity: cardsEnabled ? 1 : 0.55,
-          pointerEvents: cardsEnabled ? 'auto' : 'none'
-        })}
+        style={iconColorStyle(quickLinkIconColors.aiCards)}
+        disabled={!cardsEnabled}
         onClick={onOpenCards}
       >
         <Icon icon="cards-blank" />
         <span>AI Cards</span>
-      </div>
+      </button>
       {website ? (
-        <div
+        <button
+          type="button"
           className={quickLinkClass}
-          style={getQuickLinkStyle(quickLinkThemes.website)}
+          style={iconColorStyle(quickLinkIconColors.website)}
           onClick={() => handleExternalLink(website)}
         >
           <Icon icon="globe" />
           <span>Website</span>
-        </div>
+        </button>
       ) : null}
       {youtubeUrl ? (
-        <div
+        <button
+          type="button"
           className={quickLinkClass}
-          style={getQuickLinkStyle(quickLinkThemes.youtube)}
+          style={iconColorStyle(quickLinkIconColors.youtube)}
           onClick={() => handleExternalLink(youtubeUrl)}
         >
           <Icon icon={['fab', 'youtube']} />
           <span>YouTube</span>
-        </div>
+        </button>
       ) : null}
     </div>
   );
@@ -66,20 +64,8 @@ export default function QuickLinks({
   }
 }
 
-function getQuickLinkStyle(
-  theme: QuickLinkTheme,
-  extraStyle?: React.CSSProperties
-) {
+function iconColorStyle(color: string) {
   return {
-    ['--quick-link-bg' as const]: theme.background,
-    ['--quick-link-fg' as const]: theme.text,
-    ['--quick-link-shadow' as const]: theme.shadow,
-    ['--quick-link-border' as const]: theme.border,
-    ['--quick-link-bg-hover' as const]: theme.fillBg,
-    ['--quick-link-fg-hover' as const]: theme.fillFg,
-    ['--quick-link-border-hover' as const]: theme.fillBorder,
-    ['--quick-link-icon-color' as const]: theme.icon,
-    ['--quick-link-icon-color-hover' as const]: theme.fillIcon,
-    ...extraStyle
+    ['--quick-link-icon-color' as const]: color
   } as React.CSSProperties;
 }

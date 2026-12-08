@@ -16,7 +16,7 @@ export const homePanelClass = css`
   color: var(--home-panel-color, ${Color.darkerGray()});
   backdrop-filter: none;
 
-  > :where(p, h2) {
+  > :where(p:not([class]), h2:not([class])) {
     font-size: var(--home-panel-heading-size, 2.1rem);
     font-weight: 700;
     color: var(--home-panel-heading, ${Color.darkerGray()});

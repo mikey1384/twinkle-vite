@@ -143,15 +143,44 @@ export default function AiEnergyCard({
   const showRequirements = !!(
     communityFundsRequirements && communityFundsRequirements.length > 0
   );
+  const isLightModeBadge =
+    themeColor === 'gold' ||
+    themeColor === 'brownOrange' ||
+    themeColor === 'darkGold' ||
+    modeBadgeRole.themeName === 'gold' ||
+    [
+      'gold',
+      'darkGold',
+      'brownOrange',
+      'brightGold',
+      'goldOrange',
+      'yellow'
+    ].includes(modeBadgeRole.colorKey);
   const themedModeBadgeStyle = {
-    '--energy-mode-bg': modeBadgeRole.getColor(0.92),
-    '--energy-mode-border': modeBadgeRole.getColor(),
-    '--energy-mode-shadow': modeBadgeRole.getColor(0.36)
+    '--energy-mode-bg': isLightModeBadge
+      ? 'var(--tw-accent, #ffcb32)'
+      : modeBadgeRole.getColor(0.92),
+    '--energy-mode-border': isLightModeBadge
+      ? 'var(--tw-accent-lip, #d99b00)'
+      : modeBadgeRole.getColor(),
+    '--energy-mode-shadow': isLightModeBadge
+      ? 'rgba(180, 128, 12, 0.28)'
+      : modeBadgeRole.getColor(0.36),
+    '--energy-mode-color': isLightModeBadge ? '#422006' : '#ffffff',
+    '--energy-mode-text-shadow': isLightModeBadge
+      ? 'none'
+      : '0 1px 1px rgba(0, 0, 0, 0.28)',
+    color: isLightModeBadge ? '#422006' : '#ffffff',
+    textShadow: isLightModeBadge ? 'none' : '0 1px 1px rgba(0, 0, 0, 0.28)'
   } as React.CSSProperties;
   const lowEnergyModeBadgeStyle = {
     '--energy-mode-bg': TONE.gold.flat,
     '--energy-mode-border': TONE.gold.border,
-    '--energy-mode-shadow': TONE.gold.shadow
+    '--energy-mode-shadow': TONE.gold.shadow,
+    '--energy-mode-color': '#422006',
+    '--energy-mode-text-shadow': 'none',
+    color: '#422006',
+    textShadow: 'none'
   } as React.CSSProperties;
   const modeBadgeStyle =
     mode === 'low_energy' ? lowEnergyModeBadgeStyle : themedModeBadgeStyle;
@@ -658,12 +687,12 @@ const inlineModeCls = css`
   border: 1px solid var(--energy-mode-border);
   border-radius: 6px;
   background: var(--energy-mode-bg);
-  box-shadow: 0 2px 0 var(--energy-mode-shadow);
-  color: #fff;
+  box-shadow: 0 1.5px 0 var(--energy-mode-shadow);
+  color: var(--energy-mode-color, #fff);
   font-size: 1em;
   font-weight: 900;
   line-height: 1;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
+  text-shadow: var(--energy-mode-text-shadow, 0 1px 1px rgba(0, 0, 0, 0.28));
   white-space: nowrap;
 `;
 
@@ -729,12 +758,12 @@ const modeCls = css`
   border: 1px solid var(--energy-mode-border);
   border-radius: 6px;
   background: var(--energy-mode-bg);
-  box-shadow: 0 2px 0 var(--energy-mode-shadow);
-  color: #fff;
+  box-shadow: 0 1.5px 0 var(--energy-mode-shadow);
+  color: var(--energy-mode-color, #fff);
   font-size: 1em;
   font-weight: 900;
   line-height: 1;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
+  text-shadow: var(--energy-mode-text-shadow, 0 1px 1px rgba(0, 0, 0, 0.28));
   white-space: nowrap;
 `;
 

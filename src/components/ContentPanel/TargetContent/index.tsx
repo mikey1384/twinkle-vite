@@ -6,18 +6,24 @@ import {
 } from '~/helpers/assistantVoice';
 import LocalContext from '../Context';
 import UsernameText from '~/components/Texts/UsernameText';
-import Button from '~/components/Button';
 import LikeButton from '~/components/Buttons/LikeButton';
 import Likers from '~/components/Likers';
 import UserListModal from '~/components/Modals/UserListModal';
 import InputForm from '~/components/Forms/InputForm';
 import Comment from './Comment';
 import RichText from '~/components/Texts/RichText';
+import ReadAloudButton from '~/components/Texts/RichText/ReadAloudButton';
 import ContentLink from '~/components/ContentLink';
 import RecommendationStatus from '~/components/RecommendationStatus';
-import RecommendationInterface from '~/components/RecommendationInterface';
+import {
+  ContentActionBar,
+  ContentActionGroup,
+  RecommendActionButton,
+  RecommendNotice,
+  TactileActionButton,
+  useRecommendAction
+} from '~/components/ContentActions';
 import RewardStatus from '~/components/RewardStatus';
-import XPRewardInterface from '~/components/XPRewardInterface';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import ContentFileViewer from '~/components/ContentFileViewer';
@@ -27,7 +33,6 @@ import LoginToViewContent from '~/components/LoginToViewContent';
 import AiEnergySponsorButton, {
   shouldRenderAiEnergySponsorNotice
 } from '~/components/Comments/AiEnergySponsorButton';
-import RewardButton from '~/components/Buttons/RewardButton';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { timeSince } from '~/helpers/timeStampHelpers';
@@ -38,7 +43,8 @@ import {
 } from '~/helpers';
 import {
   getFileInfoFromFileName,
-  generateFileName
+  generateFileName,
+  stringIsEmpty
 } from '~/helpers/stringHelpers';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
 import {
@@ -181,7 +187,6 @@ export default function TargetContent({
   const level = useKeyContext((v) => v.myState.level);
   const profileTheme = useKeyContext((v) => v.myState.profileTheme);
   const userId = useKeyContext((v) => v.myState.userId);
-  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const { canReward } = useMyLevel();
 
   const linkRole = useRoleColor('link', {
@@ -192,14 +197,9 @@ export default function TargetContent({
     themeName: linkRole.themeName,
     fallback: 'logoBlue'
   });
-  const rewardRole = useRoleColor('reward', {
-    themeName: linkRole.themeName,
-    fallback: 'pink'
-  });
   const themeName = linkRole.themeName;
   const linkColorValue = linkRole.color;
   const contentColorValue = contentRole.color;
-  const rewardColor = rewardRole.colorKey || 'pink';
   const onSetXpRewardInterfaceShown = useContentContext(
     (v) => v.actions.onSetXpRewardInterfaceShown
   );
@@ -238,11 +238,14 @@ export default function TargetContent({
   const { fileType } = comment?.fileName
     ? getFileInfoFromFileName(comment?.fileName)
     : { fileType: '' };
-  const [recommendationInterfaceShown, setRecommendationInterfaceShown] =
-    useState(false);
+  const recommendAction = useRecommendAction({
+    contentId: comment.id,
+    contentType: 'comment',
+    uploaderId: comment.uploader?.id,
+    recommendations: comment.recommendations || []
+  });
   const [userListModalShown, setUserListModalShown] = useState(false);
   const InputFormRef: React.RefObject<any> = useRef(null);
-  const RewardInterfaceRef = useRef(null);
   const userCanRewardThis = useMemo(() => {
     let canRewardThis;
     if (comment && !comment.notFound) {
@@ -271,15 +274,6 @@ export default function TargetContent({
     subject: targetSubject
   });
   const subjectHasSecretMessage = hasSubjectSecretSignal(targetSubject);
-
-  const isRecommendedByUser = useMemo(() => {
-    return comment
-      ? comment.recommendations?.filter(
-          (recommendation: { userId: number }) =>
-            recommendation.userId === userId
-        ).length > 0
-      : false;
-  }, [comment, userId]);
 
   const isRewardedByUser = useMemo(() => {
     return comment
@@ -471,7 +465,7 @@ export default function TargetContent({
                       ) : (
                         <RichText
                           theme={theme}
-                          readAloud
+                          hideDictation
                           isAIMessage={
                             comment.uploader.id === Number(ZERO_TWINKLE_ID) ||
                             comment.uploader.id === Number(CIEL_TWINKLE_ID)
@@ -487,141 +481,116 @@ export default function TargetContent({
                     </div>
                   </div>
                   {!contentHidden && (
-                    <ErrorBoundary
-                      componentPath="ContentPanel/TargetContent/index/bottom-menu"
-                      className={css`
-                        display: flex;
-                        justify-content: space-between;
-                        margin-top: 1.5rem;
-                        padding-top: 1rem;
-                      `}
-                    >
-                      <div
-                        className={`left ${css`
-                          display: flex;
-                          flex-direction: column;
-                          padding-bottom: ${
-                            comment.likes.length === 0 ? '1rem' : ''
-                          };
-                        `}`}
+                    <>
+                      <ErrorBoundary
+                        componentPath="ContentPanel/TargetContent/index/bottom-menu"
+                        className={css`
+                          margin-top: 0.8rem;
+                          padding-top: 0.4rem;
+                        `}
                       >
-                        <div
-                          className={css`
-                            display: flex;
-                          `}
-                        >
-                          <LikeButton
-                            theme={theme}
-                            contentType="comment"
-                            contentId={comment.id}
-                            onClick={handleLikeClick}
-                            likes={comment.likes}
-                          />
-                          <Button
-                            variant="ghost"
-                            style={{ marginLeft: '1rem' }}
-                            onClick={handleReplyClick}
-                          >
-                            <Icon icon="comment-alt" />
-                            <span
-                              className={css`
-                                margin-left: 0.7rem;
-                              `}
-                            >
-                              {replyLabel}
-                            </span>
-                          </Button>
-                          {userCanRewardThis && (
-                            <RewardButton
-                              style={{ marginLeft: '1rem' }}
-                              contentId={comment.id}
-                              contentType="comment"
-                              disableReason={xpButtonDisabled}
+                        <ContentActionBar scrollable>
+                          <ContentActionGroup>
+                            <LikeButton
                               theme={theme}
+                              contentType="comment"
+                              contentId={comment.id}
+                              count={comment.likes?.length || 0}
+                              showCount
+                              showZeroCount={false}
+                              responsiveLabel
+                              onClick={handleLikeClick}
+                              likes={comment.likes}
                             />
-                          )}
-                        </div>
-                        <Likers
-                          theme={theme}
-                          className={css`
-                            font-weight: bold;
-                            color: ${Color.darkerGray()};
-                            font-size: 1.2rem;
-                            line-height: 2;
-                            @media (max-width: ${mobileMaxWidth}) {
-                              font-size: 1.1rem;
-                              line-height: 1.6;
-                            }
-                          `}
-                          userId={userId}
-                          likes={comment.likes}
-                          onLinkClick={() => setUserListModalShown(true)}
-                        />
-                      </div>
-                      <div
-                        className={`right ${css`
-                          display: flex;
-                          align-items: center;
-                        `}`}
-                      >
-                        <Button
-                          color={rewardColor}
-                          variant={isRecommendedByUser ? 'solid' : 'soft'}
-                          tone="raised"
-                          disabled={recommendationInterfaceShown}
-                          onClick={() => setRecommendationInterfaceShown(true)}
-                        >
-                          <Icon icon="heart" />
-                        </Button>
-                      </div>
-                    </ErrorBoundary>
+                            <TactileActionButton
+                              variant="neutral"
+                              iconOnlyOnMobile
+                              onClick={handleReplyClick}
+                            >
+                              <Icon icon="comment-alt" />
+                              <span className="tw-action-label--responsive">
+                                {replyLabel}
+                              </span>
+                            </TactileActionButton>
+                            <RecommendActionButton
+                              isRecommendedByUser={
+                                recommendAction.isRecommendedByUser
+                              }
+                              count={comment.recommendations?.length || 0}
+                              showLabel={false}
+                              showCount
+                              loading={recommendAction.loading}
+                              burstNonce={recommendAction.burstNonce}
+                              onClick={recommendAction.toggleRecommend}
+                            />
+                            {!stringIsEmpty(comment.content) && (
+                              <ReadAloudButton
+                                contentKey={`${contentId}-${contentType}-target`}
+                                text={comment.content}
+                                voice={assistantVoiceForUserId(
+                                  comment.uploader.id
+                                )}
+                                alwaysShow={
+                                  comment.uploader.id ===
+                                    Number(ZERO_TWINKLE_ID) ||
+                                  comment.uploader.id === Number(CIEL_TWINKLE_ID)
+                                }
+                              />
+                            )}
+                          </ContentActionGroup>
+                        </ContentActionBar>
+                      </ErrorBoundary>
+                      <Likers
+                        theme={theme}
+                        className={css`
+                          font-weight: bold;
+                          color: ${Color.darkerGray()};
+                          font-size: 1.2rem;
+                          line-height: 2;
+                          margin-top: 0.4rem;
+                          @media (max-width: ${mobileMaxWidth}) {
+                            font-size: 1.1rem;
+                            line-height: 1.6;
+                          }
+                        `}
+                        userId={userId}
+                        likes={comment.likes}
+                        onLinkClick={() => setUserListModalShown(true)}
+                      />
+                    </>
                   )}
                 </div>
                 {comment && (
-                  <RecommendationStatus
-                    style={{
-                      marginTop: 0,
-                      marginBottom: '1rem',
-                      marginLeft: '1rem',
-                      marginRight: '1rem',
-                      width: 'calc(100% - 2rem)'
-                    }}
-                    contentType="comment"
-                    recommendations={comment.recommendations}
-                    theme={theme}
-                    compact={deviceIsMobile}
-                  />
-                )}
-                {recommendationInterfaceShown && (
-                  <RecommendationInterface
-                    style={{
-                      marginTop: '0.5rem'
-                    }}
-                    contentId={comment.id}
-                    contentType="comment"
-                    onHide={() => setRecommendationInterfaceShown(false)}
-                    recommendations={comment.recommendations}
-                    rewardLevel={finalRewardLevel}
-                    content={comment.content}
-                    theme={theme}
-                    uploaderId={comment.uploader.id}
-                  />
-                )}
-                {xpRewardInterfaceShown && (
-                  <XPRewardInterface
-                    innerRef={RewardInterfaceRef}
-                    contentType={'comment'}
-                    contentId={comment.id}
-                    rewardLevel={finalRewardLevel}
-                    uploaderLevel={comment.uploader.level || 1}
-                    uploaderId={comment.uploader.id}
-                    onReward={() =>
-                      setRecommendationInterfaceShown(
-                        !isRecommendedByUser && twinkleCoins > 0
-                      )
-                    }
-                    rewards={comment.rewards}
-                  />
+                  <>
+                    <RecommendNotice
+                      message={recommendAction.notice}
+                      onDismiss={recommendAction.dismissNotice}
+                      style={{
+                        marginLeft: '1rem',
+                        marginRight: '1rem'
+                      }}
+                    />
+                    <RecommendationStatus
+                      style={{
+                        marginTop: 0,
+                        marginBottom: '1rem',
+                        marginLeft: '1rem',
+                        marginRight: '1rem',
+                        width: 'calc(100% - 2rem)'
+                      }}
+                      contentId={comment.id}
+                      contentType="comment"
+                      uploaderId={comment.uploader?.id}
+                      recommendations={comment.recommendations}
+                      theme={theme}
+                      compact={deviceIsMobile}
+                      allowNoteEdit
+                      justRecommended={recommendAction.justRecommended}
+                      welcomeKarma={recommendAction.welcomeKarma}
+                      onNoteSaved={recommendAction.handleNoteSaved}
+                      onDismissNote={recommendAction.dismissNote}
+                    />
+                  </>
                 )}
                 <RewardStatus
                   contentType="comment"
@@ -705,10 +674,6 @@ export default function TargetContent({
         contentId: comment.id,
         shown: !isUnlike
       });
-    } else {
-      if (!isRecommendedByUser && !canReward) {
-        setRecommendationInterfaceShown(!isUnlike);
-      }
     }
     if (comments.length === 0) {
       onShowTCReplyInput({ contentId, contentType });

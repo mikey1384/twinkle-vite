@@ -15,17 +15,23 @@ import { Content } from '~/types';
 
 export default function Big({
   achievement,
+  hideAchievers,
   isNotification,
+  isOwner = true,
   isThumb,
   style
 }: {
   achievement: Content;
+  hideAchievers?: boolean;
   isNotification?: boolean;
+  isOwner?: boolean;
   isThumb?: boolean;
   style?: React.CSSProperties;
 }) {
   const achievementComponentMap: {
     [key: string]: React.ComponentType<{
+      hideAchievers?: boolean;
+      isOwner?: boolean;
       isThumb?: boolean;
       isNotification?: boolean;
       data: any;
@@ -56,7 +62,7 @@ export default function Big({
   return (
     <div
       style={{
-        padding: isNotification ? '1rem' : '1rem 0',
+        padding: isNotification ? '1rem' : '0.6rem 0',
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
@@ -67,6 +73,8 @@ export default function Big({
     >
       <Component
         key={achievement?.type}
+        hideAchievers={hideAchievers}
+        isOwner={isOwner}
         isThumb={isThumb}
         isNotification={isNotification}
         data={achievement}

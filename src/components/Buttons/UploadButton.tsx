@@ -87,8 +87,7 @@ export default function UploadButton({
   } = buttonProps;
   const resolvedVariant =
     overrideVariant ?? (filled ? 'solid' : transparent ? 'ghost' : 'soft');
-  const resolvedTone =
-    overrideTone ?? (resolvedVariant === 'soft' ? 'raised' : undefined);
+  const resolvedTone = overrideTone ?? 'flat';
 
   return (
     <>

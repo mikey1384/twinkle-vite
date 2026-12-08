@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import Loading from '~/components/Loading';
 import AICard from '~/components/AICard';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
@@ -10,6 +12,18 @@ import {
   aiCardSearchFiltersDiffer,
   findAICardFilterMismatches
 } from './searchFilterUtils';
+
+const aiCardGridClass = css`
+  width: 100%;
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 16px;
+  @media (max-width: ${mobileMaxWidth}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+`;
 
 export default function SearchView({
   cardObj,
@@ -53,10 +67,6 @@ export default function SearchView({
   const username = useKeyContext((v) => v.myState.username);
   const prevFilters = useExploreContext((v) => v.state.aiCards.prevFilters);
   const searchVersionRef = useRef(0);
-  // True from the moment the active filters change until the matching fetch
-  // has committed (prevFilters is only updated alongside the fetched cards).
-  // Rendering Loading off this render-derived flag guarantees stale results
-  // are never painted next to new filter UI, not even for one frame.
   const filtersDirty = useMemo(
     () => aiCardSearchFiltersDiffer(prevFilters, filters),
     [prevFilters, filters]
@@ -124,33 +134,32 @@ export default function SearchView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCheckingMyCards, username]);
 
-  return (
-    <div
-      style={{
-        padding: '0 3rem',
-        marginTop: '3rem',
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'center'
-      }}
-    >
-      {loading || !filteredLoaded || filtersDirty ? (
+  if (loading || !filteredLoaded || filtersDirty) {
+    return (
+      <div style={{ padding: '48px 0' }}>
         <Loading />
-      ) : filteredCards?.length ? (
-        filteredCards.map((card: any) => {
-          return (
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ width: '100%' }}>
+      {filteredCards?.length ? (
+        <div className={aiCardGridClass} data-testid="ai-cards-grid">
+          {filteredCards.map((card: any) => (
             <div
               key={card.id}
               data-scroll-anchor-id={`explore-ai-cards:filtered:${card.id}`}
               data-scroll-anchor-secondary-id={String(card.id)}
               data-scroll-anchor-content-key={`ai-card:${card.id}`}
-              style={{ margin: '1rem' }}
+              style={{ width: '100%', minWidth: 0 }}
             >
               <AICard
                 card={cardObj[card.id] ? cardObj[card.id] : card}
+                fluid
                 onClick={() => {
                   const searchParams = new URLSearchParams(search);
-                  searchParams.append('cardId', card.id);
+                  searchParams.set('cardId', String(card.id));
                   const decodedURL = decodeURIComponent(
                     searchParams.toString()
                   );
@@ -159,8 +168,8 @@ export default function SearchView({
                 detailShown
               />
             </div>
-          );
-        })
+          ))}
+        </div>
       ) : (
         <div
           style={{
@@ -192,13 +201,14 @@ export default function SearchView({
           )}
         </div>
       )}
-      {filteredLoadMoreShown && !loading && !filtersDirty && (
+      {filteredLoadMoreShown ? (
         <div
           style={{
-            flex: '0 0 100%',
+            width: '100%',
             display: 'flex',
             justifyContent: 'center',
-            marginTop: '5rem'
+            marginTop: '3.2rem',
+            marginBottom: '4rem'
           }}
         >
           <LoadMoreButton
@@ -207,6 +217,8 @@ export default function SearchView({
             onClick={handleLoadMoreAICards}
           />
         </div>
+      ) : (
+        <div style={{ height: '4rem' }} />
       )}
     </div>
   );
@@ -236,10 +248,6 @@ export default function SearchView({
     setLoadingMore(false);
   }
 
-  // Validates every filtered-search response against the filters that
-  // requested it (the request/response pair stays valid evidence even if the
-  // user has already moved on). Fire-and-forget telemetry, surfaced in
-  // Management > Performance > AI Cards.
   function handleReportFilterMismatches({
     cards,
     filters: requestFilters,

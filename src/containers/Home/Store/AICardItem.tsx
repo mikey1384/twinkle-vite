@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import ItemPanel from './ItemPanel';
 import MaxLevelItemInfo from './MaxLevelItemInfo';
-import { Link } from 'react-router-dom';
 import { useAppContext } from '~/contexts';
 
 export default function AICardItem({
@@ -27,6 +26,7 @@ export default function AICardItem({
     <ItemPanel
       karmaPoints={karmaPoints}
       locked={!canGenerateAICard}
+      hideHeaderWhenUnlocked
       loading={loading}
       itemKey="aiCard"
       itemName="AI Card Summoner License"
@@ -37,17 +37,12 @@ export default function AICardItem({
     >
       <MaxLevelItemInfo
         icon="cards-blank"
-        title="License Acquired"
-        description={
-          <div style={{ marginTop: '1rem' }}>
-            <div>You can now summon AI Cards from here:</div>
-            <div style={{ marginTop: '1rem' }}>
-              <Link style={{ fontWeight: 'bold' }} to="/chat/ai-cards">
-                AI Card Collector
-              </Link>
-            </div>
-          </div>
-        }
+        itemKey="aiCard"
+        title="AI Card Summoner License"
+        statusLabel="Unlocked"
+        description="You can now summon AI Cards anytime in AI Card Collector."
+        actionTo="/chat/ai-cards"
+        actionLabel="Open AI Card Collector"
       />
     </ItemPanel>
   );

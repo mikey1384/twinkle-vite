@@ -717,6 +717,22 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    async loadDiscoverAICards({ limit }: { limit?: number } = {}) {
+      try {
+        const {
+          data: { spotlightCard, cards }
+        } = await request.get(
+          `${URL}/ai-card/discover${limit ? `?limit=${limit}` : ''}`,
+          auth()
+        );
+        return {
+          spotlightCard: spotlightCard || null,
+          cards: Array.isArray(cards) ? cards : []
+        };
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadFilteredAICards({
       lastInteraction,
       lastPrice,
@@ -911,6 +927,14 @@ export default function contentRequestHelpers({
           `${URL}/content/featured/subjects`,
           auth()
         );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadHomeSpotlight() {
+      try {
+        const { data } = await request.get(`${URL}/content/spotlight`, auth());
         return data;
       } catch (error) {
         return handleError(error);
@@ -2235,6 +2259,46 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    async loadPicksStatus() {
+      try {
+        const { data } = await request.get(`${URL}/content/picks/status`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadGemFeed({ offset = 0, anchor }: { offset?: number; anchor?: number }) {
+      try {
+        const params = new URLSearchParams({ offset: String(offset) });
+        if (anchor) params.set('anchor', String(anchor));
+        const { data } = await request.get(
+          `${URL}/content/feeds/gems?${params.toString()}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadSecondLookGems() {
+      try {
+        const { data } = await request.get(`${URL}/content/earn/gems`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadStarterPicks() {
+      try {
+        const { data } = await request.get(
+          `${URL}/content/earn/starter-picks`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadPostsToRecommend() {
       try {
         const { data } = await axios.get(
@@ -2662,22 +2726,20 @@ export default function contentRequestHelpers({
       contentType,
       rootType,
       currentRecommendations,
-      rewardDisabled,
       shouldRecommend,
-      uploaderId
+      uploaderId,
+      reason
     }: {
       contentId: number;
       contentType: string;
       rootType?: string;
-      currentRecommendations: any[];
-      rewardDisabled: boolean;
+      currentRecommendations?: any[];
       shouldRecommend: boolean;
       uploaderId: number;
+      reason?: string;
     }) {
       try {
-        const {
-          data: { coins, recommendations }
-        } = await request.post(
+        const { data } = await request.post(
           `${URL}/content/recommend`,
           {
             contentId,
@@ -2685,12 +2747,22 @@ export default function contentRequestHelpers({
             rootType,
             currentRecommendations,
             uploaderId,
-            rewardDisabled,
-            shouldRecommend
+            shouldRecommend,
+            ...(reason ? { reason } : {})
           },
           auth()
         );
-        return { coins, recommendations };
+        // Picks redesign fields are canonical server state (picks left,
+        // Karma, Welcome Scout); absent on the legacy API.
+        return {
+          coins: data.coins,
+          recommendations: data.recommendations,
+          picksV2: Boolean(data.picksV2),
+          picks: data.picks,
+          noPicksLeft: Boolean(data.noPicksLeft),
+          welcomeScout: data.welcomeScout,
+          karmaPoints: data.karmaPoints
+        };
       } catch (error) {
         return handleError(error);
       }
@@ -4315,6 +4387,33 @@ export default function contentRequestHelpers({
           `${URL}/content/daily-question/history${
             queryString ? `?${queryString}` : ''
           }`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async recordContentReadDwell({
+      contentType,
+      contentId,
+      dwellSeconds,
+      openedDetail
+    }: {
+      contentType: string;
+      contentId: number;
+      dwellSeconds: number;
+      openedDetail: boolean;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/content/read-dwell`,
+          {
+            contentType,
+            contentId,
+            dwellSeconds,
+            openedDetail
+          },
           auth()
         );
         return data;

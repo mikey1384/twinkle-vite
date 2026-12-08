@@ -1,13 +1,16 @@
 import React, { useRef, useState } from 'react';
 import { releaseScrollAnchorTopPin } from '~/helpers/scrollAnchorRestorationCoordinator';
-import ErrorBoundary from '~/components/ErrorBoundary';import { css } from '@emotion/css';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import ErrorBoundary from '~/components/ErrorBoundary';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import Leaderboards from './Leaderboards';
 import RewardBoards from './Leaderboards/RewardBoards';
 import Bounties from './Bounties';
 import ActivitySuggester from './ActivitySuggester';
 import TopMenu from '../TopMenu';
-import { useHomeContext } from '~/contexts';
+import FilterBar from '~/components/FilterBar';
+import { useAppContext, useHomeContext, useKeyContext } from '~/contexts';
+import { usePicksState } from '~/helpers/picksStore';
 import { useNavigate } from 'react-router-dom';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
 
@@ -25,6 +28,13 @@ export default function Earn() {
   const onSetInputModalShown = useHomeContext(
     (v) => v.actions.onSetInputModalShown
   );
+  const userId = useKeyContext((v) => v.myState.userId);
+  const loadPicksStatus = useAppContext(
+    (v) => v.requestHelpers.loadPicksStatus
+  );
+  const { picksV2 } = usePicksState(loadPicksStatus, {
+    enabled: Boolean(userId)
+  });
 
   useScrollAnchorRestoration({
     anchorKey: 'home:earn',
@@ -67,7 +77,9 @@ export default function Earn() {
             <div>
               <h2 style={{ fontSize: '2rem', margin: 0 }}>Community</h2>
               <p className={sectionSubClass}>
-                Earn XP and Karma Points from other members' posts.
+                {picksV2
+                  ? 'Earn XP from subjects, and recommend great posts other members shared.'
+                  : "Earn XP and Karma Points from other members' posts."}
               </p>
             </div>
           </div>
@@ -90,19 +102,26 @@ export default function Earn() {
         >
           <div className={boardHeadClass}>
             <h2 style={{ fontSize: '2rem', margin: 0 }}>{leaderboardsLabel}</h2>
-            <div className={boardTabsClass} role="tablist" aria-label="Leaderboard">
-              {BOARD_TABS.map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={boardTab === key}
-                  className={`${boardTabClass} ${boardTab === key ? 'on' : ''}`}
-                  onClick={() => setBoardTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className={boardFilterWrapClass}>
+              <FilterBar
+                bordered
+                style={{
+                  marginBottom: 0,
+                  height: '4rem',
+                  minHeight: '4rem',
+                  fontSize: '1.35rem'
+                }}
+              >
+                {BOARD_TABS.map(([key, label]) => (
+                  <nav
+                    key={key}
+                    className={boardTab === key ? 'active' : ''}
+                    onClick={() => setBoardTab(key)}
+                  >
+                    {label}
+                  </nav>
+                ))}
+              </FilterBar>
             </div>
           </div>
           {boardTab === 'members' ? (
@@ -133,30 +152,13 @@ const boardHeadClass = css`
     padding: 0 1rem;
   }
 `;
-const boardTabsClass = css`
-  display: flex;
-  gap: 0.4rem;
-  background: rgba(15, 23, 42, 0.06);
-  border-radius: 999px;
-  padding: 0.3rem;
-`;
-const boardTabClass = css`
-  border: 0;
-  background: transparent;
-  border-radius: 999px;
-  padding: 0.7rem 1.4rem;
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: rgba(15, 23, 42, 0.6);
-  cursor: pointer;
-  &.on {
-    background: #fff;
-    color: ${Color.logoBlue()};
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  }
-  &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
+const boardFilterWrapClass = css`
+  width: auto;
+  min-width: 24rem;
+  max-width: 100%;
+  @media (max-width: ${mobileMaxWidth}) {
+    width: 100%;
+    min-width: 0;
   }
 `;
 const sectionSubClass = css`

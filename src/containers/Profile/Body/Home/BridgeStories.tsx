@@ -3,14 +3,20 @@ import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import { useAppContext, useKeyContext } from '~/contexts';
-import { borderRadius, mobileMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
 import StoryCard from '~/containers/BridgeBuilderQuest/Story/StoryCard';
 import type { StoryCardData } from '~/containers/BridgeBuilderQuest/Story/types';
 
 // "The story we made": the member's live Bridge Builder stories. Nothing when
 // there are none, or for visitors who aren't signed in (story pages are for
 // signed-in members).
-export default function BridgeStories({ profileId }: { profileId: number }) {
+export default function BridgeStories({
+  profileId,
+  onLoadedCount
+}: {
+  profileId: number;
+  onLoadedCount?: (count: number) => void;
+}) {
   const myId = useKeyContext((v) => v.myState.userId);
   const loadUserMeetupStories = useAppContext(
     (v) => v.requestHelpers.loadUserMeetupStories
@@ -20,15 +26,23 @@ export default function BridgeStories({ profileId }: { profileId: number }) {
   useEffect(() => {
     if (!myId || !profileId) {
       setStories([]);
+      onLoadedCount?.(0);
       return;
     }
     let active = true;
     loadUserMeetupStories(profileId)
       .then((data: { stories: StoryCardData[] }) => {
-        if (active) setStories(data.stories || []);
+        if (active) {
+          const nextStories = data.stories || [];
+          setStories(nextStories);
+          onLoadedCount?.(nextStories.length);
+        }
       })
       .catch(() => {
-        if (active) setStories([]);
+        if (active) {
+          setStories([]);
+          onLoadedCount?.(0);
+        }
       });
     return () => {
       active = false;
@@ -42,41 +56,48 @@ export default function BridgeStories({ profileId }: { profileId: number }) {
     <ErrorBoundary componentPath="Profile/Body/Home/BridgeStories">
       <section
         className={css`
-          margin-bottom: 1.5rem;
-          padding: 2rem 2.2rem 2.2rem;
-          border-radius: ${borderRadius};
-          background: #2f6fd0;
+          padding: 1.8rem 2.2rem 2rem;
+          border-radius: var(--tw-radius-lg, 16px);
+          background: var(--tw-surface, #ffffff);
+          border: 1px solid var(--tw-line, #e2e8f0);
+          box-shadow: var(--tw-shadow-card);
           @media (max-width: ${mobileMaxWidth}) {
             border-radius: 0;
-            padding: 1.6rem 1.2rem;
+            border-left: none;
+            border-right: none;
+            padding: 1.6rem 1.4rem;
           }
         `}
       >
-        <h2
+        <h3
           className={css`
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 0.8rem;
+            gap: 0.7rem;
             margin: 0 0 1.4rem;
-            font-size: 1.9rem;
-            font-weight: 900;
-            color: #fff;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--tw-ink, #0f172a);
           `}
         >
-          <Icon icon="users" />
+          <Icon
+            icon="users"
+            style={{ color: 'var(--tw-accent-ink, #2563eb)' }}
+          />
           {stories.length === 1 ? 'The story we made' : 'The stories we made'}
           <span
             className={css`
-              font-size: 1.25rem;
-              font-weight: 800;
-              letter-spacing: 0.12em;
+              font-size: 1.2rem;
+              font-weight: 700;
+              letter-spacing: 0.06em;
               text-transform: uppercase;
-              opacity: 0.8;
+              color: var(--tw-muted, #64748b);
             `}
           >
             · Bridge Builders
           </span>
-        </h2>
+        </h3>
         <div
           className={css`
             display: grid;

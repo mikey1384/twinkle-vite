@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState, useRef } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import AICardModal from '~/components/Modals/AICardModal';
 import CardSearchPanel from './CardSearchPanel';
-import FilterModal from './FilterModal';
 import DefaultView from './DefaultView';
 import SearchView from './SearchView';
 import Button from '~/components/Button';
@@ -19,9 +18,29 @@ import {
   useChatContext,
   useExploreContext
 } from '~/contexts';
-import PriceRangeSearch from './PriceRangeSearch';
 import { aiCardSearchFiltersDiffer } from './searchFilterUtils';
 import { normalizeAICardMysteryFilters } from '~/helpers/aiCardSearchFilters';
+
+const countActionBarClass = css`
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  min-height: 32px;
+`;
+
+const countMetaClass = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+`;
 
 export default function AICards() {
   const navigate = useNavigate();
@@ -29,7 +48,6 @@ export default function AICards() {
   const username = useKeyContext((v) => v.myState.username);
   const { search } = useLocation();
   const [selectAICardModalShown, setSelectAICardModalShown] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [aiCardModalCardId, setAICardModalCardId] = useState<number | null>(
     null
@@ -127,9 +145,6 @@ export default function AICards() {
     () => (isFilterSet ? numFilteredCards : numCards),
     [isFilterSet, numCards, numFilteredCards]
   );
-  // While a filter change hasn't been answered by a matching fetch yet, the
-  // count/BV in context still describe the previous search — hide them so the
-  // header never pairs stale numbers with the new filter UI.
   const searchResultsStale = useMemo(
     () => isFilterSet && aiCardSearchFiltersDiffer(prevAICardFilters, filters),
     [isFilterSet, prevAICardFilters, filters]
@@ -144,10 +159,7 @@ export default function AICards() {
   );
 
   const isSell = useMemo(() => {
-    if (filters.owner === username) {
-      return true;
-    }
-    return false;
+    return Boolean(username && filters.owner === username);
   }, [filters?.owner, username]);
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -157,91 +169,52 @@ export default function AICards() {
       <div style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
         <CardSearchPanel
           filters={filters}
-          onSetSelectedFilter={setSelectedFilter}
+          priceRange={priceRange}
+          onPriceRangeChange={handlePriceRangeChange}
           onBuyNowSwitchClick={handleBuyNowSwitchClick}
           onMysterySwitchClick={handleMysterySwitchClick}
           onTotalMysterySwitchClick={handleTotalMysterySwitchClick}
           onCardNumberSearch={handleCardNumberSearch}
         />
+
+        {/* Row 4: Count flush-left, action flush-right, locked to CSS Grid edges */}
         <div
-          style={{
-            width: '100%',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginTop: '0.5rem'
-          }}
+          className={countActionBarClass}
+          data-testid="ai-cards-count-action-row"
         >
-          <div style={{ flex: 1 }} />
-          {filters.isBuyNow && (
-            <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
-              <PriceRangeSearch
-                priceRange={priceRange}
-                onPriceRangeChange={handlePriceRangeChange}
-              />
-            </div>
-          )}
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              justifyContent: 'flex-end',
-              alignItems: 'center',
-              fontFamily: 'Roboto, sans-serif',
-              marginRight: '1rem'
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {displayedNumCards > 0 && !searchResultsStale && (
-                <span
-                  className={css`
-                    font-size: 1.3rem;
-                    color: ${Color.darkerGray()};
-                  `}
-                >
-                  {addCommasToNumber(displayedNumCards)} card
-                  {displayedNumCards === 1 ? '' : 's'}{' '}
-                  {isFilterSet ? 'found' : ''}
-                </span>
-              )}
-              {displayedNumCards > 0 &&
-                !searchResultsStale &&
-                !!totalBvLabel &&
-                isFilterSet && (
-                  <div>
-                    <span
-                      className={css`
-                        color: ${Color.darkerGray()};
-                      `}
-                    >
-                      Total BV:
-                    </span>{' '}
-                    <span
-                      className={css`
-                        color: ${Color.orange()};
-                      `}
-                    >
-                      {totalBvLabel} XP
-                    </span>
-                  </div>
-                )}
-            </div>
-            {isFilterSet && userId && isSell && !filters.isBuyNow && (
-              <Button
-                color="darkerGray"
-                variant="solid"
-                tone="raised"
-                onClick={() => setSelectAICardModalShown(true)}
-                style={{ marginLeft: '1rem' }}
-              >
-                <Icon icon="money-bill-trend-up" className="navigation-icon" />
-                <span style={{ marginLeft: '0.7rem' }}>
-                  {isSell ? 'Sell' : 'Buy'}
-                </span>
-              </Button>
-            )}
+          <div className={countMetaClass}>
+            {displayedNumCards > 0 && !searchResultsStale ? (
+              <span>
+                {addCommasToNumber(displayedNumCards)} card
+                {displayedNumCards === 1 ? '' : 's'}
+                {isFilterSet ? ' found' : ''}
+              </span>
+            ) : null}
+            {displayedNumCards > 0 &&
+            !searchResultsStale &&
+            !!totalBvLabel &&
+            isFilterSet ? (
+              <span>
+                · Total BV{' '}
+                <b style={{ color: Color.orange() }}>{totalBvLabel} XP</b>
+              </span>
+            ) : null}
           </div>
+
+          {isFilterSet && userId && isSell && !filters.isBuyNow ? (
+            <Button
+              color="theme"
+              variant="solid"
+              shape="pill"
+              size="sm"
+              onClick={() => setSelectAICardModalShown(true)}
+            >
+              <Icon icon="money-bill-trend-up" />
+              <span>Sell</span>
+            </Button>
+          ) : null}
         </div>
+
         {isFilterSet ? (
           <SearchView
             cardObj={cardObj}
@@ -261,6 +234,7 @@ export default function AICards() {
             search={search}
           />
         )}
+
         {selectAICardModalShown && (
           <SelectAICardModal
             filters={filters}
@@ -287,46 +261,13 @@ export default function AICards() {
             }}
           />
         )}
-        {selectedFilter && (
-          <FilterModal
-            filters={filters}
-            selectedFilter={selectedFilter}
-            onApply={(queryString) => {
-              const querySegment = (() => {
-                if (!queryString) return '';
-                const questionMarkIndex = queryString.indexOf('?');
-                if (questionMarkIndex > -1) {
-                  return queryString.slice(questionMarkIndex + 1);
-                }
-                return queryString.startsWith('/') ? '' : queryString;
-              })();
-              const searchParams = new URLSearchParams(querySegment);
-              if (filters.isBuyNow) {
-                searchParams.set('search[isBuyNow]', 'true');
-                if (filters.minPrice) {
-                  searchParams.set('search[minPrice]', filters.minPrice);
-                }
-                if (filters.maxPrice) {
-                  searchParams.set('search[maxPrice]', filters.maxPrice);
-                }
-              }
-              const searchQuery = decodeURIComponent(searchParams.toString());
-              const decodedURL = searchQuery
-                ? `/ai-cards/?${searchQuery}`
-                : '/ai-cards';
-              navigate(decodedURL);
-              setSelectedFilter(null);
-            }}
-            onHide={() => setSelectedFilter(null)}
-          />
-        )}
       </div>
     </ErrorBoundary>
   );
 
   function handleCardNumberSearch(cardNumber: string | number) {
     const searchParams = new URLSearchParams(search);
-    searchParams.set('cardId', cardNumber as string);
+    searchParams.set('cardId', String(cardNumber));
     const decodedURL = decodeURIComponent(searchParams.toString());
     navigate(`../ai-cards${decodedURL ? `/?${decodedURL}` : ''}`);
   }
@@ -392,6 +333,6 @@ export default function AICards() {
 
     timeoutRef.current = setTimeout(() => {
       navigate(newURL);
-    }, 1000);
+    }, 600);
   }
 }

@@ -122,10 +122,15 @@ export default function ProgressBar({
         {startLabel && endLabel && (
           <div
             className={css`
-              margin-top: 0.2rem;
+              margin-top: 0.45rem;
               width: 100%;
               display: flex;
               justify-content: space-between;
+              gap: 0.8rem;
+              font-size: 1.25rem;
+              font-weight: 500;
+              color: #64748b;
+              font-variant-numeric: tabular-nums;
             `}
           >
             <span>{startLabel}</span>

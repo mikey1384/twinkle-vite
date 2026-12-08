@@ -7,6 +7,8 @@ import { useKeyContext } from '~/contexts';
 interface AgeMilestoneItemProps {
   badgeSrc: string;
   componentPath: string;
+  hideAchievers?: boolean;
+  isOwner?: boolean;
   isThumb?: boolean;
   isNotification?: boolean;
   data: {
@@ -15,7 +17,9 @@ interface AgeMilestoneItemProps {
     title: string;
     description: string;
     unlockMessage: string;
-    milestones: { name: string; completed: boolean }[];
+    milestones?: { name: string; completed: boolean }[];
+    isUnlocked?: boolean;
+    unlockedAt?: number | null;
   };
   secondaryRequirement: string;
   style?: React.CSSProperties;
@@ -24,9 +28,20 @@ interface AgeMilestoneItemProps {
 export default function AgeMilestoneItem({
   badgeSrc,
   componentPath,
+  hideAchievers,
+  isOwner = true,
   isThumb,
   isNotification,
-  data: { id, ap, title, description, milestones, unlockMessage },
+  data: {
+    id,
+    ap,
+    title,
+    description,
+    milestones,
+    unlockMessage,
+    isUnlocked,
+    unlockedAt
+  },
   secondaryRequirement,
   style
 }: AgeMilestoneItemProps) {
@@ -35,16 +50,23 @@ export default function AgeMilestoneItem({
     (v) => v.myState.unlockedAchievementIds
   );
   const [formModalShown, setFormModalShown] = useState(false);
+  const resolvedUnlocked =
+    typeof isUnlocked === 'boolean'
+      ? isUnlocked
+      : unlockedAchievementIds.includes(id);
 
   return (
     <ErrorBoundary componentPath={componentPath}>
       <ItemPanel
+        hideAchievers={hideAchievers}
+        isOwner={isOwner}
         isThumb={isThumb}
         isNotification={isNotification}
         itemId={id}
         style={style}
         ap={ap}
-        isUnlocked={unlockedAchievementIds.includes(id)}
+        isUnlocked={resolvedUnlocked}
+        unlockedAt={unlockedAt}
         itemName={title}
         milestones={milestones}
         description={description}
@@ -52,7 +74,7 @@ export default function AgeMilestoneItem({
         requirements={[
           <>
             Submit{' '}
-            {userId ? (
+            {isOwner && userId ? (
               <a
                 style={{ fontWeight: 'bold', cursor: 'pointer' }}
                 onClick={() => setFormModalShown(true)}
@@ -68,7 +90,7 @@ export default function AgeMilestoneItem({
         ]}
         badgeSrc={badgeSrc}
       />
-      {formModalShown ? (
+      {isOwner && formModalShown ? (
         <FormModal type="dob" onHide={() => setFormModalShown(false)} />
       ) : null}
     </ErrorBoundary>

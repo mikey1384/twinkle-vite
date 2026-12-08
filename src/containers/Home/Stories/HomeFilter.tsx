@@ -1,140 +1,124 @@
-import React, { useEffect, useState } from 'react';
-import DropdownButton from '~/components/Buttons/DropdownButton';
-import FilterBar from '~/components/FilterBar';
-import ErrorBoundary from '~/components/ErrorBoundary';
-import { mobileMaxWidth } from '~/constants/css';
+import React from 'react';
 import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
+import Button from '~/components/Button';
+import Icon from '~/components/Icon';
+import ErrorBoundary from '~/components/ErrorBoundary';
 
-const allPostsLabel = 'All Posts';
-const subjectsLabel = 'Subjects';
-const postsLabel = 'Posts';
-const newToOldLabel = 'New to Old';
-const oldToNewLabel = 'Old to New';
-const recommendedLabel = 'Recommended';
-const dailyReflectionsLabel = 'Daily Reflections';
-const categoryObj: Record<string, any> = {
-  uploads: {
-    label: postsLabel,
-    desc: newToOldLabel,
-    asc: oldToNewLabel
-  },
-  recommended: {
-    label: recommendedLabel
+export type HomeFeedSlice =
+  | 'everything'
+  | 'picked'
+  | 'dailyReflections'
+  | 'subjects';
+
+const SLICE_META: Record<
+  Exclude<HomeFeedSlice, 'everything'>,
+  { label: string; icon: string; iconColor?: string }
+> = {
+  picked: {
+    label: 'Recommended',
+    icon: 'star',
+    iconColor: 'var(--tw-karma-star, #f59e0b)'
   },
   dailyReflections: {
-    label: dailyReflectionsLabel
+    label: 'Daily Reflections',
+    icon: 'book-open'
+  },
+  subjects: {
+    label: 'Subjects',
+    icon: 'comment-alt'
   }
 };
 
+const stripClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--px));
+  width: 100%;
+  min-height: calc(36 * var(--px));
+  margin-bottom: calc(10 * var(--px));
+  padding: 0 calc(2 * var(--px));
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0 1rem;
+  }
+`;
+
+const activePillClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: calc(7 * var(--px));
+  padding: calc(6 * var(--px)) calc(12 * var(--px));
+  border-radius: 9999px;
+  background: var(--tw-karma-bg, #fffbeb);
+  border: 1px solid var(--tw-karma-border, #fde68a);
+  color: var(--tw-karma-ink, #78350f);
+  font-family: var(--tw-font-ui);
+  font-size: calc(13.5 * var(--px));
+  font-weight: 700;
+`;
+
+export function resolveHomeFeedSlice(
+  category: string,
+  selectedFilter: string
+): HomeFeedSlice {
+  if (category === 'recommended') return 'picked';
+  if (category === 'dailyReflections') return 'dailyReflections';
+  if (category === 'uploads' && selectedFilter === 'subject') return 'subjects';
+  return 'everything';
+}
+
+// Option A — True Zero-Filter One-Scroll Home:
+// Default Home shows zero filter/sort toolbar clutter and drops straight into
+// the woven Recommended gems + chronological stream. When a member drills into
+// "See all Recommended" (or another focused slice), this renders a single
+// quiet header pill with a 1-tap "Back to Home" control.
 export default function HomeFilter({
   applyFilter,
   category,
   changeCategory,
-  displayOrder,
-  selectedFilter,
-  setDisplayOrder
+  selectedFilter
 }: {
   applyFilter: (arg0: string) => void;
   category: string;
   changeCategory: (arg0: string) => void;
-  displayOrder: string;
-  setDisplayOrder: (arg0: string) => void;
+  displayOrder?: string;
+  gemFeedActive?: boolean;
+  setDisplayOrder?: (arg0: string) => void;
   selectedFilter: string;
 }) {
-  const [activeTab, setActiveTab] = useState('');
-
-  useEffect(() => {
-    setActiveTab(category);
-  }, [category]);
+  const activeSlice = resolveHomeFeedSlice(category, selectedFilter);
+  if (activeSlice === 'everything') {
+    return null;
+  }
+  const meta = SLICE_META[activeSlice];
 
   return (
     <ErrorBoundary componentPath="Home/Stories/HomeFilter">
-      <FilterBar
-        style={{
-          height: '4rem',
-          fontSize: '1.6rem'
-        }}
-      >
-        {['uploads', 'recommended', 'dailyReflections'].map((elem) => (
-          <nav
-            key={elem}
-            className={activeTab === elem ? 'active' : ''}
-            style={{ width: elem !== 'recommended' ? '70%' : '100%' }}
-            onClick={() => {
-              const appElement = document.getElementById('App');
-              if (appElement) appElement.scrollTop = 0;
-              changeCategory(elem);
-            }}
-          >
-            {categoryObj[elem].label}
-          </nav>
-        ))}
-      </FilterBar>
-      {activeTab === 'uploads' && (
-        <nav
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            width: '100%',
-            marginBottom: '1rem'
+      <div className={stripClass} data-testid="home-feed-filter-strip">
+        <span className={activePillClass}>
+          <Icon
+            icon={meta.icon}
+            style={meta.iconColor ? { color: meta.iconColor } : undefined}
+          />
+          <span>{meta.label}</span>
+        </span>
+        <Button
+          variant="outline"
+          color="neutral"
+          tone="flat"
+          shape="pill"
+          size="sm"
+          onClick={() => {
+            changeCategory('uploads');
+            applyFilter('all');
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              width: '100%'
-            }}
-          >
-            <FilterBar
-              style={{
-                height: '5rem',
-                fontSize: '1.6rem',
-                marginBottom: 0
-              }}
-            >
-              {['all', 'subject'].map((type) => {
-                const displayLabel =
-                  type === 'all' ? allPostsLabel : subjectsLabel;
-                return (
-                  <nav
-                    key={type}
-                    className={selectedFilter === type ? 'active' : ''}
-                    onClick={() => applyFilter(type)}
-                  >
-                    {`${displayLabel
-                      .charAt(0)
-                      .toUpperCase()}${displayLabel.slice(1)}`}
-                  </nav>
-                );
-              })}
-              <DropdownButton
-                variant="solid"
-                tone="raised"
-                color="darkerGray"
-                className={css`
-                  @media (max-width: ${mobileMaxWidth}) {
-                    font-size: 1.2rem !important;
-                  }
-                `}
-                style={{ marginLeft: 'auto' }}
-                icon="caret-down"
-                text={categoryObj.uploads[displayOrder]}
-                menuProps={[
-                  {
-                    label:
-                      displayOrder === 'desc'
-                        ? categoryObj.uploads['asc']
-                        : categoryObj.uploads['desc'],
-                    onClick: setDisplayOrder
-                  }
-                ]}
-              />
-            </FilterBar>
-          </div>
-        </nav>
-      )}
+          <Icon icon="arrow-left" />
+          <span>Back to Home</span>
+        </Button>
+      </div>
     </ErrorBoundary>
   );
 }

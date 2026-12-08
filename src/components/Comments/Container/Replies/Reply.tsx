@@ -9,22 +9,26 @@ import Likers from '~/components/Likers';
 import UserListModal from '~/components/Modals/UserListModal';
 import UsernameText from '~/components/Texts/UsernameText';
 import ProfilePic from '~/components/ProfilePic';
-import Button from '~/components/Button';
 import LikeButton from '~/components/Buttons/LikeButton';
 import ShareButton from '~/components/Buttons/ShareButton';
 import ReplyInputArea from './ReplyInputArea';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import RichText from '~/components/Texts/RichText';
-import RecommendationInterface from '~/components/RecommendationInterface';
+import ReadAloudButton from '~/components/Texts/RichText/ReadAloudButton';
 import RecommendationStatus from '~/components/RecommendationStatus';
+import {
+  ContentActionBar,
+  ContentActionGroup,
+  RecommendActionButton,
+  RecommendNotice,
+  TactileActionButton,
+  useRecommendAction
+} from '~/components/ContentActions';
 import LoginToViewContent from '~/components/LoginToViewContent';
 import RewardStatus from '~/components/RewardStatus';
-import XPRewardInterface from '~/components/XPRewardInterface';
 import ContentFileViewer from '~/components/ContentFileViewer';
 import Loading from '~/components/Loading';
-import RewardButton from '~/components/Buttons/RewardButton';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
-import ActionRow from '../ActionRow';
 import AiEnergySponsorButton, {
   shouldRenderAiEnergySponsorNotice
 } from '~/components/Comments/AiEnergySponsorButton';
@@ -124,7 +128,6 @@ function Reply({
   const banned = useKeyContext((v) => v.myState.banned);
   const isAdmin = useKeyContext((v) => v.myState.isAdmin);
   const level = useKeyContext((v) => v.myState.level);
-  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const userId = useKeyContext((v) => v.myState.userId);
   const { canDelete, canEdit, canReward } = useMyLevel();
 
@@ -134,10 +137,6 @@ function Reply({
     fallback: 'logoBlue'
   });
   const linkColorVar = `var(--role-link-color, ${linkRoleColor})`;
-  const { colorKey: rewardColor } = useRoleColor('reward', {
-    themeName,
-    fallback: 'pink'
-  });
   const onSetIsEditing = useContentContext((v) => v.actions.onSetIsEditing);
   const onSetXpRewardInterfaceShown = useContentContext(
     (v) => v.actions.onSetXpRewardInterfaceShown
@@ -157,10 +156,13 @@ function Reply({
   const [loadingReplies, setLoadingReplies] = useState(false);
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
-  const [recommendationInterfaceShown, setRecommendationInterfaceShown] =
-    useState(false);
+  const recommendAction = useRecommendAction({
+    contentId: reply.id,
+    contentType: 'comment',
+    uploaderId: uploader?.id,
+    recommendations
+  });
   const ReplyInputAreaRef: React.RefObject<any> = useRef(null);
-  const RewardInterfaceRef = useRef(null);
   const { userCanDeleteThis, userCanEditThis } = useMemo(
     () =>
       getCommentActionPermissions({
@@ -196,13 +198,6 @@ function Reply({
     () => userId && rootContent?.uploader?.id === userId,
     [rootContent?.uploader?.id, userId]
   );
-  const isRecommendedByUser = useMemo(() => {
-    return (
-      recommendations.filter(
-        (recommendation) => recommendation.userId === userId
-      ).length > 0
-    );
-  }, [recommendations, userId]);
 
   const isRewardedByUser = useMemo(() => {
     return rewards.filter((reward) => reward.rewarderId === userId).length > 0;
@@ -365,7 +360,9 @@ function Reply({
           data-scroll-anchor-id={`comment:${reply.id}`}
           data-scroll-anchor-secondary-id={String(reply.id)}
           data-scroll-anchor-content-key={`comment:${reply.id}`}
-          className={`${commentContainer} comment__container`}
+          className={`${commentContainer} comment__container${
+            compactMode ? ' comment__container--compact' : ''
+          }`}
           ref={innerRef}
         >
           {pinnedCommentId === reply.id && (
@@ -390,19 +387,8 @@ function Reply({
           )}
           <div className="content-wrapper">
             {isDeleteNotification ? null : (
-              <div
-                className={css`
-                  display: flex;
-                  width: 7rem;
-                  margin-top: 1rem;
-                  justify-content: center;
-                `}
-              >
-                <div
-                  className={css`
-                    width: 5rem;
-                  `}
-                >
+              <div className="comment__avatar-col">
+                <div className="comment__avatar-inner">
                   <ProfilePic
                     style={{ width: '100%' }}
                     userId={uploader.id}
@@ -533,7 +519,7 @@ function Reply({
                       />
                     ) : !replyIsEmpty ? (
                       <RichText
-                        readAloud
+                        hideDictation
                         isAIMessage={
                           uploader?.id === Number(ZERO_TWINKLE_ID) ||
                           uploader?.id === Number(CIEL_TWINKLE_ID)
@@ -550,186 +536,158 @@ function Reply({
                       </RichText>
                     ) : null}
                     <div
-                      className={css`
-                        height: 1em;
-                      `}
+                      className="comment__content-spacer"
+                      style={{ height: '0.6rem' }}
                     />
-                    <ActionRow
-                      className={css`
-                        margin-top: 1rem;
-                      `}
-                    >
-                      <div>
-                        <div className="comment__buttons">
-                          {isDeleteNotification ? null : (
-                            <LikeButton
-                              contentId={reply.id}
-                              contentType="comment"
-                              onClick={handleLikeClick}
-                              likes={likes}
-                              theme={theme}
-                              hideLabel={
-                                isTablet(navigator) || isMobile(navigator)
+                    <ContentActionBar scrollable className="comment__actions">
+                      <ContentActionGroup className="comment__buttons">
+                        {isDeleteNotification ? null : (
+                          <LikeButton
+                            className="comment__like-btn"
+                            labelClassName="comment__btn-label"
+                            contentId={reply.id}
+                            contentType="comment"
+                            count={likes.length}
+                            showCount
+                            showZeroCount={false}
+                            responsiveLabel
+                            onClick={handleLikeClick}
+                            likes={likes}
+                            theme={theme}
+                            hideLabel={
+                              isTablet(navigator) || isMobile(navigator)
+                            }
+                          />
+                        )}
+                        {isDeleteNotification &&
+                        (reply.numReplies === 0 || reply.isExpanded) ? (
+                          <div
+                            className={css`
+                              height: 1rem;
+                            `}
+                          />
+                        ) : (
+                          <TactileActionButton
+                            variant="neutral"
+                            iconOnly={
+                              (isTablet(navigator) || isMobile(navigator)) &&
+                              !(!isExpanded && reply.numReplies > 0)
+                            }
+                            iconOnlyOnMobile={
+                              !(!isExpanded && reply.numReplies > 0)
+                            }
+                            loading={loadingReplies}
+                            aria-label={
+                              !isExpanded && reply.numReplies > 1
+                                ? repliesLabel
+                                : replyLabel
+                            }
+                            title={
+                              !isExpanded && reply.numReplies > 1
+                                ? repliesLabel
+                                : replyLabel
+                            }
+                            onClick={handleReplyClick}
+                            disabled={loadingReplies}
+                          >
+                            {!loadingReplies && <Icon icon="comment-alt" />}
+                            {!(
+                              isTablet(navigator) || isMobile(navigator)
+                            ) && (
+                              <span className="tw-action-label--responsive comment__btn-label">
+                                {!isExpanded && reply.numReplies > 1
+                                  ? repliesLabel
+                                  : replyLabel}
+                              </span>
+                            )}
+                            {loadingReplies ? null : !isExpanded &&
+                              reply.numReplies > 0 ? (
+                              <span className="tw-action-count">
+                                {reply.numReplies}
+                              </span>
+                            ) : null}
+                          </TactileActionButton>
+                        )}
+                        {!compactMode && !isDeleteNotification ? (
+                          <>
+                            <RecommendActionButton
+                              isRecommendedByUser={
+                                recommendAction.isRecommendedByUser
                               }
+                              count={recommendations.length}
+                              showLabel={false}
+                              showCount
+                              loading={recommendAction.loading}
+                              burstNonce={recommendAction.burstNonce}
+                              onClick={recommendAction.toggleRecommend}
                             />
-                          )}
-                          {isDeleteNotification &&
-                          (reply.numReplies === 0 || reply.isExpanded) ? (
-                            <div
-                              className={css`
-                                height: 1rem;
-                              `}
-                            />
-                          ) : (
-                            <Button
-                              loading={loadingReplies}
-                              color="darkerGray"
-                              variant="ghost"
-                              style={{
-                                marginLeft: isDeleteNotification ? 0 : '1rem'
-                              }}
-                              onClick={handleReplyClick}
-                              disabled={loadingReplies}
-                            >
-                              <Icon icon="comment-alt" />
-                              {!(
-                                isTablet(navigator) || isMobile(navigator)
-                              ) && (
-                                <span
-                                  style={{
-                                    marginLeft: '0.7rem'
+                            {!!userId &&
+                              !replyIsEmpty &&
+                              (rootContent?.contentType || parent.rootType) !==
+                                'meetupQuestStep' && (
+                                <AskAgentButton
+                                  hideLabel
+                                  context={{
+                                    kind: 'comment',
+                                    id: reply.id,
+                                    label: 'this reply'
                                   }}
-                                >
-                                  {!isExpanded && reply.numReplies > 1
-                                    ? repliesLabel
-                                    : replyLabel}
-                                </span>
+                                />
                               )}
-                              {/* Button shows the spinner while loading */}
-                              {loadingReplies ? null : !isExpanded &&
-                                reply.numReplies > 0 ? (
-                                <span
-                                  style={{
-                                    marginLeft:
-                                      isTablet(navigator) || isMobile(navigator)
-                                        ? '0.5rem'
-                                        : '0.3rem'
-                                  }}
-                                >
-                                  ({reply.numReplies})
-                                </span>
-                              ) : null}
-                            </Button>
-                          )}
-                          {userCanRewardThis &&
-                            !compactMode &&
-                            !isDeleteNotification && (
-                              <RewardButton
-                                style={{ marginLeft: '1rem' }}
-                                contentId={reply.id}
-                                contentType="comment"
-                                disableReason={xpButtonDisabled}
-                                theme={theme}
-                                // a reply's row is short: the icon alone
-                                hideLabel
+                            {!replyIsEmpty && !wandCardId && (
+                              <ReadAloudButton
+                                contentKey={`${reply.id}-comment-reply`}
+                                text={(reply.content || '').trimEnd()}
+                                voice={assistantVoiceForUserId(uploader?.id)}
+                                alwaysShow={
+                                  uploader?.id === Number(ZERO_TWINKLE_ID) ||
+                                  uploader?.id === Number(CIEL_TWINKLE_ID)
+                                }
                               />
                             )}
-                        </div>
-                        {isDeleteNotification ? null : (
-                          <small>
-                            <Likers
-                              theme={theme}
-                              className="comment__likes"
-                              userId={userId}
-                              likes={reply.likes}
-                              onLinkClick={() => setUserListModalShown(true)}
+                            <ShareButton
+                              variant="compact"
+                              linkPath={`/comments/${reply.id}`}
                             />
-                          </small>
-                        )}
-                      </div>
-                      {!compactMode && !isDeleteNotification ? (
-                        <div
-                          className={`comment__action-group ${css`
-                            display: flex;
-                            align-items: center;
-                            justify-content: center;
-                          `}`}
-                        >
-                          <Button
-                            color={rewardColor}
-                            variant={isRecommendedByUser ? 'solid' : 'soft'}
-                            tone="raised"
-                            disabled={recommendationInterfaceShown}
-                            onClick={() =>
-                              setRecommendationInterfaceShown(true)
-                            }
-                          >
-                            <Icon icon="heart" />
-                          </Button>
-                          {!!userId &&
-                            !replyIsEmpty &&
-                            (rootContent?.contentType || parent.rootType) !==
-                              'meetupQuestStep' && (
-                            <AskAgentButton
-                              context={{
-                                kind: 'comment',
-                                id: reply.id,
-                                label: 'this reply'
-                              }}
-                              style={{ marginLeft: '1rem' }}
-                              showLabelOnMobile
-                            />
-                          )}
-                          <ShareButton
-                            variant="compact"
-                            buttonVariant="solid"
-                            color="darkerGray"
-                            linkPath={`/comments/${reply.id}`}
-                            style={{ marginLeft: '1rem' }}
-                          />
-                        </div>
-                      ) : null}
-                    </ActionRow>
+                          </>
+                        ) : null}
+                      </ContentActionGroup>
+                    </ContentActionBar>
+                    {isDeleteNotification ? null : (
+                      <small>
+                        <Likers
+                          theme={theme}
+                          className="comment__likes"
+                          userId={userId}
+                          likes={reply.likes}
+                          onLinkClick={() => setUserListModalShown(true)}
+                        />
+                      </small>
+                    )}
                   </div>
                 )}
               </div>
               {!compactMode && !isDeleteNotification ? (
-                <RecommendationStatus
-                  style={{ marginTop: '0.5rem' }}
-                  contentType="comment"
-                  recommendations={recommendations}
-                  theme={theme}
-                />
+                <>
+                  <RecommendNotice
+                    message={recommendAction.notice}
+                    onDismiss={recommendAction.dismissNotice}
+                  />
+                  <RecommendationStatus
+                    style={{ marginTop: '0.5rem' }}
+                    contentId={reply.id}
+                    contentType="comment"
+                    uploaderId={uploader?.id}
+                    recommendations={recommendations}
+                    theme={theme}
+                    allowNoteEdit
+                    justRecommended={recommendAction.justRecommended}
+                    welcomeKarma={recommendAction.welcomeKarma}
+                    onNoteSaved={recommendAction.handleNoteSaved}
+                    onDismissNote={recommendAction.dismissNote}
+                  />
+                </>
               ) : null}
-              {!compactMode && recommendationInterfaceShown && (
-                <RecommendationInterface
-                  style={{ marginTop: '0.5rem' }}
-                  contentId={reply.id}
-                  contentType="comment"
-                  onHide={() => setRecommendationInterfaceShown(false)}
-                  recommendations={recommendations}
-                  rewardLevel={rewardLevel}
-                  content={reply.content}
-                  theme={theme}
-                  uploaderId={uploader.id}
-                />
-              )}
-              {!compactMode && xpRewardInterfaceShown && (
-                <XPRewardInterface
-                  innerRef={RewardInterfaceRef}
-                  rewardLevel={rewardLevel}
-                  rewards={rewards}
-                  contentType="comment"
-                  contentId={reply.id}
-                  onReward={() =>
-                    setRecommendationInterfaceShown(
-                      !isRecommendedByUser && twinkleCoins > 0
-                    )
-                  }
-                  uploaderLevel={uploader.level || 0}
-                  uploaderId={uploader.id}
-                />
-              )}
               {!compactMode && !isDeleteNotification ? (
                 <RewardStatus
                   noMarginForEditButton
@@ -856,10 +814,6 @@ function Reply({
         contentType: 'comment',
         shown: !isUnlike
       });
-    } else {
-      if (!isRecommendedByUser && !canReward) {
-        setRecommendationInterfaceShown(!isUnlike);
-      }
     }
     onLikeClick({ commentId: reply.id, likes });
   }

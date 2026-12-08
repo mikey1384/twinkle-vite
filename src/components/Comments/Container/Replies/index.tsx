@@ -5,6 +5,20 @@ import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import { scrollElementToCenter } from '~/helpers';
 import { useAppContext } from '~/contexts';
 import { Comment, Content, Subject } from '~/types';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
+
+const repliesThreadClass = css`
+  position: relative;
+  border-left: 2px solid var(--tw-line, #e2e8f0);
+  padding-left: calc(14 * var(--px));
+  margin-left: calc(4 * var(--px));
+  margin-top: calc(8 * var(--px));
+  @media (max-width: ${mobileMaxWidth}) {
+    padding-left: calc(10 * var(--px));
+    margin-left: calc(2 * var(--px));
+  }
+`;
 
 function Replies({
   compactMode,
@@ -77,8 +91,13 @@ function Replies({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replies]);
 
+  const hasReplies = Boolean(comment.loadMoreButton || replies.length > 0);
+
   return (
-    <div ref={ContainerRef}>
+    <div
+      ref={ContainerRef}
+      className={hasReplies ? repliesThreadClass : undefined}
+    >
       {comment.loadMoreButton && (
         <LoadMoreButton
           style={{

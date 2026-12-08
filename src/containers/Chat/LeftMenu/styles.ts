@@ -50,11 +50,9 @@ export const contextRowClass = css`
     .chat-context-label {
       font-size: max(13px, 1.3rem);
       line-height: 1.35;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
   @media (width > 1512px) { @container chat-context (max-width: ${COMPACT_NAVIGATION_WIDTH / 10}rem) {
@@ -63,11 +61,9 @@ export const contextRowClass = css`
     .chat-context-label {
       font-size: max(13px, 1.3rem);
       line-height: 1.35;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   } }
   @media (pointer: coarse) {

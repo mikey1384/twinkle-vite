@@ -2,7 +2,7 @@ import React from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
-import { cardLevelHash } from '~/constants/defaultValues';
+import { cardLevelHash, resolveAutoRewardXp } from '~/constants/defaultValues';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 
 export default function CompactEffortStrip({
@@ -46,7 +46,7 @@ export default function CompactEffortStrip({
         </span>
       </span>
       <span className="home-feed-card__compact-effort-xp">
-        Earn up to {addCommasToNumber(level * 2000)} XP
+        Earn +{addCommasToNumber(resolveAutoRewardXp(level))} XP
       </span>
     </div>
   );
@@ -63,7 +63,7 @@ const compactEffortStripClass = css`
   min-height: 2.9rem;
   padding: 0.48rem 0.82rem;
   border: 0;
-  border-radius: 0.78rem;
+  border-radius: calc(8 * var(--px));
   background: var(--effort-color);
   color: #fff;
   line-height: 1;

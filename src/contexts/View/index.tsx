@@ -1,10 +1,4 @@
-import React, {
-  useEffect,
-  useReducer,
-  ReactNode,
-  useMemo,
-  useRef
-} from 'react';
+import React, { useReducer, ReactNode, useMemo } from 'react';
 import { createContext, useContext } from '../selectableContext';
 import ViewActions from './actions';
 import { readStoredCinemaLevel } from '~/constants/cinema';
@@ -22,18 +16,8 @@ interface ViewCtx {
 
 export const ViewContext = createContext<ViewCtx | undefined>(undefined);
 
-const pool: ViewState['exploreCategory'][] = [
-  'subjects',
-  'videos',
-  'links',
-  'ai-cards'
-];
-const getRandomCategory = (): ViewState['exploreCategory'] =>
-  pool[Math.floor(Math.random() * pool.length)];
-
 const initialViewState: ViewState = {
   pageVisible: true,
-  exploreCategory: 'subjects',
   contentPath: '',
   contentNav: '',
   missionNav: '/missions',
@@ -75,17 +59,6 @@ export function ViewContextProvider({ children }: { children: ReactNode }) {
     initialViewState,
     initializeViewState
   );
-
-  const didRandomise = useRef(false);
-  useEffect(() => {
-    if (!didRandomise.current && viewState.exploreCategory === 'subjects') {
-      viewDispatch({
-        type: 'SET_EXPLORE_CATEGORY',
-        category: getRandomCategory()
-      });
-      didRandomise.current = true;
-    }
-  }, [viewState.exploreCategory]);
 
   const actions = useMemo(() => ViewActions(viewDispatch), []);
 

@@ -25,6 +25,7 @@ import {
   profileContentClass,
   profilePicClass,
   profilePicWrapperClass,
+  rankBarClass,
   rankBarWrapperClass,
   detailsColumnClass
 } from './styles';
@@ -314,7 +315,7 @@ export default function Content({
                 onReplySubmit={onUploadReply}
                 onRewardCommentEdit={onEditRewardComment}
                 parent={commentParent}
-                style={{ marginTop: '0.6rem' }}
+                style={{ marginTop: '0.2rem' }}
                 userId={userId}
               />
             ) : null}
@@ -331,7 +332,7 @@ export default function Content({
       {!!twinkleXP && profileLoaded ? (
         <div className={rankBarWrapperClass}>
           <ScopedTheme theme={themeName as any}>
-            <RankBar profile={profile} />
+            <RankBar profile={profile} className={rankBarClass} />
           </ScopedTheme>
         </div>
       ) : null}

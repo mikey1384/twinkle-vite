@@ -78,12 +78,14 @@ export default function ShareButton({
   appBuildId,
   variant = 'full',
   buttonVariant = 'soft',
-  buttonTone,
+  buttonTone = 'flat',
+  size = 'md',
+  shape = 'rounded',
   icon = 'share',
-  color = 'darkerGray',
+  color,
   iconSize,
   stretch,
-  uppercase,
+  uppercase = false,
   style,
   buttonStyle,
   className
@@ -94,8 +96,10 @@ export default function ShareButton({
   // the app being shared, when the surface doesn't have its address yet
   appBuildId?: number;
   variant?: 'full' | 'compact';
-  buttonVariant?: 'solid' | 'soft' | 'outline' | 'ghost';
+  buttonVariant?: 'solid' | 'soft' | 'outline' | 'ghost' | 'danger';
   buttonTone?: 'flat' | 'raised';
+  size?: 'sm' | 'md' | 'lg';
+  shape?: 'rounded' | 'pill';
   icon?: string;
   color?: string;
   iconSize?: string;
@@ -127,6 +131,14 @@ export default function ShareButton({
     ambassadorHandle: username || undefined
   });
 
+  const resolvedColor =
+    copied
+      ? 'success'
+      : color ||
+        (buttonVariant === 'ghost' || buttonVariant === 'outline'
+          ? 'neutral'
+          : 'neutral');
+
   return (
     <DropdownButton
       className={className}
@@ -137,9 +149,11 @@ export default function ShareButton({
       text={variant === 'compact' ? '' : copied ? 'Copied!' : 'Share'}
       variant={buttonVariant}
       tone={buttonTone}
+      size={size}
+      shape={shape}
       stretch={stretch}
       uppercase={uppercase}
-      color={copied ? 'green' : color}
+      color={resolvedColor}
       menuProps={options.map((option) => ({
         label: (
           <MenuRow icon={option.icon} label={option.label} detail={option.detail} />

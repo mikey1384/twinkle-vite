@@ -2,11 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import ShareButton from '~/components/Buttons/ShareButton';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
-import Button from '~/components/Button';
 import Icon from '~/components/Icon';
-import ViewCount from '~/components/ViewCount';
-import XPRewardInterface from '~/components/XPRewardInterface';
-import RewardButton from '~/components/Buttons/RewardButton';
 import AlreadyPosted from '~/components/AlreadyPosted';
 import BasicInfos from './BasicInfos';
 import LikeButton from '~/components/Buttons/LikeButton';
@@ -14,8 +10,16 @@ import Likers from '~/components/Likers';
 import UserListModal from '~/components/Modals/UserListModal';
 import StarButton from '~/components/Buttons/StarButton';
 import Description from './Description';
-import RecommendationInterface from '~/components/RecommendationInterface';
 import RecommendationStatus from '~/components/RecommendationStatus';
+import {
+  ContentActionBar,
+  ContentActionGroup,
+  ContentActionSpacer,
+  RecommendActionButton,
+  RecommendNotice,
+  useRecommendAction,
+  ViewCountWell
+} from '~/components/ContentActions';
 import TagStatus from '~/components/TagStatus';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import {
@@ -24,7 +28,7 @@ import {
   determineXpButtonDisabled,
   textIsOverflown
 } from '~/helpers';
-import { Color, tabletMaxWidth, borderRadius } from '~/constants/css';
+import { tabletMaxWidth } from '~/constants/css';
 import {
   addEmoji,
   exceedsCharLimit,
@@ -41,7 +45,6 @@ import {
   useKeyContext
 } from '~/contexts';
 import { css } from '@emotion/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   centerHomeFeedActionIntentTarget,
   type HomeFeedActionIntent
@@ -49,7 +52,6 @@ import {
 
 const deleteLabel = 'Delete';
 const editLabel = 'Edit';
-const editOrDeleteLabel = 'Edit or Delete';
 const peopleWhoLikeThisVideoLabel = 'People who like this video';
 const deviceIsMobile = isMobile(navigator);
 
@@ -102,9 +104,6 @@ export default function Details({
   viewCount?: number;
   videoViews: number;
 }) {
-  const { colorKey: rewardColor } = useRoleColor('reward', {
-    fallback: 'pink'
-  });
   const banned = useKeyContext((v) => v.myState.banned);
   const level = useKeyContext((v) => v.myState.level);
   const keyCanEditRewardLevel = useKeyContext(
@@ -112,7 +111,6 @@ export default function Details({
   );
   const keyCanReward = useKeyContext((v) => v.myState.canReward);
   const myUserId = useKeyContext((v) => v.myState.userId);
-  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
 
   const { canDelete, canEdit, canReward } = useMyLevel();
 
@@ -129,8 +127,12 @@ export default function Details({
     contentId: videoId
   });
 
-  const [recommendationInterfaceShown, setRecommendationInterfaceShown] =
-    useState(false);
+  const recommendAction = useRecommendAction({
+    contentId: Number(videoId),
+    contentType: 'video',
+    uploaderId: uploader?.id,
+    recommendations
+  });
   const [likesModalShown, setLikesModalShown] = useState(false);
 
   const [titleHovered, setTitleHovered] = useState(false);
@@ -144,7 +146,6 @@ export default function Details({
 
   const TitleRef: React.RefObject<any> = useRef(null);
   const RewardInterfaceRef = useRef(null);
-  const RecommendationInterfaceRef = useRef<HTMLDivElement | null>(null);
   const consumedHomeFeedActionIntentRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -166,12 +167,6 @@ export default function Details({
     () => uploader?.id === userId,
     [uploader?.id, userId]
   );
-
-  const isRecommendedByUser = useMemo(() => {
-    return recommendations.some(
-      (recommendation) => recommendation.userId === userId
-    );
-  }, [recommendations, userId]);
 
   const isRewardedByUser = useMemo(() => {
     return rewards.some((reward) => reward.rewarderId === userId);
@@ -227,10 +222,6 @@ export default function Details({
     [level, canReward, recommendations, uploader, userId]
   );
 
-  const rewardButtonShown = useMemo(() => {
-    return userCanRewardThis;
-  }, [userCanRewardThis]);
-
   const xpButtonDisabled = useMemo(
     () =>
       determineXpButtonDisabled({
@@ -262,8 +253,7 @@ export default function Details({
     }
 
     if (intent.action === 'recommend') {
-      setRecommendationInterfaceShown(true);
-      centerHomeFeedActionIntentTarget(RecommendationInterfaceRef);
+      void recommendAction.toggleRecommend();
     }
 
     onConsumeHomeFeedActionIntent?.();
@@ -334,14 +324,19 @@ export default function Details({
       <div
         className={css`
           width: 100%;
-          background: #fff;
-          border-radius: ${borderRadius};
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 14px;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
           @media (max-width: ${tabletMaxWidth}) {
+            border-left: 0;
+            border-right: 0;
             border-radius: 0;
+            box-shadow: none;
           }
         `}
       >
-        <div style={{ width: '100%', padding: '1rem' }}>
+        <div style={{ width: '100%', padding: '1.25rem 1.4rem 0' }}>
           <AlreadyPosted
             changingPage={changingPage}
             style={{ marginBottom: '1rem' }}
@@ -358,196 +353,98 @@ export default function Details({
             contentId={Number(videoId)}
           />
         </div>
-        <div style={{ width: '100%' }}>
+        <div
+          className={css`
+            display: flex;
+            flex-direction: column;
+            gap: 1.15rem;
+            width: 100%;
+            padding: 1.25rem 1.4rem 1.4rem;
+            @media (max-width: ${tabletMaxWidth}) {
+              padding: 1rem 1.1rem 1.2rem;
+            }
+          `}
+        >
+          <div style={{ minWidth: 0, overflow: 'hidden' }}>
+            <BasicInfos
+              style={{
+                marginRight: 0,
+                display: 'flex',
+                flexDirection: 'column'
+              }}
+              editedUrl={editedUrl}
+              editedTitle={editedTitle}
+              onTitleChange={handleTitleChange}
+              innerRef={TitleRef}
+              onTitleKeyUp={(event: any) => {
+                if (event.key === ' ') {
+                  handleTitleChange(addEmoji(event.target.value));
+                }
+              }}
+              onUrlChange={handleUrlChange}
+              onEdit={isEditing}
+              onMouseLeave={() => setTitleHovered(false)}
+              onMouseOver={onMouseOver}
+              onTitleClick={() => {
+                if (textIsOverflown(TitleRef.current)) {
+                  setTitleHovered((titleHovered) => !titleHovered);
+                }
+              }}
+              title={title}
+              titleExceedsCharLimit={titleExceedsCharLimit}
+              titleHovered={titleHovered}
+              timeStamp={timeStamp}
+              uploader={uploader}
+              urlExceedsCharLimit={urlExceedsCharLimit}
+            />
+          </div>
+
+          <div style={{ minWidth: 0 }}>
+            <Description
+              videoId={Number(videoId)}
+              onChange={(event) => handleDescriptionChange(event.target.value)}
+              onEdit={isEditing}
+              onEditCancel={handleEditCancel}
+              onEditFinish={handleEditFinish}
+              onKeyUp={(event) => {
+                if (event.key === ' ') {
+                  handleDescriptionChange(addEmoji(event.target.value));
+                }
+              }}
+              description={description}
+              editedDescription={editedDescription}
+              descriptionExceedsCharLimit={descriptionExceedsCharLimit}
+              determineEditButtonDoneStatus={determineEditButtonDoneStatus}
+            />
+          </div>
+
           <div
             className={css`
-              display: grid;
-              /* Left fills remaining space; right sizes to content */
-              grid-template-columns: minmax(0, 1fr) auto;
-              grid-auto-rows: auto;
-              column-gap: 1.25rem;
-              row-gap: 1rem;
-              width: 100%;
-              margin-top: 1rem;
-              background: #fff;
-              border-radius: ${borderRadius};
-              padding: 1.25rem;
-              @media (max-width: ${tabletMaxWidth}) {
-                border-radius: 0;
-                padding: 1rem;
-              }
+              border-top: 1px solid #f1f5f9;
+              padding-top: 1.05rem;
+              display: flex;
+              flex-direction: column;
+              gap: 0.75rem;
             `}
           >
-            <div
-              className={css`
-                grid-column: 1 / -1;
-                min-width: 0; /* prevent grid child from forcing overflow */
-                overflow: hidden;
-              `}
-            >
-              <BasicInfos
-                style={{
-                  marginRight: 0,
-                  display: 'flex',
-                  flexDirection: 'column'
-                }}
-                editedUrl={editedUrl}
-                editedTitle={editedTitle}
-                onTitleChange={handleTitleChange}
-                innerRef={TitleRef}
-                onTitleKeyUp={(event: any) => {
-                  if (event.key === ' ') {
-                    handleTitleChange(addEmoji(event.target.value));
-                  }
-                }}
-                onUrlChange={handleUrlChange}
-                onEdit={isEditing}
-                onMouseLeave={() => setTitleHovered(false)}
-                onMouseOver={onMouseOver}
-                onTitleClick={() => {
-                  if (textIsOverflown(TitleRef.current)) {
-                    setTitleHovered((titleHovered) => !titleHovered);
-                  }
-                }}
-                title={title}
-                titleExceedsCharLimit={titleExceedsCharLimit}
-                titleHovered={titleHovered}
-                timeStamp={timeStamp}
-                uploader={uploader}
-                urlExceedsCharLimit={urlExceedsCharLimit}
-              />
-            </div>
-            <div
-              className={css`
-                grid-column: 1;
-                min-width: 0;
-              `}
-            >
-              <Description
-                videoId={Number(videoId)}
-                onChange={(event) =>
-                  handleDescriptionChange(event.target.value)
-                }
-                onEdit={isEditing}
-                onEditCancel={handleEditCancel}
-                onEditFinish={handleEditFinish}
-                onKeyUp={(event) => {
-                  if (event.key === ' ') {
-                    handleDescriptionChange(addEmoji(event.target.value));
-                  }
-                }}
-                description={description}
-                editedDescription={editedDescription}
-                descriptionExceedsCharLimit={descriptionExceedsCharLimit}
-                determineEditButtonDoneStatus={determineEditButtonDoneStatus}
-              />
-            </div>
-            <aside
-              className={css`
-                grid-column: 2;
-                display: flex;
-                flex-direction: column;
-                align-items: flex-end;
-                row-gap: 0.75rem;
-                min-width: 0;
-              `}
-            >
-              <div style={{ display: 'flex', alignItems: 'center' }}>
+            <ContentActionBar scrollable>
+              <ContentActionGroup>
                 <LikeButton
                   contentType="video"
                   contentId={Number(videoId)}
                   likes={likes}
                   filled
-                  style={{ fontSize: '1.8rem' }}
                   onClick={handleLikeVideo}
                 />
-                {rewardButtonShown && (
-                  <div style={{ marginLeft: '1rem' }}>
-                    <RewardButton
-                      contentId={videoId}
-                      contentType="video"
-                      disableReason={xpButtonDisabled}
-                    />
-                  </div>
-                )}
-              </div>
-              {likes?.length > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <Likers
-                    userId={userId}
-                    likes={likes}
-                    onLinkClick={() => setLikesModalShown(true)}
-                    target="video"
-                    wordBreakEnabled
-                    style={{
-                      marginTop: '0.1rem',
-                      lineHeight: '1.7rem',
-                      textAlign: 'right'
-                    }}
-                  />
-                </div>
-              )}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end'
-                }}
-              >
-                <Button
-                  color={rewardColor}
-                  style={{}}
-                  variant={isRecommendedByUser ? 'solid' : 'soft'}
-                  tone="raised"
-                  disabled={recommendationInterfaceShown}
-                  onClick={() => setRecommendationInterfaceShown(true)}
-                >
-                  <Icon icon="heart" />
-                </Button>
-                {starButtonShown && (
-                  <div
-                    style={{
-                      position: 'relative',
-                      width: '3.6rem',
-                      height: '3.6rem',
-                      marginLeft: '1rem'
-                    }}
-                  >
-                    <StarButton
-                      byUser={!!byUser}
-                      contentId={Number(videoId)}
-                      style={{ position: 'absolute', top: 0, left: 0 }}
-                      contentType="video"
-                      rewardLevel={rewardLevel}
-                      onSetRewardLevel={onSetRewardLevel}
-                      onToggleByUser={handleToggleByUser}
-                      uploader={uploader}
-                    />
-                  </div>
-                )}
-              </div>
-              <ViewCount
-                count={viewCount}
-                fallbackCount={videoViews}
-                fallbackMode="max"
-                minimumCount={10}
-                showIcon={false}
-                className={css`
-                  display: block;
-                  padding-top: 0.25rem;
-                  font-size: 2rem;
-                  font-weight: bold;
-                  color: ${Color.darkerGray()};
-                  text-align: right;
-                `}
-              />
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  gap: '1rem'
-                }}
-              >
+                <RecommendActionButton
+                  isRecommendedByUser={recommendAction.isRecommendedByUser}
+                  count={recommendations.length}
+                  showLabel
+                  showCount
+                  loading={recommendAction.loading}
+                  burstNonce={recommendAction.burstNonce}
+                  onClick={recommendAction.toggleRecommend}
+                />
                 <AskAgentButton
                   context={{
                     kind: 'video',
@@ -555,24 +452,70 @@ export default function Details({
                     label: 'this video'
                   }}
                 />
+              </ContentActionGroup>
+              <ContentActionSpacer />
+              <ContentActionGroup>
+                <ViewCountWell
+                  count={Math.max(Number(viewCount || 0), Number(videoViews || 0))}
+                  minimumCount={10}
+                />
                 <ShareButton
-                  buttonVariant="solid"
-                  color="darkerGray"
+                  variant="compact"
                   linkPath={`/videos/${videoId}`}
                 />
+                {starButtonShown && (
+                  <StarButton
+                    byUser={!!byUser}
+                    contentId={Number(videoId)}
+                    contentType="video"
+                    rewardLevel={rewardLevel}
+                    onSetRewardLevel={onSetRewardLevel}
+                    onToggleByUser={handleToggleByUser}
+                    uploader={uploader}
+                  />
+                )}
                 {editButtonShown && !isEditing && (
                   <DropdownButton
-                    variant="solid"
-                    tone="raised"
-                    icon="pencil-alt"
-                    color="darkerGray"
-                    style={{}}
-                    text={editOrDeleteLabel}
+                    icon="ellipsis-h"
+                    style={{ display: 'inline-flex' }}
                     menuProps={editMenuItems}
                   />
                 )}
+              </ContentActionGroup>
+            </ContentActionBar>
+
+            {likes?.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <Likers
+                  userId={userId}
+                  likes={likes}
+                  onLinkClick={() => setLikesModalShown(true)}
+                  target="video"
+                  wordBreakEnabled
+                />
               </div>
-            </aside>
+            )}
+
+            <RecommendNotice
+              message={recommendAction.notice}
+              onDismiss={recommendAction.dismissNotice}
+            />
+
+            <RecommendationStatus
+              style={{
+                marginTop: 0,
+                marginBottom: 0
+              }}
+              contentId={Number(videoId)}
+              contentType="video"
+              uploaderId={uploader?.id}
+              recommendations={recommendations}
+              allowNoteEdit
+              justRecommended={recommendAction.justRecommended}
+              welcomeKarma={recommendAction.welcomeKarma}
+              onNoteSaved={recommendAction.handleNoteSaved}
+              onDismissNote={recommendAction.dismissNote}
+            />
           </div>
 
           {likesModalShown && (
@@ -582,70 +525,6 @@ export default function Details({
               users={likes}
             />
           )}
-
-          <div
-            className={css`
-              background: #fff;
-              border-radius: ${borderRadius};
-              padding: 1.25rem;
-              margin-top: 1rem;
-              @media (max-width: ${tabletMaxWidth}) {
-                padding: 1rem;
-                border-radius: 0;
-              }
-            `}
-          >
-            <RecommendationStatus
-              style={{
-                marginBottom: 0
-              }}
-              contentType="video"
-              recommendations={recommendations}
-            />
-            <div
-              ref={RecommendationInterfaceRef}
-              style={{
-                marginTop: '1rem',
-                fontSize: '1.7rem',
-                marginBottom: 0,
-                display: recommendationInterfaceShown ? 'block' : 'none'
-              }}
-            >
-              <RecommendationInterface
-                key={`recommendation-interface-${videoId}`}
-                contentId={videoId}
-                contentType="video"
-                onHide={() => setRecommendationInterfaceShown(false)}
-                recommendations={recommendations}
-                rewardLevel={byUser ? 5 : 0}
-                content={description}
-                uploaderId={uploader?.id}
-              />
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: xpRewardInterfaceShown ? 'block' : 'none'
-            }}
-          >
-            <XPRewardInterface
-              key={`xp-reward-interface-${videoId}`}
-              innerRef={RewardInterfaceRef}
-              rewardLevel={byUser ? 5 : 0}
-              rewards={rewards}
-              contentType="video"
-              contentId={Number(videoId)}
-              noPadding
-              onReward={() =>
-                setRecommendationInterfaceShown(
-                  !isRecommendedByUser && twinkleCoins > 0
-                )
-              }
-              uploaderLevel={uploader?.level}
-              uploaderId={uploader?.id}
-            />
-          </div>
         </div>
       </div>
     </ErrorBoundary>
@@ -728,10 +607,6 @@ export default function Details({
         contentType: 'video',
         shown: !isUnlike
       });
-    } else {
-      if (!isRecommendedByUser && !canReward) {
-        setRecommendationInterfaceShown(!isUnlike);
-      }
     }
   }
 

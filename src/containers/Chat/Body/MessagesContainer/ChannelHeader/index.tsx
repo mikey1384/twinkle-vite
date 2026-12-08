@@ -9,7 +9,7 @@ import Icon from '~/components/Icon';
 import { isMobile } from '~/helpers';
 import { getDesktopNotificationStatus } from '~/helpers/desktopNotifications';
 import { GENERAL_CHAT_ID, MOD_LEVEL } from '~/constants/defaultValues';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
 import { css, cx } from '@emotion/css';
 import { chatHeaderClass } from '../../../containers';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -516,9 +516,10 @@ export default function ChannelHeader({
             {!!currentChannel.id && <PinsButton />}
             {menuButtonShown && (
               <DropdownButton
-                variant="solid"
-                tone="raised"
-                color="darkerGray"
+                variant="outline"
+                tone="flat"
+                size="sm"
+                color="neutral"
                 listStyle={{
                   width: '22rem'
                 }}
@@ -529,7 +530,7 @@ export default function ChannelHeader({
               />
             )}
             {!!selectedChannelId && !!currentChannel.id && (
-              <div style={{ marginLeft: '1.5rem' }}>
+              <div style={{ marginLeft: '1.2rem' }}>
                 <div
                   style={{
                     cursor: 'pointer',
@@ -544,7 +545,7 @@ export default function ChannelHeader({
                   onMouseLeave={() => setAddToFavoritesShown(false)}
                 >
                   <Icon
-                    color={Color.brownOrange()}
+                    style={{ color: 'var(--tw-karma-star, #f59e0b)' }}
                     icon={favorited ? 'star' : ['far', 'star']}
                   />
                 </div>

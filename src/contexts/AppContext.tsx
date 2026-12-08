@@ -61,7 +61,6 @@ export const initialMyState = {
   isAdmin: false,
   lastChatPath: '',
   profileTheme: DEFAULT_PROFILE_THEME,
-  searchFilter: '',
   userId: null,
   wordleStrictMode: false,
   xpThisMonth: null,

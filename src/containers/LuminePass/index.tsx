@@ -500,7 +500,7 @@ export default function LuminePass({
                           <i style={{ background: '#418ceb' }}>J</i>
                           <i style={{ background: '#ff8c00' }}>M</i>
                           <i style={{ background: '#28b62c' }}>S</i>
-                          <i style={{ background: '#a16207' }}>H</i>
+                          <i style={{ background: '#ffcb32', color: '#422006' }}>H</i>
                         </span>
                         <span>
                           <b>38</b> {t.peekPeers}

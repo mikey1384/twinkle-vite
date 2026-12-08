@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useExploreContext, useKeyContext } from '~/contexts';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import SectionPanel from '~/components/SectionPanel';
@@ -94,13 +96,17 @@ export default function ContinueWatchingPanel() {
         loadMoreButtonShown={loadMoreContinueWatchingButton}
       >
         <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'flex-start',
-            width: '100%',
-            marginBottom: '1rem'
-          }}
+          className={css`
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 16px;
+            width: 100%;
+            margin-bottom: 1rem;
+            @media (max-width: ${mobileMaxWidth}) {
+              grid-template-columns: 1fr;
+              gap: 14px;
+            }
+          `}
         >
           {(continueWatchingVideos || []).map((video: any, index: number) => (
             <div
@@ -110,11 +116,7 @@ export default function ContinueWatchingPanel() {
               data-scroll-anchor-content-key={
                 video.id ? `video:${video.id}` : undefined
               }
-              style={{
-                width: `CALC(25% - 0.75rem)`,
-                marginLeft: index % 4 > 0 ? '1rem' : 0,
-                marginTop: index > 3 ? '1.5rem' : 0
-              }}
+              style={{ width: '100%', minWidth: 0 }}
             >
               <VideoThumb
                 to={`videos/${video.id}${

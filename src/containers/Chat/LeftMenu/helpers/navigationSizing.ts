@@ -57,7 +57,7 @@ export function fitNavigationWidths(
   }
   const available = Math.max(
     MIN_WIDTHS.channels + MIN_WIDTHS.context,
-    availableWidth - RESIZE_HANDLE_WIDTH
+    availableWidth
   );
   const excess = Math.max(0, channels + context - available);
   const channelRoom = channels - MIN_WIDTHS.channels;
@@ -79,7 +79,7 @@ export function getPanelMaximum(
   split: boolean
 ) {
   const otherWidth = split
-    ? widths[panel === 'channels' ? 'context' : 'channels'] + RESIZE_HANDLE_WIDTH
+    ? widths[panel === 'channels' ? 'context' : 'channels']
     : 0;
   return Math.max(
     MIN_WIDTHS[panel],

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import ProfilePic from '~/components/ProfilePic';
 import ColorSelector from '~/components/ColorSelector';
 import Button from '~/components/Button';
@@ -54,6 +55,7 @@ export default function Cover({
   profile: any;
   selectedTheme: string;
 }) {
+  const navigate = useNavigate();
   const profileId = profile.id;
   const profileChatStatus = useChatContext(
     (v) => v.state.chatStatus[profileId]
@@ -367,6 +369,7 @@ export default function Cover({
               <AchievementBadges
                 thumbSize={coverBadgeSize}
                 unlockedAchievementIds={unlockedAchievementIds}
+                onClick={handleAchievementsClick}
               />
             </div>
             <div
@@ -419,29 +422,38 @@ export default function Cover({
             >
               ({realName})
             </div>
-            <ChessLevelBadge
-              className={css`
-                margin-bottom: 0;
-                margin-top: 1.2rem;
-
-                @media (max-width: ${mobileMaxWidth}) {
-                  margin-bottom: 0;
-                  margin-top: 0.45rem;
-                }
-              `}
-              user={profile}
-              size="lg"
+            <div
               style={{
-                width: 'fit-content'
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
+                marginTop: '1.2rem'
               }}
-            />
+            >
+              <ChessLevelBadge
+                user={profile}
+                size="lg"
+                style={{
+                  width: 'fit-content'
+                }}
+              />
+            </div>
           </div>
           {!colorSelectorShown && !reposition && (
             <ShareButton
               variant="full"
-              buttonVariant="solid"
-              color="black"
+              buttonVariant="outline"
+              buttonTone="raised"
+              color="neutral"
+              size="sm"
+              shape="rounded"
               linkPath={`/users/${username}`}
+              buttonStyle={{
+                background: 'rgba(255, 255, 255, 0.94)',
+                borderColor: 'rgba(203, 213, 225, 0.95)',
+                color: '#1e293b'
+              }}
               style={{
                 position: 'absolute',
                 bottom: profile.id === userId ? '5.5rem' : '1rem',
@@ -716,6 +728,11 @@ export default function Cover({
     if (referralCount > 0) {
       setBroughtFriendsModalShown(true);
     }
+  }
+
+  function handleAchievementsClick() {
+    if (!username) return;
+    navigate(`/users/${username}/achievements`);
   }
 
   function handleOpenThemes() {

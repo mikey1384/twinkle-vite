@@ -501,20 +501,16 @@ export default function Channel({
                   @container chat-channels (max-width: 180px) {
                     font-size: max(14px, 1.4rem);
                     line-height: 1.3;
-                    white-space: normal;
-                    overflow-wrap: anywhere;
-                    display: -webkit-box;
-                    -webkit-box-orient: vertical;
-                    -webkit-line-clamp: 2;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
                   }
 @media (width > 1512px) { @container chat-channels (max-width: 18rem) {
                     font-size: max(14px, 1.4rem);
                     line-height: 1.3;
-                    white-space: normal;
-                    overflow-wrap: anywhere;
-                    display: -webkit-box;
-                    -webkit-box-orient: vertical;
-                    -webkit-line-clamp: 2;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
                   } }
                 `}
               >

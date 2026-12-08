@@ -4,7 +4,6 @@ import {
   DEFAULT_WIDTHS,
   MIN_WIDTHS,
   MAX_WIDTHS,
-  RESIZE_HANDLE_WIDTH,
   fitNavigationWidths,
   getPanelMaximum,
   readNavigationWidths
@@ -12,11 +11,11 @@ import {
 
 test('narrowing the workspace fits both lists without losing saved desktop widths', () => {
   const preferred = { channels: 330, context: 300 };
-  for (const available of [680, 540, 392, 300, 248]) {
+  for (const available of [680, 540, 392, 300, 240]) {
     const fitted = fitNavigationWidths(preferred, available, true);
     assert.ok(fitted.channels >= MIN_WIDTHS.channels);
     assert.ok(fitted.context >= MIN_WIDTHS.context);
-    assert.ok(fitted.channels + fitted.context + RESIZE_HANDLE_WIDTH <= available);
+    assert.ok(fitted.channels + fitted.context <= available);
   }
   assert.deepEqual(preferred, { channels: 330, context: 300 });
   assert.deepEqual(fitNavigationWidths(preferred, 700, true), preferred);
@@ -39,7 +38,7 @@ test('each drag limit reserves the other column and the conversation space', () 
     const other = panel === 'channels' ? 'context' : 'channels';
     const maximum = getPanelMaximum(panel, widths, available, true);
     assert.ok(maximum <= MAX_WIDTHS[panel]);
-    assert.equal(maximum + widths[other] + RESIZE_HANDLE_WIDTH, available);
+    assert.equal(maximum + widths[other], available);
     const next = { ...widths, [panel]: maximum };
     assert.deepEqual(fitNavigationWidths(next, available, true), next);
   }

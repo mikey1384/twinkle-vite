@@ -39,6 +39,7 @@ export default function AllTime({
     <ErrorBoundary componentPath="Notification/MainFeeds/Rankings/AllTime">
       {loggedIn && (
         <FilterBar
+          bordered
           className={notiFilterBar}
           style={{
             height: '4.5rem',

@@ -48,8 +48,8 @@ test('chat action trigger is named and controls an expanded native-button group'
   assert.equal(app.trigger.props['aria-label'],'Message actions');
   assert.equal(app.trigger.props['aria-expanded'],false);
   assert.equal(app.trigger.props.className,'menu-button compact-message-control');
-  assert.equal(app.trigger.props.color,'darkerGray');
-  assert.equal(app.trigger.props.variant,'solid');assert.equal(app.trigger.props.tone,'raised');
+  assert.equal(app.trigger.props.color,'neutral');
+  assert.equal(app.trigger.props.variant,'outline');assert.equal(app.trigger.props.tone,'flat');
   assert.equal(app.trigger.props.style,undefined,'responsive sizing must not be overridden inline');
   app.trigger.props.onClick(event());app.render();
   assert.equal(app.trigger.props['aria-expanded'],true);

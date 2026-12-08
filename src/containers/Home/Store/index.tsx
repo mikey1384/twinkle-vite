@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import KarmaStatus from './KarmaStatus';
+import KarmaStatus, { type KarmaV2Breakdown } from './KarmaStatus';
+import RecommendationBoostItem from './RecommendationBoostItem';
+import { setPicksState } from '~/helpers/picksStore';
 import ItemPanel from './ItemPanel';
 import ChangePassword from './ChangePassword';
 import ChangeUsername from './ChangeUsername';
@@ -19,25 +21,48 @@ import { useAppContext, useViewContext, useKeyContext } from '~/contexts';
 import { priceTable } from '~/constants/defaultValues';
 import RewardBoostItem from './RewardBoostItem';
 import { css } from '@emotion/css';
-import HomeSectionHeader from '~/components/HomeSectionHeader';
+import { mobileMaxWidth } from '~/constants/css';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { SITE_NAME } from '~/constants/siteBrand';
 
 const changePasswordLabel = 'Change your password';
-const changePasswordDescriptionLabel = 'Change your password anytime you want. This item is free';
+const changePasswordDescriptionLabel =
+  'Change your password anytime you want.';
 const changeUsernameLabel = 'Change your username';
 const changeUsernameDescriptionLabel = `Unlock this item to change your username anytime you want for ${priceTable.username} ${SITE_NAME} Coins`;
-const moreToComeLabel = 'More to come';
 const settingsLabel = 'Settings';
 
 const contentWrapperClass = css`
   display: flex;
   flex-direction: column;
-  gap: 3rem;
-  padding: 1rem 0;
+  gap: 1.6rem;
+  padding: 0.4rem 0;
 `;
 
-const headingMargin = { marginBottom: '2rem' } as React.CSSProperties;
+const settingsPageHeaderClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.4rem 0.2rem 1.2rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0.8rem 1.2rem 1rem;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--tw-font-ui);
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--tw-ink, #0f172a);
+  }
+  p {
+    margin: 0;
+    font-family: var(--tw-font-ui);
+    font-size: 1.4rem;
+    font-weight: 400;
+    color: #64748b;
+  }
+`;
 
 export default function Store() {
   const loadMyData = useAppContext((v) => v.requestHelpers.loadMyData);
@@ -67,6 +92,10 @@ export default function Store() {
   const [numRecommended, setNumRecommended] = useState(0);
   const [numApprovedRecommendations, setNumApprovedRecommendations] =
     useState(0);
+  const [numSponsoredBuildHandoffs, setNumSponsoredBuildHandoffs] =
+    useState(0);
+  // Picks redesign breakdown (legacy floor + ledger), from GET /user/karma.
+  const [karmaV2, setKarmaV2] = useState<KarmaV2Breakdown | null>(null);
   const [unlockingUsernameChange, setUnlockingUsernameChange] = useState(false);
   const settingsListRef = useRef<HTMLDivElement | null>(null);
   // Section state belongs to one account and one request round. The generation
@@ -129,18 +158,58 @@ export default function Store() {
 
     async function initKarma() {
       try {
+        const karma = await loadKarmaPoints();
         const {
           karmaPoints: kp,
           numTwinklesRewarded,
           numApprovedRecommendations,
           numPostsRewarded,
           numRecommended
-        } = await loadKarmaPoints();
+        } = karma;
         if (generation !== requestGenerationRef.current) return;
         onSetUserState({
           userId,
-          newState: { karmaPoints: kp }
+          newState: {
+            karmaPoints: kp,
+            ...(typeof karma.recommendationBoostLvl === 'number'
+              ? { recommendationBoostLvl: karma.recommendationBoostLvl }
+              : {})
+          }
         });
+        setNumSponsoredBuildHandoffs(
+          Number(karma.numSponsoredBuildHandoffs || 0)
+        );
+        if (karma.picksV2) {
+          setKarmaV2({
+            legacyKarma: Number(karma.legacyKarma || 0),
+            scoutKarma: Number(karma.scoutKarma || 0),
+            creatorKarma: Number(karma.creatorKarma || 0),
+            sponsorKarma: Number(karma.sponsorKarma || 0),
+            welcomeScoutKarma: Number(karma.welcomeScoutKarma || 0),
+            recommendNoteKarma: Number(karma.recommendNoteKarma || 0),
+            peerHelperKarma: Number(karma.peerHelperKarma || 0),
+            creatorRippleKarma: Number(karma.creatorRippleKarma || 0),
+            appReferralKarma: Number(karma.appReferralKarma || 0),
+            thoughtfulNoteCount: Number(karma.thoughtfulNoteCount || 0),
+            peerHelperCount: Number(karma.peerHelperCount || 0),
+            creatorRippleCount: Number(karma.creatorRippleCount || 0),
+            appReferralCount: Number(karma.appReferralCount || 0),
+            adjustmentKarma: Number(karma.adjustmentKarma || 0),
+            picks: karma.picks || null,
+            pendingPicks: Number(karma.pendingPicks || 0),
+            launchpad: karma.launchpad || null
+          });
+          if (karma.picks) {
+            setPicksState({
+              ownerId: Number(karma.userId || userId || 0),
+              picksV2: true,
+              picks: karma.picks,
+              pendingPicks: Number(karma.pendingPicks || 0)
+            });
+          }
+        } else {
+          setKarmaV2(null);
+        }
         if (!isSupermod(level)) {
           setNumTwinklesRewarded(numTwinklesRewarded);
           setNumApprovedRecommendations(numApprovedRecommendations);
@@ -160,7 +229,10 @@ export default function Store() {
 
   return (
     <div style={{ paddingBottom: userId ? '15rem' : 0 }}>
-      <HomeSectionHeader title={settingsLabel} style={headingMargin} />
+      <header className={settingsPageHeaderClass}>
+        <h1>{settingsLabel}</h1>
+        <p>Manage your Karma unlocks, notifications, and account preferences.</p>
+      </header>
       {!userId ? (
         <LoggedOutPrompt />
       ) : (
@@ -174,6 +246,8 @@ export default function Store() {
               numPostsRewarded={numPostsRewarded}
               numRecommended={numRecommended}
               numTwinklesRewarded={numTwinklesRewarded}
+              numSponsoredBuildHandoffs={numSponsoredBuildHandoffs}
+              karmaV2={karmaV2}
               title={title}
               userId={userId}
               userType={userType}
@@ -189,9 +263,10 @@ export default function Store() {
               itemKey="changePassword"
               itemName={changePasswordLabel}
               itemDescription={changePasswordDescriptionLabel}
+              showDescriptionWhenUnlocked
               loading={!myDataLoaded}
             >
-              <ChangePassword style={{ marginTop: '1rem' }} />
+              <ChangePassword />
             </ItemPanel>
           </div>
           {!myDataLoaded ? (
@@ -202,14 +277,20 @@ export default function Store() {
                 <ItemPanel
                   karmaPoints={karmaPoints}
                   locked={!canChangeUsername}
+                  showDescriptionWhenUnlocked
+                  unlockedStatusLabel="Unlocked"
                   itemKey="username"
                   itemName={changeUsernameLabel}
-                  itemDescription={changeUsernameDescriptionLabel}
+                  itemDescription={
+                    canChangeUsername
+                      ? `Change your username anytime for ${priceTable.username} ${SITE_NAME} Coins.`
+                      : changeUsernameDescriptionLabel
+                  }
                   onUnlock={handleUnlockUsernameChange}
                   unlocking={unlockingUsernameChange}
                   loading={!myDataLoaded}
                 >
-                  <ChangeUsername style={{ marginTop: '1rem' }} />
+                  <ChangeUsername />
                 </ItemPanel>
               </div>
               <div data-scroll-anchor-id="home-settings:reward-boost">
@@ -237,14 +318,8 @@ export default function Store() {
                   donatedCoins={donatedCoins || 0}
                 />
               </div>
-              <div data-scroll-anchor-id="home-settings:more">
-                <ItemPanel
-                  karmaPoints={karmaPoints}
-                  locked
-                  itemKey="moreToCome"
-                  itemName={`${moreToComeLabel}...`}
-                  loading={!myDataLoaded}
-                />
+              <div data-scroll-anchor-id="home-settings:recommendation-boost">
+                <RecommendationBoostItem loading={!myDataLoaded} />
               </div>
             </>
           )}

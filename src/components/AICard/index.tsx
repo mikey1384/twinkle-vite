@@ -92,6 +92,7 @@ export default function AICard({
   compact = false,
   detailShown,
   flippable = false,
+  fluid = false,
   fullSize = false,
   initialFlipped = false,
   onClick,
@@ -104,6 +105,7 @@ export default function AICard({
   compact?: boolean;
   detailShown?: boolean;
   flippable?: boolean;
+  fluid?: boolean;
   // The card's own detail view: show the original art, not a smaller copy.
   fullSize?: boolean;
   initialFlipped?: boolean;
@@ -520,14 +522,16 @@ export default function AICard({
     <div
       style={{
         display: 'flex',
-        justifyContent: 'center'
+        justifyContent: 'center',
+        width: fluid ? '100%' : undefined
       }}
       className="unselectable"
     >
       <div
         ref={WrapperRef}
         style={{
-          cursor: onClick ? 'pointer' : 'default'
+          cursor: onClick ? 'pointer' : 'default',
+          width: fluid ? '100%' : undefined
         }}
         onClick={onClick}
       >
@@ -537,6 +541,7 @@ export default function AICard({
           bind={bind}
           detailShown={detailShown}
           flippable={flippable}
+          fluid={fluid}
           fullSize={fullSize}
           initialFlipped={initialFlipped}
           innerRef={CardRef}

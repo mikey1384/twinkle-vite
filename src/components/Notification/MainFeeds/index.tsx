@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Banner from '~/components/Banner';
-import GradientButton from '~/components/Buttons/GradientButton';
+import Button from '~/components/Button';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import Rankings from './Rankings';
 import NotiItem from './NotiItem';
@@ -151,7 +151,7 @@ export default function MainFeeds({
   }, [totalRewardedTwinkles, totalRewardedTwinkleCoins]);
 
   const twinkleLabel = useMemo(() => {
-    return `${totalTwinkles} Twinkle${totalTwinkles > 0 ? 's' : ''}`;
+    return `${totalTwinkles} Twinkle${totalTwinkles !== 1 ? 's' : ''}`;
   }, [totalTwinkles]);
 
   const totalRewardAmount = useMemo(
@@ -286,30 +286,38 @@ export default function MainFeeds({
       {activeTab === 'reward' && (
         <ErrorBoundary componentPath="Notification/MainFeeds/RewardNotification">
           {totalRewardAmount > 0 ? (
-            <GradientButton
-              isFlat
+            <Button
+              variant="solid"
+              size="lg"
+              color="theme"
+              stretch
               loading={collectingReward || typeof twinkleXP !== 'number'}
-              style={{ marginBottom: '1rem', width: '100%' }}
-              fontSize="2.2rem"
-              mobileFontSize="1.7rem"
+              style={{
+                marginBottom: '1rem',
+                padding: '1.2rem 1.6rem',
+                height: 'auto',
+                whiteSpace: 'normal'
+              }}
               onClick={handleCollectReward}
             >
               <div>
-                <p>{tapToCollectRewardsLabel}</p>
+                <p style={{ fontSize: 'calc(17 * var(--px))', fontWeight: 700 }}>
+                  {tapToCollectRewardsLabel}
+                </p>
                 {totalTwinkles > 0 && (
-                  <p style={{ fontSize: '1.4rem', marginTop: '0.5rem' }}>
+                  <p style={{ fontSize: 'calc(13.5 * var(--px))', marginTop: '0.4rem', opacity: 0.92 }}>
                     {twinkleLabel} ({totalTwinkles} * {REWARD_VALUE} ={' '}
                     {addCommasToNumber(totalTwinkles * REWARD_VALUE)} XP)
                   </p>
                 )}
                 {totalCoins > 0 && (
-                  <p style={{ fontSize: '1.4rem', marginTop: '0.5rem' }}>
+                  <p style={{ fontSize: 'calc(13.5 * var(--px))', marginTop: '0.4rem', opacity: 0.92 }}>
                     {addCommasToNumber(totalCoins)} {SITE_NAME} Coin
-                    {totalCoins > 0 ? 's' : ''}
+                    {totalCoins !== 1 ? 's' : ''}
                   </p>
                 )}
               </div>
-            </GradientButton>
+            </Button>
           ) : totalTwinkles > 0 || totalCoins > 0 ? (
             <Banner color={successColor} style={{ marginBottom: '1rem' }}>
               {totalTwinkles > 0 ? (
@@ -378,6 +386,20 @@ export default function MainFeeds({
       {activeTab === 'reward' && rewards.length > 0 && (
         <div style={{ marginTop: 0 }}>{RewardSections}</div>
       )}
+      {activeTab === 'reward' &&
+        rewards.length === 0 &&
+        !loadingNotifications && (
+          <ScopedTheme
+            theme={themeName}
+            roles={['sectionPanel', 'sectionPanelText']}
+            style={emptyStateVars}
+          >
+            <div className={emptyStateClass}>
+              No rewards yet. Thoughtful posts and comments automatically earn
+              XP here — no collecting needed.
+            </div>
+          </ScopedTheme>
+        )}
       {!loadingNotifications &&
         ((activeTab === 'notification' && loadMoreNotificationsButton) ||
           (activeTab === 'reward' && loadMoreRewardsButton)) &&
@@ -458,7 +480,11 @@ export default function MainFeeds({
           userId
         });
       } else {
-        const data = await loadMoreRewards(rewards[rewards.length - 1].id);
+        const lastReward = rewards[rewards.length - 1];
+        const data = await loadMoreRewards(
+          lastReward.id,
+          lastReward.timeStamp
+        );
         onLoadMoreRewards({ data, userId });
       }
     } catch (error) {

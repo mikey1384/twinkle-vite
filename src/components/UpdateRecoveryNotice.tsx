@@ -125,10 +125,10 @@ export default function UpdateRecoveryNotice({
           {detail ? (
             <div
               className={css`
-                background: ${Color.highlightGray()};
-                border-left: 4px solid ${Color.gold()};
-                padding: 1.5rem;
-                border-radius: 0.5rem;
+                background: #fffbeb;
+                border: 1px solid #fde68a;
+                padding: 1.25rem 1.4rem;
+                border-radius: 10px;
               `}
             >
               <p

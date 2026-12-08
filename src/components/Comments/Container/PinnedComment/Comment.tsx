@@ -3,7 +3,6 @@ import React, {
   memo,
   useContext,
   useMemo,
-  useRef,
   useState
 } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
@@ -13,15 +12,21 @@ import UserListModal from '~/components/Modals/UserListModal';
 import EditTextArea from '~/components/Texts/EditTextArea';
 import UsernameText from '~/components/Texts/UsernameText';
 import ProfilePic from '~/components/ProfilePic';
-import Button from '~/components/Button';
 import LikeButton from '~/components/Buttons/LikeButton';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import RichText from '~/components/Texts/RichText';
+import ReadAloudButton from '~/components/Texts/RichText/ReadAloudButton';
 import RewardStatus from '~/components/RewardStatus';
-import RecommendationInterface from '~/components/RecommendationInterface';
 import RecommendationStatus from '~/components/RecommendationStatus';
+import {
+  ContentActionBar,
+  ContentActionGroup,
+  RecommendActionButton,
+  RecommendNotice,
+  TactileActionButton,
+  useRecommendAction
+} from '~/components/ContentActions';
 import SecretComment from '~/components/SecretComment';
-import XPRewardInterface from '~/components/XPRewardInterface';
 import SubjectLink from '../SubjectLink';
 import Icon from '~/components/Icon';
 import LoginToViewContent from '~/components/LoginToViewContent';
@@ -105,7 +110,6 @@ function Comment({
   const banned = useKeyContext((v) => v.myState.banned);
   const isAdmin = useKeyContext((v) => v.myState.isAdmin);
   const level = useKeyContext((v) => v.myState.level);
-  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const userId = useKeyContext((v) => v.myState.userId);
   const { canDelete, canEdit, canReward } = useMyLevel();
 
@@ -115,10 +119,6 @@ function Comment({
     fallback: 'logoBlue'
   });
   const linkColorVar = `var(--role-link-color, ${linkRoleColor})`;
-  const { colorKey: rewardColor } = useRoleColor('reward', {
-    themeName,
-    fallback: 'pink'
-  });
   const onSetIsEditing = useContentContext((v) => v.actions.onSetIsEditing);
   const onSetXpRewardInterfaceShown = useContentContext(
     (v) => v.actions.onSetXpRewardInterfaceShown
@@ -146,11 +146,14 @@ function Comment({
   const { onDelete, onEditDone, onLikeClick, onRewardCommentEdit } =
     useContext<{ [key: string]: any }>(LocalContext);
 
-  const [recommendationInterfaceShown, setRecommendationInterfaceShown] =
-    useState(false);
+  const recommendAction = useRecommendAction({
+    contentId: commentId,
+    contentType: 'comment',
+    uploaderId: uploader?.id,
+    recommendations
+  });
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
-  const RewardInterfaceRef = useRef(null);
 
   const subjectId = useMemo(
     () => subjectState?.id || subject?.id,
@@ -164,13 +167,6 @@ function Comment({
   });
   const isCommentForASubjectWithSecretMessage =
     hasSubjectSecretSignal(parent);
-  const isRecommendedByUser = useMemo(() => {
-    return (
-      recommendations.filter(
-        (recommendation) => recommendation.userId === userId
-      ).length > 0
-    );
-  }, [recommendations, userId]);
 
   const isRewardedByUser = useMemo(() => {
     return rewards.filter((reward) => reward.rewarderId === userId).length > 0;
@@ -357,19 +353,14 @@ function Comment({
         data-scroll-anchor-secondary-id={`pinned-comment:${comment.id}`}
         data-scroll-anchor-content-key={`pinned-comment:${comment.id}`}
         style={isPreview ? { cursor: 'pointer' } : {}}
-        className={`${commentContainer} comment__container`}
+        className={`${commentContainer} comment__container${
+          compactMode ? ' comment__container--compact' : ''
+        }`}
         ref={innerRef}
       >
         <div className="content-wrapper">
-          <div
-            style={{
-              display: 'flex',
-              width: '7rem',
-              marginTop: '1rem',
-              justifyContent: 'center'
-            }}
-          >
-            <div style={{ width: '5rem' }}>
+          <div className="comment__avatar-col">
+            <div className="comment__avatar-inner">
               <ProfilePic
                 style={{ width: '100%' }}
                 userId={uploader?.id}
@@ -487,7 +478,7 @@ function Comment({
                   ) : (
                     !stringIsEmpty(comment.content) && (
                       <RichText
-                        readAloud
+                        hideDictation
                         isAIMessage={
                           uploader?.id === Number(ZERO_TWINKLE_ID) ||
                           uploader?.id === Number(CIEL_TWINKLE_ID)
@@ -505,33 +496,37 @@ function Comment({
                       </RichText>
                     )
                   )}
-                  <div style={{ height: '1em' }} />
+                  <div
+                    className="comment__content-spacer"
+                    style={{ height: '0.6rem' }}
+                  />
                   {!isPreview && !isHidden && !isNotification && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between'
-                      }}
-                    >
-                      <div>
-                        <div className="comment__buttons">
+                    <>
+                      <ContentActionBar scrollable className="comment__action-row">
+                        <ContentActionGroup className="comment__buttons">
                           <LikeButton
+                            className="comment__like-btn"
+                            labelClassName="comment__btn-label"
                             theme={theme}
                             contentType="comment"
                             contentId={comment.id}
+                            count={likes.length}
+                            showCount
+                            showZeroCount={false}
+                            responsiveLabel
                             onClick={handleLikeClick}
                             likes={likes}
                             hideLabel={isTablet(navigator)}
                           />
-                          <Button
-                            color="darkerGray"
-                            variant="ghost"
-                            style={{ marginLeft: '1rem' }}
+                          <TactileActionButton
+                            variant="neutral"
+                            iconOnly={isTablet(navigator) && !(numReplies > 0)}
+                            iconOnlyOnMobile={!(numReplies > 0)}
                             onClick={handleCommentDetailClick}
                           >
                             <Icon icon="comment-alt" />
                             {!isTablet(navigator) && (
-                              <span style={{ marginLeft: '1rem' }}>
+                              <span className="tw-action-label--responsive comment__btn-label">
                                 {numReplies > 1 &&
                                 parent.contentType === 'comment'
                                   ? 'Replies'
@@ -539,105 +534,71 @@ function Comment({
                               </span>
                             )}
                             {numReplies > 0 ? (
-                              <span
-                                style={{
-                                  marginLeft: isTablet(navigator)
-                                    ? '0.7rem'
-                                    : '0.5rem'
-                                }}
-                              >
-                                ({numReplies})
+                              <span className="tw-action-count">
+                                {numReplies}
                               </span>
                             ) : null}
-                          </Button>
-                          {userCanRewardThis && !compactMode && (
-                            <Button
-                              color={rewardColor}
-                              style={{ marginLeft: '0.7rem' }}
-                              variant={xpButtonDisabled ? 'soft' : 'soft'}
-                              tone="raised"
-                              onClick={() =>
-                                onSetXpRewardInterfaceShown({
-                                  contentId: commentId,
-                                  contentType: 'comment',
-                                  shown: true
-                                })
-                              }
-                              disabled={!!xpButtonDisabled}
-                            >
-                              <Icon icon="certificate" />
-                              {!isTablet(navigator) && (
-                                <span style={{ marginLeft: '0.7rem' }}>
-                                  {xpButtonDisabled || 'Reward'}
-                                </span>
+                          </TactileActionButton>
+                          {!compactMode && (
+                            <>
+                              <RecommendActionButton
+                                isRecommendedByUser={
+                                  recommendAction.isRecommendedByUser
+                                }
+                                count={recommendations.length}
+                                showLabel={false}
+                                showCount
+                                loading={recommendAction.loading}
+                                burstNonce={recommendAction.burstNonce}
+                                onClick={recommendAction.toggleRecommend}
+                              />
+                              {!stringIsEmpty(comment.content) && (
+                                <ReadAloudButton
+                                  contentKey={`${commentId}-comment-pinned`}
+                                  text={(comment.content || '').trimEnd()}
+                                  voice={assistantVoiceForUserId(uploader?.id)}
+                                  alwaysShow={
+                                    uploader?.id === Number(ZERO_TWINKLE_ID) ||
+                                    uploader?.id === Number(CIEL_TWINKLE_ID)
+                                  }
+                                />
                               )}
-                            </Button>
+                            </>
                           )}
-                        </div>
-                        <Likers
-                          theme={theme}
-                          className="comment__likes"
-                          userId={userId}
-                          likes={likes}
-                          onLinkClick={() => setUserListModalShown(true)}
-                        />
-                      </div>
-                      {!compactMode && (
-                        <div>
-                          <Button
-                            color={rewardColor}
-                            variant={isRecommendedByUser ? 'solid' : 'soft'}
-                            tone="raised"
-                            disabled={recommendationInterfaceShown}
-                            onClick={() =>
-                              setRecommendationInterfaceShown(true)
-                            }
-                          >
-                            <Icon icon="heart" />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
+                        </ContentActionGroup>
+                      </ContentActionBar>
+                      <Likers
+                        theme={theme}
+                        className="comment__likes"
+                        userId={userId}
+                        likes={likes}
+                        onLinkClick={() => setUserListModalShown(true)}
+                      />
+                    </>
                   )}
                 </div>
               )}
             </div>
             {!isPreview && !compactMode && (
-              <RecommendationStatus
-                style={{ marginTop: likes.length > 0 ? '0.5rem' : '1rem' }}
-                contentType="comment"
-                recommendations={recommendations}
-                theme={theme}
-              />
-            )}
-            {!isPreview && !compactMode && recommendationInterfaceShown && (
-              <RecommendationInterface
-                style={{ marginTop: likes.length > 0 ? '0.5rem' : '1rem' }}
-                contentId={commentId}
-                contentType="comment"
-                onHide={() => setRecommendationInterfaceShown(false)}
-                recommendations={recommendations}
-                rewardLevel={rewardLevel}
-                content={comment.content}
-                theme={theme}
-                uploaderId={uploader.id}
-              />
-            )}
-            {!isPreview && !compactMode && xpRewardInterfaceShown && (
-              <XPRewardInterface
-                innerRef={RewardInterfaceRef}
-                rewardLevel={rewardLevel}
-                rewards={rewards}
-                contentType="comment"
-                contentId={comment.id}
-                onReward={() =>
-                  setRecommendationInterfaceShown(
-                    !isRecommendedByUser && twinkleCoins > 0
-                  )
-                }
-                uploaderLevel={uploader.level || 0}
-                uploaderId={uploader.id}
-              />
+              <>
+                <RecommendNotice
+                  message={recommendAction.notice}
+                  onDismiss={recommendAction.dismissNotice}
+                />
+                <RecommendationStatus
+                  style={{ marginTop: likes.length > 0 ? '0.5rem' : '0.8rem' }}
+                  contentId={commentId}
+                  contentType="comment"
+                  uploaderId={uploader?.id}
+                  recommendations={recommendations}
+                  theme={theme}
+                  allowNoteEdit
+                  justRecommended={recommendAction.justRecommended}
+                  welcomeKarma={recommendAction.welcomeKarma}
+                  onNoteSaved={recommendAction.handleNoteSaved}
+                  onDismissNote={recommendAction.dismissNote}
+                />
+              </>
             )}
             {!isPreview && !compactMode && (
               <RewardStatus
@@ -733,10 +694,6 @@ function Comment({
         contentType: 'comment',
         shown: !isUnlike
       });
-    } else {
-      if (!isRecommendedByUser && !canReward) {
-        setRecommendationInterfaceShown(!isUnlike);
-      }
     }
     onLikeClick({ commentId: comment.id, likes });
   }

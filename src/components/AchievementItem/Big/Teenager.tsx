@@ -3,11 +3,15 @@ import teenagerBadge from '~/assets/teenager.png';
 import AgeMilestoneItem from './AgeMilestoneItem';
 
 export default function Teenager({
+  hideAchievers,
+  isOwner = true,
   isThumb,
   isNotification,
-  data: { id, ap, title, description, milestones, unlockMessage },
+  data,
   style
 }: {
+  hideAchievers?: boolean;
+  isOwner?: boolean;
   isThumb?: boolean;
   isNotification?: boolean;
   data: {
@@ -16,7 +20,9 @@ export default function Teenager({
     title: string;
     description: string;
     unlockMessage: string;
-    milestones: { name: string; completed: boolean }[];
+    milestones?: { name: string; completed: boolean }[];
+    isUnlocked?: boolean;
+    unlockedAt?: number | null;
   };
   style?: React.CSSProperties;
 }) {
@@ -24,9 +30,11 @@ export default function Teenager({
     <AgeMilestoneItem
       badgeSrc={teenagerBadge}
       componentPath="AchievementItems/Teenager"
+      hideAchievers={hideAchievers}
+      isOwner={isOwner}
       isThumb={isThumb}
       isNotification={isNotification}
-      data={{ id, ap, title, description, milestones, unlockMessage }}
+      data={data}
       secondaryRequirement="Survive childhood and enter teenage years and beyond"
       style={style}
     />

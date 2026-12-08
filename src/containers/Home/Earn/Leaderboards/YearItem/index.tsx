@@ -1,16 +1,48 @@
 import React, { useEffect, useMemo } from 'react';
+import { css } from '@emotion/css';
 import CurrentMonth from './CurrentMonth';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import MonthItem from './MonthItem';
 import moment from 'moment';
 import Loading from '~/components/Loading';
-import { homePanelClass } from '~/theme/homePanels';
 import { useAppContext, useHomeContext, useNotiContext } from '~/contexts';
 import { months } from '~/constants/defaultValues';
-import ScopedTheme from '~/theme/ScopedTheme';
-import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
+import { mobileMaxWidth } from '~/constants/css';
 
 const leaderboardLabel = 'Leaderboard';
+
+const yearCardClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  padding: 1.8rem 2rem;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  font-family: var(--tw-font-ui);
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 1.3rem 1.2rem;
+    border-radius: 12px;
+  }
+`;
+
+const yearHeadingClass = css`
+  margin: 0;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #0f172a;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.65rem;
+  }
+`;
+
+const monthsStackClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  position: relative;
+`;
 
 export default function YearItem({
   style,
@@ -32,13 +64,6 @@ export default function YearItem({
   const onSetLeaderboardsExpanded = useHomeContext(
     (v) => v.actions.onSetLeaderboardsExpanded
   );
-  const { panelVars, themeName } = useHomePanelVars(0.08, {
-    neutralSurface: true
-  });
-  const combinedStyle = useMemo(() => {
-    if (!style) return panelVars;
-    return { ...panelVars, ...style };
-  }, [panelVars, style]);
 
   const currentMonth = useMemo(
     () => Number(moment.utc(standardTimeStamp || Date.now()).format('M')),
@@ -81,22 +106,16 @@ export default function YearItem({
   }, [leaderboards?.length, leaderboardsObj, year]);
 
   return (
-    <ScopedTheme
-      theme={themeName}
-      roles={['sectionPanel', 'sectionPanelText']}
-      className={homePanelClass}
-      style={combinedStyle}
-    >
-      <p>
+    <div className={yearCardClass} style={style}>
+      <h3 className={yearHeadingClass}>
         {year} {leaderboardLabel}
-      </p>
+      </h3>
       {year === currentYear || leaderboardsObj?.[year]?.loaded ? (
-        <div style={{ marginTop: '2rem', position: 'relative' }}>
+        <div className={monthsStackClass}>
           {year === currentYear ? <CurrentMonth /> : null}
           {displayedLeaderBoards.map((leaderboard: any) => (
             <MonthItem
               key={leaderboard.id}
-              style={{ marginTop: '1rem' }}
               monthLabel={months?.[leaderboard.month - 1]}
               yearLabel={String(leaderboard.year)}
               top30={leaderboard.rankings}
@@ -107,9 +126,7 @@ export default function YearItem({
           )}
           {showAllButtonShown && (
             <LoadMoreButton
-              style={{ fontSize: '2rem', marginTop: '1rem' }}
               label="Show All"
-              variant="ghost"
               onClick={() =>
                 onSetLeaderboardsExpanded({ expanded: true, year })
               }
@@ -119,6 +136,6 @@ export default function YearItem({
       ) : (
         <Loading />
       )}
-    </ScopedTheme>
+    </div>
   );
 }

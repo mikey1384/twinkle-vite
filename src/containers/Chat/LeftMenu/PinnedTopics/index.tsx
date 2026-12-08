@@ -16,15 +16,29 @@ const buttonStyle = css`
   flex-shrink: 0;
   min-height: 36px;
   margin: 1rem 1rem 0.5rem 1rem;
-  padding: 0.7rem 2.5rem;
+  padding: 0.7rem 1.4rem;
   font-size: 1.4rem;
   color: ${Color.darkerGray()};
-  background: ${Color.checkboxAreaGray()};
-  font-family: Roboto, sans-serif;
-  border: none;
+  background: #f1f5f9;
+  font-family: var(--tw-font-ui);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
   cursor: pointer;
+  outline: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 100ms ease,
+    box-shadow 140ms ease;
+  &:focus {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 2px solid #94a3b8;
+    outline-offset: 2px;
+  }
   @container chat-context (max-width: 180px) {
     margin: 0.6rem 0.4rem;
     padding: 0.7rem 0.3rem;
@@ -112,18 +126,25 @@ function PinnedTopics({
     const themedBorder =
       resolveColorValue(displayedThemeColor, 0.7) ?? Color.logoBlue(0.7);
     return css`
-      background: ${themedBackground};
-      border: 1px solid ${themedBorder};
-      color: ${Color.white()};
+      background: var(--tw-accent, ${themedBackground});
+      border: 1px solid var(--tw-accent-lip, ${themedBorder});
+      border-bottom: 3px solid var(--tw-accent-lip, ${themedBorder});
+      border-radius: 10px;
+      color: var(--tw-accent-fg, ${Color.white()});
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 1rem;
-      box-shadow: 0 0.4rem 0.8rem rgba(0, 0, 0, 0.12);
+      gap: 0.85rem;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.12);
       @media (hover: hover) and (pointer: fine) {
         &:hover {
-          background: ${themedHover};
+          background: var(--tw-accent-hover, ${themedHover});
+          box-shadow: 0 3px 8px rgba(15, 23, 42, 0.16);
         }
+      }
+      &:active {
+        transform: translateY(1px);
+        border-bottom-width: 1px;
       }
       @media (max-width: ${mobileMaxWidth}) {
         gap: 0.5rem;

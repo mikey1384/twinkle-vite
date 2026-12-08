@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { FixtureProvider } from '~/contexts';
 import Cover from '~/containers/Profile/Cover';
 import ProfileCovers from '~/containers/Management/ProfileCovers';
@@ -44,4 +45,8 @@ function Fixture() {
   </FixtureProvider>;
 }
 
-createRoot(document.getElementById('root')!).render(<Fixture />);
+createRoot(document.getElementById('root')!).render(
+  <MemoryRouter>
+    <Fixture />
+  </MemoryRouter>
+);

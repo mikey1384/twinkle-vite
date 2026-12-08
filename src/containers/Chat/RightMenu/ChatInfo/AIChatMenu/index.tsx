@@ -133,8 +133,7 @@ function AIChatMenu({
         };
         width: 100%;
         min-width: 0;
-        border-top: 1px solid var(--ui-border);
-        padding: 1rem 1rem 0 1rem;
+        padding: 0;
         background-color: #fff;
         font-family: 'Helvetica Neue', Arial, sans-serif;
         max-width: calc(300 * var(--px));
@@ -150,7 +149,7 @@ function AIChatMenu({
       `}
     >
       <div>
-        <FilterBar>
+        <FilterBar style={{ marginBottom: 0 }}>
           <nav
             className={bookmarkView === BOOKMARK_VIEWS.AI ? 'active' : ''}
             onClick={() => setBookmarkView(BOOKMARK_VIEWS.AI)}
@@ -165,15 +164,18 @@ function AIChatMenu({
           </nav>
         </FilterBar>
         {isBuildWorkshopPreviewAccount ? (
-          <React.Suspense fallback={null}>
-            <BuildWorkshopPanel channelId={channelId} isCielChat={isCielChat} />
-          </React.Suspense>
+          <div style={{ padding: '0.85rem 1rem 0' }}>
+            <React.Suspense fallback={null}>
+              <BuildWorkshopPanel channelId={channelId} isCielChat={isCielChat} />
+            </React.Suspense>
+          </div>
         ) : null}
       </div>
       <div
         className={css`
           overflow-y: auto;
           margin-bottom: 1rem;
+          padding: 0.85rem 1rem 0;
           width: 100%;
           flex: 2;
         `}

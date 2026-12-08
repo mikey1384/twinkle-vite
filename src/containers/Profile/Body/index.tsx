@@ -17,9 +17,11 @@ import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { SITE_NAME } from '~/constants/siteBrand';
 
 const Home = lazyWithRetry(() => import('./Home'));
+const Achievements = lazyWithRetry(() => import('./Achievements'));
 const LikedPosts = lazyWithRetry(() => import('./LikedPosts'));
 const Posts = lazyWithRetry(() => import('./Posts'));
 const profileLabel = 'Profile';
+const achievementsLabel = 'Achievements';
 const watchedLabel = 'Watched';
 const likesLabel = 'Likes';
 const postsLabel = 'Posts';
@@ -46,6 +48,16 @@ export default function Body({
       ),
     [location.pathname]
   );
+  const achievementsMatch = useMemo(
+    () =>
+      matchPath(
+        {
+          path: '/users/:username/achievements'
+        },
+        location.pathname
+      ),
+    [location.pathname]
+  );
   const watchedMatch = useMemo(
     () =>
       matchPath(
@@ -67,14 +79,17 @@ export default function Body({
     [location.pathname]
   );
   useEffect(() => {
-    const postsMatch = !mainMatch && !watchedMatch && !likesMatch;
-    const subTitle = watchedMatch
-      ? watchedLabel
-      : likesMatch
-        ? likesLabel
-        : postsMatch
-          ? postsLabel
-          : '';
+    const postsMatch =
+      !mainMatch && !achievementsMatch && !watchedMatch && !likesMatch;
+    const subTitle = achievementsMatch
+      ? achievementsLabel
+      : watchedMatch
+        ? watchedLabel
+        : likesMatch
+          ? likesLabel
+          : postsMatch
+            ? postsLabel
+            : '';
     if (username) {
       onSetPageTitle(
         `${subTitle ? `${subTitle} | ` : ''}${
@@ -84,7 +99,7 @@ export default function Body({
     }
     return () => onSetPageTitle('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [username, mainMatch, watchedMatch, likesMatch]);
+  }, [username, mainMatch, achievementsMatch, watchedMatch, likesMatch]);
 
   return (
     <div
@@ -99,31 +114,38 @@ export default function Body({
         className={css`
           width: 100%;
           border-bottom: none;
-          background: #fff;
-          padding: 0.2rem 0;
+          background: #ffffff;
         `}
       >
         <FilterBar
-          style={{ margin: 0 }}
+          variant="underline"
+          style={{ margin: 0, borderBottom: 'none' }}
           color={selectedTheme}
           className={css`
             /* On desktop, indent tabs so "Profile" starts under username column */
             > .nav-section {
               padding-left: 29rem;
+              padding-right: 1.6rem;
+            }
+            @media (max-width: 1024px) {
+              > .nav-section {
+                padding-left: 24rem;
+              }
             }
             @media (max-width: ${mobileMaxWidth}) {
-              font-size: 1.15rem;
+              font-size: 1.25rem;
               > .nav-section {
-                padding-left: 15rem;
-                gap: 0.3rem;
+                padding-left: 12.2rem;
+                padding-right: 1rem;
+                gap: 0.25rem;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
               }
               > .nav-section > nav {
-                padding: 0.6rem 0.8rem;
+                flex: 0 0 auto;
+                padding: 0.7rem 0.9rem;
               }
               > .nav-section > nav > a {
-                max-width: 100%;
-                overflow: hidden;
-                text-overflow: ellipsis;
                 white-space: nowrap;
               }
             }
@@ -135,6 +157,17 @@ export default function Body({
             onClick={() => (mainMatch ? null : navigate(`/users/${username}`))}
           >
             <a>{profileLabel}</a>
+          </nav>
+          <nav
+            className={achievementsMatch ? 'active' : ''}
+            style={{ cursor: 'pointer' }}
+            onClick={() =>
+              achievementsMatch
+                ? null
+                : navigate(`/users/${username}/achievements`)
+            }
+          >
+            <a>{achievementsLabel}</a>
           </nav>
           <nav
             className={watchedMatch ? 'active' : ''}
@@ -155,7 +188,11 @@ export default function Body({
             <a>{likesLabel}</a>
           </nav>
           <nav
-            className={!mainMatch && !watchedMatch && !likesMatch ? 'active' : ''}
+            className={
+              !mainMatch && !achievementsMatch && !watchedMatch && !likesMatch
+                ? 'active'
+                : ''
+            }
             style={{ cursor: 'pointer' }}
             onClick={() =>
               location.pathname === `/users/${username}/all`
@@ -181,6 +218,15 @@ export default function Body({
         >
           <Suspense fallback={<Loading />}>
             <Routes>
+              <Route
+                path="/achievements"
+                element={
+                  <Achievements
+                    profile={profile}
+                    selectedTheme={selectedTheme}
+                  />
+                }
+              />
               <Route
                 path="/likes"
                 element={

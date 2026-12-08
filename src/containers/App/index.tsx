@@ -253,9 +253,6 @@ const BridgeStoryReveal = lazyWithRetry(
   () => import('~/containers/BridgeBuilderQuest/Story/StoryReveal')
 );
 const Explore = lazyWithRetry(() => import('~/containers/Explore'));
-const ExploreRedirect = lazyWithRetry(
-  () => import('~/containers/Explore/Redirect')
-);
 const Home = lazyWithRetry(() => import('~/containers/Home'));
 const WelcomeTourHost = lazyWithRetry(
   () => import('~/containers/App/WelcomeTour')
@@ -1645,7 +1642,10 @@ export default function App() {
                 <Route path="/links/:linkId" element={<LinkPage />} />
                 <Route path="/subjects/:contentId" element={<ContentPage />} />
                 <Route path="/wand/:openCardId" element={<WandCardPage />} />
-                <Route path="/explore" element={<ExploreRedirect />} />
+                <Route
+                  path="/explore"
+                  element={<Explore category="discover" />}
+                />
                 <Route
                   path="/ai-cards"
                   element={<Explore category="ai-cards" />}
@@ -1655,6 +1655,10 @@ export default function App() {
                 <Route
                   path="/subjects"
                   element={<Explore category="subjects" />}
+                />
+                <Route
+                  path="/reflections"
+                  element={<Explore category="reflections" />}
                 />
                 <Route path="/playlists/*" element={<PlaylistPage />} />
                 <Route

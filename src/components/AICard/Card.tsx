@@ -43,6 +43,17 @@ function cacheCardDefinition(
   wordDefinitionCache.set(cardId, entry);
 }
 
+const fluidCardClass = css`
+  --ai-card-width: 100%;
+  --ai-card-height: auto;
+  --ai-card-preview-art-width: 100%;
+  --ai-card-preview-art-height: auto;
+
+  .card {
+    aspect-ratio: 2 / 3;
+  }
+`;
+
 export default function Card({
   bind,
   card,
@@ -50,6 +61,7 @@ export default function Card({
   compact = false,
   detailShown,
   flippable = false,
+  fluid = false,
   fullSize = false,
   innerRef,
   initialFlipped = false,
@@ -74,6 +86,7 @@ export default function Card({
   compact?: boolean;
   detailShown?: boolean;
   flippable?: boolean;
+  fluid?: boolean;
   fullSize?: boolean;
   innerRef: any;
   initialFlipped?: boolean;
@@ -349,6 +362,7 @@ export default function Card({
   );
 
   const { cardCss, cardColor, word, layers } = useAICard(finalCard, compact);
+  const fluidArtHeight = detailShown && !finalCard.isBurned ? '70%' : '100%';
   const isGoldFrame = Number(finalCard.level) === 5 && !finalCard.isBurned;
   const canFlipNow = effectiveFlippable && !compact && !finalCard.isBurning;
   // Both Classic (edition = 1) and Edition 2+ use the classic red->yellow burn animation
@@ -402,7 +416,7 @@ export default function Card({
     : {};
 
   return (
-    <div className={cardCss}>
+    <div className={fluid ? `${cardCss} ${fluidCardClass}` : cardCss}>
       <animated.div
         {...gestureProps}
         {...touchTiltPointerProps}
@@ -572,11 +586,11 @@ export default function Card({
                 position: relative;
                 overflow: hidden;
                 width: 100%;
-                height: ${compact ? '75%' : 'calc(100% - 110px)'};
+                height: ${fluid ? fluidArtHeight : compact ? '75%' : 'calc(100% - 110px)'};
                 display: flex;
                 align-items: center;
                 @media (max-width: ${mobileMaxWidth}) {
-                  height: ${compact ? '75%' : 'calc(100% - 55px)'};
+                  height: ${fluid ? fluidArtHeight : compact ? '75%' : 'calc(100% - 55px)'};
                 }
               `}
             >
@@ -702,14 +716,15 @@ export default function Card({
             {detailShown && !finalCard.isBurned && (
               <div
                 className={css`
-                  font-size: 1.5rem;
+                  font-size: ${fluid ? '1.2rem' : '1.5rem'};
+                  line-height: ${fluid ? '1.3' : '1.4'};
                   @media (max-width: ${mobileMaxWidth}) {
-                    font-size: 1.2rem;
+                    font-size: ${fluid ? '1.1rem' : '1.2rem'};
                   }
                 `}
                 style={{
                   color: '#fff',
-                  padding: '1rem',
+                  padding: fluid ? '0.45rem 0.65rem' : '1rem',
                   bottom: 0,
                   position: 'absolute',
                   background: Color.black(0.9),
@@ -719,10 +734,20 @@ export default function Card({
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexDirection: 'column',
-                  zIndex: 8
+                  boxSizing: 'border-box',
+                  overflow: 'hidden',
+                  zIndex: 8,
+                  textAlign: 'center'
                 }}
               >
-                <div>
+                <div
+                  style={{
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
                   #{finalCard.id}
                   {word ? (
                     <div style={{ display: 'inline' }}>
@@ -733,7 +758,14 @@ export default function Card({
                     </div>
                   ) : null}
                 </div>
-                <div>
+                <div
+                  style={{
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
                   Owned by <UsernameText color="#fff" user={finalCard.owner} />
                 </div>
                 {finalCard.askPrice ? (

@@ -34,8 +34,11 @@ export default function FriendButton({
 }: {
   userId: number;
   variant: 'panel' | 'popup';
-  // the host's own button look (so it matches its neighbours)
-  buttonProps?: Record<string, any>;
+  // the host's own button look (so it matches its neighbours); a function gets
+  // the current state, so a host can tint "Friends" / "Requested"
+  buttonProps?:
+    | Record<string, any>
+    | ((state: FriendState) => Record<string, any>);
   // a list that already knows the state (the Friends page) skips the lookup
   initialState?: FriendState;
   // told after an add/remove succeeds (the Friends page re-sorts its lists)
@@ -269,7 +272,9 @@ export default function FriendButton({
         color="logoBlue"
         loading={busy}
         disabled={busy}
-        {...buttonProps}
+        {...(typeof buttonProps === 'function'
+          ? buttonProps(state)
+          : buttonProps)}
         onClick={handleClick}
       >
         <Icon icon={icon} />

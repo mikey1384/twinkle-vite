@@ -299,21 +299,12 @@ export default function MessageInput({
     mediaQuery.addListener(handleViewportChange);
     return () => mediaQuery.removeListener(handleViewportChange);
   }, []);
-  const successRole = useRoleColor('success', { fallback: 'green' });
-  const alertRole = useRoleColor('alert', { fallback: 'gold' });
   const buttonRole = useRoleColor('button', { fallback: 'logoBlue' });
   const buttonHoverRole = useRoleColor('buttonHovered', {
     fallback: buttonRole.colorKey
   });
-  const successColorKey = successRole.colorKey;
-  const alertColorKey = alertRole.colorKey;
   const buttonColorKey = buttonRole.colorKey;
   const buttonHoverColorKey = buttonHoverRole.colorKey || buttonColorKey;
-  const themeIsGreen = successRole.themeName === 'green';
-  const sendButtonColorKey = themeIsGreen ? alertColorKey : successColorKey;
-  const sendButtonHoverColorKey = themeIsGreen
-    ? alertColorKey
-    : successColorKey;
   const nextDayTimeStamp = useNotiContext(
     (v) => v.state.todayStats.nextDayTimeStamp
   );
@@ -1169,8 +1160,9 @@ export default function MessageInput({
             <Button
               loading={loading}
               aria-label="Send message"
-              variant="soft"
-              tone="raised"
+              variant="solid"
+              tone="flat"
+              color="theme"
               disabled={
                 loading ||
                 !socketConnected ||
@@ -1180,8 +1172,6 @@ export default function MessageInput({
                 aiUsageBlocked ||
                 (isAIChannel && !!banned?.aiChat)
               }
-              color={sendButtonColorKey}
-              hoverColor={sendButtonHoverColorKey}
               onClick={handleSendMsg}
             >
               <Icon size="lg" icon="paper-plane" />

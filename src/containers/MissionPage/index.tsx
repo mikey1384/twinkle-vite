@@ -72,22 +72,29 @@ export default function MissionPage() {
       : `/missions/${missionType}`;
   }, [location.pathname, missionType, missionTypeIdHash]);
 
-  useEffect(() => {
-    if (missionId && userId) {
-      handleUpdateCurrentMission();
-    }
-
-    async function handleUpdateCurrentMission() {
-      await updateCurrentMission(missionId);
-      onSetUserState({ userId, newState: { currentMissionId: missionId } });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [missionId, userId]);
-
   const mission = useMemo(
     () => missionObj[missionId] || {},
     [missionId, missionObj]
   );
+
+  useEffect(() => {
+    if (
+      missionId &&
+      userId &&
+      mission.loaded &&
+      Number(mission.isHidden) !== 1
+    ) {
+      handleUpdateCurrentMission();
+    }
+
+    async function handleUpdateCurrentMission() {
+      const result = await updateCurrentMission(missionId);
+      if (!result?.ignoredLegacy) {
+        onSetUserState({ userId, newState: { currentMissionId: missionId } });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missionId, userId, mission.loaded, mission.isHidden]);
 
   const missionCleared = useMemo(
     () => myAttempts?.[missionId]?.status === 'pass',

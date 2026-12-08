@@ -5,7 +5,7 @@ import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
 
 export default function RightButtons({
-  buttonColor,
+  buttonColor: _buttonColor,
   currentTransactionId,
   inputText,
   currentlyStreamingAIMsgId,
@@ -81,9 +81,9 @@ export default function RightButtons({
         >
           <Button
             aria-label="Stop AI response"
-            color={buttonColor}
+            variant="danger"
+            dangerSolid
             loading={cancellingCurrentMessage}
-            variant="solid"
             onClick={() => {
               const request = {
                 messageId: currentlyStreamingAIMsgId,

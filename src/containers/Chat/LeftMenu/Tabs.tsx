@@ -14,23 +14,23 @@ export default function Tabs({ style }: { style?: React.CSSProperties }) {
   return (
     <FilterBar
       className={css`
-        padding-inline: 0.8rem;
+        padding: 4px;
         > .nav-section {
           min-width: 0;
-          gap: 0.3rem;
+          gap: 4px;
         }
         > .nav-section > nav {
           min-width: 0;
-          padding: 0.8rem 0.6rem;
+          padding: 0.65rem 0.5rem;
         }
         @container chat-channels (max-width: 180px) {
-          padding-inline: 0.3rem;
-          > .nav-section { gap: 0; }
+          padding-inline: 3px;
+          > .nav-section { gap: 2px; }
           > .nav-section > nav { padding-inline: 0.3rem; }
         }
 @media (width > 1512px) { @container chat-channels (max-width: 18rem) {
-          padding-inline: 0.3rem;
-          > .nav-section { gap: 0; }
+          padding-inline: 3px;
+          > .nav-section { gap: 2px; }
           > .nav-section > nav { padding-inline: 0.3rem; }
         } }
         @media (pointer: coarse) {
@@ -38,8 +38,8 @@ export default function Tabs({ style }: { style?: React.CSSProperties }) {
         }
       `}
       style={{
-        fontSize: '1.6rem',
-        height: '4rem',
+        fontSize: 'calc(15 * var(--px))',
+        marginTop: '0.75rem',
         ...style
       }}
     >

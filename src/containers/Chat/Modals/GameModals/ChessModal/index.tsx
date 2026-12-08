@@ -312,8 +312,10 @@ export default function ChessModal({
         header={
           rewindRequestId ? (
             <FilterBar
+              variant="underline"
               style={{
-                marginBottom: 0
+                marginBottom: 0,
+                paddingRight: '3.6rem'
               }}
             >
               <nav

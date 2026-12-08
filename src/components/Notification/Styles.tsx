@@ -20,10 +20,8 @@ export const container = css`
 `;
 
 export const notiFilterBar = css`
-  background: #fff !important;
   box-shadow: none !important;
   backdrop-filter: none;
-  border-radius: ${borderRadius};
 
   @media (max-width: ${mobileMaxWidth}) {
     border-radius: 0;

@@ -9,10 +9,10 @@ import { APP_RETURN_WINDOW_MS } from '~/helpers/buildAppLifecycle';
 // survives those reloads in the same tab. A normal reload or a new visit still
 // starts fresh: this is used only when the previous page died.
 //
-// Only the default view (Recommended, all, newest first) is kept: it is what a
+// Only the default view (Everything, all, newest first) is kept: it is what a
 // fresh load shows anyway, so restoring it changes nothing but the position.
 
-const FEED_KEY = 'twinkle:home-feed-lifeline';
+const FEED_KEY = 'twinkle:home-feed-lifeline-v2';
 const ANCHOR_KEY = 'twinkle:home-feed-lifeline-anchor';
 // The same rule as apps (11-02, Mikey: places should come back only when
 // the viewer is returning, not on a new visit later): back within 30 minutes
@@ -21,12 +21,15 @@ const MAX_AGE_MS = APP_RETURN_WINDOW_MS;
 // sessionStorage holds about 5 MB per site, and WebKit may count two bytes a
 // character: keep well under half of it for everything else.
 const MAX_CHARS = 1_000_000;
-export const HOME_FEED_LIFELINE_ANCHOR_KEY = 'recommended:all:desc';
+export const HOME_FEED_LIFELINE_ANCHOR_KEY = 'uploads:all:desc';
 
 export interface HomeFeedLifelinePage {
   feeds: any[];
   loadMoreButton: boolean;
   feedPaginationCursor: unknown;
+  // Healthy Home Feed (picks redesign): offset pagination state of the gem
+  // feed, so a restored Recommended tab keeps paging the same snapshot.
+  gemFeed?: { anchor: number; nextOffset: number | null; caughtUp: boolean } | null;
 }
 
 export interface HomeFeedLifelineAnchor {

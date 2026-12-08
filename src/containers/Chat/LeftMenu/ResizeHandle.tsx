@@ -40,7 +40,7 @@ export default function ResizeHandle({
         top: 0;
         bottom: 0;
         ${betweenColumns
-          ? 'left: var(--chat-channel-width);'
+          ? `left: calc(var(--chat-channel-width) - ${RESIZE_HANDLE_WIDTH / 2}px);`
           : `right: -${RESIZE_HANDLE_WIDTH + 1}px;`}
         width: ${RESIZE_HANDLE_WIDTH}px;
         z-index: 6;
@@ -58,9 +58,12 @@ export default function ResizeHandle({
           height: 32px;
           border-radius: 3px;
           background: #cbd5e1;
+          opacity: ${betweenColumns ? 0 : 1};
+          transition: opacity 120ms ease, background-color 120ms ease;
           transform: translate(-50%, -50%);
         }
         &:hover::before, &:focus-visible::before, &[data-resizing='true']::before {
+          opacity: 1;
           background: #64748b;
         }
         &:focus-visible {

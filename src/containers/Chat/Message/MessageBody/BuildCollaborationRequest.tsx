@@ -503,8 +503,10 @@ const requestBodyClass = css`
 `;
 
 const requestMessageClass = css`
-  border-left: 4px solid var(--themed-card-accent, ${Color.logoBlue(0.55)});
-  padding: 0.1rem 0 0.1rem 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 0.7rem 0.9rem;
   color: ${Color.black()};
   line-height: 1.45;
   white-space: pre-wrap;

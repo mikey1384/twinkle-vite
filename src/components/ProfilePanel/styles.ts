@@ -1,6 +1,5 @@
 import { css } from '@emotion/css';
-import { Color, tabletMaxWidth, borderRadius } from '~/constants/css';
-import { themedCardBase } from '~/theme/card';
+import { mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
 
 export const chatLabel = 'Chat';
 export const changePicLabel = 'Change Pic';
@@ -12,150 +11,38 @@ export const pleaseSelectSmallerImageLabel =
 export const profileLabel = 'Profile';
 export const cardsLabel = 'Cards';
 
-export const quickLinkThemes = {
-  aiCards: {
-    background: 'rgba(152, 28, 235, 0.08)',
-    text: Color.darkBluerGray(),
-    icon: Color.purple(),
-    fillBg: Color.purple(0.92),
-    fillFg: '#fff',
-    fillIcon: '#fff',
-    fillBorder: 'rgba(152, 28, 235, 0.45)',
-    border: 'rgba(152, 28, 235, 0.18)',
-    shadow: `0 8px 18px -16px ${Color.purple(0.28)}`
-  },
-  website: {
-    background: 'rgba(40, 182, 44, 0.08)',
-    text: Color.darkBlueGray(),
-    icon: Color.green(),
-    fillBg: Color.green(0.92),
-    fillFg: '#fff',
-    fillIcon: '#fff',
-    fillBorder: 'rgba(40, 182, 44, 0.45)',
-    border: 'rgba(40, 182, 44, 0.18)',
-    shadow: `0 8px 18px -16px ${Color.green(0.26)}`
-  },
-  youtube: {
-    background: 'rgba(255, 82, 82, 0.08)',
-    text: Color.darkBluerGray(),
-    icon: Color.red(),
-    fillBg: Color.red(0.92),
-    fillFg: '#fff',
-    fillIcon: '#fff',
-    fillBorder: 'rgba(255, 82, 82, 0.48)',
-    border: 'rgba(255, 82, 82, 0.2)',
-    shadow: `0 8px 18px -16px ${Color.red(0.26)}`
-  }
+// Step 2 language: neutral chips, only the icon carries a little color.
+export const quickLinkIconColors = {
+  aiCards: '#7c3aed',
+  website: '#16a34a',
+  youtube: '#ef4444'
 } as const;
 
-export const actionButtonClass = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  text-decoration: none;
-  gap: 0.6rem;
-  span {
-    white-space: nowrap;
-  }
-  @media (max-width: ${tabletMaxWidth}) {
-    gap: 0.45rem;
-    width: 100%;
-  }
-`;
-
-export const actionButtonFlexLargeClass = css`
-  flex: 1 1 13rem;
-`;
-
-export const actionButtonFlexMediumClass = css`
-  flex: 1 1 9rem;
-`;
-
-export const actionButtonFullWidthClass = css`
-  flex: 1 0 100%;
-  min-width: 18rem;
-  @media (max-width: ${tabletMaxWidth}) {
-    min-width: 0;
-  }
-`;
-
-export const actionButtonsLayoutClass = css`
-  margin-top: 1rem;
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  justify-content: center;
-  max-width: 32rem;
-  margin-left: auto;
-  margin-right: auto;
-
-  @media (max-width: ${tabletMaxWidth}) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas:
-      'profile cards chat'
-      'message message message';
-    gap: 0.5rem;
-  }
-`;
-
-export const profileButtonClass = css`
-  @media (max-width: ${tabletMaxWidth}) {
-    grid-area: profile;
-  }
-`;
-
-export const cardsButtonClass = css`
-  @media (max-width: ${tabletMaxWidth}) {
-    grid-area: cards;
-  }
-`;
-
-export const chatButtonClass = css`
-  @media (max-width: ${tabletMaxWidth}) {
-    grid-area: chat;
-  }
-`;
-
-export const messageButtonClass = css`
-  @media (max-width: ${tabletMaxWidth}) {
-    grid-area: message;
-  }
-`;
-
-export const rankBarWrapperClass = css`
-  margin-top: -1.6rem;
-  width: 100%;
-  position: relative;
-  z-index: 0;
-  @media (max-width: ${tabletMaxWidth}) {
-    margin-top: 0;
-  }
-`;
+/* ---------- Card shell ---------- */
 
 export const panelContainerClass = css`
-  ${themedCardBase};
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 1.6rem;
-  padding: 2rem 2.3rem;
-  border-radius: ${borderRadius};
+  gap: calc(16 * var(--px));
+  padding: calc(20 * var(--px)) calc(22 * var(--px));
   /* No content-visibility here: an unrendered card reported its 600px guess to
      the lazy-load measurement, and the placeholder then took that wrong size.
      The lazy placeholder (index.tsx) already keeps off-screen cards cheap. */
-  font-size: 1.5rem;
-  line-height: 2.3rem;
+  font-size: calc(15 * var(--px));
+  line-height: 1.55;
   position: relative;
-  background: #fff;
-  border-color: var(--themed-card-border, var(--ui-border));
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: calc(14 * var(--px));
   box-shadow: none;
   @media (max-width: ${tabletMaxWidth}) {
     border-radius: 0;
-    padding: 1.6rem 1.4rem;
+    border-left: none;
+    border-right: none;
+    padding: calc(16 * var(--px)) calc(14 * var(--px));
+    gap: calc(14 * var(--px));
   }
 `;
 
@@ -166,20 +53,16 @@ export const heroSectionClass = css`
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem 1.4rem;
-  border-radius: calc(${borderRadius} - 0.6rem);
-  background:
-    radial-gradient(120% 120% at 20% 0%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%),
-    var(--profile-panel-hero-bg, rgba(59, 130, 246, 0.65));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    0 10px 32px -20px rgba(15, 23, 42, 0.55);
+  padding: calc(10 * var(--px)) calc(14 * var(--px));
+  border-radius: calc(10 * var(--px));
+  background: var(--profile-panel-hero-bg, #418ceb);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.08);
   /* a platinum cover photo needs room to be seen */
   &[data-platinum-photo='true'] {
-    min-height: 9rem;
+    min-height: calc(90 * var(--px));
     align-items: flex-end;
-  }
-  @media (max-width: ${tabletMaxWidth}) {
-    border-radius: ${borderRadius};
   }
 `;
 
@@ -188,109 +71,69 @@ export const heroBadgesClass = css`
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0.9rem;
+  gap: calc(9 * var(--px));
   width: 100%;
-  min-height: 2.5rem;
+  min-height: calc(25 * var(--px));
   position: relative;
   z-index: 1;
 `;
 
+// RankBar is its own crisp strip 10px under the card, not tucked behind it.
+export const rankBarWrapperClass = css`
+  margin-top: calc(10 * var(--px));
+  width: 100%;
+  position: relative;
+`;
+
+// passed to RankBar as className; && outranks RankBar's own card class
+export const rankBarClass = css`
+  && {
+    margin-top: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: calc(14 * var(--px));
+    padding: calc(14 * var(--px)) calc(22 * var(--px));
+    @media (max-width: ${tabletMaxWidth}) {
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      padding: calc(13 * var(--px)) calc(14 * var(--px));
+    }
+  }
+`;
+
+/* ---------- Layout ---------- */
+
 export const profileContentClass = css`
   display: flex;
-  gap: 2.4rem;
+  gap: calc(24 * var(--px));
   flex-wrap: wrap;
   width: 100%;
   align-items: flex-start;
 `;
 
 export const leftColumnClass = css`
-  flex: 0 0 20rem;
-  max-width: 22rem;
+  flex: 0 0 calc(200 * var(--px));
+  max-width: calc(220 * var(--px));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.4rem;
+  gap: calc(14 * var(--px));
   @media (max-width: ${tabletMaxWidth}) {
     flex: 1 1 100%;
     max-width: unset;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 1rem;
-  }
-`;
-
-export const quickLinksClass = css`
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  width: 100%;
-  align-items: center;
-  font-weight: 600;
-  @media (max-width: ${tabletMaxWidth}) {
-    width: auto;
-    align-items: flex-end;
-    gap: 0.6rem;
-    grid-column: 3;
-    justify-self: end;
-    text-align: right;
-  }
-`;
-
-export const quickLinkClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease,
-    color 0.18s ease, box-shadow 0.22s ease, transform 0.2s ease,
-    filter 0.2s ease;
-  text-decoration: none;
-  padding: 0.55rem 0.8rem;
-  border-radius: 0.6rem;
-  justify-content: center;
-  min-width: 0;
-  width: fit-content;
-  font-size: 1.2rem;
-  background: var(--quick-link-bg, rgba(248, 249, 255, 0.94));
-  color: var(--quick-link-fg, ${Color.darkBlueGray()});
-  box-shadow: var(
-    --quick-link-shadow,
-    0 8px 18px -16px rgba(15, 23, 42, 0.28)
-  );
-  border: 1px solid var(--quick-link-border, rgba(15, 23, 42, 0.08));
-  letter-spacing: 0.002em;
-  svg {
-    color: var(--quick-link-icon-color, currentColor);
-    transition: color 0.18s ease;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      background: var(--quick-link-bg-hover, rgba(248, 249, 255, 0.98));
-      color: var(--quick-link-fg-hover, ${Color.darkBlueGray()});
-      border-color: var(--quick-link-border-hover, rgba(15, 23, 42, 0.14));
-      box-shadow: var(
-        --quick-link-shadow-hover,
-        0 12px 24px -16px rgba(15, 23, 42, 0.32)
-      );
-      filter: brightness(1.03);
-      svg {
-        color: var(--quick-link-icon-color-hover, currentColor);
-      }
-    }
-  }
-  &:active {
-    transform: translateY(0);
-    filter: brightness(0.97);
+    gap: calc(10 * var(--px));
   }
 `;
 
 export const detailsColumnClass = css`
-  flex: 1 1 24rem;
-  min-width: 20rem;
+  flex: 1 1 calc(240 * var(--px));
+  min-width: min(calc(200 * var(--px)), 100%);
   display: flex;
   flex-direction: column;
-  gap: 1.2rem;
+  gap: calc(12 * var(--px));
   position: relative;
 `;
 
@@ -312,16 +155,220 @@ export const profilePicClass = css`
   }
 `;
 
+/* ---------- Quick links ---------- */
+
+export const quickLinksClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--px));
+  width: 100%;
+  align-items: center;
+  @media (max-width: ${tabletMaxWidth}) {
+    width: auto;
+    align-items: flex-end;
+    grid-column: 3;
+    justify-self: end;
+  }
+`;
+
+export const quickLinkClass = css`
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--px));
+  height: calc(30 * var(--px));
+  padding: 0 calc(10 * var(--px));
+  margin: 0;
+  min-width: 0;
+  width: fit-content;
+  border-radius: calc(8 * var(--px));
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-family: var(
+    --tw-font-ui,
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    Helvetica,
+    Arial,
+    sans-serif
+  );
+  font-size: calc(12.5 * var(--px));
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 1px 0 #e2e8f0;
+  transition:
+    background-color 0.15s var(--tw-ease, ease),
+    border-color 0.15s var(--tw-ease, ease),
+    color 0.15s var(--tw-ease, ease),
+    transform 0.08s var(--tw-ease, ease),
+    box-shadow 0.08s var(--tw-ease, ease);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  svg {
+    flex-shrink: 0;
+    font-size: calc(13 * var(--px));
+    color: var(--quick-link-icon-color, currentColor);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow:
+      0 1px 0 #e2e8f0,
+      0 0 0 calc(3 * var(--px)) var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:not(:disabled):hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+  }
+  &:not(:disabled):active {
+    transform: translateY(1px);
+    box-shadow: none;
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+`;
+
+/* ---------- Action buttons ---------- */
+
+// Layered on top of getTactileActionClass (passed last, so it wins): the
+// panel's buttons are 36px (34px on phones) and stretch to fill their row.
+export const panelActionClass = css`
+  && {
+    --tw-action-h: calc(36 * var(--px));
+    flex: 1 1 auto;
+    min-width: 0;
+    @media (max-width: ${tabletMaxWidth}) {
+      --tw-action-h: calc(34 * var(--px));
+      width: 100%;
+      padding: 0 calc(10 * var(--px));
+    }
+  }
+`;
+
+export const panelActionFullWidthClass = css`
+  && {
+    flex: 1 0 100%;
+  }
+`;
+
+// "Accept friend request" must fit a half column on a 390px phone: shrink the
+// text only, the icon stays the same size as its neighbours'.
+export const panelActionLongLabelClass = css`
+  && {
+    @media (max-width: ${mobileMaxWidth}) {
+      font-size: calc(11.5 * var(--px));
+      gap: calc(4 * var(--px));
+      padding: 0 calc(8 * var(--px));
+    }
+  }
+`;
+
+export const actionCountClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(20 * var(--px));
+  height: calc(20 * var(--px));
+  padding: 0 calc(6 * var(--px));
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: calc(11.5 * var(--px));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+`;
+
+export const ownActionsLayoutClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--px));
+  @media (max-width: ${tabletMaxWidth}) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    > :nth-child(3) {
+      grid-column: 1 / -1;
+    }
+  }
+`;
+
+export const actionButtonsLayoutClass = css`
+  display: flex;
+  gap: calc(8 * var(--px));
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  max-width: calc(440 * var(--px));
+  margin-left: auto;
+  margin-right: auto;
+
+  @media (max-width: ${tabletMaxWidth}) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'profile cards'
+      'chat friend'
+      'message message';
+    max-width: 100%;
+    /* FriendButton's undo link / note line spans the whole row */
+    > span {
+      grid-column: 1 / -1;
+    }
+  }
+`;
+
+export const profileButtonClass = css`
+  @media (max-width: ${tabletMaxWidth}) {
+    grid-area: profile;
+  }
+`;
+
+export const cardsButtonClass = css`
+  @media (max-width: ${tabletMaxWidth}) {
+    grid-area: cards;
+  }
+`;
+
+export const chatButtonClass = css`
+  @media (max-width: ${tabletMaxWidth}) {
+    grid-area: chat;
+  }
+`;
+
+export const friendButtonClass = css`
+  @media (max-width: ${tabletMaxWidth}) {
+    grid-area: friend;
+  }
+`;
+
+export const messageButtonClass = css`
+  @media (max-width: ${tabletMaxWidth}) {
+    grid-area: message;
+  }
+`;
+
 export const actionsContainerClass = css`
   display: flex;
   flex-direction: column;
-  gap: 1.2rem;
+  gap: calc(12 * var(--px));
 `;
 
 export const lastActiveClass = css`
-  margin-top: 1rem;
-  font-size: 1.5rem;
-  color: ${Color.gray()};
+  margin-top: calc(4 * var(--px));
+  font-size: calc(13 * var(--px));
+  color: #64748b;
   @media (max-width: ${tabletMaxWidth}) {
     text-align: center;
   }

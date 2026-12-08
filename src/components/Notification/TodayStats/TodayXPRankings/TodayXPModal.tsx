@@ -85,10 +85,11 @@ export default function TodayXPModal({ onHide }: { onHide: () => void }) {
             >
               {myTodayRank && (
                 <FilterBar
+                  variant="underline"
                   style={{
                     width: '100%',
-                    height: '4.5rem',
-                    fontSize: '1.6rem',
+                    height: '4.4rem',
+                    fontSize: '1.5rem',
                     marginBottom: 0
                   }}
                 >

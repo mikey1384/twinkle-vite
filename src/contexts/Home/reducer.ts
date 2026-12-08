@@ -1,4 +1,5 @@
 import { mergeCanonicalGroupMemberIds } from '~/helpers/chatGroupMembership';
+import { prependUniqueHomeFeeds } from '~/helpers/homeFeedFreshness';
 
 export default function HomeReducer(
   state: any,
@@ -107,7 +108,7 @@ export default function HomeReducer(
     case 'RESET_FEEDS':
       return {
         ...state,
-        category: 'recommended',
+        category: 'uploads',
         currentFeaturedIndex: 0,
         displayOrder: 'desc',
         feeds: [],
@@ -122,7 +123,7 @@ export default function HomeReducer(
       return {
         ...state,
         feedsOutdated: false,
-        feeds: action.data.concat(state.feeds)
+        feeds: prependUniqueHomeFeeds(action.data, state.feeds)
       };
     case 'SET_DISPLAY_ORDER':
       if (state.displayOrder === action.order) return state;

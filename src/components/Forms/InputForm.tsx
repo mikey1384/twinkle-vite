@@ -46,6 +46,10 @@ import {
   CommentWandTrigger,
   useCommentOpenWand
 } from '~/components/SponsoredHelp/CommentWandButton';
+import {
+  getTactileActionClass,
+  TactileActionButton
+} from '~/components/ContentActions';
 import { appendOpenWandEmbed } from '~/helpers/sponsoredHelp';
 
 const recentlySubmittedContent: Record<string, number> = {};
@@ -67,21 +71,23 @@ const composerShellClass = css`
   container-name: composer;
 
   width: 100%;
-  background: #ffffff;
-  border: 1px solid #d8dde6;
-  border-radius: var(--input-shell-radius, calc(16 * var(--px)));
+  background: var(--tw-surface, #ffffff);
+  border: 1.5px solid var(--tw-line, #e2e8f0);
+  border-radius: var(--input-shell-radius, calc(10 * var(--px)));
   padding: var(--input-shell-pad, calc(4 * var(--px)));
+  cursor: text;
   transition:
-    border-color 0.16s ease,
-    box-shadow 0.16s ease,
-    background-color 0.16s ease;
+    border-color 0.2s var(--tw-ease, ease),
+    box-shadow 0.2s var(--tw-ease, ease),
+    background-color 0.2s var(--tw-ease, ease);
 
   &:focus-within:not([data-disabled='true']):not([data-has-error='true']),
   &:has(textarea.home-feed-comment-intent-target:not(:focus)):not(
       [data-disabled='true']
     ):not([data-has-error='true']) {
-    border-color: ${Color.logoBlue()};
-    box-shadow: 0 0 0 calc(3 * var(--px)) ${Color.logoBlue(0.16)};
+    border-color: var(--tw-focus-border, #64748b);
+    box-shadow: 0 0 0 calc(3 * var(--px))
+      var(--tw-focus-ring, rgba(15, 23, 42, 0.08));
   }
 
   &[data-has-error='true'] {
@@ -101,11 +107,11 @@ const composerShellClass = css`
     box-shadow: none;
     border-radius: 0;
     color: #1e293b;
-    font-size: var(--input-textarea-fs, calc(16 * var(--px)));
+    font-size: var(--input-textarea-fs, calc(15 * var(--px)));
     line-height: 1.4;
-    padding: var(--input-textarea-pad-y, calc(7.5 * var(--px)))
-      var(--input-textarea-pad-x, calc(12 * var(--px)));
-    min-height: var(--input-tool-size, calc(36 * var(--px)));
+    padding: var(--input-textarea-pad-y, calc(6.5 * var(--px)))
+      var(--input-textarea-pad-x, calc(8 * var(--px)));
+    min-height: var(--input-tool-size, calc(34 * var(--px)));
   }
 
   & textarea[data-input-composer-textarea]::placeholder {
@@ -132,6 +138,8 @@ const composerShellClass = css`
     & textarea[data-input-composer-textarea] {
       font-size: calc(16 * var(--px));
       line-height: 1.4;
+      padding: var(--input-textarea-pad-y, calc(7.5 * var(--px)))
+        calc(9 * var(--px));
     }
   }
 
@@ -152,13 +160,11 @@ const composerShellClass = css`
     font-size: calc(10 * var(--px));
   }
 
-  &[data-expanded='true'] [data-input-top-row],
-  &[data-multi-row='true'] [data-input-top-row] {
+  &[data-expanded='true'] [data-input-top-row] {
     align-items: flex-start;
   }
 
   &[data-expanded='true'] [data-input-inline-tools],
-  &[data-multi-row='true'] [data-input-inline-tools],
   &[data-has-attachment='true'] [data-input-inline-tools] {
     display: none;
   }
@@ -167,15 +173,14 @@ const composerShellClass = css`
     display: none;
   }
 
-  &[data-expanded='true'] [data-input-toolbar-collapse],
-  &[data-multi-row='true'] [data-input-toolbar-collapse] {
+  &[data-expanded='true'] [data-input-toolbar-collapse] {
     grid-template-rows: 1fr;
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
     transition:
-      grid-template-rows 150ms ease,
-      opacity 130ms ease,
+      grid-template-rows 220ms var(--tw-ease, ease),
+      opacity 180ms ease,
       visibility 0s;
   }
 
@@ -284,8 +289,8 @@ const editorColClass = css`
 const inlineToolsClass = css`
   display: flex;
   align-items: center;
-  gap: calc(3 * var(--px));
-  padding-right: calc(2 * var(--px));
+  gap: calc(6 * var(--px));
+  padding-bottom: calc(2 * var(--px));
   flex-shrink: 0;
 `;
 
@@ -332,75 +337,27 @@ const toolbarInnerClass = css`
 `;
 
 const toolbarRowClass = css`
-  height: var(--input-toolbar-h, calc(44 * var(--px)));
+  min-height: var(--input-toolbar-h, calc(42 * var(--px)));
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: calc(4 * var(--px));
-  padding: 0 calc(4 * var(--px));
+  gap: calc(6 * var(--px));
+  padding: calc(6 * var(--px)) calc(2 * var(--px)) calc(3 * var(--px));
+  margin-top: calc(2 * var(--px));
+  border-top: 1px solid var(--tw-well-hover, #f1f5f9);
 `;
 
 const sideToolsClass = css`
   display: flex;
   align-items: center;
-  gap: calc(4 * var(--px));
+  gap: calc(6 * var(--px));
   flex-shrink: 0;
 `;
 
-const attachToolBtnClass = css`
-  position: relative;
-  height: var(--input-tool-size, calc(36 * var(--px)));
-  width: var(--input-tool-size, calc(36 * var(--px)));
-  min-width: var(--input-tool-size, calc(36 * var(--px)));
-  padding: 0;
-  border-radius: 999px;
-  border: none;
-  background: transparent;
-  color: #64748b;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  transition:
-    background-color 0.14s ease,
-    color 0.14s ease,
-    opacity 0.14s ease;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: calc(-4 * var(--px));
-  }
-
-  svg {
-    font-size: var(--input-tool-icon-size, calc(16.5 * var(--px)));
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled) {
-      background: #f1f5f9;
-      color: #1e293b;
-    }
-  }
-
-  &:active:not(:disabled) {
-    background: #e2e8f0;
-  }
-
-  &:disabled {
-    opacity: 0.35;
-    cursor: default;
-    pointer-events: none;
-  }
-`;
+const attachToolBtnClass = getTactileActionClass({
+  variant: 'neutral',
+  iconOnly: true
+});
 
 const spacerClass = css`
   flex: 1;
@@ -429,74 +386,11 @@ const submitGroupClass = css`
   flex-shrink: 0;
 `;
 
-const postBtnClass = css`
-  position: relative;
-  height: var(--input-submit-h, calc(36 * var(--px)));
-  padding: 0 var(--input-submit-px, calc(16 * var(--px)));
-  border-radius: var(--input-submit-radius, calc(12 * var(--px)));
-  border: none;
-  background: #15803d;
-  color: #ffffff;
-  font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
-  font-size: var(--input-submit-fs, calc(15 * var(--px)));
-  font-weight: 700;
-  letter-spacing: 0.005em;
-  text-transform: none;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(6 * var(--px));
-  box-shadow: 0 calc(2 * var(--px)) 0 #14532d;
-  cursor: pointer;
-  white-space: nowrap;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  transition:
-    background-color 0.14s ease,
-    transform 0.08s ease,
-    box-shadow 0.08s ease,
-    opacity 0.15s ease;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: calc(-4 * var(--px)) 0;
-  }
-
-  svg {
-    font-size: 0.85em;
-    flex-shrink: 0;
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled) {
-      background: #166534;
-    }
-  }
-
-  &:active:not(:disabled) {
-    transform: translateY(calc(1.5 * var(--px)));
-    box-shadow: 0 calc(0.5 * var(--px)) 0 #14532d;
-  }
-
-  &:disabled {
-    opacity: 0.45;
-    box-shadow: none;
-    cursor: not-allowed;
-  }
-`;
-
 const secretBtnClass = css`
   position: relative;
   height: var(--input-submit-h, calc(36 * var(--px)));
   padding: 0 calc(11.5 * var(--px));
-  border-radius: var(--input-submit-radius, calc(12 * var(--px)));
+  border-radius: var(--input-submit-radius, calc(8 * var(--px)));
   border: 1.5px solid #dc2626;
   background: #ffffff;
   color: #dc2626;
@@ -524,8 +418,9 @@ const secretBtnClass = css`
   }
 
   &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: 0 0 0 calc(3 * var(--px))
+      var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -683,6 +578,8 @@ function InputForm({
   const secretViewMessageSubmittingRef = useRef(false);
   const [uploadHovered, setUploadHovered] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [isFocused, setIsFocused] = useState(Boolean(autoFocus));
+  const blurTimerRef = useRef<number | null>(null);
   const emojiDeferTimerRef = useRef<number | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const textareaElRef = useRef<HTMLTextAreaElement | null>(null);
@@ -739,6 +636,10 @@ function InputForm({
       if (emojiDeferTimerRef.current) {
         clearTimeout(emojiDeferTimerRef.current);
         emojiDeferTimerRef.current = null;
+      }
+      if (blurTimerRef.current) {
+        clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = null;
       }
     };
   }, []);
@@ -1001,16 +902,17 @@ function InputForm({
     setConfirmModalShown(false);
   }, [onViewSecretAnswer]);
 
-  const isMultiRow = (rows || 1) >= 2;
   const hasAttachment = Boolean(attachment);
   const hasContent = !textIsEmpty || hasAttachment;
   const hasSecretAnswerAction =
     !!onViewSecretAnswer && textIsEmpty && !hasAttachment && !submitting;
   const isExpanded =
-    isMultiRow ||
+    isFocused ||
     hasContent ||
     hasSecretAnswerAction ||
     !!commentExceedsCharLimit;
+  const isMultiRow = isExpanded && (rows || 1) >= 2;
+  const effectiveMinRows = isExpanded ? Math.max(rows || 2, 2) : 1;
 
   const effortBarShown = useMemo(
     () =>
@@ -1144,6 +1046,40 @@ function InputForm({
     );
   }
 
+  const handleShellFocusCapture = useCallback(() => {
+    if (blurTimerRef.current) {
+      clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = null;
+    }
+    if (!disableReason) {
+      setIsFocused(true);
+    }
+  }, [disableReason]);
+
+  const handleShellBlurCapture = useCallback(() => {
+    if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    blurTimerRef.current = window.setTimeout(() => {
+      blurTimerRef.current = null;
+      const active = document.activeElement;
+      if (!shellRef.current || !active || !shellRef.current.contains(active)) {
+        setIsFocused(false);
+      }
+    }, 150);
+  }, []);
+
+  const handleShellClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (disableReason) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('button, a, input, [role="button"]')) return;
+      if (!isExpanded) {
+        setIsFocused(true);
+      }
+      textareaElRef.current?.focus();
+    },
+    [disableReason, isExpanded]
+  );
+
   return (
     <div style={style} className={cx(composerWrapperClass, className)}>
       <div
@@ -1156,6 +1092,9 @@ function InputForm({
         data-has-secret-action={hasSecretAnswerAction ? 'true' : 'false'}
         data-disabled={disableReason ? 'true' : 'false'}
         className={composerShellClass}
+        onFocusCapture={handleShellFocusCapture}
+        onBlurCapture={handleShellBlurCapture}
+        onClick={handleShellClick}
       >
         <div data-input-top-row className={topRowClass}>
           <div data-input-editor-col className={editorColClass}>
@@ -1177,7 +1116,7 @@ function InputForm({
                   background: 'transparent',
                   marginBottom: 0
                 }}
-                minRows={rows}
+                minRows={effectiveMinRows}
                 value={text}
                 placeholder={disableReason || placeholder}
                 onChange={handleOnChange}
@@ -1187,7 +1126,7 @@ function InputForm({
               />
             </div>
           </div>
-          {!isMultiRow && !isExpanded && hasSideActions && (
+          {!isExpanded && hasSideActions && (
             <div
               data-input-inline-tools
               data-input-side-actions="inline"
@@ -1308,22 +1247,20 @@ function InputForm({
                     )}
                   </button>
                 ) : (
-                  <button
+                  <TactileActionButton
                     type="button"
+                    variant="accent"
                     data-action="post"
-                    className={cx(postBtnClass, 'unselectable')}
+                    className="unselectable"
                     disabled={submitDisabled}
-                    aria-busy={submitting}
+                    loading={submitting}
                     onMouseDown={handleKeepFocusMouseDown}
                     onPointerDown={handleKeepFocusPointerDown}
                     onClick={handleSubmit}
                   >
-                    <Icon
-                      icon={submitting ? 'spinner' : 'paper-plane'}
-                      pulse={submitting}
-                    />
+                    {!submitting && <Icon icon="paper-plane" />}
                     <span>{submitButtonLabel || 'Post'}</span>
-                  </button>
+                  </TactileActionButton>
                 )}
               </div>
             </div>

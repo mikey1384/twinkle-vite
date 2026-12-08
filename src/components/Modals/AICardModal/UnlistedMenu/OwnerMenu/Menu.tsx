@@ -3,7 +3,7 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { Color } from '~/constants/css';
 import { cardLevelHash, qualityProps } from '~/constants/defaultValues';
 import { css } from '@emotion/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
@@ -80,160 +80,130 @@ export default function Menu({
 
   return (
     <ErrorBoundary componentPath="components/Modals/AICardModal/UnlistedMenu/OwnerMenu/Menu">
-      <div
-        className={css`
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-direction: column;
-        `}
-      >
-        <p
-          className={css`
-            margin-bottom: 2rem;
-            @media (max-width: ${mobileMaxWidth}) {
-              margin-bottom: 1rem;
+      <div className={ownerActionsCardClass}>
+        <div className={ownerActionBlockClass}>
+          <Button
+            onClick={() => onSetSellModalShown(true)}
+            color="theme"
+            variant="solid"
+            stretch
+            icon="shopping-cart"
+            disabled={isBurning || isDistilling || cardIsBurning || !!banned?.aiCards}
+          >
+            List for sale
+          </Button>
+          <p className={ownerActionHintClass}>
+            List this card on the market so others can buy it.
+          </p>
+        </div>
+
+        <div className={ownerActionBlockClass}>
+          <Button
+            onClick={() => setConfirmModalShown(true)}
+            variant="danger"
+            stretch
+            icon="fire"
+            disabled={
+              !hasEnoughTwinkleCoins ||
+              isBurning ||
+              isDistilling ||
+              cardIsBurning ||
+              !!banned?.aiCards
             }
-          `}
-        >
-          {`List this card on the market so others can buy it.`}
-        </p>
-        <Button
-          onClick={() => onSetSellModalShown(true)}
-          color="oceanBlue"
-          variant="solid"
-          disabled={isBurning || isDistilling || cardIsBurning || !!banned?.aiCards}
-        >
-          <Icon icon="shopping-cart" />
-          <span style={{ marginLeft: '0.7rem' }}>List for sale</span>
-        </Button>
-      </div>
-      <div
-        style={{
-          marginTop: '3rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'column'
-        }}
-      >
-        <p
-          className={css`
-            margin-bottom: 2rem;
-            @media (max-width: ${mobileMaxWidth}) {
-              margin-bottom: 1rem;
-            }
-          `}
-        >
-          Burn this card and earn{' '}
-          <b style={{ color: Color[xpNumberColor]() }}>
-            {addCommasToNumber(burnXP)}
-          </b>{' '}
-          <b style={{ color: Color.gold() }}>XP</b>. The more valuable the{' '}
-          <b style={{ color: Color[cardLevelHash[cardLevel]?.color || 'logoBlue']() }}>
-            color
-          </b>{' '}
-          and the higher the{' '}
-          {cardQuality === 'common' ? (
-            'quality'
-          ) : (
-            <b style={{ color: qualityProps[cardQuality]?.color || Color.darkGray() }}>quality</b>
-          )}{' '}
-          of a card, the more <b style={{ color: Color.gold() }}>XP</b> you earn
-          by burning it. This action is irreversible, so use it wisely.
-        </p>
-        <Button
-          onClick={() => setConfirmModalShown(true)}
-          color="redOrange"
-          disabled={
-            !hasEnoughTwinkleCoins ||
-            isBurning ||
-            isDistilling ||
-            cardIsBurning ||
-            !!banned?.aiCards
-          }
-          variant="solid"
-        >
-          <Icon icon="fire" />
-          <div style={{ marginLeft: '0.7rem' }}>
+          >
             <span>Burn</span>
-            <span style={{ marginLeft: '0.7rem' }}>
-              (
-              <Icon
-                style={{ fontWeight: 'bold', marginRight: '0.2rem' }}
-                icon="coins"
-              />
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                opacity: 0.9
+              }}
+            >
+              (<Icon icon="coins" />
               {addCommasToNumber(appliedBurnPrice)})
             </span>
-          </div>
-        </Button>
-      </div>
-      {distillYield && distillRarityMeta && (
-        <div
-          style={{
-            marginTop: '3rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexDirection: 'column',
-            width: '100%'
-          }}
-        >
-          <p
-            className={css`
-              margin-bottom: 1.5rem;
-              text-align: center;
-              @media (max-width: ${mobileMaxWidth}) {
-                margin-bottom: 1rem;
-              }
-            `}
-          >
-            Distill this{' '}
+          </Button>
+          <p className={ownerActionHintClass}>
+            Burn this card and earn{' '}
+            <b style={{ color: Color[xpNumberColor]() }}>
+              {addCommasToNumber(burnXP)}
+            </b>{' '}
+            <b style={{ color: Color.gold() }}>XP</b>. Higher{' '}
             <b
               style={{
                 color: Color[cardLevelHash[cardLevel]?.color || 'logoBlue']()
               }}
             >
-              {distillYield.colorLabel}
+              color
             </b>{' '}
-            <b
-              style={{
-                color: qualityProps[cardQuality]?.color || Color.darkGray()
-              }}
-            >
-              {distillYield.qualityLabel}
-            </b>{' '}
-            card into{' '}
-            <b>
-              +{distillYield.quantity} {distillYield.itemName}
-            </b>{' '}
-            for the Satchel Forge (0 Coins, no Burn XP).
+            and{' '}
+            {cardQuality === 'common' ? (
+              'quality'
+            ) : (
+              <b
+                style={{
+                  color: qualityProps[cardQuality]?.color || Color.darkGray()
+                }}
+              >
+                quality
+              </b>
+            )}{' '}
+            give more <b style={{ color: Color.gold() }}>XP</b>. Irreversible.
           </p>
-          <Button
-            onClick={() => {
-              distillReqIdRef.current = makeDistillRequestId();
-              setDistillError('');
-              setDistillModalShown(true);
-            }}
-            color="purple"
-            disabled={isDistilling || isBurning || cardIsBurning || !!banned?.aiCards}
-            variant="solid"
-          >
-            <img
-              src={getSatchelIconUri(distillYield.iconKey)}
-              alt=""
-              style={{
-                width: '1.8rem',
-                height: '1.8rem',
-                imageRendering: 'pixelated'
-              }}
-            />
-            <span style={{ marginLeft: '0.7rem' }}>
-              Distill (+{distillYield.quantity} {distillYield.itemName})
-            </span>
-          </Button>
         </div>
-      )}
+
+        {distillYield && distillRarityMeta && (
+          <div className={ownerActionBlockClass}>
+            <Button
+              onClick={() => {
+                distillReqIdRef.current = makeDistillRequestId();
+                setDistillError('');
+                setDistillModalShown(true);
+              }}
+              color="forge"
+              variant="soft"
+              stretch
+              disabled={isDistilling || isBurning || cardIsBurning || !!banned?.aiCards}
+            >
+              <img
+                src={getSatchelIconUri(distillYield.iconKey)}
+                alt=""
+                style={{
+                  width: '1.8rem',
+                  height: '1.8rem',
+                  imageRendering: 'pixelated'
+                }}
+              />
+              <span>
+                Distill (+{distillYield.quantity} {distillYield.itemName})
+              </span>
+            </Button>
+            <p className={ownerActionHintClass}>
+              Distill this{' '}
+              <b
+                style={{
+                  color: Color[cardLevelHash[cardLevel]?.color || 'logoBlue']()
+                }}
+              >
+                {distillYield.colorLabel}
+              </b>{' '}
+              <b
+                style={{
+                  color: qualityProps[cardQuality]?.color || Color.darkGray()
+                }}
+              >
+                {distillYield.qualityLabel}
+              </b>{' '}
+              card into{' '}
+              <b>
+                +{distillYield.quantity} {distillYield.itemName}
+              </b>{' '}
+              for the Satchel Forge (0 Coins, no Burn XP).
+            </p>
+          </div>
+        )}
+      </div>
       {confirmModalShown && (
         <ConfirmModal
           modalOverModal
@@ -389,6 +359,30 @@ export default function Menu({
     }
   }
 }
+
+const ownerActionsCardClass = css`
+  width: 100%;
+  background: var(--tw-well, #f8fafc);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: calc(14 * var(--px));
+  padding: calc(12 * var(--px));
+  display: grid;
+  gap: calc(14 * var(--px));
+`;
+
+const ownerActionBlockClass = css`
+  display: grid;
+  gap: calc(6 * var(--px));
+`;
+
+const ownerActionHintClass = css`
+  margin: 0;
+  padding: 0 calc(2 * var(--px));
+  font-size: calc(12.5 * var(--px));
+  line-height: 1.45;
+  color: var(--tw-muted, #64748b);
+  text-align: left;
+`;
 
 const distillConfirmWrapCls = css`
   display: flex;

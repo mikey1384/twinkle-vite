@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useAppContext, useMissionContext } from '~/contexts';
+import { formatPicksLeft, usePicksState } from '~/helpers/picksStore';
 import { Color } from '~/constants/css';
 import { css } from '@emotion/css';
 
 export default function FinalStep({
   mission,
   style,
-  userId
+  userId,
+  picksV2 = false
 }: {
+  picksV2?: boolean;
   mission: any;
   userId: number;
   style?: React.CSSProperties;
@@ -21,6 +24,11 @@ export default function FinalStep({
   const onUpdateMissionAttempt = useMissionContext(
     (v) => v.actions.onUpdateMissionAttempt
   );
+  const loadPicksStatus = useAppContext(
+    (v) => v.requestHelpers.loadPicksStatus
+  );
+  const { picks } = usePicksState(loadPicksStatus, { enabled: picksV2 });
+  const picksLeftText = picksV2 ? formatPicksLeft(picks) : '';
   const [submitDisabled, setSubmitDisabled] = useState(false);
 
   return (
@@ -47,6 +55,31 @@ export default function FinalStep({
         Press the <b style={{ color: Color.brownOrange() }}>button</b> below to
         collect your reward
       </p>
+      {picksV2 && (
+        <div className={loopClass}>
+          <p className={loopTitleClass}>How Karma &amp; XP work from here</p>
+          <ol>
+            <li>
+              Click <b>Recommend</b> (free, 1 click) on posts and comments that
+              stand out — add a short, specific note to earn <b>+10 KP</b>.
+            </li>
+            <li>
+              Help other learners in subjects to earn <b>+15 KP</b>, while
+              thoughtful posts and comments automatically earn effort XP in the
+              background.
+            </li>
+            <li>
+              Karma unlocks perks and upgrades in Settings — and is never spent
+              when you unlock them.
+            </li>
+          </ol>
+          {picksLeftText && (
+            <span className={chipClass}>
+              <Icon icon="heart" /> Recommendations: {picksLeftText}
+            </span>
+          )}
+        </div>
+      )}
       <Button
         loading={submitDisabled}
         variant="solid"
@@ -74,7 +107,7 @@ export default function FinalStep({
         if (newXpAndRank.xp) {
           onSetUserState({
             userId,
-            newState: { xp: newXpAndRank.xp, rank: newXpAndRank.rank }
+            newState: { twinkleXP: newXpAndRank.xp, rank: newXpAndRank.rank }
           });
         }
         if (newCoins) {
@@ -93,3 +126,37 @@ export default function FinalStep({
     }
   }
 }
+
+const loopClass = css`
+  margin-top: 3rem;
+  width: 100%;
+  max-width: 52rem;
+  box-sizing: border-box;
+  padding: 1.6rem 2rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 0.8rem;
+  background: #ffffff;
+  font-size: 1.5rem;
+  line-height: 1.6;
+  color: ${Color.darkerGray()};
+  ol {
+    margin: 0.6rem 0 1rem;
+    padding-left: 2rem;
+  }
+`;
+const loopTitleClass = css`
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.6rem;
+`;
+const chipClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 1rem;
+  border-radius: 9999px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  background: ${Color.logoBlue(0.1)};
+  color: ${Color.logoBlue()};
+`;

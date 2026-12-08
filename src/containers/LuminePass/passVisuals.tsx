@@ -109,8 +109,8 @@ export function MembershipBadgeIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
       <rect x="3" y="6" width="18" height="12" rx="3" fill="#fff" />
-      <rect x="6" y="10" width="7" height="1.8" rx=".9" fill="#a16207" />
-      <rect x="6" y="13" width="4.5" height="1.6" rx=".8" fill="#a16207" opacity=".6" />
+      <rect x="6" y="10" width="7" height="1.8" rx=".9" fill="#ffcb32" />
+      <rect x="6" y="13" width="4.5" height="1.6" rx=".8" fill="#ffcb32" opacity=".6" />
     </svg>
   );
 }

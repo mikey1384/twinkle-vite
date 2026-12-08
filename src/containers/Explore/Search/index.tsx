@@ -26,13 +26,19 @@ export default function Search({
 
   return (
     <ErrorBoundary componentPath="Explore/Search">
-      <div style={style}>
+      <div
+        style={{
+          width: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          boxSizing: 'border-box',
+          ...style
+        }}
+      >
         <SearchBox
           style={{
-            // half the column, but never too narrow to read its placeholder
-            width: 'min(100%, max(50%, 28rem))',
-            marginTop: '2rem',
-            height: '5rem'
+            width: '100%',
+            margin: 0
           }}
           category={category}
           innerRef={innerRef}
@@ -42,7 +48,7 @@ export default function Search({
             <TopFilter
               className={css`
                 width: 100%;
-                margin-top: 2rem;
+                margin-top: 16px;
               `}
               selectedFilter={category}
             />

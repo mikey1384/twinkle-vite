@@ -155,9 +155,9 @@ export default function WordModal({
       <div className={modalBodyCls}>
         {posOrder.length > 0 && !hunting && (
           <FilterBar
+            variant="underline"
             style={{
-              marginBottom: 0,
-              borderBottom: '1px solid var(--ui-border)'
+              marginBottom: 0
             }}
           >
             <nav

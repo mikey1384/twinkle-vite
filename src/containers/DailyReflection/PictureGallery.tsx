@@ -37,7 +37,7 @@ export interface GalleryDay {
   pictures: GalleryPicture[];
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 12;
 
 export default function PictureGallery() {
   const [searchParams] = useSearchParams();
@@ -90,54 +90,105 @@ export default function PictureGallery() {
         </p>
       </header>
 
-      {days.map((day) => (
-        <section key={day.questionId} className={dayCls}>
-          <div className={dayHeadCls}>
-            <span className={dateCls}>{formatDay(day)}</span>
-            {day.sharedResponseId ? (
-              <Link
-                className={sharedLinkCls}
-                to={`/daily-reflections/${day.sharedResponseId}`}
-              >
-                <Icon icon="share" /> Shared
-              </Link>
-            ) : null}
-          </div>
-          <div className={gridCls}>
-            {day.pictures.map((picture) => {
-              const isPick = picture.path === day.chosenPath;
+      {days.length > 0 && (
+        <div className={galleryGridCls}>
+          {days.map((day) => {
+            if (day.pictures.length === 1) {
+              const picture = day.pictures[0];
               return (
-                <button
-                  key={picture.path}
-                  type="button"
-                  className={tileCls}
-                  onClick={() => setViewing(picture)}
-                  aria-label={`See "${picture.prompt}" full size`}
-                >
-                  <img
-                    src={`${cloudFrontURL}/${picture.path}`}
-                    alt={picture.prompt}
-                    loading="lazy"
-                  />
-                  {isPick ? (
-                    <span className={pickCls}>
-                      <Icon icon="check" /> Your pick
-                    </span>
-                  ) : null}
-                  <span className={captionCls}>
-                    <span className="text">
-                      {picture.style ? (
-                        <span className="style">{picture.style}</span>
+                <article key={day.questionId} className={singleCardCls}>
+                  <button
+                    type="button"
+                    className={singleImgBtnCls}
+                    onClick={() => setViewing(picture)}
+                    aria-label={`See "${picture.prompt}" full size`}
+                  >
+                    <img
+                      src={`${cloudFrontURL}/${picture.path}`}
+                      alt={picture.prompt}
+                      loading="lazy"
+                    />
+                  </button>
+                  <div className={singleBodyCls}>
+                    <div className={singleMetaCls}>
+                      <span className={singleDateCls}>{formatDay(day)}</span>
+                      {day.sharedResponseId ? (
+                        <Link
+                          className={sharedLinkCls}
+                          to={`/daily-reflections/${day.sharedResponseId}`}
+                        >
+                          <Icon icon="share" /> Shared
+                        </Link>
                       ) : null}
-                      {picture.prompt}
-                    </span>
-                  </span>
-                </button>
+                    </div>
+                    <button
+                      type="button"
+                      className={singleCaptionBtnCls}
+                      onClick={() => setViewing(picture)}
+                    >
+                      <span className="text">
+                        {picture.style ? (
+                          <span className="style">{picture.style}</span>
+                        ) : null}
+                        {picture.prompt}
+                      </span>
+                    </button>
+                  </div>
+                </article>
               );
-            })}
-          </div>
-        </section>
-      ))}
+            }
+
+            return (
+              <section key={day.questionId} className={dayCls}>
+                <div className={dayHeadCls}>
+                  <span className={dateCls}>{formatDay(day)}</span>
+                  {day.sharedResponseId ? (
+                    <Link
+                      className={sharedLinkCls}
+                      to={`/daily-reflections/${day.sharedResponseId}`}
+                    >
+                      <Icon icon="share" /> Shared
+                    </Link>
+                  ) : null}
+                </div>
+                <div className={gridCls}>
+                  {day.pictures.map((picture) => {
+                    const isPick = picture.path === day.chosenPath;
+                    return (
+                      <button
+                        key={picture.path}
+                        type="button"
+                        className={tileCls}
+                        onClick={() => setViewing(picture)}
+                        aria-label={`See "${picture.prompt}" full size`}
+                      >
+                        <img
+                          src={`${cloudFrontURL}/${picture.path}`}
+                          alt={picture.prompt}
+                          loading="lazy"
+                        />
+                        {isPick ? (
+                          <span className={pickCls}>
+                            <Icon icon="check" /> Your pick
+                          </span>
+                        ) : null}
+                        <span className={captionCls}>
+                          <span className="text">
+                            {picture.style ? (
+                              <span className="style">{picture.style}</span>
+                            ) : null}
+                            {picture.prompt}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       {loading ? (
         <p className={noteCls}>
@@ -373,14 +424,115 @@ const headerCls = css`
   }
 `;
 
+const galleryGridCls = css`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(240 * var(--px)), 1fr));
+  gap: 1.6rem;
+  align-items: stretch;
+  @media (max-width: ${mobileMaxWidth}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+`;
+
+const singleCardCls = css`
+  display: flex;
+  flex-direction: column;
+  background: ${PAGE.paper};
+  border: 1px solid ${PAGE.line};
+  border-radius: 16px;
+  overflow: hidden;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(80, 60, 30, 0.12);
+  }
+`;
+
+const singleImgBtnCls = css`
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: ${PAGE.paperDeep};
+  cursor: pointer;
+  overflow: hidden;
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  &:focus-visible {
+    outline: 2px solid ${PAGE.ink};
+    outline-offset: -2px;
+  }
+`;
+
+const singleBodyCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  flex: 1 1 auto;
+  padding: 0.9rem 1.1rem 1.05rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0.75rem 0.85rem 0.9rem;
+  }
+`;
+
+const singleMetaCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+`;
+
+const singleDateCls = css`
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: ${PAGE.inkSoft};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
+const singleCaptionBtnCls = css`
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: ${PAGE.ink};
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1.42;
+  .text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .style {
+    margin-right: 0.45rem;
+    color: ${PAGE.accent};
+    font-weight: 700;
+  }
+  &:focus-visible {
+    outline: 2px solid ${PAGE.ink};
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+`;
+
 const dayCls = css`
+  grid-column: 1 / -1;
   background: ${PAGE.paper};
   border: 1px solid ${PAGE.line};
   border-radius: 18px;
   padding: 1.4rem 1.6rem 1.6rem;
-  & + & {
-    margin-top: 1.6rem;
-  }
   @media (max-width: ${mobileMaxWidth}) {
     padding: 1.1rem 1rem 1.2rem;
   }

@@ -12,14 +12,17 @@ import Icon from '~/components/Icon';
 import Input from '~/components/Texts/Input';
 import RewardLevelBar from '~/components/RewardLevelBar';
 import Link from '~/components/Link';
-import RewardButton from '~/components/Buttons/RewardButton';
 import SecretAnswer from '~/components/SecretAnswer';
 import StarButton from '~/components/Buttons/StarButton';
 import LocalContext from './Context';
 import RewardStatus from '~/components/RewardStatus';
-import XPRewardInterface from '~/components/XPRewardInterface';
 import RecommendationStatus from '~/components/RecommendationStatus';
-import RecommendationInterface from '~/components/RecommendationInterface';
+import {
+  RecommendActionButton,
+  RecommendNotice,
+  TactileActionButton,
+  useRecommendAction
+} from '~/components/ContentActions';
 import { css } from '@emotion/css';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
 import {
@@ -27,10 +30,6 @@ import {
   addEmoji,
   finalizeEmoji
 } from '~/helpers/stringHelpers';
-import {
-  determineUserCanRewardThis,
-  determineXpButtonDisabled
-} from '~/helpers';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
@@ -102,13 +101,11 @@ export default function SubjectPanel({
     (v) => v.actions.onSetByUserStatus
   );
   const level = useKeyContext((v) => v.myState.level);
-  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const myId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
-  const { canDelete, canEdit, canReward } = useMyLevel();
+  const { canDelete, canEdit } = useMyLevel();
   const doneColor = useKeyContext((v) => v.theme.done.color);
   const contentColor = useKeyContext((v) => v.theme.content.color);
-  const rewardColor = useKeyContext((v) => v.theme.reward.color);
 
   const {
     editRewardComment,
@@ -138,8 +135,7 @@ export default function SubjectPanel({
     secretAttachment: stateSecretAttachment,
     pinnedCommentId,
     recommendations,
-    rewards,
-    xpRewardInterfaceShown
+    rewards
   } = useContentState({
     contentType: 'subject',
     contentId: subjectId
@@ -174,8 +170,12 @@ export default function SubjectPanel({
     secretAnswer || ''
   );
   const [editDoneButtonDisabled, setEditDoneButtonDisabled] = useState(true);
-  const [recommendationInterfaceShown, setRecommendationInterfaceShown] =
-    useState(false);
+  const recommendAction = useRecommendAction({
+    contentId: subjectId,
+    contentType: 'subject',
+    uploaderId: userId,
+    recommendations
+  });
   const userIsUploader = useMemo(() => myId === userId, [myId, userId]);
   const editButtonShown = useMemo(() => {
     const userHasHigherLevel = level > uploaderLevel;
@@ -214,20 +214,6 @@ export default function SubjectPanel({
     () => subjectHasSecretMessage && !(secretShown || userIsUploader),
     [secretShown, subjectHasSecretMessage, userIsUploader]
   );
-  const userCanRewardThis = useMemo(
-    () =>
-      determineUserCanRewardThis({
-        userLevel: level,
-        canReward,
-        recommendations,
-        uploader: { id: userId },
-        userId: myId
-      }),
-    [level, canReward, myId, recommendations, userId]
-  );
-  const rewardButtonShown = useMemo(() => {
-    return !onEdit && userCanRewardThis;
-  }, [onEdit, userCanRewardThis]);
   const finalRewardLevel = useMemo(() => {
     return resolveDirectSubjectRewardLevel({
       rootRewardLevel,
@@ -236,13 +222,6 @@ export default function SubjectPanel({
       }
     });
   }, [byUser, rootRewardLevel]);
-  const isRecommendedByUser = useMemo(() => {
-    return (
-      recommendations.filter(
-        (recommendation: { userId: number }) => recommendation.userId === myId
-      ).length > 0
-    );
-  }, [recommendations, myId]);
 
   useEffect(() => {
     if (onEdit) return;
@@ -278,7 +257,6 @@ export default function SubjectPanel({
     descriptionMaxChar
   ]);
   const CommentsRef: React.RefObject<any> = useRef(null);
-  const RewardInterfaceRef: React.RefObject<any> = useRef(null);
 
   return !isDeleted ? (
     <div
@@ -470,92 +448,53 @@ export default function SubjectPanel({
                   minHeight: '8rem'
                 }}
               >
-                <Button
+                <TactileActionButton
+                  variant="neutral"
                   loading={loadingComments}
-                  variant="solid"
-                  tone="raised"
-                  color="darkerGray"
-                  style={{ fontSize: '2rem' }}
-                  onClick={handleExpand}
+                  onClick={() => handleExpand(false)}
                 >
-                  <Icon icon="comment-alt" />
-                  <span style={{ marginLeft: '1rem' }}>
+                  {!loadingComments && <Icon icon="comment-alt" />}
+                  <span>
                     {commentLabel}
                     {!expanded && numComments > 1 ? 's' : ''}
-                    {!expanded &&
-                    numComments &&
-                    numComments > 0 &&
-                    comments.length === 0
-                      ? ` (${numComments})`
-                      : ''}
                   </span>
-                </Button>
-                {rewardButtonShown && (
-                  <RewardButton
-                    contentId={subjectId}
-                    contentType="subject"
-                    disableReason={determineXpButtonDisabled({
-                      rewardLevel: finalRewardLevel,
-                      myId,
-                      xpRewardInterfaceShown,
-                      rewards
-                    })}
-                    style={{ fontSize: '2rem', marginLeft: '1rem' }}
-                  />
-                )}
-                <Button
-                  color={rewardColor}
-                  style={{ fontSize: '2rem', marginLeft: '1rem' }}
-                  variant={isRecommendedByUser ? 'solid' : 'soft'}
-                  tone="raised"
-                  disabled={recommendationInterfaceShown}
-                  onClick={() => setRecommendationInterfaceShown(true)}
-                >
-                  <Icon icon="heart" />
-                </Button>
+                  {!expanded &&
+                  numComments &&
+                  numComments > 0 &&
+                  comments.length === 0 ? (
+                    <span className="tw-action-count">{numComments}</span>
+                  ) : null}
+                </TactileActionButton>
+                <RecommendActionButton
+                  style={{ marginLeft: '0.8rem' }}
+                  isRecommendedByUser={recommendAction.isRecommendedByUser}
+                  count={recommendations.length}
+                  showLabel
+                  showCount
+                  loading={recommendAction.loading}
+                  burstNonce={recommendAction.burstNonce}
+                  onClick={recommendAction.toggleRecommend}
+                />
               </div>
             )}
+            <RecommendNotice
+              message={recommendAction.notice}
+              onDismiss={recommendAction.dismissNotice}
+            />
             <RecommendationStatus
               style={{
-                marginBottom: '1rem',
-                marginLeft: '-1rem',
-                marginRight: '-1rem'
+                marginBottom: '1rem'
               }}
+              contentId={subjectId}
               contentType="subject"
+              uploaderId={userId}
               recommendations={recommendations}
+              allowNoteEdit
+              justRecommended={recommendAction.justRecommended}
+              welcomeKarma={recommendAction.welcomeKarma}
+              onNoteSaved={recommendAction.handleNoteSaved}
+              onDismissNote={recommendAction.dismissNote}
             />
-            {recommendationInterfaceShown && (
-              <RecommendationInterface
-                contentId={subjectId}
-                contentType="subject"
-                style={{
-                  marginLeft: '-1rem',
-                  marginRight: '-1rem',
-                  fontSize: '1.7rem'
-                }}
-                onHide={() => setRecommendationInterfaceShown(false)}
-                recommendations={recommendations}
-                rewardLevel={finalRewardLevel}
-                content={description}
-                uploaderId={userId}
-              />
-            )}
-            {xpRewardInterfaceShown && (
-              <XPRewardInterface
-                innerRef={RewardInterfaceRef}
-                contentType="subject"
-                contentId={subjectId}
-                onReward={() =>
-                  setRecommendationInterfaceShown(
-                    !isRecommendedByUser && twinkleCoins > 0
-                  )
-                }
-                rewardLevel={finalRewardLevel}
-                uploaderLevel={uploaderLevel}
-                uploaderId={userId}
-                rewards={rewards}
-              />
-            )}
             <RewardStatus
               contentType="subject"
               contentId={subjectId}

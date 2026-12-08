@@ -4,7 +4,6 @@ import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import UploadButton from '~/components/Buttons/UploadButton';
 import { useAppContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   composerChatWandButtonClass,
   composerGlowButtonClass,
@@ -43,27 +42,6 @@ export default function AddButtons({
 }) {
   const [transactionButtonIsGlowing, setTransactionButtonIsGlowing] =
     useState(false);
-  const alertRole = useRoleColor('alert', { fallback: 'gold' });
-  const isGoldTheme = alertRole.themeName === 'gold';
-  const isOrangeTheme = alertRole.themeName === 'orange';
-  const buttonRole = useRoleColor('button', { fallback: 'logoBlue' });
-  const buttonColorKey = buttonRole.colorKey;
-  const buttonHoverRole = useRoleColor('buttonHovered', {
-    fallback: buttonColorKey
-  });
-  const buttonHoverColorKey = buttonHoverRole.colorKey || buttonColorKey;
-
-  // Override base colors for gold and orange theme buttons to keep contrast high
-  const baseButtonColorKey = isGoldTheme
-    ? 'bluerGray'
-    : isOrangeTheme
-    ? 'darkGray'
-    : buttonColorKey;
-  const baseHoverColorKey = isGoldTheme
-    ? 'darkBluerGray'
-    : isOrangeTheme
-    ? 'darkerGray'
-    : buttonHoverColorKey;
   const tradeOfferDescId = useId();
 
   const loadPendingTransaction = useAppContext(
@@ -108,13 +86,12 @@ export default function AddButtons({
             className={
               transactionButtonIsGlowing ? composerGlowButtonClass : undefined
             }
-            variant="soft"
-            tone="raised"
+            variant="outline"
+            tone="flat"
+            color="neutral"
             disabled={disabled}
             onClick={onSetTransactionModalShown}
-            color={baseButtonColorKey}
             mobilePadding="0.5rem"
-            hoverColor={baseHoverColorKey}
           >
             <Icon size="lg" icon="coins" />
             {transactionButtonIsGlowing && (
@@ -153,8 +130,8 @@ export default function AddButtons({
         onFileSelect={onFileSelect}
         onFilesSelect={onFilesSelect}
         multiple
-        color={baseButtonColorKey}
-        hoverColor={baseHoverColorKey}
+        color="neutral"
+        buttonProps={{ variant: 'outline', tone: 'flat' }}
         mobilePadding={isTwoPeopleChannel ? '0.5rem' : undefined}
         style={{
           marginLeft: showTradeButton || showOpenWandButton ? '0.5rem' : 0
@@ -163,11 +140,10 @@ export default function AddButtons({
       {!isAIChannel && (
         <Button
           aria-label="Attach a video"
-          variant="soft"
-          tone="raised"
+          variant="outline"
+          tone="flat"
+          color="neutral"
           disabled={disabled}
-          color={baseButtonColorKey}
-          hoverColor={baseHoverColorKey}
           onClick={onSelectVideoButtonClick}
           mobilePadding={isTwoPeopleChannel ? '0.5rem' : undefined}
           style={{ marginLeft: '0.5rem' }}

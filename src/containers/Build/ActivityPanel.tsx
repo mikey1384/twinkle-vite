@@ -16,12 +16,12 @@ import ActivityPanelShell, {
 const buildActivityTabs: Array<{
   value: BuildActivityTab;
   label: string;
-  icon: string;
+  title?: string;
 }> = [
-  { value: 'all', label: 'All', icon: 'bell' },
-  { value: 'mine', label: 'My Projects', icon: 'rocket-launch' },
-  { value: 'collaborating', label: 'Team Builds', icon: 'users' },
-  { value: 'favorites', label: 'Favorites', icon: 'star' }
+  { value: 'all', label: 'All', title: 'All activity' },
+  { value: 'mine', label: 'Mine', title: 'My Projects' },
+  { value: 'collaborating', label: 'Team', title: 'Team Builds' },
+  { value: 'favorites', label: 'Favs', title: 'Favorites' }
 ];
 
 const buildActivitySubtabs: Array<{
@@ -145,7 +145,6 @@ export default function ActivityPanel({
           density="compact"
           onChange={onTabChange}
           tabs={buildActivityTabs}
-          wrap
         />
         {activeTab !== 'all' && activeTab !== 'favorites' ? (
           <TabFilter

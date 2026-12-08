@@ -313,8 +313,10 @@ const detailClass = css`
 `;
 
 const noteClass = css`
-  border-left: 4px solid ${Color.logoBlue(0.55)};
-  padding: 0.1rem 0 0.1rem 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 0.65rem 0.85rem;
   color: ${Color.darkerGray()};
   line-height: 1.45;
   font-size: 1.2rem;

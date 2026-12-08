@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import Icon from '~/components/Icon';
-import { Color } from '~/constants/css';
 import {
   useAppContext,
   useBuildContext,
@@ -14,47 +13,54 @@ const buildFavoriteButtonClass = css`
   width: 2.35rem;
   height: 2.35rem;
   flex: 0 0 auto;
-  border: 1px solid rgba(20, 35, 60, 0.16);
-  border-radius: 8px;
-  background: #fff;
-  color: ${Color.brownOrange()};
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #334155;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 1rem;
   cursor: pointer;
+  outline: none;
   transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+
+  > svg {
+    color: #d97706;
+  }
 
   &:hover {
-    border-color: ${Color.brownOrange(0.4)};
-    background: ${Color.brownOrange(0.08)};
-    transform: translateY(-1px);
+    border-color: #f59e0b;
+    background: #fffbeb;
+    color: #92400e;
   }
 
   &.active {
-    background: #fff;
-    border-color: ${Color.brownOrange(0.65)};
-    box-shadow:
-      inset 0 0 0 1px ${Color.brownOrange(0.24)},
-      0 2px 7px ${Color.brownOrange(0.18)};
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+    box-shadow: 0 1px 2px rgba(217, 119, 6, 0.16);
   }
 
   &.active:hover {
-    background: #fff;
+    background: #fde68a;
   }
 
   &:disabled {
     cursor: default;
     opacity: 0.66;
-    transform: none;
+  }
+
+  &:focus {
+    outline: none;
   }
 
   &:focus-visible {
-    outline: 2px solid ${Color.brownOrange()};
+    outline: 2px solid #94a3b8;
     outline-offset: 2px;
   }
 `;

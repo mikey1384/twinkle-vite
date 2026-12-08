@@ -363,8 +363,8 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
 
       if (deviceIsMobile) {
         return {
-          width: '100vw',
-          maxWidth: size === 'sm' ? '350px' : '100vw',
+          width: 'calc(100vw - 16px)',
+          maxWidth: size === 'sm' ? '350px' : 'calc(100vw - 16px)',
           height: 'auto'
         };
       }
@@ -493,14 +493,16 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
             width: 100%;
             align-items: ${allowOverflow ? 'flex-start' : 'center'};
             justify-content: center;
-            background-color: rgba(0, 0, 0, 0.5);
+            background-color: rgba(15, 23, 42, 0.45);
             animation: ${!isAnimating ? fadeIn : fadeOut} ${animationDuration}ms
               ease-out;
-            padding: ${size === 'fullscreen' || deviceIsMobile
+            padding: ${size === 'fullscreen'
               ? '0'
-              : deviceIsTablet
-                ? '1rem'
-                : '2rem'};
+              : deviceIsMobile
+                ? '8px'
+                : deviceIsTablet
+                  ? '1rem'
+                  : '2rem'};
             ${allowOverflow && size !== 'fullscreen'
               ? `padding-top: ${
                   deviceIsMobile
@@ -536,13 +538,20 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
                 : allowOverflow
                   ? ''
                   : 'max-height: 95%;'}
-              background-color: white;
+              background-color: var(--tw-surface, #ffffff);
+              border: ${size === 'fullscreen'
+                ? 'none'
+                : '1px solid var(--tw-line, #e2e8f0)'};
               border-radius: ${size === 'fullscreen'
                 ? '0'
                 : deviceIsMobile
-                  ? '8px'
-                  : '12px'};
-              box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+                  ? '14px'
+                  : 'var(--tw-radius-lg, 16px)'};
+              box-shadow: var(
+                --tw-shadow-modal,
+                0 2px 4px rgba(15, 23, 42, 0.05),
+                0 22px 48px rgba(15, 23, 42, 0.14)
+              );
               animation: ${!isAnimating ? slideIn : slideOut}
                 ${animationDuration}ms ease-out;
               display: flex;
@@ -569,12 +578,17 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
                   display: flex;
                   align-items: center;
                   justify-content: space-between;
-                  padding: ${deviceIsMobile ? '1rem' : '1.5rem'};
-                  border-bottom: none;
-                  background-color: white;
+                  gap: calc(10 * var(--px));
+                  padding: ${deviceIsMobile
+                    ? 'calc(10 * var(--px)) calc(10 * var(--px)) calc(10 * var(--px)) calc(16 * var(--px))'
+                    : 'calc(12 * var(--px)) calc(12 * var(--px)) calc(12 * var(--px)) calc(22 * var(--px))'};
+                  border-bottom: ${header || title
+                    ? '1px solid var(--tw-line, #e2e8f0)'
+                    : 'none'};
+                  background-color: var(--tw-surface, #ffffff);
                   ${size === 'fullscreen'
                     ? ''
-                    : 'border-radius: 12px 12px 0 0;'}
+                    : 'border-radius: var(--tw-radius-lg, 16px) var(--tw-radius-lg, 16px) 0 0;'}
                   flex-shrink: 0;
                 `}
               >
@@ -583,12 +597,13 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
                     flex: 1;
                     min-width: 0;
                     overflow-wrap: anywhere;
+                    font-family: var(--tw-font-ui);
                     font-size: ${deviceIsMobile || deviceIsTablet
-                      ? '1.6rem'
-                      : '1.8rem'};
-                    font-weight: 600;
-                    color: ${Color.black()};
-                    margin-right: 1rem;
+                      ? 'calc(16 * var(--px))'
+                      : 'calc(17 * var(--px))'};
+                    font-weight: 700;
+                    letter-spacing: -0.01em;
+                    color: var(--tw-ink, #0f172a);
                   `}
                   id={ariaLabelledby}
                 >
@@ -598,29 +613,37 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
                 {showCloseButton && (
                   <button
                     className={css`
-                      display: flex;
+                      display: inline-flex;
                       align-items: center;
                       justify-content: center;
-                      width: 2rem;
-                      height: 2rem;
-                      background: none;
-                      border: none;
-                      border-radius: 6px;
-                      color: ${Color.gray()};
+                      width: calc(36 * var(--px));
+                      height: calc(36 * var(--px));
+                      background: transparent;
+                      border: 1px solid transparent;
+                      border-radius: var(--tw-radius-sm, calc(10 * var(--px)));
+                      color: var(--tw-muted, #64748b);
+                      font-size: calc(16 * var(--px));
                       cursor: pointer;
-                      transition: all 0.2s ease;
+                      transition:
+                        background-color 0.15s var(--tw-ease),
+                        color 0.15s var(--tw-ease);
                       flex-shrink: 0;
+                      -webkit-tap-highlight-color: transparent;
 
                       @media (hover: hover) and (pointer: fine) {
                         &:hover {
-                          background-color: ${Color.borderGray()};
-                          color: ${Color.black()};
+                          background-color: var(--tw-well-hover, #f1f5f9);
+                          color: var(--tw-ink, #0f172a);
                         }
                       }
 
+                      &:active {
+                        background-color: var(--tw-line, #e2e8f0);
+                      }
+
                       &:focus-visible {
-                        outline: 2px solid ${Color.logoBlue()};
-                        outline-offset: 2px;
+                        outline: none;
+                        box-shadow: 0 0 0 3px var(--tw-accent-ring);
                       }
                     `}
                     onClick={onClose}
@@ -637,31 +660,39 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
               <button
                 className={css`
                   position: absolute;
-                  top: ${deviceIsMobile ? '0.75rem' : '1rem'};
-                  right: ${deviceIsMobile ? '0.75rem' : '1rem'};
-                  display: flex;
+                  top: ${deviceIsMobile ? 'calc(8 * var(--px))' : 'calc(12 * var(--px))'};
+                  right: ${deviceIsMobile ? 'calc(8 * var(--px))' : 'calc(12 * var(--px))'};
+                  display: inline-flex;
                   align-items: center;
                   justify-content: center;
-                  width: 2rem;
-                  height: 2rem;
-                  background: none;
-                  border: none;
-                  border-radius: 6px;
-                  color: ${Color.gray()};
+                  width: calc(36 * var(--px));
+                  height: calc(36 * var(--px));
+                  background: transparent;
+                  border: 1px solid transparent;
+                  border-radius: var(--tw-radius-sm, calc(10 * var(--px)));
+                  color: var(--tw-muted, #64748b);
+                  font-size: calc(16 * var(--px));
                   cursor: pointer;
-                  transition: all 0.2s ease;
+                  transition:
+                    background-color 0.15s var(--tw-ease),
+                    color 0.15s var(--tw-ease);
                   z-index: 1;
+                  -webkit-tap-highlight-color: transparent;
 
                   @media (hover: hover) and (pointer: fine) {
                     &:hover {
-                      background-color: ${Color.borderGray()};
-                      color: ${Color.black()};
+                      background-color: var(--tw-well-hover, #f1f5f9);
+                      color: var(--tw-ink, #0f172a);
                     }
                   }
 
+                  &:active {
+                    background-color: var(--tw-line, #e2e8f0);
+                  }
+
                   &:focus-visible {
-                    outline: 2px solid ${Color.logoBlue()};
-                    outline-offset: 2px;
+                    outline: none;
+                    box-shadow: 0 0 0 3px var(--tw-accent-ring);
                   }
                 `}
                 onClick={onClose}

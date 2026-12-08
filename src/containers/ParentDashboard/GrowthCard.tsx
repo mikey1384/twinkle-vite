@@ -58,7 +58,7 @@ const AXIS_ICONS: Record<ReflectionStatAxis, { bg: string; icon: React.ReactNode
       <>
         <circle cx="12" cy="12" r="8" fill="#ffcb32" />
         <circle cx="12" cy="12" r="3.5" fill="#fff" />
-        <circle cx="12" cy="12" r="1.6" fill="#a16207" />
+        <circle cx="12" cy="12" r="1.6" fill="#ffcb32" />
       </>
     )
   }

@@ -62,7 +62,6 @@ export default function Header({
   const onSetAiFeaturesDisabled = useViewContext(
     (v) => v.actions.onSetAiFeaturesDisabled
   );
-  const searchFilter = useKeyContext((v) => v.myState.searchFilter);
   const userId = useKeyContext((v) => v.myState.userId);
   const loggedIn = useKeyContext((v) => v.myState.loggedIn);
   const viewerTheme =
@@ -294,7 +293,6 @@ export default function Header({
           <MainNavs
             isAIChat={isAIChat}
             loggedIn={loggedIn}
-            defaultSearchFilter={searchFilter}
             numChatUnreads={numUnreads}
             numNewNotis={numNewNotis}
             numNewPosts={numNewPosts}

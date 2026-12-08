@@ -9,12 +9,6 @@ import type { SessionInterruption } from '~/helpers/sessionInterruption';
 
 export default function UserActions(dispatch: Dispatch) {
   return {
-    onChangeDefaultSearchFilter(filter: string) {
-      return dispatch({
-        type: 'CHANGE_DEFAULT_FILTER',
-        filter
-      });
-    },
     onChangeBuildQuickAccessMode(mode: 'recent' | 'favorites') {
       return dispatch({
         type: 'CHANGE_BUILD_QUICK_ACCESS_MODE',

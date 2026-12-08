@@ -1,20 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Button from '~/components/Button';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
+import ShareButton from '~/components/Buttons/ShareButton';
 import Embedly from '~/components/Embedly';
 import Comments from '~/components/Comments';
 import Subjects from '~/components/Subjects';
 import StarButton from '~/components/Buttons/StarButton';
 import LikeButton from '~/components/Buttons/LikeButton';
-import RewardButton from '~/components/Buttons/RewardButton';
 import Likers from '~/components/Likers';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import UserListModal from '~/components/Modals/UserListModal';
 import RewardStatus from '~/components/RewardStatus';
-import RecommendationInterface from '~/components/RecommendationInterface';
 import RecommendationStatus from '~/components/RecommendationStatus';
-import XPRewardInterface from '~/components/XPRewardInterface';
-import Icon from '~/components/Icon';
+import {
+  ContentActionBar,
+  ContentActionGroup,
+  ContentActionSpacer,
+  RecommendActionButton,
+  RecommendNotice,
+  useRecommendAction
+} from '~/components/ContentActions';
 import MadeByBar from '~/components/MadeByBar';
 import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
@@ -48,7 +52,6 @@ import {
   useKeyContext
 } from '~/contexts';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function LinkPage() {
   const location = useLocation();
@@ -68,15 +71,10 @@ export default function LinkPage() {
   const loadSubjects = useAppContext((v) => v.requestHelpers.loadSubjects);
 
   const level = useKeyContext((v) => v.myState.level);
-  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const userId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
 
   const { canDelete, canEdit, canReward } = useMyLevel();
-
-  const { colorKey: rewardColor } = useRoleColor('reward', {
-    fallback: 'pink'
-  });
 
   const onEditLinkPage = useExploreContext((v) => v.actions.onEditLinkPage);
   const onLikeLink = useExploreContext((v) => v.actions.onLikeLink);
@@ -179,10 +177,13 @@ export default function LinkPage() {
   });
   const [confirmModalShown, setConfirmModalShown] = useState(false);
   const [likesModalShown, setLikesModalShown] = useState(false);
-  const [recommendationInterfaceShown, setRecommendationInterfaceShown] =
-    useState(false);
+  const recommendAction = useRecommendAction({
+    contentId: linkId,
+    contentType: 'url',
+    uploaderId: uploader?.id,
+    recommendations
+  });
   const RewardInterfaceRef = useRef(null);
-  const RecommendationInterfaceRef = useRef<HTMLDivElement | null>(null);
   const notFound =
     notFoundState.linkId === linkId && Boolean(notFoundState.notFound);
   const pageReady = loaded && !isDeleted && !notFound;
@@ -347,14 +348,6 @@ export default function LinkPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, loaded, commentsLoaded, subjectsLoaded, userId]);
 
-  const isRecommendedByUser = useMemo(() => {
-    return (
-      recommendations.filter(
-        (recommendation: { userId: number }) => recommendation.userId === userId
-      ).length > 0
-    );
-  }, [recommendations, userId]);
-
   const isRewardedByUser = useMemo(() => {
     return (
       rewards.filter(
@@ -427,8 +420,7 @@ export default function LinkPage() {
     }
 
     if (intent.action === 'recommend') {
-      setRecommendationInterfaceShown(true);
-      centerHomeFeedActionIntentTarget(RecommendationInterfaceRef);
+      void recommendAction.toggleRecommend();
     }
 
     handleConsumeHomeFeedActionIntent();
@@ -521,135 +513,87 @@ export default function LinkPage() {
             />
             <div
               className={css`
-                position: relative;
                 width: 100%;
                 display: flex;
                 flex-direction: column;
-                align-items: center;
-                border-top: 1px solid var(--ui-border);
-                margin-top: 1.5rem;
-                padding-top: 1.25rem;
+                gap: 0.75rem;
+                border-top: 1px solid #f1f5f9;
+                margin-top: 1.4rem;
+                padding: 1.1rem 1.4rem 0.4rem;
+                @media (max-width: ${mobileMaxWidth}) {
+                  padding: 1rem 1.1rem 0.4rem;
+                }
               `}
             >
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <ContentActionBar scrollable>
+                <ContentActionGroup>
                   <LikeButton
                     key={'like' + linkId}
                     filled
-                    style={{ fontSize: '2rem' }}
                     contentType="url"
                     contentId={linkId}
                     onClick={handleLikeLink}
                     likes={likes}
                   />
-                  {userCanRewardThis && (
-                    <RewardButton
-                      contentId={linkId}
-                      contentType="url"
-                      disableReason={xpButtonDisabled}
-                      style={{
-                        fontSize: '2rem',
-                        marginLeft: '1rem'
-                      }}
-                    />
-                  )}
-                  <div style={{ position: 'relative' }}>
-                    <StarButton
-                      style={{
-                        fontSize: '2rem',
-                        marginLeft: '1rem'
-                      }}
-                      byUser={!!byUser}
-                      contentId={linkId}
-                      onToggleByUser={handleSetByUserStatus}
-                      contentType="url"
-                      uploader={uploader}
-                    />
-                  </div>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                  <RecommendActionButton
+                    isRecommendedByUser={recommendAction.isRecommendedByUser}
+                    count={recommendations.length}
+                    showLabel
+                    showCount
+                    loading={recommendAction.loading}
+                    burstNonce={recommendAction.burstNonce}
+                    onClick={recommendAction.toggleRecommend}
+                  />
+                  <AskAgentButton
+                    context={{ kind: 'url', id: linkId, label: 'this link' }}
+                  />
+                </ContentActionGroup>
+                <ContentActionSpacer />
+                <ContentActionGroup>
+                  <ShareButton
+                    variant="compact"
+                    linkPath={`/links/${linkId}`}
+                  />
+                  <StarButton
+                    byUser={!!byUser}
+                    contentId={linkId}
+                    onToggleByUser={handleSetByUserStatus}
+                    contentType="url"
+                    uploader={uploader}
+                  />
+                </ContentActionGroup>
+              </ContentActionBar>
+
+              {likes.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center' }}>
                   <Likers
                     key={'likes' + linkId}
-                    style={{ marginTop: '0.5rem', fontSize: '1.5rem' }}
                     likes={likes}
                     userId={userId}
                     onLinkClick={() => setLikesModalShown(true)}
                   />
                 </div>
-              </div>
-              <AskAgentButton
-                style={{
-                  left: '1rem',
-                  bottom: '0.5rem',
-                  position: 'absolute'
-                }}
-                context={{ kind: 'url', id: linkId, label: 'this link' }}
+              )}
+
+              <RecommendNotice
+                message={recommendAction.notice}
+                onDismiss={recommendAction.dismissNotice}
               />
-              <Button
-                style={{
-                  right: '1rem',
-                  bottom: '0.5rem',
-                  position: 'absolute'
-                }}
-                color={rewardColor}
-                variant={isRecommendedByUser ? 'solid' : 'soft'}
-                tone="raised"
-                disabled={recommendationInterfaceShown}
-                onClick={() => setRecommendationInterfaceShown(true)}
-              >
-                <Icon icon="heart" />
-              </Button>
-            </div>
-            {recommendationInterfaceShown && (
-              <div ref={RecommendationInterfaceRef}>
-                <RecommendationInterface
-                  style={{
-                    marginTop: likes.length > 0 ? '0.5rem' : '1rem',
-                    marginBottom: 0
-                  }}
-                  contentId={linkId}
-                  contentType="url"
-                  onHide={() => setRecommendationInterfaceShown(false)}
-                  recommendations={recommendations}
-                  rewardLevel={byUser ? 5 : 0}
-                  content={description}
-                  uploaderId={uploader?.id}
-                />
-              </div>
-            )}
-            {xpRewardInterfaceShown && (
-              <div style={{ padding: '0 1rem' }}>
-                <XPRewardInterface
-                  innerRef={RewardInterfaceRef}
-                  rewards={rewards}
-                  rewardLevel={byUser ? 5 : 0}
-                  contentType="url"
-                  contentId={linkId}
-                  noPadding
-                  onReward={() =>
-                    setRecommendationInterfaceShown(
-                      !isRecommendedByUser && twinkleCoins > 0
-                    )
-                  }
-                  uploaderLevel={uploader?.level}
-                  uploaderId={uploader.id}
-                />
-              </div>
-            )}
-            <div
-              className={css`
-                margin: 1rem;
-                border-radius: ${borderRadius};
-                padding: 0 0.25rem;
-              `}
-            >
+
               <RecommendationStatus
                 style={{
-                  marginTop: likes.length > 0 ? '0.5rem' : '1rem',
-                  marginBottom: recommendationInterfaceShown ? '1rem' : 0
+                  marginTop: 0,
+                  marginBottom: 0
                 }}
+                contentId={linkId}
                 contentType="url"
+                uploaderId={uploader?.id}
                 recommendations={recommendations}
+                allowNoteEdit
+                justRecommended={recommendAction.justRecommended}
+                welcomeKarma={recommendAction.welcomeKarma}
+                onNoteSaved={recommendAction.handleNoteSaved}
+                onDismissNote={recommendAction.dismissNote}
               />
             </div>
             {Array.isArray(rewards) && rewards.length > 0 && (
@@ -838,10 +782,6 @@ export default function LinkPage() {
         contentType: 'url',
         shown: !isUnlike
       });
-    } else {
-      if (!isRecommendedByUser && !canReward) {
-        setRecommendationInterfaceShown(!isUnlike);
-      }
     }
   }
 

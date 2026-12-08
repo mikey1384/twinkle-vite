@@ -4,10 +4,12 @@ import UserListModal from '~/components/Modals/UserListModal';
 import Comments from '~/components/Comments';
 import MainContent from './MainContent';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
-import XPRewardInterface from '~/components/XPRewardInterface';
-import RecommendationInterface from '~/components/RecommendationInterface';
 import RewardStatus from '~/components/RewardStatus';
 import RecommendationStatus from '~/components/RecommendationStatus';
+import {
+  RecommendNotice,
+  useRecommendAction
+} from '~/components/ContentActions';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import AlertModal from '~/components/Modals/AlertModal';
 import { css } from '@emotion/css';
@@ -31,7 +33,6 @@ import {
   type HomeFeedActionIntent
 } from '~/helpers/homeFeedActionIntent';
 import {
-  contentPanelNoRewardContentTypes,
   isContentPanelCommentActionEnabled,
   isContentPanelRecommendActionEnabled,
   isContentPanelRewardActionEnabled
@@ -87,7 +88,6 @@ export default function Body({
   const loadComments = useAppContext((v) => v.requestHelpers.loadComments);
   const loadContent = useAppContext((v) => v.requestHelpers.loadContent);
   const level = useKeyContext((v) => v.myState.level);
-  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const userId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const { canDelete, canEdit, canReward } = useMyLevel();
@@ -209,12 +209,17 @@ export default function Body({
   const [deleteConfirmModalShown, setDeleteConfirmModalShown] = useState(false);
   const [closeConfirmModalShown, setCloseConfirmModalShown] = useState(false);
   const [loadingComments, setLoadingComments] = useState(false);
-  const [recommendationInterfaceShown, setRecommendationInterfaceShown] =
-    useState(false);
+
+  const recommendAction = useRecommendAction({
+    contentId,
+    contentType,
+    rootType,
+    uploaderId: uploader.id,
+    recommendations
+  });
 
   const CommentInputAreaRef = useRef<any>(null);
   const RewardInterfaceRef = useRef(null);
-  const RecommendationInterfaceRef = useRef<HTMLDivElement | null>(null);
   const consumedHomeFeedActionIntentRef = useRef<string | null>(null);
   const rootLoadKeyRef = useRef('');
 
@@ -326,40 +331,6 @@ export default function Body({
     subject: targetObj.subject
   });
 
-  const rewardContext = useMemo(() => {
-    if (
-      contentObj.byUser ||
-      (contentType !== 'video' && contentType !== 'url')
-    ) {
-      return {};
-    }
-    if (targetObj.subject?.id && Number(targetObj.subject?.rewardLevel) > 0) {
-      return {
-        rewardContextType: 'subject',
-        rewardContextId: targetObj.subject.id
-      };
-    }
-    if (
-      rootId &&
-      (rootType === 'subject' || rootType === 'video' || rootType === 'url') &&
-      finalRewardLevel > 0
-    ) {
-      return {
-        rewardContextType: rootType,
-        rewardContextId: rootId
-      };
-    }
-    return {};
-  }, [
-    contentObj.byUser,
-    contentType,
-    finalRewardLevel,
-    rootId,
-    rootType,
-    targetObj.subject?.id,
-    targetObj.subject?.rewardLevel
-  ]);
-
   const disableReason = useMemo(() => {
     const isClosedBy = contentObj?.isClosedBy || rootObj?.isClosedBy;
     if (isClosedBy) {
@@ -409,14 +380,6 @@ export default function Body({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
-
-  const isRecommendedByUser = useMemo(() => {
-    return (
-      recommendations.filter(
-        (recommendation: any) => recommendation.userId === userId
-      ).length > 0
-    );
-  }, [recommendations, userId]);
 
   useEffect(() => {
     const intent = homeFeedActionIntent;
@@ -472,8 +435,7 @@ export default function Body({
           secretHidden
         })
       ) {
-        setRecommendationInterfaceShown(true);
-        centerHomeFeedActionIntentTarget(RecommendationInterfaceRef);
+        void recommendAction.toggleRecommend();
       }
     }
 
@@ -538,17 +500,18 @@ export default function Body({
             contentObj={contentObj}
             finalRewardLevel={finalRewardLevel}
             isEditing={isEditing}
-            isRecommendedByUser={isRecommendedByUser}
+            isRecommendedByUser={recommendAction.isRecommendedByUser}
             onByUserStatusChange={onByUserStatusChange}
             onExpandComments={handleExpandComments}
             onSetCloseConfirmModalShown={setCloseConfirmModalShown}
             onSetDeleteConfirmModalShown={setDeleteConfirmModalShown}
             onSetIsEditing={onSetIsEditing}
             onSetRewardLevel={onSetRewardLevel}
-            onSetRecommendationInterfaceShown={setRecommendationInterfaceShown}
+            onRecommendClick={recommendAction.toggleRecommend}
+            recommendLoading={recommendAction.loading}
+            recommendBurstNonce={recommendAction.burstNonce}
             onSetUserListModalShown={setUserListModalShown}
             onSetXpRewardInterfaceShown={onSetXpRewardInterfaceShown}
-            recommendationInterfaceShown={recommendationInterfaceShown}
             rewardColor={rewardColor}
             secretHidden={secretHidden}
             subjectUploaderId={subjectUploaderId}
@@ -558,47 +521,26 @@ export default function Body({
             xpRewardInterfaceShown={xpRewardInterfaceShown}
           />
 
+          <RecommendNotice
+            message={recommendAction.notice}
+            onDismiss={recommendAction.dismissNotice}
+            style={{ marginBottom: '0.85rem' }}
+          />
+
           <RecommendationStatus
             style={{ marginBottom: '1rem' }}
+            contentId={contentId}
             contentType={contentType}
+            rootType={rootType}
+            uploaderId={uploader.id}
             recommendations={recommendations}
             theme={theme}
+            allowNoteEdit
+            justRecommended={recommendAction.justRecommended}
+            welcomeKarma={recommendAction.welcomeKarma}
+            onNoteSaved={recommendAction.handleNoteSaved}
+            onDismissNote={recommendAction.dismissNote}
           />
-          {recommendationInterfaceShown && (
-            <div ref={RecommendationInterfaceRef}>
-              <RecommendationInterface
-                contentId={contentId}
-                contentType={contentType}
-                rootType={rootType}
-                onHide={() => setRecommendationInterfaceShown(false)}
-                recommendations={recommendations}
-                rewardLevel={finalRewardLevel}
-                content={contentObj?.content}
-                theme={theme}
-                uploaderId={uploader.id}
-              />
-            </div>
-          )}
-
-          {xpRewardInterfaceShown &&
-            !contentPanelNoRewardContentTypes.has(contentType) && (
-              <XPRewardInterface
-                innerRef={RewardInterfaceRef}
-                contentType={contentType}
-                contentId={contentId}
-                onReward={() =>
-                  setRecommendationInterfaceShown(
-                    !isRecommendedByUser && twinkleCoins > 0
-                  )
-                }
-                rewardLevel={finalRewardLevel}
-                rewardContextType={rewardContext.rewardContextType}
-                rewardContextId={rewardContext.rewardContextId}
-                uploaderLevel={uploader.level}
-                uploaderId={uploader.id}
-                rewards={rewards}
-              />
-            )}
 
           <RewardStatus
             theme={theme}

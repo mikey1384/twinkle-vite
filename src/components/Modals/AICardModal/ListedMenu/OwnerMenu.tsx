@@ -1,8 +1,5 @@
 import React, { useState } from 'react';
 import Button from '~/components/Button';
-import Icon from '~/components/Icon';
-import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useChatContext } from '~/contexts';
 
 export default function OwnerMenu({
@@ -31,35 +28,13 @@ export default function OwnerMenu({
       }}
     >
       <Button
-        className={css`
-          @media (max-width: ${mobileMaxWidth}) {
-            padding: 0.7rem !important;
-          }
-        `}
+        variant="danger"
+        stretch
+        icon="redo"
         loading={delisting}
         onClick={handleCancelListing}
-        color="rose"
       >
-        <Icon
-          className={css`
-            font-size: 1.6rem;
-            @media (max-width: ${mobileMaxWidth}) {
-              font-size: 1.1rem;
-            }
-          `}
-          icon="redo"
-        />
-        <span
-          className={css`
-            font-size: 1.6rem;
-            @media (max-width: ${mobileMaxWidth}) {
-              font-size: 1.1rem;
-            }
-          `}
-          style={{ marginLeft: '0.7rem' }}
-        >
-          Cancel Listing
-        </span>
+        Cancel listing
       </Button>
     </div>
   );

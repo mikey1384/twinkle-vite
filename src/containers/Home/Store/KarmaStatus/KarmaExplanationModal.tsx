@@ -3,236 +3,126 @@ import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
 import { css } from '@emotion/css';
-import { isSupermod } from '~/helpers';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
-import { Color } from '~/constants/css';
-import { karmaMultiplier } from '~/constants/defaultValues';
+import type { KarmaV2Breakdown } from './index';
+
+const v2RowClass = css`
+  display: flex;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--ui-border);
+  font-size: 1.5rem;
+  & > b {
+    white-space: nowrap;
+  }
+`;
+
+const v2IntroClass = css`
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.55;
+  color: var(--tw-ink-2, #475569);
+`;
+
 export default function KarmaExplanationModal({
-  userLevel,
   displayedKarmaPoints,
-  numApprovedRecommendations,
-  numPostsRewarded,
-  numRecommended,
-  numTwinklesRewarded,
-  onHide,
-  userType,
-  userTitle
+  karmaV2 = null,
+  onHide
 }: {
-  userLevel: number;
+  userLevel?: number;
   displayedKarmaPoints: string;
-  numApprovedRecommendations: number;
-  numPostsRewarded: number;
-  numRecommended: number;
-  numTwinklesRewarded: number;
+  numApprovedRecommendations?: number;
+  numPostsRewarded?: number;
+  numRecommended?: number;
+  numTwinklesRewarded?: number;
+  numSponsoredBuildHandoffs?: number;
+  karmaV2?: KarmaV2Breakdown | null;
   onHide: () => void;
-  userType: string;
-  userTitle: string;
+  userType?: string;
+  userTitle?: string;
 }) {
-  const karmaPointsLabel = 'Karma Points';
-  const displayedTitle = useMemo(() => {
-    return userTitle || userType;
-  }, [userTitle, userType]);
-  const displayedNumTwinklesRewarded = useMemo(() => {
-    return addCommasToNumber(numTwinklesRewarded);
-  }, [numTwinklesRewarded]);
-  const displayedNumApprovedRecommendations = useMemo(() => {
-    return addCommasToNumber(numApprovedRecommendations);
-  }, [numApprovedRecommendations]);
-  const displayedNumPostsRewarded = useMemo(() => {
-    return addCommasToNumber(numPostsRewarded);
-  }, [numPostsRewarded]);
-  const displayedNumRecommended = useMemo(() => {
-    return addCommasToNumber(numRecommended);
-  }, [numRecommended]);
-
-  const instructionText = useMemo(() => {
-    const karmaCalculationLabel = (
-      <>
-        Your Karma Points = Total number of Twinkles you{' '}
-        <b
-          className={css`
-            color: ${Color.pink()};
-          `}
-        >
-          rewarded
-        </b>{' '}
-        + ({karmaMultiplier.recommendation.student} × total number of your{' '}
-        <b
-          className={css`
-            color: ${Color.brownOrange()};
-          `}
-        >
-          recommendations
-        </b>{' '}
-        that were approved by teachers)
-      </>
-    );
-    if (!isSupermod(userLevel)) {
-      return <span>{karmaCalculationLabel}</span>;
-    }
+  const v2Content = useMemo(() => {
+    const allRows: Array<[string, number]> = karmaV2
+      ? [
+          ['Previous Karma', karmaV2.legacyKarma],
+          ['Thoughtful recommendation notes', karmaV2.recommendNoteKarma],
+          ['Helping other learners', karmaV2.peerHelperKarma],
+          ['Sparking great threads', karmaV2.creatorRippleKarma],
+          ['Sharing Lumine apps', karmaV2.appReferralKarma],
+          ['First recommendation bonus', karmaV2.welcomeScoutKarma],
+          ['Sponsored Workshop jobs', karmaV2.sponsorKarma],
+          ['Historical Scout Karma', karmaV2.scoutKarma],
+          ['Historical Creator Karma', karmaV2.creatorKarma],
+          ['Adjustments', karmaV2.adjustmentKarma || 0]
+        ]
+      : [];
+    const rows = allRows.filter(([, value]) => Number(value) !== 0);
     return (
-      <span>
-        Your Karma Points = (Total number of posts you{' '}
-        <b
-          className={css`
-            color: ${Color.pink()};
-          `}
-        >
-          rewarded
-        </b>{' '}
-        × {karmaMultiplier.post}) + (Total number of posts you{' '}
-        <b
-          className={css`
-            color: ${Color.brownOrange()};
-          `}
-        >
-          recommended
-        </b>{' '}
-        × {karmaMultiplier.recommendation.teacher})
-      </span>
-    );
-  }, [userLevel]);
-
-  const calculationText = useMemo(() => {
-    const rewardedTwinklesLabel = (
-      <>
-        Total number of Twinkles you{' '}
-        <b
-          className={css`
-            color: ${Color.pink()};
-          `}
-        >
-          rewarded
-        </b>
-      </>
-    );
-    const approvedRecommendationsLabel = (
-      <>
-        Total number of{' '}
-        <b
-          className={css`
-            color: ${Color.brownOrange()};
-          `}
-        >
-          recommendations
-        </b>{' '}
-        approved by teachers
-      </>
-    );
-    if (!isSupermod(userLevel)) {
-      return (
+      <div>
+        <p className={v2IntroClass}>
+          Karma grows whenever you help others on Twinkle — and it’s never spent
+          when you unlock perks.
+        </p>
         <div
           className={css`
-            font-size: 1.5rem;
-            margin-top: 3rem;
+            margin-top: 1.8rem;
           `}
         >
-          <p>
-            {rewardedTwinklesLabel}: {displayedNumTwinklesRewarded}
-          </p>
-          <p>
-            {approvedRecommendationsLabel}:{' '}
-            {displayedNumApprovedRecommendations}
-          </p>
-          <p
-            className={css`
-              margin-top: 1rem;
-              font-size: 1.7rem;
-            `}
-          >
-            {numTwinklesRewarded} + ({karmaMultiplier.recommendation.student} ×{' '}
-            {numApprovedRecommendations}) ={' '}
-            <b
+          {rows.length > 0 ? (
+            rows.map(([label, value]) => (
+              <div key={label} className={v2RowClass}>
+                <span>{label}</span>
+                <b>{addCommasToNumber(value)}</b>
+              </div>
+            ))
+          ) : (
+            <div
               className={css`
-                color: ${Color.darkerGray()};
+                padding: 0.7rem 0;
+                border-bottom: 1px solid var(--ui-border);
+                font-size: 1.4rem;
+                color: var(--tw-ink-3, #64748b);
               `}
             >
-              {displayedKarmaPoints} {karmaPointsLabel}
-            </b>
-          </p>
+              Try any activity on Settings to start earning Karma.
+            </div>
+          )}
+          <div
+            className={css`
+              display: flex;
+              justify-content: space-between;
+              padding-top: 1rem;
+              font-size: 1.6rem;
+              font-weight: 700;
+              color: var(--tw-ink, #0f172a);
+            `}
+          >
+            <span>Total</span>
+            <span>{displayedKarmaPoints} KP</span>
+          </div>
         </div>
-      );
-    }
-    return (
-      <div
-        className={css`
-          font-size: 1.5rem;
-          margin-top: 3rem;
-        `}
-      >
-        <p>
-          Total number of posts you{' '}
-          <b
-            className={css`
-              color: ${Color.pink()};
-            `}
-          >
-            rewarded
-          </b>
-          : {displayedNumPostsRewarded}
-        </p>
-        <p>
-          Total number of posts you{' '}
-          <b
-            className={css`
-              color: ${Color.brownOrange()};
-            `}
-          >
-            recommended
-          </b>
-          : {displayedNumRecommended}
-        </p>
-        <p
-          className={css`
-            margin-top: 1rem;
-            font-size: 1.7rem;
-          `}
-        >
-          ({numPostsRewarded} × {karmaMultiplier.post}) + ({numRecommended} ×{' '}
-          {karmaMultiplier.recommendation.teacher}) ={' '}
-          <b>
-            {displayedKarmaPoints} {karmaPointsLabel}
-          </b>
-        </p>
       </div>
     );
-  }, [
-    userLevel,
-    displayedKarmaPoints,
-    karmaPointsLabel,
-    numApprovedRecommendations,
-    displayedNumApprovedRecommendations,
-    numPostsRewarded,
-    displayedNumPostsRewarded,
-    numRecommended,
-    displayedNumRecommended,
-    numTwinklesRewarded,
-    displayedNumTwinklesRewarded
-  ]);
+  }, [displayedKarmaPoints, karmaV2]);
 
   return (
-    <Modal modalKey="KarmaExplanationModal" isOpen onClose={onHide} hasHeader={false} bodyPadding={0}>
+    <Modal
+      modalKey="KarmaExplanationModal"
+      isOpen
+      onClose={onHide}
+      hasHeader={false}
+      bodyPadding={0}
+    >
       <LegacyModalLayout>
-        <header>Your Karma Points</header>
+        <header>Your Karma Breakdown</header>
         <main>
           <div
             className={css`
-              font-size: 1.7rem;
+              font-size: 1.6rem;
             `}
           >
-            {displayedTitle && (
-              <p
-                className={css`
-                  font-size: 2rem;
-                  font-weight: bold;
-                  margin-bottom: 1rem;
-                `}
-              >
-                {displayedTitle}
-              </p>
-            )}
-            {instructionText}
-            {calculationText}
+            {v2Content}
           </div>
         </main>
         <footer>

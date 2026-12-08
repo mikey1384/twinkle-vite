@@ -75,8 +75,9 @@ export const MessageStyle = {
     }
     &[data-message-surface='ai'] {
       width: 100%;
-      background: #fff;
-      border-left: 3px solid var(--theme-bg, #418ceb);
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
     @media (max-width: ${mobileMaxWidth}) {
       padding: 8px 10px;

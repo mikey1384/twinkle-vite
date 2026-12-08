@@ -4,13 +4,13 @@ import { mobileMaxWidth } from '~/constants/css';
 // Shared by the live chat and the isolated design preview. Keep these surfaces
 // independent of message state, scrolling, and each panel's width allocation.
 export const chatWorkspaceClass = css`
-  --chat-panel-bg: #fff;
-  --chat-side-bg: #f8fafc;
-  --chat-panel-border: #e2e8f0;
-  --chat-panel-radius: 14px;
-  --chat-muted-text: #64748b;
-  --chat-secondary-text: #526176;
-  --chat-focus-ring: color-mix(in srgb, var(--theme-bg, #418ceb) 60%, #0f172a);
+  --chat-panel-bg: var(--tw-surface, #ffffff);
+  --chat-side-bg: var(--tw-well, #f8fafc);
+  --chat-panel-border: var(--tw-line, #e2e8f0);
+  --chat-panel-radius: var(--tw-radius-lg, 16px);
+  --chat-muted-text: var(--tw-muted, #64748b);
+  --chat-secondary-text: var(--tw-body, #334155);
+  --chat-focus-ring: var(--tw-accent, #418ceb);
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -18,8 +18,9 @@ export const chatWorkspaceClass = css`
   gap: 0.8rem;
   padding: 0.8rem;
   position: relative;
+  font-family: var(--tw-font-ui);
   font-size: 1.6rem;
-  background: #f1f4f8;
+  background: var(--tw-canvas, #f5f7fa);
 
   @media (max-height: 560px) {
     padding-block: 0.4rem;
@@ -77,7 +78,7 @@ export const chatComposerClass = css`
   border-top: 1px solid var(--chat-panel-border, #e2e8f0);
   border-radius: 0 0 var(--chat-panel-radius, 14px)
     var(--chat-panel-radius, 14px);
-  @media (max-width: ${mobileMaxWidth}) {
+  @media (max-width: 900px) {
     flex: 0 0 auto;
     padding: 0.8rem 1rem;
   }
@@ -89,14 +90,21 @@ export const chatComposerClass = css`
 
 export const chatComposerInputClass = css`
   && {
-    border-color: var(--chat-panel-border, #e2e8f0);
+    border: 1px solid var(--tw-line-strong, #cbd5e1);
+    border-radius: var(--tw-radius-md, calc(12 * var(--px)));
+    background: var(--tw-surface, #ffffff);
+    color: var(--tw-ink, #0f172a);
+    transition:
+      border-color 0.16s var(--tw-ease, ease),
+      box-shadow 0.16s var(--tw-ease, ease);
     &:focus {
-      border-color: var(--chat-focus-ring, #475569);
-      box-shadow: 0 0 0 2px var(--chat-title-bg);
+      border-color: var(--tw-focus-border, #64748b);
+      box-shadow: 0 0 0 calc(3 * var(--px))
+        var(--tw-focus-ring, rgba(15, 23, 42, 0.08));
     }
     &::placeholder,
     &:focus::placeholder {
-      color: var(--chat-muted-text, #64748b);
+      color: var(--tw-faint, #94a3b8);
     }
   }
 `;
@@ -119,18 +127,18 @@ export const chatChannelRowClass = css`
   transition: background-color 120ms ease;
 
   &[aria-current='page'] {
-    background: #e8eaed;
+    background: var(--tw-accent-tint, #eaf3fe);
   }
   &:focus-visible {
-    outline: 2px solid var(--chat-focus-ring, #475569);
-    outline-offset: -2px;
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--tw-accent, #418ceb);
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover {
-      background: #f0f1f3;
+      background: var(--tw-well-hover, #f1f5f9);
     }
     &[aria-current='page']:hover {
-      background: #e8eaed;
+      background: var(--tw-accent-tint-hover, #dbeafe);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -139,7 +147,7 @@ export const chatChannelRowClass = css`
 `;
 
 export const chatSubnavRowClass = css`
-  color: #475569;
+  color: var(--tw-body, #334155);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -148,25 +156,29 @@ export const chatSubnavRowClass = css`
   padding: 0.7rem 1rem;
   text-align: left;
   font-size: max(14px, 1.4rem);
-  font-family: inherit;
+  font-family: var(--tw-font-ui);
   line-height: 1.45;
-  border-radius: 8px;
+  border-radius: var(--tw-radius-sm, 10px);
   touch-action: manipulation;
+  transition:
+    background-color 0.15s var(--tw-ease),
+    color 0.15s var(--tw-ease);
   @media (max-width: ${mobileMaxWidth}) {
     min-height: 44px;
   }
   &:focus-visible {
-    outline: 2px solid var(--chat-focus-ring, #475569);
-    outline-offset: -2px;
+    outline: none;
+    box-shadow: 0 0 0 3px var(--tw-accent-ring);
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover {
-      background: var(--chat-hover-bg, #edf2f8);
+      background: var(--tw-well-hover, #f1f5f9);
+      color: var(--tw-ink, #0f172a);
     }
   }
   &.active {
-    color: #1e293b;
-    font-weight: 600;
-    background: var(--chat-title-bg, #edf4ff);
+    color: var(--tw-accent-ink, #2563eb);
+    font-weight: 700;
+    background: var(--tw-accent-tint, #eaf3fe);
   }
 `;

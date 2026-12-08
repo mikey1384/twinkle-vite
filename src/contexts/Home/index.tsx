@@ -6,7 +6,7 @@ import type { HomeFeedPaginationCursor } from './types';
 
 export const HomeContext = createContext({});
 export const initialHomeState = {
-  category: 'recommended',
+  category: 'uploads',
   currentFeaturedIndex: 0,
   displayOrder: 'desc',
   topMenuSection: 'start',

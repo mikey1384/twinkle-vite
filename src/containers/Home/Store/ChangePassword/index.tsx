@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import Button from '~/components/Button';
+import Icon from '~/components/Icon';
 import ChangePasswordModal from './Modal';
 
-const changeMyPasswordLabel = 'Change My Password';
+const changeMyPasswordLabel = 'Change password';
 
 export default function ChangePassword({
   style
@@ -13,14 +14,17 @@ export default function ChangePassword({
     useState(false);
   return (
     <div style={style}>
-      <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-start' }}>
         <Button
           onClick={() => setChangePasswordModalShown(true)}
-          color="logoBlue"
-          variant="soft"
+          color="neutral"
+          variant="outline"
           tone="raised"
+          shape="rounded"
+          size="md"
         >
-          {changeMyPasswordLabel}
+          <Icon icon="key" />
+          <span>{changeMyPasswordLabel}</span>
         </Button>
       </div>
       {changePasswordModalShown && (

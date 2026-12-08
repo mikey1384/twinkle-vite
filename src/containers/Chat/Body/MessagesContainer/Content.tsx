@@ -1,6 +1,5 @@
 import React, { type ComponentProps } from 'react';
 import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
 import ChannelHeader from './ChannelHeader';
 import DisplayedMessages from './DisplayedMessages';
 import MessageInput from './MessageInput';
@@ -48,7 +47,7 @@ export default function Content({
           width: 100%;
           height: 100%;
           position: relative;
-          @media (max-width: ${mobileMaxWidth}) {
+          @media (max-width: 900px) {
             flex: 1 1 0;
             min-height: 0;
             height: auto !important;

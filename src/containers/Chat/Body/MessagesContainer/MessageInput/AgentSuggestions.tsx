@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { css, cx, keyframes } from '@emotion/css';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
 import { shouldIgnoreSuggestionTap } from './agentSuggestionsGuard';
 import {
   isWelcomeTourStarter,
@@ -46,9 +46,9 @@ export default function AgentSuggestions({
     flex-shrink: 0;
     white-space: nowrap;
     border-radius: 999px;
-    border: 1px solid ${Color.logoBlue(0.28)};
-    background: ${Color.logoBlue(0.06)};
-    color: ${Color.darkerOceanBlue()};
+    border: 1px solid var(--tw-accent-line, rgba(65, 140, 235, 0.28));
+    background: var(--tw-accent-tint, rgba(65, 140, 235, 0.08));
+    color: var(--tw-accent-ink, #2563eb);
     font-size: 1.35rem;
     font-weight: 600;
     padding: 0.45rem 1.05rem;
@@ -133,8 +133,8 @@ export default function AgentSuggestions({
                 background 0.15s ease,
                 border-color 0.15s ease;
               &:hover {
-                background: ${Color.logoBlue(0.13)};
-                border-color: ${Color.logoBlue(0.45)};
+                background: var(--tw-accent-tint-hover, rgba(65, 140, 235, 0.14));
+                border-color: var(--tw-accent, #418ceb);
               }
             `
           )}

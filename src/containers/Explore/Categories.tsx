@@ -1,236 +1,194 @@
-import React, { useEffect, useRef, useState } from 'react';
-import Checkbox from '~/components/Checkbox';
-import Link from '~/components/Link';
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { css } from '@emotion/css';
+import FilterBar from '~/components/FilterBar';
+import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { Color, mobileMaxWidth } from '~/constants/css';
-import { css } from '@emotion/css';
-import { useAppContext, useKeyContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { isTablet } from '~/helpers';
+import { mobileMaxWidth } from '~/constants/css';
+import { useKeyContext } from '~/contexts';
 
-const deviceIsTablet = isTablet(navigator);
-const categoryLabels: Record<string, string> = {
-  'ai-cards': 'AI Cards',
-  subjects: 'Subjects',
-  videos: 'Videos',
-  links: 'Links'
-};
+const EXPLORE_TABS = [
+  { key: 'discover', path: '/explore', label: 'Discover' },
+  { key: 'ai-cards', path: '/ai-cards', label: 'AI Cards' },
+  { key: 'subjects', path: '/subjects', label: 'Subjects' },
+  { key: 'videos', path: '/videos', label: 'Videos' },
+  { key: 'links', path: '/links', label: 'Links' }
+] as const;
+
+const headerShellClass = css`
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+`;
+
+const titleRowClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+`;
+
+const headingClass = css`
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: #0f172a;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 22px;
+  }
+`;
+
+const stickyTabsClass = css`
+  position: sticky;
+  top: 4.5rem;
+  z-index: 20;
+  padding: 6px 0 8px;
+  margin: 0;
+  background: var(--tw-page-bg, rgba(248, 250, 252, 0.92));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  @media (max-width: ${mobileMaxWidth}) {
+    top: 0;
+    padding: 4px 0 6px;
+  }
+  > div {
+    margin-bottom: 0 !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 12px !important;
+  }
+  .nav-section {
+    padding: 4px;
+    gap: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    > nav {
+      flex: 0 0 auto;
+      height: 36px;
+      padding: 0 18px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    @media (max-width: ${mobileMaxWidth}) {
+      > nav {
+        font-size: 13px;
+      }
+    }
+  }
+`;
+
+const subPageNavRowClass = css`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+`;
+
+const backLinkClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  transition: border-color 0.15s ease, color 0.15s ease;
+  &:hover {
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+`;
 
 export default function Categories({
   filter,
-  onSetDefaultSearchFilter,
   style
 }: {
   filter: string;
-  onSetDefaultSearchFilter?: () => void;
   style?: React.CSSProperties;
 }) {
-  const mounted = useRef(true);
-  const setDefaultSearchFilter = useAppContext(
-    (v) => v.requestHelpers.setDefaultSearchFilter
-  );
-  const onChangeDefaultSearchFilter = useAppContext(
-    (v) => v.user.actions.onChangeDefaultSearchFilter
-  );
-  const defaultSearchFilter = useKeyContext((v) => v.myState.searchFilter);
-  const searchRole = useRoleColor('search', {
-    fallback: 'logoBlue'
-  });
-  const searchColor = searchRole.color;
-  const [changingDefaultFilter, setChangingDefaultFilter] = useState(false);
+  const navigate = useNavigate();
+  const userId = useKeyContext((v) => v.myState.userId);
 
-  useEffect(() => {
-    mounted.current = true;
-    return function cleanUp() {
-      mounted.current = false;
-    };
-  }, []);
+  if (filter === 'reflections') {
+    return (
+      <ErrorBoundary componentPath="Explore/Categories">
+        <div
+          className={headerShellClass}
+          style={{ ...style, marginBottom: '20px' }}
+          data-testid="explore-reflections-header"
+        >
+          <div className={subPageNavRowClass}>
+            <Link to="/explore" className={backLinkClass}>
+              <Icon icon="arrow-left" />
+              <span>Back to Discover</span>
+            </Link>
+            <Link to="/" className={backLinkClass}>
+              <Icon icon="home" />
+              <span>Home</span>
+            </Link>
+          </div>
+          <div className={titleRowClass}>
+            <h1 className={headingClass}>Explore Reflections</h1>
+            {userId ? (
+              <Button
+                variant="solid"
+                color="theme"
+                shape="rounded"
+                size="md"
+                onClick={() => navigate('/daily-reflection')}
+              >
+                <Icon icon="sparkles" />
+                <span>Write Today’s Reflection</span>
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </ErrorBoundary>
+    );
+  }
 
   return (
     <ErrorBoundary componentPath="Explore/Categories">
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          width: '100%',
-          alignItems: 'center',
-          ...style
-        }}
-      >
+      <div className={headerShellClass} style={style}>
         <div
-          className={css`
-            width: 80%;
-            color: ${searchColor};
-            font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
-            > nav {
-              width: 100%;
-              text-align: center;
-              > p {
-                cursor: default;
-                font-weight: 800;
-                text-transform: capitalize;
-                letter-spacing: 0.2px;
-                font-size: 2.8rem;
-                text-shadow: none;
-                > svg {
-                  font-size: 2.4rem;
-                  @media (max-width: ${mobileMaxWidth}) {
-                    font-size: 2rem;
-                  }
-                }
-                @media (max-width: ${mobileMaxWidth}) {
-                  font-size: 2.1rem;
-                }
-              }
-              > a {
-                line-height: 1.6;
-                font-size: 2rem;
-                cursor: pointer;
-                text-transform: capitalize;
-                color: ${Color.gray()};
-                transition: color 0.12s ease;
-                text-decoration: none;
-                &:hover {
-                  color: ${searchColor};
-                }
-                @media (max-width: ${mobileMaxWidth}) {
-                  font-size: 1.6rem;
-                }
-              }
-              span {
-                font-size: 1.4rem;
-              }
-            }
-          `}
+          className={titleRowClass}
+          data-twinkle-guide={
+            filter === 'ai-cards' ? 'ai-cards-entry' : undefined
+          }
         >
-          {['ai-cards', 'subjects', 'videos', 'links'].map((contentType) => {
-            const displayedContentType =
-              categoryLabels[contentType] || contentType;
-            const exploreLabel = (
-              <>
-                {deviceIsTablet ? '' : `Explore `}
-                {displayedContentType}
-              </>
-            );
-            const alwaysExploreFirstLabel = `Always explore ${displayedContentType} first:`;
+          <h1 className={headingClass}>Explore</h1>
+        </div>
 
-            let icon = '';
-            if (contentType === 'ai-cards') {
-              icon = 'cards-blank';
-            }
-            if (contentType === 'subjects') {
-              icon = 'bolt';
-            }
-            if (contentType === 'videos') {
-              icon = 'film';
-            }
-            if (contentType === 'links') {
-              icon = 'book';
-            }
-            const DisplayedIcon = (
-              <Icon style={{ marginRight: '1.5rem' }} icon={icon} />
-            );
-
-            return filter === contentType ? (
-              <ErrorBoundary
-                key={`${contentType}-active`}
-                componentPath="Explore/Categories/Active"
+        <div className={stickyTabsClass} data-testid="explore-tab-bar">
+          <FilterBar>
+            {EXPLORE_TABS.map((tab) => (
+              <nav
+                key={tab.key}
+                data-testid={`explore-tab-${tab.key}`}
+                className={filter === tab.key ? 'active' : ''}
+                onClick={() => navigate(tab.path)}
               >
-                <nav
-                  data-twinkle-guide={
-                    contentType === 'ai-cards' ? 'ai-cards-entry' : undefined
-                  }
-                  style={{
-                    width: '100%',
-                    textAlign: 'center'
-                  }}
-                >
-                  <p>
-                    {DisplayedIcon}
-                    {exploreLabel}
-                  </p>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '100%',
-                      opacity: changingDefaultFilter ? 0.5 : 1
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      <Checkbox
-                        backgroundColor="#fff"
-                        label={alwaysExploreFirstLabel}
-                        textIsClickable
-                        style={{
-                          width: 'auto',
-                          marginBottom: '0.5rem'
-                        }}
-                        className={css`
-                          > p {
-                            font-size: 1.7rem;
-                            @media (max-width: ${mobileMaxWidth}) {
-                              font-size: 1.3rem;
-                            }
-                          }
-                        `}
-                        checked={filter === defaultSearchFilter}
-                        onClick={handleSetDefaultSearchFilter}
-                      />
-                      {changingDefaultFilter && (
-                        <Icon
-                          style={{ marginLeft: '0.5rem' }}
-                          icon="spinner"
-                          pulse
-                        />
-                      )}
-                    </div>
-                  </div>
-                </nav>
-              </ErrorBoundary>
-            ) : (
-              <ErrorBoundary
-                key={contentType}
-                componentPath="Explore/Categories/Inactive"
-              >
-                <nav
-                  data-twinkle-guide={
-                    contentType === 'ai-cards' ? 'ai-cards-entry' : undefined
-                  }
-                >
-                  <Link to={`/${contentType}`}>
-                    {DisplayedIcon}
-                    {exploreLabel}
-                  </Link>
-                </nav>
-              </ErrorBoundary>
-            );
-          })}
+                {tab.label}
+              </nav>
+            ))}
+          </FilterBar>
         </div>
       </div>
     </ErrorBoundary>
   );
-
-  async function handleSetDefaultSearchFilter() {
-    if (filter === defaultSearchFilter) return;
-    onChangeDefaultSearchFilter(filter);
-    setChangingDefaultFilter(true);
-    try {
-      await setDefaultSearchFilter(filter);
-      if (!mounted.current) return;
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setChangingDefaultFilter(false);
-      onSetDefaultSearchFilter?.();
-    }
-  }
 }

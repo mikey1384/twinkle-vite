@@ -66,14 +66,6 @@ export default function UserReducer(
   action: { type: string; [key: string]: any }
 ) {
   switch (action.type) {
-    case 'CHANGE_DEFAULT_FILTER':
-      return {
-        ...state,
-        myState: {
-          ...state.myState,
-          searchFilter: action.filter
-        }
-      };
     case 'CHANGE_BUILD_QUICK_ACCESS_MODE':
       return {
         ...state,
