@@ -1,3 +1,5 @@
+import { analyticsRoute } from './analyticsRoutes';
+
 interface AnalyticsLocation {
   hash: string;
   pathname: string;
@@ -29,9 +31,10 @@ export function createAnalyticsPageViewController(
 
   return {
     observe({ path }: { path: string }) {
-      const pathChanged = path !== lastObservedPath;
-      if (!pathChanged) return;
-      lastObservedPath = path;
+      const { key, quiet } = analyticsRoute(path, 'https://twinkle.network');
+      if (key === lastObservedPath) return;
+      lastObservedPath = key;
+      if (quiet) return;
       trackPath(path);
     }
   };

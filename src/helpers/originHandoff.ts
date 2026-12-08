@@ -1,3 +1,4 @@
+import { withCampaign } from './analyticsCampaign';
 import {
   getStoredItem,
   persistAuthToken,
@@ -300,7 +301,7 @@ export async function handoffToTwinkleOrigin({
 } = {}): Promise<boolean> {
   if (!isTrustedHandoffTargetOrigin(targetOrigin)) return false;
   const origin = new globalThis.URL(targetOrigin).origin.toLowerCase();
-  const safeNext = validateHandoffNextPath(nextPath);
+  const safeNext = withCampaign(validateHandoffNextPath(nextPath));
   const token = readItem('token') || '';
   if (!token) {
     navigate(`${origin}${safeNext}`);
@@ -485,9 +486,9 @@ export async function runOriginHandoffBootstrap(
 
   // Never forward a fragment from the source URL into the API request body;
   // preserve pathname + search cleanly (secret-bearing routes are exempted above).
-  const safeNext = validateHandoffNextPath(
+  const safeNext = withCampaign(validateHandoffNextPath(
     `${loc.pathname || '/'}${loc.search || ''}`
-  );
+  ));
   const token = readItem('token') || '';
 
   if (!token) {

@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import MonsterSprite, { MonsterPose } from '~/components/WordMonster/MonsterSprite';
@@ -468,8 +469,13 @@ export default function BattleScreen({
     [speed, holdOrTap]
   );
 
+  const measuredBattle = useRef<number | null>(null);
   const finish = useCallback(
-    async (state: BattleState) => {
+    async (state: BattleState, observedCompletion = true) => {
+      if (observedCompletion && (state.status === 'won' || state.status === 'lost') && measuredBattle.current !== playIdRef.current) {
+        measuredBattle.current = playIdRef.current;
+        trackEvent('word_battle_complete', {result: state.status === 'won' ? 'win' : 'loss'});
+      }
       if (state.huntStreak) setHuntStreak(state.huntStreak);
       if (state.status === 'won' && practice) {
         setPose('defeat');
@@ -650,7 +656,7 @@ export default function BattleScreen({
         }
         if (state.status !== 'active') {
           setEntered(true);
-          await finish(state);
+          await finish(state, false);
           return;
         }
         if (!state.question) {

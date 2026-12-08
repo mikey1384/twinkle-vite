@@ -1,3 +1,4 @@
+import { injectAnalyticsRoutes } from './scripts/analyticsBootstrap.mjs';
 import react from '@vitejs/plugin-react-swc';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { resolve } from 'path';
@@ -84,6 +85,7 @@ export default defineConfig(({ command, mode }) => {
       : undefined,
     plugins: [
       react(),
+      { name: 'inline-analytics-routes', transformIndexHtml: { order: 'pre', handler: injectAnalyticsRoutes } },
       hostPages(),
       viteStaticCopy({
         // Engines loaded by public/stockfish-worker.js. Stockfish 17.1 lite

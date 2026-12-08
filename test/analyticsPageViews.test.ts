@@ -63,3 +63,12 @@ test('state-only observations do not duplicate a tracked page view', () => {
     { path: '/build', referrerPath: '/build/884' }
   ]);
 });
+
+test('tracker cleanup, hash and state retain one view while different subject IDs count', () => {
+  const seen: string[] = [];
+  const controller = createAnalyticsPageViewController(({path}) => seen.push(path));
+  for (const path of ['/subjects/1?utm_source=kakao','#unused','/subjects/1','/subjects/2','/auth/handoff','/subjects/1']) {
+    controller.observe({path:path === '#unused' ? '/subjects/1#chapter' : path});
+  }
+  assert.deepEqual(seen,['/subjects/1?utm_source=kakao','/subjects/2','/subjects/1']);
+});

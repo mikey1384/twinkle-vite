@@ -153,7 +153,7 @@ export default function chessRequestHelpers({
           { attemptId, solved, userMoves },
           auth()
         );
-        trackEvent('chess_puzzle_complete', { solved: Boolean(solved) });
+        trackEvent('chess_puzzle_complete', { solved: Boolean(solved), mode:'normal' });
         return data;
       } catch (error) {
         return handleError(error);
@@ -233,6 +233,9 @@ export default function chessRequestHelpers({
           },
           auth()
         );
+        if (data?.finished && typeof data.success === 'boolean' && data.reason !== 'puzzle_unavailable') {
+          trackEvent('chess_puzzle_complete', {mode:'time_attack',solved:data.success});
+        }
         if (data && data.nextPuzzle) {
           data.nextPuzzle.themes = Array.isArray(data.nextPuzzle.themes)
             ? data.nextPuzzle.themes

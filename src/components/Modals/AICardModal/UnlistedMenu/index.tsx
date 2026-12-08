@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React from 'react';
 import OwnerMenu from './OwnerMenu';
 import NonOwnerMenu from './NonOwnerMenu';
@@ -108,6 +109,7 @@ export default function UnlistedMenu({
 
   async function handleBurn() {
     const { card, newXp, newCoins } = await burnAICard(cardId);
+    if (card) trackEvent('ai_card_action', {action:'burn'});
     onSetUserState({
       userId,
       newState: { twinkleXP: newXp, twinkleCoins: newCoins }
@@ -136,6 +138,7 @@ export default function UnlistedMenu({
     try {
       const data = await distillAICard({ cardId, clientRequestId });
       if (data?.card) {
+        if (!data.idempotent) trackEvent('ai_card_action', {action:'distill'});
         const canonicalYield = data.yield;
         const fallbackYield = getAICardDistillationYield({
           level: Number(data.card.level ?? cardLevel),

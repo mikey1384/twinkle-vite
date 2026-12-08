@@ -1,3 +1,5 @@
+import { readCampaign } from '~/helpers/analyticsCampaign';
+
 export type ShowcaseLang = 'ko' | 'en';
 export type ShowcaseEntryMode = 'default' | 'stage5' | 'badge';
 export type ShowcaseGameKey = 'inf' | 'egg' | 'phy' | 'alz' | 'red';
@@ -53,6 +55,7 @@ export function parseShowcaseEntry(search?: string): {
         ? window.location.search
         : ''
   );
+  const campaign = readCampaign(params);
   const rawRef = String(params.get('ref') || '')
     .trim()
     .toLowerCase();
@@ -64,9 +67,9 @@ export function parseShowcaseEntry(search?: string): {
   return {
     mode,
     from,
-    utmSource: params.get('utm_source'),
-    utmMedium: params.get('utm_medium'),
-    utmCampaign: params.get('utm_campaign')
+    utmSource: campaign.utm_source || null,
+    utmMedium: campaign.utm_medium || null,
+    utmCampaign: campaign.utm_campaign || null
   };
 }
 

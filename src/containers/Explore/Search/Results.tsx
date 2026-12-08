@@ -1,3 +1,4 @@
+import { countBand } from '~/helpers/analyticsEvents';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Loading from '~/components/Loading';
 import ContentListItem from '~/components/ContentListItem';
@@ -58,9 +59,8 @@ export default function Results({
         });
         if (cancelled) return;
         trackEvent('search', {
-          search_term: text,
           search_filter: filter,
-          result_count: results?.length || 0
+          result_count_band: countBand(results?.length || 0)
         });
         onLoadSearchResults({ filter, results, loadMoreButton, searchText: text });
       } catch (error) {
@@ -106,9 +106,8 @@ export default function Results({
         });
         if (cancelled) return;
         trackEvent('search', {
-          search_term: text,
           search_filter: filter,
-          result_count: results?.length || 0
+          result_count_band: countBand(results?.length || 0)
         });
         onLoadSearchResults({ filter, results, loadMoreButton, searchText: text });
       } catch (error) {

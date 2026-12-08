@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import AICard from '~/components/AICard';
@@ -618,6 +619,7 @@ export default function AuctionHousePanel({
           newState: { twinkleCoins: result.coins }
         });
       }
+      if (result.quantityBought > 0) trackEvent('trade_action', {action:'buy'});
       setNotice(
         `Bought ${result.quantityBought}× ${result.itemName} for ${addCommasToNumber(
           result.totalCoinsPaid
@@ -655,6 +657,7 @@ export default function AuctionHousePanel({
         unitPriceCoins: parsedSellUnitPrice,
         clientRequestId: makeAhRequestId('ahlist', selectedSellItem.itemSlug)
       });
+      if (result.listing?.quantityTotal > 0) trackEvent('trade_action', {action:'list'});
       setNotice(
         `Listed ${result.listing.quantityTotal}× ${result.listing.itemName} at ${addCommasToNumber(
           result.listing.unitPriceCoins

@@ -2115,6 +2115,7 @@ export default function contentRequestHelpers({
           {},
           auth()
         );
+        if (data && !data.alreadyFinished) trackEvent('grammarbles_quest_complete', {result:'complete'});
         return data;
       } catch (error) {
         return handleError(error);

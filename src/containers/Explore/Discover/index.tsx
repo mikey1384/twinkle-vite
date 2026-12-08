@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -850,7 +851,7 @@ function DiscoverShelves() {
                   color="gold"
                   shape="rounded"
                   size="md"
-                  onClick={() => setActiveCardId(Number(spotlightCard.id))}
+                  onClick={() => openCard(spotlightCard.id, 'featured')}
                 >
                   <span>Inspect Card</span>
                 </Button>
@@ -870,7 +871,7 @@ function DiscoverShelves() {
                 card={spotlightCard}
                 fluid
                 detailShown
-                onClick={() => setActiveCardId(Number(spotlightCard.id))}
+                onClick={() => openCard(spotlightCard.id, 'featured')}
               />
             </div>
           </section>
@@ -894,7 +895,7 @@ function DiscoverShelves() {
                 color="gold"
                 shape="rounded"
                 size="md"
-                onClick={() => navigate(`/subjects/${spotlightSubject.id}`)}
+                onClick={() => openSubject(spotlightSubject.id)}
               >
                 <span>Read Subject</span>
               </Button>
@@ -928,7 +929,7 @@ function DiscoverShelves() {
                       className={segmentedToggleBtnClass}
                       data-active={aiCardTab === 'featured'}
                       aria-pressed={aiCardTab === 'featured'}
-                      onClick={() => setAiCardTab('featured')}
+                      onClick={() => selectTab('featured')}
                     >
                       Featured
                     </button>
@@ -937,7 +938,7 @@ function DiscoverShelves() {
                       className={segmentedToggleBtnClass}
                       data-active={aiCardTab === 'forSale'}
                       aria-pressed={aiCardTab === 'forSale'}
-                      onClick={() => setAiCardTab('forSale')}
+                      onClick={() => selectTab('forSale')}
                     >
                       For Sale
                     </button>
@@ -951,7 +952,7 @@ function DiscoverShelves() {
                         card={card}
                         fluid
                         detailShown
-                        onClick={() => setActiveCardId(Number(card.id))}
+                        onClick={() => openCard(card.id, aiCardTab === 'forSale' ? 'for_sale' : 'featured')}
                       />
                     </div>
                   ))
@@ -982,6 +983,7 @@ function DiscoverShelves() {
                   return (
                     <Link
                       key={app.id}
+                      onClick={() => trackEvent('discover_select', {shelf:'apps',action:'open',tab:'all',content_type:'app'})}
                       to={`/app/${app.id}`}
                       className={appShelfItemClass}
                     >
@@ -1059,7 +1061,7 @@ function DiscoverShelves() {
                   <article
                     key={subject.id}
                     className={subjectCardClass}
-                    onClick={() => navigate(`/subjects/${subject.id}`)}
+                    onClick={() => openSubject(subject.id)}
                   >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <h3 className={subjectTitleClass}>{subject.title}</h3>
@@ -1104,7 +1106,10 @@ function DiscoverShelves() {
             testId="discover-shelf-videos"
           >
             {videos.map((video) => (
-              <div key={video.id} className={videoShelfItemClass}>
+              <div key={video.id} className={videoShelfItemClass} onClickCapture={e => {
+                const link = (e.target as Element).closest('a');
+                if (link?.pathname === '/videos/' + video.id) trackEvent('discover_select', {shelf:'videos',action:'open',tab:'all',content_type:'video'});
+              }}>
                 <VideoThumb
                   to={`videos/${video.id}`}
                   style={{ width: '100%' }}
@@ -1125,4 +1130,18 @@ function DiscoverShelves() {
       </div>
     </ErrorBoundary>
   );
+  function openCard(id: number, tab: 'featured'|'for_sale') {
+    trackEvent('discover_select', {shelf:'cards',action:'open',tab,content_type:'card'});
+    setActiveCardId(Number(id));
+  }
+  function openSubject(id: number) {
+    trackEvent('discover_select', {shelf:'subjects',action:'open',tab:'all',content_type:'subject'});
+    navigate(`/subjects/${id}`);
+  }
+  function selectTab(next: 'featured'|'forSale') {
+    if (aiCardTab === next) return;
+    trackEvent('discover_select', {shelf:'cards',action:'tab',tab: next === 'forSale' ? 'for_sale' : 'featured',content_type:'card'});
+    setAiCardTab(next);
+  }
+
 }

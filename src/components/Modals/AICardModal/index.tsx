@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '~/components/Modal';
 import ModalFooter from '~/components/Modal/Footer';
@@ -226,6 +227,7 @@ export default function AICardModal({
   const [offersLoadMoreShown, setOffersLoadMoreShown] = useState(false);
   const userSwitchedTab = useRef(false);
   const isMountedRef = useRef(true);
+  const flippedCard = useRef<number | null>(null);
   const cardIdRef = useRef(cardId);
   const userIdRef = useRef(userId);
   const offerReloadRequestIdRef = useRef(0);
@@ -563,7 +565,12 @@ export default function AICardModal({
                 }
               `}
             >
-              <AICard key={card.id} card={card} fullSize flippable touchTilt />
+              <AICard key={card.id} card={card} fullSize flippable touchTilt onFlipChange={flipped => {
+                if (flipped && flippedCard.current !== card.id) {
+                  flippedCard.current = card.id;
+                  trackEvent('ai_card_action', {action:'flip'});
+                }
+              }} />
             </div>
             <div
               className={css`

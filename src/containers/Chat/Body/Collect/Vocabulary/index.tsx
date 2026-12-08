@@ -594,7 +594,6 @@ export default function Vocabulary({
         }
         const { coins, xp, rank } = result;
         trackEvent('vocab_word_collect', {
-          word: searchedWord.content,
           is_new_word: !!isNewWord
         });
         onSetUserState({
@@ -662,7 +661,7 @@ export default function Vocabulary({
       const registered =
         !result?.discoveryRace && typeof result?.coins === 'number';
       if (registered) {
-        trackEvent('vocab_word_collect', { word, is_new_word: true });
+        trackEvent('vocab_word_collect', { is_new_word: true });
         onSetUserState({
           userId,
           newState: {

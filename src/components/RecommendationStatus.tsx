@@ -1,3 +1,5 @@
+import { recommendationResult } from '~/helpers/analyticsEvents';
+import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
@@ -350,6 +352,8 @@ export default function RecommendationStatus({
         );
         if (!isCurrent()) return;
         if (reward && reward.status !== 'pending') {
+          const result = recommendationResult(reward);
+          if (result) trackEvent('recommendation_outcome', {action:'note',result});
           setNoteReward(reward);
           window.clearTimeout(deadline);
           return;
@@ -745,6 +749,8 @@ export default function RecommendationStatus({
         reason: trimmed
       });
       if (!isCurrent()) return;
+      const result = recommendationResult(response?.noteReward);
+      if (result && result !== 'pending') trackEvent('recommendation_outcome', {action:'note',result});
       setNoteReward(isSelfRecommended ? {} : response?.noteReward ?? {});
       onNoteSaved?.(response);
       setEditingNote(false);

@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import { RewardRequirements } from './RewardOffer';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWelcomeFocusSurface } from '~/containers/App/WelcomeTour/useWelcomeFocusSurface';
@@ -867,6 +868,9 @@ export default function BattleRunner({
       setData(result);
       setAnswers(Object.fromEntries(result.items.map(item => [item.no, item.answer])));
       clockOffsetRef.current = result.battle.serverNow - Math.floor(Date.now() / 1000);
+      if (!practice && !finished && result.battle.status === 'finished') {
+        trackEvent('arena_exam_complete', {mode: result.battle.mode === 'untimed' ? 'untimed' : 'timed'});
+      }
       submittedRef.current = result.battle.status === 'finished';
       autoSubmitFailedRef.current = false;
       unsavedRef.current.clear();

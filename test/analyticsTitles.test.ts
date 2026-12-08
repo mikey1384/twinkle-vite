@@ -100,7 +100,7 @@ function createAnalyticsRecorder(
   const calls: any[][] = [];
   const origin = `https://${hostname}`;
   const context = vm.createContext({
-    URL,
+    URL, URLSearchParams,
     document: { referrer: '', title: 'Unrelated content title | Twinkle *' },
     window: {
       location: { hostname, origin },
@@ -122,14 +122,14 @@ test('page views and subsequent events share the readable title', () => {
   analytics.trackEvent('daily_reflection_submit');
   analytics.trackPageView({ path: '/bridge-steps/123', referrerPath: '/daily-reflection' });
 
-  assert.equal(calls[0][0], 'set');
-  assert.equal(calls[0][1].page_title, 'Daily Reflection | Twinkle');
+  assert.equal(calls[0][0], 'config');
+  assert.equal(calls[0][2].page_title, 'Daily Reflection | Twinkle');
   assert.equal(calls[1][1], 'page_view');
-  assert.equal(calls[1][2].page_title, calls[0][1].page_title);
+  assert.equal(calls[1][2].page_title, calls[0][2].page_title);
   assert.equal(calls[1][2].page_path, '/daily-reflection');
   assert.equal(calls[2][1], 'daily_reflection_submit');
-  assert.equal(calls[3][1].page_title, 'Bridge Step | Twinkle');
-  assert.equal(calls[4][2].page_title, calls[3][1].page_title);
+  assert.equal(calls[3][2].page_title, 'Bridge Step | Twinkle');
+  assert.equal(calls[4][2].page_title, calls[3][2].page_title);
   assert.equal(calls[4][2].page_referrer, 'https://www.twin-kle.com/daily-reflection');
   assert.equal(calls.filter((call) => call[1] === 'page_view').length, 2);
 });
@@ -137,7 +137,7 @@ test('page views and subsequent events share the readable title', () => {
 test('Lumine titles keep their host branding and capture pages remain excluded', () => {
   const { calls, analytics } = createAnalyticsRecorder('www.lumine.network');
   analytics.trackPageView({ path: '/daily-reflection' });
-  assert.equal(calls[0][1].page_title, 'Daily Reflection | Lumine');
+  assert.equal(calls[0][2].page_title, 'Daily Reflection | Lumine');
   assert.equal(calls[1][2].page_title, 'Daily Reflection | Lumine');
   analytics.trackPageView({ path: '/app-capture/123' });
   assert.equal(calls.length, 2);
@@ -155,9 +155,45 @@ test('page views wait until GA is configured for a person, then go in order', ()
   window.twinkleOnAnalyticsConfigured();
   assert.deepEqual(
     calls.map((call) => call[1] === 'page_view' || call[1] === 'daily_reflection_submit' ? call[1] : call[0]),
-    ['set', 'page_view', 'daily_reflection_submit']
+    ['config', 'page_view', 'daily_reflection_submit']
   );
 
   analytics.trackEvent('wordle_complete');
   assert.equal(calls.length, 4);
+});
+
+test('queued custom events use safe context from observation even before the router effect', () => {
+  const { calls, analytics, window } = createAnalyticsRecorder(undefined, {configured:false});
+  const origin = window.location.origin;
+  window.location.href = origin + '/users/private-handle';
+  analytics.trackPageView({path:window.location.href});
+  analytics.trackEvent('build_view', {build_id:4, build_title:'private-title',owner_username:'private-handle'});
+  window.location.href = origin + '/bridge/c/A234567890abcdefghijKLMNOPQRSTUV?q=private-term';
+  analytics.trackEvent('search', {search_term:'private-term', search_filter:'videos'});
+  analytics.trackPageView({path:window.location.href,referrerPath:'/users/private-handle'});
+  analytics.trackEvent('vocab_word_collect', {word:'private-word',is_new_word:true});
+  analytics.trackEvent('video_play', {video_title:'private-title'});
+  window.location.href = origin + '/auth/handoff?code=secret';
+  analytics.trackEvent('login');
+  window.twinkleOnAnalyticsConfigured();
+  assert.doesNotMatch(JSON.stringify(calls), /private-|A23456|secret/);
+  assert.equal(calls.some(c => c[1] === 'login'), false);
+  for (const [name,path,ref] of [
+    ['build_view','/users/profile',''], ['search','/bridge/checkin',origin+'/users/profile'],
+    ['vocab_word_collect','/bridge/checkin',origin+'/users/profile']
+  ]) {
+    const [, , hit] = calls.find(c => c[1] === name)!;
+    assert.deepEqual([hit.page_path,hit.page_location,hit.page_referrer],[path,origin+path,ref]);
+  }
+});
+
+test('session resolved on a quiet route is available when the browser resumes measurement', () => {
+  const { calls, analytics, window } = createAnalyticsRecorder();
+  window.twinkleAnalyticsEnabled = false;
+  window.twinkleStartAnalytics = () => { window.twinkleAnalyticsEnabled = true; };
+  analytics.setAnalyticsUser({ id: 27 });
+  assert.equal(calls.length, 0);
+  analytics.trackPageView({ path: '/showcase' });
+  assert.deepEqual(calls[0], ['set', { user_id: '27' }]);
+  assert.equal(calls[calls.length - 1]?.[1], 'page_view');
 });

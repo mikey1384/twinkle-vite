@@ -2,6 +2,7 @@
 // (redsquareadventure.com, themathlab.app, every future custom domain, and
 // *.lumine.app). Zero third-party scripts, zero cookies, zero localStorage IDs;
 // visitToken is kept strictly in closure memory.
+import { SHOWCASE_ENGAGED } from '~/helpers/showcaseEngagement';
 import { USER_ACTIVITY_INPUT_EVENT } from '~/helpers/userActivity';
 import type { BuildRuntimeObservationState } from '~/containers/Build/types/runtimeObservationTypes';
 import type { LiteHostConfig } from './session';
@@ -312,7 +313,17 @@ export function createLiteHostTelemetry({
     }
   }
 
-  const onIframeActivity = () => recordActivity('iframe');
+  let reportedShowcasePlay = false;
+  const onIframeActivity = () => {
+    recordActivity('iframe');
+    if (!reportedShowcasePlay && meaningfulRender && doc?.visibilityState === 'visible' && win?.parent && win.parent !== win) {
+      const parentOrigin = sanitizeReferrerOrigin(doc.referrer);
+      if (/^https:\/\/(?:www\.)?(?:twin-kle\.com|twinkle\.network|lumine\.network)$/.test(parentOrigin)) {
+        win.parent.postMessage(SHOWCASE_ENGAGED, parentOrigin);
+        reportedShowcasePlay = true;
+      }
+    }
+  };
   const onHostInput = () => recordActivity('host');
   const onVisibilityChange = () => {
     if (!doc) return;

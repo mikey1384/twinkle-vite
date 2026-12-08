@@ -1,3 +1,4 @@
+import { countBand } from '~/helpers/analyticsEvents';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
@@ -166,8 +167,8 @@ export default function Showcase({
 
   const emitShowcaseEvent = useCallback(
     (
-      event: AnalyticsEventName,
-      extra: { slug?: string; buildId?: number } = {}
+      event: Extract<AnalyticsEventName, 'showcase_view' | 'showcase_play_click' | 'showcase_frame_loaded' | 'app_play_engaged' | 'nudge_click' | 'pass_cta_click' | 'consent_request_intent' | 'start_idea_submitted'>,
+      extra: { slug?: string; buildId?: number; position?: number; hostClass?: 'lumine_subdomain'|'custom_domain' } = {}
     ) => {
       const surface =
         typeof window !== 'undefined' && window.innerWidth <= 640
@@ -186,10 +187,11 @@ export default function Showcase({
       };
       trackEvent(event, {
         lang,
-        ref: entryMode,
+        position_band: extra.position ? countBand(extra.position) : undefined,
+        host_class: extra.hostClass,
+        entry_source: entryMode === 'default' ? 'showcase' : entryMode,
         surface,
-        slug: extra.slug || null,
-        build_id: extra.buildId || null
+        audience: gate.audience
       });
       void recordShowcaseEvent({
         payload,
@@ -197,6 +199,7 @@ export default function Showcase({
       });
     },
     [
+      gate.audience,
       entryMode,
       initialEntry.utmCampaign,
       initialEntry.utmMedium,
@@ -300,7 +303,7 @@ export default function Showcase({
   );
 
   const handleOpenGame = useCallback(
-    (game: ShowcaseGameItem) => {
+    (game: ShowcaseGameItem, position: number) => {
       try {
         const parsed = new URL(game.url);
         if (parsed.protocol !== 'https:') return;
@@ -309,6 +312,7 @@ export default function Showcase({
       }
       preconnectGame(game.url);
       emitShowcaseEvent('showcase_play_click', {
+        position,
         slug: game.slug,
         buildId: game.buildId
       });
@@ -328,9 +332,9 @@ export default function Showcase({
     []
   );
 
-  const handlePlayStarted = useCallback(
+  const handleFrameLoaded = useCallback(
     (game: ShowcaseGameItem) => {
-      emitShowcaseEvent('showcase_play_started', {
+      emitShowcaseEvent('showcase_frame_loaded', {
         slug: game.slug,
         buildId: game.buildId
       });
@@ -338,9 +342,10 @@ export default function Showcase({
     [emitShowcaseEvent]
   );
 
-  const handlePlay30s = useCallback(
+  const handlePlayEngaged = useCallback(
     (game: ShowcaseGameItem) => {
-      emitShowcaseEvent('showcase_play_30s', {
+      emitShowcaseEvent('app_play_engaged', {
+        hostClass: new URL(game.url).hostname.endsWith('.lumine.app') ? 'lumine_subdomain' : 'custom_domain',
         slug: game.slug,
         buildId: game.buildId
       });
@@ -407,7 +412,7 @@ export default function Showcase({
 
   const shelfGames = pinnedGame ? [pinnedGame, ...gridGames] : gridGames;
 
-  function renderGameCard(game: ShowcaseGameItem, isPinned: boolean) {
+  function renderGameCard(game: ShowcaseGameItem, isPinned: boolean, position: number) {
     return (
       <button
         key={game.buildId}
@@ -415,7 +420,7 @@ export default function Showcase({
         className={`ls-card ls-app${isPinned ? ' is-pinned' : ''}`}
         onMouseEnter={() => preconnectGame(game.url)}
         onTouchStart={() => preconnectGame(game.url)}
-        onClick={() => handleOpenGame(game)}
+        onClick={() => handleOpenGame(game, position)}
       >
         <span className="ls-cover">
           <ShowcasePosterArt
@@ -557,8 +562,8 @@ export default function Showcase({
             <h3 className="ls-sr">{copy.galleryHeading}</h3>
             {shelfGames.length ? (
               <div className="ls-shelf">
-                {shelfGames.map((game) =>
-                  renderGameCard(game, Boolean(pinnedGame && game.buildId === pinnedGame.buildId))
+                {shelfGames.map((game, index) =>
+                  renderGameCard(game, Boolean(pinnedGame && game.buildId === pinnedGame.buildId), index + 1)
                 )}
               </div>
             ) : (
@@ -679,7 +684,7 @@ export default function Showcase({
                         type="button"
                         className="ls-btn-kakao"
                         onClick={() => {
-                          emitShowcaseEvent('consent_request_sent');
+                          emitShowcaseEvent('consent_request_intent');
                           showToast(copy.startRequestSentToast);
                         }}
                       >
@@ -858,8 +863,8 @@ export default function Showcase({
         game={activeGame}
         lang={lang}
         onClose={handleCloseModal}
-        onPlayStarted={handlePlayStarted}
-        onPlay30s={handlePlay30s}
+        onFrameLoaded={handleFrameLoaded}
+        onPlayEngaged={handlePlayEngaged}
         onNudgeClick={handleNudgeClick}
       />
 

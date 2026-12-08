@@ -699,9 +699,7 @@ export default function BuildRuntimeKeepAliveHost() {
               buildView:
                 runtimeSource === 'published'
                   ? {
-                      buildId: loadedBuildId,
-                      buildTitle: String(build.title || ''),
-                      ownerUsername: String(build.username || '')
+                      buildId: loadedBuildId
                     }
                   : null,
               loaded: true,

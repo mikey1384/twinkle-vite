@@ -122,7 +122,7 @@ export default class ErrorBoundary extends Component<
           info: buildErrorInfo(errorInfo)
         });
       }
-      trackBoundaryException(this.props.componentPath, error, 'dom_mutation');
+      trackBoundaryException('dom_mutation');
       this.setState({
         hasError: true,
         lastErrorIsLazyImportLoadError: false,
@@ -163,8 +163,6 @@ export default class ErrorBoundary extends Component<
     }
 
     trackBoundaryException(
-      this.props.componentPath,
-      error,
       lazyImportLoadError ? 'stale_bundle' : 'render'
     );
     this.setState({
@@ -391,15 +389,9 @@ async function reportError({
 // The user is now looking at the error screen. GA gets where it happened and
 // the error class only; messages can quote user content.
 function trackBoundaryException(
-  componentPath: string | undefined,
-  error: Error,
   kind: 'dom_mutation' | 'stale_bundle' | 'render'
 ) {
   trackEvent('exception', {
-    description: `${componentPath || 'unknown'}: ${error?.name || 'Error'}`.slice(
-      0,
-      100
-    ),
     fatal: true,
     error_kind: kind
   });

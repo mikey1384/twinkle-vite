@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -72,6 +73,7 @@ export default function WelcomeTourHost() {
   // stops this run has shown (only these get a tick, also at the end)
   const [visited, setVisited] = useState<string[]>([]);
   const [replay, setReplay] = useState(false);
+  const measuredSteps = useRef(new Set<string>());
   const [finishing, setFinishing] = useState(false);
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState('');
@@ -337,6 +339,11 @@ export default function WelcomeTourHost() {
         const state: WelcomeTourServerState | undefined = answer?.state;
         if (event === 'start' && state && Number(state.runId) > 0) run.current.id = Number(state.runId);
         if (state && owner === userId) {
+          const key = [owner, state.runId || run.current.key, event].join('/');
+          if ((event === 'start' || event === 'finish') && !measuredSteps.current.has(key)) {
+            measuredSteps.current.add(key);
+            trackEvent('onboarding_step', {flow:'tour',step:event});
+          }
           const mine = newerWelcomeTourState(welcomeTourProgress.get(), { ...state, userId: owner }, owner);
           if (mine) welcomeTourProgress.set({ ...mine, userId: owner });
         }

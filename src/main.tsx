@@ -278,6 +278,7 @@ declare global {
     twinkleConfigureAnalytics: () => void;
     twinkleAnalyticsConfigured?: boolean;
     twinkleOnAnalyticsConfigured?: () => void;
+    twinkleStartAnalytics?: () => void;
     twinkleAnalyticsUrl?: (input: string) => string;
   }
 }
@@ -511,6 +512,7 @@ library.add(
   try {
     const handoff = await runOriginHandoffBootstrap();
     if (handoff.redirected) return;
+    window.twinkleStartAnalytics?.();
   } catch (_err) {
     // ignore handoff failures and continue normal boot
   }

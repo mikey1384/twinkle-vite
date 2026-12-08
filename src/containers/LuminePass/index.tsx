@@ -1,3 +1,6 @@
+import { trackEvent } from '~/helpers/analytics';
+import { checkoutAnalytics, redirectToCheckout, usePassOffer } from '~/helpers/passAnalytics';
+import { withCampaign } from '~/helpers/analyticsCampaign';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
@@ -176,8 +179,12 @@ export default function LuminePass({
     void refreshOffer();
   }, [refreshOffer]);
 
+  const audience = gate.audience;
+  const plan = offer?.plans.find(p => p.tier === selectedTier && p.available);
+  usePassOffer(selectedTier, gate.allowed && !gate.checking && !isAcademyWall && plan ? plan.amountCents / 100 : null, audience);
+
   async function handleAcademyHandoff() {
-    const targetPath = `/lumine-pass?lang=${lang}`;
+    const targetPath = withCampaign(`/lumine-pass?lang=${lang}`);
     const handedOff = await handoffToTwinkleOrigin({
       targetOrigin: 'https://www.twinkle.network',
       nextPath: targetPath
@@ -205,6 +212,7 @@ export default function LuminePass({
         setTrialMessage(t.trialBoxAlreadyActiveLead);
         await refreshOffer();
       } else if (res?.subscriptionId) {
+        trackEvent('pass_parent_request', {tier: selectedTier, audience});
         setParentRequestSent({
           emailMasked: String(res.payerEmailMasked || parentEmail.trim()),
           awaitingAdmin: res.status === 'awaiting_admin'
@@ -234,6 +242,7 @@ export default function LuminePass({
         simulateLoggedOut: gate.simulateLoggedOut
       });
       if (res?.subscription) {
+        if (res.idempotent === false) trackEvent('pass_trial_start', {tier: res.subscription.priceTier, audience: gate.audience});
         setTrialMessage(t.parentTrialStartedTitle);
         await refreshOffer();
       }
@@ -250,6 +259,7 @@ export default function LuminePass({
     setSubmitting(true);
     try {
       const res = await startCheckout({
+        analytics: await checkoutAnalytics(Boolean(offer?.viewer?.canSelfCheckout && gate.userId === offer.viewer.userId) && !gate.simulateLoggedOut, lang),
         priceTier: selectedTier,
         payerEmail: parentEmail.trim() || undefined,
         lang,
@@ -259,7 +269,7 @@ export default function LuminePass({
         simulateLoggedOut: gate.simulateLoggedOut
       });
       if (res?.checkoutUrl) {
-        window.location.assign(res.checkoutUrl);
+        redirectToCheckout(res, 'self', gate.audience);
       }
     } catch (err: any) {
       setCheckoutError(err?.message || 'Could not start USD checkout.');

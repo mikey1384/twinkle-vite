@@ -1,3 +1,5 @@
+import { trackEvent } from '~/helpers/analytics';
+import { checkoutAnalytics, redirectToCheckout, usePassOffer } from '~/helpers/passAnalytics';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
@@ -16,6 +18,7 @@ import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
 interface ParentPreviewData {
+  measurementAdultId: number | null;
   trialDays: number;
   foundingRemaining: number;
   child: {
@@ -217,6 +220,7 @@ export default function LuminePassParent({
         simulateLoggedOut: gate.simulateLoggedOut
       });
       if (res?.subscription) {
+        if (res.idempotent === false) trackEvent('pass_trial_start', {tier: res.subscription.priceTier, audience: gate.audience});
         setPreview((prev) =>
           prev
             ? {
@@ -261,6 +265,7 @@ export default function LuminePassParent({
     setError('');
     try {
       const res = await startCheckout({
+        analytics: await checkoutAnalytics(Boolean(gate.userId && gate.userId === preview?.measurementAdultId && gate.userId !== preview?.child.userId) && !gate.simulateLoggedOut, lang),
         parentToken: token,
         priceTier: selectedTier,
         lang,
@@ -270,7 +275,7 @@ export default function LuminePassParent({
         simulateLoggedOut: gate.simulateLoggedOut
       });
       if (res?.checkoutUrl) {
-        window.location.assign(res.checkoutUrl);
+        redirectToCheckout(res, 'guardian', gate.audience);
       }
     } catch (err: any) {
       setError(err?.message || 'Could not open USD Stripe Checkout.');
@@ -278,6 +283,9 @@ export default function LuminePassParent({
       setBusy(false);
     }
   }
+
+  const offerRendered = gate.allowed && !gate.checking && !isAcademyOrigin && token && !loadingPreview && !declined && preview && ['trial_active','trial_ended','checkout'].includes(preview.subscription.status) && (selectedTier !== 'founding_50' || preview.foundingRemaining > 0);
+  usePassOffer(selectedTier, offerRendered ? Number(t.plans[selectedTier].price.slice(1)) : null, gate.audience);
 
   if (gate.checking) return null;
 

@@ -1,3 +1,4 @@
+import { checkoutAnalytics, redirectToCheckout, usePassOffer } from '~/helpers/passAnalytics';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
@@ -19,6 +20,8 @@ interface ManageSession {
 }
 
 interface ManagedSubscription {
+  buyerKind: string;
+  userId: number;
   id: number;
   childUsername: string;
   priceTier: string;
@@ -99,6 +102,7 @@ export default function BillingManage({
   const [sentTo, setSentTo] = useState('');
   const [busy, setBusy] = useState(false);
   const [exchanging, setExchanging] = useState(false);
+  const [measurementAdultId, setMeasurementAdultId] = useState<number | null>(null);
   const [subs, setSubs] = useState<ManagedSubscription[] | null>(null);
   const [foundingRemaining, setFoundingRemaining] = useState<number | null>(null);
   const [stripeCheckoutReady, setStripeCheckoutReady] = useState<boolean>(true);
@@ -200,6 +204,7 @@ export default function BillingManage({
     })
       .then((res: any) => {
         if (!cancelled) {
+          setMeasurementAdultId(res?.measurementAdultId || null);
           setSubs(Array.isArray(res?.subscriptions) ? res.subscriptions : []);
           if (typeof res?.foundingRemaining === 'number') {
             setFoundingRemaining(res.foundingRemaining);
@@ -284,6 +289,8 @@ export default function BillingManage({
     setError('');
     try {
       const res = await startCheckout({
+        analytics: await checkoutAnalytics(Boolean(gate.userId && measurementAdultId === gate.userId &&
+          subs?.some(s => s.id === subId && (s.buyerKind === 'self' || s.userId !== gate.userId))) && !gate.simulateLoggedOut, lang),
         subscriptionId: subId,
         manageSessionToken: session.token,
         priceTier: upgradeTier,
@@ -294,7 +301,7 @@ export default function BillingManage({
         simulateLoggedOut: gate.simulateLoggedOut
       });
       if (res?.checkoutUrl) {
-        window.location.assign(res.checkoutUrl);
+        redirectToCheckout(res, 'upgrade', gate.audience);
       }
     } catch (err: any) {
       if (err?.code === 'manage_session_invalid') {
@@ -307,6 +314,9 @@ export default function BillingManage({
       setUpgradeBusy(false);
     }
   }
+
+  const offerRendered = gate.allowed && !gate.checking && !isAcademyOrigin && session && stripeCheckoutReady && upgradeSubId && subs?.some(s => s.id === upgradeSubId) && (upgradeTier !== 'founding_50' || foundingRemaining !== 0);
+  usePassOffer(upgradeTier, offerRendered ? Number(t.plans[upgradeTier].price.slice(1)) : null, gate.audience);
 
   if (gate.checking) return null;
 

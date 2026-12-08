@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import ItemPanel from './ItemPanel';
@@ -205,6 +206,9 @@ export default function RecommendationBoostItem({
     try {
       const res = await upgradeRecommendationBoost(currentLvl + 1);
       if (res && typeof res.recommendationBoostLvl === 'number') {
+        if (res.recommendationBoostLvl > currentLvl && res.recommendationBoostLvl <= MAX_LEVEL) {
+          trackEvent('recommendation_outcome', {action:'boost', result:'unlocked', boost_tier:res.recommendationBoostLvl});
+        }
         onSetUserState({
           userId,
           newState: {

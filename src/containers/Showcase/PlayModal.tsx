@@ -1,3 +1,4 @@
+import { acceptsShowcaseInput } from '~/helpers/showcaseEngagement';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SHOWCASE_COPY,
@@ -20,27 +21,28 @@ export default function PlayModal({
   game,
   lang,
   onClose,
-  onPlayStarted,
-  onPlay30s,
+  onFrameLoaded,
+  onPlayEngaged,
   onNudgeClick
 }: {
   game: ShowcaseGameItem | null;
   lang: ShowcaseLang;
   onClose: (playedMs: number, skipStrip?: boolean) => void;
-  onPlayStarted: (game: ShowcaseGameItem) => void;
-  onPlay30s: (game: ShowcaseGameItem) => void;
+  onFrameLoaded: (game: ShowcaseGameItem) => void;
+  onPlayEngaged: (game: ShowcaseGameItem) => void;
   onNudgeClick: (game: ShowcaseGameItem) => void;
 }) {
   const copy = SHOWCASE_COPY[lang];
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [nudgeVisible, setNudgeVisible] = useState(false);
+  const frameRef = useRef<HTMLIFrameElement>(null);
   const openedAtRef = useRef<number>(0);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const startedFiredRef = useRef(false);
   const onCloseRef = useRef(onClose);
-  const onPlay30sRef = useRef(onPlay30s);
+  const onPlayEngagedRef = useRef(onPlayEngaged);
   onCloseRef.current = onClose;
-  onPlay30sRef.current = onPlay30s;
+  onPlayEngagedRef.current = onPlayEngaged;
 
   const safeUrl = useMemo(
     () => (game ? toSafeHttpsUrl(game.url) : null),
@@ -83,9 +85,17 @@ export default function PlayModal({
     if (!game || !safeUrl || !iframeLoaded) return;
     const nudgeTimer = window.setTimeout(() => {
       setNudgeVisible(true);
-      onPlay30sRef.current(game);
     }, 30_000);
-    return () => window.clearTimeout(nudgeTimer);
+    const onMessage = (event: MessageEvent) => {
+      if (!acceptsShowcaseInput(event, frameRef.current?.contentWindow ?? null, new URL(safeUrl).origin, document.visibilityState === 'visible')) return;
+      window.removeEventListener('message', onMessage);
+      onPlayEngagedRef.current(game);
+    };
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.clearTimeout(nudgeTimer);
+      window.removeEventListener('message', onMessage);
+    };
   }, [game, safeUrl, iframeLoaded]);
 
   if (!game || !safeUrl) return null;
@@ -151,6 +161,7 @@ export default function PlayModal({
           ) : null}
 
           <iframe
+            ref={frameRef}
             className={`ls-giframe${iframeLoaded ? ' is-ready' : ''}`}
             title={game.title}
             src={safeUrl}
@@ -162,7 +173,7 @@ export default function PlayModal({
               setIframeLoaded(true);
               if (!startedFiredRef.current) {
                 startedFiredRef.current = true;
-                onPlayStarted(game);
+                onFrameLoaded(game);
               }
             }}
           />

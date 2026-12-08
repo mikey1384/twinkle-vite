@@ -1,3 +1,4 @@
+import { currentCampaign } from '~/helpers/analyticsCampaign';
 import {
   type AiImageQuality,
   type OpenAiImageModel
@@ -8825,7 +8826,7 @@ export default function buildRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/lumine-pass/parent-request`,
-          { payerEmail, payerName, lang, priceTier },
+          { payerEmail, payerName, lang, priceTier, campaign: currentCampaign() },
           {
             ...auth(),
             withCredentials: true
@@ -8929,6 +8930,7 @@ export default function buildRequestHelpers({
     },
 
     async startLuminePassCheckout({
+      analytics,
       subscriptionId,
       parentToken,
       manageSessionToken,
@@ -8940,6 +8942,7 @@ export default function buildRequestHelpers({
       consentCheckboxText,
       simulateLoggedOut = false
     }: {
+      analytics?: { campaign: object; gaClientId?: string; gaSessionId?: string };
       subscriptionId?: number;
       parentToken?: string;
       manageSessionToken?: string;
@@ -8960,6 +8963,7 @@ export default function buildRequestHelpers({
         const { data } = await request.post(
           `${URL}/lumine-pass/checkout`,
           {
+            analytics,
             subscriptionId,
             parentToken,
             manageSessionToken,

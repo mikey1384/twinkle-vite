@@ -685,8 +685,7 @@ function XPVideoPlayer({
     if (playing) return;
 
     trackEvent('video_play', {
-      video_id: videoId,
-      video_title: videoTitle
+      video_id: videoId
     });
 
     onSetMediaStarted({

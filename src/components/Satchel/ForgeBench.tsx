@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import AICard from '~/components/AICard';
@@ -196,6 +197,7 @@ export default function ForgeBench({
         clientRequestId: makeClientRequestId(selectedRecipe.slug),
         chosenWord: isBlackCardRecipe ? chosenWord : undefined
       });
+      if (result?.card || result?.grantedItem) trackEvent('trade_action', {action:'forge'});
       setRevealResult({
         card: result?.card,
         grantedItem: result?.grantedItem

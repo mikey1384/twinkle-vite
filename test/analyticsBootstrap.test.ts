@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { injectAnalyticsRoutes } from '../scripts/analyticsBootstrap.mjs';
 
 const indexHtml = readFileSync(
   new URL('../index.html', import.meta.url),
@@ -12,7 +13,7 @@ const analyticsScriptMatch = indexHtml.match(
 );
 
 assert.ok(analyticsScriptMatch, 'analytics bootstrap script is present');
-const analyticsScript = analyticsScriptMatch[1];
+const analyticsScript = injectAnalyticsRoutes(analyticsScriptMatch[1]);
 
 function runAnalyticsBootstrap({
   cachedUserId = 0,
@@ -141,9 +142,9 @@ test('loads GA only on Twinkle public production websites', () => {
   assert.equal(production.analyticsEnabled, true);
   assert.equal(production.analyticsIdentityReady, true);
   assert.equal(production.appendedScripts.length, 1);
-  assert.equal(production.dataLayer.length, 1);
-  production.actLikePerson();
   assert.equal(production.dataLayer.length, 2);
+  production.actLikePerson();
+  assert.equal(production.dataLayer.length, 3);
   assert.equal(productionAlias.analyticsEnabled, true);
   assert.equal(productionAlias.appendedScripts.length, 1);
   assert.equal(lumineProductionAlias.analyticsEnabled, true);
@@ -159,7 +160,7 @@ test('delays GA configuration until a cached user identity is resolved', () => {
 
   assert.equal(pendingIdentity.analyticsEnabled, true);
   assert.equal(pendingIdentity.analyticsIdentityReady, false);
-  assert.equal(pendingIdentity.dataLayer.length, 1);
+  assert.equal(pendingIdentity.dataLayer.length, 2);
 
   pendingIdentity.actLikePerson();
   assert.equal(pendingIdentity.configCount(), 0);
@@ -168,7 +169,7 @@ test('delays GA configuration until a cached user identity is resolved', () => {
   pendingIdentity.configureAnalytics();
   pendingIdentity.configureAnalytics();
 
-  assert.equal(pendingIdentity.dataLayer.length, 2);
+  assert.equal(pendingIdentity.dataLayer.length, 3);
 });
 
 test('nothing reaches GA until the visitor acts like a person', () => {
@@ -261,59 +262,22 @@ test('URLs sent to GA never carry secrets from links', () => {
   const { analyticsUrl } = runAnalyticsBootstrap();
   const origin = 'https://www.twin-kle.com';
 
-  assert.equal(
-    analyticsUrl('/reset/password/eyJhbGciOiJIUzI1NiJ9+eyJpZCI6NX0+sig'),
-    `${origin}/reset/password/:token`
-  );
-  assert.equal(
-    analyticsUrl('/verify/email/abc.def.ghi'),
-    `${origin}/verify/email/:token`
-  );
-  // a class code's link or board code (classroom sign-up) is a credential
-  assert.equal(
-    analyticsUrl('/join/Qx7_a-B3kLmN9pRsTuVw2Z?s=qr'),
-    `${origin}/join/:token`
-  );
-  assert.equal(analyticsUrl('/join/TW4K7QXY'), `${origin}/join/:token`);
-  assert.equal(
-    analyticsUrl('/signup/guardian?token=secret123&choice=decline&lang=ko'),
-    `${origin}/signup/guardian?choice=decline&lang=ko`
-  );
-  assert.equal(analyticsUrl('/cli?code=ABCD-1234'), `${origin}/cli`);
-  assert.equal(
-    analyticsUrl('/?mcpass=Zx81kQwertyuiopasdfghjkl'),
-    `${origin}/`
-  );
-  assert.equal(
-    analyticsUrl('/management/payment?stripeCheckoutSessionId=cs_live_1&session_id=cs_2'),
-    `${origin}/management/payment`
-  );
-  // A future secret parameter is dropped by default (allowlist).
-  assert.equal(analyticsUrl('/subjects/37021?invite=xyz'), `${origin}/subjects/37021`);
-  // Safe parameters, campaign tags and ordinary slugs survive; the hash goes.
-  assert.equal(
-    analyticsUrl(`${origin}/ai-cards?cardId=78491&sort=new&utm_source=kakao#top`),
-    `${origin}/ai-cards?cardId=78491&sort=new&utm_source=kakao`
-  );
-  assert.equal(
-    analyticsUrl('/app/2206/song-144619-full-circle'),
-    `${origin}/app/2206/song-144619-full-circle`
-  );
-  // A long dotted token anywhere in the path is masked.
-  assert.equal(
-    analyticsUrl('/app/2610/join/aaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbb'),
-    `${origin}/app/2610/join/:token`
-  );
-  // Outside referrers keep only their origin.
-  assert.equal(
-    analyticsUrl('https://mail.example.com/inbox/123?msg=reset-link'),
-    'https://mail.example.com/'
-  );
+  for (const [input, expected] of [
+    ['/bridge/c/A234567890abcdefghijKLMNOPQRSTUV', '/bridge/checkin'],
+    ['/subjects/37021?invite=xyz', '/subjects/detail'],
+    ['/users/private-profile', '/users/profile'],
+    ['/app/123/song-title', '/app/play'],
+    ['/unknown/other-secret?q=search-text', '/other'],
+    ['/cli?code=ABCD-1234', '/other'],
+    ['/ai-cards?owner=private-name&utm_source=kakao#top', '/explore/ai-cards']
+  ]) assert.equal(analyticsUrl(input), origin + expected);
+  assert.equal(analyticsUrl('https://family.example/private'), '');
+  assert.equal(runAnalyticsBootstrap({pathname:'/verify/email/private'}).analyticsEnabled, false);
 });
 
 test('the first gtag config already uses the cleaned address and referrer', () => {
   const run = runAnalyticsBootstrap({
-    pathname: '/verify/email/abc.def.ghi',
+    pathname: '/users/private',
     referrer: 'https://mail.example.com/inbox/123'
   });
   run.actLikePerson();
@@ -321,6 +285,6 @@ test('the first gtag config already uses the cleaned address and referrer', () =
     (entry: any) => entry && entry[0] === 'config'
   ) as any;
   assert.ok(config, 'config was sent');
-  assert.equal(config[2].page_location, 'https://www.twin-kle.com/verify/email/:token');
-  assert.equal(config[2].page_referrer, 'https://mail.example.com/');
+  assert.equal(config[2].page_location, 'https://www.twin-kle.com/users/profile');
+  assert.equal(config[2].page_referrer, '');
 });

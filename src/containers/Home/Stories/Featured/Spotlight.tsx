@@ -1,3 +1,6 @@
+import { spotlightVisit } from '~/helpers/spotlightAnalytics';
+import { countBand } from '~/helpers/analyticsEvents';
+import { observeForeground } from '~/helpers/analyticsExposure';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -354,6 +357,8 @@ export default function Spotlight({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [visit] = useState(spotlightVisit);
+  const element = useRef<HTMLDivElement>(null);
   const currentIndexRef = useRef(0);
 
   useEffect(() => {
@@ -391,10 +396,12 @@ export default function Spotlight({
   useEffect(() => {
     if (items.length <= 1 || paused) return;
     const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      visit.move('auto', (currentIndexRef.current + 1) % items.length);
       setCurrentIndex((prev) => (prev + 1) % items.length);
     }, 6000);
     return () => window.clearInterval(timer);
-  }, [items.length, paused]);
+  }, [items.length, paused, visit]);
 
   useEffect(() => {
     if (currentIndex >= items.length && items.length > 0) {
@@ -406,6 +413,21 @@ export default function Spotlight({
     () => items[currentIndex] || null,
     [items, currentIndex]
   );
+
+  useEffect(() => {
+    if (!element.current || !items.length) return;
+    return observeForeground(element.current, () => {
+      if (visit.expose(currentIndexRef.current)) trackEvent('spotlight_shown', { surface: 'home_spotlight', board_size_band: countBand(items.length) });
+    });
+  }, [visit, items.length]);
+  useEffect(() => {
+    function leave() {
+      const summary = visit.finish('leave');
+      if (summary) trackEvent('spotlight_browse', summary);
+    }
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pagehide', leave); leave(); };
+  }, [visit]);
 
   if (!loaded && items.length === 0) {
     return (
@@ -452,6 +474,7 @@ export default function Spotlight({
   return (
     <ErrorBoundary componentPath="Home/Stories/Featured/Spotlight">
       <div
+        ref={element}
         className={outerWrapClass}
         style={style}
         onMouseEnter={() => setPaused(true)}
@@ -551,15 +574,21 @@ export default function Spotlight({
   );
 
   function handlePrevious() {
+    visit.move('previous', (currentIndex - 1 + items.length) % items.length);
     setCurrentIndex((prev) => (prev - 1 + items.length) % items.length);
   }
 
   function handleNext() {
+    visit.move('next', (currentIndex + 1) % items.length);
     setCurrentIndex((prev) => (prev + 1) % items.length);
   }
 
   function handleOpen() {
+    const summary = visit.finish('open');
+    if (summary) trackEvent('spotlight_browse', summary);
     trackEvent('featured_click', {
+      selection_mode: visit.selection(),
+      position_band: countBand(currentIndex + 1),
       content_id: activeItem.id,
       content_type: activeItem.contentType,
       position: currentIndex + 1,

@@ -223,3 +223,31 @@ test('LiteHost telemetry lifecycle: memory-only visitToken, zero-preflight text/
 
   telemetry.destroy();
 });
+
+test('embedded Showcase reports one rendered, foreground runtime interaction', () => {
+  const messages: unknown[] = [];
+  const win = Object.assign(new FakeEventTarget(), {
+    parent: {postMessage: (...args: unknown[]) => messages.push(args)}, location:{hostname:'game.example',pathname:'/',search:''}
+  });
+  const doc = Object.assign(new FakeEventTarget(), {referrer:'https://www.twinkle.network/showcase',visibilityState:'visible'});
+  const telemetry = createLiteHostTelemetry({
+    config:{buildId:1,versionId:1,apiOrigin:'https://api.example',root:'lumine.app'},
+    getAccessToken: async ()=>'',
+    deps:{win:win as unknown as Window,doc:doc as unknown as Document,fetchImpl:async()=>new Response(null,{status:204})}
+  });
+  telemetry.start();
+  try {
+    win.dispatch(USER_ACTIVITY_INPUT_EVENT);
+    telemetry.recordRuntimeObservation({health:{meaningfulRender:true}} as any);
+    assert.deepEqual(messages,[]);
+    doc.visibilityState='hidden';
+    win.dispatch(USER_ACTIVITY_INPUT_EVENT);
+    assert.deepEqual(messages,[]);
+    doc.visibilityState='visible';
+    win.dispatch(USER_ACTIVITY_INPUT_EVENT);
+    win.dispatch(USER_ACTIVITY_INPUT_EVENT);
+    assert.deepEqual(messages,[['twinkle:showcase-play-engaged','https://www.twinkle.network']]);
+  } finally {
+    telemetry.destroy();
+  }
+});

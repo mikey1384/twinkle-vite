@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useState } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -299,6 +300,7 @@ export default function TradeButtons({
         userId: myId
       });
       setReviewSnapshot(null);
+      trackEvent('trade_action', {action:'accept'});
       onAcceptTrade();
     } finally {
       setAccepting(false);

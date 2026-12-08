@@ -1,3 +1,4 @@
+import { recommendationResult } from '~/helpers/analyticsEvents';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
@@ -111,6 +112,8 @@ export function useRecommendAction({
           );
           return;
         }
+        const result = response?.noteReward?.status === 'skipped' && !response.noteReward.rejectCode ? 'no_note' : recommendationResult(response?.noteReward);
+        if (nextRecommended && result) trackEvent('recommendation_outcome', {action:'recommend',result});
         trackEvent('content_recommend', {
           content_type: contentType,
           is_unrecommend: !nextRecommended

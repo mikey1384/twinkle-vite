@@ -645,9 +645,7 @@ export default function BuildContent({
     setIframeReady(true);
     postRuntimeVisibility(previewInView);
     buildViewController.track(embeddedAppPath, {
-      buildId,
-      buildTitle: displayTitle,
-      ownerUsername: String(buildSource?.username || '')
+      buildId
     });
   }
 

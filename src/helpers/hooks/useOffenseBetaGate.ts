@@ -7,6 +7,7 @@ export interface OffenseBetaGateState {
   loggedOutPreview: boolean;
   via: 'user' | 'cookie' | 'public' | null;
   cookieActive: boolean;
+  audience?: 'public' | 'beta';
 }
 
 export interface UseOffenseBetaGateOptions {
@@ -73,6 +74,7 @@ export function useOffenseBetaGate(
               allowed: Boolean(res?.allowed),
               loggedOutPreview: Boolean(res?.loggedOutPreview),
               via: res?.via || null,
+              audience: res?.audience === 'beta' || res?.via !== 'public' || res?.cookieActive ? 'beta' : 'public',
               cookieActive: Boolean(res?.cookieActive)
             }
           });
@@ -152,6 +154,7 @@ export function useOffenseBetaGate(
               allowed: true,
               loggedOutPreview: Boolean(probe.loggedOutPreview),
               via: probe.via || 'cookie',
+              audience: 'beta',
               cookieActive: Boolean(probe.cookieActive)
             }
           });
@@ -227,6 +230,7 @@ export function useOffenseBetaGate(
     checking,
     busy,
     allowed: Boolean(status?.allowed),
+    audience: effectiveSimulateLoggedOut || status?.audience !== 'public' ? 'beta' as const : 'public' as const,
     simulateLoggedOut: effectiveSimulateLoggedOut,
     toggleSimulateLoggedOut,
     clearBetaCookie,

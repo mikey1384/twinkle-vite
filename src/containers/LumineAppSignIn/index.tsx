@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import SignInCardView from './SignInCardView';
 import AppSignUp from './AppSignUp';
 import { SIGNIN_TEXT, signInLang } from './text';
-import { trackEvent } from '~/helpers/analytics';
+import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { useLocation } from 'react-router-dom';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { cancelRedirectTarget, codeRedirectTarget, parsedOrigin } from './handBack';
@@ -175,6 +175,7 @@ export default function LumineAppSignIn() {
             onCreated={(account) => {
               onSignup(account);
               onSetUserState({ userId: account.id, newState: account });
+              setAnalyticsUser(account);
               trackEvent('sign_up', { method: 'lumine_app', user_type: 'student' });
               setSigningUp(false);
               setAllowWhenSignedIn(true);

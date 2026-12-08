@@ -1,3 +1,4 @@
+import { trackEvent } from '~/helpers/analytics';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
@@ -537,6 +538,7 @@ export default function ParentDashboard({
   }, [gate.allowed, gate.simulateLoggedOut, gate.userId]);
 
   // Load canonical dashboard payload from server with sequence guard
+  const measuredDashboard = useRef(false);
   const fetchDashboard = useCallback(async () => {
     if (!gate.allowed || exchanging || pendingHashToken) return;
     const seq = ++fetchSeqRef.current;
@@ -552,6 +554,10 @@ export default function ParentDashboard({
       if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       if (res?.authenticated && res?.dashboard) {
         setAuthenticated(true);
+        if (!measuredDashboard.current) {
+          measuredDashboard.current = true;
+          trackEvent('onboarding_step', {flow:'parent_dashboard',step:'loaded'});
+        }
         setDashboard(res.dashboard);
         setPrefDraft(res.dashboard.controls.preferences);
         setPrefSavedBanner(null);

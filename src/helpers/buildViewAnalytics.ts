@@ -1,16 +1,12 @@
 export interface BuildViewAnalyticsPayload {
   buildId: number;
-  buildTitle: string;
-  ownerUsername: string;
 }
 
 export function getBuildViewAnalyticsParams(
   buildView: BuildViewAnalyticsPayload
 ) {
   return {
-    build_id: buildView.buildId,
-    build_title: buildView.buildTitle,
-    owner_username: buildView.ownerUsername
+    build_id: buildView.buildId
   };
 }
 

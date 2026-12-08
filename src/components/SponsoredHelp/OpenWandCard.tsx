@@ -1,3 +1,5 @@
+import { observeForeground } from '~/helpers/analyticsExposure';
+import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
@@ -81,6 +83,17 @@ export default function OpenWandCard({
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
+  const element = useRef<HTMLDivElement>(null);
+  const seen = useRef('');
+  const surface = location.pathname.startsWith('/wand/') ? 'wand' : location.pathname.startsWith('/chat') ? 'chat' : 'feed';
+  useEffect(() => {
+    if (asReader || !card || !element.current || seen.current === viewKey) return;
+    return observeForeground(element.current, () => {
+      if (seen.current === viewKey) return;
+      seen.current = viewKey;
+      trackEvent('wand_action', {surface, persona:card.persona, action:'open'});
+    });
+  }, [asReader, card, surface, viewKey]);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -164,7 +177,7 @@ export default function OpenWandCard({
   const showTry = viewer === 'author' && !asReader && state !== 'closed' && card.canTry === true && myTry?.active !== true;
 
   return (
-    <div className={wrapClass} style={alignStyle} data-open-wand={card.openCardId} data-state={state} data-viewer={viewer}>
+    <div ref={element} className={wrapClass} style={alignStyle} data-open-wand={card.openCardId} data-state={state} data-viewer={viewer}>
       <BuildMessageCard
         themeName={themeName}
         bannerIcon="wand-magic-sparkles"
@@ -391,6 +404,7 @@ export default function OpenWandCard({
       const data = await pressOpenWandCard(openCardId, expectedPayer);
       if (!mounted.current || viewKeyRef.current !== key) return;
       if (data?.card) setCard(data.card);
+      if (data?.newlyClaimed === true) trackEvent('wand_action', {surface, persona:card.persona, action:'accept'});
       const path = data?.request?.assistantPathId || data?.card?.mine?.assistantPathId;
       const reqId = Number(data?.request?.id || data?.card?.mine?.requestId || 0);
       if (reqId || path) {
@@ -422,6 +436,7 @@ export default function OpenWandCard({
       const data = await tryOpenWandCardMyself(openCardId);
       if (!mounted.current || viewKeyRef.current !== key) return;
       if (data?.card) setCard(data.card);
+      if (data?.newlyClaimed === true) trackEvent('wand_action', {surface, persona:card.persona, action:'accept'});
       const path = data?.request?.assistantPathId || data?.card?.mine?.assistantPathId;
       const reqId = Number(data?.request?.id || data?.card?.mine?.requestId || 0);
       if (reqId || path) {
