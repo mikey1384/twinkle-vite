@@ -179,6 +179,7 @@ export interface Recommendation {
 }
 
 export interface RecommendationNoteReward {
+  canRetry?: boolean;
   status?: 'awarded' | 'rejected' | 'skipped' | 'pending' | 'own';
   points?: number;
   rejectCode?:

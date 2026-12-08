@@ -201,6 +201,7 @@ function recommendationWeight(
 function noteFeedback(reward: RecommendationNoteReward) {
   if (reward.status === 'awarded') return '✓ +10 KP earned!';
   if (reward.status === 'pending') return 'Checking note…';
+  if (reward.canRetry === false) return reward.reason || 'Note saved.';
   switch (reward.rejectCode) {
     case 'post_not_worthy':
       return 'Recommended! +10 KP applies when recommending thoughtful posts or creations.';
@@ -208,7 +209,7 @@ function noteFeedback(reward: RecommendationNoteReward) {
     case 'too_short':
       return 'Recommended! Mention something specific about this post to earn +10 KP.';
     default:
-      return 'Note saved.';
+      return reward.reason || 'Note saved.';
   }
 }
 
@@ -255,12 +256,16 @@ export default function RecommendationStatus({
   const recommendContent = useAppContext(
     (v) => v.requestHelpers.recommendContent
   );
+  const loadRecommendationNoteStatus = useAppContext(
+    (v) => v.requestHelpers.loadRecommendationNoteStatus
+  );
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [noteError, setNoteError] = useState('');
   const [noteReward, setNoteReward] = useState<RecommendationNoteReward | null>(null);
+  const saveInFlight = useRef(false);
   const noteRequest = useRef(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -291,40 +296,93 @@ export default function RecommendationStatus({
   const hasMyRecommendation = Boolean(myRecommendation);
   useEffect(() => {
     setEditingNote(false);
+    saveInFlight.current = false;
     setSavingNote(false);
     setNoteError('');
     setNoteReward(null);
     return () => {
       noteRequest.current += 1;
     };
-  }, [userId, contentId, contentType, hasMyRecommendation]);
+  }, [userId, contentId, contentType, rootType, hasMyRecommendation]);
 
   const displayRecommendations = useMemo(() => {
     const others = orderedRecommendations.filter(
       (r) => Number(r.userId) !== Number(userId)
     );
     const mine = myRecommendation ? [myRecommendation] : [];
-    if (!friendPick?.username || Number(friendPick.userId) === Number(userId)) {
-      return [...mine, ...others];
-    }
-    const isFriend = (r: { userId: number }) =>
-      Number(r.userId) === Number(friendPick.userId);
-    const friend = others.find(isFriend);
-    return [
-      {
-        ...friendPick,
-        ...friend,
-        reason:
-          friendPick.reason?.trim() || friendPick.note?.trim() || friend?.reason
-      },
-      ...mine,
-      ...others.filter((r) => !isFriend(r))
-    ];
+    const friend = others.find(
+      (r) => Number(r.userId) === Number(friendPick?.userId)
+    );
+    return friend
+      ? [friend, ...mine, ...others.filter((r) => r !== friend)]
+      : [...mine, ...others];
   }, [friendPick, myRecommendation, orderedRecommendations, userId]);
 
+  const showFriendCue =
+    friendPick?.username && Number(friendPick.userId) !== Number(userId);
+  const snapshotOnly =
+    showFriendCue &&
+    !displayRecommendations.some(
+      (r) => Number(r.userId) === Number(friendPick.userId)
+    );
+  const friendNote = friendPick?.reason?.trim() || friendPick?.note?.trim();
   const noteAuthor = displayRecommendations.find(
     (r) => typeof r.reason === 'string' && r.reason.trim()
   );
+
+  useEffect(() => {
+    if (noteReward?.status !== 'pending' || !contentId || !userId) return;
+    const request = noteRequest.current;
+    const controller = new AbortController();
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      request === noteRequest.current &&
+      !checkUserChange(userId);
+    let timer: number;
+    let reads = 0;
+    async function poll() {
+      if (!isCurrent()) return;
+      reads++;
+      try {
+        const reward = await loadRecommendationNoteStatus(
+          { contentId, contentType, rootType },
+          controller.signal
+        );
+        if (!isCurrent()) return;
+        if (reward && reward.status !== 'pending') {
+          setNoteReward(reward);
+          window.clearTimeout(deadline);
+          return;
+        }
+      } catch {
+        // A transient read error can recover on the next poll.
+      }
+      if (isCurrent() && reads < 4) timer = window.setTimeout(poll, 1200);
+    }
+    timer = window.setTimeout(poll, 1200);
+    const deadline = window.setTimeout(() => {
+      if (isCurrent()) {
+        controller.abort();
+        setNoteReward({
+          status: 'skipped',
+          reason: 'Your note was saved. Review status is unavailable.'
+        });
+      }
+    }, 6000);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      window.clearTimeout(deadline);
+    };
+  }, [
+    noteReward,
+    contentId,
+    contentType,
+    rootType,
+    userId,
+    checkUserChange,
+    loadRecommendationNoteStatus
+  ]);
 
   const canEditNote = Boolean(
     allowNoteEdit && contentId && myRecommendation && userId
@@ -379,11 +437,18 @@ export default function RecommendationStatus({
     [baseFontSize, basePadding]
   );
 
-  if (displayRecommendations.length === 0) return null;
+  if (displayRecommendations.length === 0 && !showFriendCue) return null;
 
   const isSelfRecommended =
     myRecommendation && recommendationWeight(myRecommendation, uploaderId) === 0;
-  const canEarnNoteReward = !isSelfRecommended && noteReward?.status !== 'awarded';
+  const canEarnNoteReward =
+    !isSelfRecommended &&
+    noteReward?.status !== 'awarded' &&
+    noteReward?.status !== 'pending' &&
+    noteReward?.canRetry !== false &&
+    !['post_not_worthy', 'cap_reached', 'exploit'].includes(
+      noteReward?.rejectCode || ''
+    );
   let notePrompt = 'Say why you recommend this to earn +10 KP';
   if (savingNote) {
     notePrompt = isSelfRecommended ? 'Saving note…' : 'Checking note…';
@@ -422,36 +487,45 @@ export default function RecommendationStatus({
           />
           <div className={leadBodyCss}>
             <span>
-              <button
-                type="button"
-                className={listButtonCss}
-                aria-haspopup="dialog"
-                onClick={() => setUserListModalShown(true)}
-              >
-                {recommendedByLabel}{' '}
-                {displayRecommendations.slice(0, visibleCount).map((r, index) => (
-                  <React.Fragment key={r.userId}>
-                    {index > 0 && (index === count - 1 ? ' and ' : ', ')}
-                    <b>{r === myRecommendation ? youLabel : r.username}</b>
-                  </React.Fragment>
-                ))}
-                {additionalCount > 0 && (
-                  <> and <b>{additionalCount} {additionalCount === 1 ? 'other' : 'others'}</b></>
-                )}
-                {totalWeight > count && (
-                  <>
-                    {' '}
-                    <span
-                      className={weightPillCss}
-                      data-boosted="true"
-                      aria-label={`Total recommendation weight: ${totalWeight}×`}
-                      title={`Total recommendation weight: ${totalWeight}× across ${count} ${count === 1 ? 'recommendation' : 'recommendations'}`}
-                    >
-                      {totalWeight}×
-                    </span>
-                  </>
-                )}
-              </button>
+              {snapshotOnly && (
+                <span>
+                  Friend pick from <b>{friendPick.username}</b>
+                  {friendNote && <>: <q>{friendNote}</q></>}
+                  {count > 0 && ' · '}
+                </span>
+              )}
+              {count > 0 && (
+                <button
+                  type="button"
+                  className={listButtonCss}
+                  aria-haspopup="dialog"
+                  onClick={() => setUserListModalShown(true)}
+                >
+                  {recommendedByLabel}{' '}
+                  {displayRecommendations.slice(0, visibleCount).map((r, index) => (
+                    <React.Fragment key={r.userId}>
+                      {index > 0 && (index === count - 1 ? ' and ' : ', ')}
+                      <b>{r === myRecommendation ? youLabel : r.username}</b>
+                    </React.Fragment>
+                  ))}
+                  {additionalCount > 0 && (
+                    <> and <b>{additionalCount} {additionalCount === 1 ? 'other' : 'others'}</b></>
+                  )}
+                  {totalWeight > count && (
+                    <>
+                      {' '}
+                      <span
+                        className={weightPillCss}
+                        data-boosted="true"
+                        aria-label={`Total recommendation weight: ${totalWeight}×`}
+                        title={`Total recommendation weight: ${totalWeight}× across ${count} ${count === 1 ? 'recommendation' : 'recommendations'}`}
+                      >
+                        {totalWeight}×
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
               {noteAuthor ? (
                 <>
                   {displayRecommendations.length > 1
@@ -500,6 +574,7 @@ export default function RecommendationStatus({
             <TactileActionButton
               variant="neutral"
               size="compact"
+              disabled={noteReward.status === 'pending'}
               onClick={() => setEditingNote(true)}
             >
               Edit
@@ -612,12 +687,13 @@ export default function RecommendationStatus({
 
   async function handleSaveNote(e: React.FormEvent) {
     e.preventDefault();
-    if (!canEditNote || !contentId || !userId || savingNote) return;
+    if (!canEditNote || !contentId || !userId || saveInFlight.current) return;
     const trimmed = noteText.trim();
     if (!trimmed) {
       handleDismiss();
       return;
     }
+    saveInFlight.current = true;
     const request = ++noteRequest.current;
     const isCurrent = () => request === noteRequest.current && !checkUserChange(userId);
     setSavingNote(true);
@@ -647,6 +723,7 @@ export default function RecommendationStatus({
       }
     } finally {
       if (isCurrent()) {
+        saveInFlight.current = false;
         setSavingNote(false);
       }
     }

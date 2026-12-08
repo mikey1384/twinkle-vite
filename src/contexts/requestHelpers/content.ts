@@ -2721,6 +2721,15 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    async loadRecommendationNoteStatus(
+      target: { contentId: number; contentType: string; rootType?: string },
+      signal: AbortSignal
+    ): Promise<RecommendationNoteReward> {
+      const { data } = await request.get(`${URL}/content/recommend/note-status`, {
+        ...auth(), params: target, signal, timeout: 1500
+      });
+      return data.noteReward;
+    },
     async recommendContent({
       contentId,
       contentType,

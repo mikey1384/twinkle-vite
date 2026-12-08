@@ -1,7 +1,13 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import statusHarness from './helpers/recommendationStatus.cjs';
 import harness from './helpers/chatDialogHarness.cjs';
 
-const { assert, compile, css, driver, find } = harness;
+const { assert, compile, css, deferred, driver, find, settle } = harness;
+// This suite also runs with the repository's native Node test runner.
 const test = globalThis.test ?? harness.test;
+const { loadStatus, Modal } = statusHarness;
+const noop = () => {};
+const byType = (tree, type) => find(tree, node => node.type === type);
 
 test('expanded Recommended Subjects uses the feed cursor after loading and merging pages', async () => {
   const view = driver();
@@ -35,5 +41,105 @@ test('expanded Recommended Subjects uses the feed cursor after loading and mergi
   for (let i = 0; i < 3; i++) await find(render(), n => n.type === 'button').props.onClick();
   assert.deepEqual(requests.map(r => [r.lastRecommendationId, r.lastInteraction]),
     [[21000002, 100], [21000001, 100], [49, 90]]);
+  view.dispose();
+});
+
+test('Home counts and lists only hydrated picks while retaining friend attribution', () => {
+  const view = driver();
+  const Status = loadStatus(view);
+  const friendPick = { userId: 2, username: 'Hina', reason: 'Read the ending' };
+  for (const live of [friendPick, { userId: 3, username: 'Pat' }]) {
+    const render = () => view.render(() => Status({
+      contentType: 'subject', recommendations: [{ ...live, weight: 3 }], friendPick
+    }));
+    assert.match(renderToStaticMarkup(render()), /Hina/);
+    const badge = find(render(), n => n.props.title?.startsWith('Total recommendation weight'));
+    assert.match(badge.props.title, /3× across 1 recommendation$/);
+    find(render(), n => n.props['aria-haspopup'] === 'dialog').props.onClick();
+    const modal = byType(render(), Modal).props;
+    assert.match(renderToStaticMarkup(modal.summary), /from 1 recommendation/);
+    assert.deepEqual(modal.users.map(u => u.id), [live.userId]);
+    assert.match(renderToStaticMarkup(modal.users[0].usernameDetail), />3×</);
+    modal.onHide();
+  }
+  view.dispose();
+});
+
+test('pending saves reconcile to an award or leave checking after six seconds', async t => {
+  const timers = globalThis.vi;
+  if (timers) {
+    timers.useFakeTimers();
+    t.onTestFinished(() => timers.useRealTimers());
+  } else {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+  }
+  const tick = ms => timers ? timers.advanceTimersByTime(ms) : t.mock.timers.tick(ms);
+  for (const settles of [true, false]) {
+    const view = driver();
+    const saving = deferred();
+    const reading = deferred();
+    let writes = 0;
+    let reads = 0;
+    const Status = loadStatus(view, () => { writes++; return saving.promise; }, target => {
+      assert.equal(target.contentId, 5);
+      reads++;
+      if (settles && reads === 1) return Promise.resolve({ status: 'pending' });
+      return reading.promise;
+    });
+    const render = () => view.render(() => Status({
+      contentType: 'subject', contentId: 5, uploaderId: 2, justRecommended: true,
+      recommendations: [{ userId: 1, username: 'Me', reason: '' }]
+    }));
+    byType(render(), 'input').props.onChange({ target: { value: 'The ending ties the story together.' } });
+    const submit = byType(render(), 'form').props.onSubmit;
+    const event = { preventDefault: noop };
+    const first = submit(event);
+    await submit(event);
+    assert.equal(writes, 1);
+    assert.equal(find(render(), n => n.props.type === 'submit').props.disabled, true);
+    saving.resolve({ noteReward: { status: 'pending' } });
+    await first;
+    const feedback = () => find(render(), n => n.props.role === 'status').props.children;
+    assert.equal(feedback(), 'Checking note…');
+    tick(1200);
+    assert.equal(reads, 1);
+    if (settles) {
+      await settle();
+      tick(1200);
+      assert.equal(reads, 2);
+      reading.resolve({ status: 'awarded', points: 10 });
+      await settle();
+      assert.equal(feedback(), '✓ +10 KP earned!');
+    } else {
+      tick(4800);
+      assert.match(feedback(), /note was saved/i);
+      reading.resolve({ status: 'pending' });
+      await settle();
+      assert.doesNotMatch(feedback(), /Checking/);
+    }
+    view.dispose();
+  }
+});
+
+test('a late pending save cannot overwrite the award shown for the next target', async () => {
+  const view = driver();
+  const slow = deferred();
+  const Status = loadStatus(view, async ({ contentId }) =>
+    contentId === 5 ? slow.promise : { noteReward: { status: 'awarded' } });
+  let contentId = 5;
+  const render = () => view.render(() => Status({
+    contentType: 'subject', contentId, justRecommended: true, uploaderId: 2,
+    recommendations: [{ userId: 1, username: 'Me' }]
+  }));
+  const save = () => {
+    byType(render(), 'input').props.onChange({ target: { value: 'The scene explains the character’s choice.' } });
+    return byType(render(), 'form').props.onSubmit({ preventDefault: noop });
+  };
+  const first = save();
+  contentId = 6;
+  await save();
+  slow.resolve({ noteReward: { status: 'pending' } });
+  await first;
+  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
   view.dispose();
 });

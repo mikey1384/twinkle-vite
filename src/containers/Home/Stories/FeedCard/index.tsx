@@ -639,9 +639,7 @@ function HomeFeedCard({
   const likesCount = Number(
     appliedContent.likes?.length || appliedContent.numLikes || 0
   );
-  const recommendationsCount = Number(
-    recommendations.length || appliedContent.numRecommendations || 0
-  );
+  const recommendationsCount = recommendations.length;
   const viewCount =
     contentType === 'build'
       ? undefined

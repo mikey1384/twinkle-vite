@@ -1,0 +1,27 @@
+const { compile, css } = require('./chatDialogHarness.cjs');
+
+const noop = () => {};
+const checkUserChange = () => false;
+const context = (myState, requestHelpers = {}, actions = {}) => ({
+  useKeyContext: select => select({ myState, helpers: { checkUserChange } }),
+  useAppContext: select => select({ requestHelpers, user: { actions } }),
+  useContentContext: select => select({ actions })
+});
+
+function loadStatus(view, recommendContent = noop, loadRecommendationNoteStatus = noop) {
+  return compile('src/components/RecommendationStatus.tsx', {
+    react: view.hooks,
+    '@emotion/css': { css },
+    'react-router-dom': { Link: 'a' },
+    '~/contexts': context({ userId: 1 }, { recommendContent, loadRecommendationNoteStatus }),
+    '~/components/Icon': noop,
+    '~/components/Modals/UserListModal': Modal,
+    '~/components/ContentActions': { TactileActionButton: 'button' },
+    '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
+    '~/constants/css': { mobileMaxWidth: '767px' }
+  }, { window: { setTimeout, clearTimeout } }).default;
+}
+
+function Modal() { return null; }
+
+module.exports = { context, loadStatus, Modal };

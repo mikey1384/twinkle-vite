@@ -598,6 +598,7 @@ registerMethods('content', [
   'loadVideoCurrentTime',
   'loadVideoWatchPercentage',
   'recommendContent',
+  'loadRecommendationNoteStatus',
   'reorderPlaylistVideos',
   'searchContent',
   'getHigherAICardBids',

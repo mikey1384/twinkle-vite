@@ -1,13 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import harness from './helpers/chatDialogHarness.cjs';
+import statusHarness from './helpers/recommendationStatus.cjs';
+
+const { context, loadStatus, Modal } = statusHarness;
 
 const { assert, compile, css, deferred, driver, find, nodes, React, settle, source, test } = harness;
 const noop = () => {};
-const context = (myState, requestHelpers = {}, actions = {}) => ({
-  useKeyContext: select => select({ myState, helpers: { checkUserChange: () => false } }),
-  useAppContext: select => select({ requestHelpers, user: { actions } }),
-  useContentContext: select => select({ actions })
-});
 
 test('one mounted recommend action asks the server after UTC reset or an immediate refund', async t => {
   const beforeReset = Date.parse('2026-12-07T23:59:58Z');
@@ -100,7 +98,7 @@ test('Home friend attribution leads a newer stranger and enables editing only fo
   })));
   for (const recommendations of [[], [stranger, { ...friend, timeStamp: 5 }]]) {
     const markup = render(recommendations);
-    assert.match(markup, /Recommended by <b>Hina<\/b>/);
+    assert.match(markup, recommendations.length ? /Recommended by <b>Hina<\/b>/ : /Friend pick from <b>Hina<\/b>/);
     assert.match(markup, /Read the ending/);
     assert.doesNotMatch(markup, /New note|Add note|Edit note|<input/);
   }
@@ -108,21 +106,6 @@ test('Home friend attribution leads a newer stranger and enables editing only fo
   view.dispose();
 });
 
-function loadStatus(view, recommendContent = noop) {
-  return compile('src/components/RecommendationStatus.tsx', {
-    react: view.hooks,
-    '@emotion/css': { css },
-    'react-router-dom': { Link: 'a' },
-    '~/contexts': context({ userId: 1 }, { recommendContent }),
-    '~/components/Icon': noop,
-    '~/components/Modals/UserListModal': Modal,
-    '~/components/ContentActions': { TactileActionButton: 'button' },
-    '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
-    '~/constants/css': { mobileMaxWidth: '767px' }
-  }, { window: { setTimeout, clearTimeout } }).default;
-}
-
-function Modal() { return null; }
 
 function byType(tree, type) {
   return find(tree, node => node.type === type);
@@ -138,6 +121,7 @@ test('footer threshold, modal total, individual weights, quotes and Settings lin
     { userId: 5, username: 'Max', recommendationBoostLvl: 99 },
     { userId: 6, username: 'Author', recommendationBoostLvl: 3 }
   ];
+  recommendations[1].reason = 'Canonical note';
   const friendPick = { userId: 3, username: 'Double', note: 'Read the ending' };
   const render = (props = {}) => view.render(() => Status({
     contentId: 5, contentType: 'comment', uploaderId: 6, recommendations, friendPick, ...props
@@ -156,7 +140,7 @@ test('footer threshold, modal total, individual weights, quotes and Settings lin
     const row = modal.users.find(user => user.id === recommendations[i].userId);
     assert.ok(renderToStaticMarkup(row.usernameDetail).includes(label));
   }
-  assert.match(renderToStaticMarkup(modal.users[0].usernameDetail), /<q[^>]*>Read the ending<\/q>/);
+  assert.match(renderToStaticMarkup(modal.users[0].usernameDetail), /<q[^>]*>Canonical note<\/q>/);
   assert.equal(modal.footerLink.props.to, '/settings');
   modal.footerLink.props.onClick();
   assert.equal(nodes(render(), n => n.type === Modal).length, 0);
@@ -188,10 +172,11 @@ test('inline note submission renders the server decision and supports specific e
     [{ status: 'rejected', rejectCode: 'post_not_worthy' }, 'Recommended! +10 KP applies when recommending thoughtful posts or creations.'],
     [{ status: 'rejected', rejectCode: 'note_too_generic' }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
     [{ status: 'rejected', rejectCode: 'too_short' }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
+    [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: false, reason: 'Review limit reached.' }, 'Review limit reached.'],
     [{ status: 'pending' }, 'Checking note…'],
     [undefined, 'Note saved.']
   ]) {
-    await t.test(reward?.rejectCode || reward?.status || 'legacy', async () => {
+    await t.test(reward?.canRetry === false ? 'retry cap' : reward?.rejectCode || reward?.status || 'legacy', async () => {
       const view = driver();
       const request = deferred();
       const body = [];
@@ -220,10 +205,18 @@ test('inline note submission renders the server decision and supports specific e
       await saving;
       assert.equal(find(render(), n => n.props.role === 'status').props.children, message);
       assert.equal(nodes(render(), n => n.type === 'form').length, 0);
-      find(render(), n => n.props.children === 'Edit').props.onClick();
+      const edit = find(render(), n => n.props.children === 'Edit');
+      if (reward?.status === 'pending') {
+        assert.equal(edit.props.disabled, true);
+        view.dispose();
+        return;
+      }
+      edit.props.onClick();
       assert.equal(byType(render(), 'input').props.value, note);
-      if (reward?.status === 'awarded') {
+      if (reward?.status === 'awarded' || reward?.rejectCode === 'post_not_worthy' || reward?.canRetry === false) {
         assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
+      } else {
+        assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save (+10 KP)');
       }
       view.dispose();
     });
