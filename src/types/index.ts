@@ -185,6 +185,7 @@ export interface RecommendationNoteReward {
   rejectCode?:
     | 'post_not_worthy'
     | 'note_too_generic'
+    | 'superseded'
     | 'exploit'
     | 'too_short'
     | 'cap_reached'

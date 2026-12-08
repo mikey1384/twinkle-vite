@@ -170,7 +170,7 @@ test('inline note submission renders the server decision and supports specific e
   for (const [reward, message] of [
     [{ status: 'awarded', points: 10 }, '✓ +10 KP earned!'],
     [{ status: 'rejected', rejectCode: 'post_not_worthy' }, 'Recommended! +10 KP applies when recommending thoughtful posts or creations.'],
-    [{ status: 'rejected', rejectCode: 'note_too_generic' }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
+    [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
     [{ status: 'rejected', rejectCode: 'too_short' }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
     [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: false, reason: 'Review limit reached.' }, 'Review limit reached.'],
     [{ status: 'pending' }, 'Checking note…'],
@@ -213,11 +213,8 @@ test('inline note submission renders the server decision and supports specific e
       }
       edit.props.onClick();
       assert.equal(byType(render(), 'input').props.value, note);
-      if (reward?.status === 'awarded' || reward?.rejectCode === 'post_not_worthy' || reward?.canRetry === false) {
-        assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
-      } else {
-        assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save (+10 KP)');
-      }
+      const expected = reward?.canRetry === true ? 'Save (+10 KP)' : 'Save';
+      assert.equal(find(render(), n => n.props.type === 'submit').props.children, expected);
       view.dispose();
     });
   }

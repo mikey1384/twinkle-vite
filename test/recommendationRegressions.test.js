@@ -143,3 +143,61 @@ test('a late pending save cannot overwrite the award shown for the next target',
   assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
   view.dispose();
 });
+
+test('reopening a saved note shows the reward only after confirming a remaining attempt', async () => {
+  for (const [reward, expected] of [
+    [{ status: 'awarded' }, 'Save'],
+    [{ status: 'rejected', rejectCode: 'post_not_worthy' }, 'Save'],
+    [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: false }, 'Save'],
+    [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }, 'Save (+10 KP)'],
+    [{ status: 'skipped', rejectCode: 'superseded', canRetry: true }, 'Save (+10 KP)']
+  ]) {
+    const mine = { userId: 1, reason: '' };
+    const props = { contentId: 5, contentType: 'pass', rootType: 'mission', uploaderId: 2, recommendations: [mine] };
+    const first = driver();
+    const Fresh = loadStatus(first, async ({ reason }) => {
+      mine.reason = reason;
+      return { noteReward: reward };
+    });
+    const fresh = () => first.render(() => Fresh({ ...props, justRecommended: true }));
+    byType(fresh(), 'input').props.onChange({ target: { value: 'The diagram explains the final step.' } });
+    await byType(fresh(), 'form').props.onSubmit({ preventDefault: noop });
+    first.dispose();
+
+    const view = driver();
+    const reading = deferred();
+    const reads = [];
+    const Reopened = loadStatus(view, noop, target => {
+      reads.push(target);
+      return reading.promise;
+    });
+    const render = () => view.render(() => Reopened(props));
+    find(render(), n => n.props.children === 'Edit note').props.onClick();
+    const label = () => find(render(), n => n.props.type === 'submit').props.children;
+    assert.equal(label(), 'Save');
+    assert.deepEqual(reads, [{ contentId: 5, contentType: 'pass', rootType: 'mission' }]);
+    reading.resolve(reward);
+    await settle();
+    assert.equal(label(), expected);
+    view.dispose();
+  }
+});
+
+test('a status read started on reopen cannot overwrite a newer save', async () => {
+  const view = driver();
+  const reading = deferred();
+  const Status = loadStatus(view, async () => ({ noteReward: { status: 'awarded' } }), () => reading.promise);
+  const render = () => view.render(() => Status({
+    contentId: 5, contentType: 'subject', uploaderId: 2,
+    recommendations: [{ userId: 1, reason: 'The diagram explains the initial step.' }]
+  }));
+  find(render(), n => n.props.children === 'Edit note').props.onClick();
+  byType(render(), 'input').props.onChange({ target: { value: 'The diagram also explains the final step.' } });
+  await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
+  reading.resolve({ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true });
+  await settle();
+  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
+  find(render(), n => n.props.children === 'Edit').props.onClick();
+  assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
+  view.dispose();
+});

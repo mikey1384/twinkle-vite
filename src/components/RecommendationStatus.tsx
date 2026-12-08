@@ -391,6 +391,38 @@ export default function RecommendationStatus({
     canEditNote && (editingNote || (justRecommended && !noteReward))
   );
 
+  const isSelfRecommended =
+    myRecommendation && recommendationWeight(myRecommendation, uploaderId) === 0;
+  const hasSavedNote = Boolean(myRecommendation?.reason?.trim());
+  const needsSavedStatus =
+    showNoteBar && hasSavedNote && !isSelfRecommended && !noteReward && !savingNote;
+  useEffect(() => {
+    if (!needsSavedStatus || !contentId || !userId) return;
+    const target = { contentId, contentType, rootType };
+    const controller = new AbortController();
+    const request = noteRequest.current;
+    async function loadSavedStatus() {
+      try {
+        const reward = await loadRecommendationNoteStatus(target, controller.signal);
+        if (
+          controller.signal.aborted ||
+          request !== noteRequest.current ||
+          checkUserChange(userId)
+        ) return;
+        // Keep an automatically opened editor open when its status arrives.
+        setEditingNote(true);
+        setNoteReward(reward);
+      } catch {
+        // The member can still edit and save while reward eligibility is unknown.
+      }
+    }
+    void loadSavedStatus();
+    return () => controller.abort();
+  }, [
+    needsSavedStatus, contentId, contentType, rootType, userId,
+    checkUserChange, loadRecommendationNoteStatus
+  ]);
+
   useEffect(() => {
     if (showNoteBar) {
       setNoteText(
@@ -439,16 +471,12 @@ export default function RecommendationStatus({
 
   if (displayRecommendations.length === 0 && !showFriendCue) return null;
 
-  const isSelfRecommended =
-    myRecommendation && recommendationWeight(myRecommendation, uploaderId) === 0;
+  const canRetryNote =
+    noteReward?.canRetry === true &&
+    (noteReward.status === 'rejected' || noteReward.status === 'skipped') &&
+    (noteReward.rejectCode === 'note_too_generic' || noteReward.rejectCode === 'superseded');
   const canEarnNoteReward =
-    !isSelfRecommended &&
-    noteReward?.status !== 'awarded' &&
-    noteReward?.status !== 'pending' &&
-    noteReward?.canRetry !== false &&
-    !['post_not_worthy', 'cap_reached', 'exploit'].includes(
-      noteReward?.rejectCode || ''
-    );
+    !isSelfRecommended && (canRetryNote || (!noteReward && !hasSavedNote));
   let notePrompt = 'Say why you recommend this to earn +10 KP';
   if (savingNote) {
     notePrompt = isSelfRecommended ? 'Saving note…' : 'Checking note…';
