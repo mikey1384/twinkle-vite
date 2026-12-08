@@ -235,7 +235,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tintHover: '#ffe4ef',
     border: '#fbcfe0',
     ring: 'rgba(223, 0, 102, 0.20)',
-    ...INDIGO_PARTNER
+    ...INDIGO_PARTNER,
+    tabInk: '#ec4899'
   },
   purple: {
     accent: '#8b2be2',

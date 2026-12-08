@@ -337,7 +337,7 @@ export default function KarmaStatus({
             </div>
           )}
 
-          <div className={sectionLabelClass}>Ways to earn Karma</div>
+          <div className={sectionLabelClass}>Four Ways to Earn Karma</div>
           <div className={launchpadListClass} data-testid="karma-launchpad">
             <div className={launchpadRowClass}>
               <div className={launchpadLeftClass}>

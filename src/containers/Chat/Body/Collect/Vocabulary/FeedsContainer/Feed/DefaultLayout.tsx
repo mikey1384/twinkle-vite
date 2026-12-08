@@ -142,7 +142,7 @@ export default function DefaultLayout({
         gap: 1rem;
         padding: 1.2rem 1rem;
         background-color: ${backgroundColor};
-        border-left: 8px solid ${borderColor};
+        border: 1px solid ${borderColor};
         border-radius: ${borderRadius};
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
         min-height: 160px;

@@ -78,7 +78,7 @@ export default function BreakLayout({
         align-items: center;
         text-align: center;
         background-color: ${backgroundColor};
-        border-left: 8px solid ${borderColor};
+        border: 1px solid ${borderColor};
         border-radius: ${borderRadius};
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
         padding: 1.2rem 1rem;

@@ -42,7 +42,7 @@ export function useRecommendAction({
     (v) => v.actions.onRecommendContent
   );
 
-  usePicksState(loadPicksStatus, {
+  const { picks, picksV2 } = usePicksState(loadPicksStatus, {
     enabled: Boolean(userId)
   });
 
@@ -95,12 +95,31 @@ export function useRecommendAction({
       if (disabled || loading || !contentId || !contentType) return;
 
       const requestUserId = userId;
-      // Always let the server check today’s allowance, including after UTC midnight.
       const nextRecommended = confirmPaid || !isRecommendedByUser;
       setPaidIntent('');
       setLoading(true);
       setNotice('');
       try {
+        if (
+          !confirmPaid &&
+          nextRecommended &&
+          uploaderId &&
+          !isOwnContent &&
+          picksV2 &&
+          picks?.picksLeft === 0 &&
+          picks.resetAt * 1000 > Date.now()
+        ) {
+          const current = await loadPicksStatus();
+          if (
+            !mountedRef.current ||
+            currentTarget.current !== intentKey ||
+            checkUserChange(requestUserId)
+          ) return;
+          if (current?.picks?.picksLeft === 0 && current.picks.paidQuote) {
+            showPaidQuote({ ...current.picks.paidQuote, picks: current.picks });
+            return;
+          }
+        }
         const response = await recommendContent({
           contentId,
           contentType,
@@ -166,25 +185,7 @@ export function useRecommendAction({
           return;
         const quote = error?.quote;
         if (quote) {
-          applyPickResponse({ picksV2: true, picks: quote.picks });
-          onSetUserState({
-            userId: requestUserId,
-            newState: { twinkleCoins: quote.newTwinkleCoins }
-          });
-          const cost = Number(quote.coinCost).toLocaleString('en-US');
-          if (quote.newTwinkleCoins < quote.coinCost) {
-            const balance = Number(quote.newTwinkleCoins).toLocaleString(
-              'en-US'
-            );
-            setNotice(
-              `You used today's free recommendation. Extra recommendations cost ${cost} Coins (you have ${balance} Coins).`
-            );
-          } else {
-            setPaidIntent(intentKey);
-            setNotice(
-              `You used today's free recommendation. This spends ${cost} Coins permanently, even if you remove your recommendation. A thoughtful note can earn +100 KP.`
-            );
-          }
+          showPaidQuote(quote);
           return;
         }
         console.error(error);
@@ -202,9 +203,38 @@ export function useRecommendAction({
           setLoading(false);
         }
       }
+
+      function showPaidQuote(quote: {
+        picks: NonNullable<typeof picks>;
+        coinCost: number;
+        newTwinkleCoins: number;
+      }) {
+        applyPickResponse({ picksV2: true, picks: quote.picks });
+        onSetUserState({
+          userId: requestUserId,
+          newState: { twinkleCoins: quote.newTwinkleCoins }
+        });
+        const cost = Number(quote.coinCost).toLocaleString('en-US');
+        if (quote.newTwinkleCoins < quote.coinCost) {
+          const balance = Number(quote.newTwinkleCoins).toLocaleString(
+            'en-US'
+          );
+          setNotice(
+            `You used today's free recommendation. Extra recommendations cost ${cost} Coins (you have ${balance} Coins).`
+          );
+        } else {
+          setPaidIntent(intentKey);
+          setNotice(
+            `You used today's free recommendation. This spends ${cost} Coins permanently, even if you remove your recommendation. A thoughtful note can earn +100 KP.`
+          );
+        }
+      }
     },
     [
       checkUserChange,
+      loadPicksStatus,
+      picks,
+      picksV2,
       contentId,
       contentType,
       disabled,

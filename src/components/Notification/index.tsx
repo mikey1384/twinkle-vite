@@ -327,6 +327,19 @@ export default function Notification({
                   }}
                 >
                   Rewards
+                  {unreadRecommendationId > 0 && (
+                    <span
+                      role="img"
+                      aria-label="Unread recommendations"
+                      style={{
+                        display: 'inline-block',
+                        width: '0.65rem',
+                        height: '0.65rem',
+                        borderRadius: '50%',
+                        backgroundColor: 'var(--tw-karma-star, #f59e0b)'
+                      }}
+                    />
+                  )}
                 </nav>
               </FilterBar>
             )}

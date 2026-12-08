@@ -22,7 +22,12 @@ test('one mounted recommend action asks the server after a UTC reset and charges
     picks: { picksLeft: available, resetAt: midnight / 1000 + (Date.now() >= midnight ? 86400 : 0) }
   });
   const helpers = {
-    loadPicksStatus: async () => { reads++; return status(); },
+    loadPicksStatus: async () => {
+      reads++;
+      const current = status();
+      if (!available) current.picks.paidQuote = { coinCost: 1000, newTwinkleCoins: coins };
+      return current;
+    },
     recommendContent: async (req) => {
       writes.push(req.confirmPaid);
       if (!available && !req.confirmPaid) throw Object.assign(new Error(), {
@@ -58,10 +63,10 @@ test('one mounted recommend action asks the server after a UTC reset and charges
   assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
   assert.match(confirmModal().props.description, /permanently.*100 KP/);
   confirmModal().props.onHide();
-  assert.deepEqual(writes, [undefined]);
+  assert.deepEqual(writes, []);
   await render().toggleRecommend();
   await confirmModal().props.onConfirm();
-  assert.deepEqual(writes, [undefined, undefined, true]);
+  assert.deepEqual(writes, [true]);
   assert.equal(balances.at(-1).newState.twinkleCoins, 200);
   coins = 200;
   await render().toggleRecommend();
@@ -72,9 +77,9 @@ test('one mounted recommend action asks the server after a UTC reset and charges
   await render().toggleRecommend();
   assert.equal(render().justRecommended, true);
   assert.equal(render().notice, '');
-  assert.equal(writes.length, 5);
+  assert.equal(writes.length, 2);
   assert.equal(available, 0);
-  assert.equal(reads, 1);
+  assert.equal(reads, 4);
   render().handleNoteSaved({ karmaPoints: 110, noteReward: { status: 'awarded', points: 100 } });
   assert.deepEqual(balances.at(-1), { userId: 19, newState: { karmaPoints: 110 } });
   view.dispose();
