@@ -37,7 +37,8 @@ async function bundleCarousel() {
     '~/helpers/analytics': 'export const trackEvent = (name, params) => window.measurements.push([name, params]);',
     '~/helpers/lazyImportHelpers': "export { lazy as lazyWithRetry } from 'react';",
     '~/constants/defaultValues': 'export const GENERAL_CHAT_ID = 2, GENERAL_CHAT_PATH_ID = 102;',
-    '~/constants/css': 'export const desktopMinWidth="768px", tabletMaxWidth="1024px", mobileMaxWidth="767px";'
+    '~/constants/css': `export const desktopMinWidth="768px", tabletMaxWidth="1024px", mobileMaxWidth="767px";
+      export const Color = {wellGray: opacity => 'rgba(235,235,235,' + opacity + ')'};`
   };
   try {
     const result = await build({
@@ -116,6 +117,14 @@ test('Hottest Today prefetches past ten and opens and votes on canonical moments
       await page.waitForFunction(key => !!window.pending[key], key);
       await page.evaluate(([key, value]) => window.pending[key](value), [key, value]);
     };
+    const loading = page.getByRole('status', { name: 'Loading Spotlight' });
+    await loading.waitFor();
+    const shapes = loading.locator('span');
+    assert.equal(await shapes.count(), 4);
+    assert.ok(await shapes.evaluateAll(nodes => nodes.every(node =>
+      node.offsetWidth > 0 && node.offsetHeight > 0 && getComputedStyle(node).animationName !== 'none')));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.ok(await shapes.evaluateAll(nodes => nodes.every(node => getComputedStyle(node).animationName === 'none')));
     await resolve('2:0', { items: first, hasMore: true, nextOffset: 12 });
     const next = page.getByRole('button', { name: 'Next spotlight item' });
     const contentLink = page.getByRole('link').filter({ has: page.getByRole('heading') });

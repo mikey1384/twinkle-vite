@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import statusHarness from './helpers/recommendationStatus.cjs';
 import harness from './helpers/chatDialogHarness.cjs';
 
-const { assert, compile, css, deferred, driver, find, settle } = harness;
+const { assert, compile, css, deferred, driver, find, nodes, settle } = harness;
 // This suite also runs with the repository's native Node test runner.
 const test = globalThis.test ?? harness.test;
 const { loadStatus, Modal } = statusHarness;
@@ -76,7 +76,7 @@ function useTestClock(t) {
   return ms => timers ? timers.advanceTimersByTime(ms) : t.mock.timers.tick(ms);
 }
 
-test('pending saves reconcile to an award or leave checking after six seconds', async t => {
+test('pending saves release the form and poll through the judge timeout', async t => {
   const tick = useTestClock(t);
   for (const settles of [true, false]) {
     const view = driver();
@@ -87,7 +87,7 @@ test('pending saves reconcile to an award or leave checking after six seconds', 
     const Status = loadStatus(view, () => { writes++; return saving.promise; }, target => {
       assert.equal(target.contentId, 5);
       reads++;
-      if (settles && reads === 1) return Promise.resolve({ status: 'pending' });
+      if (settles && reads < 12) return Promise.resolve({ status: 'pending' });
       return reading.promise;
     });
     const render = () => view.render(() => Status({
@@ -105,17 +105,22 @@ test('pending saves reconcile to an award or leave checking after six seconds', 
     await first;
     const feedback = () => find(render(), n => n.props.role === 'status').props.children;
     assert.equal(feedback(), 'Checking note…');
-    tick(1200);
+    assert.equal(nodes(render(), node => node.type === 'form' || node.props.loading).length, 0);
+    tick(1000);
     assert.equal(reads, 1);
     if (settles) {
-      await settle();
-      tick(1200);
-      assert.equal(reads, 2);
+      for (let i = 1; i < 12; i++) {
+        await settle();
+        tick(1000);
+      }
+      assert.equal(reads, 12);
       reading.resolve({ status: 'awarded', points: 100 });
       await settle();
       assert.equal(feedback(), '✓ +100 KP earned!');
     } else {
-      tick(4800);
+      tick(11_999);
+      assert.equal(feedback(), 'Checking note…');
+      tick(1);
       assert.match(feedback(), /note was saved/i);
       reading.resolve({ status: 'pending' });
       await settle();
@@ -242,7 +247,7 @@ test('reopening the same saved note rechecks eligibility after another tab edits
   view.dispose();
 });
 
-test('a failed edit of a pending note resumes polling with a fresh six-second deadline', async t => {
+test('a failed edit of a pending note resumes polling with a fresh deadline', async t => {
   const tick = useTestClock(t);
   for (const settles of [true, false]) {
     const view = driver();
@@ -263,20 +268,20 @@ test('a failed edit of a pending note resumes polling with a fresh six-second de
     await settle();
     const saving = byType(render(), 'form').props.onSubmit({ preventDefault: noop });
     render();
-    tick(6000);
+    tick(13_000);
     assert.equal(reads, 1);
     save.reject(new Error('Save failed'));
     await saving;
     button('Dismiss').props.onClick();
     assert.equal(button('Edit').props.disabled, true);
-    tick(1200);
+    tick(1000);
     assert.equal(reads, 2);
     if (settles) {
       poll.resolve({ status: 'awarded' });
       await settle();
       assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +100 KP earned!');
     } else {
-      tick(4799);
+      tick(11_999);
       assert.equal(button('Edit').props.disabled, true);
       tick(1);
       assert.match(find(render(), n => n.props.role === 'status').props.children, /status is unavailable/);

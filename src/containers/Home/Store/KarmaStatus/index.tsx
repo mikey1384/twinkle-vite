@@ -356,7 +356,7 @@ export default function KarmaStatus({
                     <span className={kpPillClass}>+{launchpad?.recommendNotes?.kpPerAction ?? 100} KP</span>
                     <span className={progressMetaClass}>
                       {launchpad?.recommendNotes?.today ?? 0} /{' '}
-                      {launchpad?.recommendNotes?.dailyCap ?? 5} today
+                      {launchpad?.recommendNotes?.dailyCap ?? 30} today
                     </span>
                   </div>
                   <div className={launchpadDescClass}>

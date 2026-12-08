@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import skeletonBar from '~/components/SkeletonLoader/Bar';
 import Icon from '~/components/Icon';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { GENERAL_CHAT_ID, GENERAL_CHAT_PATH_ID } from '~/constants/defaultValues';
@@ -125,6 +126,28 @@ const topBarClass = css`
   gap: 0.65rem;
   min-width: 0;
 `;
+
+const loadingLayoutClass = css`
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  gap: 0.85rem 1.1rem;
+  > :first-child {
+    grid-column: 1 / -1;
+  }
+  span {
+    background-color: #dce3ec;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    span { animation: none; }
+  }
+`;
+const loadingBadge = skeletonBar({ width: '7rem', height: '1.2rem' });
+const loadingTitle = skeletonBar({ width: '88%', height: '1.5rem' });
+const loadingSubtitle = skeletonBar({ width: '65%', height: '1rem' });
+const loadingThumb = skeletonBar({ width: '6.8rem', height: '6.8rem', radius: 8 });
 
 const hotBadgeClass = css`
   display: inline-flex;
@@ -555,7 +578,16 @@ function SpotlightCarousel({
   if (!loaded && items.length === 0) {
     return (
       <div className={outerWrapClass} style={style}>
-        <div className={cardClass} aria-busy="true" />
+        <div className={cardClass} role="status" aria-label="Loading Spotlight" aria-busy="true">
+          <div className={loadingLayoutClass} aria-hidden="true">
+            <span className={loadingBadge} />
+            <div className={textColClass}>
+              <span className={loadingTitle} />
+              <span className={loadingSubtitle} />
+            </div>
+            <span className={loadingThumb} />
+          </div>
+        </div>
       </div>
     );
   }

@@ -14,6 +14,8 @@ import { css } from '@emotion/css';
 const recommendedByLabel = 'Recommended by';
 const youLabel = 'you';
 const NOTE_MAX_LENGTH = 140;
+const NOTE_POLL_INTERVAL_MS = 1000;
+const NOTE_POLL_DEADLINE_MS = 13_000;
 const validWeights: readonly number[] = [0, ...RECOMMENDATION_BOOST_MULTIPLIERS];
 
 const headerRowCss = css`
@@ -367,10 +369,8 @@ export default function RecommendationStatus({
       request === noteRequest.current &&
       !checkUserChange(userId);
     let timer: number;
-    let reads = 0;
     async function poll() {
       if (!isCurrent()) return;
-      reads++;
       try {
         const reward = await loadRecommendationNoteStatus(
           { contentId, contentType, rootType },
@@ -390,9 +390,9 @@ export default function RecommendationStatus({
       } catch {
         // A transient read error can recover on the next poll.
       }
-      if (isCurrent() && reads < 4) timer = window.setTimeout(poll, 1200);
+      if (isCurrent()) timer = window.setTimeout(poll, NOTE_POLL_INTERVAL_MS);
     }
-    timer = window.setTimeout(poll, 1200);
+    timer = window.setTimeout(poll, NOTE_POLL_INTERVAL_MS);
     const deadline = window.setTimeout(() => {
       if (isCurrent()) {
         controller.abort();
@@ -401,22 +401,15 @@ export default function RecommendationStatus({
           reason: 'Your note was saved. Review status is unavailable.'
         });
       }
-    }, 6000);
+    }, NOTE_POLL_DEADLINE_MS);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
       window.clearTimeout(deadline);
     };
-  }, [
-    noteReward,
-    contentId,
-    contentType,
-    rootType,
-    userId,
-    checkUserChange,
-    loadRecommendationNoteStatus,
-    onSetUserState
-  ]);
+    // A pending review owns one deadline for this viewer and target.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noteReward, contentId, contentType, rootType, userId]);
 
   const canEditNote = Boolean(
     allowNoteEdit && contentId && myRecommendation && userId
@@ -455,10 +448,9 @@ export default function RecommendationStatus({
     }
     void loadSavedStatus();
     return () => controller.abort();
-  }, [
-    needsSavedStatus, contentId, contentType, rootType, userId,
-    checkUserChange, loadRecommendationNoteStatus, onSetUserState
-  ]);
+    // Request helpers and context actions are stable across renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsSavedStatus, contentId, contentType, rootType, userId]);
 
   useEffect(() => {
     if (showNoteBar) {

@@ -986,10 +986,13 @@ function DiscoverShelves() {
                 testId="discover-shelf-apps"
               >
                 {builds.map((app) => {
-                  const thumb = app.thumbnailPath
-                    ? app.thumbnailPath.startsWith('http')
-                      ? app.thumbnailPath
-                      : `${cloudFrontURL}${app.thumbnailPath}`
+                  const rawThumb = String(
+                    app.thumbnailUrl || app.thumbnailPath || ''
+                  ).trim();
+                  const thumb = rawThumb
+                    ? rawThumb.startsWith('http')
+                      ? rawThumb
+                      : `${cloudFrontURL}${rawThumb.startsWith('/') ? '' : '/'}${rawThumb}`
                     : '';
                   return (
                     <Link
