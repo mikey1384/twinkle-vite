@@ -178,12 +178,10 @@ export default function HomeMenuItems({
             > nav:hover {
               transform: translateX(4px);
               .homemenu__item {
-                background: ${hoverBg};
+                background: ${isVanta ? hoverBg : 'var(--tw-surface, #ffffff)'};
                 border-color: ${isVanta
                   ? 'rgba(0,0,0,0.9)'
-                  : activeColorFn
-                  ? activeColorFn(0.4)
-                  : 'var(--ui-border)'};
+                  : 'var(--tw-line, #e2e8f0)'};
                 box-shadow: 0 12px 20px -14px rgba(15, 23, 42, 0.22);
                 > .icon,
                 > .label {
@@ -197,11 +195,11 @@ export default function HomeMenuItems({
           }
           > nav.active {
             .homemenu__item {
+              /* Crisp white chip with the pure profile color on the text and
+                 icon, never a washed-out tint of it (Mikey 12-08). */
               background: ${isVanta
                 ? 'rgba(0,0,0,0.7)'
-                : activeColorFn
-                ? activeColorFn(0.22)
-                : Color.highlightGray()};
+                : 'var(--tw-surface, #ffffff)'};
               > .selection {
                 background: ${homeMenuItemActiveColor};
                 border: 1px solid ${homeMenuItemActiveColor};
@@ -212,12 +210,10 @@ export default function HomeMenuItems({
                 color: ${isVanta ? '#ffffff' : activeContentColor};
               }
               border: 1px solid
-                ${isVanta
-                  ? 'rgba(0,0,0,0.9)'
-                  : activeColorFn
-                  ? activeColorFn(0.4)
-                  : 'var(--ui-border)'};
-              box-shadow: 0 16px 26px -18px ${outlineAccent};
+                ${isVanta ? 'rgba(0,0,0,0.9)' : 'var(--tw-line, #e2e8f0)'};
+              box-shadow: ${isVanta
+                ? `0 16px 26px -18px ${outlineAccent}`
+                : 'var(--tw-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.04))'};
             }
             font-weight: bold;
             color: ${isVanta ? '#ffffff' : activeContentColor};

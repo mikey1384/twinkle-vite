@@ -46,9 +46,9 @@ export default function AgentSuggestions({
     flex-shrink: 0;
     white-space: nowrap;
     border-radius: 999px;
-    border: 1px solid var(--tw-accent-line, rgba(65, 140, 235, 0.28));
-    background: var(--tw-accent-tint, rgba(65, 140, 235, 0.08));
-    color: var(--tw-accent-ink, #2563eb);
+    border: 1px solid var(--tw-line, #e2e8f0);
+    background: var(--tw-surface, #ffffff);
+    color: var(--tw-body, #334155);
     font-size: 1.35rem;
     font-weight: 600;
     padding: 0.45rem 1.05rem;
@@ -131,10 +131,12 @@ export default function AgentSuggestions({
               cursor: pointer;
               transition:
                 background 0.15s ease,
-                border-color 0.15s ease;
+                border-color 0.15s ease,
+                color 0.15s ease;
               &:hover {
-                background: var(--tw-accent-tint-hover, rgba(65, 140, 235, 0.14));
-                border-color: var(--tw-accent, #418ceb);
+                background: var(--tw-partner-tint, #f0fdfa);
+                border-color: var(--tw-partner-border, #99f6e4);
+                color: var(--tw-partner-ink, #0f766e);
               }
             `
           )}

@@ -121,9 +121,12 @@ const hotBadgeClass = css`
   font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: 0.01em;
-  color: #b45309;
+  color: #1e293b;
   white-space: nowrap;
   flex-shrink: 0;
+  > svg {
+    color: #f97316;
+  }
   @media (max-width: ${mobileMaxWidth}) {
     font-size: 1.08rem;
   }

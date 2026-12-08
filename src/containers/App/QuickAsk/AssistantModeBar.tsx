@@ -83,7 +83,7 @@ export default function AssistantModeBar({
               cursor: pointer;
               &[aria-checked='true'] {
                 background: var(--tw-surface, #ffffff);
-                color: var(--tw-accent-ink, #2563eb);
+                color: var(--tw-partner-ink, #0f766e);
                 box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
               }
               &:disabled {

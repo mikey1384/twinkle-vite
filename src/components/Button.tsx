@@ -20,7 +20,7 @@ export interface ButtonProps {
   'aria-disabled'?: boolean;
   buttonRef?: React.Ref<HTMLButtonElement>;
   className?: string;
-  color?: string; // 'theme' | 'neutral' | 'wand' | 'karma' | 'forge' | 'success' | 'danger' | keyof Color
+  color?: string; // 'theme' | 'partner' | 'neutral' | 'wand' | 'karma' | 'forge' | 'success' | 'danger' | keyof Color
   disabled?: boolean;
   disabledOpacity?: number; // defaults to 0.5
   loading?: boolean;
@@ -49,6 +49,7 @@ export interface ButtonProps {
 
 const SEMANTIC_COLORS = new Set([
   'theme',
+  'partner',
   'neutral',
   'wand',
   'karma',
@@ -265,6 +266,38 @@ export default function Button(props: ButtonProps) {
           hoverBg = 'var(--tw-danger-tint-hover, #fee2e2)';
           hoverBorder = 'var(--tw-danger-border, #fecaca)';
           hoverTextColor = 'var(--tw-danger-ink, #b91c1c)';
+        }
+      } else if (resolvedColor === 'partner') {
+        // The theme's cross-branch partner (src/theme/index.ts): a harmonious
+        // color from another hue family, for spots where the profile color
+        // itself would be one accent too many.
+        if (v === 'solid') {
+          bg = 'var(--tw-partner, #0d9488)';
+          border = 'transparent';
+          textColor = '#ffffff';
+          hoverBg = 'var(--tw-partner-hover, #0f766e)';
+          hoverBorder = 'transparent';
+          hoverTextColor = '#ffffff';
+          lipColor = 'var(--tw-partner-hover, #0f766e)';
+        } else if (v === 'soft') {
+          bg = 'var(--tw-partner-tint, #f0fdfa)';
+          border = 'var(--tw-partner-border, #99f6e4)';
+          textColor = 'var(--tw-partner-ink, #0f766e)';
+          hoverBg = 'var(--tw-partner-tint-hover, #ccfbf1)';
+          hoverBorder = 'var(--tw-partner-border, #99f6e4)';
+          hoverTextColor = 'var(--tw-partner-ink, #0f766e)';
+          if (tone === 'raised') {
+            lipColor = 'var(--tw-partner-border, #99f6e4)';
+          }
+        } else {
+          bg = v === 'outline' ? 'var(--tw-surface, #ffffff)' : 'transparent';
+          border =
+            v === 'outline' ? 'var(--tw-partner-border, #99f6e4)' : 'transparent';
+          textColor = 'var(--tw-partner-ink, #0f766e)';
+          hoverBg = 'var(--tw-partner-tint, #f0fdfa)';
+          hoverBorder =
+            v === 'outline' ? 'var(--tw-partner, #0d9488)' : 'transparent';
+          hoverTextColor = 'var(--tw-partner-ink, #0f766e)';
         }
       } else if (resolvedColor === 'neutral') {
         if (v === 'solid') {

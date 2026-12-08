@@ -81,7 +81,74 @@ export interface AccentPack {
   tintHover: string;
   border: string;
   ring: string;
+  // Cross-branch partner (Mikey 12-08): where the profile color itself would
+  // feel spammy, use a harmonious color from a different hue family instead of
+  // a lighter/darker shade of the profile color.
+  partner: string;
+  partnerHover: string;
+  partnerInk: string;
+  partnerTint: string;
+  partnerTintHover: string;
+  partnerBorder: string;
+  partnerRing: string;
 }
+
+type PartnerPack = Pick<
+  AccentPack,
+  | 'partner'
+  | 'partnerHover'
+  | 'partnerInk'
+  | 'partnerTint'
+  | 'partnerTintHover'
+  | 'partnerBorder'
+  | 'partnerRing'
+>;
+
+const OCEAN_BLUE_PARTNER: PartnerPack = {
+  partner: '#1d63c6',
+  partnerHover: '#1752a6',
+  partnerInk: '#1d63c6',
+  partnerTint: '#eef5ff',
+  partnerTintHover: '#dbeafe',
+  partnerBorder: '#c5dcff',
+  partnerRing: 'rgba(29, 99, 198, 0.20)'
+};
+const TEAL_PARTNER: PartnerPack = {
+  partner: '#0d9488',
+  partnerHover: '#0f766e',
+  partnerInk: '#0f766e',
+  partnerTint: '#f0fdfa',
+  partnerTintHover: '#ccfbf1',
+  partnerBorder: '#99f6e4',
+  partnerRing: 'rgba(13, 148, 136, 0.20)'
+};
+const TWINKLE_BLUE_PARTNER: PartnerPack = {
+  partner: '#418ceb',
+  partnerHover: '#327ad9',
+  partnerInk: '#2563eb',
+  partnerTint: '#eef5ff',
+  partnerTintHover: '#dbeafe',
+  partnerBorder: '#bfdbfe',
+  partnerRing: 'rgba(65, 140, 235, 0.20)'
+};
+const COBALT_PARTNER: PartnerPack = {
+  partner: '#2563eb',
+  partnerHover: '#1d4ed8',
+  partnerInk: '#1d4ed8',
+  partnerTint: '#eff6ff',
+  partnerTintHover: '#dbeafe',
+  partnerBorder: '#bfdbfe',
+  partnerRing: 'rgba(37, 99, 235, 0.20)'
+};
+const INDIGO_PARTNER: PartnerPack = {
+  partner: '#4f46e5',
+  partnerHover: '#4338ca',
+  partnerInk: '#4338ca',
+  partnerTint: '#eef2ff',
+  partnerTintHover: '#e0e7ff',
+  partnerBorder: '#c7d2fe',
+  partnerRing: 'rgba(79, 70, 229, 0.20)'
+};
 
 export interface ThemeTokens {
   general: GeneralPack;
@@ -96,11 +163,12 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     press: '#2a6fc9',
     lip: '#2563b8',
     fg: '#ffffff',
-    ink: '#2563eb',
+    ink: '#418ceb',
     tint: '#eaf3fe',
     tintHover: '#dbeafe',
     border: '#bfdbfe',
-    ring: 'rgba(65, 140, 235, 0.22)'
+    ring: 'rgba(65, 140, 235, 0.22)',
+    ...TEAL_PARTNER
   },
   green: {
     accent: '#28b62c',
@@ -108,11 +176,12 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     press: '#1b851f',
     lip: '#177a1b',
     fg: '#ffffff',
-    ink: '#15803d',
+    ink: '#28b62c',
     tint: '#eaf8eb',
     tintHover: '#dcfce7',
     border: '#bbf7d0',
-    ring: 'rgba(40, 182, 44, 0.22)'
+    ring: 'rgba(40, 182, 44, 0.22)',
+    ...TWINKLE_BLUE_PARTNER
   },
   orange: {
     accent: '#ff8c00',
@@ -120,11 +189,12 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     press: '#cc6a00',
     lip: '#b85d00',
     fg: '#ffffff',
-    ink: '#c2410c',
+    ink: '#ff8c00',
     tint: '#fff7ed',
     tintHover: '#ffedd5',
     border: '#fed7aa',
-    ring: 'rgba(255, 140, 0, 0.22)'
+    ring: 'rgba(255, 140, 0, 0.22)',
+    ...OCEAN_BLUE_PARTNER
   },
   pink: {
     accent: '#ec4899',
@@ -132,11 +202,12 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     press: '#c61d68',
     lip: '#be185d',
     fg: '#ffffff',
-    ink: '#be185d',
+    ink: '#ec4899',
     tint: '#fdf2f8',
     tintHover: '#fce7f3',
     border: '#fbcfe8',
-    ring: 'rgba(236, 72, 153, 0.22)'
+    ring: 'rgba(236, 72, 153, 0.22)',
+    ...COBALT_PARTNER
   },
   black: {
     accent: '#1e293b',
@@ -148,7 +219,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tint: '#f1f5f9',
     tintHover: '#e2e8f0',
     border: '#cbd5e1',
-    ring: 'rgba(30, 41, 59, 0.20)'
+    ring: 'rgba(30, 41, 59, 0.20)',
+    ...TWINKLE_BLUE_PARTNER
   },
   rose: {
     accent: '#df0066',
@@ -160,7 +232,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tint: '#fff1f7',
     tintHover: '#ffe4ef',
     border: '#fbcfe0',
-    ring: 'rgba(223, 0, 102, 0.20)'
+    ring: 'rgba(223, 0, 102, 0.20)',
+    ...INDIGO_PARTNER
   },
   purple: {
     accent: '#8b2be2',
@@ -172,7 +245,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tint: '#f5f0ff',
     tintHover: '#ede9fe',
     border: '#ddd6fe',
-    ring: 'rgba(139, 43, 226, 0.20)'
+    ring: 'rgba(139, 43, 226, 0.20)',
+    ...TEAL_PARTNER
   },
   darkBlue: {
     accent: '#0046c3',
@@ -184,7 +258,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tint: '#eef3ff',
     tintHover: '#dbeafe',
     border: '#c7d7fe',
-    ring: 'rgba(0, 70, 195, 0.20)'
+    ring: 'rgba(0, 70, 195, 0.20)',
+    ...TEAL_PARTNER
   },
   vantaBlack: {
     accent: '#09090b',
@@ -196,7 +271,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tint: '#f4f4f5',
     tintHover: '#e4e4e7',
     border: '#d4d4d8',
-    ring: 'rgba(9, 9, 11, 0.20)'
+    ring: 'rgba(9, 9, 11, 0.20)',
+    ...TWINKLE_BLUE_PARTNER
   },
   red: {
     accent: '#e53935',
@@ -204,11 +280,12 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     press: '#b82420',
     lip: '#a61f1c',
     fg: '#ffffff',
-    ink: '#c62828',
+    ink: '#e53935',
     tint: '#fef2f2',
     tintHover: '#fee2e2',
     border: '#fecaca',
-    ring: 'rgba(229, 57, 53, 0.20)'
+    ring: 'rgba(229, 57, 53, 0.20)',
+    ...COBALT_PARTNER
   },
   gold: {
     accent: '#ffd700',
@@ -220,7 +297,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tint: '#fffbe6',
     tintHover: '#fef3c7',
     border: '#f5d042',
-    ring: 'rgba(255, 215, 0, 0.30)'
+    ring: 'rgba(255, 215, 0, 0.30)',
+    ...TWINKLE_BLUE_PARTNER
   },
   platinum: {
     accent: '#687280',
@@ -232,7 +310,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tint: '#f1f4f8',
     tintHover: '#e2e8f0',
     border: '#cfd6e0',
-    ring: 'rgba(104, 114, 128, 0.22)'
+    ring: 'rgba(104, 114, 128, 0.22)',
+    ...TWINKLE_BLUE_PARTNER
   }
 };
 
@@ -248,7 +327,14 @@ export function getThemeAccentVars(theme: ThemeName): Record<string, string> {
     '--tw-accent-tint': a.tint,
     '--tw-accent-tint-hover': a.tintHover,
     '--tw-accent-border': a.border,
-    '--tw-accent-ring': a.ring
+    '--tw-accent-ring': a.ring,
+    '--tw-partner': a.partner,
+    '--tw-partner-hover': a.partnerHover,
+    '--tw-partner-ink': a.partnerInk,
+    '--tw-partner-tint': a.partnerTint,
+    '--tw-partner-tint-hover': a.partnerTintHover,
+    '--tw-partner-border': a.partnerBorder,
+    '--tw-partner-ring': a.partnerRing
   };
 }
 
@@ -310,7 +396,7 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(183, 205, 183, 1)'
     },
-    page: { bg: 'rgba(246, 255, 248, 1)' }
+    page: { bg: 'rgba(248, 250, 252, 1)' }
   },
   orange: {
     general: {
@@ -332,7 +418,7 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(255, 220, 160, 1)'
     },
-    page: { bg: 'rgba(255, 250, 244, 1)' }
+    page: { bg: 'rgba(248, 250, 252, 1)' }
   },
   rose: {
     general: {
@@ -354,7 +440,7 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(255, 180, 200, 1)'
     },
-    page: { bg: 'rgba(255, 246, 250, 1)' }
+    page: { bg: 'rgba(248, 250, 252, 1)' }
   },
   pink: {
     general: {
@@ -376,7 +462,7 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(255, 215, 225, 1)'
     },
-    page: { bg: 'rgba(255, 246, 252, 1)' }
+    page: { bg: 'rgba(248, 250, 252, 1)' }
   },
   purple: {
     general: {
@@ -398,7 +484,7 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(217, 204, 255, 1)'
     },
-    page: { bg: 'rgba(248, 248, 248, 1)' }
+    page: { bg: 'rgba(248, 250, 252, 1)' }
   },
   black: {
     general: {
@@ -442,7 +528,7 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(255, 164, 164, 1)'
     },
-    page: { bg: 'rgba(245, 248, 255, 1)' }
+    page: { bg: 'rgba(248, 250, 252, 1)' }
   },
   darkBlue: {
     general: {
@@ -487,7 +573,7 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(192, 192, 192, 1)'
     },
-    page: { bg: 'rgba(255, 252, 240, 1)' }
+    page: { bg: 'rgba(248, 250, 252, 1)' }
   },
   gold: {
     general: {
@@ -509,7 +595,7 @@ export const themeRegistry: Record<ThemeName, ThemeTokens> = {
       text: 'rgba(50, 50, 50, 1)',
       border: 'rgba(209, 170, 0, 1)'
     },
-    page: { bg: 'rgba(255, 255, 255, 1)' }
+    page: { bg: 'rgba(248, 250, 252, 1)' }
   },
   // Platinum (100M XP, the final theme): cool graphite steel on silver-white.
   platinum: {

@@ -21,6 +21,9 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import AiEnergyDashboardModal from '~/components/AiEnergyDashboardModal';
 import { FULL_RECHARGE_COST } from '~/components/AiEnergyDashboardModal/helpers';
 
+// The heading stays neutral charcoal on every theme (Mikey 12-08): the
+// profile color is kept for accents, not repeated on every title.
+const TODAY_TITLE_COLOR = '#1e293b';
 const DEFAULT_PROGRESS_COLOR = 'rgba(65, 140, 235, 1)';
 const DEFAULT_XP_NUMBER_COLOR = 'rgba(97, 226, 101, 1)';
 const DEFAULT_REWARD_COLOR = 'rgba(255, 203, 50, 1)';
@@ -432,7 +435,7 @@ export default function TodayStats({
               {compact ? (
                 <div className={compactHeader}>
                   <div className="today-titles">
-                    <b style={{ color: todayProgressColor }}>
+                    <b style={{ color: TODAY_TITLE_COLOR }}>
                       {`Today's Progress`}
                     </b>
                     <span className="today-amounts">
@@ -466,7 +469,7 @@ export default function TodayStats({
                       className="today-title"
                       style={{
                         fontSize: '1.7rem',
-                        color: todayProgressColor,
+                        color: TODAY_TITLE_COLOR,
                         whiteSpace: 'nowrap'
                       }}
                     >{`Today's Progress`}</b>
@@ -551,7 +554,7 @@ export default function TodayStats({
                   />
                   <div className={aiEnergyPanelButtonWrapCls}>
                     <Button
-                      color={buttonColor}
+                      color="partner"
                       variant="soft"
                       tone="raised"
                       size="sm"

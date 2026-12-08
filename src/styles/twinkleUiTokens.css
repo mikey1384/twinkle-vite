@@ -29,11 +29,22 @@
   --tw-accent-press: #2a6fc9;
   --tw-accent-lip: #2563b8;
   --tw-accent-fg: #ffffff;
-  --tw-accent-ink: #2563eb;
+  --tw-accent-ink: #418ceb;
   --tw-accent-tint: #eaf3fe;
   --tw-accent-tint-hover: #dbeafe;
   --tw-accent-border: #bfdbfe;
   --tw-accent-ring: rgba(65, 140, 235, 0.22);
+
+  /* Cross-branch partner (default: logoBlue -> teal). Use these where the
+   * profile color would feel spammy: a harmonious color from another hue
+   * family, never a lighter/darker shade of the profile color. */
+  --tw-partner: #0d9488;
+  --tw-partner-hover: #0f766e;
+  --tw-partner-ink: #0f766e;
+  --tw-partner-tint: #f0fdfa;
+  --tw-partner-tint-hover: #ccfbf1;
+  --tw-partner-border: #99f6e4;
+  --tw-partner-ring: rgba(13, 148, 136, 0.2);
 
   /* Semantic Invariants (NEVER overridden by profileTheme) */
   --tw-wand-bg: #fef3c7;

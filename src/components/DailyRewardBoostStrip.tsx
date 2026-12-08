@@ -66,13 +66,7 @@ export default function DailyRewardBoostStrip({
 }) {
   const [showFormula, setShowFormula] = React.useState(false);
   const todayStats = useNotiContext((v) => v.state.todayStats);
-  const {
-    themeName,
-    accentColor,
-    headerTextColor,
-    headerTextShadow,
-    styleVars
-  } = useSectionPanelVars();
+  const { themeName, styleVars } = useSectionPanelVars();
   const streakMultiplier = getBoostStreakMultiplier(streak);
   const potentialMultiplier = streakMultiplier * streakMultiplier;
   const rows = buildRows({
@@ -120,12 +114,14 @@ export default function DailyRewardBoostStrip({
   )} total reward ${rewardTimeframe}.`;
   const panelStyle = {
     ...styleVars,
-    ['--boost-strip-accent' as const]: accentColor,
-    ['--boost-strip-accent-soft' as const]: withAlpha(accentColor, 0.08),
-    ['--boost-strip-accent-muted' as const]: withAlpha(accentColor, 0.12),
-    ['--boost-strip-accent-strong' as const]: withAlpha(accentColor, 0.2),
-    ['--boost-strip-heading-color' as const]: headerTextColor,
-    ['--boost-strip-heading-shadow' as const]: headerTextShadow,
+    // Boost is a reward, so it wears the same warm gold star on every theme
+    // with clean white badges, never a wash of the profile color (Mikey 12-08).
+    ['--boost-strip-accent' as const]: '#d97706',
+    ['--boost-strip-accent-soft' as const]: 'var(--tw-surface, #ffffff)',
+    ['--boost-strip-accent-muted' as const]: 'var(--tw-karma-bg, #fffbeb)',
+    ['--boost-strip-accent-strong' as const]: 'var(--tw-karma-border, #fde68a)',
+    ['--boost-strip-heading-color' as const]: 'var(--tw-ink-2, #1e293b)',
+    ['--boost-strip-heading-shadow' as const]: 'none',
     ...(style || {})
   } as React.CSSProperties;
 
@@ -183,7 +179,7 @@ export default function DailyRewardBoostStrip({
                 width: 2.7rem;
                 height: 2.7rem;
                 border-radius: 0.9rem;
-                background: var(--boost-strip-accent-soft);
+                background: var(--boost-strip-accent-muted);
                 color: var(--boost-strip-accent);
                 display: flex;
                 align-items: center;
