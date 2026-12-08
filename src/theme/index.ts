@@ -91,6 +91,7 @@ export interface AccentPack {
   partnerTintHover: string;
   partnerBorder: string;
   partnerRing: string;
+  tabInk?: string;
 }
 
 type PartnerPack = Pick<
@@ -207,7 +208,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     tintHover: '#fce7f3',
     border: '#fbcfe8',
     ring: 'rgba(236, 72, 153, 0.22)',
-    ...COBALT_PARTNER
+    ...COBALT_PARTNER,
+    tabInk: '#ec4899'
   },
   black: {
     accent: '#1e293b',
@@ -334,7 +336,8 @@ export function getThemeAccentVars(theme: ThemeName): Record<string, string> {
     '--tw-partner-tint': a.partnerTint,
     '--tw-partner-tint-hover': a.partnerTintHover,
     '--tw-partner-border': a.partnerBorder,
-    '--tw-partner-ring': a.partnerRing
+    '--tw-partner-ring': a.partnerRing,
+    '--tw-tab-ink': a.tabInk || a.partnerInk
   };
 }
 

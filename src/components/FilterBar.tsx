@@ -701,11 +701,11 @@ export default function FilterBar({
         }
 
         > .nav-section > nav.active {
-          color: var(--tw-partner-ink, #0f766e);
+          color: var(--tw-tab-ink, var(--tw-partner-ink, #0f766e));
           font-weight: 700;
 
           &::after {
-            background: var(--tw-partner-ink, #0f766e);
+            background: var(--tw-tab-ink, var(--tw-partner-ink, #0f766e));
           }
         }
 
@@ -802,7 +802,7 @@ export default function FilterBar({
 
         > .nav-section > nav.active {
           background: #ffffff;
-          color: var(--tw-partner-ink, #0f766e);
+          color: var(--tw-tab-ink, var(--tw-partner-ink, #0f766e));
           font-weight: 700;
           border-color: #e2e8f0;
           border-bottom: none;
@@ -939,7 +939,7 @@ export default function FilterBar({
 
     > .nav-section > nav.active {
       background: #ffffff;
-      color: var(--tw-partner-ink, #0f766e);
+      color: var(--tw-tab-ink, var(--tw-partner-ink, #0f766e));
       font-weight: 700;
       border-bottom: none;
       box-shadow:

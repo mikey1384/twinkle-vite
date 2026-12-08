@@ -53,13 +53,18 @@ export default function SideMenu({
   const activeAccent = isVanta
     ? '#ffffff'
     : homeMenuItemActiveRole.getColor() || Color.logoBlue();
-  const activeBlockBg = isVanta
-    ? 'rgba(0,0,0,0.7)'
-    : homeMenuItemActiveRole.getColor(0.22) || Color.highlightGray();
   const hoverAccent = homeMenuItemActiveRole.getColor() || Color.logoBlue();
   const outlineAccent = isVanta
     ? 'rgba(0,0,0,0.9)'
     : homeMenuItemActiveRole.getColor(0.4) || 'var(--ui-border)';
+  const cardSurface = isVanta ? themeBg : 'var(--tw-surface, #ffffff)';
+  const chipLine = isVanta ? 'rgba(0,0,0,0.9)' : 'var(--tw-line, #e2e8f0)';
+  const activeChipBg = isVanta
+    ? 'rgba(0,0,0,0.7)'
+    : 'var(--tw-surface, #ffffff)';
+  const activeChipShadow = isVanta
+    ? `0 16px 26px -18px ${outlineAccent}`
+    : 'var(--tw-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.04))';
   const hoverTranslate = isRight ? '-4px' : '4px';
 
   return (
@@ -91,12 +96,12 @@ export default function SideMenu({
           : 'center'};
         flex-direction: column;
         font-size: 2rem;
-        background: ${isCardVariant ? themeBg : 'transparent'};
+        background: ${isCardVariant ? cardSurface : 'transparent'};
         border-radius: ${isCardVariant ? borderRadius : 0};
-        border: none;
+        border: ${isCardVariant ? `1px solid ${chipLine}` : 'none'};
         padding: ${isCardVariant ? '1.2rem 0 1.4rem' : 0};
         box-shadow: ${isCardVariant
-          ? '0 20px 38px -28px rgba(15, 23, 42, 0.2)'
+          ? 'var(--tw-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.04))'
           : 'none'};
 
         > nav {
@@ -135,8 +140,8 @@ export default function SideMenu({
           > nav:hover {
             ${isCardVariant
               ? `
-          background: ${isVanta ? 'rgba(0,0,0,0.06)' : hoverBg};
-          border-color: ${outlineAccent};
+          background: ${isVanta ? hoverBg : 'var(--tw-surface, #ffffff)'};
+          border-color: ${chipLine};
           color: ${isVanta ? Color.darkGray() : hoverAccent};
           box-shadow: 0 12px 20px -14px rgba(15,23,42,0.22);
           transform: translateX(${hoverTranslate});
@@ -150,10 +155,11 @@ export default function SideMenu({
         > nav.active {
           ${isCardVariant
             ? `
-          background: ${activeBlockBg};
-          border-color: ${outlineAccent};
+          background: ${activeChipBg};
+          border-color: ${chipLine};
           color: ${activeAccent};
-          box-shadow: 0 16px 26px -18px ${outlineAccent};
+          font-weight: bold;
+          box-shadow: ${activeChipShadow};
           `
             : `
           font-weight: bold;
@@ -194,8 +200,8 @@ export default function SideMenu({
           > a:hover {
             ${isCardVariant
               ? `
-          background: ${isVanta ? 'rgba(0,0,0,0.06)' : hoverBg};
-          border-color: ${outlineAccent};
+          background: ${isVanta ? hoverBg : 'var(--tw-surface, #ffffff)'};
+          border-color: ${chipLine};
           color: ${isVanta ? Color.darkGray() : hoverAccent};
           box-shadow: 0 12px 20px -14px rgba(15,23,42,0.22);
           transform: translateX(${hoverTranslate});
@@ -209,10 +215,11 @@ export default function SideMenu({
         > a.active {
           ${isCardVariant
             ? `
-          background: ${activeBlockBg};
-          border-color: ${outlineAccent};
+          background: ${activeChipBg};
+          border-color: ${chipLine};
           color: ${activeAccent};
-          box-shadow: 0 16px 26px -18px ${outlineAccent};
+          font-weight: bold;
+          box-shadow: ${activeChipShadow};
           `
             : `
           font-weight: bold;
