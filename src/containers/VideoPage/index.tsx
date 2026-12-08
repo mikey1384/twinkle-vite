@@ -670,7 +670,6 @@ export default function VideoPage() {
                     contentId: subjectId
                   })
                 }
-                onSetRewardLevel={onSetRewardLevel}
                 uploadSubject={onUploadSubject}
                 contentId={videoId}
                 contentType="video"

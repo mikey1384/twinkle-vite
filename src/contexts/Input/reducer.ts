@@ -318,9 +318,9 @@ export default function InputReducer(
     case 'SET_SUBJECT_INPUT_FORM':
       return {
         ...state,
-        ['subject' + contentKey]: action.form
+        [action.draftKey]: action.form
           ? {
-              ...(state['subject' + contentKey] || {}),
+              ...(state[action.draftKey] || {}),
               ...action.form
             }
           : undefined
@@ -336,14 +336,14 @@ export default function InputReducer(
           }
         }
       };
-    case 'SET_SUBJECT_REWARD_LEVEL':
+    case 'SET_SUBJECT_WRITING_ACTIVITY':
       return {
         ...state,
         subject: {
           ...state.subject,
           details: {
             ...state.subject.details,
-            rewardLevel: action.rewardLevel
+            writingActivity: action.writingActivity
           }
         }
       };

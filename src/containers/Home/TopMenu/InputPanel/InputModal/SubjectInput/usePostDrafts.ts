@@ -1,3 +1,4 @@
+import type { WritingActivity } from '~/helpers/hooks/useWritingProvenance';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 
@@ -13,7 +14,7 @@ import { stringIsEmpty } from '~/helpers/stringHelpers';
 export interface SavedDraftExtras {
   attachment?: { contentType: 'video' | 'url'; id: number; title: string };
   hasSecretAnswer?: boolean;
-  rewardLevel?: number;
+  writingActivity?: WritingActivity;
   isMadeByUser?: boolean;
 }
 
@@ -33,14 +34,14 @@ export interface PostDraftText {
   secretAnswer: string;
 }
 
-// Attachments, reward level, the secret-message switch and "I made this
+// Attachments, writing activity, the secret-message switch and "I made this
 // myself" aren't saved with a draft; they stay with it in memory while the
 // page is open.
 export interface PostDraftExtras {
   attachment: any;
   secretAttachment: any;
   hasSecretAnswer: boolean;
-  rewardLevel: number;
+  writingActivity?: WritingActivity;
   isMadeByUser: boolean;
 }
 
@@ -274,6 +275,14 @@ export default function usePostDrafts({
     }));
     const rememberLoaded = () => {
       for (const entry of loaded) {
+        const previous = session.savedTextByKey.get(entry.key);
+        const remembered = session.extrasByKey.get(entry.key);
+        if (remembered && previous && !sameText(previous, textOf(entry))) {
+          // A different device updated this draft. Keep local attachments, but
+          // pair the newer words with the activity saved alongside those words.
+          const saved = fetched.find((draft) => draft.id === session.idByKey.get(entry.key));
+          session.extrasByKey.set(entry.key, { ...remembered, writingActivity: saved?.extras?.writingActivity });
+        }
         session.savedTextByKey.set(entry.key, textOf(entry));
       }
       // saved extras come back with a draft, unless this page already
@@ -339,7 +348,10 @@ export default function usePostDrafts({
         entriesRef.current = loaded;
         setEntriesState(loaded);
         setActiveKey(key);
-        applyDraft(serverEntry, undefined);
+        const newer = fetched.find((draft) => draft.id === knownId);
+        const extras = { ...getExtras(), writingActivity: newer?.extras?.writingActivity };
+        session.extrasByKey.set(key, extras);
+        applyDraft(serverEntry, extras);
         return;
       }
       rememberLoaded();
@@ -365,7 +377,7 @@ export default function usePostDrafts({
       setActiveKey(newest.key);
       applyDraft(
         newest,
-        userChanged || postInFlight ? null : session.extrasByKey.get(newest.key)
+        session.extrasByKey.get(newest.key) ?? null
       );
       return;
     }
@@ -754,7 +766,7 @@ export default function usePostDrafts({
 
 // What of a draft's extras the server keeps: a link or video attachment
 // (a file isn't uploaded until posting, so it stays in this page's memory),
-// the secret-message switch, the reward level and "I made this myself".
+// writing activity, the secret-message switch and "I made this myself".
 function extrasToSave(extras: PostDraftExtras): SavedDraftExtras {
   const attachment = extras.attachment;
   const savedAttachment =
@@ -770,7 +782,7 @@ function extrasToSave(extras: PostDraftExtras): SavedDraftExtras {
   return {
     ...(savedAttachment ? { attachment: savedAttachment } : {}),
     hasSecretAnswer: !!extras.hasSecretAnswer,
-    rewardLevel: Number(extras.rewardLevel) || 0,
+    writingActivity: extras.writingActivity,
     isMadeByUser: !!extras.isMadeByUser
   };
 }
@@ -780,7 +792,7 @@ function extrasFromSaved(saved: SavedDraftExtras): PostDraftExtras {
     attachment: saved.attachment ? { ...saved.attachment } : null,
     secretAttachment: null,
     hasSecretAnswer: !!saved.hasSecretAnswer,
-    rewardLevel: Number(saved.rewardLevel) || 0,
+    writingActivity: saved.writingActivity,
     isMadeByUser: !!saved.isMadeByUser
   };
 }

@@ -1,3 +1,4 @@
+import type { WritingActivity } from './useWritingProvenance';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 
@@ -12,6 +13,7 @@ interface UseDraftParams {
 }
 
 interface DraftData {
+  extras?: { writingActivity: WritingActivity };
   content?: string;
   title?: string;
   description?: string;

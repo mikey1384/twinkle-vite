@@ -1575,15 +1575,8 @@ const compactCommentEmbedPreviewClass = css`
     background: transparent;
     box-shadow: none;
   }
-  &.compact-comment-embed--target-root .compact-main-content-embed__label,
-  &.compact-comment-embed--target-root
-    .compact-main-content-embed__effort-badge {
+  &.compact-comment-embed--target-root .compact-main-content-embed__label {
     font-weight: 650;
-  }
-  &.compact-comment-embed--target-root
-    .home-feed-card__rich-embed-internal--subject
-    .compact-main-content-embed__effort-xp {
-    display: none;
   }
   &.compact-comment-embed--target-root
     .compact-main-content-embed__copy

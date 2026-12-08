@@ -1,3 +1,4 @@
+import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import useLiveComment from '~/helpers/hooks/useLiveComment';
 import React, { useEffect, useMemo, useRef, useContext, useState } from 'react';
 import {
@@ -610,6 +611,7 @@ export default function TargetContent({
                 />
                 {!contentHidden && !uploadingFile && (
                   <InputForm
+                    isComment
                     innerRef={InputFormRef}
                     disableReason={disableReason}
                     enableOpenWand={!disableReason}
@@ -686,7 +688,7 @@ export default function TargetContent({
     setTimeout(() => InputFormRef.current.focus(), 0);
   }
 
-  async function handleSubmit(text: string) {
+  async function handleSubmit(text: string, writingProvenance: WritingProvenance) {
     try {
       if (attachment) {
         onSetUploadingFile({
@@ -730,6 +732,7 @@ export default function TargetContent({
           return;
         }
         const data = await uploadComment({
+          writingProvenance,
           aiAssistant: userAssistant(userId),
           content: text,
           parent: {
@@ -765,6 +768,7 @@ export default function TargetContent({
         });
       } else {
         const data = await uploadComment({
+          writingProvenance,
           aiAssistant: userAssistant(userId),
           content: text,
           parent: {
@@ -778,6 +782,7 @@ export default function TargetContent({
       }
     } catch (error) {
       console.error(error);
+      throw error;
     } finally {
       if (attachment) {
         onSetUploadingFile({

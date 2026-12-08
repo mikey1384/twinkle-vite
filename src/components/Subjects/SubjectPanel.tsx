@@ -1,3 +1,4 @@
+import useSubjectAttributionMenuItem from './useSubjectAttributionMenuItem';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
@@ -10,10 +11,10 @@ import RichText from '~/components/Texts/RichText';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import Icon from '~/components/Icon';
 import Input from '~/components/Texts/Input';
-import RewardLevelBar from '~/components/RewardLevelBar';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
+import type { WritingProvenanceFields } from '~/types';
 import Link from '~/components/Link';
 import SecretAnswer from '~/components/SecretAnswer';
-import StarButton from '~/components/Buttons/StarButton';
 import LocalContext from './Context';
 import RewardStatus from '~/components/RewardStatus';
 import RecommendationStatus from '~/components/RecommendationStatus';
@@ -49,6 +50,7 @@ export default function SubjectPanel({
   rootType,
   description,
   bookAvailable,
+  filePath,
   title,
   rewardLevel,
   uploaderLevel,
@@ -62,12 +64,14 @@ export default function SubjectPanel({
   hasSecretAttachment,
   secretAnswer,
   secretAttachment,
-  subjectId
-}: {
+  subjectId,
+  ...provenance
+}: WritingProvenanceFields & {
   rootId: number;
   rootType: string;
   description: string;
   bookAvailable?: boolean | number;
+  filePath?: string;
   title: string;
   rewardLevel: number;
   uploaderLevel: number;
@@ -97,9 +101,6 @@ export default function SubjectPanel({
   const onEditRewardComment = useContentContext(
     (v) => v.actions.onEditRewardComment
   );
-  const onSetByUserStatus = useContentContext(
-    (v) => v.actions.onSetByUserStatus
-  );
   const level = useKeyContext((v) => v.myState.level);
   const myId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
@@ -118,7 +119,6 @@ export default function SubjectPanel({
     onSubjectEditDone,
     onSubjectDelete,
     onLoadSubjectComments,
-    onSetRewardLevel,
     onUploadComment,
     onUploadReply
   } = useContext(LocalContext);
@@ -175,6 +175,9 @@ export default function SubjectPanel({
     contentType: 'subject',
     uploaderId: userId,
     recommendations
+  });
+  const attributionItem = useSubjectAttributionMenuItem({
+    subjectId, byUser, description, filePath, uploaderId: userId, username
   });
   const userIsUploader = useMemo(() => myId === userId, [myId, userId]);
   const editButtonShown = useMemo(() => {
@@ -268,7 +271,6 @@ export default function SubjectPanel({
         font-size: 1.5rem;
       `}
     >
-      {rewardLevel > 0 && <RewardLevelBar rewardLevel={rewardLevel} />}
       <div style={{ padding: '1.25rem' }}>
         <div
           style={{
@@ -290,20 +292,8 @@ export default function SubjectPanel({
             </Link>
           )}
           <div style={{ display: 'flex', position: 'relative' }}>
-            {!onEdit && (
-              <StarButton
-                contentId={subjectId}
-                contentType="subject"
-                defaultDescription={description}
-                rewardLevel={rewardLevel}
-                onSetRewardLevel={onSetRewardLevel}
-                onToggleByUser={handleToggleByUser}
-                byUser={!!byUser}
-                uploader={{ id: userId, username }}
-              />
-            )}
             <div>
-              {editButtonShown && !onEdit && (
+              {(editButtonShown || attributionItem) && !onEdit && (
                 <DropdownButton
                   variant="solid"
                   tone="raised"
@@ -311,28 +301,31 @@ export default function SubjectPanel({
                   style={{ marginLeft: '1rem' }}
                   color="darkerGray"
                   menuProps={[
-                    {
-                      label: (
-                        <>
-                          <Icon icon="pencil-alt" />
-                          <span style={{ marginLeft: '1rem' }}>
-                            {editLabel}
-                          </span>
-                        </>
-                      ),
-                      onClick: () => setOnEdit(true)
-                    },
-                    {
-                      label: (
-                        <>
-                          <Icon icon="trash-alt" />
-                          <span style={{ marginLeft: '1rem' }}>
-                            {removeLabel}
-                          </span>
-                        </>
-                      ),
-                      onClick: () => setConfirmModalShown(true)
-                    }
+                    ...(attributionItem ? [attributionItem] : []),
+                    ...(editButtonShown ? [
+                      {
+                        label: (
+                          <>
+                            <Icon icon="pencil-alt" />
+                            <span style={{ marginLeft: '1rem' }}>
+                              {editLabel}
+                            </span>
+                          </>
+                        ),
+                        onClick: () => setOnEdit(true)
+                      },
+                      {
+                        label: (
+                          <>
+                            <Icon icon="trash-alt" />
+                            <span style={{ marginLeft: '1rem' }}>
+                              {removeLabel}
+                            </span>
+                          </>
+                        ),
+                        onClick: () => setConfirmModalShown(true)
+                      }
+                    ] : [])
                   ]}
                 />
               )}
@@ -348,6 +341,7 @@ export default function SubjectPanel({
             })}
           </RichText>
         )}
+        {!onEdit && <WritingProvenanceBadge {...provenance} />}
         {subjectHasSecretMessage && !onEdit && (
           <SecretAnswer
             style={{ marginTop: '1rem' }}
@@ -697,10 +691,6 @@ export default function SubjectPanel({
     onSubjectEditDone({ editedSubject, subjectId });
     setOnEdit(false);
     setEditDoneButtonDisabled(true);
-  }
-
-  function handleToggleByUser(byUser: boolean) {
-    onSetByUserStatus({ byUser, contentId: subjectId, contentType: 'subject' });
   }
 
   function handleLoadMoreComments(data: any) {

@@ -647,11 +647,7 @@ export default function TargetPreview({
         descriptionEmbedPreview={descriptionContentEmbedPreview}
         descriptionText={descriptionText}
         hasBuildEmbedMedia={Boolean(descriptionBuildEmbedPreview)}
-        maxDescriptionLines={
-          descriptionFileEmbedPreview && Number(target?.rewardLevel || 0) > 0
-            ? 1
-            : 2
-        }
+        maxDescriptionLines={2}
         mediaPreview={
           descriptionBuildEmbedPreview ||
           descriptionFileEmbedPreview ||

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import Icon from '~/components/Icon';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import UsernameText from '~/components/Texts/UsernameText';
 import { timeSince } from '~/helpers/timeStampHelpers';
 
@@ -73,20 +74,6 @@ const metaRowClass = css`
   color: #64748b;
 `;
 
-const effortBadgeClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #b45309;
-  font-size: 11.5px;
-  font-weight: 700;
-  white-space: nowrap;
-`;
-
 function stripExcerpt(text: string): string {
   return String(text || '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
@@ -118,7 +105,6 @@ export default function SubjectCardGrid({
         const likeCount = Array.isArray(subject.likes)
           ? subject.likes.length
           : Number(subject.numLikes || 0);
-        const rewardLevel = Number(subject.rewardLevel || 0);
 
         return (
           <article
@@ -133,23 +119,9 @@ export default function SubjectCardGrid({
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  gap: '10px'
-                }}
-              >
-                <h3 className={titleClass}>{subject.title}</h3>
-                {rewardLevel > 0 ? (
-                  <span className={effortBadgeClass}>
-                    <Icon icon="star" />
-                    <span>{rewardLevel}</span>
-                  </span>
-                ) : null}
-              </div>
+              <h3 className={titleClass}>{subject.title}</h3>
               {excerpt ? <p className={excerptClass}>{excerpt}</p> : null}
+              {!subject.secretHidden && <WritingProvenanceBadge {...subject} />}
             </div>
 
             <div className={metaRowClass}>

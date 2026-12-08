@@ -8,8 +8,6 @@ export default function RewardLevelForm({
   alreadyPosted,
   extendedRewardLevels,
   icon = 'star',
-  isMadeByUser,
-  isFromSubjectInput,
   themed,
   rewardLevel,
   onSetRewardLevel,
@@ -18,9 +16,6 @@ export default function RewardLevelForm({
   alreadyPosted?: boolean;
   extendedRewardLevels?: boolean;
   icon?: string;
-  isMadeByUser?: boolean;
-  isFromContentInput?: boolean;
-  isFromSubjectInput?: boolean;
   themed?: boolean;
   rewardLevel: number;
   onSetRewardLevel: (rewardLevel: number) => void;
@@ -34,19 +29,8 @@ export default function RewardLevelForm({
   );
 
   useEffect(() => {
-    if (alreadyPosted) {
-      onSetRewardLevel(0);
-    } else if (!rewardLevel) {
-      if (isFromSubjectInput && isMadeByUser) {
-        onSetRewardLevel(1);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    isFromSubjectInput,
-    isMadeByUser,
-    alreadyPosted
-  ]);
+    if (alreadyPosted) onSetRewardLevel(0);
+  }, [alreadyPosted, onSetRewardLevel]);
 
   return (
     <div

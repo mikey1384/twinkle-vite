@@ -1,3 +1,4 @@
+import useWritingProvenance from '~/helpers/hooks/useWritingProvenance';
 import React, { useEffect, useRef, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
@@ -89,6 +90,8 @@ export default function InputPanel({
   );
 
   const [text, setText] = useState('');
+  const writing = useWritingProvenance({ text, replaceText: setText });
+  const onSetSubjectWritingActivity = useInputContext((v) => v.actions.onSetSubjectWritingActivity);
   const textRef = useRef('');
   textRef.current = text;
   const [deciding, setDeciding] = useState(false);
@@ -134,7 +137,11 @@ export default function InputPanel({
         >
           <input
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onPaste={writing.recordPaste}
+            onChange={(event) => {
+              writing.recordEdit(event.target.value);
+              setText(event.target.value);
+            }}
             onFocus={(event) => {
               if (!userId) {
                 event.currentTarget.blur();
@@ -244,6 +251,7 @@ export default function InputPanel({
       // a new draft: it never takes over a saved one
       startNewPostDraft();
       const { title, description } = splitPostText(value);
+      onSetSubjectWritingActivity(writing.snapshot());
       onSetSubjectTitle(title);
       onSetSubjectDescription(description);
       // As when a title is typed in the form: the description opens too.
@@ -273,6 +281,7 @@ export default function InputPanel({
   function showForm(modalType?: string, focusTitle?: string) {
     readSeq.current += 1;
     setDeciding(false);
+    writing.restore();
     setText('');
     onInputModalButtonClick(modalType);
     if (!focusTitle || modalType === 'file') return;

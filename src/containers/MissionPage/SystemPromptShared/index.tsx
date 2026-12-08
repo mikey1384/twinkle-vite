@@ -1,3 +1,4 @@
+import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import React, { useEffect, useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Loading from '~/components/Loading';
@@ -335,7 +336,7 @@ export default function SystemPromptShared() {
                       [topic.id]: text
                     }))
                   }
-                  onCommentSubmit={() => handleCommentSubmit(topic.id)}
+                  onCommentSubmit={(provenance) => handleCommentSubmit(topic.id, provenance)}
                   onCloneSuccess={handleCloneSuccess}
                 />
               </div>
@@ -470,13 +471,14 @@ export default function SystemPromptShared() {
     });
   }
 
-  async function handleCommentSubmit(topicId: number) {
+  async function handleCommentSubmit(topicId: number, writingProvenance: WritingProvenance) {
     const text = commentTexts[topicId]?.trim();
     if (!text || commentSubmitting[topicId]) return;
 
     setCommentSubmitting((prev) => ({ ...prev, [topicId]: true }));
     try {
       await uploadComment({
+        writingProvenance,
         aiAssistant: userAssistant(userId),
         content: text,
         parent: {

@@ -412,7 +412,6 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
                 />
                 <RewardLevelForm
                   themed
-                  isFromContentInput
                   alreadyPosted={!!alreadyPosted.id}
                   style={{
                     marginTop: '1rem',

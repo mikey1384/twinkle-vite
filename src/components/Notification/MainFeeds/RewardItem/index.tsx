@@ -4,7 +4,6 @@ import { notiFeedListItem } from '../../Styles';
 import RewardText from './RewardText';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import ContentLink from '~/components/ContentLink';
-import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
 import { addCommasToNumber, truncateText } from '~/helpers/stringHelpers';
@@ -56,14 +55,6 @@ const autoXpPillClass = css`
   font-variant-numeric: tabular-nums;
 `;
 
-const autoEffortStarsClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  color: #f59e0b;
-  font-size: 1.1rem;
-`;
-
 const autoReasonClass = css`
   font-size: 1.35rem;
   line-height: 1.45;
@@ -100,7 +91,6 @@ function RewardItem({
     rootMissionType,
     rewardAmount,
     xpAwarded,
-    effortLevel,
     reason,
     rewardType,
     rewarderId,
@@ -135,6 +125,11 @@ function RewardItem({
       contentType !== 'pass';
     return (
       <nav className={autoRewardCardClass}>
+        {Number(xpAwarded) > 0 && (
+          <div className={autoRewardTopRowClass}>
+            <span className={autoXpPillClass}>+{addCommasToNumber(Number(xpAwarded))} XP</span>
+          </div>
+        )}
         <div className={autoTargetLineClass}>
           <ContentLink
             contentType="user"
@@ -167,7 +162,6 @@ function RewardItem({
 
   if (rewardType === 'AutoXP') {
     const earnedXp = Number(xpAwarded || rewardAmount || 0);
-    const stars = Math.max(1, Math.min(5, Math.floor(Number(effortLevel || 1))));
     const baseLabel = getNotificationContentTypeLabel({
       contentType,
       isTask: Boolean(isTask)
@@ -195,15 +189,6 @@ function RewardItem({
         <div className={autoRewardTopRowClass}>
           <span className={autoXpPillClass}>
             +{addCommasToNumber(earnedXp)} XP
-          </span>
-          <span
-            className={autoEffortStarsClass}
-            title={`Effort Level ${stars}`}
-            aria-label={`Effort Level ${stars}`}
-          >
-            {Array.from({ length: stars }, (_, idx) => (
-              <Icon key={idx} icon="star" />
-            ))}
           </span>
         </div>
         <div className={autoTargetLineClass}>

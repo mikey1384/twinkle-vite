@@ -13,7 +13,6 @@ import {
   useLazyStandInReady
 } from '~/helpers/lazyPlaceholder';
 import { cloudFrontURL, returnMissionThumb } from '~/constants/defaultValues';
-import { observeMountedSubject } from '~/helpers/subjectRewardLevelSync';
 import { getDisplayedSubjectRewardLevel } from '~/helpers/rewardLevelRevision';
 
 function ContentListItem({
@@ -77,11 +76,6 @@ function ContentListItem({
     contentId: currentContent?.rootObj?.id,
     contentType: currentContent?.rootObj?.contentType
   });
-
-  useEffect(() => {
-    if (contentType !== 'subject') return;
-    return observeMountedSubject(contentId);
-  }, [contentId, contentType]);
 
   useEffect(() => {
     if (currentContent.isDeleted) {

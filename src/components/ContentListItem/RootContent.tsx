@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import VideoThumbImage from '~/components/VideoThumbImage';
 import Embedly from '~/components/Embedly';
 import { LINK_PREVIEW_FALLBACK_IMAGE } from '~/components/LinkPreviewImage';
-import RewardLevelBar from '~/components/RewardLevelBar';
 import ContentFileViewer from '~/components/ContentFileViewer';
 import Thumbnail from '../Thumbnail';
 import VideoThumbnail from './VideoThumbnail';
@@ -11,7 +10,6 @@ import { getFileInfoFromFileName } from '~/helpers/stringHelpers';
 import {
   Color,
   mobileMaxWidth,
-  tabletMaxWidth,
   desktopMinWidth,
   borderRadius
 } from '~/constants/css';
@@ -31,12 +29,12 @@ const rootContentCSS = css`
   display: grid;
   height: 100%;
   background: #fff;
-  grid-template-columns: 4fr minmax(min-content, 1fr);
+  grid-template-columns: 4fr minmax(min-content, 1.5fr);
   grid-template-rows: 2fr 2fr 1fr;
   grid-template-areas:
     'title thumb'
     'description thumb'
-    'reward reward';
+    'description thumb';
   align-items: start;
   gap: 0.7rem;
   padding: 1rem;
@@ -111,25 +109,11 @@ const rootContentCSS = css`
     -moz-box-orient: vertical;
     display: box;
     box-orient: vertical;
-    -webkit-line-clamp: 3;
-    -moz-line-clamp: 3;
-    line-clamp: 3;
+    -webkit-line-clamp: 5;
+    -moz-line-clamp: 5;
+    line-clamp: 5;
     word-wrap: break-word;
     text-overflow: ellipsis;
-    @media (max-width: ${mobileMaxWidth}) {
-      font-size: 1.1rem;
-    }
-  }
-
-  .reward-bar {
-    grid-area: reward;
-    font-size: 1.3rem;
-    margin-left: 0;
-    margin-right: 0;
-    align-self: start;
-    @media (min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) {
-      font-size: 1.1rem;
-    }
     @media (max-width: ${mobileMaxWidth}) {
       font-size: 1.1rem;
     }
@@ -146,28 +130,7 @@ const rootContentCSS = css`
     grid-template-areas:
       'title'
       'description'
-      'reward';
-  }
-
-  &.no-reward {
-    grid-template-columns: 4fr minmax(min-content, 1.5fr);
-    grid-template-areas:
-      'title thumb'
-      'description thumb'
-      'description thumb';
-    &.no-thumb {
-      grid-template-columns: 1fr;
-      grid-template-areas:
-        'title'
-        'description'
-        'description';
-    }
-  }
-
-  &.no-reward .description {
-    -webkit-line-clamp: 5;
-    -moz-line-clamp: 5;
-    line-clamp: 5;
+      'description';
   }
 
   &.is-video {
@@ -435,18 +398,7 @@ const rootContentCSS = css`
   }
 
   @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: 2fr 1fr;
-    grid-template-areas:
-      'title thumb'
-      'description thumb'
-      'reward reward';
-    &.no-reward {
-      grid-template-columns: 6fr 3fr;
-      grid-template-areas:
-        'title thumb'
-        'description thumb'
-        'description thumb';
-    }
+    grid-template-columns: 6fr 3fr;
     &.is-video {
       grid-template-columns: 2fr 3fr;
       grid-template-rows: 1fr 2fr;
@@ -724,10 +676,6 @@ export default function RootContent({
     [fileName]
   );
 
-  const isRewardBarShown = useMemo(() => {
-    return !!rewardLevel && contentType === 'subject';
-  }, [contentType, rewardLevel]);
-
   const hasThumb = useMemo(() => {
     return (
       (contentType === 'subject' && rootId) ||
@@ -745,8 +693,6 @@ export default function RootContent({
         selected ? 'selected ' : ''
       }${contentType === 'video' ? 'is-video' : ''}${
         contentType === 'build' ? ' is-build' : ''
-      }${
-        isRewardBarShown ? '' : ' no-reward'
       }${hasThumb ? '' : ' no-thumb'}${
         hideSideBordersOnMobile ? ' hideSideBordersOnMobile' : ''
       }`}
@@ -852,14 +798,6 @@ export default function RootContent({
             />
           )}
         </>
-      )}
-      {isRewardBarShown && (
-        <div className="reward-bar">
-          <RewardLevelBar
-            style={{ fontSize: '1.3rem' }}
-            rewardLevel={rewardLevel}
-          />
-        </div>
       )}
     </div>
   );

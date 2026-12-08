@@ -1,3 +1,4 @@
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Heading from '~/components/ContentPanel/Heading';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
@@ -790,6 +791,10 @@ function HomeFeedCard({
                 theme={appliedTheme}
                 userId={userId}
               />
+              {appliedContent.loaded && !secretHidden && !appliedContent.isNotification &&
+                (contentType === 'subject' || contentType === 'comment') && (
+                  <WritingProvenanceBadge {...appliedContent} />
+                )}
               {showcase ? null : (
                 <Actions
                   commentDisabled={commentDisabled}

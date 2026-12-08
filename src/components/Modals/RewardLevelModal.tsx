@@ -17,7 +17,7 @@ import {
 const cancelLabel = 'Cancel';
 const setLabel = 'Set';
 const settingCannotBeChangedLabel = 'This setting cannot be changed';
-const setRewardLevelLabel = 'Set Effort Level';
+const setRewardLevelLabel = 'Set Star Level';
 
 export default function RewardLevelModal({
   contentId,

@@ -1,3 +1,5 @@
+import type { WritingActivity } from '~/helpers/hooks/useWritingProvenance';
+
 export interface FullTextSectionState {
   contentRevision: string;
   isExpanded: boolean;
@@ -16,7 +18,10 @@ export interface RichTextHeightState {
 
 export const fullTextStates: FullTextStates = {};
 export const userIdRef: Record<string, any> = { current: null };
-export const inputStates: Record<string, boolean> = {};
+export const inputStates: Record<string, {
+  text: string;
+  writingActivity?: WritingActivity;
+}> = {};
 export const editFormTextStates: Record<string, any> = {};
 export const placeholderHeights: Record<string, number> = {};
 export const richTextHeights: Record<

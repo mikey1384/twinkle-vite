@@ -1,3 +1,4 @@
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import useLiveComment from '~/helpers/hooks/useLiveComment';
 import React, {
   memo,
@@ -495,6 +496,9 @@ function Comment({
                         {(comment.content || '').trimEnd()}
                       </RichText>
                     )
+                  )}
+                  {!isHidden && !isNotification && !comment.isDeleted && !comment.isDeleteNotification && (
+                    <WritingProvenanceBadge {...comment} />
                   )}
                   <div
                     className="comment__content-spacer"

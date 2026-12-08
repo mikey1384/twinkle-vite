@@ -290,7 +290,6 @@ export const targetPreviewStyles = `
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
     }
-    .home-feed-card__target-subject .home-feed-card__target-reward-bar,
     .home-feed-card__target-subject .home-feed-card__target-copy > h4 {
       flex: 0 0 auto;
     }
@@ -379,10 +378,6 @@ export const targetPreviewStyles = `
       width: 100%;
       height: 100%;
       min-height: 0;
-    }
-    .home-feed-card__target-subject.has-media.has-reward
-      .home-feed-card__target-subject-description {
-      -webkit-line-clamp: 1;
     }
     .home-feed-card__target-subject-embed-slot {
       flex: 0 0 auto;
@@ -481,22 +476,6 @@ export const targetPreviewStyles = `
       line-height: 1.18;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-    .home-feed-card__target-reward-bar {
-      margin-bottom: 0.1rem;
-      min-height: 2.4rem;
-      padding: 0.36rem 0.58rem;
-      border-radius: 0.65rem;
-    }
-    .home-feed-card__target-reward-bar .home-feed-card__compact-effort-label,
-    .home-feed-card__target-reward-bar .home-feed-card__compact-effort-xp {
-      font-size: 1rem;
-    }
-    .home-feed-card__target-reward-bar .home-feed-card__compact-effort-stars {
-      font-size: 1.08rem;
-    }
-    .home-feed-card__target-reward-bar .home-feed-card__compact-effort-xp {
-      display: none;
     }
     .home-feed-card__target-achievement-badge,
     .home-feed-card__target-mission-icon {

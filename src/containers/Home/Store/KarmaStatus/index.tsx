@@ -334,7 +334,7 @@ export default function KarmaStatus({
             </div>
           )}
 
-          <div className={sectionLabelClass}>Four Ways to Earn Karma</div>
+          <div className={sectionLabelClass}>Ways to Earn Karma</div>
           <div className={launchpadListClass} data-testid="karma-launchpad">
             <div className={launchpadRowClass}>
               <div className={launchpadLeftClass}>
@@ -374,88 +374,6 @@ export default function KarmaStatus({
                 onClick={() => navigate('/')}
               >
                 Browse Home
-              </Button>
-            </div>
-
-            <div className={launchpadRowClass}>
-              <div className={launchpadLeftClass}>
-                <span
-                  className={launchpadIconClass}
-                  style={{
-                    background: '#eff6ff',
-                    border: '1px solid #bfdbfe',
-                    color: '#2563eb'
-                  }}
-                >
-                  <Icon icon="comments" />
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div className={launchpadTitleRowClass}>
-                    <span className={launchpadTitleClass}>
-                      Help Another Learner
-                    </span>
-                    <span className={kpPillClass}>+15 KP</span>
-                    <span className={progressMetaClass}>
-                      {launchpad?.peerHelper?.today ?? 0} /{' '}
-                      {launchpad?.peerHelper?.dailyCap ?? 3} today
-                    </span>
-                  </div>
-                  <div className={launchpadDescClass}>
-                    Reply to someone’s subject or question with an explanation
-                    that genuinely helps or unblocks them.
-                  </div>
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                color="neutral"
-                shape="rounded"
-                size="sm"
-                trailingIcon="arrow-right"
-                onClick={() => navigate('/subjects')}
-              >
-                Explore Subjects
-              </Button>
-            </div>
-
-            <div className={launchpadRowClass}>
-              <div className={launchpadLeftClass}>
-                <span
-                  className={launchpadIconClass}
-                  style={{
-                    background: '#f5f3ff',
-                    border: '1px solid #ddd6fe',
-                    color: '#7c3aed'
-                  }}
-                >
-                  <Icon icon="sparkles" />
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div className={launchpadTitleRowClass}>
-                    <span className={launchpadTitleClass}>
-                      Spark a Great Thread
-                    </span>
-                    <span className={kpPillClass}>+10 KP</span>
-                    <span className={progressMetaClass}>
-                      {launchpad?.creatorRipple?.today ?? 0} /{' '}
-                      {launchpad?.creatorRipple?.dailyCap ?? 5} today
-                    </span>
-                  </div>
-                  <div className={launchpadDescClass}>
-                    Post a subject that inspires thoughtful, auto-rewarded
-                    replies from other learners.
-                  </div>
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                color="neutral"
-                shape="rounded"
-                size="sm"
-                trailingIcon="arrow-right"
-                onClick={() => navigate('/subjects')}
-              >
-                Start a Subject
               </Button>
             </div>
 

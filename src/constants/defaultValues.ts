@@ -482,18 +482,6 @@ export const karmaPointTable: any = {
   }
 };
 export const RECOMMENDATION_BOOST_MULTIPLIERS = [1, 2, 3, 5] as const;
-export const AUTO_REWARD_XP_BY_EFFORT_LEVEL: Record<number, number> = {
-  1: 500,
-  2: 800,
-  3: 1200,
-  4: 1600,
-  5: 2000
-};
-export function resolveAutoRewardXp(effortLevel?: number | null): number {
-  const numeric = Math.floor(Number(effortLevel || 0));
-  const clamped = !Number.isFinite(numeric) || numeric <= 1 ? 1 : Math.min(5, numeric);
-  return AUTO_REWARD_XP_BY_EFFORT_LEVEL[clamped] || 500;
-}
 export const MAX_NUM_SUMMONS = 3;
 export const PROFILE_PICTURE_SLOTS = [1, 2, 3, 4, 5, 6, 7, 9, 12, 16, 20, 24];
 

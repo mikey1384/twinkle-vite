@@ -11,7 +11,6 @@ export default function HomeFeedSubjectTargetPreview({
   hasBuildEmbedMedia = false,
   maxDescriptionLines = 2,
   mediaPreview,
-  rewardPreview,
   subject,
   theme,
   uploaderName
@@ -24,7 +23,6 @@ export default function HomeFeedSubjectTargetPreview({
   hasBuildEmbedMedia?: boolean;
   maxDescriptionLines?: number;
   mediaPreview?: React.ReactNode;
-  rewardPreview?: React.ReactNode;
   subject: any;
   theme?: string;
   uploaderName?: string;
@@ -46,14 +44,12 @@ export default function HomeFeedSubjectTargetPreview({
         'home-feed-card__target-content home-feed-card__target-subject',
         mediaPreview ? 'has-media' : '',
         hasBuildEmbedMedia ? 'has-build-embed-media' : '',
-        rewardPreview ? 'has-reward' : '',
         className
       ]
         .filter(Boolean)
         .join(' ')}
     >
       <div className="home-feed-card__target-copy">
-        {rewardPreview}
         {title ? <h4>{title}</h4> : null}
         {resolvedUploaderName ? (
           <span className="home-feed-card__target-subject-meta">

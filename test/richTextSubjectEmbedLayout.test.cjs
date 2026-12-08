@@ -296,10 +296,7 @@ test('routes each RichText embed mode through the complete render pipeline', () 
     mainContentSource,
     /function handleFullWidthSubjectClick[\s\S]*?event\.stopPropagation\(\);[\s\S]*?navigate\(path\);/
   );
-  assert.match(
-    wideSubjectEmbedSource,
-    /<HomeFeedSubjectTargetPreview[\s\S]*?<CompactEffortStrip[\s\S]*?className="home-feed-card__target-reward-bar"/
-  );
+  assert.doesNotMatch(wideSubjectEmbedSource, /CompactEffortStrip/);
   assert.match(
     wideSubjectEmbedSource,
     /resolveWideSubjectMedia\(subject\)[\s\S]*?<SubjectMediaPreview[\s\S]*?descriptor=\{derivedMedia\}/
@@ -307,10 +304,6 @@ test('routes each RichText embed mode through the complete render pipeline', () 
   assert.match(
     subjectMediaPreviewSource,
     /descriptor\.kind === 'attachment'[\s\S]*?<AttachmentSurface[\s\S]*?descriptor\.kind === 'videoRoot'[\s\S]*?<VideoThumbImage[\s\S]*?<Embedly/
-  );
-  assert.match(
-    wideSubjectEmbedSource,
-    /\.home-feed-card__target-reward-bar \.home-feed-card__compact-effort-xp \{[\s\S]*?display: none;/
   );
   assert.match(
     previewPrimitivesSource,
@@ -370,10 +363,7 @@ test('routes each RichText embed mode through the complete render pipeline', () 
     /rich-text--compact-comment-embeds[\s\S]*?compact-main-content-embed--has-media[\s\S]*?compact-main-content-embed__media/
   );
   assert.match(subjectDetailsSource, /Posted by \{uploader\.username\}/);
-  assert.match(
-    rootContentSource,
-    /isRewardBarShown[\s\S]*?<RewardLevelBar[\s\S]*?rewardLevel=\{rewardLevel\}/
-  );
+  assert.doesNotMatch(rootContentSource, /RewardLevelBar/);
 });
 
 function loadTypeScriptModule(entryPoint) {

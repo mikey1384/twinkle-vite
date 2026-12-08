@@ -151,7 +151,12 @@ function App() {
     return document.activeElement === activeReplyRef.current;
   };
 
-  const onSubmit = async (text) => {
+  const onSubmit = async (text, provenance) => {
+    window.__lastProvenance = provenance;
+    if (window.__rejectNextPost) {
+      window.__rejectNextPost = false;
+      throw new Error('Temporary failure');
+    }
     window.__submitted.push(text);
   };
 
@@ -292,7 +297,6 @@ function App() {
             enableOpenWand
             parent={{ contentType: 'subject', contentId: 301 }}
             rows={3}
-            expectedContentLength={50}
             submitButtonLabel="Submit"
             placeholder="Write your response..."
             onSubmit={onSubmit}
@@ -301,14 +305,13 @@ function App() {
 
         <div id="multirow-filled-case">
           <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#64748b', marginBottom: '0.6rem', textTransform: 'uppercase' }}>
-            Effort Bar 100% Complete + Submit Enabled
+            Writing polish and submit
           </div>
           <InputForm
             isComment
             enableOpenWand
             parent={{ contentType: 'subject', contentId: 302 }}
             rows={3}
-            expectedContentLength={50}
             submitButtonLabel="Submit"
             placeholder="Write your response..."
             onSubmit={onSubmit}
@@ -517,7 +520,9 @@ async function compileFixture() {
           onSetUploadingFile: () => {}
         }
       });
-      export const useAppContext = (fn) => fn({ requestHelpers: {} });
+      export const useAppContext = (fn) => fn({ requestHelpers: {
+        polishWriting: async (text) => ({ polishedText: text + ' Neat!', unchanged: false })
+      } });
     `,
     '~/helpers/hooks': `
       export function useDraft({ rootType, rootId }) {
@@ -773,7 +778,7 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
       });
       assert.equal(idleToolbarVisibility, 'hidden', 'Collapsed 0fr toolbar must be visibility:hidden');
 
-      // Verify idle 1-row reply is compact and does NOT expand on focus
+      // An idle reply stays compact until focus opens its toolbar.
       const idleTextarea = page.locator('#idle-nested-wrap textarea');
       const idleShell = page.locator('#idle-nested-wrap [data-input-main-row]');
       assert.equal(await idleShell.getAttribute('data-expanded'), 'false');
@@ -788,8 +793,8 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
       await waitFrames(page, 180);
       assert.equal(
         await idleShell.getAttribute('data-expanded'),
-        'false',
-        '1-row composer must expand on content, NOT on focus'
+        'true',
+        'Focusing a reply opens the writing toolbar'
       );
       await idleTextarea.blur();
 
@@ -990,7 +995,7 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
       assert.equal(afterRemove.expanded, 'false');
     });
 
-    await t.test('390px multi-row effort bar and secret-subject variant', async () => {
+    await t.test('390px multi-row polish and secret-subject variant', async () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(() => {
         window.__attachments = {};
@@ -1007,14 +1012,14 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
         const emptyPost = document.querySelector('#multirow-empty-case [data-action="post"]');
         const emptyWandLabel = document.querySelector('#multirow-empty-case [data-wand-label]');
         const filledPost = document.querySelector('#multirow-filled-case [data-action="post"]');
-        const filledEffort = document.querySelector('#multirow-filled-case [data-effort-fill]');
+        const polish = document.querySelector('#multirow-filled-case [aria-label="Polish with AI"]');
         const secretBtn = document.querySelector('#secret-empty-case [data-action="secret-view"]');
         return {
           emptyPostDisabled: emptyPost.disabled,
           emptyPostText: emptyPost.textContent.trim(),
           emptyWandLabelDisplay: window.getComputedStyle(emptyWandLabel).display,
           filledPostDisabled: filledPost.disabled,
-          filledEffortWidth: filledEffort.style.width,
+          polishEnabled: !polish.disabled,
           secretBtnHeight: secretBtn.getBoundingClientRect().height,
           docOverflow: document.documentElement.scrollWidth - window.innerWidth
         };
@@ -1022,13 +1027,13 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
 
       assert.equal(scene3.emptyPostDisabled, true);
       assert.equal(scene3.emptyPostText, 'Submit');
-      assert.notEqual(
+      assert.equal(
         scene3.emptyWandLabelDisplay,
         'none',
-        'Full Wand label should show at 390px full-width shell (> 320px)'
+        'The idle inline toolbar uses the icon-only Wand below 420px'
       );
       assert.equal(scene3.filledPostDisabled, false);
-      assert.equal(scene3.filledEffortWidth, '100%');
+      assert.equal(scene3.polishEnabled, true);
       assert.ok(scene3.secretBtnHeight <= 40, 'Secret button should stay 1-line height');
       assert.ok(scene3.docOverflow <= 0);
 
@@ -1036,9 +1041,43 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
         await page.mouse.move(0, 0);
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({
-          path: path.join(shotsDir, '03-mobile-390-multirow-effort-and-secret.png')
+          path: path.join(shotsDir, '03-mobile-390-multirow-polish-and-secret.png')
         });
       }
+    });
+
+    await t.test('comment polish keeps the source until accepted, supports revert, and submits paste metadata', async () => {
+      const form = page.locator('#multirow-filled-case');
+      const field = form.locator('textarea');
+      const before = 'I liked learning about how an orbit works.';
+      await field.fill('');
+      await field.evaluate((element, value) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData('text/plain', value);
+        element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+      }, before);
+      await field.fill(before);
+      const polish = form.getByRole('button', { name: 'Polish with AI' });
+      await polish.click();
+      await form.getByRole('button', { name: 'Keep original' }).click();
+      assert.equal(await field.inputValue(), before);
+      await polish.click();
+      await form.getByRole('button', { name: 'Use polished' }).click();
+      assert.equal(await field.inputValue(), before + ' Neat!');
+      await form.getByRole('button', { name: /Revert/ }).click();
+      assert.equal(await field.inputValue(), before);
+      await polish.click();
+      await form.getByRole('button', { name: 'Use polished' }).click();
+      await page.evaluate(() => { window.__rejectNextPost = true; });
+      await form.getByRole('button', { name: 'Submit' }).click();
+      assert.equal(await field.inputValue(), before + ' Neat!');
+      assert.equal(await form.getByRole('button', { name: /Revert/ }).count(), 1);
+      await form.getByRole('button', { name: 'Submit' }).click();
+      const result = await page.evaluate(() => window.__lastProvenance);
+      assert.equal(result.originalContent, before);
+      assert.equal(result.isCopyPasted, true);
+      assert.equal(result.isAiPolished, true);
+      assert.equal(await field.inputValue(), '');
     });
 
     await t.test('375px and 320px secret-subject 1-line fit and in-place swap', async () => {

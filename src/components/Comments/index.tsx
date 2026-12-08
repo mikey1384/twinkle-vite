@@ -1,3 +1,4 @@
+import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import React, {
   memo,
   useCallback,
@@ -161,6 +162,7 @@ function Comments({
     async ({
       attachment,
       commentContent,
+      writingProvenance,
       contentType,
       contentId,
       filePath,
@@ -172,6 +174,7 @@ function Comments({
     }: {
       attachment: any;
       commentContent: string;
+      writingProvenance: WritingProvenance;
       contentType: string;
       contentId: number;
       filePath: string;
@@ -229,6 +232,7 @@ function Comments({
         }
         const { comment } = await uploadComment({
           content: commentContent,
+          writingProvenance,
           parent,
           rootCommentId,
           subjectId,
@@ -264,6 +268,7 @@ function Comments({
         return Promise.resolve();
       } catch (error) {
         console.error(error);
+        throw error;
       }
 
       function handleUploadProgress({
@@ -291,10 +296,12 @@ function Comments({
   const handleSubmitReply = useCallback(
     async ({
       content,
+      writingProvenance,
       rootCommentId,
       targetCommentId
     }: {
       content: string;
+      writingProvenance: WritingProvenance;
       rootCommentId: number | null;
       targetCommentId: number | null;
     }) => {
@@ -305,6 +312,7 @@ function Comments({
       try {
         const { comment } = await uploadComment({
           content,
+          writingProvenance,
           parent,
           rootCommentId,
           targetCommentId

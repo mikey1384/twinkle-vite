@@ -1,3 +1,4 @@
+import type { WritingActivity } from '~/helpers/hooks/useWritingProvenance';
 import { Dispatch } from '~/types';
 import { VOCAB_CHAT_TYPE, AI_CARD_CHAT_TYPE } from '~/constants/defaultValues';
 
@@ -227,18 +228,15 @@ export default function InputActions(dispatch: Dispatch) {
       });
     },
     onSetSubjectInputForm({
-      contentId,
-      contentType,
+      draftKey,
       form
     }: {
-      contentId: number;
-      contentType: string;
-      form: object;
+      draftKey: string;
+      form: object | null;
     }) {
       return dispatch({
         type: 'SET_SUBJECT_INPUT_FORM',
-        contentId,
-        contentType,
+        draftKey,
         form
       });
     },
@@ -285,10 +283,10 @@ export default function InputActions(dispatch: Dispatch) {
         shown
       });
     },
-    onSetSubjectRewardLevel(rewardLevel: number) {
+    onSetSubjectWritingActivity(writingActivity?: WritingActivity) {
       return dispatch({
-        type: 'SET_SUBJECT_REWARD_LEVEL',
-        rewardLevel
+        type: 'SET_SUBJECT_WRITING_ACTIVITY',
+        writingActivity
       });
     },
     onSetSubjectTitle(title: string) {

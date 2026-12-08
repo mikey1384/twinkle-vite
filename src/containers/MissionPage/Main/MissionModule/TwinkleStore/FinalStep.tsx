@@ -64,9 +64,9 @@ export default function FinalStep({
               stand out — add a short, specific note to earn <b>+100 KP</b>.
             </li>
             <li>
-              Help other learners in subjects to earn <b>+15 KP</b>, while
-              thoughtful posts and comments automatically earn effort XP in the
-              background.
+              Original subjects can earn <b>+10,000 XP</b> twice a day. A qualifying
+              peer note can earn the author <b>+50,000 XP</b> once per post or
+              comment, up to five times a day.
             </li>
             <li>
               Karma unlocks perks and upgrades in Settings — and is never spent

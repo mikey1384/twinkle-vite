@@ -1,3 +1,4 @@
+import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import React, { useContext, useMemo, useState } from 'react';
 import InputForm from '~/components/Forms/InputForm';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
@@ -5,10 +6,7 @@ import LocalContext from '../../Context';
 import { useContentContext, useInputContext, useKeyContext } from '~/contexts';
 import { useContentState } from '~/helpers/hooks';
 import { v1 as uuidv1 } from 'uuid';
-import { expectedResponseLength } from '~/constants/defaultValues';
 import Loading from '~/components/Loading';
-import RewardLevelExpectation from './RewardLevelExpectation';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function CommentInputArea({
   autoFocus,
@@ -26,7 +24,6 @@ export default function CommentInputArea({
   subjectId,
   style,
   submitButtonLabel,
-  subjectRewardLevel,
   targetCommentId,
   theme
 }: {
@@ -45,24 +42,9 @@ export default function CommentInputArea({
   subjectId?: number;
   style?: React.CSSProperties;
   submitButtonLabel?: string;
-  subjectRewardLevel?: number;
   targetCommentId?: number | null;
   theme?: string;
 }) {
-  const expectedContentLength = useMemo(() => {
-    if (subjectRewardLevel) {
-      return expectedResponseLength(subjectRewardLevel);
-    }
-    return 0;
-  }, [subjectRewardLevel]);
-  const levelRole = useMemo(
-    () => `level${Math.min(Math.max(subjectRewardLevel || 1, 1), 5)}`,
-    [subjectRewardLevel]
-  );
-  const { color: effortBarColor } = useRoleColor(levelRole, {
-    themeName: theme,
-    fallback: 'logoBlue'
-  });
   const [uploading, setUploading] = useState(false);
   const userId = useKeyContext((v) => v.myState.userId);
   const placeholderLabel = useMemo(() => {
@@ -108,9 +90,6 @@ export default function CommentInputArea({
 
   return (
     <div style={{ ...style, position: 'relative' }} ref={InputFormRef}>
-      {!!subjectRewardLevel && (
-        <RewardLevelExpectation rewardLevel={subjectRewardLevel} />
-      )}
       {uploadingFile ? (
         <FileUploadStatusIndicator
           compactMode={compactMode}
@@ -131,8 +110,6 @@ export default function CommentInputArea({
             isComment
             className={inputFormClassName}
             disableReason={disableReason}
-            expectedContentLength={expectedContentLength}
-            effortBarColor={effortBarColor}
             innerRef={innerRef}
             autoFocus={autoFocus}
             onSubmit={handleSubmit}
@@ -155,7 +132,7 @@ export default function CommentInputArea({
     </div>
   );
 
-  async function handleSubmit(text: string) {
+  async function handleSubmit(text: string, writingProvenance: WritingProvenance) {
     try {
       if (attachment) {
         onSetUploadingFile({
@@ -166,6 +143,7 @@ export default function CommentInputArea({
         await onSubmitWithAttachment({
           attachment,
           commentContent: text,
+          writingProvenance,
           contentId,
           contentType,
           filePath: uuidv1(),
@@ -183,6 +161,7 @@ export default function CommentInputArea({
         setUploading(true);
         await onSubmit({
           content: text,
+          writingProvenance,
           rootCommentId,
           subjectId,
           targetCommentId

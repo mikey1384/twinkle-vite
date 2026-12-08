@@ -2,7 +2,6 @@ import React from 'react';
 import { css } from '@emotion/css';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { useKeyContext } from '~/contexts';
-import CompactEffortStrip from './CompactEffortStrip';
 import HomeFeedSubjectTargetPreview from './HomeFeedSubjectTargetPreview';
 import SubjectMediaPreview from './SubjectMediaPreview';
 import { resolveWideSubjectMedia } from './wideSubjectMedia';
@@ -34,7 +33,6 @@ export default function WideSubjectEmbedPreview({
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const subjectId = Number(contentId || subject?.contentId || subject?.id || 0);
-  const rewardLevel = Number(subject?.rewardLevel || 0);
   const derivedMedia = resolveWideSubjectMedia(subject);
   const appliedMediaPreview =
     mediaPreview !== undefined ? (
@@ -59,14 +57,6 @@ export default function WideSubjectEmbedPreview({
       hasBuildEmbedMedia={hasBuildEmbedMedia}
       maxDescriptionLines={maxDescriptionLines}
       mediaPreview={appliedMediaPreview}
-      rewardPreview={
-        rewardLevel > 0 ? (
-          <CompactEffortStrip
-            className="home-feed-card__target-reward-bar"
-            rewardLevel={rewardLevel}
-          />
-        ) : null
-      }
       subject={subject}
       theme={theme}
       uploaderName={uploaderName}
@@ -393,27 +383,6 @@ const wideSubjectEmbedPreviewClass = css`
     .home-feed-card__attachment-card-copy
     strong {
     font-size: max(1.1rem, 11px);
-  }
-
-  .home-feed-card__target-reward-bar {
-    flex: 0 0 auto;
-    margin-bottom: 0.1rem;
-    min-height: 2.4rem;
-    padding: 0.36rem 0.58rem;
-    border-radius: 0.65rem;
-  }
-
-  .home-feed-card__target-reward-bar .home-feed-card__compact-effort-label,
-  .home-feed-card__target-reward-bar .home-feed-card__compact-effort-xp {
-    font-size: 1rem;
-  }
-
-  .home-feed-card__target-reward-bar .home-feed-card__compact-effort-stars {
-    font-size: 1.08rem;
-  }
-
-  .home-feed-card__target-reward-bar .home-feed-card__compact-effort-xp {
-    display: none;
   }
 
   @media (max-width: ${mobileMaxWidth}) {

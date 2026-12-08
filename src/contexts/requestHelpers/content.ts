@@ -1,3 +1,4 @@
+import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import {
   type AiImageQuality,
   type OpenAiImageModel
@@ -2584,20 +2585,6 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
-    async loadSubjectRewardLevels(subjectIds: number[]) {
-      try {
-        if (subjectIds.length === 0) return [];
-        const {
-          data: { subjects }
-        } = await request.get(
-          `${URL}/content/subjects/reward-levels?ids=${subjectIds.join(',')}`,
-          auth()
-        );
-        return Array.isArray(subjects) ? subjects : [];
-      } catch (error) {
-        return handleError(error);
-      }
-    },
     async loadContentRewardLevel({
       contentId,
       contentType
@@ -3024,8 +3011,13 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    async polishWriting(text: string): Promise<{ polishedText: string; unchanged: boolean }> {
+      const { data } = await request.post(`${URL}/content/polish-writing`, { text }, auth());
+      return data;
+    },
     async uploadComment({
       content,
+      writingProvenance,
       parent,
       rootCommentId,
       subjectId,
@@ -3039,6 +3031,7 @@ export default function contentRequestHelpers({
       aiAssistant
     }: {
       content: string;
+      writingProvenance?: WritingProvenance;
       parent: object;
       rootCommentId: number;
       subjectId: number;
@@ -3058,6 +3051,7 @@ export default function contentRequestHelpers({
           `${URL}/content/comments`,
           {
             content,
+            writingProvenance,
             parent,
             rootCommentId,
             subjectId,
@@ -3144,6 +3138,7 @@ export default function contentRequestHelpers({
       isVideo,
       title,
       description,
+      writingProvenance,
       fileName,
       filePath,
       fileSize,
@@ -3163,6 +3158,7 @@ export default function contentRequestHelpers({
       isVideo: boolean;
       title: string;
       description: string;
+      writingProvenance?: WritingProvenance;
       fileName: string;
       filePath: string;
       fileSize: number;
@@ -3186,6 +3182,7 @@ export default function contentRequestHelpers({
             isVideo,
             title,
             description,
+            writingProvenance,
             fileName,
             filePath,
             fileSize,
@@ -3403,7 +3400,8 @@ export default function contentRequestHelpers({
       contentId,
       title,
       description,
-      rewardLevel,
+      writingProvenance,
+
       secretAnswer,
       secretAttachmentFilePath,
       secretAttachmentFileName,
@@ -3414,7 +3412,8 @@ export default function contentRequestHelpers({
       contentId: number;
       title: string;
       description: string;
-      rewardLevel: number;
+      writingProvenance?: WritingProvenance;
+
       secretAnswer: string;
       secretAttachmentFilePath: string;
       secretAttachmentFileName: string;
@@ -3427,8 +3426,9 @@ export default function contentRequestHelpers({
           {
             title,
             description,
+            writingProvenance,
             contentId,
-            rewardLevel,
+
             secretAnswer,
             contentType,
             secretAttachmentFilePath,

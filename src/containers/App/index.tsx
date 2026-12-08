@@ -1,3 +1,4 @@
+import { writingProvenance, type WritingActivity } from '~/helpers/hooks/useWritingProvenance';
 import React, {
   useEffect,
   useLayoutEffect,
@@ -680,6 +681,7 @@ export default function App() {
   const onResetContentInput = useInputContext(
     (v) => v.actions.onResetContentInput
   );
+  const onSetSubjectWritingActivity = useInputContext((v) => v.actions.onSetSubjectWritingActivity);
   const onSetSubjectTitle = useInputContext((v) => v.actions.onSetSubjectTitle);
   const onSetSubjectDescription = useInputContext(
     (v) => v.actions.onSetSubjectDescription
@@ -2112,7 +2114,7 @@ export default function App() {
     description,
     filePath,
     hasSecretAnswer,
-    rewardLevel,
+    writingActivity,
     secretAnswer,
     secretAttachment,
     title
@@ -2122,7 +2124,7 @@ export default function App() {
     description: string;
     filePath: string;
     hasSecretAnswer: boolean;
-    rewardLevel: number;
+    writingActivity: WritingActivity;
     secretAnswer: string;
     secretAttachment: any;
     title: string;
@@ -2178,7 +2180,7 @@ export default function App() {
         byUser,
         description: finalizeEmoji(description),
         secretAnswer: hasSecretAnswer ? secretAnswer : '',
-        rewardLevel,
+        writingProvenance: writingProvenance(writingActivity, title.length + description.length),
         thumbUrl,
         secretAttachmentThumbUrl: secretThumbUrl,
         ...(hasSecretAnswer && secretAttachment
@@ -2210,6 +2212,7 @@ export default function App() {
         // is still there) to try again, and saves as a draft from there.
         // back as a new draft, never into a draft the form opened meanwhile
         startNewPostDraft();
+        onSetSubjectWritingActivity(writingActivity);
         restoreFailedPost({
           post: { title, description, hasSecretAnswer, secretAnswer, byUser },
           actions: {

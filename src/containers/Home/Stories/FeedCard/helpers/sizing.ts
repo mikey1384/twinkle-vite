@@ -335,7 +335,6 @@ const SUBJECT_PREVIEW_LAYOUT_REM = {
   // --has-attachment grid (side thumbnail next to the secret text).
   attachmentThumbHeight: 5.4,
   descriptionLineHeight: HOME_FEED_MARKDOWN_LINE_HEIGHT_REM,
-  effortHeight: 2.9,
   gap: 0.85,
   // Rendered locked banner: the SecretComment pill's 4.2rem min-height plus
   // the secret box's 0.85rem vertical padding × 2 and 1px borders (the
@@ -365,7 +364,6 @@ const SUBJECT_PREVIEW_LAYOUT_REM = {
 };
 const SUBJECT_ROOT_PREVIEW_LAYOUT_REM = {
   ...SUBJECT_PREVIEW_LAYOUT_REM,
-  effortHeight: 2.6,
   gap: 0.72,
   previewPaddingY: 0.8,
   titleCharsPerLine: {
@@ -565,7 +563,6 @@ export function getSubjectPreviewLineLimits({
   axis = 'desktop',
   content,
   hasDescriptionText,
-  hasEffort,
   hasSecretAnswer,
   hasSecretAnswerText,
   hasSecretAttachment,
@@ -575,7 +572,6 @@ export function getSubjectPreviewLineLimits({
   axis?: FeedCardLayoutAxis;
   content: any;
   hasDescriptionText: boolean;
-  hasEffort: boolean;
   hasSecretAnswer: boolean;
   hasSecretAnswerText: boolean;
   hasSecretAttachment: boolean;
@@ -600,7 +596,6 @@ export function getSubjectPreviewLineLimits({
       axis,
       content,
       hasDescriptionText,
-      hasEffort,
       hasSecretAnswer,
       hasSecretAnswerText,
       hasSecretAttachment,
@@ -721,7 +716,6 @@ function shouldShowPublicSubjectPreview(content: any) {
     String(content?.description || content?.content || '').trim() ||
     content?.filePath ||
     content?.actualFilePath ||
-    Number(content?.rewardLevel || 0) > 0 ||
     hasAttachedRootContent(content)
   );
 }
@@ -827,7 +821,7 @@ function getMainPanelSize({
 
     // A shown attachment-only secret renders a tall attachment box (min-height
     // ~12.6rem) in the copy column; the compact subject-media height (21rem)
-    // can't fit effort + title + that box, so the flex text stack shrinks and
+    // can't fit title + that box, so the flex text stack shrinks and
     // clips the title. Let those fall through to getPlainSubjectPanelSize, which
     // sizes secret subjects to fit (secret-media / secret-fit / tall). (Hidden
     // secrets are handled above by getLockedSubjectPanelSize and render only a
@@ -1219,7 +1213,7 @@ const FILE_EMBED_PREVIEW_HEIGHT_REM = {
 };
 
 // Wide subject card (WideSubjectEmbedPreview) in the subject description slot:
-// effort bar, a two-line title, the "Posted by" line and two description lines.
+// a two-line title, the "Posted by" line and two description lines.
 // The embedded subject is lazy-loaded, so like the 'subject-embed' target this
 // is sized for the common max; the slot hugs the card and centers the leftover.
 const SUBJECT_EMBED_PREVIEW_HEIGHT_REM = {
@@ -1248,7 +1242,6 @@ function estimateCommentEmbedBodyHeight(
     content,
     size: 'subject-comment-embed'
   });
-  const hasEffort = Number(content?.rewardLevel || 0) > 0;
   const hasTitle = Boolean(content?.title);
   const descriptionText = removeMarkdownImageEmbeds(
     String(content?.description || content?.content || '')
@@ -1301,7 +1294,6 @@ function estimateCommentEmbedBodyHeight(
       : 0;
 
   const renderedChildrenCount = [
-    hasEffort,
     hasTitle,
     hasDescriptionText,
     true,
@@ -1327,7 +1319,6 @@ function estimateCommentEmbedBodyHeight(
   return (
     layout.previewPaddingY +
     gapHeight +
-    (hasEffort ? layout.effortHeight : 0) +
     (hasTitle
       ? getRenderedSubjectTitleHeight({
           axis,
@@ -1705,7 +1696,6 @@ function getSubjectWithRootPanelSize(content: any): FeedCardSize {
   const secretLength = getPlainTextValueLength(content?.secretAnswer);
   const hasDescription = descriptionLength > 0;
   const hasSecret = secretLength > 0 || Boolean(content?.secretAttachment);
-  const hasEffort = Number(content?.rewardLevel || 0) > 0;
 
   if (content?.secretAttachment) {
     // Same as the plain path: a no-description secret subject content-sizes
@@ -1715,13 +1705,13 @@ function getSubjectWithRootPanelSize(content: any): FeedCardSize {
     if (!hasDescription) {
       return 'subject-secret-fit';
     }
-    if (!secretLength && !hasEffort && descriptionLength <= 420) {
+    if (!secretLength && descriptionLength <= 420) {
       return 'subject-secret-media';
     }
     return 'subject-tall';
   }
 
-  if (!hasDescription && !hasSecret && !hasEffort) {
+  if (!hasDescription && !hasSecret) {
     return 'compact';
   }
 
@@ -1762,10 +1752,9 @@ function getPlainSubjectPanelSize(content: any): FeedCardSize {
       content
     }) <= getSubjectNonTallDescriptionMaxLines('compact');
   const secretLength = getPlainTextValueLength(content?.secretAnswer);
-  const hasEffort = Number(content?.rewardLevel || 0) > 0;
 
   if (content?.secretAttachment || hasSubjectMediaPreview) {
-    // A no-description secret subject renders only effort + title + the secret
+    // A no-description secret subject renders only title + the secret
     // box, whose height the layout model knows exactly for every variant
     // (text-only, --has-attachment side thumbnail, --attachment-only tall box),
     // so content-size it like the text-only fit path below. A fixed tier here
@@ -1802,7 +1791,6 @@ function getPlainSubjectPanelSize(content: any): FeedCardSize {
   }
 
   if (
-    !hasEffort &&
     secretLength === 0 &&
     descriptionLength <= 120 &&
     fitsCompactDescription
@@ -1868,7 +1856,7 @@ function getRenderedSubjectTitleHeight({
 
 // Subject whose copy column the layout model can measure exactly (or, for
 // structured-markdown descriptions, bound by the preview's own max-height —
-// see estimatePreviewDescriptionHeight): effort + title + (clamped)
+// see estimatePreviewDescriptionHeight): title + (clamped)
 // description + the secret block. Rather than snap to a
 // fixed tier — which reserves unused height (empty gap below the secret box)
 // or clips a 2-line title / multi-line secret under the panel's
@@ -1888,7 +1876,6 @@ function estimateSubjectSecretBodyHeight(
     content,
     size: 'subject-secret-fit'
   });
-  const hasEffort = Number(content?.rewardLevel || 0) > 0;
   const hasTitle = Boolean(content?.title);
   const descriptionText = removeMarkdownImageEmbeds(
     String(content?.description || content?.content || '')
@@ -1924,10 +1911,9 @@ function estimateSubjectSecretBodyHeight(
     (hasSecretAnswerText || hasSecretAttachment);
   const showLockedSecretAnswer = Boolean(secretHidden && hasAnySecret);
   const showSecretPreview = showSecretAnswer || showLockedSecretAnswer;
-  // Rendered children in the with-secret-preview column: effort, title,
+  // Rendered children in the with-secret-preview column: title,
   // description, secret.
   const renderedChildrenCount = [
-    hasEffort,
     hasTitle,
     hasDescriptionText,
     showSecretPreview
@@ -1937,7 +1923,6 @@ function estimateSubjectSecretBodyHeight(
   return (
     layout.previewPaddingY +
     gapHeight +
-    (hasEffort ? layout.effortHeight : 0) +
     (hasTitle
       ? getRenderedSubjectTitleHeight({
           axis,
@@ -2385,7 +2370,6 @@ function getSubjectDescriptionMaxLines(size: FeedCardSize) {
       axis: 'desktop',
       content: {},
       hasDescriptionText: true,
-      hasEffort: false,
       hasSecretAnswer: false,
       hasSecretAnswerText: false,
       hasSecretAttachment: false,
@@ -2430,7 +2414,6 @@ function getSubjectDescriptionLineBudget({
   axis,
   content,
   hasDescriptionText,
-  hasEffort,
   hasSecretAnswer,
   hasSecretAnswerText,
   hasSecretAttachment,
@@ -2441,7 +2424,6 @@ function getSubjectDescriptionLineBudget({
   axis: FeedCardLayoutAxis;
   content: any;
   hasDescriptionText: boolean;
-  hasEffort: boolean;
   hasSecretAnswer: boolean;
   hasSecretAnswerText: boolean;
   hasSecretAttachment: boolean;
@@ -2461,7 +2443,6 @@ function getSubjectDescriptionLineBudget({
 
   const layout = getSubjectPreviewLayout({ content, size });
   const renderedChildrenCount = [
-    hasEffort,
     hasTitle,
     hasDescriptionText,
     hasSecretAnswer
@@ -2475,7 +2456,6 @@ function getSubjectDescriptionLineBudget({
     layout.previewPaddingY +
     gapHeight +
     secretAnswerOverflowBuffer +
-    (hasEffort ? layout.effortHeight : 0) +
     (hasTitle
       ? getSubjectTitleHeight({
           axis,

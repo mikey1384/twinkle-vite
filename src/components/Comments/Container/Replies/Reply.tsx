@@ -1,3 +1,4 @@
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import React, { memo, useContext, useMemo, useRef, useState } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -533,6 +534,9 @@ function Reply({
                         {(reply.content || '').trimEnd()}
                       </RichText>
                     ) : null}
+                    {!reply.secretHidden && !reply.isNotification && !isDeleteNotification && (
+                      <WritingProvenanceBadge {...reply} />
+                    )}
                     <div
                       className="comment__content-spacer"
                       style={{ height: '0.6rem' }}

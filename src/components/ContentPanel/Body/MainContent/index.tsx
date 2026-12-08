@@ -6,9 +6,8 @@ import MadeByBar from '~/components/MadeByBar';
 import PassContent from '../PassContent';
 import FileViewer from './FileViewer';
 import XPVideo from './XPVideo';
-import RewardLevelDisplay from './RewardLevelDisplay';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import ContentDisplay from './ContentDisplay';
-import BottomRewardLevelDisplay from './BottomRewardLevelDisplay';
 import AnswerDailyQuestionButton from '~/components/Buttons/AnswerDailyQuestionButton';
 import SharedPromptCloneBand from './SharedPromptCloneBand';
 import { scrollElementToCenter } from '~/helpers';
@@ -176,14 +175,6 @@ export default function MainContent({
             onSetMediaStarted={onSetMediaStarted}
           />
         </ErrorBoundary>
-        <ErrorBoundary componentPath="ContentPanel/Body/MainContent/RewardLevelDisplay">
-          <RewardLevelDisplay
-            contentType={contentType}
-            rootObj={rootObj}
-            byUser={!!byUser}
-            rewardLevel={rewardLevel}
-          />
-        </ErrorBoundary>
         <ContentDisplay
           audioPath={audioPath}
           contentId={contentId}
@@ -215,6 +206,11 @@ export default function MainContent({
           isNotification={!!isNotification}
           onClickSecretAnswer={onClickSecretAnswer}
         />
+        {(contentType === 'subject' || contentType === 'comment') &&
+          !secretHidden && !isEditing && !isNotification &&
+          !contentState.isDeleted && !contentState.isDeleteNotification && (
+            <WritingProvenanceBadge {...contentState} />
+          )}
         {contentType === 'url' && (
           <Embedly
             contentId={contentId}
@@ -231,15 +227,6 @@ export default function MainContent({
             uploaderId={uploader?.id}
           />
         )}
-        <ErrorBoundary componentPath="ContentPanel/Body/MainContent/BottomRewardLevelDisplay">
-          <BottomRewardLevelDisplay
-            contentType={contentType}
-            rewardLevel={rewardLevel}
-            rootObj={rootObj}
-            byUser={!!byUser}
-            isEditing={isEditing}
-          />
-        </ErrorBoundary>
       </div>
     </ErrorBoundary>
   );

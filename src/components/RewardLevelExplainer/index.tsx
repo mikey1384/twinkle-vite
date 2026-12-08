@@ -1,6 +1,5 @@
 import React from 'react';
 import Video from './Video';
-import Subject from './Subject';
 
 export default function RewardLevelExplainer({
   rewardLevel,
@@ -13,9 +12,6 @@ export default function RewardLevelExplainer({
 }) {
   if (type === 'video') {
     return <Video rewardLevel={rewardLevel} style={style} />;
-  }
-  if (type === 'subject') {
-    return <Subject rewardLevel={rewardLevel} style={style} />;
   }
   return null;
 }

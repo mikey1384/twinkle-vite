@@ -144,11 +144,10 @@ test('subject reward surfaces are wired to the shared resolver', () => {
   }
 });
 
-test('home feed subject effort display still uses stored subject reward level', () => {
-  assertSourceIncludes(
-    '../src/containers/Home/Stories/FeedCard/Body/index.tsx',
-    /<CompactEffortStrip\s+rewardLevel=\{Number\(content\.rewardLevel\)\}\s+\/>/
-  );
+test('home feed subject cards show writing provenance and omit the legacy effort strip', () => {
+  assertSourceIncludes('../src/containers/Home/Stories/FeedCard/index.tsx', /<WritingProvenanceBadge/);
+  const body = readFileSync(path.resolve(__dirname, '../src/containers/Home/Stories/FeedCard/Body/index.tsx'), 'utf8');
+  assert.doesNotMatch(body, /CompactEffortStrip/);
 });
 
 function rewardLevelToTwinkleCap(rewardLevel) {

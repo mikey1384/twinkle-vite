@@ -125,7 +125,6 @@ export default function LinkPage() {
     (v) => v.actions.onSetXpRewardInterfaceShown
   );
   const onSetPageTitle = useViewContext((v) => v.actions.onSetPageTitle);
-  const onSetRewardLevel = useContentContext((v) => v.actions.onSetRewardLevel);
   const onUploadComment = useContentContext((v) => v.actions.onUploadComment);
   const onUploadReply = useContentContext((v) => v.actions.onUploadReply);
   const onUploadSubject = useContentContext((v) => v.actions.onUploadSubject);
@@ -655,7 +654,6 @@ export default function LinkPage() {
                     contentId: subjectId
                   })
                 }
-                onSetRewardLevel={onSetRewardLevel}
                 uploadSubject={onUploadSubject}
                 commentActions={{
                   editRewardComment: onEditRewardComment,

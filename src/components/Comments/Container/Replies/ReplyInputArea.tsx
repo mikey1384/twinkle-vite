@@ -1,3 +1,4 @@
+import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import React, { useMemo } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import InputForm from '~/components/Forms/InputForm';
@@ -107,7 +108,7 @@ export default function ReplyInputArea({
     </ErrorBoundary>
   );
 
-  async function handleSubmit(text: string) {
+  async function handleSubmit(text: string, writingProvenance: WritingProvenance) {
     try {
       if (attachment) {
         onSetUploadingFile({
@@ -118,6 +119,7 @@ export default function ReplyInputArea({
         await onSubmitWithAttachment({
           attachment,
           commentContent: text,
+          writingProvenance,
           contentId: parent.contentId,
           contentType: parent.contentType,
           filePath: uuidv1(),
@@ -135,6 +137,7 @@ export default function ReplyInputArea({
       } else {
         await onSubmit({
           content: text,
+          writingProvenance,
           rootCommentId,
           subjectId: parent.subjectId,
           targetCommentId

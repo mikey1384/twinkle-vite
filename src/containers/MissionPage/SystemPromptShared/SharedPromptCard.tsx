@@ -1,3 +1,5 @@
+import useWritingProvenance, { type WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import Button from '~/components/Button';
 import CloneButtons from '~/components/Buttons/CloneButtons';
@@ -66,7 +68,7 @@ function SharedPromptCard({
   commentText?: string;
   commentSubmitting?: boolean;
   onCommentTextChange?: (text: string) => void;
-  onCommentSubmit?: () => void;
+  onCommentSubmit?: (provenance: WritingProvenance) => void;
   onCloneSuccess: (data: {
     sharedTopicId: number;
     target: 'zero' | 'ciel';
@@ -75,6 +77,9 @@ function SharedPromptCard({
     title: string;
   }) => void;
 }) {
+  const writing = useWritingProvenance({
+    text: commentText || '', replaceText: (value) => onCommentTextChange?.(value)
+  });
   const navigate = useNavigate();
   const PanelRef = useRef<HTMLDivElement>(null);
   const [heightCachedAtMount] = useState(() => cardHeights[topic.id]);
@@ -204,11 +209,15 @@ function SharedPromptCard({
           onCloneSuccess={onCloneSuccess}
         />
         {showCommentComposer && userId ? (
-          <div className={commentRowClass}>
+          <div><div className={commentRowClass}>
             <Input
               placeholder="Write a comment..."
               value={commentText || ''}
-              onChange={onCommentTextChange || (() => {})}
+              onPaste={writing.recordPaste}
+              onChange={(value) => {
+                writing.recordEdit(value);
+                onCommentTextChange?.(value);
+              }}
               onKeyUp={(event: React.KeyboardEvent) => {
                 if (event.key === ' ') {
                   const converted = addEmoji(commentText || '');
@@ -219,22 +228,23 @@ function SharedPromptCard({
               }}
               onKeyDown={(event: React.KeyboardEvent) => {
                 if (event.key === 'Enter') {
-                  onCommentSubmit?.();
+                  onCommentSubmit?.(writing.getProvenance());
                 }
               }}
               style={{ flex: 1 }}
             />
+            <WritingPolishButton writing={writing} disabled={commentSubmitting} />
             <Button
               loading={commentSubmitting}
               color="logoBlue"
               variant="soft"
               tone="raised"
               disabled={stringIsEmpty(commentText || '') || commentSubmitting}
-              onClick={() => onCommentSubmit?.()}
+              onClick={() => onCommentSubmit?.(writing.getProvenance())}
             >
               {!commentSubmitting && <Icon icon="paper-plane" />}
             </Button>
-          </div>
+          </div><WritingPolishPreview writing={writing} disabled={commentSubmitting} /></div>
         ) : null}
       </>
     );

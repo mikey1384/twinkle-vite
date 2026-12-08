@@ -1,5 +1,4 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { useContentState } from '~/helpers/hooks';
 import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import DropdownList from '~/components/DropdownList';
@@ -7,18 +6,15 @@ import RewardLevelModal from '~/components/Modals/RewardLevelModal';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import AlertModal from '~/components/Modals/AlertModal';
 import { useAppContext, useKeyContext } from '~/contexts';
-import { DESCRIPTION_LENGTH_FOR_EXTRA_REWARD_LEVEL } from '~/constants/defaultValues';
 import { User } from '~/types';
 
-const setRewardLevelLabel = 'Set Effort Level';
+const setRewardLevelLabel = 'Set Star Level';
 const settingCannotBeChangedLabel = 'This setting cannot be changed';
 
 export default function StarButton({
   byUser,
   contentId,
   contentType,
-  defaultDescription,
-  filePath,
   rewardLevel,
   filled: _filled,
   onSetRewardLevel,
@@ -29,8 +25,6 @@ export default function StarButton({
   byUser?: boolean;
   contentId: number;
   contentType: string;
-  defaultDescription?: string;
-  filePath?: string;
   rewardLevel?: number;
   filled?: boolean;
   onSetRewardLevel?: (v: any) => void;
@@ -44,44 +38,19 @@ export default function StarButton({
   );
   const userId = useKeyContext((v) => v.myState.userId);
   const setByUser = useAppContext((v) => v.requestHelpers.setByUser);
-  const { description } = useContentState({ contentId, contentType });
   const [cannotChangeModalShown, setCannotChangeModalShown] = useState(false);
   const [moderatorName, setModeratorName] = useState('');
   const [rewardLevelModalShown, setRewardLevelModalShown] = useState(false);
   const [dropdownContext, setDropdownContext] = useState(null);
 
-  const writtenByButtonShown = useMemo(
-    () =>
-      contentType === 'subject' &&
-      !filePath &&
-      (byUser ||
-        (description || defaultDescription)?.length >
-          DESCRIPTION_LENGTH_FOR_EXTRA_REWARD_LEVEL),
-    [byUser, contentType, defaultDescription, description, filePath]
-  );
-  const showsDropdownWhenClicked = useMemo(() => {
-    return (
-      uploader &&
-      (contentType === 'video' ||
-        contentType === 'url' ||
-        (contentType === 'subject' && (filePath || writtenByButtonShown)))
-    );
-  }, [contentType, filePath, uploader, writtenByButtonShown]);
+  const showsDropdownWhenClicked = !!uploader &&
+    (contentType === 'video' || contentType === 'url');
+  const actionLabel = contentType === 'video' ? 'Star level & attribution' : 'Attribution';
   const StarButtonRef: React.RefObject<any> = useRef(null);
   const byUserLabel = useMemo(() => {
     const makerLabel = uploader?.id === userId ? 'me' : uploader?.username;
-    return (
-      <>
-        {byUser
-          ? `This wasn't ${
-              writtenByButtonShown ? 'written' : 'made'
-            } by ${makerLabel}`
-          : `This was ${
-              writtenByButtonShown ? 'written' : 'made'
-            } by ${makerLabel}`}
-      </>
-    );
-  }, [byUser, uploader?.id, uploader?.username, userId, writtenByButtonShown]);
+    return byUser ? `This wasn't made by ${makerLabel}` : `This was made by ${makerLabel}`;
+  }, [byUser, uploader?.id, uploader?.username, userId]);
   const moderatorHasDisabledChangeLabel = useMemo(() => {
     return (
       <span>
@@ -115,8 +84,8 @@ export default function StarButton({
           variant="neutral"
           iconOnly
           style={otherStyles}
-          title="Effort level & attribution"
-          aria-label="Effort level & attribution"
+          title={actionLabel}
+          aria-label={actionLabel}
           onClick={onClick}
         >
           <Icon
@@ -133,7 +102,7 @@ export default function StarButton({
             onHideMenu={handleHideMenu}
             style={{ minWidth: '20rem' }}
           >
-            {(contentType === 'video' || contentType === 'subject') &&
+            {contentType === 'video' &&
               !!canEditRewardLevel && (
                 <li onClick={handleShowRewardLevelModal}>
                   {setRewardLevelLabel}

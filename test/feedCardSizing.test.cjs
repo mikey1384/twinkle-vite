@@ -333,7 +333,6 @@ test('uses compact space for short plain subject descriptions', () => {
       axis: 'desktop',
       content,
       hasDescriptionText: true,
-      hasEffort: false,
       hasSecretAnswer: false,
       hasSecretAnswerText: false,
       hasSecretAttachment: false,
@@ -365,7 +364,6 @@ test('counts blank line breaks before compacting subject descriptions', () => {
       axis: 'mobile',
       content,
       hasDescriptionText: true,
-      hasEffort: false,
       hasSecretAnswer: false,
       hasSecretAnswerText: false,
       hasSecretAttachment: false,
@@ -379,7 +377,7 @@ test('counts blank line breaks before compacting subject descriptions', () => {
   );
 });
 
-test('uses available mobile space for plain effort subject descriptions', () => {
+test('uses available mobile space for plain subject descriptions', () => {
   const content = {
     contentType: 'subject',
     description:
@@ -398,7 +396,6 @@ test('uses available mobile space for plain effort subject descriptions', () => 
       axis: 'mobile',
       content,
       hasDescriptionText: true,
-      hasEffort: true,
       hasSecretAnswer: false,
       hasSecretAnswerText: false,
       hasSecretAttachment: false,
@@ -406,7 +403,7 @@ test('uses available mobile space for plain effort subject descriptions', () => 
       size: sizing.main.size
     }),
     {
-      descriptionMaxLines: 4,
+      descriptionMaxLines: 6,
       secretMaxLines: 0
     }
   );
@@ -435,7 +432,6 @@ test('keeps secret-answer subjects above the action floor', () => {
       axis: 'desktop',
       content,
       hasDescriptionText: true,
-      hasEffort: true,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -443,13 +439,13 @@ test('keeps secret-answer subjects above the action floor', () => {
       size: sizing.main.size
     }),
     {
-      descriptionMaxLines: 2,
+      descriptionMaxLines: 3,
       secretMaxLines: 1
     }
   );
 });
 
-test('uses compact height for short effort subjects with short revealed secrets', () => {
+test('uses compact height for short subjects with short revealed secrets', () => {
   const content = {
     __homeFeedHasCommentPreview: true,
     comments: [{ id: 1, content: 'comment' }],
@@ -478,7 +474,6 @@ test('uses compact height for short effort subjects with short revealed secrets'
       axis: 'desktop',
       content,
       hasDescriptionText: true,
-      hasEffort: true,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -495,7 +490,6 @@ test('uses compact height for short effort subjects with short revealed secrets'
       axis: 'mobile',
       content,
       hasDescriptionText: true,
-      hasEffort: true,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -537,7 +531,6 @@ test('uses preview height for short public subjects with long revealed secrets',
       axis: 'mobile',
       content,
       hasDescriptionText: true,
-      hasEffort: true,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -545,7 +538,7 @@ test('uses preview height for short public subjects with long revealed secrets',
       size: sizing.main.size
     }),
     {
-      descriptionMaxLines: 2,
+      descriptionMaxLines: 3,
       secretMaxLines: 3
     }
   );
@@ -581,7 +574,6 @@ test('uses compact root sizing for sparse secret subjects with root previews', (
       axis: 'desktop',
       content,
       hasDescriptionText: false,
-      hasEffort: true,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -625,7 +617,7 @@ test('uses root-aware subject sizing for standard subject root types', () => {
   }
 });
 
-test('keeps target and comment preview space deterministic for short effort secret subjects', () => {
+test('keeps target and comment preview space deterministic for short secret subjects', () => {
   const sizing = getFeedCardSizing({
     content: {
       __homeFeedHasCommentPreview: true,
@@ -793,7 +785,6 @@ test('gives real secret-answer text enough root-subject panel space', () => {
       axis: 'desktop',
       content,
       hasDescriptionText: false,
-      hasEffort: true,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -837,7 +828,6 @@ test('lets long root-subject descriptions use dedicated text-heavy root space', 
       axis: 'desktop',
       content,
       hasDescriptionText: true,
-      hasEffort: false,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -1066,7 +1056,7 @@ test('protects crowded target-subject titles before lower-priority preview rows'
     '.home-feed-card__target-subject .home-feed-card__target-copy'
   );
   const protectedTitleRule = targetStylesSource.match(
-    /\.home-feed-card__target-subject \.home-feed-card__target-reward-bar,\s+\.home-feed-card__target-subject \.home-feed-card__target-copy > h4 \{([\s\S]*?)\n\s+\}/
+    /\.home-feed-card__target-subject \.home-feed-card__target-copy > h4 \{([\s\S]*?)\n\s+\}/
   );
   const targetTitleMinHeightRule = targetStylesSource.match(
     /\.home-feed-card__target-subject \.home-feed-card__target-copy > h4 \{[\s\S]*?min-height: max\(2\.25rem, 22\.5px\);[\s\S]*?\n\s+\}/
@@ -1078,9 +1068,6 @@ test('protects crowded target-subject titles before lower-priority preview rows'
   const descriptionSlotBlock = getCssBlock(
     targetStylesSource,
     '.home-feed-card__target-subject-description-slot'
-  );
-  const crowdedDescriptionRule = targetStylesSource.match(
-    /\.home-feed-card__target-subject\.has-media\.has-reward\s+\.home-feed-card__target-subject-description \{([\s\S]*?)\n\s+\}/
   );
   const mobileTitleMinHeightRule = mobileStylesSource.match(
     /\.home-feed-card__target-subject \.home-feed-card__target-copy > h4 \{[\s\S]*?min-height: max\(2\.36rem, 23\.6px\);[\s\S]*?\n\s+\}/
@@ -1094,18 +1081,6 @@ test('protects crowded target-subject titles before lower-priority preview rows'
   assert.match(
     targetPreviewSource,
     /<WideSubjectEmbedPreview[\s\S]*subject=\{target\}/
-  );
-  assert.match(
-    wideSubjectPreviewSource,
-    /const rewardLevel = Number\(subject\?\.rewardLevel \|\| 0\);/
-  );
-  assert.match(
-    wideSubjectPreviewSource,
-    /rewardLevel > 0 \? \([\s\S]*<CompactEffortStrip[\s\S]*className="home-feed-card__target-reward-bar"/
-  );
-  assert.match(
-    subjectTargetPreviewSource,
-    /rewardPreview \? 'has-reward' : ''/
   );
   assert.match(
     subjectTargetPreviewSource,
@@ -1126,8 +1101,7 @@ test('protects crowded target-subject titles before lower-priority preview rows'
   assert.match(descriptionSlotBlock, /flex: 1 1 auto;/);
   assert.match(descriptionSlotBlock, /min-height: 0;/);
   assert.match(descriptionSlotBlock, /overflow: hidden;/);
-  assert.ok(crowdedDescriptionRule);
-  assert.match(crowdedDescriptionRule[1], /-webkit-line-clamp: 1;/);
+  assert.doesNotMatch(wideSubjectPreviewSource, /CompactEffortStrip/);
   assert.ok(mobileTitleMinHeightRule);
 });
 
@@ -1956,24 +1930,6 @@ test('uses layout-aware description lines for subjects with secret answers', () 
       axis: 'desktop',
       content,
       hasDescriptionText: true,
-      hasEffort: true,
-      hasSecretAnswer: true,
-      hasSecretAnswerText: true,
-      hasSecretAttachment: false,
-      hasTitle: true,
-      size: sizing.main.size
-    }),
-    {
-      descriptionMaxLines: 5,
-      secretMaxLines: 1
-    }
-  );
-  assert.deepEqual(
-    getSubjectPreviewLineLimits({
-      axis: 'mobile',
-      content,
-      hasDescriptionText: true,
-      hasEffort: true,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -1982,6 +1938,22 @@ test('uses layout-aware description lines for subjects with secret answers', () 
     }),
     {
       descriptionMaxLines: 6,
+      secretMaxLines: 1
+    }
+  );
+  assert.deepEqual(
+    getSubjectPreviewLineLimits({
+      axis: 'mobile',
+      content,
+      hasDescriptionText: true,
+      hasSecretAnswer: true,
+      hasSecretAnswerText: true,
+      hasSecretAttachment: false,
+      hasTitle: true,
+      size: sizing.main.size
+    }),
+    {
+      descriptionMaxLines: 8,
       secretMaxLines: 1
     }
   );
@@ -2009,7 +1981,6 @@ test('reserves space for long secret answers in subject previews', () => {
       axis: 'desktop',
       content,
       hasDescriptionText: true,
-      hasEffort: true,
       hasSecretAnswer: true,
       hasSecretAnswerText: true,
       hasSecretAttachment: false,
@@ -2017,7 +1988,7 @@ test('reserves space for long secret answers in subject previews', () => {
       size: sizing.main.size
     }),
     {
-      descriptionMaxLines: 4,
+      descriptionMaxLines: 5,
       secretMaxLines: 3
     }
   );

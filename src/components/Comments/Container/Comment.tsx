@@ -1,3 +1,4 @@
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import useLiveComment from '~/helpers/hooks/useLiveComment';
 import React, {
   memo,
@@ -781,6 +782,9 @@ function Comment({
                             {(comment.content || '').trimEnd()}
                           </RichText>
                         ) : null}
+                        {!isHidden && !isNotification && !isDeleteNotification && (
+                          <WritingProvenanceBadge {...comment} />
+                        )}
                         <div
                           className="comment__content-spacer"
                           style={{ height: '0.6rem' }}
@@ -1110,6 +1114,7 @@ function Comment({
       setIsPostingReply(false);
     } catch (error) {
       console.error('Error submitting reply from comment:', error);
+      throw error;
     } finally {
       setIsPostingReply(false);
       setReplying(false);

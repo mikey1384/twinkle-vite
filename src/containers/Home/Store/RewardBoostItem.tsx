@@ -179,7 +179,7 @@ export default function RewardBoostItem({
     if (!videoRewardHash[rewardBoostLvl]) {
       return '';
     }
-    return `Earn up to ${videoRewardHash[rewardBoostLvl].xp} XP per Effort Level star plus ${videoRewardHash[rewardBoostLvl].coin} ${SITE_NAME} Coins every minute while watching XP Videos.`;
+    return `Earn up to ${videoRewardHash[rewardBoostLvl].xp} XP per XP Video star plus ${videoRewardHash[rewardBoostLvl].coin} ${SITE_NAME} Coins every minute while watching XP Videos.`;
   }, [rewardBoostLvl]);
 
   return (

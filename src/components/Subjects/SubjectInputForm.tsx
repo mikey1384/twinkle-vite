@@ -1,3 +1,5 @@
+import useWritingProvenance from '~/helpers/hooks/useWritingProvenance';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   stringIsEmpty,
@@ -9,7 +11,6 @@ import Textarea from '~/components/Texts/Textarea';
 import Button from '~/components/Button';
 import Input from '~/components/Texts/Input';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import RewardLevelForm from '~/components/Forms/RewardLevelForm';
 import SecretMessageInput from '~/components/Forms/SecretMessageInput';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import { useAppContext, useContentContext, useInputContext } from '~/contexts';
@@ -26,7 +27,7 @@ const submitLabel = 'Submit';
 
 export default function SubjectInputForm({
   autoFocus,
-  canEditRewardLevel,
+  draftKey,
   contentId,
   contentType,
   isSubject,
@@ -39,7 +40,7 @@ export default function SubjectInputForm({
   onSubmit
 }: {
   autoFocus?: boolean;
-  canEditRewardLevel?: boolean;
+  draftKey: string;
   contentId: number;
   contentType: string;
   isSubject?: boolean;
@@ -64,7 +65,7 @@ export default function SubjectInputForm({
   const saveFileData = useAppContext((v) => v.requestHelpers.saveFileData);
   const uploadThumb = useAppContext((v) => v.requestHelpers.uploadThumb);
   const subjectInputForm =
-    useInputContext((v) => v.state['subject' + contentType + contentId]) || {};
+    useInputContext((v) => v.state[draftKey]) || {};
   const onUpdateSecretFileUploadProgress = useContentContext(
     (v) => v.actions.onUpdateSecretFileUploadProgress
   );
@@ -78,8 +79,7 @@ export default function SubjectInputForm({
     title: prevTitle = '',
     description: prevDescription = '',
     secretAnswer: prevSecretAnswer = '',
-    secretAttachment: prevSecretAttachment = null,
-    rewardLevel = 0
+    secretAttachment: prevSecretAttachment = null
   } = subjectInputForm;
   const [title, setTitle] = useState(prevTitle);
   const titleRef = useRef(prevTitle);
@@ -91,13 +91,19 @@ export default function SubjectInputForm({
     useState(prevSecretAttachment);
   const secretAttachmentRef = useRef(prevSecretAttachment);
   const [submitting, setSubmitting] = useState(false);
+  const writing = useWritingProvenance({
+    title, text: description, initial: subjectInputForm.writingActivity,
+    replaceText: (value, field) => field === 'title' ? handleSetTitle(value) : handleSetDescription(value)
+  });
 
+  const discarded = useRef(false);
   useEffect(() => {
     return function cleanUp() {
+      if (discarded.current) return;
       onSetSubjectInputForm({
-        contentId,
-        contentType,
+        draftKey,
         form: {
+          writingActivity: writing.snapshot(),
           title: titleRef.current,
           description: descriptionRef.current,
           secretAnswer: secretAnswerRef.current,
@@ -120,6 +126,7 @@ export default function SubjectInputForm({
         ) : (
           <>
             <Input
+              readOnly={submitting}
               autoFocus={autoFocus}
               placeholder={titlePlaceholder}
               value={title}
@@ -127,7 +134,11 @@ export default function SubjectInputForm({
                 borderColor: title.length > titleMaxChar ? 'red' : '',
                 color: title.length > titleMaxChar ? 'red' : ''
               }}
-              onChange={handleSetTitle}
+              onChange={(value) => {
+                writing.recordEdit(value, 'title');
+                handleSetTitle(value);
+              }}
+              onPaste={writing.recordPaste}
               onKeyUp={(event: any) =>
                 handleSetTitle(addEmoji(event.target.value))
               }
@@ -143,10 +154,15 @@ export default function SubjectInputForm({
                   marginTop: '1rem'
                 }}
                 hasError={description.length > descriptionMaxChar}
+                readOnly={submitting}
                 minRows={rows}
                 placeholder={descriptionPlaceholder}
                 value={description}
-                onChange={(e: any) => handleSetDescription(e.target.value)}
+                onChange={(e: any) => {
+                  writing.recordEdit(e.target.value);
+                  handleSetDescription(e.target.value);
+                }}
+                onPaste={writing.recordPaste}
                 onKeyUp={(event: any) =>
                   handleSetDescription(addEmoji(event.target.value))
                 }
@@ -156,6 +172,8 @@ export default function SubjectInputForm({
                   {`${descriptionMaxChar} character limit exceeded`}
                 </small>
               )}
+              <WritingPolishButton writing={writing} disabled={submitting} />
+              <WritingPolishPreview writing={writing} disabled={submitting} />
               {isSubject && (
                 <SecretMessageInput
                   autoFocus={false}
@@ -178,28 +196,6 @@ export default function SubjectInputForm({
                   }}
                 />
               )}
-              {canEditRewardLevel && (
-                <RewardLevelForm
-                  themed
-                  style={{
-                    marginTop: '1rem',
-                    textAlign: 'center',
-                    display: 'flex',
-                    alignItems: 'center',
-                    flexDirection: 'column',
-                    padding: '1rem',
-                    fontSize: '3rem'
-                  }}
-                  rewardLevel={rewardLevel}
-                  onSetRewardLevel={(rewardLevel) =>
-                    onSetSubjectInputForm({
-                      contentId,
-                      contentType,
-                      form: { rewardLevel }
-                    })
-                  }
-                />
-              )}
             </div>
           </>
         )}
@@ -214,6 +210,7 @@ export default function SubjectInputForm({
             <Button
               variant="ghost"
               style={{ fontSize: '1.7rem', marginRight: '1rem' }}
+              disabled={submitting}
               onClick={handleCancel}
             >
               {cancelLabel}
@@ -241,9 +238,9 @@ export default function SubjectInputForm({
   );
 
   function handleCancel() {
+    discarded.current = true;
     onSetSubjectInputForm({
-      contentId,
-      contentType,
+      draftKey,
       form: null
     });
     onClose();
@@ -353,7 +350,7 @@ export default function SubjectInputForm({
       await onSubmit({
         title: finalizeEmoji(title),
         description: finalizeEmoji(description),
-        rewardLevel,
+        writingProvenance: writing.getProvenance(),
         secretAnswer: finalizeEmoji(secretAnswer),
         ...(secretAttachment
           ? {
@@ -369,11 +366,12 @@ export default function SubjectInputForm({
         contentType,
         progress: 0
       });
+      discarded.current = true;
       onSetSubjectInputForm({
-        contentId,
-        contentType,
+        draftKey,
         form: null
       });
+      writing.restore();
       titleRef.current = '';
       descriptionRef.current = '';
       secretAnswerRef.current = '';

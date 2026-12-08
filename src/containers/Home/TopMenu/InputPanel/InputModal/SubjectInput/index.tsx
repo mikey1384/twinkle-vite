@@ -1,3 +1,5 @@
+import useWritingProvenance, { type WritingActivity } from '~/helpers/hooks/useWritingProvenance';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import React, {
   useContext,
   memo,
@@ -24,7 +26,6 @@ import {
 } from '~/helpers/stringHelpers';
 import { v1 as uuidv1 } from 'uuid';
 import SwitchButton from '~/components/Buttons/SwitchButton';
-import RewardLevelForm from '~/components/Forms/RewardLevelForm';
 import Icon from '~/components/Icon';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import SecretMessageInput from '~/components/Forms/SecretMessageInput';
@@ -41,7 +42,6 @@ import {
   useInputContext,
   useKeyContext
 } from '~/contexts';
-import RewardLevelExplainer from '~/components/RewardLevelExplainer';
 import ThumbnailPicker from '~/components/ThumbnailPicker';
 import DraftSaveIndicator from '~/components/DraftSaveIndicator';
 import DraftTabs from './DraftTabs';
@@ -84,7 +84,6 @@ function SubjectInput({
     secretAnswer: string;
     hasSecretAnswer: boolean;
     attachment: any;
-    rewardLevel: number;
     descriptionFieldShown: boolean;
     isMadeByUser: boolean;
     details: {
@@ -94,7 +93,7 @@ function SubjectInput({
       secretAttachment: any;
       hasSecretAnswer: boolean;
       attachment: any;
-      rewardLevel: number;
+      writingActivity?: WritingActivity;
     };
   };
   title: string;
@@ -119,7 +118,6 @@ function SubjectInput({
   } = useEmbedFileUpload();
   const { onFileUpload } = useContext(LocalContext);
   const uploadContent = useAppContext((v) => v.requestHelpers.uploadContent);
-  const canEditRewardLevel = useKeyContext((v) => v.myState.canEditRewardLevel);
   const banned = useKeyContext((v) => v.myState.banned);
   const userId = useKeyContext((v) => v.myState.userId);
   const successRole = useRoleColor('success', { fallback: 'green' });
@@ -167,19 +165,23 @@ function SubjectInput({
   const onSetSubjectDescriptionFieldShown = useInputContext(
     (v) => v.actions.onSetSubjectDescriptionFieldShown
   );
-  const onSetSubjectRewardLevel = useInputContext(
-    (v) => v.actions.onSetSubjectRewardLevel
+  const onSetSubjectWritingActivity = useInputContext(
+    (v) => v.actions.onSetSubjectWritingActivity
   );
   const onSetSubjectTitle = useInputContext((v) => v.actions.onSetSubjectTitle);
 
   const { details } = subject;
-  const { attachment, secretAttachment, rewardLevel } = details;
+  const { attachment, secretAttachment } = details;
 
   const [attachContentModalShown, setAttachContentModalShown] = useState(false);
   // an open wand card for the description (the attach modal's "Wand card")
   const [wandSheetShown, setWandSheetShown] = useState(false);
   const wandConfig = useWandConfig();
   const [description, setDescription] = useState(details.description);
+  const writing = useWritingProvenance({
+    title, text: description, initial: details.writingActivity,
+    replaceText: (value, field) => field === 'title' ? handleSetTitle(value) : handleSetDescription(value)
+  });
   const descriptionFieldShownRef = useRef(subject.descriptionFieldShown);
   const [descriptionFieldShown, setDescriptionFieldShown] = useState(
     subject.descriptionFieldShown
@@ -311,7 +313,7 @@ function SubjectInput({
     if (isEmptyDraftText(getDraftText())) return;
     saveIfExtrasChanged();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attachment, rewardLevel, isMadeByUser, hasSecretAnswer]);
+  }, [attachment, isMadeByUser, hasSecretAnswer]);
 
   // A file post that failed is put back in the form (by App): it saves
   // again as a draft, as a failed plain post does.
@@ -320,6 +322,7 @@ function SubjectInput({
     const wasUploading = wasUploadingRef.current;
     wasUploadingRef.current = !!uploadingFile;
     if (!wasUploading || uploadingFile || postingRef.current) return;
+    writing.restore(getInputState()?.subject?.details?.writingActivity);
     // after this render's effects (the title syncs in the parent's)
     const timer = window.setTimeout(() => {
       if (isEmptyDraftText(getDraftText())) return;
@@ -372,6 +375,7 @@ function SubjectInput({
 
   useEffect(() => {
     return function setTextsBeforeUnmount() {
+      onSetSubjectWritingActivity(writing.snapshot());
       onSetSubjectDescriptionFieldShown(descriptionFieldShownRef.current);
       onSetSubjectTitle(titleRef.current);
       onSetSubjectDescription(descriptionRef.current);
@@ -442,8 +446,9 @@ function SubjectInput({
               <div style={{ width: '100%' }}>
                 <Input
                   placeholder={postSubjectPlaceholder}
-                  readOnly={!!draftsBusy}
+                  readOnly={!!draftsBusy || submittingSubject}
                   value={title}
+                  onPaste={writing.recordPaste}
                   onChange={handleTitleInputChange}
                   onDrop={(e: React.DragEvent) => e.preventDefault()}
                   onKeyUp={(event: any) => {
@@ -526,13 +531,15 @@ function SubjectInput({
                   marginTop: '1rem'
                 }}
                 hasError={!!descriptionExceedsCharLimit}
-                readOnly={!!draftsBusy}
+                readOnly={!!draftsBusy || submittingSubject}
                 value={description}
                 minRows={4}
                 placeholder={enterDescriptionOptionalLabel}
-                onChange={(event: any) =>
-                  handleSetDescription(addEmoji(event.target.value))
-                }
+                onPaste={writing.recordPaste}
+                onChange={(event: any) => {
+                  writing.recordEdit(event.target.value);
+                  handleSetDescription(addEmoji(event.target.value));
+                }}
                 onKeyUp={(event: any) => {
                   if (draftsBusy) return;
                   if (event.key === ' ') {
@@ -540,6 +547,8 @@ function SubjectInput({
                   }
                 }}
               />
+              <WritingPolishButton writing={writing} disabled={!!draftsBusy || submittingSubject} />
+              <WritingPolishPreview writing={writing} disabled={!!draftsBusy || submittingSubject} />
               {descriptionExceedsCharLimit && (
                 <small style={{ color: 'red' }}>
                   {descriptionExceedsCharLimit.message}
@@ -614,30 +623,6 @@ function SubjectInput({
                     />
                   )}
                 </>
-              )}
-              {canEditRewardLevel && (
-                <div style={{ marginTop: '1rem' }}>
-                  <RewardLevelExplainer
-                    rewardLevel={rewardLevel}
-                    type="subject"
-                  />
-                  <RewardLevelForm
-                    themed
-                    isFromSubjectInput
-                    isMadeByUser={isMadeByUser}
-                    style={{
-                      marginTop: '1rem',
-                      textAlign: 'center',
-                      display: 'flex',
-                      alignItems: 'center',
-                      flexDirection: 'column',
-                      padding: '1rem',
-                      fontSize: '3rem'
-                    }}
-                    rewardLevel={rewardLevel}
-                    onSetRewardLevel={onSetSubjectRewardLevel}
-                  />
-                </div>
               )}
               <div style={{ marginTop: '1rem' }} className="button-container">
                 <SwitchButton
@@ -781,7 +766,7 @@ function SubjectInput({
     byUser,
     description,
     hasSecretAnswer,
-    rewardLevel,
+    writingActivity,
     secretAnswer,
     secretAttachment,
     title
@@ -790,7 +775,7 @@ function SubjectInput({
     byUser: boolean;
     description: string;
     hasSecretAnswer: boolean;
-    rewardLevel: number;
+    writingActivity: WritingActivity;
     secretAnswer: string;
     secretAttachment: any;
     title: string;
@@ -804,7 +789,7 @@ function SubjectInput({
       byUser,
       description,
       hasSecretAnswer,
-      rewardLevel,
+      writingActivity,
       secretAnswer,
       secretAttachment,
       title,
@@ -813,6 +798,7 @@ function SubjectInput({
   }
 
   function handleTitleInputChange(text: string) {
+    writing.recordEdit(text, 'title');
     handleSetTitle(text);
     handleSetDescriptionFieldShown(!!text.length);
     if (!text.length) {
@@ -850,13 +836,14 @@ function SubjectInput({
         byUser: isMadeByUser,
         description,
         hasSecretAnswer,
-        rewardLevel,
+        writingActivity: writing.snapshot(),
         secretAnswer,
         secretAttachment,
         title
       });
       handleSetIsMadeByUser(false);
       postingRef.current = false;
+      writing.restore();
       // the file upload has the post now (and puts it back if it fails)
       finishDraftPost();
     } else {
@@ -928,7 +915,7 @@ function SubjectInput({
         ? (details.secretAttachment ?? null)
         : secretAttachment,
       hasSecretAnswer: !!hasSecretAnswerRef.current,
-      rewardLevel: details ? Number(details.rewardLevel) || 0 : rewardLevel,
+      writingActivity: writing.snapshot(),
       isMadeByUser: isMadeByUserRef.current
     };
   }
@@ -959,7 +946,7 @@ function SubjectInput({
     if (extras?.secretAttachment) {
       onSetSecretAttachment(extras.secretAttachment);
     }
-    onSetSubjectRewardLevel(extras?.rewardLevel || 0);
+    writing.restore(extras?.writingActivity);
     handleSetIsMadeByUser(!!extras?.isMadeByUser);
   }
 
@@ -1017,7 +1004,7 @@ function SubjectInput({
         byUser: isMadeByUser,
         description: finalizeEmoji(description),
         secretAnswer: hasSecretAnswer ? secretAnswer : '',
-        rewardLevel
+        writingProvenance: writing.getProvenance()
       });
       if (data && unmountedRef.current) {
         // The form was closed while this was sending. A form opened since
@@ -1041,6 +1028,7 @@ function SubjectInput({
       }
       if (data) {
         onLoadNewFeeds([data]);
+        writing.restore();
         handleSetTitle('');
         handleSetDescription('');
         handleSetSecretAnswer('');

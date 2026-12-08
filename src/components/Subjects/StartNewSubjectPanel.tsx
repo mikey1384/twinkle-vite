@@ -1,3 +1,4 @@
+import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import React from 'react';
 import SubjectInputForm from './SubjectInputForm';
 import Button from '~/components/Button';
@@ -21,8 +22,9 @@ export default function StartNewSubjectPanel({
   contentType: string;
   onUploadSubject: any;
 }) {
+  const userId = useKeyContext((v) => v.myState.userId);
+  const draftKey = `subject:${userId}:${contentType}:${contentId}`;
   const uploadSubject = useAppContext((v) => v.requestHelpers.uploadSubject);
-  const canEditRewardLevel = useKeyContext((v) => v.myState.canEditRewardLevel);
   const onSetSubjectFormShown = useContentContext(
     (v) => v.actions.onSetSubjectFormShown
   );
@@ -41,9 +43,10 @@ export default function StartNewSubjectPanel({
         {subjectFormShown ? (
           <div>
             <SubjectInputForm
+              key={draftKey}
+              draftKey={draftKey}
               contentId={contentId}
               contentType={contentType}
-              canEditRewardLevel={canEditRewardLevel}
               isSubject
               autoFocus
               onSubmit={handleSubmit}
@@ -84,7 +87,7 @@ export default function StartNewSubjectPanel({
   async function handleSubmit({
     title,
     description,
-    rewardLevel,
+    writingProvenance,
     secretAnswer,
     secretAttachmentFilePath,
     secretAttachmentFileName,
@@ -93,7 +96,7 @@ export default function StartNewSubjectPanel({
   }: {
     title: string;
     description: string;
-    rewardLevel: number;
+    writingProvenance: WritingProvenance;
     secretAnswer: string;
     secretAttachmentFilePath: string;
     secretAttachmentFileName: string;
@@ -104,7 +107,7 @@ export default function StartNewSubjectPanel({
       title,
       description,
       contentId,
-      rewardLevel,
+      writingProvenance,
       secretAnswer,
       contentType,
       secretAttachmentFilePath,

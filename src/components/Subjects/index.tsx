@@ -16,7 +16,6 @@ export default function Subjects({
   uploadSubject,
   onLoadMoreSubjects,
   onLoadSubjectComments,
-  onSetRewardLevel,
   onSubjectEditDone,
   onSubjectDelete,
   rootRewardLevel,
@@ -41,7 +40,6 @@ export default function Subjects({
   uploadSubject: any;
   onLoadMoreSubjects: any;
   onLoadSubjectComments: any;
-  onSetRewardLevel: any;
   onSubjectEditDone: any;
   onSubjectDelete: any;
   rootRewardLevel?: number;
@@ -72,7 +70,6 @@ export default function Subjects({
         onSubjectEditDone,
         onSubjectDelete,
         onLoadSubjectComments,
-        onSetRewardLevel,
         onUploadComment,
         onUploadReply
       }}

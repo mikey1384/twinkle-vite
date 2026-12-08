@@ -1,3 +1,4 @@
+import useSubjectAttributionMenuItem from '~/components/Subjects/useSubjectAttributionMenuItem';
 import React, { useMemo } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import LikeButton from '~/components/Buttons/LikeButton';
@@ -127,7 +128,6 @@ export default function BottomInterface({
   const {
     contentId,
     contentType,
-    filePath,
     isNotification,
     likes = [],
     numComments,
@@ -307,7 +307,15 @@ export default function BottomInterface({
     userId
   ]);
 
-  const editButtonShown = editMenuItems.length > 0;
+  const attributionItem = useSubjectAttributionMenuItem({
+    subjectId: contentType === 'subject' && !secretHidden ? contentId : undefined,
+    byUser: contentObj.byUser,
+    description: contentObj.description,
+    filePath: contentObj.filePath,
+    uploaderId: uploader.id,
+    username: uploader.username
+  });
+  const editButtonShown = editMenuItems.length > 0 || !!attributionItem;
   const displayViewCount = useMemo(
     () => normalizeViewCount(viewCount, views),
     [viewCount, views]
@@ -431,13 +439,10 @@ export default function BottomInterface({
               />
             )}
           {!secretHidden &&
-            (contentType === 'subject' ||
-              contentType === 'video' ||
-              contentType === 'url') && (
+            (contentType === 'video' || contentType === 'url') && (
               <StarButton
                 byUser={!!contentObj.byUser}
                 contentId={contentObj.id}
-                filePath={filePath}
                 rewardLevel={rewardLevel}
                 onSetRewardLevel={onSetRewardLevel}
                 onToggleByUser={handleToggleByUser}
@@ -451,7 +456,7 @@ export default function BottomInterface({
             <DropdownButton
               icon="ellipsis-h"
               style={{ display: 'inline-flex' }}
-              menuProps={editMenuItems}
+              menuProps={attributionItem ? [attributionItem, ...editMenuItems] : editMenuItems}
             />
           ) : null}
         </ContentActionGroup>

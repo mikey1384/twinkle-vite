@@ -1,3 +1,5 @@
+import useWritingProvenance, { type WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import React, {
   useCallback,
   useState,
@@ -13,7 +15,7 @@ import ConfirmModal from '~/components/Modals/ConfirmModal';
 import FullTextReveal from '~/components/Texts/FullTextReveal';
 import AlertModal from '~/components/Modals/AlertModal';
 import DraftSaveIndicator from '~/components/DraftSaveIndicator';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
 import {
   FILE_UPLOAD_XP_REQUIREMENT,
   mb,
@@ -54,8 +56,6 @@ import { appendOpenWandEmbed } from '~/helpers/sponsoredHelp';
 
 const recentlySubmittedContent: Record<string, number> = {};
 const areYouSureLabel = 'Are you sure?';
-const commentsMightNotBeRewardedLabel =
-  'The comments you post on this subject might not be rewarded';
 const viewWithoutRespondingLabel = 'View without responding';
 const viewSecretMessageWithoutRespondingLabel =
   'View secret message without responding';
@@ -145,6 +145,7 @@ const composerShellClass = css`
 
   /* Protect composer buttons against ancestor mobile button font-size rules */
   & button[data-action='post'] {
+    --tw-action-h: var(--input-submit-h, calc(36 * var(--px)));
     font-size: var(--input-submit-fs, calc(15 * var(--px)));
   }
 
@@ -185,6 +186,8 @@ const composerShellClass = css`
   }
 
   @container composer (max-width: 320px) {
+    [data-polish-label] { display: none; }
+
     [data-input-toolbar-tools] [data-wand-trigger] {
       padding: 0;
       width: var(--input-tool-size, calc(36 * var(--px)));
@@ -300,23 +303,6 @@ const attachmentWrapClass = css`
   gap: calc(8 * var(--px));
   padding: calc(2 * var(--px)) calc(10 * var(--px)) calc(6 * var(--px));
   min-width: 0;
-`;
-
-const effortTrackClass = css`
-  width: calc(100% - calc(12 * var(--px)));
-  margin: calc(2 * var(--px)) auto 0;
-  height: calc(3 * var(--px));
-  border-radius: 999px;
-  background: #e2e8f0;
-  overflow: hidden;
-`;
-
-const effortFillClass = css`
-  height: 100%;
-  border-radius: 999px;
-  transition:
-    width 0.2s ease,
-    background-color 0.2s ease;
 `;
 
 const toolbarCollapseClass = css`
@@ -510,13 +496,12 @@ function formatCompactCharLimit(message: string) {
   )}`;
 }
 
-function InputForm({
+function Composer({
+  draftKey,
   isComment,
   autoFocus,
   className = '',
   disableReason,
-  effortBarColor,
-  expectedContentLength = 0,
   formGroupStyle = {},
   innerRef,
   onSubmit,
@@ -531,6 +516,7 @@ function InputForm({
   extraButton,
   enableOpenWand
 }: {
+  draftKey: string;
   // a button shown beside the upload button
   extraButton?: React.ReactNode;
   // allow inserting an open wand card (/wand/<id>) into this composer's text
@@ -539,11 +525,9 @@ function InputForm({
   autoFocus?: boolean;
   className?: string;
   disableReason?: string;
-  effortBarColor?: string;
-  expectedContentLength?: number;
   formGroupStyle?: any;
   innerRef?: any;
-  onSubmit: (text: string, attachment?: any) => void;
+  onSubmit: (text: string, writingProvenance: WritingProvenance) => void;
   parent: Content;
   placeholder?: string;
   rows?: number;
@@ -661,7 +645,7 @@ function InputForm({
     errorModalContent: embedErrorModalContent
   } = useEmbedFileUpload();
 
-  const inputState = inputStates[`${contentType}${contentId}`] as any;
+  const inputState = inputStates[draftKey];
   const initialText = disableReason ? '' : inputState?.text || '';
   const attachment = useInputContext(
     (v) => v.state[contentType + contentId]?.attachment
@@ -669,10 +653,9 @@ function InputForm({
   const textRef = useRef(initialText);
   const [text, setText] = useState(initialText);
 
-  const cleansedContentLength = useMemo(() => {
-    if (!expectedContentLength) return 0;
-    return text.replace(/[\W_]+/g, '').length || 0;
-  }, [expectedContentLength, text]);
+  const writing = useWritingProvenance({
+    text, replaceText: handleSetText, initial: inputState?.writingActivity
+  });
   const textIsEmpty = useMemo(() => stringIsEmpty(text), [text]);
   const commentExceedsCharLimit = useMemo(
     () =>
@@ -708,9 +691,10 @@ function InputForm({
   useEffect(() => {
     return function saveTextBeforeUnmount() {
       if (textRef.current !== initialText) {
-        inputStates[`${contentType}${contentId}`] = {
-          ...(inputStates[`${contentType}${contentId}`] as any),
-          text: textRef.current
+        inputStates[draftKey] = {
+          ...inputStates[draftKey],
+          text: textRef.current,
+          writingActivity: writing.snapshot()
         };
       }
     };
@@ -728,6 +712,7 @@ function InputForm({
       }
       const draft = await loadDraft();
       if (draft && !textRef.current && !disableReason) {
+        writing.restore(draft.extras?.writingActivity);
         setText(draft.content || '');
         textRef.current = draft.content || '';
       }
@@ -742,15 +727,17 @@ function InputForm({
     }
   }, [disableReason]);
 
+  const restoreWriting = writing.restore;
   useEffect(() => {
     if (!disableReason && !textRef.current) {
-      const restored = (inputStates[`${contentType}${contentId}`] as any)?.text;
+      const restored = inputStates[draftKey]?.text;
       if (restored) {
+        restoreWriting(inputStates[draftKey]?.writingActivity);
         setText(restored);
         textRef.current = restored;
       }
     }
-  }, [contentId, contentType, disableReason]);
+  }, [draftKey, disableReason, restoreWriting]);
 
   const handleUpload = useCallback(
     async (fileObj: File) => {
@@ -914,41 +901,6 @@ function InputForm({
   const isMultiRow = isExpanded && (rows || 1) >= 2;
   const effectiveMinRows = isExpanded ? Math.max(rows || 2, 2) : 1;
 
-  const effortBarShown = useMemo(
-    () =>
-      !disableReason &&
-      parent.contentType === 'subject' &&
-      isComment &&
-      !hasAttachment &&
-      !!expectedContentLength &&
-      (isMultiRow || !!text.length),
-    [
-      disableReason,
-      expectedContentLength,
-      hasAttachment,
-      isComment,
-      isMultiRow,
-      parent.contentType,
-      text.length
-    ]
-  );
-
-  const effortProgress = useMemo(
-    () =>
-      expectedContentLength
-        ? Math.min(100 * (cleansedContentLength / expectedContentLength), 100)
-        : 0,
-    [cleansedContentLength, expectedContentLength]
-  );
-
-  const appliedEffortBarColor = useMemo(
-    () =>
-      expectedContentLength && cleansedContentLength >= expectedContentLength
-        ? '#16a34a'
-        : effortBarColor || Color.logoBlue(),
-    [cleansedContentLength, effortBarColor, expectedContentLength]
-  );
-
   const openWand = useCommentOpenWand({
     disabled: !enableOpenWand || !!disableReason
   });
@@ -1108,6 +1060,7 @@ function InputForm({
                 data-input-composer-textarea="true"
                 disableFocusGlow
                 disabled={!!disableReason}
+                readOnly={submitting}
                 draggedFile={draggedFile}
                 autoFocus={autoFocus}
                 innerRef={setTextareaRef}
@@ -1120,6 +1073,7 @@ function InputForm({
                 value={text}
                 placeholder={disableReason || placeholder}
                 onChange={handleOnChange}
+                onPaste={writing.recordPaste}
                 onDrop={handleDrop}
                 onKeyUp={handleKeyUp}
                 theme={theme}
@@ -1167,27 +1121,7 @@ function InputForm({
           </div>
         )}
 
-        {effortBarShown && (
-          <div
-            data-effort-track
-            role="progressbar"
-            aria-label="Response effort progress"
-            aria-valuenow={Math.round(effortProgress)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className={effortTrackClass}
-          >
-            <div
-              data-effort-fill
-              className={effortFillClass}
-              style={{
-                width: `${effortProgress}%`,
-                backgroundColor: appliedEffortBarColor
-              }}
-            />
-          </div>
-        )}
-
+        <WritingPolishPreview writing={writing} disabled={submitting} />
         <div data-input-toolbar-collapse className={toolbarCollapseClass}>
           <div className={toolbarInnerClass}>
             <div data-input-footer-row className={toolbarRowClass}>
@@ -1211,6 +1145,9 @@ function InputForm({
                 </div>
               )}
 
+              {!!userId && !disableReason && !hasSecretAnswerAction && isExpanded && (
+                <WritingPolishButton writing={writing} disabled={submitting} />
+              )}
               <div className={spacerClass}>
                 {commentExceedsCharLimit ? (
                   <span
@@ -1329,7 +1266,7 @@ function InputForm({
           onHide={() => setConfirmModalShown(false)}
           descriptionFontSize="1.7rem"
           title={viewSecretMessageWithoutRespondingLabel}
-          description={`${areYouSureLabel} ${commentsMightNotBeRewardedLabel}`}
+          description={areYouSureLabel}
           disabled={secretViewMessageSubmitting}
           onConfirm={handleViewAnswer}
         />
@@ -1398,6 +1335,7 @@ function InputForm({
   }
 
   function handleOnChange(event: React.ChangeEvent<HTMLTextAreaElement>) {
+    writing.recordEdit(event.target.value);
     handleSetText(event.target.value);
   }
 
@@ -1405,11 +1343,12 @@ function InputForm({
     if (newText !== textRef.current || newText === '') {
       setText(newText);
       textRef.current = newText;
-      inputStates[`${contentType}${contentId}`] = {
-        ...(inputStates[`${contentType}${contentId}`] as any),
+      inputStates[draftKey] = {
+        ...inputStates[draftKey],
+        writingActivity: writing.snapshot(),
         text: newText
       };
-      saveDraft({ content: newText });
+      saveDraft({ content: newText, extras: { writingActivity: writing.snapshot() } });
     }
   }
 
@@ -1426,7 +1365,9 @@ function InputForm({
     const contentKey = `${parent.contentType}${parent.contentId}`;
     recentlySubmittedContent[contentKey] = Date.now();
     try {
-      await onSubmit(finalizeEmoji(textToSubmit));
+      const finalText = finalizeEmoji(textToSubmit);
+      await onSubmit(finalText, writing.getProvenance(finalText.length));
+      writing.restore();
       handleSetText('');
       textareaElRef.current?.blur();
       if (isComment) {
@@ -1435,6 +1376,7 @@ function InputForm({
       delete recentlySubmittedContent[contentKey];
       return true;
     } catch (error: any) {
+      saveDraft({ content: textRef.current, extras: { writingActivity: writing.snapshot() } });
       console.error('Error submitting form:', error.message);
       delete recentlySubmittedContent[contentKey];
       if (options?.throwOnError) {
@@ -1516,4 +1458,10 @@ function InputForm({
   }
 }
 
-export default InputForm;
+export default function InputForm(props: Omit<React.ComponentProps<typeof Composer>, 'draftKey'>) {
+  const userId = useKeyContext((v) => v.myState.userId);
+  const rootType = props.targetCommentId ? 'comment' : props.parent.contentType;
+  const rootId = props.targetCommentId || props.parent.contentId;
+  const draftKey = `${userId}:${rootType}:${rootId}`;
+  return <Composer key={draftKey} draftKey={draftKey} {...props} />;
+}

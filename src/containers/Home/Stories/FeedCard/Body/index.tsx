@@ -18,7 +18,6 @@ import AiEnergySponsorButton, {
   shouldRenderAiEnergySponsorNotice
 } from '~/components/Comments/AiEnergySponsorButton';
 import CompactSubjectEmbedPreview from '~/components/Subjects/CompactSubjectEmbedPreview';
-import CompactEffortStrip from '~/components/Subjects/CompactEffortStrip';
 import { AttachmentSurface } from '~/components/Subjects/SubjectMediaPreview';
 import RichText from '~/components/Texts/RichText';
 import {
@@ -374,14 +373,10 @@ export default function Body({
     const showSecretAttachmentOnly = Boolean(
       showSecretAnswer && hasSecretAttachment && !hasSecretAnswerText
     );
-    const hasEffort = Number(content?.rewardLevel || 0) > 0;
     const hasTitle = Boolean(content?.title);
-    const hasSubjectTextStack = Boolean(
-      hasEffort || hasTitle || hasDescriptionText
-    );
+    const hasSubjectTextStack = hasTitle || hasDescriptionText;
     const subjectLineLimits = getSubjectPreviewLineLimitsForLayout({
       hasDescriptionText,
-      hasEffort,
       hasSecretAnswer: showSecretPreview,
       hasSecretAnswerText: showSecretAnswer
         ? hasSecretAnswerText
@@ -463,11 +458,6 @@ export default function Body({
           >
             {hasSubjectTextStack ? (
               <div className="home-feed-card__subject-text-stack">
-                {hasEffort ? (
-                  <CompactEffortStrip
-                    rewardLevel={Number(content.rewardLevel)}
-                  />
-                ) : null}
                 {hasTitle ? (
                   <h3
                     className={`${primaryPreviewTextClass} home-feed-card__subject-title`}
@@ -840,14 +830,12 @@ export default function Body({
 
   function getSubjectPreviewLineLimitsForLayout({
     hasDescriptionText,
-    hasEffort,
     hasSecretAnswer,
     hasSecretAnswerText,
     hasSecretAttachment,
     hasTitle
   }: {
     hasDescriptionText: boolean;
-    hasEffort: boolean;
     hasSecretAnswer: boolean;
     hasSecretAnswerText: boolean;
     hasSecretAttachment: boolean;
@@ -856,7 +844,6 @@ export default function Body({
     const params = {
       content,
       hasDescriptionText,
-      hasEffort,
       hasSecretAnswer,
       hasSecretAnswerText,
       hasSecretAttachment,

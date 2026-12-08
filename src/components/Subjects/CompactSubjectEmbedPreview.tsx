@@ -1,8 +1,6 @@
 import React from 'react';
-import Icon from '~/components/Icon';
 import { Color, borderRadius } from '~/constants/css';
-import { cardLevelHash, resolveAutoRewardXp } from '~/constants/defaultValues';
-import { addCommasToNumber, getPlainPreviewText } from '~/helpers/stringHelpers';
+import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 
 interface CompactSubjectEmbedPreviewProps {
@@ -26,7 +24,6 @@ export default function CompactSubjectEmbedPreview({
 }: CompactSubjectEmbedPreviewProps) {
   const title = getSubjectTitle(content);
   const body = getSubjectBody(content);
-  const rewardLevel = Number(content?.rewardLevel || 0);
   const appliedThumbnailUrl = String(
     thumbnailUrl || content?.thumbUrl || content?.thumbnailUrl || ''
   ).trim();
@@ -57,16 +54,9 @@ export default function CompactSubjectEmbedPreview({
       onClick={onClick}
     >
       <span className="compact-subject-embed-preview__copy compact-main-content-embed__copy">
-        {rewardLevel > 0 ? (
-          <CompactSubjectEffortBadge
-            compact={as === 'span'}
-            rewardLevel={rewardLevel}
-          />
-        ) : (
-          <span className="compact-subject-embed-preview__label compact-subject-embed-preview__label--neutral compact-main-content-embed__label">
-            Subject
-          </span>
-        )}
+        <span className="compact-subject-embed-preview__label compact-subject-embed-preview__label--neutral compact-main-content-embed__label">
+          Subject
+        </span>
         {title ? <strong>{title}</strong> : null}
         {body ? <p>{body}</p> : null}
         {content?.fileName || content?.filePath ? (
@@ -84,52 +74,6 @@ export default function CompactSubjectEmbedPreview({
         />
       ) : null}
     </Element>
-  );
-}
-
-function CompactSubjectEffortBadge({
-  compact,
-  rewardLevel
-}: {
-  compact?: boolean;
-  rewardLevel: number;
-}) {
-  const level = Math.max(1, Math.floor(Number(rewardLevel || 1)));
-  const starCount = Math.min(level, 5);
-  const colorKey = cardLevelHash[level]?.color || 'logoBlue';
-  const colorGetter = (Color as any)[colorKey];
-  const color =
-    typeof colorGetter === 'function' ? colorGetter() : Color.logoBlue();
-
-  return (
-    <span
-      className="compact-subject-embed-preview__effort-badge compact-main-content-embed__effort-badge"
-      style={
-        { '--subject-effort-color': color } as React.CSSProperties & {
-          '--subject-effort-color': string;
-        }
-      }
-    >
-      {compact ? (
-        <span className="compact-subject-embed-preview__effort-stars compact-subject-embed-preview__effort-stars--compact">
-          {Array.from({ length: starCount }, (_, index) => (
-            <Icon key={index} icon="star" />
-          ))}
-        </span>
-      ) : (
-        <>
-          <span>Effort</span>
-          <span className="compact-subject-embed-preview__effort-stars">
-            {Array.from({ length: starCount }, (_, index) => (
-              <Icon key={index} icon="star" />
-            ))}
-          </span>
-        </>
-      )}
-      <span className="compact-subject-embed-preview__effort-xp compact-main-content-embed__effort-xp">
-        +{addCommasToNumber(resolveAutoRewardXp(level))} XP
-      </span>
-    </span>
   );
 }
 
@@ -198,36 +142,6 @@ const compactSubjectEmbedPreviewClass = css`
     background: #fff;
   }
 
-  .compact-subject-embed-preview__effort-badge {
-    align-self: flex-start;
-    display: inline-flex;
-    max-width: 100%;
-    align-items: center;
-    gap: 0.35rem;
-    overflow: hidden;
-    padding: 0.17rem 0.6rem;
-    border: 1px solid var(--subject-effort-color);
-    border-radius: 999px;
-    color: var(--subject-effort-color);
-    background: #fff;
-    font-size: 1rem;
-    font-weight: 900;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .compact-subject-embed-preview__effort-stars {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.12rem;
-    color: ${Color.gold()};
-    font-size: 1rem;
-  }
-
-  .compact-subject-embed-preview__effort-xp {
-    color: var(--subject-effort-color);
-  }
-
   .compact-subject-embed-preview__copy strong {
     display: -webkit-box;
     overflow: hidden;
@@ -280,28 +194,12 @@ const compactSubjectEmbedPreviewClass = css`
   }
 
   &.compact-subject-embed-preview--inline
-    .compact-subject-embed-preview__effort-badge,
-  &.compact-subject-embed-preview--inline
     .compact-subject-embed-preview__label {
     max-width: 100%;
     padding: 0.08rem 0.28rem;
     font-size: 1rem;
   }
 
-  &.compact-subject-embed-preview--inline
-    .compact-subject-embed-preview__effort-badge {
-    padding-inline: 0.18rem;
-  }
-
-  &.compact-subject-embed-preview--inline
-    .compact-subject-embed-preview__effort-stars--compact {
-    gap: 0.02rem;
-    transform: scale(0.78);
-    transform-origin: left center;
-  }
-
-  &.compact-subject-embed-preview--inline
-    .compact-subject-embed-preview__effort-xp,
   &.compact-subject-embed-preview--inline
     .compact-subject-embed-preview__media,
   &.compact-subject-embed-preview--inline

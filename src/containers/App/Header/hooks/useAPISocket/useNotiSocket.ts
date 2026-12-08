@@ -17,12 +17,6 @@ import {
   consumeAchievementProgressEvent
 } from './achievementProgressEventDedupe';
 import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
-import {
-  collectObservedSubjectIds,
-  getMountedSubjectIds,
-  refreshSubjectRewardLevelBatches
-} from '~/helpers/subjectRewardLevelSync';
-
 interface AdminTelemetryEvent {
   message?: string;
   notifyAdmin?: boolean;
@@ -59,7 +53,6 @@ export default function useNotiSocket({
   const onRecommendContent = useContentContext(
     (v) => v.actions.onRecommendContent
   );
-  const onSetRewardLevel = useContentContext((v) => v.actions.onSetRewardLevel);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const onUpdateAchievementUnlockStatus = useAppContext(
     (v) => v.user.actions.onUpdateAchievementUnlockStatus
@@ -81,87 +74,8 @@ export default function useNotiSocket({
   );
   const loadCoins = useAppContext((v) => v.requestHelpers.loadCoins);
   const loadRewards = useAppContext((v) => v.requestHelpers.loadRewards);
-  const loadSubjectRewardLevels = useAppContext(
-    (v) => v.requestHelpers.loadSubjectRewardLevels
-  );
-
-  const subjectRewardLevelRefreshInFlightRef = useRef(false);
-  // One return to the tab fires connect, visibilitychange and pageshow; a
-  // refresh that fully succeeded covers the others for 15 s. A failed one
-  // (network not back yet) leaves the next trigger free to retry.
-  const subjectRewardLevelRefreshedAtRef = useRef(0);
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
-
-  useEffect(() => {
-    async function refreshObservedSubjectRewardLevels() {
-      if (
-        document.visibilityState !== 'visible' ||
-        subjectRewardLevelRefreshInFlightRef.current ||
-        Date.now() - subjectRewardLevelRefreshedAtRef.current < 15000
-      ) {
-        return;
-      }
-      const subjectIds = collectObservedSubjectIds(
-        getContentStateSnapshot(),
-        getMountedSubjectIds()
-      );
-      if (subjectIds.length === 0) return;
-
-      subjectRewardLevelRefreshInFlightRef.current = true;
-      const startedAt = Date.now();
-      let failed = false;
-      const requestUserId = userId;
-      try {
-        await refreshSubjectRewardLevelBatches({
-          subjectIds,
-          loadSubjectRewardLevels,
-          shouldContinue: () => requestUserId === userIdRef.current,
-          onSubject: ({ contentId, rewardLevel, rewardLevelRevision }) => {
-            onSetRewardLevel({
-              contentId,
-              contentType: 'subject',
-              rewardLevel,
-              rewardLevelRevision
-            });
-          },
-          onBatchError: (error) => {
-            failed = true;
-            console.error(
-              'Failed to refresh a subject effort-level batch after resume:',
-              error
-            );
-          }
-        });
-        if (!failed && requestUserId === userIdRef.current) {
-          subjectRewardLevelRefreshedAtRef.current = startedAt;
-        }
-      } finally {
-        subjectRewardLevelRefreshInFlightRef.current = false;
-      }
-    }
-
-    function handleVisibilityChange() {
-      if (document.visibilityState === 'visible') {
-        void refreshObservedSubjectRewardLevels();
-      }
-    }
-
-    socket.on('connect', refreshObservedSubjectRewardLevels);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pageshow', refreshObservedSubjectRewardLevels);
-    return () => {
-      socket.off('connect', refreshObservedSubjectRewardLevels);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener(
-        'pageshow',
-        refreshObservedSubjectRewardLevels
-      );
-    };
-    // getContentStateSnapshot, loadSubjectRewardLevels, and onSetRewardLevel
-    // are stable context helpers; userId is the only changing input.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
 
   const showToast = useToast();
   const achievementsObj = useAppContext((v) => v.user.state.achievementsObj);
@@ -195,8 +109,9 @@ export default function useNotiSocket({
     socket.on('admin_telemetry_received', handleAdminTelemetry);
     socket.on('new_post_uploaded', handleNewPost);
     socket.on('new_reward_posted', handleNewReward);
-    async function refreshRecommendationRewards() {
+    async function refreshRecommendationRewards(event?: { xpChanged?: boolean }) {
       if (!userId) return;
+      if (event?.xpChanged) onUpdateMyXpRef.current();
       try {
         const data = await loadRewards();
         if (userId === userIdRef.current) onLoadRewards({ ...data, userId });

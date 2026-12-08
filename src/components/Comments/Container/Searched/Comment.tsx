@@ -1,3 +1,4 @@
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import useLiveComment from '~/helpers/hooks/useLiveComment';
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
@@ -114,6 +115,10 @@ function SearchedComment({
   const loadContent = useAppContext((v) => v.requestHelpers.loadContent);
   const onInitContent = useContentContext((v) => v.actions.onInitContent);
   const {
+    typingDurationSec,
+    isAiPolished,
+    isCopyPasted,
+    originalContent,
     isDeleted,
     isEditing,
     likes = comment?.likes || [],
@@ -532,6 +537,14 @@ function SearchedComment({
                         {(content || '').trim()}
                       </RichText>
                     )
+                  )}
+                  {!isHidden && !isNotification && !isDeleted && (
+                    <WritingProvenanceBadge
+                      typingDurationSec={typingDurationSec}
+                      isCopyPasted={isCopyPasted}
+                      isAiPolished={isAiPolished}
+                      originalContent={originalContent}
+                    />
                   )}
                   <div
                     className="comment__content-spacer"

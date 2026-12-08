@@ -80,7 +80,14 @@ export interface Card {
   }>;
   engine?: string;
 }
-export interface Comment {
+export interface WritingProvenanceFields {
+  typingDurationSec?: number | null;
+  isCopyPasted?: boolean | number | null;
+  isAiPolished?: boolean | number | null;
+  originalContent?: string | null;
+}
+
+export interface Comment extends WritingProvenanceFields {
   secretHidden?: boolean;
   id: number;
   comments: Comment[];
@@ -114,7 +121,7 @@ export interface Comment {
   uploader: User;
 }
 
-export interface Content {
+export interface Content extends WritingProvenanceFields {
   contentId: number;
   contentType: string;
   deleterId?: number;

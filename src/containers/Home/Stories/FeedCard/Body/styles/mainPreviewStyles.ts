@@ -142,7 +142,6 @@ export const mainPreviewStyles = `
     justify-content: center;
   }
   .home-feed-card__subject-text-stack > h3,
-  .home-feed-card__subject-text-stack > .home-feed-card__compact-effort,
   .home-feed-card__subject-secret-answer {
     flex: 0 0 auto;
   }
@@ -537,18 +536,6 @@ export const mainPreviewStyles = `
   .home-feed-card__subject-preview--root-compact .home-feed-card__subject-text-stack {
     gap: 0.72rem;
   }
-  .home-feed-card__subject-preview--root-compact .home-feed-card__compact-effort {
-    min-height: 2.6rem;
-    padding: 0.38rem 0.72rem;
-    border-radius: 0.68rem;
-  }
-  .home-feed-card__subject-preview--root-compact .home-feed-card__compact-effort-label,
-  .home-feed-card__subject-preview--root-compact .home-feed-card__compact-effort-xp {
-    font-size: 1.02rem;
-  }
-  .home-feed-card__subject-preview--root-compact .home-feed-card__compact-effort-stars {
-    font-size: 1.08rem;
-  }
   .home-feed-card__subject-preview--root-compact
     .home-feed-card__subject-title {
     font-size: max(2.48rem, 24.8px) !important;
@@ -778,14 +765,6 @@ export const mainPreviewStyles = `
     > .home-feed-card__target-subject {
     height: auto;
     min-height: 0;
-  }
-  /* The target strip clamps a media+reward description to one line because
-     its 13rem panel is fixed; this slot is content-sized, so the nested
-     subject keeps the thumb card's two-line description. */
-  .home-feed-card__subject-embed-preview.home-feed-card__rich-embed-internal--subject
-    .home-feed-card__target-subject.has-media.has-reward
-    .home-feed-card__target-subject-description {
-    -webkit-line-clamp: 2;
   }
   @media (hover: hover) and (pointer: fine) {
     .home-feed-card__subject-embed-preview.home-feed-card__rich-embed-internal--subject:hover

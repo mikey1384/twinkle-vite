@@ -1,3 +1,4 @@
+import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import React, { useCallback, useState } from 'react';
 import Comment from './Comment';
 import Loading from '~/components/Loading';
@@ -108,13 +109,6 @@ export default function Main({
             parent.contentType === 'comment' ? parent.commentId : null
           }
           subjectId={subjectId}
-          subjectRewardLevel={
-            parent?.contentType === 'subject'
-              ? parent?.rewardLevel
-              : parent?.contentType !== 'comment'
-              ? subject?.rewardLevel || 0
-              : 0
-          }
           style={style}
           submitButtonLabel={submitButtonLabel}
           theme={theme}
@@ -139,7 +133,6 @@ export default function Main({
       showSecretButtonAvailable,
       submitButtonLabel,
       subjectId,
-      subject?.rewardLevel,
       theme
     ]
   );
@@ -263,11 +256,13 @@ export default function Main({
 
   async function handleSubmitComment({
     content,
+    writingProvenance,
     rootCommentId,
     subjectId,
     targetCommentId
   }: {
     content: string;
+    writingProvenance: WritingProvenance;
     rootCommentId?: number | null;
     subjectId?: number;
     targetCommentId?: number | null;
@@ -279,6 +274,7 @@ export default function Main({
       onSetCommentSubmitted(true);
       const { comment } = await uploadComment({
         content,
+        writingProvenance,
         parent,
         rootCommentId,
         subjectId,
