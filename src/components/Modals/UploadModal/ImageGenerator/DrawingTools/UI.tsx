@@ -68,106 +68,218 @@ export default function DrawingToolsUI({
         className={css`
           display: flex;
           flex-direction: column;
-          gap: 1rem;
+          gap: 0.75rem;
+          font-family: var(--tw-font-ui, Inter, sans-serif);
         `}
       >
+        {/* Top studio bar: Tool selector (left) + Undo/Redo/Clear actions (right) */}
         <div
           className={css`
             display: flex;
-            justify-content: center;
-            gap: 0.5rem;
-            padding: 0.5rem;
-            border: 1px solid var(--ui-border);
-            border-radius: 8px;
-            overflow-x: auto;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            padding: 0.55rem 0.75rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #ffffff;
             position: sticky;
             top: 0;
-            background: #fff;
             z-index: 10;
           `}
         >
-          {[
-            { value: 'pencil', icon: 'pencil-alt', label: 'Draw' },
-            { value: 'eraser', icon: 'eraser', label: 'Erase' },
-            { value: 'text', icon: 'font', label: 'Text' },
-            { value: 'colorPicker', icon: 'eye-dropper', label: 'Pick' },
-            { value: 'fill', icon: 'fill-drip', label: 'Fill' }
-          ].map((toolOption) => (
+          <div
+            role="tablist"
+            aria-label="Drawing tools"
+            className={css`
+              display: inline-flex;
+              align-items: center;
+              gap: 4px;
+              padding: 3px;
+              background: #f1f5f9;
+              border-radius: 10px;
+              overflow-x: auto;
+              max-width: 100%;
+            `}
+          >
+            {[
+              { value: 'pencil', icon: 'pencil-alt', label: 'Draw' },
+              { value: 'eraser', icon: 'eraser', label: 'Erase' },
+              { value: 'text', icon: 'font', label: 'Text' },
+              { value: 'colorPicker', icon: 'eye-dropper', label: 'Pick' },
+              { value: 'fill', icon: 'fill-drip', label: 'Fill' }
+            ].map((toolOption) => {
+              const active = tool === toolOption.value;
+              return (
+                <button
+                  key={toolOption.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTool(toolOption.value as ToolType)}
+                  disabled={disabled}
+                  className={css`
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.45rem;
+                    height: 3.2rem;
+                    padding: 0 1.05rem;
+                    border-radius: 7px;
+                    border: 1px solid ${active ? '#cbd5e1' : 'transparent'};
+                    background: ${active ? '#ffffff' : 'transparent'};
+                    color: ${active
+                      ? 'var(--tw-tab-ink, #2563eb)'
+                      : '#475569'};
+                    box-shadow: ${active
+                      ? '0 1px 2px rgba(15, 23, 42, 0.06)'
+                      : 'none'};
+                    font-size: 1.25rem;
+                    font-weight: ${active ? 700 : 600};
+                    cursor: pointer;
+                    white-space: nowrap;
+                    transition:
+                      background-color 0.14s ease,
+                      color 0.14s ease,
+                      border-color 0.14s ease;
+                    &:hover:not(:disabled) {
+                      color: ${active
+                        ? 'var(--tw-tab-ink, #2563eb)'
+                        : '#0f172a'};
+                      background: ${active ? '#ffffff' : 'rgba(255,255,255,0.6)'};
+                    }
+                    &:disabled {
+                      opacity: 0.45;
+                      cursor: not-allowed;
+                    }
+                  `}
+                >
+                  <Icon icon={toolOption.icon} />
+                  <span>{toolOption.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className={css`
+              display: inline-flex;
+              align-items: center;
+              gap: 0.45rem;
+              flex-wrap: wrap;
+              margin-left: auto;
+            `}
+          >
             <Button
-              key={toolOption.value}
-              onClick={() => setTool(toolOption.value as ToolType)}
-              disabled={disabled}
-              color={tool === toolOption.value ? 'blue' : 'white'}
-              variant="ghost"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '0.25rem',
-                padding: '0.75rem',
-                minWidth: '5rem',
-                height: 'auto',
-                fontSize: '1.1rem',
-                fontWeight: 500
-              }}
+              onClick={onUndo}
+              disabled={disabled || canvasHistory.length === 0}
+              variant="outline"
+              tone="flat"
+              size="sm"
+              uppercase={false}
+              style={{ height: '3.2rem', padding: '0 0.95rem', fontWeight: 600 }}
             >
-              <Icon icon={toolOption.icon} size="lg" />
-              <span>{toolOption.label}</span>
+              <Icon icon="undo" />
+              <span style={{ marginLeft: '0.45rem' }}>Undo</span>
             </Button>
-          ))}
+            <Button
+              onClick={onRedo}
+              disabled={disabled || !redoHistory || redoHistory.length === 0}
+              variant="outline"
+              tone="flat"
+              size="sm"
+              uppercase={false}
+              style={{ height: '3.2rem', padding: '0 0.95rem', fontWeight: 600 }}
+            >
+              <Icon icon="redo" />
+              <span style={{ marginLeft: '0.45rem' }}>Redo</span>
+            </Button>
+            <Button
+              onClick={clearCanvas}
+              disabled={disabled}
+              variant="outline"
+              tone="flat"
+              size="sm"
+              uppercase={false}
+              style={{ height: '3.2rem', padding: '0 0.95rem', fontWeight: 600 }}
+            >
+              <Icon icon="trash-alt" />
+              <span style={{ marginLeft: '0.45rem' }}>Clear</span>
+            </Button>
+            {onReset && (
+              <Button
+                onClick={onReset}
+                disabled={disabled}
+                color="orange"
+                variant="soft"
+                tone="flat"
+                size="sm"
+                uppercase={false}
+                style={{ height: '3.2rem', padding: '0 0.95rem', fontWeight: 600 }}
+              >
+                <Icon icon="undo" />
+                <span style={{ marginLeft: '0.45rem' }}>Reset</span>
+              </Button>
+            )}
+          </div>
         </div>
 
+        {/* Compact properties bar: Colors | Size | Font | Zoom */}
         <div
           className={css`
             display: flex;
-            gap: 1rem;
             align-items: center;
             flex-wrap: wrap;
-            padding: 1rem;
-            border: 1px solid var(--ui-border);
-            border-radius: 8px;
+            gap: 0.85rem 1.4rem;
+            padding: 0.75rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
           `}
         >
+          {/* Color Picker + Swatches */}
           <div
             className={css`
               display: flex;
-              flex-direction: column;
-              gap: 0.75rem;
-              min-width: calc(200 * var(--px));
+              align-items: center;
+              gap: 0.6rem;
+              flex-wrap: wrap;
             `}
           >
             <label
+              title="Custom color"
               className={css`
-                font-size: 1.1rem;
-                font-weight: 600;
-                color: ${Color.darkGray()};
-                text-transform: uppercase;
-                letter-spacing: 0.05em;
-                text-align: center;
-              `}
-            >
-              Color
-            </label>
-            <div
-              className={css`
-                display: flex;
+                position: relative;
+                display: inline-flex;
                 align-items: center;
-                gap: 0.75rem;
-                justify-content: center;
+                gap: 0.45rem;
+                padding: 3px 8px 3px 4px;
+                border-radius: 999px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                cursor: pointer;
+                font-size: 1.15rem;
+                font-weight: 600;
+                color: #334155;
+                &:hover {
+                  border-color: #94a3b8;
+                }
               `}
             >
-              <div
+              <span
                 className={css`
                   position: relative;
-                  width: 56px;
-                  height: 56px;
-                  border-radius: 8px;
-                  border: 1px solid var(--ui-border);
+                  width: 24px;
+                  height: 24px;
+                  border-radius: 999px;
+                  border: 1px solid rgba(15, 23, 42, 0.16);
                   overflow: hidden;
+                  flex-shrink: 0;
                 `}
               >
                 <input
                   type="color"
+                  aria-label="Custom color"
                   value={color}
                   onFocus={() => {
                     pickerActiveRef.current = true;
@@ -190,349 +302,295 @@ export default function DrawingToolsUI({
                   }}
                   disabled={disabled}
                   className={css`
-                    width: 100%;
-                    height: 100%;
+                    width: 140%;
+                    height: 140%;
+                    margin: -20%;
                     border: none;
                     padding: 0;
                     cursor: pointer;
                     background: none;
-
                     &::-webkit-color-swatch-wrapper {
                       padding: 0;
                     }
-
                     &::-webkit-color-swatch {
                       border: none;
                     }
                   `}
                 />
-              </div>
-              <div
-                className={css`
-                  font-size: 1.1rem;
-                  color: ${Color.darkGray()};
-                  font-weight: 500;
-                `}
-              >
-                Custom
-              </div>
-            </div>
+              </span>
+              <span>Color</span>
+            </label>
+
             <div
               className={css`
-                display: flex;
-                flex-direction: column;
-                gap: 0.5rem;
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+                flex-wrap: wrap;
               `}
             >
-              <div
-                className={css`
-                  font-size: 1.1rem;
-                  font-weight: 500;
-                  color: ${Color.darkGray()};
-                  text-align: center;
-                `}
-              >
-                Quick Colors
-              </div>
-              <div
-                className={css`
-                  display: flex;
-                  gap: 0.5rem;
-                  justify-content: center;
-                  flex-wrap: wrap;
-                `}
-              >
-                {COMMON_COLORS.map((commonColor) => (
+              {COMMON_COLORS.map((commonColor) => {
+                const selected = color.toLowerCase() === commonColor.toLowerCase();
+                return (
                   <button
                     key={commonColor}
+                    type="button"
+                    aria-label={`Color ${commonColor}`}
                     onClick={() => onColorChange(commonColor, true)}
                     disabled={disabled}
                     className={css`
-                      width: 32px;
-                      height: 32px;
-                      border-radius: 4px;
-                      border: 1px solid
-                        ${color === commonColor
+                      width: 26px;
+                      height: 26px;
+                      border-radius: 999px;
+                      border: 2px solid
+                        ${selected ? Color.logoBlue() : '#ffffff'};
+                      box-shadow: 0 0 0 1px
+                        ${selected
                           ? Color.logoBlue()
-                          : 'var(--ui-border)'};
+                          : 'rgba(15, 23, 42, 0.18)'};
                       background: ${commonColor};
                       cursor: pointer;
-                      position: relative;
-
-                      ${commonColor === '#ffffff'
-                        ? `box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1);`
-                        : ''}
-
+                      transition: transform 0.12s ease;
                       &:hover:not(:disabled) {
-                        transform: scale(1.1);
-                        border-color: ${Color.logoBlue()};
+                        transform: scale(1.12);
                       }
-
                       &:disabled {
                         opacity: 0.4;
                         cursor: not-allowed;
                       }
                     `}
                   />
-                ))}
-              </div>
+                );
+              })}
+              {recentColors.length > 0 && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: '1px',
+                      height: '18px',
+                      background: '#cbd5e1',
+                      margin: '0 2px'
+                    }}
+                  />
+                  {recentColors.map((recentColor, index) => {
+                    const selected =
+                      color.toLowerCase() === recentColor.toLowerCase();
+                    return (
+                      <button
+                        key={`${recentColor}-${index}`}
+                        type="button"
+                        aria-label={`Recent color ${recentColor}`}
+                        onClick={() => onColorChange(recentColor, true)}
+                        disabled={disabled}
+                        className={css`
+                          width: 22px;
+                          height: 22px;
+                          border-radius: 999px;
+                          border: 2px solid
+                            ${selected ? Color.logoBlue() : '#ffffff'};
+                          box-shadow: 0 0 0 1px
+                            ${selected
+                              ? Color.logoBlue()
+                              : 'rgba(15, 23, 42, 0.18)'};
+                          background: ${recentColor};
+                          cursor: pointer;
+                          transition: transform 0.12s ease;
+                          &:hover:not(:disabled) {
+                            transform: scale(1.12);
+                          }
+                          &:disabled {
+                            opacity: 0.4;
+                            cursor: not-allowed;
+                          }
+                        `}
+                      />
+                    );
+                  })}
+                </>
+              )}
             </div>
-            {recentColors.length > 0 && (
-              <div
-                className={css`
-                  display: flex;
-                  flex-direction: column;
-                  gap: 0.5rem;
-                `}
-              >
-                <div
-                  className={css`
-                    font-size: 1.1rem;
-                    font-weight: 500;
-                    color: ${Color.darkGray()};
-                    text-align: center;
-                  `}
-                >
-                  Recent Colors
-                </div>
-                <div
-                  className={css`
-                    display: flex;
-                    gap: 0.5rem;
-                    justify-content: center;
-                    flex-wrap: wrap;
-                  `}
-                >
-                  {recentColors.map((recentColor, index) => (
-                    <button
-                      key={`${recentColor}-${index}`}
-                      onClick={() => onColorChange(recentColor, true)}
-                      disabled={disabled}
-                      className={css`
-                        width: 26px;
-                        height: 26px;
-                        border-radius: 4px;
-                        border: 1px solid
-                          ${color === recentColor
-                            ? Color.logoBlue()
-                            : 'var(--ui-border)'};
-                        background: ${recentColor};
-                        cursor: pointer;
-
-                        &:hover:not(:disabled) {
-                          transform: scale(1.15);
-                          border-color: ${Color.logoBlue()};
-                        }
-
-                        &:disabled {
-                          opacity: 0.4;
-                          cursor: not-allowed;
-                        }
-                      `}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
+
+          <span
+            aria-hidden="true"
+            className={css`
+              width: 1px;
+              height: 22px;
+              background: #e2e8f0;
+            `}
+          />
+
+          {/* Brush Size */}
           <div
             className={css`
-              display: flex;
-              flex-direction: column;
-              gap: 0.5rem;
-              min-width: calc(120 * var(--px));
+              display: inline-flex;
+              align-items: center;
+              gap: 0.6rem;
+              min-width: calc(150 * var(--px));
             `}
           >
             <label
               className={css`
-                font-size: 1.1rem;
+                font-size: 1.15rem;
                 font-weight: 600;
-                color: ${Color.darkGray()};
-                text-transform: uppercase;
-                letter-spacing: 0.05em;
-                text-align: center;
+                color: #475569;
+                white-space: nowrap;
               `}
             >
               Size
             </label>
-            <div
+            <input
+              type="range"
+              min="1"
+              max="20"
+              value={lineWidth}
+              onChange={(e) => setLineWidth(Number(e.target.value))}
+              disabled={disabled}
               className={css`
-                display: flex;
-                align-items: center;
-                gap: 0.75rem;
+                width: 96px;
+                height: 5px;
+                background: #cbd5e1;
+                border-radius: 999px;
+                outline: none;
+                cursor: pointer;
+                -webkit-appearance: none;
+                &::-webkit-slider-thumb {
+                  -webkit-appearance: none;
+                  width: 16px;
+                  height: 16px;
+                  background: var(--tw-accent, ${Color.logoBlue()});
+                  border: 2px solid #ffffff;
+                  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+                  border-radius: 50%;
+                  cursor: pointer;
+                }
+              `}
+            />
+            <span
+              className={css`
+                font-size: 1.15rem;
+                font-weight: 700;
+                color: #0f172a;
+                min-width: 2.2rem;
+                text-align: center;
+                font-variant-numeric: tabular-nums;
               `}
             >
+              {lineWidth}
+            </span>
+          </div>
+
+          {/* Font Size (Text tool only) */}
+          {tool === 'text' && (
+            <div
+              className={css`
+                display: inline-flex;
+                align-items: center;
+                gap: 0.6rem;
+              `}
+            >
+              <label
+                className={css`
+                  font-size: 1.15rem;
+                  font-weight: 600;
+                  color: #475569;
+                  white-space: nowrap;
+                `}
+              >
+                Font
+              </label>
               <input
                 type="range"
-                min="1"
-                max="20"
-                value={lineWidth}
-                onChange={(e) => setLineWidth(Number(e.target.value))}
+                min="12"
+                max="72"
+                value={fontSize}
+                onChange={(e) => setFontSize(Number(e.target.value))}
                 disabled={disabled}
                 className={css`
-                  flex: 1;
-                  height: 6px;
-                  background: ${Color.logoBlue(0.3)};
-                  border-radius: 2px;
+                  width: 96px;
+                  height: 5px;
+                  background: #cbd5e1;
+                  border-radius: 999px;
                   outline: none;
                   cursor: pointer;
                   -webkit-appearance: none;
-
                   &::-webkit-slider-thumb {
                     -webkit-appearance: none;
-                    width: 20px;
-                    height: 20px;
-                    background: ${Color.logoBlue()};
+                    width: 16px;
+                    height: 16px;
+                    background: ${Color.green()};
+                    border: 2px solid #ffffff;
+                    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
                     border-radius: 50%;
                     cursor: pointer;
-                    transition: transform 0.1s ease;
-                  }
-
-                  &::-webkit-slider-thumb:hover {
-                    transform: scale(1.2);
                   }
                 `}
               />
               <span
                 className={css`
-                  font-size: 1.1rem;
-                  font-weight: 600;
-                  color: ${Color.darkGray()};
-                  min-width: 2rem;
+                  font-size: 1.15rem;
+                  font-weight: 700;
+                  color: #0f172a;
+                  min-width: 2.8rem;
                   text-align: center;
+                  font-variant-numeric: tabular-nums;
                 `}
               >
-                {lineWidth}
+                {fontSize}px
               </span>
             </div>
-          </div>
-          {tool === 'text' && (
-            <div
-              className={css`
-                display: flex;
-                flex-direction: column;
-                gap: 0.5rem;
-                min-width: calc(100 * var(--px));
-              `}
-            >
-              <label
-                className={css`
-                  font-size: 1.1rem;
-                  font-weight: 600;
-                  color: ${Color.darkGray()};
-                  text-transform: uppercase;
-                  letter-spacing: 0.05em;
-                  text-align: center;
-                `}
-              >
-                Font
-              </label>
-              <div
-                className={css`
-                  display: flex;
-                  align-items: center;
-                  gap: 0.75rem;
-                `}
-              >
-                <input
-                  type="range"
-                  min="12"
-                  max="72"
-                  value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
-                  disabled={disabled}
-                  className={css`
-                    flex: 1;
-                    height: 6px;
-                    background: ${Color.green(0.3)};
-                    border-radius: 2px;
-                    outline: none;
-                    cursor: pointer;
-                    -webkit-appearance: none;
-
-                    &::-webkit-slider-thumb {
-                      -webkit-appearance: none;
-                      width: 20px;
-                      height: 20px;
-                      background: ${Color.green()};
-                      border-radius: 50%;
-                      cursor: pointer;
-                      transition: transform 0.1s ease;
-                    }
-
-                    &::-webkit-slider-thumb:hover {
-                      transform: scale(1.2);
-                    }
-                  `}
-                />
-                <span
-                  className={css`
-                    font-size: 1.1rem;
-                    font-weight: 600;
-                    color: ${Color.darkGray()};
-                    min-width: 2rem;
-                    text-align: center;
-                  `}
-                >
-                  {fontSize}
-                </span>
-              </div>
-            </div>
           )}
+
+          {/* Zoom Stepper */}
           {onZoomChange && (
             <div
               className={css`
-                display: flex;
-                flex-direction: column;
+                display: inline-flex;
+                align-items: center;
                 gap: 0.5rem;
-                min-width: calc(100 * var(--px));
+                margin-left: auto;
               `}
             >
-              <label
+              <span
                 className={css`
-                  font-size: 1.1rem;
+                  font-size: 1.15rem;
                   font-weight: 600;
-                  color: ${Color.darkGray()};
-                  text-transform: uppercase;
-                  letter-spacing: 0.05em;
-                  text-align: center;
+                  color: #475569;
                 `}
               >
                 Zoom
-              </label>
+              </span>
               <div
                 className={css`
-                  display: flex;
+                  display: inline-flex;
                   align-items: center;
-                  gap: 0.5rem;
-                  justify-content: center;
+                  border: 1px solid #cbd5e1;
+                  border-radius: 8px;
+                  background: #ffffff;
+                  overflow: hidden;
                 `}
               >
                 <button
-                  onClick={() =>
-                    onZoomChange(Math.max(25, zoomPercent - 25))
-                  }
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={() => onZoomChange(Math.max(25, zoomPercent - 25))}
                   disabled={disabled || zoomPercent <= 25}
                   className={css`
                     width: 28px;
                     height: 28px;
-                    border-radius: 4px;
-                    border: 1px solid var(--ui-border);
-                    background: white;
+                    border: none;
+                    background: transparent;
                     cursor: pointer;
-                    display: flex;
+                    display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 1.1rem;
-                    font-weight: 600;
-                    color: ${Color.darkGray()};
-
+                    color: #334155;
                     &:hover:not(:disabled) {
-                      background: ${Color.highlightGray()};
+                      background: #f1f5f9;
                     }
-
                     &:disabled {
-                      opacity: 0.4;
+                      opacity: 0.35;
                       cursor: not-allowed;
                     }
                   `}
@@ -541,40 +599,46 @@ export default function DrawingToolsUI({
                 </button>
                 <span
                   className={css`
-                    font-size: 1.1rem;
-                    font-weight: 600;
-                    color: ${Color.darkGray()};
-                    min-width: 3rem;
+                    font-size: 1.15rem;
+                    font-weight: 700;
+                    color: #0f172a;
+                    min-width: 3.8rem;
                     text-align: center;
+                    font-variant-numeric: tabular-nums;
+                    border-left: 1px solid #e2e8f0;
+                    border-right: 1px solid #e2e8f0;
+                    padding: 0 0.35rem;
+                    line-height: 28px;
                   `}
                 >
                   {zoomPercent}%
                 </span>
                 <button
+                  type="button"
+                  aria-label="Zoom in"
                   onClick={() =>
-                    onZoomChange(Math.min(deviceIsMobile ? 100 : 400, zoomPercent + 25))
+                    onZoomChange(
+                      Math.min(deviceIsMobile ? 100 : 400, zoomPercent + 25)
+                    )
                   }
-                  disabled={disabled || zoomPercent >= (deviceIsMobile ? 100 : 400)}
+                  disabled={
+                    disabled || zoomPercent >= (deviceIsMobile ? 100 : 400)
+                  }
                   className={css`
                     width: 28px;
                     height: 28px;
-                    border-radius: 4px;
-                    border: 1px solid var(--ui-border);
-                    background: white;
+                    border: none;
+                    background: transparent;
                     cursor: pointer;
-                    display: flex;
+                    display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 1.1rem;
-                    font-weight: 600;
-                    color: ${Color.darkGray()};
-
+                    color: #334155;
                     &:hover:not(:disabled) {
-                      background: ${Color.highlightGray()};
+                      background: #f1f5f9;
                     }
-
                     &:disabled {
-                      opacity: 0.4;
+                      opacity: 0.35;
                       cursor: not-allowed;
                     }
                   `}
@@ -584,67 +648,6 @@ export default function DrawingToolsUI({
               </div>
             </div>
           )}
-          <div
-            className={css`
-              display: flex;
-              flex-direction: column;
-              gap: 0.5rem;
-              margin-left: auto;
-            `}
-          >
-            <div
-              className={css`
-                display: flex;
-                gap: 0.5rem;
-              `}
-            >
-              <Button
-                onClick={onUndo}
-                disabled={disabled || canvasHistory.length === 0}
-                color="darkBlue"
-                style={{ padding: '0.75rem 1.25rem' }}
-              >
-                <Icon icon="undo" />
-                <span style={{ marginLeft: '0.5rem' }}>Undo</span>
-              </Button>
-              <Button
-                onClick={onRedo}
-                disabled={disabled || !redoHistory || redoHistory.length === 0}
-                color="darkBlue"
-                style={{ padding: '0.75rem 1.25rem' }}
-              >
-                <Icon icon="redo" />
-                <span style={{ marginLeft: '0.5rem' }}>Redo</span>
-              </Button>
-              <Button
-                onClick={clearCanvas}
-                disabled={disabled}
-                color="darkGray"
-                style={{ padding: '0.75rem 1.25rem' }}
-              >
-                <Icon icon="trash-alt" />
-                <span style={{ marginLeft: '0.5rem' }}>Clear</span>
-              </Button>
-            </div>
-            {onReset && (
-              <div
-                className={css`
-                  display: flex;
-                  justify-content: flex-end;
-                `}
-              >
-                <Button
-                  onClick={onReset}
-                  disabled={disabled}
-                  color="orange"
-                  style={{ padding: '0.75rem 1.25rem' }}
-                >
-                  <Icon icon="undo" />
-                  <span style={{ marginLeft: '0.5rem' }}>Reset</span>
-                </Button>
-              </div>
-            )}
-          </div>
         </div>
       </div>
       {isAddingText && (

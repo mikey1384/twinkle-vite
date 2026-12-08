@@ -998,15 +998,24 @@ function Composer({
     );
   }
 
-  const handleShellFocusCapture = useCallback(() => {
-    if (blurTimerRef.current) {
-      clearTimeout(blurTimerRef.current);
-      blurTimerRef.current = null;
-    }
-    if (!disableReason) {
-      setIsFocused(true);
-    }
-  }, [disableReason]);
+  const handleShellFocusCapture = useCallback(
+    (event: React.FocusEvent<HTMLDivElement>) => {
+      if (blurTimerRef.current) {
+        clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = null;
+      }
+      // Do not expand (and unmount [data-input-inline-tools]) on button focus
+      // before mouseup/click fires on the inline Attach / Wand buttons.
+      const target = event.target as HTMLElement | null;
+      if (!isExpanded && target?.closest('[data-input-inline-tools]')) {
+        return;
+      }
+      if (!disableReason) {
+        setIsFocused(true);
+      }
+    },
+    [disableReason, isExpanded]
+  );
 
   const handleShellBlurCapture = useCallback(() => {
     if (blurTimerRef.current) clearTimeout(blurTimerRef.current);

@@ -260,7 +260,7 @@ export function useRecommendAction({
         } else {
           setPaidIntent(intentKey);
           setNotice(
-            `Today's free pick is used. Non-refundable — add a thoughtful note for +100 KP.`
+            `Today's free pick is used. Add a thoughtful note for +100 KP (not refundable).`
           );
         }
       }

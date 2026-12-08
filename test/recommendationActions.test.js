@@ -68,7 +68,7 @@ test('paid confirmation requires a debit and expires at the canonical website-da
     return Notice({ message: props.notice, onConfirm: props.confirmPaid, onDismiss: props.dismissNotice });
   };
   assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
-  assert.equal(confirmModal().props.description, "Today's free pick is used. Non-refundable — add a thoughtful note for +100 KP.");
+  assert.equal(confirmModal().props.description, "Today's free pick is used. Add a thoughtful note for +100 KP (not refundable).");
   confirmModal().props.onHide();
   assert.deepEqual(writes, []);
   await render().toggleRecommend();

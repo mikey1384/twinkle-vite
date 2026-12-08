@@ -23,124 +23,142 @@ const container = css`
   border-radius: ${borderRadius};
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
-  border: none;
-  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-left: none;
+  background: #ffffff;
   box-shadow: none;
-  backdrop-filter: none;
   display: flex;
   flex-direction: column;
+  padding: 1.4rem 1.4rem 1.2rem;
+  gap: 1.1rem;
+  font-family: var(--tw-font-ui, Inter, sans-serif);
   overflow: visible;
 
   .heading {
-    padding: 0.8rem 1.2rem;
+    padding: 0.2rem 0.2rem 0;
     display: flex;
-    gap: 1.2rem;
+    gap: 1.1rem;
     align-items: center;
     background: transparent;
-    border-bottom: 0;
     cursor: pointer;
-    transition: color 0.2s ease, transform 0.12s ease;
     .widget__profile-pic {
-      --profile-pic-size: 6.2rem;
-      box-shadow: none;
+      --profile-pic-size: 5.2rem;
+      box-shadow: 0 0 0 1px #e2e8f0;
+      flex-shrink: 0;
     }
     .titles {
       flex: 1 1 auto;
       min-width: 0;
       text-align: left;
-      overflow: hidden;
-      text-overflow: ellipsis;
       display: flex;
       flex-direction: column;
-      gap: 0.2rem;
+      gap: 0.15rem;
       .real-name {
-        color: ${Color.darkerGray()};
+        color: #0f172a;
         font-weight: 700;
-        font-size: 2rem;
+        font-size: 1.65rem;
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .username {
-        color: ${Color.gray()};
-        font-size: 1.3rem;
-        font-weight: 600;
+        color: #64748b;
+        font-size: 1.25rem;
+        font-weight: 500;
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       &.no-realname {
         .username {
-          color: ${Color.darkerGray()};
-          font-size: 2rem;
+          color: #0f172a;
+          font-size: 1.65rem;
           font-weight: 700;
+          letter-spacing: -0.015em;
         }
       }
     }
   }
 
+  .karma-row {
+    width: 100%;
+  }
+
   /* Tablet: stack name under avatar to avoid overflow */
   @media (max-width: ${tabletMaxWidth}) {
+    padding: 1.2rem 1rem 1rem;
     .heading {
       flex-direction: column;
       align-items: center;
-      gap: 0.8rem;
+      gap: 0.7rem;
       .widget__profile-pic {
-        --profile-pic-size: 5.6rem;
+        --profile-pic-size: 5rem;
       }
       .titles {
         text-align: center;
-        > a { align-self: center; }
         width: 100%;
         min-width: 0;
-        .real-name,
-        .username {
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
       }
     }
   }
 
   .details {
-    padding: 0.8rem 1.2rem 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid #f1f5f9;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 0.8rem;
     background: transparent;
-    font-size: 1.4rem;
+    font-size: 1.35rem;
+    &.logged-out {
+      padding-top: 0;
+      border-top: none;
+    }
     .login-message {
-      font-size: 2rem;
-      color: ${Color.darkerGray()};
+      font-size: 1.8rem;
+      color: #0f172a;
       font-weight: 700;
     }
   }
 
   .navigation {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
     width: 100%;
   }
 
   .navigation-item {
     display: flex;
     align-items: center;
-    justify-content: center;
-    padding: 0.6rem 1rem;
-    border-radius: 1rem;
+    justify-content: flex-start;
+    padding: 0.7rem 0.9rem;
+    border-radius: 10px;
     background: transparent;
     border: 1px solid transparent;
-    box-shadow: none;
     font-weight: 600;
-    color: ${Color.darkerGray()};
-    gap: 0.6rem;
+    font-size: 1.35rem;
+    line-height: 1.3;
+    color: #334155;
+    gap: 0.85rem;
     cursor: pointer;
-    transition: transform 0.12s ease, border-color 0.18s ease,
-      background 0.18s ease, color 0.18s ease;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
     .navigation-icon {
-      color: ${Color.darkerGray()};
-      transition: color 0.18s ease;
+      width: 1.6rem;
+      text-align: center;
+      color: #64748b;
+      flex-shrink: 0;
+      transition: color 0.15s ease;
     }
     &:hover {
-      transform: translateX(4px);
-      background: var(--profile-widget-hover-bg, transparent);
-      border-color: var(--profile-widget-accent-border, var(--ui-border));
+      background: var(--profile-widget-hover-bg, #f8fafc);
+      border-color: var(--profile-widget-accent-border, #e2e8f0);
       color: var(--profile-widget-accent, ${Color.logoBlue()});
       .navigation-icon {
         color: var(--profile-widget-accent, ${Color.logoBlue()});
@@ -150,35 +168,37 @@ const container = css`
 
   @media (min-width: ${desktopMinWidth}) and (max-height: 760px) {
     margin-top: 0.6rem;
+    padding: 1rem 1.1rem 0.9rem;
+    gap: 0.75rem;
     .heading {
-      padding: 0.5rem 1rem;
-      gap: 0.8rem;
+      gap: 0.85rem;
       .widget__profile-pic {
-        --profile-pic-size: 4.8rem;
+        --profile-pic-size: 4.4rem;
       }
       .titles {
         .real-name {
-          font-size: 1.6rem;
+          font-size: 1.5rem;
         }
         .username {
-          font-size: 1.1rem;
+          font-size: 1.15rem;
         }
         &.no-realname {
           .username {
-            font-size: 1.6rem;
+            font-size: 1.5rem;
           }
         }
       }
     }
     .details {
-      padding: 0.5rem 1rem 0.7rem;
-      gap: 0.5rem;
+      padding-top: 0.65rem;
+      gap: 0.45rem;
     }
     .navigation {
-      gap: 0.4rem;
+      gap: 0.15rem;
     }
     .navigation-item {
-      padding: 0.35rem 0.7rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 1.3rem;
     }
   }
 
@@ -186,36 +206,33 @@ const container = css`
     border-radius: 0;
     border-left: 0;
     border-right: 0;
-    box-shadow: none;
+    padding: 1.4rem;
     .heading {
-      padding: 1.2rem 1.4rem;
+      flex-direction: row;
+      align-items: center;
       .widget__profile-pic {
-        --profile-pic-size: 7.2rem;
+        --profile-pic-size: 5.8rem;
       }
       .titles {
+        text-align: left;
         .real-name {
-          font-size: 2.3rem;
+          font-size: 1.9rem;
         }
         .username {
-          font-size: 1.5rem;
+          font-size: 1.35rem;
         }
         &.no-realname {
           .username {
-            font-size: 2.3rem;
+            font-size: 1.9rem;
           }
         }
       }
     }
     .details {
-      padding: 1.2rem 1.2rem 1.6rem;
-      text-align: center;
       .login-message {
-        font-size: 2.4rem;
+        font-size: 2rem;
+        text-align: center;
       }
-    }
-    .navigation {
-      /* Stack navigation items in a single column on mobile */
-      grid-template-columns: 1fr;
     }
   }
 `;
@@ -238,7 +255,7 @@ export default function ProfileWidget() {
     return homeMenuItemActiveRole.getColor() || defaultAccent;
   }, [homeMenuItemActiveRole, defaultAccent]);
   const accentBorderColor = React.useMemo(() => {
-    return homeMenuItemActiveRole.getColor(0.4) || 'var(--ui-border)';
+    return homeMenuItemActiveRole.getColor(0.35) || '#e2e8f0';
   }, [homeMenuItemActiveRole]);
 
   return (
@@ -253,26 +270,28 @@ export default function ProfileWidget() {
         }}
       >
         {username ? (
-          <div
-            className="heading"
-            onClick={() => (username ? navigate(`/users/${username}`) : null)}
-          >
-            <div>
+          <>
+            <div
+              className="heading"
+              onClick={() => (username ? navigate(`/users/${username}`) : null)}
+            >
               <ProfilePic
                 className="widget__profile-pic"
                 style={{ cursor: userId ? 'pointer' : 'default' }}
                 userId={userId}
                 profilePicUrl={profilePicUrl}
               />
+              <div className={`titles ${!realName ? 'no-realname' : ''}`}>
+                {realName ? <div className="real-name">{realName}</div> : null}
+                <div className="username">@{username}</div>
+              </div>
             </div>
-            <div className={`titles ${!realName ? 'no-realname' : ''}`}>
-              {realName ? <div className="real-name">{realName}</div> : null}
-              <div className="username">@{username}</div>
-              <KarmaStoreChip />
+            <div className="karma-row">
+              <KarmaStoreChip variant="row" />
             </div>
-          </div>
+          </>
         ) : null}
-        <div className="details">
+        <div className={`details ${!userId ? 'logged-out' : ''}`}>
           {userId ? (
             <div className="navigation">
               <div

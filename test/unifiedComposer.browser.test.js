@@ -567,7 +567,9 @@ async function compileFixture() {
     `,
     '~/containers/Chat/Modals/SponsoredHelpModal': `
       import React from 'react';
-      export default function SponsoredHelpModal() { return null; }
+      export default function SponsoredHelpModal({ onHide }) {
+        return <div role="dialog" aria-label="Wand"><button onClick={onHide}>Close</button></div>;
+      }
     `,
     './OpenWandCard': `
       import React from 'react';
@@ -741,6 +743,21 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
   try {
     const context = await browser.newContext({ deviceScaleFactor: 2 });
     const page = await context.newPage();
+
+    await t.test('collapsed inline Attach and Wand open their dialogs on the first click', async () => {
+      await mountPage(page, 390, 844);
+      const shell = page.locator('#idle-nested-wrap [data-input-main-row]');
+      const tools = shell.locator('[data-input-inline-tools]');
+      for (const [trigger, dialog] of [
+        [tools.getByLabel('Attach photo or file'), page.locator('[data-mock-upload-modal]')],
+        [tools.locator('[data-wand-trigger]'), page.getByRole('dialog', { name: 'Wand' })]
+      ]) {
+        assert.equal(await shell.getAttribute('data-expanded'), 'false');
+        await trigger.click();
+        assert.equal(await dialog.isVisible(), true);
+        await dialog.getByRole('button', { name: 'Close' }).click();
+      }
+    });
 
     await t.test('375px nested reply inside real commentContainer: idle, focus, expand, container query, and focus/blur guardrails', async () => {
       await mountPage(page, 375, 812);
