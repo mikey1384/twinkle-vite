@@ -2757,6 +2757,7 @@ export default function contentRequestHelpers({
       rootType,
       currentRecommendations,
       shouldRecommend,
+      confirmPaid,
       uploaderId,
       reason
     }: {
@@ -2765,6 +2766,7 @@ export default function contentRequestHelpers({
       rootType?: string;
       currentRecommendations?: any[];
       shouldRecommend: boolean;
+      confirmPaid?: boolean;
       uploaderId: number;
       reason?: string;
     }) {
@@ -2778,6 +2780,7 @@ export default function contentRequestHelpers({
             currentRecommendations,
             uploaderId,
             shouldRecommend,
+            ...(confirmPaid === true ? { confirmPaid: true } : {}),
             ...(reason ? { reason } : {})
           },
           auth()
@@ -2785,16 +2788,20 @@ export default function contentRequestHelpers({
         // Picks redesign fields are canonical server state (picks left,
         // Karma, Welcome Scout); absent on the legacy API.
         return {
-          coins: data.coins,
+          coins: data.newTwinkleCoins ?? data.coins,
           recommendations: data.recommendations,
           picksV2: Boolean(data.picksV2),
           picks: data.picks,
-          noPicksLeft: Boolean(data.noPicksLeft),
           welcomeScout: data.welcomeScout,
           noteReward: data.noteReward as RecommendationNoteReward | undefined,
           karmaPoints: data.karmaPoints
         };
-      } catch (error) {
+      } catch (error: any) {
+        const quote = error?.response?.data;
+        if (error?.response?.status === 409 &&
+            ['paid_recommend_confirmation_required', 'insufficient_recommend_coins'].includes(quote?.code)) {
+          throw Object.assign(new Error(quote.error), { quote });
+        }
         return handleError(error);
       }
     },

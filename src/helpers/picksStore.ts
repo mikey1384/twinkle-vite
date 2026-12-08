@@ -157,8 +157,8 @@ export function usePicksState(
 export function formatPicksLeft(picks: PicksStatus | null) {
   if (!picks) return '';
   if (picks.picksLeft === null) return 'Unlimited recommendations';
-  if (picks.picksLeft === 0) return 'No recommendations left today';
-  return `${picks.picksLeft} ${picks.picksLeft === 1 ? 'recommendation' : 'recommendations'} left today`;
+  if (picks.picksLeft === 0) return 'Free pick used · Extra picks cost 1,000 Coins';
+  return `${picks.picksLeft} ${picks.picksLeft === 1 ? 'free pick' : 'free picks'} left today`;
 }
 
 export function formatPicksReset(resetAt: number, nowMs = Date.now()) {

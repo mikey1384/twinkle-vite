@@ -885,6 +885,7 @@ function Comment({
                     <>
                       <RecommendNotice
                         message={recommendAction.notice}
+                        onConfirm={recommendAction.confirmPaid}
                         onDismiss={recommendAction.dismissNotice}
                       />
                       <RecommendationStatus

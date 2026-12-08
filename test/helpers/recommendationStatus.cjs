@@ -11,6 +11,8 @@ const context = (myState, requestHelpers = {}, actions = {}) => ({
 function loadStatus(view, recommendContent = noop, loadRecommendationNoteStatus = noop) {
   return compile('src/components/RecommendationStatus.tsx', {
     react: view.hooks,
+    '~/helpers/analyticsEvents': { recommendationResult: reward => reward?.status },
+    '~/helpers/analytics': { trackEvent: noop },
     '@emotion/css': { css },
     'react-router-dom': { Link: 'a' },
     '~/contexts': context({ userId: 1 }, { recommendContent, loadRecommendationNoteStatus }),

@@ -356,7 +356,7 @@ export default function KarmaStatus({
                     <span className={launchpadTitleClass}>
                       Praise a Great Post
                     </span>
-                    <span className={kpPillClass}>+10 KP</span>
+                    <span className={kpPillClass}>+{launchpad?.recommendNotes?.kpPerAction ?? 100} KP</span>
                     <span className={progressMetaClass}>
                       {launchpad?.recommendNotes?.today ?? 0} /{' '}
                       {launchpad?.recommendNotes?.dailyCap ?? 5} today

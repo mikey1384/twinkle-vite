@@ -60,8 +60,8 @@ export default function FinalStep({
           <p className={loopTitleClass}>How Karma &amp; XP work from here</p>
           <ol>
             <li>
-              Click <b>Recommend</b> (free, 1 click) on posts and comments that
-              stand out — add a short, specific note to earn <b>+10 KP</b>.
+              Click <b>Recommend</b> (one free pick each day) on posts and comments that
+              stand out — add a short, specific note to earn <b>+100 KP</b>.
             </li>
             <li>
               Help other learners in subjects to earn <b>+15 KP</b>, while

@@ -479,6 +479,7 @@ export default function SubjectPanel({
             )}
             <RecommendNotice
               message={recommendAction.notice}
+              onConfirm={recommendAction.confirmPaid}
               onDismiss={recommendAction.dismissNotice}
             />
             <RecommendationStatus

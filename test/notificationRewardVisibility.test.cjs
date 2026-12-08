@@ -12,6 +12,13 @@ function fixture() {
   const parent = driver();
   const feeds = driver();
   const pendingNews = deferred();
+  const acknowledgements = [];
+  let visibilityCallback;
+  class VisibilityObserver {
+    constructor(callback) { visibilityCallback = callback; }
+    observe() {}
+    disconnect() { visibilityCallback = undefined; }
+  }
   const leaf = () => null;
   const CollectButton = () => null;
   const RewardItem = () => null;
@@ -29,7 +36,7 @@ function fixture() {
       onLoadNotifications() {},
       onUpdateTodayStats() {},
       onHydrateTodayStats() {},
-      onLoadRewards() {},
+      onLoadRewards(data) { Object.assign(noti.state.notiObj[7], data); },
       onSetDailyRewardModalShown() {},
       onSetRewardsTimeoutExecuted() {},
       onSetDailyBonusModalShown() {},
@@ -43,7 +50,11 @@ function fixture() {
       getCurrentNextDayTimeStamp: async () => 100,
       fetchNotifications: () => pendingNews.promise,
       fetchTodayStats: async () => ({}),
-      loadRewards: async () => noti.state.notiObj[7],
+      loadRewards: async throughId => {
+        if (!throughId) return noti.state.notiObj[7];
+        acknowledgements.push(throughId);
+        return { ...noti.state.notiObj[7], unreadRecommendationId: 0 };
+      },
       loadMoreNotifications() {},
       loadMoreRewards() {},
       updateUserXP() {},
@@ -62,7 +73,7 @@ function fixture() {
     '~/contexts': contexts,
     '@emotion/css': { css },
     '~/components/Banner': leaf,
-    '~/components/Buttons/GradientButton': CollectButton,
+    '~/components/Button': CollectButton,
     '~/components/Buttons/LoadMoreButton': leaf,
     './Rankings': leaf,
     './NotiItem': leaf,
@@ -106,25 +117,30 @@ function fixture() {
         buildTodayStatsForNextDay: () => ({})
       }
     },
-    { navigator: {}, setTimeout: () => 1, clearTimeout() {} }
+    { navigator: {}, IntersectionObserver: VisibilityObserver, setTimeout: () => 1, clearTimeout() {} }
   ).default;
 
   function render() {
     const panel = parent.render(() => Notification({ location: 'home' }));
+    const container = nodes(panel, node => node.type === 'div' && node.props.ref)[0];
+    if (container) container.props.ref.current = {};
     const feed = nodes(panel, (node) => node.type === MainFeeds)[0];
     return { panel, feed, contents: feeds.render(() => MainFeeds(feed.props)) };
   }
 
   return {
     render,
+    acknowledgements,
+    showPanel(visible) { visibilityCallback?.([{ isIntersecting: visible }]); },
     setXP(xp) {
       key.myState.twinkleXP = xp;
     },
-    setRewards(twinkles, coins = 0) {
+    setRewards(twinkles, coins = 0, unreadRecommendationId = 0) {
       // Another mounted panel/socket has finished loading canonical rewards
       // while this mobile panel's News request is still pending.
       noti.state.notiObj[7] = {
         ...noti.state.notiObj[7],
+        unreadRecommendationId,
         totalRewardedTwinkles: twinkles,
         totalRewardedTwinkleCoins: coins,
         rewards: [{ id: 1, timeStamp: 1791450000, rewardAmount: 2 }]
@@ -213,4 +229,56 @@ test('reward history with no uncollected rewards neither glows nor offers collec
   } finally {
     f.dispose();
   }
+});
+
+
+test('an unread peer pick lights Rewards independently of News and collection', async () => {
+  const f = fixture();
+  try {
+    f.setRewards(0, 0, 17);
+    const { panel } = f.render();
+    assert.match(f.rewardsTab(panel).props.className, /super-alert/);
+    const news = nodes(panel, node => node.type === 'nav' && node.props.children === 'News')[0];
+    assert.doesNotMatch(news.props.className, /alert/);
+    f.rewardsTab(panel).props.onClick();
+    assert.equal(f.collectButtons(f.render().contents).length, 0);
+    f.showPanel(false);
+    assert.deepEqual(f.acknowledgements, []);
+    f.showPanel(true);
+    await Promise.resolve();
+    assert.deepEqual(f.acknowledgements, [17]);
+    assert.doesNotMatch(f.rewardsTab(f.render().panel).props.className, /super-alert/);
+  } finally {
+    f.dispose();
+  }
+});
+
+test('peer Rewards render the recommender, linked target, note and unread label', () => {
+  const { React } = require('./helpers/chatDialogHarness.cjs');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const ContentLink = compile('src/components/ContentLink.tsx', {
+    react: React, 'react-router-dom': { Link: ({ to, children }) => React.createElement('a', { href: to }, children) },
+    '~/constants/css': {}, '~/helpers/stringHelpers': { removeLineBreaks: s => s },
+    '~/theme/hooks/useRoleColor': { useRoleColor: () => ({ color: 'blue' }) },
+    '~/helpers/buildRelationshipHelpers': {}
+  }).default;
+  const Item = compile('src/components/Notification/MainFeeds/RewardItem/index.tsx', {
+    react: React, '@emotion/css': { css }, '~/components/ContentLink': ContentLink,
+    '~/helpers/timeStampHelpers': { timeSince: () => 'today' }, '../../Styles': {},
+    './RewardText': () => null, '~/components/Icon': () => null,
+    '~/constants/css': { Color: { darkerGray: () => '#333' } },
+    '~/helpers/stringHelpers': { truncateText: ({ text }) => text },
+    '../../notificationLabels': { getNotificationContentTypeLabel: ({ contentType }) => contentType }
+  }).default;
+  const reward = { id: 'recommendation:7', source: 'recommendation', rewarderUsername: 'Hina',
+    contentType: 'comment', contentId: 42, targetTitle: 'A piano tip', unread: 1, reason: 'Try the slower tempo.' };
+  const render = () => renderToStaticMarkup(React.createElement(Item, { reward }));
+  assert.match(render(), /href="\/users\/Hina"/);
+  assert.match(render(), /href="\/comments\/42"/);
+  assert.match(render(), /A piano tip/);
+  assert.match(render(), /Try the slower tempo/);
+  assert.match(render(), /New · /);
+  reward.unread = 0;
+  reward.reason = null;
+  assert.doesNotMatch(render(), /New · |<q/);
 });

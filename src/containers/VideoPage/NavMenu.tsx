@@ -185,8 +185,8 @@ export default function NavMenu({
   }, [videoId, hideWatched, userId, playlistId, isContinuing]);
 
   useEffect(() => {
-    setRewardsExist(totalRewardedTwinkles + totalRewardedTwinkleCoins > 0);
-  }, [totalRewardedTwinkles, totalRewardedTwinkleCoins]);
+    setRewardsExist(Boolean(myRewardStats?.unreadRecommendationId) || totalRewardedTwinkles + totalRewardedTwinkleCoins > 0);
+  }, [totalRewardedTwinkles, totalRewardedTwinkleCoins, myRewardStats?.unreadRecommendationId]);
 
   return (
     <ErrorBoundary
@@ -422,19 +422,7 @@ export default function NavMenu({
   );
 
   async function handleLoadRewards() {
-    const {
-      rewards,
-      loadMoreRewards,
-      totalRewardedTwinkles,
-      totalRewardedTwinkleCoins
-    } = await loadRewards();
-    onLoadRewards({
-      rewards,
-      loadMoreRewards,
-      totalRewardedTwinkles,
-      totalRewardedTwinkleCoins,
-      userId
-    });
+    onLoadRewards({ ...(await loadRewards()), userId });
   }
 
   async function handleToggleHideWatched() {

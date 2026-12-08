@@ -6,6 +6,8 @@ import { RequestHelpers } from '~/types';
 import { clientVersion } from '~/constants/defaultValues';
 import { buildClientVersionCheckUrl } from '~/helpers/clientUpdate';
 
+let rewardsRequestOrder = 0;
+
 export default function notificationRequestHelpers({
   auth,
   handleError
@@ -198,30 +200,32 @@ export default function notificationRequestHelpers({
         return handleError(error);
       }
     },
-    async loadRewards() {
-      if (auth().headers.authorization === null) {
+    async loadRewards(viewedThroughId?: number) {
+      const requestOrder = ++rewardsRequestOrder;
+      const config = auth();
+      if (config.headers.authorization === null) {
         return {
           rewards: [],
-          loadMore: false,
+          loadMoreRewards: false,
+          unreadRecommendationId: 0,
           totalRewardedTwinkles: 0,
-          totalRewardedTwinkleCoins: 0
+          totalRewardedTwinkleCoins: 0,
+          requestOrder
         };
       }
       try {
-        const {
-          data: {
-            rewards,
-            loadMoreRewards,
-            totalRewardedTwinkles,
-            totalRewardedTwinkleCoins
-          }
-        } = await request.get(`${URL}/notification/rewards`, auth());
-        return {
-          rewards,
-          loadMoreRewards,
-          totalRewardedTwinkles,
-          totalRewardedTwinkleCoins
-        };
+        if (viewedThroughId) {
+          await request.post(
+            `${URL}/notification/rewards/viewed`,
+            { throughId: viewedThroughId },
+            config
+          );
+        }
+        const { data } = await request.get(
+          `${URL}/notification/rewards`,
+          config
+        );
+        return { ...data, requestOrder };
       } catch (error) {
         return handleError(error);
       }

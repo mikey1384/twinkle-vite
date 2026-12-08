@@ -201,15 +201,15 @@ function recommendationWeight(
 }
 
 function noteFeedback(reward: RecommendationNoteReward) {
-  if (reward.status === 'awarded') return '✓ +10 KP earned!';
+  if (reward.status === 'awarded') return `✓ +${reward.points ?? 100} KP earned!`;
   if (reward.status === 'pending') return 'Checking note…';
   if (reward.canRetry === false) return reward.reason || 'Note saved.';
   switch (reward.rejectCode) {
     case 'post_not_worthy':
-      return 'Recommended! +10 KP applies when recommending thoughtful posts or creations.';
+      return 'Recommended! +100 KP applies when recommending thoughtful posts or creations.';
     case 'note_too_generic':
     case 'too_short':
-      return 'Recommended! Mention something specific about this post to earn +10 KP.';
+      return 'Recommended! Mention something specific about this post to earn +100 KP.';
     default:
       return reward.reason || 'Note saved.';
   }
@@ -485,7 +485,7 @@ export default function RecommendationStatus({
   const canEarnNoteReward =
     !isSelfRecommended &&
     ((retryableDecision && noteReward.canRetry === true) || (!noteReward && !hasSavedNote));
-  let notePrompt = 'Say why you recommend this to earn +10 KP';
+  let notePrompt = 'Say why you recommend this to earn +100 KP';
   if (savingNote) {
     notePrompt = isSelfRecommended ? 'Saving note…' : 'Checking note…';
   } else if (isSelfRecommended) {
@@ -655,7 +655,7 @@ export default function RecommendationStatus({
               loading={savingNote}
               disabled={savingNote || !noteText.trim()}
             >
-              {canEarnNoteReward ? 'Save (+10 KP)' : 'Save'}
+              {canEarnNoteReward ? 'Save (+100 KP)' : 'Save'}
             </TactileActionButton>
             <TactileActionButton
               type="button"

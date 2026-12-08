@@ -395,8 +395,7 @@ export default function MainFeeds({
             style={emptyStateVars}
           >
             <div className={emptyStateClass}>
-              No rewards yet. Thoughtful posts and comments automatically earn
-              XP here — no collecting needed.
+              Peer recommendations and XP for your thoughtful posts and comments appear here.
             </div>
           </ScopedTheme>
         )}
@@ -485,7 +484,7 @@ export default function MainFeeds({
           lastReward.id,
           lastReward.timeStamp
         );
-        onLoadMoreRewards({ data, userId });
+        onLoadMoreRewards({ data, userId, afterId: lastReward.id });
       }
     } catch (error) {
       console.error(error);

@@ -111,9 +111,9 @@ test('pending saves reconcile to an award or leave checking after six seconds', 
       await settle();
       tick(1200);
       assert.equal(reads, 2);
-      reading.resolve({ status: 'awarded', points: 10 });
+      reading.resolve({ status: 'awarded', points: 100 });
       await settle();
-      assert.equal(feedback(), '✓ +10 KP earned!');
+      assert.equal(feedback(), '✓ +100 KP earned!');
     } else {
       tick(4800);
       assert.match(feedback(), /note was saved/i);
@@ -144,7 +144,7 @@ test('a late pending save cannot overwrite the award shown for the next target',
   await save();
   slow.resolve({ noteReward: { status: 'pending' } });
   await first;
-  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
+  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +100 KP earned!');
   view.dispose();
 });
 
@@ -153,8 +153,8 @@ test('reopening a saved note shows the reward only after confirming a remaining 
     [{ status: 'awarded' }, 'Save'],
     [{ status: 'rejected', rejectCode: 'post_not_worthy' }, 'Save'],
     [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: false }, 'Save'],
-    [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }, 'Save (+10 KP)'],
-    [{ status: 'skipped', rejectCode: 'superseded', canRetry: true }, 'Save (+10 KP)']
+    [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }, 'Save (+100 KP)'],
+    [{ status: 'skipped', rejectCode: 'superseded', canRetry: true }, 'Save (+100 KP)']
   ]) {
     const mine = { userId: 1, reason: '' };
     const props = { contentId: 5, contentType: 'pass', rootType: 'mission', uploaderId: 2, recommendations: [mine] };
@@ -200,7 +200,7 @@ test('a status read started on reopen cannot overwrite a newer save', async () =
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   reading.resolve({ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true });
   await settle();
-  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
+  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +100 KP earned!');
   find(render(), n => n.props.children === 'Edit').props.onClick();
   assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
   view.dispose();
@@ -224,7 +224,7 @@ test('reopening the same saved note rechecks eligibility after another tab edits
   click('Edit note');
   assert.equal(saveLabel(), 'Save');
   await settle();
-  assert.equal(saveLabel(), 'Save (+10 KP)');
+  assert.equal(saveLabel(), 'Save (+100 KP)');
   click('Dismiss');
   reason = 'The diagram explains the final step.';
   click('Edit');
@@ -235,7 +235,7 @@ test('reopening the same saved note rechecks eligibility after another tab edits
   await settle();
   assert.equal(saveLabel(), 'Save');
   click('Dismiss');
-  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
+  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +100 KP earned!');
   click('Edit');
   assert.equal(saveLabel(), 'Save');
   assert.equal(reads, 2);
@@ -274,7 +274,7 @@ test('a failed edit of a pending note resumes polling with a fresh six-second de
     if (settles) {
       poll.resolve({ status: 'awarded' });
       await settle();
-      assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
+      assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +100 KP earned!');
     } else {
       tick(4799);
       assert.equal(button('Edit').props.disabled, true);

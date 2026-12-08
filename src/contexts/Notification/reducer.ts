@@ -334,6 +334,7 @@ export default function NotiReducer(
         eventTimeMs: action.eventTimeMs
       });
     case 'LOAD_REWARDS':
+      if (action.requestOrder < (state.notiObj[action.userId]?.rewardsRequestOrder || 0)) return state;
       return {
         ...state,
         notiObj: {
@@ -341,6 +342,8 @@ export default function NotiReducer(
           [action.userId]: {
             ...state.notiObj[action.userId],
             rewards: action.rewards,
+            rewardsRequestOrder: action.requestOrder,
+            unreadRecommendationId: action.unreadRecommendationId,
             totalRewardedTwinkles: action.totalRewardedTwinkles,
             totalRewardedTwinkleCoins: action.totalRewardedTwinkleCoins,
             loadMoreRewards: action.loadMoreRewards
@@ -348,6 +351,7 @@ export default function NotiReducer(
         }
       };
     case 'LOAD_MORE_REWARDS':
+      if (state.notiObj[action.userId]?.rewards?.at(-1)?.id !== action.afterId) return state;
       return {
         ...state,
         notiObj: {

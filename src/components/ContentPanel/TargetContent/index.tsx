@@ -564,6 +564,7 @@ export default function TargetContent({
                   <>
                     <RecommendNotice
                       message={recommendAction.notice}
+                      onConfirm={recommendAction.confirmPaid}
                       onDismiss={recommendAction.dismissNotice}
                       style={{
                         marginLeft: '1rem',

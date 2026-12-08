@@ -58,13 +58,13 @@ function getRecentStatusMeta(item: RecentRecommendationItem): {
   const pts = Number(item.noteRewardPoints ?? item.earnedKp ?? 0);
   if (item.noteRewardStatus === 'awarded' || pts > 0) {
     return {
-      label: `+${pts || 10} KP · Thoughtful note`,
+      label: `+${pts || 100} KP · Thoughtful note`,
       tone: 'awarded'
     };
   }
   if (item.noteRewardStatus === 'eligible') {
     return {
-      label: 'Add note for +10 KP',
+      label: 'Add note for +100 KP',
       tone: 'eligible'
     };
   }
@@ -172,6 +172,7 @@ function SecondLookPostCard({
         <div onClick={(e) => e.stopPropagation()}>
           <RecommendNotice
             message={recommendAction.notice}
+            onConfirm={recommendAction.confirmPaid}
             onDismiss={recommendAction.dismissNotice}
           />
         </div>
@@ -360,11 +361,11 @@ export default function SecondLookGems() {
             </div>
             <p className={scoutRuleClass}>
               Spot great posts and write a specific note explaining why it stood
-              out to earn <b>+10 KP</b> — friends’ picks also rise on Home.
+              out to earn <b>+100 KP</b> — friends’ picks also rise on Home.
             </p>
             <div className={scoutGridClass}>
               <div className={scoutTileClass}>
-                <div className={scoutTileLabelClass}>Today’s Picks Left</div>
+                <div className={scoutTileLabelClass}>Free Picks Left Today</div>
                 <div className={scoutTileValueClass}>
                   {dailyTotal === null
                     ? 'Unlimited'
@@ -397,7 +398,7 @@ export default function SecondLookGems() {
                 >
                   +{addCommasToNumber(scoutSummary?.recommendNoteKarma || 0)} KP
                 </div>
-                <div className={scoutTileSubClass}>+10 KP per verified note</div>
+                <div className={scoutTileSubClass}>+100 KP per verified note</div>
               </div>
               <div className={scoutTileClass}>
                 <div className={scoutTileLabelClass}>Karma Earned</div>

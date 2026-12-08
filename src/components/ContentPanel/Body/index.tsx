@@ -523,6 +523,7 @@ export default function Body({
 
           <RecommendNotice
             message={recommendAction.notice}
+            onConfirm={recommendAction.confirmPaid}
             onDismiss={recommendAction.dismissNotice}
             style={{ marginBottom: '0.85rem' }}
           />

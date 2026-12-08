@@ -7,14 +7,15 @@ const { context, loadStatus, Modal } = statusHarness;
 const { assert, compile, css, deferred, driver, find, nodes, React, settle, source, test } = harness;
 const noop = () => {};
 
-test('one mounted recommend action asks the server after UTC reset or an immediate refund', async t => {
+test('one mounted recommend action asks the server after a UTC reset and charges only after modal confirmation', async t => {
   const beforeReset = Date.parse('2026-12-07T23:59:58Z');
   t.mock.timers.enable({ apis: ['Date'], now: beforeReset });
   const view = driver();
   const hooks = { ...view.hooks, useCallback: fn => fn, useSyncExternalStore: (_, read) => read() };
   const midnight = beforeReset + 2000;
   let available = 0;
-  let writes = 0;
+  const writes = [];
+  let coins = 1200;
   let reads = 0;
   const status = () => ({
     picksV2: true,
@@ -22,9 +23,12 @@ test('one mounted recommend action asks the server after UTC reset or an immedia
   });
   const helpers = {
     loadPicksStatus: async () => { reads++; return status(); },
-    recommendContent: async () => {
-      writes++;
-      if (!available) return { ...status(), noPicksLeft: true };
+    recommendContent: async (req) => {
+      writes.push(req.confirmPaid);
+      if (!available && !req.confirmPaid) throw Object.assign(new Error(), {
+        quote: { code: 'paid_recommend_confirmation_required', coinCost: 1000, picks: status().picks, newTwinkleCoins: coins }
+      });
+      if (req.confirmPaid) return { ...status(), coins: 200, recommendations: [{ userId: 19 }] };
       available--;
       return { ...status(), recommendations: [{ userId: 19 }] };
     }
@@ -36,7 +40,7 @@ test('one mounted recommend action asks the server after UTC reset or an immedia
   const deps = { react: hooks, '~/contexts': contexts };
   const store = compile('src/helpers/picksStore.ts', deps);
   const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {
-    ...deps, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store
+    ...deps, '~/helpers/analyticsEvents': { recommendationResult: () => undefined }, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store
   });
   const render = () => view.render(() => useRecommendAction({
     contentId: 41, contentType: 'subject', uploaderId: 22, recommendations: []
@@ -44,19 +48,35 @@ test('one mounted recommend action asks the server after UTC reset or an immedia
   render();
   await settle();
   await render().toggleRecommend();
-  assert.match(render().notice, /No recommendations left/);
+  const confirmModal = () => {
+    const props = render();
+    const Notice = compile('src/components/ContentActions/RecommendNotice.tsx', {
+      react: React, '@emotion/css': { css }, '~/components/Modals/ConfirmModal': Modal
+    }).default;
+    return Notice({ message: props.notice, onConfirm: props.confirmPaid, onDismiss: props.dismissNotice });
+  };
+  assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
+  assert.match(confirmModal().props.description, /permanently.*100 KP/);
+  confirmModal().props.onHide();
+  assert.deepEqual(writes, [undefined]);
+  await render().toggleRecommend();
+  await confirmModal().props.onConfirm();
+  assert.deepEqual(writes, [undefined, undefined, true]);
+  assert.equal(balances.at(-1).newState.twinkleCoins, 200);
+  coins = 200;
+  await render().toggleRecommend();
+  assert.match(render().notice, /you have 200 Coins/);
+  assert.equal(render().confirmPaid, undefined);
   t.mock.timers.tick(2000);
   available = 1;
   await render().toggleRecommend();
   assert.equal(render().justRecommended, true);
   assert.equal(render().notice, '');
-  available = 1; // A refund in another tab, within the cache TTL.
-  await render().toggleRecommend();
-  assert.equal(writes, 3);
+  assert.equal(writes.length, 5);
   assert.equal(available, 0);
   assert.equal(reads, 1);
-  render().handleNoteSaved({ karmaPoints: 110, noteReward: { status: 'awarded', points: 10 } });
-  assert.deepEqual(balances, [{ userId: 19, newState: { karmaPoints: 110 } }]);
+  render().handleNoteSaved({ karmaPoints: 110, noteReward: { status: 'awarded', points: 100 } });
+  assert.deepEqual(balances.at(-1), { userId: 19, newState: { karmaPoints: 110 } });
   view.dispose();
 });
 
@@ -168,10 +188,10 @@ function contentRequests(post) {
 
 test('inline note submission renders the server decision and supports specific edits', async t => {
   for (const [reward, message] of [
-    [{ status: 'awarded', points: 10 }, '✓ +10 KP earned!'],
-    [{ status: 'rejected', rejectCode: 'post_not_worthy' }, 'Recommended! +10 KP applies when recommending thoughtful posts or creations.'],
-    [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
-    [{ status: 'rejected', rejectCode: 'too_short' }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
+    [{ status: 'awarded', points: 100 }, '✓ +100 KP earned!'],
+    [{ status: 'rejected', rejectCode: 'post_not_worthy' }, 'Recommended! +100 KP applies when recommending thoughtful posts or creations.'],
+    [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }, 'Recommended! Mention something specific about this post to earn +100 KP.'],
+    [{ status: 'rejected', rejectCode: 'too_short' }, 'Recommended! Mention something specific about this post to earn +100 KP.'],
     [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: false, reason: 'Review limit reached.' }, 'Review limit reached.'],
     [{ status: 'pending' }, 'Checking note…'],
     [undefined, 'Note saved.']
@@ -198,8 +218,8 @@ test('inline note submission renders the server decision and supports specific e
         onDismissNote: () => { justRecommended = false; }
       }));
       const prompt = find(render(), n => n.props.role === 'status');
-      assert.equal(prompt.props.children, 'Say why you recommend this to earn +10 KP');
-      assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save (+10 KP)');
+      assert.equal(prompt.props.children, 'Say why you recommend this to earn +100 KP');
+      assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save (+100 KP)');
       const note = 'The final scene makes the ending work.';
       byType(render(), 'input').props.onChange({ target: { value: note } });
       const saving = byType(render(), 'form').props.onSubmit({ preventDefault: noop });
@@ -219,7 +239,7 @@ test('inline note submission renders the server decision and supports specific e
       assert.equal(byType(render(), 'input').props.value, note);
       assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
       await settle();
-      const expected = reward?.canRetry === true ? 'Save (+10 KP)' : 'Save';
+      const expected = reward?.canRetry === true ? 'Save (+100 KP)' : 'Save';
       assert.equal(find(render(), n => n.props.type === 'submit').props.children, expected);
       const terminal = reward?.status === 'awarded' || reward?.rejectCode === 'post_not_worthy' || reward?.canRetry === false;
       assert.equal(statusReads, terminal ? 0 : 1);
@@ -237,7 +257,7 @@ test('an own recommendation offers an optional note with no reward promise', () 
     const copy = nodes(tree, n => n.type === 'span' || n.type === 'button')
       .flatMap(n => n.props.children).filter(value => typeof value === 'string').join('');
     assert.ok(copy.includes(`0 KP · own ${contentType === 'subject' ? 'post' : 'comment'}`));
-    assert.doesNotMatch(copy, /\+10 KP/);
+    assert.doesNotMatch(copy, /\+100 KP/);
     assert.equal(find(tree, n => n.props.type === 'submit').props.children, 'Save');
   }
   view.dispose();

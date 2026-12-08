@@ -49,6 +49,10 @@ export function useRecommendAction({
   const [loading, setLoading] = useState(false);
   const [justRecommended, setJustRecommended] = useState(false);
   const [welcomeKarma, setWelcomeKarma] = useState(0);
+  const intentKey = JSON.stringify([userId, contentType, contentId, rootType]);
+  const currentTarget = useRef(intentKey);
+  currentTarget.current = intentKey;
+  const [paidIntent, setPaidIntent] = useState('');
   const [notice, setNotice] = useState('');
   const [burstNonce, setBurstNonce] = useState(0);
   const mountedRef = useRef(true);
@@ -65,7 +69,8 @@ export function useRecommendAction({
     setJustRecommended(false);
     setWelcomeKarma(0);
     setNotice('');
-  }, [userId, contentId, contentType]);
+    setPaidIntent('');
+  }, [intentKey]);
 
   const isRecommendedByUser = useMemo(
     () =>
@@ -81,10 +86,8 @@ export function useRecommendAction({
     [uploaderId, userId]
   );
 
-  const toggleRecommend = useCallback(
-    async (event?: React.MouseEvent<HTMLButtonElement>) => {
-      event?.preventDefault();
-      event?.stopPropagation();
+  const updateRecommendation = useCallback(
+    async (confirmPaid: boolean) => {
       if (!userId) {
         onOpenSigninModal();
         return;
@@ -92,8 +95,9 @@ export function useRecommendAction({
       if (disabled || loading || !contentId || !contentType) return;
 
       const requestUserId = userId;
-      // Only the mutation knows about a new UTC day or a refund in another tab.
-      const nextRecommended = !isRecommendedByUser;
+      // Always let the server check today’s allowance, including after UTC midnight.
+      const nextRecommended = confirmPaid || !isRecommendedByUser;
+      setPaidIntent('');
       setLoading(true);
       setNotice('');
       try {
@@ -102,22 +106,13 @@ export function useRecommendAction({
           contentType,
           rootType,
           uploaderId,
-          shouldRecommend: nextRecommended
+          shouldRecommend: nextRecommended,
+          ...(confirmPaid ? { confirmPaid: true } : {})
         });
-        if (!mountedRef.current || checkUserChange(requestUserId)) return;
+        if (checkUserChange(requestUserId)) return;
+        // Navigation can unmount a card while a confirmed purchase is settling.
+        // Apply account-wide balances even if that particular card is gone.
         applyPickResponse(response);
-        if (response?.noPicksLeft) {
-          setNotice(
-            'No recommendations left today — they refresh tomorrow.'
-          );
-          return;
-        }
-        const result = response?.noteReward?.status === 'skipped' && !response.noteReward.rejectCode ? 'no_note' : recommendationResult(response?.noteReward);
-        if (nextRecommended && result) trackEvent('recommendation_outcome', {action:'recommend',result});
-        trackEvent('content_recommend', {
-          content_type: contentType,
-          is_unrecommend: !nextRecommended
-        });
         if (typeof response?.coins === 'number') {
           onSetUserState({
             userId: requestUserId,
@@ -130,6 +125,18 @@ export function useRecommendAction({
             newState: { karmaPoints: response.karmaPoints }
           });
         }
+        if (!mountedRef.current || currentTarget.current !== intentKey) return;
+        const result =
+          response?.noteReward?.status === 'skipped' &&
+          !response.noteReward.rejectCode
+            ? 'no_note'
+            : recommendationResult(response?.noteReward);
+        if (nextRecommended && result)
+          trackEvent('recommendation_outcome', { action: 'recommend', result });
+        trackEvent('content_recommend', {
+          content_type: contentType,
+          is_unrecommend: !nextRecommended
+        });
         if (response?.recommendations) {
           onRecommendContent({
             contentId,
@@ -151,7 +158,35 @@ export function useRecommendAction({
           setWelcomeKarma(0);
         }
       } catch (error: any) {
-        if (!mountedRef.current || checkUserChange(requestUserId)) return;
+        if (
+          !mountedRef.current ||
+          currentTarget.current !== intentKey ||
+          checkUserChange(requestUserId)
+        )
+          return;
+        const quote = error?.quote;
+        if (quote) {
+          applyPickResponse({ picksV2: true, picks: quote.picks });
+          onSetUserState({
+            userId: requestUserId,
+            newState: { twinkleCoins: quote.newTwinkleCoins }
+          });
+          const cost = Number(quote.coinCost).toLocaleString('en-US');
+          if (quote.newTwinkleCoins < quote.coinCost) {
+            const balance = Number(quote.newTwinkleCoins).toLocaleString(
+              'en-US'
+            );
+            setNotice(
+              `You used today's free recommendation. Extra recommendations cost ${cost} Coins (you have ${balance} Coins).`
+            );
+          } else {
+            setPaidIntent(intentKey);
+            setNotice(
+              `You used today's free recommendation. This spends ${cost} Coins permanently, even if you remove your recommendation. A thoughtful note can earn +100 KP.`
+            );
+          }
+          return;
+        }
         console.error(error);
         const message =
           typeof error?.message === 'string' && error.message.length < 140
@@ -159,7 +194,11 @@ export function useRecommendAction({
             : 'Could not update recommendation. Please try again.';
         setNotice(message);
       } finally {
-        if (mountedRef.current && !checkUserChange(requestUserId)) {
+        if (
+          mountedRef.current &&
+          currentTarget.current === intentKey &&
+          !checkUserChange(requestUserId)
+        ) {
           setLoading(false);
         }
       }
@@ -169,6 +208,7 @@ export function useRecommendAction({
       contentId,
       contentType,
       disabled,
+      intentKey,
       isOwnContent,
       isRecommendedByUser,
       loading,
@@ -181,6 +221,15 @@ export function useRecommendAction({
       uploaderId,
       userId
     ]
+  );
+
+  const toggleRecommend = useCallback(
+    (event?: React.MouseEvent<HTMLButtonElement>) => {
+      event?.preventDefault();
+      event?.stopPropagation();
+      return updateRecommendation(false);
+    },
+    [updateRecommendation]
   );
 
   const handleNoteSaved = useCallback(
@@ -207,6 +256,7 @@ export function useRecommendAction({
   }, []);
 
   const dismissNotice = useCallback(() => {
+    setPaidIntent('');
     setNotice('');
   }, []);
 
@@ -222,6 +272,7 @@ export function useRecommendAction({
       ? recommendations.length
       : 0,
     toggleRecommend,
+    confirmPaid: paidIntent === intentKey ? () => updateRecommendation(true) : undefined,
     handleNoteSaved,
     dismissNote,
     dismissNotice

@@ -89,6 +89,7 @@ export default function Notification({
   const totalRewardedTwinkles = myNotiState?.totalRewardedTwinkles || 0;
   const totalRewardedTwinkleCoins = myNotiState?.totalRewardedTwinkleCoins || 0;
   const rewards = myNotiState?.rewards || [];
+  const unreadRecommendationId = myNotiState?.unreadRecommendationId || 0;
   const loadMoreRewards = myNotiState?.loadMoreRewards || false;
   const notifications = myNotiState?.notifications || [];
   const [activeTab, setActiveTab] = useState(
@@ -184,6 +185,22 @@ export default function Notification({
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!userId || activeFeedTab !== 'reward' || !pageVisible || !unreadRecommendationId) return;
+    const element = ContainerRef.current;
+    if (!element) return;
+    // The sidebar also mounts on layouts where CSS hides it.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      loadRewards(unreadRecommendationId)
+        .then((data: any) => onLoadRewards({ ...data, userId }))
+        .catch((error: unknown) => console.error('Could not mark Rewards viewed', error));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [activeFeedTab, loadRewards, onLoadRewards, pageVisible, unreadRecommendationId, userId]);
 
   const timerRef = useRef<any>(null);
 
@@ -300,7 +317,7 @@ export default function Notification({
                 </nav>
                 <nav
                   className={`${activeFeedTab === 'reward' ? 'active' : ''} ${
-                    totalRewardedTwinkles + totalRewardedTwinkleCoins > 0
+                    unreadRecommendationId || totalRewardedTwinkles + totalRewardedTwinkleCoins > 0
                       ? 'super-alert'
                       : ''
                   }`}
@@ -405,20 +422,7 @@ export default function Notification({
         try {
           const { currentChatSubject, loadMoreNotifications, notifications } =
             await fetchNotifications();
-          const {
-            rewards,
-            loadMoreRewards,
-            totalRewardedTwinkles,
-            totalRewardedTwinkleCoins
-          } = await loadRewards();
-
-          onLoadRewards({
-            rewards,
-            loadMoreRewards,
-            totalRewardedTwinkles,
-            totalRewardedTwinkleCoins,
-            userId
-          });
+          onLoadRewards({ ...(await loadRewards()), userId });
           onLoadNotifications({
             currentChatSubject,
             loadMoreNotifications,

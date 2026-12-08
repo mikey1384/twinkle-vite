@@ -42,27 +42,16 @@ export default function NotiActions(dispatch: Dispatch) {
         userId
       });
     },
-    onLoadRewards({
-      rewards,
-      loadMoreRewards,
-      totalRewardedTwinkles,
-      totalRewardedTwinkleCoins,
-      userId
-    }: {
+    onLoadRewards(payload: {
       rewards: object[];
       loadMoreRewards: boolean;
       totalRewardedTwinkles: number;
       totalRewardedTwinkleCoins: number;
+      unreadRecommendationId: number;
+      requestOrder: number;
       userId: number;
     }) {
-      return dispatch({
-        type: 'LOAD_REWARDS',
-        rewards,
-        loadMoreRewards,
-        totalRewardedTwinkles,
-        totalRewardedTwinkleCoins,
-        userId
-      });
+      return dispatch({ type: 'LOAD_REWARDS', ...payload });
     },
     onGetRanks({
       all,
@@ -152,9 +141,10 @@ export default function NotiActions(dispatch: Dispatch) {
         eventTimeMs
       });
     },
-    onLoadMoreRewards({ userId, data }: { userId: number; data: object }) {
+    onLoadMoreRewards({ userId, data, afterId }: { userId: number; data: object; afterId: string | number }) {
       return dispatch({
         type: 'LOAD_MORE_REWARDS',
+        afterId,
         data,
         userId
       });

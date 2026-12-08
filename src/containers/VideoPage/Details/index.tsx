@@ -498,6 +498,7 @@ export default function Details({
 
             <RecommendNotice
               message={recommendAction.notice}
+              onConfirm={recommendAction.confirmPaid}
               onDismiss={recommendAction.dismissNotice}
             />
 

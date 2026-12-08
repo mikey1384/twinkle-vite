@@ -195,6 +195,18 @@ export default function useNotiSocket({
     socket.on('admin_telemetry_received', handleAdminTelemetry);
     socket.on('new_post_uploaded', handleNewPost);
     socket.on('new_reward_posted', handleNewReward);
+    async function refreshRecommendationRewards() {
+      if (!userId) return;
+      try {
+        const data = await loadRewards();
+        if (userId === userIdRef.current) onLoadRewards({ ...data, userId });
+      } catch (error) {
+        console.error('Could not refresh recommendation rewards', error);
+      }
+    }
+    if (socket.connected) void refreshRecommendationRewards();
+    socket.on('connect', refreshRecommendationRewards);
+    socket.on('recommendation_rewards_changed', refreshRecommendationRewards);
     socket.on('new_recommendation_posted', handleNewRecommendation);
 
     return function cleanUp() {
@@ -208,6 +220,8 @@ export default function useNotiSocket({
       socket.off('new_notification_received', handleNewNotification);
       socket.off('new_post_uploaded', handleNewPost);
       socket.off('new_reward_posted', handleNewReward);
+      socket.off('connect', refreshRecommendationRewards);
+      socket.off('recommendation_rewards_changed', refreshRecommendationRewards);
       socket.off('new_recommendation_posted', handleNewRecommendation);
     };
 
@@ -566,20 +580,7 @@ export default function useNotiSocket({
         const { currentChatSubject, loadMoreNotifications, notifications } =
           await fetchNotifications();
 
-        const {
-          rewards,
-          loadMoreRewards,
-          totalRewardedTwinkles,
-          totalRewardedTwinkleCoins
-        } = await loadRewards();
-
-        onLoadRewards({
-          rewards,
-          loadMoreRewards,
-          totalRewardedTwinkles,
-          totalRewardedTwinkleCoins,
-          userId
-        });
+        onLoadRewards({ ...(await loadRewards()), userId });
         onLoadNotifications({
           currentChatSubject,
           loadMoreNotifications,

@@ -55,6 +55,7 @@ function StarterPickCard({
       {recommendAction.notice ? (
         <RecommendNotice
           message={recommendAction.notice}
+          onConfirm={recommendAction.confirmPaid}
           onDismiss={recommendAction.dismissNotice}
         />
       ) : null}
@@ -80,7 +81,7 @@ function StarterPickCard({
 
 // Username mission onboarding: make one real 1-click recommendation on a
 // recent post by another member. The first recommendation earns Karma
-// (plus +10 KP for a thoughtful optional note), enough to unlock the
+// (plus +100 KP for a thoughtful optional note), enough to unlock the
 // username item in Settings.
 export default function StarterPickStep({
   karmaPoints,
@@ -139,7 +140,7 @@ export default function StarterPickStep({
         </li>
         <li>
           Your first recommendation earns Karma — and adding a short, specific
-          note about what stood out earns <b>+10 KP</b>.
+          note about what stood out earns <b>+100 KP</b>.
         </li>
         <li>
           Press{' '}

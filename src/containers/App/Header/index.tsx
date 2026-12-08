@@ -301,7 +301,7 @@ export default function Header({
             search={search}
             onSetBalanceModalShown={() => setBalanceModalShown(true)}
             totalRewardAmount={
-              totalRewardedTwinkles + totalRewardedTwinkleCoins
+              totalRewardedTwinkles + totalRewardedTwinkleCoins + (myRewardStats?.unreadRecommendationId ? 1 : 0)
             }
           />
           <AccountMenu

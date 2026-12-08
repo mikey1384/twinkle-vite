@@ -85,6 +85,10 @@ function RewardItem({
   missionColor,
   reward: {
     id,
+    source,
+    unread,
+    targetTitle,
+    missionType,
     isTask,
     contentId,
     contentType,
@@ -123,6 +127,42 @@ function RewardItem({
       d.getDate() === now.getDate()
     );
   }, [timeStamp]);
+
+  if (source === 'recommendation') {
+    const typeLabel =
+      contentType === 'build'
+        ? 'app'
+        : getNotificationContentTypeLabel({
+            contentType,
+            passType: rootTargetType
+          });
+    return (
+      <nav className={autoRewardCardClass}>
+        <div className={autoTargetLineClass}>
+          <ContentLink
+            contentType="user"
+            content={{ username: rewarderUsername, byUser: true }}
+          />
+          {' recommended your '}
+          <ContentLink
+            contentType={contentType}
+            rootType={rootTargetType}
+            content={{ id: contentId, username: targetTitle, missionType }}
+            label={
+              targetTitle
+                ? `${typeLabel} “${truncateText({ text: targetTitle, limit: 80 })}”`
+                : typeLabel
+            }
+          />
+        </div>
+        {reason && <q className={rewardNoteClass}>{reason}</q>}
+        <small>
+          {unread ? 'New · ' : ''}
+          {timeSince(timeStamp)}
+        </small>
+      </nav>
+    );
+  }
 
   if (rewardType === 'AutoXP') {
     const earnedXp = Number(xpAwarded || rewardAmount || 0);

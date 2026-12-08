@@ -1,4 +1,5 @@
 import React from 'react';
+import ConfirmModal from '~/components/Modals/ConfirmModal';
 import { css } from '@emotion/css';
 
 const noticeClass = css`
@@ -38,13 +39,27 @@ const dismissBtnClass = css`
 export default function RecommendNotice({
   message,
   onDismiss,
+  onConfirm,
   style
 }: {
   message: string;
   onDismiss: () => void;
+  onConfirm?: () => Promise<void>;
   style?: React.CSSProperties;
 }) {
   if (!message) return null;
+  if (onConfirm) {
+    return (
+      <ConfirmModal
+        title="Recommend for 1,000 Coins?"
+        description={message}
+        descriptionFontSize="1.7rem"
+        confirmButtonLabel="Spend 1,000 Coins"
+        onConfirm={onConfirm}
+        onHide={onDismiss}
+      />
+    );
+  }
   return (
     <div
       className={noticeClass}
