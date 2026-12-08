@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { captureAppReferral, clearAppReferral } from '~/helpers/appReferral';
 import { useLocation } from 'react-router-dom';
 import { useAppContext, useKeyContext } from '~/contexts';
 import {
@@ -43,7 +44,11 @@ export default function OnboardingNavTracker() {
   // Capture ?by=<handle> or ?amb=<token> on landing for signed-out visitors
   // (14-day first-party cookie + localStorage; never blocks navigation).
   useEffect(() => {
-    if (userId) return;
+    if (userId) {
+      clearAppReferral();
+      return;
+    }
+    captureAppReferral(location);
     const { by, token } = parseAmbassadorParams(location.search);
     if (!by && !token) return;
     const appMatch = /^\/app\/(\d+)/.exec(location.pathname);

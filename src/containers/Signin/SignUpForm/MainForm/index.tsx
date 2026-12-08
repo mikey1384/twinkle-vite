@@ -1,3 +1,4 @@
+import { clearAppReferral, getReferralBuildId } from '~/helpers/appReferral';
 import React, { useEffect, useMemo, useState } from 'react';
 import Username from './Username';
 import Password from './Password';
@@ -590,6 +591,7 @@ export default function MainForm({
         birthYear,
         birthMonth,
         guardianConsent,
+        referralBuildId: getReferralBuildId(),
         userType,
         ...(cleanReferralCode ? { referralCode: cleanReferralCode } : {}),
         ...(latestAttribution?.token
@@ -597,6 +599,7 @@ export default function MainForm({
           : {})
       });
       if (invite) clearSignupInvite();
+      clearAppReferral();
       clearAmbassadorAttribution();
       onSignup(data);
       onSetUserState({ userId: data.id, newState: data });

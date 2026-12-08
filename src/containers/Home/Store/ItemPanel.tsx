@@ -276,11 +276,12 @@ const titleGroupClass = css`
   display: inline-flex;
   align-items: center;
   gap: 0.9rem;
-  min-width: 0;
-  flex: 1 1 18rem;
+  max-width: 100%;
+  flex: 1 1 max-content;
 `;
 
 const titleTextClass = css`
+  overflow-wrap: anywhere;
   font-weight: 700;
   font-size: 1.75rem;
   line-height: 1.3;

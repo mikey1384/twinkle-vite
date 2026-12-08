@@ -2590,7 +2590,7 @@ test('home feed cards keep latest canonical preview comments from feed and loade
   );
 });
 
-test('hides reward and recommend actions when a secret subject locks the feed card', () => {
+test('hides recommendation actions and notes when a secret subject locks the feed card', () => {
   const feedCardSource = readFileSync(
     path.resolve(
       __dirname,
@@ -2601,7 +2601,7 @@ test('hides reward and recommend actions when a secret subject locks the feed ca
 
   assert.match(
     feedCardSource,
-    /const rewardShown =\s+isContentPanelRewardActionSupported\(contentType\) && !secretHidden;/
+    /!secretHidden &&\s*\(friendPick \|\| recommendations\.length > 0\)/
   );
   assert.match(
     feedCardSource,
@@ -2645,7 +2645,7 @@ test('uses standard video-scale target previews for link roots', () => {
     sizing.target?.className || '',
     /home-feed-card__url-target-compact/
   );
-  assert.match(targetSource, /function renderTargetUrlPreview/);
+  assert.match(targetSource, /<TargetUrlPreview target=\{resolvedRootObj\}/);
   assert.match(targetSource, /LinkPreviewImage/);
   assert.doesNotMatch(
     targetSource,

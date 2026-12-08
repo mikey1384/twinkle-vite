@@ -13,6 +13,7 @@ import Loading from '~/components/Loading';
 import VideoThumb from '~/components/VideoThumb';
 import UsernameText from '~/components/Texts/UsernameText';
 import { addCommasToNumber, capitalize } from '~/helpers/stringHelpers';
+import { isRevealedDiscoverCard } from '~/helpers/aiCardDisplay';
 import { timeSince } from '~/helpers/timeStampHelpers';
 
 const MIN_SHELF_ITEMS = 4;
@@ -592,8 +593,12 @@ function HorizontalShelf({
 }
 
 export default function Discover() {
-  const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
+  return <DiscoverShelves key={userId || 0} />;
+}
+
+function DiscoverShelves() {
+  const navigate = useNavigate();
   const cardObj = useChatContext((v) => v.state.cardObj);
 
   const loadAICards = useAppContext((v) => v.requestHelpers.loadAICards);
@@ -638,50 +643,30 @@ export default function Discover() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    let settledPrimary = 0;
     const markPrimarySettled = () => {
-      settledPrimary += 1;
-      if (!cancelled && settledPrimary >= 1) {
-        setLoading(false);
-      }
+      if (!cancelled) setLoading(false);
     };
 
-    // Fire each shelf independently so fast endpoints render immediately
-    // without blocking on slower secondary shelves.
-    Promise.resolve(
-      loadDiscoverAICards
-        ? loadDiscoverAICards({ limit: 12 })
-        : loadAICards()
-    )
-      .then(async (res: any) => {
-        if (cancelled) return;
-        const discoverCards = Array.isArray(res?.cards) ? res.cards : [];
-        if (discoverCards.length > 0) {
-          setDiscoverSpotlightCard(res?.spotlightCard || discoverCards[0]);
-          setFreshCards(discoverCards.slice(0, MAX_SHELF_ITEMS));
-          return;
-        }
-        const fallbackRes: any = await Promise.resolve(loadAICards()).catch(
-          () => null
+    async function loadFeaturedCards() {
+      const ranked = await loadDiscoverAICards?.({ limit: 12 }).catch(() => null);
+      if (cancelled) return;
+      const rankedCards = Array.isArray(ranked?.cards)
+        ? ranked.cards.filter(isRevealedDiscoverCard)
+        : [];
+      if (rankedCards.length || isRevealedDiscoverCard(ranked?.spotlightCard)) {
+        setDiscoverSpotlightCard(ranked?.spotlightCard || rankedCards[0]);
+        setFreshCards(rankedCards.slice(0, MAX_SHELF_ITEMS));
+        return;
+      }
+      const fallback = await loadAICards();
+      if (!cancelled && Array.isArray(fallback?.cards)) {
+        setFreshCards(
+          fallback.cards.filter(isRevealedDiscoverCard).slice(0, MAX_SHELF_ITEMS)
         );
-        if (cancelled) return;
-        if (Array.isArray(fallbackRes?.cards)) {
-          setDiscoverSpotlightCard(null);
-          setFreshCards(fallbackRes.cards.slice(0, MAX_SHELF_ITEMS));
-        }
-      })
-      .catch(async () => {
-        const fallbackRes: any = await Promise.resolve(loadAICards()).catch(
-          () => null
-        );
-        if (cancelled) return;
-        if (Array.isArray(fallbackRes?.cards)) {
-          setDiscoverSpotlightCard(null);
-          setFreshCards(fallbackRes.cards.slice(0, MAX_SHELF_ITEMS));
-        }
-      })
-      .finally(markPrimarySettled);
+      }
+    }
+
+    void loadFeaturedCards().catch(() => {}).finally(markPrimarySettled);
 
     Promise.resolve(
       loadFilteredAICards({
@@ -692,7 +677,9 @@ export default function Discover() {
       .then((res: any) => {
         if (cancelled) return;
         if (Array.isArray(res?.cards)) {
-          setBuyNowCards(res.cards.slice(0, MAX_SHELF_ITEMS));
+          setBuyNowCards(
+            res.cards.filter(isRevealedDiscoverCard).slice(0, MAX_SHELF_ITEMS)
+          );
         }
       })
       .catch(() => {})
@@ -778,22 +765,20 @@ export default function Discover() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [
+    loadAICards, loadDiscoverAICards, loadFilteredAICards, loadFeaturedSubjects,
+    loadByUserUploads, loadRecommendedUploads, loadContinueWatching,
+    loadFeaturedPlaylists, loadPublicBuilds
+  ]);
 
   const spotlightCard = useMemo(() => {
-    if (
-      discoverSpotlightCard &&
-      !discoverSpotlightCard.isBurned &&
-      !discoverSpotlightCard.isMysteryCard &&
-      discoverSpotlightCard.imagePath
-    ) {
-      return discoverSpotlightCard;
-    }
-    const pool = [...freshCards, ...buyNowCards].filter(
-      (c) => c && !c.isBurned && !c.isMysteryCard && c.imagePath
-    );
-    if (!pool.length) return freshCards[0] || buyNowCards[0] || null;
+    // A live update can burn or seal a card after its shelf was fetched.
+    const canSpotlight = (card: any) =>
+      isRevealedDiscoverCard(card) &&
+      isRevealedDiscoverCard({ ...card, ...cardObj[card.id] });
+    if (canSpotlight(discoverSpotlightCard)) return discoverSpotlightCard;
+    const pool = [...freshCards, ...buyNowCards].filter(canSpotlight);
+    if (!pool.length) return null;
     return pool.sort(
       (a, b) =>
         (Number(b.level) === 6 ? 1 : 0) - (Number(a.level) === 6 ? 1 : 0) ||
@@ -801,7 +786,7 @@ export default function Discover() {
           (QUALITY_RANK[String(a.quality || '').toLowerCase()] || 0) ||
         Number(b.id || 0) - Number(a.id || 0)
     )[0];
-  }, [discoverSpotlightCard, freshCards, buyNowCards]);
+  }, [cardObj, discoverSpotlightCard, freshCards, buyNowCards]);
 
   const spotlightSubject = !spotlightCard ? subjects[0] || null : null;
   const hasAICardsColumn = freshCards.length > 0 || buyNowCards.length > 0;
@@ -882,7 +867,7 @@ export default function Discover() {
             </div>
             <div className={spotlightMediaClass}>
               <AICard
-                card={cardObj[spotlightCard.id] || spotlightCard}
+                card={spotlightCard}
                 fluid
                 detailShown
                 onClick={() => setActiveCardId(Number(spotlightCard.id))}
@@ -963,7 +948,7 @@ export default function Discover() {
                   activeAICards.map((card) => (
                     <div key={card.id} className={cardShelfItemClass}>
                       <AICard
-                        card={cardObj[card.id] || card}
+                        card={card}
                         fluid
                         detailShown
                         onClick={() => setActiveCardId(Number(card.id))}

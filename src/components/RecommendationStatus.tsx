@@ -127,6 +127,7 @@ export default function RecommendationStatus({
   rootType,
   uploaderId,
   recommendations = [],
+  friendPick,
   style,
   theme: _theme,
   className,
@@ -142,6 +143,12 @@ export default function RecommendationStatus({
   rootType?: string;
   uploaderId?: number;
   recommendations: any[];
+  friendPick?: {
+    userId: number;
+    username: string;
+    reason?: string;
+    note?: string;
+  };
   style?: React.CSSProperties;
   theme?: any;
   className?: string;
@@ -208,41 +215,32 @@ export default function RecommendationStatus({
     [uploaderId, userId]
   );
 
-  const recommendationsByUsertypeExceptMe = useMemo(
-    () =>
-      orderedRecommendations.filter(
-        (recommendation) => Number(recommendation.userId) !== Number(userId)
-      ),
-    [orderedRecommendations, userId]
-  );
-
-  const mostRecentRecommenderOtherThanMe = useMemo(
-    () => recommendationsByUsertypeExceptMe?.[0],
-    [recommendationsByUsertypeExceptMe]
-  );
-
-  const featuredNote = useMemo(() => {
-    const myReason =
-      typeof myRecommendation?.reason === 'string'
-        ? myRecommendation.reason.trim()
-        : '';
-    if (myReason) {
-      return {
-        author: 'you',
-        text: myReason
-      };
-    }
-    const withReason = recommendationsByUsertypeExceptMe.find(
-      (r) => typeof r?.reason === 'string' && r.reason.trim()
+  const displayRecommendations = useMemo(() => {
+    const others = orderedRecommendations.filter(
+      (r) => Number(r.userId) !== Number(userId)
     );
-    if (withReason) {
-      return {
-        author: withReason.username,
-        text: withReason.reason.trim()
-      };
+    const mine = myRecommendation ? [myRecommendation] : [];
+    if (!friendPick?.username || Number(friendPick.userId) === Number(userId)) {
+      return [...mine, ...others];
     }
-    return null;
-  }, [myRecommendation?.reason, recommendationsByUsertypeExceptMe]);
+    const isFriend = (r: { userId: number }) =>
+      Number(r.userId) === Number(friendPick.userId);
+    const friend = others.find(isFriend);
+    return [
+      {
+        ...friend,
+        ...friendPick,
+        reason:
+          friendPick.reason?.trim() || friendPick.note?.trim() || friend?.reason
+      },
+      ...mine,
+      ...others.filter((r) => !isFriend(r))
+    ];
+  }, [friendPick, myRecommendation, orderedRecommendations, userId]);
+
+  const noteAuthor = displayRecommendations.find(
+    (r) => typeof r.reason === 'string' && r.reason.trim()
+  );
 
   const canEditNote = Boolean(
     allowNoteEdit && contentId && myRecommendation && userId
@@ -297,9 +295,14 @@ export default function RecommendationStatus({
     [baseFontSize, basePadding]
   );
 
-  if (recommendations.length === 0) return null;
+  if (displayRecommendations.length === 0) return null;
 
   const isSelfRecommended = Boolean(isOwnPost && myRecommendation);
+  // Keep the viewer and one other name visible before collapsing a long list.
+  const visibleCount = displayRecommendations.length > (myRecommendation ? 3 : 2)
+    ? (myRecommendation ? 2 : 1)
+    : displayRecommendations.length;
+  const additionalCount = displayRecommendations.length - visibleCount;
 
   return (
     <div
@@ -321,59 +324,36 @@ export default function RecommendationStatus({
           <div className={leadBodyCss}>
             <span>
               {recommendedByLabel}{' '}
-              {myRecommendation && (
-                <b style={{ color: 'var(--tw-karma-ink, #78350f)' }}>
-                  {youLabel}
-                </b>
-              )}
-              {mostRecentRecommenderOtherThanMe && (
+              {displayRecommendations.slice(0, visibleCount).map((r, index) => (
+                <React.Fragment key={r.userId}>
+                  {index > 0 && (index === displayRecommendations.length - 1 ? ' and ' : ', ')}
+                  {r === myRecommendation ? (
+                    <b>{youLabel}</b>
+                  ) : (
+                    <UsernameText
+                      color="var(--tw-karma-ink, #78350f)"
+                      user={{ username: r.username, id: r.userId }}
+                    />
+                  )}
+                </React.Fragment>
+              ))}
+              {additionalCount > 0 && (
                 <>
-                  {myRecommendation &&
-                    (recommendationsByUsertypeExceptMe.length > 1
-                      ? ', '
-                      : ' and ')}
-                  <UsernameText
-                    color="var(--tw-karma-ink, #78350f)"
-                    user={{
-                      username: mostRecentRecommenderOtherThanMe.username,
-                      id: mostRecentRecommenderOtherThanMe.userId
-                    }}
-                  />
-                </>
-              )}
-              {recommendationsByUsertypeExceptMe.length === 2 && (
-                <>
-                  {' '}
-                  and{' '}
-                  <UsernameText
-                    color="var(--tw-karma-ink, #78350f)"
-                    user={{
-                      username: recommendationsByUsertypeExceptMe[1].username,
-                      id: recommendationsByUsertypeExceptMe[1].userId
-                    }}
-                  />
-                </>
-              )}
-              {recommendationsByUsertypeExceptMe.length > 2 && (
-                <>
-                  {' '}
-                  and{' '}
+                  {' and '}
                   <a
-                    style={{
-                      cursor: 'pointer',
-                      fontWeight: 'bold',
-                      color: 'var(--tw-karma-ink, #78350f)'
-                    }}
+                    style={{ cursor: 'pointer', fontWeight: 'bold', color: 'inherit' }}
                     onClick={() => setUserListModalShown(true)}
                   >
-                    {recommendationsByUsertypeExceptMe.length - 1}
+                    {additionalCount}
                     {othersLabel}
                   </a>
                 </>
               )}
-              {featuredNote ? (
+              {noteAuthor ? (
                 <>
-                  :{' '}
+                  {displayRecommendations.length > 1
+                    ? ` · ${noteAuthor === myRecommendation ? 'Your note' : noteAuthor.username}: `
+                    : ': '}
                   <q
                     style={{
                       color: '#92400e',
@@ -381,7 +361,7 @@ export default function RecommendationStatus({
                       overflowWrap: 'anywhere'
                     }}
                   >
-                    {featuredNote.text}
+                    {noteAuthor.reason.trim()}
                   </q>
                 </>
               ) : null}
@@ -477,7 +457,7 @@ export default function RecommendationStatus({
               build: 'Lumine App'
             } as Record<string, string>)[contentType] || contentType
           }`}
-          users={orderedRecommendations.map((user) => ({
+          users={displayRecommendations.map((user) => ({
             ...user,
             id: user.userId
           }))}
@@ -488,7 +468,7 @@ export default function RecommendationStatus({
 
   async function handleSaveNote(e: React.FormEvent) {
     e.preventDefault();
-    if (!contentId || !userId || savingNote) return;
+    if (!canEditNote || !contentId || !userId || savingNote) return;
     const trimmed = noteText.trim();
     if (!trimmed) {
       handleDismiss();

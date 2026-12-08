@@ -2787,6 +2787,7 @@ export default function userRequestHelpers({
       birthYear,
       birthMonth,
       guardianConsent,
+      referralBuildId,
       userType,
       referralCode,
       ambassadorToken
@@ -2804,6 +2805,7 @@ export default function userRequestHelpers({
       birthYear?: number;
       birthMonth?: number;
       guardianConsent?: { consentId: number; secret: string };
+      referralBuildId?: number;
       userType: string;
       referralCode?: string;
       ambassadorToken?: string;
@@ -2820,6 +2822,7 @@ export default function userRequestHelpers({
             className,
             email,
             verifiedEmail,
+            referralBuildId,
             // the emailed code's proof, and the invite pass (if any) that
             // stands in for the sign-up question
             emailTicket: getEmailTicket(email),
@@ -3239,11 +3242,11 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    async upgradeRecommendationBoost() {
+    async upgradeRecommendationBoost(targetLevel: number) {
       try {
         const { data } = await request.put(
           `${URL}/user/upgrade/recommendationBoost`,
-          null,
+          { targetLevel },
           auth()
         );
         return data;
@@ -3750,12 +3753,14 @@ export default function userRequestHelpers({
       }
     },
     async requestGuardianConsent({
+      referralBuildId,
       guardianEmail,
       childFirstName,
       invite,
       birthYear,
       birthMonth
     }: {
+      referralBuildId?: number;
       guardianEmail: string;
       childFirstName: string;
       invite: string;
@@ -3766,6 +3771,7 @@ export default function userRequestHelpers({
         const { data } = await request.post(
           `${URL}/user/signup/guardian-consent`,
           {
+            referralBuildId,
             guardianEmail,
             childFirstName,
             invite,

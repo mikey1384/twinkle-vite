@@ -3,8 +3,6 @@ import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import {
   applyPickResponse,
-  getPicksState,
-  refreshPicksStatus,
   usePicksState
 } from '~/helpers/picksStore';
 
@@ -43,7 +41,7 @@ export function useRecommendAction({
     (v) => v.actions.onRecommendContent
   );
 
-  const { loaded: picksLoaded, picks } = usePicksState(loadPicksStatus, {
+  usePicksState(loadPicksStatus, {
     enabled: Boolean(userId)
   });
 
@@ -93,31 +91,7 @@ export function useRecommendAction({
       if (disabled || loading || !contentId || !contentType) return;
 
       const requestUserId = userId;
-      let effectivePicks = picks;
-      if (!picksLoaded && !isOwnContent) {
-        setLoading(true);
-        try {
-          await refreshPicksStatus(loadPicksStatus);
-        } finally {
-          if (mountedRef.current && !checkUserChange(requestUserId)) {
-            setLoading(false);
-          }
-        }
-        if (!mountedRef.current || checkUserChange(requestUserId)) return;
-        effectivePicks = getPicksState(requestUserId).picks;
-      }
-
-      if (
-        !isOwnContent &&
-        !isRecommendedByUser &&
-        effectivePicks?.picksLeft === 0
-      ) {
-        setNotice(
-          'No recommendations left today — they refresh tomorrow.'
-        );
-        return;
-      }
-
+      // Only the mutation knows about a new UTC day or a refund in another tab.
       const nextRecommended = !isRecommendedByUser;
       setLoading(true);
       setNotice('');
@@ -194,14 +168,11 @@ export function useRecommendAction({
       disabled,
       isOwnContent,
       isRecommendedByUser,
-      loadPicksStatus,
       loading,
       onOpenSigninModal,
       onRecommendContent,
       onSetUserState,
       onUpdated,
-      picks,
-      picksLoaded,
       recommendContent,
       rootType,
       uploaderId,

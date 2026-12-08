@@ -628,6 +628,11 @@ function HomeFeedCard({
     [appliedContent.rootType, contentId, contentType]
   );
   const likes = Array.isArray(appliedContent.likes) ? appliedContent.likes : [];
+  const friendPick =
+    feed?.friendPick ||
+    feed?.gemAttribution?.friendPick ||
+    feed?.gemAttribution ||
+    (feed?.gemPick?.isFriend ? feed.gemPick : undefined);
   const recommendations = Array.isArray(appliedContent.recommendations)
     ? appliedContent.recommendations
     : [];
@@ -820,9 +825,8 @@ function HomeFeedCard({
                 />
               )}
               {!showcase &&
-              (recommendAction.justRecommended ||
-                recommendAction.isRecommendedByUser) &&
-              recommendations.length > 0 ? (
+              !secretHidden &&
+              (friendPick || recommendations.length > 0) ? (
                 <div
                   data-feed-card-interactive="true"
                   onClick={(e) => e.stopPropagation()}
@@ -835,6 +839,7 @@ function HomeFeedCard({
                     uploaderId={Number(
                       appliedContent.uploader?.id || feed?.uploaderId || 0
                     )}
+                    friendPick={friendPick}
                     recommendations={recommendations}
                     theme={appliedTheme}
                     allowNoteEdit

@@ -99,6 +99,7 @@ export async function refreshPicksStatus(
     !force &&
     state.ownerId === ownerId &&
     state.loaded &&
+    (!state.picks?.resetAt || Date.now() < state.picks.resetAt * 1000) &&
     Date.now() - state.fetchedAt < STALE_MS
   ) {
     return;

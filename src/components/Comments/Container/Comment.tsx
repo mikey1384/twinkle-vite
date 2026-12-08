@@ -29,7 +29,7 @@ import {
   ContentActionGroup,
   RecommendActionButton,
   RecommendNotice,
-  TactileActionButton,
+  ReplyActionButton,
   useRecommendAction
 } from '~/components/ContentActions';
 import SecretComment from '~/components/SecretComment';
@@ -91,8 +91,6 @@ const pinnedLabel = 'Pinned';
 const peopleWhoLikeThisCommentLabel = 'People who like this comment';
 const unpinLabel = 'Unpin';
 const removeCommentLabel = 'Remove';
-const repliesLabel = 'Replies';
-const replyLabel = 'Reply';
 
 function Comment({
   comment,
@@ -815,55 +813,11 @@ function Comment({
                                     `}
                                   />
                                 ) : (
-                                  <TactileActionButton
-                                    variant="neutral"
-                                    iconOnly={
-                                      (deviceIsTablet || deviceIsMobile) &&
-                                      !(
-                                        numReplies > 0 &&
-                                        parent.contentType === 'comment'
-                                      )
-                                    }
-                                    iconOnlyOnMobile={
-                                      !(
-                                        numReplies > 0 &&
-                                        parent.contentType === 'comment'
-                                      )
-                                    }
+                                  <ReplyActionButton
+                                    count={parent.contentType === 'comment' ? numReplies : 0}
                                     loading={loadingReplies}
-                                    disabled={loadingReplies}
-                                    aria-label={
-                                      numReplies > 1 &&
-                                      parent.contentType === 'comment'
-                                        ? repliesLabel
-                                        : replyLabel
-                                    }
-                                    title={
-                                      numReplies > 1 &&
-                                      parent.contentType === 'comment'
-                                        ? repliesLabel
-                                        : replyLabel
-                                    }
                                     onClick={handleReplyButtonClick}
-                                  >
-                                    {!loadingReplies && (
-                                      <Icon icon="comment-alt" />
-                                    )}
-                                    {!deviceIsTablet && !deviceIsMobile && (
-                                      <span className="tw-action-label--responsive comment__btn-label">
-                                        {numReplies > 1 &&
-                                        parent.contentType === 'comment'
-                                          ? repliesLabel
-                                          : replyLabel}
-                                      </span>
-                                    )}
-                                    {loadingReplies ? null : numReplies > 0 &&
-                                      parent.contentType === 'comment' ? (
-                                      <span className="tw-action-count">
-                                        {numReplies}
-                                      </span>
-                                    ) : null}
-                                  </TactileActionButton>
+                                  />
                                 )}
                                 {!compactMode && !isDeleteNotification ? (
                                   <>

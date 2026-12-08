@@ -14,6 +14,7 @@ export {
   ContentActionSpacer,
   ViewCountWell
 } from './ContentActionBar';
+export { default as ReplyActionButton } from './ReplyActionButton';
 export { default as RecommendActionButton } from './RecommendActionButton';
 export { default as RecommendNotice } from './RecommendNotice';
 export {

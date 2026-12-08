@@ -1,3 +1,4 @@
+import { getNextCardMeasurementState } from '../src/containers/Home/Stories/hooks/cardWindowState';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -59,16 +60,9 @@ test('the in-view flag stores only the boolean', () => {
 });
 
 test('placeholder height updates keep the state object when unchanged', () => {
-  // An unchanged measured size returns before any state update; a change
-  // stores the new size in the module cache and one measurement object.
-  const panelRef = cardWindowSource.slice(
-    cardWindowSource.indexOf('const panelRef = useCallback('),
-    cardWindowSource.indexOf('return {', cardWindowSource.indexOf('const panelRef = useCallback('))
-  );
-  assert.match(
-    panelRef,
-    /if \(previous\?\.height === next\.height && previous\.width === next\.width\) return;[\s\S]{0,300}?setMeasurement\(\{ key: cacheKey, size: next \}\);/
-  );
+  const previous = { key: 'a', size: { width: 320, height: 180 } };
+  assert.equal(getNextCardMeasurementState(previous, 'a', { ...previous.size }), previous);
+  assert.match(cardWindowSource, /setMeasurement\(\(prev\) => getNextCardMeasurementState/);
   assert.equal((cardWindowSource.match(/setMeasurement\(/g) || []).length, 2);
   assert.doesNotMatch(cardSource, /setPlaceholderHeightState/);
 });

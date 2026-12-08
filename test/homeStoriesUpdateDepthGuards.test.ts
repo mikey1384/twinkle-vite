@@ -229,7 +229,7 @@ test('Home/Stories hooks and components guard against unstable-dep and unconditi
   assert.doesNotMatch(fullTextRevealSrc, /\[alignment,\s*anchorRef,\s*direction,\s*style\]/);
 
   const actionsSrc = readSource('containers/Home/Stories/FeedCard/Actions.tsx');
-  assert.match(actionsSrc, /const\s+REWARD_REASON_TOOLTIP_STYLE/);
+  assert.doesNotMatch(actionsSrc, /<FullTextReveal|REWARD_REASON_TOOLTIP_STYLE/);
 
   const infiniteScrollSrc = readSource('helpers/hooks/useInfiniteScroll.ts');
   assert.match(infiniteScrollSrc, /onScrollToBottomRef\.current\s*=\s*onScrollToBottom/);
@@ -251,8 +251,8 @@ test('Home/Stories hooks and components guard against unstable-dep and unconditi
   assert.doesNotMatch(markdownSrc, /setHasLongWord\(/);
   assert.match(markdownSrc, /onSetIsParsedRef\.current\s*=\s*onSetIsParsed/);
 
-  const subjectsSrc = readSource('containers/Home/Stories/Featured/Subjects.tsx');
-  assert.match(subjectsSrc, /currentFeaturedIndex\s*>\s*0\s*&&\s*currentFeaturedIndex\s*>=\s*featureds\.length/);
+  const spotlightSrc = readSource('containers/Home/Stories/Featured/Spotlight.tsx');
+  assert.match(spotlightSrc, /if \(currentIndex >= items\.length && items\.length > 0\)/);
 
   const callAssistantSrc = readSource('containers/Home/Stories/Featured/useHomeCallAssistant.ts');
   assert.match(callAssistantSrc, /!Object\.is\(\s*selection\.userId\s*,\s*userId\s*\)/);

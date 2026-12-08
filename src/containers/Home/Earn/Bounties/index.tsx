@@ -265,10 +265,10 @@ const recentListClass = css`
     grid-template-columns: 1fr;
   }
 `;
-// Desktop keeps both featured cards side by side; phones use the row layout.
+// The center column also narrows when both sidebars are visible.
 const pairClass = css`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(280 * var(--px))), 1fr));
   gap: 1.2rem;
   margin-bottom: 1.2rem;
   > article {

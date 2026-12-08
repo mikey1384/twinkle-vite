@@ -1063,7 +1063,7 @@ export default function CardSearchPanel({
               <Button
                 variant="outline"
                 color="neutral"
-                shape="pill"
+                shape="rounded"
                 size="sm"
                 onClick={() => setFiltersSheetOpen(false)}
               >
@@ -1072,7 +1072,7 @@ export default function CardSearchPanel({
               <Button
                 variant="solid"
                 color="theme"
-                shape="pill"
+                shape="rounded"
                 size="sm"
                 onClick={handleApplyFiltersSheet}
               >

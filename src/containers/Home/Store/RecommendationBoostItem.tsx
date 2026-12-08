@@ -102,7 +102,7 @@ export default function RecommendationBoostItem({
   const rawLvl = useKeyContext((v) => v.myState.recommendationBoostLvl);
   const currentLvl = Math.max(
     0,
-    Math.min(MAX_LEVEL, Math.floor(Number(rawLvl || 0)))
+    Math.min(MAX_LEVEL, Math.floor(Number(rawLvl) || 0))
   );
   const karmaPoints = useKeyContext((v) => v.myState.karmaPoints) || 0;
   const userId = useKeyContext((v) => v.myState.userId);
@@ -203,7 +203,7 @@ export default function RecommendationBoostItem({
     if (unlocking || currentLvl >= MAX_LEVEL) return;
     setUnlocking(true);
     try {
-      const res = await upgradeRecommendationBoost();
+      const res = await upgradeRecommendationBoost(currentLvl + 1);
       if (res && typeof res.recommendationBoostLvl === 'number') {
         onSetUserState({
           userId,

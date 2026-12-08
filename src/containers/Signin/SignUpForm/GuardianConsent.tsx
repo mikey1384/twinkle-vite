@@ -1,3 +1,4 @@
+import { getReferralBuildId } from '~/helpers/appReferral';
 import React, { useEffect, useRef, useState } from 'react';
 import { css, cx, keyframes } from '@emotion/css';
 import Input from '~/components/Texts/Input';
@@ -400,6 +401,7 @@ export default function GuardianConsent({
         guardianEmail: sentTo,
         deliveryCheckToken: nextDeliveryCheckToken
       } = await requestGuardianConsent({
+        referralBuildId: getReferralBuildId(),
         guardianEmail: email,
         childFirstName: name,
         invite: inviteToken,

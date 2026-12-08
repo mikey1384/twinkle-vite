@@ -205,7 +205,7 @@ export default function AICards() {
             <Button
               color="theme"
               variant="solid"
-              shape="pill"
+              shape="rounded"
               size="sm"
               onClick={() => setSelectAICardModalShown(true)}
             >

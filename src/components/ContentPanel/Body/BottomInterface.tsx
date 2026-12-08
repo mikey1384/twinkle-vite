@@ -12,7 +12,7 @@ import {
   ContentActionGroup,
   ContentActionSpacer,
   RecommendActionButton,
-  TactileActionButton,
+  ReplyActionButton,
   ViewCountWell
 } from '~/components/ContentActions';
 import { css } from '@emotion/css';
@@ -362,27 +362,12 @@ export default function BottomInterface({
             />
           )}
           {!secretHidden && (
-            <TactileActionButton
-              variant="neutral"
-              iconOnlyOnMobile={!numCommentsShown}
+            <ReplyActionButton
+              label={commentActionLabel}
+              count={numCommentsShown ? commentCount : 0}
               loading={pendingAction === 'handleCommentButtonClick'}
-              key="commentButton"
-              aria-label={commentActionLabel}
-              title={commentActionLabel}
               onClick={handleCommentButtonClick}
-            >
-              {pendingAction !== 'handleCommentButtonClick' && (
-                <Icon icon="comment-alt" />
-              )}
-              {!deviceIsTablet && (
-                <span className="tw-action-label--responsive">
-                  {commentActionLabel}
-                </span>
-              )}
-              {numCommentsShown ? (
-                <span className="tw-action-count">{commentCount}</span>
-              ) : null}
-            </TactileActionButton>
+            />
           )}
           {!secretHidden &&
             contentType !== 'aiCard' &&

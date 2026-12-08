@@ -32,9 +32,6 @@ const contentPanelSource = readSource('src/components/ContentPanel/index.tsx');
 const bottomInterfaceSource = readSource(
   'src/components/ContentPanel/Body/BottomInterface.tsx'
 );
-const rewardButtonSource = readSource(
-  'src/components/Buttons/RewardButton.tsx'
-);
 const homeFeedActionIntentSource = readSource(
   'src/helpers/homeFeedActionIntent.ts'
 );
@@ -117,22 +114,12 @@ assert.match(
 
 assert.match(feedCardSource, /isContentPanelLikeActionEnabled/);
 assert.match(feedCardSource, /isContentPanelCommentActionEnabled/);
-assert.match(feedCardSource, /isContentPanelRewardActionEnabled/);
-assert.match(feedCardSource, /getContentPanelRewardActionBlockedReason/);
 assert.match(feedCardSource, /isContentPanelRecommendActionEnabled/);
-assert.match(feedCardSource, /isContentPanelRewardActionSupported/);
 assert.match(feedCardSource, /isHomeFeedRecommendActionSupported/);
-assert.match(
-  feedCardSource,
-  // Both gained a !secretHidden term; the support predicate is the guard.
-  /const rewardShown =\s*isContentPanelRewardActionSupported\(contentType\) && !secretHidden;/
-);
 assert.match(
   feedCardSource,
   /const recommendShown =\s*isHomeFeedRecommendActionSupported\(contentType\) && !secretHidden;/
 );
-assert.match(feedCardSource, /rewardShown={rewardShown}/);
-assert.match(feedCardSource, /rewardDisableReason={rewardDisableReason}/);
 assert.match(feedCardSource, /recommendShown={recommendShown}/);
 assert.match(feedCardSource, /const signInRequired = !userId;/);
 assert.match(
@@ -158,41 +145,13 @@ assert.doesNotMatch(feedCardSource, /homeFeedNoRecommendContentTypes/);
 assert.doesNotMatch(feedCardSource, /homeFeedNoRewardContentTypes/);
 assert.doesNotMatch(feedCardSource, /homeFeedNonLikeContentTypes/);
 assert.doesNotMatch(feedCardSource, /Boolean\(disableReason\)/);
-assert.match(feedCardActionsSource, /rewardShown = true/);
+assert.doesNotMatch(feedCardActionsSource, /RewardButton|onReward/);
 assert.match(feedCardActionsSource, /recommendShown = true/);
-assert.match(feedCardActionsSource, /{rewardShown && \(/);
 assert.match(feedCardActionsSource, /{recommendShown && \(/);
-assert.match(feedCardActionsSource, /rewardDisableReason\?: string/);
 assert.match(feedCardActionsSource, /signInRequired\?: boolean/);
-assert.match(
-  feedCardActionsSource,
-  /disabled={likeLoading \|\| \(!signInRequired && likeDisabled\)}/
-);
-assert.match(
-  feedCardActionsSource,
-  /disabled={!signInRequired && commentDisabled}/
-);
-assert.match(
-  feedCardActionsSource,
-  /disabled={!signInRequired && recommendDisabled}/
-);
-assert.match(
-  feedCardActionsSource,
-  /!signInRequired && rewardDisabled && rewardBlockedReason/
-);
-assert.match(
-  feedCardActionsSource,
-  /aria-disabled={rewardIsBlocked \|\| undefined}/
-);
-assert.doesNotMatch(feedCardActionsSource, /disabled={rewardDisabled}/);
-assert.match(feedCardActionsSource, /FullTextReveal/);
-assert.match(feedCardActionsSource, /home-feed-card__action-button reward/);
-assert.match(feedCardActionsSource, /rewardIsBlocked \? 'blocked' : ''/);
-assert.match(
-  feedCardActionsSource,
-  // A :not(.view-count) was added when view counts joined the action row.
-  /&:not\(:disabled\):not\(\.blocked\)[^{]*:hover/
-);
+assert.match(feedCardActionsSource, /<LikeButton[\s\S]*?disabled={likeDisabled}/);
+assert.match(feedCardActionsSource, /<ReplyActionButton[\s\S]*?disabled={!signInRequired && commentDisabled}/);
+assert.match(feedCardActionsSource, /disabled={!signInRequired && recommendDisabled}/);
 
 assert.doesNotMatch(feedActionStateSource, /homeFeedNo/);
 assert.doesNotMatch(feedActionStateSource, /homeFeedNonLikeContentTypes/);
@@ -202,7 +161,7 @@ assert.match(contentPanelBodySource, /isContentPanelCommentActionEnabled/);
 assert.match(contentPanelBodySource, /isContentPanelRewardActionEnabled/);
 assert.match(contentPanelBodySource, /isContentPanelRecommendActionEnabled/);
 assert.match(contentPanelBodySource, /centerHomeFeedActionIntentTarget/);
-assert.match(contentPanelBodySource, /RecommendationInterfaceRef/);
+assert.match(contentPanelBodySource, /recommendAction\.toggleRecommend/);
 assert.doesNotMatch(
   contentPanelBodySource,
   /contentPanelNoRecommendContentTypes/
@@ -219,23 +178,9 @@ assert.match(contentPanelSource, /targetObj\?\.comment\?\.notFound/);
 assert.doesNotMatch(contentPanelSource, /targetObj\?\.comment\.notFound/);
 
 assert.match(bottomInterfaceSource, /getContentPanelCommentActionLabel/);
-assert.match(bottomInterfaceSource, /getContentPanelRewardActionBlockedReason/);
 assert.match(bottomInterfaceSource, /isContentPanelRewardActionEnabled/);
-assert.match(bottomInterfaceSource, /isContentPanelRewardActionSupported/);
-assert.match(
-  bottomInterfaceSource,
-  /disableReason={rewardActionBlockedReason}/
-);
-assert.doesNotMatch(bottomInterfaceSource, /const noRewardContentTypes/);
-assert.match(rewardButtonSource, /getXpRewardActionBlockedReason/);
-assert.match(rewardButtonSource, /const blockedRewardButtonClass = css`/);
-assert.match(rewardButtonSource, /cursor: default;/);
-assert.match(rewardButtonSource, /if \(isBlocked\)/);
-assert.match(rewardButtonSource, /disabled={isBlocked}/);
-assert.match(rewardButtonSource, /event\?\.stopPropagation\(\);/);
-assert.doesNotMatch(rewardButtonSource, /disabled={!!disableReason}/);
-assert.match(rewardButtonSource, /text={blockedReason}/);
-assert.match(rewardButtonSource, /{rewardLabel}/);
+assert.doesNotMatch(bottomInterfaceSource, /<RewardButton/);
+assert.match(bottomInterfaceSource, /<ReplyActionButton/);
 assert.match(homeFeedActionIntentSource, /centerHomeFeedActionIntentTarget/);
 assert.match(
   homeFeedActionIntentSource,
@@ -333,7 +278,7 @@ assert.match(linkPageSource, /clearHomeFeedNavigationState/);
 assert.match(linkPageSource, /homeFeedNavigationState\.action/);
 assert.match(linkPageSource, /addHomeFeedNavigationClearListeners/);
 assert.match(linkPageSource, /homeFeedNavigationKeyShouldClear/);
-assert.match(linkPageSource, /RecommendationInterfaceRef/);
+assert.match(linkPageSource, /recommendAction\.toggleRecommend/);
 assert.match(videoPageSource, /getMatchingHomeFeedNavigationState/);
 assert.match(
   videoPageSource,
@@ -344,6 +289,6 @@ assert.match(videoPageSource, /homeFeedNavigationState\.action/);
 assert.match(videoPageSource, /addHomeFeedNavigationClearListeners/);
 assert.match(videoPageSource, /homeFeedNavigationKeyShouldClear/);
 assert.match(videoDetailsSource, /centerHomeFeedActionIntentTarget/);
-assert.match(videoDetailsSource, /RecommendationInterfaceRef/);
+assert.match(videoDetailsSource, /recommendAction\.toggleRecommend/);
 
 console.log('Content action availability guard passed.');

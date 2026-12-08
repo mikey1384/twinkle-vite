@@ -6,6 +6,7 @@ import {
   ContentActionGroup,
   ContentActionSpacer,
   RecommendActionButton,
+  ReplyActionButton,
   TactileActionButton,
   ViewCountWell
 } from '~/components/ContentActions';
@@ -90,25 +91,13 @@ export default function Actions({
           onRequireSignIn={onRequireSignIn}
           theme={theme}
         />
-        <TactileActionButton
-          variant="neutral"
-          iconOnlyOnMobile={!commentsCount}
-          data-feed-card-interactive="true"
+        <ReplyActionButton
+          label={commentLabel}
+          count={commentsCount}
+          dataFeedCardInteractive
           disabled={!signInRequired && commentDisabled}
-          aria-label={
-            commentsCount > 0
-              ? `${commentLabel}, ${commentsCount}`
-              : commentLabel
-          }
-          title={commentLabel}
           onClick={onComment}
-        >
-          <Icon icon="comment-alt" />
-          <span className="tw-action-label--responsive">{commentLabel}</span>
-          {commentsCount > 0 ? (
-            <span className="tw-action-count">{commentsCount}</span>
-          ) : null}
-        </TactileActionButton>
+        />
         {recommendShown && (
           <RecommendActionButton
             isRecommendedByUser={recommendedByUser}

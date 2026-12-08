@@ -106,6 +106,7 @@ export default function TopPickCard({
             tone="flat"
             shape="pill"
             size="lg"
+            style={{ minWidth: 0 }}
             stretch
             onClick={() => openApp(app, slot)}
           >
@@ -175,9 +176,11 @@ const eyebrowClass = css`
   position: absolute;
   top: 1rem;
   left: 1rem;
+  max-width: calc(100% - 2rem);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.2rem 0.7rem;
   padding: 0.3rem 1rem 0.3rem 0.3rem;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.82);
@@ -238,6 +241,7 @@ const barClass = css`
   }
 `;
 const actionsClass = css`
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 1rem;

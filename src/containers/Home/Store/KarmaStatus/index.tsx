@@ -293,7 +293,7 @@ export default function KarmaStatus({
       typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
         : 'https://www.twin-kle.com';
-    const url = `${origin}/app/${buildId}?ref=${userId}&app=${buildId}`;
+    const url = `${origin}/app/${buildId}?refBuild=${buildId}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopiedBuildId(buildId);

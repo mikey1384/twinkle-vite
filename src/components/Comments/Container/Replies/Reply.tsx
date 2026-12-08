@@ -21,7 +21,7 @@ import {
   ContentActionGroup,
   RecommendActionButton,
   RecommendNotice,
-  TactileActionButton,
+  ReplyActionButton,
   useRecommendAction
 } from '~/components/ContentActions';
 import LoginToViewContent from '~/components/LoginToViewContent';
@@ -69,8 +69,6 @@ const pinnedLabel = 'Pinned';
 const peopleWhoLikeThisReplyLabel = 'People who like this reply';
 const unpinLabel = 'Unpin';
 const removeReplyLabel = 'Remove';
-const repliesLabel = 'Replies';
-const replyLabel = 'Reply';
 
 function Reply({
   compactMode,
@@ -567,46 +565,11 @@ function Reply({
                             `}
                           />
                         ) : (
-                          <TactileActionButton
-                            variant="neutral"
-                            iconOnly={
-                              (isTablet(navigator) || isMobile(navigator)) &&
-                              !(!isExpanded && reply.numReplies > 0)
-                            }
-                            iconOnlyOnMobile={
-                              !(!isExpanded && reply.numReplies > 0)
-                            }
+                          <ReplyActionButton
+                            count={isExpanded ? 0 : reply.numReplies}
                             loading={loadingReplies}
-                            aria-label={
-                              !isExpanded && reply.numReplies > 1
-                                ? repliesLabel
-                                : replyLabel
-                            }
-                            title={
-                              !isExpanded && reply.numReplies > 1
-                                ? repliesLabel
-                                : replyLabel
-                            }
                             onClick={handleReplyClick}
-                            disabled={loadingReplies}
-                          >
-                            {!loadingReplies && <Icon icon="comment-alt" />}
-                            {!(
-                              isTablet(navigator) || isMobile(navigator)
-                            ) && (
-                              <span className="tw-action-label--responsive comment__btn-label">
-                                {!isExpanded && reply.numReplies > 1
-                                  ? repliesLabel
-                                  : replyLabel}
-                              </span>
-                            )}
-                            {loadingReplies ? null : !isExpanded &&
-                              reply.numReplies > 0 ? (
-                              <span className="tw-action-count">
-                                {reply.numReplies}
-                              </span>
-                            ) : null}
-                          </TactileActionButton>
+                          />
                         )}
                         {!compactMode && !isDeleteNotification ? (
                           <>
