@@ -85,11 +85,12 @@ export default function Recommended({
     }
     setLoadingMore(true);
     try {
+      const lastSubject = subjects[subjects.length - 1];
       const { results, loadMoreButton } = await loadRecommendedUploads({
         contentType: 'subject',
         limit: 10,
-        lastRecommendationId: subjects[subjects.length - 1].id,
-        lastInteraction: subjects[subjects.length - 1].lastInteraction
+        lastRecommendationId: lastSubject.feedId ?? lastSubject.id,
+        lastInteraction: lastSubject.lastInteraction
       });
       onLoadMoreRecommendedSubjects({ subjects: results, loadMoreButton });
     } finally {
