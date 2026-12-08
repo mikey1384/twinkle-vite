@@ -2,10 +2,37 @@ import { recommendationResult } from '~/helpers/analyticsEvents';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
-import {
-  applyPickResponse,
-  usePicksState
-} from '~/helpers/picksStore';
+import { applyPickResponse, usePicksState } from '~/helpers/picksStore';
+
+const PAID_RECOMMEND_ACK_STORAGE_KEY = 'twinkle:paidRecommendAck';
+
+function hasAcknowledgedPaidRecommend(userId: number) {
+  if (!userId || typeof window === 'undefined') return false;
+  try {
+    // The live preview also stored the confirmed day's reset timestamp.
+    return (
+      Number(
+        window.localStorage.getItem(
+          `${PAID_RECOMMEND_ACK_STORAGE_KEY}:${userId}`
+        )
+      ) > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
+function rememberPaidRecommendAcknowledged(userId: number) {
+  if (!userId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      `${PAID_RECOMMEND_ACK_STORAGE_KEY}:${userId}`,
+      '1'
+    );
+  } catch {
+    // Storage restrictions leave confirmation on for the next paid pick.
+  }
+}
 
 export interface UseRecommendActionParams {
   contentId: number;
@@ -82,7 +109,8 @@ export function useRecommendAction({
   );
 
   const isOwnContent = useMemo(
-    () => Boolean(userId && uploaderId && Number(uploaderId) === Number(userId)),
+    () =>
+      Boolean(userId && uploaderId && Number(uploaderId) === Number(userId)),
     [uploaderId, userId]
   );
 
@@ -96,12 +124,17 @@ export function useRecommendAction({
 
       const requestUserId = userId;
       const nextRecommended = confirmPaid || !isRecommendedByUser;
+      const autoConfirmPaid =
+        confirmPaid ||
+        (nextRecommended &&
+          !isOwnContent &&
+          hasAcknowledgedPaidRecommend(requestUserId));
       setPaidIntent('');
       setLoading(true);
       setNotice('');
       try {
         if (
-          !confirmPaid &&
+          !autoConfirmPaid &&
           nextRecommended &&
           uploaderId &&
           !isOwnContent &&
@@ -114,7 +147,8 @@ export function useRecommendAction({
             !mountedRef.current ||
             currentTarget.current !== intentKey ||
             checkUserChange(requestUserId)
-          ) return;
+          )
+            return;
           if (current?.picks?.picksLeft === 0 && current.picks.paidQuote) {
             showPaidQuote({ ...current.picks.paidQuote, picks: current.picks });
             return;
@@ -126,9 +160,12 @@ export function useRecommendAction({
           rootType,
           uploaderId,
           shouldRecommend: nextRecommended,
-          ...(confirmPaid ? { confirmPaid: true } : {})
+          ...(autoConfirmPaid ? { confirmPaid: true } : {})
         });
         if (checkUserChange(requestUserId)) return;
+        if (confirmPaid && Number(response?.chargedCoins) > 0) {
+          rememberPaidRecommendAcknowledged(requestUserId);
+        }
         // Navigation can unmount a card while a confirmed purchase is settling.
         // Apply account-wide balances even if that particular card is gone.
         applyPickResponse(response);
@@ -216,16 +253,14 @@ export function useRecommendAction({
         });
         const cost = Number(quote.coinCost).toLocaleString('en-US');
         if (quote.newTwinkleCoins < quote.coinCost) {
-          const balance = Number(quote.newTwinkleCoins).toLocaleString(
-            'en-US'
-          );
+          const balance = Number(quote.newTwinkleCoins).toLocaleString('en-US');
           setNotice(
-            `You used today's free recommendation. Extra recommendations cost ${cost} Coins (you have ${balance} Coins).`
+            `Today's free pick is used. Extra picks cost ${cost} Coins (you have ${balance}).`
           );
         } else {
           setPaidIntent(intentKey);
           setNotice(
-            `You used today's free recommendation. This spends ${cost} Coins permanently, even if you remove your recommendation. A thoughtful note can earn +100 KP.`
+            `Today's free pick is used. Non-refundable — add a thoughtful note for +100 KP.`
           );
         }
       }
@@ -277,7 +312,14 @@ export function useRecommendAction({
       applyPickResponse(res);
       onUpdated?.(res);
     },
-    [contentId, contentType, onRecommendContent, onSetUserState, onUpdated, userId]
+    [
+      contentId,
+      contentType,
+      onRecommendContent,
+      onSetUserState,
+      onUpdated,
+      userId
+    ]
   );
 
   const dismissNote = useCallback(() => {
@@ -302,7 +344,8 @@ export function useRecommendAction({
       ? recommendations.length
       : 0,
     toggleRecommend,
-    confirmPaid: paidIntent === intentKey ? () => updateRecommendation(true) : undefined,
+    confirmPaid:
+      paidIntent === intentKey ? () => updateRecommendation(true) : undefined,
     handleNoteSaved,
     dismissNote,
     dismissNotice

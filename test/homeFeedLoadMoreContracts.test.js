@@ -124,3 +124,12 @@ test('Load More is centered and compact by default and the recommended card uses
   assert.match(card, /<article\s+className=\{cardClass\}/);
   assert.doesNotMatch(card, /recommendedClass/);
 });
+
+test('default Home opens directly onto the stream and Profile Load More retains its compact spacing', () => {
+  const filter = readSource('src/containers/Home/Stories/HomeFilter.tsx');
+  assert.match(filter, /if \(activeSlice === 'everything'\)\s*\{\s*return null/);
+  assert.match(filter, /Back to Home/);
+  const panel = readSource('src/components/SectionPanel/index.tsx');
+  assert.match(panel, /margin-top: 1\.4rem;\s*`\}\s*>\s*<LoadMoreButton/);
+  assert.doesNotMatch(panel.match(/<LoadMoreButton[^>]*\/>/s)?.[0] || '', /fontSize/);
+});

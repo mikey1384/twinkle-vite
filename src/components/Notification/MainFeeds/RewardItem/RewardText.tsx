@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import UsernameText from '~/components/Texts/UsernameText';
 import ContentLink from '~/components/ContentLink';
 import { Color } from '~/constants/css';
 import { truncateText } from '~/helpers/stringHelpers';
@@ -17,7 +16,7 @@ export default function RewardText({
   contentType,
   infoColor,
   isTask,
-  linkColor,
+  linkColor: _linkColor,
   missionColor,
   rewardColor,
   rewardType,
@@ -52,8 +51,6 @@ export default function RewardText({
     resolveColorValue(missionColor) || Color.logoBlue();
   const contentLinkColor =
     resolveColorValue(actionColor) || Color.logoBlue();
-  const linkColorValue =
-    resolveColorValue(linkColor) || Color.logoBlue();
   const infoColorValue =
     resolveColorValue(infoColor) || Color.logoBlue();
   const rewardColorValue =
@@ -74,10 +71,10 @@ export default function RewardText({
 
   if (rewardType === 'Twinkle') {
     return (
-      <div>
-        <UsernameText
-          user={{ id: rewarderId, username: rewarderUsername }}
-          color={linkColorValue}
+      <>
+        <ContentLink
+          contentType="user"
+          content={{ id: rewarderId, username: rewarderUsername, byUser: true }}
         />{' '}
         <span
           style={{
@@ -89,7 +86,7 @@ export default function RewardText({
                 : rewardAmount >= 3
                 ? Color.pink()
                 : infoColorValue,
-            fontWeight: 'bold'
+            fontWeight: 700
           }}
         >
           rewarded you {rewardAmount === 1 ? 'a' : rewardAmount} {rewardType}
@@ -97,21 +94,20 @@ export default function RewardText({
         </span>{' '}
         for your{' '}
         <ContentLink
-          style={{ color: contentLinkColor }}
           content={{
             id: contentId
           }}
           contentType={contentType}
           label={rewardContentLabel}
         />
-      </div>
+      </>
     );
   }
   return (
-    <div>
-      <UsernameText
-        user={{ id: rewarderId, username: rewarderUsername }}
-        color={linkColorValue}
+    <>
+      <ContentLink
+        contentType="user"
+        content={{ id: rewarderId, username: rewarderUsername, byUser: true }}
       />{' '}
       <b style={{ color: rewardColorValue }}>also recommended</b>{' '}
       {rootType === 'xpChange' ? (
@@ -134,11 +130,10 @@ export default function RewardText({
           label={recommendationTargetLabel}
         />
       )}{' '}
-      <p style={{ fontWeight: 'bold', color: Color.brownOrange() }}>
-        You earn {rewardAmount} {SITE_NAME} Coin
-        {rewardAmount > 1 ? 's' : ''}!
-      </p>
-    </div>
+      <span style={{ fontWeight: 700, color: Color.brownOrange() }}>
+        (+{rewardAmount} {SITE_NAME} Coin{rewardAmount > 1 ? 's' : ''})
+      </span>
+    </>
   );
 
   function getRewardContentLabel() {
@@ -155,14 +150,14 @@ export default function RewardText({
       return label;
     }
     if (contentType === 'comment') {
-      return `${label} (${truncateText({
+      return `${label} “${truncateText({
         text: targetObj.content,
-        limit: 100
-      })})`;
+        limit: 80
+      })}”`;
     }
-    return `${label} (${truncateText({
+    return `${label} “${truncateText({
       text: targetObj.title,
-      limit: 100
-    })})`;
+      limit: 80
+    })}”`;
   }
 }

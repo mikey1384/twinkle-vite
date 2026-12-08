@@ -96,6 +96,7 @@ export default function SectionPanel({
   return (
     <ScopedTheme theme={themeName} roles={['sectionPanel', 'sectionPanelText']}>
       <div
+        data-section-panel
         style={{ ...(style || {}), ...styleVars }}
         className={css`
           border: 1px solid var(--section-panel-border-color);
@@ -330,6 +331,7 @@ export default function SectionPanel({
               className={css`
                 display: flex;
                 justify-content: center;
+                margin-top: 1.4rem;
               `}
             >
               <LoadMoreButton
@@ -337,7 +339,6 @@ export default function SectionPanel({
                 theme={customColorTheme}
                 loading={loading}
                 onClick={handleLoadMore}
-                style={{ fontSize: '2rem' }}
               />
             </div>
           )}

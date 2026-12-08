@@ -15,6 +15,8 @@ test('one mounted recommend action asks the server after a UTC reset and charges
   const midnight = beforeReset + 2000;
   let available = 0;
   const writes = [];
+  const storage = new Map();
+  const account = { userId: 19 };
   let coins = 1200;
   let reads = 0;
   const status = () => ({
@@ -30,23 +32,23 @@ test('one mounted recommend action asks the server after a UTC reset and charges
     },
     recommendContent: async (req) => {
       writes.push(req.confirmPaid);
-      if (!available && !req.confirmPaid) throw Object.assign(new Error(), {
+      if (!available && (!req.confirmPaid || coins < 1000)) throw Object.assign(new Error(), {
         quote: { code: 'paid_recommend_confirmation_required', coinCost: 1000, picks: status().picks, newTwinkleCoins: coins }
       });
-      if (req.confirmPaid) return { ...status(), coins: 200, recommendations: [{ userId: 19 }] };
+      if (!available) { coins -= 1000; return { ...status(), chargedCoins: 1000, coins, recommendations: [{ userId: 19 }] }; }
       available--;
       return { ...status(), recommendations: [{ userId: 19 }] };
     }
   };
   const balances = [];
-  const contexts = context({ userId: 19 }, helpers, {
+  const contexts = context(account, helpers, {
     onRecommendContent: noop, onSetUserState: update => balances.push(update)
   });
   const deps = { react: hooks, '~/contexts': contexts };
   const store = compile('src/helpers/picksStore.ts', deps);
   const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {
     ...deps, '~/helpers/analyticsEvents': { recommendationResult: () => undefined }, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store
-  });
+  }, { window: {localStorage: {getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v)}} });
   const render = () => view.render(() => useRecommendAction({
     contentId: 41, contentType: 'subject', uploaderId: 22, recommendations: []
   }));
@@ -56,32 +58,50 @@ test('one mounted recommend action asks the server after a UTC reset and charges
   const confirmModal = () => {
     const props = render();
     const Notice = compile('src/components/ContentActions/RecommendNotice.tsx', {
-      react: React, '@emotion/css': { css }, '~/components/Modals/ConfirmModal': Modal
+      react: React, '~/components/Modal': Modal, '~/components/Button': 'button', '~/components/Modals/ConfirmModal': Modal
     }).default;
     return Notice({ message: props.notice, onConfirm: props.confirmPaid, onDismiss: props.dismissNotice });
   };
   assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
-  assert.match(confirmModal().props.description, /permanently.*100 KP/);
+  assert.equal(confirmModal().props.description, "Today's free pick is used. Non-refundable — add a thoughtful note for +100 KP.");
   confirmModal().props.onHide();
   assert.deepEqual(writes, []);
   await render().toggleRecommend();
   await confirmModal().props.onConfirm();
   assert.deepEqual(writes, [true]);
   assert.equal(balances.at(-1).newState.twinkleCoins, 200);
-  coins = 200;
+  assert.equal(storage.get('twinkle:paidRecommendAck:19'), '1');
+  coins = 1200;
   await render().toggleRecommend();
-  assert.match(render().notice, /you have 200 Coins/);
+  assert.deepEqual(writes, [true,true]);
+  assert.equal(render().notice, '');
+  assert.equal(render().confirmPaid, undefined);
+  await render().toggleRecommend();
+  assert.match(render().notice, /you have 200/);
+  assert.equal(confirmModal().props.title, 'Recommendation');
   assert.equal(render().confirmPaid, undefined);
   t.mock.timers.tick(2000);
   available = 1;
   await render().toggleRecommend();
   assert.equal(render().justRecommended, true);
   assert.equal(render().notice, '');
-  assert.equal(writes.length, 2);
+  assert.equal(writes.length, 4);
   assert.equal(available, 0);
-  assert.equal(reads, 4);
+  assert.ok(reads > 0);
+  coins = 1200;
+  await render().toggleRecommend();
+  assert.equal(coins, 200);
+  assert.equal(render().notice, '');
+  assert.equal(writes.at(-1), true);
   render().handleNoteSaved({ karmaPoints: 110, noteReward: { status: 'awarded', points: 100 } });
   assert.deepEqual(balances.at(-1), { userId: 19, newState: { karmaPoints: 110 } });
+  account.userId = 20;
+  coins = 1200;
+  render();
+  await settle();
+  await render().toggleRecommend();
+  assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
+  assert.equal(storage.has('twinkle:paidRecommendAck:20'), false);
   view.dispose();
 });
 

@@ -12,9 +12,14 @@ export type HomeFeedSlice =
   | 'subjects';
 
 const SLICE_META: Record<
-  Exclude<HomeFeedSlice, 'everything' | 'picked'>,
-  { label: string; icon: string }
+  Exclude<HomeFeedSlice, 'everything'>,
+  { label: string; icon: string; iconColor?: string }
 > = {
+  picked: {
+    label: 'Recommended',
+    icon: 'star',
+    iconColor: 'var(--tw-karma-star, #f59e0b)'
+  },
   dailyReflections: {
     label: 'Daily Reflections',
     icon: 'book-open'
@@ -64,6 +69,11 @@ export function resolveHomeFeedSlice(
   return 'everything';
 }
 
+// Option A — True Zero-Filter One-Scroll Home:
+// Default Home shows zero filter/sort toolbar clutter and drops straight into
+// the woven Recommended gems + chronological stream. When a member drills into
+// "See all Recommended" (or another focused slice), this renders a single
+// quiet header pill with a 1-tap "Back to Home" control.
 export default function HomeFilter({
   applyFilter,
   category,
@@ -79,35 +89,8 @@ export default function HomeFilter({
   selectedFilter: string;
 }) {
   const activeSlice = resolveHomeFeedSlice(category, selectedFilter);
-  if (activeSlice === 'everything' || activeSlice === 'picked') {
-    return (
-      <div
-        className={stripClass}
-        role="group"
-        aria-label="Home feed"
-        style={{ justifyContent: 'flex-start' }}
-      >
-        {(['recommended', 'uploads'] as const).map((value) => {
-          const selected = value === category;
-          return (
-            <Button
-              key={value}
-              aria-pressed={selected}
-              variant={selected ? 'solid' : 'outline'}
-              color={selected ? 'theme' : 'neutral'}
-              tone="flat"
-              shape="pill"
-              size="sm"
-              onClick={() => {
-                if (!selected) changeCategory(value);
-              }}
-            >
-              {value === 'recommended' ? 'Recommended' : 'All'}
-            </Button>
-          );
-        })}
-      </div>
-    );
+  if (activeSlice === 'everything') {
+    return null;
   }
   const meta = SLICE_META[activeSlice];
 
@@ -115,7 +98,10 @@ export default function HomeFilter({
     <ErrorBoundary componentPath="Home/Stories/HomeFilter">
       <div className={stripClass} data-testid="home-feed-filter-strip">
         <span className={activePillClass}>
-          <Icon icon={meta.icon} />
+          <Icon
+            icon={meta.icon}
+            style={meta.iconColor ? { color: meta.iconColor } : undefined}
+          />
           <span>{meta.label}</span>
         </span>
         <Button
@@ -124,7 +110,10 @@ export default function HomeFilter({
           tone="flat"
           shape="pill"
           size="sm"
-          onClick={() => applyFilter('all')}
+          onClick={() => {
+            changeCategory('uploads');
+            applyFilter('all');
+          }}
         >
           <Icon icon="arrow-left" />
           <span>Back to Home</span>

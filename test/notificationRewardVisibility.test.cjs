@@ -147,7 +147,7 @@ function fixture() {
       };
     },
     rewardsTab(panel) {
-      return nodes(panel, (node) => node.type === 'nav' && node.props.children === 'Rewards')[0];
+      return nodes(panel, (node) => node.type === 'nav' && [].concat(node.props.children).includes('Rewards'))[0];
     },
     collectButtons: (contents) => nodes(contents, (node) => node.type === CollectButton),
     rewardItems: (contents) => nodes(contents, (node) => node.type === RewardItem),
@@ -262,10 +262,17 @@ test('peer Rewards render the recommender, linked target, note and unread label'
     '~/theme/hooks/useRoleColor': { useRoleColor: () => ({ color: 'blue' }) },
     '~/helpers/buildRelationshipHelpers': {}
   }).default;
+  const labels = compile('src/components/Notification/notificationLabels.ts', {});
+  const RewardText = compile('src/components/Notification/MainFeeds/RewardItem/RewardText.tsx', {
+    react: React, '~/components/ContentLink': ContentLink, '../../notificationLabels': labels,
+    '~/theme/resolveColor': { resolveColorValue: () => 'blue' },
+    '~/constants/css': { Color: {} }, '~/constants/siteBrand': {SITE_NAME:'Twinkle'},
+    '~/helpers/stringHelpers': { truncateText: ({text}) => text }
+  }).default;
   const Item = compile('src/components/Notification/MainFeeds/RewardItem/index.tsx', {
     react: React, '@emotion/css': { css }, '~/components/ContentLink': ContentLink,
     '~/helpers/timeStampHelpers': { timeSince: () => 'today' }, '../../Styles': {},
-    './RewardText': () => null, '~/components/Icon': () => null,
+    './RewardText': RewardText, '~/components/Icon': () => null,
     '~/helpers/profileGalleryPicture': compile('src/helpers/profileGalleryPicture.ts', {
       '~/constants/defaultValues': { cloudFrontURL: 'https://cdn.example' }
     }),
@@ -288,4 +295,12 @@ test('peer Rewards render the recommender, linked target, note and unread label'
   reward.unread = 0;
   reward.reason = null;
   assert.doesNotMatch(render(), /New · |<q/);
+  Object.assign(reward, { contentType: 'xpChange', targetTitle: 'dailyBonus' });
+  assert.doesNotMatch(render(), /dailyBonus/);
+  assert.match(render(), /daily goal completion/);
+  Object.assign(reward, {source: null, rewardType: 'Twinkle', rewardAmount: 1, rewarderId: 7, contentType: 'comment', targetObj: {content: 'A piano tip'}, rewardComment: ''});
+  assert.match(render(), /href="\/users\/Hina"/);
+  assert.match(render(), /“A piano tip”/);
+  assert.match(render(), /<small>today<\/small>/);
+
 });

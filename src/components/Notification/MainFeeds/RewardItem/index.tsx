@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo } from 'react';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { notiFeedListItem } from '../../Styles';
 import RewardText from './RewardText';
@@ -120,16 +120,6 @@ function RewardItem({
   rewardColor: string;
   missionColor: string;
 }) {
-  const isToday = useMemo(() => {
-    const d = new Date(Number(timeStamp) * 1000);
-    const now = new Date();
-    return (
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate()
-    );
-  }, [timeStamp]);
-
   if (source === 'recommendation') {
     const typeLabel =
       contentType === 'build'
@@ -138,6 +128,11 @@ function RewardItem({
             contentType,
             passType: rootTargetType
           });
+    const showTitle =
+      Boolean(targetTitle) &&
+      shouldShowNotificationContentDetail(contentType) &&
+      contentType !== 'xpChange' &&
+      contentType !== 'pass';
     return (
       <nav className={autoRewardCardClass}>
         <div className={autoTargetLineClass}>
@@ -155,7 +150,7 @@ function RewardItem({
             rootType={rootTargetType}
             content={{ id: contentId, username: targetTitle, missionType }}
             label={
-              targetTitle
+              showTitle
                 ? `${typeLabel} “${truncateText({ text: targetTitle, limit: 80 })}”`
                 : typeLabel
             }
@@ -235,30 +230,32 @@ function RewardItem({
   }
 
   return (
-    <nav className={notiFeedListItem} key={id}>
+    <nav className={autoRewardCardClass} key={id}>
+      <div className={autoTargetLineClass}>
+        <RewardText
+          actionColor={actionColor}
+          contentId={contentId}
+          contentType={contentType}
+          infoColor={infoColor}
+          isTask={isTask}
+          linkColor={linkColor}
+          missionColor={missionColor}
+          rewardColor={rewardColor}
+          rewardType={rewardType}
+          rewardAmount={rewardAmount}
+          rewarderId={rewarderId}
+          rewarderUsername={rewarderUsername}
+          rootId={rootId}
+          rootType={rootType}
+          rootTargetType={rootTargetType}
+          rootMissionType={rootMissionType}
+          targetObj={targetObj}
+        />
+      </div>
       {rewardType === 'Twinkle' && String(rewardComment || '').trim() ? (
-        <span className={rewardNoteClass}>“{String(rewardComment).trim()}”</span>
+        <q className={rewardNoteClass}>{String(rewardComment).trim()}</q>
       ) : null}
-      <RewardText
-        actionColor={actionColor}
-        contentId={contentId}
-        contentType={contentType}
-        infoColor={infoColor}
-        isTask={isTask}
-        linkColor={linkColor}
-        missionColor={missionColor}
-        rewardColor={rewardColor}
-        rewardType={rewardType}
-        rewardAmount={rewardAmount}
-        rewarderId={rewarderId}
-        rewarderUsername={rewarderUsername}
-        rootId={rootId}
-        rootType={rootType}
-        rootTargetType={rootTargetType}
-        rootMissionType={rootMissionType}
-        targetObj={targetObj}
-      />
-      {isToday && <small>{timeSince(timeStamp)}</small>}
+      <small>{timeSince(timeStamp)}</small>
     </nav>
   );
 }
