@@ -65,7 +65,7 @@ test('Home counts and lists only hydrated picks while retaining friend attributi
   view.dispose();
 });
 
-test('pending saves reconcile to an award or leave checking after six seconds', async t => {
+function useTestClock(t) {
   const timers = globalThis.vi;
   if (timers) {
     timers.useFakeTimers();
@@ -73,7 +73,11 @@ test('pending saves reconcile to an award or leave checking after six seconds', 
   } else {
     t.mock.timers.enable({ apis: ['setTimeout'] });
   }
-  const tick = ms => timers ? timers.advanceTimersByTime(ms) : t.mock.timers.tick(ms);
+  return ms => timers ? timers.advanceTimersByTime(ms) : t.mock.timers.tick(ms);
+}
+
+test('pending saves reconcile to an award or leave checking after six seconds', async t => {
+  const tick = useTestClock(t);
   for (const settles of [true, false]) {
     const view = driver();
     const saving = deferred();
@@ -200,4 +204,84 @@ test('a status read started on reopen cannot overwrite a newer save', async () =
   find(render(), n => n.props.children === 'Edit').props.onClick();
   assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
   view.dispose();
+});
+
+test('reopening the same saved note rechecks eligibility after another tab edits it', async () => {
+  const view = driver();
+  const secondRead = deferred();
+  let reads = 0;
+  const Status = loadStatus(view, noop, async () => {
+    reads++;
+    if (reads === 1) return { status: 'rejected', rejectCode: 'note_too_generic', canRetry: true };
+    return secondRead.promise;
+  });
+  let reason = 'Nice diagram.';
+  const render = () => view.render(() => Status({
+    contentId: 5, contentType: 'subject', uploaderId: 2, recommendations: [{ userId: 1, reason }]
+  }));
+  const click = label => find(render(), n => n.props.children === label).props.onClick();
+  const saveLabel = () => find(render(), n => n.props.type === 'submit').props.children;
+  click('Edit note');
+  assert.equal(saveLabel(), 'Save');
+  await settle();
+  assert.equal(saveLabel(), 'Save (+10 KP)');
+  click('Dismiss');
+  reason = 'The diagram explains the final step.';
+  click('Edit');
+  assert.equal(byType(render(), 'input').props.value, reason);
+  assert.equal(saveLabel(), 'Save');
+  assert.equal(reads, 2);
+  secondRead.resolve({ status: 'awarded' });
+  await settle();
+  assert.equal(saveLabel(), 'Save');
+  click('Dismiss');
+  assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
+  click('Edit');
+  assert.equal(saveLabel(), 'Save');
+  assert.equal(reads, 2);
+  view.dispose();
+});
+
+test('a failed edit of a pending note resumes polling with a fresh six-second deadline', async t => {
+  const tick = useTestClock(t);
+  for (const settles of [true, false]) {
+    const view = driver();
+    const save = deferred();
+    const poll = deferred();
+    let reads = 0;
+    const Status = loadStatus(view, () => save.promise, async () => {
+      reads++;
+      return reads === 1 ? { status: 'pending' } : poll.promise;
+    });
+    const render = () => view.render(() => Status({
+      contentId: 5, contentType: 'subject', uploaderId: 2,
+      recommendations: [{ userId: 1, reason: 'The diagram explains the first step.' }]
+    }));
+    const button = label => find(render(), n => n.props.children === label);
+    button('Edit note').props.onClick();
+    byType(render(), 'input').props.onChange({ target: { value: 'It also explains the final step.' } });
+    await settle();
+    const saving = byType(render(), 'form').props.onSubmit({ preventDefault: noop });
+    render();
+    tick(6000);
+    assert.equal(reads, 1);
+    save.reject(new Error('Save failed'));
+    await saving;
+    button('Dismiss').props.onClick();
+    assert.equal(button('Edit').props.disabled, true);
+    tick(1200);
+    assert.equal(reads, 2);
+    if (settles) {
+      poll.resolve({ status: 'awarded' });
+      await settle();
+      assert.equal(find(render(), n => n.props.role === 'status').props.children, '✓ +10 KP earned!');
+    } else {
+      tick(4799);
+      assert.equal(button('Edit').props.disabled, true);
+      tick(1);
+      assert.match(find(render(), n => n.props.role === 'status').props.children, /status is unavailable/);
+    }
+    assert.equal(button('Edit').props.disabled, false);
+    view.dispose();
+  }
 });

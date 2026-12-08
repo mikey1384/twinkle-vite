@@ -185,7 +185,11 @@ test('inline note submission renders the server decision and supports specific e
         body.push(payload);
         return request.promise;
       });
-      const Status = loadStatus(view, requests.recommendContent);
+      let statusReads = 0;
+      const Status = loadStatus(view, requests.recommendContent, async () => {
+        statusReads++;
+        return reward;
+      });
       const mine = { userId: 1, username: 'Me', reason: '' };
       let justRecommended = true;
       const render = () => view.render(() => Status({
@@ -213,8 +217,12 @@ test('inline note submission renders the server decision and supports specific e
       }
       edit.props.onClick();
       assert.equal(byType(render(), 'input').props.value, note);
+      assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
+      await settle();
       const expected = reward?.canRetry === true ? 'Save (+10 KP)' : 'Save';
       assert.equal(find(render(), n => n.props.type === 'submit').props.children, expected);
+      const terminal = reward?.status === 'awarded' || reward?.rejectCode === 'post_not_worthy' || reward?.canRetry === false;
+      assert.equal(statusReads, terminal ? 0 : 1);
       view.dispose();
     });
   }

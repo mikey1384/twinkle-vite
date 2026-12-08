@@ -471,12 +471,16 @@ export default function RecommendationStatus({
 
   if (displayRecommendations.length === 0 && !showFriendCue) return null;
 
-  const canRetryNote =
-    noteReward?.canRetry === true &&
-    (noteReward.status === 'rejected' || noteReward.status === 'skipped') &&
+  const retryableDecision =
+    (noteReward?.status === 'rejected' || noteReward?.status === 'skipped') &&
     (noteReward.rejectCode === 'note_too_generic' || noteReward.rejectCode === 'superseded');
+  const hasTerminalReward =
+    noteReward?.status === 'awarded' ||
+    noteReward?.rejectCode === 'post_not_worthy' ||
+    (retryableDecision && noteReward.canRetry === false);
   const canEarnNoteReward =
-    !isSelfRecommended && (canRetryNote || (!noteReward && !hasSavedNote));
+    !isSelfRecommended &&
+    ((retryableDecision && noteReward.canRetry === true) || (!noteReward && !hasSavedNote));
   let notePrompt = 'Say why you recommend this to earn +10 KP';
   if (savingNote) {
     notePrompt = isSelfRecommended ? 'Saving note…' : 'Checking note…';
@@ -603,7 +607,12 @@ export default function RecommendationStatus({
               variant="neutral"
               size="compact"
               disabled={noteReward.status === 'pending'}
-              onClick={() => setEditingNote(true)}
+              onClick={() => {
+                if (hasSavedNote && !isSelfRecommended && !hasTerminalReward) {
+                  setNoteReward(null);
+                }
+                setEditingNote(true);
+              }}
             >
               Edit
             </TactileActionButton>
@@ -748,6 +757,10 @@ export default function RecommendationStatus({
             ? error.message
             : 'Could not save your note. Please try again.';
         setNoteError(message);
+        if (noteReward?.status === 'pending') {
+          // The save invalidated the previous poll. Restart it with a fresh deadline.
+          setNoteReward({ ...noteReward });
+        }
       }
     } finally {
       if (isCurrent()) {
