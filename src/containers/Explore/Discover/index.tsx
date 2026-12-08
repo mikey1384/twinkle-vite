@@ -167,7 +167,7 @@ const arrowButtonClass = css`
     border-color: #cbd5e1;
   }
   @media (max-width: ${mobileMaxWidth}) {
-    display: none;
+    display: var(--discover-mobile-arrow-display, none);
   }
 `;
 
@@ -1232,7 +1232,14 @@ function SharedReflections() {
     return () => controller.abort();
   }, [loadFeeds]);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+    <div
+      className={css`
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        --discover-mobile-arrow-display: inline-flex;
+      `}
+    >
       <HorizontalShelf
         title="Shared Reflections"
         seeAllTo="/reflections"

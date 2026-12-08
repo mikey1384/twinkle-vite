@@ -89,6 +89,11 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     assert.match(await reflection.innerText(), /learner · 5-day streak/);
     assert.match(await reflection.innerText(), /Reflection 1/);
     assert.match(await reflection.innerText(), /I learned to draw/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const direction of ['left', 'right']) {
+      const arrow = page.getByRole('button', { name: 'Scroll Shared Reflections ' + direction });
+      assert.equal(await arrow.isVisible(), true);
+    }
     const initial = await page.locator('body').innerText();
     for (const label of ['first-card', 'first-sale', 'offer:99', 'first-subject', 'first-video', 'first-build']) {
       assert.ok(initial.includes(label), label);
