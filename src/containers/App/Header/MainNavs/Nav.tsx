@@ -92,7 +92,7 @@ export function navTargetIsActive({
   if (to.startsWith('/management') && pathname.startsWith('/management')) {
     return true;
   }
-  if (to === '/explore') return /^\/(explore|reflections)\/?$/.test(pathname);
+  if (to === '/explore') return /^\/explore\/?$/.test(pathname);
   return pathname + (search || '') === to;
 }
 
@@ -530,10 +530,10 @@ function Nav({
       onResetGroups();
     }
     if (
-      ['/explore', '/videos', '/links', '/subjects', '/ai-cards'].includes(
+      ['/explore', '/videos', '/links', '/subjects', '/ai-cards', '/reflections'].includes(
         to
       ) &&
-      ['/explore', '/videos', '/links', '/subjects', '/ai-cards'].includes(
+      ['/explore', '/videos', '/links', '/subjects', '/ai-cards', '/reflections'].includes(
         pathname
       )
     ) {

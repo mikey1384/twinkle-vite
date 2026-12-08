@@ -5,18 +5,13 @@ import { borderRadius, innerBorderRadius } from '~/constants/css';
 import { useDragSort } from '~/helpers/hooks';
 
 export default function Picture({
-  numPictures,
   picture,
-  style,
   onMove
 }: {
   picture: any;
-  numPictures: number;
-  style: React.CSSProperties;
   onMove: (arg0: any) => any;
 }) {
   const imageUrl = galleryPictureUrl(picture?.src);
-  const width = Math.min(100 / (numPictures + 1), 33);
   const { isDragging, dragProps } = useDragSort({
     group: 'profilePicture',
     id: picture.id,
@@ -34,10 +29,9 @@ export default function Picture({
         position: relative;
         border: 1px solid var(--ui-border);
         border-radius: ${borderRadius};
-        width: ${width}%;
-        padding-bottom: CALC(${width}% - 2px);
+        width: 100%;
+        aspect-ratio: 4 / 3;
       `}
-      style={style}
     >
       <img
         loading="lazy"

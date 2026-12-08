@@ -1,3 +1,4 @@
+import SettingsUnlocks, { type ProfileUnlock } from './SettingsUnlocks';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -93,6 +94,7 @@ export default function Achievements({
   const isOwnProfile = Boolean(viewerId && profileId && viewerId === profileId);
 
   const [loading, setLoading] = useState(true);
+  const [unlocks, setUnlocks] = useState<ProfileUnlock[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState<AchievementFilter>('all');
   const [profileAchievementsObj, setProfileAchievementsObj] = useState<
@@ -144,6 +146,7 @@ export default function Achievements({
     if (!profileId) return;
     let active = true;
     setLoading(true);
+    setUnlocks([]);
     setLoadError(false);
 
     async function fetchProfileAchievements() {
@@ -155,6 +158,7 @@ export default function Achievements({
             ? data.achievements
             : {};
         setProfileAchievementsObj(map);
+        setUnlocks(data?.unlocks || []);
         if (data?.summary) {
           setServerSummary(data.summary);
         }
@@ -301,6 +305,7 @@ export default function Achievements({
           width: 100%;
         `}
       >
+        {unlocks.length > 0 && <SettingsUnlocks items={unlocks} />}
         {/* Summary Header */}
         <SurfaceCard
           mobileBleed

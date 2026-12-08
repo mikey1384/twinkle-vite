@@ -364,7 +364,12 @@ export default function Main({
   );
   const [creatingChat, setCreatingChat] = useState(false);
   const creatingChatRequest = useRef(false);
-  const [createNewChatModalShown, setCreateNewChatModalShown] = useState(false);
+  const [createNewChatModalShown, setCreateNewChatModalShown] = useState(
+    () => new URLSearchParams(search).get('createGroup') === '1'
+  );
+  useEffect(() => {
+    if (new URLSearchParams(search).get('createGroup') === '1') setCreateNewChatModalShown(true);
+  }, [search]);
   const [topicSelectorModalShown, setTopicSelectorModalShown] = useState(false);
   const userIdRef = useRef(userId);
   const usernameRef = useRef(username);

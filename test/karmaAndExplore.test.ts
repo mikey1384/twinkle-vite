@@ -12,7 +12,8 @@ test('Explore category filters resolve to one pinnable URL and details retain th
     '/ai-cards': 'AI Cards',
     '/subjects': 'Subjects',
     '/videos': 'Videos',
-    '/links': 'Links'
+    '/links': 'Links',
+    '/reflections': 'Reflections'
   })) {
     assert.equal(getExploreSubpage(path)?.path, path);
     assert.equal(getExploreSubpage(path + '/?sort=new')?.path, path);
@@ -20,7 +21,6 @@ test('Explore category filters resolve to one pinnable URL and details retain th
     assert.equal(getExploreSubpage(path + '/42'), undefined);
   }
   assert.equal(getExploreSubpage('/explore'), undefined);
-  assert.equal(getExploreSubpage('/reflections'), undefined);
 });
 
 test('referral card uses a disclosure only when learners have joined and keeps earned and live progress distinct', () => {

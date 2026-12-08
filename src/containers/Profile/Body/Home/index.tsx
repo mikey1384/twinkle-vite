@@ -1,3 +1,12 @@
+import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
+import { getAchievementBadge } from '~/components/AchievementItem/achievementBadges';
+import { Link } from 'react-router-dom';
+import {
+  AchievementShelf,
+  ActivityShelf,
+  CompactShelf,
+  shelfGrid
+} from './Showcase';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import SectionPanel from '~/components/SectionPanel';
 import Comments from '~/components/Comments';
@@ -12,8 +21,12 @@ import MissionProgress from './Activities/MissionProgress';
 import Pictures from './Pictures';
 import Builds from './Builds';
 import PinnedAICards from './PinnedAICards';
-import ReorderSectionsModal from './ReorderSectionsModal';
-import { normalizeSectionOrder, profileSectionLabels } from './profileSections';
+import ArrangeProfile from './ArrangeProfile';
+import {
+  normalizeSectionOrder,
+  getSectionModes,
+  type SectionModes
+} from './profileSections';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useContentState, useProfileState } from '~/helpers/hooks';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
@@ -26,7 +39,7 @@ import {
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 const messageBoardLabel = 'Message Board';
-const reorderSectionsLabel = 'Reorder Sections';
+const reorderSectionsLabel = 'Arrange my profile';
 const EMPTY_PICTURES: any[] = [];
 
 export default function Home({
@@ -99,8 +112,10 @@ export default function Home({
     });
   const [loadingComments, setLoadingComments] = useState(false);
   const [isNotablesLoading, setIsNotablesLoading] = useState(false);
-  const [reorderModalShown, setReorderModalShown] = useState(false);
-  const [savingSectionOrder, setSavingSectionOrder] = useState(false);
+  const [arranging, setArranging] = useState(false);
+  const [savingLayout, setSavingLayout] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [opened, setOpened] = useState<string[]>([]);
   const CommentInputAreaRef = useRef(null);
   const profileHomeRef = useRef<HTMLDivElement | null>(null);
   const sectionOrder = useMemo(
@@ -122,25 +137,58 @@ export default function Home({
     profile?.state?.profile?.subjects?.length,
     userId
   ]);
+  const modes = getSectionModes(profile.state?.profile?.sectionDisplayModes);
+  const isCompact = (key: string) =>
+    modes[key] === 'compact' && !opened.includes(key);
+  const compactFor = (key: string) =>
+    isCompact(key)
+      ? (label: string) => (
+          <CompactShelf
+            label={label}
+            onOpen={() => setOpened((keys) => [...keys, key])}
+          />
+        )
+      : undefined;
+  const { showcase } = profile;
+  const badges = showcase?.badges || [];
+  const unlocks = showcase?.unlocks || [];
+  const earned = unlocks.filter(
+    (item: { unlocked: boolean }) => item.unlocked
+  ).length;
+  const profileUrl = `/users/${username}`;
+  const achievementsUrl = profileUrl + '/achievements';
   const sectionContentByKey: Record<string, React.ReactNode> = {
     reflectionStats: (
       <ReflectionStats
+        compact={compactFor('reflectionStats')}
+        owner={isOwnProfile}
         profileId={Number(profile.id) || 0}
         selectedTheme={selectedTheme}
       />
     ),
     intro: <Intro profile={profile} selectedTheme={selectedTheme} />,
-    pictures: userId ? (
+    pictures: (
       <Pictures
         profileId={profile.id}
         numPics={numPics}
+        counts={showcase?.pictureCounts}
         pictures={pictures || EMPTY_PICTURES}
         selectedTheme={selectedTheme}
       />
-    ) : null,
-    builds: <Builds profile={profile} selectedTheme={selectedTheme} />,
+    ),
+    builds: (
+      <Builds
+        compact={compactFor('builds')}
+        profile={profile}
+        selectedTheme={selectedTheme}
+      />
+    ),
     pinnedAICards: (
-      <PinnedAICards profile={profile} selectedTheme={selectedTheme} />
+      <PinnedAICards
+        compact={compactFor('pinnedAICards')}
+        profile={profile}
+        selectedTheme={selectedTheme}
+      />
     ),
     featuredSubjects: isSubjectSectionShown ? (
       <FeaturedSubjects
@@ -164,6 +212,8 @@ export default function Home({
     xpAnalysis: <XPAnalysis userId={id} selectedTheme={selectedTheme} />,
     missionProgress: (
       <MissionProgress
+        showcaseOwner={isOwnProfile}
+        compact={compactFor('missionProgress')}
         missionsLoaded={missionsLoaded}
         missions={missions || []}
         userId={id}
@@ -173,6 +223,97 @@ export default function Home({
       />
     )
   };
+
+  const summaries: Record<string, string> = {
+    intro: profile.greeting || `Meet ${username}`,
+    pictures: pictures?.length
+      ? `${pictures.length} pictures`
+      : numPics
+        ? 'Add your first picture'
+        : 'Unlock a picture slot',
+    featuredSubjects: featuredSubjects.length
+      ? `${featuredSubjects.length} featured posts`
+      : 'Choose a featured post',
+    notableActivities: notables.length
+      ? 'Notable activities'
+      : 'Start a notable activity',
+    xpAnalysis: profile.twinkleXP
+      ? `${Number(profile.twinkleXP).toLocaleString()} XP`
+      : 'Earn your first XP'
+  };
+  const arrangeSummaries = {
+    ...summaries,
+    achievementsUnlocks: `${profile.unlockedAchievementIds?.length || 0} badges · ${earned} unlocks`,
+    watched: `${showcase?.watched.count ?? 0} videos watched`,
+    likes: `${showcase?.likes.count ?? 0} likes`,
+    reflectionStats: 'Your shared reflection shape',
+    builds: 'Featured Lumine apps',
+    pinnedAICards: 'Pinned or top AI cards',
+    missionProgress: 'Progress across your missions'
+  };
+  const hasContent: Record<string, boolean> = {
+    intro: Boolean(
+      profile.greeting ||
+      profile.profileFirstRow ||
+      profile.profileSecondRow ||
+      profile.profileThirdRow ||
+      profile.statusMsg ||
+      profile.twinkleXP ||
+      profile.website ||
+      profile.youtubeUrl ||
+      profile.youtubeName ||
+      profile.verifiedEmail ||
+      profile.joinDate
+    ),
+    pictures: Boolean(pictures?.length),
+    featuredSubjects: isSubjectSectionShown,
+    notableActivities: Boolean(notables.length),
+    xpAnalysis: Boolean(profile.twinkleXP),
+    achievementsUnlocks: Boolean(earned || badges.length)
+  };
+  if (showcase) {
+    sectionContentByKey.achievementsUnlocks = isCompact(
+      'achievementsUnlocks'
+    ) ? (
+      <CompactShelf
+        label={`${profile.unlockedAchievementIds?.length || 0} badges · ${earned} unlocks`}
+        to={achievementsUrl}
+      />
+    ) : (
+      <AchievementShelf
+        items={unlocks}
+        badges={badges}
+        owner={isOwnProfile}
+        to={achievementsUrl}
+      />
+    );
+    for (const key of ['watched', 'likes'] as const) {
+      const data = showcase[key];
+      hasContent[key] = data.count > 0;
+      sectionContentByKey[key] = (
+        <ActivityShelf
+          kind={key}
+          compact={isCompact(key)}
+          data={data}
+          to={profileUrl + (key === 'watched' ? '/watched' : '/likes/all')}
+        />
+      );
+    }
+  }
+  if (isOwnProfile && !profile.twinkleXP)
+    sectionContentByKey.xpAnalysis = (
+      <CompactShelf label="Earn your first XP" to="/earn" />
+    );
+  if (isOwnProfile && !notables.length && isNotablesLoaded)
+    sectionContentByKey.notableActivities = (
+      <CompactShelf label="Start a notable activity" to="/explore" />
+    );
+  if (isOwnProfile && !pictures?.length && !numPics)
+    sectionContentByKey.pictures = (
+      <SectionPanel loaded title="Pictures">
+        <Link to="/settings">Unlock your first picture slot →</Link>
+      </SectionPanel>
+    );
 
   useScrollAnchorRestoration({
     anchorKey: `profile:${username}:home`,
@@ -209,10 +350,10 @@ export default function Home({
 
   useEffect(() => {
     const requestUserId = userId;
-    if (!isNotablesLoaded) {
+    if (!isNotablesLoaded && modes.notableActivities !== 'hidden') {
       initNotables();
     }
-    if (!isSubjectsLoaded) {
+    if (!isSubjectsLoaded && modes.featuredSubjects !== 'hidden') {
       initSubjects();
     }
     async function initNotables() {
@@ -239,20 +380,29 @@ export default function Home({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, isNotablesLoaded, isSubjectsLoaded, username, userId]);
+  }, [
+    id,
+    isNotablesLoaded,
+    isSubjectsLoaded,
+    username,
+    userId,
+    modes.notableActivities,
+    modes.featuredSubjects
+  ]);
 
   return (
     <ErrorBoundary
       componentPath="Profile/Body/Home/index"
       className={css`
         width: 70vw;
+        max-width: 1200px;
         @media (max-width: ${mobileMaxWidth}) {
           width: 100%;
         }
       `}
     >
       <div ref={profileHomeRef}>
-        {isOwnProfile && (
+        {isOwnProfile && !arranging && (
           <div
             className={css`
               display: flex;
@@ -268,7 +418,10 @@ export default function Home({
               color="darkerGray"
               variant="solid"
               tone="raised"
-              onClick={() => setReorderModalShown(true)}
+              onClick={() => {
+                setSaveError('');
+                setArranging(true);
+              }}
             >
               <Icon icon="sort" />
               <span style={{ marginLeft: '0.7rem' }}>
@@ -277,19 +430,49 @@ export default function Home({
             </Button>
           </div>
         )}
-        {sectionOrder.map((sectionKey) => {
-          const sectionContent = sectionContentByKey[sectionKey];
-          if (!sectionContent) return null;
-          return (
-            <div
-              key={sectionKey}
-              data-scroll-anchor-id={`profile-home:${sectionKey}`}
-              data-scroll-anchor-content-key={`profile-section:${sectionKey}`}
-            >
-              {sectionContent}
-            </div>
-          );
-        })}
+        {isOwnProfile && arranging && (
+          <ArrangeProfile
+            initialSectionOrder={sectionOrder}
+            initialModes={modes}
+            summaries={arrangeSummaries}
+            previews={{
+              pictures: (pictures || [])
+                .slice(0, 6)
+                .map((p: { src: string }) => galleryPictureUrl(p.src)),
+              achievementsUnlocks: badges.map((b: { type: string }) =>
+                getAchievementBadge(b.type)
+              )
+            }}
+            submitting={savingLayout}
+            error={saveError}
+            onHide={() => setArranging(false)}
+            onSubmit={handleUpdateSectionOrder}
+          />
+        )}
+        <div className={shelfGrid}>
+          {sectionOrder.map((sectionKey) => {
+            const sectionContent = sectionContentByKey[sectionKey];
+            if (
+              !sectionContent ||
+              modes[sectionKey] === 'hidden' ||
+              (!isOwnProfile && hasContent[sectionKey] === false)
+            )
+              return null;
+            const compact = compactFor(sectionKey);
+            return (
+              <div
+                className={isCompact(sectionKey) ? 'compact' : 'full'}
+                key={sectionKey}
+                data-scroll-anchor-id={`profile-home:${sectionKey}`}
+                data-scroll-anchor-content-key={`profile-section:${sectionKey}`}
+              >
+                {compact && summaries[sectionKey]
+                  ? compact(summaries[sectionKey])
+                  : sectionContent}
+              </div>
+            );
+          })}
+        </div>
         <div
           data-scroll-anchor-id="profile-home:message-board"
           data-scroll-anchor-content-key="profile-section:message-board"
@@ -341,37 +524,36 @@ export default function Home({
           `}
         />
       </div>
-      {reorderModalShown && (
-        <ReorderSectionsModal
-          initialSectionOrder={sectionOrder}
-          sectionLabels={profileSectionLabels}
-          onHide={() => setReorderModalShown(false)}
-          onSubmit={handleUpdateSectionOrder}
-          submitting={savingSectionOrder}
-        />
-      )}
     </ErrorBoundary>
   );
 
-  async function handleUpdateSectionOrder(nextOrder: string[]) {
-    if (savingSectionOrder) return;
-    setSavingSectionOrder(true);
+  async function handleUpdateSectionOrder(
+    nextOrder: string[],
+    nextModes: SectionModes
+  ) {
+    if (savingLayout) return;
+    setSavingLayout(true);
     try {
-      const data = await updateProfileSectionOrder(nextOrder);
-      if (!Array.isArray(data?.sectionOrder)) {
+      const data = await updateProfileSectionOrder(nextOrder, nextModes);
+      if (!Array.isArray(data?.sectionOrder) || !data.sectionDisplayModes) {
         throw new Error(
           'Profile section response did not include canonical data'
         );
       }
       onApplyCanonicalUserProfileState({
         userId: profile.id,
-        profileState: { sectionOrder: data.sectionOrder }
+        profileState: {
+          sectionOrder: data.sectionOrder,
+          sectionDisplayModes: data.sectionDisplayModes
+        }
       });
-      setReorderModalShown(false);
+      setOpened([]);
+      setArranging(false);
     } catch (error) {
+      setSaveError('Your layout could not be saved. Please try again.');
       console.error(error);
     } finally {
-      setSavingSectionOrder(false);
+      setSavingLayout(false);
     }
   }
 }

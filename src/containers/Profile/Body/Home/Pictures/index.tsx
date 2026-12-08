@@ -7,7 +7,7 @@ import Icon from '~/components/Icon';
 import DeleteInterface from './DeleteInterface';
 import AddPictureModal from './AddPictureModal';
 import { useAppContext, useKeyContext } from '~/contexts';
-import { css } from '@emotion/css';
+import { pictureGrid } from './grid';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import ReorderInterface from './ReorderInterface';
 import NoPictures from './NoPictures';
@@ -23,15 +23,21 @@ export default function Pictures({
   numPics,
   profileId,
   pictures,
+  counts,
   selectedTheme
 }: {
   numPics: number;
   profileId: number;
   pictures: any[];
+  counts?: Record<
+    number,
+    { likes: number; comments: number; recommendations: number }
+  >;
   selectedTheme: string;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const banned = useKeyContext((v) => v.myState.banned);
+  const [expanded, setExpanded] = useState(false);
   const [saveDisabled, setSaveDisabled] = useState(false);
   const [addPictureModalShown, setAddPictureModalShown] = useState(false);
   const [reorderMode, setReorderMode] = useState(false);
@@ -188,6 +194,8 @@ export default function Pictures({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     deleteMode,
+    userId,
+    profileId,
     reorderMode,
     numPics,
     pictures,
@@ -212,28 +220,20 @@ export default function Pictures({
             deleteMode
               ? deletePicturesLabel
               : reorderMode
-              ? reorderPicturesByDraggingLabel
-              : picturesLabel
+                ? reorderPicturesByDraggingLabel
+                : picturesLabel
           }
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              marginTop: '-1rem'
-            }}
-          >
+          <div>
             {deleteMode ? (
               <DeleteInterface
                 remainingPictures={remainingPictures}
-                numPictures={pictures.length}
                 onSetRemainingPictures={setRemainingPictures}
               />
             ) : reorderMode ? (
               <ReorderInterface
                 reorderedPictureIds={reorderedPictureIds}
                 pictures={pictures}
-                numPictures={pictures.length}
                 onSetReorderedPictureIds={(pictureIds: (string | number)[]) =>
                   setReorderedPictureIds(
                     pictureIds.map((pictureId) => Number(pictureId))
@@ -241,29 +241,33 @@ export default function Pictures({
                 }
               />
             ) : (
-              <div
-                className={css`
-                  width: ${pictures.length > 5
-                    ? '100%'
-                    : pictures.length > 3
-                    ? '95%'
-                    : '75%'};
-                  display: flex;
-                  justify-content: center;
-                  height: auto;
-                `}
-              >
-                {pictures.map((picture, index) => (
-                  <Frame
-                    key={picture.id}
-                    numPictures={pictures.length}
-                    picture={picture}
-                    userIsUploader={profileId === userId}
-                    onUpdatePictureCaption={handleUpdatePictureCaption}
-                    style={{ marginLeft: index === 0 ? 0 : '1rem' }}
-                  />
-                ))}
-              </div>
+              <>
+                <div className={pictureGrid}>
+                  {(expanded ? pictures : pictures.slice(0, 8)).map(
+                    (picture) => (
+                      <Frame
+                        key={picture.id}
+                        picture={picture}
+                        counts={counts?.[picture.id]}
+                        userIsUploader={profileId === userId}
+                        onUpdatePictureCaption={handleUpdatePictureCaption}
+                      />
+                    )
+                  )}
+                </div>
+                {pictures.length > 8 && (
+                  <Button
+                    variant="outline"
+                    aria-expanded={expanded}
+                    style={{ width: '100%', marginTop: 12 }}
+                    onClick={() => setExpanded(!expanded)}
+                  >
+                    {expanded
+                      ? 'Show fewer pictures'
+                      : `Show all ${pictures.length} pictures`}
+                  </Button>
+                )}
+              </>
             )}
           </div>
         </SectionPanel>

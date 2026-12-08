@@ -213,7 +213,7 @@ function iconForContentNav(nav: string) {
                     ? 'check-circle'
                     : nav === 'daily-rewards'
                       ? 'check-circle'
-                      : nav === 'daily-reflections'
+                      : nav === 'daily-reflections' || nav === 'reflections'
                         ? 'pencil-alt'
                         : nav === 'shared-prompts'
                           ? 'share'

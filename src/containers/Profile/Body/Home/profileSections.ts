@@ -1,13 +1,16 @@
-const profileSectionKeys = [
+export const profileSectionKeys = [
   'reflectionStats',
-  'intro',
-  'pictures',
   'builds',
+  'pictures',
   'pinnedAICards',
+  'achievementsUnlocks',
+  'intro',
   'featuredSubjects',
   'notableActivities',
   'xpAnalysis',
-  'missionProgress'
+  'missionProgress',
+  'watched',
+  'likes'
 ];
 
 export const profileSectionLabels: Record<string, string> = {
@@ -19,7 +22,10 @@ export const profileSectionLabels: Record<string, string> = {
   featuredSubjects: 'Featured',
   notableActivities: 'Notable Activities',
   xpAnalysis: 'XP Analysis',
-  missionProgress: 'Mission Progress'
+  missionProgress: 'Mission Progress',
+  achievementsUnlocks: 'Achievements & Unlocks',
+  watched: 'Watched',
+  likes: 'Likes'
 };
 
 const legacyActivitySectionKeys = [
@@ -62,4 +68,65 @@ export function normalizeSectionOrder(sectionOrder: unknown) {
     }
   }
   return normalized;
+}
+
+export type DisplayMode = 'full' | 'compact' | 'hidden';
+export type SectionModes = Record<string, DisplayMode>;
+
+export function getSectionModes(saved?: Partial<SectionModes>): SectionModes {
+  return Object.fromEntries(
+    profileSectionKeys.map((key) => {
+      const mode = saved?.[key];
+      const fallback =
+        key === 'likes' || key === 'watched' ? 'compact' : 'full';
+      return [
+        key,
+        mode === 'compact' || mode === 'hidden' || mode === 'full'
+          ? mode
+          : fallback
+      ];
+    })
+  );
+}
+
+export const presets = {
+  Creator: {
+    icon: '🎨',
+    description: 'Builds, pictures and posts up front',
+    full: ['builds', 'pictures', 'featuredSubjects', 'notableActivities'],
+    hidden: ['watched', 'likes']
+  },
+  Collector: {
+    icon: '💎',
+    description: 'AI cards, badges and unlocks',
+    full: ['pinnedAICards', 'achievementsUnlocks', 'pictures'],
+    hidden: ['likes']
+  },
+  Explorer: {
+    icon: '🧭',
+    description: 'What I watch, like and talk about',
+    full: ['featuredSubjects', 'watched', 'likes', 'reflectionStats'],
+    hidden: []
+  }
+};
+export function applyPreset(name: keyof typeof presets) {
+  const preset = presets[name];
+  const order = [
+    ...preset.full,
+    ...profileSectionKeys.filter((key) => !preset.full.includes(key))
+  ];
+  const hidden: readonly string[] = preset.hidden;
+  return {
+    order,
+    modes: Object.fromEntries(
+      order.map((key) => [
+        key,
+        preset.full.includes(key)
+          ? 'full'
+          : hidden.includes(key)
+            ? 'hidden'
+            : 'compact'
+      ])
+    ) as SectionModes
+  };
 }

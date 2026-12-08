@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import ImageModal from '~/components/Modals/ImageModal';
 import { borderRadius, innerBorderRadius } from '~/constants/css';
 import { Link } from 'react-router-dom';
@@ -7,18 +7,14 @@ import { css } from '@emotion/css';
 import { useAppContext, useContentContext } from '~/contexts';
 
 export default function Frame({
-  forCarousel,
-  numPictures,
+  counts,
   onUpdatePictureCaption,
   picture,
-  style,
   userIsUploader
 }: {
-  forCarousel?: boolean;
-  numPictures: number;
+  counts?: { likes: number; comments: number; recommendations: number };
   onUpdatePictureCaption: (arg0: any) => any;
   picture: any;
-  style: React.CSSProperties;
   userIsUploader: boolean;
 }) {
   const onSetContentState = useContentContext(
@@ -29,30 +25,44 @@ export default function Frame({
   );
   const imageUrl = galleryPictureUrl(picture?.src);
   const [imageModalShown, setImageModalShown] = useState(false);
-  const width = useMemo(() => Math.min(100 / numPictures, 33), [numPictures]);
-  const frameWidth = useMemo(
-    () => (forCarousel ? 100 : width),
-    [forCarousel, width]
-  );
-
   return (
     <div
-      style={style}
       className={css`
         background: #fff;
         position: relative;
         border: 1px solid var(--ui-border);
         border-radius: ${borderRadius};
-        width: ${frameWidth}%;
-        height: CALC(${frameWidth}% - 2px);
-        padding-bottom: CALC(${frameWidth}% - ${numPictures}px);
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        overflow: hidden;
+        .stats,
+        .edit {
+          position: absolute;
+          border-radius: 20px;
+          background: #fff;
+          padding: 3px 7px;
+          color: #334155;
+          font:
+            650 11px/1.4 Inter,
+            sans-serif;
+        }
+        .stats {
+          bottom: 6px;
+          left: 6px;
+          pointer-events: none;
+        }
+        .edit {
+          right: 6px;
+          top: 6px;
+          border: 1px solid #e2e8f0;
+          cursor: pointer;
+        }
       `}
     >
       {imageUrl && (
-        <button
-          type="button"
+        <Link
+          to={`/pictures/${picture.id}`}
           aria-label={picture.caption || 'View gallery picture'}
-          onClick={() => setImageModalShown(true)}
           style={{
             position: 'absolute',
             inset: 0,
@@ -80,6 +90,23 @@ export default function Frame({
             }}
             src={imageUrl}
           />
+        </Link>
+      )}
+      {counts && (
+        <span
+          className="stats"
+          aria-label={`${counts.likes} likes, ${counts.comments} comments, ${counts.recommendations} recommendations`}
+        >
+          ♥ {counts.likes} · 💬 {counts.comments} · ★ {counts.recommendations}
+        </span>
+      )}
+      {userIsUploader && (
+        <button
+          className="edit"
+          aria-label="Edit picture caption"
+          onClick={() => setImageModalShown(true)}
+        >
+          Edit
         </button>
       )}
       {imageModalShown && (

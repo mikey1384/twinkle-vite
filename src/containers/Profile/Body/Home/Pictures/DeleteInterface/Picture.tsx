@@ -1,25 +1,17 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { Color, borderRadius, innerBorderRadius } from '~/constants/css';
 
 export default function Picture({
-  numPictures,
   onDelete,
-  picture,
-  style
+  picture
 }: {
   picture: any;
-  numPictures: number;
   onDelete: (arg0: any) => any;
-  style: React.CSSProperties;
 }) {
   const imageUrl = galleryPictureUrl(picture?.src);
-  const width = useMemo(
-    () => Math.min(100 / (numPictures + 1), 33),
-    [numPictures]
-  );
 
   return (
     <div
@@ -28,10 +20,9 @@ export default function Picture({
         position: relative;
         border: 1px solid var(--ui-border);
         border-radius: ${borderRadius};
-        width: ${width}%;
-        padding-bottom: CALC(${width}% - 2px);
+        width: 100%;
+        aspect-ratio: 4 / 3;
       `}
-      style={style}
     >
       <img
         loading="lazy"
@@ -49,7 +40,9 @@ export default function Picture({
         }}
         src={imageUrl}
       />
-      <div
+      <button
+        type="button"
+        aria-label={`Remove ${picture.caption || 'picture'} from gallery`}
         onClick={() => onDelete(picture.id)}
         style={{
           cursor: 'pointer',
@@ -62,11 +55,12 @@ export default function Picture({
           top: 3,
           right: 3,
           background: Color.black(),
+          border: 0,
           borderRadius: '50%'
         }}
       >
         <Icon style={{ color: '#fff', fontSize: '2rem' }} icon="times" />
-      </div>
+      </button>
     </div>
   );
 }

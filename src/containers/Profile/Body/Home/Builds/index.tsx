@@ -29,9 +29,11 @@ const emptyOwnLabel = 'Pin your favorite public builds to show them here';
 const emptyVisitorLabel = 'No featured builds yet';
 
 export default function Builds({
+  compact,
   profile,
   selectedTheme
 }: {
+  compact?: (label: string) => React.ReactElement;
   profile: { id: number; username: string; state?: any };
   selectedTheme: string;
 }) {
@@ -215,6 +217,15 @@ export default function Builds({
     return null;
   }
 
+  if (compact) {
+    if (loading) return null;
+    return compact(
+      displayedBuilds.length
+        ? `${displayedBuilds.length} featured builds`
+        : 'Pin your favorite builds'
+    );
+  }
+
   const loadMoreButtonShown =
     !isExpanded && displayedBuilds.length > defaultVisibleBuildCount;
 
@@ -387,10 +398,8 @@ export default function Builds({
     buildIds?: unknown;
     builds?: unknown;
   }) {
-    const {
-      buildIds: nextBuildIds,
-      builds: nextBuilds
-    } = getCanonicalPinnedBuildsWritePayload(data);
+    const { buildIds: nextBuildIds, builds: nextBuilds } =
+      getCanonicalPinnedBuildsWritePayload(data);
     onApplyCanonicalUserProfileState({
       userId: profile.id,
       profileState: { pinnedBuildIds: nextBuildIds }
@@ -450,7 +459,7 @@ export default function Builds({
             ...displayedBuild,
             isFavorited: change.isFavorited,
             favoritedAt: change.favoritedAt
-        }
+          }
         : displayedBuild
     );
     displayedBuildsRef.current = nextBuilds;

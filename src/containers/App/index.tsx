@@ -1657,6 +1657,7 @@ export default function App() {
                   path="/subjects"
                   element={<Explore category="subjects" />}
                 />
+                <Route path="/explore/reflections" element={<Navigate replace to="/reflections" />} />
                 <Route
                   path="/reflections"
                   element={<Explore category="reflections" />}

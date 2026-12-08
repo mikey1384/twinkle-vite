@@ -1,3 +1,5 @@
+import Button from '~/components/Button';
+import { useNavigate } from 'react-router-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import GroupItem from './GroupItem';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -25,6 +27,7 @@ interface GroupsProps {
 }
 
 export default function Groups() {
+  const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
   const loadPublicGroups = useAppContext(
     (v) => v.requestHelpers.loadPublicGroups
@@ -109,7 +112,9 @@ export default function Groups() {
     initialScroll: { type: 'top' },
     itemsReady:
       !isLoading &&
-      (stringIsEmpty(searchText) ? groups.length > 0 : searchedGroups.length > 0)
+      (stringIsEmpty(searchText)
+        ? groups.length > 0
+        : searchedGroups.length > 0)
   });
 
   const filteredGroups = useMemo(
@@ -188,6 +193,29 @@ export default function Groups() {
           }
         `}
       >
+        <header
+          className={css`
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            h1 {
+              margin: 0;
+              font-size: 2.6rem;
+            }
+          `}
+        >
+          <h1>Groups</h1>
+          {userId ? (
+            <Button
+              color="theme"
+              onClick={() => navigate('/chat?createGroup=1')}
+            >
+              Create group
+            </Button>
+          ) : null}
+        </header>
         <SearchInput
           style={{ zIndex: 0 }}
           addonColor={searchColor}
@@ -203,8 +231,10 @@ export default function Groups() {
           flex-direction: column;
           width: 100%;
           padding: 16px;
+          background: #f8fafc;
+          gap: 12px;
           @media (max-width: ${mobileMaxWidth}) {
-            padding: 1rem 0;
+            padding: 1.2rem;
           }
         `}
       >

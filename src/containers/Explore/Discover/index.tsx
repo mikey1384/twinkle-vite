@@ -1098,6 +1098,8 @@ function DiscoverShelves() {
           </section>
         ) : null}
 
+        <SharedReflections />
+
         {/* 4. Featured Videos Shelf */}
         {videos.length >= MIN_SHELF_ITEMS ? (
           <HorizontalShelf
@@ -1144,4 +1146,122 @@ function DiscoverShelves() {
     setAiCardTab(next);
   }
 
+}
+
+const reflectionShelfCardClass = css`
+  flex: 0 0 min(296px, 82%);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  color: #1e293b;
+  text-decoration: none;
+  transition:
+    transform 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+  &:hover,
+  &:focus-visible {
+    text-decoration: none !important;
+    transform: translateY(-2px);
+    border-color: #cbd5e1;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+  }
+  &:hover strong,
+  &:focus-visible strong {
+    color: var(--tw-tab-ink, var(--tw-accent, #2563eb));
+  }
+  small {
+    color: var(--tw-tab-ink, #475569);
+    font-weight: 700;
+    font-size: 12.5px;
+    text-decoration: none;
+  }
+  strong {
+    font-size: 15px;
+    line-height: 1.38;
+    color: #0f172a;
+    transition: color 0.16s ease;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  span {
+    font-size: 13.5px;
+    line-height: 1.48;
+    color: #475569;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+`;
+
+function SharedReflections() {
+  const loadFeeds = useAppContext((v) => v.requestHelpers.loadFeeds);
+  const [feeds, setFeeds] = useState<any[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  useEffect(() => {
+    const controller = new AbortController();
+    loadFeeds({ filter: 'dailyReflection', orderBy: 'timeStamp', signal: controller.signal })
+      .then((response: any) => {
+        if (!controller.signal.aborted) {
+          setFeeds((response?.data?.feeds || response?.feeds || []).slice(0, 8));
+          setStatus('ready');
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus('error');
+      });
+    return () => controller.abort();
+  }, [loadFeeds]);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <HorizontalShelf
+        title="Shared Reflections"
+        seeAllTo="/reflections"
+        testId="discover-shelf-reflections"
+      >
+        {feeds.map((feed) => {
+          const { contentId, previewContent: preview } = feed;
+          const author =
+            preview?.uploader?.username ||
+            preview?.username ||
+            feed?.uploader?.username ||
+            feed?.username ||
+            '';
+          const streak = Number(preview?.streakAtTime ?? feed?.streakAtTime ?? 0);
+          const metaParts = [
+            author,
+            streak > 0 ? `${streak}-day streak` : ''
+          ].filter(Boolean);
+          return (
+            <Link
+              key={contentId}
+              to={`/daily-reflections/${contentId}`}
+              className={reflectionShelfCardClass}
+            >
+              {metaParts.length > 0 ? (
+                <small>{metaParts.join(' · ')}</small>
+              ) : null}
+              <strong>{preview?.question || feed?.question}</strong>
+              <span>{preview?.description || feed?.description}</span>
+            </Link>
+          );
+        })}
+      </HorizontalShelf>
+      {status === 'error' && (<p role="status">Shared reflections could not be loaded.</p>)}
+      {status === 'ready' && !feeds.length && (
+        <p style={{ color: '#64748b', margin: 0 }}>No shared reflections yet.</p>
+      )}
+      <Link className={seeAllLinkClass} to="/daily-reflection">
+        Write Today’s Reflection →
+      </Link>
+    </div>
+  );
 }

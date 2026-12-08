@@ -14,8 +14,7 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import Icon from '~/components/Icon';
 import UsernameText from '~/components/Texts/UsernameText';
 import { getColorFromName } from '~/helpers/stringHelpers';
-import Button from '~/components/Button';
-import { themedCardBase } from '~/theme/card';
+import TactileActionButton from '~/components/ContentActions/TactileActionButton';
 import { emitAcceptedChatGroupMembership } from '~/helpers/chatGroupMembership';
 
 export default function GroupItem({
@@ -66,21 +65,17 @@ export default function GroupItem({
     <ErrorBoundary componentPath="Home/Groups/GroupItem">
       <div
         className={css`
-          ${themedCardBase};
           display: grid;
-          grid-template-columns: auto 1fr;
-          grid-template-rows: auto auto auto 1fr;
-          gap: 1rem;
-          background: #fff;
-          padding: 1.4rem 1.6rem;
-          margin: 1rem 0;
-          border-color: var(--ui-border);
-          box-shadow: none;
+          grid-template-columns: auto minmax(0, 1fr);
+          gap: 0.7rem 1.4rem;
+          padding: 1.8rem;
+          font-family: var(--tw-font-ui, Inter, sans-serif);
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 16px;
+          color: #0f172a;
           @media (max-width: ${mobileMaxWidth}) {
-            margin: 0.6rem 0;
-            padding: 1.4rem 1.5rem;
-            border: none;
-            border-radius: 0;
+            padding: 1.4rem;
           }
         `}
       >
@@ -88,9 +83,8 @@ export default function GroupItem({
           className={css`
             grid-row: 1 / 5;
             grid-column: 1 / 2;
-            width: 7rem;
-            height: 7rem;
-            margin-right: 1.5rem;
+            width: 5rem;
+            height: 5rem;
           `}
         >
           {thumbPath ? (
@@ -99,7 +93,7 @@ export default function GroupItem({
               src={`${cloudFrontURL}/thumbs/${thumbPath}/thumb.png`}
               alt="Group"
               className={css`
-                border-radius: 50%;
+                border-radius: 14px;
                 width: 100%;
                 height: 100%;
                 object-fit: cover;
@@ -108,7 +102,7 @@ export default function GroupItem({
           ) : (
             <div
               className={css`
-                border-radius: 50%;
+                border-radius: 14px;
                 width: 100%;
                 height: 100%;
                 background-color: ${bgColor};
@@ -118,7 +112,6 @@ export default function GroupItem({
                 font-size: 3rem;
                 font-weight: bold;
                 color: white;
-                font-family: 'Roboto', sans-serif;
               `}
             >
               {groupName.charAt(0).toUpperCase()}
@@ -169,9 +162,9 @@ export default function GroupItem({
                 className={css`
                   margin-left: 0.6rem;
                   padding: 0.2rem 0.5rem;
-                  background: ${Color.logoBlue(0.12)};
-                  color: ${Color.logoBlue()};
-                  border: 1px solid ${Color.logoBlue(0.35)};
+                  background: var(--tw-accent-soft, #eff6ff);
+                  color: var(--tw-tab-ink, #1e40af);
+                  border: 1px solid #e2e8f0;
                   border-radius: 6px;
                   font-size: 1.1rem;
                   font-weight: 700;
@@ -186,7 +179,7 @@ export default function GroupItem({
               display: flex;
               align-items: center;
               margin-top: 0.5rem;
-              color: #666;
+              color: #475569;
               font-size: 1.2rem;
             `}
           >
@@ -209,7 +202,7 @@ export default function GroupItem({
             grid-row: 2 / 3;
             grid-column: 2 / 3;
             margin: 0;
-            color: #666;
+            color: #475569;
             font-size: 1.3rem;
           `}
         >
@@ -222,7 +215,7 @@ export default function GroupItem({
             grid-column: 2 / 3;
             margin: 0;
             font-size: 1.5rem;
-            color: #666;
+            color: #475569;
             overflow-wrap: anywhere;
             word-break: break-word;
           `}
@@ -235,23 +228,20 @@ export default function GroupItem({
             grid-column: 2 / 3;
             margin-top: 1.2rem;
             display: flex;
-            justify-content: center;
+            justify-content: flex-start;
           `}
         >
-          <Button
+          <TactileActionButton
             onClick={
               isMember || isOwner
                 ? () => navigate(`/chat/${pathId}`)
                 : handleJoinGroup
             }
             loading={joining}
-            color={isMember || isOwner ? 'logoBlue' : 'green'}
-            variant="solid"
-            size="md"
-            tone="flat"
+            variant={isMember ? 'accentTint' : 'accent'}
             style={{
               fontWeight: 700,
-              minWidth: '20rem',
+
               justifyContent: 'center'
             }}
           >
@@ -259,9 +249,9 @@ export default function GroupItem({
               icon={isMember || isOwner ? 'right-from-bracket' : 'user-plus'}
             />
             <span style={{ marginLeft: '0.7rem' }}>
-              {isMember || isOwner ? 'Go' : 'Join Group'}
+              {isMember || isOwner ? 'Open chat' : 'Join group'}
             </span>
-          </Button>
+          </TactileActionButton>
         </div>
       </div>
     </ErrorBoundary>

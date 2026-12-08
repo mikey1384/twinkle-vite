@@ -246,7 +246,7 @@ export default function Body({
               />
               <Route
                 path="*"
-                element={<Home profile={profile} selectedTheme={selectedTheme} />}
+                element={<Home key={profile.id} profile={profile} selectedTheme={selectedTheme} />}
               />
             </Routes>
           </Suspense>

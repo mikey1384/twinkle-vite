@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { useEffect, useMemo } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import FilterBar from '~/components/FilterBar';
@@ -13,6 +14,8 @@ const incompleteLabel = 'Incomplete';
 const legacyLabel = 'Legacy';
 
 export default function MissionProgress({
+  compact,
+  showcaseOwner,
   missionsLoaded,
   missions,
   selectedMissionListTab,
@@ -22,6 +25,8 @@ export default function MissionProgress({
   userId,
   username
 }: {
+  showcaseOwner?: boolean;
+  compact?: (label: string) => React.ReactElement;
   missionsLoaded: boolean;
   missions: any[];
   selectedMissionListTab: string;
@@ -68,7 +73,12 @@ export default function MissionProgress({
       return legacyMissions;
     }
     return incompleteMissions;
-  }, [completedMissions, incompleteMissions, legacyMissions, selectedMissionListTab]);
+  }, [
+    completedMissions,
+    incompleteMissions,
+    legacyMissions,
+    selectedMissionListTab
+  ]);
 
   useEffect(() => {
     if (userId) {
@@ -103,6 +113,25 @@ export default function MissionProgress({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
+  const hasProgress = missions.some(
+    (m) => m.status || Number.parseInt(m.taskProgress, 10) > 0
+  );
+  if (showcaseOwner === false && !hasProgress) return null;
+  if (showcaseOwner && missionsLoaded && !hasProgress) {
+    if (compact) return compact('Start your first mission');
+    return (
+      <SectionPanel loaded title={title} customColorTheme={selectedTheme}>
+        <Link to="/missions">Choose your first mission →</Link>
+      </SectionPanel>
+    );
+  }
+  if (compact)
+    return missionsLoaded
+      ? compact(
+          `${completedMissions.length} of ${regularMissions.length} missions complete`
+        )
+      : null;
+
   return (
     <ErrorBoundary componentPath="Profile/Body/Home/Activities/MissionProgress/index">
       <SectionPanel
@@ -112,6 +141,11 @@ export default function MissionProgress({
         loaded={missionsLoaded}
         style={style}
       >
+        {showcaseOwner !== undefined && (
+          <Link to={`/users/${username}/achievements`}>
+            All mission progress →
+          </Link>
+        )}
         <FilterBar
           color={selectedTheme}
           style={{ fontSize: '1.5rem', height: '5rem' }}
@@ -172,7 +206,10 @@ export default function MissionProgress({
           >
             {filteredMissions.length > 0 ? (
               <>
-                {filteredMissions.map((mission) => (
+                {(showcaseOwner === undefined
+                  ? filteredMissions
+                  : filteredMissions.slice(0, 4)
+                ).map((mission) => (
                   <div
                     key={mission.key}
                     data-scroll-anchor-id={`profile-mission:${mission.key}`}

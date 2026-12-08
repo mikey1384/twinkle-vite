@@ -25,9 +25,11 @@ const emptyOwnLabel = 'Pin your favorite AI cards to show them here';
 const MAX_PINNED_AI_CARDS = 10;
 
 export default function PinnedAICards({
+  compact,
   profile,
   selectedTheme
 }: {
+  compact?: (label: string) => React.ReactElement;
   profile: any;
   selectedTheme: string;
 }) {
@@ -60,7 +62,9 @@ export default function PinnedAICards({
   const [loading, setLoading] = useState(false);
   const [displayedCardIds, setDisplayedCardIds] = useState<number[]>([]);
   const [isTopCards, setIsTopCards] = useState(false);
-  const [loadedForProfileId, setLoadedForProfileId] = useState<number | null>(null);
+  const [loadedForProfileId, setLoadedForProfileId] = useState<number | null>(
+    null
+  );
 
   const pinnedCardIds = useMemo(() => {
     const ids = profile?.state?.profile?.pinnedAICardIds;
@@ -114,7 +118,10 @@ export default function PinnedAICards({
     }
     // Skip if already loaded for this profile AND we have content to show.
     // If pinned cards become empty and we're not showing top cards, re-fetch to get top cards.
-    if (loadedForProfileId === profile.id && (pinnedCardIds.length > 0 || isTopCards)) {
+    if (
+      loadedForProfileId === profile.id &&
+      (pinnedCardIds.length > 0 || isTopCards)
+    ) {
       return;
     }
     // Only use cache if there are actual pinned cards cached.
@@ -191,6 +198,15 @@ export default function PinnedAICards({
 
   if (!isOwnProfile && !hasCards && !loading) {
     return null;
+  }
+
+  if (compact) {
+    if (loading) return null;
+    return compact(
+      displayedCardIds.length
+        ? `${displayedCardIds.length} AI cards`
+        : 'Pin your favorite AI cards'
+    );
   }
 
   return (

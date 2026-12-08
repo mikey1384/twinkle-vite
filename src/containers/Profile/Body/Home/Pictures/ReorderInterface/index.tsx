@@ -1,3 +1,4 @@
+import { pictureGrid } from '../grid';
 import React, { useMemo } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Picture from './Picture';
@@ -14,12 +15,10 @@ interface MoveParams {
 }
 
 export default function ReorderInterface({
-  numPictures,
   pictures,
   reorderedPictureIds,
   onSetReorderedPictureIds
 }: {
-  numPictures: number;
   pictures: Picture[];
   reorderedPictureIds: (number | string)[];
   onSetReorderedPictureIds: (ids: (number | string)[]) => void;
@@ -30,16 +29,8 @@ export default function ReorderInterface({
 
   return (
     <ErrorBoundary componentPath="Profile/Body/Home/Pictures/ReorderInterface/index">
-      <div
-        style={{
-          width:
-            pictures.length > 5 ? '100%' : pictures.length > 3 ? '95%' : '75%',
-          height: 'auto',
-          display: 'flex',
-          justifyContent: 'center'
-        }}
-      >
-        {reorderedPictureIds.map((pictureId, index) => {
+      <div className={pictureGrid}>
+        {reorderedPictureIds.map((pictureId) => {
           const picture = pictureObj[pictureId];
 
           if (!picture) {
@@ -48,13 +39,7 @@ export default function ReorderInterface({
           }
 
           return (
-            <Picture
-              key={pictureId}
-              numPictures={numPictures}
-              picture={picture}
-              style={{ marginLeft: index === 0 ? 0 : '1rem' }}
-              onMove={handleMove}
-            />
+            <Picture key={pictureId} picture={picture} onMove={handleMove} />
           );
         })}
       </div>

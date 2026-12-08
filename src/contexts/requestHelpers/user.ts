@@ -529,11 +529,11 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    async updateProfileSectionOrder(sectionOrder: string[]) {
+    async updateProfileSectionOrder(sectionOrder: string[], sectionDisplayModes?: Record<string, string>) {
       try {
         const { data } = await request.put(
           `${URL}/user/profile/sections`,
-          { sectionOrder },
+          { sectionOrder, sectionDisplayModes },
           auth()
         );
         return data;

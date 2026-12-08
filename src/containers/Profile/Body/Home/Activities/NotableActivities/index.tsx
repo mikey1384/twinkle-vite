@@ -2,11 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import SectionPanel from '~/components/SectionPanel';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import HomeFeedCard from '~/containers/Home/Stories/FeedCard';
-import {
-  useAppContext,
-  useKeyContext,
-  useProfileContext
-} from '~/contexts';
+import { useAppContext, useKeyContext, useProfileContext } from '~/contexts';
 
 const notableActivitiesLabel = 'Notable Activities';
 const showMoreLabel = 'Show More';
@@ -27,6 +23,7 @@ export default function NotableActivities({
   username: string;
 }) {
   const loadingMoreRef = useRef(false);
+  const [visibleCount, setVisibleCount] = useState(3);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadMoreNotableContents = useAppContext(
     (v) => v.requestHelpers.loadMoreNotableContents
@@ -52,7 +49,7 @@ export default function NotableActivities({
           {hasntEngagedLabel}
         </div>
       )}
-      {posts.map((post: any, index: number) => {
+      {posts.slice(0, visibleCount).map((post: any, index: number) => {
         const feed = getNotableFeed(post);
         return (
           <div
@@ -72,9 +69,9 @@ export default function NotableActivities({
           </div>
         );
       })}
-      {loadMoreButtonShown && (
+      {(posts.length > visibleCount || loadMoreButtonShown) && (
         <LoadMoreButton
-          style={{ fontSize: '1.7rem', marginTop: '1rem' }}
+          style={{ marginTop: '1rem' }}
           loading={loadingMore}
           label={showMoreLabel}
           variant="ghost"
@@ -87,6 +84,10 @@ export default function NotableActivities({
 
   async function handleLoadMoreNotables() {
     if (loadingMoreRef.current) return;
+    if (visibleCount < posts.length) {
+      setVisibleCount((n) => n + 3);
+      return;
+    }
     const requestUserId = userId;
     loadingMoreRef.current = true;
     setLoadingMore(true);
@@ -96,6 +97,7 @@ export default function NotableActivities({
         lastFeedId: posts[posts.length - 1].feedId
       });
       if (checkUserChange(requestUserId)) return;
+      setVisibleCount((n) => n + 3);
       onLoadMoreNotables({
         feeds: results,
         loadMoreButton,

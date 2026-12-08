@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import SectionPanel from '~/components/SectionPanel';
@@ -12,9 +13,13 @@ import { Color } from '~/constants/css';
 // only when the member opted in, to everyone including the owner (who opts in
 // from the Daily Reflection result screen). Never shows numbers or rankings.
 export default function ReflectionStats({
+  compact,
+  owner,
   profileId,
   selectedTheme
 }: {
+  owner?: boolean;
+  compact?: (label: string) => React.ReactElement;
   profileId: number;
   selectedTheme?: string;
 }) {
@@ -41,10 +46,18 @@ export default function ReflectionStats({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
 
-  if (!data?.visible || !Array.isArray(data.shape)) return null;
-  // the owner sees the section only once they've opted in
-  if (!data.showOnProfile) return null;
-
+  if (!data) return null;
+  if (!data.visible || !data.showOnProfile || !Array.isArray(data.shape)) {
+    if (owner && compact) return compact('Share your reflection stats');
+    return owner ? (
+      <SectionPanel loaded title="Reflection Stats">
+        <Link to="/daily-reflection">
+          Write a reflection and choose whether to share your stats →
+        </Link>
+      </SectionPanel>
+    ) : null;
+  }
+  if (compact) return compact('Daily Reflection Stats');
   return (
     <ErrorBoundary componentPath="Profile/Body/Home/ReflectionStats">
       <SectionPanel
