@@ -7,7 +7,7 @@ const { context, loadStatus, Modal } = statusHarness;
 const { assert, compile, css, deferred, driver, find, nodes, React, settle, source, test } = harness;
 const noop = () => {};
 
-test('one mounted recommend action asks the server after a UTC reset and charges only after modal confirmation', async t => {
+test('paid confirmation requires a debit and expires at the canonical website-day reset', async t => {
   const beforeReset = Date.parse('2026-12-07T23:59:58Z');
   t.mock.timers.enable({ apis: ['Date'], now: beforeReset });
   const view = driver();
@@ -15,7 +15,8 @@ test('one mounted recommend action asks the server after a UTC reset and charges
   const midnight = beforeReset + 2000;
   let available = 0;
   const writes = [];
-  const storage = new Map();
+  const ackKey = 'twinkle:paidRecommendAck:19';
+  const storage = new Map([[ackKey, '1']]); // Old permanent acknowledgment.
   const account = { userId: 19 };
   let coins = 1200;
   let reads = 0;
@@ -40,6 +41,10 @@ test('one mounted recommend action asks the server after a UTC reset and charges
       return { ...status(), recommendations: [{ userId: 19 }] };
     }
   };
+  const serverRecommend = helpers.recommendContent;
+  helpers.recommendContent = contentRequests(async (_, payload) => ({
+    data: await serverRecommend(payload)
+  })).recommendContent;
   const balances = [];
   const contexts = context(account, helpers, {
     onRecommendContent: noop, onSetUserState: update => balances.push(update)
@@ -70,7 +75,7 @@ test('one mounted recommend action asks the server after a UTC reset and charges
   await confirmModal().props.onConfirm();
   assert.deepEqual(writes, [true]);
   assert.equal(balances.at(-1).newState.twinkleCoins, 200);
-  assert.equal(storage.get('twinkle:paidRecommendAck:19'), '1');
+  assert.equal(storage.get(ackKey), String(midnight / 1000));
   coins = 1200;
   await render().toggleRecommend();
   assert.deepEqual(writes, [true,true]);
@@ -90,9 +95,23 @@ test('one mounted recommend action asks the server after a UTC reset and charges
   assert.ok(reads > 0);
   coins = 1200;
   await render().toggleRecommend();
+  assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
+  assert.equal(coins, 1200);
+  // A free pick becoming available between quote and confirmation incurs no debit.
+  available = 1;
+  await confirmModal().props.onConfirm();
+  assert.equal(storage.get(ackKey), String(midnight / 1000));
+  await render().toggleRecommend();
+  await confirmModal().props.onConfirm();
+  assert.equal(storage.get(ackKey), String(status().picks.resetAt));
   assert.equal(coins, 200);
-  assert.equal(render().notice, '');
-  assert.equal(writes.at(-1), true);
+
+  // Even an unexpired acknowledgment for a different reset must not authorize a charge.
+  storage.set(ackKey, String(status().picks.resetAt + 86400));
+  coins = 1200;
+  await render().toggleRecommend();
+  assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
+  assert.equal(coins, 1200);
   render().handleNoteSaved({ karmaPoints: 110, noteReward: { status: 'awarded', points: 100 } });
   assert.deepEqual(balances.at(-1), { userId: 19, newState: { karmaPoints: 110 } });
   account.userId = 20;
@@ -202,9 +221,9 @@ test('footer threshold, modal total, individual weights, quotes and Settings lin
   view.dispose();
 });
 
-function contentRequests(post) {
+function contentRequests(post, get) {
   return compile('src/contexts/requestHelpers/content.ts', {
-    './axiosInstance': { post }, '~/constants/URL': '/api', axios: {},
+    './axiosInstance': { post, get }, '~/constants/URL': '/api', axios: {},
     '~/helpers/stringHelpers': {}, '~/helpers': {}, '~/helpers/analytics': {},
     '~/helpers/liveComments': {}, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
     '~/helpers/contentBatch': { createContentBatcher: noop }
@@ -270,6 +289,49 @@ test('inline note submission renders the server decision and supports specific e
       assert.equal(statusReads, terminal ? 0 : 1);
       view.dispose();
     });
+  }
+});
+
+test('note save and status poll render the canonical daily count and update the shared balance', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const account = { userId: 1, karmaPoints: 400 };
+  const update = ({ userId, newState }) => {
+    assert.equal(userId, account.userId);
+    Object.assign(account, newState);
+  };
+  for (const [reward, karmaPoints, label, balance] of [
+    [{ status: 'awarded', points: 100, dailyUsed: 1, dailyCap: 5 }, 1350,
+      '✓ +100 KP earned · 1/5 today', 'Now 1,350 KP'],
+    [{ status: 'skipped', rejectCode: 'cap_reached', dailyUsed: 5, dailyCap: 5 }, 1750,
+      'Note saved · 5/5 daily note KP earned today', '1,750 KP']
+  ]) {
+    const view = driver();
+    const requests = contentRequests(
+      async () => ({ data: { noteReward: { status: 'pending' }, karmaPoints: 900 } }),
+      async (url, { params }) => {
+        assert.equal(url, '/api/content/recommendation-note-status');
+        assert.equal(params.contentId, 5);
+        return { data: { noteReward: reward, karmaPoints } };
+      }
+    );
+    const Status = loadStatus(view, requests.recommendContent, requests.loadRecommendationNoteStatus, account, update);
+    const render = () => view.render(() => Status({
+      contentId: 5, contentType: 'subject', uploaderId: 2, justRecommended: true,
+      recommendations: [{ userId: 1, username: 'Me' }]
+    }));
+    byType(render(), 'input').props.onChange({ target: { value: 'The diagram explains the ending.' } });
+    await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
+    assert.equal(account.karmaPoints, 900);
+    render();
+    t.mock.timers.tick(1200);
+    await settle();
+    assert.equal(account.karmaPoints, karmaPoints);
+    const feedback = find(render(), n => n.props.role === 'status');
+    assert.ok(renderToStaticMarkup(feedback).includes(label + ' · '));
+    const link = byType(feedback, 'a');
+    assert.equal(link.props.to, '/settings');
+    assert.equal(renderToStaticMarkup(link).replace(/<[^>]*>/g, ''), balance);
+    view.dispose();
   }
 });
 

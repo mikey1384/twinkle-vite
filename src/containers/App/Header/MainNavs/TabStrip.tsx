@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import Nav, { navTargetIsActive } from './Nav';
@@ -327,7 +327,10 @@ const draggingTabClass = css`
   z-index: 2;
   a {
     background: ${Color.white()} !important;
-    border-color: var(--ui-border) !important;
+    border-top-color: var(--ui-border) !important;
+    border-left-color: var(--ui-border) !important;
+    border-right-color: var(--ui-border) !important;
+    border-bottom-color: ${Color.white()} !important;
   }
   &::before,
   & + &::before {
@@ -815,7 +818,33 @@ export default function TabStrip({
     };
   }, []);
 
+  const handleDragPointerCancel = useCallback(() => {
+    if (!pendingRef.current && !dragStateRef.current && !touchGestureRef.current) return;
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    pendingRef.current = null;
+    didDragRef.current = false;
+    endTouchGesture();
+    setLiveDragState(null);
+  }, []);
+
   const pinnedSignature = pinnedTabs.map((tab) => tab.key).join(',');
+  useEffect(() => {
+    handleDragPointerCancel();
+    const onVisibilityChange = () => {
+      if (document.hidden) handleDragPointerCancel();
+    };
+    window.addEventListener('blur', handleDragPointerCancel);
+    window.addEventListener('contextmenu', handleDragPointerCancel);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', handleDragPointerCancel);
+      window.removeEventListener('contextmenu', handleDragPointerCancel);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [handleDragPointerCancel, pinnedSignature]);
   // A tab that joins the pinned row after it first loaded (pinned from its
   // menu or by favoriting an app): scroll to it and pop it, since it lands at
   // the end, often past the visible cap. The first load only sets the
@@ -1234,7 +1263,7 @@ export default function TabStrip({
     return {
       transform: `translateX(${shift}px)`,
       transition: `transform ${SETTLE_MS}ms ease`,
-      pointerEvents: 'none'
+      pointerEvents: settling ? undefined : 'none'
     };
   }
 
@@ -1268,6 +1297,7 @@ export default function TabStrip({
           : dragZoneRef.current;
     if (dragStateRef.current || !zoneEl) return false;
     const items = [...zoneEl.children] as HTMLElement[];
+    if (items.length <= 1) return false;
     rectsRef.current = items.map((el) => {
       const { left, width } = el.getBoundingClientRect();
       return { left, width, center: left + width / 2 };
@@ -1340,14 +1370,14 @@ export default function TabStrip({
     }
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointercancel', handleDragPointerCancel);
     window.addEventListener('touchmove', onTouchMoveNative, { passive: false });
     // reuse windowDragCleanupRef so the shared settle/cleanup path tears these
     // listeners down too (mouse and touch never run a gesture concurrently)
     windowDragCleanupRef.current = () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointercancel', handleDragPointerCancel);
       window.removeEventListener('touchmove', onTouchMoveNative);
       windowDragCleanupRef.current = null;
     };
@@ -1506,17 +1536,6 @@ export default function TabStrip({
       return;
     }
     settleThenCommit(ds);
-  }
-
-  function handleDragPointerCancel() {
-    const ds = dragStateRef.current;
-    if (ds && !ds.settling) {
-      settleThenCommit({ ...ds, toIndex: ds.fromIndex });
-      return;
-    }
-    pendingRef.current = null;
-    didDragRef.current = false;
-    windowDragCleanupRef.current?.();
   }
 
   function settleThenCommit(state: DragState) {

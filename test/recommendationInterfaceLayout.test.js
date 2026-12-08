@@ -11,7 +11,7 @@ test('one recommender opens an accessible list with weight and note beside their
   const view = driver();
   const contexts = {
     useKeyContext: select => select({ myState: { userId: 7 }, helpers: {} }),
-    useAppContext: select => select({ requestHelpers: {} }),
+    useAppContext: select => select({ requestHelpers: {}, user: { actions: {} } }),
     useChatContext: select => select({ state: { chatStatus: {} }, actions: {} })
   };
   const router = {

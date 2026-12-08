@@ -179,6 +179,8 @@ export interface Recommendation {
 }
 
 export interface RecommendationNoteReward {
+  dailyUsed?: number;
+  dailyCap?: number;
   canRetry?: boolean;
   status?: 'awarded' | 'rejected' | 'skipped' | 'pending' | 'own';
   points?: number;

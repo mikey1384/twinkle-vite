@@ -83,8 +83,14 @@ export default function GroupItem({
           className={css`
             grid-row: 1 / 5;
             grid-column: 1 / 2;
-            width: 5rem;
-            height: 5rem;
+            width: 7rem;
+            height: 7rem;
+            margin-right: 1rem;
+            @media (max-width: ${mobileMaxWidth}) {
+              width: 5.6rem;
+              height: 5.6rem;
+              margin-right: 0.4rem;
+            }
           `}
         >
           {thumbPath ? (
@@ -93,7 +99,7 @@ export default function GroupItem({
               src={`${cloudFrontURL}/thumbs/${thumbPath}/thumb.png`}
               alt="Group"
               className={css`
-                border-radius: 14px;
+                border-radius: 50%;
                 width: 100%;
                 height: 100%;
                 object-fit: cover;
@@ -102,7 +108,7 @@ export default function GroupItem({
           ) : (
             <div
               className={css`
-                border-radius: 14px;
+                border-radius: 50%;
                 width: 100%;
                 height: 100%;
                 background-color: ${bgColor};
@@ -228,7 +234,7 @@ export default function GroupItem({
             grid-column: 2 / 3;
             margin-top: 1.2rem;
             display: flex;
-            justify-content: flex-start;
+            justify-content: center;
           `}
         >
           <TactileActionButton
@@ -241,7 +247,7 @@ export default function GroupItem({
             variant={isMember ? 'accentTint' : 'accent'}
             style={{
               fontWeight: 700,
-
+              minWidth: '18rem',
               justifyContent: 'center'
             }}
           >

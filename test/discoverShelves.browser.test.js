@@ -42,7 +42,7 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
         'loadFeaturedPlaylists','loadPublicBuilds'
       ].map(name => [name, () => new Promise(resolve => pending.set(window.viewer + name, resolve))]));
       window.requests.loadFeeds = async () => ({ data: { feeds: [{
-        contentId: 84, previewContent: { question: 'Reflection ' + window.viewer, description: 'I learned to draw.', streakAtTime: 5, uploader: { username: 'learner' } }
+        contentId: 84, feedUploader: { id: 12, username: 'learner' }, previewContent: { question: 'Reflection ' + window.viewer, description: 'I learned to draw.', streakAtTime: 5, uploader: { id: 12 } }
       }] } });
       window.resolveShelf = (viewer, name, data) => pending.get(viewer + name)(data);
       window.switchViewer = id => {

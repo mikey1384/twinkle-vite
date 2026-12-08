@@ -30,6 +30,13 @@ const buildAppContentRowClass = css`
   gap: 0.7rem;
 `;
 
+const notiBodyClass = css`
+  font-size: 1.35rem;
+  line-height: 1.45;
+  color: #475569;
+  overflow-wrap: anywhere;
+`;
+
 const settingsButtonClass = css`
   width: 2.25rem;
   height: 2.25rem;
@@ -221,7 +228,7 @@ function NotiItem({
         tabIndex={isBuildAppNotification ? 0 : undefined}
       >
         <div className={isBuildAppNotification ? buildAppContentRowClass : ''}>
-          <div>
+          <div className={notiBodyClass}>
             {userLabel}
             <NotiMessage
               actionColor={actionColor || ''}
@@ -260,7 +267,7 @@ function NotiItem({
             </button>
           ) : null}
         </div>
-        {isToday && <small>{timeSince(timeStamp)}</small>}
+        {timeStamp ? <small>{timeSince(timeStamp)}</small> : null}
       </nav>
       {isBuildAppNotification && buildId ? (
         <BuildAppNotificationSettingsModal

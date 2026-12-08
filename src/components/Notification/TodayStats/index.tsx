@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import KarmaStoreChip from '~/components/KarmaStoreChip';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
 import { useNotiContext, useAppContext, useKeyContext } from '~/contexts';
@@ -457,6 +458,7 @@ export default function TodayStats({
                       >
                         {coinsAmount.text} {coinsLabel}
                       </span>
+                      <KarmaStoreChip />
                     </span>
                   </div>
                   {trophyButton}
@@ -493,6 +495,7 @@ export default function TodayStats({
                       >
                         {coinsAmount.text} {coinsLabel}
                       </p>
+                      <KarmaStoreChip />
                     </div>
                   </div>
                   <div
@@ -554,7 +557,9 @@ export default function TodayStats({
                   />
                   <div className={aiEnergyPanelButtonWrapCls}>
                     <Button
-                      color="partner"
+                      color={
+                        buttonRole.themeName === 'logoBlue' ? 'gold' : 'partner'
+                      }
                       variant="soft"
                       tone="raised"
                       size="sm"

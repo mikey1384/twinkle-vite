@@ -90,7 +90,7 @@ export default function AlreadyPosted({
       font-size: 1.6rem;
     }
     a {
-      color: #fff;
+      color: var(--tw-accent-ink, #1d4ed8);
       font-weight: 600;
       text-decoration: underline;
     }

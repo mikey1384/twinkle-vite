@@ -68,7 +68,7 @@ const bag=(known={},fallback=noop)=>new Proxy(known,{get:(t,k)=>k in t?t[k]:k===
 const actions=bag();
 // Stable like the real contexts: effects that depend on these must not re-run
 // just because the fixture re-rendered.
-const myState={userId:7,username:'viewer',isAchievementsLoaded:true,twinkleCoins:10,communityFunds:0,communityFundsLoaded:true,profileTheme:'logoBlue'};
+const myState={userId:7,username:'viewer',karmaPoints:1350,isAchievementsLoaded:true,twinkleCoins:10,communityFunds:0,communityFundsLoaded:true,profileTheme:'logoBlue'};
 const keyHelpers=bag({},noop);const missionState={myAttempts:{}};const userObj={};
 const todayStats={loaded:true,xpEarned:1250,coinsEarned:85,achievedDailyGoals:['W'],aiUsagePolicy:{dayIndex:1,energyPercent:64,energySegments:5,energyRemaining:64,resetCost:1000,currentMode:'full_quality'},showXPRankings:false};
 function useValues(){
@@ -172,7 +172,7 @@ test(
   { timeout: 90000 },
   async () => {
     const script = await compileFixture();
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     let page;
     const errors = [];
     try {
@@ -195,6 +195,8 @@ test(
       await page.addScriptTag({ content: script });
       await page.locator('img[alt="Badge"]').first().waitFor();
       await page.waitForFunction(() => window.achievementLoads === 1);
+      const storeLink = page.getByRole('link', { name: '★ 1,350 KP', exact: true });
+      assert.equal(await storeLink.getAttribute('href'), '/settings');
       // Remember the exact badge element: a remount would replace it.
       await page.evaluate(() => {
         window.firstBadge = document.querySelector('img[alt="Badge"]');
@@ -207,6 +209,7 @@ test(
       for (let round = 0; round < 3; round++) {
         await page.evaluate(() => window.setChatStatus(window.live));
         await page.getByText('Live now', { exact: true }).waitFor();
+        assert.equal(await storeLink.getAttribute('href'), '/settings');
         assert.equal(
           await page.evaluate(
             () =>
@@ -287,7 +290,7 @@ test(
   { timeout: 60000 },
   async () => {
     const script = await compileFixture();
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     const errors = [];
     try {
       const page = await browser.newPage({
@@ -330,7 +333,7 @@ test(
   { timeout: 90000 },
   async () => {
     const script = await compileFixture();
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     try {
       const page = await browser.newPage({
         viewport: { width: 1280, height: 1200 }
@@ -467,7 +470,7 @@ test(
           [],
           `no row may overflow at ${width}px (live: ${live}, empty energy: ${empty})`
         );
-        assert.match(report.text, /\+1\.0M/);
+        assert.match(report.text, /\+1M XP/);
         if (empty) {
           assert.notEqual(
             report.chargeOffset,

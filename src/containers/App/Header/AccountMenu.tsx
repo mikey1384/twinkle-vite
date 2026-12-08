@@ -18,7 +18,7 @@ import {
 import useTabletOrientation from '~/helpers/hooks/useTabletOrientation';
 import { teardownChatPushOnLogout } from '~/helpers/desktopNotifications';
 import { trackEvent } from '~/helpers/analytics';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { MY_CLASSES_PATH } from '~/containers/Classrooms/shared';
 import { QuickAskHeaderButton } from '../QuickAsk/QuickAskButton';
@@ -41,6 +41,7 @@ export default function AccountMenu({
   const username = useKeyContext((v) => v.myState.username);
   const userId = useKeyContext((v) => v.myState.userId);
   const managementLevel = useKeyContext((v) => v.myState.managementLevel);
+  const karmaPoints = useKeyContext((v) => v.myState.karmaPoints);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   // approved teachers only: classroom sign-up (class codes)
   const showMyClasses = useKeyContext((v) => !!v.myState.canMakeClasses);
@@ -85,6 +86,18 @@ export default function AccountMenu({
           </div>
         ),
         onClick: () => (isOnProfilePage ? null : navigate(`/users/${username}`))
+      },
+      {
+        style: { padding: 0 },
+        label: (
+          <Link
+            to="/settings"
+            style={{ width: '100%', padding: '0.9rem 1.1rem', whiteSpace: 'nowrap' }}
+          >
+            ★ {typeof karmaPoints === 'number' && `${karmaPoints.toLocaleString('en-US')} KP · `}
+            Karma Store
+          </Link>
+        )
       }
     ];
     if (showMyClasses) {
@@ -141,7 +154,7 @@ export default function AccountMenu({
     });
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOnProfilePage, managementLevel, showMyClasses, username]);
+  }, [isOnProfilePage, karmaPoints, managementLevel, navigate, showMyClasses, username]);
 
   return (
     <div

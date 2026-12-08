@@ -2746,11 +2746,11 @@ export default function contentRequestHelpers({
     async loadRecommendationNoteStatus(
       target: { contentId: number; contentType: string; rootType?: string },
       signal: AbortSignal
-    ): Promise<RecommendationNoteReward> {
-      const { data } = await request.get(`${URL}/content/recommend/note-status`, {
+    ): Promise<RecommendationNoteReward & { karmaPoints?: number }> {
+      const { data } = await request.get(`${URL}/content/recommendation-note-status`, {
         ...auth(), params: target, signal, timeout: 1500
       });
-      return data.noteReward;
+      return { ...data.noteReward, karmaPoints: data.karmaPoints };
     },
     async recommendContent({
       contentId,
@@ -2790,6 +2790,7 @@ export default function contentRequestHelpers({
         // Karma, Welcome Scout); absent on the legacy API.
         return {
           coins: data.newTwinkleCoins ?? data.coins,
+          chargedCoins: data.chargedCoins,
           recommendations: data.recommendations,
           picksV2: Boolean(data.picksV2),
           picks: data.picks,

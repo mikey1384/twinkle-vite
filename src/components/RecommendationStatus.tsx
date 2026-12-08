@@ -178,7 +178,16 @@ const noteQuoteCss = css`
   overflow-wrap: anywhere;
 `;
 
+const balanceLinkCss = css`
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+`;
+
 const earnedBadgeCss = css`
+  font-size: calc(12.5 * var(--px));
   display: inline-block;
   padding: 0.12em 0.65em;
   color: #166534;
@@ -200,8 +209,23 @@ function recommendationWeight(
   return RECOMMENDATION_BOOST_MULTIPLIERS[level] ?? 1;
 }
 
-function noteFeedback(reward: RecommendationNoteReward) {
-  if (reward.status === 'awarded') return `✓ +${reward.points ?? 100} KP earned!`;
+function noteFeedback(reward: RecommendationNoteReward, karmaPoints?: number) {
+  const awarded = reward.status === 'awarded';
+  if (awarded || reward.rejectCode === 'cap_reached') {
+    const daily = typeof reward.dailyUsed === 'number' && typeof reward.dailyCap === 'number'
+      ? `${reward.dailyUsed}/${reward.dailyCap}` : '';
+    let label = awarded ? `✓ +${reward.points ?? 100} KP earned` : 'Note saved';
+    if (daily) label += ` · ${daily} ${awarded ? 'today' : 'daily note KP earned today'}`;
+    if (typeof karmaPoints !== 'number') return daily ? label : label + (awarded ? '!' : '.');
+    return (
+      <>
+        {label}{' · '}
+        <Link to="/settings" className={balanceLinkCss} title="Karma Store">
+          {awarded && 'Now '}{karmaPoints.toLocaleString('en-US')} KP
+        </Link>
+      </>
+    );
+  }
   if (reward.status === 'pending') return 'Checking note…';
   if (reward.canRetry === false) return reward.reason || 'Note saved.';
   switch (reward.rejectCode) {
@@ -254,6 +278,8 @@ export default function RecommendationStatus({
   onDismissNote?: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
+  const karmaPoints = useKeyContext((v) => v.myState.karmaPoints);
+  const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const recommendContent = useAppContext(
     (v) => v.requestHelpers.recommendContent
@@ -351,6 +377,9 @@ export default function RecommendationStatus({
           controller.signal
         );
         if (!isCurrent()) return;
+        if (typeof reward?.karmaPoints === 'number') {
+          onSetUserState({ userId, newState: { karmaPoints: reward.karmaPoints } });
+        }
         if (reward && reward.status !== 'pending') {
           const result = recommendationResult(reward);
           if (result) trackEvent('recommendation_outcome', {action:'note',result});
@@ -385,7 +414,8 @@ export default function RecommendationStatus({
     rootType,
     userId,
     checkUserChange,
-    loadRecommendationNoteStatus
+    loadRecommendationNoteStatus,
+    onSetUserState
   ]);
 
   const canEditNote = Boolean(
@@ -413,6 +443,9 @@ export default function RecommendationStatus({
           request !== noteRequest.current ||
           checkUserChange(userId)
         ) return;
+        if (typeof reward?.karmaPoints === 'number') {
+          onSetUserState({ userId, newState: { karmaPoints: reward.karmaPoints } });
+        }
         // Keep an automatically opened editor open when its status arrives.
         setEditingNote(true);
         setNoteReward(reward);
@@ -424,7 +457,7 @@ export default function RecommendationStatus({
     return () => controller.abort();
   }, [
     needsSavedStatus, contentId, contentType, rootType, userId,
-    checkUserChange, loadRecommendationNoteStatus
+    checkUserChange, loadRecommendationNoteStatus, onSetUserState
   ]);
 
   useEffect(() => {
@@ -605,7 +638,7 @@ export default function RecommendationStatus({
         <div className={noteBarCss}>
           <div className={noteFormCss}>
             <span role="status" className={noteReward.status === 'awarded' ? earnedBadgeCss : notePromptCss}>
-              {noteFeedback(noteReward)}
+              {noteFeedback(noteReward, karmaPoints)}
             </span>
             <TactileActionButton
               variant="neutral"
@@ -749,6 +782,9 @@ export default function RecommendationStatus({
         reason: trimmed
       });
       if (!isCurrent()) return;
+      if (!onNoteSaved && typeof response?.karmaPoints === 'number') {
+        onSetUserState({ userId, newState: { karmaPoints: response.karmaPoints } });
+      }
       const result = recommendationResult(response?.noteReward);
       if (result && result !== 'pending') trackEvent('recommendation_outcome', {action:'note',result});
       setNoteReward(isSelfRecommended ? {} : response?.noteReward ?? {});

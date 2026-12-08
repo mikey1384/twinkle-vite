@@ -40,7 +40,7 @@ export const notiFeedListItem = css`
   overflow-wrap: break-word;
   word-break: break-word;
   background: #fff;
-  border: none;
+  border: 1px solid #e2e8f0;
   border-radius: ${borderRadius};
   padding: 1rem 1.2rem;
   margin-bottom: 1.2rem;
@@ -48,7 +48,7 @@ export const notiFeedListItem = css`
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: 0.6rem;
+  gap: 0.55rem;
   > small {
     align-self: flex-end;
     color: ${Color.gray()};

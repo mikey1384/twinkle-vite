@@ -6,28 +6,28 @@ import { applyPickResponse, usePicksState } from '~/helpers/picksStore';
 
 const PAID_RECOMMEND_ACK_STORAGE_KEY = 'twinkle:paidRecommendAck';
 
-function hasAcknowledgedPaidRecommend(userId: number) {
+function hasAcknowledgedPaidRecommend(userId: number, resetAt?: number) {
   if (!userId || typeof window === 'undefined') return false;
   try {
-    // The live preview also stored the confirmed day's reset timestamp.
+    const ackResetAt = Number(
+      window.localStorage.getItem(`${PAID_RECOMMEND_ACK_STORAGE_KEY}:${userId}`)
+    );
     return (
-      Number(
-        window.localStorage.getItem(
-          `${PAID_RECOMMEND_ACK_STORAGE_KEY}:${userId}`
-        )
-      ) > 0
+      Number.isSafeInteger(ackResetAt) &&
+      ackResetAt * 1000 > Date.now() &&
+      (resetAt === undefined || ackResetAt === Math.floor(resetAt))
     );
   } catch {
     return false;
   }
 }
 
-function rememberPaidRecommendAcknowledged(userId: number) {
-  if (!userId || typeof window === 'undefined') return;
+function rememberPaidRecommendAcknowledged(userId: number, resetAt: number) {
+  if (!userId || !Number.isFinite(resetAt) || typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(
       `${PAID_RECOMMEND_ACK_STORAGE_KEY}:${userId}`,
-      '1'
+      String(Math.floor(resetAt))
     );
   } catch {
     // Storage restrictions leave confirmation on for the next paid pick.
@@ -128,7 +128,7 @@ export function useRecommendAction({
         confirmPaid ||
         (nextRecommended &&
           !isOwnContent &&
-          hasAcknowledgedPaidRecommend(requestUserId));
+          hasAcknowledgedPaidRecommend(requestUserId, picks?.resetAt));
       setPaidIntent('');
       setLoading(true);
       setNotice('');
@@ -164,7 +164,7 @@ export function useRecommendAction({
         });
         if (checkUserChange(requestUserId)) return;
         if (confirmPaid && Number(response?.chargedCoins) > 0) {
-          rememberPaidRecommendAcknowledged(requestUserId);
+          rememberPaidRecommendAcknowledged(requestUserId, response.picks?.resetAt);
         }
         // Navigation can unmount a card while a confirmed purchase is settling.
         // Apply account-wide balances even if that particular card is gone.

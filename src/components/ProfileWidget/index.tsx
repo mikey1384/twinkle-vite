@@ -1,4 +1,5 @@
 import React from 'react';
+import KarmaStoreChip from '~/components/KarmaStoreChip';
 import ProfilePic from '~/components/ProfilePic';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import WelcomeMessage from './WelcomeMessage';
@@ -83,6 +84,7 @@ const container = css`
       }
       .titles {
         text-align: center;
+        > a { align-self: center; }
         width: 100%;
         min-width: 0;
         .real-name,
@@ -266,6 +268,7 @@ export default function ProfileWidget() {
             <div className={`titles ${!realName ? 'no-realname' : ''}`}>
               {realName ? <div className="real-name">{realName}</div> : null}
               <div className="username">@{username}</div>
+              <KarmaStoreChip />
             </div>
           </div>
         ) : null}

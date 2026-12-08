@@ -26,9 +26,13 @@ export default function Banner({
   const [spinnerShown, setSpinnerShown] = useState(false);
   const hue = color || warningRole.colorKey;
 
-  function tint(key: string, a: number) {
+  function solid(key: string) {
     const fn = (Color as any)[key];
-    return typeof fn === 'function' ? fn(a) : key;
+    return typeof fn === 'function' ? fn(1) : key;
+  }
+
+  function opaqueTint(key: string, percent: number) {
+    return `color-mix(in srgb, ${solid(key)} ${percent}%, #ffffff)`;
   }
 
   useEffect(() => {
@@ -37,51 +41,90 @@ export default function Banner({
         setSpinnerShown(true);
       }, spinnerDelay);
     } else {
-      clearTimeout(timerRef.current);
       setSpinnerShown(false);
     }
+    return () => clearTimeout(timerRef.current);
   }, [loading, spinnerDelay]);
+
+  const isInteractive = Boolean(onClick && !loading);
 
   return (
     <div
       ref={innerRef}
+      role={onClick ? 'button' : 'status'}
+      tabIndex={isInteractive ? 0 : undefined}
+      onKeyDown={
+        isInteractive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
       className={css`
-        opacity: ${loading ? 0.6 : 1};
-        width: calc(100% - 1.2rem);
-        margin: 0.6rem;
-        background: ${tint(hue, 1)};
-        color: #fff;
-        padding: 1rem 1.2rem;
-        font-size: 1.6rem;
-        border: 1px solid ${tint(hue, 1)};
+        width: 100%;
+        box-sizing: border-box;
+        margin: 0;
+        background: ${opaqueTint(hue, 14)};
+        color: #0f172a;
+        padding: 0.95rem 1.4rem;
+        font-size: 1.4rem;
+        font-weight: 600;
+        line-height: 1.4;
+        border: 1px solid ${opaqueTint(hue, 40)};
         border-radius: ${borderRadius};
-        display: inline-flex;
+        box-shadow: ${isInteractive
+          ? '0 1px 2px rgba(15, 23, 42, 0.04)'
+          : 'none'};
+        display: flex;
         align-items: center;
         justify-content: center;
+        gap: 0.7rem;
         text-align: center;
-        transition: background 0.18s ease, border-color 0.18s ease,
-          transform 0.06s ease, opacity 0.18s ease;
-        ${onClick && !loading ? 'cursor: pointer;' : 'cursor: default;'}
+        transition:
+          background-color 0.16s ease,
+          border-color 0.16s ease,
+          box-shadow 0.16s ease,
+          transform 0.14s ease;
+        ${isInteractive ? 'cursor: pointer;' : 'cursor: default;'}
         @media (hover: hover) and (pointer: fine) {
           &:hover {
-            ${onClick && !loading
-              ? `background: ${tint(hue, 1)}; border-color: ${tint(hue, 1)};`
+            ${isInteractive
+              ? `background: ${opaqueTint(hue, 22)};
+                 border-color: ${opaqueTint(hue, 55)};
+                 box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+                 transform: translateY(-1px);`
               : ''};
+          }
+          &:active {
+            ${isInteractive ? 'transform: translateY(0);' : ''}
           }
         }
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
         @media (max-width: ${mobileMaxWidth}) {
-          font-size: 1.4rem;
-          padding: 0.9rem 1rem;
+          font-size: 1.35rem;
+          padding: 0.85rem 1.1rem;
         }
       `}
       style={style}
-      onClick={loading || !onClick ? () => null : onClick}
+      onClick={isInteractive ? onClick : undefined}
     >
+      <span
+        aria-hidden="true"
+        style={{
+          width: '0.8rem',
+          height: '0.8rem',
+          borderRadius: '9999px',
+          background: solid(hue),
+          flexShrink: 0
+        }}
+      />
       {children}
       {loading && spinnerShown && (
-        <Icon style={{ marginLeft: '0.7rem' }} icon="spinner" pulse />
+        <Icon style={{ marginLeft: '0.3rem' }} icon="spinner" pulse />
       )}
     </div>
   );

@@ -8,14 +8,14 @@ const context = (myState, requestHelpers = {}, actions = {}) => ({
   useContentContext: select => select({ actions })
 });
 
-function loadStatus(view, recommendContent = noop, loadRecommendationNoteStatus = noop) {
+function loadStatus(view, recommendContent = noop, loadRecommendationNoteStatus = noop, account = { userId: 1 }, onSetUserState = noop) {
   return compile('src/components/RecommendationStatus.tsx', {
     react: view.hooks,
     '~/helpers/analyticsEvents': { recommendationResult: reward => reward?.status },
     '~/helpers/analytics': { trackEvent: noop },
     '@emotion/css': { css },
     'react-router-dom': { Link: 'a' },
-    '~/contexts': context({ userId: 1 }, { recommendContent, loadRecommendationNoteStatus }),
+    '~/contexts': context(account, { recommendContent, loadRecommendationNoteStatus }, { onSetUserState }),
     '~/components/Icon': noop,
     '~/components/Modals/UserListModal': Modal,
     '~/components/ContentActions': { TactileActionButton: 'button' },

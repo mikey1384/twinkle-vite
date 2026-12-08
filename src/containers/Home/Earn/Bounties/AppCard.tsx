@@ -54,7 +54,7 @@ export default function AppCard({
   const isNew = Boolean(rank && app.popularity?.isNew);
   return (
     <article
-      className={cx(cardClass, eyebrow && highlightClass)}
+      className={cardClass}
       ref={seenRef as React.Ref<HTMLElement>}
     >
       <div
@@ -130,9 +130,6 @@ export default function AppCard({
   );
 }
 
-const highlightClass = css`
-  border: 2px solid ${Color.logoBlue(0.55)};
-`;
 const eyebrowClass = css`
   font-size: 1.1rem;
   font-weight: 800;
