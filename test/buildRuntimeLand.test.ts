@@ -39,6 +39,7 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:edit',
     'land:history',
     'land:mine',
+    'land:my-friends',
     'land:plots',
     'land:reset',
     'land:set-rules'
@@ -59,6 +60,13 @@ test('land requests forward only documented fields, with the right scope', () =>
   assert.equal(rules.operation, 'set-rules');
   assert.deepEqual(rules.body, { key: 'fw3:0:0', build: 'friends' });
   assert.equal(planLandRequest('land:check', { key: 'k', priceId: 'p', coins: 0 }, { signedIn: true, publicApp: false }).scope, 'land:read');
+  assert.deepEqual(planLandRequest('land:check', { key: 'fw3:0:0:7:11', trim: true, coins: 500 }, { signedIn: true, publicApp: true }).body,
+    { key: 'fw3:0:0:7:11', trim: true });
+  assert.deepEqual(planLandRequest('land:my-friends', { userId: 9 }, { signedIn: true, publicApp: true }),
+    { operation: 'my-friends', scope: 'land:read', body: {}, publicRead: false, guestToken: null });
+  const patch = { key: 'fw3:0:0', build: 'allow', allowed: [4], signName: 'Home', signWelcome: 'Hi!' };
+  assert.deepEqual(planLandRequest('land:set-rules', { ...patch, holderId: 9 }, { signedIn: true, publicApp: true }).body, patch);
+  assert.equal(hostSupportsFeature('land-selection-and-rules'), true);
   assert.throws(() => planLandRequest('land:grant', {}, { signedIn: true, publicApp: true }), /Unknown land request/);
   // Phase 3b: the player's own blocks (identity from the token only) and a plot's history newest first.
   assert.deepEqual(planLandRequest('land:mine', { region: 'fw3', ignore: [8], userId: 9 }, { signedIn: true, publicApp: true }), {
@@ -102,7 +110,7 @@ test('signed-out visitors use the public route: reads, and (as their land guest)
   assert.equal(who.guestToken, null);
   // Plot history, rules, prices and "my blocks" stay members-only.
   assert.equal(planLandRequest('land:history', { key: 'fw3:0:0', order: 'newest' }, guest).publicRead, false);
-  for (const type of ['land:set-rules', 'land:check', 'land:mine'])
+  for (const type of ['land:set-rules', 'land:check', 'land:mine', 'land:my-friends'])
     assert.equal(planLandRequest(type, { region: 'fw3' }, guest).publicRead, false, type);
   assert.equal(planLandRequest('land:cells', { region: 'fw3' }, { signedIn: false, publicApp: false }).publicRead, false);
   assert.equal(planLandRequest('land:cells', { region: 'fw3' }, { signedIn: true, publicApp: true }).publicRead, false);
@@ -138,7 +146,7 @@ test('review L1: a world socket refusal carries the server\'s retry time to the 
   assert.equal(error.retryAfterSeconds, 34);
   assert.equal((attachWorldAckDetails(new Error('x'), { ok: false }) as any).details, undefined);
   const bridge = readFileSync(new URL('../src/containers/Build/PreviewPanel/hooks/useHostBridge.ts', import.meta.url), 'utf8');
-  assert.ok(bridge.includes('attachWorldAckDetails(serverError, response);'));
+  assert.ok(bridge.includes('attachWorldAckDetails(serverError, response)'));
 });
 
 test('Twinkle land events go to each frame bound to that world once', () => {
@@ -212,12 +220,15 @@ test('review words: the land sentence and builder copy match the API', () => {
   // Review L3: a switch lets anyone (guests too) set any block of the plot to its values; free worlds named.
   assert.equal(
     landReviewText({ ...land, freeRegions: ['tnt-world-fw3'] }),
-    'Land. Twinkle holds the land in these worlds: mountains1, fw3; players also build in tnt-world-fw3 (no plots). Inside a plot someone holds, Twinkle refuses block changes from anyone except its holder and the players they allow (only me / friends / everyone). When the holder turns on tnt or fluids, anyone, guests too, may set any block in the plot to tnt 0, fluids 8/2/10/32. Plots are 16×16, full height, named by their corner (key group "plots"). No plots within 24 blocks of spawn (49, 57).'
+    'Land. Twinkle holds the land in these worlds: mountains1, fw3; players also build in tnt-world-fw3 (no plots). Plot holders choose who can build or use their plot: only me, the plot\'s allow list, Twinkle friends and the allow list, or everyone. When the holder turns on tnt or fluids, anyone, guests too, may set any block in the plot to tnt 0, fluids 8/2/10/32. Plots are 16×16, full height, named by their corner (key group "plots"). No plots within 24 blocks of spawn (49, 57).'
   );
   assert.equal(
     formatBuildLandLine(land),
     'Land in 2 worlds: inside a 16×16 plot someone holds, only they and the players they allow can change blocks; turning on tnt or fluids lets anyone set blocks there to their values.'
   );
+  const spawn = { x0: -2, z0: 1, x1: 3, z1: 5, why: 'spawn', region: 'fw3' };
+  assert.match(landReviewText({ ...land, reserved: [spawn] }), /No plots inside spawn \(x -2\.\.3, z 1\.\.5\) in fw3/);
+  assert.match(landReviewText({ ...land, flexibleArea: {} }), /sides of 4 to 32 blocks.*16×16 reference plot/);
   assert.match(LAND_TALLY_PLAIN_WORDS, /bought from Twinkle \(then those builders are paid, once\); a Sell, a takeover or a grant does not use it up\. A player earns credit for at most 20,000 new blocks a day\./);
   assert.match(LAND_TALLY_REMAINING_RISK, /a buyer may pay for a block that is gone/);
   assert.doesNotMatch(LAND_TALLY_REMAINING_RISK, /tally-clear/);
@@ -229,6 +240,7 @@ test('the host bridge wires land through the documented pieces', () => {
     "case 'world:edit':",
     "'build_app_world_edit'",
     "case 'land:edit':",
+    "case 'land:my-friends':",
     "socket.on('build_app_land_event', handleBuildRuntimeLandEvent)",
     "socket.off('build_app_land_event', handleBuildRuntimeLandEvent)",
     "type: 'land:event'",

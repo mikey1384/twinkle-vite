@@ -6877,6 +6877,7 @@ export function useHostBridge({
           case 'land:check':
           case 'land:history':
           case 'land:mine':
+          case 'land:my-friends':
           case 'land:reset': {
             // Twinkle.land over HTTP. Signed-out visitors of a public app read
             // cells and plots through the public route; everything else needs

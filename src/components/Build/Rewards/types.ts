@@ -11,14 +11,23 @@ export interface RewardConfig {
   land?: LandDeclaration;
 }
 // rewards.json "land" (helpers/build/landPolicy.ts on the API).
+export type LandReservedArea = { region?: string; why?: string } & (
+  | { x: number; z: number; radius: number }
+  | { x0: number; z0: number; x1: number; z1: number }
+);
+export interface FlexibleArea {
+  minSize?: number;
+  maxSize?: number;
+}
 export interface LandDeclaration {
   keyGroup: string;
   plotSize: number;
+  flexibleArea?: FlexibleArea;
   keyFormat: 'region:x:z' | 'region:cx:cz';
   regions: string[];
   // Worlds players change with no plots (Twinkle stores only declared worlds).
   freeRegions?: string[];
-  reserved?: Array<{ x: number; z: number; radius: number; region?: string; why?: string }>;
+  reserved?: LandReservedArea[];
   switches?: Record<string, { cause: string; values: number[] }>;
   empty?: number[];
   // Land zones (11-10): areas nobody can change, and areas any signed-in
@@ -54,10 +63,11 @@ export interface LandResettableArea {
 export interface LandSummary {
   keyGroup: string;
   plotSize: number;
+  flexibleArea?: FlexibleArea;
   keyFormat: string;
   regions: string[];
   freeRegions?: string[];
-  reserved: Array<{ x: number; z: number; radius: number; region?: string; why?: string }>;
+  reserved: LandReservedArea[];
   switches: Array<{ name: string; cause: string; values: number[] }>;
   empty: number[];
   locked?: LandLockedArea[];
@@ -88,7 +98,7 @@ export interface CoinPrice {
     unitName?: string;
     // r2: the plot grid the purchase keys name; Twinkle pays from its own
     // block record inside it (required for a builders price).
-    tally?: { plotSize: number; keyFormat: 'region:x:z' | 'region:cx:cz' };
+    tally?: { plotSize: number; keyFormat: 'region:x:z' | 'region:cx:cz'; flexibleArea?: FlexibleArea };
   };
 }
 // Reviewer context for an app's Coin prices (coinPriceReview.ts).

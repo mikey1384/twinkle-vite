@@ -31,8 +31,9 @@ const TALLY_PER_DAY = 20_000;
 // What can still go wrong with the tally (review-r2 M5; COIN_TALLY_REMAINING_RISK
 // on the API says the same).
 export const COIN_TALLY_REMAINING_RISK = `Remaining risk: a modified copy of the app can record blocks that are not really there, as its own player only (at most ${TALLY_PER_SECOND} a second and ${TALLY_PER_DAY.toLocaleString()} a day). A buyer of that land is then asked to pay that player for them (never more than the per-builder limit), or the land needs more than one purchase may pay and cannot be bought, until the admin clears that player's records (lumine admin coins tally-clear). By design no player can clear someone else's recorded blocks, so a player who sees fake blocks on land asks the admin (Mikey). A block another player broke stays paid until a plot containing it is sold, so a buyer may pay for a block that is gone. It cannot create Coins, pay anyone who recorded nothing, or move another player's credit to itself.`;
-function tallyAreaText(tally: NonNullable<NonNullable<CoinPrice['builders']>['tally']>) {
+function tallyAreaText(tally: NonNullable<NonNullable<CoinPrice['builders']>['tally']>, flexible = Boolean(tally.flexibleArea)) {
   const size = `${tally.plotSize}×${tally.plotSize}`;
+  if (flexible) return 'the full-height rectangle the purchase key names';
   return tally.keyFormat === 'region:cx:cz'
     ? `the ${size} grid square the purchase key names ("region:cx:cz"), full height`
     : `the ${size} area whose lowest corner the purchase key names ("region:x:z"), full height`;
@@ -80,7 +81,7 @@ export function coinBuildersCeiling(price: CoinPrice) {
 }
 
 const countOf = (count: number, noun: string) => `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`;
-export function coinPriceDestinationLine(price: CoinPrice, ownerName?: string | null) {
+export function coinPriceDestinationLine(price: CoinPrice, ownerName?: string | null, flexible?: boolean) {
   const full = withCoinPriceDefaults(price);
   const base =
     full.coins <= 0
@@ -93,7 +94,7 @@ export function coinPriceDestinationLine(price: CoinPrice, ownerName?: string | 
   const b = full.builders;
   const unit = b?.unitName || 'block';
   const builders = b
-    ? `, plus ${b.coinsPerUnit.toLocaleString()} Coins per ${unit} to every other player for the ${unit}s credited to them in Twinkle's record inside the plot${b.tally ? ` (${tallyAreaText(b.tally)})` : ' (no tally declared, so nobody can be paid)'}; never the buyer or the owner; each builder paid for at most ${countOf(b.maxUnitsPerRecipient, unit)}; land with more than ${countOf(b.maxRecipients ?? DEFAULT_MAX_RECIPIENTS, 'builder')}, or whose builders would get more than ${coinBuildersCeiling(full).toLocaleString()} Coins in all, cannot be bought`
+    ? `, plus ${b.coinsPerUnit.toLocaleString()} Coins per ${unit} to every other player for the ${unit}s credited to them in Twinkle's record inside the plot${b.tally ? ` (${tallyAreaText(b.tally, flexible)})` : ' (no tally declared, so nobody can be paid)'}; never the buyer or the owner; each builder paid for at most ${countOf(b.maxUnitsPerRecipient, unit)}; land with more than ${countOf(b.maxRecipients ?? DEFAULT_MAX_RECIPIENTS, 'builder')}, or whose builders would get more than ${coinBuildersCeiling(full).toLocaleString()} Coins in all, cannot be bought`
     : '';
   // A resale pays a person, so the line never ends at "removed" (N3).
   const resale = full.offers
@@ -271,6 +272,11 @@ export default function CoinPricesSummary({
       {prices.map((price) => {
         const sale = context?.sales.find((entry) => entry.priceId === price.id);
         const ceiling = coinBuildersCeiling(price);
+        const group = price.keyGroup || price.id;
+        const geometry = land?.keyGroup === group ? land : prices.find(
+          (entry) => entry.uniqueKey && (entry.keyGroup || entry.id) === group && entry.builders?.tally
+        )?.builders?.tally;
+        const referenceSize = price.uniqueKey && geometry?.flexibleArea ? geometry.plotSize : null;
         return (
           <article
             key={price.id}
@@ -278,15 +284,16 @@ export default function CoinPricesSummary({
           >
             <h4>
               {price.title} · {price.coins.toLocaleString()} Coins
+              {referenceSize ? ` per ${referenceSize}×${referenceSize} reference plot` : ''}
               {ceiling ? ` + up to ${ceiling.toLocaleString()} Coins to builders` : ''}
             </h4>
             {price.howTo ? <p>What the player gets: {price.howTo}</p> : null}
             <p>
-              <strong>Where the Coins go:</strong> {coinPriceDestinationLine(price, ownerName)}
+              <strong>Where the Coins go:</strong> {coinPriceDestinationLine(price, ownerName, Boolean(referenceSize))}
             </p>
             {spendBudget && ceiling && price.coins + ceiling > spendBudget.userDailyCoins ? (
               <p style={{ color: Color.red() }}>
-                The daily spend budget ({spendBudget.userDailyCoins.toLocaleString()} Coins) stops any purchase
+                The daily spend budget ({spendBudget.userDailyCoins.toLocaleString()} Coins) stops any purchase{referenceSize ? ' of the reference size' : ''}
                 that would pay builders more than{' '}
                 {Math.max(0, spendBudget.userDailyCoins - price.coins).toLocaleString()} Coins.
               </p>

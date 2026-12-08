@@ -14,6 +14,7 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:check',
   'land:history',
   'land:mine',
+  'land:my-friends',
   // Land zones (11-10): put a declared resettable area back to the generated
   // world (signed-in players; the server decides who from the token).
   'land:reset'
@@ -62,9 +63,10 @@ const LAND_OPERATIONS: Record<
   'land:set-rules': {
     operation: 'set-rules',
     scope: 'land:write',
-    fields: ['key', 'build', 'use', 'switches', 'friends']
+    fields: ['key', 'build', 'use', 'switches', 'friends', 'allowed', 'signName', 'signWelcome']
   },
-  'land:check': { operation: 'check', scope: 'land:read', fields: ['key', 'priceId'] },
+  'land:check': { operation: 'check', scope: 'land:read', fields: ['key', 'priceId', 'trim'] },
+  'land:my-friends': { operation: 'my-friends', scope: 'land:read', fields: [] },
   'land:history': {
     operation: 'history',
     scope: 'land:read',

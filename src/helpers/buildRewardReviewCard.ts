@@ -2,6 +2,8 @@
 // payload is hydrated by the server from the review row (status is canonical,
 // answer keys are never included); these helpers only phrase it.
 
+import type { FlexibleArea, LandReservedArea } from '../components/Build/Rewards/types';
+
 export type BuildRewardReviewStatus =
   | 'pending'
   | 'changes_offered'
@@ -263,7 +265,7 @@ export interface BuildCoinPriceSummary {
     maxUnitsPerRecipient?: number;
     maxRecipients?: number;
     maxCoinsPerPurchase?: number;
-    tally?: { plotSize: number; keyFormat: string };
+    tally?: { plotSize: number; keyFormat: string; flexibleArea?: FlexibleArea };
   };
 }
 // r2: what Twinkle counts for a builders price and what it cannot know, in
@@ -287,10 +289,11 @@ export const LAND_TALLY_REMAINING_RISK =
 export interface BuildLandSummary {
   keyGroup: string;
   plotSize: number;
+  flexibleArea?: FlexibleArea;
   keyFormat: string;
   regions: string[];
   freeRegions?: string[];
-  reserved?: Array<{ x: number; z: number; radius: number; region?: string; why?: string }>;
+  reserved?: LandReservedArea[];
   switches?: Array<{ name: string; cause: string; values: number[] }>;
   empty?: number[];
   locked?: LandZoneArea[];
@@ -318,7 +321,8 @@ export function formatBuildLandLine(land: BuildLandSummary) {
     land.locked?.length ? `${count(land.locked.length, 'locked')} nobody can change` : '',
     land.resettable?.length ? `${count(land.resettable.length, 'resettable')} any player can put back` : ''
   ].filter(Boolean);
-  return `Land in ${worlds} ${worlds === 1 ? 'world' : 'worlds'}: inside a ${land.plotSize}×${land.plotSize} plot someone holds, only they and the players they allow can change blocks${
+  const size = land.flexibleArea ? 'variable-size' : `${land.plotSize}×${land.plotSize}`;
+  return `Land in ${worlds} ${worlds === 1 ? 'world' : 'worlds'}: inside a ${size} plot someone holds, only they and the players they allow can change blocks${
     switches.length ? `; turning on ${switches.join(' or ')} lets anyone set blocks there to ${switches.length === 1 ? 'its values' : 'their values'}` : ''
   }.${zones.length ? ` ${zones.join('; ')}.` : ''}`;
 }
@@ -351,10 +355,11 @@ export function landZoneText(land: { locked?: LandZoneArea[]; resettable?: Array
 export function landReviewText(land: {
   keyGroup: string;
   plotSize: number;
+  flexibleArea?: FlexibleArea;
   keyFormat: string;
   regions: string[];
   freeRegions?: string[];
-  reserved?: Array<{ x: number; z: number; radius: number; region?: string; why?: string }>;
+  reserved?: LandReservedArea[];
   switches?: Record<string, { values?: number[] }> | Array<{ name: string; values?: number[] }>;
   locked?: LandZoneArea[];
   resettable?: Array<LandZoneArea & { id: string; cooldownSeconds?: number }>;
@@ -364,10 +369,19 @@ export function landReviewText(land: {
     ? land.switches.map((entry) => ({ name: entry.name, values: entry.values || [] }))
     : Object.entries(land.switches || {}).map(([name, entry]) => ({ name, values: entry?.values || [] }));
   const reserved = (land.reserved || []).map(
-    (spot) =>
-      `within ${spot.radius} blocks of ${spot.why ? `${spot.why} ` : ''}(${spot.x}, ${spot.z})${spot.region ? ` in ${spot.region}` : ''}`
+    (spot) => {
+      const reason = spot.why ? `${spot.why} ` : '';
+      const region = spot.region ? ` in ${spot.region}` : '';
+      return 'radius' in spot
+        ? `within ${spot.radius} blocks of ${reason}(${spot.x}, ${spot.z})${region}`
+        : `inside ${reason}(x ${spot.x0}..${spot.x1}, z ${spot.z0}..${spot.z1})${region}`;
+    }
   );
   const size = `${land.plotSize}×${land.plotSize}`;
+  const bounds = land.flexibleArea;
+  const geometryWords = bounds
+    ? `Plots are full-height rectangles with sides of ${bounds.minSize ?? Math.min(4, land.plotSize)} to ${bounds.maxSize ?? Math.max(32, land.plotSize)} blocks. Coin prices scale with area against a ${size} reference plot. Free plots may cover up to ${land.plotSize ** 2} blocks`
+    : `Plots are ${size}, full height, named by their ${land.keyFormat === 'region:cx:cz' ? 'grid square' : 'corner'}`;
   const free = land.freeRegions || [];
   const switchWords = switches.length
     ? ` When the holder turns on ${switches.map((entry) => entry.name).join(' or ')}, anyone, guests too, may set any block in the plot to ${switches
@@ -376,9 +390,7 @@ export function landReviewText(land: {
     : '';
   return `Land. Twinkle holds the land in these worlds: ${land.regions.join(', ')}${
     free.length ? `; players also build in ${free.join(', ')} (no plots)` : ''
-  }. Inside a plot someone holds, Twinkle refuses block changes from anyone except its holder and the players they allow (only me / friends / everyone).${switchWords} Plots are ${size}, full height, named by their ${
-    land.keyFormat === 'region:cx:cz' ? 'grid square' : 'corner'
-  } (key group "${land.keyGroup}").${reserved.length ? ` No plots ${reserved.join('; ')}.` : ''}${landZoneText(land)}${landTerrainText(land)}`;
+  }. Plot holders choose who can build or use their plot: only me, the plot's allow list, Twinkle friends and the allow list, or everyone.${switchWords} ${geometryWords} (key group "${land.keyGroup}").${reserved.length ? ` No plots ${reserved.join('; ')}.` : ''}${landZoneText(land)}${landTerrainText(land)}`;
 }
 // Terrain versions in plain words (landTerrainText on the API: the same words).
 export function landTerrainText(land: { terrain?: Record<string, number> | Array<{ region: string; version: number }> }) {
@@ -416,7 +428,7 @@ export function formatBuildCoinPriceLine(
         : 'removed';
   const extras = [
     price.builders
-      ? `plus ${formatAmount(price.builders.coinsPerUnit)} per ${price.builders.unitName || 'block'} credited to other players in Twinkle's record inside the ${price.builders.tally ? `${price.builders.tally.plotSize}×${price.builders.tally.plotSize} ` : ''}plot, up to ${formatAmount(builderCeiling(price.builders))} a purchase`
+      ? `plus ${formatAmount(price.builders.coinsPerUnit)} per ${price.builders.unitName || 'block'} credited to other players in Twinkle's record inside the ${price.builders.tally && !price.builders.tally.flexibleArea ? `${price.builders.tally.plotSize}×${price.builders.tally.plotSize} ` : ''}plot, up to ${formatAmount(builderCeiling(price.builders))} a purchase`
       : '',
     price.offers
       ? `resales pay the previous holder, another player, up to ${price.offers.maxCoins !== undefined ? formatAmount(price.offers.maxCoins) : '?'} Coins`
