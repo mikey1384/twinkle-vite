@@ -49,9 +49,11 @@ interface Edition2ChromeTheme {
   outerRadianceShadow: string;
   /** Breathing cycle duration in seconds (calm plastic lens vs. heavy forge bellows) */
   glowDurationSec: number;
-  /** Optional tight lit-edge specular glint RGB on hover/tilt (metal chrome only) */
+  /** Optional tight lit-edge specular glint RGB on hover/tilt (Rare crystal acrylic & metal chrome) */
   tiltGlintRgb: string | null;
   tiltGlintBrightRgb: string | null;
+  /** Optional inner crystal facet line along the inner rim of the bezel (plastic crystal tiers) */
+  facetLine: { color: string; glow: string } | null;
   borderDesktop: string;
   borderCompact: string;
   isMystery: boolean;
@@ -117,6 +119,7 @@ const MYSTERY_CHROME_THEME: Edition2ChromeTheme = {
   glowDurationSec: 10.4,
   tiltGlintRgb: '250, 204, 21',
   tiltGlintBrightRgb: '255, 255, 255',
+  facetLine: null,
   borderDesktop: '4.5px',
   borderCompact: '3px',
   isMystery: true
@@ -196,6 +199,7 @@ function getEdition2ChromeTheme({
       glowDurationSec: 9.8,
       tiltGlintRgb: '250, 204, 21',
       tiltGlintBrightRgb: '254, 240, 138',
+      facetLine: null,
       borderDesktop: '4.5px',
       borderCompact: '3px',
       isMystery: false
@@ -259,61 +263,80 @@ function getEdition2ChromeTheme({
       glowDurationSec: 9.2,
       tiltGlintRgb: '249, 115, 22',
       tiltGlintBrightRgb: '253, 186, 116',
+      facetLine: null,
       borderDesktop: '4px',
       borderCompact: '3px',
       isMystery: false
     };
   }
   if (isGlossy) {
-    // Rare — translucent amethyst polycarbonate plastic with internal car-lens LED glow
+    // Rare — jewel-cut amethyst crystal-acrylic with inner facet line, satin gloss band & violet edge glint
     return {
       material: 'plastic',
-      edgeBaseColor: '#c084fc',
+      edgeBaseColor: '#a855f7',
       bevelBackground: `
         radial-gradient(
-          ellipse 72% 48% at var(--bevel-glint-x, 20%) var(--bevel-glint-y, 14%),
-          rgba(255, 255, 255, 0.78) 0%,
-          rgba(233, 213, 255, 0.42) 34%,
+          ellipse 70% 46% at var(--bevel-glint-x, 20%) var(--bevel-glint-y, 14%),
+          rgba(255, 255, 255, 0.96) 0%,
+          rgba(245, 208, 254, 0.72) 24%,
+          rgba(232, 121, 249, 0.24) 50%,
           transparent 70%
         ),
         radial-gradient(
-          ellipse 56% 40% at calc(100% - var(--bevel-glint-x, 20%))
+          ellipse 54% 40% at calc(100% - var(--bevel-glint-x, 20%))
             calc(100% - var(--bevel-glint-y, 14%)),
-          rgba(243, 232, 255, 0.38) 0%,
-          transparent 64%
-        ),
-        linear-gradient(
-          168deg,
-          rgba(255, 255, 255, 0.34) 0%,
-          rgba(255, 255, 255, 0.04) 38%,
-          rgba(88, 28, 135, 0.12) 100%
+          rgba(250, 232, 255, 0.56) 0%,
+          rgba(192, 38, 211, 0.2) 44%,
+          transparent 66%
         ),
         linear-gradient(
           var(--bevel-light-angle, 140.2deg),
-          rgba(192, 132, 252, 0.8) 0%,
-          rgba(168, 85, 247, 0.72) 34%,
-          rgba(147, 51, 234, 0.78) 68%,
-          rgba(192, 132, 252, 0.74) 100%
+          transparent 26%,
+          rgba(250, 232, 255, 0.46) 37%,
+          rgba(255, 255, 255, 0.7) 41%,
+          rgba(240, 171, 252, 0.38) 46%,
+          rgba(165, 243, 252, 0.18) 50%,
+          transparent 58%
+        ),
+        linear-gradient(
+          168deg,
+          rgba(255, 255, 255, 0.3) 0%,
+          rgba(255, 255, 255, 0.02) 40%,
+          rgba(59, 7, 100, 0.24) 100%
+        ),
+        linear-gradient(
+          var(--bevel-light-angle, 140.2deg),
+          rgba(232, 121, 249, 0.97) 0%,
+          rgba(168, 85, 247, 0.96) 28%,
+          rgba(124, 58, 237, 0.98) 60%,
+          rgba(192, 38, 211, 0.95) 84%,
+          rgba(240, 171, 252, 0.96) 100%
         )
       `,
-      bevelBoxShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.86),
-        inset 1px 0 0 rgba(255, 255, 255, 0.56),
-        inset 0 -1px 0 rgba(192, 132, 252, 0.42),
-        inset 0 0 0 1px rgba(233, 213, 255, 0.38)`,
+      bevelBoxShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        inset 1px 0 0 rgba(255, 255, 255, 0.64),
+        inset 0 -1px 0 rgba(88, 28, 135, 0.55),
+        inset -1px 0 0 rgba(107, 33, 168, 0.4)`,
       innerGlowBackground: `radial-gradient(
-        ellipse 88% 68% at 50% 0%,
-        rgba(250, 245, 255, 0.9) 0%,
-        rgba(216, 180, 254, 0.6) 46%,
-        rgba(192, 132, 252, 0.46) 100%
+        ellipse 90% 70% at 50% 0%,
+        rgba(240, 171, 252, 0.9) 0%,
+        rgba(217, 70, 239, 0.86) 38%,
+        rgba(192, 38, 211, 0.82) 70%,
+        rgba(147, 51, 234, 0.8) 100%
       )`,
-      innerGlowBoxShadow: `inset 0 0 3px 1px rgba(250, 245, 255, 0.92),
-        inset 0 0 6px 2px rgba(192, 132, 252, 0.82)`,
+      innerGlowBoxShadow: `inset 0 0 1.5px 0.5px rgba(250, 232, 255, 0.7),
+        inset 0 0 6px 2px rgba(192, 38, 211, 0.9)`,
       innerGlowBlend: 'screen',
-      outerRadianceShadow: `0 0 5px 0px rgba(192, 132, 252, 0.64),
-        0 0 9.5px 0px rgba(168, 85, 247, 0.3)`,
+      outerRadianceShadow: `0 0 2.5px 0.5px rgba(245, 208, 254, 0.82),
+        0 0 6.5px 1px rgba(217, 70, 239, 0.72),
+        0 0 11px 0px rgba(147, 51, 234, 0.46)`,
       glowDurationSec: 8.4,
-      tiltGlintRgb: null,
-      tiltGlintBrightRgb: null,
+      tiltGlintRgb: '217, 70, 239',
+      tiltGlintBrightRgb: '245, 208, 254',
+      facetLine: {
+        color: 'rgba(250, 232, 255, 0.78)',
+        glow: 'rgba(232, 121, 249, 0.6)'
+      },
       borderDesktop: '4px',
       borderCompact: '2.75px',
       isMystery: false
@@ -369,6 +392,7 @@ function getEdition2ChromeTheme({
       glowDurationSec: 7.6,
       tiltGlintRgb: null,
       tiltGlintBrightRgb: null,
+      facetLine: null,
       borderDesktop: '4px',
       borderCompact: '2.75px',
       isMystery: false
@@ -999,7 +1023,6 @@ export default function useAICard(card: any, compact = false) {
 
   const metalTiltEdgeGlint =
     chromeTheme &&
-    isMetalBezel &&
     !chromeTheme.isMystery &&
     chromeTheme.tiltGlintRgb &&
     chromeTheme.tiltGlintBrightRgb
@@ -1498,29 +1521,44 @@ export default function useAICard(card: any, compact = false) {
         }
       }
 
-      /* Platinum-style one-time diagonal entrance glint sweep (metal chrome tiers ONLY:
-         Elite, Legendary, Sealed Total Mystery — clipped strictly to the chrome bezel ring!) */
+      /* Platinum-style one-time diagonal entrance glint sweep (metal chrome tiers:
+         Elite, Legendary, Sealed Total Mystery) OR inner crystal facet line (Rare plastic) —
+         clipped strictly to the bezel ring! */
       .card-layer-chrome::before {
         content: '';
         position: absolute;
-        inset: -40% -65%;
         pointer-events: none;
-        background: ${isMetalBezel
-          ? `linear-gradient(
-              105deg,
-              rgba(255, 255, 255, 0) 41%,
-              rgba(255, 255, 255, 0.22) 47%,
-              rgba(255, 255, 255, 0.68) 50%,
-              rgba(255, 255, 255, 0.22) 53%,
-              rgba(255, 255, 255, 0) 59%
-            )`
-          : 'none'};
-        mix-blend-mode: screen;
-        opacity: 0;
-        transform: translate3d(-65%, 0, 0);
-        animation: ${isMetalBezel
-          ? 'ed2MetalEntranceGlint 1.85s cubic-bezier(0.45, 0.05, 0.25, 1) var(--metal-glint-delay, 0.28s) 1 forwards'
-          : 'none'};
+        ${chromeTheme?.facetLine
+          ? `inset: calc(${chromeBorderSize} - 1px);
+             border: 0.75px solid ${chromeTheme.facetLine.color};
+             border-radius: inherit;
+             box-shadow: 0 0 1.5px ${chromeTheme.facetLine.glow};
+             background: none;
+             mix-blend-mode: normal;
+             opacity: 1;
+             transform: none;
+             animation: none;
+
+             @media (max-width: ${mobileMaxWidth}) {
+               inset: calc(${chromeBorderMobile} - 1px);
+             }`
+          : `inset: -40% -65%;
+             background: ${isMetalBezel
+               ? `linear-gradient(
+                   105deg,
+                   rgba(255, 255, 255, 0) 41%,
+                   rgba(255, 255, 255, 0.22) 47%,
+                   rgba(255, 255, 255, 0.68) 50%,
+                   rgba(255, 255, 255, 0.22) 53%,
+                   rgba(255, 255, 255, 0) 59%
+                 )`
+               : 'none'};
+             mix-blend-mode: screen;
+             opacity: 0;
+             transform: translate3d(-65%, 0, 0);
+             animation: ${isMetalBezel
+               ? 'ed2MetalEntranceGlint 1.85s cubic-bezier(0.45, 0.05, 0.25, 1) var(--metal-glint-delay, 0.28s) 1 forwards'
+               : 'none'};`}
       }
 
       /* Internal material radiance strictly clipped inside the bezel ring:
