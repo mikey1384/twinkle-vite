@@ -637,7 +637,13 @@ export default function Card({
                     loading="lazy"
                     draggable={false}
                     decoding="async"
-                    style={{ width: '100%' }}
+                    style={{
+                      width: '100%',
+                      ...(fullSize && isEdition2 && {
+                        height: '100%',
+                        objectFit: 'contain'
+                      })
+                    }}
                     {...containArtProps}
                   />
                 )

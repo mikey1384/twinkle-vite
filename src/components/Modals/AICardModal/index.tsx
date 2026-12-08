@@ -496,6 +496,7 @@ export default function AICardModal({
       isOpen
       onClose={onHide}
       size="lg"
+      bodyPadding="clamp(2.5rem, 3vw, 3rem)"
       closeOnBackdropClick={!(usermenuShown || signinModalShown)}
       header={
         <div>
@@ -533,10 +534,12 @@ export default function AICardModal({
               display: grid;
               height: auto;
               width: 100%;
-              grid-template-columns: 1fr 1.5fr 1fr;
+              grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr);
+              column-gap: 2rem;
               grid-row-gap: 2rem;
               @media (max-width: ${mobileMaxWidth}) {
-                grid-template-columns: 1fr 1fr;
+                grid-template-columns: auto minmax(0, 1fr);
+                column-gap: 0;
                 grid-template-rows: auto auto;
               }
             `}
@@ -548,8 +551,15 @@ export default function AICardModal({
                 display: flex;
                 justify-content: center;
                 align-items: center;
+                padding: 1.4rem 1.2rem;
+                /* Bound the tilted corners inside the scrollport on tall screens. */
+                .card {
+                  max-width: 30rem;
+                  max-height: 43rem;
+                }
                 @media (max-width: ${mobileMaxWidth}) {
                   grid-column: 1;
+                  padding: 0.8rem 0.6rem;
                 }
               `}
             >
