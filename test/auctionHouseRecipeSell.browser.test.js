@@ -148,7 +148,7 @@ async function compileFixture() {
           '~/contexts': contexts,
           '~/theme/hooks/useRoleColor': 'export function useRoleColor(){return {color:"#418ceb",colorKey:"logoBlue",themeName:"logoBlue",getColor:()=>"#418ceb"}}',
           '~/components/AICard': 'export default function AICard(){return null}',
-          '~/helpers/analytics': 'export function trackEvent(){}'
+          '~/helpers/analytics': 'export const trackEvent = (name, params) => window.measurements.push([name, params]);'
         };
         builder.onResolve({ filter: /\?(url|worker|raw)$/ }, args => ({ path: args.path, namespace: 'asset-url' }));
         builder.onLoad({ filter: /.*/, namespace: 'asset-url' }, () => ({ contents: 'export default ""', loader: 'js' }));
@@ -171,6 +171,7 @@ async function openPage(browser, bundle, width, height, errors) {
   await page.addStyleTag({ content: '*{box-sizing:border-box}html{font-size:10px}body{margin:0;padding:12px;background:#f5f7fa;font-family:-apple-system,Segoe UI,Arial,sans-serif}' });
   await page.evaluate(state => {
     window.__ahServer = state;
+    window.measurements = [];
     window.buyCalls = [];
     window.listCalls = [];
   }, serverState());
@@ -279,6 +280,10 @@ test('Auction House: live recipe completion, buy-to-complete, recipe popover, 1-
       await page.evaluate(() => window.listCalls.map(c => [c.itemSlug, c.quantity, c.unitPriceCoins])),
       [['arcane_lexicon_seal', 3, 179]]
     );
+    assert.deepEqual(await page.evaluate(() => window.measurements), [
+      ['trade_action', { action: 'buy' }],
+      ['trade_action', { action: 'list' }]
+    ]);
     // Owned count is the server's answer after the listing.
     await page.locator('.owned-pill', { hasText: 'You own 1' }).waitFor();
     assert.ok((await page.getByRole('tab', { name: /Sell/ }).innerText()).includes('You own 1'));

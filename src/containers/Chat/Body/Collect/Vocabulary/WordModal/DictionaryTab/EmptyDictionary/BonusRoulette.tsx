@@ -15,9 +15,15 @@ import {
   WheelCardHeader
 } from './BonusChanceParts';
 
+export interface SpinDefinitions {
+  partOfSpeechOrder: string[];
+  partOfSpeeches: any;
+  battle?: { locked: true; wordId: number; wordLevel?: number };
+}
+
 interface SpinData {
   coins?: number;
-  battleLocked?: boolean;
+  battle?: SpinDefinitions['battle'];
 }
 
 function BonusRoulette({
@@ -34,10 +40,7 @@ function BonusRoulette({
   // The word's monster (a form-of word battles its lemma) for the Next button.
   battleWord?: string;
   battleLevel?: number;
-  onAIDefinitionsGenerated: (data: {
-    partOfSpeechOrder: string[];
-    partOfSpeeches: any;
-  }) => void;
+  onAIDefinitionsGenerated: (data: SpinDefinitions) => void;
   onWordMasterBreak?: (status: any) => void;
   // Given on a word the member still has to battle: after the spin, "Next ·
   // Battle <word>" calls it and the battle starts at once (Option A).
@@ -54,7 +57,7 @@ function BonusRoulette({
   );
   // Someone else took the first spin before this one: no wheel, just say so.
   const [takenMessage, setTakenMessage] = useState<string | null>(null);
-  const [takenBattleLocked, setTakenBattleLocked] = useState(false);
+  const [takenBattle, setTakenBattle] = useState<SpinDefinitions['battle']>();
   const callbacksRef = useRef({ onAIDefinitionsGenerated, onWordMasterBreak });
   callbacksRef.current = { onAIDefinitionsGenerated, onWordMasterBreak };
 
@@ -110,17 +113,23 @@ function BonusRoulette({
       partOfSpeechOrder,
       partOfSpeeches,
       alreadyExists,
+      wordId,
+      wordLevel,
       battleLocked
     } = result || {};
 
+    const battle = battleLocked && wordId
+      ? { locked: true as const, wordId, wordLevel }
+      : undefined;
     // Spun (by anyone): its first spin is used either way.
     callbacksRef.current.onAIDefinitionsGenerated({
       partOfSpeechOrder,
-      partOfSpeeches
+      partOfSpeeches,
+      battle
     });
 
     if (alreadyExists || !outcome) {
-      setTakenBattleLocked(Boolean(battleLocked));
+      setTakenBattle(battle);
       setTakenMessage(message || 'Someone else has already spun the wheel for this word.');
       return { type: 'cancel' };
     }
@@ -130,7 +139,7 @@ function BonusRoulette({
       outcome: {
         outcomeKey: outcome,
         message,
-        data: { coins, battleLocked: Boolean(battleLocked) }
+        data: { coins, battle }
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,10 +152,10 @@ function BonusRoulette({
 
   const postSpinAction = useCallback(
     (outcome: RouletteOutcome<SpinData>) =>
-      onContinueToBattle && outcome.data?.battleLocked ? (
+      onContinueToBattle && outcome.data?.battle ? (
         <NextBattleButton
           word={battleWord || word}
-          level={battleLevel}
+          level={outcome.data.battle.wordLevel || battleLevel}
           onClick={onContinueToBattle}
         />
       ) : null,
@@ -161,10 +170,10 @@ function BonusRoulette({
       {takenMessage ? (
         <div className={takenCls}>
           <div className={takenTextCls}>{takenMessage}</div>
-          {onContinueToBattle && takenBattleLocked && (
+          {onContinueToBattle && takenBattle && (
             <NextBattleButton
               word={battleWord || word}
-              level={battleLevel}
+              level={takenBattle.wordLevel || battleLevel}
               onClick={onContinueToBattle}
             />
           )}

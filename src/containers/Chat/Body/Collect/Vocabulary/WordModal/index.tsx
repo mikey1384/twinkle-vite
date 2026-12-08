@@ -15,6 +15,7 @@ import WordBattleGate, {
 } from '../WordBattle';
 import { useChatContext, useKeyContext } from '~/contexts';
 import { wordLevelHash } from '~/constants/defaultValues';
+import type { SpinDefinitions } from './DictionaryTab/EmptyDictionary/BonusRoulette';
 import EmptyDictionary from './DictionaryTab/EmptyDictionary';
 import {
   buildPosObj,
@@ -158,6 +159,7 @@ export default function WordModal({
     partOfSpeeches: any;
   } | null>(null);
   // Spun in this modal session (by this member, or found already spun).
+  const [pendingBattle, setPendingBattle] = useState<SpinDefinitions['battle']>();
   const [bonusSpun, setBonusSpun] = useState(false);
   // "Next · Battle <word>" was pressed: the roulette steps aside and the
   // gate starts the battle at once (Option A).
@@ -243,7 +245,11 @@ export default function WordModal({
     }
     // Spun (or found already spun): the first spin is used either way.
     if (bonusSpun) {
-      onSetWordsObj({ content: word, bonusRouletteOpen: false });
+      onSetWordsObj({
+        content: word,
+        bonusRouletteOpen: false,
+        ...(pendingBattle ? { battle: pendingBattle } : {})
+      });
     }
     onHide();
   }, [
@@ -252,6 +258,7 @@ export default function WordModal({
     onHide,
     onSetWordsObj,
     pendingAIDefinitions,
+    pendingBattle,
     posOrder.length,
     word
   ]);
@@ -259,8 +266,11 @@ export default function WordModal({
   // A locked word's spin carries no definitions (they stay on the server
   // until its battle): nothing to apply, only the spin to remember.
   const handleAIDefinitionsGenerated = useCallback(
-    (data: { partOfSpeechOrder: string[]; partOfSpeeches: any }) => {
+    ({ battle, ...data }: SpinDefinitions) => {
       setBonusSpun(true);
+      // An empty legacy dictionary can become battle-locked when the spin
+      // creates its first definitions. Keep the wheel mounted through payout.
+      if (battle && !locked) setPendingBattle(battle);
       const hasDefinitions =
         data?.partOfSpeeches &&
         typeof data.partOfSpeeches === 'object' &&
@@ -269,12 +279,16 @@ export default function WordModal({
         );
       if (hasDefinitions) setPendingAIDefinitions(data);
     },
-    []
+    [locked]
   );
 
   const handleContinueToBattle = useCallback(() => {
+    if (pendingBattle) {
+      onSetWordsObj({ content: word, battle: pendingBattle, bonusRouletteOpen: false });
+      setPendingBattle(undefined);
+    }
     setBattleRequested(true);
-  }, []);
+  }, [onSetWordsObj, pendingBattle, word]);
 
   return (
     <Modal
@@ -365,6 +379,7 @@ export default function WordModal({
             posObj={posObj}
             posOrder={posOrder}
             bonusRouletteOpen={!!bonusRouletteOpen && !battleRequested}
+            onContinueToBattle={handleContinueToBattle}
             bonusRouletteSpun={bonusSpun}
             firstDiscoverer={firstDiscoverer}
             word={word}

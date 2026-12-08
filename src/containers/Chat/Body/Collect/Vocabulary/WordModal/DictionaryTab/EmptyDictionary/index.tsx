@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import BonusRoulette from './BonusRoulette';
+import BonusRoulette, { type SpinDefinitions } from './BonusRoulette';
 import { useKeyContext } from '~/contexts/hooks';
 import {
   BONUS_CHANCE_WAGER,
@@ -27,10 +27,7 @@ export default function EmptyDictionary({
   firstDiscoverer?: boolean;
   battleWord?: string;
   battleLevel?: number;
-  onAIDefinitionsGenerated: (data: {
-    partOfSpeechOrder: string[];
-    partOfSpeeches: any;
-  }) => void;
+  onAIDefinitionsGenerated: (data: SpinDefinitions) => void;
   onWordMasterBreak?: (status: any) => void;
   onContinueToBattle?: () => void;
 }) {

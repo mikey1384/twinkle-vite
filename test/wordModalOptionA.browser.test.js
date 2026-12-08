@@ -267,6 +267,26 @@ test('a locked discovered word shows Bonus Chance + the wild monster; Next after
   }
 });
 
+test('an empty dictionary that becomes locked on spin hands off to the returned battle', async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openPage(browser, {
+      wordsObj: { unobtanium: { content: 'unobtanium' } },
+      battleState: readyBattle,
+      spinResult: spin
+    });
+    await page.getByRole('button', { name: /Bonus Chance · 500/ }).click();
+    await page.getByRole('button', { name: 'Spin the Wheel' }).click();
+    await page.locator('[data-next-battle]').click();
+    await page.waitForSelector('[data-battle-screen]');
+    assert.equal(await page.evaluate(() => window.chatState.wordsObj.unobtanium.battle.wordId), 77);
+    assert.equal(await page.evaluate(() => window.appliedAI), undefined);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('past today\'s battles, Next falls through to Capture / Just read it instead of a battle', { timeout: 120000 }, async () => {
   const browser = await launch();
   try {

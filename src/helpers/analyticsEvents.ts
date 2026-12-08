@@ -232,7 +232,8 @@ export const analyticsEventSchemas = {
   ai_card_sell: { offer_id: number },
   featured_click: {
     content_id: number,
-    content_type: content,
+    content_type: (value: unknown) =>
+      value === 'moment' ? value : content(value),
     position: number,
     board_size: number,
     surface,

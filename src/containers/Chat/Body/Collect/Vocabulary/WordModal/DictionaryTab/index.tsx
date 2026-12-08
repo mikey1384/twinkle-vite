@@ -1,5 +1,6 @@
 import React from 'react';
 import PosBlock from './PosBlock';
+import type { SpinDefinitions } from './EmptyDictionary/BonusRoulette';
 import EmptyDictionary from './EmptyDictionary';
 import Button from '~/components/Button';
 import ModalFooter from '~/components/Modal/Footer';
@@ -36,6 +37,7 @@ export default function DictionaryTab({
   word,
   firstDiscoverer = false,
   onWordMasterBreak,
+  onContinueToBattle,
   header,
   footerNote,
   concealed = false
@@ -48,10 +50,7 @@ export default function DictionaryTab({
   deletedDefIds: number[];
   definitionOrder: { [key: string]: number[] };
   onClose: () => void;
-  onAIDefinitionsGenerated: (data: {
-    partOfSpeechOrder: string[];
-    partOfSpeeches: any;
-  }) => void;
+  onAIDefinitionsGenerated: (data: SpinDefinitions) => void;
   posObj: { [key: string]: { [key: number]: { title: string } } };
   posOrder: string[];
   // The word's first Bonus Chance spin is unused although it has definitions
@@ -63,6 +62,7 @@ export default function DictionaryTab({
   bonusRouletteSpun?: boolean;
   word: string;
   firstDiscoverer?: boolean;
+  onContinueToBattle: () => void;
   onWordMasterBreak?: (status: any) => void;
 }) {
   // Its own spin changes neither until the modal closes (WordModal.handleClose).
@@ -94,6 +94,7 @@ export default function DictionaryTab({
               word={word}
               variant={posOrder.length > 0 ? 'dock' : 'card'}
               firstDiscoverer={firstDiscoverer}
+              onContinueToBattle={onContinueToBattle}
               alreadySpun={bonusRouletteSpun}
               onAIDefinitionsGenerated={onAIDefinitionsGenerated}
               onWordMasterBreak={onWordMasterBreak}

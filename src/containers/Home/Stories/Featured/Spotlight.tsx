@@ -531,7 +531,12 @@ function SpotlightCarousel({
   useEffect(() => {
     if (!element.current || !items.length) return;
     return observeForeground(element.current, () => {
-      if (visit.expose(currentIndexRef.current)) trackEvent('spotlight_shown', { surface: 'home_spotlight', board_size_band: countBand(items.length) });
+      if (visit.expose(currentIndexRef.current)) {
+        trackEvent('spotlight_shown', {
+          surface: 'home_spotlight',
+          board_size_band: countBand(items.length)
+        });
+      }
     });
   }, [visit, items.length]);
   useEffect(() => {
@@ -540,7 +545,10 @@ function SpotlightCarousel({
       if (summary) trackEvent('spotlight_browse', summary);
     }
     window.addEventListener('pagehide', leave);
-    return () => { window.removeEventListener('pagehide', leave); leave(); };
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
+    };
   }, [visit]);
 
   if (!loaded && items.length === 0) {
@@ -745,6 +753,18 @@ function SpotlightCarousel({
   }
 
   function handleOpen(event: React.MouseEvent<HTMLAnchorElement>) {
+    const summary = visit.finish('open');
+    if (summary) trackEvent('spotlight_browse', summary);
+    trackEvent('featured_click', {
+      selection_mode: visit.selection(),
+      position_band: countBand(currentIndex + 1),
+      content_id: activeItem.id,
+      content_type: activeItem.contentType,
+      position: currentIndex + 1,
+      board_size: items.length,
+      surface: 'home_spotlight'
+    });
+
     if (
       activeItem.contentType === 'moment' &&
       !event.metaKey &&
@@ -773,16 +793,5 @@ function SpotlightCarousel({
         }
       }
     }
-    const summary = visit.finish('open');
-    if (summary) trackEvent('spotlight_browse', summary);
-    trackEvent('featured_click', {
-      selection_mode: visit.selection(),
-      position_band: countBand(currentIndex + 1),
-      content_id: activeItem.id,
-      content_type: activeItem.contentType,
-      position: currentIndex + 1,
-      board_size: items.length,
-      surface: 'home_spotlight'
-    });
   }
 }

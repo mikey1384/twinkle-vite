@@ -46,6 +46,12 @@ test('checkout accepts one complete catalog item and reconstructs every nested f
   );
 });
 
+test('Spotlight clicks retain the public moment type and discard free text', () => {
+  assert.deepEqual(validateEvent('featured_click', {
+    content_type: 'moment', title: 'private title', path: '/app/12?book=17'
+  }), { content_type: 'moment' });
+});
+
 test('Spotlight measures unique manually reached positions and sends one summary', () => {
   const visit = spotlightVisit();
   assert.equal(visit.finish('leave'), null);

@@ -19,7 +19,10 @@ async function bundleCarousel() {
         user: {actions: {onOpenSigninModal: () => window.events.push('signin')}}
       });
       export const useChatContext = select => select({actions: {
-        onSetWordleModalShown: () => window.events.push('wordle'),
+        onSetWordleModalShown: () => {
+          window.wordleClick = window.measurements.at(-1);
+          window.events.push('wordle');
+        },
         onUpdateSelectedChannelId: id => window.events.push(id)
       }});
       export const useHomeContext = select => select({actions: {
@@ -31,7 +34,7 @@ async function bundleCarousel() {
       import React from 'react';
       export default ({cardId, onHide}) =>
         <button onClick={onHide}>Close card {cardId}</button>;`,
-    '~/helpers/analytics': 'export const trackEvent = () => {};',
+    '~/helpers/analytics': 'export const trackEvent = (name, params) => window.measurements.push([name, params]);',
     '~/helpers/lazyImportHelpers': "export { lazy as lazyWithRetry } from 'react';",
     '~/constants/defaultValues': 'export const GENERAL_CHAT_ID = 2, GENERAL_CHAT_PATH_ID = 102;',
     '~/constants/css': 'export const desktopMinWidth="768px", tabletMaxWidth="1024px", mobileMaxWidth="767px";'
@@ -43,6 +46,7 @@ async function bundleCarousel() {
         import {createRoot} from 'react-dom/client';
         import {MemoryRouter, useLocation} from 'react-router-dom';
         import Spotlight from './src/containers/Home/Stories/Featured/Spotlight';
+        window.measurements = [];
         window.calls = [];
         window.events = [];
         window.pending = {};
@@ -116,6 +120,7 @@ test('Hottest Today prefetches past ten and opens and votes on canonical moments
     const next = page.getByRole('button', { name: 'Next spotlight item' });
     const contentLink = page.getByRole('link').filter({ has: page.getByRole('heading') });
     await page.getByText('#1', { exact: true }).waitFor();
+    await page.waitForFunction(() => window.measurements.some(([name]) => name === 'spotlight_shown'));
     await contentLink.click();
     await page.getByRole('button', { name: 'Close card 71' }).click();
     assert.equal(await page.locator('output').innerText(), '/');
@@ -140,6 +145,9 @@ test('Hottest Today prefetches past ten and opens and votes on canonical moments
       if (index === 2 || index === 3) await contentLink.click();
       if (index === 3) {
         await page.getByText('/chat/102', { exact: true }).waitFor();
+        const [name, params] = await page.evaluate(() => window.wordleClick);
+        assert.equal(name, 'featured_click');
+        assert.equal(params.content_id, first[index].id);
         assert.deepEqual(await page.evaluate(() => window.events), [
           'helpful:1', 'helpful:1', 'chess', 2, 'wordle'
         ]);
@@ -168,6 +176,15 @@ test('Hottest Today prefetches past ten and opens and votes on canonical moments
     await page.getByRole('button', { name: 'Helpful 16', pressed: false }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.calls), [[2, 0, 12], [2, 12, 12]]);
 
+    const measurements = await page.evaluate(() => window.measurements);
+    assert.equal(measurements.filter(([name]) => name === 'spotlight_shown').length, 1);
+    assert.deepEqual(measurements.filter(([name]) => name === 'spotlight_browse'), [
+      ['spotlight_browse', { manual_next_band: '0', max_manual_depth_band: '1', exit_kind: 'open' }]
+    ]);
+    assert.deepEqual(measurements.filter(([name]) => name === 'featured_click')
+      .map(([, params]) => [params.content_type, params.selection_mode]), [
+      ['moment', 'initial'], ['moment', 'manual'], ['moment', 'manual'], ['moment', 'manual']
+    ]);
     await helpful.click();
     await page.evaluate(() => window.show(0));
     await resolve('0:0', { items: [{ ...first[0], helpfulCount: 4 }], hasMore: false });
