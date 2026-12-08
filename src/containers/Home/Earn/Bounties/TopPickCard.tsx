@@ -40,7 +40,7 @@ export default function TopPickCard({
   const playersLine = getPlayersLine(app);
   return (
     <article
-      className={cx(cardClass, recommended && recommendedClass)}
+      className={cardClass}
       ref={seenRef as React.Ref<HTMLElement>}
     >
       <div
@@ -134,9 +134,6 @@ const cardClass = css`
   background: rgba(255, 255, 255, 0.94);
   overflow: hidden;
   margin-bottom: 1.2rem;
-`;
-const recommendedClass = css`
-  border: 2px solid ${Color.logoBlue(0.55)};
 `;
 const forYouClass = css`
   flex-shrink: 0;

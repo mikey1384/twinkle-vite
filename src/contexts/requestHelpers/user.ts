@@ -3212,22 +3212,18 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    async upgradeFileUploadSize() {
+    async upgradeFileUploadSize(target: number) {
       try {
-        const {
-          data: { success }
-        } = await request.put(`${URL}/user/upgrade/uploadSize`, null, auth());
-        return success;
+        const { data } = await request.put(`${URL}/user/upgrade/uploadSize`, { target }, auth());
+        return data.fileUploadLvl as number;
       } catch (error) {
         return handleError(error);
       }
     },
-    async upgradeNumPics() {
+    async upgradeNumPics(target: number) {
       try {
-        const {
-          data: { success }
-        } = await request.put(`${URL}/user/upgrade/numPics`, null, auth());
-        return success;
+        const { data } = await request.put(`${URL}/user/upgrade/numPics`, { target }, auth());
+        return data.numPics as number;
       } catch (error) {
         return handleError(error);
       }

@@ -1,3 +1,4 @@
+import { getExploreSubpage } from '~/helpers/exploreNav';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Nav, { navTargetIsActive } from './Nav';
 import TabStrip, { type NavTabDescriptor, type TabMenuItem } from './TabStrip';
@@ -1012,6 +1013,7 @@ export default function MainNavs({
     );
 
     return (
+      !!getExploreSubpage(pathname) ||
       !!summonPageMatch ||
       !!cardPageMatch ||
       !!storyPageMatch ||
@@ -1174,7 +1176,8 @@ export default function MainNavs({
 
   useEffect(() => {
     const { section } = getSectionFromPathname(pathname);
-    const currentLocation = `${pathname}${search || ''}`;
+    const currentLocation =
+      getExploreSubpage(pathname)?.path || `${pathname}${search || ''}`;
     if (homeMatch) {
       onSetHomeNav('/');
     } else if (usersMatch) {
@@ -1381,7 +1384,9 @@ export default function MainNavs({
               // Nav's /management prefix rule lights a stale dynamic tab
               // on every management route alongside a captured one
               exactActive: true,
-              label: contentLabels[desktopContentTab.nav] || null
+              label:
+                getExploreSubpage(`/${desktopContentTab.path}`)?.label ||
+                contentLabels[desktopContentTab.nav] || null
             }
           : null,
       missions: {
@@ -1745,6 +1750,7 @@ export default function MainNavs({
           to,
           icon: iconForContentNav(desktopContentTab.nav),
           label: (
+            getExploreSubpage(to)?.label ||
             (isCurrentPage && pageTitle) ||
             contentLabels[desktopContentTab.nav] ||
             'Page'
@@ -1762,6 +1768,7 @@ export default function MainNavs({
         to,
         icon: contentIconType,
         label: (
+          getExploreSubpage(to)?.label ||
           (isCurrentPage && pageTitle) ||
           contentLabels[contentNav] ||
           'Page'
@@ -2877,7 +2884,7 @@ export default function MainNavs({
     handleCaptureTab({
       to,
       icon: iconForContentNav(desktopContentTab.nav),
-      label: ((isCurrentPage && pageTitle) || fallbackLabel).trim(),
+      label: (getExploreSubpage(to)?.label || (isCurrentPage && pageTitle) || fallbackLabel).trim(),
       pinned
     });
   }
@@ -3020,7 +3027,8 @@ export default function MainNavs({
   }
 
   function dismissDynamicReplacementForRemovedTab(removedTab: CustomNavTab) {
-    const currentLocation = `${pathname}${search || ''}`;
+    const currentLocation =
+      getExploreSubpage(pathname)?.path || `${pathname}${search || ''}`;
     const { section } = getSectionFromPathname(pathname);
     const isCurrentContentTarget =
       removedTab.to === currentLocation &&

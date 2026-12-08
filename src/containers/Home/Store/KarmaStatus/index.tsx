@@ -6,6 +6,7 @@ import { addCommasToNumber } from '~/helpers/stringHelpers';
 import Loading from '~/components/Loading';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import AppReferralProgress, { type AppReferrals } from './AppReferralProgress';
 import KarmaExplanationModal from './KarmaExplanationModal';
 import { homePanelClass } from '~/theme/homePanels';
 import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
@@ -16,12 +17,7 @@ export interface KarmaLaunchpadProgress {
   recommendNotes: { today: number; dailyCap: number; kpPerAction: number };
   peerHelper: { today: number; dailyCap: number; kpPerAction: number };
   creatorRipple: { today: number; dailyCap: number; kpPerAction: number };
-  appReferrals: {
-    qualifiedCount: number;
-    pendingCount: number;
-    kpPerAction: number;
-    publishedApps: Array<{ id: number; title: string }>;
-  };
+  appReferrals: AppReferrals;
 }
 
 export interface KarmaV2Breakdown {
@@ -286,7 +282,8 @@ export default function KarmaStatus({
   if (!userId) return null;
 
   const launchpad = karmaV2?.launchpad || null;
-  const publishedApps = launchpad?.appReferrals?.publishedApps || [];
+  const referrals = launchpad?.appReferrals;
+  const publishedApps = referrals?.publishedApps || [];
 
   async function handleCopyAppLink(buildId: number) {
     const origin =
@@ -480,16 +477,15 @@ export default function KarmaStatus({
                       Share Your Lumine App
                     </span>
                     <span className={kpPillClass}>+150 KP</span>
-                    <span className={progressMetaClass}>
-                      {launchpad?.appReferrals?.qualifiedCount ?? 0} active
-                      learners
-                    </span>
                   </div>
                   <div className={launchpadDescClass}>
                     Share a published Lumine app link — earn +150 KP when a new
                     learner joins and completes a mission or learns across 3
                     days.
                   </div>
+                  {referrals && (
+                    <AppReferralProgress referrals={referrals} className={launchpadDescClass} />
+                  )}
                 </div>
               </div>
               <Button

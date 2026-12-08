@@ -7,14 +7,7 @@ import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { mobileMaxWidth } from '~/constants/css';
 import { useKeyContext } from '~/contexts';
-
-const EXPLORE_TABS = [
-  { key: 'discover', path: '/explore', label: 'Discover' },
-  { key: 'ai-cards', path: '/ai-cards', label: 'AI Cards' },
-  { key: 'subjects', path: '/subjects', label: 'Subjects' },
-  { key: 'videos', path: '/videos', label: 'Videos' },
-  { key: 'links', path: '/links', label: 'Links' }
-] as const;
+import { EXPLORE_TABS } from '~/helpers/exploreNav';
 
 const headerShellClass = css`
   width: 100%;

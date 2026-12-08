@@ -57,6 +57,7 @@ export default function RuntimeUploadsModal({
   onLoadMoreRuntimeUploads,
   onLoadMoreRuntimeUploadsForBuild
 }: RuntimeUploadsModalProps) {
+  const karmaAllowance = copilotPolicy?.storageLimitApproval?.karmaAppStorageBytes || 0;
   if (!runtimeUploadsModalShown) {
     return null;
   }
@@ -128,7 +129,7 @@ export default function RuntimeUploadsModal({
                   opacity: 0.72;
                 `}
               >
-                {formatBytes(copilotPolicy.usage.runtimeFileStorageRemaining)} left
+                {formatBytes(copilotPolicy.usage.runtimeFileStorageRemaining)} left{karmaAllowance ? ' for this app' : ''}
               </span>
             </div>
             <ProgressBar
@@ -155,6 +156,9 @@ export default function RuntimeUploadsModal({
               {formatTokenCount(copilotPolicy.usage.runtimeFileCount)} uploaded
               file{copilotPolicy.usage.runtimeFileCount === 1 ? '' : 's'} across
               your builds
+              {karmaAllowance > 0 && (
+                <> · Karma covers {formatBytes(karmaAllowance)} per app</>
+              )}
             </div>
           </div>
         ) : null}

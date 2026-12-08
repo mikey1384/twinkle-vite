@@ -112,6 +112,15 @@ test('load-more reports loading immediately and exposes recoverable failures', (
   );
   assert.match(
     infiniteScrollSource,
-    /try \{\s*await onScrollToBottom\(\);\s*\} finally \{[\s\S]*?loadingRef\.current = false/
+    /try \{\s*await onScrollToBottomRef\.current\(\);\s*\} finally \{[\s\S]*?loadingRef\.current = false/
   );
+});
+
+test('Load More is centered and compact by default and the recommended card uses the standard border', () => {
+  const button = readSource('src/components/Buttons/LoadMoreButton.tsx');
+  assert.match(button, /justify-content: center/);
+  assert.match(button, /size=\{stretch \? 'block' : 'default'\}/);
+  const card = readSource('src/containers/Home/Earn/Bounties/TopPickCard.tsx');
+  assert.match(card, /<article\s+className=\{cardClass\}/);
+  assert.doesNotMatch(card, /recommendedClass/);
 });

@@ -443,7 +443,10 @@ export const karmaPointTable: any = {
     3: 10_000,
     4: 25_000,
     5: 50_000,
-    6: 100_000
+    6: 100_000,
+    7: 250_000,
+    8: 500_000,
+    9: 1_000_000
   },
   profilePicture: {
     0: 1_000,
@@ -452,7 +455,12 @@ export const karmaPointTable: any = {
     3: 3_000,
     4: 4_000,
     5: 5_000,
-    6: 6_000
+    6: 6_000,
+    7: 12_000,
+    8: 25_000,
+    9: 50_000,
+    10: 100_000,
+    11: 200_000
   },
   rewardBoost: {
     0: 100,
@@ -487,9 +495,13 @@ export function resolveAutoRewardXp(effortLevel?: number | null): number {
   return AUTO_REWARD_XP_BY_EFFORT_LEVEL[clamped] || 500;
 }
 export const MAX_NUM_SUMMONS = 3;
-export const maxSizes = [500, 600, 700, 800, 900, 1000, 1500, 2000];
+export const PROFILE_PICTURE_SLOTS = [1, 2, 3, 4, 5, 6, 7, 9, 12, 16, 20, 24];
+
+export const maxSizes = [500, 600, 700, 800, 900, 1000, 1500, 2000, 2500, 3000, 3500];
+// Index is the stored level after an upgrade (10,000 KP unlocks level 4).
+export const KARMA_APP_STORAGE_MB = [0, 0, 0, 0, 150, 250, 400, 600, 800, 1024, 1024];
 export const returnMaxUploadSize = (fileUploadLvl: number): number => {
-  return maxSizes[fileUploadLvl] * mb;
+  return maxSizes[Math.min(maxSizes.length - 1, Math.max(0, Math.floor(fileUploadLvl) || 0))] * mb;
 };
 export const priceTable = {
   card: 100,

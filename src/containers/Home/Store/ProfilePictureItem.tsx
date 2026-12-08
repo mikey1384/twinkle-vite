@@ -1,25 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import { PROFILE_PICTURE_SLOTS } from '~/constants/defaultValues';
+import React, { useState } from 'react';
 import ItemPanel from './ItemPanel';
 import Icon from '~/components/Icon';
 import MaxLevelItemInfo from './MaxLevelItemInfo';
 import { useAppContext, useKeyContext } from '~/contexts';
 
 const profilePicturesLabel = 'Profile Pictures';
-const postPicturesOnYourProfilePageLabel =
-  'Post pictures on your profile page';
-
-const item = {
-  maxLvl: 7,
-  name: [
-    postPicturesOnYourProfilePageLabel,
-    `${postPicturesOnYourProfilePageLabel} (level 2)`,
-    `${postPicturesOnYourProfilePageLabel} (level 3)`,
-    `${postPicturesOnYourProfilePageLabel} (level 4)`,
-    `${postPicturesOnYourProfilePageLabel} (level 5)`,
-    `${postPicturesOnYourProfilePageLabel} (level 6)`,
-    `${postPicturesOnYourProfilePageLabel} (level 7)`
-  ]
-};
+const postPicturesOnYourProfilePageLabel = 'Post pictures on your profile page';
 
 export default function ProfilePictureItem({
   loading,
@@ -34,40 +21,37 @@ export default function ProfilePictureItem({
   const userId = useKeyContext((v) => v.myState.userId);
   const upgradeNumPics = useAppContext((v) => v.requestHelpers.upgradeNumPics);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
-  const descriptionLabel = useMemo(() => {
-    if (numPics > 0) {
-      return `Upgrade this item to post up to ${
-        numPics + 1
-      } pictures on your profile page`;
-    }
-    return 'Unlock this item to post pictures on your profile page';
-  }, [numPics]);
-  const youCanNowPostUpToLabel = useMemo(() => {
-    return `You can now post up to ${numPics} pictures on your profile page`;
-  }, [numPics]);
+  const nextLevel = PROFILE_PICTURE_SLOTS.findIndex((slots) => slots > numPics);
+  const maxLvl = PROFILE_PICTURE_SLOTS.length;
+  const currentLvl = nextLevel < 0 ? maxLvl : nextLevel;
+  const nextSlots = PROFILE_PICTURE_SLOTS[currentLvl];
 
   return (
     <ItemPanel
       isLeveled
-      currentLvl={numPics}
-      maxLvl={item.maxLvl}
+      currentLvl={currentLvl}
+      maxLvl={maxLvl}
       karmaPoints={karmaPoints}
       locked={!numPics}
       loading={loading}
       onUnlock={handleUpgrade}
       unlocking={unlocking}
       itemKey="profilePicture"
-      itemName={item.name[numPics]}
-      itemDescription={descriptionLabel}
+      hideHeaderWhenUnlocked
+      itemName={postPicturesOnYourProfilePageLabel}
+      itemDescription={
+        nextSlots &&
+        `Show up to ${nextSlots} profile picture${nextSlots === 1 ? '' : 's'}.`
+      }
       style={style}
       upgradeIcon={<Icon size="3x" icon="image" />}
     >
       <MaxLevelItemInfo
         icon="image"
         itemKey="profilePicture"
-        levelBadge="Lv.7"
-        title={`${profilePicturesLabel} - Level 7`}
-        description={youCanNowPostUpToLabel}
+        levelBadge={`Lv.${maxLvl}`}
+        title={`${profilePicturesLabel} - Level ${maxLvl}`}
+        description={`You can now post up to ${numPics} pictures on your profile page`}
       />
     </ItemPanel>
   );
@@ -75,9 +59,9 @@ export default function ProfilePictureItem({
   async function handleUpgrade() {
     setUnlocking(true);
     try {
-      const success = await upgradeNumPics();
-      if (success) {
-        onSetUserState({ userId, newState: { numPics: numPics + 1 } });
+      const unlocked = await upgradeNumPics(nextSlots);
+      if (unlocked > 0) {
+        onSetUserState({ userId, newState: { numPics: unlocked } });
       }
     } catch (error) {
       console.error(error);

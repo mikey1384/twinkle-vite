@@ -45,7 +45,7 @@ export default function useRuntimeUploads({
 }: {
   build: Build;
   canEditCurrentBuildProject: boolean;
-  deleteBuildRuntimeUpload: (assetId: number) => Promise<any>;
+  deleteBuildRuntimeUpload: (assetId: number, usageBuildId?: number) => Promise<any>;
   getBuildApiToken: (options: {
     buildId: number;
     scopes: string[];
@@ -169,6 +169,7 @@ export default function useRuntimeUploads({
     try {
       const payload = await loadBuildRuntimeUploads({
         groupBy: 'build',
+        buildId: build.id,
         cursor,
         limit: RUNTIME_UPLOAD_BUILDS_PER_PAGE,
         perBuild: RUNTIME_UPLOAD_FILES_PER_SECTION
@@ -272,7 +273,7 @@ export default function useRuntimeUploads({
           };
         })
       );
-      updateRuntimeUploadQuotaUsage(payload?.usage || null);
+      if (buildId === build.id) updateRuntimeUploadQuotaUsage(payload?.usage);
     } catch (error: any) {
       console.error('Failed to load more runtime uploads:', error);
       const message =
@@ -454,7 +455,7 @@ export default function useRuntimeUploads({
     setRuntimeUploadDeletingId(assetId);
     setRuntimeUploadsError('');
     try {
-      const payload = await deleteBuildRuntimeUpload(assetId);
+      const payload = await deleteBuildRuntimeUpload(assetId, build.id);
       setRuntimeUploadGroups((prev) =>
         prev.flatMap((group) => {
           if (!group.assets.some((item) => item.id === assetId)) {

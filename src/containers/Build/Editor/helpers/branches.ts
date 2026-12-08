@@ -381,7 +381,7 @@ export function applyRuntimeUploadUsageToCopilotPolicy(
       ...policy.usage,
       runtimeFileStorageBytes: Math.max(
         0,
-        Math.floor(Number(usage.totalBytes) || 0)
+        Math.floor(Number(usage.countedBytes ?? usage.totalBytes) || 0)
       ),
       runtimeFileStorageRemaining: Math.max(
         0,

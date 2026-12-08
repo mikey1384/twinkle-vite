@@ -513,6 +513,7 @@ export interface BuildRuntimeUploadGroup {
 }
 
 export interface BuildRuntimeUploadUsage {
+  countedBytes?: number;
   totalBytes: number;
   fileCount: number;
   maxRuntimeFileStorageBytes: number;

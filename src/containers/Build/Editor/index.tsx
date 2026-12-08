@@ -1100,14 +1100,16 @@ export default function BuildEditor({
   }
 
   async function handleRequestStorageLimitIncrease(requestedBytes: number) {
-    const result = await requestBuildStorageLimitIncrease({ requestedBytes });
+    const buildId = build.id;
+    const result = await requestBuildStorageLimitIncrease({ buildId, requestedBytes });
     const approval = result?.storageLimitApproval;
     if (!result?.success || !approval) {
       throw new Error(result?.error || 'Could not send this request');
     }
     const currentPolicy = getLatestCopilotPolicy();
     if (!currentPolicy) return;
-    // Storage is per user: the server returns the canonical limit and usage.
+    if (getLatestBuild()?.id !== buildId) return;
+    // The approval is per creator. Headroom includes this app’s Karma allowance.
     const usedBytes = Math.max(
       0,
       Number(approval.runtimeFileStorageBytes) || 0

@@ -321,7 +321,9 @@ export default function Header({
         used: usage.runtimeFileStorageBytes,
         limit: limits.maxRuntimeFileStorageBytes,
         text: `${formatBytes(usage.runtimeFileStorageBytes)} / ${formatBytes(limits.maxRuntimeFileStorageBytes)}`,
-        caption: `${formatBytes(usage.runtimeFileStorageRemaining)} left across ${formatTokenCount(usage.runtimeFileCount)} uploaded file${usage.runtimeFileCount === 1 ? '' : 's'}`,
+        caption: copilotPolicy.storageLimitApproval?.karmaAppStorageBytes
+          ? `${formatBytes(usage.runtimeFileStorageRemaining)} left for this app · Karma covers ${formatBytes(copilotPolicy.storageLimitApproval.karmaAppStorageBytes)} per app`
+          : `${formatBytes(usage.runtimeFileStorageRemaining)} left across ${formatTokenCount(usage.runtimeFileCount)} uploaded file${usage.runtimeFileCount === 1 ? '' : 's'}`,
         color: 'pink'
       }),
       buildLimitProgressItem({

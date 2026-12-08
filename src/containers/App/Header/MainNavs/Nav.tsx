@@ -1,3 +1,4 @@
+import { getExploreSubpage } from '~/helpers/exploreNav';
 import React, { memo, useMemo, useState } from 'react';
 import Icon from '~/components/Icon';
 import { Link, useLocation } from 'react-router-dom';
@@ -56,6 +57,8 @@ export function navTargetIsActive({
 }) {
   // Captured tabs target one specific page; section-prefix matching would
   // incorrectly light them up across the whole section.
+  const category = getExploreSubpage(to);
+  if (category) return category === getExploreSubpage(pathname);
   if (exactActive) {
     if (buildAppTabMatchesPath(to, pathname)) return true;
     if (to.includes('?')) return pathname + (search || '') === to;
@@ -89,23 +92,7 @@ export function navTargetIsActive({
   if (to.startsWith('/management') && pathname.startsWith('/management')) {
     return true;
   }
-  const explorePrefixes = [
-    '/explore',
-    '/ai-cards',
-    '/subjects',
-    '/videos',
-    '/links',
-    '/reflections'
-  ];
-  const toSection = `/${(to || '').split('/')[1] || ''}`;
-  const pathSection = `/${(pathname || '').split('/')[1] || ''}`;
-  if (
-    explorePrefixes.includes(toSection) &&
-    explorePrefixes.includes(pathSection) &&
-    (pathname === pathSection || pathname === `${pathSection}/`)
-  ) {
-    return true;
-  }
+  if (to === '/explore') return /^\/(explore|reflections)\/?$/.test(pathname);
   return pathname + (search || '') === to;
 }
 

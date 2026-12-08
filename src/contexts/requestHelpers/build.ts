@@ -2074,14 +2074,16 @@ export default function buildRequestHelpers({
       }
     },
     async requestBuildStorageLimitIncrease({
+      buildId,
       requestedBytes
     }: {
+      buildId?: number;
       requestedBytes: number;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/runtime-storage-limit-request`,
-          { requestedBytes },
+          { buildId, requestedBytes },
           auth()
         );
         return data;
@@ -2454,11 +2456,11 @@ export default function buildRequestHelpers({
       }
     },
 
-    async deleteBuildRuntimeUpload(assetId: number) {
+    async deleteBuildRuntimeUpload(assetId: number, usageBuildId?: number) {
       try {
         const { data } = await request.delete(
           `${URL}/build/runtime-files/${assetId}`,
-          auth()
+          { ...auth(), params: { usageBuildId } }
         );
         return data;
       } catch (error) {

@@ -88,7 +88,7 @@ test('the tab switcher uses shared modal keyboard isolation', () => {
   );
   assert.match(
     modalSource,
-    /function handleDocumentKeyDown[\s\S]*?modalId !== topModalId[\s\S]*?event\.key === 'Tab'[\s\S]*?trapModalFocus\(event, modalRef\.current\)[\s\S]*?addEventListener\('keydown', handleDocumentKeyDown\)/
+    /function handleDocumentKeyDown[\s\S]*?!modalStack\.isTopModal\(modalId\)[\s\S]*?event\.key === 'Tab'[\s\S]*?trapModalFocus\(event, modalRef\.current\)[\s\S]*?addEventListener\('keydown', handleDocumentKeyDown\)/
   );
   assert.match(
     modalSource,
@@ -97,7 +97,7 @@ test('the tab switcher uses shared modal keyboard isolation', () => {
   assert.doesNotMatch(modalSource, /onKeyDown=\{handleKeyDown\}/);
   assert.match(
     modalSource,
-    /padding: \$\{size === 'fullscreen' \|\| deviceIsMobile[\s\S]*?allowOverflow && size !== 'fullscreen'/
+    /padding: \$\{size === 'fullscreen'\s*\? '0'\s*: deviceIsMobile\s*\? '8px'[\s\S]*?allowOverflow && size !== 'fullscreen'/
   );
 });
 

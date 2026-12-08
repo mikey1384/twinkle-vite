@@ -13,6 +13,13 @@ const wrapClass = css`
   justify-content: center;
 `;
 
+const loadMoreBtnClass = css`
+  && {
+    min-width: calc(140 * var(--px));
+    padding: 0 calc(20 * var(--px));
+  }
+`;
+
 export default function LoadMoreButton({
   className,
   label,
@@ -41,7 +48,7 @@ export default function LoadMoreButton({
     tone: _tone,
     shape: _shape,
     size: _size,
-    stretch: _stretch,
+    stretch,
     uppercase: _uppercase,
     tactile: _tactile,
     ...buttonProps
@@ -53,11 +60,15 @@ export default function LoadMoreButton({
         <TactileActionButton
           {...buttonProps}
           variant="neutral"
-          size="block"
-          loading={Boolean(loading)}
+          size={stretch ? 'block' : 'default'}
+          loading={!!loading}
           disabled={Boolean(disabled || loading)}
           onClick={onClick}
-          className={cx('tw-load-more-btn', className)}
+          className={cx(
+            'tw-load-more-btn',
+            !stretch && loadMoreBtnClass,
+            className
+          )}
           style={style}
         >
           <span>{loading ? loadingLabel : label || loadMoreLabel}</span>

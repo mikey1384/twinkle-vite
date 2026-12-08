@@ -109,9 +109,9 @@ export interface BuildProjectLimitApproval {
   } | null;
 }
 
-// Lumine file storage is per user across all their Builds; past the default
-// quota Mikey approves more (see the API's runtimeStorageLimitApproval.ts).
+// Karma covers storage per app. Approved extra capacity is shared across Builds.
 export interface BuildStorageLimitApproval {
+  karmaAppStorageBytes?: number;
   maxRuntimeFileStorageBytes: number;
   defaultMaxRuntimeFileStorageBytes?: number;
   maxApprovableRuntimeFileStorageBytes?: number;
