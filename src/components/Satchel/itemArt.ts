@@ -448,6 +448,22 @@ export const SATCHEL_ICONS: Record<string, string> = {
     ],
     { k: INK, g: '#ffd34d', b: '#3d7be0', w: '#ffffff' }
   ),
+  // Recipe output marker for Forge Black AI Card recipes.
+  black_card: pixelSvg(
+    [
+      '.kkkkkkk.',
+      'kmmmmmmmk',
+      'kmsssssmk',
+      'kmswwssmk',
+      'kmssssmmk',
+      'kmsssssmk',
+      'kmmmmmmmk',
+      'kmmgggmmk',
+      'kmmmmmmmk',
+      '.kkkkkkk.'
+    ],
+    { k: INK, m: '#1f2433', s: '#3a4257', w: '#9aa6bf', g: '#ffd34d' }
+  ),
   chest: pixelSvg(
     [
       '.kkkkkkkk.',

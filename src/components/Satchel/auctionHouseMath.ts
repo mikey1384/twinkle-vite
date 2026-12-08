@@ -56,10 +56,15 @@ export function computeCommodityBuyQuote(
   };
 }
 
+// Mirrors the server's Auction House settlement. The live fee is 0% (sellers
+// keep 100%); pass the order book's `feeRatePercent` so a future nonzero rate
+// set on the server shows up here without a website change.
+export const DEFAULT_AH_FEE_RATE_PERCENT = 0;
+
 export function computeSellerProceeds(
   quantity: number,
   unitPriceCoins: number,
-  feeRatePercent = 5
+  feeRatePercent = DEFAULT_AH_FEE_RATE_PERCENT
 ): {
   grossCoins: number;
   feeCoins: number;
@@ -67,8 +72,9 @@ export function computeSellerProceeds(
 } {
   const qty = Math.max(0, Math.floor(Number(quantity) || 0));
   const price = Math.max(0, Math.floor(Number(unitPriceCoins) || 0));
+  const rate = Math.max(0, Math.min(100, Math.floor(Number(feeRatePercent) || 0)));
   const grossCoins = qty * price;
-  const feeCoins = Math.floor((grossCoins * feeRatePercent) / 100);
+  const feeCoins = Math.floor((grossCoins * rate) / 100);
   const netCoins = grossCoins - feeCoins;
   return { grossCoins, feeCoins, netCoins };
 }

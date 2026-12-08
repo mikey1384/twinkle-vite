@@ -9,6 +9,12 @@ import {
   getSatchelIconUri,
   getSatchelRarityMeta
 } from '~/components/Satchel/itemArt';
+import MaterialRecipePopover from '~/components/Satchel/MaterialRecipePopover';
+import { buildOwnedBySlug } from '~/components/Satchel/recipeProgress';
+import type {
+  CatalogRecipe,
+  MaterialDropSource
+} from '~/components/Satchel/types';
 import type { TradeMaterial } from '../../Trade/types';
 
 interface PickerMaterialItem {
@@ -22,6 +28,9 @@ interface PickerMaterialItem {
   lockedQuantity: number;
   availableQuantity: number;
   usedInRecipes?: Array<{ recipeSlug: string; recipeName: string }>;
+  dropSources?: MaterialDropSource[];
+  disenchantIntoName?: string | null;
+  disenchantQty?: number;
 }
 
 const CATEGORIES = [
@@ -55,6 +64,13 @@ export default function SelectMaterialsModal({
   const [error, setError] = useState('');
   const [clampedNotice, setClampedNotice] = useState('');
   const [items, setItems] = useState<PickerMaterialItem[]>([]);
+  const [recipeViews, setRecipeViews] = useState<CatalogRecipe[]>([]);
+  // "You give" lists your own Satchel, so recipe progress is yours; "You
+  // receive" lists the partner's items, so recipes show without progress.
+  const ownedBySlug = useMemo(
+    () => (type === 'offer' ? buildOwnedBySlug(items) : undefined),
+    [items, type]
+  );
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [chosen, setChosen] = useState<Record<string, number>>(() => {
@@ -79,6 +95,7 @@ export default function SelectMaterialsModal({
         ? res.items
         : [];
       setItems(fetched);
+      setRecipeViews(Array.isArray(res?.recipeViews) ? res.recipeViews : []);
       // Clamp any previously selected quantities synchronously against fresh
       // canonical availability before setting state so clampedNotice always renders.
       const availBySlug = new Map(
@@ -301,12 +318,25 @@ export default function SelectMaterialsModal({
                       <span>
                         Available: <strong>{item.availableQuantity}</strong>
                       </span>
-                      {recipeCount > 0 && (
-                        <span className="recipe-count">
-                          Used in {recipeCount} known recipe
-                          {recipeCount === 1 ? '' : 's'}
-                        </span>
-                      )}
+                      {recipeCount > 0 &&
+                        (recipeViews.length > 0 ? (
+                          <MaterialRecipePopover
+                            item={item}
+                            recipes={recipeViews}
+                            ownedBySlug={ownedBySlug}
+                            className={cx('recipe-count', recipeChipCls)}
+                            ariaLabel={`${item.name} crafts ${recipeCount} recipe${
+                              recipeCount === 1 ? '' : 's'
+                            }`}
+                          >
+                            <Icon icon="hammer" /> Crafts {recipeCount}
+                          </MaterialRecipePopover>
+                        ) : (
+                          <span className="recipe-count">
+                            Used in {recipeCount} known recipe
+                            {recipeCount === 1 ? '' : 's'}
+                          </span>
+                        ))}
                       {item.lockedQuantity > 0 && (
                         <span className="escrow-pill">
                           <Icon icon="lock" /> {item.lockedQuantity} escrowed
@@ -594,5 +624,21 @@ const footerCls = css`
   .actions {
     display: flex;
     gap: 0.7rem;
+  }
+`;
+
+const recipeChipCls = css`
+  border: 1px solid #dce3ee;
+  border-radius: 999px;
+  background: #f8fafc;
+  padding: 1px 8px;
+  font: inherit;
+  cursor: help;
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    outline: none;
+    border-color: #93c5fd;
+    background: #eff6ff;
   }
 `;

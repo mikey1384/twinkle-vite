@@ -13,9 +13,15 @@ import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   computeCommodityBuyQuote,
-  computeSellerProceeds
+  computeSellerProceeds,
+  DEFAULT_AH_FEE_RATE_PERCENT
 } from './auctionHouseMath';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
+import MaterialRecipeInspector, { MaterialFacts } from './MaterialRecipeInspector';
+import MaterialRecipePopover, {
+  type RecipePopoverItem
+} from './MaterialRecipePopover';
+import { buildOwnedBySlug, computeSellShortage } from './recipeProgress';
 import type {
   AuctionHouseCommoditiesPayload,
   AuctionHouseCommodity,
@@ -212,6 +218,105 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
   }
 };
 
+// Server-side cap (twinkle-api AH_MAX_UNIT_PRICE_COINS).
+const AH_MAX_UNIT_PRICE_COINS = 10_000_000;
+// SatchelModal passes this when "Sell on AH" has no specific material.
+export const OPEN_SELL_INTENT = '__OPEN_SELL__';
+
+function sanitizeDigits(raw: string, maxLength: number) {
+  return raw.replace(/\D+/g, '').replace(/^0+(?=\d)/, '').slice(0, maxLength);
+}
+
+function toPopoverItem(item: AuctionHouseCommodity): RecipePopoverItem {
+  return {
+    itemSlug: item.itemSlug,
+    name: item.name,
+    rarity: item.rarity,
+    iconKey: item.iconKey,
+    flavorText: item.flavorText,
+    dropSources: item.dropSources,
+    disenchantQty: item.disenchantQty,
+    disenchantIntoName: item.disenchantIntoName
+  };
+}
+
+// Numeric stepper with a text input (inputMode="numeric"), so typing never
+// fights the browser's number-input caret handling. Empty input is allowed
+// while typing and snaps back into range on blur.
+function QuantityStepper({
+  id,
+  value,
+  max,
+  disabled,
+  onChange,
+  decreaseLabel,
+  increaseLabel,
+  showMax = false
+}: {
+  id: string;
+  value: number;
+  max: number;
+  disabled?: boolean;
+  onChange: (next: number) => void;
+  decreaseLabel: string;
+  increaseLabel: string;
+  showMax?: boolean;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+  const cap = Math.max(1, max);
+  return (
+    <div className={stepperRowCls}>
+      <button
+        type="button"
+        className={stepBtnCls}
+        disabled={disabled || value <= 1}
+        onClick={() => onChange(Math.max(1, value - 1))}
+        aria-label={decreaseLabel}
+      >
+        −
+      </button>
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        className={stepperInputCls}
+        value={draft}
+        disabled={disabled}
+        onChange={(e) => {
+          const digits = sanitizeDigits(e.target.value, 4);
+          setDraft(digits);
+          if (digits) onChange(Math.max(1, Math.min(cap, Number(digits))));
+        }}
+        onBlur={() => setDraft(String(value))}
+      />
+      <button
+        type="button"
+        className={stepBtnCls}
+        disabled={disabled || value >= cap}
+        onClick={() => onChange(Math.min(cap, value + 1))}
+        aria-label={increaseLabel}
+      >
+        +
+      </button>
+      {showMax && (
+        <button
+          type="button"
+          className={cx(stepBtnCls, stepMaxBtnCls)}
+          disabled={disabled || value >= cap}
+          onClick={() => onChange(cap)}
+        >
+          Max
+        </button>
+      )}
+    </div>
+  );
+}
+
 function makeAhRequestId(prefix: string, slug: string) {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}-${slug.slice(0, 18)}-${crypto.randomUUID().slice(0, 12)}`;
@@ -304,11 +409,11 @@ export default function AuctionHousePanel({
   const [buyQty, setBuyQty] = useState<number>(initialFocusQty || 1);
   const [buying, setBuying] = useState(false);
 
-  // Sell form state
-  const [sellSlug, setSellSlug] = useState<string>(initialSellSlug || '');
+  // Inline sell form state (always sells the selected material)
   const [sellQty, setSellQty] = useState<number>(1);
   const [sellUnitPrice, setSellUnitPrice] = useState<string>('');
   const [listing, setListing] = useState(false);
+  const [sellNotice, setSellNotice] = useState('');
 
   // Feedback banners
   const [notice, setNotice] = useState('');
@@ -419,11 +524,16 @@ export default function AuctionHousePanel({
     };
   }, [category, cardColor, cardQuality, debouncedCardSearch, fetchListedCards]);
 
-  // React to deep-link intents from Satchel / Forge ("Sell on AH", "Buy on AH")
+  // React to deep-link intents from Satchel / Forge / My Trades
+  // ("Sell on AH", "Buy on AH"): both open the inline Buy | Sell panel.
   useEffect(() => {
     if (initialSellSlug) {
+      if (initialSellSlug !== OPEN_SELL_INTENT) {
+        setSelectedSlug(initialSellSlug);
+        setSearch('');
+        setRarityFilter('all');
+      }
       setPanelMode('sell');
-      setSellSlug(initialSellSlug);
       setSellQty(1);
       setActionError('');
       setNotice('');
@@ -452,14 +562,28 @@ export default function AuctionHousePanel({
     }
   }, [initialFocusSlug, initialFocusQty, initialSellSlug, onClearInitialIntent]);
 
+  // A material can only be sold while some is owned; fall back to Buy when the
+  // canonical count reaches 0 (e.g. after listing the last one).
+  const selectedOwnedQty = useMemo(() => {
+    const slug = selectedSlug;
+    const list = bookData?.commodities || [];
+    const match = (slug && list.find((c) => c.itemSlug === slug)) || null;
+    return match?.myAvailableQuantity ?? null;
+  }, [bookData, selectedSlug]);
+  useEffect(() => {
+    if (panelMode === 'sell' && selectedOwnedQty === 0) {
+      setPanelMode('buy');
+    }
+  }, [panelMode, selectedOwnedQty]);
+
   const commodities = useMemo(
     () => bookData?.commodities || [],
     [bookData]
   );
-
-  const tradableOwnedItems = useMemo(
-    () =>
-      satchelItems.filter((item) => item.tradable && item.availableQuantity > 0),
+  const recipes = useMemo(() => bookData?.recipes || [], [bookData]);
+  // Recipe progress always reads the canonical Satchel snapshot.
+  const ownedBySlug = useMemo(
+    () => buildOwnedBySlug(satchelItems),
     [satchelItems]
   );
 
@@ -509,33 +633,42 @@ export default function AuctionHousePanel({
     }
   }, [selectedCommodity, maxBuyableFromBook]);
 
-  // Ensure sellSlug points to a valid owned tradable item when entering sell mode
-  const selectedSellItem: SatchelItem | null = useMemo(() => {
-    if (!tradableOwnedItems.length) return null;
-    if (sellSlug) {
-      const match = tradableOwnedItems.find((i) => i.itemSlug === sellSlug);
-      if (match) return match;
-    }
-    return tradableOwnedItems[0] || null;
-  }, [tradableOwnedItems, sellSlug]);
-
-  const maxSellableQty = useMemo(
-    () => Math.min(9999, selectedSellItem?.availableQuantity ?? 0),
-    [selectedSellItem]
+  const maxSellableQty = Math.min(
+    9999,
+    Math.max(0, selectedCommodity?.myAvailableQuantity ?? 0)
   );
+  // Price reference for the 1-tap chips: the cheapest listing from someone
+  // else (undercutting yourself is never useful), else the market floor.
+  const sellReferencePrice =
+    selectedCommodity?.lowestUnitPrice ??
+    selectedCommodity?.marketLowestUnitPrice ??
+    null;
+  const canUndercut =
+    selectedCommodity?.lowestUnitPrice != null &&
+    selectedCommodity.lowestUnitPrice > 1;
 
-  const sellMarketRef = useMemo(() => {
-    if (!selectedSellItem) return null;
-    return (
-      commodities.find((c) => c.itemSlug === selectedSellItem.itemSlug) || null
-    );
-  }, [commodities, selectedSellItem]);
+  // Prefill the inline sell form once per selected material.
+  const sellPrefillSlugRef = useRef<string | null>(null);
+  useEffect(() => {
+    const slug = selectedCommodity?.itemSlug || null;
+    if (!slug || sellPrefillSlugRef.current === slug) return;
+    sellPrefillSlugRef.current = slug;
+    setSellQty(1);
+    setSellNotice('');
+    if (canUndercut && selectedCommodity?.lowestUnitPrice != null) {
+      setSellUnitPrice(String(selectedCommodity.lowestUnitPrice - 1));
+    } else if (sellReferencePrice != null) {
+      setSellUnitPrice(String(sellReferencePrice));
+    } else {
+      setSellUnitPrice('');
+    }
+  }, [selectedCommodity, canUndercut, sellReferencePrice]);
 
   useEffect(() => {
-    if (selectedSellItem && maxSellableQty > 0) {
+    if (maxSellableQty > 0) {
       setSellQty((prev) => Math.max(1, Math.min(prev, maxSellableQty)));
     }
-  }, [selectedSellItem, maxSellableQty]);
+  }, [maxSellableQty]);
 
   const buyQuote = useMemo(() => {
     if (!selectedCommodity) {
@@ -544,11 +677,33 @@ export default function AuctionHousePanel({
     return computeCommodityBuyQuote(selectedCommodity.priceLevels, buyQty);
   }, [selectedCommodity, buyQty]);
 
+  const quoteCoinsForQty = useCallback(
+    (qty: number) => {
+      if (!selectedCommodity) return null;
+      const quote = computeCommodityBuyQuote(selectedCommodity.priceLevels, qty);
+      return quote.filledQuantity === qty ? quote.totalCoins : null;
+    },
+    [selectedCommodity]
+  );
+
   const parsedSellUnitPrice = Math.floor(Number(sellUnitPrice) || 0);
-  const feeRatePercent = bookData?.feeRatePercent ?? 5;
+  const feeRatePercent =
+    bookData?.feeRatePercent ?? DEFAULT_AH_FEE_RATE_PERCENT;
   const sellProceeds = useMemo(
     () => computeSellerProceeds(sellQty, parsedSellUnitPrice, feeRatePercent),
     [sellQty, parsedSellUnitPrice, feeRatePercent]
+  );
+  const sellShortage = useMemo(
+    () =>
+      selectedCommodity && panelMode === 'sell'
+        ? computeSellShortage({
+            recipes,
+            ownedBySlug,
+            focusSlug: selectedCommodity.itemSlug,
+            sellQty
+          })
+        : null,
+    [selectedCommodity, panelMode, recipes, ownedBySlug, sellQty]
   );
 
   // Server handles color, quality, and search filtering across all listed cards;
@@ -571,27 +726,7 @@ export default function AuctionHousePanel({
     setDebouncedCardSearch('');
   }
 
-  function openSellSheet(slug?: string) {
-    setPanelMode('sell');
-    setActionError('');
-    setNotice('');
-    if (slug) {
-      setSellSlug(slug);
-      const ref = commodities.find((c) => c.itemSlug === slug);
-      if (ref?.marketLowestUnitPrice) {
-        setSellUnitPrice(String(ref.marketLowestUnitPrice));
-      } else {
-        setSellUnitPrice('');
-      }
-    } else if (selectedSellItem) {
-      const ref = commodities.find(
-        (c) => c.itemSlug === selectedSellItem.itemSlug
-      );
-      if (!sellUnitPrice && ref?.marketLowestUnitPrice) {
-        setSellUnitPrice(String(ref.marketLowestUnitPrice));
-      }
-    }
-    setSellQty(1);
+  function scrollDetailIntoViewOnMobile() {
     if (typeof window !== 'undefined' && window.innerWidth <= 860) {
       requestAnimationFrame(() =>
         detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -599,9 +734,41 @@ export default function AuctionHousePanel({
     }
   }
 
-  async function handleBuy() {
+  function selectCommodity(slug: string) {
+    setSelectedSlug(slug);
+    setBuyQty(1);
+    setActionError('');
+    setNotice('');
+    if (slug !== selectedCommodity?.itemSlug) {
+      setSellNotice('');
+    }
+    scrollDetailIntoViewOnMobile();
+  }
+
+  function switchPanelMode(next: 'buy' | 'sell') {
+    if (next === 'sell' && maxSellableQty <= 0) return;
+    setPanelMode(next);
+    setActionError('');
+    setNotice('');
+  }
+
+  async function handleBuy(qtyOverride?: number) {
     if (!selectedCommodity || buyingRef.current || buying) return;
-    if (buyQuote.filledQuantity !== buyQty || buyQuote.totalCoins <= 0) return;
+    const qty = qtyOverride ?? buyQty;
+    const quote =
+      qtyOverride != null
+        ? computeCommodityBuyQuote(selectedCommodity.priceLevels, qty)
+        : buyQuote;
+    if (quote.filledQuantity !== qty || quote.totalCoins <= 0) return;
+    if (twinkleCoins < quote.totalCoins) {
+      setActionError(
+        `You need ${addCommasToNumber(
+          quote.totalCoins - twinkleCoins
+        )} more Coins to buy ${qty}×.`
+      );
+      return;
+    }
+    if (qtyOverride != null) setBuyQty(qty);
     buyingRef.current = true;
     setBuying(true);
     setActionError('');
@@ -609,8 +776,8 @@ export default function AuctionHousePanel({
     try {
       const result = await buyAuctionHouseCommodity({
         itemSlug: selectedCommodity.itemSlug,
-        quantity: buyQty,
-        maxTotalCoins: buyQuote.totalCoins,
+        quantity: qty,
+        maxTotalCoins: quote.totalCoins,
         clientRequestId: makeAhRequestId('ahbuy', selectedCommodity.itemSlug)
       });
       if (typeof result?.coins === 'number' && userId) {
@@ -641,8 +808,13 @@ export default function AuctionHousePanel({
 
   async function handleCreateListing(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedSellItem || listingRef.current || listing) return;
-    if (sellQty < 1 || sellQty > maxSellableQty || parsedSellUnitPrice < 1) {
+    if (!selectedCommodity || listingRef.current || listing) return;
+    if (
+      sellQty < 1 ||
+      sellQty > maxSellableQty ||
+      parsedSellUnitPrice < 1 ||
+      parsedSellUnitPrice > AH_MAX_UNIT_PRICE_COINS
+    ) {
       setActionError('Enter a valid quantity and price per item.');
       return;
     }
@@ -650,22 +822,24 @@ export default function AuctionHousePanel({
     setListing(true);
     setActionError('');
     setNotice('');
+    setSellNotice('');
     try {
       const result = await listAuctionHouseItem({
-        itemSlug: selectedSellItem.itemSlug,
+        itemSlug: selectedCommodity.itemSlug,
         quantity: sellQty,
         unitPriceCoins: parsedSellUnitPrice,
-        clientRequestId: makeAhRequestId('ahlist', selectedSellItem.itemSlug)
+        clientRequestId: makeAhRequestId('ahlist', selectedCommodity.itemSlug)
       });
-      if (result.listing?.quantityTotal > 0) trackEvent('trade_action', {action:'list'});
-      setNotice(
+      if (result.listing?.quantityTotal > 0) {
+        trackEvent('trade_action', { action: 'list' });
+      }
+      setSellNotice(
         `Listed ${result.listing.quantityTotal}× ${result.listing.itemName} at ${addCommasToNumber(
           result.listing.unitPriceCoins
-        )} Coins each for 48h.`
+        )} Coins each for ${bookData?.listingDurationHours ?? 48}h.`
       );
-      setSelectedSlug(selectedSellItem.itemSlug);
       setSellQty(1);
-      setPanelMode('buy');
+      // Owned counts and the order book come back from the server.
       await Promise.all([refreshCommodities(), onMutated()]);
     } catch (err: any) {
       setActionError(
@@ -677,6 +851,14 @@ export default function AuctionHousePanel({
       listingRef.current = false;
       setListing(false);
     }
+  }
+
+  function countRecipesUsing(slug: string) {
+    const commodity = commodities.find((c) => c.itemSlug === slug);
+    if (commodity?.usedInRecipes) return commodity.usedInRecipes.length;
+    return recipes.filter((r) =>
+      r.ingredients.some((ing) => ing.itemSlug === slug)
+    ).length;
   }
 
   async function handleLoadMoreCards() {
@@ -789,29 +971,6 @@ export default function AuctionHousePanel({
               <Icon icon="sync" />
               <span>Refresh</span>
             </Button>
-            <Button
-              variant="solid"
-              color={accentButtonColorKey}
-              tone="raised"
-              uppercase={false}
-              size="sm"
-              className={themeSolidBtnCls}
-              onClick={() =>
-                panelMode === 'sell'
-                  ? setPanelMode('buy')
-                  : openSellSheet(
-                      selectedCommodity &&
-                        selectedCommodity.myAvailableQuantity > 0
-                        ? selectedCommodity.itemSlug
-                        : undefined
-                    )
-              }
-            >
-              <Icon icon={panelMode === 'sell' ? 'chevron-left' : 'tag'} />
-              <span>
-                {panelMode === 'sell' ? 'Back to buy' : 'Sell material'}
-              </span>
-            </Button>
           </div>
         )}
       </div>
@@ -897,49 +1056,50 @@ export default function AuctionHousePanel({
                     {filteredCommodities.map((item) => {
                       const meta = getSatchelRarityLightMeta(item.rarity);
                       const isSelected =
-                        panelMode === 'buy' &&
                         selectedCommodity?.itemSlug === item.itemSlug;
+                      const craftsCount = countRecipesUsing(item.itemSlug);
+                      const popItem = toPopoverItem(item);
                       return (
-                        <button
+                        <div
                           key={item.itemSlug}
-                          type="button"
+                          role="button"
+                          tabIndex={0}
                           aria-pressed={isSelected}
+                          aria-label={`${item.name}${
+                            item.lowestUnitPrice != null
+                              ? `, ${addCommasToNumber(item.lowestUnitPrice)} Coins each`
+                              : ''
+                          }`}
                           className={cx(
                             commodityRowCls,
                             isSelected && commodityRowSelectedCls
                           )}
-                          onClick={() => {
-                            setSelectedSlug(item.itemSlug);
-                            setPanelMode('buy');
-                            setBuyQty(1);
-                            setActionError('');
-                            setNotice('');
-                            if (
-                              typeof window !== 'undefined' &&
-                              window.innerWidth <= 860
-                            ) {
-                              requestAnimationFrame(() =>
-                                detailRef.current?.scrollIntoView({
-                                  behavior: 'smooth',
-                                  block: 'start'
-                                })
-                              );
+                          onClick={() => selectCommodity(item.itemSlug)}
+                          onKeyDown={(e) => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              selectCommodity(item.itemSlug);
                             }
                           }}
                         >
-                          <div
-                            className="row-icon-box"
+                          <MaterialRecipePopover
+                            item={popItem}
+                            recipes={recipes}
+                            ownedBySlug={ownedBySlug}
+                            className={cx('row-icon-box', popoverIconTriggerCls)}
                             style={{
                               background: meta.bg,
                               borderColor: meta.border
                             }}
+                            ariaLabel={`${item.name} details`}
                           >
                             <img
                               src={getSatchelIconUri(item.iconKey)}
                               alt=""
                               className="row-icon"
                             />
-                          </div>
+                          </MaterialRecipePopover>
                           <div className="row-main">
                             <div className="row-title-line">
                               <span className="row-name">{item.name}</span>
@@ -966,6 +1126,20 @@ export default function AuctionHousePanel({
                                   In bag: {addCommasToNumber(item.myAvailableQuantity)}
                                 </span>
                               )}
+                              {craftsCount > 0 && (
+                                <MaterialRecipePopover
+                                  item={popItem}
+                                  recipes={recipes}
+                                  ownedBySlug={ownedBySlug}
+                                  className={craftsChipCls}
+                                  ariaLabel={`${item.name} crafts ${craftsCount} recipe${
+                                    craftsCount === 1 ? '' : 's'
+                                  }`}
+                                >
+                                  <Icon icon="hammer" />
+                                  <span>Crafts {craftsCount}</span>
+                                </MaterialRecipePopover>
+                              )}
                             </div>
                           </div>
                           <div className="row-price-col">
@@ -980,7 +1154,7 @@ export default function AuctionHousePanel({
                               <span className="row-price-empty">—</span>
                             )}
                           </div>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -988,205 +1162,16 @@ export default function AuctionHousePanel({
               </div>
 
               <div ref={detailRef} className={inspectorCardCls}>
-                {panelMode === 'sell' ? (
-                  <form onSubmit={handleCreateListing} className={panelStackCls}>
-                    <div className={panelHeadCls}>
-                      <div>
-                        <h3 className="panel-title">List Material for Sale</h3>
-                        <p className="panel-sub">
-                          48-hour listing · {feeRatePercent}% trade fee on sales · 0
-                          fee to cancel
-                        </p>
-                      </div>
-                    </div>
-
-                    {tradableOwnedItems.length === 0 ? (
-                      <div className={emptyBoxCls}>
-                        <p>
-                          You have no tradable materials available in your Satchel
-                          right now.
-                        </p>
-                        <p className="muted-note">
-                          Note: Soulbound items (such as Quick Battle Crafts and
-                          trophies) cannot be listed.
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        <div className={fieldGroupCls}>
-                          <label htmlFor="ah-sell-item">Material</label>
-                          <select
-                            id="ah-sell-item"
-                            className={inputCls}
-                            value={selectedSellItem?.itemSlug || ''}
-                            onChange={(e) => {
-                              const nextSlug = e.target.value;
-                              setSellSlug(nextSlug);
-                              setSellQty(1);
-                              const ref = commodities.find(
-                                (c) => c.itemSlug === nextSlug
-                              );
-                              setSellUnitPrice(
-                                ref?.marketLowestUnitPrice
-                                  ? String(ref.marketLowestUnitPrice)
-                                  : ''
-                              );
-                            }}
-                          >
-                            {tradableOwnedItems.map((item) => (
-                              <option key={item.itemSlug} value={item.itemSlug}>
-                                {item.name} ({item.availableQuantity} available)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {selectedSellItem && (
-                          <div className={marketRefRowCls}>
-                            <span>
-                              Market lowest:{' '}
-                              <strong>
-                                {sellMarketRef?.marketLowestUnitPrice != null
-                                  ? `${addCommasToNumber(
-                                      sellMarketRef.marketLowestUnitPrice
-                                    )} Coins / ea`
-                                  : 'No listings yet'}
-                              </strong>
-                            </span>
-                            {sellMarketRef?.marketLowestUnitPrice != null && (
-                              <button
-                                type="button"
-                                className={inlineLinkBtnCls}
-                                onClick={() =>
-                                  setSellUnitPrice(
-                                    String(sellMarketRef.marketLowestUnitPrice)
-                                  )
-                                }
-                              >
-                                Match lowest
-                              </button>
-                            )}
-                          </div>
-                        )}
-
-                        <div className={twoColFieldsCls}>
-                          <div className={fieldGroupCls}>
-                            <label htmlFor="ah-sell-qty">
-                              Quantity (max {addCommasToNumber(maxSellableQty)})
-                            </label>
-                            <div className={stepperRowCls}>
-                              <button
-                                type="button"
-                                className={stepBtnCls}
-                                disabled={sellQty <= 1 || listing}
-                                onClick={() =>
-                                  setSellQty((q) => Math.max(1, q - 1))
-                                }
-                                aria-label="Decrease sell quantity"
-                              >
-                                −
-                              </button>
-                              <input
-                                id="ah-sell-qty"
-                                type="number"
-                                min={1}
-                                max={Math.max(1, maxSellableQty)}
-                                className={stepperInputCls}
-                                value={sellQty}
-                                disabled={listing}
-                                onChange={(e) => {
-                                  const v = Math.floor(Number(e.target.value) || 1);
-                                  const cap = Math.max(1, maxSellableQty);
-                                  setSellQty(Math.max(1, Math.min(cap, v)));
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className={stepBtnCls}
-                                disabled={
-                                  !selectedSellItem ||
-                                  sellQty >= maxSellableQty ||
-                                  listing
-                                }
-                                onClick={() =>
-                                  setSellQty((q) =>
-                                    Math.min(Math.max(1, maxSellableQty), q + 1)
-                                  )
-                                }
-                                aria-label="Increase sell quantity"
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className={fieldGroupCls}>
-                            <label htmlFor="ah-sell-price">
-                              Price per item (Coins)
-                            </label>
-                            <input
-                              id="ah-sell-price"
-                              type="number"
-                              min={1}
-                              max={10000000}
-                              className={inputCls}
-                              value={sellUnitPrice}
-                              disabled={listing}
-                              placeholder="e.g. 50"
-                              onChange={(e) => setSellUnitPrice(e.target.value)}
-                            />
-                          </div>
-                        </div>
-
-                        <div className={summaryBoxCls}>
-                          <div className="sum-row">
-                            <span>Gross sale total</span>
-                            <strong>
-                              {addCommasToNumber(sellProceeds.grossCoins)} Coins
-                            </strong>
-                          </div>
-                          <div className="sum-row muted">
-                            <span>Auction House fee ({feeRatePercent}%)</span>
-                            <span>
-                              −{addCommasToNumber(sellProceeds.feeCoins)} Coins
-                            </span>
-                          </div>
-                          <div className="sum-divider" />
-                          <div className="sum-row total">
-                            <span>You receive if all sell</span>
-                            <strong>
-                              {addCommasToNumber(sellProceeds.netCoins)} Coins
-                            </strong>
-                          </div>
-                        </div>
-
-                        <button
-                          type="submit"
-                          className={fullPrimaryBtnCls}
-                          disabled={
-                            listing ||
-                            !selectedSellItem ||
-                            sellQty < 1 ||
-                            parsedSellUnitPrice < 1
-                          }
-                        >
-                          <Icon icon={listing ? 'spinner' : 'tag'} spin={listing} />
-                          <span>
-                            {listing
-                              ? 'Listing...'
-                              : `List ${sellQty}× for ${addCommasToNumber(
-                                  parsedSellUnitPrice
-                                )} Coins each`}
-                          </span>
-                        </button>
-                      </>
-                    )}
-                  </form>
-                ) : selectedCommodity ? (
+                {selectedCommodity ? (
                   (() => {
                     const meta = getSatchelRarityLightMeta(
                       selectedCommodity.rarity
                     );
+                    const ownedQty = selectedCommodity.myAvailableQuantity;
+                    const isSell = panelMode === 'sell' && ownedQty > 0;
+                    const depthLevels = showAllDepth
+                      ? selectedCommodity.priceLevels
+                      : selectedCommodity.priceLevels.slice(0, 3);
                     return (
                       <div className={panelStackCls}>
                         <div className={selectedHeadCls}>
@@ -1216,26 +1201,73 @@ export default function AuctionHousePanel({
                                 {meta.label}
                               </span>
                               <span className="owned-pill">
-                                You own{' '}
-                                {addCommasToNumber(
-                                  selectedCommodity.myAvailableQuantity
-                                )}
+                                You own {addCommasToNumber(ownedQty)}
                               </span>
+                              {selectedCommodity.lowestUnitPrice != null && (
+                                <span className="owned-pill">
+                                  Lowest{' '}
+                                  {addCommasToNumber(
+                                    selectedCommodity.lowestUnitPrice
+                                  )}{' '}
+                                  Coins
+                                </span>
+                              )}
                             </div>
                           </div>
-                          {selectedCommodity.myAvailableQuantity > 0 && (
-                            <button
-                              type="button"
-                              className={inlineSellBtnCls}
-                              onClick={() =>
-                                openSellSheet(selectedCommodity.itemSlug)
-                              }
-                            >
-                              <Icon icon="tag" />
-                              <span>Sell yours</span>
-                            </button>
-                          )}
                         </div>
+
+                        <FilterBar
+                          bordered
+                          className={cx(categoryFilterBarCls, modeSwitchCls)}
+                          style={{ marginBottom: 0, width: '100%' }}
+                        >
+                          <nav
+                            role="tab"
+                            tabIndex={0}
+                            aria-selected={!isSell}
+                            className={!isSell ? 'active' : ''}
+                            onClick={() => switchPanelMode('buy')}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                switchPanelMode('buy');
+                              }
+                            }}
+                          >
+                            <span>Buy</span>
+                            <span className="mode-sub">
+                              {selectedCommodity.totalAvailable > 0
+                                ? `${addCommasToNumber(
+                                    selectedCommodity.totalAvailable
+                                  )} listed`
+                                : 'none listed'}
+                            </span>
+                          </nav>
+                          <nav
+                            role="tab"
+                            tabIndex={ownedQty > 0 ? 0 : -1}
+                            aria-selected={isSell}
+                            aria-disabled={ownedQty <= 0}
+                            className={cx(
+                              isSell ? 'active' : '',
+                              ownedQty <= 0 && 'mode-disabled'
+                            )}
+                            onClick={() => switchPanelMode('sell')}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                switchPanelMode('sell');
+                              }
+                            }}
+                          >
+                            <span>Sell</span>
+                            <span className="mode-sub">
+                              {ownedQty > 0
+                                ? `You own ${addCommasToNumber(ownedQty)}`
+                                : 'none owned'}
+                            </span>
+                          </nav>
+                        </FilterBar>
 
                         <div className={depthSectionCls}>
                           <div className="depth-head">
@@ -1258,12 +1290,9 @@ export default function AuctionHousePanel({
                               <span>Cheapest fills first</span>
                             )}
                           </div>
-                          {selectedCommodity.priceLevels.length > 0 ? (
+                          {depthLevels.length > 0 ? (
                             <div className="depth-list">
-                              {(showAllDepth
-                                ? selectedCommodity.priceLevels
-                                : selectedCommodity.priceLevels.slice(0, 3)
-                              ).map((lvl) => (
+                              {depthLevels.map((lvl) => (
                                 <div key={lvl.unitPriceCoins} className="depth-row">
                                   <span className="depth-price">
                                     {addCommasToNumber(lvl.unitPriceCoins)} Coins / ea
@@ -1296,107 +1325,72 @@ export default function AuctionHousePanel({
                                   </Button>
                                 </>
                               ) : (
-                                <>
-                                  <p>
-                                    No sellers have listed{' '}
-                                    {selectedCommodity.name} yet.
-                                  </p>
-                                  {selectedCommodity.myAvailableQuantity > 0 && (
-                                    <Button
-                                      variant="solid"
-                                      color={accentButtonColorKey}
-                                      tone="raised"
-                                      uppercase={false}
-                                      size="sm"
-                                      className={themeSolidBtnCls}
-                                      onClick={() =>
-                                        openSellSheet(
-                                          selectedCommodity.itemSlug
-                                        )
-                                      }
-                                    >
-                                      <Icon icon="tag" />
-                                      <span>Sell yours</span>
-                                    </Button>
-                                  )}
-                                </>
+                                <p>
+                                  No sellers have listed {selectedCommodity.name}{' '}
+                                  yet.
+                                </p>
                               )}
                             </div>
                           )}
                         </div>
 
-                        {maxBuyableFromBook > 0 && (
-                          <>
-                            <div className={fieldGroupCls}>
-                              <label htmlFor="ah-buy-qty">
-                                Quantity to buy (up to{' '}
-                                {addCommasToNumber(maxBuyableFromBook)})
-                              </label>
-                              <div className={stepperRowCls}>
-                                <button
-                                  type="button"
-                                  className={stepBtnCls}
-                                  disabled={buyQty <= 1 || buying}
-                                  onClick={() =>
-                                    setBuyQty((q) => Math.max(1, q - 1))
-                                  }
-                                  aria-label="Decrease buy quantity"
-                                >
-                                  −
-                                </button>
-                                <input
-                                  id="ah-buy-qty"
-                                  type="number"
-                                  min={1}
-                                  max={maxBuyableFromBook}
-                                  className={stepperInputCls}
-                                  value={buyQty}
-                                  disabled={buying}
-                                  onChange={(e) => {
-                                    const v = Math.floor(
-                                      Number(e.target.value) || 1
-                                    );
-                                    setBuyQty(
-                                      Math.max(
-                                        1,
-                                        Math.min(maxBuyableFromBook, v)
-                                      )
-                                    );
-                                  }}
-                                />
-                                <button
-                                  type="button"
-                                  className={stepBtnCls}
-                                  disabled={
-                                    buyQty >= maxBuyableFromBook || buying
-                                  }
-                                  onClick={() =>
-                                    setBuyQty((q) =>
-                                      Math.min(maxBuyableFromBook, q + 1)
-                                    )
-                                  }
-                                  aria-label="Increase buy quantity"
-                                >
-                                  +
-                                </button>
-                              </div>
-                              <div className={quickQtyRowCls}>
-                                {[1, 5, 10, maxBuyableFromBook]
-                                  .filter(
-                                    (n, idx, arr) =>
-                                      n <= maxBuyableFromBook &&
-                                      arr.indexOf(n) === idx
-                                  )
-                                  .map((n) => {
-                                    const isSelected = buyQty === n;
-                                    return (
+                        {isSell ? (
+                          <form
+                            onSubmit={handleCreateListing}
+                            className={panelStackCls}
+                            aria-label={`Sell ${selectedCommodity.name}`}
+                          >
+                            <div className={marketRefBoxCls}>
+                              {sellReferencePrice != null ? (
+                                <>
+                                  <span>
+                                    Lowest active listing:{' '}
+                                    <strong>
+                                      {addCommasToNumber(sellReferencePrice)} Coins
+                                      / ea
+                                    </strong>
+                                  </span>
+                                  <div className={quickQtyRowCls}>
+                                    <Button
+                                      variant={
+                                        parsedSellUnitPrice === sellReferencePrice
+                                          ? 'soft'
+                                          : 'outline'
+                                      }
+                                      shape="pill"
+                                      size="sm"
+                                      color={
+                                        parsedSellUnitPrice === sellReferencePrice
+                                          ? accentButtonColorKey
+                                          : 'darkerGray'
+                                      }
+                                      tone="flat"
+                                      uppercase={false}
+                                      className={cx(
+                                        filterChipBtnCls,
+                                        parsedSellUnitPrice ===
+                                          sellReferencePrice && filterChipActiveCls
+                                      )}
+                                      disabled={listing}
+                                      onClick={() =>
+                                        setSellUnitPrice(String(sellReferencePrice))
+                                      }
+                                    >
+                                      Match lowest ({addCommasToNumber(sellReferencePrice)})
+                                    </Button>
+                                    {canUndercut && (
                                       <Button
-                                        key={n}
-                                        variant={isSelected ? 'soft' : 'outline'}
+                                        variant={
+                                          parsedSellUnitPrice ===
+                                          sellReferencePrice - 1
+                                            ? 'soft'
+                                            : 'outline'
+                                        }
                                         shape="pill"
                                         size="sm"
                                         color={
-                                          isSelected
+                                          parsedSellUnitPrice ===
+                                          sellReferencePrice - 1
                                             ? accentButtonColorKey
                                             : 'darkerGray'
                                         }
@@ -1404,97 +1398,307 @@ export default function AuctionHousePanel({
                                         uppercase={false}
                                         className={cx(
                                           filterChipBtnCls,
-                                          isSelected && filterChipActiveCls
+                                          parsedSellUnitPrice ===
+                                            sellReferencePrice - 1 &&
+                                            filterChipActiveCls
                                         )}
-                                        disabled={buying}
-                                        onClick={() => setBuyQty(n)}
+                                        disabled={listing}
+                                        onClick={() =>
+                                          setSellUnitPrice(
+                                            String(sellReferencePrice - 1)
+                                          )
+                                        }
                                       >
-                                        {n === maxBuyableFromBook && n > 10
-                                          ? `Max (${n})`
-                                          : `×${n}`}
+                                        Undercut (
+                                        {addCommasToNumber(sellReferencePrice - 1)})
                                       </Button>
-                                    );
-                                  })}
-                              </div>
+                                    )}
+                                  </div>
+                                </>
+                              ) : (
+                                <span>
+                                  <strong>Be the first seller</strong> — nobody has
+                                  listed {selectedCommodity.name} yet, so you set
+                                  the price.
+                                </span>
+                              )}
                             </div>
 
-                            {buyQuote.shortfall > 0 && (
-                              <div className={warnInlineCls}>
-                                Only {addCommasToNumber(buyQuote.filledQuantity)}{' '}
-                                available in quoted tiers. Lower your quantity to
-                                continue.
-                              </div>
-                            )}
-
-                            <div className={summaryBoxCls}>
-                              {buyQuote.tierBreakdown.map((tier) => (
-                                <div
-                                  key={tier.unitPriceCoins}
-                                  className="sum-row muted"
-                                >
-                                  <span>
-                                    {tier.quantity}× @{' '}
-                                    {addCommasToNumber(tier.unitPriceCoins)} Coins
-                                  </span>
-                                  <span>
-                                    {addCommasToNumber(tier.subtotalCoins)} Coins
+                            <div className={twoColFieldsCls}>
+                              <div className={fieldGroupCls}>
+                                <label htmlFor="ah-sell-price">Price per item</label>
+                                <div className={priceInputWrapCls}>
+                                  <input
+                                    id="ah-sell-price"
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    autoComplete="off"
+                                    maxLength={8}
+                                    className={inputCls}
+                                    value={sellUnitPrice}
+                                    disabled={listing}
+                                    placeholder="e.g. 50"
+                                    onChange={(e) =>
+                                      setSellUnitPrice(
+                                        sanitizeDigits(e.target.value, 8)
+                                      )
+                                    }
+                                  />
+                                  <span className="unit" aria-hidden="true">
+                                    Coins
                                   </span>
                                 </div>
-                              ))}
-                              <div className="sum-divider" />
-                              <div className="sum-row total">
-                                <span>Exact Total</span>
-                                <strong>
-                                  {addCommasToNumber(buyQuote.totalCoins)} Coins
-                                </strong>
                               </div>
-                              <div className="sum-row muted">
-                                <span>Your balance</span>
-                                <span>
-                                  {addCommasToNumber(twinkleCoins)} Coins
-                                </span>
+                              <div className={fieldGroupCls}>
+                                <label htmlFor="ah-sell-qty">Quantity</label>
+                                <QuantityStepper
+                                  id="ah-sell-qty"
+                                  value={sellQty}
+                                  max={Math.max(1, maxSellableQty)}
+                                  disabled={listing}
+                                  onChange={setSellQty}
+                                  decreaseLabel="Decrease sell quantity"
+                                  increaseLabel="Increase sell quantity"
+                                  showMax
+                                />
                               </div>
-                              <p className="slippage-note">
-                                Price-protected: cancels if total exceeds{' '}
-                                {addCommasToNumber(buyQuote.totalCoins)} Coins.
-                              </p>
                             </div>
 
-                            {insufficientCoins && (
-                              <div className={warnInlineCls}>
-                                You need{' '}
-                                {addCommasToNumber(
-                                  buyQuote.totalCoins - twinkleCoins
-                                )}{' '}
-                                more Coins to buy {buyQty}×.
+                            {sellShortage && (
+                              <div className={warnInlineCls} role="status">
+                                <Icon icon="exclamation-triangle" /> You’d keep{' '}
+                                {sellShortage.keep} — {sellShortage.recipeName}{' '}
+                                needs {sellShortage.required}
                               </div>
                             )}
 
+                            <div className={payoutBoxCls}>
+                              <div className="payout-copy">
+                                <span>You receive when sold</span>
+                                {sellProceeds.feeCoins > 0 && (
+                                  <span className="payout-sub">
+                                    {addCommasToNumber(sellProceeds.grossCoins)} −{' '}
+                                    {feeRatePercent}% fee (
+                                    {addCommasToNumber(sellProceeds.feeCoins)})
+                                  </span>
+                                )}
+                              </div>
+                              <strong className="payout-total">
+                                <img src={getSatchelIconUri('coins')} alt="" />
+                                {addCommasToNumber(sellProceeds.netCoins)} Coins
+                              </strong>
+                            </div>
+
                             <button
-                              type="button"
+                              type="submit"
                               className={fullPrimaryBtnCls}
                               disabled={
-                                buying ||
-                                insufficientCoins ||
-                                buyQuote.filledQuantity !== buyQty ||
-                                buyQuote.totalCoins <= 0
+                                listing ||
+                                sellQty < 1 ||
+                                sellQty > maxSellableQty ||
+                                parsedSellUnitPrice < 1
                               }
-                              onClick={() => void handleBuy()}
                             >
-                              <Icon
-                                icon={buying ? 'spinner' : 'coins'}
-                                spin={buying}
-                              />
+                              <Icon icon={listing ? 'spinner' : 'tag'} spin={listing} />
                               <span>
-                                {buying
-                                  ? 'Completing purchase...'
-                                  : `Buy ${buyQty}× for ${addCommasToNumber(
-                                      buyQuote.totalCoins
-                                    )} Coins`}
+                                {listing
+                                  ? 'Listing...'
+                                  : parsedSellUnitPrice >= 1
+                                    ? `List ${sellQty}× for ${addCommasToNumber(
+                                        parsedSellUnitPrice
+                                      )} Coins / ea`
+                                    : `List ${sellQty}×`}
                               </span>
                             </button>
+                            {sellNotice && (
+                              <div className={successBannerCls} role="status">
+                                <Icon icon="circle-check" />
+                                <span>{sellNotice}</span>
+                              </div>
+                            )}
+                            <p className={footNoteCls}>
+                              {bookData?.listingDurationHours ?? 48}-hour listing ·
+                              free to cancel anytime
+                            </p>
+
+                            <MaterialRecipeInspector
+                              focusSlug={selectedCommodity.itemSlug}
+                              focusName={selectedCommodity.name}
+                              recipes={recipes}
+                              ownedBySlug={ownedBySlug}
+                              deltaQty={-sellQty}
+                              mode="sell"
+                              headingNote="so you know what you’re selling"
+                            />
+                          </form>
+                        ) : (
+                          <>
+                            {sellNotice && (
+                              <div className={successBannerCls} role="status">
+                                <Icon icon="circle-check" />
+                                <span>{sellNotice}</span>
+                              </div>
+                            )}
+                            {maxBuyableFromBook > 0 && (
+                              <>
+                                <div className={fieldGroupCls}>
+                                  <label htmlFor="ah-buy-qty">
+                                    Quantity to buy (up to{' '}
+                                    {addCommasToNumber(maxBuyableFromBook)})
+                                  </label>
+                                  <QuantityStepper
+                                    id="ah-buy-qty"
+                                    value={buyQty}
+                                    max={maxBuyableFromBook}
+                                    disabled={buying}
+                                    onChange={setBuyQty}
+                                    decreaseLabel="Decrease buy quantity"
+                                    increaseLabel="Increase buy quantity"
+                                  />
+                                  <div className={quickQtyRowCls}>
+                                    {[1, 5, 10, maxBuyableFromBook]
+                                      .filter(
+                                        (n, idx, arr) =>
+                                          n <= maxBuyableFromBook &&
+                                          arr.indexOf(n) === idx
+                                      )
+                                      .map((n) => {
+                                        const isSelected = buyQty === n;
+                                        return (
+                                          <Button
+                                            key={n}
+                                            variant={isSelected ? 'soft' : 'outline'}
+                                            shape="pill"
+                                            size="sm"
+                                            color={
+                                              isSelected
+                                                ? accentButtonColorKey
+                                                : 'darkerGray'
+                                            }
+                                            tone="flat"
+                                            uppercase={false}
+                                            className={cx(
+                                              filterChipBtnCls,
+                                              isSelected && filterChipActiveCls
+                                            )}
+                                            disabled={buying}
+                                            onClick={() => setBuyQty(n)}
+                                          >
+                                            {n === maxBuyableFromBook && n > 10
+                                              ? `Max (${n})`
+                                              : `×${n}`}
+                                          </Button>
+                                        );
+                                      })}
+                                  </div>
+                                </div>
+
+                                {buyQuote.shortfall > 0 && (
+                                  <div className={warnInlineCls}>
+                                    Only {addCommasToNumber(buyQuote.filledQuantity)}{' '}
+                                    available in quoted tiers. Lower your quantity
+                                    to continue.
+                                  </div>
+                                )}
+
+                                <div className={summaryBoxCls}>
+                                  {buyQuote.tierBreakdown.length > 1 &&
+                                    buyQuote.tierBreakdown.map((tier) => (
+                                      <div
+                                        key={tier.unitPriceCoins}
+                                        className="sum-row muted"
+                                      >
+                                        <span>
+                                          {tier.quantity}× @{' '}
+                                          {addCommasToNumber(tier.unitPriceCoins)}{' '}
+                                          Coins
+                                        </span>
+                                        <span>
+                                          {addCommasToNumber(tier.subtotalCoins)}{' '}
+                                          Coins
+                                        </span>
+                                      </div>
+                                    ))}
+                                  <div className="sum-row total">
+                                    <span>Total for {buyQty}</span>
+                                    <strong>
+                                      {addCommasToNumber(buyQuote.totalCoins)} Coins
+                                    </strong>
+                                  </div>
+                                  <div className="sum-row muted">
+                                    <span>Your balance</span>
+                                    <span>
+                                      {addCommasToNumber(twinkleCoins)} Coins
+                                    </span>
+                                  </div>
+                                  <p className="slippage-note">
+                                    Price-protected: cancels if total exceeds{' '}
+                                    {addCommasToNumber(buyQuote.totalCoins)} Coins.
+                                  </p>
+                                </div>
+
+                                {insufficientCoins && (
+                                  <div className={warnInlineCls}>
+                                    You need{' '}
+                                    {addCommasToNumber(
+                                      buyQuote.totalCoins - twinkleCoins
+                                    )}{' '}
+                                    more Coins to buy {buyQty}×.
+                                  </div>
+                                )}
+
+                                <button
+                                  type="button"
+                                  className={fullPrimaryBtnCls}
+                                  disabled={
+                                    buying ||
+                                    insufficientCoins ||
+                                    buyQuote.filledQuantity !== buyQty ||
+                                    buyQuote.totalCoins <= 0
+                                  }
+                                  onClick={() => void handleBuy()}
+                                >
+                                  <Icon
+                                    icon={buying ? 'spinner' : 'coins'}
+                                    spin={buying}
+                                  />
+                                  <span>
+                                    {buying
+                                      ? 'Completing purchase...'
+                                      : `Buy ${buyQty}× for ${addCommasToNumber(
+                                          buyQuote.totalCoins
+                                        )} Coins`}
+                                  </span>
+                                </button>
+                              </>
+                            )}
+
+                            <MaterialRecipeInspector
+                              focusSlug={selectedCommodity.itemSlug}
+                              focusName={selectedCommodity.name}
+                              recipes={recipes}
+                              ownedBySlug={ownedBySlug}
+                              deltaQty={maxBuyableFromBook > 0 ? buyQty : 0}
+                              mode="buy"
+                              headingNote={
+                                maxBuyableFromBook > 0
+                                  ? `vs. your Satchel + ${buyQty} bought`
+                                  : 'vs. your Satchel'
+                              }
+                              maxBuyable={maxBuyableFromBook}
+                              buyBusy={buying}
+                              quoteCoinsForQty={quoteCoinsForQty}
+                              onBuyToComplete={(qty) => void handleBuy(qty)}
+                            />
                           </>
                         )}
+
+                        <MaterialFacts
+                          dropSources={selectedCommodity.dropSources}
+                          disenchantQty={selectedCommodity.disenchantQty}
+                          disenchantIntoName={selectedCommodity.disenchantIntoName}
+                        />
                       </div>
                     );
                   })()
@@ -1992,44 +2196,6 @@ const fullPrimaryBtnCls = css`
   }
 `;
 
-const inlineSellBtnCls = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  margin-left: auto;
-  padding: 0 14px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  border-radius: 10px;
-  border: 1px solid var(--tw-accent-lip, var(--ah-accent-hover, #2563b8));
-  border-bottom: 3px solid var(--tw-accent-lip, var(--ah-accent-hover, #2563b8));
-  background: var(--tw-accent, var(--ah-accent, #418ceb));
-  color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
-  font-size: 14px;
-  font-weight: 700;
-  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.12);
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    transform 100ms ease,
-    box-shadow 140ms ease;
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled) {
-      background: var(--tw-accent-hover, var(--ah-accent-hover, #327ad9));
-      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.16);
-    }
-  }
-  &:active:not(:disabled) {
-    transform: translateY(1px);
-    border-bottom-width: 1px;
-  }
-  &:focus-visible {
-    outline: 2px solid var(--tw-accent, var(--ah-accent, #418ceb));
-    outline-offset: 2px;
-  }
-`;
 
 const toolbarCls = css`
   display: flex;
@@ -2401,19 +2567,6 @@ const panelStackCls = css`
   gap: 9px;
 `;
 
-const panelHeadCls = css`
-  .panel-title {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 800;
-    color: #0f172a;
-  }
-  .panel-sub {
-    margin: 3px 0 0;
-    font-size: 13px;
-    color: #64748b;
-  }
-`;
 
 const selectedHeadCls = css`
   display: flex;
@@ -2607,43 +2760,7 @@ const quickQtyRowCls = css`
   flex-wrap: wrap;
 `;
 
-const marketRefRowCls = css`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  font-size: 14px;
-  color: #334155;
-  flex-wrap: wrap;
-`;
 
-const inlineLinkBtnCls = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0 12px;
-  min-height: 44px;
-  flex-shrink: 0;
-  &:hover {
-    background: #dbeafe;
-    border-color: #93c5fd;
-  }
-  &:focus-visible {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
-  }
-`;
 
 const summaryBoxCls = css`
   display: flex;
@@ -2896,4 +3013,153 @@ const themeLoadMoreBtnCls = css`
       color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
     }
   }
+`;
+
+const popoverIconTriggerCls = css`
+  && {
+    padding: 0;
+    cursor: help;
+    transition: box-shadow 140ms ease;
+  }
+  &&:hover,
+  &&:focus-visible,
+  &&[aria-expanded='true'] {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ah-accent-border, #bfdbfe);
+  }
+`;
+
+const craftsChipCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: help;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+  svg {
+    font-size: 10px;
+  }
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    outline: none;
+    background: var(--ah-accent-tint, #eaf3fe);
+    border-color: var(--ah-accent-border, #bfdbfe);
+    color: var(--ah-accent-ink, #2563eb);
+  }
+`;
+
+const modeSwitchCls = css`
+  && > .nav-section > nav {
+    flex: 1 1 0;
+    justify-content: center;
+    gap: 6px;
+  }
+  && > .nav-section > nav .mode-sub {
+    font-weight: 600;
+    opacity: 0.8;
+  }
+  && > .nav-section > nav.mode-disabled {
+    color: #94a3b8;
+    cursor: not-allowed;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    && > .nav-section > nav.mode-disabled:hover {
+      background: transparent;
+      color: #94a3b8;
+    }
+  }
+`;
+
+const marketRefBoxCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  font-size: 13px;
+  color: #475569;
+  strong {
+    color: #0f172a;
+  }
+`;
+
+const priceInputWrapCls = css`
+  position: relative;
+  input {
+    padding-right: 54px;
+    font-variant-numeric: tabular-nums;
+  }
+  .unit {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: 600;
+    color: #64748b;
+    pointer-events: none;
+  }
+`;
+
+const stepMaxBtnCls = css`
+  && {
+    width: auto;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+`;
+
+const payoutBoxCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  background: #fffbeb;
+  .payout-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+    color: #78350f;
+  }
+  .payout-sub {
+    font-size: 12px;
+    color: #92400e;
+  }
+  .payout-total {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 17px;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    img {
+      width: 18px;
+      height: 18px;
+      image-rendering: pixelated;
+    }
+  }
+`;
+
+const footNoteCls = css`
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
 `;

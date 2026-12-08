@@ -14,8 +14,13 @@ import {
   isDistilledEssenceSlug
 } from '~/helpers/aiCardDistillation';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
-import AuctionHousePanel, { type AuctionCategory } from './AuctionHousePanel';
+import AuctionHousePanel, {
+  OPEN_SELL_INTENT,
+  type AuctionCategory
+} from './AuctionHousePanel';
 import ForgeBench from './ForgeBench';
+import MaterialRecipeInspector, { MaterialFacts } from './MaterialRecipeInspector';
+import { buildOwnedBySlug, catalogRecipesFromForge } from './recipeProgress';
 import MyTradesPanel from './MyTradesPanel';
 import type { ForgeStatePayload, SatchelItem } from './types';
 
@@ -183,6 +188,12 @@ export default function SatchelModal({
   }, [isOpen, userId, refresh]);
 
   const items = useMemo(() => data?.satchel?.items || [], [data]);
+  const ownedBySlug = useMemo(() => buildOwnedBySlug(items), [items]);
+  const catalogRecipes = useMemo(
+    () =>
+      data?.satchel?.recipeViews ?? catalogRecipesFromForge(data?.recipes || []),
+    [data]
+  );
   const readyRecipeCount = useMemo(
     () => (data?.recipes || []).filter((r) => r.craftable).length,
     [data]
@@ -363,7 +374,7 @@ export default function SatchelModal({
     setAuctionCategory('materials');
     setAhFocusSlug(null);
     setAhFocusQty(null);
-    setAhSellSlug(itemSlug || '__OPEN_SELL__');
+    setAhSellSlug(itemSlug || OPEN_SELL_INTENT);
     switchSection('auction', { resetScroll: true });
   }
 
@@ -505,9 +516,9 @@ export default function SatchelModal({
                 initialFocusSlug={ahFocusSlug}
                 initialFocusQty={ahFocusQty}
                 initialSellSlug={
-                  ahSellSlug === '__OPEN_SELL__'
+                  ahSellSlug === OPEN_SELL_INTENT
                     ? items.find((i) => i.tradable && i.availableQuantity > 0)
-                        ?.itemSlug || '__OPEN_SELL__'
+                        ?.itemSlug || OPEN_SELL_INTENT
                     : ahSellSlug
                 }
                 onClearInitialIntent={clearAhIntent}
@@ -928,35 +939,27 @@ export default function SatchelModal({
                                   )}
 
                                 <div className="insp-recipes">
-                                  <div className="insp-sec-title">
-                                    {selectedItem.usedInRecipes.length > 0
-                                      ? `Used in ${selectedItem.usedInRecipes.length} known recipe${
-                                          selectedItem.usedInRecipes.length ===
-                                          1
-                                            ? ''
-                                            : 's'
-                                        }`
-                                      : 'Crafting & Collection'}
-                                  </div>
                                   {selectedItem.usedInRecipes.length > 0 ? (
-                                    <div className="insp-recipe-list">
-                                      {selectedItem.usedInRecipes.map((rec) => (
-                                        <button
-                                          key={rec.recipeSlug}
-                                          type="button"
-                                          className="insp-recipe-btn"
-                                          onClick={() =>
-                                            jumpToRecipe(rec.recipeSlug)
-                                          }
-                                        >
-                                          <span>{rec.recipeName}</span>
-                                          <span className="insp-rec-qty">
-                                            needs {rec.requiredQty} →
-                                          </span>
-                                        </button>
-                                      ))}
+                                    <MaterialRecipeInspector
+                                      focusSlug={selectedItem.itemSlug}
+                                      focusName={selectedItem.name}
+                                      recipes={catalogRecipes}
+                                      ownedBySlug={ownedBySlug}
+                                      mode="view"
+                                      headingNote="vs. your Satchel"
+                                      onSelectRecipe={jumpToRecipe}
+                                    />
+                                  ) : (
+                                    <div className="insp-sec-title">
+                                      Crafting &amp; Collection
                                     </div>
-                                  ) : null}
+                                  )}
+                                  {(selectedItem.dropSources?.length ?? 0) > 0 && (
+                                    <MaterialFacts
+                                      dropSources={selectedItem.dropSources}
+                                      hideDisenchant
+                                    />
+                                  )}
                                   <p className="insp-open-hint">
                                     {selectedItem.tradable
                                       ? 'Craft with this in the Forge, sell it on the Auction House, or trade with friends.'
@@ -1596,37 +1599,6 @@ const inspectorCls = css`
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: #64748b;
-  }
-  .insp-recipe-list {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .insp-recipe-btn {
-    width: 100%;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 10px;
-    border-radius: 9px;
-    border: 1px solid #e2e8f0;
-    background: #f8fafc;
-    color: #0f172a;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    text-align: left;
-    &:hover {
-      border-color: #2563eb;
-      background: #eff6ff;
-    }
-  }
-  .insp-rec-qty {
-    font-size: 13px;
-    color: #1d4ed8;
-    white-space: nowrap;
   }
   .insp-open-hint {
     margin: 2px 0 0;

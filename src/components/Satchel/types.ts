@@ -9,6 +9,39 @@ export interface RecipeUsageSummary {
   requiredQty: number;
 }
 
+export interface MaterialDropSource {
+  key:
+    | 'word_battle'
+    | 'arena_boss'
+    | 'arena_solo'
+    | 'ai_card_distill'
+    | 'forge'
+    | 'disenchant';
+  label: string;
+  detail: string;
+}
+
+export interface CatalogRecipeIngredient {
+  itemSlug: string;
+  name: string;
+  rarity: SatchelRarity;
+  iconKey: string;
+  quantity: number;
+}
+
+// Canonical recipe view from the server (crafting_recipes + item_definitions).
+export interface CatalogRecipe {
+  slug: string;
+  name: string;
+  category: string;
+  rarity: SatchelRarity;
+  outputType: string;
+  outputItemSlug: string | null;
+  description: string;
+  sortOrder: number;
+  ingredients: CatalogRecipeIngredient[];
+}
+
 export interface SatchelItem {
   itemSlug: string;
   name: string;
@@ -37,6 +70,7 @@ export interface SatchelItem {
   firstAcquiredAt: number;
   updatedAt: number;
   usedInRecipes: RecipeUsageSummary[];
+  dropSources?: MaterialDropSource[];
 }
 
 export interface ForgeIngredientDetail {
@@ -93,6 +127,7 @@ export interface ForgeStatePayload {
     totalStacks: number;
     totalEscrowed: number;
     inkDustBalance: number;
+    recipeViews?: CatalogRecipe[];
     updatedAt: number;
   };
   conqueredWords: Array<{ word: string; wordLevel: number }>;
@@ -118,10 +153,16 @@ export interface AuctionHouseCommodity {
   marketTotalAvailable: number;
   myListedQuantity: number;
   myAvailableQuantity: number;
+  usedInRecipes?: RecipeUsageSummary[];
+  dropSources?: MaterialDropSource[];
+  disenchantIntoSlug?: string | null;
+  disenchantIntoName?: string | null;
+  disenchantQty?: number;
 }
 
 export interface AuctionHouseCommoditiesPayload {
   commodities: AuctionHouseCommodity[];
+  recipes?: CatalogRecipe[];
   feeRatePercent: number;
   listingDurationHours: number;
   updatedAt: number;

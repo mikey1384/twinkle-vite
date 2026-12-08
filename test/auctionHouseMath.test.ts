@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeCommodityBuyQuote,
   computeSellerProceeds,
+  DEFAULT_AH_FEE_RATE_PERCENT,
   formatTimeRemaining
 } from '../src/components/Satchel/auctionHouseMath';
 
@@ -41,7 +42,27 @@ test('computeCommodityBuyQuote walks FIFO price levels accurately and reports sh
   assert.equal(zeroQty.totalCoins, 0);
 });
 
-test('computeSellerProceeds matches exact server 5% integer AH cut', () => {
+test('computeSellerProceeds pays sellers 100% at the live 0% fee', () => {
+  assert.equal(DEFAULT_AH_FEE_RATE_PERCENT, 0);
+  // 3 × 179 = 537 → the seller receives all 537 Coins.
+  assert.deepEqual(computeSellerProceeds(3, 179), {
+    grossCoins: 537,
+    feeCoins: 0,
+    netCoins: 537
+  });
+  assert.deepEqual(computeSellerProceeds(3, 179, 0), {
+    grossCoins: 537,
+    feeCoins: 0,
+    netCoins: 537
+  });
+  assert.deepEqual(computeSellerProceeds(0, 179), {
+    grossCoins: 0,
+    feeCoins: 0,
+    netCoins: 0
+  });
+});
+
+test('computeSellerProceeds still mirrors the server integer cut if a fee is set again', () => {
   assert.deepEqual(computeSellerProceeds(1, 19, 5), {
     grossCoins: 19,
     feeCoins: 0,
