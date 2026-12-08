@@ -30,7 +30,7 @@ export interface AgentManualSdk {
 }
 
 export const AGENT_MANUAL_SDK: AgentManualSdk = {
-  version: "1.111.0",
+  version: "1.112.0",
   updatedAt: "2026-12-08",
   platformRules: {
     summary: "Each rule below is a way an app breaks once it runs inside Twinkle's sandboxed frame, even when the code itself is correct. They outrank every other guideline: follow them in every change, including small ones, and fix any break of them you see in code you touch.",
@@ -446,6 +446,14 @@ export const AGENT_MANUAL_SDK: AgentManualSdk = {
       description: "The public Twinkle Home feed, newest first: new subjects, posts, AI Stories and public apps, the same for every app and every viewer (guests too).",
       methods: [
         {"call":"await Twinkle.feed.listHome({ limit = 12, cursor = null } = {})","returns":"{ items: [{ id, kind: \"subject\" | \"ai_story\" | \"build\" | \"post\", title, excerpt, authorUsername, thumbnailUrl: string | null, contentPath, createdAt }], nextCursor: string | null }","summary":"Read one page of the public Home feed, newest first, for galleries, walls and news boards inside an app.","notes":["Works for every viewer, guests included; no sign-in or scope is needed.","Always what a signed-out visitor is allowed to see, whoever is playing: never private chats, reflections, drafts, secret-answer content or removed posts. The same item can show different details on the item's own Twinkle page to people allowed to see more. Items are ordered by when they were posted (newest first), so the list can differ from the order on Twinkle's Home page, which also moves active posts up.","kind is subject (a subject post), post (a comment, video or link), ai_story or build (a public app). Passes, XP, rewards, reflections and profile messages are not listed.","limit is 1-30 (default 12). Pass nextCursor back as cursor for the next older page; nextCursor null means there is nothing older. A cursor that didn't come from listHome fails with code invalid_cursor. A page can hold fewer items than limit.","Open an item from a tap with Twinkle.app.openContent(item.contentPath). createdAt is Unix seconds; title and excerpt are plain text (excerpt up to 280 characters, empty for a locked post); thumbnailUrl is an https address or null. A link to a site Twinkle blocks keeps only the member's own title (no excerpt or picture).","Each page is shared by everyone for about 15 seconds, so refresh at most every 30 seconds. Too many reads from one network address fail with code feed_throttled (details.retryAfterSeconds)."]}
+      ]
+    },
+    {
+      name: "Twinkle.spotlight",
+      description: "Publish public moments from a live app with approved XP or Coin earning rules to Hottest Today. Calls require a member playing the current published version.",
+      methods: [
+        {"call":"await Twinkle.spotlight.publish({ kind, entryKey, title, summary?, thumbUrl?, deepPath?, difficultyScore?, receiptId? })","returns":"{ momentId }","summary":"Publish an idempotent milestone, article, book, world, or creation attributed to the current member.","notes":["Use a permanent entryKey containing letters, digits, underscores or hyphens. Publish only public content intended for the whole site. The default deepPath opens this app. A safe item query can select an article, book, world or entry. Only verified settlements receive achievement rarity. To request difficulty for a milestone, include its paid receiptId and a difficultyScore from 0 to 100. The server caps the score using the receipt and its recorded Elo."]},
+        {"call":"await Twinkle.spotlight.recordView(momentId | { momentId } | { kind, entryKey, publisherId })","returns":"{ engagementCount, recentEngagementCount }","summary":"Record a read of a living Spotlight item belonging to this app. A signed-in member counts once per day.","notes":[]}
       ]
     },
     {

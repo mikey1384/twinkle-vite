@@ -1,22 +1,38 @@
 import { spotlightVisit } from '~/helpers/spotlightAnalytics';
 import { countBand } from '~/helpers/analyticsEvents';
 import { observeForeground } from '~/helpers/analyticsExposure';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
+import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
+import { GENERAL_CHAT_ID, GENERAL_CHAT_PATH_ID } from '~/constants/defaultValues';
 import {
   desktopMinWidth,
   mobileMaxWidth,
   tabletMaxWidth
 } from '~/constants/css';
-import { useAppContext, useKeyContext } from '~/contexts';
+import {
+  useAppContext,
+  useChatContext,
+  useHomeContext,
+  useKeyContext
+} from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
+
+const AICardModal = lazyWithRetry(
+  () => import('~/components/Modals/AICardModal')
+);
 
 export interface HomeSpotlightItem {
   id: number;
-  contentType: 'subject' | 'video' | 'build' | 'url';
+  contentType: 'subject' | 'video' | 'build' | 'url' | 'moment';
+  category?: string;
+  badgeLabel?: string;
+  helpfulCount?: number;
+  isHelpful?: boolean;
+  cardId?: number;
   title: string;
   description?: string;
   thumbUrl?: string | null;
@@ -35,39 +51,39 @@ export interface HomeSpotlightItem {
 
 const portraitTabletMediaQuery = `(min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) and (orientation: portrait)`;
 
-const TYPE_META: Record<
-  HomeSpotlightItem['contentType'],
-  { label: string; icon: string; bg: string; border: string; color: string }
-> = {
-  build: {
-    label: 'Lumine App',
-    icon: 'rocket',
-    bg: '#ecfdf5',
-    border: '#a7f3d0',
-    color: '#047857'
-  },
-  video: {
-    label: 'Video',
-    icon: 'film',
-    bg: '#eff6ff',
-    border: '#bfdbfe',
-    color: '#1d4ed8'
-  },
-  subject: {
-    label: 'Subject',
-    icon: 'bolt',
-    bg: '#f5f3ff',
-    border: '#ddd6fe',
-    color: '#6d28d9'
-  },
-  url: {
-    label: 'Link',
-    icon: 'link',
-    bg: '#fff7ed',
-    border: '#fed7aa',
-    color: '#c2410c'
-  }
+const BADGES: Record<string, [label: string, icon: string]> = {
+  build: ['Lumine App', 'rocket'],
+  video: ['Video', 'film'],
+  subject: ['Subject', 'bolt'],
+  url: ['Link', 'link'],
+  arena: ['Arena', 'trophy'],
+  grammarbles: ['Grammarbles', 'spell-check'],
+  chess: ['Chess', 'chess'],
+  wordle: ['Wordle', 'font'],
+  ai_card: ['AI Card', 'cards-blank'],
+  build_milestone: ['App Milestone', 'flag'],
+  build_article: ['Article', 'file-text'],
+  build_book: ['Book', 'book-open'],
+  build_world: ['World', 'globe'],
+  build_creation: ['Creation', 'wand-magic-sparkles']
 };
+
+const APP_BADGES: Record<string, [label: string, icon: string]> = {
+  'Red Square': ['Red Square', 'crown'],
+  'Math Lab': ['Math Lab', 'plus'],
+  Newspaper: ['Newspaper', 'file-text'],
+  'Twinkle Newspaper': ['Newspaper', 'file-text'],
+  'Book Maker': ['Book Maker', 'book-open'],
+  'Twinkle Book Maker': ['Book Maker', 'book-open'],
+  'Twinkle Explorers': ['Twinkle Explorers', 'globe']
+};
+
+function badgeFor(item: HomeSpotlightItem) {
+  if (item.contentType !== 'moment') return BADGES[item.contentType];
+  const category = BADGES[item.category || ''] || BADGES.build_creation;
+  if (!item.category?.startsWith('build_')) return category;
+  return APP_BADGES[item.badgeLabel || ''] || category;
+}
 
 const outerWrapClass = css`
   height: 100%;
@@ -109,14 +125,6 @@ const topBarClass = css`
   min-width: 0;
 `;
 
-const badgesGroupClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  overflow: hidden;
-`;
-
 const hotBadgeClass = css`
   display: inline-flex;
   align-items: center;
@@ -139,7 +147,12 @@ const typeBadgeClass = css`
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  align-self: flex-start;
+  max-width: 100%;
   padding: 0.16rem 0.6rem;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
   border-radius: 6px;
   font-size: 1.1rem;
   font-weight: 700;
@@ -325,6 +338,30 @@ const metaRowClass = css`
   }
 `;
 
+const helpfulClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.65rem;
+  color: #475569;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  &[aria-pressed='true'] {
+    color: #0f172a;
+    border-color: #94a3b8;
+    background: #f1f5f9;
+  }
+  &:disabled {
+    cursor: default;
+  }
+`;
+
 const authorClass = css`
   font-weight: 600;
   color: #334155;
@@ -348,60 +385,140 @@ export default function Spotlight({
   isLoggedIn?: boolean;
   style?: React.CSSProperties;
 }) {
+  const userId = useKeyContext((v) => v.myState.userId);
+  return <SpotlightCarousel key={userId || 0} userId={userId} style={style} />;
+}
+
+function SpotlightCarousel({
+  userId,
+  style
+}: {
+  userId?: number;
+  style?: React.CSSProperties;
+}) {
+  const navigate = useNavigate();
   const loadHomeSpotlight = useAppContext(
     (v) => v.requestHelpers.loadHomeSpotlight
   );
-  const userId = useKeyContext((v) => v.myState.userId);
+  const toggleHelpful = useAppContext(
+    (v) => v.requestHelpers.toggleSpotlightHelpful
+  );
+  const openSignin = useAppContext((v) => v.user.actions.onOpenSigninModal);
+  const showChessPuzzle = useHomeContext(
+    (v) => v.actions.onSetChessPuzzleModalShown
+  );
+  const selectChannel = useChatContext(
+    (v) => v.actions.onUpdateSelectedChannelId
+  );
+  const showWordle = useChatContext((v) => v.actions.onSetWordleModalShown);
   const [items, setItems] = useState<HomeSpotlightItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [requestedOffset, setRequestedOffset] = useState<number | null>(0);
+  const [failedOffset, setFailedOffset] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
+  const [cardId, setCardId] = useState<number | null>(null);
+  const [savingHelpful, setSavingHelpful] = useState<number | null>(null);
+  const [helpfulError, setHelpfulError] = useState<number | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [visit] = useState(spotlightVisit);
   const element = useRef<HTMLDivElement>(null);
   const currentIndexRef = useRef(0);
+  const advanceAfterLoad = useRef<'next' | 'auto' | null>(null);
+  const knownItems = useRef(new Set<string>());
 
   useEffect(() => {
     currentIndexRef.current = currentIndex;
   }, [currentIndex]);
 
   useEffect(() => {
-    let cancelled = false;
-    async function init() {
+    if (requestedOffset === null) return;
+    const offset = requestedOffset;
+    const controller = new AbortController();
+    async function load() {
       try {
-        const res = await loadHomeSpotlight();
-        if (cancelled) return;
-        const nextItems = Array.isArray(res?.items)
-          ? res.items.slice(0, 10)
-          : [];
-        setItems(nextItems);
-        setCurrentIndex(0);
-      } catch (error) {
-        if (!cancelled) {
-          console.error('Failed to load home spotlight:', error);
+        const res = await loadHomeSpotlight({
+          offset,
+          limit: 12,
+          signal: controller.signal
+        });
+        if (controller.signal.aborted) return;
+        const fresh: HomeSpotlightItem[] = [];
+        for (const item of res.items as HomeSpotlightItem[]) {
+          const key = `${item.contentType}:${item.id}`;
+          if (!knownItems.current.has(key)) {
+            knownItems.current.add(key);
+            fresh.push(item);
+          }
+        }
+        const cursor =
+          res.hasMore &&
+          Number.isSafeInteger(res.nextOffset) &&
+          res.nextOffset > offset
+            ? res.nextOffset
+            : null;
+        setItems((previous) => [...previous, ...fresh]);
+        setNextOffset(cursor);
+        if (advanceAfterLoad.current && (fresh.length || cursor === null)) {
+          const kind = advanceAfterLoad.current;
+          advanceAfterLoad.current = null;
+          if (kind === 'next' || document.visibilityState === 'visible') {
+            const position = fresh.length ? currentIndexRef.current + 1 : 0;
+            visit.move(kind, position);
+            setCurrentIndex(position);
+          }
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          advanceAfterLoad.current = null;
+          setFailedOffset(requestedOffset);
         }
       } finally {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setLoaded(true);
+          setRequestedOffset(null);
         }
       }
     }
-    void init();
-    return () => {
-      cancelled = true;
-    };
+    void load();
+    return () => controller.abort();
+    // The parent remounts the carousel when the viewer changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [requestedOffset]);
 
   useEffect(() => {
-    if (items.length <= 1 || paused) return;
+    if (
+      nextOffset !== null &&
+      failedOffset === null &&
+      requestedOffset === null &&
+      items.length - 1 - currentIndex <= 3
+    ) {
+      setRequestedOffset(nextOffset);
+    }
+  }, [currentIndex, items.length, nextOffset, requestedOffset, failedOffset]);
+
+  const handleNext = useCallback((kind: 'next' | 'auto') => {
+    if (currentIndex < items.length - 1) {
+      visit.move(kind, currentIndex + 1);
+      setCurrentIndex(currentIndex + 1);
+    } else if (nextOffset !== null) {
+      if (advanceAfterLoad.current !== 'next') advanceAfterLoad.current = kind;
+      setFailedOffset(null);
+      setRequestedOffset(nextOffset);
+    } else {
+      visit.move(kind, 0);
+      setCurrentIndex(0);
+    }
+  }, [currentIndex, items.length, nextOffset, visit]);
+
+  useEffect(() => {
+    if (items.length <= 1 || paused || cardId || failedOffset !== null) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      visit.move('auto', (currentIndexRef.current + 1) % items.length);
-      setCurrentIndex((prev) => (prev + 1) % items.length);
+      if (document.visibilityState === 'visible') handleNext('auto');
     }, 6000);
     return () => window.clearInterval(timer);
-  }, [items.length, paused, visit]);
+  }, [items.length, paused, cardId, failedOffset, handleNext]);
 
   useEffect(() => {
     if (currentIndex >= items.length && items.length > 0) {
@@ -409,10 +526,7 @@ export default function Spotlight({
     }
   }, [currentIndex, items.length]);
 
-  const activeItem = useMemo(
-    () => items[currentIndex] || null,
-    [items, currentIndex]
-  );
+  const activeItem = items[currentIndex];
 
   useEffect(() => {
     if (!element.current || !items.length) return;
@@ -451,22 +565,35 @@ export default function Spotlight({
               <Icon icon="arrow-right" />
             </Link>
           </div>
-          <Link to="/explore" className={bodyLinkClass}>
-            <div className={textColClass}>
-              <h3 className={titleClass}>
-                Discover trending apps, videos, subjects &amp; links
-              </h3>
-              <p className={descClass}>
-                See what creators across Twinkle are making right now.
-              </p>
-            </div>
-          </Link>
+          {failedOffset === 0 ? (
+            <button
+              type="button"
+              className={exploreLinkClass}
+              onClick={() => {
+                setFailedOffset(null);
+                setRequestedOffset(0);
+              }}
+            >
+              Retry Spotlight
+            </button>
+          ) : (
+            <Link to="/explore" className={bodyLinkClass}>
+              <div className={textColClass}>
+                <h3 className={titleClass}>
+                  Discover trending apps, videos, subjects &amp; links
+                </h3>
+                <p className={descClass}>
+                  See what creators across Twinkle are making right now.
+                </p>
+              </div>
+            </Link>
+          )}
         </div>
       </div>
     );
   }
 
-  const typeMeta = TYPE_META[activeItem.contentType] || TYPE_META.subject;
+  const [badgeLabel, badgeIcon] = badgeFor(activeItem);
   const mediaUrl = activeItem.coverUrl || activeItem.thumbUrl || null;
   const imageKey = `${activeItem.contentType}:${activeItem.id}:${mediaUrl || ''}`;
   const showMedia = Boolean(mediaUrl && !brokenImages[imageKey]);
@@ -484,33 +611,19 @@ export default function Spotlight({
       >
         <div className={cardClass} data-testid="home-spotlight-carousel">
           <div className={topBarClass}>
-            <div className={badgesGroupClass}>
-              <span className={hotBadgeClass}>
-                <Icon icon="fire" />
-                <span>Hottest Today</span>
-              </span>
-              <span
-                className={typeBadgeClass}
-                style={{
-                  background: typeMeta.bg,
-                  border: `1px solid ${typeMeta.border}`,
-                  color: typeMeta.color
-                }}
-              >
-                <Icon icon={typeMeta.icon} />
-                <span>{typeMeta.label}</span>
-              </span>
-            </div>
+            <span className={hotBadgeClass}>
+              <Icon icon="fire" />
+              <span>Hottest Today</span>
+            </span>
             <div className={controlsGroupClass}>
-              {items.length > 1 && (
+              <span className={counterClass}>#{currentIndex + 1}</span>
+              {(items.length > 1 || nextOffset !== null) && (
                 <>
-                  <span className={counterClass}>
-                    {currentIndex + 1} / {items.length}
-                  </span>
                   <button
                     type="button"
                     aria-label="Previous spotlight item"
                     className={navBtnClass}
+                    disabled={!currentIndex && nextOffset !== null}
                     onClick={handlePrevious}
                   >
                     <Icon icon="chevron-left" />
@@ -519,7 +632,7 @@ export default function Spotlight({
                     type="button"
                     aria-label="Next spotlight item"
                     className={navBtnClass}
-                    onClick={handleNext}
+                    onClick={() => handleNext('next')}
                   >
                     <Icon icon="chevron-right" />
                   </button>
@@ -549,41 +662,117 @@ export default function Spotlight({
               </div>
             ) : null}
             <div className={textColClass}>
+              <span className={typeBadgeClass}>
+                <Icon icon={badgeIcon} />
+                {badgeLabel}
+              </span>
               <h3 className={titleClass}>{activeItem.title}</h3>
               {activeItem.description ? (
                 <p className={descClass}>{activeItem.description}</p>
               ) : null}
-              <div className={metaRowClass}>
-                {activeItem.uploader?.username ? (
-                  <span className={authorClass}>
-                    {activeItem.uploader.username}
-                  </span>
-                ) : null}
-                {activeItem.uploader?.username && activeItem.signalLabel ? (
-                  <span aria-hidden="true">·</span>
-                ) : null}
-                {activeItem.signalLabel ? (
-                  <span className={signalClass}>{activeItem.signalLabel}</span>
-                ) : null}
-              </div>
             </div>
           </Link>
+          <div className={metaRowClass}>
+            <span className={authorClass}>{activeItem.uploader?.username}</span>
+            {activeItem.uploader?.username && activeItem.signalLabel && (
+              <span aria-hidden="true">·</span>
+            )}
+            <span className={signalClass}>{activeItem.signalLabel}</span>
+            {activeItem.contentType === 'moment' && (
+              <button
+                type="button"
+                className={helpfulClass}
+                style={{ marginLeft: 'auto' }}
+                aria-pressed={!!activeItem.isHelpful}
+                title={
+                  userId
+                    ? 'Mark this moment as helpful'
+                    : 'Sign in to mark this moment as helpful'
+                }
+                disabled={savingHelpful !== null}
+                onClick={handleHelpful}
+              >
+                <Icon icon="thumbs-up" />
+                Helpful
+                {activeItem.helpfulCount ? ` ${activeItem.helpfulCount}` : ''}
+              </button>
+            )}
+          </div>
+          {helpfulError === activeItem.id &&
+            activeItem.contentType === 'moment' && (
+              <span role="status">Couldn’t update Helpful. Try again.</span>
+            )}
+          {failedOffset !== null && currentIndex === items.length - 1 && (
+            <span role="status">Couldn’t load more. Press Next to retry.</span>
+          )}
+          {cardId !== null && (
+            <React.Suspense fallback={null}>
+              <AICardModal cardId={cardId} onHide={() => setCardId(null)} />
+            </React.Suspense>
+          )}
         </div>
       </div>
     </ErrorBoundary>
   );
 
   function handlePrevious() {
-    visit.move('previous', (currentIndex - 1 + items.length) % items.length);
-    setCurrentIndex((prev) => (prev - 1 + items.length) % items.length);
+    advanceAfterLoad.current = null;
+    const position = (currentIndex - 1 + items.length) % items.length;
+    visit.move('previous', position);
+    setCurrentIndex(position);
   }
 
-  function handleNext() {
-    visit.move('next', (currentIndex + 1) % items.length);
-    setCurrentIndex((prev) => (prev + 1) % items.length);
+  async function handleHelpful() {
+    if (!userId) return openSignin();
+    if (savingHelpful !== null) return;
+    const momentId = activeItem.id;
+    setSavingHelpful(momentId);
+    setHelpfulError(null);
+    try {
+      const { helpfulCount, isHelpful } = await toggleHelpful(momentId);
+      setItems((previous) =>
+        previous.map((item) =>
+          item.contentType === 'moment' && item.id === momentId
+            ? { ...item, helpfulCount, isHelpful }
+            : item
+        )
+      );
+    } catch {
+      setHelpfulError(momentId);
+    } finally {
+      setSavingHelpful(null);
+    }
   }
 
-  function handleOpen() {
+  function handleOpen(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (
+      activeItem.contentType === 'moment' &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      if (activeItem.category === 'ai_card' && activeItem.cardId) {
+        event.preventDefault();
+        setCardId(activeItem.cardId);
+      } else if (
+        activeItem.category === 'chess' ||
+        activeItem.category === 'wordle'
+      ) {
+        if (!userId) {
+          event.preventDefault();
+          openSignin();
+        } else if (activeItem.category === 'chess') {
+          event.preventDefault();
+          showChessPuzzle(true);
+        } else {
+          event.preventDefault();
+          selectChannel(GENERAL_CHAT_ID);
+          showWordle(true);
+          navigate(`/chat/${GENERAL_CHAT_PATH_ID}`);
+        }
+      }
+    }
     const summary = visit.finish('open');
     if (summary) trackEvent('spotlight_browse', summary);
     trackEvent('featured_click', {

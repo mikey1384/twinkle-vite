@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { build, stop } from 'esbuild';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(
+  process.env.PLAYWRIGHT_MODULE || '/Users/mikey/.npm-packages/lib/node_modules/playwright'
+);
+const repo = fileURLToPath(new URL('..', import.meta.url));
+
+async function bundleCarousel() {
+  const stubs = {
+    '~/contexts': `
+      export const useKeyContext = select => select({myState: {userId: window.viewer}});
+      export const useAppContext = select => select({
+        requestHelpers: window.requests,
+        user: {actions: {onOpenSigninModal: () => window.events.push('signin')}}
+      });
+      export const useChatContext = select => select({actions: {
+        onSetWordleModalShown: () => window.events.push('wordle'),
+        onUpdateSelectedChannelId: id => window.events.push(id)
+      }});
+      export const useHomeContext = select => select({actions: {
+        onSetChessPuzzleModalShown: () => window.events.push('chess')
+      }});`,
+    '~/components/ErrorBoundary': 'export default ({children}) => children;',
+    '~/components/Icon': 'export default () => null;',
+    '~/components/Modals/AICardModal': `
+      import React from 'react';
+      export default ({cardId, onHide}) =>
+        <button onClick={onHide}>Close card {cardId}</button>;`,
+    '~/helpers/analytics': 'export const trackEvent = () => {};',
+    '~/helpers/lazyImportHelpers': "export { lazy as lazyWithRetry } from 'react';",
+    '~/constants/defaultValues': 'export const GENERAL_CHAT_ID = 2, GENERAL_CHAT_PATH_ID = 102;',
+    '~/constants/css': 'export const desktopMinWidth="768px", tabletMaxWidth="1024px", mobileMaxWidth="767px";'
+  };
+  try {
+    const result = await build({
+      stdin: { resolveDir: repo, loader: 'tsx', contents: `
+        import React from 'react';
+        import {createRoot} from 'react-dom/client';
+        import {MemoryRouter, useLocation} from 'react-router-dom';
+        import Spotlight from './src/containers/Home/Stories/Featured/Spotlight';
+        window.calls = [];
+        window.events = [];
+        window.pending = {};
+        window.requests = {
+          loadHomeSpotlight: ({offset, limit}) => {
+            window.calls.push([window.viewer, offset, limit]);
+            return new Promise(resolve => window.pending[window.viewer + ':' + offset] = resolve);
+          },
+          toggleSpotlightHelpful: id => new Promise(resolve => {
+            window.events.push('helpful:' + id);
+            window.pending.helpful = resolve;
+          })
+        };
+        const root = createRoot(document.getElementById('root'));
+        function Location() {
+          const {pathname, search} = useLocation();
+          return <output>{pathname}{search}</output>;
+        }
+        window.show = viewer => {
+          window.viewer = viewer;
+          root.render(<MemoryRouter><Spotlight /><Location /></MemoryRouter>);
+        };
+        window.show(2);` },
+      bundle: true,
+      write: false,
+      define: { 'process.env.NODE_ENV': '"production"' },
+      plugins: [{ name: 'spotlight-fixture', setup(builder) {
+        builder.onResolve({ filter: /^~\// }, ({ path }) => {
+          if (Object.hasOwn(stubs, path)) return { path, namespace: 'fixture' };
+        });
+        builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({
+          contents: stubs[path], resolveDir: repo, loader: 'jsx'
+        }));
+      } }]
+    });
+    return result.outputFiles[0].text;
+  } finally {
+    await stop();
+  }
+}
+
+test('Hottest Today prefetches past ten and opens and votes on canonical moments', { timeout: 45_000 }, async () => {
+  const script = await bundleCarousel();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try {
+    const page = await browser.newPage({ viewport: { width: 375, height: 640 } });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setContent('<style>html{font-size:10px}#root{width:80vw;height:17rem}</style><div id="root"></div>');
+    await page.addScriptTag({ content: script });
+    const categories = [
+      ['ai_card', 'AI Card'], ['build_book', 'Book Maker'],
+      ['chess', 'Chess'], ['wordle', 'Wordle'], ['arena', 'Arena'],
+      ['grammarbles', 'Grammarbles'], ['build_milestone', 'Red Square'],
+      ['build_milestone', 'Math Lab'], ['build_article', 'Newspaper'],
+      ['build_world', 'Twinkle Explorers'], ['build_milestone', 'App Milestone'],
+      ['build_creation', 'Creation']
+    ];
+    const first = categories.map(([category, badgeLabel], index) => ({
+      id: index + 1, contentType: 'moment', category, badgeLabel,
+      title: 'Moment ' + (index + 1), uploader: { username: 'Mira' },
+      path: index === 0 ? '/ai-cards?cardId=71' : '/app/32?book=17',
+      cardId: index === 0 ? 71 : undefined, helpfulCount: 3, isHelpful: false
+    }));
+    const resolve = async (key, value) => {
+      await page.waitForFunction(key => !!window.pending[key], key);
+      await page.evaluate(([key, value]) => window.pending[key](value), [key, value]);
+    };
+    await resolve('2:0', { items: first, hasMore: true, nextOffset: 12 });
+    const next = page.getByRole('button', { name: 'Next spotlight item' });
+    const contentLink = page.getByRole('link').filter({ has: page.getByRole('heading') });
+    await page.getByText('#1', { exact: true }).waitFor();
+    await contentLink.click();
+    await page.getByRole('button', { name: 'Close card 71' }).click();
+    assert.equal(await page.locator('output').innerText(), '/');
+    const helpful = page.getByRole('button', { name: /Helpful/ });
+    await helpful.click();
+    assert.equal(await helpful.getAttribute('aria-pressed'), 'false');
+    assert.equal(await helpful.innerText(), 'Helpful 3');
+    await resolve('helpful', { isHelpful: true, helpfulCount: 18 });
+    await page.getByRole('button', { name: 'Helpful 18', pressed: true }).waitFor();
+    await helpful.click();
+    await resolve('helpful', { isHelpful: false, helpfulCount: 16 });
+    await page.getByRole('button', { name: 'Helpful 16', pressed: false }).waitFor();
+
+    for (let index = 1; index < first.length; index++) {
+      await next.click();
+      await page.getByText('#' + (index + 1), { exact: true }).waitFor();
+      await page.getByText(categories[index][1], { exact: true }).waitFor();
+      if (index === 1) {
+        await contentLink.click();
+        await page.getByText('/app/32?book=17', { exact: true }).waitFor();
+      }
+      if (index === 2 || index === 3) await contentLink.click();
+      if (index === 3) {
+        await page.getByText('/chat/102', { exact: true }).waitFor();
+        assert.deepEqual(await page.evaluate(() => window.events), [
+          'helpful:1', 'helpful:1', 'chess', 2, 'wordle'
+        ]);
+      }
+      if (index === 7) {
+        assert.deepEqual(await page.evaluate(() => window.calls), [[2, 0, 12]]);
+      }
+      if (index === 8) {
+        await page.waitForFunction(() => !!window.pending['2:12']);
+      }
+    }
+    // A slow network keeps the current card painted and remembers one Next.
+    await next.click();
+    assert.equal(await page.getByRole('heading').innerText(), 'Moment 12');
+    const second = ['subject', 'video', 'url', 'build'].map((contentType, i) => ({
+      id: i + 1, contentType, title: 'Native ' + i,
+      path: '/subjects/' + (i + 1), uploader: { username: 'Mira' }
+    }));
+    await resolve('2:12', { items: [first[11], ...second], hasMore: false, nextOffset: null });
+    for (const [i, name] of ['Subject', 'Video', 'Link', 'Lumine App'].entries()) {
+      if (i) await next.click();
+      await page.getByText('#' + (13 + i), { exact: true }).waitFor();
+      await page.getByText(name, { exact: true }).waitFor();
+    }
+    await next.click();
+    await page.getByRole('button', { name: 'Helpful 16', pressed: false }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.calls), [[2, 0, 12], [2, 12, 12]]);
+
+    await helpful.click();
+    await page.evaluate(() => window.show(0));
+    await resolve('0:0', { items: [{ ...first[0], helpfulCount: 4 }], hasMore: false });
+    await resolve('helpful', { isHelpful: true, helpfulCount: 17 });
+    await page.getByRole('button', { name: 'Helpful 4', pressed: false }).click();
+    assert.equal(await page.evaluate(() => window.events.at(-1)), 'signin');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

@@ -932,9 +932,29 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
-    async loadHomeSpotlight() {
+    async loadHomeSpotlight({ offset = 0, limit = 12, signal }: {
+      offset?: number;
+      limit?: number;
+      signal?: AbortSignal;
+    } = {}) {
       try {
-        const { data } = await request.get(`${URL}/content/spotlight`, auth());
+        const { data } = await request.get(`${URL}/content/spotlight`, {
+          ...auth(),
+          params: { offset, limit },
+          signal
+        });
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async toggleSpotlightHelpful(momentId: number) {
+      try {
+        const { data } = await request.post(
+          `${URL}/content/spotlight/${momentId}/helpful`,
+          {},
+          auth()
+        );
         return data;
       } catch (error) {
         return handleError(error);

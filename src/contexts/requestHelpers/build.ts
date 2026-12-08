@@ -4027,8 +4027,30 @@ export default function buildRequestHelpers({
       }
     },
 
-    // Twinkle.feed.listHome: the public Home feed (no sign-in; the server
-    // reads it as a signed-out visitor whoever asks).
+    async requestBuildSpotlight({
+      buildId,
+      operation,
+      payload,
+      runtimeGrant
+    }: {
+      buildId: number;
+      operation: 'publish' | 'engage';
+      payload: unknown;
+      runtimeGrant: string;
+    }) {
+      const config = getBuildRequestConfig({ maxRetries: 0 });
+      const { data } = await request.post(
+        `${URL}/build/${buildId}/spotlight/${operation}`,
+        payload,
+        {
+          ...config,
+          headers: { ...config.headers, 'x-build-reward-runtime': runtimeGrant }
+        }
+      );
+      return data;
+    },
+
+    // Twinkle.feed.listHome reads the public Home feed as a signed-out visitor.
     async listBuildHomeFeed({
       buildId,
       limit,

@@ -1465,8 +1465,26 @@ export default function BuildRuntime({
         target: { path: routeDeepLinkPath }
       } as PreviewLaunchTarget;
     }
+    const item = Object.fromEntries(
+      [...new URLSearchParams(location.search)].filter(([key, value]) =>
+        /^(article|book|world|entry|item|level|stage|edition|revision|story|page|region|plot|id|tab)(Id|Key)?$/.test(key) &&
+        /^[a-zA-Z0-9_-]{1,96}$/.test(value)
+      )
+    );
+    if (Object.keys(item).length) {
+      const edition = Number(item.edition);
+      return {
+        source: 'deepLink',
+        target: {
+          ...item,
+          ...(item.edition && Number.isSafeInteger(edition) && edition >= 0
+            ? { view: 'edition', dayIndex: edition, revisionNumber: Number(item.revision) || null }
+            : {})
+        }
+      } as PreviewLaunchTarget;
+    }
     return null;
-  }, [location.state, routeDeepLinkPath]);
+  }, [location.search, location.state, routeDeepLinkPath]);
   const buildLaunchTargetAuthKey = userId ? `user:${userId}` : 'guest';
   const buildLaunchTargetLookupKey = useMemo(() => {
     if (!numericBuildId || !buildNotificationId) return '';

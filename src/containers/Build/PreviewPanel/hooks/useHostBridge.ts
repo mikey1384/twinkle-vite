@@ -4773,6 +4773,24 @@ export function useHostBridge({
             break;
           }
 
+          case 'spotlight:publish':
+          case 'spotlight:record-view': {
+            if (!runtimeOnly || !activeBuild.rewardRuntimeGrant || !previewAuth.userIdRef.current ||
+                appMcpControlsThisTab() || captureScratchStore) {
+              throw createPreviewBridgeError(
+                'Spotlight requires a signed-in player in an approved published app.',
+                'spotlight_published_app_required'
+              );
+            }
+            response = await requestRefs.requestBuildSpotlightRef.current({
+              buildId: activeBuild.id,
+              operation: type === 'spotlight:publish' ? 'publish' : 'engage',
+              runtimeGrant: await landGrantKeeper(activeBuild.rewardRuntimeGrant),
+              payload
+            });
+            break;
+          }
+
           case 'feed:list-home': {
             // Public Home, read as a signed-out visitor whoever plays
             // (twinkle-api helpers/build/homeFeedSdk.ts).
