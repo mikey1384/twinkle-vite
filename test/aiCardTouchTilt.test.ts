@@ -35,8 +35,6 @@ const {
   CLASSIC_MAX_ROTATE_X,
   CLASSIC_MAX_ROTATE_Y,
   CLASSIC_TOUCH_SCALE,
-  ED2_COMMON_MAX_ROTATE_X,
-  ED2_COMMON_MAX_ROTATE_Y,
   ED2_MAX_ROTATE_X,
   ED2_MAX_ROTATE_Y,
   TOUCH_TILT_CLICK_SUPPRESS_WINDOW_MS,
@@ -148,8 +146,8 @@ test('Edition 2+ and Classic tilt math preserve sign conventions and hard clamps
     hasTiltCraft: false
   });
   assert.deepEqual(commonBottomLeft, {
-    targetRx: -ED2_COMMON_MAX_ROTATE_X,
-    targetRy: -ED2_COMMON_MAX_ROTATE_Y,
+    targetRx: -12,
+    targetRy: -14,
     targetLift: -4,
     targetScale: 1.01
   });

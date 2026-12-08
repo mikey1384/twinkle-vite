@@ -6,8 +6,8 @@ export const TOUCH_TILT_INTERACTIVE_SELECTOR =
 
 export const ED2_MAX_ROTATE_X = 14;
 export const ED2_MAX_ROTATE_Y = 16;
-export const ED2_COMMON_MAX_ROTATE_X = 5;
-export const ED2_COMMON_MAX_ROTATE_Y = 6;
+export const ED2_COMMON_MAX_ROTATE_X = 12;
+export const ED2_COMMON_MAX_ROTATE_Y = 14;
 
 export const CLASSIC_MAX_ROTATE_X = 15;
 export const CLASSIC_MAX_ROTATE_Y = 15;
