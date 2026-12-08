@@ -20,6 +20,7 @@ test('canonical profile patches preserve the latest sibling state', () => {
       navTabs: { order: ['home'] },
       profile: {
         pinnedBuildIds: [3],
+        sectionDisplayModes: { pictures: 'compact', intro: 'hidden' },
         sectionOrder: ['intro', 'builds']
       }
     }
@@ -35,6 +36,7 @@ test('canonical profile patches preserve the latest sibling state', () => {
     navTabs: { order: ['home'] },
     profile: {
       pinnedBuildIds: [3],
+      sectionDisplayModes: { pictures: 'compact', intro: 'hidden' },
       sectionOrder: ['intro', 'builds'],
       pinnedAICardIds: [9, 4]
     }
@@ -47,10 +49,10 @@ test('canonical profile patches preserve the latest sibling state', () => {
 test('section-order writes require and wait for canonical response data', () => {
   assert.match(
     profileHomeSource,
-    /if \(!Array\.isArray\(data\?\.sectionOrder\)\)[\s\S]*?did not include canonical data/
+    /if \(!Array\.isArray\(data\?\.sectionOrder\) \|\| !data\.sectionDisplayModes\)[\s\S]*?did not include canonical data/
   );
   assert.doesNotMatch(profileHomeSource, /:\s*nextOrder/);
-  assert.match(profileHomeSource, /submitting=\{savingSectionOrder\}/);
+  assert.match(profileHomeSource, /submitting=\{savingLayout\}/);
   assert.match(
     userReducerSource,
     /case 'APPLY_CANONICAL_USER_PROFILE_STATE'[\s\S]*?applyCanonicalUserProfileStatePatch/

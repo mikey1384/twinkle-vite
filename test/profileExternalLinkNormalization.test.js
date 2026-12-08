@@ -19,7 +19,7 @@ const stringHelpersSource = readFileSync(
 
 assert.match(
   quickLinksSource,
-  /const externalUrl = processedURL\(url\);[\s\S]*?if \(!externalUrl\) return;[\s\S]*?window\.open\(externalUrl, '_blank', 'noopener,noreferrer'\)/
+  /const externalUrl = processedURL\(url\);[\s\S]*?if \(!externalUrl\) return;[\s\S]*?openOutsideLink\(externalUrl\)/
 );
 assert.match(basicInfosSource, /href=\{processedURL\(youtubeUrl\)\}/);
 assert.match(basicInfosSource, /href=\{processedURL\(website\)\}/);

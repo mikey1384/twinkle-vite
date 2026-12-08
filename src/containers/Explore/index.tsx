@@ -1,3 +1,4 @@
+import type { ExploreCategory } from '~/helpers/exploreNav';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { css } from '@emotion/css';
 import { mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
@@ -30,7 +31,7 @@ const canvasClass = css`
   }
 `;
 
-export default function Explore({ category }: { category: string }) {
+export default function Explore({ category }: { category: ExploreCategory }) {
   const searchText = useExploreContext((v) => v.state.search.searchText);
   const onSetPrevUserId = useExploreContext((v) => v.actions.onSetPrevUserId);
   const userId = useKeyContext((v) => v.myState.userId);

@@ -41,6 +41,9 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
         'loadByUserUploads','loadRecommendedUploads','loadContinueWatching',
         'loadFeaturedPlaylists','loadPublicBuilds'
       ].map(name => [name, () => new Promise(resolve => pending.set(window.viewer + name, resolve))]));
+      window.requests.loadFeeds = async () => ({ data: { feeds: [{
+        contentId: 84, previewContent: { question: 'Reflection ' + window.viewer, description: 'I learned to draw.', streakAtTime: 5, uploader: { username: 'learner' } }
+      }] } });
       window.resolveShelf = (viewer, name, data) => pending.get(viewer + name)(data);
       window.switchViewer = id => {
         window.viewer = id;
@@ -48,7 +51,7 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
         return document.body.innerText;
       };
     `, resolveDir: process.cwd(), loader: 'tsx' },
-    bundle: true, write: false, define: { 'process.env.NODE_ENV': '"production"' },
+    bundle: true, write: false, define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.PROD': 'false' },
     plugins: [{ name: 'shelf-fixture', setup(builder) {
       builder.onResolve({ filter: /^~\// }, ({ path }) => {
         if (Object.hasOwn(stubs, path)) return { path, namespace: 'fixture' };
@@ -81,6 +84,11 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     await resolve(1, 'loadFeaturedPlaylists', []);
     await resolve(1, 'loadContinueWatching', { videos: named('first-video') });
     await page.getByRole('button', { name: 'For Sale' }).click();
+    const reflection = page.getByTestId('discover-shelf-reflections').locator('a[href="/daily-reflections/84"]');
+    await reflection.waitFor();
+    assert.match(await reflection.innerText(), /learner · 5-day streak/);
+    assert.match(await reflection.innerText(), /Reflection 1/);
+    assert.match(await reflection.innerText(), /I learned to draw/);
     const initial = await page.locator('body').innerText();
     for (const label of ['first-card', 'first-sale', 'offer:99', 'first-subject', 'first-video', 'first-build']) {
       assert.ok(initial.includes(label), label);

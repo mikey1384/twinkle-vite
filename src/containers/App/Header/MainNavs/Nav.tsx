@@ -1,4 +1,4 @@
-import { getExploreSubpage } from '~/helpers/exploreNav';
+import { getExploreSubpage, isExploreCategoryPath } from '~/helpers/exploreNav';
 import React, { memo, useMemo, useState } from 'react';
 import Icon from '~/components/Icon';
 import { Link, useLocation } from 'react-router-dom';
@@ -529,14 +529,7 @@ function Nav({
     if (to === '/groups' && to === pathname) {
       onResetGroups();
     }
-    if (
-      ['/explore', '/videos', '/links', '/subjects', '/ai-cards', '/reflections'].includes(
-        to
-      ) &&
-      ['/explore', '/videos', '/links', '/subjects', '/ai-cards', '/reflections'].includes(
-        pathname
-      )
-    ) {
+    if (isExploreCategoryPath(to) && isExploreCategoryPath(pathname)) {
       onClearAICardsLoaded();
       onClearLinksLoaded();
       onSetSubjectsLoaded(false);

@@ -100,16 +100,13 @@ test('Featured consumers apply confirmed responses and wait for Explore loads', 
   const socketSource = source(
     '../src/containers/App/Header/hooks/useAPISocket/useInitSocket.ts'
   );
-  const homeSource = source(
-    '../src/containers/Home/Stories/Featured/Subjects.tsx'
+  const discoverSource = source(
+    '../src/containers/Explore/Discover/index.tsx'
   );
   const exploreSource = source('../src/containers/Explore/Subjects/index.tsx');
   const exploreStateSource = source('../src/contexts/Explore/index.tsx');
   const exploreFeaturedSource = source(
     '../src/containers/Explore/Subjects/Featured.tsx'
-  );
-  const selectSource = source(
-    '../src/containers/Explore/Modals/SelectFeaturedSubjects.tsx'
   );
   const profileFeaturedSource = source(
     '../src/containers/Profile/Body/Home/Activities/FeaturedSubjects/index.tsx'
@@ -124,35 +121,15 @@ test('Featured consumers apply confirmed responses and wait for Explore loads', 
     /featuredSubjects === true[\s\S]*invalidateFeaturedSubjectsRequests\(\)[\s\S]*refreshFeaturedSubjects\(\);[\s\S]*return;/
   );
   assert.match(socketSource, /refreshFeaturedSubjects[\s\S]*loadLatestCanonicalFeaturedSubjects/);
-  assert.match(homeSource, /loadLatestCanonicalFeaturedSubjects/);
-  assert.doesNotMatch(homeSource, /onLoadFeaturedSubjects\(\[\]\)/);
+  assert.match(discoverSource, /loadFeaturedSubjects\(\)[\s\S]*?if \(cancelled\) return;[\s\S]*?setSubjects\(/);
   assert.match(
     exploreSource,
     /await Promise\.allSettled\([\s\S]*onSetSubjectsLoaded\(true\)/
   );
   assert.match(exploreSource, /loadLatestCanonicalFeaturedSubjects/);
   assert.match(exploreStateSource, /featuredLoaded: false/);
-  assert.equal(
-    Array.from(exploreFeaturedSource.matchAll(/disabled=\{!loaded\}/g)).length,
-    2
-  );
-  assert.match(selectSource, /getFeaturedSubjectIds\(subjects\)/);
-  assert.match(
-    selectSource,
-    /const searchGeneration = searchGenerationRef\.current;[\s\S]*if \(searchGeneration !== searchGenerationRef\.current\) return;/
-  );
-  assert.match(
-    selectSource,
-    /const loadGeneration = searchGenerationRef\.current;[\s\S]*if \(loadGeneration !== searchGenerationRef\.current\) return;/
-  );
-  assert.match(
-    selectSource,
-    /disabled=\{!loaded \|\| selected\.length > MAX_SUBJECTS\}/
-  );
-  assert.match(
-    selectSource,
-    /const subjects = await uploadFeaturedSubjects[\s\S]*onSubmit\(subjects\)/
-  );
+  assert.match(exploreFeaturedSource, /!loaded \? \(\s*<Loading \/>/);
+  assert.match(exploreFeaturedSource, /<SubjectCardGrid\s+subjects=\{shownSubjects\}/);
   assert.equal(
     Array.from(profileFeaturedSource.matchAll(/disabled=\{!loaded\}/g)).length,
     2
@@ -188,22 +165,16 @@ test('Featured consumers apply confirmed responses and wait for Explore loads', 
     /const saved = await saveProfileFeaturedItems[\s\S]*onSubmit\(\{ items: saved\?\.items \|\| \[\], refs: saved\?\.refs \}\)/
   );
   assert.doesNotMatch(profileSelectSource, /onSubmit\(selected\.map/);
-  for (const reorderSource of [
-    source(
-      '../src/containers/Profile/Body/Home/Activities/FeaturedSubjects/ReorderFeaturedSubjects.tsx'
-    ),
-    source('../src/containers/Explore/Modals/ReorderFeaturedSubjects.tsx')
-  ]) {
-    assert.match(reorderSource, /finally \{[\s\S]*setIsReordering\(false\)/);
-  }
+  const reorderSource = source(
+    '../src/containers/Profile/Body/Home/Activities/FeaturedSubjects/ReorderFeaturedSubjects.tsx'
+  );
+  assert.match(reorderSource, /finally \{[\s\S]*setIsReordering\(false\)/);
   // Review fix 11-15: both profile windows edit the owner's whole stored list
   // (unavailable entries included) and save with its revision; a stale save
   // reloads the list instead of overwriting another tab's change.
   for (const windowSource of [
     profileSelectSource,
-    source(
-      '../src/containers/Profile/Body/Home/Activities/FeaturedSubjects/ReorderFeaturedSubjects.tsx'
-    )
+    reorderSource
   ]) {
     assert.match(windowSource, /const manage = useFeaturedManageList\(\);/);
     assert.match(windowSource, /saveProfileFeaturedItems\([\s\S]{0,400}?manage\.revision\s*\)/);

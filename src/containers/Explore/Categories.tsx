@@ -7,7 +7,7 @@ import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { mobileMaxWidth } from '~/constants/css';
 import { useKeyContext } from '~/contexts';
-import { EXPLORE_TABS } from '~/helpers/exploreNav';
+import { EXPLORE_TABS, type ExploreCategory } from '~/helpers/exploreNav';
 
 const titleRowClass = css`
   display: flex;
@@ -78,7 +78,7 @@ export default function Categories({
   filter,
   style
 }: {
-  filter: string;
+  filter: ExploreCategory;
   style?: React.CSSProperties;
 }) {
   const navigate = useNavigate();
