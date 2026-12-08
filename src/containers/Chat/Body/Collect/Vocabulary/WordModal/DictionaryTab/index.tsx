@@ -8,13 +8,20 @@ import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 
 const dictionaryBodyCls = css`
-  display: block;
+  display: grid;
+  gap: 1.6rem;
   width: 100%;
   min-width: 0;
-  padding: 1.8rem 2rem;
+  padding: 1.8rem 2.4rem 2.2rem;
   @media (max-width: ${mobileMaxWidth}) {
-    padding: 1.2rem 1.5rem;
+    padding: 1.4rem 1.6rem 1.8rem;
   }
+`;
+
+const definitionsCls = css`
+  display: grid;
+  gap: 1.8rem;
+  min-width: 0;
 `;
 
 export default function DictionaryTab({
@@ -27,6 +34,7 @@ export default function DictionaryTab({
   bonusRouletteOpen,
   bonusRouletteSpun = false,
   word,
+  firstDiscoverer = false,
   onWordMasterBreak,
   header,
   footerNote,
@@ -54,6 +62,7 @@ export default function DictionaryTab({
   // BonusRoulette mounted for its full spin + outcome display.
   bonusRouletteSpun?: boolean;
   word: string;
+  firstDiscoverer?: boolean;
   onWordMasterBreak?: (status: any) => void;
 }) {
   // Its own spin changes neither until the modal closes (WordModal.handleClose).
@@ -64,32 +73,32 @@ export default function DictionaryTab({
       <div className={dictionaryBodyCls}>
         {header}
         <div
+          className={definitionsCls}
           style={concealed ? { visibility: 'hidden' } : undefined}
           aria-hidden={concealed || undefined}
         >
-          {posOrder.map((pos, index) => {
-            return (
-              <PosBlock
-                key={pos}
-                partOfSpeech={pos}
-                contentObj={posObj[pos]}
-                deletedDefIds={deletedDefIds}
-                definitionIds={definitionOrder?.[pos]}
-                style={{ marginTop: index > 0 ? '1.8rem' : 0 }}
-              />
-            );
-          })}
-          {bonusChanceShown && (
-            <div style={{ marginTop: posOrder.length > 0 ? '2rem' : 0 }}>
-              <EmptyDictionary
-                word={word}
-                alreadySpun={bonusRouletteSpun}
-                onAIDefinitionsGenerated={onAIDefinitionsGenerated}
-                onWordMasterBreak={onWordMasterBreak}
-              />
-            </div>
-          )}
+          {posOrder.map((pos) => (
+            <PosBlock
+              key={pos}
+              partOfSpeech={pos}
+              contentObj={posObj[pos]}
+              deletedDefIds={deletedDefIds}
+              definitionIds={definitionOrder?.[pos]}
+            />
+          ))}
           {footerNote}
+          {/* Docked under the definitions while the first spin is unused;
+              the full card when the word has no definitions yet. */}
+          {bonusChanceShown && (
+            <EmptyDictionary
+              word={word}
+              variant={posOrder.length > 0 ? 'dock' : 'card'}
+              firstDiscoverer={firstDiscoverer}
+              alreadySpun={bonusRouletteSpun}
+              onAIDefinitionsGenerated={onAIDefinitionsGenerated}
+              onWordMasterBreak={onWordMasterBreak}
+            />
+          )}
         </div>
       </div>
       <ModalFooter>

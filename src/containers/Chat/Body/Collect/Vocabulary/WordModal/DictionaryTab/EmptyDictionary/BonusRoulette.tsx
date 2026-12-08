@@ -1,21 +1,47 @@
-import React, { memo, useCallback, useMemo } from 'react';
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { vocabRouletteChances } from '~/constants/defaultValues';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts/hooks';
-import Icon from '~/components/Icon';
-import Roulette, { RouletteResolveResult, RouletteSegment } from '~/components/Roulette';
+import Roulette, {
+  RouletteOutcome,
+  RouletteResolveResult,
+  RouletteSegment
+} from '~/components/Roulette';
+import {
+  BONUS_CHANCE_WAGER,
+  BonusOutcome,
+  CoinGlyph,
+  NextBattleButton,
+  WheelCardHeader
+} from './BonusChanceParts';
+
+interface SpinData {
+  coins?: number;
+  battleLocked?: boolean;
+}
 
 function BonusRoulette({
   word,
+  firstDiscoverer = false,
+  battleWord,
+  battleLevel = 3,
   onAIDefinitionsGenerated,
-  onWordMasterBreak
+  onWordMasterBreak,
+  onContinueToBattle
 }: {
   word: string;
+  firstDiscoverer?: boolean;
+  // The word's monster (a form-of word battles its lemma) for the Next button.
+  battleWord?: string;
+  battleLevel?: number;
   onAIDefinitionsGenerated: (data: {
     partOfSpeechOrder: string[];
     partOfSpeeches: any;
   }) => void;
   onWordMasterBreak?: (status: any) => void;
+  // Given on a word the member still has to battle: after the spin, "Next ·
+  // Battle <word>" calls it and the battle starts at once (Option A).
+  onContinueToBattle?: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
@@ -26,6 +52,11 @@ function BonusRoulette({
   const getVocabRouletteResult = useAppContext(
     (v) => v.requestHelpers.getVocabRouletteResult
   );
+  // Someone else took the first spin before this one: no wheel, just say so.
+  const [takenMessage, setTakenMessage] = useState<string | null>(null);
+  const [takenBattleLocked, setTakenBattleLocked] = useState(false);
+  const callbacksRef = useRef({ onAIDefinitionsGenerated, onWordMasterBreak });
+  callbacksRef.current = { onAIDefinitionsGenerated, onWordMasterBreak };
 
   const segments = useMemo<RouletteSegment[]>(
     () => [
@@ -33,108 +64,174 @@ function BonusRoulette({
         key: 'better_luck',
         label: 'Too Bad',
         weight: vocabRouletteChances.better_luck,
-        gradient: ['#4f4f4f', '#2f2f2f']
+        gradient: ['#334155', '#1e293b'],
+        color: '#334155'
       },
       {
         key: 'coins_500',
         label: '500',
         weight: vocabRouletteChances.coins_500,
-        gradient: ['#4A90E2', '#357ABD']
+        gradient: ['#2563eb', '#1d4ed8'],
+        color: '#2563eb'
       },
       {
         key: 'coins_1000',
         label: '1,000',
         weight: vocabRouletteChances.coins_1000,
-        gradient: ['#FF1493', '#FF69B4']
+        gradient: ['#e11d48', '#be123c'],
+        color: '#e11d48'
       },
       {
         key: 'ai_card',
-        label: 'AI Card',
+        label: 'AI CARD',
+        legendLabel: 'Black AI Card',
         weight: vocabRouletteChances.ai_card,
-        gradient: ['#FFD700', '#FFA500']
+        gradient: ['#f5b800', '#d99b00'],
+        color: '#f5b800',
+        labelColor: '#1b1300'
       }
     ],
     []
   );
 
   const resolveOutcome = useCallback(async (): Promise<
-    RouletteResolveResult<{ coins?: number }>
+    RouletteResolveResult<SpinData>
   > => {
     const result = await getVocabRouletteResult({ word });
     if (result?.wordMasterBreak) {
-      onWordMasterBreak?.(result.wordMasterBreak);
+      callbacksRef.current.onWordMasterBreak?.(result.wordMasterBreak);
       return { type: 'cancel' };
     }
 
-    const { coins, message, outcome, partOfSpeechOrder, partOfSpeeches } =
-      result;
+    const {
+      coins,
+      message,
+      outcome,
+      partOfSpeechOrder,
+      partOfSpeeches,
+      alreadyExists,
+      battleLocked
+    } = result || {};
 
-    onAIDefinitionsGenerated({
+    // Spun (by anyone): its first spin is used either way.
+    callbacksRef.current.onAIDefinitionsGenerated({
       partOfSpeechOrder,
       partOfSpeeches
     });
+
+    if (alreadyExists || !outcome) {
+      setTakenBattleLocked(Boolean(battleLocked));
+      setTakenMessage(message || 'Someone else has already spun the wheel for this word.');
+      return { type: 'cancel' };
+    }
 
     return {
       type: 'outcome',
       outcome: {
         outcomeKey: outcome,
         message,
-        data: { coins }
+        data: { coins, battleLocked: Boolean(battleLocked) }
       }
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    onAIDefinitionsGenerated,
-    onWordMasterBreak,
-    word
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [word]);
 
-  const costLabel = useMemo(() => {
-    if (twinkleCoins < 500) return null;
-    return (
-      <div className={costTextStyles}>
-        Wager: <Icon icon="coins" /> 500
-      </div>
-    );
-  }, [twinkleCoins]);
+  const renderOutcome = useCallback(
+    (outcome: RouletteOutcome<SpinData>) => <BonusOutcome outcome={outcome} />,
+    []
+  );
+
+  const postSpinAction = useCallback(
+    (outcome: RouletteOutcome<SpinData>) =>
+      onContinueToBattle && outcome.data?.battleLocked ? (
+        <NextBattleButton
+          word={battleWord || word}
+          level={battleLevel}
+          onClick={onContinueToBattle}
+        />
+      ) : null,
+    [battleLevel, battleWord, onContinueToBattle, word]
+  );
+
+  const notEnoughCoins = twinkleCoins < BONUS_CHANCE_WAGER;
 
   return (
-    <Roulette
-      segments={segments}
-      spinButtonDisabled={twinkleCoins < 500}
-      spinButtonLabel="Spin the Wheel"
-      spinButtonDisabledLabel={
-        <>
-          <Icon icon="coins" /> 500
-        </>
-      }
-      costLabel={costLabel}
-      onResolveOutcome={resolveOutcome}
-      onError={(error) => {
-        onInsertBlackAICardUpdateLog(
-          (error as any)?.message || 'Something went wrong'
-        );
-      }}
-      onSpinComplete={(outcome) => {
-        const coins = (outcome.data as any)?.coins;
-        if (typeof coins === 'number') {
-          onSetUserState({
-            userId,
-            newState: { twinkleCoins: coins }
-          });
-        }
-      }}
-    />
+    <div className={wheelCardCls} data-bonus-roulette="">
+      <WheelCardHeader firstDiscoverer={firstDiscoverer} />
+      {takenMessage ? (
+        <div className={takenCls}>
+          <div className={takenTextCls}>{takenMessage}</div>
+          {onContinueToBattle && takenBattleLocked && (
+            <NextBattleButton
+              word={battleWord || word}
+              level={battleLevel}
+              onClick={onContinueToBattle}
+            />
+          )}
+        </div>
+      ) : (
+        <Roulette<SpinData>
+          segments={segments}
+          wheelSize={300}
+          spinButtonDisabled={notEnoughCoins}
+          spinButtonLabel="Spin the Wheel"
+          spinButtonDisabledLabel={
+            <>
+              <CoinGlyph size={16} /> Need 500 coins
+            </>
+          }
+          onResolveOutcome={resolveOutcome}
+          renderOutcome={renderOutcome}
+          postSpinAction={postSpinAction}
+          onError={(error) => {
+            onInsertBlackAICardUpdateLog(
+              (error as any)?.message || 'Something went wrong'
+            );
+          }}
+          onSpinComplete={(outcome) => {
+            const coins = outcome.data?.coins;
+            if (typeof coins === 'number') {
+              onSetUserState({
+                userId,
+                newState: { twinkleCoins: coins }
+              });
+            }
+          }}
+        />
+      )}
+    </div>
   );
 }
 
 export default memo(BonusRoulette);
 
-const costTextStyles = css`
-  font-size: 1.2rem;
-  color: #666;
-  margin-top: 0.5rem;
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
+const wheelCardCls = css`
+  width: 100%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 16px;
+  padding: 1.8rem;
+  display: grid;
+  gap: 1.6rem;
+  justify-items: center;
+  @media (max-width: 767px) {
+    padding: 1.4rem;
+  }
+`;
+
+const takenCls = css`
+  width: 100%;
+  display: grid;
+  gap: 1.2rem;
+`;
+
+const takenTextCls = css`
+  padding: 1.4rem 1.6rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #334155;
+  text-align: center;
 `;

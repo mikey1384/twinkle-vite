@@ -10,9 +10,12 @@ import { mobileMaxWidth } from '~/constants/css';
 import WordBattleGate, {
   BattleExamples,
   BattleTrophy,
+  DiscovererMeta,
   isBattleLocked
 } from '../WordBattle';
-import { useChatContext } from '~/contexts';
+import { useChatContext, useKeyContext } from '~/contexts';
+import { wordLevelHash } from '~/constants/defaultValues';
+import EmptyDictionary from './DictionaryTab/EmptyDictionary';
 import {
   buildPosObj,
   definitionsByPos,
@@ -30,11 +33,99 @@ const modalBodyCls = css`
 
 const gateWrapCls = css`
   width: 100%;
-  padding: 1.8rem 2rem;
+  display: grid;
+  gap: 1.6rem;
+  padding: 1.8rem 2.4rem 2.2rem;
   @media (max-width: ${mobileMaxWidth}) {
-    padding: 1.2rem 1.5rem;
+    padding: 1.4rem 1.6rem 1.8rem;
   }
 `;
+
+const headerCls = css`
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  min-width: 0;
+`;
+
+const headerWordCls = css`
+  font-size: 2.6rem;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 2.2rem;
+  }
+`;
+
+const discoverLineCls = css`
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.3rem;
+  color: #64748b;
+  b {
+    color: #334155;
+    font-weight: 700;
+  }
+  &::before {
+    content: '';
+    flex: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 2px;
+    background: #f5b800;
+    box-shadow: 0 0 0 3px #fff3c4;
+  }
+`;
+
+// The word's level from wordLevelHash, with one star per level (Epic = 5).
+export function WordLevelBadge({ level }: { level: number }) {
+  const safeLevel = Math.max(1, Math.min(5, Math.round(Number(level) || 0)));
+  if (!Number(level)) return null;
+  const { label } = wordLevelHash[safeLevel] || wordLevelHash[1];
+  const fill = LEVEL_FILLS[safeLevel] || LEVEL_FILLS[1];
+  return (
+    <span
+      data-word-level={safeLevel}
+      className={css`
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        height: 2.6rem;
+        padding: 0 0.9rem 0 1rem;
+        border-radius: 8px;
+        background: ${fill.bg};
+        color: ${fill.ink};
+        font-size: 1.1rem;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.35),
+          inset 0 -2px 0 ${fill.lip},
+          0 1px 2px rgba(15, 23, 42, 0.2);
+      `}
+    >
+      {label}
+      <span aria-label={`${safeLevel} stars`} style={{ letterSpacing: '1px' }}>
+        {'★'.repeat(safeLevel)}
+      </span>
+    </span>
+  );
+}
+
+const LEVEL_FILLS: Record<number, { bg: string; ink: string; lip: string }> = {
+  1: { bg: '#418ceb', ink: '#ffffff', lip: '#2f6fc4' },
+  2: { bg: '#ec4899', ink: '#ffffff', lip: '#be3a7b' },
+  3: { bg: '#f97316', ink: '#ffffff', lip: '#c75a10' },
+  4: { bg: '#e11d48', ink: '#ffffff', lip: '#b3173a' },
+  5: { bg: '#f5b800', ink: '#2b1d00', lip: '#d99b00' }
+};
 
 export default function WordModal({
   onHide,
@@ -55,6 +146,8 @@ export default function WordModal({
     (v) => v.actions.onApplyAIGeneratedDefinitions
   );
   const onSetWordsObj = useChatContext((v) => v.actions.onSetWordsObj);
+  const myUserId = useKeyContext((v) => v.myState.userId);
+  const myUsername = useKeyContext((v) => v.myState.username);
   const [selectedTab, setSelectedTab] = useState<'dictionary' | 'edit'>(
     'dictionary'
   );
@@ -64,6 +157,11 @@ export default function WordModal({
     partOfSpeechOrder: string[];
     partOfSpeeches: any;
   } | null>(null);
+  // Spun in this modal session (by this member, or found already spun).
+  const [bonusSpun, setBonusSpun] = useState(false);
+  // "Next · Battle <word>" was pressed: the roulette steps aside and the
+  // gate starts the battle at once (Option A).
+  const [battleRequested, setBattleRequested] = useState(false);
   const wordObj = useMemo(() => {
     return wordsObj[word] || {};
   }, [word, wordsObj]);
@@ -102,10 +200,24 @@ export default function WordModal({
     }
   }, [posOrder, hunting]);
 
-  const title = useMemo(() => {
+  const locked = isBattleLocked(wordObj);
+  const wordLevel = Number(wordObj.wordLevel || wordObj.battle?.wordLevel) || 0;
+  // The member discovered this word: a discovery feed of theirs, the row's
+  // discoverer, or the discoverer named on it.
+  const firstDiscoverer = Boolean(
+    (wordObj.action === 'register' && myUserId && wordObj.userId === myUserId) ||
+      (myUserId && wordObj.wordCollectorId === myUserId) ||
+      (myUsername && wordObj.discoverer?.username === myUsername)
+  );
+  const header = useMemo(() => {
     if (selectedTab === 'edit') return `Edit Definitions of "${word}"`;
-    return word;
-  }, [selectedTab, word]);
+    return (
+      <span className={headerCls}>
+        <span className={headerWordCls}>{word}</span>
+        <WordLevelBadge level={wordLevel} />
+      </span>
+    );
+  }, [selectedTab, word, wordLevel]);
   // The member's reorder in the Edit tab; until then, the word's own order.
   const [definitionOrderEdit, setDefinitionOrderEdit] =
     useState<DefinitionOrder | null>(null);
@@ -121,20 +233,21 @@ export default function WordModal({
   // Flush any Bonus Chance AI definitions regardless of how the modal closes
   // (footer Close, header ×, Escape, or backdrop click).
   const handleClose = useCallback(() => {
-    if (pendingAIDefinitions) {
-      // The wheel only writes definitions for a word that had none; one that
-      // already had them keeps its own (and any order edits).
-      if (posOrder.length === 0) {
-        onApplyAIGeneratedDefinitions({
-          word,
-          ...pendingAIDefinitions
-        });
-      }
-      // Spun (or found already spun): the first spin is used either way.
+    // The wheel only writes definitions for a word that had none; one that
+    // already had them keeps its own (and any order edits).
+    if (pendingAIDefinitions && posOrder.length === 0) {
+      onApplyAIGeneratedDefinitions({
+        word,
+        ...pendingAIDefinitions
+      });
+    }
+    // Spun (or found already spun): the first spin is used either way.
+    if (bonusSpun) {
       onSetWordsObj({ content: word, bonusRouletteOpen: false });
     }
     onHide();
   }, [
+    bonusSpun,
     onApplyAIGeneratedDefinitions,
     onHide,
     onSetWordsObj,
@@ -143,12 +256,32 @@ export default function WordModal({
     word
   ]);
 
+  // A locked word's spin carries no definitions (they stay on the server
+  // until its battle): nothing to apply, only the spin to remember.
+  const handleAIDefinitionsGenerated = useCallback(
+    (data: { partOfSpeechOrder: string[]; partOfSpeeches: any }) => {
+      setBonusSpun(true);
+      const hasDefinitions =
+        data?.partOfSpeeches &&
+        typeof data.partOfSpeeches === 'object' &&
+        Object.values(data.partOfSpeeches).some(
+          (list) => Array.isArray(list) && list.length > 0
+        );
+      if (hasDefinitions) setPendingAIDefinitions(data);
+    },
+    []
+  );
+
+  const handleContinueToBattle = useCallback(() => {
+    setBattleRequested(true);
+  }, []);
+
   return (
     <Modal
       modalKey="WordModal"
       isOpen
       size={selectedTab === 'edit' ? 'lg' : 'md'}
-      title={title}
+      header={header}
       onClose={handleClose}
       bodyPadding={0}
     >
@@ -174,12 +307,34 @@ export default function WordModal({
             </nav>
           </FilterBar>
         )}
-        {selectedTab === 'dictionary' && isBattleLocked(wordObj) && (
+        {selectedTab === 'dictionary' && locked && (
           <>
             <div className={gateWrapCls}>
+              {firstDiscoverer && (
+                <div className={discoverLineCls}>
+                  <span>
+                    <b>New word discovered.</b> You&apos;re the first to find it.
+                  </span>
+                </div>
+              )}
+              {/* Option A: the word's open Bonus Chance sits above its
+                  monster; after the spin, Next battles it at once. */}
+              {(bonusRouletteOpen || bonusSpun) && !battleRequested && (
+                <EmptyDictionary
+                  word={word}
+                  variant="card"
+                  firstDiscoverer={firstDiscoverer}
+                  battleWord={String(wordObj.battle?.word || word)}
+                  battleLevel={wordLevel || 3}
+                  onAIDefinitionsGenerated={handleAIDefinitionsGenerated}
+                  onWordMasterBreak={onWordMasterBreak}
+                  onContinueToBattle={handleContinueToBattle}
+                />
+              )}
               <WordBattleGate
                 wordObj={{ ...wordObj, content: typedWord || word }}
                 onUnlocked={() => {}}
+                autoStartBattle={battleRequested}
               />
             </div>
             <ModalFooter>
@@ -189,24 +344,29 @@ export default function WordModal({
             </ModalFooter>
           </>
         )}
-        {selectedTab === 'dictionary' && !isBattleLocked(wordObj) && (
+        {selectedTab === 'dictionary' && !locked && (
           <DictionaryTab
             header={
-              <BattleTrophy
-                wordObj={{ ...wordObj, content: word }}
-                onHuntingChange={setHunting}
-              />
+              wordObj.battle?.status === 'won' || wordObj.battle?.status === 'lost' ? (
+                <BattleTrophy
+                  wordObj={{ ...wordObj, content: word }}
+                  onHuntingChange={setHunting}
+                />
+              ) : wordObj.discoverer?.username ? (
+                <DiscovererMeta discoverer={wordObj.discoverer} align="left" />
+              ) : null
             }
             concealed={hunting}
-            footerNote={<BattleExamples examples={wordObj.examples} />}
+            footerNote={<BattleExamples examples={wordObj.examples} word={word} />}
             deletedDefIds={deletedDefIds}
             definitionOrder={editedDefinitionOrder}
             onClose={handleClose}
-            onAIDefinitionsGenerated={setPendingAIDefinitions}
+            onAIDefinitionsGenerated={handleAIDefinitionsGenerated}
             posObj={posObj}
             posOrder={posOrder}
-            bonusRouletteOpen={!!bonusRouletteOpen}
-            bonusRouletteSpun={Boolean(pendingAIDefinitions)}
+            bonusRouletteOpen={!!bonusRouletteOpen && !battleRequested}
+            bonusRouletteSpun={bonusSpun}
+            firstDiscoverer={firstDiscoverer}
             word={word}
             onWordMasterBreak={onWordMasterBreak}
           />

@@ -6,6 +6,7 @@ import MonsterDen from './MonsterDen';
 import VocabularyWidget from './VocabularyWidget';
 import WordMasterBreakModal from './WordMasterBreakModal';
 import SatchelModal from '~/components/Satchel/SatchelModal';
+import WordModal from './WordModal';
 import DiscoveryMoment, {
   DISCOVERY_MIN_WORKING_MS,
   WordDiscovery
@@ -111,6 +112,9 @@ export default function Vocabulary({
   const [satchelModalShown, setSatchelModalShown] = useState(false);
   const [strikeAnimationKey, setStrikeAnimationKey] = useState(0);
   const [discovery, setDiscovery] = useState<WordDiscovery | null>(null);
+  // The discovered word opened from its discovery moment ("Spin Bonus &
+  // Battle!"): its Bonus Chance, then its battle (Option A, 12-08).
+  const [discoveredWordShown, setDiscoveredWordShown] = useState<string | null>(null);
   const discoveryWord = discovery?.word || '';
   // Word Master's state for the word being discovered: the registration feed
   // lands here with the stored definitions, level, rewards and discoverer.
@@ -416,6 +420,10 @@ export default function Vocabulary({
               wordObj={discoveryWordObj}
               myUserId={userId}
               onDone={() => setDiscovery(null)}
+              onOpenWord={() => {
+                setDiscoveredWordShown(discoveryWordObj?.content || discovery.word);
+                setDiscovery(null);
+              }}
             />
           ) : null
         }
@@ -447,6 +455,13 @@ export default function Vocabulary({
           isSubmitting={isSubmitting}
         />
       </div>
+      {discoveredWordShown && (
+        <WordModal
+          word={discoveredWordShown}
+          onHide={() => setDiscoveredWordShown(null)}
+          onWordMasterBreak={handleWordMasterBreakUpdate}
+        />
+      )}
       {wordMasterBreakModalShown && (
         <WordMasterBreakModal
           breakStatus={wordMasterBreak || {}}

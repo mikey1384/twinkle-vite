@@ -5,8 +5,7 @@ import React, {
   useRef,
   useState
 } from 'react';
-import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
+import { css, cx } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 
 const DEFAULT_WHEEL_SIZE = 280;
@@ -14,12 +13,24 @@ const DEFAULT_SPIN_DURATION = 3200;
 const MIN_SPIN_DURATION = 1500;
 const MAX_SPIN_DURATION = 4200;
 const INITIAL_FAST_SPINS = 15;
+// The wheel is drawn in a 200-unit box and scales with its container, so a
+// narrow phone shrinks it without a CSS transform (which kept its old space).
+const VIEW = 200;
+const CENTER = VIEW / 2;
+const WEDGE_RADIUS = 80;
+const PEG_COUNT = 24;
 
 export interface RouletteSegment {
   key: string;
   label: string;
   weight: number;
+  // Flat wedge fill (12-08 refresh): `color`, else the gradient's first stop.
   gradient: readonly [string, string];
+  color?: string;
+  // Label ink on the wedge; white unless the fill is light (gold).
+  labelColor?: string;
+  // Name in the odds legend when it differs from the wedge label.
+  legendLabel?: string;
 }
 
 export interface RouletteOutcome<TData = unknown> {
@@ -49,6 +60,13 @@ interface RouletteProps<TData = unknown> {
   onCancel?: () => void;
   onError?: (error: unknown) => void;
   wheelSize?: number;
+  // The odds strip under the wheel (each segment's share of the weights).
+  showLegend?: boolean;
+  // The landed result's card body; the server message by default.
+  renderOutcome?: (outcome: RouletteOutcome<TData>) => React.ReactNode;
+  // Shown under the result once the wheel stops (WordModal's
+  // "Next · Battle <word>"), never while it spins.
+  postSpinAction?: (outcome: RouletteOutcome<TData>) => React.ReactNode;
 }
 
 export default function Roulette<TData = unknown>(props: RouletteProps<TData>) {
@@ -57,6 +75,30 @@ export default function Roulette<TData = unknown>(props: RouletteProps<TData>) {
       <RouletteInner {...props} />
     </ErrorBoundary>
   );
+}
+
+function polar(angleDeg: number, radius: number) {
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    x: CENTER + radius * Math.sin(rad),
+    y: CENTER - radius * Math.cos(rad)
+  };
+}
+
+// A wedge from startDeg to endDeg, clockwise from 12 o'clock (the same
+// origin the spin math and the old conic-gradient used).
+function wedgePath(startDeg: number, endDeg: number) {
+  if (endDeg - startDeg >= 359.999) {
+    return `M ${CENTER} ${CENTER - WEDGE_RADIUS} A ${WEDGE_RADIUS} ${WEDGE_RADIUS} 0 1 1 ${CENTER - 0.01} ${CENTER - WEDGE_RADIUS} Z`;
+  }
+  const a = polar(startDeg, WEDGE_RADIUS);
+  const b = polar(endDeg, WEDGE_RADIUS);
+  const large = endDeg - startDeg > 180 ? 1 : 0;
+  return `M ${CENTER} ${CENTER} L ${a.x} ${a.y} A ${WEDGE_RADIUS} ${WEDGE_RADIUS} 0 ${large} 1 ${b.x} ${b.y} Z`;
+}
+
+export function segmentFill(segment: Pick<RouletteSegment, 'color' | 'gradient'>) {
+  return segment.color || segment.gradient[0];
 }
 
 function RouletteInner<TData = unknown>({
@@ -70,21 +112,24 @@ function RouletteInner<TData = unknown>({
   onSpinComplete,
   onCancel,
   onError,
-  wheelSize = DEFAULT_WHEEL_SIZE
+  wheelSize = DEFAULT_WHEEL_SIZE,
+  showLegend = true,
+  renderOutcome,
+  postSpinAction
 }: RouletteProps<TData>) {
-  const wheelRadius = wheelSize / 2;
-
-  const [resultMessage, setResultMessage] = useState<string | null>(null);
+  // The landed outcome, set once when the wheel stops (one render, after the
+  // animation: nothing re-renders while it spins).
+  const [landed, setLanded] = useState<RouletteOutcome<TData> | null>(null);
   const [hasSpun, setHasSpun] = useState(false);
 
   const wheelRef = useRef<HTMLDivElement>(null);
-  const labelContainerRef = useRef<HTMLDivElement>(null);
+  const labelContainerRef = useRef<SVGGElement>(null);
+  const pointerRef = useRef<HTMLDivElement>(null);
   const currentAngleRef = useRef(0);
   const animationRef = useRef<number>(0);
   const startTimeRef = useRef<number>(0);
   const targetAngleRef = useRef<number>(0);
   const spinDurationRef = useRef(DEFAULT_SPIN_DURATION);
-  const overlayOpacityRef = useRef(0);
   const isSpinningRef = useRef(false);
   const resolvedOutcomeRef = useRef<RouletteOutcome<TData> | null>(null);
 
@@ -94,81 +139,36 @@ function RouletteInner<TData = unknown>({
       0
     );
     if (!totalWeight) return [];
-    return segments.map((segment) => ({
-      ...segment,
-      size: (Math.max(0, segment.weight) / totalWeight) * 360
-    }));
+    let angle = 0;
+    return segments.map((segment) => {
+      const size = (Math.max(0, segment.weight) / totalWeight) * 360;
+      const startAngle = angle;
+      angle += size;
+      return {
+        ...segment,
+        size,
+        startAngle,
+        share: Math.round((Math.max(0, segment.weight) / totalWeight) * 100)
+      };
+    });
   }, [segments]);
 
-  const wheelGradient = useMemo(() => {
-    let angleStart = 0;
-    return normalizedSegments
-      .map((segment) => {
-        const startAngle = angleStart;
-        const endAngle = angleStart + segment.size;
-        angleStart = endAngle;
-        return `${segment.gradient[0]} ${startAngle}deg, ${segment.gradient[1]} ${endAngle}deg`;
-      })
-      .join(', ');
-  }, [normalizedSegments]);
-
-  const wheelContainerStyles = useMemo(
-    () => css`
-      position: relative;
-      width: calc(${wheelSize} * var(--px));
-      height: calc(${wheelSize} * var(--px));
-      border-radius: 50%;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
-      background: #fff;
-      padding: calc(3 * var(--px));
-      text-align: center;
-
-      @media (max-width: ${mobileMaxWidth}) {
-        transform: scale(0.7);
-        transform-origin: center center;
-      }
-    `,
-    [wheelSize]
+  const pegs = useMemo(
+    () =>
+      Array.from({ length: PEG_COUNT }, (_, index) =>
+        polar((index / PEG_COUNT) * 360, 92)
+      ),
+    []
   );
 
-  const wheelStyles = useMemo(
+  const wheelBoxStyles = useMemo(
     () => css`
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      background: conic-gradient(${wheelGradient});
       position: relative;
-      will-change: transform, filter;
-      --roulette-white-overlay: 0;
-
-      &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, var(--roulette-white-overlay));
-        transition: background 0.3s ease;
-        z-index: 3;
-      }
-      &::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        border-radius: 50%;
-        background: radial-gradient(
-          circle at center,
-          rgba(255, 255, 255, 0.3) 0%,
-          rgba(255, 255, 255, 0) 70%
-        );
-      }
+      width: 100%;
+      max-width: calc(${wheelSize} * var(--px));
+      aspect-ratio: 1;
     `,
-    [wheelGradient]
+    [wheelSize]
   );
 
   useEffect(() => {
@@ -180,84 +180,122 @@ function RouletteInner<TData = unknown>({
   }, []);
 
   return (
-    <div
-      className={css`
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 2rem;
-        @media (max-width: ${mobileMaxWidth}) {
-          gap: 1rem;
-        }
-      `}
-    >
-      <div className={wheelContainerStyles}>
-        <div className={pointerStyles} />
-        <div ref={wheelRef} className={wheelStyles}>
-          <div ref={labelContainerRef} className={labelContainerStyles}>
-            {normalizedSegments.map((segment, index) => {
-              let startAngle = 0;
-              for (let i = 0; i < index; i++) {
-                startAngle += normalizedSegments[i].size;
-              }
-              const labelAngle = startAngle + segment.size / 2;
-              const radius = wheelRadius * 0.7;
-
-              return (
-                <div
-                  key={segment.key}
-                  className={segmentLabelStyles}
-                  style={{
-                    transform: `
-                      translate(
-                        calc(${
-                          Math.cos(((labelAngle - 90) * Math.PI) / 180) * radius
-                        } * var(--px)),
-                        calc(${
-                          Math.sin(((labelAngle - 90) * Math.PI) / 180) * radius
-                        } * var(--px))
-                      )
-                      translate(-50%, -50%)
-                      rotate(${labelAngle}deg)
-                    `
-                  }}
-                >
-                  {segment.label}
-                </div>
-              );
-            })}
-          </div>
+    <div className={rootStyles} data-roulette="">
+      <div className={wheelBoxStyles}>
+        {/* Static bezel: metallic ring and its tick pegs. */}
+        <svg className={layerStyles} viewBox={`0 0 ${VIEW} ${VIEW}`} aria-hidden="true">
+          <defs>
+            <linearGradient id="roulette-bezel" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#f8fafc" />
+              <stop offset="0.5" stopColor="#e2e8f0" />
+              <stop offset="1" stopColor="#cbd5e1" />
+            </linearGradient>
+          </defs>
+          <circle cx={CENTER} cy={CENTER} r={99} fill="url(#roulette-bezel)" stroke="#cbd5e1" strokeWidth={1} />
+          <circle cx={CENTER} cy={CENTER} r={85} fill="#1e293b" />
+          {pegs.map((peg, index) => (
+            <circle key={index} cx={peg.x} cy={peg.y} r={2.1} fill="#ffffff" stroke="#94a3b8" strokeWidth={0.8} />
+          ))}
+        </svg>
+        {/* The wheel turns this layer; its labels fade while it blurs. */}
+        <div ref={wheelRef} className={cx(layerStyles, spinLayerStyles)}>
+          <svg className={layerStyles} viewBox={`0 0 ${VIEW} ${VIEW}`} role="img" aria-label="Roulette wheel">
+            {normalizedSegments.map((segment) => (
+              <path
+                key={segment.key}
+                d={wedgePath(segment.startAngle, segment.startAngle + segment.size)}
+                fill={segmentFill(segment)}
+                stroke="#ffffff"
+                strokeWidth={1.6}
+                strokeLinejoin="round"
+              />
+            ))}
+            {/* Inner shadow ring for depth, flat fills kept crisp. */}
+            <circle cx={CENTER} cy={CENTER} r={WEDGE_RADIUS - 2} fill="none" stroke="rgba(15,23,42,0.18)" strokeWidth={4} />
+            <g ref={labelContainerRef} className={labelGroupStyles}>
+              {normalizedSegments.map((segment) => {
+                const mid = segment.startAngle + segment.size / 2;
+                const at = polar(mid, WEDGE_RADIUS * 0.6);
+                const small = segment.size < 50 || segment.label.length > 6;
+                // Radial labels, flipped on the left half so none reads
+                // upside down.
+                let rotation = mid - 90;
+                if (rotation > 90 && rotation < 270) rotation -= 180;
+                return (
+                  <text
+                    key={segment.key}
+                    x={at.x}
+                    y={at.y}
+                    transform={`rotate(${rotation} ${at.x} ${at.y})`}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={segment.labelColor || '#ffffff'}
+                    fontSize={small ? 9.5 : 12}
+                    fontWeight={800}
+                    style={{ letterSpacing: '0.02em' }}
+                  >
+                    {segment.label}
+                  </text>
+                );
+              })}
+            </g>
+          </svg>
         </div>
-        <div className={wheelCenterStyles} />
+        {/* Recessed center medallion with a coin. */}
+        <svg className={cx(layerStyles, hubStyles)} viewBox={`0 0 ${VIEW} ${VIEW}`} aria-hidden="true">
+          <circle cx={CENTER} cy={CENTER} r={19} fill="#ffffff" stroke="#e2e8f0" strokeWidth={1} />
+          <circle cx={CENTER} cy={CENTER} r={14} fill="#0f172a" />
+          <circle cx={CENTER} cy={CENTER} r={8} fill="#f5b800" stroke="#d99b00" strokeWidth={1.4} />
+          <path d={`M ${CENTER - 3.5} ${CENTER - 3} H ${CENTER + 3.5} M ${CENTER} ${CENTER - 3} V ${CENTER + 4}`} stroke="#7a5200" strokeWidth={1.6} strokeLinecap="round" fill="none" />
+        </svg>
+        {/* 12 o'clock pointer, pointing down into the wheel. */}
+        <div ref={pointerRef} className={pointerStyles} aria-hidden="true">
+          <svg viewBox="0 0 34 42" width="100%" height="100%">
+            <path d="M17 41 L3 12 A15 15 0 1 1 31 12 Z" fill="#0f172a" stroke="#ffffff" strokeWidth={2} strokeLinejoin="round" />
+            <circle cx={17} cy={12} r={4} fill="#f5b800" />
+          </svg>
+        </div>
       </div>
 
-      <div
-        className={css`
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-        `}
-      >
-        {!hasSpun && (
-          <>
-            <button
-              className={spinButtonStyles}
-              onClick={handleSpin}
-              disabled={spinButtonDisabled}
-            >
-              {spinButtonDisabled
-                ? (spinButtonDisabledLabel ?? spinButtonLabel)
-                : spinButtonLabel}
-            </button>
-            {costLabel}
-          </>
-        )}
-        <div className={resultTextStyles}>
-          {resultMessage && (
-            <div className={resultMessageStyles}>{resultMessage}</div>
+      {showLegend && normalizedSegments.length > 0 && (
+        <div className={legendStyles}>
+          {normalizedSegments.map((segment) => (
+            <span key={segment.key}>
+              <i style={{ background: segmentFill(segment) }} />
+              {segment.legendLabel || segment.label}
+              <b>{segment.share}%</b>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {!hasSpun && (
+        <div className={spinAreaStyles}>
+          <button
+            type="button"
+            className={spinButtonStyles}
+            onClick={handleSpin}
+            disabled={spinButtonDisabled}
+          >
+            {spinButtonDisabled
+              ? (spinButtonDisabledLabel ?? spinButtonLabel)
+              : spinButtonLabel}
+          </button>
+          {costLabel}
+        </div>
+      )}
+      {landed && (
+        <div className={resultAreaStyles} data-roulette-result={landed.outcomeKey}>
+          {(renderOutcome || landed.message) && (
+            <div className={outcomeCardStyles}>
+              {renderOutcome ? renderOutcome(landed) : (
+                <div className={outcomeMessageStyles}>{landed.message}</div>
+              )}
+            </div>
           )}
+          {postSpinAction?.(landed)}
         </div>
-      </div>
+      )}
     </div>
   );
 
@@ -269,7 +307,7 @@ function RouletteInner<TData = unknown>({
     resolvedOutcomeRef.current = null;
     startTransition(() => {
       setHasSpun(true);
-      setResultMessage(null);
+      setLanded(null);
     });
 
     resetVisualState();
@@ -372,28 +410,22 @@ function RouletteInner<TData = unknown>({
       wheelRef.current.style.filter = `blur(${finalBlur}px)`;
     }
 
-    // Update overlay via CSS variable to avoid per-frame React renders
-    const overlayOpacity =
-      progress < 0.37 ? 0.8 : progress < 0.5 ? (0.5 - progress) * 6 : 0;
-    if (Math.abs(overlayOpacity - overlayOpacityRef.current) > 0.05) {
-      overlayOpacityRef.current = overlayOpacity;
-      wheelRef.current?.style.setProperty(
-        '--roulette-white-overlay',
-        String(overlayOpacity)
-      );
+    // The pointer flicks as pegs pass, slower as the wheel slows.
+    if (pointerRef.current) {
+      const flick = progress < 0.92 ? Math.sin(newAngle / 7.5) * (1 - progress) * 12 : 0;
+      pointerRef.current.style.transform = `rotate(${flick}deg)`;
     }
 
     if (progress >= 1) {
       isSpinningRef.current = false;
-      overlayOpacityRef.current = 0;
-      wheelRef.current?.style.setProperty('--roulette-white-overlay', '0');
       if (labelContainerRef.current) {
         labelContainerRef.current.style.opacity = '1';
       }
+      if (pointerRef.current) pointerRef.current.style.transform = '';
 
       const outcome = resolvedOutcomeRef.current;
       startTransition(() => {
-        setResultMessage(outcome?.message || '');
+        setLanded(outcome);
         if (outcome) {
           onSpinComplete?.(outcome);
         }
@@ -407,19 +439,14 @@ function RouletteInner<TData = unknown>({
     const index = normalizedSegments.findIndex((s) => s.key === outcomeKey);
     if (index === -1) return 0;
 
-    let startAngle = 0;
-    for (let i = 0; i < index; i++) {
-      startAngle += normalizedSegments[i].size;
-    }
-
+    const { startAngle } = normalizedSegments[index];
     const randomFactor = 0.2 + Math.random() * 0.6;
     return -(startAngle + normalizedSegments[index].size * randomFactor);
   }
 
   function resetVisualState() {
     currentAngleRef.current = 0;
-    overlayOpacityRef.current = 0;
-    wheelRef.current?.style.setProperty('--roulette-white-overlay', '0');
+    if (pointerRef.current) pointerRef.current.style.transform = '';
     if (wheelRef.current) {
       wheelRef.current.style.transform = 'rotate(0deg)';
       wheelRef.current.style.filter = 'blur(0px)';
@@ -440,140 +467,163 @@ function RouletteInner<TData = unknown>({
     isSpinningRef.current = false;
     resetVisualState();
     startTransition(() => {
-      setResultMessage(null);
+      setLanded(null);
       setHasSpun(false);
     });
   }
 }
 
-const pointerStyles = css`
-  position: absolute;
-  top: calc(-15 * var(--px));
-  left: 50%;
-  transform: translateX(-50%) rotate(180deg);
-  width: calc(30 * var(--px));
-  height: calc(30 * var(--px));
-  background: linear-gradient(135deg, #ffd700 0%, #ffa500 100%);
-  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.15));
-  z-index: 10;
+const rootStyles = css`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+  width: 100%;
 `;
 
-const wheelCenterStyles = css`
+const layerStyles = css`
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: calc(40 * var(--px));
-  height: calc(40 * var(--px));
-  margin: calc(-20 * var(--px)) 0 0 calc(-20 * var(--px));
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ffd700 0%, #ffa500 100%);
-  z-index: 5;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: calc(15 * var(--px));
-    height: calc(15 * var(--px));
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.9);
-  }
-`;
-
-const labelContainerStyles = css`
-  position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
+  display: block;
+  overflow: visible;
+`;
+
+const spinLayerStyles = css`
+  will-change: transform, filter;
+`;
+
+const hubStyles = css`
   pointer-events: none;
-  z-index: 2;
-  opacity: 1;
+  filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.25));
+`;
+
+const labelGroupStyles = css`
   transition: opacity 0.3s ease;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
 `;
 
-const segmentLabelStyles = css`
+const pointerStyles = css`
   position: absolute;
+  top: -4%;
   left: 50%;
-  top: 50%;
-  transform-origin: center;
-  font-size: 1.8rem;
-  font-weight: bold;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  text-align: center;
-  pointer-events: none;
-  white-space: pre-wrap;
+  width: 11%;
+  height: 14%;
+  margin-left: -5.5%;
+  z-index: 3;
+  transform-origin: 50% 28%;
+  filter: drop-shadow(0 3px 2px rgba(15, 23, 42, 0.35));
 `;
 
-const resultTextStyles = css`
-  margin-top: 1.5rem;
-  text-align: center;
-  font-size: 1.6rem;
-  font-weight: 600;
-  color: #2d3748;
-  min-height: 2.4em;
+const legendStyles = css`
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 0.6rem 1.4rem;
+  font-size: 1.2rem;
+  color: #64748b;
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  i {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  b {
+    color: #334155;
+    font-weight: 700;
+  }
 `;
 
-const resultMessageStyles = css`
-  opacity: 0;
-  transform: translateY(10px);
-  animation: fadeIn 0.5s ease forwards;
-  animation-delay: 0.5s;
-
-  @keyframes fadeIn {
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
+const spinAreaStyles = css`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
 `;
 
 const spinButtonStyles = css`
-  margin-top: 1rem;
-  padding: 1.5rem 3rem;
-  font-size: 1.5rem;
-  font-weight: bold;
-  color: white;
-  border: none;
-  border-radius: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 5rem;
+  padding: 0 2.4rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #ffffff;
+  border: 1px solid #1f56d8;
+  border-radius: 14px;
   cursor: pointer;
-  background: linear-gradient(45deg, #ffd700, #ff69b4, #9370db, #4169e1);
-  background-size: 300% 300%;
-  animation: gradient 5s ease infinite;
-  transition: all 0.3s ease;
-
-  @keyframes gradient {
-    0% {
-      background-position: 0% 50%;
-    }
-    50% {
-      background-position: 100% 50%;
-    }
-    100% {
-      background-position: 0% 50%;
-    }
+  background: #2563eb;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 3px 0 #1d4ed8,
+    0 8px 16px -8px rgba(37, 99, 235, 0.6);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    background-color 0.15s ease;
+  &:hover:not(:disabled) {
+    background: #2f6ef0;
   }
-
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 1px 0 #1d4ed8;
+  }
   &:disabled {
     cursor: not-allowed;
-    opacity: 0.7;
-    background: #808080;
-    transform: none;
-    animation: none;
+    background: #94a3b8;
+    border-color: #94a3b8;
+    box-shadow: 0 3px 0 #64748b;
   }
+`;
 
-  &:not(:disabled) {
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 7px 14px rgba(0, 0, 0, 0.2);
+const resultAreaStyles = css`
+  width: 100%;
+  display: grid;
+  gap: 1.2rem;
+  animation: roulette-result-in 0.4s ease both;
+  @keyframes roulette-result-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
     }
   }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+const outcomeCardStyles = css`
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.4rem 1.6rem;
+  box-shadow:
+    0 2px 0 #e2e8f0,
+    0 12px 24px -14px rgba(15, 23, 42, 0.3);
+`;
+
+const outcomeMessageStyles = css`
+  flex: 1;
+  text-align: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #0f172a;
 `;

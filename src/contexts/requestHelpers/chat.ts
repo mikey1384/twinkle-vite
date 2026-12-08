@@ -1612,12 +1612,34 @@ export default function chatRequestHelpers({
     async getVocabRouletteResult({ word }: { word: string }) {
       try {
         const {
-          data: { coins, message, outcome, partOfSpeechOrder, partOfSpeeches }
+          data: {
+            coins,
+            message,
+            outcome,
+            partOfSpeechOrder,
+            partOfSpeeches,
+            alreadyExists,
+            wordId,
+            wordLevel,
+            battleLocked
+          }
         } = await axios.get(
-          `${URL}/chat/vocabulary/bonus?word=${word}`,
+          `${URL}/chat/vocabulary/bonus?word=${encodeURIComponent(word)}`,
           auth()
         );
-        return { coins, message, outcome, partOfSpeechOrder, partOfSpeeches };
+        // battleLocked: the spinner still has to battle this word, so the
+        // word modal offers "Next · Battle <word>" (Option A, 12-08).
+        return {
+          coins,
+          message,
+          outcome,
+          partOfSpeechOrder,
+          partOfSpeeches,
+          alreadyExists: Boolean(alreadyExists),
+          wordId,
+          wordLevel,
+          battleLocked: Boolean(battleLocked)
+        };
       } catch (error) {
         const wordMasterBreakPayload = getWordMasterBreakPayload(error);
         if (wordMasterBreakPayload) return wordMasterBreakPayload;

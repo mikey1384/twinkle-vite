@@ -6,6 +6,7 @@ import { WordMasterLevelBadge } from '~/components/WordMasterBadges';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import Definition from '../Definition';
+import MonsterSprite from '~/components/WordMonster/MonsterSprite';
 import RobotWorkshop, { CheeringRobots, Sparkle } from './RobotWorkshop';
 import StreamScroll from './StreamScroll';
 import { LetterTiles, LevelStars, getWordLevelColor } from './WordTiles';
@@ -101,7 +102,8 @@ export default function DiscoveryMoment({
   discovery,
   wordObj,
   myUserId,
-  onDone
+  onDone,
+  onOpenWord
 }: {
   discovery: WordDiscovery;
   // The word as Word Master's state knows it; the registration feed fills in
@@ -109,6 +111,8 @@ export default function DiscoveryMoment({
   wordObj?: any;
   myUserId?: number;
   onDone: () => void;
+  // Opens the word modal: its Bonus Chance, then its battle (Option A).
+  onOpenWord?: () => void;
 }) {
   const { word, phase } = discovery;
   const working = phase === 'working';
@@ -128,15 +132,20 @@ export default function DiscoveryMoment({
     phase === 'beaten' && registerFeed && !myFeed
       ? registerFeed.username
       : null;
+  // Option A (Mikey 12-08): while Word Battles are on, the discoverer's own
+  // word arrives locked. Its meaning is never spoiled here; they spin its
+  // Bonus Chance and battle it for it.
+  const battleLocked = Boolean(registerFeed?.battle?.locked);
   const storedDefinitionsShown = useMemo(
     () =>
+      !battleLocked &&
       !!registerFeed &&
       Object.values(registerFeed).some(
         (value) =>
           Array.isArray(value) &&
           value.some((item: any) => item && typeof item.definition === 'string')
       ),
-    [registerFeed]
+    [battleLocked, registerFeed]
   );
   const statusLine = getDiscoveryStatusLine(
     now - discovery.startedAt,
@@ -319,7 +328,17 @@ export default function DiscoveryMoment({
               </>
             )}
           </div>
-          {storedDefinitionsShown ? (
+          {battleLocked && phase === 'discovered' ? (
+            <div className={`${rise(260)} ${guardCls}`} data-discovery-guard="">
+              <span className={guardMonsterCls}>
+                <MonsterSprite word={word} level={level} scale={2} label={`${word} monster`} />
+              </span>
+              <span className={guardTextCls}>
+                <b>A wild {word} guards its meaning!</b>
+                <span>The robots stamped it NEW and woke its monster. Spin your Bonus Chance, then beat it for full loot.</span>
+              </span>
+            </div>
+          ) : storedDefinitionsShown ? (
             <div
               className={`${rise(260)} ${css`
                 width: 100%;
@@ -333,7 +352,7 @@ export default function DiscoveryMoment({
             >
               <Definition wordObj={registerFeed} isNewWord />
             </div>
-          ) : discovery.streamComplete && discovery.streamText ? (
+          ) : !battleLocked && discovery.streamComplete && discovery.streamText ? (
             <div
               className={`${rise(260)} ${css`
                 width: 100%;
@@ -358,15 +377,77 @@ export default function DiscoveryMoment({
             `}`}
           >
             {phase === 'discovered' ? <CheeringRobots /> : <span />}
-            <Button variant="solid" color="logoBlue" onClick={onDone}>
-              Keep collecting
-            </Button>
+            {battleLocked && phase === 'discovered' && onOpenWord ? (
+              <span className={actionsCls}>
+                <Button variant="ghost" onClick={onDone}>
+                  Keep collecting
+                </Button>
+                <Button variant="solid" color="orange" onClick={onOpenWord}>
+                  Spin Bonus &amp; Battle!
+                </Button>
+              </span>
+            ) : (
+              <Button variant="solid" color="logoBlue" onClick={onDone}>
+                Keep collecting
+              </Button>
+            )}
           </div>
         </>
       )}
     </div>
   );
 }
+
+const guardCls = css`
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 1rem 1.4rem;
+  border-radius: 0.8rem;
+  background: #0f0b1a;
+  color: #ece8ff;
+  @media (max-width: ${mobileMaxWidth}) {
+    flex-direction: column;
+    text-align: center;
+  }
+`;
+
+const guardMonsterCls = css`
+  flex: none;
+  animation: guard-bob 1.2s steps(2) infinite;
+  @keyframes guard-bob {
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+const guardTextCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 1.4rem;
+  line-height: 1.45;
+  color: #b3aadb;
+  b {
+    font-family: 'Press Start 2P', monospace;
+    font-weight: 400;
+    font-size: 1.2rem;
+    line-height: 1.6;
+    color: #ffffff;
+  }
+`;
+
+const actionsCls = css`
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.8rem;
+`;
 
 function rise(delayMs: number) {
   return css`

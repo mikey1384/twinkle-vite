@@ -107,11 +107,17 @@ export function isBattleLocked(wordObj: any) {
 export default function WordBattleGate({
   wordObj,
   onUnlocked,
-  compact
+  compact,
+  autoStartBattle = false
 }: {
   wordObj: any;
   onUnlocked: (unlocked: Record<string, any>) => void;
   compact?: boolean;
+  // Set by the word modal's "Next · Battle <word>" after its Bonus Chance
+  // spin (Option A, Mikey 12-08): the battle opens as soon as it is ready,
+  // with no extra click. Past today's battles it never starts one; the gate
+  // shows Capture / Just read it as usual.
+  autoStartBattle?: boolean;
 }) {
   const loadWordBattle = useAppContext((v) => v.requestHelpers.loadWordBattle);
   const startWordBattle = useAppContext((v) => v.requestHelpers.startWordBattle);
@@ -282,6 +288,19 @@ export default function WordBattleGate({
     setStage('awake');
     setOpen(true);
   }
+
+  // Once per request: closing the battle never reopens it by itself.
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (!autoStartBattle) {
+      autoStartedRef.current = false;
+      return;
+    }
+    if (autoStartedRef.current || open || !ready || pastLimit) return;
+    autoStartedRef.current = true;
+    openBattle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStartBattle, ready, pastLimit, open]);
 
   return (
     <ErrorBoundary componentPath="Chat/Body/Collect/Vocabulary/WordBattle">
@@ -501,26 +520,32 @@ export function BattleTrophy({
   const level = Math.max(1, Math.min(5, Number(wordObj?.battle?.wordLevel || wordObj?.wordLevel) || 3));
   if (status === 'lost') {
     return (
-      <RanAwayCard
-        wordId={wordId}
-        word={word}
-        level={level}
-        onHuntingChange={onHuntingChange}
-        onUnlocked={onUnlocked}
-      />
+      <div className={ranAwayWrapCls} data-trophy="lost">
+        <RanAwayCard
+          wordId={wordId}
+          word={word}
+          level={level}
+          onHuntingChange={onHuntingChange}
+          onUnlocked={onUnlocked}
+        />
+        <DiscovererMeta discoverer={wordObj?.discoverer} align="left" />
+      </div>
     );
   }
   return (
     <>
-      <div className={trophyCls}>
-        <MonsterSprite word={word} level={level} scale={1} />
+      <div className={trophyCls} data-trophy="won">
+        <span className={trophyTileCls}>
+          <MonsterSprite word={word} level={level} scale={1} still />
+        </span>
         <span className={trophyBodyCls}>
-          <span className={trophyTopCls}>
-            <span className={trophyLabelCls} style={{ color: '#2f8f4e' }}>
-              DEFEATED
-            </span>
-            <span className={trophyStarsCls}>{'★'.repeat(level)}</span>
+          <span className={trophyLabelCls}>DEFEATED</span>
+          <span className={trophyStarsCls} aria-label={`${level} stars`}>
+            {'★'.repeat(level)}
           </span>
+        </span>
+        <span className={trophyAsideCls}>
+          <DiscovererMeta discoverer={wordObj?.discoverer} />
           {wordId > 0 && (
             <button
               type="button"
@@ -545,14 +570,68 @@ export function BattleTrophy({
   );
 }
 
-export function BattleExamples({ examples }: { examples?: string[] }) {
+// "Discovered by <username>" and the date, on a beaten or escaped word.
+export function DiscovererMeta({
+  discoverer,
+  align = 'right'
+}: {
+  discoverer?: { username?: string; timeStamp?: number | null } | null;
+  align?: 'left' | 'right';
+}) {
+  if (!discoverer?.username) return null;
+  const date =
+    discoverer.timeStamp && Number(discoverer.timeStamp) > 0
+      ? new Date(Number(discoverer.timeStamp) * 1000).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        })
+      : null;
+  return (
+    <span
+      className={discovererCls}
+      style={{ textAlign: align, alignItems: align === 'right' ? 'flex-end' : 'flex-start' }}
+      data-discoverer=""
+    >
+      <span>
+        Discovered by <b>{discoverer.username}</b>
+      </span>
+      {date && <span className={discovererDateCls}>{date}</span>}
+    </span>
+  );
+}
+
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// The example with each use of the word (and its inflections: -s, -ed, ...)
+// marked.
+export function highlightWord(example: string, word?: string): React.ReactNode[] {
+  const target = String(word || '').trim();
+  if (!target) return [example];
+  const pattern = new RegExp(`(${escapeRegExp(target)}[\\w'’]*)`, 'gi');
+  return example.split(pattern).map((part, index) =>
+    index % 2 === 1 ? <mark key={index}>{part}</mark> : part
+  );
+}
+
+export function BattleExamples({
+  examples,
+  word
+}: {
+  examples?: string[];
+  word?: string;
+}) {
   if (!examples?.length) return null;
   return (
-    <div className={examplesCls}>
-      <div className={examplesTitleCls}>In the wild</div>
+    <div className={examplesCls} data-in-the-wild="">
+      <div className={examplesTitleCls}>
+        <span aria-hidden="true">★</span> In the wild
+      </div>
       <ul>
         {examples.map((example, i) => (
-          <li key={i}>{example}</li>
+          <li key={i}>{highlightWord(example, word)}</li>
         ))}
       </ul>
     </div>
@@ -780,14 +859,35 @@ const gateSecondaryButtonCls = css`
 `;
 
 const trophyCls = css`
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.2rem 0.8rem 0.2rem 0.2rem;
-  margin-bottom: 0.8rem;
-  border: 2px solid #1a1426;
-  background: #fffdf5;
-  max-width: 100%;
+  gap: 1.2rem;
+  padding: 1rem 1.4rem 1rem 1rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 #ffffff;
+  min-width: 0;
+  @media (max-width: 480px) {
+    flex-wrap: wrap;
+  }
+`;
+
+const trophyTileCls = css`
+  flex: none;
+  width: 4.6rem;
+  height: 4.6rem;
+  border-radius: 9px;
+  background: #eef2f7;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  canvas {
+    max-width: 3.8rem !important;
+    max-height: 3.8rem !important;
+    image-rendering: pixelated;
+  }
 `;
 
 const trophyBodyCls = css`
@@ -795,26 +895,60 @@ const trophyBodyCls = css`
   flex-direction: column;
   align-items: flex-start;
   gap: 0.4rem;
-  padding: 0.35rem 0;
 `;
 
-const trophyTopCls = css`
-  display: inline-flex;
-  align-items: center;
+const trophyAsideCls = css`
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.6rem;
+  @media (max-width: 480px) {
+    margin-left: 5.8rem;
+    width: 100%;
+    align-items: flex-start;
+    margin-top: -0.4rem;
+    [data-discoverer] {
+      align-items: flex-start !important;
+      text-align: left !important;
+    }
+  }
+`;
+
+const ranAwayWrapCls = css`
+  display: grid;
   gap: 0.6rem;
 `;
 
+const discovererCls = css`
+  display: flex;
+  flex-direction: column;
+  font-size: 1.2rem;
+  line-height: 1.45;
+  color: #64748b;
+  b {
+    color: #334155;
+    font-weight: 700;
+  }
+`;
+
+const discovererDateCls = css`
+  font-size: 1.2rem;
+`;
+
 const trophyReviewCls = css`
-  min-height: 38px;
-  padding: 8px 12px;
-  border: 2px solid #2c2442;
-  background: #f4effc;
-  color: #1a1426;
-  font-family: ${PIXEL_FONT};
-  font-size: 9px;
+  min-height: 3.2rem;
+  padding: 0 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 1.2rem;
+  font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 2px 0 #e2e8f0;
   &:hover {
-    background: #ffd34d;
+    background: #f8fafc;
   }
   &:focus-visible {
     outline: 3px solid #1a1426;
@@ -825,32 +959,58 @@ const trophyReviewCls = css`
 const trophyLabelCls = css`
   font-family: ${PIXEL_FONT};
   font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  color: #0f172a;
 `;
 
 const trophyStarsCls = css`
-  font-size: 1.2rem;
-  color: #d18b00;
-  letter-spacing: 1px;
+  font-size: 1.4rem;
+  color: #f5b800;
+  letter-spacing: 2px;
+  line-height: 1;
 `;
 
 const examplesCls = css`
-  margin-top: 1.4rem;
-  padding: 1rem 1.2rem;
-  border-left: 4px solid #ffd34d;
-  background: #fffaf0;
+  background: #fffbf0;
+  border: 1px solid #f3dfb3;
+  border-radius: 14px;
+  padding: 1.4rem 1.6rem 0.6rem;
   ul {
-    margin: 0.4rem 0 0;
-    padding-left: 1.6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
   li {
-    font-size: 1.5rem;
-    line-height: 1.5;
-    font-style: italic;
+    font-size: 1.45rem;
+    line-height: 1.6;
+    color: #334155;
+    padding: 0.9rem 0;
+    border-top: 1px solid #f5e8c8;
+  }
+  li:first-child {
+    border-top: 0;
+  }
+  mark {
+    background: none;
+    color: #0f172a;
+    font-weight: 700;
+    box-shadow: inset 0 -0.6rem 0 #ffe7a3;
   }
 `;
 
 const examplesTitleCls = css`
-  font-family: ${PIXEL_FONT};
-  font-size: 10px;
-  color: #8a6d2f;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7c5a10;
+  margin-bottom: 0.4rem;
+  span {
+    color: #f5b800;
+    font-size: 1.3rem;
+  }
 `;

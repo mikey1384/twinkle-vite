@@ -189,7 +189,7 @@ export default function Definition({
           return <PosBlock key={pos} wordObj={wordObj} pos={pos} />;
         })
       )}
-      <BattleExamples examples={wordObj.examples} />
+      <BattleExamples examples={wordObj.examples} word={wordObj.content} />
       </div>
       {wordModalShown && (
         <WordModal
