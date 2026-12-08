@@ -41,6 +41,7 @@ const askableContentLabels: Record<string, string> = {
   aiStory: 'this AI story',
   dailyReflection: 'this daily reflection',
   bounty: 'this bounty',
+  picture: 'this picture',
   build: 'this app',
   sharedTopic: 'this shared prompt',
   xpChange: 'this daily reward',
@@ -187,6 +188,7 @@ export default function BottomInterface({
     if (contentType === 'aiStory') return false;
     if (contentType === 'build') return false;
     if (userId === uploader.id) return true;
+    if (contentType === 'picture') return false;
     if (contentType === 'dailyReflection') {
       return userId === ADMIN_USER_ID;
     }
@@ -228,7 +230,7 @@ export default function BottomInterface({
     if (contentType === 'aiCard') return false;
     if (contentType === 'aiStory') return false;
     if (contentType === 'build') return false;
-    if (contentType === 'bounty') return false;
+    if (contentType === 'bounty' || contentType === 'picture') return false;
     if (contentType === 'dailyReflection') {
       return !!userId && userId === uploader.id;
     }

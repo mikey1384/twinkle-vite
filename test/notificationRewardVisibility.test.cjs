@@ -266,9 +266,12 @@ test('peer Rewards render the recommender, linked target, note and unread label'
     react: React, '@emotion/css': { css }, '~/components/ContentLink': ContentLink,
     '~/helpers/timeStampHelpers': { timeSince: () => 'today' }, '../../Styles': {},
     './RewardText': () => null, '~/components/Icon': () => null,
+    '~/helpers/profileGalleryPicture': compile('src/helpers/profileGalleryPicture.ts', {
+      '~/constants/defaultValues': { cloudFrontURL: 'https://cdn.example' }
+    }),
     '~/constants/css': { Color: { darkerGray: () => '#333' } },
     '~/helpers/stringHelpers': { truncateText: ({ text }) => text },
-    '../../notificationLabels': { getNotificationContentTypeLabel: ({ contentType }) => contentType }
+    '../../notificationLabels': compile('src/components/Notification/notificationLabels.ts', {})
   }).default;
   const reward = { id: 'recommendation:7', source: 'recommendation', rewarderUsername: 'Hina',
     contentType: 'comment', contentId: 42, targetTitle: 'A piano tip', unread: 1, reason: 'Try the slower tempo.' };
@@ -278,6 +281,10 @@ test('peer Rewards render the recommender, linked target, note and unread label'
   assert.match(render(), /A piano tip/);
   assert.match(render(), /Try the slower tempo/);
   assert.match(render(), /New · /);
+  Object.assign(reward, {contentType: 'picture', pictureSrc: '/profile/garden.jpg', targetTitle: 'The school garden'});
+  assert.match(render(), /href="\/pictures\/42"/);
+  assert.match(render(), /picture “The school garden”/);
+  assert.match(render(), /src="https:\/\/cdn\.example\/profile\/garden\.jpg"/);
   reward.unread = 0;
   reward.reason = null;
   assert.doesNotMatch(render(), /New · |<q/);

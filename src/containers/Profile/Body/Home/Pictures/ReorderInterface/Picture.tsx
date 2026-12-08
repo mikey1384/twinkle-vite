@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { css } from '@emotion/css';
-import { cloudFrontURL } from '~/constants/defaultValues';
+import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { borderRadius, innerBorderRadius } from '~/constants/css';
 import { useDragSort } from '~/helpers/hooks';
 
@@ -15,9 +15,7 @@ export default function Picture({
   style: React.CSSProperties;
   onMove: (arg0: any) => any;
 }) {
-  const imageUrl = useMemo(() => {
-    return picture?.src ? `${cloudFrontURL}${picture?.src}` : '';
-  }, [picture]);
+  const imageUrl = galleryPictureUrl(picture?.src);
   const width = Math.min(100 / (numPictures + 1), 33);
   const { isDragging, dragProps } = useDragSort({
     group: 'profilePicture',

@@ -9,6 +9,7 @@ export const contentPanelNoRewardContentTypes = new Set([
   'aiStory',
   'build',
   'bounty',
+  'picture',
   'dailyReflection',
   'domainLaunch',
   'pass',
@@ -25,6 +26,7 @@ export const homeFeedUnsupportedRecommendContentTypes = new Set([
 
 const contentPanelCommentLabelContentTypes = new Set([
   'bounty',
+  'picture',
   'aiCard',
   'build',
   'domainLaunch',

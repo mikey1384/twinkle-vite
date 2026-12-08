@@ -13,6 +13,7 @@ const contentTitles = new Map([
   ['daily-reflections', 'Daily Reflection'],
   ['mission-passes', 'Mission Pass'],
   ['achievement-unlocks', 'Achievement'],
+  ['pictures', 'Picture'],
   ['bounties', 'Bounty'],
   ['bridge-steps', 'Bridge Step'],
   ['arena-challenges', 'Arena Challenge'],

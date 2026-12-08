@@ -1,4 +1,5 @@
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
+import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
 import DomainLaunchCard from '~/components/DomainLaunchCard';
 import RewardChips from '~/components/RewardChips';
@@ -241,6 +242,9 @@ export default function Body({
       );
     }
 
+    if (contentType === 'picture') {
+      return <GalleryPicture compact id={content.contentId || content.id} src={content.src} caption={content.caption} />;
+    }
     if (contentType === 'bounty') {
       return <BountyContent bounty={content} compact theme={theme} />;
     }

@@ -118,6 +118,7 @@ const ASK_NOUNS: Record<string, string> = {
   aiStory: 'AI story',
   dailyReflection: 'daily reflection',
   bounty: 'bounty',
+  picture: 'picture',
   build: 'app',
   sharedTopic: 'shared prompt',
   xpChange: 'daily reward',

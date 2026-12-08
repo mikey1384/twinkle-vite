@@ -8,6 +8,7 @@ const detailGroups = new Map([
   ...[
     'comments',
     'ai-stories',
+    'pictures',
     'bounties',
     'bridge-steps',
     'ai-cards',

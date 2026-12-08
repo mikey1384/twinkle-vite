@@ -85,6 +85,7 @@ export default function Body({
 }) {
   const closeContent = useAppContext((v) => v.requestHelpers.closeContent);
   const deleteContent = useAppContext((v) => v.requestHelpers.deleteContent);
+  const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const loadComments = useAppContext((v) => v.requestHelpers.loadComments);
   const loadContent = useAppContext((v) => v.requestHelpers.loadContent);
   const level = useKeyContext((v) => v.myState.level);
@@ -630,6 +631,7 @@ export default function Body({
             handleDeleteThisContent();
           }}
           onHide={() => setDeleteConfirmModalShown(false)}
+          description={contentType === 'picture' ? 'Permanently delete this picture and its post from your profile and feeds?' : undefined}
           title={`Remove ${
             contentType.charAt(0).toUpperCase() + contentType.slice(1)
           }`}
@@ -723,7 +725,11 @@ export default function Body({
   }
 
   async function handleDeleteThisContent() {
-    await deleteContent({ contentType, id });
+    const result = await deleteContent({ contentType, id });
+    if (contentType === 'picture') {
+      if (!result?.success) return;
+      onSetUserState({ userId: result.userId, newState: { pictures: result.pictures } });
+    }
     if (!mountedRef.current) return;
 
     if (contentType === 'comment') {

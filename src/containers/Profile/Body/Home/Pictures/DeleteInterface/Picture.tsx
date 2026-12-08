@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
-import { cloudFrontURL } from '~/constants/defaultValues';
+import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { Color, borderRadius, innerBorderRadius } from '~/constants/css';
 
 export default function Picture({
@@ -15,9 +15,7 @@ export default function Picture({
   onDelete: (arg0: any) => any;
   style: React.CSSProperties;
 }) {
-  const imageUrl = useMemo(() => {
-    return picture?.src ? `${cloudFrontURL}${picture?.src}` : '';
-  }, [picture]);
+  const imageUrl = galleryPictureUrl(picture?.src);
   const width = useMemo(
     () => Math.min(100 / (numPictures + 1), 33),
     [numPictures]

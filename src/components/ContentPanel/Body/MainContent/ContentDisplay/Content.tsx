@@ -2,6 +2,7 @@ import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import MeetupStepDisplay from './MeetupStepDisplay';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
 import DomainLaunchCard from '~/components/DomainLaunchCard';
+import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
 import React, { useMemo, useState } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
@@ -364,6 +365,8 @@ export default function Content({
             theme={theme}
           />
         );
+      case 'picture':
+        return <GalleryPicture id={contentId} src={contentObj.src} caption={contentObj.caption} />;
       case 'bounty':
         return <BountyContent bounty={contentObj} theme={theme} />;
       case 'meetupQuestStep':

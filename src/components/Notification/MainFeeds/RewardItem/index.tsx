@@ -2,6 +2,7 @@ import React, { memo, useMemo } from 'react';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { notiFeedListItem } from '../../Styles';
 import RewardText from './RewardText';
+import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import ContentLink from '~/components/ContentLink';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
@@ -88,6 +89,7 @@ function RewardItem({
     source,
     unread,
     targetTitle,
+    pictureSrc,
     missionType,
     isTask,
     contentId,
@@ -144,6 +146,10 @@ function RewardItem({
             content={{ username: rewarderUsername, byUser: true }}
           />
           {' recommended your '}
+          {contentType === 'picture' && pictureSrc && (
+            <img alt="" src={galleryPictureUrl(pictureSrc)} width={32} height={32}
+              style={{ objectFit: 'cover', borderRadius: 6, verticalAlign: 'middle', marginRight: 4 }} />
+          )}
           <ContentLink
             contentType={contentType}
             rootType={rootTargetType}

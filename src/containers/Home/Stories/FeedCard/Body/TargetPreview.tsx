@@ -1,3 +1,4 @@
+import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
 import RewardChips from '~/components/RewardChips';
 import React from 'react';
@@ -185,6 +186,12 @@ export default function TargetPreview({
   }
 
   if (!resolvedRootObj?.id || resolvedRootObj?.notFound) return null;
+
+  if (contentType === 'comment' && normalizedRootType === 'picture') {
+    return renderRootPanel(
+      <GalleryPicture id={resolvedRootObj.id} src={resolvedRootObj.src} caption={resolvedRootObj.caption} compact linked={false} />
+    );
+  }
 
   if (contentType === 'comment' && normalizedRootType === 'bounty') {
     return renderRootPanel(

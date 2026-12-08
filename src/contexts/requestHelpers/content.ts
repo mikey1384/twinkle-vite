@@ -496,7 +496,7 @@ export default function contentRequestHelpers({
     }) {
       try {
         const {
-          data: { success, isRecovered }
+          data: { success, isRecovered, pictures, userId }
         } = await request.delete(
           `${URL}/content?contentId=${id}&contentType=${contentType}${
             undo ? '&undo=1' : ''
@@ -507,7 +507,8 @@ export default function contentRequestHelpers({
           contentId: id,
           contentType,
           success,
-          isRecovered
+          isRecovered,
+          ...(contentType === 'picture' ? { pictures, userId } : {})
         };
       } catch (error) {
         return handleError(error);

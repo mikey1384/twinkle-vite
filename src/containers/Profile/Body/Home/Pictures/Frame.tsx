@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import ImageModal from '~/components/Modals/ImageModal';
 import { borderRadius, innerBorderRadius } from '~/constants/css';
-import { cloudFrontURL } from '~/constants/defaultValues';
+import { Link } from 'react-router-dom';
+import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { css } from '@emotion/css';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useContentContext } from '~/contexts';
 
 export default function Frame({
   forCarousel,
@@ -20,12 +21,13 @@ export default function Frame({
   style: React.CSSProperties;
   userIsUploader: boolean;
 }) {
+  const onSetContentState = useContentContext(
+    (v) => v.actions.onSetContentState
+  );
   const updateUserPictureCaption = useAppContext(
     (v) => v.requestHelpers.updateUserPictureCaption
   );
-  const imageUrl = useMemo(() => {
-    return picture?.src ? `${cloudFrontURL}${picture?.src}` : '';
-  }, [picture]);
+  const imageUrl = galleryPictureUrl(picture?.src);
   const [imageModalShown, setImageModalShown] = useState(false);
   const width = useMemo(() => Math.min(100 / numPictures, 33), [numPictures]);
   const frameWidth = useMemo(
@@ -47,28 +49,44 @@ export default function Frame({
       `}
     >
       {imageUrl && (
-        <img
-          loading="lazy"
-          draggable={false}
-          style={{
-            cursor: 'pointer',
-            borderRadius: innerBorderRadius,
-            position: 'absolute',
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center'
-          }}
+        <button
+          type="button"
+          aria-label={picture.caption || 'View gallery picture'}
           onClick={() => setImageModalShown(true)}
-          src={imageUrl}
-        />
+          style={{
+            position: 'absolute',
+            inset: 0,
+            padding: 0,
+            border: 0,
+            background: 'transparent'
+          }}
+        >
+          <img
+            alt={picture.caption || 'Gallery picture'}
+            loading="lazy"
+            draggable={false}
+            style={{
+              cursor: 'pointer',
+              borderRadius: innerBorderRadius,
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: 0,
+              right: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center'
+            }}
+            src={imageUrl}
+          />
+        </button>
       )}
       {imageModalShown && (
         <ImageModal
+          extraActions={
+            <Link to={`/pictures/${picture.id}`}>View post &amp; comments</Link>
+          }
           hasCaption
           caption={picture?.caption}
           downloadable={false}
@@ -87,5 +105,14 @@ export default function Frame({
       pictureId: picture.id
     });
     onUpdatePictureCaption(data);
+    const saved = data.pictures.find(
+      (p: { id: number }) => p.id === picture.id
+    );
+    if (saved)
+      onSetContentState({
+        contentType: 'picture',
+        contentId: picture.id,
+        newState: { caption: saved.caption }
+      });
   }
 }

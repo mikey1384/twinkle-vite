@@ -25,6 +25,7 @@ import { HOME_FEED_MARKDOWN_LINE_HEIGHT_REM } from './typography';
 
 export type FeedCardPreviewKind =
   | 'ai-story'
+  | 'picture'
   | 'bounty'
   | 'build'
   | 'daily-goals'
@@ -183,6 +184,7 @@ interface FeedCardSizingParams {
 
 const KNOWN_CONTENT_TYPES = new Set([
   'aiStory',
+  'picture',
   'bounty',
   'build',
   'comment',
@@ -841,6 +843,7 @@ function getMainPanelSize({
     return getPlainSubjectPanelSize(content);
   }
 
+  if (kind === 'picture') return 'media';
   if (kind === 'bounty') return 'bounty';
   if (kind === 'domain-launch') return 'domain-launch';
 
@@ -964,6 +967,7 @@ function getTargetPanelSizing({
           'subject',
           'video',
           'bounty',
+          'picture',
           'domainLaunch',
           'xpChange'
         ];
@@ -1456,6 +1460,7 @@ function getPreviewKind(content: any): FeedCardPreviewKind {
     return 'reflection';
   }
 
+  if (content?.contentType === 'picture') return 'picture';
   if (content?.contentType === 'bounty') return 'bounty';
   if (content?.contentType === 'domainLaunch') return 'domain-launch';
 

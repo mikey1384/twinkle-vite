@@ -1024,6 +1024,7 @@ export default function MainNavs({
       !!dailyReflectionPageMatch ||
       !!missionPassPageMatch ||
       !!achievementUnlockPageMatch ||
+      !!matchPath({ path: '/pictures/:id' }, pathname) ||
       !!bountyPageMatch ||
       !!dailyRewardPageMatch ||
       !!sharedPromptPageMatch

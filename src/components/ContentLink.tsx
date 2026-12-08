@@ -99,6 +99,9 @@ export default function ContentLink({
     if (contentType === 'build') {
       return label || getBuildDisplayTitle(contentObj || {});
     }
+    if (contentType === 'picture' && id) {
+      return label || title || truncateTopic(contentObj?.caption || '') || 'picture';
+    }
     return !label && contentType === 'user'
       ? username
       : label || title || word || content || truncatedTopic;
@@ -106,6 +109,7 @@ export default function ContentLink({
     content,
     contentObj,
     contentType,
+    id,
     label,
     title,
     truncatedTopic,

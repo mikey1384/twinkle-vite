@@ -68,6 +68,7 @@ assert.deepEqual(
     'dailyReflection',
     'domainLaunch',
     'pass',
+    'picture',
     'sharedTopic',
     'xpChange'
   ]

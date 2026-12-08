@@ -259,6 +259,8 @@ export default function HeadingText({
           />{' '}
         </>
       );
+    case 'picture':
+      return <><UsernameText user={uploader} color={Color[linkColor]()} /> posted a picture</>;
     case 'bounty':
       return (
         <>
@@ -435,6 +437,8 @@ export default function HeadingText({
             : {renderCompactContentLink(contentObj, contentType, 'AI Story')}
           </>
         );
+      case 'picture':
+        return <>{renderCompactUser()} {renderCompactAction('posted a picture')}</>;
       case 'bounty':
         return (
           <>

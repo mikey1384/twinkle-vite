@@ -27,7 +27,7 @@ const AICardModal = lazyWithRetry(
 
 export interface HomeSpotlightItem {
   id: number;
-  contentType: 'subject' | 'video' | 'build' | 'url' | 'moment';
+  contentType: 'subject' | 'video' | 'build' | 'url' | 'picture' | 'moment';
   category?: string;
   badgeLabel?: string;
   helpfulCount?: number;
@@ -53,6 +53,7 @@ const portraitTabletMediaQuery = `(min-width: ${desktopMinWidth}) and (max-width
 
 const BADGES: Record<string, [label: string, icon: string]> = {
   build: ['Lumine App', 'rocket'],
+  picture: ['Picture', 'image'],
   video: ['Video', 'film'],
   subject: ['Subject', 'bolt'],
   url: ['Link', 'link'],

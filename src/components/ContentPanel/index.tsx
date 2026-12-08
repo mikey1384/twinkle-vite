@@ -6,6 +6,7 @@ import DomainLaunchCard, {
   domainLaunchCardFrameClass
 } from '~/components/DomainLaunchCard';
 import ContentLink from '~/components/ContentLink';
+import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Context from './Context';
@@ -702,6 +703,11 @@ export default function ContentPanel({
                         marginTop: alignTopWithTarget ?? targetTuckMargin
                       }}
                     />
+                  )}
+                {contentType === 'comment' &&
+                  appliedRootType === 'picture' &&
+                  rootObj?.src && (
+                    <GalleryPicture id={rootObj.id} src={rootObj.src} caption={rootObj.caption} />
                   )}
                 {contentType === 'comment' &&
                   appliedRootType === 'bounty' &&

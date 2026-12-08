@@ -2,9 +2,9 @@ import React, { useMemo, useState } from 'react';
 import Icon from '~/components/Icon';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import { css } from '@emotion/css';
-import { cloudFrontURL } from '~/constants/defaultValues';
+import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { Color, borderRadius, innerBorderRadius } from '~/constants/css';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useContentContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { getCanonicalDeletedProfilePicture } from '~/helpers/profileCanonicalState';
 
@@ -28,12 +28,11 @@ export default function ArchivedPicture({
   });
   const itemSelectedColor = itemSelectedRole.colorKey || 'logoBlue';
   const itemSelectedOpacity = itemSelectedRole.defaultOpacity ?? 0.8;
+  const onDeleteContent = useContentContext((v) => v.actions.onDeleteContent);
   const deleteArchivedPicture = useAppContext(
     (v) => v.requestHelpers.deleteArchivedPicture
   );
-  const imageUrl = useMemo(() => {
-    return picture?.src ? `${cloudFrontURL}${picture?.src}` : '';
-  }, [picture]);
+  const imageUrl = galleryPictureUrl(picture?.src);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
   const isSelected = useMemo(
     () => selectedPictureIds.includes(picture.id),
@@ -110,6 +109,7 @@ export default function ArchivedPicture({
   async function handleImageDelete() {
     const data = await deleteArchivedPicture(picture.id);
     const canonicalDeletion = getCanonicalDeletedProfilePicture(data);
+    onDeleteContent({ contentId: canonicalDeletion.pictureId, contentType: 'picture' });
     onDeleteArchivedPicture(canonicalDeletion.pictureId);
   }
 }
