@@ -16,7 +16,6 @@ import AICardItem from './AICardItem';
 import DonorLicenseItem from './DonorLicenseItem';
 import Loading from '~/components/Loading';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
-import { isSupermod } from '~/helpers';
 import { useAppContext, useViewContext, useKeyContext } from '~/contexts';
 import { priceTable } from '~/constants/defaultValues';
 import RewardBoostItem from './RewardBoostItem';
@@ -79,149 +78,115 @@ export default function Store() {
   const donatedCoins = useKeyContext((v) => v.myState.donatedCoins);
   const karmaPoints = useKeyContext((v) => v.myState.karmaPoints);
   const userId = useKeyContext((v) => v.myState.userId);
-  
 
   const unlockUsernameChange = useAppContext(
     (v) => v.requestHelpers.unlockUsernameChange
   );
   const pageVisible = useViewContext((v) => v.state.pageVisible);
-  const [myDataLoaded, setMyDataLoaded] = useState(false);
-  const [karmaLoaded, setKarmaLoaded] = useState(false);
-  const [numTwinklesRewarded, setNumTwinklesRewarded] = useState(0);
-  const [numPostsRewarded, setNumPostsRewarded] = useState(0);
-  const [numRecommended, setNumRecommended] = useState(0);
-  const [numApprovedRecommendations, setNumApprovedRecommendations] =
-    useState(0);
-  const [numSponsoredBuildHandoffs, setNumSponsoredBuildHandoffs] =
-    useState(0);
-  // Picks redesign breakdown (legacy floor + ledger), from GET /user/karma.
-  const [karmaV2, setKarmaV2] = useState<KarmaV2Breakdown | null>(null);
+  // The session data and its readiness belong to the same account. Read them
+  // on the first render of a return visit, while both requests revalidate.
+  const myDataHydrated = useAppContext(
+    (v) => v.user.state.userObj[userId]?.settingsDataLoaded
+  );
+  const karma = useAppContext(
+    (v) => v.user.state.userObj[userId]?.settingsKarma
+  );
+  const [myDataFailedFor, setMyDataFailedFor] = useState<number | null>(null);
+  const [karmaFailedFor, setKarmaFailedFor] = useState<number | null>(null);
+  const myDataLoaded = Boolean(myDataHydrated || myDataFailedFor === userId);
+  const karmaLoaded = Boolean(karma || karmaFailedFor === userId);
   const [unlockingUsernameChange, setUnlockingUsernameChange] = useState(false);
   const settingsListRef = useRef<HTMLDivElement | null>(null);
-  // Section state belongs to one account and one request round. The generation
-  // drops out-of-order responses; the owner id detects login/logout/switch so
-  // the previous account's counters never render for the new one.
-  const requestGenerationRef = useRef(0);
-  const sectionsOwnerUserIdRef = useRef<number | null>(null);
-
   useScrollAnchorRestoration({
     anchorKey: 'home:settings',
     containerRef: settingsListRef,
     initialScroll: { type: 'top' },
-    itemsReady: !!userId
+    itemsReady: !!userId && myDataLoaded && karmaLoaded
   });
 
   useEffect(() => {
-    const generation = ++requestGenerationRef.current;
-    if (sectionsOwnerUserIdRef.current !== (userId || null)) {
-      // Account identity changed: the loaded flags and counters describe the
-      // previous account, so re-block both sections until this account's
-      // canonical data arrives. A same-account visibility refresh keeps
-      // showing the last canonical values while revalidating instead.
-      sectionsOwnerUserIdRef.current = userId || null;
-      setMyDataLoaded(false);
-      setKarmaLoaded(false);
-      setNumTwinklesRewarded(0);
-      setNumPostsRewarded(0);
-      setNumRecommended(0);
-      setNumApprovedRecommendations(0);
-    }
-    if (userId) {
-      initMyData();
-      initKarma();
-    }
+    if (!userId) return;
+    let active = true;
+    initMyData();
+    initKarma();
+    return () => {
+      active = false;
+    };
 
-    // The two requests run in parallel and each section unblocks as soon as
-    // its own canonical data arrives: the item panels only need the session
-    // data, so they must not wait for the karma recompute, which scans the
-    // user's full reward history and is by far the slower call. Every
-    // application (including the loaded flags) is generation-gated so a slow
-    // response from a previous round or account can never land.
     async function initMyData() {
       try {
         // karmaPoints is owned by the karma request; the recomputed canonical
         // value must not be overwritten by the stored session copy when the
         // two responses race.
         const { karmaPoints: _staleKarmaPoints, ...data } = await loadMyData();
-        if (generation !== requestGenerationRef.current) return;
+        if (!active || Number(data.userId) !== Number(userId)) return;
         onSetUserState({
-          userId: data.userId,
-          newState: data
+          userId,
+          newState: { ...data, settingsDataLoaded: true }
         });
-        setMyDataLoaded(true);
       } catch {
-        if (generation !== requestGenerationRef.current) return;
+        if (!active) return;
         console.error('error loading my data');
-        setMyDataLoaded(true);
+        setMyDataFailedFor(userId);
       }
     }
 
     async function initKarma() {
       try {
         const karma = await loadKarmaPoints();
-        const {
-          karmaPoints: kp,
-          numTwinklesRewarded,
-          numApprovedRecommendations,
-          numPostsRewarded,
-          numRecommended
-        } = karma;
-        if (generation !== requestGenerationRef.current) return;
+        if (!active || (karma.userId && Number(karma.userId) !== Number(userId))) {
+          return;
+        }
+        const karmaV2: KarmaV2Breakdown | null = karma.picksV2
+          ? {
+              legacyKarma: Number(karma.legacyKarma || 0),
+              scoutKarma: Number(karma.scoutKarma || 0),
+              creatorKarma: Number(karma.creatorKarma || 0),
+              sponsorKarma: Number(karma.sponsorKarma || 0),
+              welcomeScoutKarma: Number(karma.welcomeScoutKarma || 0),
+              recommendNoteKarma: Number(karma.recommendNoteKarma || 0),
+              peerHelperKarma: Number(karma.peerHelperKarma || 0),
+              creatorRippleKarma: Number(karma.creatorRippleKarma || 0),
+              appReferralKarma: Number(karma.appReferralKarma || 0),
+              thoughtfulNoteCount: Number(karma.thoughtfulNoteCount || 0),
+              peerHelperCount: Number(karma.peerHelperCount || 0),
+              creatorRippleCount: Number(karma.creatorRippleCount || 0),
+              appReferralCount: Number(karma.appReferralCount || 0),
+              adjustmentKarma: Number(karma.adjustmentKarma || 0),
+              picks: karma.picks || null,
+              pendingPicks: Number(karma.pendingPicks || 0),
+              launchpad: karma.launchpad || null
+            }
+          : null;
         onSetUserState({
           userId,
           newState: {
-            karmaPoints: kp,
+            karmaPoints: karma.karmaPoints,
             ...(typeof karma.recommendationBoostLvl === 'number'
               ? { recommendationBoostLvl: karma.recommendationBoostLvl }
-              : {})
+              : {}),
+            settingsKarma: {
+              numTwinklesRewarded: Number(karma.numTwinklesRewarded || 0),
+              numApprovedRecommendations: Number(karma.numApprovedRecommendations || 0),
+              numPostsRewarded: Number(karma.numPostsRewarded || 0),
+              numRecommended: Number(karma.numRecommended || 0),
+              numSponsoredBuildHandoffs: Number(karma.numSponsoredBuildHandoffs || 0),
+              karmaV2
+            }
           }
         });
-        setNumSponsoredBuildHandoffs(
-          Number(karma.numSponsoredBuildHandoffs || 0)
-        );
-        if (karma.picksV2) {
-          setKarmaV2({
-            legacyKarma: Number(karma.legacyKarma || 0),
-            scoutKarma: Number(karma.scoutKarma || 0),
-            creatorKarma: Number(karma.creatorKarma || 0),
-            sponsorKarma: Number(karma.sponsorKarma || 0),
-            welcomeScoutKarma: Number(karma.welcomeScoutKarma || 0),
-            recommendNoteKarma: Number(karma.recommendNoteKarma || 0),
-            peerHelperKarma: Number(karma.peerHelperKarma || 0),
-            creatorRippleKarma: Number(karma.creatorRippleKarma || 0),
-            appReferralKarma: Number(karma.appReferralKarma || 0),
-            thoughtfulNoteCount: Number(karma.thoughtfulNoteCount || 0),
-            peerHelperCount: Number(karma.peerHelperCount || 0),
-            creatorRippleCount: Number(karma.creatorRippleCount || 0),
-            appReferralCount: Number(karma.appReferralCount || 0),
-            adjustmentKarma: Number(karma.adjustmentKarma || 0),
-            picks: karma.picks || null,
-            pendingPicks: Number(karma.pendingPicks || 0),
-            launchpad: karma.launchpad || null
+        if (karmaV2?.picks) {
+          setPicksState({
+            ownerId: Number(userId),
+            picksV2: true,
+            picks: karmaV2.picks,
+            pendingPicks: karmaV2.pendingPicks
           });
-          if (karma.picks) {
-            setPicksState({
-              ownerId: Number(karma.userId || userId || 0),
-              picksV2: true,
-              picks: karma.picks,
-              pendingPicks: Number(karma.pendingPicks || 0)
-            });
-          }
-        } else {
-          setKarmaV2(null);
         }
-        if (!isSupermod(level)) {
-          setNumTwinklesRewarded(numTwinklesRewarded);
-          setNumApprovedRecommendations(numApprovedRecommendations);
-        } else {
-          setNumPostsRewarded(numPostsRewarded);
-          setNumRecommended(numRecommended);
-        }
-        setKarmaLoaded(true);
       } catch {
-        if (generation !== requestGenerationRef.current) return;
+        if (!active) return;
         console.error('error loading karma points');
-        setKarmaLoaded(true);
+        setKarmaFailedFor(userId);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -242,12 +207,12 @@ export default function Store() {
               karmaPoints={karmaPoints}
               level={level}
               loading={!karmaLoaded}
-              numApprovedRecommendations={numApprovedRecommendations}
-              numPostsRewarded={numPostsRewarded}
-              numRecommended={numRecommended}
-              numTwinklesRewarded={numTwinklesRewarded}
-              numSponsoredBuildHandoffs={numSponsoredBuildHandoffs}
-              karmaV2={karmaV2}
+              numApprovedRecommendations={karma?.numApprovedRecommendations ?? 0}
+              numPostsRewarded={karma?.numPostsRewarded ?? 0}
+              numRecommended={karma?.numRecommended ?? 0}
+              numTwinklesRewarded={karma?.numTwinklesRewarded ?? 0}
+              numSponsoredBuildHandoffs={karma?.numSponsoredBuildHandoffs ?? 0}
+              karmaV2={karma?.karmaV2}
               title={title}
               userId={userId}
               userType={userType}

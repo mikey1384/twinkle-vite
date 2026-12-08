@@ -104,9 +104,9 @@ export default function TopPickCard({
             color="logoBlue"
             variant="solid"
             tone="flat"
-            shape="pill"
+            shape="rounded"
             size="lg"
-            style={{ minWidth: 0 }}
+            style={{ minWidth: 0, borderRadius: 'var(--tw-radius-sm)' }}
             stretch
             onClick={() => openApp(app, slot)}
           >

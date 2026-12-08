@@ -189,10 +189,13 @@ export function useRecommendAction({
           recommendations: res.recommendations
         });
       }
+      if (typeof res?.karmaPoints === 'number') {
+        onSetUserState({ userId, newState: { karmaPoints: res.karmaPoints } });
+      }
       applyPickResponse(res);
       onUpdated?.(res);
     },
-    [contentId, contentType, onRecommendContent, onUpdated]
+    [contentId, contentType, onRecommendContent, onSetUserState, onUpdated, userId]
   );
 
   const dismissNote = useCallback(() => {

@@ -39,7 +39,7 @@ export default function RecentAppTile({ app }: { app: EarnHubApp }) {
         color="logoBlue"
         variant="solid"
         tone="flat"
-        shape="pill"
+        shape="rounded"
         size="sm"
         onClick={() => openApp(app, 'recent')}
       >

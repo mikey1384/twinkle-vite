@@ -24,6 +24,9 @@ export default function UserListModal({
   modalOverModal,
   onHide,
   onLoadMore = () => null,
+  size = 'sm',
+  summary,
+  footerLink,
   title,
   users
 }: {
@@ -37,11 +40,15 @@ export default function UserListModal({
   modalOverModal?: boolean;
   onHide: () => void;
   onLoadMore?: () => void;
+  size?: 'sm' | 'md';
+  summary?: React.ReactNode;
+  footerLink?: React.ReactNode;
   title?: any;
   users: Array<{
     id: number;
     username: string;
     profilePicUrl: string;
+    usernameDetail?: React.ReactNode;
   }>;
 }) {
   const chatStatus = useChatContext((v) => v.state.chatStatus);
@@ -60,11 +67,11 @@ export default function UserListModal({
     setPendingUser(null);
     setError('');
     return () => {
-      version.current++;
+      version.current += 1;
     };
   }, [userId]);
   function close() {
-    version.current++;
+    version.current += 1;
     onHide();
   }
   const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
@@ -86,7 +93,7 @@ export default function UserListModal({
     <Modal
       modalKey="UserListModal"
       isOpen
-      size="sm"
+      size={size}
       onClose={close}
       aria-label={typeof title === 'string' ? title : 'People'}
       modalLevel={modalOverModal ? 2 : undefined}
@@ -96,6 +103,7 @@ export default function UserListModal({
       <LegacyModalLayout>
         <header>{title}</header>
         <main style={{ paddingTop: 0 }}>
+          {summary}
           {error && (
             <p role="alert" style={{ fontSize: 'calc(16 * var(--px))', lineHeight: 1.5 }}>
               {error}
@@ -169,6 +177,7 @@ export default function UserListModal({
                         }}
                       >
                         <b>{user.username}</b>{' '}
+                        {user.usernameDetail}
                         <span
                           style={{
                             color: descriptionColor,
@@ -223,6 +232,7 @@ export default function UserListModal({
           </RoundList>
         </main>
         <footer>
+          {footerLink}
           <Button variant="ghost" onClick={close}>
             Close
           </Button>

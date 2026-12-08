@@ -56,6 +56,7 @@ function fixture({ base } = {}) {
     '~/helpers/homeFeedActionIntent': {},
     '~/contexts/Content/secretVisibilityRequests': {},
     '~/components/ErrorBoundary': passthrough,
+    '~/components/ContentActions': { useRecommendAction: () => ({}), RecommendNotice: blank },
     '~/components/Comments/AiEnergySponsorButton': { default: blank, shouldRenderAiEnergySponsorNotice: () => false },
     'react-router-dom': { useNavigate: () => noop, Link: ({ children }) => React.createElement('a', null, children) },
     uuid: { v1: () => 'fixture' }

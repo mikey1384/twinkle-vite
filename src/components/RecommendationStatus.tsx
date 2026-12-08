@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import UsernameText from '~/components/Texts/UsernameText';
+import { Link } from 'react-router-dom';
+import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
+import type { Recommendation, RecommendationNoteReward } from '~/types';
 import UserListModal from '~/components/Modals/UserListModal';
 import Icon from '~/components/Icon';
 import { TactileActionButton } from '~/components/ContentActions';
@@ -9,8 +11,8 @@ import { css } from '@emotion/css';
 
 const recommendedByLabel = 'Recommended by';
 const youLabel = 'you';
-const othersLabel = ' others';
 const NOTE_MAX_LENGTH = 140;
+const validWeights: readonly number[] = [0, ...RECOMMENDATION_BOOST_MULTIPLIERS];
 
 const headerRowCss = css`
   display: flex;
@@ -121,6 +123,95 @@ const noteActionBtnCss = css`
   }
 `;
 
+const listButtonCss = css`
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+  }
+`;
+
+const weightPillCss = css`
+  display: inline-block;
+  padding: 0 0.55em;
+  border: 1px solid #e2e8f0;
+  border-radius: 1em;
+  background: #f8fafc;
+  color: #475569;
+  font-size: calc(12 * var(--px));
+  font-weight: 600;
+  white-space: nowrap;
+  &[data-weight='0'] {
+    color: #64748b;
+    background: transparent;
+  }
+  &[data-boosted='true'] {
+    color: #854d0e;
+    background: #fef3c7;
+    border-color: #fcd34d;
+  }
+`;
+
+const summaryCss = css`
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45em;
+  margin: 0 0 1rem;
+  color: #475569;
+  font-size: 1.3rem;
+`;
+
+const noteQuoteCss = css`
+  display: block;
+  margin-top: 0.25em;
+  color: #475569;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+`;
+
+const earnedBadgeCss = css`
+  display: inline-block;
+  padding: 0.12em 0.65em;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 1em;
+  font-weight: 700;
+`;
+
+function recommendationWeight(
+  { weight, recommendationBoostLvl, userId }: Pick<
+    Recommendation, 'weight' | 'recommendationBoostLvl' | 'userId'
+  >,
+  uploaderId?: number
+) {
+  if (uploaderId && Number(userId) === Number(uploaderId)) return 0;
+  if (typeof weight === 'number' && validWeights.includes(weight)) return weight;
+  const level = Math.max(0, Math.min(3, recommendationBoostLvl ?? 0));
+  return RECOMMENDATION_BOOST_MULTIPLIERS[level] ?? 1;
+}
+
+function noteFeedback(reward: RecommendationNoteReward) {
+  if (reward.status === 'awarded') return '✓ +10 KP earned!';
+  if (reward.status === 'pending') return 'Checking note…';
+  switch (reward.rejectCode) {
+    case 'post_not_worthy':
+      return 'Recommended! +10 KP applies when recommending thoughtful posts or creations.';
+    case 'note_too_generic':
+    case 'too_short':
+      return 'Recommended! Mention something specific about this post to earn +10 KP.';
+    default:
+      return 'Note saved.';
+  }
+}
+
 export default function RecommendationStatus({
   contentId,
   contentType,
@@ -169,23 +260,10 @@ export default function RecommendationStatus({
   const [noteText, setNoteText] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [noteError, setNoteError] = useState('');
-  const mountedRef = useRef(true);
+  const [noteReward, setNoteReward] = useState<RecommendationNoteReward | null>(null);
+  const noteRequest = useRef(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    setEditingNote(false);
-    setSavingNote(false);
-    setNoteError('');
-  }, [userId, contentId, contentType]);
-
-  // Every member's recommendation carries equal standing (no teacher/level hierarchy).
   const orderedRecommendations = useMemo(() => {
     const result = [...recommendations];
     result.sort(
@@ -210,10 +288,16 @@ export default function RecommendationStatus({
     [orderedRecommendations, userId]
   );
 
-  const isOwnPost = useMemo(
-    () => Boolean(userId && uploaderId && Number(uploaderId) === Number(userId)),
-    [uploaderId, userId]
-  );
+  const hasMyRecommendation = Boolean(myRecommendation);
+  useEffect(() => {
+    setEditingNote(false);
+    setSavingNote(false);
+    setNoteError('');
+    setNoteReward(null);
+    return () => {
+      noteRequest.current += 1;
+    };
+  }, [userId, contentId, contentType, hasMyRecommendation]);
 
   const displayRecommendations = useMemo(() => {
     const others = orderedRecommendations.filter(
@@ -228,8 +312,8 @@ export default function RecommendationStatus({
     const friend = others.find(isFriend);
     return [
       {
-        ...friend,
         ...friendPick,
+        ...friend,
         reason:
           friendPick.reason?.trim() || friendPick.note?.trim() || friend?.reason
       },
@@ -246,11 +330,11 @@ export default function RecommendationStatus({
     allowNoteEdit && contentId && myRecommendation && userId
   );
   const showNoteBar = Boolean(
-    canEditNote && (justRecommended || editingNote)
+    canEditNote && (editingNote || (justRecommended && !noteReward))
   );
 
   useEffect(() => {
-    if (justRecommended || editingNote) {
+    if (showNoteBar) {
       setNoteText(
         typeof myRecommendation?.reason === 'string'
           ? myRecommendation.reason
@@ -262,7 +346,7 @@ export default function RecommendationStatus({
       }, 90);
       return () => window.clearTimeout(focusTimer);
     }
-  }, [justRecommended, editingNote, myRecommendation?.reason]);
+  }, [showNoteBar, myRecommendation?.reason]);
 
   const baseFontSize = compact
     ? 'calc(13 * var(--px))'
@@ -297,7 +381,22 @@ export default function RecommendationStatus({
 
   if (displayRecommendations.length === 0) return null;
 
-  const isSelfRecommended = Boolean(isOwnPost && myRecommendation);
+  const isSelfRecommended =
+    myRecommendation && recommendationWeight(myRecommendation, uploaderId) === 0;
+  const canEarnNoteReward = !isSelfRecommended && noteReward?.status !== 'awarded';
+  let notePrompt = 'Say why you recommend this to earn +10 KP';
+  if (savingNote) {
+    notePrompt = isSelfRecommended ? 'Saving note…' : 'Checking note…';
+  } else if (isSelfRecommended) {
+    notePrompt = 'Add a note (optional)';
+  } else if (!canEarnNoteReward) {
+    notePrompt = 'Edit your recommendation note';
+  }
+  const ownLabel = contentType === 'comment' ? 'own comment' : 'own post';
+  const count = displayRecommendations.length;
+  const totalWeight = displayRecommendations.reduce(
+    (total, user) => total + recommendationWeight(user, uploaderId), 0
+  );
   // Keep the viewer and one other name visible before collapsing a long list.
   const visibleCount = displayRecommendations.length > (myRecommendation ? 3 : 2)
     ? (myRecommendation ? 2 : 1)
@@ -323,32 +422,36 @@ export default function RecommendationStatus({
           />
           <div className={leadBodyCss}>
             <span>
-              {recommendedByLabel}{' '}
-              {displayRecommendations.slice(0, visibleCount).map((r, index) => (
-                <React.Fragment key={r.userId}>
-                  {index > 0 && (index === displayRecommendations.length - 1 ? ' and ' : ', ')}
-                  {r === myRecommendation ? (
-                    <b>{youLabel}</b>
-                  ) : (
-                    <UsernameText
-                      color="var(--tw-karma-ink, #78350f)"
-                      user={{ username: r.username, id: r.userId }}
-                    />
-                  )}
-                </React.Fragment>
-              ))}
-              {additionalCount > 0 && (
-                <>
-                  {' and '}
-                  <a
-                    style={{ cursor: 'pointer', fontWeight: 'bold', color: 'inherit' }}
-                    onClick={() => setUserListModalShown(true)}
-                  >
-                    {additionalCount}
-                    {othersLabel}
-                  </a>
-                </>
-              )}
+              <button
+                type="button"
+                className={listButtonCss}
+                aria-haspopup="dialog"
+                onClick={() => setUserListModalShown(true)}
+              >
+                {recommendedByLabel}{' '}
+                {displayRecommendations.slice(0, visibleCount).map((r, index) => (
+                  <React.Fragment key={r.userId}>
+                    {index > 0 && (index === count - 1 ? ' and ' : ', ')}
+                    <b>{r === myRecommendation ? youLabel : r.username}</b>
+                  </React.Fragment>
+                ))}
+                {additionalCount > 0 && (
+                  <> and <b>{additionalCount} {additionalCount === 1 ? 'other' : 'others'}</b></>
+                )}
+                {totalWeight > count && (
+                  <>
+                    {' '}
+                    <span
+                      className={weightPillCss}
+                      data-boosted="true"
+                      aria-label={`Total recommendation weight: ${totalWeight}×`}
+                      title={`Total recommendation weight: ${totalWeight}× across ${count} ${count === 1 ? 'recommendation' : 'recommendations'}`}
+                    >
+                      {totalWeight}×
+                    </span>
+                  </>
+                )}
+              </button>
               {noteAuthor ? (
                 <>
                   {displayRecommendations.length > 1
@@ -371,14 +474,12 @@ export default function RecommendationStatus({
                 className={kpBadgeCss}
                 title="No KP is awarded for recommending your own post or comment"
               >
-                {contentType === 'comment'
-                  ? '0 KP · own comment'
-                  : '0 KP · own post'}
+                0 KP · {ownLabel}
               </span>
             ) : null}
           </div>
         </div>
-        {canEditNote && !showNoteBar && (
+        {canEditNote && !showNoteBar && !noteReward && (
           <TactileActionButton
             variant="neutral"
             size="compact"
@@ -390,25 +491,38 @@ export default function RecommendationStatus({
         )}
       </div>
 
+      {canEditNote && noteReward && !showNoteBar && (
+        <div className={noteBarCss}>
+          <div className={noteFormCss}>
+            <span role="status" className={noteReward.status === 'awarded' ? earnedBadgeCss : notePromptCss}>
+              {noteFeedback(noteReward)}
+            </span>
+            <TactileActionButton
+              variant="neutral"
+              size="compact"
+              onClick={() => setEditingNote(true)}
+            >
+              Edit
+            </TactileActionButton>
+          </div>
+        </div>
+      )}
+
       {showNoteBar && (
         <div className={noteBarCss}>
-          <div className={notePromptCss}>
-            {isSelfRecommended
-              ? contentType === 'comment'
-                ? 'Recommended by you · no KP on own comment. Add a short note? (optional)'
-                : 'Recommended by you · no KP on own post. Add a short note? (optional)'
-              : welcomeKarma > 0
-                ? `Recommended! +${welcomeKarma} Karma welcome bonus. Say what stood out to earn +10 KP (optional)`
-                : justRecommended
-                  ? 'Recommended! Say what stood out to earn +10 KP (optional)'
-                  : 'Say what stood out to earn +10 KP (optional)'}
+          <div className={notePromptCss} role="status">
+            {notePrompt}
           </div>
+          {!isSelfRecommended && welcomeKarma > 0 && (
+            <span>+{welcomeKarma} Karma welcome bonus</span>
+          )}
           <form className={noteFormCss} onSubmit={handleSaveNote}>
             <input
               ref={inputRef}
               type="text"
               className={noteInputCss}
               maxLength={NOTE_MAX_LENGTH}
+              aria-label="Recommendation note"
               placeholder="Write why it stood out…"
               value={noteText}
               disabled={savingNote}
@@ -425,7 +539,7 @@ export default function RecommendationStatus({
               loading={savingNote}
               disabled={savingNote || !noteText.trim()}
             >
-              Save
+              {canEarnNoteReward ? 'Save (+10 KP)' : 'Save'}
             </TactileActionButton>
             <TactileActionButton
               type="button"
@@ -448,6 +562,7 @@ export default function RecommendationStatus({
 
       {userListModalShown && (
         <UserListModal
+          size="md"
           onHide={() => setUserListModalShown(false)}
           title={`People who recommended this ${
             ({
@@ -457,10 +572,39 @@ export default function RecommendationStatus({
               build: 'Lumine App'
             } as Record<string, string>)[contentType] || contentType
           }`}
-          users={displayRecommendations.map((user) => ({
-            ...user,
-            id: user.userId
-          }))}
+          summary={
+            <p className={summaryCss}>
+              <strong>Total weight: {totalWeight}×</strong>
+              <span>(from {count} {count === 1 ? 'recommendation' : 'recommendations'})</span>
+              {friendPick?.username && Number(friendPick.userId) !== Number(userId) && (
+                <span className={weightPillCss}>Friend boost</span>
+              )}
+            </p>
+          }
+          footerLink={
+            <Link
+              to="/settings"
+              onClick={() => setUserListModalShown(false)}
+              style={{ fontSize: '1.3rem', marginRight: 'auto' }}
+            >
+              Raise your weight up to 5× with Recommendation Boost in Settings →
+            </Link>
+          }
+          users={displayRecommendations.map((user) => {
+            const weight = recommendationWeight(user, uploaderId);
+            return {
+              ...user,
+              id: user.userId,
+              usernameDetail: (
+                <>
+                  <span className={weightPillCss} data-boosted={weight > 1} data-weight={weight}>
+                    {weight}×{weight === 0 && ` · ${ownLabel}`}
+                  </span>
+                  {user.reason?.trim() && <q className={noteQuoteCss}>{user.reason.trim()}</q>}
+                </>
+              )
+            };
+          })}
         />
       )}
     </div>
@@ -474,7 +618,8 @@ export default function RecommendationStatus({
       handleDismiss();
       return;
     }
-    const requestUserId = userId;
+    const request = ++noteRequest.current;
+    const isCurrent = () => request === noteRequest.current && !checkUserChange(userId);
     setSavingNote(true);
     setNoteError('');
     try {
@@ -486,13 +631,14 @@ export default function RecommendationStatus({
         shouldRecommend: true,
         reason: trimmed
       });
-      if (!mountedRef.current || checkUserChange(requestUserId)) return;
+      if (!isCurrent()) return;
+      setNoteReward(isSelfRecommended ? {} : response?.noteReward ?? {});
       onNoteSaved?.(response);
       setEditingNote(false);
       onDismissNote?.();
     } catch (error: any) {
       console.error(error);
-      if (mountedRef.current && !checkUserChange(requestUserId)) {
+      if (isCurrent()) {
         const message =
           typeof error?.message === 'string' && error.message.length < 140
             ? error.message
@@ -500,7 +646,7 @@ export default function RecommendationStatus({
         setNoteError(message);
       }
     } finally {
-      if (mountedRef.current && !checkUserChange(requestUserId)) {
+      if (isCurrent()) {
         setSavingNote(false);
       }
     }

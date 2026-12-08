@@ -72,7 +72,7 @@ export default function AppRow({ app }: { app: EarnHubApp }) {
           color="logoBlue"
           variant="solid"
           tone="flat"
-          shape="pill"
+          shape="rounded"
           size="sm"
           style={{ minWidth: '8rem' }}
           onClick={() => openApp(app, 'row')}

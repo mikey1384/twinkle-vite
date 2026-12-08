@@ -18,7 +18,7 @@ type AIImageCollectionPictureInput = Pick<
 import { type BookPreview } from '~/helpers/bookEmbedHelpers';
 import URL from '~/constants/URL';
 import axios from 'axios';
-import { RequestHelpers, type UploadCompletionMeta } from '~/types';
+import { type RecommendationNoteReward, RequestHelpers, type UploadCompletionMeta } from '~/types';
 import { queryStringForArray, stringIsEmpty } from '~/helpers/stringHelpers';
 import { attemptUpload } from '~/helpers';
 import { trackCoinSpend, trackEvent } from '~/helpers/analytics';
@@ -2761,6 +2761,7 @@ export default function contentRequestHelpers({
           picks: data.picks,
           noPicksLeft: Boolean(data.noPicksLeft),
           welcomeScout: data.welcomeScout,
+          noteReward: data.noteReward as RecommendationNoteReward | undefined,
           karmaPoints: data.karmaPoints
         };
       } catch (error) {

@@ -132,7 +132,8 @@ export default function AppRewardsModal({
             color="logoBlue"
             variant="solid"
             tone="flat"
-            shape="pill"
+            shape="rounded"
+            style={{ borderRadius: 'var(--tw-radius-sm)' }}
             onClick={() => {
               onHide();
               openApp(app, slot);

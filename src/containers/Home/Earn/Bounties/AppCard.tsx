@@ -109,7 +109,8 @@ export default function AppCard({
           color="logoBlue"
           variant="solid"
           tone="flat"
-          shape="pill"
+          shape="rounded"
+          style={{ borderRadius: 'var(--tw-radius-sm)' }}
           size="md"
           stretch
           onClick={() => openApp(app, slot)}

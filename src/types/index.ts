@@ -174,6 +174,21 @@ export interface Playlist {
 export interface Recommendation {
   id: number;
   userId: number;
+  recommendationBoostLvl?: number;
+  weight?: number;
+}
+
+export interface RecommendationNoteReward {
+  status?: 'awarded' | 'rejected' | 'skipped' | 'pending' | 'own';
+  points?: number;
+  rejectCode?:
+    | 'post_not_worthy'
+    | 'note_too_generic'
+    | 'exploit'
+    | 'too_short'
+    | 'cap_reached'
+    | null;
+  reason?: string;
 }
 
 export interface RequestHelpers {

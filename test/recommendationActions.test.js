@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import harness from './helpers/chatDialogHarness.cjs';
 
-const { assert, compile, css, driver, React, settle, source, test } = harness;
+const { assert, compile, css, deferred, driver, find, nodes, React, settle, source, test } = harness;
 const noop = () => {};
 const context = (myState, requestHelpers = {}, actions = {}) => ({
   useKeyContext: select => select({ myState, helpers: { checkUserChange: () => false } }),
@@ -31,7 +31,10 @@ test('one mounted recommend action asks the server after UTC reset or an immedia
       return { ...status(), recommendations: [{ userId: 19 }] };
     }
   };
-  const contexts = context({ userId: 19 }, helpers, { onRecommendContent: noop });
+  const balances = [];
+  const contexts = context({ userId: 19 }, helpers, {
+    onRecommendContent: noop, onSetUserState: update => balances.push(update)
+  });
   const deps = { react: hooks, '~/contexts': contexts };
   const store = compile('src/helpers/picksStore.ts', deps);
   const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {
@@ -54,6 +57,8 @@ test('one mounted recommend action asks the server after UTC reset or an immedia
   assert.equal(writes, 3);
   assert.equal(available, 0);
   assert.equal(reads, 1);
+  render().handleNoteSaved({ karmaPoints: 110, noteReward: { status: 'awarded', points: 10 } });
+  assert.deepEqual(balances, [{ userId: 19, newState: { karmaPoints: 110 } }]);
   view.dispose();
 });
 
@@ -87,11 +92,7 @@ test('every canonical surface delegates to the same accessible reply button', ()
 
 test('Home friend attribution leads a newer stranger and enables editing only for a real viewer pick', () => {
   const view = driver();
-  const deps = { react: view.hooks, '@emotion/css': { css }, '~/contexts': context({ userId: 1 }),
-    '~/components/Texts/UsernameText': ({ user }) => user.username, '~/components/Icon': noop,
-    '~/components/Modals/UserListModal': noop, '~/components/ContentActions': { TactileActionButton: 'button' },
-    '~/constants/css': { mobileMaxWidth: '767px' } };
-  const Status = compile('src/components/RecommendationStatus.tsx', deps).default;
+  const Status = loadStatus(view);
   const friend = { userId: 2, username: 'Hina', reason: 'Read the ending' };
   const stranger = { userId: 3, username: 'Pat', reason: 'New note', timeStamp: 100 };
   const render = recommendations => renderToStaticMarkup(view.render(() => Status({
@@ -99,10 +100,147 @@ test('Home friend attribution leads a newer stranger and enables editing only fo
   })));
   for (const recommendations of [[], [stranger, { ...friend, timeStamp: 5 }]]) {
     const markup = render(recommendations);
-    assert.match(markup, /Recommended by Hina/);
+    assert.match(markup, /Recommended by <b>Hina<\/b>/);
     assert.match(markup, /Read the ending/);
     assert.doesNotMatch(markup, /New note|Add note|Edit note|<input/);
   }
   assert.match(render([stranger, { userId: 1, username: 'Me' }]), /Add note/);
+  view.dispose();
+});
+
+function loadStatus(view, recommendContent = noop) {
+  return compile('src/components/RecommendationStatus.tsx', {
+    react: view.hooks,
+    '@emotion/css': { css },
+    'react-router-dom': { Link: 'a' },
+    '~/contexts': context({ userId: 1 }, { recommendContent }),
+    '~/components/Icon': noop,
+    '~/components/Modals/UserListModal': Modal,
+    '~/components/ContentActions': { TactileActionButton: 'button' },
+    '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
+    '~/constants/css': { mobileMaxWidth: '767px' }
+  }, { window: { setTimeout, clearTimeout } }).default;
+}
+
+function Modal() { return null; }
+
+function byType(tree, type) {
+  return find(tree, node => node.type === type);
+}
+
+test('footer threshold, modal total, individual weights, quotes and Settings link agree', () => {
+  const view = driver();
+  const Status = loadStatus(view);
+  const recommendations = [
+    { userId: 2, username: 'Standard', recommendationBoostLvl: -1 },
+    { userId: 3, username: 'Double', recommendationBoostLvl: 1 },
+    { userId: 4, username: 'Triple', weight: 3, recommendationBoostLvl: 3 },
+    { userId: 5, username: 'Max', recommendationBoostLvl: 99 },
+    { userId: 6, username: 'Author', recommendationBoostLvl: 3 }
+  ];
+  const friendPick = { userId: 3, username: 'Double', note: 'Read the ending' };
+  const render = (props = {}) => view.render(() => Status({
+    contentId: 5, contentType: 'comment', uploaderId: 6, recommendations, friendPick, ...props
+  }));
+  const badges = tree => nodes(tree, n => n.props.title?.startsWith('Total recommendation weight'));
+  const opener = tree => find(tree, n => n.props['aria-haspopup'] === 'dialog');
+  assert.equal(badges(render()).length, 1);
+  assert.match(badges(render())[0].props.title, /11× across 5 recommendations/);
+  opener(render()).props.onClick();
+  const modal = byType(render(), Modal).props;
+  const summary = renderToStaticMarkup(modal.summary);
+  assert.match(summary, /Total weight: 11×/);
+  assert.match(summary, /from 5 recommendations/);
+  assert.match(summary, /Friend boost/);
+  for (const [i, label] of ['1×', '2×', '3×', '5×', '0× · own comment'].entries()) {
+    const row = modal.users.find(user => user.id === recommendations[i].userId);
+    assert.ok(renderToStaticMarkup(row.usernameDetail).includes(label));
+  }
+  assert.match(renderToStaticMarkup(modal.users[0].usernameDetail), /<q[^>]*>Read the ending<\/q>/);
+  assert.equal(modal.footerLink.props.to, '/settings');
+  modal.footerLink.props.onClick();
+  assert.equal(nodes(render(), n => n.type === Modal).length, 0);
+
+  // A 2× pick and a 0× self-pick total exactly the headcount.
+  const equal = { recommendations: [recommendations[1], recommendations[4]], friendPick: undefined };
+  assert.equal(badges(render(equal)).length, 0);
+  const single = { recommendations: [{ userId: 6, username: 'Author', weight: 0 }],
+    uploaderId: undefined, friendPick: undefined, contentType: 'subject' };
+  opener(render(single)).props.onClick();
+  const own = byType(render(single), Modal).props;
+  assert.match(renderToStaticMarkup(own.users[0].usernameDetail), /0× · own post/);
+  assert.doesNotMatch(renderToStaticMarkup(own.summary), /Friend boost/);
+  view.dispose();
+});
+
+function contentRequests(post) {
+  return compile('src/contexts/requestHelpers/content.ts', {
+    './axiosInstance': { post }, '~/constants/URL': '/api', axios: {},
+    '~/helpers/stringHelpers': {}, '~/helpers': {}, '~/helpers/analytics': {},
+    '~/helpers/liveComments': {}, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
+    '~/helpers/contentBatch': { createContentBatcher: noop }
+  }).default({ auth: () => ({}), handleError: error => { throw error; } });
+}
+
+test('inline note submission renders the server decision and supports specific edits', async t => {
+  for (const [reward, message] of [
+    [{ status: 'awarded', points: 10 }, '✓ +10 KP earned!'],
+    [{ status: 'rejected', rejectCode: 'post_not_worthy' }, 'Recommended! +10 KP applies when recommending thoughtful posts or creations.'],
+    [{ status: 'rejected', rejectCode: 'note_too_generic' }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
+    [{ status: 'rejected', rejectCode: 'too_short' }, 'Recommended! Mention something specific about this post to earn +10 KP.'],
+    [{ status: 'pending' }, 'Checking note…'],
+    [undefined, 'Note saved.']
+  ]) {
+    await t.test(reward?.rejectCode || reward?.status || 'legacy', async () => {
+      const view = driver();
+      const request = deferred();
+      const body = [];
+      const requests = contentRequests((url, payload) => {
+        assert.equal(url, '/api/content/recommend');
+        body.push(payload);
+        return request.promise;
+      });
+      const Status = loadStatus(view, requests.recommendContent);
+      const mine = { userId: 1, username: 'Me', reason: '' };
+      let justRecommended = true;
+      const render = () => view.render(() => Status({
+        contentId: 5, contentType: 'subject', uploaderId: 2, recommendations: [mine],
+        justRecommended, onNoteSaved: response => { mine.reason = response.recommendations[0].reason; },
+        onDismissNote: () => { justRecommended = false; }
+      }));
+      const prompt = find(render(), n => n.props.role === 'status');
+      assert.equal(prompt.props.children, 'Say why you recommend this to earn +10 KP');
+      assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save (+10 KP)');
+      const note = 'The final scene makes the ending work.';
+      byType(render(), 'input').props.onChange({ target: { value: note } });
+      const saving = byType(render(), 'form').props.onSubmit({ preventDefault: noop });
+      assert.equal(find(render(), n => n.props.role === 'status').props.children, 'Checking note…');
+      assert.equal(body[0].reason, note);
+      request.resolve({ data: { recommendations: [{ ...mine, reason: note }], noteReward: reward } });
+      await saving;
+      assert.equal(find(render(), n => n.props.role === 'status').props.children, message);
+      assert.equal(nodes(render(), n => n.type === 'form').length, 0);
+      find(render(), n => n.props.children === 'Edit').props.onClick();
+      assert.equal(byType(render(), 'input').props.value, note);
+      if (reward?.status === 'awarded') {
+        assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
+      }
+      view.dispose();
+    });
+  }
+});
+
+test('an own recommendation offers an optional note with no reward promise', () => {
+  const view = driver();
+  const Status = loadStatus(view);
+  for (const contentType of ['comment', 'subject']) {
+    const tree = view.render(() => Status({ contentId: 5, contentType, uploaderId: 1,
+      recommendations: [{ userId: 1, username: 'Me' }], justRecommended: true }));
+    const copy = nodes(tree, n => n.type === 'span' || n.type === 'button')
+      .flatMap(n => n.props.children).filter(value => typeof value === 'string').join('');
+    assert.ok(copy.includes(`0 KP · own ${contentType === 'subject' ? 'post' : 'comment'}`));
+    assert.doesNotMatch(copy, /\+10 KP/);
+    assert.equal(find(tree, n => n.props.type === 'submit').props.children, 'Save');
+  }
   view.dispose();
 });
