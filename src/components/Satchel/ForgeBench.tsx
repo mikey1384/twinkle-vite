@@ -1,14 +1,34 @@
 import { trackEvent } from '~/helpers/analytics';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react';
 import { css, cx } from '@emotion/css';
 import AICard from '~/components/AICard';
 import Icon from '~/components/Icon';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useKeyContext } from '~/contexts';
 import {
   DISTILLED_ESSENCE_GUIDES,
-  isDistilledEssenceSlug
+  isDistilledEssenceSlug,
+  readSnapshotQuantities
 } from '~/helpers/aiCardDistillation';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
+import { publishSatchelSnapshot } from '~/helpers/satchelSnapshot';
+import {
+  claimForgeRequest,
+  getPendingForgeRequest,
+  getPendingGrantsVersion,
+  getUnresolvedForgeRecipeSlugs,
+  resolveForgeRequest,
+  subscribePendingGrants
+} from '~/helpers/pendingGrantRequests';
+import {
+  getForgeGrantedItem,
+  isCatalystRefinementRecipe
+} from './forgeRefinement';
 import type { ForgeRecipe, ForgeStatePayload } from './types';
 
 const QUALITY_BADGE_MAP: Record<
@@ -47,14 +67,6 @@ const QUALITY_BADGE_MAP: Record<
   }
 };
 
-function makeClientRequestId(recipeSlug: string) {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `forge-${recipeSlug.slice(0, 20)}-${crypto.randomUUID().slice(0, 12)}`;
-  }
-  return `forge-${recipeSlug.slice(0, 20)}-${Date.now()}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
-}
 
 export default function ForgeBench({
   forgeState,
@@ -74,11 +86,25 @@ export default function ForgeBench({
   onOpenMyCards?: () => void;
 }) {
   const forgeRecipe = useAppContext((v) => v.requestHelpers.forgeRecipe);
+  const userId = useKeyContext((v) => v.myState.userId);
   const anvilRef = useRef<HTMLDivElement>(null);
+  // A remount (Satchel reload, load-error Retry) lands on the recipe whose
+  // craft is still unresolved, so its same-ID replay is one tap away.
   const [selectedSlug, setSelectedSlug] = useState<string>(
-    initialRecipeSlug || forgeState.recipes[0]?.slug || ''
+    () =>
+      initialRecipeSlug ||
+      getUnresolvedForgeRecipeSlugs(userId).find((slug) =>
+        forgeState.recipes.some((recipe) => recipe.slug === slug)
+      ) ||
+      forgeState.recipes[0]?.slug ||
+      ''
   );
   const [chosenWord, setChosenWord] = useState<string>('');
+  useSyncExternalStore(
+    subscribePendingGrants,
+    getPendingGrantsVersion,
+    getPendingGrantsVersion
+  );
   const [forging, setForging] = useState(false);
   const [error, setError] = useState('');
   const [revealResult, setRevealResult] = useState<{
@@ -89,6 +115,8 @@ export default function ForgeBench({
       iconKey?: string;
       quantity: number;
       balanceAfter: number;
+      // current holding from the returned Satchel snapshot
+      heldNow?: number;
     };
     recipeName: string;
   } | null>(null);
@@ -167,6 +195,13 @@ export default function ForgeBench({
 
   const isBlackCardRecipe =
     selectedRecipe?.outputType === 'word_battle_black_card';
+  // An unresolved craft for this recipe (outcome unknown): only a same-ID
+  // replay is offered until the server answers.
+  const unresolvedCraft = Boolean(
+    selectedRecipe &&
+      getPendingForgeRequest({ userId, recipeSlug: selectedRecipe.slug })
+        ?.status === 'unresolved'
+  );
   const qualityKey = String(
     selectedRecipe?.outputConfig?.quality || 'common'
   ).toLowerCase();
@@ -187,31 +222,52 @@ export default function ForgeBench({
   }
 
   async function handleForge() {
-    if (!selectedRecipe || !selectedRecipe.craftable || forging) return;
+    if (!selectedRecipe || forging) return;
+    // A craft whose response was lost replays under its original ID (and
+    // word) even when a new craft is no longer allowed, e.g. because that
+    // very craft already spent the ingredients.
+    const unresolved = getPendingForgeRequest({
+      userId,
+      recipeSlug: selectedRecipe.slug
+    });
+    if (!selectedRecipe.craftable && !unresolved) return;
+    const recipe = selectedRecipe;
     setForging(true);
     setError('');
     setRevealResult(null);
     try {
-      const result = await forgeRecipe({
-        recipeSlug: selectedRecipe.slug,
-        clientRequestId: makeClientRequestId(selectedRecipe.slug),
+      const pending = claimForgeRequest({
+        userId,
+        recipeSlug: recipe.slug,
         chosenWord: isBlackCardRecipe ? chosenWord : undefined
       });
-      if (result?.card || result?.grantedItem) trackEvent('trade_action', {action:'forge'});
+      const result = await forgeRecipe({
+        recipeSlug: recipe.slug,
+        clientRequestId: pending.clientRequestId,
+        chosenWord: pending.chosenWord
+      });
+      resolveForgeRequest({ userId, recipeSlug: recipe.slug });
+      const grantedItem = getForgeGrantedItem(result);
+      if ((result?.card || grantedItem) && !result?.duplicate) {
+        trackEvent('trade_action', { action: 'forge' });
+      }
+      const held = readSnapshotQuantities(result?.satchel);
       setRevealResult({
         card: result?.card,
-        grantedItem: result?.grantedItem
+        grantedItem: grantedItem
           ? {
-              ...result.grantedItem,
-              iconKey:
-                selectedRecipe.outputItemMeta?.iconKey ||
-                result.grantedItem.itemSlug
+              ...grantedItem,
+              iconKey: recipe.outputItemMeta?.iconKey || grantedItem.itemSlug,
+              heldNow: held ? (held.get(grantedItem.itemSlug) ?? 0) : undefined
             }
           : undefined,
-        recipeName: selectedRecipe.name
+        recipeName: recipe.name
       });
+      publishSatchelSnapshot(result?.satchel);
       await onForged();
     } catch (err: any) {
+      // a definite server answer ends this attempt; a lost one keeps its ID
+      resolveForgeRequest({ userId, recipeSlug: recipe.slug, error: err ?? null });
       setError(
         err?.response?.data?.error ||
           err?.message ||
@@ -296,8 +352,11 @@ export default function ForgeBench({
                   {revealResult.grantedItem.name}
                 </h4>
                 <p>
-                  Now in your Satchel ({revealResult.grantedItem.balanceAfter}{' '}
-                  held).
+                  {typeof revealResult.grantedItem.heldNow === 'number'
+                    ? `Now in your Satchel (${revealResult.grantedItem.heldNow.toLocaleString('en-US')} held).`
+                    : `Added to your Satchel (${Number(
+                        revealResult.grantedItem.balanceAfter
+                      ).toLocaleString('en-US')} held right after this craft).`}
                 </p>
               </div>
             </div>
@@ -362,7 +421,7 @@ export default function ForgeBench({
             <>
               <div className={sectionHeadCls} style={{ marginTop: '1.2rem' }}>
                 <span className="sec-title">Catalyst Transmutes</span>
-                <span className="sec-sub">Tradable forge catalysts</span>
+                <span className="sec-sub">Transmute &amp; refine tradable catalysts</span>
               </div>
               <div className={recipeGridCls}>
                 {transmuteRecipes.map((recipe) => {
@@ -393,7 +452,10 @@ export default function ForgeBench({
                             className="rc-tier"
                             style={{ color: meta.color }}
                           >
-                            {meta.label.toUpperCase()} CATALYST
+                            {meta.label.toUpperCase()}{' '}
+                            {isCatalystRefinementRecipe(recipe)
+                              ? 'REFINE'
+                              : 'CATALYST'}
                           </span>
                         </span>
                         {recipe.craftable ? (
@@ -492,6 +554,8 @@ export default function ForgeBench({
                 >
                   {qualityBadge.label}
                 </span>
+              ) : isCatalystRefinementRecipe(selectedRecipe) ? (
+                <span className="quality-pill">CATALYST REFINEMENT</span>
               ) : selectedRecipe.category === 'catalyst_transmute' ? (
                 <span className="quality-pill">CATALYST TRANSMUTE</span>
               ) : (
@@ -504,6 +568,13 @@ export default function ForgeBench({
 
             <h3 className="anvil-title">{selectedRecipe.name}</h3>
             <p className="anvil-desc">{selectedRecipe.description}</p>
+
+            {isCatalystRefinementRecipe(selectedRecipe) && (
+              <div className="anvil-note">
+                Refines lower catalysts up one tier into a tradable{' '}
+                {selectedRecipe.name}. Settles instantly — no word needed.
+              </div>
+            )}
 
             {isBlackCardRecipe && (
               <div className="anvil-note">
@@ -536,7 +607,9 @@ export default function ForgeBench({
                 const subHint = distillGuide
                   ? ing.tradable === false
                     ? 'Soulbound · Distill AI Cards or Arena Solo'
-                    : 'Distill AI Cards, Arena Solo, or Trade'
+                    : craftableRecipeSlug
+                      ? 'Distill AI Cards, refine here, or Trade'
+                      : 'Distill AI Cards, Arena Solo, or Trade'
                   : craftableRecipeSlug
                     ? 'Forged Catalyst · craft or buy in Trade'
                     : ing.itemSlug === 'boss_lexicon_core'
@@ -673,14 +746,26 @@ export default function ForgeBench({
               </div>
             )}
 
-            {!selectedRecipe.craftable && selectedRecipe.blockedReason && (
-              <div className="anvil-hint">{selectedRecipe.blockedReason}</div>
+            {unresolvedCraft && !forging && (
+              <div className="anvil-note" data-forge-unresolved="true">
+                Your last craft of {selectedRecipe.name} didn&apos;t confirm.
+                Retrying sends that same craft again, so it can only settle
+                once.
+              </div>
             )}
+
+            {!selectedRecipe.craftable &&
+              !unresolvedCraft &&
+              selectedRecipe.blockedReason && (
+                <div className="anvil-hint">{selectedRecipe.blockedReason}</div>
+              )}
 
             <div className="anvil-cta">
               <button
                 type="button"
-                disabled={!selectedRecipe.craftable || forging}
+                disabled={
+                  (!selectedRecipe.craftable && !unresolvedCraft) || forging
+                }
                 onClick={handleForge}
                 className={cx(
                   ctaBtnCls,
@@ -693,9 +778,11 @@ export default function ForgeBench({
                     ? isBlackCardRecipe
                       ? 'Forging Black AI Card...'
                       : 'Crafting...'
-                    : isBlackCardRecipe
-                      ? `Forge ${qualityKey.charAt(0).toUpperCase() + qualityKey.slice(1)} Black Card`
-                      : `Craft ${selectedRecipe.name}`}
+                    : unresolvedCraft
+                      ? 'Retry last craft'
+                      : isBlackCardRecipe
+                        ? `Forge ${qualityKey.charAt(0).toUpperCase() + qualityKey.slice(1)} Black Card`
+                        : `Craft ${selectedRecipe.name}`}
                 </span>
               </button>
             </div>

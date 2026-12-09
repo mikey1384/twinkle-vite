@@ -8,11 +8,14 @@ const AI_CARD_DISCLOSURE_FIELDS = [
   'isTotalMystery'
 ] as const;
 
+// The image-completion patch also refreshes the server's distill preview,
+// which stays null while an image is generating (API 2.7.66).
 const AI_CARD_IMAGE_FIELDS = [
   'imagePath',
   'engine',
   'isLive',
-  'isImageGenerating'
+  'isImageGenerating',
+  'distillationYield'
 ] as const;
 
 export const AI_CARD_DIRECT_TRANSFER_PAYLOAD_VERSION = 1;

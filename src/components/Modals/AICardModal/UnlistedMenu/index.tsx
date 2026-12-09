@@ -7,15 +7,8 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { css } from '@emotion/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { returnCardBurnXP } from '~/constants/defaultValues';
-import {
-  clearAICardDistillInFlight,
-  markAICardDistillInFlight,
-  queueCanonicalAICardBurnTransition
-} from '~/helpers/aiCardBurnTransition';
-import {
-  getAICardDistillationYield,
-  isDistilledEssenceSlug
-} from '~/helpers/aiCardDistillation';
+import { queueCanonicalAICardBurnTransition } from '~/helpers/aiCardBurnTransition';
+import { runDistillGrant } from '~/helpers/aiCardDistillGrant';
 import type { CardCraftBadge } from '../CraftedBadge';
 
 export default function UnlistedMenu({
@@ -26,6 +19,7 @@ export default function UnlistedMenu({
   cardLevel,
   cardQuality,
   craftBadge = null,
+  distillationYield = null,
   myId,
   myOffer,
   owner,
@@ -40,6 +34,7 @@ export default function UnlistedMenu({
   cardLevel: number;
   cardQuality: string;
   craftBadge?: CardCraftBadge | null;
+  distillationYield?: unknown;
   myId: number;
   myOffer: any;
   onSetSellModalShown: (v: boolean) => void;
@@ -61,6 +56,7 @@ export default function UnlistedMenu({
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const burnAICard = useAppContext((v) => v.requestHelpers.burnAICard);
   const distillAICard = useAppContext((v) => v.requestHelpers.distillAICard);
+  const loadAICard = useAppContext((v) => v.requestHelpers.loadAICard);
   const onUpdateAICard = useChatContext((v) => v.actions.onUpdateAICard);
 
   return (
@@ -91,9 +87,11 @@ export default function UnlistedMenu({
           cardLevel={cardLevel}
           cardQuality={cardQuality}
           craftBadge={craftBadge}
+          distillationYield={distillationYield}
           onSetSellModalShown={onSetSellModalShown}
           onBurnConfirm={handleBurn}
           onDistillConfirm={handleDistill}
+          onRefreshCard={handleRefreshCard}
           twinkleCoins={twinkleCoins}
         />
       ) : (
@@ -137,50 +135,30 @@ export default function UnlistedMenu({
     return Promise.resolve();
   }
 
-  async function handleDistill(clientRequestId: string) {
-    markAICardDistillInFlight(cardId);
+  // Settles the owner's confirmed v2 preview. The request ID lives in the
+  // pending-grant store (keyed by member + card), not in this menu, so a
+  // socket retirement that unmounts the menu cannot lose it.
+  function handleDistill() {
+    return runDistillGrant({
+      userId,
+      cardId,
+      distillAICard,
+      onUpdateAICard
+    });
+  }
+
+  // A changed yield or card state: re-read the canonical card (its fresh
+  // preview included). Resolves true only when a card was actually applied,
+  // so the menu can keep a rejected preview disabled until then.
+  async function handleRefreshCard() {
     try {
-      const data = await distillAICard({ cardId, clientRequestId });
-      if (data?.card) {
-        if (!data.idempotent) trackEvent('ai_card_action', {action:'distill'});
-        const canonicalYield = data.yield;
-        const fallbackYield = getAICardDistillationYield({
-          level: Number(data.card.level ?? cardLevel),
-          quality: String(data.card.quality ?? cardQuality)
-        });
-        const resolvedSlug = isDistilledEssenceSlug(canonicalYield?.itemSlug)
-          ? canonicalYield.itemSlug
-          : fallbackYield?.itemSlug || 'elite_prism';
-        const resolvedIcon = isDistilledEssenceSlug(canonicalYield?.iconKey)
-          ? canonicalYield.iconKey
-          : resolvedSlug;
-        const resolvedName =
-          typeof canonicalYield?.itemName === 'string' &&
-          canonicalYield.itemName.trim()
-            ? canonicalYield.itemName.trim()
-            : fallbackYield?.itemName || 'Satchel Essence';
-        const resolvedQty = Math.max(
-          1,
-          Math.floor(
-            Number(canonicalYield?.quantity ?? fallbackYield?.quantity ?? 1)
-          )
-        );
-        queueCanonicalAICardBurnTransition({
-          cardId,
-          card: data.card,
-          onUpdateAICard,
-          ritual: {
-            kind: 'distill',
-            essenceSlug: resolvedSlug,
-            essenceName: resolvedName,
-            quantity: resolvedQty,
-            iconKey: resolvedIcon
-          }
-        });
-      }
-      return data;
-    } finally {
-      clearAICardDistillInFlight(cardId);
+      const { card } = (await loadAICard(cardId)) || {};
+      if (!card?.id) return false;
+      onUpdateAICard({ cardId: card.id, newState: card });
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
     }
   }
 }

@@ -19,6 +19,7 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { cloudFrontURL, returnCardBurnXP } from '~/constants/defaultValues';
 import { getAICardDistillationYield } from '~/helpers/aiCardDistillation';
+import { buildDistillRitual } from '~/helpers/aiCardBurnTransition';
 import { animated, type AnimatedProps } from '@react-spring/web';
 import { isMobile, isTablet } from '~/helpers';
 import { Card as CardType } from '~/types';
@@ -298,13 +299,7 @@ export default function Card({
         level: Number(finalCard.level),
         quality: String(finalCard.quality || '')
       });
-      return {
-        kind: 'distill',
-        essenceSlug: yieldSpec?.itemSlug || 'elite_prism',
-        essenceName: yieldSpec?.itemName || 'Satchel Essence',
-        quantity: yieldSpec?.quantity || 1,
-        iconKey: yieldSpec?.iconKey || 'elite_prism'
-      };
+      return buildDistillRitual(yieldSpec?.items || [], 'presentation');
     }
     return {
       kind: 'burn',

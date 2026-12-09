@@ -5,6 +5,10 @@ import UsernameText from '~/components/Texts/UsernameText';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { returnCardBurnXP } from '~/constants/defaultValues';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
+import {
+  formatDistillItems,
+  getAICardDistillationYield
+} from '~/helpers/aiCardDistillation';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { Card, User } from '~/types';
 
@@ -60,6 +64,33 @@ export function BurnValue({
   );
 }
 
+// A distilled card earned no XP: it became Satchel materials. Shown in place
+// of the burn stat so compact previews never claim fictitious Burn XP.
+export function DistilledValue({ card }: { card: Partial<Card> }) {
+  const yieldSpec = getAICardDistillationYield({
+    level: Number(card.level),
+    quality: String(card.quality || '')
+  });
+  return (
+    <div
+      className="compact-ai-card-preview__stat compact-ai-card-preview__stat--distilled"
+      style={{ textAlign: 'center' }}
+    >
+      <div>
+        <b style={{ color: Color.purple() }}>Distilled</b> into
+      </div>
+      <div style={{ marginTop: 'var(--ai-card-value-gap, 0.5rem)' }}>
+        <b>
+          {yieldSpec ? formatDistillItems(yieldSpec.items) : 'Satchel materials'}
+        </b>
+      </div>
+      <div style={{ fontSize: '0.9em', color: Color.darkGray() }}>
+        0 Coins · 0 XP
+      </div>
+    </div>
+  );
+}
+
 export function CardOwner({
   owner,
   onMenuShownChange,
@@ -105,6 +136,7 @@ export function CardOwner({
 export default function AICardMarketDetails({ card }: { card: Partial<Card> }) {
   const { colorKey } = useRoleColor('xpNumber', { fallback: 'logoGreen' });
   const xpNumberColor = colorKey && colorKey in Color ? colorKey : 'logoGreen';
+  const isDistilled = Boolean(Number(card.isDistilled));
   // Never guess: a card still loading has no level or quality yet, and a
   // level 1 common default showed a wrong burn value (356 XP) on trade cards.
   const burnXP =
@@ -145,15 +177,25 @@ export default function AICardMarketDetails({ card }: { card: Partial<Card> }) {
         }
       `}`}
     >
-      <BurnValue
-        burnXP={burnXP}
-        xpNumberColor={xpNumberColor}
-        isBurned={!!card.isBurned}
-      />
+      {isDistilled ? (
+        <DistilledValue card={card} />
+      ) : (
+        <BurnValue
+          burnXP={burnXP}
+          xpNumberColor={xpNumberColor}
+          isBurned={!!card.isBurned}
+        />
+      )}
       {card.owner && (
         <CardOwner
           owner={card.owner}
-          label={card.isBurned ? 'Burned by' : 'Owned by'}
+          label={
+            isDistilled
+              ? 'Distilled by'
+              : card.isBurned
+                ? 'Burned by'
+                : 'Owned by'
+          }
         />
       )}
       {!card.isBurned && !!card.askPrice && (

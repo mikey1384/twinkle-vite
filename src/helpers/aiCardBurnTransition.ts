@@ -3,7 +3,11 @@ import {
   getConfirmedAICardBurnState,
   normalizeAICardId
 } from './aiCardCanonicalUpdates';
-import { getAICardDistillationYield } from './aiCardDistillation';
+import {
+  getAICardDistillationYield,
+  type DistillCreditedMaterial,
+  type DistillMaterialSlug
+} from './aiCardDistillation';
 
 export const AI_CARD_BURN_ANIMATION_MS = 2000;
 export const AI_CARD_DISTILL_ANIMATION_MS = 2200;
@@ -16,10 +20,17 @@ export type AICardTransitionRitual =
     }
   | {
       kind: 'distill';
-      essenceSlug: 'rare_spark' | 'elite_prism' | 'solar_relic';
+      // The highest-tier material (yield.items[0]); kept for older readers.
+      essenceSlug: DistillMaterialSlug;
       essenceName: string;
       quantity: number;
-      iconKey: 'rare_spark' | 'elite_prism' | 'solar_relic';
+      iconKey: DistillMaterialSlug;
+      // Every credited material, highest tier first (API 2.7.66).
+      items?: DistillCreditedMaterial[];
+      // 'grant': this member's settled HTTP receipt (personal copy allowed).
+      // 'presentation': derived from a burn_ai_card socket card, as any
+      // viewer sees it; never a receipt. Missing reads as presentation.
+      source?: 'grant' | 'presentation';
     };
 
 type UpdateAICard = (args: {
@@ -47,6 +58,17 @@ interface DeferredSocketBurn {
 const pendingBurnTransitions = new Map<number, PendingBurnTransition>();
 const distillInFlightCounts = new Map<number, number>();
 const deferredSocketBurns = new Map<number, DeferredSocketBurn>();
+// Cards whose retirement animation already finished in this tab. A receipt
+// that lands afterwards (a late response or a same-ID replay) only swaps the
+// settled ritual; it never replays the animation.
+const finishedTransitions = new Set<number>();
+const FINISHED_TRANSITION_LIMIT = 200;
+
+export function isDistillGrantRitual(
+  ritual: AICardTransitionRitual | null | undefined
+) {
+  return ritual?.kind === 'distill' && ritual.source === 'grant';
+}
 
 function deriveDistillRitualFromCard(
   card: Card
@@ -56,12 +78,24 @@ function deriveDistillRitualFromCard(
     level: Number(card.level),
     quality: String(card.quality || '')
   });
+  return buildDistillRitual(yieldSpec?.items || [], 'presentation');
+}
+
+// One ritual shape for the owner's settled grant and a spectator's socket
+// presentation: the lead material on top, every material in `items`.
+export function buildDistillRitual(
+  items: DistillCreditedMaterial[],
+  source: 'grant' | 'presentation'
+): AICardTransitionRitual {
+  const lead = items[0];
   return {
+    source,
     kind: 'distill',
-    essenceSlug: yieldSpec?.itemSlug || 'elite_prism',
-    essenceName: yieldSpec?.itemName || 'Satchel Essence',
-    quantity: yieldSpec?.quantity || 1,
-    iconKey: yieldSpec?.iconKey || 'elite_prism'
+    essenceSlug: lead?.itemSlug || 'elite_prism',
+    essenceName: lead?.itemName || 'Satchel Essence',
+    quantity: lead?.quantity || 1,
+    iconKey: lead?.iconKey || lead?.itemSlug || 'elite_prism',
+    items
   };
 }
 
@@ -138,6 +172,19 @@ export function queueCanonicalAICardBurnTransition({
   if (deferred) {
     clearTimeout(deferred.timerId);
     deferredSocketBurns.delete(cardId);
+  }
+
+  if (ritual && finishedTransitions.has(cardId) && !pendingBurnTransitions.has(cardId)) {
+    onUpdateAICard({
+      cardId,
+      newState: {
+        ...getConfirmedAICardBurnState(card),
+        isBurning: false,
+        burnRitual: null,
+        lastRitualResult: ritual
+      }
+    });
+    return true;
   }
 
   const isExplicitRitual = Boolean(ritual);
@@ -224,6 +271,11 @@ function finishCanonicalAICardBurnTransition(cardId: number) {
   const pendingTransition = pendingBurnTransitions.get(cardId);
   if (!pendingTransition) return;
   pendingBurnTransitions.delete(cardId);
+  finishedTransitions.add(cardId);
+  if (finishedTransitions.size > FINISHED_TRANSITION_LIMIT) {
+    const oldest = finishedTransitions.values().next().value;
+    if (oldest !== undefined) finishedTransitions.delete(oldest);
+  }
 
   // Burn responses disclose mystery fields, but they do not own image,
   // listing, or ownership state. Applying only burn-owned confirmed fields

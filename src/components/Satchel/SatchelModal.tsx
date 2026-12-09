@@ -13,6 +13,8 @@ import {
   DISTILLED_ESSENCE_GUIDES,
   isDistilledEssenceSlug
 } from '~/helpers/aiCardDistillation';
+import { subscribeSatchelSnapshot } from '~/helpers/satchelSnapshot';
+import { createSatchelReadSequence } from './satchelReadSequence';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
 import AuctionHousePanel, {
   OPEN_SELL_INTENT,
@@ -112,7 +114,6 @@ export default function SatchelModal({
   const satchelTabRef = useRef<HTMLButtonElement>(null);
   const myTradesTabRef = useRef<HTMLButtonElement>(null);
   const pendingInspectorScrollRef = useRef(false);
-  const refreshSeqRef = useRef(0);
   const disenchantingRef = useRef(false);
   const [myTradesRefreshVersion, setMyTradesRefreshVersion] = useState(0);
 
@@ -158,26 +159,64 @@ export default function SatchelModal({
     }
   }, [isOpen, initialTab, initialAuctionCategory, initialRecipeSlug]);
 
+  // Reads and settlement snapshots share one sequence (satchelReadSequence).
+  const [readSequence] = useState(createSatchelReadSequence);
+  const hasDataRef = useRef(false);
+  useEffect(() => {
+    hasDataRef.current = !!data;
+  }, [data]);
   const refresh = useCallback(async () => {
-    const seq = ++refreshSeqRef.current;
+    const read = readSequence.beginRead();
     try {
       setLoadError('');
       const payload: ForgeStatePayload = await loadForgeState();
-      if (seq !== refreshSeqRef.current) return;
+      if (!read.isCurrent()) return;
       setData(payload);
     } catch (err: any) {
-      if (seq !== refreshSeqRef.current) return;
+      if (!read.isCurrent()) return;
       setLoadError(
         err?.message ||
           err?.response?.data?.error ||
           'Could not load your Satchel. Please try again.'
       );
     } finally {
-      if (seq === refreshSeqRef.current) {
+      read.end();
+      if (read.isCurrent()) {
         setLoading(false);
       }
     }
-  }, [loadForgeState]);
+  }, [loadForgeState, readSequence]);
+
+  // A settled grant's canonical Satchel (Distill, Forge, market actions).
+  const applySatchelSnapshot = useCallback(
+    (satchel: unknown) => {
+      if (
+        !satchel ||
+        typeof satchel !== 'object' ||
+        !Array.isArray((satchel as { items?: unknown }).items)
+      ) {
+        return;
+      }
+      // drop any read that started before this grant settled
+      const { readWasInFlight } = readSequence.noteSnapshot();
+      const hasData = hasDataRef.current;
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          satchel: {
+            ...prev.satchel,
+            ...(satchel as Partial<ForgeStatePayload['satchel']>)
+          }
+        };
+      });
+      // The dropped read must be replaced; with nothing loaded yet (the
+      // first GET still pending) the snapshot alone can't build the bench,
+      // so read again, after the grant.
+      if (readWasInFlight || !hasData) void refresh();
+    },
+    [readSequence, refresh]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -197,6 +236,12 @@ export default function SatchelModal({
       socket.off('satchel_inventory_updated', handleSatchelUpdated);
     };
   }, [isOpen, userId, refresh]);
+
+  // A Distill or Forge grant's returned snapshot lands before the re-read.
+  useEffect(() => {
+    if (!isOpen) return;
+    return subscribeSatchelSnapshot(applySatchelSnapshot);
+  }, [isOpen, applySatchelSnapshot]);
 
   // Best buy offer from someone else per material, so the bag can offer a
   // 1-tap Instant Sell. Read-only market data; never shown as a balance.
@@ -223,12 +268,7 @@ export default function SatchelModal({
     if (isOpen && section === 'satchel') void refreshTopBids();
   }, [isOpen, section, refreshTopBids]);
 
-  const handleSatchelSnapshot = useCallback((satchel: any) => {
-    if (!satchel || !Array.isArray(satchel.items)) return;
-    setData((prev) =>
-      prev ? { ...prev, satchel: { ...prev.satchel, ...satchel } } : prev
-    );
-  }, []);
+  const handleSatchelSnapshot = applySatchelSnapshot;
 
   const items = useMemo(() => data?.satchel?.items || [], [data]);
   const ownedBySlug = useMemo(() => buildOwnedBySlug(items), [items]);

@@ -4,12 +4,16 @@ import { countBand } from '~/helpers/analyticsEvents';
 import { observeForeground } from '~/helpers/analyticsExposure';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import skeletonBar from '~/components/SkeletonLoader/Bar';
 import Icon from '~/components/Icon';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
-import { GENERAL_CHAT_ID, GENERAL_CHAT_PATH_ID } from '~/constants/defaultValues';
+import {
+  cloudFrontURL,
+  GENERAL_CHAT_ID,
+  GENERAL_CHAT_PATH_ID
+} from '~/constants/defaultValues';
 import {
   desktopMinWidth,
   mobileMaxWidth,
@@ -32,7 +36,11 @@ import {
   countHiddenSpotlightHighlights,
   isPublicGroupSpotlight,
   publicGroupBadgeLabel,
-  SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS
+  getSpotlightPulse,
+  isMilestoneSpotlight,
+  milestoneBadgeLabel,
+  spotlightAvatarSrc,
+  type SpotlightActor
 } from './spotlightHighlights';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import type { SpotlightAppGrouping, SpotlightExtraHighlight } from '~/types';
@@ -62,6 +70,10 @@ export interface HomeSpotlightItem extends SpotlightAppGrouping {
   rewardLevel?: number;
   path: string;
   signalLabel: string;
+  // Live Member Activity Pulse (API 2.7.66); native items mirror the line
+  // in signalLabel for older clients.
+  activityLine?: string;
+  recentActors?: SpotlightActor[];
   isEditorialBoost?: boolean;
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
@@ -81,6 +93,7 @@ const BADGES: Record<string, [label: string, icon: string]> = {
   wordle: ['Wordle', 'font'],
   ai_card: ['AI Card', 'cards-blank'],
   public_group: ['New Group', 'users'],
+  milestone: ['Milestone', 'trophy'],
   build_milestone: ['App Milestone', 'flag'],
   build_article: ['Article', 'file-text'],
   build_book: ['Book', 'book-open'],
@@ -103,6 +116,10 @@ function badgeFor(item: HomeSpotlightItem): [label: string, icon: string] {
   // a new public chat group (API 2.7.65): the server's "New Group" label
   if (isPublicGroupSpotlight(item)) {
     return [publicGroupBadgeLabel(item), BADGES.public_group[1]];
+  }
+  // a community achievement: the server's own label ("Big Donor", ...)
+  if (isMilestoneSpotlight(item)) {
+    return [milestoneBadgeLabel(item), BADGES.milestone[1]];
   }
   const category = BADGES[item.category || ''] || BADGES.build_creation;
   if (!item.category?.startsWith('build_')) return category;
@@ -301,6 +318,17 @@ const typeBadgeClass = css`
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* a community milestone: warm, quiet, same rounded square */
+  &[data-tone='milestone'] {
+    color: #92400e;
+    border-color: #fcd34d;
+    background: #fffbeb;
+    > svg {
+      color: #d97706;
+    }
+  }
   @media (max-width: ${mobileMaxWidth}) {
     font-size: 1.02rem;
     padding: 0.12rem 0.5rem;
@@ -575,7 +603,14 @@ const moreFromAppClass = css`
   flex: 0 0 clamp(15rem, 40%, 24rem);
   @media (max-width: ${mobileMaxWidth}) {
     flex: 0 0 auto;
-    > a:nth-of-type(n + ${SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS + 1}) {
+    /* one row: the visible entry's own link, then its own "+N" control */
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    > a {
+      flex: 1 1 auto;
+    }
+    > a[data-mobile-hidden='true'] {
       display: none;
     }
   }
@@ -681,6 +716,14 @@ const moreFromAppCountClass = css`
   }
 `;
 
+// The phone-only "+N" control: a tap target of its own beside the row link.
+const moreFromAppStepClass = css`
+  height: 2.2rem;
+  padding: 0 0.7rem;
+  cursor: pointer;
+  font-family: inherit;
+`;
+
 const signalClass = css`
   font-weight: 600;
   color: #475569;
@@ -688,6 +731,102 @@ const signalClass = css`
   overflow: hidden;
   text-overflow: ellipsis;
 `;
+
+// The live pulse: who is here right now leads, the creator trails quietly.
+const pulseClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 1 auto;
+  min-width: 0;
+`;
+
+const pulseLineClass = css`
+  font-weight: 700;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+`;
+
+const creatorCaptionClass = css`
+  flex: 0 1 auto;
+  min-width: 2.5rem;
+  max-width: 12rem;
+  color: #94a3b8;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
+const avatarStackClass = css`
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding-left: 0.35rem;
+  > span {
+    width: 2rem;
+    height: 2rem;
+    margin-left: -0.55rem;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px var(--tw-surface, #ffffff);
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 2rem;
+    text-align: center;
+    text-transform: uppercase;
+    overflow: hidden;
+  }
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    > span {
+      width: 1.8rem;
+      height: 1.8rem;
+      line-height: 1.8rem;
+    }
+  }
+`;
+
+function ActorStack({ actors }: { actors: SpotlightActor[] }) {
+  if (!actors.length) return null;
+  return (
+    <span
+      className={avatarStackClass}
+      aria-label={actors.map((actor) => actor.username).join(', ')}
+      role="img"
+      data-testid="spotlight-actor-stack"
+    >
+      {actors.map((actor, index) => (
+        <span
+          key={actor.id}
+          title={actor.username}
+          style={{ zIndex: actors.length - index }}
+        >
+          <ActorAvatar actor={actor} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// A missing or broken photo (404, blocked CDN) shows the username initial.
+function ActorAvatar({ actor }: { actor: SpotlightActor }) {
+  const src = spotlightAvatarSrc(actor.profilePicUrl, cloudFrontURL);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (!src || failedSrc === src) return <>{actor.username.charAt(0)}</>;
+  return (
+    <img src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />
+  );
+}
 
 export default function Spotlight({
   style
@@ -751,6 +890,12 @@ function SpotlightCarousel({
   );
   const [failedOffset, setFailedOffset] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
+  // Phones show one grouped row; "+N" steps to the next received row so each
+  // entry stays reachable at its own path. Keyed to the slot it was used on.
+  const [mobileHighlightStep, setMobileHighlightStep] = useState({
+    slotKey: '',
+    step: 0
+  });
   const [cardId, setCardId] = useState<number | null>(null);
   const [savingHelpful, setSavingHelpful] = useState<number | null>(null);
   const [helpfulError, setHelpfulError] = useState<number | null>(null);
@@ -982,7 +1127,15 @@ function SpotlightCarousel({
     groupTotal,
     shownCount: extraHighlights.length
   });
+  const isMilestone = isMilestoneSpotlight(activeItem);
+  const slotKey = `${activeItem.contentType}:${activeItem.id}`;
+  const mobileVisibleIndex = extraHighlights.length
+    ? (mobileHighlightStep.slotKey === slotKey ? mobileHighlightStep.step : 0) %
+      extraHighlights.length
+    : 0;
+  const pulse = getSpotlightPulse(activeItem);
   const groupLabel = activeItem.appTitle || badgeLabel;
+  const groupHeader = isMilestone ? 'More milestones' : `Also in ${groupLabel}`;
   const loadingNext =
     requestedOffset !== null && currentIndex === items.length - 1;
 
@@ -1072,7 +1225,10 @@ function SpotlightCarousel({
                 ) : null}
                 <div className={textColClass}>
                   <span className={badgeRowClass}>
-                    <span className={typeBadgeClass}>
+                    <span
+                      className={typeBadgeClass}
+                      data-tone={isMilestone ? 'milestone' : undefined}
+                    >
                       <Icon icon={badgeIcon} />
                       {badgeLabel}
                     </span>
@@ -1095,11 +1251,11 @@ function SpotlightCarousel({
               {extraHighlights.length > 0 && (
                 <nav
                   className={moreFromAppClass}
-                  aria-label={`Also in ${groupLabel}`}
+                  aria-label={groupHeader}
                 >
                   <div className={moreFromAppHeaderClass}>
                     <span className={moreFromAppLabelClass}>
-                      Also in {groupLabel}:
+                      {groupHeader}:
                     </span>
                     {moreHighlightCount > 0 && (
                       <span className={moreFromAppCountClass}>
@@ -1117,6 +1273,9 @@ function SpotlightCarousel({
                         key={`${highlight.contentType}:${highlight.id}`}
                         to={highlight.path}
                         className={moreFromAppRowClass}
+                        data-mobile-hidden={
+                          index !== mobileVisibleIndex || undefined
+                        }
                         title={
                           label ? `${highlight.title} · ${label}` : highlight.title
                         }
@@ -1134,29 +1293,63 @@ function SpotlightCarousel({
                           ) : null}
                           {highlight.title}
                         </span>
-                        {index === 0 && mobileMoreHighlightCount > 0 && (
-                          <span
-                            className={moreFromAppCountClass}
-                            data-mobile-only="true"
-                            aria-hidden="true"
-                          >
-                            +{mobileMoreHighlightCount}
-                          </span>
-                        )}
                       </Link>
                     );
                   })}
+                  {mobileMoreHighlightCount > 0 &&
+                    (extraHighlights.length > 1 ? (
+                      <button
+                        type="button"
+                        className={cx(moreFromAppCountClass, moreFromAppStepClass)}
+                        data-mobile-only="true"
+                        aria-label={`Show the next ${isMilestone ? 'milestone' : 'highlight'} (${mobileVisibleIndex + 1} of ${extraHighlights.length} shown)`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          event.preventDefault();
+                          setMobileHighlightStep({
+                            slotKey,
+                            step: mobileVisibleIndex + 1
+                          });
+                        }}
+                      >
+                        +{mobileMoreHighlightCount}
+                      </button>
+                    ) : (
+                      <span
+                        className={moreFromAppCountClass}
+                        data-mobile-only="true"
+                      >
+                        +{mobileMoreHighlightCount}
+                      </span>
+                    ))}
                 </nav>
               )}
             </div>
             <div className={metaRowClass}>
-              <span className={authorClass}>
-                {activeItem.uploader?.username}
-              </span>
-              {activeItem.uploader?.username && activeItem.signalLabel && (
-                <span aria-hidden="true">·</span>
+              {pulse.creatorIsCaption ? (
+                <>
+                  <span className={pulseClass}>
+                    <ActorStack actors={pulse.actors} />
+                    {pulse.line ? (
+                      <span className={pulseLineClass}>{pulse.line}</span>
+                    ) : null}
+                  </span>
+                  <span className={creatorCaptionClass}>
+                    by {pulse.creator}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <ActorStack actors={pulse.actors} />
+                  <span className={authorClass}>
+                    {activeItem.uploader?.username}
+                  </span>
+                  {activeItem.uploader?.username && pulse.line && (
+                    <span aria-hidden="true">·</span>
+                  )}
+                  <span className={signalClass}>{pulse.line}</span>
+                </>
               )}
-              <span className={signalClass}>{activeItem.signalLabel}</span>
               {activeItem.contentType === 'moment' && (
                 <button
                   type="button"

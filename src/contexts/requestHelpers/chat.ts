@@ -295,15 +295,18 @@ export default function chatRequestHelpers({
     },
     async distillAICard({
       cardId,
-      clientRequestId
+      clientRequestId,
+      yieldVersion = 2
     }: {
       cardId: number;
-      clientRequestId?: string;
+      clientRequestId: string;
+      // the server preview version whose items the member confirmed
+      yieldVersion?: number;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/chat/aiCard/distill`,
-          { cardId, clientRequestId },
+          { cardId, clientRequestId, yieldVersion },
           auth()
         );
         return data;

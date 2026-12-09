@@ -34,6 +34,7 @@ import Icon from '~/components/Icon';
 import Offers from './Offers';
 import { getVisibleOfferGroups } from './Offers/helpers';
 import UnlistedMenu from './UnlistedMenu';
+import { DistilledCardPanel } from './DistilledYieldReveal';
 import CraftedBadge, { useCardCraftBadge } from './CraftedBadge';
 import ListedMenu from './ListedMenu';
 import AICardDetails from '~/components/AICardDetails';
@@ -704,16 +705,19 @@ export default function AICardModal({
                     }
                   `}
                 >
-                  {card.isBurned ? (
+                  {card.isBurned && card.isDistilled ? (
+                    <DistilledCardPanel
+                      cardId={card.id}
+                      ritual={card.lastRitualResult}
+                    />
+                  ) : card.isBurned ? (
                     <div
                       style={{
                         fontWeight: 'bold',
                         color: Color.darkerGray()
                       }}
                     >
-                      {card.isDistilled
-                        ? 'This card was distilled'
-                        : 'This card was burned'}
+                      This card was burned
                     </div>
                   ) : (
                     <>
@@ -769,6 +773,7 @@ export default function AICardModal({
                             cardLevel={card.level}
                             cardQuality={card.quality}
                             craftBadge={craftBadge}
+                            distillationYield={card.distillationYield}
                             userIsOwner={userIsOwner}
                             myId={userId}
                             myOffer={card.myOffer}

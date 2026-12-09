@@ -2,6 +2,10 @@ import React, { useEffect, useMemo } from 'react';
 import { css, keyframes } from '@emotion/css';
 import { getSatchelIconUri } from '~/components/Satchel/itemArt';
 import type { AICardTransitionRitual } from '~/helpers/aiCardBurnTransition';
+import {
+  distillMaterialLabel,
+  type DistillMaterialSlug
+} from '~/helpers/aiCardDistillation';
 
 export type AICardRitualPayload = AICardTransitionRitual;
 
@@ -24,9 +28,19 @@ export function setRitualAudioMuted(muted: boolean) {
 }
 
 const DISTILL_PALETTE: Record<
-  'rare_spark' | 'elite_prism' | 'solar_relic',
+  DistillMaterialSlug,
   { secondary: string; glow: string; text: string }
 > = {
+  ink_dust: {
+    secondary: '#94a3b8',
+    glow: 'rgba(148, 163, 184, 0.42)',
+    text: '#e2e8f0'
+  },
+  parchment_essence: {
+    secondary: '#d6b37a',
+    glow: 'rgba(214, 179, 122, 0.42)',
+    text: '#fdf2d8'
+  },
   rare_spark: {
     secondary: '#60a5fa',
     glow: 'rgba(139, 92, 246, 0.52)',
@@ -43,6 +57,22 @@ const DISTILL_PALETTE: Record<
     text: '#fef08a'
   }
 };
+
+// Every material the ritual credited; an older single-item ritual stands in.
+export function getRitualDistillItems(ritual: AICardRitualPayload) {
+  if (ritual.kind !== 'distill') return [];
+  if (Array.isArray(ritual.items) && ritual.items.length) {
+    return ritual.items;
+  }
+  return [
+    {
+      itemSlug: ritual.essenceSlug,
+      itemName: ritual.essenceName,
+      iconKey: ritual.iconKey,
+      quantity: ritual.quantity
+    }
+  ];
+}
 
 export function playAICardRitualSound(
   ritual: AICardRitualPayload
@@ -237,6 +267,7 @@ export default function AICardRitualEffect({
   // catalyst badge (pixel sprite + DISTILLED + +N Catalyst) and Distill SFX (ZERO Burn XP).
   const palette =
     DISTILL_PALETTE[ritual.essenceSlug] || DISTILL_PALETTE.elite_prism;
+  const distillItems = getRitualDistillItems(ritual);
 
   return (
     <div
@@ -261,7 +292,7 @@ export default function AICardRitualEffect({
           align-items: center;
           gap: ${compact ? '0.25rem' : '0.45rem'};
           padding: ${compact ? '0.5rem 0.75rem' : '0.9rem 1.35rem'};
-          border-radius: 14px;
+          border-radius: 10px;
           background: rgba(15, 16, 32, 0.88);
           border: 1px solid ${palette.secondary};
           box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 22px ${palette.glow};
@@ -271,15 +302,6 @@ export default function AICardRitualEffect({
             : `${rewardFloatIn} 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both`};
         `}
       >
-        <img
-          src={getSatchelIconUri(ritual.iconKey)}
-          alt=""
-          style={{
-            width: compact ? '2.2rem' : '3.2rem',
-            height: compact ? '2.2rem' : '3.2rem',
-            imageRendering: 'pixelated'
-          }}
-        />
         <div
           style={{
             fontSize: compact ? '0.78rem' : '0.95rem',
@@ -292,15 +314,52 @@ export default function AICardRitualEffect({
           Distilled
         </div>
         <div
-          style={{
-            fontSize: compact ? '1rem' : '1.45rem',
-            fontWeight: 800,
-            color: palette.text,
-            lineHeight: 1.2,
-            whiteSpace: 'nowrap'
-          }}
+          className={css`
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: ${compact ? '0.2rem' : '0.35rem'};
+          `}
         >
-          +{ritual.quantity} {ritual.essenceName}
+          {distillItems.map((item, index) => {
+            const itemPalette =
+              DISTILL_PALETTE[item.itemSlug] || DISTILL_PALETTE.elite_prism;
+            return (
+              <div
+                key={item.itemSlug}
+                data-distill-item={item.itemSlug}
+                className={css`
+                  display: flex;
+                  align-items: center;
+                  gap: ${compact ? '0.3rem' : '0.5rem'};
+                `}
+              >
+                <img
+                  src={getSatchelIconUri(item.iconKey || item.itemSlug)}
+                  alt=""
+                  style={{
+                    width: compact ? (index ? '1.4rem' : '1.8rem') : index ? '2rem' : '2.8rem',
+                    height: compact ? (index ? '1.4rem' : '1.8rem') : index ? '2rem' : '2.8rem',
+                    imageRendering: 'pixelated',
+                    flexShrink: 0
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: compact
+                      ? index ? '0.85rem' : '1rem'
+                      : index ? '1.15rem' : '1.4rem',
+                    fontWeight: 800,
+                    color: itemPalette.text,
+                    lineHeight: 1.2,
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  +{distillMaterialLabel(item)}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

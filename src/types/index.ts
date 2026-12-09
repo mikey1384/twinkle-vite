@@ -1,3 +1,5 @@
+import type { AICardTransitionRitual } from '~/helpers/aiCardBurnTransition';
+
 export interface Achievement {
   ap: number;
   isUnlocked: boolean;
@@ -32,26 +34,10 @@ export interface Attachment {
 
 export interface Card {
   askPrice: number;
-  burnRitual?: {
-    kind: 'burn';
-    xpAwarded: number | string;
-  } | {
-    kind: 'distill';
-    essenceSlug: 'rare_spark' | 'elite_prism' | 'solar_relic';
-    essenceName: string;
-    quantity: number;
-    iconKey: 'rare_spark' | 'elite_prism' | 'solar_relic';
-  } | null;
-  lastRitualResult?: {
-    kind: 'burn';
-    xpAwarded: number | string;
-  } | {
-    kind: 'distill';
-    essenceSlug: 'rare_spark' | 'elite_prism' | 'solar_relic';
-    essenceName: string;
-    quantity: number;
-    iconKey: 'rare_spark' | 'elite_prism' | 'solar_relic';
-  } | null;
+  burnRitual?: AICardTransitionRitual | null;
+  lastRitualResult?: AICardTransitionRitual | null;
+  // Server distill preview (API 2.7.66); null when the card cannot distill.
+  distillationYield?: Record<string, unknown> | null;
   id: number;
   edition?: number;
   creator?: User | null;

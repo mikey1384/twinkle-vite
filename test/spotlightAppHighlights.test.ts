@@ -90,11 +90,12 @@ test('the "+N" pills count every grouped highlight not on screen', () => {
     'utf8'
   );
   assert.equal(SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS, 1);
-  // the CSS that hides rows and the count share one constant
-  assert.match(
-    source,
-    /> a:nth-of-type\(n \+ \$\{SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS \+ 1\}\)/
-  );
+  // phones show one row at a time; the "+N" is its own control, never
+  // inside a row's link, and steps to the next received row
+  assert.match(source, /> a\[data-mobile-hidden='true'\] \{\s*display: none;/);
+  assert.match(source, /data-mobile-hidden=\{\s*index !== mobileVisibleIndex \|\| undefined\s*\}/);
   assert.match(source, /\+\{mobileMoreHighlightCount\}/);
-  assert.match(source, /index === 0 && mobileMoreHighlightCount > 0/);
+  assert.doesNotMatch(source, /index === 0 && mobileMoreHighlightCount > 0/);
+  const links = source.match(/<Link[\s\S]*?<\/Link>/g) || [];
+  assert.ok(links.every((link) => !link.includes('mobileMoreHighlightCount')));
 });
