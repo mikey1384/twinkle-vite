@@ -56,6 +56,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'coins:record-blocks',
   'land:edit',
   'land:set-rules',
+  'land:set-app-friends',
   'land:reset',
   'cardCraft:craft',
   // spends the member's AI Energy (after Twinkle's own summon box)

@@ -76,6 +76,7 @@ import {
   stripLandGuestToken,
   landEventTargetWindows,
   landRequestError,
+  landRequestRuntimeGrant,
   planLandRequest,
   worldEditPayload,
   worldJoinLand
@@ -6864,6 +6865,8 @@ export function useHostBridge({
           case 'land:history':
           case 'land:mine':
           case 'land:my-friends':
+          case 'land:app-friends':
+          case 'land:set-app-friends':
           case 'land:reset': {
             // Twinkle.land over HTTP. Signed-out visitors of a public app read
             // cells and plots through the public route; everything else needs
@@ -6884,12 +6887,12 @@ export function useHostBridge({
               break;
             }
             const landToken = await ensureBuildApiToken([plan.scope], previewAuth);
-            const landGrant =
-              runtimeOnly &&
-              activeBuild.rewardRuntimeGrant &&
-              !appMcpControlsThisTab()
-                ? await landGrantKeeper(activeBuild.rewardRuntimeGrant)
-                : null;
+            const publishedGrant = landRequestRuntimeGrant(plan.operation, {
+              runtimeOnly,
+              appMcpControlled: appMcpControlsThisTab(),
+              grant: activeBuild.rewardRuntimeGrant
+            });
+            const landGrant = publishedGrant ? await landGrantKeeper(publishedGrant) : null;
             response = await requestRefs.requestBuildLandRef.current({
               buildId: activeBuild.id,
               operation: plan.operation,

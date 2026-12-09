@@ -9,6 +9,7 @@ import {
   LAND_REQUEST_TYPES,
   landEventTargetWindows,
   landGrantExpiresAt,
+  landRequestRuntimeGrant,
   planLandRequest,
   askReloadVersion,
   worldEditPayload,
@@ -32,8 +33,19 @@ import { hostSupportsFeature } from '../src/containers/Build/PreviewPanel/helper
 const fakeGrant = (exp: number) =>
   `h.${Buffer.from(JSON.stringify({ purpose: 'build-published-rewards', exp })).toString('base64url')}.s`;
 
+test('only a published member runtime can replace Explorer Friends, while preview can still read', () => {
+  const live = { runtimeOnly: true, appMcpControlled: false, grant: 'published-grant' };
+  assert.equal(landRequestRuntimeGrant('set-app-friends', live), live.grant);
+  for (const context of [{ ...live, runtimeOnly: false }, { ...live, grant: null }, { ...live, appMcpControlled: true }]) {
+    assert.throws(() => landRequestRuntimeGrant('set-app-friends', context), { code: 'land_not_live' });
+    assert.equal(landRequestRuntimeGrant('app-friends', context), null);
+    assert.equal(landRequestRuntimeGrant('my-friends', context), null);
+  }
+});
+
 test('land requests forward only documented fields, with the right scope', () => {
   assert.deepEqual([...LAND_REQUEST_TYPES].sort(), [
+    'land:app-friends',
     'land:cells',
     'land:check',
     'land:edit',
@@ -42,6 +54,7 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:my-friends',
     'land:plots',
     'land:reset',
+    'land:set-app-friends',
     'land:set-rules'
   ]);
   const edit = planLandRequest(
@@ -64,6 +77,14 @@ test('land requests forward only documented fields, with the right scope', () =>
     { key: 'fw3:0:0:7:11', trim: true });
   assert.deepEqual(planLandRequest('land:my-friends', { userId: 9 }, { signedIn: true, publicApp: true }),
     { operation: 'my-friends', scope: 'land:read', body: {}, publicRead: false, guestToken: null });
+  const selection = { friends: [4, 8], userId: 9, buildId: 3 };
+  const member = { signedIn: true, publicApp: true };
+  assert.deepEqual(planLandRequest('land:app-friends', selection, member),
+    { operation: 'app-friends', scope: 'land:read', body: {}, publicRead: false, guestToken: null });
+  assert.deepEqual(planLandRequest('land:set-app-friends', selection, member),
+    { operation: 'set-app-friends', scope: 'land:write', body: { friends: [4, 8] }, publicRead: false, guestToken: null });
+  assert.equal(isMutatingPreviewRequestType('land:app-friends'), false);
+  assert.equal(isMutatingPreviewRequestType('land:set-app-friends'), true);
   const patch = { key: 'fw3:0:0', build: 'allow', allowed: [4], signName: 'Home', signWelcome: 'Hi!' };
   assert.deepEqual(planLandRequest('land:set-rules', { ...patch, holderId: 9 }, { signedIn: true, publicApp: true }).body, patch);
   assert.equal(hostSupportsFeature('land-selection-and-rules'), true);
@@ -110,7 +131,7 @@ test('signed-out visitors use the public route: reads, and (as their land guest)
   assert.equal(who.guestToken, null);
   // Plot history, rules, prices and "my blocks" stay members-only.
   assert.equal(planLandRequest('land:history', { key: 'fw3:0:0', order: 'newest' }, guest).publicRead, false);
-  for (const type of ['land:set-rules', 'land:check', 'land:mine', 'land:my-friends'])
+  for (const type of ['land:set-rules', 'land:check', 'land:mine', 'land:my-friends', 'land:app-friends', 'land:set-app-friends'])
     assert.equal(planLandRequest(type, { region: 'fw3' }, guest).publicRead, false, type);
   assert.equal(planLandRequest('land:cells', { region: 'fw3' }, { signedIn: false, publicApp: false }).publicRead, false);
   assert.equal(planLandRequest('land:cells', { region: 'fw3' }, { signedIn: true, publicApp: true }).publicRead, false);

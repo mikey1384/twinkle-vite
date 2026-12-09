@@ -15,6 +15,8 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:history',
   'land:mine',
   'land:my-friends',
+  'land:app-friends',
+  'land:set-app-friends',
   // Land zones (11-10): put a declared resettable area back to the generated
   // world (signed-in players; the server decides who from the token).
   'land:reset'
@@ -67,6 +69,8 @@ const LAND_OPERATIONS: Record<
   },
   'land:check': { operation: 'check', scope: 'land:read', fields: ['key', 'priceId', 'trim'] },
   'land:my-friends': { operation: 'my-friends', scope: 'land:read', fields: [] },
+  'land:app-friends': { operation: 'app-friends', scope: 'land:read', fields: [] },
+  'land:set-app-friends': { operation: 'set-app-friends', scope: 'land:write', fields: ['friends'] },
   'land:history': {
     operation: 'history',
     scope: 'land:read',
@@ -98,6 +102,16 @@ export function landRequestError(message: string, code: string, details?: unknow
   error.code = code;
   if (details !== undefined) error.details = details;
   return error;
+}
+
+export function landRequestRuntimeGrant(
+  operation: string,
+  { runtimeOnly, appMcpControlled, grant }: { runtimeOnly: boolean; appMcpControlled: boolean; grant?: string | null }
+) {
+  const liveGrant = runtimeOnly && !appMcpControlled ? grant || null : null;
+  if (operation === 'set-app-friends' && !liveGrant)
+    throw landRequestError('Open the published app to change your Explorer Friends.', 'land_not_live');
+  return liveGrant;
 }
 
 const pick = (payload: any, keys: string[]) =>
