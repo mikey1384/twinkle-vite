@@ -81,8 +81,8 @@ export function getSubjectPrestigeTooltip({
   const prestigeLevel = normalizePrestigeLevel(level);
   if (!prestigeLevel) return '';
   const count = Math.max(0, Math.floor(Number(qualifiedCommenters) || 0));
-  if (!count) return `Prestige Lv.${prestigeLevel}`;
-  return `Prestige Lv.${prestigeLevel} — Earned from ${count.toLocaleString(
+  if (!count) return `Spark Lv.${prestigeLevel}`;
+  return `Spark Lv.${prestigeLevel} — Sparked ${count.toLocaleString(
     'en-US'
   )} recommended community ${count === 1 ? 'reply' : 'replies'}`;
 }
@@ -164,7 +164,7 @@ export default function SubjectPrestigeBadge({
 }: {
   level?: number | null;
   qualifiedCommenters?: number | null;
-  // tight surfaces (Spotlight) show "Lv.3" instead of "Prestige Lv.3"
+  // tight surfaces (Spotlight) show "Lv.3" instead of "Spark Lv.3"
   compact?: boolean;
   className?: string;
   style?: React.CSSProperties;
@@ -196,24 +196,20 @@ export default function SubjectPrestigeBadge({
     >
       <svg className={gemCss} viewBox="0 0 16 16" aria-hidden="true">
         <path
-          d="M4.2 2.5h7.6L15 6.2 8 14 1 6.2z"
+          d="M8 1.2 9.85 6.15 14.8 8 9.85 9.85 8 14.8 6.15 9.85 1.2 8 6.15 6.15z"
           fill={tier.gem}
           stroke={tier.gemEdge}
-          strokeWidth="1.1"
+          strokeWidth="1.05"
           strokeLinejoin="round"
         />
         <path
-          d="M1 6.2h14M5.6 2.5 4.6 6.2 8 14l3.4-7.8-1-3.7"
-          fill="none"
-          stroke={tier.gemEdge}
-          strokeWidth="0.8"
-          strokeLinejoin="round"
-          opacity="0.75"
+          d="M8 3.6 8.9 7.1 12.4 8 8.9 8.9 8 12.4 7.1 8.9 3.6 8 7.1 7.1z"
+          fill="#ffffff"
+          opacity="0.45"
         />
-        <path d="M4.9 3.4 3.4 5.5h2.2z" fill="#ffffff" opacity="0.7" />
       </svg>
       <span aria-hidden="true">
-        {compact ? `Lv.${prestigeLevel}` : `Prestige Lv.${prestigeLevel}`}
+        {compact ? `Lv.${prestigeLevel}` : `Spark Lv.${prestigeLevel}`}
       </span>
     </span>
   );

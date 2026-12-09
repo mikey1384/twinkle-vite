@@ -23,11 +23,11 @@ test('Lv.1–5 render their tier, label and a counted tooltip', () => {
   for (let level = 1; level <= 5; level++) {
     const html = render({ level, qualifiedCommenters: level * 3 });
     assert.match(html, new RegExp(`data-level="${level}"`));
-    assert.match(html, new RegExp(`Prestige Lv\\.${level}<`));
+    assert.match(html, new RegExp(`Spark Lv\\.${level}<`));
     assert.match(
       html,
       new RegExp(
-        `title="Prestige Lv\\.${level} — Earned from ${level * 3} recommended community replies"`
+        `title="Spark Lv\\.${level} — Sparked ${level * 3} recommended community replies"`
       )
     );
   }
@@ -38,12 +38,12 @@ test('Lv.1–5 render their tier, label and a counted tooltip', () => {
 test('tooltip handles one reply and the compact Spotlight label', () => {
   assert.equal(
     getSubjectPrestigeTooltip({ level: 1, qualifiedCommenters: 1 }),
-    'Prestige Lv.1 — Earned from 1 recommended community reply'
+    'Spark Lv.1 — Sparked 1 recommended community reply'
   );
-  assert.equal(getSubjectPrestigeTooltip({ level: 2 }), 'Prestige Lv.2');
+  assert.equal(getSubjectPrestigeTooltip({ level: 2 }), 'Spark Lv.2');
   const compact = render({ level: 2, qualifiedCommenters: 4, compact: true });
   assert.match(compact, />Lv\.2</);
-  assert.doesNotMatch(compact, />Prestige Lv\.2</);
+  assert.doesNotMatch(compact, />Spark Lv\.2</);
 });
 
 test('the badge keeps the tactile geometry: 1px perimeter, no stripes, no gradients, reduced motion', () => {
