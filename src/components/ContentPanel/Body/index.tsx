@@ -536,6 +536,7 @@ export default function Body({
             contentType={contentType}
             rootType={rootType}
             uploaderId={uploader.id}
+            uploaderName={uploader.username}
             recommendations={recommendations}
             {...recommendAction.noteEligibility}
             theme={theme}

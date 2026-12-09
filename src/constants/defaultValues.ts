@@ -568,12 +568,8 @@ export const returnCardBurnXP = ({
   return Math.round(xp);
 };
 
-export const vocabRouletteChances = {
-  better_luck: 50,
-  coins_500: 20,
-  coins_1000: 20,
-  ai_card: 10
-};
+// Bonus Chance odds are server-owned (GET /chat/vocabulary/bonus/odds); the
+// canonical v2 fallback lives in ~/helpers/vocabRouletteOdds.
 
 export const wordleGuessReaction: {
   [key: number]: string;

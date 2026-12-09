@@ -30,3 +30,27 @@ export function subscribeSatchelSnapshot(listener: SatchelSnapshotListener) {
     listeners.delete(listener);
   };
 }
+
+// A settlement whose receipt may have been lost (Bonus Chance's
+// `alreadyExists` retry) has no snapshot to apply: an open Satchel re-reads
+// its canonical state instead.
+type SatchelReloadListener = () => void;
+
+const reloadListeners = new Set<SatchelReloadListener>();
+
+export function requestSatchelReload() {
+  for (const listener of Array.from(reloadListeners)) {
+    try {
+      listener();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+}
+
+export function subscribeSatchelReload(listener: SatchelReloadListener) {
+  reloadListeners.add(listener);
+  return () => {
+    reloadListeners.delete(listener);
+  };
+}

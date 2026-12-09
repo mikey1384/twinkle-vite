@@ -675,6 +675,7 @@ function Reply({
                     contentId={reply.id}
                     contentType="comment"
                     uploaderId={uploader?.id}
+                    uploaderName={uploader?.username}
                     recommendations={recommendations}
                     {...recommendAction.noteEligibility}
                     theme={theme}

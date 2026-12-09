@@ -57,6 +57,17 @@ export default function ContentActions(
   ) => any = () => undefined
 ) {
   return {
+    // a confirmed Thanks ♥ / reply (or clear) for every cached copy
+    onApplyRecommendationResponse(response: object) {
+      return dispatch({ type: 'APPLY_RECOMMENDATION_RESPONSE', response });
+    },
+    // a build changed hands: drop its cached response state
+    onInvalidateBuildRecommendationResponses(buildId: number) {
+      return dispatch({
+        type: 'INVALIDATE_BUILD_RECOMMENDATION_RESPONSES',
+        buildId: Number(buildId)
+      });
+    },
     onAddTags({
       tags,
       contentType,

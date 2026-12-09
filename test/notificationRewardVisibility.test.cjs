@@ -10,6 +10,7 @@ const {
 
 const authTokenIdentity = compile('src/helpers/authTokenIdentity.ts', {});
 const rewardRoyalties = compile('src/helpers/rewardRoyalties.ts', {});
+const recommendationAuthorResponses = compile('src/helpers/recommendationAuthorResponses.ts', {});
 const jwt = (payload) =>
   `header.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.sig`;
 
@@ -119,7 +120,8 @@ function fixture() {
     },
     '~/helpers/hooks/useEnsureRankingsLoaded': () => ({ loading: false }),
     '~/constants/siteBrand': { SITE_NAME: 'Twinkle' },
-    '~/helpers/authTokenIdentity': authTokenIdentity
+    '~/helpers/authTokenIdentity': authTokenIdentity,
+    '~/helpers/recommendationAuthorResponses': compile('src/helpers/recommendationAuthorResponses.ts', {})
   }).default;
   const Notification = compile(
     'src/components/Notification/index.tsx',
@@ -379,6 +381,7 @@ function requestFixture({ token = jwt({ sub: 7 }), responses = {} } = {}) {
     '~/helpers/clientUpdate': { buildClientVersionCheckUrl: () => '' },
     '~/helpers/authTokenIdentity': authTokenIdentity,
     '~/helpers/rewardRoyalties': rewardRoyalties,
+    '~/helpers/recommendationAuthorResponses': recommendationAuthorResponses,
     '~/types/rewardsVault': {}
   }).default({
     auth: () => ({ headers: { authorization: storage.token } }),
@@ -484,6 +487,7 @@ test('a reveal link opened in a new tab keeps the one-time reveal open', () => {
     '~/components/ProfilePic': () => null,
     '~/components/ClampedText': () => null,
     '~/components/SubjectPrestigeBadge': () => null,
+    '~/components/RecommendationResponse': () => null,
     '~/helpers/stringHelpers': { addCommasToNumber: String },
     '../../notificationLabels': { getNotificationContentTypeLabel: () => 'subject' },
     '~/types/rewardsVault': {}
@@ -592,6 +596,7 @@ test('peer Rewards render the recommender, linked target, note and unread label'
     react: React, '@emotion/css': { css }, '~/components/ContentLink': ContentLink,
     '~/helpers/timeStampHelpers': { timeSince: () => 'today' }, '../../Styles': {},
     './RewardText': RewardText, '~/components/Icon': () => null,
+    './RewardRecommendationResponse': () => null,
     '~/components/SubjectPrestigeBadge': ({ level }) => React.createElement('span', null, `Spark Lv.${level}`),
     '~/helpers/profileGalleryPicture': compile('src/helpers/profileGalleryPicture.ts', {
       '~/constants/defaultValues': { cloudFrontURL: 'https://cdn.example' }

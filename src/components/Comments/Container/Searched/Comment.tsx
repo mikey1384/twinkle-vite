@@ -660,6 +660,7 @@ function SearchedComment({
               contentId={commentId}
               contentType="comment"
               uploaderId={uploader?.id}
+              uploaderName={uploader?.username}
               recommendations={recommendations}
               {...recommendAction.noteEligibility}
               theme={theme}

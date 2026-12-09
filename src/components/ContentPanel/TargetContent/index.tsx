@@ -584,6 +584,7 @@ export default function TargetContent({
                       contentId={comment.id}
                       contentType="comment"
                       uploaderId={comment.uploader?.id}
+                      uploaderName={comment.uploader?.username}
                       recommendations={comment.recommendations}
                       {...recommendAction.noteEligibility}
                       theme={theme}

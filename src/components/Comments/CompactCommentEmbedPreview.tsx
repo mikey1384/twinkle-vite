@@ -1,8 +1,6 @@
 import BookEmbed from '~/components/Books/BookEmbed';
-import {
-  embedStandaloneBookLinks,
-  parseBookLink
-} from '~/helpers/bookEmbedHelpers';
+import { embedStandalonePreviewLinks } from '~/helpers/openWandLinks';
+import { parseBookLink } from '~/helpers/bookEmbedHelpers';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNestedNavigate } from '~/contexts/NestedNavigationContext';
@@ -20,6 +18,7 @@ import {
   UNSAFE_PATH_CHARACTERS
 } from '~/helpers/referenceLinkHelpers';
 import UsernameText from '~/components/Texts/UsernameText';
+import WandMiniTile from '~/components/SponsoredHelp/WandMiniTile';
 import CompactSubjectEmbedPreview from '~/components/Subjects/CompactSubjectEmbedPreview';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
@@ -356,6 +355,17 @@ function CommentMediaPreview({
   }
 
   if (item.embed.type === 'internal') {
+    // An Open Wand Card is a full interactive card; in a media slot the
+    // dedicated ✨ Wand tile stands in for it, ahead of any shared renderer
+    // (Home's target-comment preview would otherwise squeeze the full card
+    // into the slot).
+    if (item.embed.internalInfo?.kind === 'wand') {
+      return (
+        <div className="compact-comment-embed__media-tile wand">
+          <WandMiniTile />
+        </div>
+      );
+    }
     const sharedInternalPreview = renderInternalEmbedPreview?.({
       commentId,
       embed: item.embed,
@@ -453,7 +463,15 @@ function isTileEmbed({
   if (embed.type !== 'internal') return false;
   const kind = embed.internalInfo?.kind;
   if (kind === 'comment') return false;
-  if (kind === 'aiCard' || kind === 'build' || kind === 'video' || kind === 'book') return true;
+  if (
+    kind === 'aiCard' ||
+    kind === 'build' ||
+    kind === 'video' ||
+    kind === 'book' ||
+    kind === 'wand'
+  ) {
+    return true;
+  }
   // The column slot is too narrow for a subject card; its title reads better
   // as a reference line than as a clipped sliver.
   if (kind === 'subject') return !isColumn;
@@ -988,7 +1006,7 @@ function getAttachmentFileName(comment: any, filePath: string) {
 function getMarkdownMediaEmbeds(text: string): MarkdownMediaEmbed[] {
   if (!text) return [];
   return Array.from(
-    embedStandaloneBookLinks(text).matchAll(
+    embedStandalonePreviewLinks(text).matchAll(
       /!\[([^\]]*)\]\(([^)\s]+)(?:\s+['"][^'"]*['"])?\)/g
     )
   ).map((match) => {
@@ -1004,7 +1022,7 @@ function getMarkdownMediaEmbeds(text: string): MarkdownMediaEmbed[] {
 }
 
 function removeMarkdownMediaEmbeds(text: string) {
-  return embedStandaloneBookLinks(String(text || ''))
+  return embedStandalonePreviewLinks(String(text || ''))
     .replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+['"][^'"]*['"])?\)/g, '')
     .trim();
 }
@@ -1303,6 +1321,11 @@ const compactCommentEmbedPreviewClass = css`
   }
   .compact-comment-embed__media-tile.image {
     object-fit: cover;
+  }
+  /* /wand/<id>: the gold ✨ Wand tile brings its own frame */
+  .compact-comment-embed__media-tile.wand {
+    border: 0;
+    background: transparent;
   }
   .compact-comment-embed__media-tile.video {
     position: relative;

@@ -1,8 +1,6 @@
 import { normalizeRootType } from './navigation';
-import {
-  embedStandaloneBookLinks,
-  getSubjectDisplayDescription
-} from '~/helpers/bookEmbedHelpers';
+import { embedStandalonePreviewLinks } from '~/helpers/openWandLinks';
+import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import { resolveWideSubjectMedia } from '~/components/Subjects/wideSubjectMedia';
 import { isRenderableHomeFeedTargetComment } from './targetComment';
 import { isRenderableArenaChallenge } from '~/helpers/arenaChallengeCopy';
@@ -622,7 +620,7 @@ export function hasDailyReflectionMetaBadges(content: any) {
 }
 
 export function removeMarkdownImageEmbeds(text: string) {
-  return embedStandaloneBookLinks(text)
+  return embedStandalonePreviewLinks(text)
     .replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+['"][^'"]*['"])?\)/g, '')
     .trim();
 }
@@ -2775,7 +2773,7 @@ function getMarkdownImageEmbeds(text: string): MarkdownImageEmbed[] {
   }
 
   return Array.from(
-    embedStandaloneBookLinks(text).matchAll(
+    embedStandalonePreviewLinks(text).matchAll(
       /!\[([^\]]*)\]\(([^)\s]+)(?:\s+['"][^'"]*['"])?\)/g
     )
   ).map((match) => {

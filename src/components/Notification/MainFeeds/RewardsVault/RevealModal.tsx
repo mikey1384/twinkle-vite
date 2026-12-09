@@ -7,6 +7,8 @@ import { Link } from 'react-router-dom';
 import ProfilePic from '~/components/ProfilePic';
 import ClampedText from '~/components/ClampedText';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
+import AuthorRecommendationResponse from '~/components/RecommendationResponse';
+import type { RecommendationResponse } from '~/helpers/recommendationAuthorResponses';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { getNotificationContentTypeLabel } from '../../notificationLabels';
 import type {
@@ -366,10 +368,14 @@ const targetLinkClass = css`
 
 export default function RevealModal({
   receipt,
-  onHide
+  onHide,
+  onRecommendationResponse
 }: {
   receipt: CollectionReceipt;
   onHide: () => void;
+  // Thanks ♥ / reply from inside the reveal: the parent syncs the canonical
+  // response into this receipt and the Rewards list.
+  onRecommendationResponse?: (response: RecommendationResponse) => void;
 }) {
   const xpCollected = Math.max(0, Number(receipt.xpCollected) || 0);
   const coinsCollected = Math.max(0, Number(receipt.coinsCollected) || 0);
@@ -472,6 +478,7 @@ export default function RevealModal({
                 item={item}
                 index={index}
                 onNavigate={onHide}
+                onRecommendationResponse={onRecommendationResponse}
               />
             ))}
             {totalCount > items.length && (
@@ -490,11 +497,13 @@ export default function RevealModal({
 function RevealItem({
   item,
   index,
-  onNavigate
+  onNavigate,
+  onRecommendationResponse
 }: {
   item: CollectedItem;
   index: number;
   onNavigate: () => void;
+  onRecommendationResponse?: (response: RecommendationResponse) => void;
 }) {
   const notes = useMemo(
     () =>
@@ -534,6 +543,12 @@ function RevealItem({
     const extraNotes = notes.filter(
       (note) => !recommender || note.userId !== recommender.id
     );
+    // The primary note's live response state rides on the item itself; its
+    // entry in allRecommendationNotes (when among the newest five) agrees.
+    const primaryResponseRow = Number(item.recommendationId) > 0
+      ? item
+      : notes.find((note) => recommender && note.userId === recommender.id) ||
+        item;
     return (
       <article className={itemClass} style={style}>
         <div className={itemTopClass}>
@@ -577,8 +592,23 @@ function RevealItem({
             <ClampedText text={primaryNote} lines={6} quoted />
           </blockquote>
         )}
+        {primaryNote && onRecommendationResponse && (
+          <AuthorRecommendationResponse
+            row={primaryResponseRow}
+            noteText={primaryNote}
+            recommenderId={recommender?.id}
+            target={{ contentType: item.contentType, contentId: item.contentId }}
+            onResponse={onRecommendationResponse}
+            variant="reveal"
+          />
+        )}
         {extraNotes.length > 0 && (
-          <NoteList label="Also recommended by" notes={extraNotes} />
+          <NoteList
+            label="Also recommended by"
+            notes={extraNotes}
+            target={{ contentType: item.contentType, contentId: item.contentId }}
+            onRecommendationResponse={onRecommendationResponse}
+          />
         )}
       </article>
     );
@@ -595,7 +625,12 @@ function RevealItem({
           {xpBadge}
         </div>
         {notes.length > 0 && (
-          <NoteList label="Notes that sparked it" notes={notes} />
+          <NoteList
+            label="Notes that sparked it"
+            notes={notes}
+            target={{ contentType: item.contentType, contentId: item.contentId }}
+            onRecommendationResponse={onRecommendationResponse}
+          />
         )}
       </article>
     );
@@ -617,10 +652,14 @@ function RevealItem({
 
 function NoteList({
   label,
-  notes
+  notes,
+  target,
+  onRecommendationResponse
 }: {
   label: string;
   notes: VaultRecommendationNote[];
+  target?: { contentType?: string | null; contentId?: number | null };
+  onRecommendationResponse?: (response: RecommendationResponse) => void;
 }) {
   return (
     <div className={extraNotesClass}>
@@ -636,6 +675,16 @@ function NoteList({
           <div className={extraNoteBodyClass}>
             <span className={noteAuthorClass}>{note.username}</span>
             <ClampedText text={note.noteText.trim()} lines={3} quoted />
+            {onRecommendationResponse && (
+              <AuthorRecommendationResponse
+                row={note}
+                noteText={note.noteText}
+                recommenderId={note.userId}
+                target={target}
+                onResponse={onRecommendationResponse}
+                variant="reveal"
+              />
+            )}
           </div>
         </div>
       ))}

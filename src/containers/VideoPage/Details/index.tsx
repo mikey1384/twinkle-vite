@@ -528,6 +528,7 @@ export default function Details({
               contentId={Number(videoId)}
               contentType="video"
               uploaderId={uploader?.id}
+              uploaderName={uploader?.username}
               recommendations={recommendations}
               {...recommendAction.noteEligibility}
               allowNoteEdit

@@ -200,6 +200,12 @@ export const commentPreviewStyles = `
     align-items: center;
     background: color-mix(in srgb, var(--home-feed-comment-accent, ${Color.logoBlue()}) 7%, #ffffff);
   }
+  /* /wand/<id>: the gold ✨ Wand tile fills the slot (it has its own frame) */
+  .home-feed-card__comment-preview-media--wand {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
   .home-feed-card__comment-preview-media--ai-card-collection {
     background: color-mix(in srgb, var(--home-feed-comment-accent, ${Color.logoBlue()}) 8%, #ffffff);
     color: var(--home-feed-comment-accent, ${Color.logoBlue()});

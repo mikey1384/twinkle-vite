@@ -7,6 +7,13 @@ import React, {
 } from 'react';
 import { css, cx } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import {
+  groupRouletteLegend,
+  normalizeRouletteSegments,
+  pickRouletteTargetAngle,
+  segmentFill,
+  type RouletteSegment
+} from '~/helpers/rouletteGeometry';
 
 const DEFAULT_WHEEL_SIZE = 280;
 const DEFAULT_SPIN_DURATION = 3200;
@@ -20,18 +27,16 @@ const CENTER = VIEW / 2;
 const WEDGE_RADIUS = 80;
 const PEG_COUNT = 24;
 
-export interface RouletteSegment {
-  key: string;
-  label: string;
-  weight: number;
-  // Flat wedge fill (12-08 refresh): `color`, else the gradient's first stop.
-  gradient: readonly [string, string];
-  color?: string;
-  // Label ink on the wedge; white unless the fill is light (gold).
-  labelColor?: string;
-  // Name in the odds legend when it differs from the wedge label.
-  legendLabel?: string;
-}
+export {
+  groupRouletteLegend,
+  normalizeRouletteSegments,
+  pickRouletteTargetAngle,
+  segmentFill
+} from '~/helpers/rouletteGeometry';
+export type {
+  NormalizedRouletteSegment,
+  RouletteSegment
+} from '~/helpers/rouletteGeometry';
 
 export interface RouletteOutcome<TData = unknown> {
   outcomeKey: string;
@@ -62,6 +67,8 @@ interface RouletteProps<TData = unknown> {
   wheelSize?: number;
   // The odds strip under the wheel (each segment's share of the weights).
   showLegend?: boolean;
+  // Replaces the default odds strip (Bonus Chance's honest odds panel).
+  legend?: React.ReactNode;
   // The landed result's card body; the server message by default.
   renderOutcome?: (outcome: RouletteOutcome<TData>) => React.ReactNode;
   // Shown under the result once the wheel stops (WordModal's
@@ -97,9 +104,6 @@ function wedgePath(startDeg: number, endDeg: number) {
   return `M ${CENTER} ${CENTER} L ${a.x} ${a.y} A ${WEDGE_RADIUS} ${WEDGE_RADIUS} 0 ${large} 1 ${b.x} ${b.y} Z`;
 }
 
-export function segmentFill(segment: Pick<RouletteSegment, 'color' | 'gradient'>) {
-  return segment.color || segment.gradient[0];
-}
 
 function RouletteInner<TData = unknown>({
   segments,
@@ -114,6 +118,7 @@ function RouletteInner<TData = unknown>({
   onError,
   wheelSize = DEFAULT_WHEEL_SIZE,
   showLegend = true,
+  legend,
   renderOutcome,
   postSpinAction
 }: RouletteProps<TData>) {
@@ -133,25 +138,14 @@ function RouletteInner<TData = unknown>({
   const isSpinningRef = useRef(false);
   const resolvedOutcomeRef = useRef<RouletteOutcome<TData> | null>(null);
 
-  const normalizedSegments = useMemo(() => {
-    const totalWeight = segments.reduce(
-      (sum, segment) => sum + Math.max(0, segment.weight),
-      0
-    );
-    if (!totalWeight) return [];
-    let angle = 0;
-    return segments.map((segment) => {
-      const size = (Math.max(0, segment.weight) / totalWeight) * 360;
-      const startAngle = angle;
-      angle += size;
-      return {
-        ...segment,
-        size,
-        startAngle,
-        share: Math.round((Math.max(0, segment.weight) / totalWeight) * 100)
-      };
-    });
-  }, [segments]);
+  const normalizedSegments = useMemo(
+    () => normalizeRouletteSegments(segments),
+    [segments]
+  );
+  const legendGroups = useMemo(
+    () => groupRouletteLegend(normalizedSegments),
+    [normalizedSegments]
+  );
 
   const pegs = useMemo(
     () =>
@@ -200,37 +194,58 @@ function RouletteInner<TData = unknown>({
         {/* The wheel turns this layer; its labels fade while it blurs. */}
         <div ref={wheelRef} className={cx(layerStyles, spinLayerStyles)}>
           <svg className={layerStyles} viewBox={`0 0 ${VIEW} ${VIEW}`} role="img" aria-label="Roulette wheel">
-            {normalizedSegments.map((segment) => (
+            {normalizedSegments.map((segment, index) => (
               <path
-                key={segment.key}
+                key={index}
                 d={wedgePath(segment.startAngle, segment.startAngle + segment.size)}
                 fill={segmentFill(segment)}
                 stroke="#ffffff"
                 strokeWidth={1.6}
                 strokeLinejoin="round"
+                data-wedge={segment.key}
               />
             ))}
+            {normalizedSegments.map((segment, index) =>
+              segment.rim ? (
+                <path
+                  key={`rim-${index}`}
+                  className={rimStyles}
+                  d={wedgePath(
+                    segment.startAngle + 0.6,
+                    segment.startAngle + segment.size - 0.6
+                  )}
+                  fill="none"
+                  stroke={segment.rim}
+                  strokeWidth={1.4}
+                  strokeLinejoin="round"
+                  data-wedge-rim={segment.key}
+                />
+              ) : null
+            )}
             {/* Inner shadow ring for depth, flat fills kept crisp. */}
             <circle cx={CENTER} cy={CENTER} r={WEDGE_RADIUS - 2} fill="none" stroke="rgba(15,23,42,0.18)" strokeWidth={4} />
             <g ref={labelContainerRef} className={labelGroupStyles}>
-              {normalizedSegments.map((segment) => {
+              {normalizedSegments.map((segment, index) => {
                 const mid = segment.startAngle + segment.size / 2;
-                const at = polar(mid, WEDGE_RADIUS * 0.6);
+                // A notch too narrow for a radial word carries one upright
+                // glyph near the rim, where the wedge is widest.
+                const notch = segment.size < 14;
+                const at = polar(mid, WEDGE_RADIUS * (notch ? 0.86 : 0.6));
                 const small = segment.size < 50 || segment.label.length > 6;
                 // Radial labels, flipped on the left half so none reads
                 // upside down.
-                let rotation = mid - 90;
+                let rotation = notch ? 0 : mid - 90;
                 if (rotation > 90 && rotation < 270) rotation -= 180;
                 return (
                   <text
-                    key={segment.key}
+                    key={index}
                     x={at.x}
                     y={at.y}
                     transform={`rotate(${rotation} ${at.x} ${at.y})`}
                     textAnchor="middle"
                     dominantBaseline="central"
                     fill={segment.labelColor || '#ffffff'}
-                    fontSize={small ? 9.5 : 12}
+                    fontSize={notch ? 9 : small ? 9.5 : 12}
                     fontWeight={800}
                     style={{ letterSpacing: '0.02em' }}
                   >
@@ -257,17 +272,18 @@ function RouletteInner<TData = unknown>({
         </div>
       </div>
 
-      {showLegend && normalizedSegments.length > 0 && (
-        <div className={legendStyles}>
-          {normalizedSegments.map((segment) => (
-            <span key={segment.key}>
-              <i style={{ background: segmentFill(segment) }} />
-              {segment.legendLabel || segment.label}
-              <b>{segment.share}%</b>
-            </span>
-          ))}
-        </div>
-      )}
+      {legend ??
+        (showLegend && legendGroups.length > 0 && (
+          <div className={legendStyles}>
+            {legendGroups.map((group) => (
+              <span key={group.key}>
+                <i style={{ background: group.fill }} />
+                {group.label}
+                <b>{group.share}%</b>
+              </span>
+            ))}
+          </div>
+        ))}
 
       {!hasSpun && (
         <div className={spinAreaStyles}>
@@ -436,12 +452,7 @@ function RouletteInner<TData = unknown>({
   }
 
   function getTargetAngleForOutcome(outcomeKey: string) {
-    const index = normalizedSegments.findIndex((s) => s.key === outcomeKey);
-    if (index === -1) return 0;
-
-    const { startAngle } = normalizedSegments[index];
-    const randomFactor = 0.2 + Math.random() * 0.6;
-    return -(startAngle + normalizedSegments[index].size * randomFactor);
+    return pickRouletteTargetAngle(normalizedSegments, outcomeKey) ?? 0;
   }
 
   function resetVisualState() {
@@ -502,6 +513,23 @@ const hubStyles = css`
 const labelGroupStyles = css`
   transition: opacity 0.3s ease;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+`;
+
+const rimStyles = css`
+  filter: drop-shadow(0 0 1.6px rgba(255, 211, 77, 0.95));
+  animation: roulette-rim-shimmer 2.4s ease-in-out infinite;
+  @keyframes roulette-rim-shimmer {
+    0%,
+    100% {
+      opacity: 0.75;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 `;
 
 const pointerStyles = css`

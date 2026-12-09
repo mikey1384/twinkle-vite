@@ -5,6 +5,7 @@ const recommendationNotes = bundle('helpers/recommendationNotes.ts');
 const authTokenIdentity = bundle('helpers/authTokenIdentity.ts');
 const RecommendationNoteText = bundle('components/RecommendationNoteText.tsx');
 const ClampedText = bundle('components/ClampedText.tsx');
+const PublicAuthorReply = bundle('components/RecommendationResponse/PublicAuthorReply.tsx');
 
 const noop = () => {};
 const checkUserChange = () => false;
@@ -29,6 +30,7 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
     '~/components/Modals/UserListModal': Modal,
     '~/components/RecommendationNoteText': RecommendationNoteText,
     '~/components/ClampedText': ClampedText,
+    '~/components/RecommendationResponse/PublicAuthorReply': PublicAuthorReply,
     '~/helpers/recommendationNotes': recommendationNotes,
     '~/helpers/authTokenIdentity': authTokenIdentity,
     '~/components/ContentActions': { TactileActionButton: 'button' },
@@ -39,4 +41,4 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
 
 function Modal() { return null; }
 
-module.exports = { authTokenIdentity, bundle, ClampedText, context, loadStatus, Modal, recommendationNotes, RecommendationNoteText };
+module.exports = { authTokenIdentity, bundle, ClampedText, context, loadStatus, Modal, PublicAuthorReply, recommendationNotes, RecommendationNoteText };

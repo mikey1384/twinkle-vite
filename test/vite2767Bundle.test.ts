@@ -310,6 +310,7 @@ function requestHelpers(sent: any[], responses: Record<string, any>) {
     '~/helpers/clientUpdate': { buildClientVersionCheckUrl: () => '' },
     '~/helpers/authTokenIdentity': { bindRequestToAccount: (auth: any) => ({ config: auth(), assertStillBound() {} }), isAccountChangedError: () => false },
     '~/helpers/rewardRoyalties': royalties,
+    '~/helpers/recommendationAuthorResponses': { tickRecommendationResponseClock: () => 0 },
     '~/types/rewardsVault': {}
   }).default({ auth: () => ({ headers: { authorization: 'token' } }), handleError: (e: unknown) => Promise.reject(e) });
 }
@@ -364,6 +365,7 @@ function loadRewardItem() {
     '~/helpers/timeStampHelpers': { timeSince: () => '2h ago' },
     '../../Styles': { notiFeedListItem: '' },
     './RewardText': leaf,
+    './RewardRecommendationResponse': leaf,
     '~/helpers/profileGalleryPicture': {},
     '~/components/ContentLink': leaf,
     '~/components/Icon': leaf,
@@ -405,8 +407,4 @@ test('promotion.started reads "<promoter> started promoting your Lumine app <App
   assert.equal(summaryNamesApp(summary, 'Moon Garden'), true);
   const item = read('src/components/Notification/MainFeeds/NotiItem/index.tsx');
   assert.match(item, /navigate\(`\/app\/\$\{buildId\}\?notificationId=\$\{id\}`/);
-});
-
-test('package version is 2.7.67', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '2.7.67');
 });

@@ -1,7 +1,47 @@
 import { Dispatch } from '~/types';
+import { tickRecommendationResponseClock } from '~/helpers/recommendationAuthorResponses';
 
 export default function NotiActions(dispatch: Dispatch) {
   return {
+    // A confirmed Thanks ♥ / reply. Its clock tick orders it against
+    // Rewards reads still in flight (see overlayConfirmedResponses).
+    onApplyRecommendationResponse({
+      userId,
+      response
+    }: {
+      userId: number;
+      response: object;
+    }) {
+      return dispatch({
+        type: 'APPLY_RECOMMENDATION_RESPONSE',
+        userId,
+        response,
+        confirmedAt: tickRecommendationResponseClock()
+      });
+    },
+    // The API refused a response write (403): this viewer can no longer
+    // respond to that recommendation, so its controls stay hidden.
+    onMarkRecommendationResponseIneligible({
+      userId,
+      recommendationId
+    }: {
+      userId: number;
+      recommendationId: number;
+    }) {
+      return dispatch({
+        type: 'MARK_RECOMMENDATION_RESPONSE_INELIGIBLE',
+        userId,
+        recommendationId: Number(recommendationId)
+      });
+    },
+    // A build changed hands: its cached response state is stale and its
+    // author controls are withheld until the owner is known again.
+    onInvalidateBuildRecommendationResponses(buildId: number) {
+      return dispatch({
+        type: 'INVALIDATE_BUILD_RECOMMENDATION_RESPONSES',
+        buildId: Number(buildId)
+      });
+    },
     onChangeSocketStatus(connected: boolean) {
       return dispatch({
         type: 'CHANGE_SOCKET_STATUS',
@@ -65,6 +105,8 @@ export default function NotiActions(dispatch: Dispatch) {
       unreadRecommendationId: number;
       unreadRoyaltyId?: number;
       requestOrder: number;
+      // when the read started, against confirmed response writes
+      responseReadClock?: number;
       userId: number;
     }) {
       return dispatch({ type: 'LOAD_REWARDS', ...payload });

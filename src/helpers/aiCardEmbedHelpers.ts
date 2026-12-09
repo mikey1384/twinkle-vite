@@ -1,5 +1,6 @@
 import { SITE_NAME } from '~/constants/siteBrand';
 import { parseBookLink } from './bookEmbedHelpers';
+import { parseOpenWandLink } from './openWandLinks';
 import {
   parseAppDomainEmbedLink,
   parseLumineAppHostLink
@@ -19,7 +20,8 @@ export type InternalEmbedPreviewKind =
   | 'sharedPrompt'
   | 'subject'
   | 'url'
-  | 'video';
+  | 'video'
+  | 'wand';
 
 export interface InternalEmbedPreviewInfo {
   // a Lumine app's own address (<slug>.lumine.app): kind 'build' with no
@@ -59,6 +61,24 @@ const internalHosts = new Set([
   'www.twin-kle.com',
   'www.twinkle.network'
 ]);
+
+export function isOpenWandEmbedSrc(src: string) {
+  return parseOpenWandLink(src) !== null;
+}
+
+// Home FeedCard: an Open Wand Card is a full card (header, description and
+// four buttons), so with text it stacks full-width under the copy instead of
+// squeezing into the thumbnail column beside it.
+export function getRichEmbedPreviewLayout({
+  hasText,
+  internalKind
+}: {
+  hasText: boolean;
+  internalKind?: InternalEmbedPreviewKind | null;
+}): 'stacked-full-width' | 'side-by-side' | 'embed-only' {
+  if (internalKind === 'wand') return 'stacked-full-width';
+  return hasText ? 'side-by-side' : 'embed-only';
+}
 
 export function isAICardEmbedSrc(src: string) {
   return getInternalEmbedPreviewInfo(src)?.kind === 'aiCard';
@@ -169,6 +189,18 @@ export function getAICardCollectionPreviewTitle({
 export function getInternalEmbedPreviewInfo(
   src: string
 ): InternalEmbedPreviewInfo | null {
+  // An Open Wand Card (one parser: helpers/openWandLinks). Checked first so
+  // a scheme-less `twin-kle.com/wand/42` is never read as an app domain.
+  const wand = parseOpenWandLink(src);
+  if (wand) {
+    return {
+      contentId: wand.cardId,
+      icon: 'wand-magic-sparkles',
+      kind: 'wand',
+      label: 'Wand card',
+      normalizedSrc: wand.path
+    };
+  }
   const lumineAppLink = parseLumineAppHostLink(src);
   if (lumineAppLink) {
     return {
@@ -339,6 +371,10 @@ export function getInternalEmbedPreviewInfo(
     };
   }
 
+  // `/wand/nope`, an external or protocol-relative host: not a Wand card,
+  // and not any other internal embed either.
+  if (linkType === 'wand') return null;
+
   if (linkType === 'achievement-unlocks') {
     return {
       contentId: getPositiveNumber(parts[1]),
@@ -385,6 +421,7 @@ export function getInternalEmbedCommentLabel(
   if (info.kind === 'url') return 'shared a link';
   if (info.kind === 'video') return 'shared a video';
   if (info.kind === 'achievement') return 'shared an achievement';
+  if (info.kind === 'wand') return 'shared a Wand card';
   return `shared ${SITE_NAME} content`;
 }
 
@@ -426,7 +463,11 @@ function parseInternalEmbedSrc(src: string) {
 
   try {
     const url = new URL(urlSrc, 'https://twinkle.local');
-    const isRelative = !hasProtocol && !normalizedSrc.startsWith('www.');
+    // `//host/path` is protocol-relative: its host must be one of ours.
+    const isRelative =
+      !hasProtocol &&
+      !normalizedSrc.startsWith('www.') &&
+      !normalizedSrc.startsWith('//');
     if (!isRelative && !internalHosts.has(url.hostname)) {
       return null;
     }

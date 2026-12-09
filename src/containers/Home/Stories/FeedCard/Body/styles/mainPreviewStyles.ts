@@ -209,6 +209,39 @@ export const mainPreviewStyles = `
       grid-template-columns: minmax(0, 1fr) minmax(13rem, 14.5rem);
       align-items: center;
     }
+    /* An Open Wand Card is a whole card (header, description, four buttons):
+       the copy sits on top and the card stacks full-width beneath it,
+       centered and bounded like the full post view, never squeezed into the
+       thumbnail column. The body already grows to fit ([data-open-wand]). */
+    .home-feed-card__rich-embed-preview.home-feed-card__rich-embed-preview--wand {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 0.8rem;
+      height: auto;
+      padding: 0.9rem 1rem;
+    }
+    .home-feed-card__rich-embed-preview--wand > .home-feed-card__rich-embed-copy {
+      width: 100%;
+    }
+    .home-feed-card__rich-embed-preview--wand > .home-feed-card__rich-embed-image {
+      width: 100%;
+      max-width: 46rem;
+      height: auto;
+      max-height: none;
+      margin: 0 auto;
+      overflow: visible;
+      border-radius: 0;
+      background: transparent;
+    }
+    .home-feed-card__rich-embed-preview--wand
+      > .home-feed-card__rich-embed-image
+      [data-open-wand] {
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+    }
     .home-feed-card__rich-embed-copy {
       display: flex;
       min-width: 0;

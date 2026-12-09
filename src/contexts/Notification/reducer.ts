@@ -1,5 +1,11 @@
 import { setFullBatteryUnits } from '~/helpers/battery';
 import { mergeAiUsagePolicyWithCurrent } from '~/helpers/aiUsagePolicy';
+import {
+  clearBuildResponsesInRewards,
+  mergeResponseIntoRewards,
+  overlayConfirmedResponses,
+  pruneConfirmedResponses
+} from '~/helpers/recommendationAuthorResponses';
 
 function mergeTodayStats(
   state: any,
@@ -305,6 +311,78 @@ export default function NotiReducer(
         }
       };
     }
+    case 'APPLY_RECOMMENDATION_RESPONSE': {
+      // The canonical Thanks ♥ / reply state merges into matching rows by
+      // recommendationId; row ids (feed cursors like `vault:1`), order and
+      // pagination are untouched. The confirmed response is also kept, so a
+      // Rewards read that started before it (a background Collect refresh,
+      // or a page not loaded yet) can never revert it.
+      const response = action.response;
+      const recommendationId = Number(response?.recommendationId);
+      if (!(recommendationId > 0)) return state;
+      const prevUserState = state.notiObj[action.userId] || {};
+      const rewards = mergeResponseIntoRewards(
+        prevUserState.rewards,
+        response
+      );
+      return {
+        ...state,
+        notiObj: {
+          ...state.notiObj,
+          [action.userId]: {
+            ...prevUserState,
+            rewards,
+            confirmedRecommendationResponses: {
+              ...prevUserState.confirmedRecommendationResponses,
+              [recommendationId]: {
+                response,
+                confirmedAt: Number(action.confirmedAt) || 0
+              }
+            }
+          }
+        }
+      };
+    }
+    case 'MARK_RECOMMENDATION_RESPONSE_INELIGIBLE': {
+      const recommendationId = Number(action.recommendationId);
+      const prevUserState = state.notiObj[action.userId] || {};
+      if (
+        !(recommendationId > 0) ||
+        prevUserState.ineligibleRecommendationIds?.[recommendationId]
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        notiObj: {
+          ...state.notiObj,
+          [action.userId]: {
+            ...prevUserState,
+            ineligibleRecommendationIds: {
+              ...prevUserState.ineligibleRecommendationIds,
+              [recommendationId]: true
+            }
+          }
+        }
+      };
+    }
+    case 'INVALIDATE_BUILD_RECOMMENDATION_RESPONSES': {
+      const buildId = Number(action.buildId);
+      if (!(buildId > 0)) return state;
+      const notiObj = { ...state.notiObj };
+      for (const key of Object.keys(notiObj)) {
+        const prevUserState = notiObj[key] || {};
+        notiObj[key] = {
+          ...prevUserState,
+          rewards: clearBuildResponsesInRewards(prevUserState.rewards, buildId),
+          responseOwnershipChangedBuildIds: {
+            ...prevUserState.responseOwnershipChangedBuildIds,
+            [buildId]: true
+          }
+        };
+      }
+      return { ...state, notiObj };
+    }
     case 'INCREASE_NUM_NEW_NOTIS':
       return {
         ...state,
@@ -371,15 +449,26 @@ export default function NotiReducer(
         status: action.status,
         eventTimeMs: action.eventTimeMs
       });
-    case 'LOAD_REWARDS':
+    case 'LOAD_REWARDS': {
       if (action.requestOrder < (state.notiObj[action.userId]?.rewardsRequestOrder || 0)) return state;
+      const confirmedResponses =
+        state.notiObj[action.userId]?.confirmedRecommendationResponses;
       return {
         ...state,
         notiObj: {
           ...state.notiObj,
           [action.userId]: {
             ...state.notiObj[action.userId],
-            rewards: action.rewards,
+            // writes confirmed after this read started win over its rows
+            rewards: overlayConfirmedResponses(
+              action.rewards,
+              confirmedResponses,
+              action.responseReadClock
+            ),
+            confirmedRecommendationResponses: pruneConfirmedResponses(
+              confirmedResponses,
+              action.responseReadClock
+            ),
             rewardsRequestOrder: action.requestOrder,
             unreadRecommendationId: action.unreadRecommendationId,
             unreadRoyaltyId: Number(action.unreadRoyaltyId) || 0,
@@ -391,6 +480,7 @@ export default function NotiReducer(
           }
         }
       };
+    }
     case 'LOAD_MORE_REWARDS':
       // Vault rows keep their IDs and timestamps through collection, so a
       // matching cursor alone cannot tell a stale page from a current one.
@@ -409,7 +499,12 @@ export default function NotiReducer(
           [action.userId]: {
             ...state.notiObj[action.userId],
             rewards: state.notiObj[action.userId].rewards.concat(
-              action.data.rewards
+              overlayConfirmedResponses(
+                action.data.rewards || [],
+                state.notiObj[action.userId]
+                  .confirmedRecommendationResponses,
+                action.data.responseReadClock
+              ) || []
             ),
             loadMoreRewards: action.data.loadMore
           }

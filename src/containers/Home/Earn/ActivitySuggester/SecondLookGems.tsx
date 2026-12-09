@@ -192,6 +192,7 @@ function SecondLookPostCard({
             contentType={String(post.contentType)}
             rootType={post.rootType}
             uploaderId={uploaderId}
+            uploaderName={post.uploader?.username}
             recommendations={recommendations}
             {...recommendAction.noteEligibility}
             allowNoteEdit

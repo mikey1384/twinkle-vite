@@ -1,12 +1,18 @@
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { vocabRouletteChances } from '~/constants/defaultValues';
-import { useAppContext, useChatContext, useKeyContext } from '~/contexts/hooks';
+import { useAppContext, useKeyContext } from '~/contexts/hooks';
 import Roulette, {
   RouletteOutcome,
   RouletteResolveResult,
   RouletteSegment
 } from '~/components/Roulette';
+import {
+  CANONICAL_VOCAB_ROULETTE_ODDS,
+  buildBonusWheelSegments,
+  describeBonusSpinError,
+  type MaterialGrant,
+  type VocabRouletteOdds
+} from '~/helpers/vocabRouletteOdds';
 import {
   BONUS_CHANCE_WAGER,
   BonusOutcome,
@@ -14,6 +20,13 @@ import {
   NextBattleButton,
   WheelCardHeader
 } from './BonusChanceParts';
+import BonusOddsPanel from './BonusOddsPanel';
+import {
+  describeWordMasterBreak,
+  settleBonusSpin
+} from '~/helpers/bonusSpinSettlement';
+import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
+import { requestSatchelReload } from '~/helpers/satchelSnapshot';
 
 export interface SpinDefinitions {
   partOfSpeechOrder: string[];
@@ -21,8 +34,9 @@ export interface SpinDefinitions {
   battle?: { locked: true; wordId: number; wordLevel?: number };
 }
 
-interface SpinData {
+export interface SpinData {
   coins?: number;
+  materialGrant?: MaterialGrant | null;
   battle?: SpinDefinitions['battle'];
 }
 
@@ -48,61 +62,85 @@ function BonusRoulette({
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
-  const onInsertBlackAICardUpdateLog = useChatContext(
-    (v) => v.actions.onInsertBlackAICardUpdateLog
-  );
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const getVocabRouletteResult = useAppContext(
     (v) => v.requestHelpers.getVocabRouletteResult
   );
+  const getVocabRouletteOdds = useAppContext(
+    (v) => v.requestHelpers.getVocabRouletteOdds
+  );
+  const loadCoins = useAppContext((v) => v.requestHelpers.loadCoins);
+  // The viewer on screen right now; a spin settles only for the viewer who
+  // pressed Spin, and only while that viewer is still shown.
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
+  // Honest fixed odds from the API; the canonical v2 table while it loads.
+  const [odds, setOdds] = useState<VocabRouletteOdds>(
+    CANONICAL_VOCAB_ROULETTE_ODDS
+  );
   // Someone else took the first spin before this one: no wheel, just say so.
   const [takenMessage, setTakenMessage] = useState<string | null>(null);
   const [takenBattle, setTakenBattle] = useState<SpinDefinitions['battle']>();
+  // A refused spin (426 refresh, 409 coins / in-progress, 503): the wheel
+  // stays unspun and this line explains why.
+  const [spinError, setSpinError] = useState<string | null>(null);
   const callbacksRef = useRef({ onAIDefinitionsGenerated, onWordMasterBreak });
   callbacksRef.current = { onAIDefinitionsGenerated, onWordMasterBreak };
 
+  useEffect(() => {
+    let cancelled = false;
+    getVocabRouletteOdds?.()
+      .then((next: VocabRouletteOdds) => {
+        if (!cancelled && next) setOdds(next);
+      })
+      .catch(() => {
+        // the canonical table stays up
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const segments = useMemo<RouletteSegment[]>(
-    () => [
-      {
-        key: 'better_luck',
-        label: 'Too Bad',
-        weight: vocabRouletteChances.better_luck,
-        gradient: ['#334155', '#1e293b'],
-        color: '#334155'
-      },
-      {
-        key: 'coins_500',
-        label: '500',
-        weight: vocabRouletteChances.coins_500,
-        gradient: ['#2563eb', '#1d4ed8'],
-        color: '#2563eb'
-      },
-      {
-        key: 'coins_1000',
-        label: '1,000',
-        weight: vocabRouletteChances.coins_1000,
-        gradient: ['#e11d48', '#be123c'],
-        color: '#e11d48'
-      },
-      {
-        key: 'ai_card',
-        label: 'AI CARD',
-        legendLabel: 'Black AI Card',
-        weight: vocabRouletteChances.ai_card,
-        gradient: ['#f5b800', '#d99b00'],
-        color: '#f5b800',
-        labelColor: '#1b1300'
-      }
-    ],
-    []
+    () => buildBonusWheelSegments(odds),
+    [odds]
   );
 
   const resolveOutcome = useCallback(async (): Promise<
     RouletteResolveResult<SpinData>
   > => {
-    const result = await getVocabRouletteResult({ word });
-    if (result?.wordMasterBreak) {
-      callbacksRef.current.onWordMasterBreak?.(result.wordMasterBreak);
+    setSpinError(null);
+    const settlement = await settleBonusSpin({
+      word,
+      viewerId: userIdRef.current,
+      // (a credential switched in flight is rejected by the request helper
+      // itself, even after an early close)
+      getCurrentViewerId: () => userIdRef.current,
+      getVocabRouletteResult,
+      // The confirmed absolute post-spin wallet, written on HTTP receipt
+      // (not when the wheel lands), so closing early never loses it.
+      applyCoins: ({ userId: spinnerId, coins }) =>
+        onSetUserState({ userId: spinnerId, newState: { twinkleCoins: coins } }),
+      // An ambiguous answer: reload the canonical wallet and Satchel.
+      reloadBalances: (spinnerId) => {
+        void applyCanonicalCoinsAndReconcile({
+          loadCoins,
+          onSetUserState,
+          userId: spinnerId
+        });
+        requestSatchelReload();
+      }
+    });
+    if (settlement.type === 'account_changed') return { type: 'cancel' };
+    if (settlement.type === 'break') {
+      if (callbacksRef.current.onWordMasterBreak) {
+        callbacksRef.current.onWordMasterBreak(settlement.status);
+      } else {
+        // No break flow on this entry point (Wordle's word popup): say why
+        // the wheel stayed put instead of resetting silently.
+        setSpinError(describeWordMasterBreak(settlement.status));
+      }
       return { type: 'cancel' };
     }
 
@@ -110,25 +148,25 @@ function BonusRoulette({
       coins,
       message,
       outcome,
+      materialGrant,
       partOfSpeechOrder,
       partOfSpeeches,
-      alreadyExists,
       wordId,
       wordLevel,
       battleLocked
-    } = result || {};
+    } = settlement.result;
 
     const battle = battleLocked && wordId
       ? { locked: true as const, wordId, wordLevel }
       : undefined;
     // Spun (by anyone): its first spin is used either way.
     callbacksRef.current.onAIDefinitionsGenerated({
-      partOfSpeechOrder,
+      partOfSpeechOrder: partOfSpeechOrder || [],
       partOfSpeeches,
       battle
     });
 
-    if (alreadyExists || !outcome) {
+    if (settlement.type === 'taken' || !outcome) {
       setTakenBattle(battle);
       setTakenMessage(message || 'Someone else has already spun the wheel for this word.');
       return { type: 'cancel' };
@@ -139,7 +177,7 @@ function BonusRoulette({
       outcome: {
         outcomeKey: outcome,
         message,
-        data: { coins, battle }
+        data: { coins, materialGrant: materialGrant || null, battle }
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,34 +217,31 @@ function BonusRoulette({
           )}
         </div>
       ) : (
-        <Roulette<SpinData>
-          segments={segments}
-          wheelSize={300}
-          spinButtonDisabled={notEnoughCoins}
-          spinButtonLabel="Spin the Wheel"
-          spinButtonDisabledLabel={
-            <>
-              <CoinGlyph size={16} /> Need 500 coins
-            </>
-          }
-          onResolveOutcome={resolveOutcome}
-          renderOutcome={renderOutcome}
-          postSpinAction={postSpinAction}
-          onError={(error) => {
-            onInsertBlackAICardUpdateLog(
-              (error as any)?.message || 'Something went wrong'
-            );
-          }}
-          onSpinComplete={(outcome) => {
-            const coins = outcome.data?.coins;
-            if (typeof coins === 'number') {
-              onSetUserState({
-                userId,
-                newState: { twinkleCoins: coins }
-              });
+        <>
+          <Roulette<SpinData>
+            segments={segments}
+            wheelSize={300}
+            legend={<BonusOddsPanel odds={odds} />}
+            spinButtonDisabled={notEnoughCoins}
+            spinButtonLabel="Spin the Wheel"
+            spinButtonDisabledLabel={
+              <>
+                <CoinGlyph size={16} /> Need 500 coins
+              </>
             }
-          }}
-        />
+            onResolveOutcome={resolveOutcome}
+            renderOutcome={renderOutcome}
+            postSpinAction={postSpinAction}
+            onError={(error) => {
+              setSpinError(describeBonusSpinError(error, odds.wager));
+            }}
+          />
+          {spinError && (
+            <div className={errorCls} role="alert" data-bonus-error="">
+              {spinError}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -242,5 +277,18 @@ const takenTextCls = css`
   font-size: 1.4rem;
   font-weight: 600;
   color: #334155;
+  text-align: center;
+`;
+
+const errorCls = css`
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1rem 1.4rem;
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 1.3rem;
+  font-weight: 600;
   text-align: center;
 `;

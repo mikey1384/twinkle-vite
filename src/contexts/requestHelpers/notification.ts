@@ -9,6 +9,7 @@ import {
   bindRequestToAccount,
   isAccountChangedError
 } from '~/helpers/authTokenIdentity';
+import { tickRecommendationResponseClock } from '~/helpers/recommendationAuthorResponses';
 import type { CollectionReceipt } from '~/types/rewardsVault';
 import {
   buildRewardsViewedBody,
@@ -281,6 +282,7 @@ export default function notificationRequestHelpers({
       options?: { userId?: number | null }
     ) {
       const binding = bindAccount(options?.userId);
+      const responseReadClock = tickRecommendationResponseClock();
       try {
         // Opt in to creator royalty receipts on every page (API 2.7.67).
         const { data } = await request.get(
@@ -288,7 +290,7 @@ export default function notificationRequestHelpers({
           binding.config
         );
         binding.assertStillBound();
-        return data;
+        return { ...data, responseReadClock };
       } catch (error) {
         if (isAccountChangedError(error)) throw error;
         return handleError(error);
@@ -308,6 +310,8 @@ export default function notificationRequestHelpers({
       userId?: number | null;
     } = {}) {
       const requestOrder = ++rewardsRequestOrder;
+      // Orders this read against confirmed Thanks / reply writes.
+      const responseReadClock = tickRecommendationResponseClock();
       const binding = bindAccount(userId);
       const { config } = binding;
       if (config.headers.authorization === null) {
@@ -320,7 +324,8 @@ export default function notificationRequestHelpers({
           totalRewardedTwinkleCoins: 0,
           unclaimedVaultXP: 0,
           unclaimedVaultCount: 0,
-          requestOrder
+          requestOrder,
+          responseReadClock
         };
       }
       try {
@@ -345,7 +350,8 @@ export default function notificationRequestHelpers({
           unreadRoyaltyId: toOptionalCount(data?.unreadRoyaltyId) ?? 0,
           unclaimedVaultXP: toOptionalCount(data?.unclaimedVaultXP) ?? 0,
           unclaimedVaultCount: toOptionalCount(data?.unclaimedVaultCount) ?? 0,
-          requestOrder
+          requestOrder,
+          responseReadClock
         };
       } catch (error) {
         if (isAccountChangedError(error)) throw error;

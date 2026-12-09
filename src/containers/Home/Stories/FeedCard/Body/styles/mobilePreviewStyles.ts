@@ -306,6 +306,11 @@ export const mobilePreviewStyles = `
       .home-feed-card__rich-embed-preview--with-text.home-feed-card__rich-embed-preview--compact-image {
         grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 10.5rem);
       }
+      /* the stacked Wand Card keeps one column on phones too */
+      .home-feed-card__rich-embed-preview.home-feed-card__rich-embed-preview--wand {
+        display: flex;
+        padding: 0.75rem 0.8rem;
+      }
       .home-feed-card__rich-embed-preview--video-only
         > .home-feed-card__rich-embed-internal--video {
         width: min(100%, 27rem);

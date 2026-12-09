@@ -552,6 +552,7 @@ export default function SubjectPanel({
               contentId={subjectId}
               contentType="subject"
               uploaderId={userId}
+              uploaderName={username}
               recommendations={recommendations}
               {...recommendAction.noteEligibility}
               allowNoteEdit

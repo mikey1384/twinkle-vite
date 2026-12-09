@@ -176,7 +176,8 @@ test('Today Stats carries kpGainedToday (0 from an older API) and resets it', as
 
   const reduce = compile('src/contexts/Notification/reducer.ts', {
     '~/helpers/battery': { setFullBatteryUnits: () => {} },
-    '~/helpers/aiUsagePolicy': { mergeAiUsagePolicyWithCurrent: (_a, b) => b }
+    '~/helpers/aiUsagePolicy': { mergeAiUsagePolicyWithCurrent: (_a, b) => b },
+    '~/helpers/recommendationAuthorResponses': { mergeResponseIntoRewards: (rewards) => rewards }
   }).default;
   let state = { todayStats: { achievedDailyGoals: [], aiUsagePolicy: null, kpGainedToday: 0 } };
   state = reduce(state, { type: 'HYDRATE_TODAY_STATS', todayStats: buildTodayStatsFromResponse(canonical) });

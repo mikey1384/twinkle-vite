@@ -77,3 +77,17 @@ export function bindRequestToAccount<Config>(
     }
   };
 }
+
+// A paid or public write (a Bonus Chance wager, an author's Thanks or reply)
+// is never sent unbound: without the displayed viewer it is refused like an
+// account switch instead of falling back to whatever token is stored.
+export function bindRequestToRequiredAccount<Config>(
+  auth: () => Config,
+  expectedUserId: number | null | undefined
+) {
+  const userId = Number(expectedUserId);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    throw createAccountChangedError();
+  }
+  return bindRequestToAccount(auth, userId);
+}

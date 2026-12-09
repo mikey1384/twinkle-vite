@@ -7,6 +7,8 @@ import { socket } from '~/constants/sockets/api';
 import {
   useBuildContext,
   useChatContext,
+  useContentContext,
+  useHomeContext,
   useKeyContext,
   useNotiContext
 } from '~/contexts';
@@ -92,6 +94,15 @@ export default function useBuildSocket() {
   const onUpdateBuildContributionInviteNotification = useNotiContext(
     (v) => v.actions.onUpdateBuildContributionInviteNotification
   );
+  const onInvalidateNotiBuildResponses = useNotiContext(
+    (v) => v.actions.onInvalidateBuildRecommendationResponses
+  );
+  const onInvalidateContentBuildResponses = useContentContext(
+    (v) => v.actions.onInvalidateBuildRecommendationResponses
+  );
+  const onInvalidateHomeBuildResponses = useHomeContext(
+    (v) => v.actions.onInvalidateBuildRecommendationResponses
+  );
   const buildRunsRef = useRef<Record<string, BuildLiveRunState>>(buildRuns);
   const buildRunRequestMapRef =
     useRef<Record<string, number>>(buildRunRequestMap);
@@ -106,6 +117,12 @@ export default function useBuildSocket() {
       if (!buildId) return;
       onRemoveBuildSummary(buildId);
       onRemoveBuildWorkspace({ buildId });
+      // The API hides the former owner's Thanks / replies on this build and
+      // refuses their writes: drop the cached response state everywhere
+      // and withhold author controls on its historical rewards.
+      onInvalidateNotiBuildResponses(buildId);
+      onInvalidateContentBuildResponses(buildId);
+      onInvalidateHomeBuildResponses(buildId);
       onInvalidateBuildStudioActivityFeeds({ userId });
       for (const tab of [
         'community',

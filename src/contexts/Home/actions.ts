@@ -3,6 +3,17 @@ import type { HomeFeedPaginationCursor } from './types';
 
 export default function HomeActions(dispatch: Dispatch) {
   return {
+    // a confirmed Thanks ♥ / reply (or clear) for every cached copy
+    onApplyRecommendationResponse(response: object) {
+      return dispatch({ type: 'APPLY_RECOMMENDATION_RESPONSE', response });
+    },
+    // a build changed hands: drop its cached response state
+    onInvalidateBuildRecommendationResponses(buildId: number) {
+      return dispatch({
+        type: 'INVALIDATE_BUILD_RECOMMENDATION_RESPONSES',
+        buildId: Number(buildId)
+      });
+    },
     onClearFileUploadProgress(filePath: string) {
       return dispatch({
         type: 'CLEAR_FILE_UPLOAD_PROGRESS',

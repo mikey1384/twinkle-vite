@@ -6,7 +6,18 @@ export type VaultSource =
   | 'subject_spark'
   | 'original_subject';
 
-export interface VaultRecommendationNote {
+// Author response state (API 2.7.68) on live recommendation notes. A
+// historical receipt can keep its display text after withdrawal; only a live
+// numeric recommendationId offers Thanks ♥ / Reply.
+export interface RecommendationResponseFields {
+  recommendationId?: number | null;
+  authorThanked?: boolean;
+  authorThankedAt?: number | null;
+  authorReply?: string | null;
+  authorRepliedAt?: number | null;
+}
+
+export interface VaultRecommendationNote extends RecommendationResponseFields {
   userId: number;
   username: string;
   profilePicUrl: string | null;
@@ -14,7 +25,7 @@ export interface VaultRecommendationNote {
   timeStamp: number;
 }
 
-export interface CollectedItem {
+export interface CollectedItem extends RecommendationResponseFields {
   id: number;
   sourceType: VaultSource;
   xpAmount: number;

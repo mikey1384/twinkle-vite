@@ -2572,7 +2572,7 @@ test('hides recommendation actions and notes when a secret subject locks the fee
 
   assert.match(
     feedCardSource,
-    /!secretHidden &&\s*\(friendPick \|\| recommendations\.length > 0\)/
+    /!secretHidden &&\s*\(friendPick \|\| topPick \|\| recommendations\.length > 0\)/
   );
   assert.match(
     feedCardSource,

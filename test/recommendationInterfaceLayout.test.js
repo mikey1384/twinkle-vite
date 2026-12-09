@@ -38,6 +38,7 @@ test('one recommender opens an accessible list with weight and note beside their
     '~/components/Modals/UserListModal': modal,
     '~/components/RecommendationNoteText': statusHarness.RecommendationNoteText,
     '~/components/ClampedText': statusHarness.ClampedText,
+    '~/components/RecommendationResponse/PublicAuthorReply': statusHarness.PublicAuthorReply,
     '~/helpers/recommendationNotes': statusHarness.recommendationNotes,
     '~/helpers/authTokenIdentity': statusHarness.authTokenIdentity
   }).default;

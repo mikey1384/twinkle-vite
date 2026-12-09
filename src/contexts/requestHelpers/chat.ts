@@ -1,4 +1,8 @@
 import { setFullBatteryUnits } from '~/helpers/battery';
+import {
+  normalizeVocabRouletteOdds,
+  toVocabRouletteSpinResult
+} from '~/helpers/vocabRouletteOdds';
 import type { SharedMediaPage, SharedMediaQuery, SharedAttachment } from '~/helpers/chatSharedMedia';
 import { getMemberPageQuery, resolveMemberPage } from '../Chat/memberPage';
 import URL from '~/constants/URL';
@@ -21,6 +25,7 @@ import { recordChatBootstrapEvent } from '~/helpers/chatBootstrapDebug';
 import type { ChatPinScope } from '~/helpers/chatPins';
 import {
   bindRequestToAccount,
+  bindRequestToRequiredAccount,
   isAccountChangedError
 } from '~/helpers/authTokenIdentity';
 import { getPresencePageSessionId } from '~/helpers/presenceContinuity';
@@ -1625,38 +1630,42 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    async getVocabRouletteResult({ word }: { word: string }) {
+    async getVocabRouletteOdds() {
       try {
-        const {
-          data: {
-            coins,
-            message,
-            outcome,
-            partOfSpeechOrder,
-            partOfSpeeches,
-            alreadyExists,
-            wordId,
-            wordLevel,
-            battleLocked
-          }
-        } = await axios.get(
-          `${URL}/chat/vocabulary/bonus?word=${encodeURIComponent(word)}`,
+        const { data } = await axios.get(
+          `${URL}/chat/vocabulary/bonus/odds`,
           auth()
         );
-        // battleLocked: the spinner still has to battle this word, so the
-        // word modal offers "Next · Battle <word>" (Option A, 12-08).
-        return {
-          coins,
-          message,
-          outcome,
-          partOfSpeechOrder,
-          partOfSpeeches,
-          alreadyExists: Boolean(alreadyExists),
-          wordId,
-          wordLevel,
-          battleLocked: Boolean(battleLocked)
-        };
+        // Anything but a complete v2+ table falls back to the canonical one.
+        return normalizeVocabRouletteOdds(data);
       } catch (error) {
+        return handleError(error);
+      }
+    },
+    // A spin wagers 500 Coins, so it is bound to the viewer on screen (see
+    // bindRequestToRequiredAccount): another tab's account can never pay for
+    // it, and a receipt whose credential changed in flight is rejected with
+    // account_changed instead of reaching this viewer's wallet.
+    async getVocabRouletteResult({
+      word,
+      expectedUserId
+    }: {
+      word: string;
+      expectedUserId: number | null | undefined;
+    }) {
+      try {
+        const binding = bindRequestToRequiredAccount(auth, expectedUserId);
+        // auth() carries x-twinkle-client-version (the 2.7.68 spin gate).
+        const { data } = await axios.get(
+          `${URL}/chat/vocabulary/bonus?word=${encodeURIComponent(word)}`,
+          binding.config
+        );
+        binding.assertStillBound();
+        // Server-owned spin: outcome, message, absolute coins and the
+        // materialGrant (ink_dust / material) exactly as sent.
+        return toVocabRouletteSpinResult(data);
+      } catch (error) {
+        if (isAccountChangedError(error)) throw error;
         const wordMasterBreakPayload = getWordMasterBreakPayload(error);
         if (wordMasterBreakPayload) return wordMasterBreakPayload;
         return handleError(error);

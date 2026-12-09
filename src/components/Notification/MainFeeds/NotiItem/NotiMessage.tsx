@@ -21,6 +21,8 @@ import {
   stripLeadingActorName,
   summaryNamesApp
 } from '~/helpers/buildAppNotificationSummary';
+import { getRecommendationResponseNoticeText } from '~/helpers/recommendationAuthorResponses';
+import RecommendationResponseTargetLink from './RecommendationResponseTargetLink';
 
 function NotiMessage({
   actionObj,
@@ -60,6 +62,10 @@ function NotiMessage({
     eventSummary?: string;
     id: number;
     leftAt?: number;
+    // recommendationResponse (API 2.7.68): "thanked you for your
+    // recommendation." / "replied to your recommendation."
+    message?: string;
+    responseKind?: 'thank' | 'reply';
     revokedAt?: number;
     target?: Record<string, any> | null;
     userId: number;
@@ -284,6 +290,33 @@ function NotiMessage({
               </span>
             </>
           )}
+        </>
+      );
+    }
+    // The author (top-level user) thanked or replied to the viewer's
+    // recommendation; the link opens the recommended content's current text.
+    case 'recommendationResponse': {
+      const isReply = actionObj.responseKind === 'reply';
+      return (
+        <>
+          <span
+            style={{ color: recommendationColorValue, fontWeight: 'bold' }}
+            data-recommendation-response-kind={isReply ? 'reply' : 'thank'}
+          >
+            {getRecommendationResponseNoticeText(actionObj)}
+          </span>{' '}
+          <span aria-hidden="true" style={{ color: '#e11d48' }}>
+            {isReply ? '↳' : '♥'}
+          </span>
+          {targetObj?.id && targetObj?.contentType ? (
+            <>
+              {' '}
+              <RecommendationResponseTargetLink
+                targetObj={targetObj}
+                label={contentPreview}
+              />
+            </>
+          ) : null}
         </>
       );
     }

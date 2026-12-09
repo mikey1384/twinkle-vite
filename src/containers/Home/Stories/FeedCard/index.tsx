@@ -637,6 +637,13 @@ function HomeFeedCard({
     feed?.gemAttribution?.friendPick ||
     feed?.gemAttribution ||
     (feed?.gemPick?.isFriend ? feed.gemPick : undefined);
+  // The API's non-friend top recommender snapshot (Home gemPick with
+  // isFriend false): its note and the author's reply still show when only
+  // the snapshot is loaded. It never gets the friend cue.
+  const topPick =
+    !friendPick && feed?.gemPick && feed.gemPick.isFriend === false
+      ? feed.gemPick
+      : undefined;
   const recommendations = Array.isArray(appliedContent.recommendations)
     ? appliedContent.recommendations
     : [];
@@ -834,7 +841,7 @@ function HomeFeedCard({
               )}
               {!showcase &&
               !secretHidden &&
-              (friendPick || recommendations.length > 0) ? (
+              (friendPick || topPick || recommendations.length > 0) ? (
                 <div
                   data-feed-card-interactive="true"
                   onClick={(e) => e.stopPropagation()}
@@ -847,7 +854,9 @@ function HomeFeedCard({
                     uploaderId={Number(
                       appliedContent.uploader?.id || feed?.uploaderId || 0
                     )}
+                    uploaderName={appliedContent.uploader?.username}
                     friendPick={friendPick}
+                    topPick={topPick}
                     recommendations={recommendations}
                     {...recommendAction.noteEligibility}
                     theme={appliedTheme}

@@ -1,5 +1,9 @@
 import { mergeCanonicalGroupMemberIds } from '~/helpers/chatGroupMembership';
 import { prependUniqueHomeFeeds } from '~/helpers/homeFeedFreshness';
+import {
+  clearBuildResponsesInCache,
+  mergeResponseIntoCache
+} from '~/helpers/recommendationAuthorResponses';
 
 export default function HomeReducer(
   state: any,
@@ -13,6 +17,18 @@ export default function HomeReducer(
       ? action.contentType + action.contentId
       : 'temp';
   switch (action.type) {
+    // Home feed gemPick copies of a note follow its confirmed response.
+    case 'APPLY_RECOMMENDATION_RESPONSE': {
+      const feeds = mergeResponseIntoCache(state.feeds, action.response);
+      return feeds === state.feeds ? state : { ...state, feeds };
+    }
+    case 'INVALIDATE_BUILD_RECOMMENDATION_RESPONSES': {
+      const feeds = clearBuildResponsesInCache(
+        state.feeds,
+        Number(action.buildId)
+      );
+      return feeds === state.feeds ? state : { ...state, feeds };
+    }
     case 'UPDATE_GRAMMAR_LOADING_STATUS':
       return {
         ...state,

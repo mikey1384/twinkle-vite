@@ -598,6 +598,7 @@ export default function LinkPage() {
                 contentId={linkId}
                 contentType="url"
                 uploaderId={uploader?.id}
+                uploaderName={uploader?.username}
                 recommendations={recommendations}
                 {...recommendAction.noteEligibility}
                 allowNoteEdit

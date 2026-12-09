@@ -6,6 +6,7 @@ import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
 import type { Recommendation, RecommendationNoteReward } from '~/types';
 import UserListModal from '~/components/Modals/UserListModal';
 import RecommendationNoteText from '~/components/RecommendationNoteText';
+import PublicAuthorReply from '~/components/RecommendationResponse/PublicAuthorReply';
 import ClampedText from '~/components/ClampedText';
 import {
   NOTE_COUNTER_THRESHOLD,
@@ -595,8 +596,10 @@ export default function RecommendationStatus({
   contentType,
   rootType,
   uploaderId,
+  uploaderName,
   recommendations = [],
   friendPick,
+  topPick,
   style,
   theme: _theme,
   className,
@@ -614,12 +617,27 @@ export default function RecommendationStatus({
   contentType: string;
   rootType?: string;
   uploaderId?: number;
+  // The content author's name for "↳ <Author>: <reply>" under notes.
+  uploaderName?: string;
   recommendations: any[];
   friendPick?: {
     userId: number;
     username: string;
     reason?: string;
     note?: string;
+    // Home gemPick carries the author's response to this note (2.7.68).
+    authorThanked?: boolean;
+    authorReply?: string | null;
+  };
+  // Home's non-friend top recommender snapshot (gemPick, isFriend false):
+  // shown as "Top pick from <name>" with its note and the author's reply
+  // when that recommender's row is not loaded. No friend cue or boost.
+  topPick?: {
+    userId: number;
+    username: string;
+    reason?: string;
+    authorThanked?: boolean;
+    authorReply?: string | null;
   };
   style?: React.CSSProperties;
   theme?: any;
@@ -787,6 +805,26 @@ export default function RecommendationStatus({
       (r) => Number(r.userId) === Number(friendPick.userId)
     );
   const friendNote = friendPick?.reason?.trim() || friendPick?.note?.trim();
+  // The friend pick's author response: on the pick itself (Home gemPick), or
+  // on the same recommender's row in recommendations[].
+  const friendResponseRow =
+    friendPick && ('authorReply' in friendPick || 'authorThanked' in friendPick)
+      ? friendPick
+      : displayRecommendations.find(
+          (r) => Number(r.userId) === Number(friendPick?.userId)
+        );
+  const viewerIsAuthor =
+    Number(uploaderId || 0) > 0 && Number(userId) === Number(uploaderId);
+  const topPickNote = topPick?.reason?.trim();
+  const showTopPick = Boolean(
+    !showFriendCue &&
+      topPick?.username &&
+      topPickNote &&
+      Number(topPick.userId) !== Number(userId) &&
+      !displayRecommendations.some(
+        (r) => Number(r.userId) === Number(topPick?.userId)
+      )
+  );
   // Friends first, then the heaviest boost, then the viewer's own note, then
   // the newest (orderedRecommendations is already newest-first).
   const sortedNotes = useMemo(() => {
@@ -1011,7 +1049,9 @@ export default function RecommendationStatus({
     [baseFontSize, basePadding]
   );
 
-  if (displayRecommendations.length === 0 && !showFriendCue) return null;
+  if (displayRecommendations.length === 0 && !showFriendCue && !showTopPick) {
+    return null;
+  }
 
   const retryableDecision =
     (noteReward?.status === 'rejected' || noteReward?.status === 'skipped') &&
@@ -1068,8 +1108,27 @@ export default function RecommendationStatus({
                   {friendNote && (
                     <>
                       : <RecommendationNoteText text={friendNote} />
+                      <PublicAuthorReply
+                        row={friendResponseRow}
+                        authorName={uploaderName}
+                        isViewerAuthor={viewerIsAuthor}
+                        compact
+                      />
                     </>
                   )}
+                  {count > 0 && ' · '}
+                </span>
+              )}
+              {showTopPick && topPick && (
+                <span data-top-pick="">
+                  Top pick from <b>{topPick.username}</b>:{' '}
+                  <RecommendationNoteText text={topPickNote || ''} />
+                  <PublicAuthorReply
+                    row={topPick}
+                    authorName={uploaderName}
+                    isViewerAuthor={viewerIsAuthor}
+                    compact
+                  />
                   {count > 0 && ' · '}
                 </span>
               )}
@@ -1359,6 +1418,11 @@ export default function RecommendationStatus({
                   {user.reason?.trim() && (
                     <span className={noteQuoteCss}>
                       <RecommendationNoteText text={user.reason} />
+                      <PublicAuthorReply
+                        row={user}
+                        authorName={uploaderName}
+                        isViewerAuthor={viewerIsAuthor}
+                      />
                     </span>
                   )}
                 </>
@@ -1398,6 +1462,11 @@ export default function RecommendationStatus({
           text={recommendation.reason.trim()}
           lines={2}
           quoted
+        />
+        <PublicAuthorReply
+          row={recommendation}
+          authorName={uploaderName}
+          isViewerAuthor={viewerIsAuthor}
         />
       </div>
     );
@@ -1487,13 +1556,19 @@ export default function RecommendationStatus({
                 </TactileActionButton>
               </form>
             ) : (
-              <ClampedText
-                className={ownPartBodyCss}
-                toggleClassName={noteReadMoreCss}
-                text={publicLine}
-                lines={2}
-                quoted
-              />
+              <>
+                <ClampedText
+                  className={ownPartBodyCss}
+                  toggleClassName={noteReadMoreCss}
+                  text={publicLine}
+                  lines={2}
+                  quoted
+                />
+                <PublicAuthorReply
+                  row={recommendation}
+                  authorName={uploaderName}
+                />
+              </>
             )}
             {publicLineEditing && publicLineError && (
               <div className={noteErrorCss} role="alert">

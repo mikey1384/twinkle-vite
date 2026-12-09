@@ -9,6 +9,10 @@ import {
 } from '~/helpers/liveComments';
 import { mergeContentPageSeed } from '~/helpers/contentPageSeed';
 import { applySpoilerStatusChange } from './spoilerState';
+import {
+  clearBuildResponsesInCache,
+  mergeResponseIntoCache
+} from '~/helpers/recommendationAuthorResponses';
 
 type RewardListUpdater = (rewards: Reward[] | undefined) => Reward[];
 type RewardCapsUpdater = (
@@ -379,6 +383,13 @@ export default function ContentReducer(
   switch (action.type) {
     case 'RESET_CONTENT':
       return {};
+    // A confirmed Thanks ♥ / reply (or a clear) reaches every cached copy
+    // of that note: posts, comments, replies, root and target objects.
+    case 'APPLY_RECOMMENDATION_RESPONSE':
+      return mergeResponseIntoCache(state, action.response);
+    // A build changed hands: its former owner's responses are hidden.
+    case 'INVALIDATE_BUILD_RECOMMENDATION_RESPONSES':
+      return clearBuildResponsesInCache(state, Number(action.buildId));
     case 'INIT_CONTENT': {
       let liveFields = {};
       if (prevContentState.liveObservedAt > (action.requestStartedAt ?? 0)) {

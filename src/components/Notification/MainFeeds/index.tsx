@@ -18,6 +18,10 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import useEnsureRankingsLoaded from '~/helpers/hooks/useEnsureRankingsLoaded';
 import CollectCard from './RewardsVault/CollectCard';
 import RevealModal from './RewardsVault/RevealModal';
+import {
+  mergeResponseIntoReceipt,
+  type RecommendationResponse
+} from '~/helpers/recommendationAuthorResponses';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import type { CollectionReceipt } from '~/types/rewardsVault';
 
@@ -283,7 +287,11 @@ export default function MainFeeds({
         </ErrorBoundary>
       )}
       {receipt && (
-        <RevealModal receipt={receipt} onHide={() => setReceipt(null)} />
+        <RevealModal
+          receipt={receipt}
+          onHide={() => setReceipt(null)}
+          onRecommendationResponse={handleRecommendationResponse}
+        />
       )}
       {activeTab === 'reward' && !!userId && typeof twinkleXP === 'number' && (
         <MyRank
@@ -351,6 +359,12 @@ export default function MainFeeds({
         )}
     </ErrorBoundary>
   );
+
+  // A thank or reply inside the reveal updates the open receipt; the
+  // control itself syncs Rewards and every cached copy of the note.
+  function handleRecommendationResponse(response: RecommendationResponse) {
+    setReceipt((current) => mergeResponseIntoReceipt(current, response));
+  }
 
   async function handleCollectReward() {
     if (collectingReward || !userId) return;

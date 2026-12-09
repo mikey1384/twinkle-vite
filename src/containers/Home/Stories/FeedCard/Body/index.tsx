@@ -10,6 +10,7 @@ import { BuildMiniCard } from '~/components/Build/Cards';
 import CardThumb from '~/components/CardThumb';
 import Embedly from '~/components/Embedly';
 import Icon from '~/components/Icon';
+import WandMiniTile from '~/components/SponsoredHelp/WandMiniTile';
 import { LINK_PREVIEW_FALLBACK_IMAGE } from '~/components/LinkPreviewImage';
 import ProfilePic from '~/components/ProfilePic';
 import SecretComment from '~/components/SecretComment';
@@ -32,7 +33,8 @@ import { cloudFrontURL } from '~/constants/defaultValues';
 import {
   getAICardCollectionEmbedPreviewTitle,
   getInternalEmbedCommentLabel,
-  getInternalEmbedPreviewInfo
+  getInternalEmbedPreviewInfo,
+  getRichEmbedPreviewLayout
 } from '~/helpers/aiCardEmbedHelpers';
 import { buildAttachmentUrl } from '~/helpers/attachmentHelpers';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
@@ -104,6 +106,10 @@ type PreviewCommentMedia =
   | {
       contentId: number;
       kind: 'subject';
+      label: string;
+    }
+  | {
+      kind: 'wand';
       label: string;
     }
   | {
@@ -1155,6 +1161,13 @@ export default function Body({
         : null;
     const isAICardEmbed = internalEmbedInfo?.kind === 'aiCard';
     const isVideoOnlyEmbed = !hasText && internalEmbedInfo?.kind === 'video';
+    // An Open Wand Card stacks full-width under the copy (never squeezed
+    // into the thumbnail column).
+    const isStackedWandEmbed =
+      getRichEmbedPreviewLayout({
+        hasText,
+        internalKind: internalEmbedInfo?.kind
+      }) === 'stacked-full-width';
     return (
       <div
         className={`home-feed-card__rich-embed-preview${
@@ -1169,7 +1182,9 @@ export default function Body({
           isCompactImageEmbed
             ? ' home-feed-card__rich-embed-preview--compact-image'
             : ''
-        }${isFileEmbed ? ' home-feed-card__rich-embed-preview--file' : ''}`}
+        }${isFileEmbed ? ' home-feed-card__rich-embed-preview--file' : ''}${
+          isStackedWandEmbed ? ' home-feed-card__rich-embed-preview--wand' : ''
+        }`}
       >
         {hasText ? (
           <div className="home-feed-card__rich-embed-copy">
@@ -1204,7 +1219,9 @@ export default function Body({
           contentId={contentId}
           contentType={contentType}
           embed={imageEmbed}
-          internalPreviewVariant={hasText ? 'compact' : 'wide'}
+          internalPreviewVariant={
+            hasText && !isStackedWandEmbed ? 'compact' : 'wide'
+          }
           onNavigate={onNavigate}
           theme={embedTheme}
         />
@@ -1452,6 +1469,17 @@ export function HomeFeedCommentPreview({
           contentId={media.contentId}
           label={media.label}
         />
+      );
+    }
+
+    if (media.kind === 'wand') {
+      return (
+        <span
+          className="home-feed-card__comment-preview-media home-feed-card__comment-preview-media--wand"
+          title={media.label}
+        >
+          <WandMiniTile />
+        </span>
       );
     }
 
@@ -1835,6 +1863,12 @@ function getPreviewCommentMedia(comment: Comment): PreviewCommentMedia | null {
       return {
         contentId: internalInfo.contentId,
         kind: 'subject',
+        label: getInternalEmbedCommentLabel(internalInfo)
+      };
+    }
+    if (internalInfo?.kind === 'wand') {
+      return {
+        kind: 'wand',
         label: getInternalEmbedCommentLabel(internalInfo)
       };
     }

@@ -21,6 +21,7 @@ import { type BookPreview } from '~/helpers/bookEmbedHelpers';
 import URL from '~/constants/URL';
 import {
   bindRequestToAccount,
+  bindRequestToRequiredAccount,
   isAccountChangedError
 } from '~/helpers/authTokenIdentity';
 import axios from 'axios';
@@ -2888,6 +2889,59 @@ export default function contentRequestHelpers({
             ['paid_recommend_confirmation_required', 'insufficient_recommend_coins'].includes(quote?.code)) {
           throw Object.assign(new Error(quote.error), { quote });
         }
+        return handleError(error);
+      }
+    },
+    // Thanks ♥ (API 2.7.68): permanent; a repeat tap returns the original
+    // thank time. The caller renders only the canonical { response }. Both
+    // response writes are bound to the author on screen (see
+    // bindRequestToRequiredAccount): another tab's account never thanks or
+    // replies in this author's name, and a response whose credential
+    // changed in flight rejects with account_changed instead of merging.
+    async thankRecommendation({
+      recommendationId,
+      expectedUserId
+    }: {
+      recommendationId: number;
+      expectedUserId: number | null | undefined;
+    }) {
+      try {
+        const binding = bindRequestToRequiredAccount(auth, expectedUserId);
+        const { data } = await request.post(
+          `${URL}/content/recommendations/${Number(recommendationId)}/thank`,
+          {},
+          binding.config
+        );
+        binding.assertStillBound();
+        // the canonical five fields, normalized by the caller
+        return { response: data?.response };
+      } catch (error) {
+        if (isAccountChangedError(error)) throw error;
+        return handleError(error);
+      }
+    },
+    // The author's single one-line public reply; null (or blank) clears it.
+    async replyToRecommendation({
+      recommendationId,
+      replyText,
+      expectedUserId
+    }: {
+      recommendationId: number;
+      replyText: string | null;
+      expectedUserId: number | null | undefined;
+    }) {
+      try {
+        const binding = bindRequestToRequiredAccount(auth, expectedUserId);
+        const { data } = await request.put(
+          `${URL}/content/recommendations/${Number(recommendationId)}/reply`,
+          { replyText },
+          binding.config
+        );
+        binding.assertStillBound();
+        // the canonical five fields, normalized by the caller
+        return { response: data?.response };
+      } catch (error) {
+        if (isAccountChangedError(error)) throw error;
         return handleError(error);
       }
     },

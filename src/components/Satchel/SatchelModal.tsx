@@ -13,7 +13,10 @@ import {
   DISTILLED_ESSENCE_GUIDES,
   isDistilledEssenceSlug
 } from '~/helpers/aiCardDistillation';
-import { subscribeSatchelSnapshot } from '~/helpers/satchelSnapshot';
+import {
+  subscribeSatchelReload,
+  subscribeSatchelSnapshot
+} from '~/helpers/satchelSnapshot';
 import { createSatchelReadSequence } from './satchelReadSequence';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
 import AuctionHousePanel, {
@@ -242,6 +245,15 @@ export default function SatchelModal({
     if (!isOpen) return;
     return subscribeSatchelSnapshot(applySatchelSnapshot);
   }, [isOpen, applySatchelSnapshot]);
+
+  // A settlement with no snapshot (a lost Bonus Chance receipt) asks for a
+  // canonical re-read.
+  useEffect(() => {
+    if (!isOpen) return;
+    return subscribeSatchelReload(() => {
+      void refresh();
+    });
+  }, [isOpen, refresh]);
 
   // Best buy offer from someone else per material, so the bag can offer a
   // 1-tap Instant Sell. Read-only market data; never shown as a balance.

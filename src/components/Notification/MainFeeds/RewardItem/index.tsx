@@ -4,6 +4,7 @@ import { royaltyAppPath } from '~/helpers/rewardRoyalties';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { notiFeedListItem } from '../../Styles';
 import RewardText from './RewardText';
+import RewardRecommendationResponse from './RewardRecommendationResponse';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import ContentLink from '~/components/ContentLink';
 import Icon from '~/components/Icon';
@@ -262,6 +263,7 @@ function RewardItem({
           />
         </div>
         {reason && <q className={rewardNoteClass}>{reason}</q>}
+        {reason && <RewardRecommendationResponse reward={reward} />}
         <small>
           {unread ? 'New · ' : ''}
           {timeSince(timeStamp)}

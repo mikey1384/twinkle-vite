@@ -101,11 +101,12 @@ export function parseBookLink(
   }
 }
 
-// A book URL pasted on its own line behaves like an embed. Inline links,
-// explicit markdown links, indented code and fenced examples stay as written.
-// Reused before RichText rendering and feed/comment preview extraction.
-export function embedStandaloneBookLinks(text: string) {
-  if (!text.includes('/app/884/')) return text;
+// Maps each Markdown prose line (outside ``` / ~~~ fences and <pre>/<code>
+// blocks) through `fn`; code lines are returned untouched.
+export function mapMarkdownProseLines(
+  text: string,
+  fn: (line: string) => string
+) {
   let fence: { marker: string; length: number } | null = null;
   let htmlCode = false;
   return text
@@ -128,12 +129,22 @@ export function embedStandaloneBookLinks(text: string) {
         if (/<\/(?:pre|code)>/i.test(line)) htmlCode = false;
         return line;
       }
-      const candidate = line.match(
-        /^ {0,3}((?:https?:\/\/|www\.)[^\s<>]+)\s*$/
-      )?.[1];
-      const book = candidate ? parseBookLink(candidate) : null;
-      const path = book?.path.replace(/\(/g, '%28').replace(/\)/g, '%29');
-      return book ? `![Book](https://www.twin-kle.com${path})` : line;
+      return fn(line);
     })
     .join('\n');
+}
+
+// A book URL pasted on its own line behaves like an embed. Inline links,
+// explicit markdown links, indented code and fenced examples stay as written.
+// Reused before RichText rendering and feed/comment preview extraction.
+export function embedStandaloneBookLinks(text: string) {
+  if (!text.includes('/app/884/')) return text;
+  return mapMarkdownProseLines(text, (line) => {
+    const candidate = line.match(
+      /^ {0,3}((?:https?:\/\/|www\.)[^\s<>]+)\s*$/
+    )?.[1];
+    const book = candidate ? parseBookLink(candidate) : null;
+    const path = book?.path.replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return book ? `![Book](https://www.twin-kle.com${path})` : line;
+  });
 }

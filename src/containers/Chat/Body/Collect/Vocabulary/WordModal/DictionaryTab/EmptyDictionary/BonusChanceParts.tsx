@@ -4,6 +4,14 @@ import MonsterSprite from '~/components/WordMonster/MonsterSprite';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { mobileMaxWidth } from '~/constants/css';
 import type { RouletteOutcome } from '~/components/Roulette';
+import {
+  getSatchelIconUri,
+  getSatchelRarityLightMeta
+} from '~/components/Satchel/itemArt';
+import {
+  isCelebratedRarity,
+  type MaterialGrant
+} from '~/helpers/vocabRouletteOdds';
 
 // The word modal's Bonus Chance surfaces (12-08 refresh, approved preview
 // work/word-modal-refresh-preview): a warm-gold card on a word still to be
@@ -190,6 +198,14 @@ export function BonusChanceCard({
             <CoinGlyph size={15} />
             1,000
           </span>
+          <span className={prizeCls}>
+            <img className={prizeIconCls} src={getSatchelIconUri('ink_dust')} alt="" />
+            Ink Dust
+          </span>
+          <span className={prizeCls}>
+            <img className={prizeIconCls} src={getSatchelIconUri('solar_relic')} alt="" />
+            Forge Loot
+          </span>
           <span className={cx(prizeCls, prizeAICls)}>
             <AICardGlyph />
             Black AI Card
@@ -215,7 +231,7 @@ export function BonusChanceDock({
     <div className={dockCls} data-bonus-chance="dock">
       <CoinGlyph size={20} />
       <span className={dockTextCls}>
-        <b>Bonus Chance still open.</b> Wager 500 for up to a Black AI Card.
+        <b>Bonus Chance still open.</b> Wager 500 for Coins, Forge Loot or a Black AI Card.
       </span>
       <BonusChanceButton compact onClick={onStart} disabled={disabled} />
     </div>
@@ -229,7 +245,7 @@ export function WheelCardHeader({ firstDiscoverer }: { firstDiscoverer: boolean 
         <span className={wheelTitleCls}>
           {firstDiscoverer ? 'First-Discoverer Bonus Chance' : 'Bonus Chance'}
         </span>
-        <span className={wheelSubCls}>One spin. Land on a prize and keep it.</span>
+        <span className={wheelSubCls}>One spin, fixed odds. Land on a prize and keep it.</span>
       </span>
       <span className={wagerTagCls}>
         Wager <CoinGlyph size={14} /> 500
@@ -245,12 +261,35 @@ const OUTCOME_COPY: Record<string, { badge: string; title: string; net?: string 
   ai_card: { badge: 'AI', title: 'You won a Black AI Card!' }
 };
 
+// The landed result for all six outcomes. Item wins render the server's
+// materialGrant (name, quantity, rarity, balanceAfter) and message as sent;
+// the Satchel itself reloads from satchel_inventory_updated, so nothing is
+// added client-side. An unknown key shows the message alone, never the loss
+// badge.
 export function BonusOutcome({ outcome }: { outcome: RouletteOutcome<any> }) {
-  const copy = OUTCOME_COPY[outcome.outcomeKey] || OUTCOME_COPY.better_luck;
-  const isCard = outcome.outcomeKey === 'ai_card';
+  const key = outcome.outcomeKey;
+  const grant: MaterialGrant | null = outcome.data?.materialGrant || null;
+  if (key === 'ink_dust') {
+    return <InkDustReveal message={outcome.message} grant={grant} />;
+  }
+  if (key === 'material') {
+    return <MaterialReveal message={outcome.message} grant={grant} />;
+  }
+  const copy = OUTCOME_COPY[key];
+  if (!copy) {
+    return (
+      <span className={resTextCls} data-bonus-outcome="unknown">
+        <span className={resTitleCls}>{outcome.message || 'Spin complete.'}</span>
+      </span>
+    );
+  }
+  const isCard = key === 'ai_card';
   return (
     <>
-      <span className={cx(resBadgeCls, isCard && resBadgeCardCls)}>
+      <span
+        className={cx(resBadgeCls, isCard && resBadgeCardCls)}
+        data-bonus-outcome={key}
+      >
         {isCard ? <AICardGlyph /> : <CoinGlyph size={22} />}
         <span>{copy.badge}</span>
       </span>
@@ -263,6 +302,129 @@ export function BonusOutcome({ outcome }: { outcome: RouletteOutcome<any> }) {
         </span>
       </span>
     </>
+  );
+}
+
+// Only a real server count is shown; an omitted balanceAfter shows nothing.
+function SatchelBalance({ grant }: { grant: MaterialGrant }) {
+  if (typeof grant.balanceAfter !== 'number') return null;
+  return (
+    <span className={balancePillCls}>
+      Now in Satchel: <b>{addCommasToNumber(grant.balanceAfter)}</b>
+    </span>
+  );
+}
+
+function InkDustReveal({
+  message,
+  grant
+}: {
+  message?: string;
+  grant: MaterialGrant | null;
+}) {
+  return (
+    <>
+      <span className={cx(resBadgeCls, dustBadgeCls)} data-bonus-outcome="ink_dust">
+        <img className={badgeIconCls} src={getSatchelIconUri(grant?.iconKey || 'ink_dust')} alt="" />
+        <Sparkles />
+      </span>
+      <span className={resTextCls}>
+        <span className={kickerOutcomeCls} style={{ color: '#6d28d9' }}>
+          Ink Dust
+        </span>
+        <span className={resTitleCls}>{message || 'You won Ink Dust!'}</span>
+        {grant && (
+          <span className={grantRowCls}>
+            <span className={cx(gainPillCls, dustPillCls)}>
+              +{addCommasToNumber(grant.quantity)} Ink Dust
+            </span>
+            <SatchelBalance grant={grant} />
+          </span>
+        )}
+      </span>
+    </>
+  );
+}
+
+function MaterialReveal({
+  message,
+  grant
+}: {
+  message?: string;
+  grant: MaterialGrant | null;
+}) {
+  const rarity = grant?.rarity || 'common';
+  const tint = getSatchelRarityLightMeta(rarity);
+  const celebrated = isCelebratedRarity(rarity);
+  return (
+    <>
+      <span
+        className={cx(resBadgeCls, materialBadgeCls, celebrated && celebratedBadgeCls)}
+        style={{
+          background: tint.bg,
+          borderColor: tint.border,
+          boxShadow: celebrated
+            ? `0 0 0 3px ${tint.badgeBg}, 0 0 18px ${tint.border}`
+            : `0 0 0 3px ${tint.badgeBg}`
+        }}
+        data-bonus-outcome="material"
+        data-rarity={rarity}
+      >
+        <img className={badgeIconCls} src={getSatchelIconUri(grant?.iconKey || grant?.itemSlug)} alt="" />
+        {celebrated && <GoldBurst />}
+      </span>
+      <span className={resTextCls}>
+        <span className={kickerOutcomeCls} style={{ color: tint.color }}>
+          {tint.label} drop
+        </span>
+        <span className={resTitleCls}>{message || 'You won Forge Materials!'}</span>
+        {grant && (
+          <span className={grantRowCls}>
+            <span
+              className={gainPillCls}
+              style={{ color: tint.color, borderColor: tint.border, background: tint.bg }}
+            >
+              ×{addCommasToNumber(grant.quantity)} {grant.itemName}
+            </span>
+            <SatchelBalance grant={grant} />
+          </span>
+        )}
+      </span>
+    </>
+  );
+}
+
+const SPARKLE_SPOTS = [
+  { top: '8%', left: '12%', delay: '0s' },
+  { top: '14%', left: '78%', delay: '0.35s' },
+  { top: '72%', left: '84%', delay: '0.7s' },
+  { top: '78%', left: '10%', delay: '1.05s' }
+];
+
+function Sparkles() {
+  return (
+    <>
+      {SPARKLE_SPOTS.map((spot, index) => (
+        <i
+          key={index}
+          aria-hidden="true"
+          className={sparkleCls}
+          style={{ top: spot.top, left: spot.left, animationDelay: spot.delay }}
+        />
+      ))}
+    </>
+  );
+}
+
+const BURST_RAYS = [0, 45, 90, 135, 180, 225, 270, 315];
+
+function GoldBurst() {
+  return (
+    <span aria-hidden="true" className={burstCls}>
+      {BURST_RAYS.map((angle) => (
+        <i key={angle} style={{ '--ray': `${angle}deg` } as React.CSSProperties} />
+      ))}
+    </span>
   );
 }
 
@@ -464,6 +626,158 @@ const resBadgeCardCls = css`
   background: #16131f;
   border-color: #16131f;
   color: #ffe08a;
+  box-shadow:
+    0 0 0 2px #f5c542,
+    0 0 16px rgba(245, 197, 66, 0.55);
+`;
+
+const prizeIconCls = css`
+  width: 1.6rem;
+  height: 1.6rem;
+  image-rendering: pixelated;
+`;
+
+const dustBadgeCls = css`
+  position: relative;
+  background: #f5f3ff;
+  border-color: #c4b5fd;
+  box-shadow: 0 0 0 3px #ede9fe;
+`;
+
+const materialBadgeCls = css`
+  position: relative;
+`;
+
+const celebratedBadgeCls = css`
+  animation: bonus-loot-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  @keyframes bonus-loot-pop {
+    0% {
+      transform: scale(0.6);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+const badgeIconCls = css`
+  width: 3.4rem;
+  height: 3.4rem;
+  image-rendering: pixelated;
+  position: relative;
+  z-index: 1;
+`;
+
+const sparkleCls = css`
+  position: absolute;
+  width: 0.7rem;
+  height: 0.7rem;
+  background: #a78bfa;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: bonus-sparkle 1.4s ease-in-out infinite both;
+  @keyframes bonus-sparkle {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0.8;
+  }
+`;
+
+const burstCls = css`
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  i {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0.3rem;
+    height: 2.2rem;
+    margin: -1.1rem 0 0 -0.15rem;
+    border-radius: 2px;
+    background: #fbbf24;
+    transform-origin: 50% 50%;
+    opacity: 0;
+    animation: bonus-gold-burst 0.9s ease-out 0.15s both;
+  }
+  @keyframes bonus-gold-burst {
+    0% {
+      opacity: 0;
+      transform: rotate(var(--ray)) translateY(0);
+    }
+    30% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: rotate(var(--ray)) translateY(-2.8rem);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+`;
+
+const kickerOutcomeCls = css`
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+`;
+
+const grantRowCls = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+`;
+
+const gainPillCls = css`
+  display: inline-flex;
+  align-items: center;
+  height: 2.6rem;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  border: 1px solid;
+  font-size: 1.25rem;
+  font-weight: 800;
+  white-space: nowrap;
+`;
+
+const dustPillCls = css`
+  color: #6d28d9;
+  border-color: #c4b5fd;
+  background: #f5f3ff;
+`;
+
+const balancePillCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.6rem;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 1.2rem;
+  color: #475569;
+  white-space: nowrap;
+  b {
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+  }
 `;
 
 const resTextCls = css`
