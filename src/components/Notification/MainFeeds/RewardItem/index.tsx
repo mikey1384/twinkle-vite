@@ -1,4 +1,6 @@
 import React, { memo } from 'react';
+import { Link } from 'react-router-dom';
+import { royaltyAppPath } from '~/helpers/rewardRoyalties';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { notiFeedListItem } from '../../Styles';
 import RewardText from './RewardText';
@@ -97,13 +99,95 @@ const autoTargetLineClass = css`
   overflow-wrap: anywhere;
 `;
 
+// Creator royalty receipt (API 2.7.67): already credited, so no Collect.
+const royaltyKpChipClass = css`
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.7rem;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #b45309;
+  font-weight: 800;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+`;
+
+const royaltyTagClass = css`
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #64748b;
+`;
+
+const royaltyLinkClass = css`
+  color: inherit;
+  text-decoration: none;
+  &:hover {
+    color: #0f172a;
+    text-decoration: underline;
+  }
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+`;
+
+function RoyaltyReceipt({ reward }: { reward: any }) {
+  const path = royaltyAppPath(reward);
+  const message = String(reward?.message || '');
+  const amount = Number(reward?.rewardAmount) || 0;
+  return (
+    <nav className={autoRewardCardClass} data-testid="royalty-reward-item">
+      <div className={autoRewardTopRowClass}>
+        {amount > 0 && (
+          <span className={royaltyKpChipClass}>
+            +{addCommasToNumber(amount)} KP
+          </span>
+        )}
+        <span className={royaltyTagClass}>
+          {reward?.noticeKind === 'signup_royalty'
+            ? 'New member royalty'
+            : 'Visit royalty'}
+        </span>
+      </div>
+      <div className={autoReasonClass}>
+        {path ? (
+          <Link className={royaltyLinkClass} to={path}>
+            {message}
+          </Link>
+        ) : (
+          message
+        )}
+      </div>
+      <small>
+        {reward?.unread ? 'New · ' : ''}
+        {timeSince(reward?.timeStamp)}
+      </small>
+    </nav>
+  );
+}
+
 function RewardItem({
   actionColor,
   infoColor,
   linkColor,
   rewardColor,
   missionColor,
-  reward: {
+  reward
+}: {
+  actionColor: string;
+  contentId?: number;
+  contentType?: string;
+  infoColor: string;
+  isTask?: boolean;
+  linkColor: string;
+  reward: any;
+  rewardColor: string;
+  missionColor: string;
+}) {
+  const {
     id,
     source,
     unread,
@@ -129,18 +213,10 @@ function RewardItem({
     isPendingVault,
     sourceType,
     sparkLevel
+  } = reward;
+  if (source === 'royalty') {
+    return <RoyaltyReceipt reward={reward} />;
   }
-}: {
-  actionColor: string;
-  contentId?: number;
-  contentType?: string;
-  infoColor: string;
-  isTask?: boolean;
-  linkColor: string;
-  reward: any;
-  rewardColor: string;
-  missionColor: string;
-}) {
   if (source === 'recommendation') {
     const typeLabel =
       contentType === 'build'

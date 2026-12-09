@@ -38,6 +38,7 @@ import {
 } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { SITE_NAME } from '~/constants/siteBrand';
+import { hasUnreadRewardReceipts } from '~/helpers/rewardRoyalties';
 
 const BalanceModal = lazyWithRetry(() => import('./BalanceModal'));
 
@@ -305,7 +306,7 @@ export default function Header({
               totalRewardedTwinkles +
               totalRewardedTwinkleCoins +
               unclaimedVaultCount +
-              (myRewardStats?.unreadRecommendationId ? 1 : 0)
+              (hasUnreadRewardReceipts(myRewardStats) ? 1 : 0)
             }
           />
           <AccountMenu

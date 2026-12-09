@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import FilterBar from '~/components/FilterBar';
 import XPRankings from './XPRankings';
 import League from './League';
+import WordBattleRankings from '~/components/WordBattleRankings';
 import { useChatContext } from '~/contexts';
 
 export default function BottomMenu({
@@ -35,6 +36,12 @@ export default function BottomMenu({
         >
           XP
         </nav>
+        <nav
+          onClick={() => setSelected('battles')}
+          className={selected === 'battles' ? 'active' : ''}
+        >
+          Battles
+        </nav>
       </FilterBar>
       <div
         style={{
@@ -44,7 +51,9 @@ export default function BottomMenu({
           height: 'calc(100% - 4rem)'
         }}
       >
-        {selected === 'xp' ? (
+        {selected === 'battles' ? (
+          <WordBattleRankings style={{ padding: '1rem' }} />
+        ) : selected === 'xp' ? (
           <XPRankings
             userId={userId}
             rank={rank}

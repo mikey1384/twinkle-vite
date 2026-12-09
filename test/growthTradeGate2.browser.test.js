@@ -44,7 +44,7 @@ async function panelBundle() {
         const root = createRoot(document.querySelector('main'));
         window.showPanel = (view) => root.render(view === 'market'
           ? <AuctionHousePanel category="materials" satchelItems={[]} onMutated={async () => {}} />
-          : view === 'analytics' ? <MemoryRouter><ShareAnalyticsPanel /></MemoryRouter> : null);
+          : view === 'analytics' ? <MemoryRouter><ShareAnalyticsPanel viewerId={7} /></MemoryRouter> : null);
       `
     },
     bundle: true, write: false, format: 'iife',

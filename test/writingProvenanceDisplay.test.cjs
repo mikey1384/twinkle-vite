@@ -91,7 +91,9 @@ test('recommendation notifications show the stored award above the target and no
     '@emotion/css': { css },
     '~/constants/css': { Color: { darkerGray: () => '#333' } },
     '~/helpers/stringHelpers': { addCommasToNumber: n => n.toLocaleString('en-US') },
-    '../../notificationLabels': { getNotificationContentTypeLabel: () => 'subject' }
+    '../../notificationLabels': { getNotificationContentTypeLabel: () => 'subject' },
+    'react-router-dom': { Link: leaf },
+    '~/helpers/rewardRoyalties': compile('src/helpers/rewardRoyalties.ts', {})
   }).default;
   const render = xpAwarded => renderToStaticMarkup(RewardItem({
     reward: { source: 'recommendation', contentType: 'subject', contentId: 4, reason: 'Thoughtful note', xpAwarded }

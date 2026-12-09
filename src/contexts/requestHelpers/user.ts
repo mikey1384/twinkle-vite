@@ -20,6 +20,10 @@ import type {
 import { SITE_NAME } from '~/constants/siteBrand';
 import { getEmailTicket, rememberEmailTicket } from '~/helpers/signupPasses';
 import { withLoadedProfileAppearance } from '~/helpers/profileAppearance';
+import {
+  bindRequestToAccount,
+  isAccountChangedError
+} from '~/helpers/authTokenIdentity';
 
 interface GuardianConsentView {
   status: 'pending' | 'approved' | 'declined' | 'expired' | 'used';
@@ -2025,19 +2029,26 @@ export default function userRequestHelpers({
     // Per-link campaign report for standalone Lumine share links (UTC days,
     // clamped 1–14 by the server). Links page 25 at a time: pass the previous
     // page's nextCursor with the same days.
+    // Campaign labels, links and promoters are the viewer's own: every page
+    // (including cursor pages) is bound to the displayed viewer, so a
+    // response read with another account's credential never lands.
     async loadKarmaShareAnalytics({
       days = 14,
-      cursor
-    }: { days?: number; cursor?: string | null } = {}) {
+      cursor,
+      userId
+    }: { days?: number; cursor?: string | null; userId?: number | null } = {}) {
       try {
+        const binding = bindRequestToAccount(auth, userId);
         const params = new URLSearchParams({ days: String(days) });
         if (cursor) params.set('cursor', cursor);
         const { data } = await request.get(
           `${URL}/user/karma/share-analytics?${params.toString()}`,
-          auth()
+          binding.config
         );
+        binding.assertStillBound();
         return data;
       } catch (error) {
+        if (isAccountChangedError(error)) throw error;
         return handleError(error);
       }
     },

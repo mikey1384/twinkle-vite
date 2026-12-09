@@ -160,7 +160,8 @@ test('Today Stats carries kpGainedToday (0 from an older API) and resets it', as
     '~/helpers/analytics': { trackCoinSpend: () => {} },
     '~/constants/defaultValues': { clientVersion: 'test' },
     '~/helpers/clientUpdate': { buildClientVersionCheckUrl: () => '' },
-    '~/helpers/authTokenIdentity': {}
+    '~/helpers/authTokenIdentity': {},
+    '~/helpers/rewardRoyalties': {}
   }).default({ auth: () => ({}), handleError: (error) => Promise.reject(error) });
   const canonical = await helpers.fetchTodayStats();
   const { buildTodayStatsFromResponse, buildTodayStatsForNextDay } = compile('src/helpers/index.ts', {

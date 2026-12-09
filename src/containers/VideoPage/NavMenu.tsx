@@ -15,6 +15,7 @@ import URL from '~/constants/URL';
 import { socket } from '~/constants/sockets/api';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { css } from '@emotion/css';
+import { hasUnreadRewardReceipts } from '~/helpers/rewardRoyalties';
 import {
   useAppContext,
   useExploreContext,
@@ -187,9 +188,10 @@ export default function NavMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId, hideWatched, userId, playlistId, isContinuing]);
 
+  const hasUnreadReceipts = hasUnreadRewardReceipts(myRewardStats);
   useEffect(() => {
     setRewardsExist(
-      Boolean(myRewardStats?.unreadRecommendationId) ||
+      hasUnreadReceipts ||
         totalRewardedTwinkles + totalRewardedTwinkleCoins + unclaimedVaultCount >
           0
     );
@@ -197,7 +199,7 @@ export default function NavMenu({
     totalRewardedTwinkles,
     totalRewardedTwinkleCoins,
     unclaimedVaultCount,
-    myRewardStats?.unreadRecommendationId
+    hasUnreadReceipts
   ]);
 
   return (

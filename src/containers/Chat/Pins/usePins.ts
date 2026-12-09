@@ -3,12 +3,21 @@ import { useAppContext, useKeyContext } from '~/contexts';
 import { useToast } from '~/contexts/Toast';
 import { socket } from '~/constants/sockets/api';
 import {
+  isDefinitivePinHistoryDenial,
+  mergePinHistoryPage,
   mergePinPage,
+  pinHistoryReconnectAction,
+  pinJumpDestination,
+  reloadPinHistoryWindowAtRevision,
   type ChatPinHistory,
   type ChatPinScope,
   type ChatPinSnapshot
 } from '~/helpers/chatPins';
-import type { ChatPinsController } from './context';
+import type {
+  ChatPinHistoryView,
+  ChatPinLiveReveal,
+  ChatPinsController
+} from './context';
 
 export default function usePins(scope: ChatPinScope): ChatPinsController {
   const userId = useKeyContext((v) => v.myState.userId);
@@ -32,13 +41,18 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
   const [history, setHistory] = useState<ChatPinHistory | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [highlightId, setHighlightId] = useState(0);
+  const [liveReveal, setLiveReveal] = useState<ChatPinLiveReveal | null>(
+    null
+  );
   const alive = useRef(true);
   const reading = useRef(0);
   const historyRequest = useRef(0);
   const historyRevision = useRef(0);
+  const jumpRequest = useRef(0);
   const messageReads = useRef(new Map<number, number>());
   const pending = useRef(false);
   const paging = useRef(false);
+  const historyView = useRef<ChatPinHistoryView | null>(null);
   const snapshotRef = useRef(snapshot);
   const historyRef = useRef(history);
   const scopeRef = useRef(scopeKey);
@@ -126,9 +140,17 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
     function reconnect() {
       historyRevision.current++;
       void refresh();
-      // Re-read the original context after a gap in socket events. Deleted or
-      // hidden messages must not remain visible in a detached history window.
-      if (historyRef.current) void jump(historyRef.current.messageId);
+      // Never re-jump to the pinned anchor here: reconnects happen on macOS
+      // Spaces switches and deploys, and a jump would discard every page the
+      // user scrolled through and drag them back to the original pin. A
+      // window that already reaches the latest messages returns to live chat;
+      // an older detached window is re-read in place (same jumpKey) so
+      // deleted or hidden messages drop out without moving the scroll.
+      // A jump already in flight re-reads after this revision bump on its own.
+      if (jumpRequest.current === historyRequest.current) return;
+      const action = pinHistoryReconnectAction(historyRef.current);
+      if (action === 'exit') exitHistory({ keepHighlight: true });
+      else if (action === 'refresh') void refreshHistoryWindow();
     }
     function focus() {
       if (document.visibilityState === 'visible') void refresh();
@@ -178,6 +200,7 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
     setHistory(null);
     setHistoryLoading(false);
     setHighlightId(0);
+    setLiveReveal(null);
     reading.current++;
     historyRequest.current++;
     pending.current = false;
@@ -196,6 +219,7 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
       history,
       historyLoading,
       highlightId,
+      liveReveal,
       showDialog: () => {
         setDialogShown(true);
         void refresh();
@@ -206,12 +230,11 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
       setPin,
       jump,
       loadHistory,
-      leaveHistory: () => {
-        historyRequest.current++;
-        setHistory(null);
-        setHighlightId(0);
-        setHistoryLoading(false);
-      }
+      leaveHistory: () => exitHistory({ keepHighlight: false }),
+      returnToLive: () => exitHistory({ keepHighlight: true }),
+      clearLiveReveal: (key: number) =>
+        setLiveReveal((current) => (current?.key === key ? null : current)),
+      historyView
     }),
     // Context helpers are stable; handlers capture the state listed below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -225,12 +248,28 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
       history,
       historyLoading,
       highlightId,
+      liveReveal,
       userId,
       scope.channelId,
       scope.subchannelId,
       scope.topicId
     ]
   );
+
+  function exitHistory({ keepHighlight }: { keepHighlight: boolean }) {
+    historyRequest.current++;
+    setHistory(null);
+    if (!keepHighlight) setHighlightId(0);
+    setHistoryLoading(false);
+  }
+
+  // The server definitively refused this window (access revoked or the
+  // pinned anchor is gone): never leave its messages on screen.
+  function clearDeniedHistory(failure: any) {
+    exitHistory({ keepHighlight: false });
+    toast({ message: failure?.message || 'This message is no longer available.' });
+    void refresh();
+  }
 
   function isCurrentScope() {
     return alive.current && scopeRef.current === scopeKey;
@@ -312,14 +351,26 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
 
   async function jump(messageId: number) {
     const version = ++historyRequest.current;
+    jumpRequest.current = version;
     setHistoryLoading(true);
     setError('');
     try {
       const result = await readHistoryContext({ ...scope, messageId }, version);
       if (!result) return;
-      setHistory({ ...result, jumpKey: version });
       setHighlightId(messageId);
       setDialogShown(false);
+      // The pin's context already reaches the latest messages: hand off to
+      // the live list now (even from a detached window, and whether or not
+      // the target is rendered yet) and let it reveal the requested message.
+      // A detached copy of the newest messages could never exit on its own
+      // when it is too short to scroll.
+      if (pinJumpDestination(result) === 'live') {
+        setHistory(null);
+        setLiveReveal({ messageId, key: version });
+        return;
+      }
+      setLiveReveal(null);
+      setHistory({ ...result, jumpKey: version });
     } catch {
       if (isCurrentScope() && version === historyRequest.current) {
         setHistory(null);
@@ -330,6 +381,7 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
         void refresh();
       }
     } finally {
+      if (jumpRequest.current === version) jumpRequest.current = 0;
       if (isCurrentScope() && version === historyRequest.current)
         setHistoryLoading(false);
     }
@@ -354,29 +406,71 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
         version
       );
       if (!result) return;
+      const next = mergePinHistoryPage(history, result, direction);
+      if (!next) {
+        // Reached the live latest messages: never stay detached.
+        exitHistory({ keepHighlight: true });
+        return;
+      }
+      // Capture the reader's anchor now, not when the request started: they
+      // may have scrolled while it was pending.
+      historyView.current?.captureScrollAnchor();
       setHistory(
-        (current) =>
-          current && {
-            ...current,
-            messages: [
-              ...new Map(
-                [...current.messages, ...result.messages].map((message) => [
-                  message.id,
-                  message
-                ])
-              ).values()
-            ].sort((a, b) => b.id - a.id),
-            ...(direction === 'older'
-              ? { hasOlder: result.hasOlder }
-              : { hasNewer: result.hasNewer })
-          }
+        (current) => current && mergePinHistoryPage(current, result, direction)
       );
-    } catch {
-      if (isCurrentScope())
-        toast({ message: 'Couldn’t load more messages. Please try again.' });
+    } catch (failure) {
+      if (!isCurrentScope() || version !== historyRequest.current) return;
+      if (isDefinitivePinHistoryDenial(failure)) clearDeniedHistory(failure);
+      else toast({ message: 'Couldn’t load more messages. Please try again.' });
     } finally {
       if (isCurrentScope() && version === historyRequest.current)
         setHistoryLoading(false);
+    }
+  }
+
+  async function refreshHistoryWindow() {
+    const start = historyRef.current;
+    if (!start) return;
+    const version = ++historyRequest.current;
+    const isStale = () =>
+      !isCurrentScope() || version !== historyRequest.current;
+    const sameWindow = (latest: ChatPinHistory | null) =>
+      !!latest &&
+      latest.messageId === start.messageId &&
+      latest.jumpKey === start.jumpKey;
+    setHistoryLoading(true);
+    try {
+      // One consistent read of the whole window: a revision change during
+      // any page restarts the full re-read (see reloadPinHistoryWindowAtRevision),
+      // so a row deleted while a later page was pending is never reinstalled.
+      const next = await reloadPinHistoryWindowAtRevision({
+        getHistory: () =>
+          sameWindow(historyRef.current) ? historyRef.current : null,
+        readRevision: () => historyRevision.current,
+        loadPage: async ({ cursor, direction }) => {
+          const page = await loadChatPinContext({
+            ...scope,
+            messageId: start.messageId,
+            cursor,
+            direction
+          });
+          return isStale() ? null : page;
+        }
+      });
+      if (!next || isStale()) return;
+      historyView.current?.captureScrollAnchor();
+      setHistory((latest) =>
+        latest && sameWindow(latest)
+          ? { ...next, jumpKey: latest.jumpKey }
+          : latest
+      );
+    } catch (failure) {
+      if (isStale()) return;
+      // 403/404 are definitive: clear the window. Keep the current window and
+      // scroll position only on a transient failure.
+      if (isDefinitivePinHistoryDenial(failure)) clearDeniedHistory(failure);
+    } finally {
+      if (!isStale()) setHistoryLoading(false);
     }
   }
 

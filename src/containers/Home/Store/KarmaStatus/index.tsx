@@ -9,6 +9,7 @@ import Icon from '~/components/Icon';
 import AppReferralProgress, { type AppReferrals } from './AppReferralProgress';
 import KarmaExplanationModal from './KarmaExplanationModal';
 import ShareAnalyticsPanel from './ShareAnalyticsPanel';
+import { describeReferralLaunchpadOffer } from '~/helpers/lumineCampaignPayout';
 import { homePanelClass } from '~/theme/homePanels';
 import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -260,8 +261,9 @@ export default function KarmaStatus({
 
   const launchpad = karmaV2?.launchpad || null;
   const referrals = launchpad?.appReferrals;
-  const outsideVisitKp = referrals?.cpcOutsideKp ?? 10;
-  const signupKp = referrals?.kpPerAction ?? 200;
+  // Server rates only: an omitted launchpad or a rollback (all zero) shows
+  // neutral copy, never a guessed amount.
+  const referralOffer = describeReferralLaunchpadOffer(referrals);
 
   return (
     <div className={cx(homePanelClass, karmaCardClass)} style={karmaPanelVars}>
@@ -355,15 +357,12 @@ export default function KarmaStatus({
                     <span className={launchpadTitleClass}>
                       Share Your Lumine App
                     </span>
-                    <span className={kpPillClass}>
-                      +{outsideVisitKp} KP / outside visit · +{signupKp} KP /
-                      signup
-                    </span>
+                    {referralOffer.pill && (
+                      <span className={kpPillClass}>{referralOffer.pill}</span>
+                    )}
                   </div>
                   <div className={launchpadDescClass}>
-                    Share any published Lumine app&apos;s website outside
-                    Twinkle — earn KP for real visitors &amp; new learners (and
-                    Bridge Builder credit!).
+                    {referralOffer.description}
                   </div>
                   {referrals && (
                     <AppReferralProgress referrals={referrals} className={launchpadDescClass} />
@@ -384,7 +383,10 @@ export default function KarmaStatus({
             </div>
           </div>
 
-          {sharePanelOpen && <ShareAnalyticsPanel />}
+          {/* Keyed by viewer: another account never inherits this panel. */}
+          {sharePanelOpen && (
+            <ShareAnalyticsPanel key={userId} viewerId={userId} />
+          )}
 
           {karmaExplanationShown && (
             <KarmaExplanationModal

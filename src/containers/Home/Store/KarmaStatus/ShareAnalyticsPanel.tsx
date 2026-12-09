@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Loading from '~/components/Loading';
 import { useAppContext } from '~/contexts';
+import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import ShareAnalyticsView from './ShareAnalyticsView';
 import type { CreatedShareLink, ShareAnalyticsReport } from './shareAnalytics';
 
@@ -16,7 +17,14 @@ async function copyText(text: string) {
 
 // Container: loads the canonical report and runs create / archive. Every
 // count shown comes back from the server; nothing is predicted here.
-export default function ShareAnalyticsPanel() {
+// The report is the viewer's own (campaign labels, links, promoters): it is
+// read bound to `viewerId`, and a viewer change discards it, invalidates
+// every pending read (first page and pagination) and re-reads.
+export default function ShareAnalyticsPanel({
+  viewerId
+}: {
+  viewerId: number;
+}) {
   const navigate = useNavigate();
   const loadKarmaShareAnalytics = useAppContext(
     (v) => v.requestHelpers.loadKarmaShareAnalytics
@@ -42,21 +50,40 @@ export default function ShareAnalyticsPanel() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [archivingId, setArchivingId] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [reportViewer, setReportViewer] = useState(viewerId);
+  const viewerRef = useRef(viewerId);
+  viewerRef.current = viewerId;
+
+  if (reportViewer !== viewerId) {
+    setReportViewer(viewerId);
+    setReport(null);
+    setLoading(true);
+    setError('');
+    setCreateError('');
+    setCreatedLink(null);
+    setCreatedCopyFailed(false);
+    setCopiedKey(null);
+    setLoadingMore(false);
+    seqRef.current += 1;
+  }
 
   const refresh = useCallback(async () => {
     const seq = ++seqRef.current;
     try {
       setError('');
-      const data = await loadKarmaShareAnalytics({ days: 14 });
+      const data = await loadKarmaShareAnalytics({
+        days: 14,
+        userId: viewerId
+      });
       if (seq !== seqRef.current) return;
       setReport(data || null);
     } catch (err: any) {
-      if (seq !== seqRef.current) return;
+      if (seq !== seqRef.current || isAccountChangedError(err)) return;
       setError(err?.message || 'Could not load your campaign stats.');
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
-  }, [loadKarmaShareAnalytics]);
+  }, [loadKarmaShareAnalytics, viewerId]);
 
   useEffect(() => {
     void refresh();
@@ -104,6 +131,7 @@ export default function ShareAnalyticsPanel() {
         label: label.trim() || undefined
       });
       const link: CreatedShareLink | null = data?.link || null;
+      if (viewerRef.current !== viewerId) return;
       setCreatedLink(link);
       if (link?.url) {
         try {
@@ -115,6 +143,7 @@ export default function ShareAnalyticsPanel() {
       }
       await refresh();
     } catch (err: any) {
+      if (viewerRef.current !== viewerId) return;
       setCreateError(err?.message || 'Could not create that link right now.');
     } finally {
       creatingRef.current = false;
@@ -131,7 +160,8 @@ export default function ShareAnalyticsPanel() {
     try {
       const page: ShareAnalyticsReport = await loadKarmaShareAnalytics({
         days: 14,
-        cursor
+        cursor,
+        userId: viewerId
       });
       if (seq !== seqRef.current) return;
       setReport((prev) => {
@@ -147,10 +177,10 @@ export default function ShareAnalyticsPanel() {
         };
       });
     } catch (err: any) {
-      if (seq !== seqRef.current) return;
+      if (seq !== seqRef.current || isAccountChangedError(err)) return;
       setError(err?.message || 'Could not load more links.');
     } finally {
-      setLoadingMore(false);
+      if (seq === seqRef.current) setLoadingMore(false);
     }
   }
 
@@ -195,6 +225,10 @@ export default function ShareAnalyticsPanel() {
       onArchive={handleArchive}
       onRetry={() => void refresh()}
       onOpenBuild={(buildId) => navigate(`/build/${buildId}`)}
+      onOpenApp={(buildId) => navigate(`/app/${buildId}`)}
+      onOpenProfile={(username) =>
+        navigate(`/users/${encodeURIComponent(username)}`)
+      }
     />
   );
 }

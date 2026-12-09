@@ -9,6 +9,7 @@ const {
 } = require('./helpers/chatDialogHarness.cjs');
 
 const authTokenIdentity = compile('src/helpers/authTokenIdentity.ts', {});
+const rewardRoyalties = compile('src/helpers/rewardRoyalties.ts', {});
 const jwt = (payload) =>
   `header.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.sig`;
 
@@ -136,6 +137,7 @@ function fixture() {
         isRewardCollected: { current: false }
       },
       '~/helpers/authTokenIdentity': authTokenIdentity,
+      '~/helpers/rewardRoyalties': rewardRoyalties,
       '~/helpers': {
         isMobile: () => true,
         toValidNextDayTimeStamp: Number,
@@ -376,6 +378,7 @@ function requestFixture({ token = jwt({ sub: 7 }), responses = {} } = {}) {
     '~/constants/defaultValues': { clientVersion: '2.7.63' },
     '~/helpers/clientUpdate': { buildClientVersionCheckUrl: () => '' },
     '~/helpers/authTokenIdentity': authTokenIdentity,
+    '~/helpers/rewardRoyalties': rewardRoyalties,
     '~/types/rewardsVault': {}
   }).default({
     auth: () => ({ headers: { authorization: storage.token } }),
@@ -428,7 +431,7 @@ test('collect authenticates with the bound credential and drops a receipt if it 
 test('collect returns a complete receipt placed in the rewards snapshot order', async () => {
   const { helpers } = requestFixture({
     responses: {
-      'get /notification/rewards': { rewards: [], unclaimedVaultXP: 0, unclaimedVaultCount: 0 },
+      'get /notification/rewards?includeRoyalties=1': { rewards: [], unclaimedVaultXP: 0, unclaimedVaultCount: 0 },
       'post /notification/rewards/collect': { ...fullReceipt, xp: '1000' }
     }
   });
@@ -457,11 +460,11 @@ for (const [label, body] of [
 
 test('every rewards snapshot is a fresh read, never a joined in-flight GET', async () => {
   const { helpers, sent } = requestFixture({
-    responses: { 'get /notification/rewards': { rewards: [] } }
+    responses: { 'get /notification/rewards?includeRoyalties=1': { rewards: [] } }
   });
   await helpers.loadRewards({ userId: 7, viewedThroughId: 3 });
   await helpers.loadRewards();
-  const reads = sent.filter((call) => call.url.endsWith('/notification/rewards'));
+  const reads = sent.filter((call) => call.url.endsWith('/notification/rewards?includeRoyalties=1'));
   assert.equal(reads.length, 2);
   for (const read of reads) assert.equal(read.config.meta.collapseKey, null);
   assert.deepEqual(sent[0].body, { throughId: 3 });
@@ -595,7 +598,9 @@ test('peer Rewards render the recommender, linked target, note and unread label'
     }),
     '~/constants/css': { Color: { darkerGray: () => '#333' } },
     '~/helpers/stringHelpers': { truncateText: ({ text }) => text },
-    '../../notificationLabels': compile('src/components/Notification/notificationLabels.ts', {})
+    '../../notificationLabels': compile('src/components/Notification/notificationLabels.ts', {}),
+    'react-router-dom': { Link: ({ to, children, ...rest }) => React.createElement('a', { href: to, ...rest }, children) },
+    '~/helpers/rewardRoyalties': rewardRoyalties
   }).default;
   const reward = { id: 'recommendation:7', source: 'recommendation', rewarderUsername: 'Hina',
     contentType: 'comment', contentId: 42, targetTitle: 'A piano tip', unread: 1, reason: 'Try the slower tempo.' };

@@ -2,12 +2,19 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import LumineCampaignOffer from '~/components/LumineCampaignOffer';
 import { mobileMaxWidth } from '~/constants/css';
+import {
+  CHAMPION_BONUS_LABEL,
+  hasChampionBonus,
+  readCampaignPayout
+} from '~/helpers/lumineCampaignPayout';
 import {
   formatDwell,
   formatSeriesDate,
   scaleSeries,
   type CreatedShareLink,
+  type PromotedByOther,
   type ShareAnalyticsReport,
   type ShareCampaignLink
 } from './shareAnalytics';
@@ -37,7 +44,9 @@ export default function ShareAnalyticsView({
   onCopy,
   onArchive,
   onRetry,
-  onOpenBuild
+  onOpenBuild,
+  onOpenApp,
+  onOpenProfile
 }: {
   report: ShareAnalyticsReport | null;
   error?: string;
@@ -54,6 +63,8 @@ export default function ShareAnalyticsView({
   onArchive: (linkId: number) => void;
   onRetry: () => void;
   onOpenBuild: (buildId: number) => void;
+  onOpenApp?: (buildId: number) => void;
+  onOpenProfile?: (username: string) => void;
 }) {
   const featured = useMemo(
     () => report?.featuredAppsToShare || [],
@@ -73,6 +84,7 @@ export default function ShareAnalyticsView({
       : featured[0]?.buildId ?? null;
   const selectedApp =
     featured.find((a) => a.buildId === effectiveBuildId) || null;
+  const selectedPayout = readCampaignPayout(selectedApp);
 
   useEffect(() => {
     if (confirmArchiveId == null) return;
@@ -99,6 +111,8 @@ export default function ShareAnalyticsView({
   const links = report.links || [];
   const topLinkId =
     links.length > 0 && links[0].kpEarned > 0 ? links[0].id : null;
+  const promoters = report.promotedByOthers || [];
+  const createdPayout = readCampaignPayout(createdLink);
 
   return (
     <div className={panelCls} data-testid="share-analytics-panel">
@@ -166,6 +180,7 @@ export default function ShareAnalyticsView({
                 />
               </label>
             </div>
+            {selectedPayout && <LumineCampaignOffer payout={selectedPayout} />}
             <div className={createActionsCls}>
               {selectedApp && (
                 <span className={hostHintCls}>
@@ -218,6 +233,12 @@ export default function ShareAnalyticsView({
             >
               {copiedKey === `created-${createdLink.id}` ? 'Copied' : 'Copy'}
             </Button>
+            {createdPayout && (
+              <LumineCampaignOffer
+                payout={createdPayout}
+                className={createdOfferCls}
+              />
+            )}
           </div>
         )}
       </form>
@@ -246,6 +267,14 @@ export default function ShareAnalyticsView({
           highlight
         />
       </div>
+
+      {promoters.length > 0 && (
+        <PromotersShelf
+          promoters={promoters}
+          onOpenApp={onOpenApp}
+          onOpenProfile={onOpenProfile}
+        />
+      )}
 
       {/* 14-day chart */}
       <div className={chartCardCls}>
@@ -374,6 +403,58 @@ export default function ShareAnalyticsView({
   );
 }
 
+// Members currently promoting the viewer's apps (server list, newest active
+// link first). Royalty totals stay in the KP Earned tile.
+function PromotersShelf({
+  promoters,
+  onOpenApp,
+  onOpenProfile
+}: {
+  promoters: PromotedByOther[];
+  onOpenApp?: (buildId: number) => void;
+  onOpenProfile?: (username: string) => void;
+}) {
+  return (
+    <div className={promotersCardCls} data-testid="promoted-by-others">
+      <div className={sectionHeadCls}>
+        <span className="title">Members promoting your apps</span>
+        <span className="sub">
+          Royalties their links earn you appear in KP Earned.
+        </span>
+      </div>
+      <ul className={promoterListCls}>
+        {promoters.map((p) => (
+          <li key={`${p.promoterUserId}-${p.buildId}`}>
+            <a
+              className="promoter-name"
+              href={`/users/${encodeURIComponent(p.username)}`}
+              onClick={(e) => {
+                if (!onOpenProfile) return;
+                e.preventDefault();
+                onOpenProfile(p.username);
+              }}
+            >
+              {p.username}
+            </a>
+            <span className="promoter-verb">is sharing</span>
+            <a
+              className="promoter-app"
+              href={`/app/${p.buildId}`}
+              onClick={(e) => {
+                if (!onOpenApp) return;
+                e.preventDefault();
+                onOpenApp(p.buildId);
+              }}
+            >
+              {p.appTitle}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function KpiTile({
   label,
   value,
@@ -429,6 +510,11 @@ function CampaignLinkRow({
           <div className="link-title-row">
             <span className="link-app">{link.appTitle}</span>
             {isTop && <span className={topBadgeCls}>Top link</span>}
+            {hasChampionBonus(link) && (
+              <span className={championChipCls} data-testid="link-champion-badge">
+                {CHAMPION_BONUS_LABEL}
+              </span>
+            )}
             {link.isArchived && (
               <span className={archivedBadgeCls}>Archived</span>
             )}
@@ -641,6 +727,69 @@ const createdBoxCls = css`
     color: #0f172a;
     word-break: break-all;
     user-select: all;
+  }
+`;
+
+const createdOfferCls = css`
+  flex: 1 1 100%;
+  background: #ffffff;
+`;
+
+const promotersCardCls = css`
+  ${cardBase}
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+`;
+
+const promoterListCls = css`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  gap: 0.5rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.7rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    font-size: 1.3rem;
+    color: #475569;
+  }
+  a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+    text-decoration: none;
+    &:hover {
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+  .promoter-name {
+    flex: 0 1 auto;
+    color: #0f172a;
+  }
+  .promoter-verb {
+    flex: 0 0 auto;
+  }
+  .promoter-app {
+    flex: 1 1 auto;
+    color: #2563eb;
   }
 `;
 
@@ -961,6 +1110,19 @@ const topBadgeCls = css`
   color: #92400e;
   font-size: 1.1rem;
   font-weight: 700;
+`;
+
+const championChipCls = css`
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid #f59e0b;
+  background: #ffffff;
+  color: #b45309;
+  font-size: 1.1rem;
+  font-weight: 800;
+  white-space: nowrap;
 `;
 
 const archivedBadgeCls = css`

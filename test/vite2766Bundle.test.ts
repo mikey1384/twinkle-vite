@@ -946,7 +946,3 @@ test('G2 P3: the activity line is strictly activityLine ?? signalLabel, and brok
   assert.match(spotlight, /function ActorAvatar[\s\S]*?if \(!src \|\| failedSrc === src\) return <>\{actor\.username\.charAt\(0\)\}<\/>;[\s\S]*?onError=\{\(\) => setFailedSrc\(src\)\}/);
   assert.match(spotlight, /<ActorAvatar actor=\{actor\} \/>/);
 });
-
-test('version 2.7.66', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '2.7.66');
-});

@@ -9,6 +9,7 @@ import BattleScreen, { BattleApi, BattleState } from '../WordBattle/BattleScreen
 import BattleLogModal from '../WordBattle/BattleLogModal';
 import { backInLabel, resetTimeLabel } from '../WordBattle/lines';
 import WordModal from '../WordModal';
+import WordBattleRankings from '~/components/WordBattleRankings';
 
 const PIXEL_FONT = "'Press Start 2P', monospace";
 
@@ -73,6 +74,7 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
   const [logItem, setLogItem] = useState<DenItem | null>(null);
   const [notice, setNotice] = useState<string>('');
   const [meaningWord, setMeaningWord] = useState<string | null>(null);
+  const [rankingsShown, setRankingsShown] = useState(false);
 
   const loadSection = useCallback(
     async (section: Section, cursor?: number | null) => {
@@ -257,7 +259,18 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
     <ErrorBoundary componentPath="Chat/Body/Collect/Vocabulary/MonsterDen">
       <div className={rootCls} style={style} data-testid="monster-den">
         <div className={headerCls}>
-          <div className={titleCls}>MONSTER DEN</div>
+          <div className={titleRowCls}>
+            <div className={titleCls}>MONSTER DEN</div>
+            <button
+              type="button"
+              className={rankingsBtnCls}
+              data-testid="den-rankings-btn"
+              aria-haspopup="dialog"
+              onClick={() => setRankingsShown(true)}
+            >
+              <span aria-hidden="true">🏆</span> RANKINGS
+            </button>
+          </div>
           <div className={statsCls} aria-live="polite">
             {header ? (
               <>
@@ -383,6 +396,18 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
         </Modal>
       )}
       {meaningWord && <WordModal word={meaningWord} onHide={() => setMeaningWord(null)} />}
+      {rankingsShown && (
+        <Modal
+          modalKey="WordBattleRankings"
+          isOpen
+          size="sm"
+          hasHeader
+          title="Word Battle Rankings"
+          onClose={() => setRankingsShown(false)}
+        >
+          <WordBattleRankings />
+        </Modal>
+      )}
     </ErrorBoundary>
   );
 }
@@ -531,6 +556,47 @@ const headerCls = css`
   border: 3px solid #ffffff;
   box-shadow: inset 0 0 0 3px #2c2442;
   background: #1a1426;
+`;
+
+const titleRowCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  min-width: 0;
+`;
+
+const rankingsBtnCls = css`
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-family: ${PIXEL_FONT};
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: #ffd34d;
+  background: #2c2442;
+  border: 2px solid #ffd34d;
+  border-radius: 8px;
+  cursor: pointer;
+  span {
+    font-family: initial;
+    font-size: 14px;
+    line-height: 1;
+  }
+  &:hover {
+    background: #3a3058;
+  }
+  &:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 2px;
+  }
+  &:active {
+    transform: translateY(1px);
+  }
 `;
 
 const titleCls = css`

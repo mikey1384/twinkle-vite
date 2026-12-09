@@ -382,6 +382,7 @@ export default function NotiReducer(
             rewards: action.rewards,
             rewardsRequestOrder: action.requestOrder,
             unreadRecommendationId: action.unreadRecommendationId,
+            unreadRoyaltyId: Number(action.unreadRoyaltyId) || 0,
             totalRewardedTwinkles: action.totalRewardedTwinkles,
             totalRewardedTwinkleCoins: action.totalRewardedTwinkleCoins,
             unclaimedVaultXP: Number(action.unclaimedVaultXP) || 0,

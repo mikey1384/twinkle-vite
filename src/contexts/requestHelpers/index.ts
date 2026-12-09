@@ -1031,6 +1031,7 @@ registerMethods('chat', [
   'readWordBattle',
   'loadWordBattleDen',
   'loadWordBattleLog',
+  'loadWordBattleRankings',
   'challengeWordBattleQuestion',
   'pinChatTopic',
   'postChatReaction',

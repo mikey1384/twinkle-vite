@@ -63,6 +63,7 @@ export default function NotiActions(dispatch: Dispatch) {
       unclaimedVaultXP?: number;
       unclaimedVaultCount?: number;
       unreadRecommendationId: number;
+      unreadRoyaltyId?: number;
       requestOrder: number;
       userId: number;
     }) {

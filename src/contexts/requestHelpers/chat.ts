@@ -19,6 +19,10 @@ import {
 } from '~/helpers/aiCardSummonQuotaProjection';
 import { recordChatBootstrapEvent } from '~/helpers/chatBootstrapDebug';
 import type { ChatPinScope } from '~/helpers/chatPins';
+import {
+  bindRequestToAccount,
+  isAccountChangedError
+} from '~/helpers/authTokenIdentity';
 import { getPresencePageSessionId } from '~/helpers/presenceContinuity';
 import type {
   TopicBrain,
@@ -3612,6 +3616,29 @@ export default function chatRequestHelpers({
         );
         return data;
       } catch (error) {
+        return handleError(error);
+      }
+    },
+    // Word Battle leaderboard (API 2.7.67): server ranks and Battle Score.
+    // "Around Me" and "Your rank" are the viewer's own, so the read is bound
+    // to the displayed viewer (see bindRequestToAccount).
+    async loadWordBattleRankings({
+      scope,
+      userId
+    }: {
+      scope: 'month' | 'all';
+      userId?: number | null;
+    }) {
+      try {
+        const binding = bindRequestToAccount(auth, userId);
+        const { data } = await request.get(
+          `${URL}/chat/vocabulary/battle/rankings?scope=${scope === 'all' ? 'all' : 'month'}`,
+          binding.config
+        );
+        binding.assertStillBound();
+        return data;
+      } catch (error) {
+        if (isAccountChangedError(error)) throw error;
         return handleError(error);
       }
     },

@@ -4,7 +4,12 @@ import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import LumineCampaignOffer from '~/components/LumineCampaignOffer';
 import { useAppContext } from '~/contexts';
+import {
+  readCampaignPayout,
+  type CampaignPayout
+} from '~/helpers/lumineCampaignPayout';
 
 const LABEL_MAX = 60;
 
@@ -31,9 +36,11 @@ export default function LumineShareLinkModal({
   const [label, setLabel] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
-  const [link, setLink] = useState<{ url: string; label: string } | null>(
-    null
-  );
+  const [link, setLink] = useState<{
+    url: string;
+    label: string;
+    payout: CampaignPayout | null;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
 
@@ -69,7 +76,11 @@ export default function LumineShareLinkModal({
       });
       const created = data?.link;
       if (!created?.url) throw new Error('This app can’t be shared right now.');
-      setLink({ url: created.url, label: created.label });
+      setLink({
+        url: created.url,
+        label: created.label,
+        payout: readCampaignPayout(created)
+      });
       await copy(created.url);
     } catch (err: any) {
       setError(err?.message || 'Could not create a share link right now.');
@@ -89,9 +100,12 @@ export default function LumineShareLinkModal({
       size="sm"
     >
       <div className={bodyCls}>
+        {/* Rates are unknown until the server quotes them for the created
+            link (and are zero during a rollback), so the lead is neutral;
+            the offer card below shows exactly what this link pays. */}
         <p className="lead">
-          Share <strong>{appTitle}</strong> outside Twinkle. You earn KP when
-          real visitors and new learners arrive from your link.
+          Share <strong>{appTitle}</strong> outside Twinkle with your own
+          link, and see the real visitors and new learners it brings.
         </p>
         {link ? (
           <div className={resultCls} role="status">
@@ -104,6 +118,9 @@ export default function LumineShareLinkModal({
                   : 'Link ready'}
             </span>
             <code className="result-url">{link.url}</code>
+            {link.payout && (
+              <LumineCampaignOffer payout={link.payout} className={offerCls} />
+            )}
             <div className="result-actions">
               <Button
                 variant="solid"
@@ -261,6 +278,10 @@ const resultCls = css`
     flex-wrap: wrap;
     gap: 0.5rem;
   }
+`;
+
+const offerCls = css`
+  background: #ffffff;
 `;
 
 const errorCls = css`

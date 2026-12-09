@@ -10,6 +10,11 @@ import {
   isAccountChangedError
 } from '~/helpers/authTokenIdentity';
 import type { CollectionReceipt } from '~/types/rewardsVault';
+import {
+  buildRewardsViewedBody,
+  rewardsFirstPagePath,
+  rewardsMorePagePath
+} from '~/helpers/rewardRoyalties';
 
 let rewardsRequestOrder = 0;
 
@@ -277,11 +282,9 @@ export default function notificationRequestHelpers({
     ) {
       const binding = bindAccount(options?.userId);
       try {
-        const cursorTimeStamp = Number(lastTimeStamp || 0);
+        // Opt in to creator royalty receipts on every page (API 2.7.67).
         const { data } = await request.get(
-          `${URL}/notification/more/rewards?lastId=${encodeURIComponent(
-            String(lastId)
-          )}${cursorTimeStamp ? `&lastTimeStamp=${cursorTimeStamp}` : ''}`,
+          `${URL}${rewardsMorePagePath(lastId, lastTimeStamp)}`,
           binding.config
         );
         binding.assertStillBound();
@@ -297,8 +300,13 @@ export default function notificationRequestHelpers({
     // under a newer order, so the scheduler's GET collapsing is disabled here.
     async loadRewards({
       viewedThroughId,
+      viewedThroughRoyaltyId,
       userId
-    }: { viewedThroughId?: number; userId?: number | null } = {}) {
+    }: {
+      viewedThroughId?: number;
+      viewedThroughRoyaltyId?: number;
+      userId?: number | null;
+    } = {}) {
       const requestOrder = ++rewardsRequestOrder;
       const binding = bindAccount(userId);
       const { config } = binding;
@@ -307,6 +315,7 @@ export default function notificationRequestHelpers({
           rewards: [],
           loadMoreRewards: false,
           unreadRecommendationId: 0,
+          unreadRoyaltyId: 0,
           totalRewardedTwinkles: 0,
           totalRewardedTwinkleCoins: 0,
           unclaimedVaultXP: 0,
@@ -315,20 +324,25 @@ export default function notificationRequestHelpers({
         };
       }
       try {
-        if (viewedThroughId) {
+        const viewedBody = buildRewardsViewedBody({
+          throughId: viewedThroughId,
+          throughRoyaltyId: viewedThroughRoyaltyId
+        });
+        if (viewedBody) {
           await request.post(
             `${URL}/notification/rewards/viewed`,
-            { throughId: viewedThroughId },
+            viewedBody,
             config
           );
         }
-        const { data } = await request.get(`${URL}/notification/rewards`, {
+        const { data } = await request.get(`${URL}${rewardsFirstPagePath()}`, {
           ...config,
           meta: { collapseKey: null }
         });
         binding.assertStillBound();
         return {
           ...data,
+          unreadRoyaltyId: toOptionalCount(data?.unreadRoyaltyId) ?? 0,
           unclaimedVaultXP: toOptionalCount(data?.unclaimedVaultXP) ?? 0,
           unclaimedVaultCount: toOptionalCount(data?.unclaimedVaultCount) ?? 0,
           requestOrder

@@ -13,6 +13,7 @@ import {
 } from '~/contexts';
 import { scrollPositions, isRewardCollected } from '~/constants/state';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
+import { hasUnreadRewardReceipts } from '~/helpers/rewardRoyalties';
 import {
   buildTodayStatsFromResponse,
   buildTodayStatsForNextDay,
@@ -97,6 +98,11 @@ export default function Notification({
     totalRewardedTwinkleCoins > 0;
   const rewards = myNotiState?.rewards || [];
   const unreadRecommendationId = myNotiState?.unreadRecommendationId || 0;
+  const unreadRoyaltyId = myNotiState?.unreadRoyaltyId || 0;
+  const hasUnreadReceipts = hasUnreadRewardReceipts({
+    unreadRecommendationId,
+    unreadRoyaltyId
+  });
   const loadMoreRewards = myNotiState?.loadMoreRewards || false;
   const notifications = myNotiState?.notifications || [];
   const [activeTab, setActiveTab] = useState(
@@ -193,14 +199,19 @@ export default function Notification({
   }, [activeTab]);
 
   useEffect(() => {
-    if (!userId || activeFeedTab !== 'reward' || !pageVisible || !unreadRecommendationId) return;
+    if (!userId || activeFeedTab !== 'reward' || !pageVisible || !hasUnreadReceipts) return;
     const element = ContainerRef.current;
     if (!element) return;
     // The sidebar also mounts on layouts where CSS hides it.
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      loadRewards({ viewedThroughId: unreadRecommendationId, userId })
+      // Acknowledge exactly the watermarks on screen; zero ones are omitted.
+      loadRewards({
+        viewedThroughId: unreadRecommendationId,
+        viewedThroughRoyaltyId: unreadRoyaltyId,
+        userId
+      })
         .then((data: any) => {
           if (!checkUserChange(userId)) onLoadRewards({ ...data, userId });
         })
@@ -211,7 +222,7 @@ export default function Notification({
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [activeFeedTab, checkUserChange, loadRewards, onLoadRewards, pageVisible, unreadRecommendationId, userId]);
+  }, [activeFeedTab, checkUserChange, hasUnreadReceipts, loadRewards, onLoadRewards, pageVisible, unreadRecommendationId, unreadRoyaltyId, userId]);
 
   const timerRef = useRef<any>(null);
 
@@ -328,7 +339,7 @@ export default function Notification({
                 </nav>
                 <nav
                   className={`${activeFeedTab === 'reward' ? 'active' : ''} ${
-                    unreadRecommendationId || hasCollectibleRewards
+                    hasUnreadReceipts || hasCollectibleRewards
                       ? 'super-alert'
                       : ''
                   }`}
@@ -338,10 +349,10 @@ export default function Notification({
                   }}
                 >
                   Rewards
-                  {unreadRecommendationId > 0 && (
+                  {hasUnreadReceipts && (
                     <span
                       role="img"
-                      aria-label="Unread recommendations"
+                      aria-label="Unread rewards"
                       style={{
                         display: 'inline-block',
                         width: '0.65rem',

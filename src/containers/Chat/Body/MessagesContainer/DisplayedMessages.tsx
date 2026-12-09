@@ -291,6 +291,35 @@ export default function DisplayedMessages({
     pinScrollAnchor.current = null;
   }, [pins?.history, MessagesRef]);
   useEffect(() => {
+    if (!pins) return;
+    const view = pins.historyView;
+    view.current = { captureScrollAnchor: capturePinScrollAnchor };
+    return () => {
+      view.current = null;
+    };
+  });
+  // A jump that already reaches the newest messages hands off to the live
+  // list: reveal the requested message there once it is rendered (or land on
+  // the newest messages if the live list has not loaded it).
+  const pinLiveReveal = pins?.liveReveal || null;
+  const pinHistoryShown = !!pins?.history;
+  useEffect(() => {
+    if (!pinLiveReveal || pinHistoryShown) return;
+    const frame = requestAnimationFrame(() => {
+      const target = MessagesDomRef.current[pinLiveReveal.messageId];
+      if (target) {
+        target.scrollIntoView({ block: 'center' });
+        target.focus({ preventScroll: true });
+      } else {
+        onScrollToBottom();
+      }
+      pins?.clearLiveReveal(pinLiveReveal.key);
+    });
+    return () => cancelAnimationFrame(frame);
+    // Keyed by the reveal request; pins/onScrollToBottom are read fresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinLiveReveal?.key, pinHistoryShown]);
+  useEffect(() => {
     if (pins?.history) {
       wasInPinHistory.current = true;
       const target = MessagesDomRef.current[pins.history.messageId];
@@ -303,7 +332,8 @@ export default function DisplayedMessages({
       }
     } else if (wasInPinHistory.current) {
       wasInPinHistory.current = false;
-      onScrollToBottom();
+      // A live reveal positions the list itself.
+      if (!pins?.liveReveal) onScrollToBottom();
     }
     // Only a deliberate jump should re-center, not pagination or edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -664,6 +694,17 @@ export default function DisplayedMessages({
       const distanceFromTop = scrollHeight - offsetHeight + scrollTop;
       if (distanceFromTop < 3) {
         handleLoadMore();
+      }
+
+      // A detached pin window that already reaches the latest messages hands
+      // back to live chat once the user scrolls down to the bottom.
+      if (
+        pins?.history &&
+        !pins.history.hasNewer &&
+        !pins.historyLoading &&
+        Math.abs(scrollTop) < 3
+      ) {
+        pins.returnToLive();
       }
 
       if (!pins?.history && loadMoreShownAtBottom && !loadingMoreRecent) {
@@ -1055,8 +1096,15 @@ export default function DisplayedMessages({
 
   async function handleLoadPinHistory(direction: 'older' | 'newer') {
     if (!pins?.history || pins.historyLoading) return;
+    // The controller captures the scroll anchor right before it commits the
+    // page, so scrolling during the request is never undone.
+    await pins.loadHistory(direction);
+  }
+  // Remember the first visible message's position so the layout effect can
+  // restore it after the pin window changes (pagination, in-place refresh).
+  function capturePinScrollAnchor() {
     const container = MessagesRef.current;
-    if (container) {
+    if (container && pins?.history) {
       const bounds = container.getBoundingClientRect();
       const visible = pins.history.messages
         .map((message) => ({
@@ -1072,7 +1120,6 @@ export default function DisplayedMessages({
         ? { id: visible.id, top: visible.bounds.top }
         : null;
     }
-    await pins.loadHistory(direction);
   }
   function handleShowDeleteModal({
     fileName,

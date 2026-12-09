@@ -1,5 +1,13 @@
 // Standalone Lumine campaign analytics (GET /user/karma/share-analytics).
 // Every number here is the server's; the client only formats it.
+import type { PayoutRates } from '~/helpers/lumineCampaignPayout';
+
+// Payout metadata on every link, featured app and created link (API
+// 2.7.67). Optional so an older response simply shows no offer.
+interface CampaignPayoutFields {
+  isOtherCreatorApp?: boolean;
+  payoutRates?: PayoutRates;
+}
 
 export interface ShareAnalyticsSummary {
   outsideVisits: number;
@@ -28,7 +36,7 @@ export interface ShareAnalyticsDay {
   kpEarned: number;
 }
 
-export interface ShareCampaignLink {
+export interface ShareCampaignLink extends CampaignPayoutFields {
   id: number;
   code: string;
   buildId: number;
@@ -52,7 +60,7 @@ export interface ShareCampaignLink {
   createdAt: number;
 }
 
-export interface FeaturedShareApp {
+export interface FeaturedShareApp extends CampaignPayoutFields {
   buildId: number;
   appTitle: string;
   appThumbUrl: string | null;
@@ -70,10 +78,19 @@ export interface ShareAnalyticsReport {
   dailySeries: ShareAnalyticsDay[];
   links: ShareCampaignLink[];
   featuredAppsToShare: FeaturedShareApp[];
+  // Members currently promoting the viewer's published apps (up to 25).
+  promotedByOthers?: PromotedByOther[];
+}
+
+export interface PromotedByOther {
+  promoterUserId: number;
+  username: string;
+  buildId: number;
+  appTitle: string;
 }
 
 // POST /build/:buildId/share-links → { link }
-export interface CreatedShareLink {
+export interface CreatedShareLink extends CampaignPayoutFields {
   id: number;
   code: string;
   buildId: number;
