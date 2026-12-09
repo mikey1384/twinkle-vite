@@ -6860,6 +6860,9 @@ export function useHostBridge({
           case 'land:edit':
           case 'land:cells':
           case 'land:plots':
+          case 'land:entities':
+          case 'land:place-entity':
+          case 'land:remove-entity':
           case 'land:set-rules':
           case 'land:check':
           case 'land:history':
@@ -6868,9 +6871,6 @@ export function useHostBridge({
           case 'land:app-friends':
           case 'land:set-app-friends':
           case 'land:reset': {
-            // Twinkle.land over HTTP. Signed-out visitors of a public app read
-            // cells and plots through the public route; everything else needs
-            // sign-in. Only the app's documented fields are forwarded.
             const landViewer = getViewerInfo(previewAuth);
             const plan = planLandRequest(type, payload, {
               signedIn: landViewer.isLoggedIn,
@@ -6880,7 +6880,7 @@ export function useHostBridge({
             if (plan.publicRead) {
               response = await requestRefs.requestBuildLandPublicRef.current({
                 buildId: activeBuild.id,
-                operation: plan.operation as 'cells' | 'plots' | 'edit' | 'history',
+                operation: plan.operation,
                 payload: plan.body,
                 guestToken: plan.guestToken
               });

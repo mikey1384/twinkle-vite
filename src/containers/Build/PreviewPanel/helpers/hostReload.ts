@@ -37,7 +37,7 @@ export function resetHostUpdateRequired() {
 // instead of sending a call that would lose the field.
 //  - land-terrain (11-10): world.join's land.terrain and land:edit's terrain
 //    reach the server (buildRuntimeLand.ts).
-const HOST_FEATURES = new Set(['land-terrain', 'land-selection-and-rules']);
+const HOST_FEATURES = new Set(['land-terrain', 'land-selection-and-rules', 'land-visitor-rules']);
 export function hostSupportsFeature(feature: unknown) {
   return typeof feature === 'string' && HOST_FEATURES.has(feature);
 }

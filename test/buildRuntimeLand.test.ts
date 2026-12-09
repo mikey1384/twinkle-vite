@@ -49,10 +49,13 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:cells',
     'land:check',
     'land:edit',
+    'land:entities',
     'land:history',
     'land:mine',
     'land:my-friends',
+    'land:place-entity',
     'land:plots',
+    'land:remove-entity',
     'land:reset',
     'land:set-app-friends',
     'land:set-rules'
@@ -85,7 +88,7 @@ test('land requests forward only documented fields, with the right scope', () =>
     { operation: 'set-app-friends', scope: 'land:write', body: { friends: [4, 8] }, publicRead: false, guestToken: null });
   assert.equal(isMutatingPreviewRequestType('land:app-friends'), false);
   assert.equal(isMutatingPreviewRequestType('land:set-app-friends'), true);
-  const patch = { key: 'fw3:0:0', build: 'allow', allowed: [4], signName: 'Home', signWelcome: 'Hi!' };
+  const patch = { key: 'fw3:0:0', build: 'allow', visitor: 'friends', allowed: [4], signName: 'Home', signWelcome: 'Hi!' };
   assert.deepEqual(planLandRequest('land:set-rules', { ...patch, holderId: 9 }, { signedIn: true, publicApp: true }).body, patch);
   assert.equal(hostSupportsFeature('land-selection-and-rules'), true);
   assert.throws(() => planLandRequest('land:grant', {}, { signedIn: true, publicApp: true }), /Unknown land request/);
@@ -101,6 +104,42 @@ test('land requests forward only documented fields, with the right scope', () =>
     planLandRequest('land:history', { key: 'fw3:0:0', order: 'newest', sinceAt: 5, before: 9, viewerId: 2 }, { signedIn: true, publicApp: true }).body,
     { key: 'fw3:0:0', order: 'newest', sinceAt: 5, before: 9 }
   );
+});
+
+test('signed-out visitors can read plot entities by region in a public app', () => {
+  const guest = { signedIn: false, publicApp: true, guestToken: 'guest-token' };
+  const payload = { region: 'fw3', key: 'fw3:0:0', cardId: 17, userId: 9 };
+  assert.deepEqual(planLandRequest('land:entities', payload, guest), {
+    operation: 'entities',
+    scope: 'land:read',
+    body: { region: 'fw3' },
+    publicRead: true,
+    guestToken: null
+  });
+  assert.equal(planLandRequest('land:entities', payload, { ...guest, publicApp: false }).publicRead, false);
+  assert.equal(planLandRequest('land:entities', payload, { ...guest, signedIn: true }).publicRead, false);
+  assert.equal(isMutatingPreviewRequestType('land:entities'), false);
+});
+
+test('placing and removing plot entities filter their fields and require a live land write', () => {
+  const placement = { key: 'fw3:0:0', cardId: 17, x: 0, y: 8, z: 3, yaw: 0 };
+  const payload = { ...placement, region: 'fw3', userId: 9, grant: 'frame-grant' };
+  const live = { runtimeOnly: true, appMcpControlled: false, grant: 'published-grant' };
+  for (const [operation, body] of [
+    ['place-entity', placement],
+    ['remove-entity', { cardId: placement.cardId }]
+  ] as const) {
+    const type = `land:${operation}`;
+    assert.deepEqual(planLandRequest(type, payload, { signedIn: true, publicApp: true }), {
+      operation, scope: 'land:write', body, publicRead: false, guestToken: null
+    });
+    assert.equal(planLandRequest(type, payload, { signedIn: false, publicApp: true, guestToken: 'guest-token' }).publicRead, false);
+    assert.equal(isMutatingPreviewRequestType(type), true);
+    assert.equal(landRequestRuntimeGrant(operation, live), live.grant);
+    for (const context of [{ ...live, runtimeOnly: false }, { ...live, grant: null }, { ...live, appMcpControlled: true }]) {
+      assert.throws(() => landRequestRuntimeGrant(operation, context), { code: 'land_not_live' });
+    }
+  }
 });
 
 test('land zones (11-10): resetArea forwards only region and id, needs sign-in and counts as a write', () => {
@@ -261,6 +300,9 @@ test('the host bridge wires land through the documented pieces', () => {
     "case 'world:edit':",
     "'build_app_world_edit'",
     "case 'land:edit':",
+    "case 'land:entities':",
+    "case 'land:place-entity':",
+    "case 'land:remove-entity':",
     "case 'land:my-friends':",
     "socket.on('build_app_land_event', handleBuildRuntimeLandEvent)",
     "socket.off('build_app_land_event', handleBuildRuntimeLandEvent)",
@@ -326,6 +368,13 @@ test('terrain versions: the stated version reaches the server on joins and edits
     stripLandGuestToken({ ok: true, land: { region: 'tnt-world-v2', credit: false, guest: 'gtoken', terrain: { required: 2, stated: 1, outdated: true } } }),
     { ok: true, land: { region: 'tnt-world-v2', credit: false, terrain: { required: 2, stated: 1, outdated: true } } }
   );
+});
+
+test('the host advertises visitor rule support and forwards the whole patch', () => {
+  assert.equal(hostSupportsFeature('land-visitor-rules'), true);
+  const patch = { key: 'main:0:0', use: 'me', visitor: { allowFly: false, exemptUsers: [4, 5] } };
+  const request = planLandRequest('land:set-rules', patch, { signedIn: true, publicApp: true });
+  assert.deepEqual(request.body, patch);
 });
 
 test('terrain versions: host:supports answers for known features only, and the bridge treats an unknown one as an old page', () => {

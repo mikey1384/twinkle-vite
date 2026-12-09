@@ -10,6 +10,9 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:edit',
   'land:cells',
   'land:plots',
+  'land:entities',
+  'land:place-entity',
+  'land:remove-entity',
   'land:set-rules',
   'land:check',
   'land:history',
@@ -65,7 +68,23 @@ const LAND_OPERATIONS: Record<
   'land:set-rules': {
     operation: 'set-rules',
     scope: 'land:write',
-    fields: ['key', 'build', 'use', 'switches', 'friends', 'allowed', 'signName', 'signWelcome']
+    fields: ['key', 'build', 'use', 'visitor', 'switches', 'friends', 'allowed', 'signName', 'signWelcome']
+  },
+  'land:entities': {
+    operation: 'entities',
+    scope: 'land:read',
+    fields: ['region'],
+    publicRead: true
+  },
+  'land:place-entity': {
+    operation: 'place-entity',
+    scope: 'land:write',
+    fields: ['key', 'cardId', 'x', 'y', 'z', 'yaw']
+  },
+  'land:remove-entity': {
+    operation: 'remove-entity',
+    scope: 'land:write',
+    fields: ['cardId']
   },
   'land:check': { operation: 'check', scope: 'land:read', fields: ['key', 'priceId', 'trim'] },
   'land:my-friends': { operation: 'my-friends', scope: 'land:read', fields: [] },
@@ -111,6 +130,8 @@ export function landRequestRuntimeGrant(
   const liveGrant = runtimeOnly && !appMcpControlled ? grant || null : null;
   if (operation === 'set-app-friends' && !liveGrant)
     throw landRequestError('Open the published app to change your Explorer Friends.', 'land_not_live');
+  if ((operation === 'place-entity' || operation === 'remove-entity') && !liveGrant)
+    throw landRequestError('Open the published app to change the entities on your plot.', 'land_not_live');
   return liveGrant;
 }
 
@@ -129,7 +150,7 @@ export interface LandRequestPlan {
 }
 
 // What one land:<op> request becomes. Signed-out visitors (guests) of a
-// public app read cells and plots, and edit or ask who changed a block as
+// public app read cells, plots and entities, and edit or ask who changed a block as
 // their land guest identity, all through the public route (no sign-in
 // banner, review L5). Every other call needs sign-in (the caller then asks
 // for a token, which shows the sign-in banner to a guest).

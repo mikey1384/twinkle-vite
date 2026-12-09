@@ -1857,7 +1857,6 @@ export default function buildRequestHelpers({
         throw toCardCraftRequestError(error, 'Could not complete the land request.');
       }
     },
-    // Signed-out visitors of a public app read the world and its plots.
     // Signed-out visitors of a public app: reads, and (as their server-issued
     // land guest identity, header x-land-guest) edits and one cell's history.
     async requestBuildLandPublic({
@@ -1867,7 +1866,7 @@ export default function buildRequestHelpers({
       guestToken
     }: {
       buildId: number;
-      operation: 'cells' | 'plots' | 'edit' | 'history';
+      operation: 'cells' | 'plots' | 'entities' | 'edit' | 'history';
       payload: unknown;
       guestToken?: string | null;
     }) {
