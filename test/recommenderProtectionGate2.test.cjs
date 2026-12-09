@@ -282,7 +282,7 @@ function renderSubjectDetails(props) {
 
 test('Profile Featured and Discover Hot Subjects show earned prestige', () => {
   const positive = renderSubjectDetails({ prestigeLevel: 2, prestigeQualifiedCommenters: 4 });
-  assert.match(positive, /Prestige Lv\.2/);
+  assert.match(positive, /Spark Lv\.2/);
   assert.match(positive, /Moon illusion/);
   for (const missing of [{}, { prestigeLevel: 0 }]) {
     assert.doesNotMatch(renderSubjectDetails(missing), /Prestige/);

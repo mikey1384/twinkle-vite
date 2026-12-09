@@ -83,6 +83,7 @@ export default function Header({
 
   const totalRewardedTwinkleCoins =
     myRewardStats?.totalRewardedTwinkleCoins || 0;
+  const unclaimedVaultCount = myRewardStats?.unclaimedVaultCount || 0;
 
   const isAIChat = useIsAIChat();
 
@@ -301,7 +302,10 @@ export default function Header({
             search={search}
             onSetBalanceModalShown={() => setBalanceModalShown(true)}
             totalRewardAmount={
-              totalRewardedTwinkles + totalRewardedTwinkleCoins + (myRewardStats?.unreadRecommendationId ? 1 : 0)
+              totalRewardedTwinkles +
+              totalRewardedTwinkleCoins +
+              unclaimedVaultCount +
+              (myRewardStats?.unreadRecommendationId ? 1 : 0)
             }
           />
           <AccountMenu

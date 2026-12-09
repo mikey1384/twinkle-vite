@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Banner from '~/components/Banner';
-import Button from '~/components/Button';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import Rankings from './Rankings';
 import NotiItem from './NotiItem';
@@ -14,15 +13,13 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import { themedCardBase } from '~/theme/card';
 import { useThemedCardVars } from '~/theme/hooks/useThemedCardVars';
 import { REWARD_VALUE } from '~/constants/defaultValues';
-import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useAppContext, useKeyContext, useNotiContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import useEnsureRankingsLoaded from '~/helpers/hooks/useEnsureRankingsLoaded';
-import { SITE_NAME } from '~/constants/siteBrand';
-
-const tapToCollectRewardsLabel = 'Tap to collect all your rewards';
-const yourXPLabel = 'Your XP';
-const yourTwinkleCoinsLabel = `Your ${SITE_NAME} Coins`;
+import CollectCard from './RewardsVault/CollectCard';
+import RevealModal from './RewardsVault/RevealModal';
+import { isAccountChangedError } from '~/helpers/authTokenIdentity';
+import type { CollectionReceipt } from '~/types/rewardsVault';
 
 export default function MainFeeds({
   activeTab,
@@ -73,23 +70,29 @@ export default function MainFeeds({
   const loadMoreRewards = useAppContext(
     (v) => v.requestHelpers.loadMoreRewards
   );
-  const updateUserXP = useAppContext((v) => v.requestHelpers.updateUserXP);
-  const collectRewardedCoins = useAppContext(
-    (v) => v.requestHelpers.collectRewardedCoins
-  );
+  const collectRewards = useAppContext((v) => v.requestHelpers.collectRewards);
+  const loadRewards = useAppContext((v) => v.requestHelpers.loadRewards);
+  const onLoadRewards = useNotiContext((v) => v.actions.onLoadRewards);
+  const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const myAllTimeRank = useNotiContext((v) => v.state.myAllTimeRank);
   const userId = useKeyContext((v) => v.myState.userId);
   const twinkleXP = useKeyContext((v) => v.myState.twinkleXP);
-  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const alertRole = useRoleColor('alert', { fallback: 'gold' });
-  const successRole = useRoleColor('success', { fallback: 'green' });
   const alertColor = alertRole.colorKey;
-  const successColor = successRole.colorKey;
   const totalRewardedTwinkles = useNotiContext((v) =>
     userId ? v.state?.notiObj?.[userId]?.totalRewardedTwinkles || 0 : 0
   );
   const totalRewardedTwinkleCoins = useNotiContext((v) =>
     userId ? v.state?.notiObj?.[userId]?.totalRewardedTwinkleCoins || 0 : 0
+  );
+  const unclaimedVaultXP = useNotiContext((v) =>
+    userId ? v.state?.notiObj?.[userId]?.unclaimedVaultXP || 0 : 0
+  );
+  const unclaimedVaultCount = useNotiContext((v) =>
+    userId ? v.state?.notiObj?.[userId]?.unclaimedVaultCount || 0 : 0
+  );
+  const rewardsRequestOrder = useNotiContext((v) =>
+    userId ? v.state?.notiObj?.[userId]?.rewardsRequestOrder || 0 : 0
   );
   const numNewNotis = useNotiContext((v) => v.state.numNewNotis);
   const onCollectRewards = useNotiContext((v) => v.actions.onCollectRewards);
@@ -103,10 +106,8 @@ export default function MainFeeds({
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const [loading, setLoading] = useState(false);
   const [loadingNewFeeds, setLoadingNewFeeds] = useState(false);
-  const [originalTwinkleXP, setOriginalTwinkleXP] = useState(0);
-  const [originalTwinkleCoins, setOriginalTwinkleCoins] = useState(0);
-  const [totalTwinkles, setTotalTwinkles] = useState(0);
-  const [totalCoins, setTotalCoins] = useState(0);
+  const [collectError, setCollectError] = useState('');
+  const [receipt, setReceipt] = useState<CollectionReceipt | null>(null);
   const { loading: rankingsLoading } = useEnsureRankingsLoaded({
     enabled: activeTab === 'rankings' || activeTab === 'reward'
   });
@@ -141,30 +142,15 @@ export default function MainFeeds({
     []
   );
 
-  useEffect(() => {
-    if (totalRewardedTwinkles > 0) {
-      setTotalTwinkles(totalRewardedTwinkles);
-    }
-    if (totalRewardedTwinkleCoins > 0) {
-      setTotalCoins(totalRewardedTwinkleCoins);
-    }
-  }, [totalRewardedTwinkles, totalRewardedTwinkleCoins]);
-
-  const twinkleLabel = useMemo(() => {
-    return `${totalTwinkles} Twinkle${totalTwinkles !== 1 ? 's' : ''}`;
-  }, [totalTwinkles]);
-
-  const totalRewardAmount = useMemo(
-    () => totalRewardedTwinkles + totalRewardedTwinkleCoins,
-    [totalRewardedTwinkleCoins, totalRewardedTwinkles]
-  );
+  const hasCollectibleRewards =
+    unclaimedVaultCount > 0 ||
+    totalRewardedTwinkles > 0 ||
+    totalRewardedTwinkleCoins > 0;
 
   useEffect(() => {
-    if (activeTab !== 'reward' && totalRewardAmount === 0) {
-      setTotalTwinkles(0);
-      setTotalCoins(0);
-    }
-  }, [activeTab, totalRewardAmount]);
+    setReceipt(null);
+    setCollectError('');
+  }, [userId]);
 
   const NotificationsItems = useMemo(() => {
     const sections: { label: string; items: any[] }[] = [];
@@ -268,7 +254,7 @@ export default function MainFeeds({
     <ErrorBoundary componentPath="Notification/MainFeeds/index" style={style}>
       {!!userId &&
         numNewNotis > 0 &&
-        !(activeTab === 'reward' && totalRewardAmount > 0) && (
+        !(activeTab === 'reward' && hasCollectibleRewards) && (
           <Banner
             loading={loadingNewFeeds}
             color={alertColor}
@@ -281,80 +267,23 @@ export default function MainFeeds({
           </Banner>
         )}
       {/* Pending rewards also drive the tab glow. Keep their collection
-          control visible independently of News/profile loading; the button
-          already waits for the canonical XP balance before enabling. */}
-      {activeTab === 'reward' && (
-        <ErrorBoundary componentPath="Notification/MainFeeds/RewardNotification">
-          {totalRewardAmount > 0 ? (
-            <Button
-              variant="solid"
-              size="lg"
-              color="theme"
-              stretch
-              loading={collectingReward || typeof twinkleXP !== 'number'}
-              style={{
-                marginBottom: '1rem',
-                padding: '1.2rem 1.6rem',
-                height: 'auto',
-                whiteSpace: 'normal'
-              }}
-              onClick={handleCollectReward}
-            >
-              <div>
-                <p style={{ fontSize: 'calc(17 * var(--px))', fontWeight: 700 }}>
-                  {tapToCollectRewardsLabel}
-                </p>
-                {totalTwinkles > 0 && (
-                  <p style={{ fontSize: 'calc(13.5 * var(--px))', marginTop: '0.4rem', opacity: 0.92 }}>
-                    {twinkleLabel} ({totalTwinkles} * {REWARD_VALUE} ={' '}
-                    {addCommasToNumber(totalTwinkles * REWARD_VALUE)} XP)
-                  </p>
-                )}
-                {totalCoins > 0 && (
-                  <p style={{ fontSize: 'calc(13.5 * var(--px))', marginTop: '0.4rem', opacity: 0.92 }}>
-                    {addCommasToNumber(totalCoins)} {SITE_NAME} Coin
-                    {totalCoins !== 1 ? 's' : ''}
-                  </p>
-                )}
-              </div>
-            </Button>
-          ) : totalTwinkles > 0 || totalCoins > 0 ? (
-            <Banner color={successColor} style={{ marginBottom: '1rem' }}>
-              {totalTwinkles > 0 ? (
-                <div style={{ fontSize: '1.7rem' }}>
-                  <p>
-                    {yourXPLabel}: {addCommasToNumber(originalTwinkleXP)} XP{' '}
-                    {'=>'}{' '}
-                    {addCommasToNumber(
-                      originalTwinkleXP + totalTwinkles * REWARD_VALUE
-                    )}{' '}
-                    XP
-                  </p>
-                  <p style={{ fontSize: '1.5rem' }}>
-                    (+ {addCommasToNumber(totalTwinkles * REWARD_VALUE)} XP)
-                  </p>
-                </div>
-              ) : null}
-              {totalCoins > 0 ? (
-                <div
-                  style={{
-                    fontSize: '1.7rem',
-                    marginTop: totalTwinkles > 0 ? '1rem' : 0
-                  }}
-                >
-                  <p>
-                    {yourTwinkleCoinsLabel}:{' '}
-                    {addCommasToNumber(originalTwinkleCoins)} {'=>'}{' '}
-                    {addCommasToNumber(originalTwinkleCoins + totalCoins)}
-                  </p>
-                  <p style={{ fontSize: '1.5rem' }}>
-                    (+ {addCommasToNumber(totalCoins)})
-                  </p>
-                </div>
-              ) : null}
-            </Banner>
-          ) : null}
+          control visible independently of News/profile loading. */}
+      {activeTab === 'reward' && !!userId && hasCollectibleRewards && (
+        <ErrorBoundary componentPath="Notification/MainFeeds/RewardsVault/CollectCard">
+          <CollectCard
+            collecting={collectingReward}
+            error={collectError}
+            onCollect={handleCollectReward}
+            totalRewardedTwinkles={totalRewardedTwinkles}
+            totalRewardedTwinkleCoins={totalRewardedTwinkleCoins}
+            unclaimedVaultCount={unclaimedVaultCount}
+            unclaimedVaultXP={unclaimedVaultXP}
+            twinkleXPValue={REWARD_VALUE}
+          />
         </ErrorBoundary>
+      )}
+      {receipt && (
+        <RevealModal receipt={receipt} onHide={() => setReceipt(null)} />
       )}
       {activeTab === 'reward' && !!userId && typeof twinkleXP === 'number' && (
         <MyRank
@@ -424,35 +353,79 @@ export default function MainFeeds({
   );
 
   async function handleCollectReward() {
+    if (collectingReward || !userId) return;
+    const collectorId = userId;
+    setCollectError('');
     onSetCollectingReward(true);
     try {
-      if (typeof twinkleXP === 'number') {
-        setOriginalTwinkleXP(twinkleXP);
-        setOriginalTwinkleCoins(twinkleCoins);
-        const coins = await collectRewardedCoins();
-        const { xp, rank } = await updateUserXP({ action: 'collect' });
-        onSetUserState({
-          userId,
-          newState: { twinkleXP: xp, twinkleCoins: coins, rank }
-        });
-        onCollectRewards(userId);
+      // The claim is bound to this account's credential before it is sent;
+      // another tab's sign-in can never claim (or reveal) its own vault here.
+      const { requestOrder, ...result } = await collectRewards({
+        userId: collectorId
+      });
+      if (checkUserChange(collectorId)) return;
+      // The receipt is canonical: balances, rank and amounts all come from
+      // the collect transaction itself.
+      onSetUserState({
+        userId: collectorId,
+        newState: {
+          twinkleXP: result.xp,
+          rank: result.rank,
+          twinkleCoins: result.coins
+        }
+      });
+      // Ordered with the rewards snapshots: it clears pending totals only
+      // when no snapshot newer than this claim has reported a fresh award.
+      onCollectRewards({ userId: collectorId, requestOrder });
+      if (
+        result.xpCollected > 0 ||
+        result.coinsCollected > 0 ||
+        result.collectedItems.length > 0
+      ) {
+        setReceipt(result);
       }
+      void refreshRewards(collectorId);
     } catch (error) {
-      console.error('Error collecting reward:', error);
+      if (isAccountChangedError(error) || checkUserChange(collectorId)) return;
+      console.error('Error collecting rewards:', error);
+      setCollectError("Couldn't open your rewards. Please try again.");
+      void refreshRewards(collectorId);
     } finally {
       onSetCollectingReward(false);
+    }
+  }
+
+  // Pull the server's post-collect totals so feed rows flip from "Ready to
+  // collect" to claimed and anything that arrived meanwhile reappears.
+  async function refreshRewards(collectorId: number) {
+    try {
+      const data = await loadRewards({ userId: collectorId });
+      if (!checkUserChange(collectorId)) {
+        onLoadRewards({ ...data, userId: collectorId });
+      }
+    } catch (error) {
+      if (isAccountChangedError(error)) return;
+      console.error('Could not refresh rewards after collecting', error);
     }
   }
 
   async function handleNewNotiAlertClick() {
     try {
       setLoadingNewFeeds(true);
-      const { currentChatSubject, loadMoreNotifications, notifications } =
-        await fetchNotifications();
+      const {
+        currentChatSubject,
+        loadMoreNotifications,
+        notifications,
+        unclaimedVaultXP,
+        unclaimedVaultCount
+      } = await fetchNotifications({ userId });
+      if (checkUserChange(userId)) return;
       onLoadNotifications({
         currentChatSubject,
         loadMoreNotifications,
         notifications,
+        unclaimedVaultXP,
+        unclaimedVaultCount,
         userId
       });
       selectNotiTab();
@@ -480,11 +453,19 @@ export default function MainFeeds({
         });
       } else {
         const lastReward = rewards[rewards.length - 1];
+        // the page is only valid against the first-page snapshot it extends
+        const snapshotOrder = rewardsRequestOrder;
         const data = await loadMoreRewards(
           lastReward.id,
-          lastReward.timeStamp
+          lastReward.timeStamp,
+          { userId }
         );
-        onLoadMoreRewards({ data, userId, afterId: lastReward.id });
+        onLoadMoreRewards({
+          data,
+          userId,
+          afterId: lastReward.id,
+          snapshotOrder
+        });
       }
     } catch (error) {
       console.error(error);

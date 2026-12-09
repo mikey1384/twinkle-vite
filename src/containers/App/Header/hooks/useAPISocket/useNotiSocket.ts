@@ -18,6 +18,7 @@ import {
 } from './achievementProgressEventDedupe';
 import { extractLiveCommentFields } from '~/helpers/liveComments';
 import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
+import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 interface AdminTelemetryEvent {
   message?: string;
   notifyAdmin?: boolean;
@@ -113,19 +114,35 @@ export default function useNotiSocket({
     socket.on('admin_telemetry_received', handleAdminTelemetry);
     socket.on('new_post_uploaded', handleNewPost);
     socket.on('new_reward_posted', handleNewReward);
-    async function refreshRecommendationRewards(event?: { xpChanged?: boolean }) {
+    async function refreshRecommendationRewards() {
       if (!userId) return;
-      if (event?.xpChanged) onUpdateMyXpRef.current();
       try {
-        const data = await loadRewards();
+        // loadRewards never joins an in-flight GET, so a read that started
+        // before another tab's claim cannot stand in for this refresh.
+        const data = await loadRewards({ userId });
         if (userId === userIdRef.current) onLoadRewards({ ...data, userId });
       } catch (error) {
+        if (isAccountChangedError(error)) return;
         console.error('Could not refresh recommendation rewards', error);
       }
     }
+    // Another tab collected (or a reward was earned). The rewards GET carries
+    // only pending totals, so spendable balances are reconciled separately:
+    // a coins-only claim reports `xpChanged: false` yet still moves Coins.
+    function handleRecommendationRewardsChanged(event?: {
+      xpChanged?: boolean;
+    }) {
+      if (!userId) return;
+      if (event?.xpChanged) onUpdateMyXpRef.current();
+      handleUpdateMyCoins();
+      void refreshRecommendationRewards();
+    }
     if (socket.connected) void refreshRecommendationRewards();
     socket.on('connect', refreshRecommendationRewards);
-    socket.on('recommendation_rewards_changed', refreshRecommendationRewards);
+    socket.on(
+      'recommendation_rewards_changed',
+      handleRecommendationRewardsChanged
+    );
     socket.on('new_recommendation_posted', handleNewRecommendation);
 
     return function cleanUp() {
@@ -141,7 +158,10 @@ export default function useNotiSocket({
       socket.off('new_post_uploaded', handleNewPost);
       socket.off('new_reward_posted', handleNewReward);
       socket.off('connect', refreshRecommendationRewards);
-      socket.off('recommendation_rewards_changed', refreshRecommendationRewards);
+      socket.off(
+        'recommendation_rewards_changed',
+        handleRecommendationRewardsChanged
+      );
       socket.off('new_recommendation_posted', handleNewRecommendation);
     };
 
@@ -164,12 +184,19 @@ export default function useNotiSocket({
       if (!userId || !Array.isArray(buildIds) || buildIds.length === 0) {
         return;
       }
-      const { currentChatSubject, loadMoreNotifications, notifications } =
-        await fetchNotifications({ fromWriter: true });
+      const {
+        currentChatSubject,
+        loadMoreNotifications,
+        notifications,
+        unclaimedVaultXP,
+        unclaimedVaultCount
+      } = await fetchNotifications({ fromWriter: true });
       onLoadNotifications({
         currentChatSubject,
         loadMoreNotifications,
         notifications,
+        unclaimedVaultXP,
+        unclaimedVaultCount,
         preserveUnreadCount: true,
         userId
       });
@@ -529,14 +556,23 @@ export default function useNotiSocket({
       if (receiverId === userId) {
         onSetRewardsTimeoutExecuted(false);
 
-        const { currentChatSubject, loadMoreNotifications, notifications } =
-          await fetchNotifications();
+        const {
+          currentChatSubject,
+          loadMoreNotifications,
+          notifications,
+          unclaimedVaultXP,
+          unclaimedVaultCount
+        } = await fetchNotifications({ userId });
+        const rewardsData = await loadRewards({ userId });
+        if (userId !== userIdRef.current) return;
 
-        onLoadRewards({ ...(await loadRewards()), userId });
+        onLoadRewards({ ...rewardsData, userId });
         onLoadNotifications({
           currentChatSubject,
           loadMoreNotifications,
           notifications,
+          unclaimedVaultXP,
+          unclaimedVaultCount,
           userId
         });
       }

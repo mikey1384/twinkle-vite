@@ -340,11 +340,17 @@ export interface SpotlightExtraHighlight {
   path: string;
   uploaderUsername?: string;
   timeStamp: number;
+  // optional: lets a highlight open in place like its lead (AI Card modal,
+  // Chess puzzle, Wordle) when the API supplies them
+  category?: string;
+  cardId?: number;
 }
 
 export interface SpotlightAppGrouping {
   buildId?: number;
   appTitle?: string;
   appHighlightCount?: number;
+  // grouped slots (a Lumine App or a playground game): every member counted
+  groupHighlightCount?: number;
   extraHighlights?: SpotlightExtraHighlight[];
 }

@@ -5,13 +5,96 @@ import { trackCoinSpend } from '~/helpers/analytics';
 import { RequestHelpers } from '~/types';
 import { clientVersion } from '~/constants/defaultValues';
 import { buildClientVersionCheckUrl } from '~/helpers/clientUpdate';
+import {
+  authTokenBelongsToUser,
+  createAccountChangedError,
+  isAccountChangedError
+} from '~/helpers/authTokenIdentity';
+import type { CollectionReceipt } from '~/types/rewardsVault';
 
 let rewardsRequestOrder = 0;
+
+const REQUIRED_RECEIPT_NUMBERS = [
+  'xp',
+  'previousXP',
+  'xpCollected',
+  'rank',
+  'coins',
+  'coinsCollected',
+  'legacyTwinklesCollected',
+  'totalCollectedCount'
+] as const;
+
+function toReceiptNumber(value: unknown) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const numberValue = Number(value);
+    return Number.isFinite(numberValue) ? numberValue : null;
+  }
+  return null;
+}
+
+// Every balance in the receipt is written straight into wallet state, so a
+// partial body (e.g. only `xp`) must be rejected rather than applied.
+function parseCollectionReceipt(data: unknown): CollectionReceipt {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Unexpected collect rewards response');
+  }
+  const body = data as Record<string, unknown>;
+  const numbers = {} as Record<(typeof REQUIRED_RECEIPT_NUMBERS)[number], number>;
+  for (const field of REQUIRED_RECEIPT_NUMBERS) {
+    const value = toReceiptNumber(body[field]);
+    if (value === null) {
+      throw new Error(`Collect rewards response is missing ${field}`);
+    }
+    numbers[field] = value;
+  }
+  if (!Array.isArray(body.collectedItems)) {
+    throw new Error('Collect rewards response is missing collectedItems');
+  }
+  return {
+    ...(body as unknown as CollectionReceipt),
+    ...numbers,
+    collectedItems: body.collectedItems
+  };
+}
+
+function toOptionalCount(value: unknown) {
+  if (value === null || typeof value === 'undefined' || value === '') {
+    return undefined;
+  }
+  const numberValue = Number(value);
+  return Number.isFinite(numberValue) ? Math.max(0, numberValue) : undefined;
+}
 
 export default function notificationRequestHelpers({
   auth,
   handleError
 }: RequestHelpers) {
+  // Binds a request to the account the UI is showing. The credential is read
+  // once and reused for the request, so a token written by another tab after
+  // this point can never authenticate it, and a token that already belongs to
+  // someone else stops the request before it is sent. `assertStillBound`
+  // rejects a response whose credential was replaced while it was in flight.
+  function bindAccount(userId?: number | null) {
+    const config = auth();
+    if (!userId) {
+      return { config, assertStillBound() {} };
+    }
+    const credential = config?.headers?.authorization;
+    if (!authTokenBelongsToUser(credential, userId)) {
+      throw createAccountChangedError();
+    }
+    return {
+      config,
+      assertStillBound() {
+        if (auth()?.headers?.authorization !== credential) {
+          throw createAccountChangedError();
+        }
+      }
+    };
+  }
+
   return {
     // The answer decides whether to blockade the screen, so it must come from
     // the network every time. The server's no-store policy cannot retroactively
@@ -30,18 +113,34 @@ export default function notificationRequestHelpers({
         return handleError(error);
       }
     },
-    async fetchNotifications(options?: { fromWriter?: boolean }) {
+    async fetchNotifications(options?: {
+      fromWriter?: boolean;
+      userId?: number | null;
+    }) {
+      const binding = bindAccount(options?.userId);
       try {
         const query = options?.fromWriter ? '?fromWriter=1' : '';
         const {
-          data: { currentChatSubject, loadMoreNotifications, notifications }
-        } = await request.get(`${URL}/notification${query}`, auth());
+          data: {
+            currentChatSubject,
+            loadMoreNotifications,
+            notifications,
+            unclaimedVaultXP,
+            unclaimedVaultCount
+          }
+        } = await request.get(`${URL}/notification${query}`, binding.config);
+        binding.assertStillBound();
         return {
           currentChatSubject,
           loadMoreNotifications,
-          notifications
+          notifications,
+          // an older API omits the vault totals; read them as "unknown"
+          // (undefined) rather than zero so they never clear a newer snapshot
+          unclaimedVaultXP: toOptionalCount(unclaimedVaultXP),
+          unclaimedVaultCount: toOptionalCount(unclaimedVaultCount)
         };
       } catch (error) {
+        if (isAccountChangedError(error)) throw error;
         return handleError(error);
       }
     },
@@ -190,23 +289,38 @@ export default function notificationRequestHelpers({
         return handleError(error);
       }
     },
-    async loadMoreRewards(lastId: number | string, lastTimeStamp?: number) {
+    async loadMoreRewards(
+      lastId: number | string,
+      lastTimeStamp?: number,
+      options?: { userId?: number | null }
+    ) {
+      const binding = bindAccount(options?.userId);
       try {
         const cursorTimeStamp = Number(lastTimeStamp || 0);
         const { data } = await request.get(
           `${URL}/notification/more/rewards?lastId=${encodeURIComponent(
             String(lastId)
           )}${cursorTimeStamp ? `&lastTimeStamp=${cursorTimeStamp}` : ''}`,
-          auth()
+          binding.config
         );
+        binding.assertStillBound();
         return data;
       } catch (error) {
+        if (isAccountChangedError(error)) throw error;
         return handleError(error);
       }
     },
-    async loadRewards(viewedThroughId?: number) {
+    // Every rewards snapshot is ordered, and the newest order owns the feed and
+    // pending totals. It must never join an identical GET already in flight:
+    // after a claim or socket event that older read can hold pre-collect rows
+    // under a newer order, so the scheduler's GET collapsing is disabled here.
+    async loadRewards({
+      viewedThroughId,
+      userId
+    }: { viewedThroughId?: number; userId?: number | null } = {}) {
       const requestOrder = ++rewardsRequestOrder;
-      const config = auth();
+      const binding = bindAccount(userId);
+      const { config } = binding;
       if (config.headers.authorization === null) {
         return {
           rewards: [],
@@ -214,6 +328,8 @@ export default function notificationRequestHelpers({
           unreadRecommendationId: 0,
           totalRewardedTwinkles: 0,
           totalRewardedTwinkleCoins: 0,
+          unclaimedVaultXP: 0,
+          unclaimedVaultCount: 0,
           requestOrder
         };
       }
@@ -225,12 +341,46 @@ export default function notificationRequestHelpers({
             config
           );
         }
-        const { data } = await request.get(
-          `${URL}/notification/rewards`,
-          config
-        );
-        return { ...data, requestOrder };
+        const { data } = await request.get(`${URL}/notification/rewards`, {
+          ...config,
+          meta: { collapseKey: null }
+        });
+        binding.assertStillBound();
+        return {
+          ...data,
+          unclaimedVaultXP: toOptionalCount(data?.unclaimedVaultXP) ?? 0,
+          unclaimedVaultCount: toOptionalCount(data?.unclaimedVaultCount) ?? 0,
+          requestOrder
+        };
       } catch (error) {
+        if (isAccountChangedError(error)) throw error;
+        return handleError(error);
+      }
+    },
+    // One server transaction claims every pending vault reward plus legacy
+    // Twinkles and Coins. The server picks the user and all amounts; the
+    // receipt is the only source for the new balances and the reveal.
+    // Viewing (`/rewards/viewed`) is a separate acknowledgement.
+    // The claim is bound to `userId` before it is sent (see bindAccount), and
+    // `requestOrder` places the receipt in the rewards snapshot order: a
+    // snapshot requested after this claim began is newer than the receipt.
+    async collectRewards({
+      userId
+    }: {
+      userId: number;
+    }): Promise<CollectionReceipt & { requestOrder: number }> {
+      const binding = bindAccount(userId);
+      const requestOrder = ++rewardsRequestOrder;
+      try {
+        const { data } = await request.post(
+          `${URL}/notification/rewards/collect`,
+          {},
+          { ...binding.config, timeout: 30000 }
+        );
+        binding.assertStillBound();
+        return { ...parseCollectionReceipt(data), requestOrder };
+      } catch (error) {
+        if (isAccountChangedError(error)) throw error;
         return handleError(error);
       }
     },

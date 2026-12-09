@@ -17,7 +17,7 @@ const quickAccessSource = readFileSync(
 );
 
 assert.match(notiSocketSource, /socket\.on\('build_deleted', handleBuildDeleted\)/);
-assert.match(notiSocketSource, /fetchNotifications\(\)/);
+assert.match(notiSocketSource, /fetchNotifications\(\{ fromWriter: true \}\)/);
 assert.match(notiSocketSource, /onLoadNotifications\(/);
 assert.match(
   quickAccessSource,

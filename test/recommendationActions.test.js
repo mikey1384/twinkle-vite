@@ -172,7 +172,11 @@ test('Home friend attribution leads a newer stranger and enables editing only fo
     const markup = render(recommendations);
     assert.match(markup, recommendations.length ? /Recommended by <b>Hina<\/b>/ : /Friend pick from <b>Hina<\/b>/);
     assert.match(markup, /Read the ending/);
-    assert.doesNotMatch(markup, /New note|Add note|Edit note|<textarea/);
+    // the friend's note leads a newer stranger's note
+    if (markup.includes('New note')) {
+      assert.ok(markup.indexOf('Read the ending') < markup.indexOf('New note'));
+    }
+    assert.doesNotMatch(markup, /Add note|Edit note|<textarea/);
   }
   assert.match(render([stranger, { userId: 1, username: 'Me' }]), /Add note/);
   view.dispose();

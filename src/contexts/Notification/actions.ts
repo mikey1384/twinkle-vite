@@ -14,9 +14,16 @@ export default function NotiActions(dispatch: Dispatch) {
         data
       });
     },
-    onCollectRewards(userId: number) {
+    onCollectRewards({
+      requestOrder,
+      userId
+    }: {
+      requestOrder: number;
+      userId: number;
+    }) {
       return dispatch({
         type: 'COLLECT_REWARDS',
+        requestOrder,
         userId
       });
     },
@@ -25,12 +32,16 @@ export default function NotiActions(dispatch: Dispatch) {
       loadMoreNotifications,
       notifications,
       preserveUnreadCount,
+      unclaimedVaultXP,
+      unclaimedVaultCount,
       userId
     }: {
       currentChatSubject: string;
       loadMoreNotifications: boolean;
       notifications: object[];
       preserveUnreadCount?: boolean;
+      unclaimedVaultXP?: number;
+      unclaimedVaultCount?: number;
       userId: number;
     }) {
       return dispatch({
@@ -39,6 +50,8 @@ export default function NotiActions(dispatch: Dispatch) {
         loadMoreNotifications,
         notifications,
         preserveUnreadCount,
+        unclaimedVaultXP,
+        unclaimedVaultCount,
         userId
       });
     },
@@ -47,6 +60,8 @@ export default function NotiActions(dispatch: Dispatch) {
       loadMoreRewards: boolean;
       totalRewardedTwinkles: number;
       totalRewardedTwinkleCoins: number;
+      unclaimedVaultXP?: number;
+      unclaimedVaultCount?: number;
       unreadRecommendationId: number;
       requestOrder: number;
       userId: number;
@@ -141,11 +156,22 @@ export default function NotiActions(dispatch: Dispatch) {
         eventTimeMs
       });
     },
-    onLoadMoreRewards({ userId, data, afterId }: { userId: number; data: object; afterId: string | number }) {
+    onLoadMoreRewards({
+      userId,
+      data,
+      afterId,
+      snapshotOrder
+    }: {
+      userId: number;
+      data: object;
+      afterId: string | number;
+      snapshotOrder: number;
+    }) {
       return dispatch({
         type: 'LOAD_MORE_REWARDS',
         afterId,
         data,
+        snapshotOrder,
         userId
       });
     },

@@ -84,6 +84,8 @@ test('recommendation notifications show the stored award above the target and no
     '~/helpers/timeStampHelpers': { timeSince: () => 'just now' },
     '../../Styles': { notiFeedListItem: '' },
     './RewardText': leaf,
+    '~/components/Icon': leaf,
+    '~/components/SubjectPrestigeBadge': leaf,
     '~/helpers/profileGalleryPicture': {},
     '~/components/ContentLink': leaf,
     '@emotion/css': { css },

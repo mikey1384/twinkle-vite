@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  countHiddenSpotlightHighlights,
   getSpotlightExtraHighlights,
+  SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS,
   spotlightHighlightLabel
 } from '../src/containers/Home/Stories/Featured/spotlightHighlights';
 
@@ -48,7 +50,7 @@ test('Spotlight renders the rows as their own links that never break the rails',
   );
   assert.match(source, /const extraHighlights = getSpotlightExtraHighlights\(activeItem\)/);
   assert.match(source, /<Link\s+key=\{`\$\{highlight\.contentType\}:\$\{highlight\.id\}`\}\s+to=\{highlight\.path\}/);
-  assert.match(source, /event\.stopPropagation\(\);\s*handleOpenHighlight\(highlight\)/);
+  assert.match(source, /event\.stopPropagation\(\);\s*handleOpenHighlight\(highlight, event\)/);
   assert.match(source, /text-overflow: ellipsis;/);
   assert.match(source, /data-has-app-highlights=\{extraHighlights\.length > 0 \|\| undefined\}/);
   // The rows sit between the story link and the meta row, outside the
@@ -56,4 +58,43 @@ test('Spotlight renders the rows as their own links that never break the rails',
   const storyLinkEnd = source.indexOf('</Link>', source.indexOf('className={bodyLinkClass}'));
   assert.ok(source.indexOf('className={moreFromAppClass}') > storyLinkEnd);
   assert.match(source, /export interface HomeSpotlightItem extends SpotlightAppGrouping/);
+});
+
+test('the "+N" pills count every grouped highlight not on screen', () => {
+  // A three-item group: the lead plus two rows on desktop, the lead plus one
+  // row on phones (CSS hides the second), so the phone pill says +1.
+  assert.deepEqual(countHiddenSpotlightHighlights({ groupTotal: 3, shownCount: 2 }), {
+    desktop: 0,
+    mobile: 1
+  });
+  assert.deepEqual(countHiddenSpotlightHighlights({ groupTotal: 5, shownCount: 2 }), {
+    desktop: 2,
+    mobile: 3
+  });
+  assert.deepEqual(countHiddenSpotlightHighlights({ groupTotal: 2, shownCount: 1 }), {
+    desktop: 0,
+    mobile: 0
+  });
+  // an older payload without a group total still counts the hidden row
+  assert.deepEqual(countHiddenSpotlightHighlights({ groupTotal: 0, shownCount: 2 }), {
+    desktop: 0,
+    mobile: 1
+  });
+  assert.deepEqual(countHiddenSpotlightHighlights({ groupTotal: 0, shownCount: 0 }), {
+    desktop: 0,
+    mobile: 0
+  });
+
+  const source = readFileSync(
+    path.join(process.cwd(), 'src/containers/Home/Stories/Featured/Spotlight.tsx'),
+    'utf8'
+  );
+  assert.equal(SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS, 1);
+  // the CSS that hides rows and the count share one constant
+  assert.match(
+    source,
+    /> a:nth-of-type\(n \+ \$\{SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS \+ 1\}\)/
+  );
+  assert.match(source, /\+\{mobileMoreHighlightCount\}/);
+  assert.match(source, /index === 0 && mobileMoreHighlightCount > 0/);
 });

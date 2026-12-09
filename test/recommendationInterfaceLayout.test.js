@@ -37,6 +37,7 @@ test('one recommender opens an accessible list with weight and note beside their
     '~/components/ContentActions': { TactileActionButton: stub },
     '~/components/Modals/UserListModal': modal,
     '~/components/RecommendationNoteText': statusHarness.RecommendationNoteText,
+    '~/components/ClampedText': statusHarness.ClampedText,
     '~/helpers/recommendationNotes': statusHarness.recommendationNotes
   }).default;
   const render = () => view.render(() => Status({

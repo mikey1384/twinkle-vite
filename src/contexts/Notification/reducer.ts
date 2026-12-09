@@ -270,18 +270,41 @@ export default function NotiReducer(
         versionMatch: action.data.match,
         updateDetail: action.data.updateDetail
       };
-    case 'COLLECT_REWARDS':
+    case 'COLLECT_REWARDS': {
+      // The receipt takes its place in the rewards snapshot order. A snapshot
+      // requested after the claim began may already report a newer award, so
+      // it keeps ownership of the pending totals and rows. Otherwise everything
+      // the current (older) snapshot shows as pending was claimed by this
+      // transaction, and older reads still in flight are retired.
+      const prevUserState = state.notiObj[action.userId];
+      if (
+        !(Number(action.requestOrder) > 0) ||
+        action.requestOrder < (prevUserState?.rewardsRequestOrder || 0)
+      ) {
+        return state;
+      }
       return {
         ...state,
         notiObj: {
           ...state.notiObj,
           [action.userId]: {
-            ...state.notiObj[action.userId],
+            ...prevUserState,
+            rewardsRequestOrder: action.requestOrder,
+            rewards: Array.isArray(prevUserState?.rewards)
+              ? prevUserState.rewards.map((reward: any) =>
+                  reward?.isPendingVault
+                    ? { ...reward, isPendingVault: false, claimed: 1 }
+                    : reward
+                )
+              : prevUserState?.rewards,
             totalRewardedTwinkles: 0,
-            totalRewardedTwinkleCoins: 0
+            totalRewardedTwinkleCoins: 0,
+            unclaimedVaultXP: 0,
+            unclaimedVaultCount: 0
           }
         }
       };
+    }
     case 'INCREASE_NUM_NEW_NOTIS':
       return {
         ...state,
@@ -311,21 +334,36 @@ export default function NotiReducer(
           }
         }
       };
-    case 'LOAD_NOTIFICATIONS':
+    case 'LOAD_NOTIFICATIONS': {
+      const prevUserState = state.notiObj[action.userId];
+      // GET /notification also reports vault totals so the bell can glow
+      // before Rewards loads. Once a /notification/rewards snapshot (with its
+      // request ordering) exists, it alone owns those totals.
+      const hydrateVault =
+        !prevUserState?.rewardsRequestOrder &&
+        typeof action.unclaimedVaultXP === 'number' &&
+        typeof action.unclaimedVaultCount === 'number';
       return {
         ...state,
         currentChatSubject: action.currentChatSubject,
         notiObj: {
           ...state.notiObj,
           [action.userId]: {
-            ...state.notiObj[action.userId],
+            ...prevUserState,
             notifications: action.notifications,
-            loadMore: action.loadMoreNotifications
+            loadMore: action.loadMoreNotifications,
+            ...(hydrateVault
+              ? {
+                  unclaimedVaultXP: action.unclaimedVaultXP,
+                  unclaimedVaultCount: action.unclaimedVaultCount
+                }
+              : {})
           }
         },
         numNewNotis: action.preserveUnreadCount ? state.numNewNotis : 0,
         notificationsLoaded: true
       };
+    }
     case 'UPDATE_BUILD_CONTRIBUTION_INVITE_NOTIFICATION':
       return updateBuildContributionInviteNotification(state, {
         invite: action.invite,
@@ -346,12 +384,23 @@ export default function NotiReducer(
             unreadRecommendationId: action.unreadRecommendationId,
             totalRewardedTwinkles: action.totalRewardedTwinkles,
             totalRewardedTwinkleCoins: action.totalRewardedTwinkleCoins,
+            unclaimedVaultXP: Number(action.unclaimedVaultXP) || 0,
+            unclaimedVaultCount: Number(action.unclaimedVaultCount) || 0,
             loadMoreRewards: action.loadMoreRewards
           }
         }
       };
     case 'LOAD_MORE_REWARDS':
-      if (state.notiObj[action.userId]?.rewards?.at(-1)?.id !== action.afterId) return state;
+      // Vault rows keep their IDs and timestamps through collection, so a
+      // matching cursor alone cannot tell a stale page from a current one.
+      // The page belongs only to the first-page snapshot it was requested from.
+      if (
+        state.notiObj[action.userId]?.rewardsRequestOrder !==
+          action.snapshotOrder ||
+        state.notiObj[action.userId]?.rewards?.at(-1)?.id !== action.afterId
+      ) {
+        return state;
+      }
       return {
         ...state,
         notiObj: {

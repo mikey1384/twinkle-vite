@@ -712,6 +712,7 @@ registerMethods('notification', [
   'loadMoreNotifications',
   'loadMoreRewards',
   'loadRewards',
+  'collectRewards',
   'unlockDailyReward',
   'purchaseDailyTaskRepair',
   'clearUnavailableAIStoryDailyTask',

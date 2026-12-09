@@ -13,6 +13,7 @@ import Icon from '~/components/Icon';
 import request from 'axios';
 import URL from '~/constants/URL';
 import { socket } from '~/constants/sockets/api';
+import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { css } from '@emotion/css';
 import {
   useAppContext,
@@ -72,6 +73,7 @@ export default function NavMenu({
   );
   const hideWatched = useKeyContext((v) => v.myState.hideWatched);
   const userId = useKeyContext((v) => v.myState.userId);
+  const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const { colorKey: linkColor } = useRoleColor('link');
   const { colorKey: userLinkColor } = useRoleColor('userLink', {
     fallback: linkColor
@@ -86,6 +88,7 @@ export default function NavMenu({
   const totalRewardedTwinkles = myRewardStats?.totalRewardedTwinkles || 0;
   const totalRewardedTwinkleCoins =
     myRewardStats?.totalRewardedTwinkleCoins || 0;
+  const unclaimedVaultCount = myRewardStats?.unclaimedVaultCount || 0;
   const onLoadRewards = useNotiContext((v) => v.actions.onLoadRewards);
 
   const [rewardsExist, setRewardsExist] = useState(false);
@@ -185,8 +188,17 @@ export default function NavMenu({
   }, [videoId, hideWatched, userId, playlistId, isContinuing]);
 
   useEffect(() => {
-    setRewardsExist(Boolean(myRewardStats?.unreadRecommendationId) || totalRewardedTwinkles + totalRewardedTwinkleCoins > 0);
-  }, [totalRewardedTwinkles, totalRewardedTwinkleCoins, myRewardStats?.unreadRecommendationId]);
+    setRewardsExist(
+      Boolean(myRewardStats?.unreadRecommendationId) ||
+        totalRewardedTwinkles + totalRewardedTwinkleCoins + unclaimedVaultCount >
+          0
+    );
+  }, [
+    totalRewardedTwinkles,
+    totalRewardedTwinkleCoins,
+    unclaimedVaultCount,
+    myRewardStats?.unreadRecommendationId
+  ]);
 
   return (
     <ErrorBoundary
@@ -422,7 +434,16 @@ export default function NavMenu({
   );
 
   async function handleLoadRewards() {
-    onLoadRewards({ ...(await loadRewards()), userId });
+    const rewardsUserId = userId;
+    try {
+      const data = await loadRewards({ userId: rewardsUserId });
+      if (!checkUserChange(rewardsUserId)) {
+        onLoadRewards({ ...data, userId: rewardsUserId });
+      }
+    } catch (error) {
+      if (isAccountChangedError(error)) return;
+      console.error('Could not refresh rewards', error);
+    }
   }
 
   async function handleToggleHideWatched() {

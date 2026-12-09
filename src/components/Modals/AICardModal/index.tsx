@@ -141,6 +141,13 @@ function labelFromStage(stage: CardImageStage, callingOpenAITime: number) {
   }
 }
 
+// Three columns only fit when every track keeps its minimum: the card column
+// (30rem card + 2.4rem padding), Details (its 2rem frame plus the prompt's 5rem
+// side padding leave ~14rem of text at 28rem), the 24rem menu and two 2rem
+// gaps. Below that the menu moves under Card + Details; otherwise Details is
+// squeezed to one word per line (an 800px dialog has only ~74rem of content).
+const THREE_COLUMN_MIN_WIDTH = '88.4rem';
+
 export default function AICardModal({
   cardId,
   modalOverModal: _modalOverModal,
@@ -529,16 +536,36 @@ export default function AICardModal({
         </div>
       }
     >
-      <div style={{ width: '100%', paddingBottom: '1.6rem' }}>
+      <div
+        className={css`
+          width: 100%;
+          padding-bottom: 1.6rem;
+          container-type: inline-size;
+          container-name: ai-card-modal;
+        `}
+      >
         {card ? (
           <div
             className={css`
               display: grid;
               height: auto;
               width: 100%;
-              grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr);
+              /* The menu column keeps a comfortable 24rem on wide modals so
+                 List for sale / Burn / Distill never clip. */
+              grid-template-columns:
+                auto minmax(0, 1fr) minmax(24rem, 1.05fr);
               column-gap: 2rem;
               grid-row-gap: 2rem;
+              /* Narrower: Card + Details on top, Menu/Offers full width
+                 below. The container query follows the modal's real width
+                 (see THREE_COLUMN_MIN_WIDTH); the media query is the fallback
+                 for older browsers. */
+              @media (max-width: 1024px) {
+                grid-template-columns: auto minmax(0, 1fr);
+              }
+              @container ai-card-modal (max-width: ${THREE_COLUMN_MIN_WIDTH}) {
+                grid-template-columns: auto minmax(0, 1fr);
+              }
               @media (max-width: ${mobileMaxWidth}) {
                 grid-template-columns: auto minmax(0, 1fr);
                 column-gap: 0;
@@ -606,6 +633,16 @@ export default function AICardModal({
               className={css`
                 grid-column: span 1;
                 grid-row: span 1;
+                min-width: 0;
+                box-sizing: border-box;
+                @media (max-width: 1024px) {
+                  grid-column: 1 / -1;
+                  grid-row: 2;
+                }
+                @container ai-card-modal (max-width: ${THREE_COLUMN_MIN_WIDTH}) {
+                  grid-column: 1 / -1;
+                  grid-row: 2;
+                }
                 @media (max-width: ${mobileMaxWidth}) {
                   margin-top: 2rem;
                   grid-column: 1 / -1;

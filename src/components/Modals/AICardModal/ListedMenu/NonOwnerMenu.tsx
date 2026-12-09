@@ -42,6 +42,10 @@ export default function NonOwnerMenu({
     <div
       style={{
         width: '100%',
+        minWidth: 0,
+        maxWidth: '100%',
+        boxSizing: 'border-box',
+        overflowWrap: 'anywhere',
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',

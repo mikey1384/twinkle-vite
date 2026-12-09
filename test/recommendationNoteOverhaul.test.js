@@ -7,6 +7,7 @@ const { assert, driver, find, nodes, React, settle } = harness;
 const test = globalThis.test ?? harness.test;
 const { loadStatus, recommendationNotes } = statusHarness;
 const RecommendationNoteText = statusHarness.RecommendationNoteText.default;
+const ClampedText = statusHarness.ClampedText.default;
 const noop = () => {};
 const {
   NOTE_MAX_LENGTH,
@@ -115,7 +116,7 @@ test('long saved notes collapse with Show more / Show less; short ones do not', 
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(RecommendationNoteText, { text: short })), /Show more/);
 });
 
-test('the strip and the Recommenders list both use the shared note display', () => {
+test('the strip clamps each note inline and the Recommenders list uses the shared note display', () => {
   const view = driver();
   const Status = loadStatus(view);
   const note = 'Line one\nLine two\nLine three';
@@ -123,9 +124,10 @@ test('the strip and the Recommenders list both use the shared note display', () 
     contentType: 'subject', uploaderId: 3,
     recommendations: [{ userId: 2, username: 'Hina', reason: note }]
   }));
-  const strip = nodes(render(), n => n.type === RecommendationNoteText);
+  const strip = nodes(render(), n => n.type === ClampedText);
   assert.equal(strip.length, 1);
   assert.equal(strip[0].props.text, note);
+  assert.equal(strip[0].props.lines, 2);
   find(render(), n => n.props?.['aria-haspopup'] === 'dialog').props.onClick();
   const modal = find(render(), n => n.type === statusHarness.Modal).props;
   const detail = renderToStaticMarkup(modal.users[0].usernameDetail);
@@ -232,4 +234,32 @@ test('eligibility helpers read only the fields a response carries', () => {
   assert.equal(isBotPostRecommendation({ uploaderId: 12 }), false);
   assert.equal(isBotPostRecommendation({ noteRewardSkipReason: 'self', uploaderId: 12 }), false);
   assert.equal(isBotPostRecommendation({ noteRewardSkipReason: 'bot_author' }), true);
+});
+
+test('notes sort friend, boost, own, newest; two show inline and the rest open behind a quiet toggle', () => {
+  const view = driver();
+  const Status = loadStatus(view);
+  const recommendations = [
+    { userId: 2, username: 'Old', reason: 'Old plain', timeStamp: 10 },
+    { userId: 3, username: 'Boost', reason: 'Boosted', weight: 3, timeStamp: 5 },
+    { userId: 1, username: 'Me', reason: 'Mine', timeStamp: 50 },
+    { userId: 4, username: 'New', reason: 'Newest plain', timeStamp: 90 },
+    { userId: 5, username: 'Friend', reason: 'Friend note', timeStamp: 1 },
+    { userId: 6, username: 'Quiet', timeStamp: 95 }
+  ];
+  const render = () => view.render(() => Status({
+    contentType: 'subject', uploaderId: 9, recommendations,
+    friendPick: { userId: 5, username: 'Friend' }
+  }));
+  const texts = tree => nodes(tree, n => n.type === ClampedText).map(n => n.props.text);
+  const toggle = tree => find(tree, n => n.type === 'button' && /more note|Show fewer/.test(String(n.props.children)));
+  assert.deepEqual(texts(render()), ['Friend note', 'Boosted']);
+  assert.equal(toggle(render()).props.children, '+3 more notes ▾');
+  assert.equal(toggle(render()).props['aria-expanded'], false);
+  toggle(render()).props.onClick();
+  assert.deepEqual(texts(render()), ['Friend note', 'Boosted', 'Mine', 'Newest plain', 'Old plain']);
+  assert.equal(toggle(render()).props.children, 'Show fewer ▴');
+  toggle(render()).props.onClick();
+  assert.equal(texts(render()).length, 2);
+  view.dispose();
 });

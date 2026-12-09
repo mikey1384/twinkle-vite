@@ -28,10 +28,12 @@ import {
 } from './spotlightThumbShape';
 import {
   getSpotlightExtraHighlights,
-  spotlightHighlightLabel
+  spotlightHighlightLabel,
+  countHiddenSpotlightHighlights,
+  SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS
 } from './spotlightHighlights';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
-import type { SpotlightAppGrouping } from '~/types';
+import type { SpotlightAppGrouping, SpotlightExtraHighlight } from '~/types';
 
 const AICardModal = lazyWithRetry(
   () => import('~/components/Modals/AICardModal')
@@ -555,12 +557,12 @@ const moreFromAppClass = css`
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   min-width: 0;
   flex: 0 0 clamp(15rem, 40%, 24rem);
   @media (max-width: ${mobileMaxWidth}) {
     flex: 0 0 auto;
-    > a:nth-of-type(n + 2) {
+    > a:nth-of-type(n + ${SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS + 1}) {
       display: none;
     }
   }
@@ -571,7 +573,7 @@ const moreFromAppRowClass = css`
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  height: 2.3rem;
+  height: 2.15rem;
   padding: 0 0.55rem;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -613,14 +615,57 @@ const moreFromAppTitleClass = css`
   text-overflow: ellipsis;
 `;
 
-const moreFromAppSignalClass = css`
-  flex: 0 1 auto;
-  max-width: 45%;
+const moreFromAppUploaderClass = css`
   color: #64748b;
   font-weight: 600;
+`;
+
+// "Also in Chess:" + "+3 more". Fits inside the grouped lead row's 6.4rem
+// thumbnail height with two rows; on phones (one stacked row) the label
+// hides and the count rides on the row itself so the card never grows.
+const moreFromAppHeaderClass = css`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  height: 1.4rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #64748b;
+  @media (max-width: ${mobileMaxWidth}) {
+    display: none;
+  }
+`;
+
+const moreFromAppLabelClass = css`
+  flex: 1 1 auto;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+`;
+
+const moreFromAppCountClass = css`
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #475569;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  &[data-mobile-only='true'] {
+    display: none;
+    @media (max-width: ${mobileMaxWidth}) {
+      display: inline-flex;
+    }
+  }
 `;
 
 const signalClass = css`
@@ -914,6 +959,17 @@ function SpotlightCarousel({
   const thumbShape = mediaUrl ? thumbShapes[mediaUrl] : undefined;
   const navigable = items.length > 1 || nextOffset !== null;
   const extraHighlights = getSpotlightExtraHighlights(activeItem);
+  const groupTotal = Number(
+    activeItem.groupHighlightCount || activeItem.appHighlightCount || 0
+  );
+  const {
+    desktop: moreHighlightCount,
+    mobile: mobileMoreHighlightCount
+  } = countHiddenSpotlightHighlights({
+    groupTotal,
+    shownCount: extraHighlights.length
+  });
+  const groupLabel = activeItem.appTitle || badgeLabel;
   const loadingNext =
     requestedOffset !== null && currentIndex === items.length - 1;
 
@@ -1016,31 +1072,54 @@ function SpotlightCarousel({
               {extraHighlights.length > 0 && (
                 <nav
                   className={moreFromAppClass}
-                  aria-label={
-                    activeItem.appTitle
-                      ? `More from ${activeItem.appTitle}`
-                      : 'More from this app'
-                  }
+                  aria-label={`Also in ${groupLabel}`}
                 >
-                  {extraHighlights.map((highlight) => {
+                  <div className={moreFromAppHeaderClass}>
+                    <span className={moreFromAppLabelClass}>
+                      Also in {groupLabel}:
+                    </span>
+                    {moreHighlightCount > 0 && (
+                      <span className={moreFromAppCountClass}>
+                        +{moreHighlightCount} more
+                      </span>
+                    )}
+                  </div>
+                  {extraHighlights.map((highlight, index) => {
                     const label = spotlightHighlightLabel(highlight);
+                    const uploader = String(
+                      highlight.uploaderUsername || ''
+                    ).trim();
                     return (
                       <Link
                         key={`${highlight.contentType}:${highlight.id}`}
                         to={highlight.path}
                         className={moreFromAppRowClass}
+                        title={
+                          label ? `${highlight.title} · ${label}` : highlight.title
+                        }
                         onClick={(event) => {
                           event.stopPropagation();
-                          handleOpenHighlight(highlight);
+                          handleOpenHighlight(highlight, event);
                         }}
                       >
                         <span className={moreFromAppDotClass} aria-hidden="true" />
                         <span className={moreFromAppTitleClass}>
+                          {uploader ? (
+                            <span className={moreFromAppUploaderClass}>
+                              {uploader} ·{' '}
+                            </span>
+                          ) : null}
                           {highlight.title}
                         </span>
-                        {label ? (
-                          <span className={moreFromAppSignalClass}>{label}</span>
-                        ) : null}
+                        {index === 0 && mobileMoreHighlightCount > 0 && (
+                          <span
+                            className={moreFromAppCountClass}
+                            data-mobile-only="true"
+                            aria-hidden="true"
+                          >
+                            +{mobileMoreHighlightCount}
+                          </span>
+                        )}
                       </Link>
                     );
                   })}
@@ -1177,7 +1256,10 @@ function SpotlightCarousel({
     }
   }
 
-  function handleOpenHighlight(highlight: { id: number; contentType: string }) {
+  function handleOpenHighlight(
+    highlight: SpotlightExtraHighlight,
+    event: React.MouseEvent<HTMLAnchorElement>
+  ) {
     const summary = visit.finish('open');
     if (summary) trackEvent('spotlight_browse', summary);
     trackEvent('featured_click', {
@@ -1188,6 +1270,18 @@ function SpotlightCarousel({
       position: currentIndex + 1,
       board_size: items.length,
       surface: 'home_spotlight_app_highlight'
+    });
+    // A playground-game slot groups one category, so its highlights open
+    // the same way the lead does.
+    const category =
+      highlight.category ||
+      (highlight.contentType === 'moment' && activeItem.contentType === 'moment'
+        ? activeItem.category
+        : undefined);
+    interceptInPlaceOpen(event, {
+      contentType: highlight.contentType,
+      category,
+      cardId: highlight.cardId
     });
   }
 
@@ -1204,24 +1298,37 @@ function SpotlightCarousel({
       surface: 'home_spotlight'
     });
 
+    interceptInPlaceOpen(event, {
+      contentType: activeItem.contentType,
+      category: activeItem.category,
+      cardId: activeItem.cardId
+    });
+  }
+
+  // AI Card moments open their card modal; Chess and Wordle open the game.
+  function interceptInPlaceOpen(
+    event: React.MouseEvent<HTMLAnchorElement>,
+    {
+      contentType,
+      category,
+      cardId
+    }: { contentType: string; category?: string; cardId?: number }
+  ) {
     if (
-      activeItem.contentType === 'moment' &&
+      contentType === 'moment' &&
       !event.metaKey &&
       !event.ctrlKey &&
       !event.shiftKey &&
       !event.altKey
     ) {
-      if (activeItem.category === 'ai_card' && activeItem.cardId) {
+      if (category === 'ai_card' && cardId) {
         event.preventDefault();
-        setCardId(activeItem.cardId);
-      } else if (
-        activeItem.category === 'chess' ||
-        activeItem.category === 'wordle'
-      ) {
+        setCardId(cardId);
+      } else if (category === 'chess' || category === 'wordle') {
         if (!userId) {
           event.preventDefault();
           openSignin();
-        } else if (activeItem.category === 'chess') {
+        } else if (category === 'chess') {
           event.preventDefault();
           showChessPuzzle(true);
         } else {

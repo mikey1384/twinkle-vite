@@ -10,6 +10,10 @@ import {
   isTotalMysteryQuality,
   totalMysteryBorderClass
 } from '~/components/AICard/totalMysteryGlow';
+import DistilledFace, {
+  DISTILLED_THUMB_BACKGROUND,
+  DISTILLED_THUMB_BORDER
+} from './DistilledFace';
 
 export default function Simple({
   card,
@@ -28,12 +32,15 @@ export default function Simple({
   style?: React.CSSProperties;
   xpNumberColor: string;
 }) {
-  const isTotalMystery = isTotalMysteryQuality(card.quality) && !card.isBurned;
+  const isDistilled = Boolean(card?.isDistilled);
+  // a distilled card is retired too, but it became essence, not ash
+  const isRetired = Boolean(card?.isBurned || isDistilled);
+  const isTotalMystery = isTotalMysteryQuality(card.quality) && !isRetired;
   // The thumb is a few dozen px wide: a small copy of the art, not the
   // 1024x1536 original (cropped to fill).
   const sizedArt = useSizedImage({
     src:
-      card.imagePath && !card.isBurned
+      card.imagePath && !isRetired
         ? `${cloudFrontURL}${card.imagePath}`
         : '',
     fit: 'cover',
@@ -59,17 +66,20 @@ export default function Simple({
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
-        backgroundColor: cardColor,
+        backgroundColor: isDistilled ? undefined : cardColor,
+        backgroundImage: isDistilled ? DISTILLED_THUMB_BACKGROUND : undefined,
         position: 'relative',
-        border: isTotalMystery
+        border: isDistilled
+          ? DISTILLED_THUMB_BORDER
+          : isTotalMystery
           ? '3px solid transparent'
-          : cardProps[card.quality]?.includes('glowy') && !card.isBurned
+          : cardProps[card.quality]?.includes('glowy') && !isRetired
           ? `3px solid ${borderColor}`
           : 'none',
         ...style
       }}
     >
-      {card.imagePath && !card.isBurned ? (
+      {card.imagePath && !isRetired ? (
         <img
           style={{
             width: '100%',
@@ -80,10 +90,13 @@ export default function Simple({
           decoding="async"
           {...sizedArt}
         />
-      ) : !card.isBurned ? (
+      ) : !isRetired ? (
         <MysteryCardArt level={card.level} style={{ height: '75%' }} />
       ) : null}
-      {!!card.isBurned && (
+      {isDistilled ? (
+        <DistilledFace level={card.level} quality={card.quality} size="simple" />
+      ) : null}
+      {!!card.isBurned && !isDistilled && (
         <div
           className={css`
             display: flex;

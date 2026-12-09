@@ -4,6 +4,8 @@ import { notiFeedListItem } from '../../Styles';
 import RewardText from './RewardText';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import ContentLink from '~/components/ContentLink';
+import Icon from '~/components/Icon';
+import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
 import { addCommasToNumber, truncateText } from '~/helpers/stringHelpers';
@@ -55,6 +57,32 @@ const autoXpPillClass = css`
   font-variant-numeric: tabular-nums;
 `;
 
+// Vault-backed XP waits in Rewards until the member collects it.
+const pendingVaultPillClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  padding: 0.2rem 0.7rem;
+  border-radius: 9999px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #b45309;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+`;
+
+function PendingVaultPill() {
+  return (
+    <span className={pendingVaultPillClass} data-testid="reward-pending-vault">
+      <Icon icon="sparkles" aria-hidden="true" />
+      Ready to collect
+    </span>
+  );
+}
+
 const autoReasonClass = css`
   font-size: 1.35rem;
   line-height: 1.45;
@@ -97,7 +125,10 @@ function RewardItem({
     rewarderUsername,
     rewardComment,
     targetObj,
-    timeStamp
+    timeStamp,
+    isPendingVault,
+    sourceType,
+    sparkLevel
   }
 }: {
   actionColor: string;
@@ -125,9 +156,12 @@ function RewardItem({
       contentType !== 'pass';
     return (
       <nav className={autoRewardCardClass}>
-        {Number(xpAwarded) > 0 && (
+        {(Number(xpAwarded) > 0 || isPendingVault) && (
           <div className={autoRewardTopRowClass}>
-            <span className={autoXpPillClass}>+{addCommasToNumber(Number(xpAwarded))} XP</span>
+            {Number(xpAwarded) > 0 && (
+              <span className={autoXpPillClass}>+{addCommasToNumber(Number(xpAwarded))} XP</span>
+            )}
+            {isPendingVault && <PendingVaultPill />}
           </div>
         )}
         <div className={autoTargetLineClass}>
@@ -190,9 +224,17 @@ function RewardItem({
           <span className={autoXpPillClass}>
             +{addCommasToNumber(earnedXp)} XP
           </span>
+          {Number(sparkLevel) > 0 && (
+            <SubjectPrestigeBadge level={Number(sparkLevel)} />
+          )}
+          {isPendingVault && <PendingVaultPill />}
         </div>
         <div className={autoTargetLineClass}>
-          Auto-rewarded for your{' '}
+          {sparkLevel
+            ? 'Spark milestone for your'
+            : sourceType === 'peer_recommendation'
+              ? 'A peer recommended your'
+              : 'Auto-rewarded for your'}{' '}
           {isDeletedTarget ? (
             <span style={{ color: '#64748b', fontWeight: 500 }}>
               deleted {baseLabel}
@@ -216,6 +258,11 @@ function RewardItem({
 
   return (
     <nav className={autoRewardCardClass} key={id}>
+      {isPendingVault && (
+        <div className={autoRewardTopRowClass}>
+          <PendingVaultPill />
+        </div>
+      )}
       <div className={autoTargetLineClass}>
         <RewardText
           actionColor={actionColor}

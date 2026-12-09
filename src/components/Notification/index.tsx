@@ -12,6 +12,7 @@ import {
   useKeyContext
 } from '~/contexts';
 import { scrollPositions, isRewardCollected } from '~/constants/state';
+import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import {
   buildTodayStatsFromResponse,
   buildTodayStatsForNextDay,
@@ -89,6 +90,11 @@ export default function Notification({
   const userChangedTab = useRef(false);
   const totalRewardedTwinkles = myNotiState?.totalRewardedTwinkles || 0;
   const totalRewardedTwinkleCoins = myNotiState?.totalRewardedTwinkleCoins || 0;
+  const unclaimedVaultCount = myNotiState?.unclaimedVaultCount || 0;
+  const hasCollectibleRewards =
+    unclaimedVaultCount > 0 ||
+    totalRewardedTwinkles > 0 ||
+    totalRewardedTwinkleCoins > 0;
   const rewards = myNotiState?.rewards || [];
   const unreadRecommendationId = myNotiState?.unreadRecommendationId || 0;
   const loadMoreRewards = myNotiState?.loadMoreRewards || false;
@@ -145,7 +151,7 @@ export default function Notification({
   }, [rewardsTimeoutExecuted]);
 
   useEffect(() => {
-    const hasRewards = totalRewardedTwinkles + totalRewardedTwinkleCoins > 0;
+    const hasRewards = hasCollectibleRewards;
     const isRewardTabActive = activeTab === 'reward';
     const hasNotifications = notifications.length > 0;
     const isNotificationTabActive = activeTab === 'notification';
@@ -175,8 +181,7 @@ export default function Notification({
     }
   }, [
     userId,
-    totalRewardedTwinkles,
-    totalRewardedTwinkleCoins,
+    hasCollectibleRewards,
     notifications?.length,
     activeTab,
     location,
@@ -195,13 +200,18 @@ export default function Notification({
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      loadRewards(unreadRecommendationId)
-        .then((data: any) => onLoadRewards({ ...data, userId }))
-        .catch((error: unknown) => console.error('Could not mark Rewards viewed', error));
+      loadRewards({ viewedThroughId: unreadRecommendationId, userId })
+        .then((data: any) => {
+          if (!checkUserChange(userId)) onLoadRewards({ ...data, userId });
+        })
+        .catch((error: unknown) => {
+          if (isAccountChangedError(error)) return;
+          console.error('Could not mark Rewards viewed', error);
+        });
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [activeFeedTab, loadRewards, onLoadRewards, pageVisible, unreadRecommendationId, userId]);
+  }, [activeFeedTab, checkUserChange, loadRewards, onLoadRewards, pageVisible, unreadRecommendationId, userId]);
 
   const timerRef = useRef<any>(null);
 
@@ -318,7 +328,7 @@ export default function Notification({
                 </nav>
                 <nav
                   className={`${activeFeedTab === 'reward' ? 'active' : ''} ${
-                    unreadRecommendationId || totalRewardedTwinkles + totalRewardedTwinkleCoins > 0
+                    unreadRecommendationId || hasCollectibleRewards
                       ? 'super-alert'
                       : ''
                   }`}
@@ -436,18 +446,30 @@ export default function Notification({
 
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-          const { currentChatSubject, loadMoreNotifications, notifications } =
-            await fetchNotifications();
-          onLoadRewards({ ...(await loadRewards()), userId });
+          // Both reads are bound to this account's credential, so a sign-in
+          // from another tab can never fill this panel with its rewards.
+          const {
+            currentChatSubject,
+            loadMoreNotifications,
+            notifications,
+            unclaimedVaultXP,
+            unclaimedVaultCount
+          } = await fetchNotifications({ userId });
+          const rewardsData = await loadRewards({ userId });
+          if (checkUserChange(userId)) break;
+          onLoadRewards({ ...rewardsData, userId });
           onLoadNotifications({
             currentChatSubject,
             loadMoreNotifications,
             notifications,
+            unclaimedVaultXP,
+            unclaimedVaultCount,
             userId
           });
 
           break;
         } catch (error) {
+          if (isAccountChangedError(error)) break;
           console.error(`Attempt ${attempt} failed:`, error);
           if (attempt === maxRetries) {
             throw error;

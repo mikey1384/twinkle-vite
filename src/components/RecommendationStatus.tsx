@@ -1,11 +1,12 @@
 import { recommendationResult } from '~/helpers/analyticsEvents';
 import { trackEvent } from '~/helpers/analytics';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
 import type { Recommendation, RecommendationNoteReward } from '~/types';
 import UserListModal from '~/components/Modals/UserListModal';
 import RecommendationNoteText from '~/components/RecommendationNoteText';
+import ClampedText from '~/components/ClampedText';
 import {
   NOTE_COUNTER_THRESHOLD,
   NOTE_MAX_LENGTH,
@@ -259,6 +260,82 @@ const noteQuoteCss = css`
   font-size: 0.9em;
 `;
 
+// Peer notes: two inline, the rest behind a quiet toggle.
+const INLINE_NOTE_COUNT = 2;
+
+const notesListCss = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(7 * var(--px));
+  margin-left: calc(1.15em + 8 * var(--px));
+  min-width: 0;
+`;
+
+const noteRowCss = css`
+  min-width: 0;
+  padding-left: calc(9 * var(--px));
+  border-left: 2px solid var(--tw-karma-border, #fde68a);
+`;
+
+const noteMetaCss = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(6 * var(--px));
+  font-size: 0.92em;
+  color: var(--tw-karma-ink, #78350f);
+  b {
+    font-weight: 700;
+  }
+`;
+
+const noteBodyCss = css`
+  margin-top: calc(1 * var(--px));
+  color: #92400e;
+  font-style: italic;
+`;
+
+const noteReadMoreCss = css`
+  color: var(--tw-karma-ink, #78350f);
+  opacity: 0.8;
+  &:hover {
+    opacity: 1;
+  }
+`;
+
+const moreNotesCss = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(7 * var(--px));
+  max-height: 22rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: calc(4 * var(--px));
+`;
+
+const moreNotesToggleCss = css`
+  align-self: flex-start;
+  padding: calc(2 * var(--px)) 0;
+  border: 0;
+  background: transparent;
+  color: var(--tw-karma-ink, #78350f);
+  font: inherit;
+  font-size: 0.92em;
+  font-weight: 700;
+  opacity: 0.8;
+  cursor: pointer;
+  &:hover {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-karma-border, #fcd34d);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+`;
+
 const balanceLinkCss = css`
   color: inherit;
   font-weight: 700;
@@ -472,9 +549,33 @@ export default function RecommendationStatus({
       (r) => Number(r.userId) === Number(friendPick.userId)
     );
   const friendNote = friendPick?.reason?.trim() || friendPick?.note?.trim();
-  const noteAuthor = displayRecommendations.find(
-    (r) => typeof r.reason === 'string' && r.reason.trim()
-  );
+  // Friends first, then the heaviest boost, then the viewer's own note, then
+  // the newest (orderedRecommendations is already newest-first).
+  const sortedNotes = useMemo(() => {
+    const friendId = Number(friendPick?.userId || 0);
+    return orderedRecommendations
+      .filter((r) => typeof r.reason === 'string' && r.reason.trim())
+      .map((recommendation, index) => ({
+        recommendation,
+        index,
+        weight: recommendationWeight(recommendation, uploaderId),
+        isFriend: friendId > 0 && Number(recommendation.userId) === friendId,
+        isMine: Number(recommendation.userId) === Number(userId)
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.isFriend) - Number(a.isFriend) ||
+          b.weight - a.weight ||
+          Number(b.isMine) - Number(a.isMine) ||
+          a.index - b.index
+      );
+  }, [friendPick?.userId, orderedRecommendations, uploaderId, userId]);
+  const [moreNotesShown, setMoreNotesShown] = useState(false);
+  const moreNotesId = useId();
+  useEffect(() => {
+    setMoreNotesShown(false);
+  }, [contentId, contentType]);
+  const hiddenNoteCount = Math.max(0, sortedNotes.length - INLINE_NOTE_COUNT);
 
   useEffect(() => {
     if (noteReward?.status !== 'pending' || !contentId || !userId) return;
@@ -726,18 +827,6 @@ export default function RecommendationStatus({
                   )}
                 </button>
               )}
-              {noteAuthor ? (
-                <>
-                  {displayRecommendations.length > 1
-                    ? ` · ${noteAuthor === myRecommendation ? 'Your note' : noteAuthor.username}: `
-                    : ': '}
-                  <RecommendationNoteText
-                    key={`${noteAuthor.userId}`}
-                    text={noteAuthor.reason}
-                    style={{ color: '#92400e', fontStyle: 'italic' }}
-                  />
-                </>
-              ) : null}
             </span>
             {isSelfRecommended ? (
               <span
@@ -767,6 +856,32 @@ export default function RecommendationStatus({
           </TactileActionButton>
         )}
       </div>
+
+      {sortedNotes.length > 0 && (
+        <div className={notesListCss}>
+          {sortedNotes.slice(0, INLINE_NOTE_COUNT).map(renderNote)}
+          {hiddenNoteCount > 0 && (
+            <>
+              {moreNotesShown && (
+                <div id={moreNotesId} className={moreNotesCss}>
+                  {sortedNotes.slice(INLINE_NOTE_COUNT).map(renderNote)}
+                </div>
+              )}
+              <button
+                type="button"
+                className={moreNotesToggleCss}
+                aria-expanded={moreNotesShown}
+                aria-controls={moreNotesShown ? moreNotesId : undefined}
+                onClick={() => setMoreNotesShown((shown) => !shown)}
+              >
+                {moreNotesShown
+                  ? 'Show fewer ▴'
+                  : `+${hiddenNoteCount} more note${hiddenNoteCount === 1 ? '' : 's'} ▾`}
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {canEditNote && noteReward && !showNoteBar && (
         <div className={noteBarCss}>
@@ -949,6 +1064,36 @@ export default function RecommendationStatus({
       )}
     </div>
   );
+
+  function renderNote({
+    recommendation,
+    weight,
+    isMine
+  }: (typeof sortedNotes)[number]) {
+    return (
+      <div key={recommendation.userId} className={noteRowCss}>
+        <div className={noteMetaCss}>
+          <b>{isMine ? 'Your note' : recommendation.username}</b>
+          {weight > 1 && (
+            <span
+              className={weightPillCss}
+              data-boosted="true"
+              title={`${weight}× Recommendation Boost`}
+            >
+              {weight}×
+            </span>
+          )}
+        </div>
+        <ClampedText
+          className={noteBodyCss}
+          toggleClassName={noteReadMoreCss}
+          text={recommendation.reason.trim()}
+          lines={2}
+          quoted
+        />
+      </div>
+    );
+  }
 
   async function handleSaveNote(e: React.FormEvent) {
     e.preventDefault();

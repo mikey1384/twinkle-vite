@@ -2,6 +2,8 @@ import type { SpotlightExtraHighlight } from '~/types';
 
 // At most this many "More from this app" rows fit under a Spotlight story.
 export const SPOTLIGHT_EXTRA_HIGHLIGHT_LIMIT = 2;
+// Phones keep the card height by showing only this many of those rows.
+export const SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS = 1;
 
 // The extra highlights worth a row: in-site paths with a title, never the
 // lead story again, each once, in the API's order.
@@ -34,4 +36,25 @@ export function spotlightHighlightLabel(highlight: SpotlightExtraHighlight) {
     String(highlight.signalLabel || '').trim() ||
     String(highlight.badgeLabel || '').trim()
   );
+}
+
+// How many grouped highlights the "+N more" pills stand for: everything
+// besides the lead that is not on screen. Phones show fewer rows, so their
+// pill counts the rows CSS hides too. When an older payload omits the group
+// total, the received rows are the floor.
+export function countHiddenSpotlightHighlights({
+  groupTotal,
+  shownCount,
+  mobileVisibleCount = SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS
+}: {
+  groupTotal: number;
+  shownCount: number;
+  mobileVisibleCount?: number;
+}) {
+  const shown = Math.max(0, Math.floor(Number(shownCount) || 0));
+  const others = Math.max(Math.floor(Number(groupTotal) || 0) - 1, shown);
+  return {
+    desktop: others - shown,
+    mobile: others - Math.min(shown, Math.max(0, mobileVisibleCount))
+  };
 }

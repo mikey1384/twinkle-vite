@@ -362,17 +362,35 @@ export default function Menu({
 
 const ownerActionsCardClass = css`
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background: var(--tw-well, #f8fafc);
   border: 1px solid var(--tw-line, #e2e8f0);
   border-radius: calc(14 * var(--px));
   padding: calc(12 * var(--px));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(14 * var(--px));
 `;
 
+// Long labels such as "Distill (+1 Rare Spark)" wrap inside the track
+// instead of forcing the panel wider than its column.
 const ownerActionBlockClass = css`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: calc(6 * var(--px));
+  & > button {
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    padding-top: calc(8 * var(--px));
+    padding-bottom: calc(8 * var(--px));
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
 `;
 
 const ownerActionHintClass = css`

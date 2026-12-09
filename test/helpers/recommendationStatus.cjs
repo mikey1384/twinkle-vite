@@ -3,6 +3,7 @@ const { compile, css } = require('./chatDialogHarness.cjs');
 
 const recommendationNotes = bundle('helpers/recommendationNotes.ts');
 const RecommendationNoteText = bundle('components/RecommendationNoteText.tsx');
+const ClampedText = bundle('components/ClampedText.tsx');
 
 const noop = () => {};
 const checkUserChange = () => false;
@@ -23,6 +24,7 @@ function loadStatus(view, recommendContent = noop, loadRecommendationNoteStatus 
     '~/components/Icon': noop,
     '~/components/Modals/UserListModal': Modal,
     '~/components/RecommendationNoteText': RecommendationNoteText,
+    '~/components/ClampedText': ClampedText,
     '~/helpers/recommendationNotes': recommendationNotes,
     '~/components/ContentActions': { TactileActionButton: 'button' },
     '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
@@ -32,4 +34,4 @@ function loadStatus(view, recommendContent = noop, loadRecommendationNoteStatus 
 
 function Modal() { return null; }
 
-module.exports = { bundle, context, loadStatus, Modal, recommendationNotes, RecommendationNoteText };
+module.exports = { bundle, ClampedText, context, loadStatus, Modal, recommendationNotes, RecommendationNoteText };
