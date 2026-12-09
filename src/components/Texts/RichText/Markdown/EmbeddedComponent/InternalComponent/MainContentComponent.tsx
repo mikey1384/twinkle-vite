@@ -647,6 +647,7 @@ function CompactMainContentEmbedPreview({
         onOpen={() => navigate(path)}
         showTypeLabel={showCompactCommentTypeLabel}
         theme={theme}
+        userId={userId}
         variant={commentPreviewVariant}
       />
     );

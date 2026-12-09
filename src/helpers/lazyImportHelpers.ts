@@ -8,6 +8,7 @@ import {
   extractEntryScriptPaths
 } from '~/helpers/lazyChunkErrors';
 import { noteClientReload } from '~/helpers/clientTraceBus';
+import { hasActiveTimedGameplay } from '~/helpers/clientUpdate';
 
 export { isTruncatedScriptError };
 
@@ -237,14 +238,7 @@ export async function recoverFromLazyImportLoadError(
     confirmedStaleOnly
   });
   if (!reason) return false;
-  showLazyImportReloadOverlay(reason);
-  noteClientReload('lazy-chunk-recovery', {
-    truncated: reason === 'truncated',
-    reason,
-    msg: String((error as Error)?.message || error || '').slice(0, 160)
-  });
-  reloadAfterLazyImportFailure();
-  return true;
+  return reloadAfterLazyImportFailure(reason, error);
 }
 
 export function reloadForLazyImportRecovery() {
@@ -291,6 +285,9 @@ async function getLazyImportReloadReason(
   } else {
     return null;
   }
+  // a live timed game holds the reload before it spends the reload budget,
+  // so recovery still works once the game ends
+  if (isAutomaticLazyReloadDeferred()) return null;
   if (hasRecentLazyImportReload(window.location.href)) return null;
   try {
     if (typeof window.sessionStorage === 'undefined') return null;
@@ -398,7 +395,34 @@ function showLazyImportReloadOverlay(reason: LazyImportReloadReason) {
   }
 }
 
-function reloadAfterLazyImportFailure() {
+// Mikey 12-09: an automatic reload never lands during live timed gameplay
+// (Word Battle, Arena, Grammarbles, Wordle). A chunk that fails in the
+// background after a deploy would otherwise wipe the turn and its timer. The
+// failure surfaces in place instead (its boundary offers Reload, which
+// reloadForLazyImportRecovery still honours), and the next failure after the
+// game recovers automatically as usual.
+function isAutomaticLazyReloadDeferred() {
+  try {
+    if (typeof document === 'undefined') return false;
+    return hasActiveTimedGameplay(document);
+  } catch {
+    return false;
+  }
+}
+
+// The automatic (silent) recovery reload. Returns false when it was deferred.
+function reloadAfterLazyImportFailure(
+  reason: LazyImportReloadReason,
+  error: unknown
+) {
+  // checked again here: a game can start while the stale probes run
+  if (isAutomaticLazyReloadDeferred()) return false;
+  showLazyImportReloadOverlay(reason);
+  noteClientReload('lazy-chunk-recovery', {
+    truncated: reason === 'truncated',
+    reason,
+    msg: String((error as Error)?.message || error || '').slice(0, 160)
+  });
   try {
     const url = new URL(window.location.href);
     url.searchParams.set(LAZY_IMPORT_RELOAD_PARAM, String(Date.now()));
@@ -406,6 +430,7 @@ function reloadAfterLazyImportFailure() {
   } catch {
     window.location.reload();
   }
+  return true;
 }
 
 function getLazyImportFailureUrl(error: unknown) {

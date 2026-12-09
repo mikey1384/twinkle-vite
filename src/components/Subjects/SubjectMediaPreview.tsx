@@ -81,7 +81,8 @@ export function AttachmentSurface({
   const attachmentLocked = useRecommenderProtection({
     contentType: sourceContentType,
     maxRecommenderLevel: source?.maxRecommenderLevel,
-    recommendations: source?.recommendations
+    recommendations: source?.recommendations,
+    ownerId: source?.uploader?.id
   });
   const filePath = source?.filePath || source?.actualFilePath || '';
   const fileName = getAttachmentSurfaceFileName(source, filePath);

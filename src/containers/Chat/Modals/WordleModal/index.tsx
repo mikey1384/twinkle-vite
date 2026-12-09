@@ -1,4 +1,5 @@
 import useUserActivity from '~/helpers/hooks/useUserActivity';
+import { activeGameplayProps } from '~/constants/appShell';
 import React, {
   useCallback,
   useEffect,
@@ -441,6 +442,15 @@ export default function WordleModal({
         ) : (
           <div
             ref={bodyRef}
+            // a started, unfinished game (the same rule as the mid-game close
+            // warning) holds silent website reloads until it ends, but only
+            // while its board is the open tab (Top Scorers / Top Streaks
+            // show no live turn)
+            {...activeGameplayProps(
+              activeTab === 'game' &&
+                (wordleSubmissionPending ||
+                  (guesses.length > 0 && !isGameOver))
+            )}
             style={{
               width: '100%',
               height: '100%',

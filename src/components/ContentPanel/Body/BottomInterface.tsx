@@ -187,7 +187,8 @@ export default function BottomInterface({
   const protectedByRecommender = useRecommenderProtection({
     contentType,
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    ownerId: uploader?.id
   });
 
   const userCanDeleteThis = useMemo(() => {

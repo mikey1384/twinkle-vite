@@ -32,17 +32,26 @@ export function useViewerHierarchyLevel() {
   );
 }
 
-// True when a recommender above the viewer protects this post: Edit and
-// Delete are hidden, even from its author.
+// Every caller names the post's author, by id or as a known fact, so the
+// author is never locked out of their own post (Mikey 12-09).
+export type RecommenderProtectionOwner =
+  | { ownerId: number | null | undefined; viewerIsOwner?: never }
+  | { viewerIsOwner: boolean; ownerId?: never };
+
+// True when a recommender above the viewer protects this post from the
+// viewer's edits and deletes. The post's author is always exempt.
 export default function useRecommenderProtection({
   contentType,
   maxRecommenderLevel,
-  recommendations
+  recommendations,
+  ownerId,
+  viewerIsOwner
 }: {
   contentType?: string | null;
   maxRecommenderLevel?: number | null;
   recommendations?: { actualUserHierarchyLevel?: number | null }[] | null;
-}) {
+} & RecommenderProtectionOwner) {
+  const viewerId = useKeyContext((v) => v.myState.userId);
   const viewerHierarchyLevel = useViewerHierarchyLevel();
   return useMemo(
     () =>
@@ -52,8 +61,19 @@ export default function useRecommenderProtection({
           maxRecommenderLevel,
           recommendations
         }),
-        viewerHierarchyLevel
+        viewerHierarchyLevel,
+        viewerId,
+        ownerId,
+        viewerIsOwner
       }),
-    [contentType, maxRecommenderLevel, recommendations, viewerHierarchyLevel]
+    [
+      contentType,
+      maxRecommenderLevel,
+      ownerId,
+      recommendations,
+      viewerHierarchyLevel,
+      viewerId,
+      viewerIsOwner
+    ]
   );
 }

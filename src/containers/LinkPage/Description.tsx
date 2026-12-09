@@ -142,11 +142,13 @@ export default function Description({
     [editedUrl]
   );
 
-  // a higher-level recommender locks Edit and Delete, the uploader included
+  // a higher-level recommender locks Edit and Delete for lower moderators;
+  // the uploader always keeps them
   const protectedByRecommender = useRecommenderProtection({
     contentType: 'url',
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    viewerIsOwner: userIsUploader
   });
   const editButtonShown =
     !protectedByRecommender && (userIsUploader || userCanEditThis);

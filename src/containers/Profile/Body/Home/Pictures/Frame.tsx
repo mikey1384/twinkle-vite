@@ -37,7 +37,8 @@ export default function Frame({
     contentType: 'picture',
     maxRecommenderLevel:
       liveMaxRecommenderLevel ?? picture?.maxRecommenderLevel,
-    recommendations
+    recommendations,
+    viewerIsOwner: userIsUploader
   });
   const canEditCaption = userIsUploader && !protectedByRecommender;
   return (

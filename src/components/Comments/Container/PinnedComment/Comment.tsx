@@ -56,7 +56,10 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { resolveCommentRewardLevel } from '~/helpers/rewardLevel';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { getCommentActionPermissions } from '~/components/Comments/permissions';
-import { resolveMaxRecommenderLevel } from '~/helpers/contentPermissions';
+import {
+  isProtectedByHigherRecommender,
+  resolveMaxRecommenderLevel
+} from '~/helpers/contentPermissions';
 import { useViewerHierarchyLevel } from '~/helpers/hooks/useRecommenderProtection';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { hasSubjectSecretSignal } from '~/helpers/subjectSecretHelpers';
@@ -211,6 +214,21 @@ function Comment({
       userId,
       viewerHierarchyLevel
     ]
+  );
+  // a higher-level recommender locks Change Image for a lower-level
+  // moderator only; the comment's own author always keeps it (12-09)
+  const attachmentLocked = useMemo(
+    () =>
+      isProtectedByHigherRecommender({
+        maxRecommenderLevel: resolveMaxRecommenderLevel({
+          maxRecommenderLevel,
+          recommendations
+        }),
+        viewerHierarchyLevel,
+        viewerId: userId,
+        ownerId: uploader?.id
+      }),
+    [maxRecommenderLevel, recommendations, uploader?.id, userId, viewerHierarchyLevel]
   );
   const userIsParentUploader = useMemo(
     () =>
@@ -440,6 +458,8 @@ function Comment({
                       filePath={filePath}
                       fileSize={Number(fileSize)}
                       thumbUrl={thumbUrl}
+                      userIsUploader={userIsUploader}
+                      attachmentLocked={attachmentLocked}
                       videoHeight="100%"
                       style={{
                         display: 'flex',

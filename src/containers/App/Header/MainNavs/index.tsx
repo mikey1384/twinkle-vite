@@ -4,6 +4,12 @@ import Nav, { navTargetIsActive } from './Nav';
 import TabStrip, { type NavTabDescriptor, type TabMenuItem } from './TabStrip';
 import MobileSideMenuNav from './MobileSideMenuNav';
 import useBuildAppTabThumbnails from './useBuildAppTabThumbnails';
+import {
+  getDynamicTabDismissalKey,
+  getOwnPageTabDismissalKey,
+  isDynamicTabTargetDismissed,
+  resolveOwnPageTabVisit
+} from './ownPageTabs';
 import Icon from '~/components/Icon';
 import AlertModal from '~/components/Modals/AlertModal';
 import useTabletOrientation from '~/helpers/hooks/useTabletOrientation';
@@ -85,25 +91,6 @@ const contentLabels: Record<string, string> = {
   'shared-prompts': 'Shared Prompt',
   management: 'Management'
 };
-
-function getDynamicTabDismissalKey(
-  userId: number | string | null | undefined,
-  to: string
-) {
-  return `${userId || 'guest'}::${to}`;
-}
-
-function isDynamicTabTargetDismissed({
-  dismissedKey,
-  userId,
-  target
-}: {
-  dismissedKey: string | null;
-  userId: number | string | null | undefined;
-  target?: string | null;
-}) {
-  return !!target && dismissedKey === getDynamicTabDismissalKey(userId, target);
-}
 
 function readAuthToken() {
   try {
@@ -219,13 +206,6 @@ function iconForContentNav(nav: string) {
                           ? 'share'
                           : 'comment-alt';
 }
-
-// pages that open in their own nav tab and can be pinned
-const OWN_PAGE_TABS = [
-  { to: '/grammarbles', icon: 'spell-check', label: 'Grammarbles' },
-  { to: '/arena', icon: 'trophy', label: 'Arena' },
-  { to: '/daily-reflection', icon: 'lightbulb', label: 'Daily Reflection' }
-];
 
 export default function MainNavs({
   isAIChat,
@@ -392,6 +372,9 @@ export default function MainNavs({
   } | null>(null);
   const dismissedDynamicContentTabRef = useRef<string | null>(null);
   const dismissedDynamicProfileTabRef = useRef<string | null>(null);
+  // an own-page tab (Arena, Grammarbles, Daily Reflection) closed while its
+  // page is open stays closed until the member leaves that page
+  const dismissedOwnPageTabRef = useRef<string | null>(null);
 
   useEffect(() => {
     // scope gate (see adoption/readiness effects): during an account
@@ -1089,10 +1072,18 @@ export default function MainNavs({
   // Grammarbles (Mikey 10-07) and Daily Reflection (10-12) are their own
   // pages: opening one gives it its own tab, like a Lumine app, so it can be
   // pinned. handleCaptureTab adds a tab only once per URL; a closed tab comes
-  // back the next time it's opened.
+  // back the next time it's opened. Closing it while on its page keeps it
+  // closed there (otherwise this effect put it straight back on the next
+  // render, since customTabs changed).
   useEffect(() => {
-    const ownPage = OWN_PAGE_TABS.find((page) => page.to === pathname);
-    if (!ownPage) return;
+    const visit = resolveOwnPageTabVisit({
+      pathname,
+      userId,
+      dismissedKey: dismissedOwnPageTabRef.current
+    });
+    dismissedOwnPageTabRef.current = visit.dismissedKey;
+    const ownPage = visit.ownPage;
+    if (!ownPage || !visit.open) return;
     if (navScope !== userId) return;
     if (userId && !navServerReadyRef.current) return;
     const existing = customTabs.find((tab) => tab.to === ownPage.to);
@@ -3050,6 +3041,15 @@ export default function MainNavs({
         userId,
         pathname
       );
+    }
+
+    const ownPageDismissalKey = getOwnPageTabDismissalKey({
+      removedTo: removedTab.to,
+      pathname,
+      userId
+    });
+    if (ownPageDismissalKey) {
+      dismissedOwnPageTabRef.current = ownPageDismissalKey;
     }
   }
 

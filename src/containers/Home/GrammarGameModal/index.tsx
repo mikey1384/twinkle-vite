@@ -6,7 +6,8 @@ import { mobileMaxWidth } from '~/constants/css';
 import { Z_INDEX } from '~/constants/zIndex';
 import {
   APP_SHELL_HEADER_OFFSET_STYLE,
-  MOBILE_NAV_FOOTPRINT_STYLE
+  MOBILE_NAV_FOOTPRINT_STYLE,
+  activeGameplayProps
 } from '~/constants/appShell';
 import {
   AUDIO_CHOICE_EVENT,
@@ -499,6 +500,8 @@ export default function Grammarbles({ onHide }: { onHide: () => void }) {
       // an XP activity: the website agent never plays it for the member
       data-agent-no-play=""
       data-welcome-tour="grammarbles"
+      // a classic round in play holds silent website reloads until it ends
+      {...activeGameplayProps(gameState === 'started')}
     >
       {look === 'classic' ? (
         <ClassicArcade fullBleed>{body}</ClassicArcade>

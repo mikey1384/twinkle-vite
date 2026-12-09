@@ -1,4 +1,5 @@
 import { trackEvent } from '~/helpers/analytics';
+import { activeGameplayProps } from '~/constants/appShell';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import MonsterSprite, { MonsterPose } from '~/components/WordMonster/MonsterSprite';
@@ -1526,6 +1527,8 @@ export default function BattleScreen({
     <div
       className={cx(rootCls, shake && shakeCls)}
       data-phase={phase}
+      // a turn is live (its timer runs on the server): hold silent reloads
+      {...activeGameplayProps(phase === 'talk' || phase === 'question')}
       style={
         explorePhase === 'encounter'
           ? { position: 'relative', overflow: 'hidden' }

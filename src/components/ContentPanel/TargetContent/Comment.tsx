@@ -27,6 +27,7 @@ import { Comment as CommentType } from '~/types';
 import { getCommentActionPermissions } from '~/components/Comments/permissions';
 import {
   describeContentMutationError,
+  isViewerContentOwner,
   RECOMMENDER_PROTECTION_NOTICE,
   resolveMaxRecommenderLevel
 } from '~/helpers/contentPermissions';
@@ -71,7 +72,8 @@ function Comment({
   const isProtectedByRecommender = useRecommenderProtection({
     contentType: 'comment',
     maxRecommenderLevel: comment.maxRecommenderLevel,
-    recommendations: comment.recommendations
+    recommendations: comment.recommendations,
+    ownerId: uploader.id
   });
   const { userCanDeleteThis, userCanEditThis } = useMemo(
     () =>
@@ -257,6 +259,11 @@ function Comment({
                       filePath={filePath}
                       fileSize={Number(fileSize)}
                       thumbUrl={thumbUrl}
+                      userIsUploader={isViewerContentOwner({
+                        viewerId: userId,
+                        ownerId: uploader.id
+                      })}
+                      attachmentLocked={isProtectedByRecommender}
                       videoHeight="100%"
                       style={{
                         display: 'flex',

@@ -27,8 +27,8 @@ function contentStore(initial) {
   return { actions, get state() { return state; } };
 }
 
-// viewer: the uploader, a level-3 member; the post's only pick is a
-// headmaster's (level 9)
+// viewer: a level-3 member who did not write the post (an author is never
+// locked, 12-09); the post's only pick is a headmaster's (level 9)
 const headmasterPick = { userId: 42, username: 'Head', actualUserHierarchyLevel: 9 };
 const protectedFor = (entry, viewerHierarchyLevel = 3) =>
   permissions.isProtectedByHigherRecommender({
@@ -94,7 +94,7 @@ test('the socket event (complete list, no level) stores the list and its level t
 
 test('video, link and gallery entry points apply the shared protection check', () => {
   const details = source('src/containers/VideoPage/Details/index.tsx');
-  assert.match(details, /useRecommenderProtection\(\{\s*contentType: 'video',\s*maxRecommenderLevel,\s*recommendations\s*\}\)/);
+  assert.match(details, /useRecommenderProtection\(\{\s*contentType: 'video',\s*maxRecommenderLevel,\s*recommendations,\s*ownerId: uploader\?\.id\s*\}\)/);
   assert.match(details, /const editButtonShown = useMemo\(\(\) => \{\s*if \(protectedByRecommender\) return false;/);
   assert.match(details, /if \(protectedByRecommender\) return \[\];\s*const items = \[\];/);
   const questions = source('src/containers/VideoPage/Content.tsx');
@@ -222,11 +222,15 @@ test('Change Image is hidden on a protected attachment and checked before any up
 });
 
 test('comment surfaces read protection from the shared hook; protection errors read clearly', () => {
-  // still locked for the author by the shared permission helper
+  // the author is never locked (12-09); a lower moderator still is
   assert.deepEqual(commentPermissions.getCommentActionPermissions({
     canDelete: true, canEdit: true, uploaderId: 3, userId: 3,
     maxRecommenderLevel: 9, viewerHierarchyLevel: 3
-  }), { userCanDeleteThis: false, userCanEditThis: false, userIsUploader: true });
+  }), { userCanDeleteThis: true, userCanEditThis: true, userIsUploader: true });
+  assert.deepEqual(commentPermissions.getCommentActionPermissions({
+    canDelete: true, canEdit: true, uploaderId: 3, uploaderLevel: 1, userId: 40, userLevel: 7,
+    maxRecommenderLevel: 9, viewerHierarchyLevel: 7
+  }), { userCanDeleteThis: false, userCanEditThis: false, userIsUploader: false });
   for (const file of [
     'src/components/Comments/Container/Comment.tsx',
     'src/components/Comments/Container/Replies/Reply.tsx',

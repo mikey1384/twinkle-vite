@@ -1,4 +1,5 @@
 import { trackEvent } from '~/helpers/analytics';
+import { activeGameplayProps } from '~/constants/appShell';
 import { RewardRequirements } from './RewardOffer';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWelcomeFocusSurface } from '~/containers/App/WelcomeTour/useWelcomeFocusSurface';
@@ -428,7 +429,13 @@ export default function BattleRunner({
   const shownAnswers = { ...answers, ...pendingAnswers };
 
   return (
-    <div className={shellCls}>
+    <div
+      className={shellCls}
+      // a timed sitting's clock runs on the server: hold silent website
+      // reloads until it is submitted. A submitted paper that is grading
+      // has its answers disabled, so the hold ends there.
+      {...activeGameplayProps(timed && !grading)}
+    >
       {/* while it runs, the agent may see the bar (exam, clock) but tap
           nothing in it (Submit is theirs) */}
       <header

@@ -288,7 +288,8 @@ function Comment({
   const isProtectedByRecommender = useRecommenderProtection({
     contentType: 'comment',
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    ownerId: uploader?.id
   });
   const { userCanDeleteThis, userCanEditThis, userIsUploader } = useMemo(
     () =>

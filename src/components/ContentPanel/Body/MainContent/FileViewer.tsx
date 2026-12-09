@@ -47,7 +47,8 @@ export default function FileViewer({
   const attachmentLocked = useRecommenderProtection({
     contentType,
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    viewerIsOwner: userIsUploader
   });
   if (
     (contentType !== 'subject' && contentType !== 'comment') ||

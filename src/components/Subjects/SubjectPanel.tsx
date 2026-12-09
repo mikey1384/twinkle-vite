@@ -158,7 +158,9 @@ export default function SubjectPanel({
   const protectedByRecommender = useRecommenderProtection({
     contentType: 'subject',
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    // userId is the subject's uploader here
+    ownerId: userId
   });
 
   const { isClosedBy: subjectClosedBy } = useContentState({

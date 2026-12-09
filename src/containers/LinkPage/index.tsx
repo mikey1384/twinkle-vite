@@ -366,7 +366,8 @@ export default function LinkPage() {
   const protectedByRecommender = useRecommenderProtection({
     contentType: 'url',
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    ownerId: uploader?.id
   });
 
   const userCanEditThis = useMemo(() => {

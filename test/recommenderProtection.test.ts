@@ -54,13 +54,14 @@ test('live recommendation levels decide the max; the field covers the rest', () 
   assert.equal(isRecommenderProtectedContentType('dailyReflection'), false);
 });
 
-test('a higher recommender blocks edit and delete even for the author', () => {
+test('a higher recommender blocks lower moderators, never the author (12-09)', () => {
   assert.deepEqual(
     getCommentActionPermissions({
       canDelete: false, canEdit: false, uploaderId: 12, uploaderLevel: 1, userId: 12, userLevel: 1,
       maxRecommenderLevel: 7, viewerHierarchyLevel: 1
     }),
-    { userCanDeleteThis: false, userCanEditThis: false, userIsUploader: true }
+    { userCanDeleteThis: true, userCanEditThis: true, userIsUploader: true },
+    'the author keeps Edit and Delete under a higher pick'
   );
   assert.deepEqual(
     getCommentActionPermissions({

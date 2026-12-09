@@ -1,5 +1,10 @@
 import { inputStates, editFormTextStates } from '../constants/state';
-import { LOADED_BUILD_RUNTIME_SESSION_SELECTOR } from '../constants/appShell';
+import {
+  ACTIVE_GAMEPLAY_SELECTOR,
+  LOADED_BUILD_RUNTIME_SESSION_SELECTOR
+} from '../constants/appShell';
+
+export { ACTIVE_GAMEPLAY_SELECTOR };
 import { noteClientReload } from './clientTraceBus';
 
 const UPDATE_RELOAD_PARAM = '_twinkleUpdate';
@@ -687,8 +692,19 @@ export function hasUnsavedUserWork({
     hasUnsavedTypedInput(inputState) ||
     moduleStores.some(hasStoreDraft) ||
     hasLiveBuildRuntimeSession(root, replacedBuildRuntimeSessions) ||
+    hasActiveTimedGameplay(root) ||
     hasVisibleTypedContent(root)
   );
+}
+
+// A live timed game (Word Battle, Arena exam or battle, Grammarbles, Wordle)
+// is in-memory progress racing a clock the reload cannot stop: the player
+// comes back to a lost turn or an expired timer. Every silent reload path
+// (hidden tab, navigation, version check, stale action) reads this gate, so
+// the update simply waits until the game ends and its marker is gone.
+export function hasActiveTimedGameplay(root: ParentNode | null): boolean {
+  if (!root) return false;
+  return root.querySelectorAll(ACTIVE_GAMEPLAY_SELECTOR).length > 0;
 }
 
 // A mounted Build runtime session is opaque, un-persistable state: the app

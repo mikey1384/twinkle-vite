@@ -102,12 +102,13 @@ export default function CompactCommentEmbedPreview({
   const isTargetRoot = variant === 'targetRoot';
   const isColumn = variant === 'column';
   // a higher-level recommender locks Change Image on the attachment
+  const uploader = getCommentUploader(liveComment);
   const attachmentLocked = useRecommenderProtection({
     contentType: 'comment',
     maxRecommenderLevel: liveComment?.maxRecommenderLevel,
-    recommendations: liveComment?.recommendations
+    recommendations: liveComment?.recommendations,
+    ownerId: uploader.id
   });
-  const uploader = getCommentUploader(liveComment);
   const isAIMessage = isAICommentAuthor(uploader.id);
   const rawContent = String(liveComment?.content || '');
   const aiEnergyPlaceholderName = getAiEnergyPlaceholderName(liveComment);

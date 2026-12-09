@@ -77,7 +77,8 @@ export default function Content({
   const protectedByRecommender = useRecommenderProtection({
     contentType: 'video',
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    ownerId: uploader?.id
   });
   const userIsUploader = uploader?.id === userId;
   const userCanEditThis = useMemo(() => {

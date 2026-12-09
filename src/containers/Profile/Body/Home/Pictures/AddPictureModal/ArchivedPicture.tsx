@@ -48,7 +48,9 @@ export default function ArchivedPicture({
   const protectedByRecommender = useRecommenderProtection({
     contentType: 'picture',
     maxRecommenderLevel: liveMaxRecommenderLevel ?? picture.maxRecommenderLevel,
-    recommendations
+    recommendations,
+    // the archive lists only the signed-in member's own pictures
+    viewerIsOwner: true
   });
   const isSelected = useMemo(
     () => selectedPictureIds.includes(picture.id),

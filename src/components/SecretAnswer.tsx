@@ -44,7 +44,8 @@ function SecretAnswer({
   const attachmentLocked = useRecommenderProtection({
     contentType: 'subject',
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    ownerId: uploaderId
   });
   useSubjectSecretVisibility({
     subjectHasSecretMessage: true,

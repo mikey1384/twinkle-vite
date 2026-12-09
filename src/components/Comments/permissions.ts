@@ -4,8 +4,8 @@ interface CommentActionPermissionOptions {
   canDelete: boolean;
   canEdit: boolean;
   // the highest hierarchy level among the comment's recommenders, and the
-  // viewer's own: a higher recommender locks Edit and Delete for everyone
-  // below them, the author included (12-09)
+  // viewer's own: a higher recommender locks Edit and Delete for moderators
+  // below them, never for the comment's own author (12-09)
   maxRecommenderLevel?: number;
   viewerHierarchyLevel?: number;
   uploaderId?: number;
@@ -28,7 +28,11 @@ export function getCommentActionPermissions({
     userId && uploaderId && Number(userId) === Number(uploaderId)
   );
   if (
-    isProtectedByHigherRecommender({ maxRecommenderLevel, viewerHierarchyLevel })
+    isProtectedByHigherRecommender({
+      maxRecommenderLevel,
+      viewerHierarchyLevel,
+      viewerIsOwner: userIsUploader
+    })
   ) {
     return {
       userCanDeleteThis: false,

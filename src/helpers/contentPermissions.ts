@@ -1,8 +1,10 @@
 // Higher-level recommender protection (12-09). Mirrors twinkle-api
 // helpers/user/moderationLevel.ts getActualUserHierarchyLevel and
 // helpers/content/recommenderProtection.ts: once a member recommends a post,
-// nobody below that member's hierarchy level (its author included) can edit
-// or delete it. The server enforces this; the client only hides the actions.
+// no moderator below that member's hierarchy level can edit or delete it.
+// The post's own author is never the target (Mikey 12-09): they keep Edit and
+// Delete whoever recommended it. The server enforces this; the client only
+// hides the actions.
 
 // Mikey (#5) and programmer (#263)
 const OWNER_USER_IDS = new Set([5, 263]);
@@ -78,20 +80,60 @@ export function resolveMaxRecommenderLevel({
   let computed = 0;
   let allLevelsKnown = true;
   for (const recommendation of recommendations) {
-    const level = Number(recommendation?.actualUserHierarchyLevel);
-    if (Number.isFinite(level)) computed = Math.max(computed, level);
-    else allLevelsKnown = false;
+    const level = readHierarchyLevel(recommendation?.actualUserHierarchyLevel);
+    if (level === undefined) allLevelsKnown = false;
+    else computed = Math.max(computed, level);
   }
   return allLevelsKnown ? computed : Math.max(computed, reported);
 }
 
+// A recommender's hierarchy level when it is actually known. Number(null) is
+// 0, so a pick whose level is null, undefined, blank or NaN would otherwise
+// read as a known level-0 recommender and hide the content's positive
+// maxRecommenderLevel, unlocking a lower-level moderator's actions.
+export function readHierarchyLevel(value: unknown): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === 'string' && value.trim() === '') return undefined;
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+  const level = Number(value);
+  return Number.isFinite(level) && level >= 0 ? level : undefined;
+}
+
+// True when the viewer is the content's author: either the caller already
+// knows (viewerIsOwner) or both ids are known and match.
+export function isViewerContentOwner({
+  viewerId,
+  ownerId,
+  viewerIsOwner
+}: {
+  viewerId?: number | null;
+  ownerId?: number | null;
+  viewerIsOwner?: boolean | null;
+}): boolean {
+  if (viewerIsOwner === true) return true;
+  const viewer = Number(viewerId);
+  const owner = Number(ownerId);
+  return (
+    Number.isFinite(viewer) && viewer > 0 && Number.isFinite(owner) && viewer === owner
+  );
+}
+
+// A recommender above the viewer protects the post from the viewer's edits
+// and deletes, unless the viewer wrote it: the author is always exempt.
 export function isProtectedByHigherRecommender({
   maxRecommenderLevel,
-  viewerHierarchyLevel
+  viewerHierarchyLevel,
+  viewerId,
+  ownerId,
+  viewerIsOwner
 }: {
   maxRecommenderLevel?: number | null;
   viewerHierarchyLevel?: number | null;
+  viewerId?: number | null;
+  ownerId?: number | null;
+  viewerIsOwner?: boolean | null;
 }): boolean {
+  if (isViewerContentOwner({ viewerId, ownerId, viewerIsOwner })) return false;
   return Number(maxRecommenderLevel || 0) > Number(viewerHierarchyLevel || 0);
 }
 
@@ -104,14 +146,8 @@ export function maxRecommenderLevelOfList(
   if (!Array.isArray(recommendations)) return undefined;
   let max = 0;
   for (const recommendation of recommendations) {
-    const level = Number(recommendation?.actualUserHierarchyLevel);
-    if (
-      recommendation?.actualUserHierarchyLevel === null ||
-      recommendation?.actualUserHierarchyLevel === undefined ||
-      !Number.isFinite(level)
-    ) {
-      return undefined;
-    }
+    const level = readHierarchyLevel(recommendation?.actualUserHierarchyLevel);
+    if (level === undefined) return undefined;
     max = Math.max(max, level);
   }
   return max;
@@ -126,8 +162,36 @@ export function readMaxRecommenderLevel(response: any): number | undefined {
     : undefined;
 }
 
+// Change Image swaps the attachment on a subject or comment, and it is the
+// author's alone. attachmentLocked is the caller's owner-aware lock
+// (useRecommenderProtection or isProtectedByHigherRecommender with the owner
+// named), so it is never set for the author: authors keep Change Image on
+// their own recommended post (12-09).
+export function canReplaceContentAttachment({
+  isReplaceable,
+  contentType,
+  contentId,
+  userIsUploader,
+  attachmentLocked
+}: {
+  isReplaceable?: boolean | null;
+  contentType?: string | null;
+  contentId?: number | null;
+  userIsUploader?: boolean | null;
+  attachmentLocked?: boolean | null;
+}): boolean {
+  return Boolean(
+    isReplaceable &&
+      (contentType === 'subject' || contentType === 'comment') &&
+      Number(contentId) > 0 &&
+      userIsUploader === true &&
+      !attachmentLocked
+  );
+}
+
+// Only a non-author moderator below the recommender ever sees this.
 export const RECOMMENDER_PROTECTION_NOTICE =
-  'A higher-level member recommended this post, so it can no longer be edited or deleted.';
+  'A higher-level member recommended this post, so only its author or a member at that level or above can edit or delete it.';
 
 // The API's 403 for a write blocked by a higher-level recommender (code
 // HIGHER_LEVEL_RECOMMENDER, or only its message on routes that send none).
@@ -135,7 +199,9 @@ export function isRecommenderProtectionError(error: any) {
   if (!error || Number(error.status) !== 403) return false;
   return (
     error.code === 'HIGHER_LEVEL_RECOMMENDER' ||
-    /recommended by a higher-level member/i.test(String(error.message || ''))
+    /recommended by a higher-level member|higher-level member recommended/i.test(
+      String(error.message || '')
+    )
   );
 }
 

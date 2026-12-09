@@ -16,6 +16,7 @@ import type { UploadCompletionMeta } from '~/types';
 import { downloadImage } from '~/helpers/imageHelpers';
 import { Color } from '~/constants/css';
 import {
+  canReplaceContentAttachment,
   describeContentMutationError,
   RECOMMENDER_PROTECTION_NOTICE
 } from '~/helpers/contentPermissions';
@@ -86,13 +87,15 @@ export default function ImageModal({
   const [downloadError, setDownloadError] = useState('');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [replaceError, setReplaceError] = useState('');
-  const canReplace = Boolean(
-    isReplaceable &&
-      ['subject', 'comment'].includes(String(contentType)) &&
-      contentId &&
-      userIsUploader &&
-      !attachmentLocked
-  );
+  // the author's own lock is never set (callers name the owner), so an author
+  // keeps Change Image on their recommended post
+  const canReplace = canReplaceContentAttachment({
+    isReplaceable,
+    contentType,
+    contentId,
+    userIsUploader,
+    attachmentLocked
+  });
   // read at each step of a replacement, so protection that arrives while the
   // file picker is open stops it before anything is uploaded
   const canReplaceRef = useRef(canReplace);

@@ -128,11 +128,13 @@ export default function Details({
       contentType: 'video',
       contentId: videoId
     });
-  // a higher-level recommender locks Edit and Delete, the uploader included
+  // a higher-level recommender locks Edit and Delete for lower moderators;
+  // the uploader always keeps them
   const protectedByRecommender = useRecommenderProtection({
     contentType: 'video',
     maxRecommenderLevel,
-    recommendations
+    recommendations,
+    ownerId: uploader?.id
   });
 
   const recommendAction = useRecommendAction({

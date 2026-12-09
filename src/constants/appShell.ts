@@ -24,6 +24,21 @@ export const BUILD_RUNTIME_KEEPALIVE_LAYER_ATTR =
   'data-build-runtime-keepalive-layer';
 export const BUILD_RUNTIME_SESSION_LOADED_ATTR = 'data-runtime-session-loaded';
 export const LOADED_BUILD_RUNTIME_SESSION_SELECTOR = `[${BUILD_RUNTIME_KEEPALIVE_LAYER_ATTR}="true"][${BUILD_RUNTIME_SESSION_LOADED_ATTR}="true"]`;
+// A live timed game, battle or exam marks its container with this attribute
+// (true only while play is genuinely running). A silent reload there would
+// throw the player out mid-turn while the server clock keeps running (Mikey
+// 12-09: AdorableBunny's Word Battle tab reloaded mid-turn and her timer ran
+// out), so clientUpdate.ts's unsaved-work gate defers every silent reload
+// while one is mounted.
+export const ACTIVE_GAMEPLAY_ATTR = 'data-active-gameplay';
+export const ACTIVE_GAMEPLAY_SELECTOR = `[${ACTIVE_GAMEPLAY_ATTR}="true"]`;
+// Spread onto a game's live container: the marker is present only while
+// `live` is true, so an idle, closed or finished game never holds an update.
+export function activeGameplayProps(
+  live: boolean
+): { [ACTIVE_GAMEPLAY_ATTR]?: 'true' } {
+  return live ? { [ACTIVE_GAMEPLAY_ATTR]: 'true' } : {};
+}
 // Bottom offset for layers that are themselves `position: fixed` (the build
 // runtime host). Fixed layers resolve against the LAYOUT viewport, which the
 // keyboard does not shrink, so the app shell's keyboard inset does not constrain

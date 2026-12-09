@@ -1,4 +1,5 @@
 import Icon from '~/components/Icon';
+import { activeGameplayProps } from '~/constants/appShell';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import { css } from '@emotion/css';
@@ -101,7 +102,11 @@ export default function GrammarQuest({
 
   return (
     <ErrorBoundary componentPath="Earn/GrammarGameModal/Quest">
-      <div className={wrapCls}>
+      <div
+        className={wrapCls}
+        // a quest run in play (no result yet) holds silent website reloads
+        {...activeGameplayProps(!!run && !result)}
+      >
         {error && (
           <div className={errorCls}>
             <PixelIcon name="ghost" scale={2} />

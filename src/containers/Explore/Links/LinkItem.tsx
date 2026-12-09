@@ -69,7 +69,8 @@ export default function LinkItem({
     contentType: 'url',
     maxRecommenderLevel:
       liveMaxRecommenderLevel ?? embedProps.maxRecommenderLevel,
-    recommendations
+    recommendations,
+    ownerId: uploader?.id
   });
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);

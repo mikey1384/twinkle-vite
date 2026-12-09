@@ -7,6 +7,8 @@ import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 import { WEBSITE_AGENT_STATE_SHOWN_ATTRIBUTE } from '~/helpers/websiteAgentPage';
 import Banner from '~/components/Banner';
 import StatusRail from '../StatusRail';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import {
   ALERT_TIME_MS,
   MAX_GUESSES,
@@ -31,6 +33,17 @@ import {
 import { type SkipShieldChecklistState } from '../SkipShieldChecklist';
 import { normalizeCanonicalWordleState } from '../wordleCanonicalState';
 import { trackEvent } from '~/helpers/analytics';
+
+// Same horizontal gutter as StatusRail so alert banners line up with it.
+const bannerGutterClass = css`
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 2rem;
+
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0 1rem;
+  }
+`;
 
 export default function Game({
   attemptState,
@@ -176,15 +189,17 @@ export default function Game({
   return (
     <ErrorBoundary componentPath="WordleModal/Game">
       {alertMessage.shown && (
-        <Banner
-          style={{
-            marginTop: `${1 * uiScale}rem`,
-            marginBottom: `${1 * uiScale}rem`
-          }}
-          color={alertMessageColor}
-        >
-          {alertMessage.message}
-        </Banner>
+        <div className={bannerGutterClass}>
+          <Banner
+            style={{
+              marginTop: `${1 * uiScale}rem`,
+              marginBottom: `${1 * uiScale}rem`
+            }}
+            color={alertMessageColor}
+          >
+            {alertMessage.message}
+          </Banner>
+        </div>
       )}
       <StatusRail
         streak={dailyRewardPreviewStreak}
