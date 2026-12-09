@@ -19,6 +19,8 @@ export default function ContentDetails({
   isFavorited,
   isPublic,
   isListening,
+  prestigeLevel,
+  prestigeQualifiedCommenters,
   question,
   story,
   title = '',
@@ -52,6 +54,8 @@ export default function ContentDetails({
   isFavorited?: boolean;
   isPublic?: number | boolean | null;
   isListening?: boolean;
+  prestigeLevel?: number;
+  prestigeQualifiedCommenters?: number;
   question?: string;
   story?: string;
   title?: string;
@@ -86,6 +90,8 @@ export default function ContentDetails({
       {contentType === 'subject' && (
         <SubjectDetails
           description={description}
+          prestigeLevel={prestigeLevel}
+          prestigeQualifiedCommenters={prestigeQualifiedCommenters}
           title={title}
           uploader={uploader}
         />

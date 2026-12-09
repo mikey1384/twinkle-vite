@@ -1,7 +1,11 @@
 import {
+  DEFAULT_AI_IMAGE_ENGINE,
   GPT_IMAGE_2_6_SUNBURST,
+  type AiImageEngine,
   type OpenAiImageModel
 } from '~/helpers/aiImageModels';
+import AiImageEstimate from '~/components/AiImageEstimate';
+import AiImageModelOptions from '~/components/AiImageModelOptions';
 import React, {
   useRef,
   useState,
@@ -102,8 +106,8 @@ interface AiUsagePolicy {
 interface AiImageGenerationRequest {
   prompt: string;
   referenceImageB64: string;
-  engine: 'openai';
-  quality: 'high';
+  engine: AiImageEngine;
+  quality?: 'high';
   model?: OpenAiImageModel;
   requestId: string;
   requestFingerprint?: string;
@@ -142,6 +146,19 @@ export default function ImageEditModal({
   const [activeCollections, setActiveCollections] = useState<
     AIImageCollection[]
   >([]);
+  // Nano Banana 3 by default (12-09); Flare/Sunburst stay one pick away.
+  const [editEngine, setEditEngine] = useState<AiImageEngine>(
+    DEFAULT_AI_IMAGE_ENGINE
+  );
+  const [editModel, setEditModel] = useState<OpenAiImageModel>(
+    GPT_IMAGE_2_6_SUNBURST
+  );
+  const editReferenceCount =
+    1 +
+    activeCollections.reduce(
+      (sum, collection) => sum + collection.images.length,
+      0
+    );
   const originalCanvasRef = useRef<HTMLCanvasElement>(null);
   const drawingCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -835,6 +852,37 @@ export default function ImageEditModal({
               />
             </div>
           )}
+          {!aiModificationDisabled && (
+            <div className={editModelRowClass}>
+              <select
+                aria-label="Image model"
+                value={editEngine === 'gemini' ? 'gemini' : editModel}
+                onChange={(e) => {
+                  if (e.target.value === 'gemini') {
+                    setEditEngine('gemini');
+                    return;
+                  }
+                  setEditEngine('openai');
+                  setEditModel(e.target.value as OpenAiImageModel);
+                }}
+                disabled={isGenerating}
+                className={editModelSelectClass}
+                style={{
+                  borderColor: energyThemeRole.getColor(0.32),
+                  color: energyThemeRole.getColor()
+                }}
+              >
+                <AiImageModelOptions />
+              </select>
+              {editEngine === 'openai' && (
+                <AiImageEstimate
+                  model={editModel}
+                  quality="high"
+                  referenceCount={editReferenceCount}
+                />
+              )}
+            </div>
+          )}
           <div
             className={css`
               display: flex;
@@ -1205,9 +1253,10 @@ export default function ImageEditModal({
       imageRequest = {
         prompt: prompt.trim(),
         referenceImageB64: referenceB64,
-        engine: 'openai',
-        model: GPT_IMAGE_2_6_SUNBURST,
-        quality: 'high',
+        engine: editEngine,
+        ...(editEngine === 'openai'
+          ? { model: editModel, quality: 'high' as const }
+          : {}),
         requestId,
         historySource: 'edit',
         ...buildAIImageCollectionRequest(activeCollections),
@@ -1348,7 +1397,7 @@ export default function ImageEditModal({
       case 'calling_openai':
         return 'Calling OpenAI...';
       case 'calling_gemini':
-        return 'Calling Nano Banana...';
+        return 'Calling Nano Banana 3...';
       case 'in_progress':
         return 'Processing...';
       case 'generating':
@@ -1432,3 +1481,26 @@ export default function ImageEditModal({
     }
   }
 }
+
+const editModelRowClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  margin-bottom: 0.65rem;
+`;
+
+const editModelSelectClass = css`
+  padding: 0.48rem 0.7rem;
+  border: 1px solid;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  background: #fff;
+  outline: none;
+  cursor: pointer;
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+`;

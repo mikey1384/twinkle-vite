@@ -521,6 +521,8 @@ export default function RootContent({
   navigate,
   onClick,
   onOpen,
+  prestigeLevel,
+  prestigeQualifiedCommenters,
   question,
   rewardLevel,
   rootContent,
@@ -570,6 +572,9 @@ export default function RootContent({
   navigate: (path: string) => void;
   onClick?: () => void;
   onOpen?: () => void;
+  // a subject's earned prestige (Lv.1–5), shown beside its title
+  prestigeLevel?: number;
+  prestigeQualifiedCommenters?: number;
   question?: string;
   rewardLevel: number;
   rootContent?: any;
@@ -711,6 +716,8 @@ export default function RootContent({
         isListening={isListening}
         contentType={contentType}
         description={description}
+        prestigeLevel={prestigeLevel}
+        prestigeQualifiedCommenters={prestigeQualifiedCommenters}
           forkCount={forkCount}
           favoritedAt={favoritedAt}
           isFavorited={isFavorited}

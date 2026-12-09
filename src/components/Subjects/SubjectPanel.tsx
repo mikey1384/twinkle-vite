@@ -1,3 +1,8 @@
+import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
+import RecommenderProtectionNotice from '~/components/RecommenderProtectionNotice';
+import { describeContentMutationError } from '~/helpers/contentPermissions';
+import type { RecommendationNoteEligibility } from '~/helpers/recommendationNotes';
 import useSubjectAttributionMenuItem from './useSubjectAttributionMenuItem';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,8 +70,14 @@ export default function SubjectPanel({
   secretAnswer,
   secretAttachment,
   subjectId,
+  maxRecommenderLevel: initialMaxRecommenderLevel,
+  prestigeLevel,
+  prestigeQualifiedCommenters,
+  isBotAuthor,
+  noteRewardEligible,
+  noteRewardSkipReason,
   ...provenance
-}: WritingProvenanceFields & {
+}: WritingProvenanceFields & RecommendationNoteEligibility & {
   rootId: number;
   rootType: string;
   description: string;
@@ -86,6 +97,9 @@ export default function SubjectPanel({
   secretAnswer: string;
   secretAttachment: any;
   subjectId: number;
+  maxRecommenderLevel?: number;
+  prestigeLevel?: number;
+  prestigeQualifiedCommenters?: number;
 }) {
   const { pendingAction, runAction } = usePendingAction();
   const titleMaxChar = charLimit.subject.title;
@@ -134,11 +148,17 @@ export default function SubjectPanel({
     secretAnswer: stateSecretAnswer,
     secretAttachment: stateSecretAttachment,
     pinnedCommentId,
+    maxRecommenderLevel = initialMaxRecommenderLevel,
     recommendations,
     rewards
   } = useContentState({
     contentType: 'subject',
     contentId: subjectId
+  });
+  const protectedByRecommender = useRecommenderProtection({
+    contentType: 'subject',
+    maxRecommenderLevel,
+    recommendations
   });
 
   const { isClosedBy: subjectClosedBy } = useContentState({
@@ -170,21 +190,44 @@ export default function SubjectPanel({
     secretAnswer || ''
   );
   const [editDoneButtonDisabled, setEditDoneButtonDisabled] = useState(true);
+  // why the last edit or delete failed (the API's protection 403 included)
+  const [mutationError, setMutationError] = useState('');
+  // A pick from a higher-level member can arrive while the editor or the
+  // delete confirmation is open: the confirmation closes, the editor keeps
+  // the draft but can no longer save.
+  useEffect(() => {
+    if (protectedByRecommender) setConfirmModalShown(false);
+  }, [protectedByRecommender]);
   const recommendAction = useRecommendAction({
     contentId: subjectId,
     contentType: 'subject',
     uploaderId: userId,
-    recommendations
+    recommendations,
+    noteEligibility: { isBotAuthor, noteRewardEligible, noteRewardSkipReason }
   });
   const attributionItem = useSubjectAttributionMenuItem({
-    subjectId, byUser, description, filePath, uploaderId: userId, username
+    subjectId,
+    byUser,
+    description,
+    filePath,
+    uploaderId: userId,
+    username,
+    locked: protectedByRecommender
   });
   const userIsUploader = useMemo(() => myId === userId, [myId, userId]);
   const editButtonShown = useMemo(() => {
+    if (protectedByRecommender) return false;
     const userHasHigherLevel = level > uploaderLevel;
     const userCanEditThis = (canEdit || canDelete) && userHasHigherLevel;
     return userIsUploader || userCanEditThis;
-  }, [level, canDelete, canEdit, uploaderLevel, userIsUploader]);
+  }, [
+    level,
+    canDelete,
+    canEdit,
+    protectedByRecommender,
+    uploaderLevel,
+    userIsUploader
+  ]);
   const displayedSecretAnswer = subjectStateLoaded
     ? stateSecretAnswer
     : secretAnswer;
@@ -280,16 +323,30 @@ export default function SubjectPanel({
           }}
         >
           {!onEdit && (
-            <Link
-              to={`/subjects/${subjectId}`}
+            <div
               style={{
-                fontSize: '2.2rem',
-                color: Color[contentColor](),
-                fontWeight: 'bold'
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: '0.4rem 0.8rem',
+                minWidth: 0
               }}
             >
-              {title}
-            </Link>
+              <Link
+                to={`/subjects/${subjectId}`}
+                style={{
+                  fontSize: '2.2rem',
+                  color: Color[contentColor](),
+                  fontWeight: 'bold'
+                }}
+              >
+                {title}
+              </Link>
+              <SubjectPrestigeBadge
+                level={prestigeLevel}
+                qualifiedCommenters={prestigeQualifiedCommenters}
+              />
+            </div>
           )}
           <div style={{ display: 'flex', position: 'relative' }}>
             <div>
@@ -312,7 +369,10 @@ export default function SubjectPanel({
                             </span>
                           </>
                         ),
-                        onClick: () => setOnEdit(true)
+                        onClick: () => {
+                          setMutationError('');
+                          setOnEdit(true);
+                        }
                       },
                       {
                         label: (
@@ -410,6 +470,7 @@ export default function SubjectPanel({
                 }}
                 onClick={() => {
                   setOnEdit(false);
+                  setMutationError('');
                   setEditedTitle(title);
                   setEditedDescription(description);
                   setEditedSecretAnswer(displayedSecretAnswerForEdit);
@@ -424,12 +485,20 @@ export default function SubjectPanel({
                   fontSize: '1.8rem'
                 }}
                 onClick={handleEditDone}
-                disabled={editDoneButtonDisabled}
+                disabled={editDoneButtonDisabled || protectedByRecommender}
               >
                 Done
               </Button>
             </div>
+            {protectedByRecommender ? (
+              <RecommenderProtectionNotice />
+            ) : mutationError ? (
+              <RecommenderProtectionNotice message={mutationError} />
+            ) : null}
           </div>
+        )}
+        {!onEdit && mutationError && (
+          <RecommenderProtectionNotice message={mutationError} />
         )}
         {!onEdit && (
           <div style={{ marginTop: '1rem' }}>
@@ -484,6 +553,7 @@ export default function SubjectPanel({
               contentType="subject"
               uploaderId={userId}
               recommendations={recommendations}
+              {...recommendAction.noteEligibility}
               allowNoteEdit
               justRecommended={recommendAction.justRecommended}
               welcomeKarma={recommendAction.welcomeKarma}
@@ -593,7 +663,7 @@ export default function SubjectPanel({
           &nbsp;|&nbsp; {postedLabel} {timeSince(timeStamp)}
         </div>
       </div>
-      {confirmModalShown && (
+      {confirmModalShown && !protectedByRecommender && (
         <ConfirmModal
           onHide={() => setConfirmModalShown(false)}
           title="Remove Subject"
@@ -604,12 +674,24 @@ export default function SubjectPanel({
   ) : null;
 
   async function deleteThis() {
+    if (protectedByRecommender) {
+      setConfirmModalShown(false);
+      return;
+    }
     try {
+      setMutationError('');
       await deleteContent({ contentType: 'subject', id: subjectId });
       setConfirmModalShown(false);
       onSubjectDelete(subjectId);
     } catch (error) {
-      return console.error(error);
+      console.error(error);
+      setConfirmModalShown(false);
+      setMutationError(
+        describeContentMutationError(
+          error,
+          'Could not remove this subject. Please try again.'
+        )
+      );
     }
   }
 
@@ -681,13 +763,29 @@ export default function SubjectPanel({
   }
 
   async function handleEditDoneRequest() {
-    const editedSubject = await editContent({
-      contentId: subjectId,
-      contentType: 'subject',
-      editedTitle: finalizeEmoji(editedTitle),
-      editedDescription: finalizeEmoji(editedDescription),
-      editedSecretAnswer: finalizeEmoji(editedSecretAnswer)
-    });
+    // recheck at submit: protection may have arrived after the form opened
+    if (protectedByRecommender) return;
+    setMutationError('');
+    let editedSubject;
+    try {
+      editedSubject = await editContent({
+        contentId: subjectId,
+        contentType: 'subject',
+        editedTitle: finalizeEmoji(editedTitle),
+        editedDescription: finalizeEmoji(editedDescription),
+        editedSecretAnswer: finalizeEmoji(editedSecretAnswer)
+      });
+    } catch (error) {
+      // the draft stays open so nothing typed is lost
+      console.error(error);
+      setMutationError(
+        describeContentMutationError(
+          error,
+          'Could not save your changes. Please try again.'
+        )
+      );
+      return;
+    }
     onSubjectEditDone({ editedSubject, subjectId });
     setOnEdit(false);
     setEditDoneButtonDisabled(true);

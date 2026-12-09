@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import harness from './helpers/chatDialogHarness.cjs';
 import statusHarness from './helpers/recommendationStatus.cjs';
 
-const { context, loadStatus, Modal } = statusHarness;
+const { bundle, context, loadStatus, Modal } = statusHarness;
+const aiImageModels = bundle('helpers/aiImageModels.ts');
+const recommendationResponses = bundle('helpers/recommendationResponses.ts');
 
 const { assert, compile, css, deferred, driver, find, nodes, React, settle, source, test } = harness;
 const noop = () => {};
@@ -51,7 +53,7 @@ test('paid confirmation requires a debit and expires at the canonical website-da
   const contexts = context(account, helpers, {
     onRecommendContent: noop, onSetUserState: update => balances.push(update)
   });
-  const deps = { react: hooks, '~/contexts': contexts };
+  const deps = { react: hooks, '~/contexts': contexts, '~/helpers/recommendationNotes': statusHarness.recommendationNotes };
   const store = compile('src/helpers/picksStore.ts', deps);
   const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {
     ...deps, '~/helpers/analyticsEvents': { recommendationResult: () => undefined }, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store
@@ -170,7 +172,7 @@ test('Home friend attribution leads a newer stranger and enables editing only fo
     const markup = render(recommendations);
     assert.match(markup, recommendations.length ? /Recommended by <b>Hina<\/b>/ : /Friend pick from <b>Hina<\/b>/);
     assert.match(markup, /Read the ending/);
-    assert.doesNotMatch(markup, /New note|Add note|Edit note|<input/);
+    assert.doesNotMatch(markup, /New note|Add note|Edit note|<textarea/);
   }
   assert.match(render([stranger, { userId: 1, username: 'Me' }]), /Add note/);
   view.dispose();
@@ -232,7 +234,10 @@ function contentRequests(post, get) {
     './axiosInstance': { post, get }, '~/constants/URL': '/api', axios: {},
     '~/helpers/stringHelpers': {}, '~/helpers': {}, '~/helpers/analytics': {},
     '~/helpers/liveComments': {}, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
-    '~/helpers/contentBatch': { createContentBatcher: noop }
+    '~/helpers/contentBatch': { createContentBatcher: noop },
+    '~/helpers/homeFeedImpressions': { HOME_FEED_IMPRESSION_BATCH_SIZE: 50, isPositiveFeedId: id => Number(id) > 0 },
+    '~/helpers/aiImageModels': aiImageModels,
+    '~/helpers/recommendationResponses': recommendationResponses
   }).default({ auth: () => ({}), handleError: error => { throw error; } });
 }
 
@@ -271,7 +276,7 @@ test('inline note submission renders the server decision and supports specific e
       assert.equal(prompt.props.children, 'Say why you recommend this to earn +100 KP');
       assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save (+100 KP)');
       const note = 'The final scene makes the ending work.';
-      byType(render(), 'input').props.onChange({ target: { value: note } });
+      byType(render(), 'textarea').props.onChange({ target: { value: note } });
       const saving = byType(render(), 'form').props.onSubmit({ preventDefault: noop });
       assert.equal(find(render(), n => n.props.role === 'status').props.children, 'Checking note…');
       assert.equal(body[0].reason, note);
@@ -286,7 +291,7 @@ test('inline note submission renders the server decision and supports specific e
         return;
       }
       edit.props.onClick();
-      assert.equal(byType(render(), 'input').props.value, note);
+      assert.equal(byType(render(), 'textarea').props.value, note);
       assert.equal(find(render(), n => n.props.type === 'submit').props.children, 'Save');
       await settle();
       const expected = reward?.canRetry === true ? 'Save (+100 KP)' : 'Save';
@@ -325,7 +330,7 @@ test('note save and status poll render the canonical daily count and update the 
       contentId: 5, contentType: 'subject', uploaderId: 2, justRecommended: true,
       recommendations: [{ userId: 1, username: 'Me' }]
     }));
-    byType(render(), 'input').props.onChange({ target: { value: 'The diagram explains the ending.' } });
+    byType(render(), 'textarea').props.onChange({ target: { value: 'The diagram explains the ending.' } });
     await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
     assert.equal(account.karmaPoints, 900);
     render();
@@ -354,4 +359,73 @@ test('an own recommendation offers an optional note with no reward promise', () 
     assert.equal(find(tree, n => n.props.type === 'submit').props.children, 'Save');
   }
   view.dispose();
+});
+
+test('the recommend adapter keeps a zero protection level and the server eligibility ruling', async () => {
+  const requests = contentRequests(async (url) => {
+    assert.equal(url, '/api/content/recommend');
+    // the API's response after the only headmaster pick is withdrawn
+    return { data: {
+      coins: 10, recommendations: [], maxRecommenderLevel: 0,
+      noteRewardEligible: false, noteRewardSkipReason: 'unavailable', karmaPoints: 4
+    } };
+  }, async (url, config) => {
+    assert.equal(url, '/api/content/recommendation-note-status');
+    assert.equal(config.params.contentId, 5);
+    return { data: {
+      noteRewardEligible: false, noteRewardSkipReason: 'bot_account',
+      noteReward: { status: 'skipped', reason: 'No note reward.' }, karmaPoints: 7
+    } };
+  });
+  const recommended = await requests.recommendContent({
+    contentId: 5, contentType: 'subject', uploaderId: 2, shouldRecommend: false
+  });
+  assert.equal(recommended.maxRecommenderLevel, 0, 'zero survives the adapter');
+  assert.deepEqual(recommended.recommendations, []);
+  assert.equal(recommended.noteRewardEligible, false);
+  assert.equal(recommended.noteRewardSkipReason, 'unavailable');
+  const status = await requests.loadRecommendationNoteStatus(
+    { contentId: 5, contentType: 'subject' }, new AbortController().signal
+  );
+  assert.deepEqual(status, {
+    status: 'skipped', reason: 'No note reward.',
+    noteRewardEligible: false, noteRewardSkipReason: 'bot_account', karmaPoints: 7
+  });
+  // a legacy response without the field leaves the level unknown, not 0
+  const legacy = contentRequests(async () => ({ data: { recommendations: [] } }));
+  const legacyResponse = await legacy.recommendContent({
+    contentId: 5, contentType: 'subject', uploaderId: 2, shouldRecommend: false
+  });
+  assert.equal(legacyResponse.maxRecommenderLevel, undefined);
+});
+
+test('image generation and status bodies send model and quality only for OpenAI', async () => {
+  const bodies = [];
+  const requests = contentRequests(async (url, body) => {
+    bodies.push({ url, body });
+    return { data: { requestId: 'r1' } };
+  });
+  await requests.generateAIImage({ prompt: 'a fox', engine: 'gemini', requestId: 'r1' });
+  await requests.generateAIImage({ prompt: 'a fox', engine: 'openai', model: 'gpt-image-2.6-flare', quality: 'max', requestId: 'r2' });
+  await requests.generateAIImage({ prompt: 'a fox', engine: 'openai', requestId: 'r3' });
+  await requests.loadAIImageGenerationStatus({ prompt: 'a fox', engine: 'gemini', requestId: 'r1', requestFingerprint: 'fp' });
+  await requests.loadAIImageGenerationStatus({ prompt: 'a fox', engine: 'gemini', requestId: 'r1' });
+  await requests.loadAIImageGenerationStatus({ prompt: 'a fox', engine: 'openai', model: 'gpt-image-2.6-sunburst', requestId: 'r4', requestFingerprint: 'fp' });
+  const posted = bodies.map(({ body }) => JSON.parse(JSON.stringify(body)));
+  for (const index of [0, 3, 4]) {
+    assert.equal(posted[index].engine, 'gemini');
+    assert.equal('quality' in posted[index], false, `Gemini body ${index} has no quality`);
+    assert.equal('model' in posted[index], false, `Gemini body ${index} has no model`);
+  }
+  assert.equal(posted[1].model, 'gpt-image-2.6-flare');
+  assert.equal(posted[1].quality, 'max', 'explicit OpenAI quality is kept');
+  assert.equal(posted[2].quality, 'high', 'OpenAI defaults to high');
+  assert.equal('model' in posted[2], false);
+  assert.deepEqual(posted[5], {
+    requestId: 'r4', requestFingerprint: 'fp', engine: 'openai', model: 'gpt-image-2.6-sunburst', quality: 'high'
+  });
+  assert.deepEqual(bodies.map(({ url }) => url.replace('/api', '')), [
+    '/content/image/ai', '/content/image/ai', '/content/image/ai',
+    '/content/image/ai/status', '/content/image/ai/status', '/content/image/ai/status'
+  ]);
 });

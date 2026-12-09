@@ -1,3 +1,4 @@
+import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import MeetupStepDisplay from './MeetupStepDisplay';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
@@ -694,6 +695,14 @@ export default function Content({
             wordBreak: 'break-word'
           }}
         >
+          {Number(contentObj?.prestigeLevel) >= 1 && (
+            <div style={{ marginTop: '0.7rem' }}>
+              <SubjectPrestigeBadge
+                level={contentObj?.prestigeLevel}
+                qualifiedCommenters={contentObj?.prestigeQualifiedCommenters}
+              />
+            </div>
+          )}
           <p
             style={{
               marginTop: '0.7rem',

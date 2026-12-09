@@ -1,3 +1,4 @@
+import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -1115,6 +1116,16 @@ function DiscoverShelves() {
                     onClick={() => openSubject(subject.id)}
                   >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {Number(subject.prestigeLevel) >= 1 ? (
+                        <span style={{ display: 'flex' }}>
+                          <SubjectPrestigeBadge
+                            level={subject.prestigeLevel}
+                            qualifiedCommenters={
+                              subject.prestigeQualifiedCommenters
+                            }
+                          />
+                        </span>
+                      ) : null}
                       <h3 className={subjectTitleClass}>{subject.title}</h3>
                       {excerpt ? (
                         <p className={subjectExcerptClass}>{excerpt}</p>

@@ -20,6 +20,7 @@ export default function StarButton({
   onSetRewardLevel,
   onToggleByUser,
   uploader,
+  locked = false,
   style = {}
 }: {
   byUser?: boolean;
@@ -30,6 +31,9 @@ export default function StarButton({
   onSetRewardLevel?: (v: any) => void;
   onToggleByUser: (v: any) => void;
   uploader: User;
+  // a higher-level recommender protects the post: star level and
+  // attribution are edits the API refuses, so the control is not offered
+  locked?: boolean;
   style?: React.CSSProperties;
 }) {
   const canReward = useKeyContext((v) => v.myState.canReward);
@@ -60,6 +64,7 @@ export default function StarButton({
     );
   }, [moderatorName]);
   const buttonShown = useMemo(() => {
+    if (locked) return false;
     return (
       canEditRewardLevel ||
       (showsDropdownWhenClicked && (uploader?.id === userId || canReward))
@@ -67,6 +72,7 @@ export default function StarButton({
   }, [
     canEditRewardLevel,
     canReward,
+    locked,
     showsDropdownWhenClicked,
     uploader?.id,
     userId

@@ -688,6 +688,7 @@ function HomeFeedCard({
     rootType: appliedContent.rootType || feed?.rootType,
     uploaderId: Number(appliedContent.uploader?.id || feed?.uploaderId || 0),
     recommendations,
+    noteEligibility: appliedContent,
     disabled: !recommendShown || recommendDisabled
   });
   const commentLabel = getContentPanelCommentActionLabel(contentType);
@@ -848,6 +849,7 @@ function HomeFeedCard({
                     )}
                     friendPick={friendPick}
                     recommendations={recommendations}
+                    {...recommendAction.noteEligibility}
                     theme={appliedTheme}
                     allowNoteEdit
                     justRecommended={recommendAction.justRecommended}

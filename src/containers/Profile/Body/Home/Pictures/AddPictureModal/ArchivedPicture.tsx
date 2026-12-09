@@ -7,6 +7,10 @@ import { Color, borderRadius, innerBorderRadius } from '~/constants/css';
 import { useAppContext, useContentContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { getCanonicalDeletedProfilePicture } from '~/helpers/profileCanonicalState';
+import { useContentState } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
+import RecommenderProtectionNotice from '~/components/RecommenderProtectionNotice';
+import { describeContentMutationError } from '~/helpers/contentPermissions';
 
 const width = 25;
 
@@ -18,7 +22,7 @@ export default function ArchivedPicture({
   onDeleteArchivedPicture
 }: {
   onSelect: (id: number) => any;
-  picture: { id: number; src: string };
+  picture: { id: number; src: string; maxRecommenderLevel?: number };
   selectedPictureIds: number[];
   style?: React.CSSProperties;
   onDeleteArchivedPicture: (id: number) => any;
@@ -34,6 +38,18 @@ export default function ArchivedPicture({
   );
   const imageUrl = galleryPictureUrl(picture?.src);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  // the archive row's level, then live state: a higher-level recommender
+  // rules out permanent deletion (selecting it for the gallery still works)
+  const {
+    maxRecommenderLevel: liveMaxRecommenderLevel,
+    recommendations
+  } = useContentState({ contentType: 'picture', contentId: picture.id });
+  const protectedByRecommender = useRecommenderProtection({
+    contentType: 'picture',
+    maxRecommenderLevel: liveMaxRecommenderLevel ?? picture.maxRecommenderLevel,
+    recommendations
+  });
   const isSelected = useMemo(
     () => selectedPictureIds.includes(picture.id),
     [picture.id, selectedPictureIds]
@@ -75,7 +91,7 @@ export default function ArchivedPicture({
         }}
         src={imageUrl}
       />
-      {!isSelected && (
+      {!isSelected && !protectedByRecommender && (
         <div
           onClick={() => setConfirmModalShown(true)}
           style={{
@@ -95,7 +111,20 @@ export default function ArchivedPicture({
           <Icon style={{ color: '#fff', fontSize: '2rem' }} icon="times" />
         </div>
       )}
-      {confirmModalShown && (
+      {deleteError && (
+        <RecommenderProtectionNotice
+          message={deleteError}
+          style={{
+            position: 'absolute',
+            left: 4,
+            right: 4,
+            bottom: 4,
+            margin: 0,
+            fontSize: '1.1rem'
+          }}
+        />
+      )}
+      {confirmModalShown && !protectedByRecommender && (
         <ConfirmModal
           modalOverModal
           onHide={() => setConfirmModalShown(false)}
@@ -107,7 +136,25 @@ export default function ArchivedPicture({
   );
 
   async function handleImageDelete() {
-    const data = await deleteArchivedPicture(picture.id);
+    if (protectedByRecommender) {
+      setConfirmModalShown(false);
+      return;
+    }
+    setDeleteError('');
+    let data;
+    try {
+      data = await deleteArchivedPicture(picture.id);
+    } catch (error) {
+      console.error(error);
+      setConfirmModalShown(false);
+      setDeleteError(
+        describeContentMutationError(
+          error,
+          'Could not delete this picture. Please try again.'
+        )
+      );
+      return;
+    }
     const canonicalDeletion = getCanonicalDeletedProfilePicture(data);
     onDeleteContent({ contentId: canonicalDeletion.pictureId, contentType: 'picture' });
     onDeleteArchivedPicture(canonicalDeletion.pictureId);

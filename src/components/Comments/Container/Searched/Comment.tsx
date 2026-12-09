@@ -1,3 +1,4 @@
+import type { RecommendationNoteSkipReason } from '~/types';
 import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import useLiveComment from '~/helpers/hooks/useLiveComment';
 import React, { useContext, useEffect, useMemo, useState } from 'react';
@@ -48,6 +49,8 @@ import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import LocalContext from '../../Context';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { getCommentActionPermissions } from '~/components/Comments/permissions';
+import { resolveMaxRecommenderLevel } from '~/helpers/contentPermissions';
+import { useViewerHierarchyLevel } from '~/helpers/hooks/useRecommenderProtection';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { resolveCommentRewardLevel } from '~/helpers/rewardLevel';
@@ -88,6 +91,10 @@ function SearchedComment({
     profilePicUrl?: string;
     recommendationInterfaceShown?: boolean;
     recommendations?: [];
+    maxRecommenderLevel?: number;
+    isBotAuthor?: boolean;
+    noteRewardEligible?: boolean;
+    noteRewardSkipReason?: RecommendationNoteSkipReason | null;
     replies?: any[];
     replyId?: number;
     rewards?: any[];
@@ -122,6 +129,7 @@ function SearchedComment({
     isDeleted,
     isEditing,
     likes = comment?.likes || [],
+    maxRecommenderLevel = comment?.maxRecommenderLevel,
     recommendations = comment?.recommendations || [],
     rewards = comment?.rewards || [],
     loaded,
@@ -204,7 +212,8 @@ function SearchedComment({
     contentId: commentId,
     contentType: 'comment',
     uploaderId: uploader?.id,
-    recommendations
+    recommendations,
+    noteEligibility: comment
   });
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
@@ -235,17 +244,33 @@ function SearchedComment({
     subject
   });
 
+  const viewerHierarchyLevel = useViewerHierarchyLevel();
   const { userCanDeleteThis, userCanEditThis, userIsUploader } = useMemo(
     () =>
       getCommentActionPermissions({
         canDelete,
         canEdit,
+        maxRecommenderLevel: resolveMaxRecommenderLevel({
+          maxRecommenderLevel,
+          recommendations
+        }),
         uploaderId: uploader?.id,
         uploaderLevel: uploader?.level,
         userId,
-        userLevel: level
+        userLevel: level,
+        viewerHierarchyLevel
       }),
-    [canDelete, canEdit, level, uploader?.id, uploader?.level, userId]
+    [
+      canDelete,
+      canEdit,
+      level,
+      maxRecommenderLevel,
+      recommendations,
+      uploader?.id,
+      uploader?.level,
+      userId,
+      viewerHierarchyLevel
+    ]
   );
   const userIsParentUploader = useMemo(
     () =>
@@ -636,6 +661,7 @@ function SearchedComment({
               contentType="comment"
               uploaderId={uploader?.id}
               recommendations={recommendations}
+              {...recommendAction.noteEligibility}
               theme={theme}
               allowNoteEdit
               justRecommended={recommendAction.justRecommended}

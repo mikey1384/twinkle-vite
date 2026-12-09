@@ -103,6 +103,11 @@ export const mainPreviewStyles = `
     flex-direction: column;
     gap: 0.85rem;
   }
+  .home-feed-card__subject-prestige {
+    display: flex;
+    flex: 0 0 auto;
+    margin-bottom: -0.35rem;
+  }
   .home-feed-card__subject-copy:not(
       .home-feed-card__subject-copy--with-secret-preview
     )

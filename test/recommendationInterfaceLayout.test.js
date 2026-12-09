@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Link, MemoryRouter } from 'react-router-dom';
 import harness from './helpers/chatDialogHarness.cjs';
+import statusHarness from './helpers/recommendationStatus.cjs';
 
 const { assert, compile, driver, find, React, test } = harness;
 const stub = () => null;
@@ -34,7 +35,9 @@ test('one recommender opens an accessible list with weight and note beside their
     '~/constants/css': { mobileMaxWidth: '767px' },
     '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
     '~/components/ContentActions': { TactileActionButton: stub },
-    '~/components/Modals/UserListModal': modal
+    '~/components/Modals/UserListModal': modal,
+    '~/components/RecommendationNoteText': statusHarness.RecommendationNoteText,
+    '~/helpers/recommendationNotes': statusHarness.recommendationNotes
   }).default;
   const render = () => view.render(() => Status({
     contentType: 'subject', uploaderId: 3, recommendations: [
@@ -48,7 +51,7 @@ test('one recommender opens an accessible list with weight and note beside their
   const markup = renderToStaticMarkup(React.createElement(MemoryRouter, null, dialog));
   assert.match(markup, /<strong>Total weight: 1×<\/strong>/);
   assert.match(markup, /\(from 1 recommendation\)/);
-  assert.match(markup, /<b>Hina<\/b> <span[^>]*>1×<\/span><q[^>]*>Read the ending<\/q>/);
+  assert.match(markup, /<b>Hina<\/b> <span[^>]*>1×<\/span><span[^>]*><q[^>]*>Read the ending<\/q><\/span>/);
   assert.match(markup, /<footer><a [^>]*href="\/settings"[^>]*>Raise your weight up to 5× with Recommendation Boost in Settings →<\/a>/);
   view.dispose();
 });

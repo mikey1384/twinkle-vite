@@ -94,7 +94,7 @@ test('pending saves release the form and poll through the judge timeout', async 
       contentType: 'subject', contentId: 5, uploaderId: 2, justRecommended: true,
       recommendations: [{ userId: 1, username: 'Me', reason: '' }]
     }));
-    byType(render(), 'input').props.onChange({ target: { value: 'The ending ties the story together.' } });
+    byType(render(), 'textarea').props.onChange({ target: { value: 'The ending ties the story together.' } });
     const submit = byType(render(), 'form').props.onSubmit;
     const event = { preventDefault: noop };
     const first = submit(event);
@@ -141,7 +141,7 @@ test('a late pending save cannot overwrite the award shown for the next target',
     recommendations: [{ userId: 1, username: 'Me' }]
   }));
   const save = () => {
-    byType(render(), 'input').props.onChange({ target: { value: 'The scene explains the character’s choice.' } });
+    byType(render(), 'textarea').props.onChange({ target: { value: 'The scene explains the character’s choice.' } });
     return byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   };
   const first = save();
@@ -169,7 +169,7 @@ test('reopening a saved note shows the reward only after confirming a remaining 
       return { noteReward: reward };
     });
     const fresh = () => first.render(() => Fresh({ ...props, justRecommended: true }));
-    byType(fresh(), 'input').props.onChange({ target: { value: 'The diagram explains the final step.' } });
+    byType(fresh(), 'textarea').props.onChange({ target: { value: 'The diagram explains the final step.' } });
     await byType(fresh(), 'form').props.onSubmit({ preventDefault: noop });
     first.dispose();
 
@@ -201,7 +201,7 @@ test('a status read started on reopen cannot overwrite a newer save', async () =
     recommendations: [{ userId: 1, reason: 'The diagram explains the initial step.' }]
   }));
   find(render(), n => n.props.children === 'Edit note').props.onClick();
-  byType(render(), 'input').props.onChange({ target: { value: 'The diagram also explains the final step.' } });
+  byType(render(), 'textarea').props.onChange({ target: { value: 'The diagram also explains the final step.' } });
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   reading.resolve({ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true });
   await settle();
@@ -233,7 +233,7 @@ test('reopening the same saved note rechecks eligibility after another tab edits
   click('Dismiss');
   reason = 'The diagram explains the final step.';
   click('Edit');
-  assert.equal(byType(render(), 'input').props.value, reason);
+  assert.equal(byType(render(), 'textarea').props.value, reason);
   assert.equal(saveLabel(), 'Save');
   assert.equal(reads, 2);
   secondRead.resolve({ status: 'awarded' });
@@ -264,7 +264,7 @@ test('a failed edit of a pending note resumes polling with a fresh deadline', as
     }));
     const button = label => find(render(), n => n.props.children === label);
     button('Edit note').props.onClick();
-    byType(render(), 'input').props.onChange({ target: { value: 'It also explains the final step.' } });
+    byType(render(), 'textarea').props.onChange({ target: { value: 'It also explains the final step.' } });
     await settle();
     const saving = byType(render(), 'form').props.onSubmit({ preventDefault: noop });
     render();

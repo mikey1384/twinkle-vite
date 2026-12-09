@@ -158,17 +158,25 @@ test('collections used together are part of the fingerprint, in order, as on the
 });
 
 test('fingerprinted status recovery preserves the requested image engine and quality', () => {
-  for (const relativePath of [
-    '../src/contexts/requestHelpers/content.ts',
-    '../src/contexts/requestHelpers/build.ts'
-  ]) {
+  // content.ts sends model and quality only for OpenAI (Nano Banana has no
+  // quality setting); its fields come from the same helper as generation
+  for (const [relativePath, pattern] of [
+    [
+      '../src/contexts/requestHelpers/content.ts',
+      /requestFingerprint\s*\? \{\s*requestId,\s*requestFingerprint,\s*\.\.\.imageEngineRequestFields\(\{ engine, model, quality \}\)\s*\}/
+    ],
+    [
+      '../src/contexts/requestHelpers/build.ts',
+      /requestFingerprint\s*\? \{ requestId, requestFingerprint, engine, model, quality \}/
+    ]
+  ] as const) {
     const requestHelpers = readFileSync(
       new URL(relativePath, import.meta.url),
       'utf8'
     );
     assert.match(
       requestHelpers,
-      /requestFingerprint\s*\? \{ requestId, requestFingerprint, engine, model, quality \}/,
+      pattern,
       `${relativePath} must preserve generation metadata during result recovery`
     );
   }

@@ -19,6 +19,7 @@ import {
 } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 import { useContentState } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import { useContentContext, useInputContext, useKeyContext } from '~/contexts';import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const addedByLabel = 'Added by';
@@ -62,7 +63,7 @@ export default function Description({
   const onSetIsEditing = useContentContext((v) => v.actions.onSetIsEditing);
   const editState = useInputContext((v) => v.state['edit' + 'url' + linkId]);
   const onSetEditForm = useInputContext((v) => v.actions.onSetEditForm);
-  const { isEditing } = useContentState({
+  const { isEditing, maxRecommenderLevel, recommendations } = useContentState({
     contentType: 'url',
     contentId: linkId
   });
@@ -141,9 +142,17 @@ export default function Description({
     [editedUrl]
   );
 
-  const editButtonShown = userIsUploader || userCanEditThis;
+  // a higher-level recommender locks Edit and Delete, the uploader included
+  const protectedByRecommender = useRecommenderProtection({
+    contentType: 'url',
+    maxRecommenderLevel,
+    recommendations
+  });
+  const editButtonShown =
+    !protectedByRecommender && (userIsUploader || userCanEditThis);
 
   const editMenuItems = useMemo(() => {
+    if (protectedByRecommender) return [];
     const items = [];
     if (userIsUploader || canEdit) {
       items.push({
@@ -174,7 +183,7 @@ export default function Description({
     }
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canDelete, canEdit, linkId, userIsUploader]);
+  }, [canDelete, canEdit, linkId, protectedByRecommender, userIsUploader]);
 
   const urlIsEmpty = useMemo(() => stringIsEmpty(editedUrl), [editedUrl]);
   const urlIsValid = useMemo(() => isValidUrl(editedUrl), [editedUrl]);

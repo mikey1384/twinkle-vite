@@ -23,6 +23,7 @@ export default function ContentFileViewer({
   fillPreview,
   framedImage,
   userIsUploader,
+  attachmentLocked,
   onMediaPause = () => null,
   onMediaPlay = () => null,
   previewObjectFit,
@@ -47,6 +48,8 @@ export default function ContentFileViewer({
   fillPreview?: boolean;
   framedImage?: boolean;
   userIsUploader?: boolean;
+  // protected by a higher-level recommender: no Change Image
+  attachmentLocked?: boolean;
   onMediaPause?: () => void;
   onMediaPlay?: () => void;
   previewObjectFit?: React.CSSProperties['objectFit'];
@@ -112,6 +115,7 @@ export default function ContentFileViewer({
               isReplaceable={
                 ['subject', 'comment'].includes(contentType) && !isThumb
               }
+              attachmentLocked={attachmentLocked}
             />
           </ErrorBoundary>
         ) : fileType === 'video' || (fileType === 'audio' && !isThumb) ? (

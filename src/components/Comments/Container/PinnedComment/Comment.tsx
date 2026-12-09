@@ -56,6 +56,8 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { resolveCommentRewardLevel } from '~/helpers/rewardLevel';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { getCommentActionPermissions } from '~/components/Comments/permissions';
+import { resolveMaxRecommenderLevel } from '~/helpers/contentPermissions';
+import { useViewerHierarchyLevel } from '~/helpers/hooks/useRecommenderProtection';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { hasSubjectSecretSignal } from '~/helpers/subjectSecretHelpers';
 import { useFeatureOnProfileMenuItem } from '~/components/Comments/useFeatureOnProfileMenuItem';
@@ -73,6 +75,7 @@ function Comment({
   comment: {
     id: commentId,
     likes = [],
+    maxRecommenderLevel,
     recommendations = [],
     rewards = [],
     uploader,
@@ -151,7 +154,8 @@ function Comment({
     contentId: commentId,
     contentType: 'comment',
     uploaderId: uploader?.id,
-    recommendations
+    recommendations,
+    noteEligibility: comment
   });
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
@@ -180,17 +184,33 @@ function Comment({
     subject
   });
 
+  const viewerHierarchyLevel = useViewerHierarchyLevel();
   const { userCanDeleteThis, userCanEditThis, userIsUploader } = useMemo(
     () =>
       getCommentActionPermissions({
         canDelete,
         canEdit,
+        maxRecommenderLevel: resolveMaxRecommenderLevel({
+          maxRecommenderLevel,
+          recommendations
+        }),
         uploaderId: uploader?.id,
         uploaderLevel: uploader?.level,
         userId,
-        userLevel: level
+        userLevel: level,
+        viewerHierarchyLevel
       }),
-    [canDelete, canEdit, level, uploader?.id, uploader?.level, userId]
+    [
+      canDelete,
+      canEdit,
+      level,
+      maxRecommenderLevel,
+      recommendations,
+      uploader?.id,
+      uploader?.level,
+      userId,
+      viewerHierarchyLevel
+    ]
   );
   const userIsParentUploader = useMemo(
     () =>
@@ -596,6 +616,7 @@ function Comment({
                   contentType="comment"
                   uploaderId={uploader?.id}
                   recommendations={recommendations}
+                  {...recommendAction.noteEligibility}
                   theme={theme}
                   allowNoteEdit
                   justRecommended={recommendAction.justRecommended}

@@ -1,3 +1,4 @@
+import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
@@ -458,6 +459,14 @@ export default function Body({
           >
             {hasSubjectTextStack ? (
               <div className="home-feed-card__subject-text-stack">
+                {Number(content.prestigeLevel) >= 1 ? (
+                  <span className="home-feed-card__subject-prestige">
+                    <SubjectPrestigeBadge
+                      level={content.prestigeLevel}
+                      qualifiedCommenters={content.prestigeQualifiedCommenters}
+                    />
+                  </span>
+                ) : null}
                 {hasTitle ? (
                   <h3
                     className={`${primaryPreviewTextClass} home-feed-card__subject-title`}

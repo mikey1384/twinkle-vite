@@ -8,7 +8,8 @@ export default function useSubjectAttributionMenuItem({
   description,
   filePath,
   uploaderId,
-  username
+  username,
+  locked = false
 }: {
   subjectId?: number;
   byUser?: boolean;
@@ -16,6 +17,8 @@ export default function useSubjectAttributionMenuItem({
   filePath?: string;
   uploaderId?: number;
   username?: string;
+  // protected by a higher-level recommender: the API refuses the change
+  locked?: boolean;
 }) {
   const myId = useKeyContext((v) => v.myState.userId);
   const canReward = useKeyContext((v) => v.myState.canReward);
@@ -27,6 +30,7 @@ export default function useSubjectAttributionMenuItem({
     !filePath &&
     (byUser || (description?.length || 0) > DESCRIPTION_LENGTH_FOR_EXTRA_REWARD_LEVEL);
   if (
+    locked ||
     !subjectId ||
     !myId ||
     (!filePath && !written) ||

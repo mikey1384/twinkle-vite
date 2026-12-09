@@ -1,5 +1,9 @@
 import { Dispatch, RewardCaps } from '~/types';
 import {
+  maxRecommenderLevelOfList,
+  readMaxRecommenderLevel
+} from '~/helpers/contentPermissions';
+import {
   buildLiveCommentEntries,
   getLiveObservedAt
 } from '~/helpers/liveComments';
@@ -756,17 +760,25 @@ export default function ContentActions(
     onRecommendContent({
       recommendations,
       contentType,
-      contentId
+      contentId,
+      maxRecommenderLevel
     }: {
       recommendations: object[];
       contentType: string;
       contentId: number;
+      maxRecommenderLevel?: number;
     }) {
       return dispatch({
         type: 'RECOMMEND_CONTENT',
         recommendations,
         contentType,
-        contentId: Number(contentId)
+        contentId: Number(contentId),
+        // the list and its protection level travel together: the API's
+        // number when given, else worked out from the complete list (0 once
+        // the last pick is withdrawn)
+        maxRecommenderLevel:
+          readMaxRecommenderLevel({ maxRecommenderLevel }) ??
+          maxRecommenderLevelOfList(recommendations as any[])
       });
     },
     onReloadContent({

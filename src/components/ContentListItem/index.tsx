@@ -156,6 +156,8 @@ function ContentListItem({
     rootBuildSourceBuildId,
     missionType,
     picturePath,
+    prestigeLevel,
+    prestigeQualifiedCommenters,
     userId: buildUserId,
     uploader = {}
   } = currentContent;
@@ -302,6 +304,8 @@ function ContentListItem({
               isPublic={isPublic}
               onClick={onClick}
               onOpen={onOpen}
+              prestigeLevel={prestigeLevel}
+              prestigeQualifiedCommenters={prestigeQualifiedCommenters}
               question={question}
               rootType={rootContent.contentType}
               expandable={expandable}

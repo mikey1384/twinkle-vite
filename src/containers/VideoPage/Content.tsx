@@ -8,6 +8,8 @@ import QuestionsBuilder from './QuestionsBuilder';
 import ResultModal from './Modals/ResultModal';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
+import { useContentState } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import { css } from '@emotion/css';
 import { borderRadius, tabletMaxWidth, Color } from '~/constants/css';
 
@@ -67,10 +69,21 @@ export default function Content({
   useEffect(() => {
     setCurrentSlide(0);
   }, [videoId]);
+  const { maxRecommenderLevel, recommendations } = useContentState({
+    contentType: 'video',
+    contentId: videoId
+  });
+  // questions are part of the video: a higher-level recommender locks them
+  const protectedByRecommender = useRecommenderProtection({
+    contentType: 'video',
+    maxRecommenderLevel,
+    recommendations
+  });
   const userIsUploader = uploader?.id === userId;
   const userCanEditThis = useMemo(() => {
+    if (protectedByRecommender) return false;
     return userIsUploader || level > uploader?.level;
-  }, [level, uploader?.level, userIsUploader]);
+  }, [level, protectedByRecommender, uploader?.level, userIsUploader]);
 
   return (
     <ErrorBoundary componentPath="VideoPage/Content">

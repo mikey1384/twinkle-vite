@@ -119,10 +119,19 @@ export interface Comment extends WritingProvenanceFields {
   thumbUrl: string;
   timeStamp: number;
   uploader: User;
+  // highest hierarchy level among its recommenders (higher-level protection)
+  maxRecommenderLevel?: number;
+  // the API's note-reward eligibility for the viewer (bot posts earn 0 KP)
+  isBotAuthor?: boolean;
+  noteRewardEligible?: boolean;
+  noteRewardSkipReason?: RecommendationNoteSkipReason | null;
 }
 
 export interface Content extends WritingProvenanceFields {
   contentId: number;
+  maxRecommenderLevel?: number;
+  prestigeLevel?: number;
+  prestigeQualifiedCommenters?: number;
   contentType: string;
   deleterId?: number;
   description?: string;
@@ -183,7 +192,16 @@ export interface Recommendation {
   userId: number;
   recommendationBoostLvl?: number;
   weight?: number;
+  // the recommender's hierarchy level (supermod/headteacher 7, headmaster 9,
+  // admin 11+); the post is protected from anyone below the highest one
+  actualUserHierarchyLevel?: number;
 }
+
+export type RecommendationNoteSkipReason =
+  | 'bot_author'
+  | 'self'
+  | 'bot_account'
+  | 'unavailable';
 
 export interface RecommendationNoteReward {
   dailyUsed?: number;
@@ -235,6 +253,13 @@ export interface Subject {
   rewardLevelRevision?: number;
   userId?: number;
   uploader: User;
+  maxRecommenderLevel?: number;
+  // earned Subject prestige: Lv.1-5 from distinct recommended commenters
+  prestigeLevel?: number;
+  prestigeQualifiedCommenters?: number;
+  isBotAuthor?: boolean;
+  noteRewardEligible?: boolean;
+  noteRewardSkipReason?: RecommendationNoteSkipReason | null;
 }
 
 export interface User {
@@ -302,4 +327,24 @@ export interface UserLevel {
   canEditPlaylists: boolean;
   canEditRewardLevel: boolean;
   nextLevelAp: number | null;
+}
+
+// Home Spotlight (Hottest Today, 12-09): every story from one Lumine app
+// shares one ranked slot; the lead story carries up to two more highlights.
+export interface SpotlightExtraHighlight {
+  id: number;
+  contentType: string;
+  title: string;
+  signalLabel: string;
+  badgeLabel?: string;
+  path: string;
+  uploaderUsername?: string;
+  timeStamp: number;
+}
+
+export interface SpotlightAppGrouping {
+  buildId?: number;
+  appTitle?: string;
+  appHighlightCount?: number;
+  extraHighlights?: SpotlightExtraHighlight[];
 }

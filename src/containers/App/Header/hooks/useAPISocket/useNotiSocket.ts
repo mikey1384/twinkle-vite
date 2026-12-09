@@ -380,11 +380,13 @@ export default function useNotiSocket({
       uploaderId,
       recommendations,
       recommenderId,
+      maxRecommenderLevel,
       target
     }: {
       uploaderId: number;
       recommendations: any[];
       recommenderId: number;
+      maxRecommenderLevel?: number;
       target: { contentId: number; contentType: string };
     }) {
       if (
@@ -392,8 +394,12 @@ export default function useNotiSocket({
         uploaderId === userId ||
         hasContentInState(target)
       ) {
+        // the event carries the complete list; onRecommendContent derives
+        // the protection level from it (0 when the last pick is withdrawn)
+        // unless the event names one
         onRecommendContent({
           recommendations,
+          maxRecommenderLevel,
           contentId: target.contentId,
           contentType: target.contentType
         });

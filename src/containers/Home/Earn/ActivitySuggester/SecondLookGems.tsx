@@ -105,6 +105,7 @@ function SecondLookPostCard({
     rootType: post.rootType,
     uploaderId,
     recommendations,
+    noteEligibility: post,
     onUpdated: (res) => {
       if (res?.recommendations) {
         onRecommendationsUpdated(post, res.recommendations);
@@ -187,6 +188,7 @@ function SecondLookPostCard({
             rootType={post.rootType}
             uploaderId={uploaderId}
             recommendations={recommendations}
+            {...recommendAction.noteEligibility}
             allowNoteEdit
             justRecommended={recommendAction.justRecommended}
             welcomeKarma={recommendAction.welcomeKarma}

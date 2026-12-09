@@ -1,3 +1,4 @@
+import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -119,6 +120,14 @@ export default function SubjectCardGrid({
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {Number(subject.prestigeLevel) >= 1 ? (
+                <span style={{ display: 'flex' }}>
+                  <SubjectPrestigeBadge
+                    level={subject.prestigeLevel}
+                    qualifiedCommenters={subject.prestigeQualifiedCommenters}
+                  />
+                </span>
+              ) : null}
               <h3 className={titleClass}>{subject.title}</h3>
               {excerpt ? <p className={excerptClass}>{excerpt}</p> : null}
               {!subject.secretHidden && <WritingProvenanceBadge {...subject} contentType="subject" contentId={subject.id} />}

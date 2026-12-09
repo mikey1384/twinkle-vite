@@ -4,6 +4,9 @@ import {
   isImage26Model,
   upgradeRetiredImageModel,
   isAiImageQuality,
+  parseAiImageEngine,
+  DEFAULT_AI_IMAGE_ENGINE,
+  type AiImageEngine,
   type AiImageQuality,
   type OpenAiImageModel
 } from '~/helpers/aiImageModels';
@@ -68,7 +71,6 @@ interface ImageGeneratorProps {
   purpose?: 'buildThumbnail';
 }
 
-type AiImageEngine = 'gemini' | 'openai';
 
 interface AiImageGenerationRequest {
   prompt: string;
@@ -163,8 +165,12 @@ export default function ImageGenerator({
   const [followUpModel, setFollowUpModel] = useState<OpenAiImageModel>(
     GPT_IMAGE_2_6_SUNBURST
   );
-  const [engine, setEngine] = useState<AiImageEngine>('openai');
-  const [followUpEngine, setFollowUpEngine] = useState<AiImageEngine>('openai');
+  const [engine, setEngine] = useState<AiImageEngine>(
+    DEFAULT_AI_IMAGE_ENGINE
+  );
+  const [followUpEngine, setFollowUpEngine] = useState<AiImageEngine>(
+    DEFAULT_AI_IMAGE_ENGINE
+  );
   const [quality, setQuality] = useState<AiImageQuality>('high');
   const [followUpQuality, setFollowUpQuality] =
     useState<AiImageQuality>('high');
@@ -1705,7 +1711,7 @@ export default function ImageGenerator({
       case 'calling_openai':
         return 'Calling OpenAI...';
       case 'calling_gemini':
-        return 'Calling Nano Banana...';
+        return 'Calling Nano Banana 3...';
       case 'in_progress':
         return 'Processing...';
       case 'generating':
@@ -1852,10 +1858,6 @@ function safeErrorToString(error: any): string {
   } catch {
     return String(error);
   }
-}
-
-function parseAiImageEngine(value: unknown): AiImageEngine {
-  return value === 'gemini' || value === 'openai' ? value : 'openai';
 }
 
 function parseAiImageQuality(value: unknown): AiImageQuality {

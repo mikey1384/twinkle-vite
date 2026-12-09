@@ -38,6 +38,7 @@ import {
   replaceFakeAtSymbol
 } from '~/helpers/stringHelpers';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import {
   useContentContext,
   useExploreContext,
@@ -122,9 +123,16 @@ export default function Details({
   const onSetEditForm = useInputContext((v) => v.actions.onSetEditForm);
   const onLikeVideo = useExploreContext((v) => v.actions.onLikeVideo);
 
-  const { isEditing, xpRewardInterfaceShown } = useContentState({
+  const { isEditing, maxRecommenderLevel, xpRewardInterfaceShown } =
+    useContentState({
+      contentType: 'video',
+      contentId: videoId
+    });
+  // a higher-level recommender locks Edit and Delete, the uploader included
+  const protectedByRecommender = useRecommenderProtection({
     contentType: 'video',
-    contentId: videoId
+    maxRecommenderLevel,
+    recommendations
   });
 
   const recommendAction = useRecommendAction({
@@ -206,9 +214,17 @@ export default function Details({
   }, [prevEditedUrl, content]);
 
   const editButtonShown = useMemo(() => {
+    if (protectedByRecommender) return false;
     const userCanEditThis = (canEdit || canDelete) && level > uploader?.level;
     return userIsUploader || userCanEditThis;
-  }, [uploader?.level, canEdit, canDelete, level, userIsUploader]);
+  }, [
+    uploader?.level,
+    canEdit,
+    canDelete,
+    level,
+    protectedByRecommender,
+    userIsUploader
+  ]);
 
   const userCanRewardThis = useMemo(
     () =>
@@ -269,6 +285,7 @@ export default function Details({
   ]);
 
   const editMenuItems = useMemo(() => {
+    if (protectedByRecommender) return [];
     const items = [];
     if (userIsUploader || canEdit) {
       items.push({
@@ -302,7 +319,7 @@ export default function Details({
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canDelete, canEdit, userIsUploader, videoId]);
+  }, [canDelete, canEdit, protectedByRecommender, userIsUploader, videoId]);
 
   useEffect(() => {
     return function onUnmount() {
@@ -472,6 +489,7 @@ export default function Details({
                     onSetRewardLevel={onSetRewardLevel}
                     onToggleByUser={handleToggleByUser}
                     uploader={uploader}
+                    locked={protectedByRecommender}
                   />
                 )}
                 {editButtonShown && !isEditing && (
@@ -511,6 +529,7 @@ export default function Details({
               contentType="video"
               uploaderId={uploader?.id}
               recommendations={recommendations}
+              {...recommendAction.noteEligibility}
               allowNoteEdit
               justRecommended={recommendAction.justRecommended}
               welcomeKarma={recommendAction.welcomeKarma}

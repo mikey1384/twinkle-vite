@@ -6,6 +6,7 @@ import { borderRadius, Color, desktopMinWidth } from '~/constants/css';
 import { useContentState } from '~/helpers/hooks';
 import { useKeyContext } from '~/contexts';
 import useSubjectSecretVisibility from '~/helpers/hooks/useSubjectSecretVisibility';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import {
   getFileInfoFromFileName,
   stringIsEmpty
@@ -35,9 +36,15 @@ function SecretAnswer({
   uploaderId: number;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
-  const { secretShown } = useContentState({
+  const { secretShown, maxRecommenderLevel, recommendations } =
+    useContentState({
+      contentType: 'subject',
+      contentId: subjectId
+    });
+  const attachmentLocked = useRecommenderProtection({
     contentType: 'subject',
-    contentId: subjectId
+    maxRecommenderLevel,
+    recommendations
   });
   useSubjectSecretVisibility({
     subjectHasSecretMessage: true,
@@ -103,6 +110,7 @@ function SecretAnswer({
                   fileSize={attachment.fileSize}
                   isThumb={mediaDisabled}
                   userIsUploader={userIsUploader}
+                  attachmentLocked={attachmentLocked}
                   thumbUrl={attachment.thumbUrl}
                   videoHeight="100%"
                   style={{

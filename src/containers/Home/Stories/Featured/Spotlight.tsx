@@ -26,12 +26,18 @@ import {
   spotlightThumbShape,
   type SpotlightThumbShape
 } from './spotlightThumbShape';
+import {
+  getSpotlightExtraHighlights,
+  spotlightHighlightLabel
+} from './spotlightHighlights';
+import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
+import type { SpotlightAppGrouping } from '~/types';
 
 const AICardModal = lazyWithRetry(
   () => import('~/components/Modals/AICardModal')
 );
 
-export interface HomeSpotlightItem {
+export interface HomeSpotlightItem extends SpotlightAppGrouping {
   id: number;
   contentType: 'subject' | 'video' | 'build' | 'url' | 'picture' | 'moment';
   category?: string;
@@ -53,6 +59,8 @@ export interface HomeSpotlightItem {
   path: string;
   signalLabel: string;
   isEditorialBoost?: boolean;
+  prestigeLevel?: number;
+  prestigeQualifiedCommenters?: number;
 }
 
 const portraitTabletMediaQuery = `(min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) and (orientation: portrait)`;
@@ -361,6 +369,29 @@ const bodyLinkClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     gap: 0.85rem;
   }
+  /* grouped: the lead shares its row with the app's highlights, so the
+     artwork must never paint past the space the link actually gets */
+  [data-has-app-highlights='true'] & {
+    overflow: hidden;
+  }
+`;
+
+// The lead story, plus (for a grouped app slot) its "More from this app"
+// rows. The panel is a fixed 17rem, so on desktop the rows sit beside the
+// lead instead of stacking under it: topbar + lead row + meta row fit with
+// room for a 6.4rem thumbnail, a badge and a two-line title. On phones the
+// one row stacks below a smaller lead.
+const leadRowClass = css`
+  display: flex;
+  align-items: stretch;
+  gap: 1.1rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    flex-direction: column;
+    gap: 0.65rem;
+  }
 `;
 
 // One tile height; the width follows the artwork (spotlightThumbShape) so a
@@ -407,6 +438,17 @@ const thumbWrapClass = css`
       width: calc(var(--spotlight-thumb-h) * 1.45);
     }
   }
+  /* "More from this app" rows take height from the thumbnail, never from
+     the card: the side rails and meta row keep their place. */
+  [data-has-app-highlights='true'] & {
+    --spotlight-thumb-h: 6.4rem;
+    max-height: 100%;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    [data-has-app-highlights='true'] & {
+      --spotlight-thumb-h: 5.4rem;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     transition: none;
     img {
@@ -449,6 +491,9 @@ const descClass = css`
   overflow: hidden;
   text-overflow: ellipsis;
   @media (max-width: ${mobileMaxWidth}) {
+    display: none;
+  }
+  [data-has-app-highlights='true'] & {
     display: none;
   }
 `;
@@ -496,6 +541,86 @@ const authorClass = css`
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 12rem;
+`;
+
+const badgeRowClass = css`
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex-wrap: nowrap;
+`;
+
+const moreFromAppClass = css`
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  flex: 0 0 clamp(15rem, 40%, 24rem);
+  @media (max-width: ${mobileMaxWidth}) {
+    flex: 0 0 auto;
+    > a:nth-of-type(n + 2) {
+      display: none;
+    }
+  }
+`;
+
+const moreFromAppRowClass = css`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  height: 2.3rem;
+  padding: 0 0.55rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 1.15rem;
+  text-decoration: none;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+  &:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    text-decoration: none;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    height: 2.2rem;
+    font-size: 1.08rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+const moreFromAppDotClass = css`
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+  background: #f97316;
+  flex-shrink: 0;
+`;
+
+const moreFromAppTitleClass = css`
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
+const moreFromAppSignalClass = css`
+  flex: 0 1 auto;
+  max-width: 45%;
+  color: #64748b;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 `;
 
 const signalClass = css`
@@ -788,6 +913,7 @@ function SpotlightCarousel({
   // instead of waiting on an onLoad that never fires.
   const thumbShape = mediaUrl ? thumbShapes[mediaUrl] : undefined;
   const navigable = items.length > 1 || nextOffset !== null;
+  const extraHighlights = getSpotlightExtraHighlights(activeItem);
   const loadingNext =
     requestedOffset !== null && currentIndex === items.length - 1;
 
@@ -817,6 +943,7 @@ function SpotlightCarousel({
           )}
           <div
             className={contentClass}
+            data-has-app-highlights={extraHighlights.length > 0 || undefined}
             onTouchStart={navigable ? handleTouchStart : undefined}
             onTouchEnd={navigable ? handleTouchEnd : undefined}
             onTouchCancel={() => {
@@ -837,43 +964,89 @@ function SpotlightCarousel({
               </div>
             </div>
 
-            <Link
-              to={activeItem.path}
-              className={bodyLinkClass}
-              onClick={handleOpen}
-            >
-              {showMedia && mediaUrl ? (
-                <div
-                  className={thumbWrapClass}
-                  data-shape={thumbShape || 'square'}
-                  data-loaded={thumbShape ? 'true' : 'false'}
-                >
-                  <img
-                    key={mediaUrl}
-                    ref={resolveCachedThumb}
-                    src={mediaUrl}
-                    alt={activeItem.title}
-                    onLoad={(event) => recordThumbShape(event.currentTarget)}
-                    onError={() =>
-                      setBrokenImages((prev) => ({
-                        ...prev,
-                        [imageKey]: true
-                      }))
-                    }
-                  />
-                </div>
-              ) : null}
-              <div className={textColClass}>
-                <span className={typeBadgeClass}>
-                  <Icon icon={badgeIcon} />
-                  {badgeLabel}
-                </span>
-                <h3 className={titleClass}>{activeItem.title}</h3>
-                {activeItem.description ? (
-                  <p className={descClass}>{activeItem.description}</p>
+            <div className={leadRowClass}>
+              <Link
+                to={activeItem.path}
+                className={bodyLinkClass}
+                onClick={handleOpen}
+              >
+                {showMedia && mediaUrl ? (
+                  <div
+                    className={thumbWrapClass}
+                    data-shape={thumbShape || 'square'}
+                    data-loaded={thumbShape ? 'true' : 'false'}
+                  >
+                    <img
+                      key={mediaUrl}
+                      ref={resolveCachedThumb}
+                      src={mediaUrl}
+                      alt={activeItem.title}
+                      onLoad={(event) => recordThumbShape(event.currentTarget)}
+                      onError={() =>
+                        setBrokenImages((prev) => ({
+                          ...prev,
+                          [imageKey]: true
+                        }))
+                      }
+                    />
+                  </div>
                 ) : null}
-              </div>
-            </Link>
+                <div className={textColClass}>
+                  <span className={badgeRowClass}>
+                    <span className={typeBadgeClass}>
+                      <Icon icon={badgeIcon} />
+                      {badgeLabel}
+                    </span>
+                    {activeItem.contentType === 'subject' && (
+                      <SubjectPrestigeBadge
+                        compact
+                        level={activeItem.prestigeLevel}
+                        qualifiedCommenters={
+                          activeItem.prestigeQualifiedCommenters
+                        }
+                      />
+                    )}
+                  </span>
+                  <h3 className={titleClass}>{activeItem.title}</h3>
+                  {activeItem.description ? (
+                    <p className={descClass}>{activeItem.description}</p>
+                  ) : null}
+                </div>
+              </Link>
+              {extraHighlights.length > 0 && (
+                <nav
+                  className={moreFromAppClass}
+                  aria-label={
+                    activeItem.appTitle
+                      ? `More from ${activeItem.appTitle}`
+                      : 'More from this app'
+                  }
+                >
+                  {extraHighlights.map((highlight) => {
+                    const label = spotlightHighlightLabel(highlight);
+                    return (
+                      <Link
+                        key={`${highlight.contentType}:${highlight.id}`}
+                        to={highlight.path}
+                        className={moreFromAppRowClass}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleOpenHighlight(highlight);
+                        }}
+                      >
+                        <span className={moreFromAppDotClass} aria-hidden="true" />
+                        <span className={moreFromAppTitleClass}>
+                          {highlight.title}
+                        </span>
+                        {label ? (
+                          <span className={moreFromAppSignalClass}>{label}</span>
+                        ) : null}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              )}
+            </div>
             <div className={metaRowClass}>
               <span className={authorClass}>
                 {activeItem.uploader?.username}
@@ -1002,6 +1175,20 @@ function SpotlightCarousel({
     } finally {
       setSavingHelpful(null);
     }
+  }
+
+  function handleOpenHighlight(highlight: { id: number; contentType: string }) {
+    const summary = visit.finish('open');
+    if (summary) trackEvent('spotlight_browse', summary);
+    trackEvent('featured_click', {
+      selection_mode: visit.selection(),
+      position_band: countBand(currentIndex + 1),
+      content_id: highlight.id,
+      content_type: highlight.contentType,
+      position: currentIndex + 1,
+      board_size: items.length,
+      surface: 'home_spotlight_app_highlight'
+    });
   }
 
   function handleOpen(event: React.MouseEvent<HTMLAnchorElement>) {

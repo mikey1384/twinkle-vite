@@ -79,6 +79,10 @@ import { resolveCommentRewardLevel } from '~/helpers/rewardLevel';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { hasSubjectSecretSignal } from '~/helpers/subjectSecretHelpers';
 import { getCommentActionPermissions } from '~/components/Comments/permissions';
+import { resolveMaxRecommenderLevel } from '~/helpers/contentPermissions';
+import useRecommenderProtection, {
+  useViewerHierarchyLevel
+} from '~/helpers/hooks/useRecommenderProtection';
 import useSubjectSecretVisibility from '~/helpers/hooks/useSubjectSecretVisibility';
 import { useLumineCommentMenuItem } from '../LumineCommentContext';
 import { useFeatureOnProfileMenuItem } from '~/components/Comments/useFeatureOnProfileMenuItem';
@@ -111,6 +115,7 @@ function Comment({
     id: commentId,
     replies = [],
     likes = [],
+    maxRecommenderLevel,
     recommendations = [],
     rewards = [],
     uploader,
@@ -209,7 +214,8 @@ function Comment({
     contentId: commentId,
     contentType: 'comment',
     uploaderId: uploader?.id,
-    recommendations
+    recommendations,
+    noteEligibility: comment
   });
 
   const [placeholderHeight, setPlaceholderHeight] = useState(
@@ -277,17 +283,39 @@ function Comment({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replies]);
 
+  const viewerHierarchyLevel = useViewerHierarchyLevel();
+  // a higher-level recommender also locks Change Image on the attachment
+  const isProtectedByRecommender = useRecommenderProtection({
+    contentType: 'comment',
+    maxRecommenderLevel,
+    recommendations
+  });
   const { userCanDeleteThis, userCanEditThis, userIsUploader } = useMemo(
     () =>
       getCommentActionPermissions({
         canDelete,
         canEdit,
+        maxRecommenderLevel: resolveMaxRecommenderLevel({
+          maxRecommenderLevel,
+          recommendations
+        }),
         uploaderId: uploader?.id,
         uploaderLevel: uploader?.level,
         userId,
-        userLevel: level
+        userLevel: level,
+        viewerHierarchyLevel
       }),
-    [canDelete, canEdit, level, uploader?.id, uploader?.level, userId]
+    [
+      canDelete,
+      canEdit,
+      level,
+      maxRecommenderLevel,
+      recommendations,
+      uploader?.id,
+      uploader?.level,
+      userId,
+      viewerHierarchyLevel
+    ]
   );
   const userIsParentUploader = useMemo(() => {
     if (!userId) {
@@ -677,6 +705,7 @@ function Comment({
                             thumbUrl={thumbUrl}
                             videoHeight="100%"
                             userIsUploader={userId === uploader?.id}
+                            attachmentLocked={isProtectedByRecommender}
                             style={{
                               display: 'flex',
                               justifyContent: compactMode
@@ -900,6 +929,7 @@ function Comment({
                         contentType="comment"
                         uploaderId={uploader?.id}
                         recommendations={recommendations}
+                        {...recommendAction.noteEligibility}
                         theme={theme}
                         allowNoteEdit
                         justRecommended={recommendAction.justRecommended}

@@ -13,6 +13,11 @@ import {
 import {
   isBuildContributionFork
 } from '~/helpers/buildRelationshipHelpers';
+import {
+  getSelectableImageModelLabel,
+  NANO_BANANA_3_MODEL,
+  toSelectableImageModelOptions
+} from '~/helpers/aiImageModels';
 import type { ThumbnailOption } from '../ThumbnailModal';
 import type {
   Build,
@@ -20,15 +25,6 @@ import type {
 } from '../types';
 
 const BRANCH_THUMBNAIL_CAPTURE_SETTLE_MS = 1600;
-
-const THUMBNAIL_NUDGE_MODEL_LABELS: Record<string, string> = {
-  'gpt-image-2': 'GPT Image 2',
-  'gpt-image-2.6-flare': 'GPT Image 2.6 Flare',
-  'gpt-image-2.6-sunburst': 'GPT Image 2.6 Sunburst',
-  'gemini-nano-banana-2.1': 'Nano Banana 2.1',
-  'gemini-3-pro-image': 'Nano Banana Pro',
-  'gemini-3-pro-image-preview': 'Nano Banana Pro'
-};
 
 function thumbnailNudgeDismissalKey(buildId: number) {
   return `build-thumbnail-nudge-dismissed:${buildId}`;
@@ -552,8 +548,7 @@ export default function useMetadata({
         options: [
           ...thumbnailNudgeModelOptions.map((option) => ({
             key: option.model,
-            label:
-              THUMBNAIL_NUDGE_MODEL_LABELS[option.model] || option.model,
+            label: getSelectableImageModelLabel(option.model),
             detail: formatThumbnailNudgeBatteryDetail(option.energyUnits),
             tone: 'neutral' as const
           })),
@@ -622,12 +617,19 @@ export default function useMetadata({
         try {
           const result = await generateBuildThumbnail({
             buildId: Number(latestBuild.id || 0),
-            model: 'gpt-image-2.6-flare',
+            model: NANO_BANANA_3_MODEL,
             estimateOnly: true
           });
-          const options = Array.isArray(result?.estimate?.options)
-            ? result.estimate.options
-            : [];
+          // one row per current model: the estimate also lists legacy
+          // aliases for older CLIs
+          const options = toSelectableImageModelOptions<{
+            model: string;
+            energyUnits: number;
+          }>(
+            Array.isArray(result?.estimate?.options)
+              ? result.estimate.options
+              : []
+          );
           if (options.length === 0) {
             throw new Error('No model options returned');
           }

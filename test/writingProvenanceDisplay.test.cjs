@@ -63,7 +63,8 @@ test('editing a comment patches its canonical entry and each embedded copy', () 
     '~/helpers/contentPageSeed':{}, './spoilerState':{}
   }).default;
   const actions = compile('src/contexts/Content/actions.ts', {
-    '~/helpers/liveComments':live,'~/helpers/rewardLevelRevision':{}
+    '~/helpers/liveComments':live,'~/helpers/rewardLevelRevision':{},
+    '~/helpers/contentPermissions':{}
   }).default(action => { state=reduce(state,action); });
   actions.onEditComment({commentId:7,editedComment:'new'});
   const video = state.video7;
@@ -108,7 +109,8 @@ test('subject edits survive older hydration and a later request can refresh the 
   }).default;
   const actions = compile('src/contexts/Content/actions.ts', {
     '~/helpers/liveComments': live,
-    '~/helpers/rewardLevelRevision': { reconcileHydratedRewardLevels: ({ data }) => data }
+    '~/helpers/rewardLevelRevision': { reconcileHydratedRewardLevels: ({ data }) => data },
+    '~/helpers/contentPermissions': {}
   }).default(action => { state = reduce(state, action); });
   const target = { contentType: 'subject', contentId: 7 };
   const old = { title: 'old', description: 'old', content: 'old', isAiPolished: true, originalContent: 'removed' };

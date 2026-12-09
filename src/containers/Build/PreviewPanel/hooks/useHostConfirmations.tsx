@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { getImageModelLabel } from '~/helpers/aiImageModels';
+import {
+  getImageModelLabel,
+  NANO_BANANA_3_LABEL
+} from '~/helpers/aiImageModels';
 import { useAppContext } from '~/contexts';
 import useConfirmModal from '~/components/Modals/hooks/useConfirmModal';
 import useCoinConfirm from '~/components/Build/Coins/useCoinConfirm';
@@ -125,7 +128,7 @@ export default function useHostConfirmations({
             <span>
               Model:{' '}
               {engine === 'gemini'
-                ? 'Nano Banana 2.1'
+                ? NANO_BANANA_3_LABEL
                 : getImageModelLabel(model)}
               {engine === 'openai' ? `, ${quality} quality` : ''}. Each
               approval authorizes one generation.

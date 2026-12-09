@@ -19,13 +19,7 @@ import {
   wasHostUpdateRequired
 } from '../helpers/hostReload';
 import { USER_ACTIVITY_INPUT_EVENT } from '~/helpers/userActivity';
-import {
-  isAiImageQuality,
-  isOpenAiImageModel,
-  resolveOpenAiImageModel,
-  supportsImageQuality,
-  type AiImageQuality
-} from '~/helpers/aiImageModels';
+import { resolveImageRequestSettings } from '~/helpers/aiImageModels';
 import { useEffect, useRef } from 'react';
 import { useAppContext, useKeyContext } from '~/contexts';
 import {
@@ -3709,30 +3703,22 @@ export function useHostBridge({
               );
             }
 
-            const selectedImageEngine: 'gemini' | 'openai' =
-              payload?.engine === 'gemini' ? 'gemini' : 'openai';
-            const selectedImageQuality: AiImageQuality =
-              payload?.quality || 'high';
-            const selectedImageModel =
-              selectedImageEngine === 'openai'
-                ? resolveOpenAiImageModel(payload || {})
-                : undefined;
-            if (
-              !isAiImageQuality(selectedImageQuality) ||
-              (selectedImageEngine === 'gemini' &&
-                (selectedImageQuality === 'xhigh' ||
-                  selectedImageQuality === 'max')) ||
-              (payload?.model != null &&
-                (!isOpenAiImageModel(payload.model) ||
-                  selectedImageEngine !== 'openai')) ||
-              (selectedImageModel &&
-                !supportsImageQuality(selectedImageModel, selectedImageQuality))
-            ) {
+            // One resolution (mirroring the API's engine order, retired ids
+            // upgraded first) feeds the confirmation, the generation and the
+            // recovery status reads. No engine, model or OpenAI handle means
+            // Nano Banana 3 (12-09).
+            const imageSettings = resolveImageRequestSettings(payload || {});
+            if (!imageSettings) {
               throw createPreviewBridgeError(
                 'Unsupported image model or quality.',
                 'invalid_image_settings'
               );
             }
+            const {
+              engine: selectedImageEngine,
+              model: selectedImageModel,
+              quality: selectedImageQuality
+            } = imageSettings;
             const imageAuthorization =
               await imageGenerationController.authorize({
                 userActivation: navigator.userActivation,

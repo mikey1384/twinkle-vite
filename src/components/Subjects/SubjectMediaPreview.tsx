@@ -6,6 +6,7 @@ import { LINK_PREVIEW_FALLBACK_IMAGE } from '~/components/LinkPreviewImage';
 import VideoThumbImage from '~/components/VideoThumbImage';
 import { buildAttachmentUrl } from '~/helpers/attachmentHelpers';
 import { getFileInfoFromFileName } from '~/helpers/stringHelpers';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import type { WideSubjectMediaDescriptor } from './wideSubjectMedia';
 
 export default function SubjectMediaPreview({
@@ -76,6 +77,12 @@ export function AttachmentSurface({
   sourceContentType: string;
   userId: number;
 }) {
+  // a higher-level recommender locks Change Image on the attachment
+  const attachmentLocked = useRecommenderProtection({
+    contentType: sourceContentType,
+    maxRecommenderLevel: source?.maxRecommenderLevel,
+    recommendations: source?.recommendations
+  });
   const filePath = source?.filePath || source?.actualFilePath || '';
   const fileName = getAttachmentSurfaceFileName(source, filePath);
   const { extension, fileType } = getFileInfoFromFileName(fileName);
@@ -113,6 +120,7 @@ export function AttachmentSurface({
           previewObjectFit={fileType === 'image' ? 'contain' : undefined}
           thumbUrl={source?.thumbUrl}
           userIsUploader={Number(source?.uploader?.id || 0) === userId}
+          attachmentLocked={attachmentLocked}
           videoHeight="100%"
           thumbHeight="100%"
         />

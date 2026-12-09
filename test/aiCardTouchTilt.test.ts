@@ -639,8 +639,13 @@ test('touch-tilt is scoped strictly to AICardModal inspection surface (zero scro
   assert.match(cardSrc, /touchTiltEnabled[\s\S]*touchAction:\s*'none'/);
   assert.match(cardSrc, /event\.touches\.length === 0/);
 
-  // Base card CSS retains touch-action: pan-y for all non-inspection cards
-  assert.match(useAICardSrc, /touch-action:\s*pan-y;/);
+  // Base card CSS lets carousels swipe sideways and pages scroll: both the
+  // Classic and Edition 2 cards use pan-x pan-y (12-09 /explore swipe fix)
+  assert.equal(
+    (useAICardSrc.match(/touch-action:\s*pan-x pan-y;/g) || []).length,
+    2
+  );
+  assert.doesNotMatch(useAICardSrc, /touch-action:\s*pan-y;/);
   // Touch-tilting optical shader selectors are unconditional while :hover rules are scoped to @media (hover: hover)
   assert.match(useAICardSrc, /&\[data-touch-tilting='true'\]:before/);
   assert.match(

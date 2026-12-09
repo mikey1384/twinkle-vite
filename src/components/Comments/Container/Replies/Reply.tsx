@@ -55,6 +55,10 @@ import {
 import { Comment } from '~/types';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { getCommentActionPermissions } from '~/components/Comments/permissions';
+import { resolveMaxRecommenderLevel } from '~/helpers/contentPermissions';
+import useRecommenderProtection, {
+  useViewerHierarchyLevel
+} from '~/helpers/hooks/useRecommenderProtection';
 import { useThemeTokens } from '~/theme/hooks/useThemeTokens';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { resolveCommentRewardLevel } from '~/helpers/rewardLevel';
@@ -88,6 +92,7 @@ function Reply({
   reply: {
     isExpanded,
     likes = [],
+    maxRecommenderLevel,
     recommendations = [],
     rewards = [],
     uploader,
@@ -159,20 +164,43 @@ function Reply({
     contentId: reply.id,
     contentType: 'comment',
     uploaderId: uploader?.id,
-    recommendations
+    recommendations,
+    noteEligibility: reply
   });
   const ReplyInputAreaRef: React.RefObject<any> = useRef(null);
+  const viewerHierarchyLevel = useViewerHierarchyLevel();
+  // a higher-level recommender also locks Change Image on the attachment
+  const isProtectedByRecommender = useRecommenderProtection({
+    contentType: 'comment',
+    maxRecommenderLevel,
+    recommendations
+  });
   const { userCanDeleteThis, userCanEditThis } = useMemo(
     () =>
       getCommentActionPermissions({
         canDelete,
         canEdit,
+        maxRecommenderLevel: resolveMaxRecommenderLevel({
+          maxRecommenderLevel,
+          recommendations
+        }),
         uploaderId: uploader?.id,
         uploaderLevel: uploader?.level,
         userId,
-        userLevel: level
+        userLevel: level,
+        viewerHierarchyLevel
       }),
-    [canDelete, canEdit, level, uploader?.id, uploader?.level, userId]
+    [
+      canDelete,
+      canEdit,
+      level,
+      maxRecommenderLevel,
+      recommendations,
+      uploader?.id,
+      uploader?.level,
+      userId,
+      viewerHierarchyLevel
+    ]
   );
   const subjectUploaderId = useMemo(
     () => subject?.uploader?.id || subject?.userId,
@@ -447,6 +475,7 @@ function Reply({
                         thumbUrl={thumbUrlFromContext || initialThumbUrl}
                         videoHeight="100%"
                         userIsUploader={userId === uploader?.id}
+                        attachmentLocked={isProtectedByRecommender}
                         style={{
                           display: 'flex',
                           justifyContent: compactMode ? 'flex-start' : 'center',
@@ -647,6 +676,7 @@ function Reply({
                     contentType="comment"
                     uploaderId={uploader?.id}
                     recommendations={recommendations}
+                    {...recommendAction.noteEligibility}
                     theme={theme}
                     allowNoteEdit
                     justRecommended={recommendAction.justRecommended}

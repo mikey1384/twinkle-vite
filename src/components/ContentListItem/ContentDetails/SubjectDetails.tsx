@@ -2,13 +2,18 @@ import React, { useMemo } from 'react';
 import { getMarkdownPreviewPlainText } from '~/helpers/markdownPreviewText';
 import { Color } from '~/constants/css';
 import { User } from '~/types';
+import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 
 export default function SubjectDetails({
   description,
+  prestigeLevel,
+  prestigeQualifiedCommenters,
   title,
   uploader
 }: {
   description: string;
+  prestigeLevel?: number;
+  prestigeQualifiedCommenters?: number;
   title: string;
   uploader: User;
 }) {
@@ -20,6 +25,14 @@ export default function SubjectDetails({
   return (
     <>
       <div className="title">
+        {Number(prestigeLevel) >= 1 ? (
+          <span style={{ display: 'flex', marginBottom: '0.4rem' }}>
+            <SubjectPrestigeBadge
+              level={prestigeLevel}
+              qualifiedCommenters={prestigeQualifiedCommenters}
+            />
+          </span>
+        ) : null}
         <p>{title}</p>
         {uploader.username && (
           <small style={{ color: Color.gray(), fontSize: '1.3rem' }}>

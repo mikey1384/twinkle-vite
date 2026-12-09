@@ -243,7 +243,8 @@ export default function TargetContent({
     contentId: comment.id,
     contentType: 'comment',
     uploaderId: comment.uploader?.id,
-    recommendations: comment.recommendations || []
+    recommendations: comment.recommendations || [],
+    noteEligibility: comment
   });
   const [userListModalShown, setUserListModalShown] = useState(false);
   const InputFormRef: React.RefObject<any> = useRef(null);
@@ -584,6 +585,7 @@ export default function TargetContent({
                       contentType="comment"
                       uploaderId={comment.uploader?.id}
                       recommendations={comment.recommendations}
+                      {...recommendAction.noteEligibility}
                       theme={theme}
                       compact={deviceIsMobile}
                       allowNoteEdit

@@ -20,6 +20,9 @@ function fixture() {
     // image history, image models and batched feed reads: unused here
     '~/helpers/aiImageHistory': {},
     '~/helpers/aiImageModels': {},
+    // recommendation response shapes and feed impressions: unused here
+    '~/helpers/recommendationResponses': {},
+    '~/helpers/homeFeedImpressions': {},
     '~/helpers/contentBatch': compile('src/helpers/contentBatch.ts', {})
   }).default({
     auth: () => ({}),

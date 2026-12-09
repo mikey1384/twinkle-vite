@@ -5,6 +5,16 @@ import { Link } from 'react-router-dom';
 import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
 import type { Recommendation, RecommendationNoteReward } from '~/types';
 import UserListModal from '~/components/Modals/UserListModal';
+import RecommendationNoteText from '~/components/RecommendationNoteText';
+import {
+  NOTE_COUNTER_THRESHOLD,
+  NOTE_MAX_LENGTH,
+  clampNote,
+  codePointLength,
+  isBotPostRecommendation,
+  readRecommendationNoteEligibility,
+  type RecommendationNoteEligibility
+} from '~/helpers/recommendationNotes';
 import Icon from '~/components/Icon';
 import { TactileActionButton } from '~/components/ContentActions';
 import { mobileMaxWidth } from '~/constants/css';
@@ -13,11 +23,11 @@ import { css } from '@emotion/css';
 
 const recommendedByLabel = 'Recommended by';
 const youLabel = 'you';
-const NOTE_MAX_LENGTH = 140;
 // Notes this short have nothing to polish yet (the API counts Unicode code
 // points, so an emoji is one).
 const NOTE_POLISH_MIN_LENGTH = 10;
-const codePointLength = (text: string) => Array.from(text).length;
+// the editor grows with the note up to this height, then scrolls
+const NOTE_EDITOR_MAX_HEIGHT_PX = 200;
 const NOTE_POLL_INTERVAL_MS = 1000;
 const NOTE_POLL_DEADLINE_MS = 13_000;
 const validWeights: readonly number[] = [0, ...RECOMMENDATION_BOOST_MULTIPLIERS];
@@ -99,18 +109,53 @@ const noteFormCss = css`
   flex-wrap: wrap;
 `;
 
+const noteEditorFormCss = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--px));
+  width: 100%;
+`;
+
+const noteActionsRowCss = css`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--px));
+`;
+
+const noteCounterCss = css`
+  margin-right: auto;
+  color: var(--tw-muted, #64748b);
+  font-size: calc(11.5 * var(--px));
+  font-variant-numeric: tabular-nums;
+  &[data-full='true'] {
+    color: #b45309;
+    font-weight: 700;
+  }
+`;
+
 const noteInputCss = css`
-  flex: 1 1 14rem;
-  min-width: 0;
-  height: calc(30 * var(--px));
-  padding: 0 calc(10 * var(--px));
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 62px;
+  max-height: ${NOTE_EDITOR_MAX_HEIGHT_PX}px;
+  padding: calc(7 * var(--px)) calc(10 * var(--px));
   border-radius: calc(8 * var(--px));
-  border: 1.5px solid var(--tw-karma-border, #fde68a);
+  border: 1px solid var(--tw-karma-border, #fde68a);
   background: #ffffff;
   color: var(--tw-ink, #0f172a);
   font-family: var(--tw-font-ui);
   font-size: calc(13.5 * var(--px));
+  line-height: 1.45;
+  resize: vertical;
+  overflow-y: auto;
   outline: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    /* 16px keeps iOS Safari from zooming in on focus */
+    font-size: 16px;
+  }
   transition:
     border-color 0.15s var(--tw-ease),
     box-shadow 0.15s var(--tw-ease);
@@ -212,7 +257,6 @@ const noteQuoteCss = css`
   margin-top: 0.25em;
   color: #475569;
   font-size: 0.9em;
-  overflow-wrap: anywhere;
 `;
 
 const balanceLinkCss = css`
@@ -290,6 +334,9 @@ export default function RecommendationStatus({
   justRecommended = false,
   welcomeKarma = 0,
   allowNoteEdit = true,
+  isBotAuthor,
+  noteRewardEligible,
+  noteRewardSkipReason,
   onNoteSaved,
   onDismissNote
 }: {
@@ -311,6 +358,11 @@ export default function RecommendationStatus({
   justRecommended?: boolean;
   welcomeKarma?: number;
   allowNoteEdit?: boolean;
+  // note-reward eligibility from the content or the recommend response; a
+  // pick on Zero's or Ciel's post keeps its weight but its note earns 0 KP
+  isBotAuthor?: boolean;
+  noteRewardEligible?: boolean;
+  noteRewardSkipReason?: RecommendationNoteEligibility['noteRewardSkipReason'];
   onNoteSaved?: (result: any) => void;
   onDismissNote?: () => void;
 }) {
@@ -340,9 +392,25 @@ export default function RecommendationStatus({
   const polishInFlight = useRef(false);
   const [noteError, setNoteError] = useState('');
   const [noteReward, setNoteReward] = useState<RecommendationNoteReward | null>(null);
+  // eligibility the note-status and save responses report for this viewer
+  const [liveEligibility, setLiveEligibility] =
+    useState<RecommendationNoteEligibility>({});
   const saveInFlight = useRef(false);
   const noteRequest = useRef(0);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const isBotPost = isBotPostRecommendation({
+    isBotAuthor: liveEligibility.isBotAuthor ?? isBotAuthor,
+    noteRewardSkipReason:
+      liveEligibility.noteRewardSkipReason !== undefined
+        ? liveEligibility.noteRewardSkipReason
+        : noteRewardSkipReason,
+    uploaderId
+  });
+  // the server's ruling for this viewer and target (Picks V2 off, a bot
+  // account picking, ...): no +100 KP promise when it says no. Only bot
+  // authors get the "bot post" pill; the pick's weight is unaffected.
+  const isNoteRewardRuledOut =
+    (liveEligibility.noteRewardEligible ?? noteRewardEligible) === false;
 
   const orderedRecommendations = useMemo(() => {
     const result = [...recommendations];
@@ -376,6 +444,7 @@ export default function RecommendationStatus({
     setSavingNote(false);
     setNoteError('');
     setNoteReward(null);
+    setLiveEligibility({});
     return () => {
       noteRequest.current += 1;
       polishRequest.current += 1;
@@ -427,6 +496,7 @@ export default function RecommendationStatus({
         if (typeof reward?.karmaPoints === 'number') {
           onSetUserState({ userId, newState: { karmaPoints: reward.karmaPoints } });
         }
+        rememberEligibility(reward);
         if (reward && reward.status !== 'pending') {
           const result = recommendationResult(reward);
           if (result) trackEvent('recommendation_outcome', {action:'note',result});
@@ -468,8 +538,12 @@ export default function RecommendationStatus({
   const isSelfRecommended =
     myRecommendation && recommendationWeight(myRecommendation, uploaderId) === 0;
   const hasSavedNote = Boolean(myRecommendation?.reason?.trim());
+  // own posts, bot posts and ruled-out targets have no note reward
+  const noNoteReward = Boolean(
+    isSelfRecommended || isBotPost || isNoteRewardRuledOut
+  );
   const needsSavedStatus =
-    showNoteBar && hasSavedNote && !isSelfRecommended && !noteReward && !savingNote;
+    showNoteBar && hasSavedNote && !noNoteReward && !noteReward && !savingNote;
   useEffect(() => {
     if (!needsSavedStatus || !contentId || !userId) return;
     const target = { contentId, contentType, rootType };
@@ -486,6 +560,7 @@ export default function RecommendationStatus({
         if (typeof reward?.karmaPoints === 'number') {
           onSetUserState({ userId, newState: { karmaPoints: reward.karmaPoints } });
         }
+        rememberEligibility(reward);
         // Keep an automatically opened editor open when its status arrives.
         setEditingNote(true);
         setNoteReward(reward);
@@ -514,6 +589,17 @@ export default function RecommendationStatus({
       return () => window.clearTimeout(focusTimer);
     }
   }, [showNoteBar, myRecommendation?.reason, userId, contentId, contentType, rootType]);
+
+  // The editor grows with its note (2 rows minimum) up to 200px, then scrolls.
+  useEffect(() => {
+    const editor = inputRef.current;
+    if (!showNoteBar || !editor?.style) return;
+    editor.style.height = 'auto';
+    editor.style.height = `${Math.min(
+      editor.scrollHeight + 2,
+      NOTE_EDITOR_MAX_HEIGHT_PX
+    )}px`;
+  }, [noteText, showNoteBar]);
 
   const baseFontSize = compact
     ? 'calc(13 * var(--px))'
@@ -556,13 +642,13 @@ export default function RecommendationStatus({
     noteReward?.rejectCode === 'post_not_worthy' ||
     (retryableDecision && noteReward.canRetry === false);
   const canEarnNoteReward =
-    !isSelfRecommended &&
+    !noNoteReward &&
     ((retryableDecision && noteReward.canRetry === true) || (!noteReward && !hasSavedNote));
   let notePrompt = 'Say why you recommend this to earn +100 KP';
   if (savingNote) {
-    notePrompt = isSelfRecommended ? 'Saving note…' : 'Checking note…';
-  } else if (isSelfRecommended) {
-    notePrompt = 'Add a note (optional)';
+    notePrompt = noNoteReward ? 'Saving note…' : 'Checking note…';
+  } else if (noNoteReward) {
+    notePrompt = hasSavedNote ? 'Edit your recommendation note' : 'Add a note (optional)';
   } else if (!canEarnNoteReward) {
     notePrompt = 'Edit your recommendation note';
   }
@@ -576,6 +662,7 @@ export default function RecommendationStatus({
     ? (myRecommendation ? 2 : 1)
     : displayRecommendations.length;
   const additionalCount = displayRecommendations.length - visibleCount;
+  const noteLength = codePointLength(noteText);
 
   return (
     <div
@@ -599,7 +686,11 @@ export default function RecommendationStatus({
               {snapshotOnly && (
                 <span>
                   Friend pick from <b>{friendPick.username}</b>
-                  {friendNote && <>: <q>{friendNote}</q></>}
+                  {friendNote && (
+                    <>
+                      : <RecommendationNoteText text={friendNote} />
+                    </>
+                  )}
                   {count > 0 && ' · '}
                 </span>
               )}
@@ -640,15 +731,11 @@ export default function RecommendationStatus({
                   {displayRecommendations.length > 1
                     ? ` · ${noteAuthor === myRecommendation ? 'Your note' : noteAuthor.username}: `
                     : ': '}
-                  <q
-                    style={{
-                      color: '#92400e',
-                      fontStyle: 'italic',
-                      overflowWrap: 'anywhere'
-                    }}
-                  >
-                    {noteAuthor.reason.trim()}
-                  </q>
+                  <RecommendationNoteText
+                    key={`${noteAuthor.userId}`}
+                    text={noteAuthor.reason}
+                    style={{ color: '#92400e', fontStyle: 'italic' }}
+                  />
                 </>
               ) : null}
             </span>
@@ -658,6 +745,13 @@ export default function RecommendationStatus({
                 title="No KP is awarded for recommending your own post or comment"
               >
                 0 KP · {ownLabel}
+              </span>
+            ) : myRecommendation && isBotPost ? (
+              <span
+                className={kpBadgeCss}
+                title="Your pick still counts on Home. Notes on Zero's and Ciel's posts earn 0 KP."
+              >
+                0 KP · bot post
               </span>
             ) : null}
           </div>
@@ -678,14 +772,16 @@ export default function RecommendationStatus({
         <div className={noteBarCss}>
           <div className={noteFormCss}>
             <span role="status" className={noteReward.status === 'awarded' ? earnedBadgeCss : notePromptCss}>
-              {noteFeedback(noteReward, karmaPoints)}
+              {isBotPost && noteReward.status !== 'pending'
+                ? 'Note saved.'
+                : noteFeedback(noteReward, karmaPoints)}
             </span>
             <TactileActionButton
               variant="neutral"
               size="compact"
               disabled={noteReward.status === 'pending'}
               onClick={() => {
-                if (hasSavedNote && !isSelfRecommended && !hasTerminalReward) {
+                if (hasSavedNote && !noNoteReward && !hasTerminalReward) {
                   setNoteReward(null);
                 }
                 setEditingNote(true);
@@ -702,76 +798,91 @@ export default function RecommendationStatus({
           <div className={notePromptCss} role="status">
             {notePrompt}
           </div>
-          {!isSelfRecommended && welcomeKarma > 0 && (
+          {!noNoteReward && welcomeKarma > 0 && (
             <span>+{welcomeKarma} Karma welcome bonus</span>
           )}
-          <form className={noteFormCss} onSubmit={handleSaveNote}>
-            <input
+          <form className={noteEditorFormCss} onSubmit={handleSaveNote}>
+            <textarea
               ref={inputRef}
-              type="text"
+              rows={2}
               className={noteInputCss}
-              maxLength={NOTE_MAX_LENGTH}
+              // no native maxLength: browsers count UTF-16 units, so 500
+              // emoji would fill it. clampNote enforces the API's 1,000 code
+              // points for typing, paste and polished text alike.
               aria-label="Recommendation note"
               placeholder="Write why it stood out…"
               value={noteText}
               disabled={savingNote || polishingNote}
+              onKeyDown={handleNoteKeyDown}
               onChange={(e) => {
-                setNoteText(e.target.value);
+                setNoteText(clampNote(e.target.value));
                 if (noteError) setNoteError('');
                 // their own edit replaces the polished wording
                 if (noteBeforePolish !== null) setNoteBeforePolish(null);
                 if (notePolishHint) setNotePolishHint('');
               }}
             />
-            {noteBeforePolish !== null ? (
-              <button
-                type="button"
-                className={noteUndoCss}
-                disabled={savingNote}
-                onClick={handleUndoNotePolish}
+            <div className={noteActionsRowCss}>
+              {noteLength > NOTE_COUNTER_THRESHOLD && (
+                <span
+                  className={noteCounterCss}
+                  data-full={noteLength >= NOTE_MAX_LENGTH}
+                  aria-live="polite"
+                >
+                  {noteLength.toLocaleString('en-US')} /{' '}
+                  {NOTE_MAX_LENGTH.toLocaleString('en-US')}
+                </span>
+              )}
+              {noteBeforePolish !== null ? (
+                <button
+                  type="button"
+                  className={noteUndoCss}
+                  disabled={savingNote}
+                  onClick={handleUndoNotePolish}
+                >
+                  Undo
+                </button>
+              ) : (
+                <TactileActionButton
+                  type="button"
+                  variant="neutral"
+                  size="compact"
+                  className={notePolishBtnCss}
+                  title="Polish with AI"
+                  aria-label="Polish note with AI"
+                  loading={polishingNote}
+                  disabled={
+                    savingNote ||
+                    polishingNote ||
+                    codePointLength(noteText.trim()) < NOTE_POLISH_MIN_LENGTH
+                  }
+                  onClick={handlePolishNote}
+                >
+                  {!polishingNote && <span aria-hidden="true">✨</span>}
+                  <span>Polish</span>
+                </TactileActionButton>
+              )}
+              <TactileActionButton
+                type="submit"
+                variant="karmaSolid"
+                size="compact"
+                className={noteActionBtnCss}
+                loading={savingNote}
+                disabled={savingNote || polishingNote || !noteText.trim()}
               >
-                Undo
-              </button>
-            ) : (
+                {canEarnNoteReward ? 'Save (+100 KP)' : 'Save'}
+              </TactileActionButton>
               <TactileActionButton
                 type="button"
                 variant="neutral"
                 size="compact"
-                className={notePolishBtnCss}
-                title="Polish with AI"
-                aria-label="Polish note with AI"
-                loading={polishingNote}
-                disabled={
-                  savingNote ||
-                  polishingNote ||
-                  codePointLength(noteText.trim()) < NOTE_POLISH_MIN_LENGTH
-                }
-                onClick={handlePolishNote}
+                className={noteActionBtnCss}
+                disabled={savingNote}
+                onClick={handleDismiss}
               >
-                {!polishingNote && <span aria-hidden="true">✨</span>}
-                <span>Polish</span>
+                Dismiss
               </TactileActionButton>
-            )}
-            <TactileActionButton
-              type="submit"
-              variant="karmaSolid"
-              size="compact"
-              className={noteActionBtnCss}
-              loading={savingNote}
-              disabled={savingNote || polishingNote || !noteText.trim()}
-            >
-              {canEarnNoteReward ? 'Save (+100 KP)' : 'Save'}
-            </TactileActionButton>
-            <TactileActionButton
-              type="button"
-              variant="neutral"
-              size="compact"
-              className={noteActionBtnCss}
-              disabled={savingNote}
-              onClick={handleDismiss}
-            >
-              Dismiss
-            </TactileActionButton>
+            </div>
           </form>
           {noteError ? (
             <div style={{ color: '#b91c1c', fontSize: 'calc(12 * var(--px))' }}>
@@ -825,7 +936,11 @@ export default function RecommendationStatus({
                   <span className={weightPillCss} data-boosted={weight > 1} data-weight={weight}>
                     {weight}×{weight === 0 && ` · ${ownLabel}`}
                   </span>
-                  {user.reason?.trim() && <q className={noteQuoteCss}>{user.reason.trim()}</q>}
+                  {user.reason?.trim() && (
+                    <span className={noteQuoteCss}>
+                      <RecommendationNoteText text={user.reason} />
+                    </span>
+                  )}
                 </>
               )
             };
@@ -838,7 +953,7 @@ export default function RecommendationStatus({
   async function handleSaveNote(e: React.FormEvent) {
     e.preventDefault();
     if (!canEditNote || !contentId || !userId || saveInFlight.current || polishInFlight.current) return;
-    const trimmed = noteText.trim();
+    const trimmed = clampNote(noteText.trim());
     if (!trimmed) {
       handleDismiss();
       return;
@@ -863,7 +978,14 @@ export default function RecommendationStatus({
       }
       const result = recommendationResult(response?.noteReward);
       if (result && result !== 'pending') trackEvent('recommendation_outcome', {action:'note',result});
-      setNoteReward(isSelfRecommended ? {} : response?.noteReward ?? {});
+      const savedEligibility = readRecommendationNoteEligibility(response);
+      rememberEligibility(response);
+      const savedOnBotPost =
+        isBotPost || isBotPostRecommendation({ ...savedEligibility, uploaderId });
+      const savedWithoutReward =
+        noNoteReward || savedOnBotPost || savedEligibility.noteRewardEligible === false;
+      // no note KP here: just the saved note and Edit
+      setNoteReward(savedWithoutReward ? {} : response?.noteReward ?? {});
       onNoteSaved?.(response);
       setEditingNote(false);
       resetNotePolish();
@@ -908,10 +1030,9 @@ export default function RecommendationStatus({
         context: 'recommendation_note'
       });
       if (request !== polishRequest.current) return;
-      const polished = String(result?.polishedText || '')
-        .trim()
-        .slice(0, NOTE_MAX_LENGTH)
-        .trim();
+      const polished = clampNote(
+        String(result?.polishedText || '').trim()
+      ).trim();
       if (!polished || result?.unchanged || polished === source) {
         setNotePolishHint('Your note reads well as it is.');
         return;
@@ -948,6 +1069,26 @@ export default function RecommendationStatus({
     setPolishingNote(false);
     setNoteBeforePolish(null);
     setNotePolishHint('');
+  }
+
+  function handleNoteKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter adds a line; Cmd/Ctrl+Enter saves; Escape closes the editor
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      void handleSaveNote(e);
+      return;
+    }
+    if (e.key === 'Escape' && !savingNote) {
+      e.preventDefault();
+      e.stopPropagation();
+      handleDismiss();
+    }
+  }
+
+  function rememberEligibility(response: any) {
+    const next = readRecommendationNoteEligibility(response);
+    if (Object.keys(next).length === 0) return;
+    setLiveEligibility((prev) => ({ ...prev, ...next }));
   }
 
   function handleDismiss() {

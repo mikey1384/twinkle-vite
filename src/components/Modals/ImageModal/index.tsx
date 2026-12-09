@@ -15,6 +15,10 @@ import { v1 as uuidv1 } from 'uuid';
 import type { UploadCompletionMeta } from '~/types';
 import { downloadImage } from '~/helpers/imageHelpers';
 import { Color } from '~/constants/css';
+import {
+  describeContentMutationError,
+  RECOMMENDER_PROTECTION_NOTICE
+} from '~/helpers/contentPermissions';
 
 export default function ImageModal({
   caption = '',
@@ -30,6 +34,7 @@ export default function ImageModal({
   contentType,
   contentId,
   isReplaceable,
+  attachmentLocked = false,
   extraActions,
   editedImageAction,
   onEditEvent,
@@ -48,6 +53,10 @@ export default function ImageModal({
   contentType?: string;
   contentId?: number;
   isReplaceable?: boolean;
+  // a higher-level recommender protects the post: Change Image is a write
+  // the API refuses. Viewing, downloading and Edit Image (a separate copy)
+  // stay available.
+  attachmentLocked?: boolean;
   extraActions?: React.ReactNode;
   // Edit Image's result can replace the owner's picture (Picture Day); the
   // viewer closes once it has
@@ -76,6 +85,18 @@ export default function ImageModal({
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [replaceError, setReplaceError] = useState('');
+  const canReplace = Boolean(
+    isReplaceable &&
+      ['subject', 'comment'].includes(String(contentType)) &&
+      contentId &&
+      userIsUploader &&
+      !attachmentLocked
+  );
+  // read at each step of a replacement, so protection that arrives while the
+  // file picker is open stops it before anything is uploaded
+  const canReplaceRef = useRef(canReplace);
+  canReplaceRef.current = canReplace;
   const captionExceedChatLimit = useMemo(
     () =>
       exceedsCharLimit({
@@ -127,28 +148,30 @@ export default function ImageModal({
               {downloadError}
             </span>
           )}
-          {isReplaceable &&
-            ['subject', 'comment'].includes(String(contentType)) &&
-            contentId &&
-            userIsUploader && (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={handleReplace}
-                />
-                <Button
-                  color="purple"
-                  loading={replacing}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Icon icon="exchange-alt" />
-                  <span style={{ marginLeft: '0.7rem' }}>Change Image</span>
-                </Button>
-              </>
-            )}
+          {replaceError && (
+            <span role="alert" style={{ color: Color.rose(), fontWeight: 600 }}>
+              {replaceError}
+            </span>
+          )}
+          {canReplace && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={handleReplace}
+              />
+              <Button
+                color="purple"
+                loading={replacing}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Icon icon="exchange-alt" />
+                <span style={{ marginLeft: '0.7rem' }}>Change Image</span>
+              </Button>
+            </>
+          )}
           <Button
             color="blue"
             onClick={() => {
@@ -320,6 +343,11 @@ export default function ImageModal({
       const selected = event.target.files?.[0];
       event.target.value = '';
       if (!selected || !contentId) return;
+      setReplaceError('');
+      if (!canReplaceRef.current) {
+        setReplaceError(RECOMMENDER_PROTECTION_NOTICE);
+        return;
+      }
       setReplacing(true);
       const appliedFileName = generateFileName(selected.name);
       const filePath = uuidv1();
@@ -349,6 +377,13 @@ export default function ImageModal({
         uploadId,
         uploadToken
       });
+      if (!canReplaceRef.current) {
+        // protection arrived during the upload: stop before the swap
+        throw Object.assign(new Error(RECOMMENDER_PROTECTION_NOTICE), {
+          status: 403,
+          code: 'HIGHER_LEVEL_RECOMMENDER'
+        });
+      }
       if (contentType === 'subject') {
         const {
           filePath: replacedFilePath,
@@ -399,6 +434,12 @@ export default function ImageModal({
     } catch (error) {
       console.error(error);
       setReplacing(false);
+      setReplaceError(
+        describeContentMutationError(
+          error,
+          'Could not change the image. Please try again.'
+        )
+      );
     }
   }
 }

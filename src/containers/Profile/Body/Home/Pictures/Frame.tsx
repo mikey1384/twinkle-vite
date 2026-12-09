@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { css } from '@emotion/css';
 import { useAppContext, useContentContext } from '~/contexts';
+import { useContentState } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 
 export default function Frame({
   counts,
@@ -25,6 +27,19 @@ export default function Frame({
   );
   const imageUrl = galleryPictureUrl(picture?.src);
   const [imageModalShown, setImageModalShown] = useState(false);
+  // the gallery row's level on first paint, then the picture post's live
+  // recommendation state: a higher-level recommender locks the caption
+  const {
+    maxRecommenderLevel: liveMaxRecommenderLevel,
+    recommendations
+  } = useContentState({ contentType: 'picture', contentId: picture?.id });
+  const protectedByRecommender = useRecommenderProtection({
+    contentType: 'picture',
+    maxRecommenderLevel:
+      liveMaxRecommenderLevel ?? picture?.maxRecommenderLevel,
+    recommendations
+  });
+  const canEditCaption = userIsUploader && !protectedByRecommender;
   return (
     <div
       className={css`
@@ -100,7 +115,7 @@ export default function Frame({
           ♥ {counts.likes} · 💬 {counts.comments} · ★ {counts.recommendations}
         </span>
       )}
-      {userIsUploader && (
+      {canEditCaption && (
         <button
           className="edit"
           aria-label="Edit picture caption"
@@ -118,7 +133,7 @@ export default function Frame({
           caption={picture?.caption}
           downloadable={false}
           src={imageUrl}
-          userIsUploader={userIsUploader}
+          userIsUploader={canEditCaption}
           onEditCaption={handleEditCaption}
           onHide={() => setImageModalShown(false)}
         />
@@ -127,6 +142,7 @@ export default function Frame({
   );
 
   async function handleEditCaption(text: string) {
+    if (!canEditCaption) return;
     const data = await updateUserPictureCaption({
       caption: text,
       pictureId: picture.id

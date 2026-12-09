@@ -45,6 +45,9 @@ import { noteClientReload } from '~/helpers/clientTraceBus';
 export const initialMyState = {
   achievementPoints: 0,
   level: 1,
+  // the session's moderation rank (supermod/headteacher 7, headmaster 9,
+  // admin 11+); 0 until the session loads it
+  actualUserHierarchyLevel: 0,
   canDelete: false,
   canEdit: false,
   canEditRewardLevel: false,

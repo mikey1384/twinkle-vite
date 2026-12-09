@@ -216,7 +216,8 @@ export default function Body({
     contentType,
     rootType,
     uploaderId: uploader.id,
-    recommendations
+    recommendations,
+    noteEligibility: contentObj
   });
 
   const CommentInputAreaRef = useRef<any>(null);
@@ -536,6 +537,7 @@ export default function Body({
             rootType={rootType}
             uploaderId={uploader.id}
             recommendations={recommendations}
+            {...recommendAction.noteEligibility}
             theme={theme}
             allowNoteEdit
             justRecommended={recommendAction.justRecommended}

@@ -513,7 +513,7 @@ export default function useAICard(card: any, compact = false) {
           --classic-sprk-opc: 1;
           will-change: transform, opacity, filter;
           transform: translateZ(0);
-          touch-action: pan-y;
+          touch-action: pan-x pan-y;
           position: relative;
           overflow: hidden;
           border-radius: 5% / 3.5%;
@@ -1061,7 +1061,7 @@ export default function useAICard(card: any, compact = false) {
         --bevel-bloom-y: -1.3px;
         will-change: transform, opacity;
         transform-style: preserve-3d;
-        touch-action: pan-y;
+        touch-action: pan-x pan-y;
         position: relative;
         border-radius: 5% / 3.5%;
         transform-origin: center;

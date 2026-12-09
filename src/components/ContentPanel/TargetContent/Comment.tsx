@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import ProfilePic from '~/components/ProfilePic';
 import UsernameText from '~/components/Texts/UsernameText';
@@ -25,6 +25,15 @@ import {
 } from '~/contexts';
 import { Comment as CommentType } from '~/types';
 import { getCommentActionPermissions } from '~/components/Comments/permissions';
+import {
+  describeContentMutationError,
+  RECOMMENDER_PROTECTION_NOTICE,
+  resolveMaxRecommenderLevel
+} from '~/helpers/contentPermissions';
+import RecommenderProtectionNotice from '~/components/RecommenderProtectionNotice';
+import useRecommenderProtection, {
+  useViewerHierarchyLevel
+} from '~/helpers/hooks/useRecommenderProtection';
 
 function Comment({
   comment,
@@ -54,30 +63,62 @@ function Comment({
   });
   const { fileType } = getFileInfoFromFileName(fileName);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
+  // why the last edit or delete failed (the API's protection 403 included)
+  const [mutationError, setMutationError] = useState('');
   const uploader = comment.uploader || {};
+  const viewerHierarchyLevel = useViewerHierarchyLevel();
+  // a pick that arrives while the editor or confirmation is open locks it
+  const isProtectedByRecommender = useRecommenderProtection({
+    contentType: 'comment',
+    maxRecommenderLevel: comment.maxRecommenderLevel,
+    recommendations: comment.recommendations
+  });
   const { userCanDeleteThis, userCanEditThis } = useMemo(
     () =>
       getCommentActionPermissions({
         canDelete,
         canEdit,
+        maxRecommenderLevel: resolveMaxRecommenderLevel({
+          maxRecommenderLevel: comment.maxRecommenderLevel,
+          recommendations: comment.recommendations
+        }),
         uploaderId: uploader.id,
         uploaderLevel: uploader.level,
         userId,
-        userLevel: level
+        userLevel: level,
+        viewerHierarchyLevel
       }),
-    [canDelete, canEdit, level, uploader.id, uploader.level, userId]
+    [
+      canDelete,
+      canEdit,
+      level,
+      comment.maxRecommenderLevel,
+      comment.recommendations,
+      uploader.id,
+      uploader.level,
+      userId,
+      viewerHierarchyLevel
+    ]
   );
+  // A pick from a higher-level member can arrive while the editor or the
+  // delete confirmation is open: the confirmation closes, the editor keeps
+  // the draft but can no longer save.
+  useEffect(() => {
+    if (isProtectedByRecommender) setConfirmModalShown(false);
+  }, [isProtectedByRecommender]);
   const dropdownMenuItems = useMemo(() => {
     const items = [];
     if (userCanEditThis) {
       items.push({
         label: 'Edit',
-        onClick: () =>
+        onClick: () => {
+          setMutationError('');
           onSetIsEditing({
             contentId: id,
             contentType: 'comment',
             isEditing: true
-          })
+          });
+        }
       });
     }
     if (userCanDeleteThis) {
@@ -160,20 +201,29 @@ function Comment({
             </small>
           </div>
           {isEditing ? (
-            <EditTextArea
-              contentType="comment"
-              contentId={id}
-              text={content}
-              onCancel={() =>
-                onSetIsEditing({
-                  contentId: id,
-                  contentType: 'comment',
-                  isEditing: false
-                })
-              }
-              onEditDone={handleEditComment}
-              rows={2}
-            />
+            <>
+              <EditTextArea
+                contentType="comment"
+                contentId={id}
+                text={content}
+                disabled={isProtectedByRecommender}
+                onCancel={() => {
+                  setMutationError('');
+                  onSetIsEditing({
+                    contentId: id,
+                    contentType: 'comment',
+                    isEditing: false
+                  });
+                }}
+                onEditDone={handleEditComment}
+                rows={2}
+              />
+              {isProtectedByRecommender ? (
+                <RecommenderProtectionNotice />
+              ) : mutationError ? (
+                <RecommenderProtectionNotice message={mutationError} />
+              ) : null}
+            </>
           ) : (
             <div
               className={css`
@@ -226,7 +276,10 @@ function Comment({
           )}
         </div>
       </div>
-      {confirmModalShown && (
+      {!isEditing && mutationError && (
+        <RecommenderProtectionNotice message={mutationError} />
+      )}
+      {confirmModalShown && !isProtectedByRecommender && (
         <ConfirmModal
           onHide={() => setConfirmModalShown(false)}
           title="Remove Comment"
@@ -237,13 +290,36 @@ function Comment({
   );
 
   async function deleteComment() {
-    await deleteContent({ id: comment.id, contentType: 'comment' });
+    if (isProtectedByRecommender) {
+      setConfirmModalShown(false);
+      return;
+    }
+    setMutationError('');
+    try {
+      await deleteContent({ id: comment.id, contentType: 'comment' });
+    } catch (error) {
+      console.error(error);
+      setConfirmModalShown(false);
+      setMutationError(
+        describeContentMutationError(
+          error,
+          'Could not remove this comment. Please try again.'
+        )
+      );
+      return;
+    }
     setConfirmModalShown(false);
     onDelete(comment.id);
     onDeleteHomeFeedComment(comment.id);
   }
 
   async function handleEditComment(editedComment: string) {
+    // recheck at submit: protection may have arrived after the form opened
+    if (isProtectedByRecommender) {
+      setMutationError(RECOMMENDER_PROTECTION_NOTICE);
+      return Promise.reject(new Error(RECOMMENDER_PROTECTION_NOTICE));
+    }
+    setMutationError('');
     try {
       await editContent({
         editedComment,
@@ -258,6 +334,12 @@ function Comment({
       });
       return Promise.resolve();
     } catch (err) {
+      setMutationError(
+        describeContentMutationError(
+          err,
+          'Could not save your changes. Please try again.'
+        )
+      );
       return Promise.reject(err);
     }
   }

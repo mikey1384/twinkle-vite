@@ -17,6 +17,7 @@ function ImagePreview({
   contentId,
   disableImageModal,
   isReplaceable,
+  attachmentLocked,
   fillPreview = false,
   fillUnavailablePreview = false,
   framed = false,
@@ -32,6 +33,7 @@ function ImagePreview({
   contentId?: number;
   disableImageModal?: boolean;
   isReplaceable?: boolean;
+  attachmentLocked?: boolean;
   fillPreview?: boolean;
   fillUnavailablePreview?: boolean;
   // Wave 2 (12-09): flush 14px rounded frame for a subject's attached image
@@ -113,6 +115,7 @@ function ImagePreview({
       contentType={contentType}
       contentId={contentId}
       isReplaceable={isReplaceable}
+      attachmentLocked={attachmentLocked}
     />
   ) : null;
 

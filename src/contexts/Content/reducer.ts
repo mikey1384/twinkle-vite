@@ -1412,50 +1412,49 @@ export default function ContentReducer(
         }
       };
     case 'RECOMMEND_CONTENT': {
+      // POST /content/recommend also returns the post's highest recommender
+      // level, which decides whether lower-level members may edit or delete it
+      const recommendationPatch: {
+        recommendations: object[];
+        maxRecommenderLevel?: number;
+      } =
+        typeof action.maxRecommenderLevel === 'number'
+          ? {
+              recommendations: action.recommendations,
+              maxRecommenderLevel: action.maxRecommenderLevel
+            }
+          : { recommendations: action.recommendations };
+      const patchIfTarget = (target: any, isTarget: boolean) =>
+        isTarget ? { ...target, ...recommendationPatch } : target;
       const newState = { ...state };
       const contentKeys = Object.keys(newState);
       for (const contentKey of contentKeys) {
         const prevContentState = newState[contentKey];
-        newState[contentKey] = {
-          ...prevContentState,
-          recommendations:
-            prevContentState.contentId === action.contentId &&
+        const nextContentState = patchIfTarget(
+          prevContentState,
+          prevContentState.contentId === action.contentId &&
             prevContentState.contentType === action.contentType
-              ? action.recommendations
-              : prevContentState.recommendations,
+        );
+        newState[contentKey] = {
+          ...nextContentState,
           comments:
             action.contentType === 'comment'
               ? (prevContentState.comments || []).map((comment: Comment) => ({
-                  ...comment,
-                  recommendations:
-                    comment.id === action.contentId
-                      ? action.recommendations
-                      : comment.recommendations,
+                  ...patchIfTarget(comment, comment.id === action.contentId),
                   replies: (comment.replies || []).map((reply) => ({
-                    ...reply,
-                    recommendations:
-                      reply.id === action.contentId
-                        ? action.recommendations
-                        : reply.recommendations,
-                    replies: (reply.replies || []).map((reply) => ({
-                      ...reply,
-                      recommendations:
-                        reply.id === action.contentId
-                          ? action.recommendations
-                          : reply.recommendations
-                    }))
+                    ...patchIfTarget(reply, reply.id === action.contentId),
+                    replies: (reply.replies || []).map((reply) =>
+                      patchIfTarget(reply, reply.id === action.contentId)
+                    )
                   }))
                 }))
               : prevContentState.comments,
           rootObj: prevContentState.rootObj
-            ? {
-                ...prevContentState.rootObj,
-                recommendations:
-                  prevContentState.rootId === action.contentId &&
+            ? patchIfTarget(
+                prevContentState.rootObj,
+                prevContentState.rootId === action.contentId &&
                   prevContentState.rootType === action.contentType
-                    ? action.recommendations
-                    : prevContentState.rootObj.recommendations
-              }
+              )
             : undefined,
           targetObj: prevContentState.targetObj
             ? {
@@ -1463,15 +1462,11 @@ export default function ContentReducer(
                 [action.contentType]: prevContentState.targetObj[
                   action.contentType
                 ]
-                  ? {
-                      ...prevContentState.targetObj[action.contentType],
-                      recommendations:
-                        prevContentState.targetObj[action.contentType].id ===
+                  ? patchIfTarget(
+                      prevContentState.targetObj[action.contentType],
+                      prevContentState.targetObj[action.contentType].id ===
                         action.contentId
-                          ? action.recommendations
-                          : prevContentState.targetObj[action.contentType]
-                              .recommendations
-                    }
+                    )
                   : undefined
               }
             : undefined

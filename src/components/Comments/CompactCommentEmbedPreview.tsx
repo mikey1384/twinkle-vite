@@ -31,6 +31,7 @@ import {
 } from '~/helpers/aiCardEmbedHelpers';
 import { getEmbedSvgRepairImageUrl } from '~/helpers/embedSvgRepairHelpers';
 import { useContentState, useLiveComment } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import {
   fetchedVideoCodeFromURL,
   getFileInfoFromFileName,
@@ -101,6 +102,12 @@ export default function CompactCommentEmbedPreview({
   );
   const isTargetRoot = variant === 'targetRoot';
   const isColumn = variant === 'column';
+  // a higher-level recommender locks Change Image on the attachment
+  const attachmentLocked = useRecommenderProtection({
+    contentType: 'comment',
+    maxRecommenderLevel: liveComment?.maxRecommenderLevel,
+    recommendations: liveComment?.recommendations
+  });
   const uploader = getCommentUploader(liveComment);
   const isAIMessage = isAICommentAuthor(uploader.id);
   const rawContent = String(liveComment?.content || '');
@@ -266,6 +273,7 @@ export default function CompactCommentEmbedPreview({
             <CommentMediaPreview
               key={`${item.kind}-${index}`}
               commentId={commentId}
+              attachmentLocked={attachmentLocked}
               item={item}
               renderInternalEmbedPreview={renderInternalEmbedPreview}
               theme={theme}
@@ -298,6 +306,7 @@ export default function CompactCommentEmbedPreview({
 
 function CommentMediaPreview({
   commentId,
+  attachmentLocked,
   item,
   renderInternalEmbedPreview,
   theme,
@@ -305,6 +314,7 @@ function CommentMediaPreview({
   variant
 }: {
   commentId: number;
+  attachmentLocked?: boolean;
   item:
     | ReturnType<typeof getAttachmentInfo>
     | {
@@ -333,6 +343,7 @@ function CommentMediaPreview({
           thumbHeight="100%"
           thumbUrl={item.thumbUrl}
           userIsUploader={Number(item.uploaderId || 0) === Number(userId || 0)}
+          attachmentLocked={attachmentLocked}
           videoHeight="100%"
           theme={theme}
         />

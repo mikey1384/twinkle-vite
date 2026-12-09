@@ -3,6 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import { applyPickResponse, usePicksState } from '~/helpers/picksStore';
+import {
+  readRecommendationNoteEligibility,
+  type RecommendationNoteEligibility
+} from '~/helpers/recommendationNotes';
 
 const PAID_RECOMMEND_ACK_STORAGE_KEY = 'twinkle:paidRecommendAck';
 
@@ -41,6 +45,9 @@ export interface UseRecommendActionParams {
   uploaderId?: number;
   recommendations: any[];
   disabled?: boolean;
+  // the content's own note-reward fields (isBotAuthor and friends), so the
+  // note bar is right before the first recommend response arrives
+  noteEligibility?: RecommendationNoteEligibility;
   onUpdated?: (response: any) => void;
 }
 
@@ -51,6 +58,7 @@ export function useRecommendAction({
   uploaderId,
   recommendations = [],
   disabled = false,
+  noteEligibility: contentNoteEligibility,
   onUpdated
 }: UseRecommendActionParams) {
   const userId = useKeyContext((v) => v.myState.userId);
@@ -82,6 +90,8 @@ export function useRecommendAction({
   const [paidIntent, setPaidIntent] = useState<{ key: string; resetAt: number } | null>(null);
   const [notice, setNotice] = useState('');
   const [burstNonce, setBurstNonce] = useState(0);
+  const [responseNoteEligibility, setResponseNoteEligibility] =
+    useState<RecommendationNoteEligibility>({});
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -97,7 +107,32 @@ export function useRecommendAction({
     setWelcomeKarma(0);
     setNotice('');
     setPaidIntent(null);
+    setResponseNoteEligibility({});
   }, [intentKey]);
+
+  const contentIsBotAuthor = contentNoteEligibility?.isBotAuthor;
+  const contentNoteRewardEligible = contentNoteEligibility?.noteRewardEligible;
+  const contentNoteRewardSkipReason =
+    contentNoteEligibility?.noteRewardSkipReason;
+  // what RecommendationStatus needs to word the note bar: the live API
+  // response wins over the fields loaded with the content
+  const noteEligibility = useMemo<RecommendationNoteEligibility>(
+    () => ({
+      isBotAuthor: responseNoteEligibility.isBotAuthor ?? contentIsBotAuthor,
+      noteRewardEligible:
+        responseNoteEligibility.noteRewardEligible ?? contentNoteRewardEligible,
+      noteRewardSkipReason:
+        responseNoteEligibility.noteRewardSkipReason !== undefined
+          ? responseNoteEligibility.noteRewardSkipReason
+          : contentNoteRewardSkipReason
+    }),
+    [
+      contentIsBotAuthor,
+      contentNoteRewardEligible,
+      contentNoteRewardSkipReason,
+      responseNoteEligibility
+    ]
+  );
 
   const isRecommendedByUser = useMemo(
     () =>
@@ -198,9 +233,11 @@ export function useRecommendAction({
           onRecommendContent({
             contentId,
             contentType,
-            recommendations: response.recommendations
+            recommendations: response.recommendations,
+            maxRecommenderLevel: response.maxRecommenderLevel
           });
         }
+        setResponseNoteEligibility(readRecommendationNoteEligibility(response));
         onUpdated?.(response);
         if (nextRecommended) {
           setJustRecommended(true);
@@ -304,9 +341,14 @@ export function useRecommendAction({
         onRecommendContent({
           contentId,
           contentType,
-          recommendations: res.recommendations
+          recommendations: res.recommendations,
+          maxRecommenderLevel: res.maxRecommenderLevel
         });
       }
+      setResponseNoteEligibility((prev) => ({
+        ...prev,
+        ...readRecommendationNoteEligibility(res)
+      }));
       if (typeof res?.karmaPoints === 'number') {
         onSetUserState({ userId, newState: { karmaPoints: res.karmaPoints } });
       }
@@ -348,6 +390,7 @@ export function useRecommendAction({
     confirmPaid:
       paidIntent?.key === intentKey ? () => updateRecommendation(paidIntent.resetAt) : undefined,
     handleNoteSaved,
+    noteEligibility,
     dismissNote,
     dismissNotice
   };

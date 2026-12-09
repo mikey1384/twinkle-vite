@@ -1,6 +1,13 @@
+import { isProtectedByHigherRecommender } from '~/helpers/contentPermissions';
+
 interface CommentActionPermissionOptions {
   canDelete: boolean;
   canEdit: boolean;
+  // the highest hierarchy level among the comment's recommenders, and the
+  // viewer's own: a higher recommender locks Edit and Delete for everyone
+  // below them, the author included (12-09)
+  maxRecommenderLevel?: number;
+  viewerHierarchyLevel?: number;
   uploaderId?: number;
   uploaderLevel?: number;
   userId?: number;
@@ -10,14 +17,25 @@ interface CommentActionPermissionOptions {
 export function getCommentActionPermissions({
   canDelete,
   canEdit,
+  maxRecommenderLevel,
   uploaderId,
   uploaderLevel,
   userId,
-  userLevel
+  userLevel,
+  viewerHierarchyLevel
 }: CommentActionPermissionOptions) {
   const userIsUploader = Boolean(
     userId && uploaderId && Number(userId) === Number(uploaderId)
   );
+  if (
+    isProtectedByHigherRecommender({ maxRecommenderLevel, viewerHierarchyLevel })
+  ) {
+    return {
+      userCanDeleteThis: false,
+      userCanEditThis: false,
+      userIsUploader
+    };
+  }
   const userHasHigherLevel = Boolean(
     Number.isFinite(userLevel) &&
       Number.isFinite(uploaderLevel) &&

@@ -1,3 +1,4 @@
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import useSubjectAttributionMenuItem from '~/components/Subjects/useSubjectAttributionMenuItem';
 import React, { useMemo } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
@@ -130,6 +131,7 @@ export default function BottomInterface({
     contentType,
     isNotification,
     likes = [],
+    maxRecommenderLevel,
     numComments,
     numReplies,
     recommendations = [],
@@ -182,11 +184,17 @@ export default function BottomInterface({
 
   const isCommentForSecretSubject =
     !targetObj?.comment && hasSubjectSecretSignal(targetObj?.subject);
+  const protectedByRecommender = useRecommenderProtection({
+    contentType,
+    maxRecommenderLevel,
+    recommendations
+  });
 
   const userCanDeleteThis = useMemo(() => {
     if (contentType === 'aiCard') return false;
     if (contentType === 'aiStory') return false;
     if (contentType === 'build') return false;
+    if (protectedByRecommender) return false;
     if (userId === uploader.id) return true;
     if (contentType === 'picture') return false;
     if (contentType === 'dailyReflection') {
@@ -195,6 +203,7 @@ export default function BottomInterface({
     return (canDelete || canEdit) && userLevel > uploader.level;
   }, [
     contentType,
+    protectedByRecommender,
     userId,
     uploader.id,
     uploader.level,
@@ -205,6 +214,8 @@ export default function BottomInterface({
 
   const userCanCloseThis = useMemo(() => {
     if (contentType !== 'subject') return false;
+    // closing writes the post too; the API applies the same protection
+    if (protectedByRecommender) return false;
     if (
       contentObj?.isClosedBy &&
       ((contentObj?.isClosedBy.id === uploader.id &&
@@ -219,6 +230,7 @@ export default function BottomInterface({
   }, [
     contentType,
     contentObj?.isClosedBy,
+    protectedByRecommender,
     uploader.id,
     userId,
     userLevel,
@@ -231,6 +243,7 @@ export default function BottomInterface({
     if (contentType === 'aiStory') return false;
     if (contentType === 'build') return false;
     if (contentType === 'bounty' || contentType === 'picture') return false;
+    if (protectedByRecommender) return false;
     if (contentType === 'dailyReflection') {
       return !!userId && userId === uploader.id;
     }
@@ -251,6 +264,7 @@ export default function BottomInterface({
     canEdit,
     userLevel,
     isCommentForSecretSubject,
+    protectedByRecommender,
     subjectUploaderId
   ]);
 
@@ -313,7 +327,8 @@ export default function BottomInterface({
     description: contentObj.description,
     filePath: contentObj.filePath,
     uploaderId: uploader.id,
-    username: uploader.username
+    username: uploader.username,
+    locked: protectedByRecommender
   });
   const editButtonShown = editMenuItems.length > 0 || !!attributionItem;
   const displayViewCount = useMemo(
@@ -448,6 +463,7 @@ export default function BottomInterface({
                 onToggleByUser={handleToggleByUser}
                 contentType={contentType}
                 uploader={uploader}
+                locked={protectedByRecommender}
               />
             )}
           {editButtonShown &&

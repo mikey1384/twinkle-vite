@@ -1,3 +1,5 @@
+import { useViewerHierarchyLevel } from './useRecommenderProtection';
+import { getEffectiveUserLevel } from '~/helpers/contentPermissions';
 import React, {
   useCallback,
   useEffect,
@@ -601,11 +603,33 @@ export function useMyLevel() {
   const canPinPlaylists = useKeyContext((v) => v.myState.canPinPlaylists);
   const canEditRewardLevel = useKeyContext((v) => v.myState.canEditRewardLevel);
   const managementLevel = useKeyContext((v) => v.myState.managementLevel);
+  // supermods moderate at headteacher level 7: edit and delete, but never
+  // pin playlists (API resolveEffectivePermissions)
+  const isSupermod = useKeyContext((v) => v.myState.userType === 'supermod');
+  const sessionLevel = useKeyContext((v) => v.myState.level);
+  const actualUserHierarchyLevel = useViewerHierarchyLevel();
 
   const result = useMemo(() => {
+    // `level` is the role-aware level the API uses (a supermod is 7);
+    // `apLevel`, `ap` and `nextLevelAp` stay AP-based for progress bars
+    const withRole = <T extends Record<string, any> & { level: number }>(
+      levelObj: T
+    ) => ({
+      ...levelObj,
+      ...(isSupermod
+        ? { canEdit: true, canDelete: true, canPinPlaylists: false }
+        : {}),
+      apLevel: levelObj.level,
+      level: getEffectiveUserLevel({
+        userType: isSupermod ? 'supermod' : null,
+        sessionLevel,
+        apLevel: levelObj.level
+      }),
+      actualUserHierarchyLevel
+    });
     for (let i = levels.length - 1; i >= 0; i--) {
       if (achievementPoints >= levels[i].ap) {
-        return {
+        return withRole({
           ...levels[i],
           canEdit: canEdit || levels[i].canEdit,
           canDelete: canDelete || levels[i].canDelete,
@@ -615,10 +639,10 @@ export function useMyLevel() {
             canEditRewardLevel || levels[i].canEditRewardLevel,
           managementLevel: Math.max(managementLevel, levels[i].managementLevel),
           nextLevelAp: i === levels.length - 1 ? null : levels[i + 1].ap
-        };
+        });
       }
     }
-    return {
+    return withRole({
       ...levels[1],
       canEdit: canEdit || levels[1].canEdit,
       canDelete: canDelete || levels[1].canDelete,
@@ -627,9 +651,12 @@ export function useMyLevel() {
       canEditRewardLevel: canEditRewardLevel || levels[1].canEditRewardLevel,
       managementLevel: Math.max(managementLevel, levels[1].managementLevel),
       nextLevelAp: levels[2].ap
-    };
+    });
   }, [
     achievementPoints,
+    actualUserHierarchyLevel,
+    isSupermod,
+    sessionLevel,
     canDelete,
     canEdit,
     canEditRewardLevel,

@@ -1,5 +1,6 @@
 import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import {
+  imageEngineRequestFields,
   type AiImageQuality,
   type OpenAiImageModel
 } from '~/helpers/aiImageModels';
@@ -19,7 +20,12 @@ type AIImageCollectionPictureInput = Pick<
 import { type BookPreview } from '~/helpers/bookEmbedHelpers';
 import URL from '~/constants/URL';
 import axios from 'axios';
-import { type RecommendationNoteReward, RequestHelpers, type UploadCompletionMeta } from '~/types';
+import { RequestHelpers, type UploadCompletionMeta } from '~/types';
+import {
+  adaptRecommendationNoteStatus,
+  adaptRecommendResponse,
+  type RecommendationNoteStatusResult
+} from '~/helpers/recommendationResponses';
 import { queryStringForArray, stringIsEmpty } from '~/helpers/stringHelpers';
 import { attemptUpload } from '~/helpers';
 import { trackCoinSpend, trackEvent } from '~/helpers/analytics';
@@ -2783,11 +2789,11 @@ export default function contentRequestHelpers({
     async loadRecommendationNoteStatus(
       target: { contentId: number; contentType: string; rootType?: string },
       signal: AbortSignal
-    ): Promise<RecommendationNoteReward & { karmaPoints?: number }> {
+    ): Promise<RecommendationNoteStatusResult> {
       const { data } = await request.get(`${URL}/content/recommendation-note-status`, {
         ...auth(), params: target, signal, timeout: 1500
       });
-      return { ...data.noteReward, karmaPoints: data.karmaPoints };
+      return adaptRecommendationNoteStatus(data);
     },
     async recommendContent({
       contentId,
@@ -2826,17 +2832,9 @@ export default function contentRequestHelpers({
           auth()
         );
         // Picks redesign fields are canonical server state (picks left,
-        // Karma, Welcome Scout); absent on the legacy API.
-        return {
-          coins: data.newTwinkleCoins ?? data.coins,
-          chargedCoins: data.chargedCoins,
-          recommendations: data.recommendations,
-          picksV2: Boolean(data.picksV2),
-          picks: data.picks,
-          welcomeScout: data.welcomeScout,
-          noteReward: data.noteReward as RecommendationNoteReward | undefined,
-          karmaPoints: data.karmaPoints
-        };
+        // Karma, Welcome Scout); absent on the legacy API. The protection
+        // level and note eligibility are kept for the menus and note bar.
+        return adaptRecommendResponse(data);
       } catch (error: any) {
         const quote = error?.response?.data;
         if (error?.response?.status === 409 &&
@@ -3575,7 +3573,7 @@ export default function contentRequestHelpers({
       referenceImageB64,
       engine = 'openai',
       model,
-      quality = 'high',
+      quality,
       requestId,
       displayPrompt,
       historySource,
@@ -3618,9 +3616,8 @@ export default function contentRequestHelpers({
             previousImageId,
             previousResponseId,
             referenceImageB64,
-            engine,
-            model,
-            quality,
+            // model and quality only for OpenAI
+            ...imageEngineRequestFields({ engine, model, quality }),
             requestId,
             displayPrompt,
             historySource,
@@ -3699,7 +3696,7 @@ export default function contentRequestHelpers({
       referenceImageB64,
       engine = 'openai',
       model,
-      quality = 'high',
+      quality,
       requestId,
       requestFingerprint,
       collections,
@@ -3723,15 +3720,17 @@ export default function contentRequestHelpers({
         const { data } = await request.post(
           `${URL}/content/image/ai/status`,
           requestFingerprint
-            ? { requestId, requestFingerprint, engine, model, quality }
+            ? {
+                requestId,
+                requestFingerprint,
+                ...imageEngineRequestFields({ engine, model, quality })
+              }
             : {
                 prompt,
                 previousImageId,
                 previousResponseId,
                 referenceImageB64,
-                engine,
-                model,
-                quality,
+                ...imageEngineRequestFields({ engine, model, quality }),
                 requestId,
                 collections,
                 collectionId,

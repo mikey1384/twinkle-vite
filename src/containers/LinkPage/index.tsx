@@ -31,6 +31,7 @@ import {
   determineXpButtonDisabled
 } from '~/helpers';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import { useRecordContentPageView } from '~/helpers/hooks/useRecordContentPageView';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { useOwnerTraceContentScroll } from '~/helpers/hooks/useOwnerTrace';
@@ -139,6 +140,7 @@ export default function LinkPage() {
     description,
     likes,
     loaded,
+    maxRecommenderLevel,
     pinnedCommentId,
     recommendations,
     subjects,
@@ -359,6 +361,13 @@ export default function LinkPage() {
     () => uploader?.id === userId,
     [uploader?.id, userId]
   );
+  // a higher-level recommender locks attribution (and Edit/Delete, which
+  // Description checks with the same hook)
+  const protectedByRecommender = useRecommenderProtection({
+    contentType: 'url',
+    maxRecommenderLevel,
+    recommendations
+  });
 
   const userCanEditThis = useMemo(() => {
     return (canEdit || canDelete) && level > uploader?.level;
@@ -559,6 +568,7 @@ export default function LinkPage() {
                     onToggleByUser={handleSetByUserStatus}
                     contentType="url"
                     uploader={uploader}
+                    locked={protectedByRecommender}
                   />
                 </ContentActionGroup>
               </ContentActionBar>
@@ -589,6 +599,7 @@ export default function LinkPage() {
                 contentType="url"
                 uploaderId={uploader?.id}
                 recommendations={recommendations}
+                {...recommendAction.noteEligibility}
                 allowNoteEdit
                 justRecommended={recommendAction.justRecommended}
                 welcomeKarma={recommendAction.welcomeKarma}

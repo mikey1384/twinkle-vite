@@ -15,13 +15,13 @@ function mount(polishWriting, recommendContent = async () => ({ noteReward: {} }
     contentType: 'subject', contentId: 5, uploaderId: 2, justRecommended: true,
     recommendations: [{ userId: 1, username: 'Me', reason: '' }]
   }));
-  const input = () => find(render(), n => n.type === 'input');
+  const input = () => find(render(), n => n.type === 'textarea');
   const polishButton = () => nodes(render(), n => n.props?.['aria-label'] === 'Polish note with AI')[0];
   const undoButton = () => nodes(render(), n => n.type === 'button' && n.props.children === 'Undo')[0];
   return { view, render, input, polishButton, undoButton };
 }
 
-test('✨ Polish waits for a real note, then replaces it (≤140 chars) with an inline Undo', async () => {
+test('✨ Polish waits for a real note, then replaces it (≤1,000 chars) with an inline Undo', async () => {
   const calls = [];
   const reply = deferred();
   const { view, render, input, polishButton, undoButton } = mount((text, options) => {
@@ -39,10 +39,10 @@ test('✨ Polish waits for a real note, then replaces it (≤140 chars) with an 
   assert.deepEqual(calls, [[original, { context: 'recommendation_note' }]]);
   assert.equal(polishButton().props.loading, true);
   assert.equal(input().props.disabled, true, 'the note is locked while polishing');
-  reply.resolve({ polishedText: `The ending landed hard. ${'x'.repeat(200)}`, unchanged: false });
+  reply.resolve({ polishedText: `The ending landed hard. ${'x'.repeat(1200)}`, unchanged: false });
   await pending;
 
-  assert.equal(input().props.value.length <= 140, true, 'never longer than the note limit');
+  assert.equal(Array.from(input().props.value).length <= 1000, true, 'never longer than the note limit');
   assert.match(input().props.value, /^The ending landed hard\./);
   assert.ok(undoButton(), 'Undo sits right beside the note');
   assert.equal(polishButton(), undefined, 'Undo takes the Polish slot');
@@ -67,7 +67,7 @@ test('submitting during polish and a late reply after removing the recommendatio
     contentType: 'subject', contentId: 5, justRecommended: true,
     recommendations: recommended ? [{userId: 1, reason: ''}] : []
   }));
-  find(render(), n => n.type === 'input').props.onChange({target: {value: 'My original reason'}});
+  find(render(), n => n.type === 'textarea').props.onChange({target: {value: 'My original reason'}});
   const pending = find(render(), n => n.props?.['aria-label'] === 'Polish note with AI').props.onClick();
   await find(render(), n => n.type === 'form').props.onSubmit({preventDefault: noop});
   assert.equal(saves, 0);
@@ -77,7 +77,7 @@ test('submitting during polish and a late reply after removing the recommendatio
   render();
   reply.resolve({polishedText: 'Stale polished reason'});
   await pending;
-  assert.equal(find(render(), n => n.type === 'input').props.value, '');
+  assert.equal(find(render(), n => n.type === 'textarea').props.value, '');
   view.dispose();
 });
 

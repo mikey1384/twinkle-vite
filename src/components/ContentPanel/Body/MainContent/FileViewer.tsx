@@ -1,6 +1,8 @@
 import React from 'react';
 import ContentFileViewer from '~/components/ContentFileViewer';
 import LoginToViewContent from '~/components/LoginToViewContent';
+import { useContentState } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 
 export default function FileViewer({
   contentType,
@@ -37,6 +39,16 @@ export default function FileViewer({
     started: boolean;
   }) => void;
 }) {
+  // the panel's own post state: a higher-level recommender locks Change Image
+  const { maxRecommenderLevel, recommendations } = useContentState({
+    contentType,
+    contentId
+  });
+  const attachmentLocked = useRecommenderProtection({
+    contentType,
+    maxRecommenderLevel,
+    recommendations
+  });
   if (
     (contentType !== 'subject' && contentType !== 'comment') ||
     !filePath ||
@@ -56,6 +68,7 @@ export default function FileViewer({
       thumbUrl={thumbUrl}
       framedImage={contentType === 'subject'}
       userIsUploader={userIsUploader}
+      attachmentLocked={attachmentLocked}
       onMediaPause={() =>
         onSetMediaStarted({ contentType, contentId, started: false })
       }

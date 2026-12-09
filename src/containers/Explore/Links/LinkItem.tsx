@@ -11,6 +11,7 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
+import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import {
   useAppContext,
   useContentContext,
@@ -38,6 +39,7 @@ export default function LinkItem({
       username: string;
     };
     likes: { id: number; username: string; profilePicUrl: string }[];
+    maxRecommenderLevel?: number;
   };
 }) {
   const navigate = useNavigate();
@@ -53,9 +55,21 @@ export default function LinkItem({
   const onDeleteContent = useContentContext((v) => v.actions.onDeleteContent);
   const onEditContent = useContentContext((v) => v.actions.onEditContent);
   const onInitContent = useContentContext((v) => v.actions.onInitContent);
-  const { loaded, isDeleted } = useContentState({
+  const {
+    loaded,
+    isDeleted,
+    maxRecommenderLevel: liveMaxRecommenderLevel,
+    recommendations
+  } = useContentState({
     contentType: 'url',
     contentId: id
+  });
+  // the row's level on first paint, then the live recommendation state
+  const protectedByRecommender = useRecommenderProtection({
+    contentType: 'url',
+    maxRecommenderLevel:
+      liveMaxRecommenderLevel ?? embedProps.maxRecommenderLevel,
+    recommendations
   });
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
@@ -80,11 +94,20 @@ export default function LinkItem({
   const userIsUploader = userId === uploader.id;
 
   const editButtonShown = useMemo(() => {
+    if (protectedByRecommender) return false;
     const userCanEditThis = (canEdit || canDelete) && level > uploader.level;
     return userIsUploader || userCanEditThis;
-  }, [level, canDelete, canEdit, uploader.level, userIsUploader]);
+  }, [
+    level,
+    canDelete,
+    canEdit,
+    protectedByRecommender,
+    uploader.level,
+    userIsUploader
+  ]);
 
   const editMenuItems = useMemo(() => {
+    if (protectedByRecommender) return [];
     const items = [];
     if (userIsUploader || canEdit) {
       items.push({
@@ -109,7 +132,7 @@ export default function LinkItem({
       });
     }
     return items;
-  }, [canDelete, canEdit, userIsUploader]);
+  }, [canDelete, canEdit, protectedByRecommender, userIsUploader]);
 
   const uploadedLabel = useMemo(() => {
     return (

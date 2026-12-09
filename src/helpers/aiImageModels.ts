@@ -85,3 +85,183 @@ export interface AiImageGenerationEstimate {
   energyUnits: number;
   fullBatteryUnits: number;
 }
+
+// Mikey 12-09: Nano Banana 3 is the default image generator for the Draw
+// menu, the Image Editor and Lumine Build Studio. OpenAI Flare/Sunburst stay
+// one pick away.
+export type AiImageEngine = 'gemini' | 'openai';
+export const DEFAULT_AI_IMAGE_ENGINE: AiImageEngine = 'gemini';
+export const NANO_BANANA_3_MODEL = 'gemini-nano-banana-3';
+export const NANO_BANANA_3_LABEL = 'Nano Banana 3';
+// ids older apps and CLIs still send; they all mean Nano Banana 3 now
+// (API constants NANO_BANANA_MODEL + NANO_BANANA_MODEL_ALIASES)
+const NANO_BANANA_MODEL_IDS: readonly string[] = [
+  NANO_BANANA_3_MODEL,
+  'nano-banana',
+  'nano-banana-pro',
+  'gemini-nano-banana-2.1',
+  'gemini-3-pro-image',
+  'gemini-3-pro-image-preview'
+];
+
+export function isNanoBananaModel(model: unknown): boolean {
+  return typeof model === 'string' && NANO_BANANA_MODEL_IDS.includes(model);
+}
+
+export function parseAiImageEngine(value: unknown): AiImageEngine {
+  return value === 'gemini' || value === 'openai'
+    ? value
+    : DEFAULT_AI_IMAGE_ENGINE;
+}
+
+// OpenAI-issued response/file ids and our twimg recovery handles (API
+// constants/aiImage.ts OPENAI_IMAGE_HANDLE_PREFIX).
+export const OPENAI_IMAGE_HANDLE_PREFIX = /^(?:resp_|file-|ig_|twimg:)/;
+
+function hasModel(model: unknown) {
+  return model != null && model !== '';
+}
+
+// Mirrors API constants/aiImage.ts resolveImageEngine, in its order: an
+// explicit engine wins; then a named model (a GPT id, retired 2.5 ids
+// included, means OpenAI); with neither, an OpenAI continuation handle keeps
+// the edit on OpenAI. Everything else gets Nano Banana 3.
+export function resolveRequestedImageEngine({
+  engine,
+  model,
+  previousImageId,
+  previousResponseId
+}: {
+  engine?: unknown;
+  model?: unknown;
+  previousImageId?: unknown;
+  previousResponseId?: unknown;
+}): AiImageEngine {
+  if (engine === 'gemini' || engine === 'openai') return engine;
+  if (hasModel(model)) {
+    const requestedModel = upgradeRetiredImageModel(model);
+    return isOpenAiImageModel(requestedModel) ||
+      (typeof requestedModel === 'string' &&
+        requestedModel.trim().toLowerCase().startsWith('gpt-image'))
+      ? 'openai'
+      : 'gemini';
+  }
+  return [previousResponseId, previousImageId].some(
+    (id) => typeof id === 'string' && OPENAI_IMAGE_HANDLE_PREFIX.test(id)
+  )
+    ? 'openai'
+    : DEFAULT_AI_IMAGE_ENGINE;
+}
+
+export interface ResolvedImageRequestSettings {
+  engine: AiImageEngine;
+  // the canonical OpenAI model; Nano Banana requests carry none (the server
+  // picks Nano Banana 3)
+  model?: OpenAiImageModel;
+  quality: AiImageQuality;
+}
+
+// One resolution for an app's image request, used for the confirmation, the
+// generation and any recovery alike. Retired ids are upgraded before they
+// are validated, so gpt-image-2.5-sunburst is accepted as 2.6. Returns null
+// for settings the server would refuse.
+export function resolveImageRequestSettings(payload: {
+  engine?: unknown;
+  model?: unknown;
+  quality?: unknown;
+  previousImageId?: unknown;
+  previousResponseId?: unknown;
+  referenceImageB64?: unknown;
+}): ResolvedImageRequestSettings | null {
+  const engine = resolveRequestedImageEngine(payload);
+  const upgradedModel = hasModel(payload.model)
+    ? upgradeRetiredImageModel(payload.model)
+    : undefined;
+  const requestedModel =
+    engine === 'gemini' && isNanoBananaModel(upgradedModel)
+      ? undefined
+      : upgradedModel;
+  const quality = payload.quality ?? 'high';
+  if (!isAiImageQuality(quality)) return null;
+  if (engine === 'gemini') {
+    if (requestedModel != null) return null;
+    if (quality === 'xhigh' || quality === 'max') return null;
+    return { engine, quality };
+  }
+  if (requestedModel != null && !isOpenAiImageModel(requestedModel)) {
+    return null;
+  }
+  const model = resolveOpenAiImageModel({
+    model: requestedModel,
+    previousImageId:
+      typeof payload.previousImageId === 'string'
+        ? payload.previousImageId
+        : undefined,
+    previousResponseId:
+      typeof payload.previousResponseId === 'string'
+        ? payload.previousResponseId
+        : undefined,
+    referenceImageB64:
+      typeof payload.referenceImageB64 === 'string'
+        ? payload.referenceImageB64
+        : undefined
+  });
+  if (!supportsImageQuality(model, quality)) return null;
+  return { engine, model, quality };
+}
+
+// The current id an image model id stands for: legacy Nano Banana ids mean
+// Nano Banana 3, retired GPT 2.5 ids mean their 2.6 role. Others pass as-is.
+export function canonicalizeImageModel(model: string): string {
+  if (isNanoBananaModel(model)) return NANO_BANANA_3_MODEL;
+  return upgradeRetiredImageModel(model);
+}
+
+// Labels for models a member can pick today (Nano Banana 3 first).
+const SELECTABLE_IMAGE_MODEL_LABELS: Readonly<Record<string, string>> = {
+  [NANO_BANANA_3_MODEL]: NANO_BANANA_3_LABEL,
+  [GPT_IMAGE_2_6_FLARE]: 'GPT Image 2.6 Flare',
+  [GPT_IMAGE_2_6_SUNBURST]: 'GPT Image 2.6 Sunburst',
+  'gpt-image-2': 'GPT Image 2'
+};
+const SELECTABLE_IMAGE_MODEL_ORDER = Object.keys(SELECTABLE_IMAGE_MODEL_LABELS);
+
+export function getSelectableImageModelLabel(model: string) {
+  return SELECTABLE_IMAGE_MODEL_LABELS[canonicalizeImageModel(model)] || model;
+}
+
+// The API's estimate also lists legacy aliases (so older CLIs can match the
+// id they sent). A picker for new generations shows each current model once:
+// aliases fold into their canonical id (keeping the canonical row's price
+// when both are listed), unknown ids drop, Nano Banana 3 leads.
+export function toSelectableImageModelOptions<
+  T extends { model: string }
+>(options: readonly T[]): T[] {
+  const byModel = new Map<string, T>();
+  for (const option of options) {
+    if (!option || typeof option.model !== 'string') continue;
+    const model = canonicalizeImageModel(option.model);
+    if (!Object.hasOwn(SELECTABLE_IMAGE_MODEL_LABELS, model)) continue;
+    if (byModel.has(model) && option.model !== model) continue;
+    byModel.set(model, { ...option, model });
+  }
+  return SELECTABLE_IMAGE_MODEL_ORDER.filter((model) =>
+    byModel.has(model)
+  ).map((model) => byModel.get(model)!);
+}
+
+// The engine fields an image generation or status body carries: OpenAI gets
+// its model (when chosen) and quality ('high' unless set); Nano Banana
+// requests send neither, since its quality is fixed server-side.
+export function imageEngineRequestFields({
+  engine,
+  model,
+  quality
+}: {
+  engine: AiImageEngine;
+  model?: OpenAiImageModel;
+  quality?: AiImageQuality;
+}): { engine: AiImageEngine; model?: OpenAiImageModel; quality?: AiImageQuality } {
+  if (engine !== 'openai') return { engine };
+  return { engine, ...(model ? { model } : {}), quality: quality ?? 'high' };
+}
