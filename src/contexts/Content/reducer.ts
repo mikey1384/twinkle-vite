@@ -397,11 +397,28 @@ export default function ContentReducer(
           };
         }
       }
+      // A detail read issued before the latest recommendation refresh (see
+      // RECOMMEND_CONTENT observedAt) never restores its older rows.
+      const incomingRecommendationsAt = action.requestStartedAt;
+      const keepNewerRecommendations =
+        typeof incomingRecommendationsAt === 'number' &&
+        typeof prevContentState.recommendationsObservedAt === 'number' &&
+        prevContentState.recommendationsObservedAt > incomingRecommendationsAt
+          ? {
+              recommendations: prevContentState.recommendations,
+              ...(prevContentState.maxRecommenderLevel !== undefined
+                ? { maxRecommenderLevel: prevContentState.maxRecommenderLevel }
+                : {}),
+              recommendationsObservedAt:
+                prevContentState.recommendationsObservedAt
+            }
+          : {};
       return {
         ...state,
         [contentKey]: {
           ...prevContentState,
           ...action.data,
+          ...keepNewerRecommendations,
           ...(action.contentType === 'comment' &&
           typeof action.data.content === 'string'
             ? { secretHidden: Boolean(action.data.secretHidden) }
@@ -1417,15 +1434,36 @@ export default function ContentReducer(
       const recommendationPatch: {
         recommendations: object[];
         maxRecommenderLevel?: number;
-      } =
-        typeof action.maxRecommenderLevel === 'number'
-          ? {
-              recommendations: action.recommendations,
-              maxRecommenderLevel: action.maxRecommenderLevel
-            }
-          : { recommendations: action.recommendations };
+        recommendationsObservedAt?: number;
+      } = {
+        // Rows come only from viewer-aware reads (the detail refetch, the
+        // writer's own POST/PUT response): they replace the list whole, so
+        // owner-only fields never outlive the response that supplied them.
+        recommendations: action.recommendations,
+        ...(typeof action.maxRecommenderLevel === 'number'
+          ? { maxRecommenderLevel: action.maxRecommenderLevel }
+          : {}),
+        ...(typeof action.observedAt === 'number'
+          ? { recommendationsObservedAt: action.observedAt }
+          : {})
+      };
+      const isNewerThan = (target: any) =>
+        !(
+          typeof action.observedAt === 'number' &&
+          typeof target?.recommendationsObservedAt === 'number' &&
+          target.recommendationsObservedAt > action.observedAt
+        );
       const patchIfTarget = (target: any, isTarget: boolean) =>
-        isTarget ? { ...target, ...recommendationPatch } : target;
+        isTarget && isNewerThan(target)
+          ? { ...target, ...recommendationPatch }
+          : target;
+      // A pass's mission/achievement rootType is part of its identity:
+      // mission pass 17 never takes achievement pass 17's rows (same rule as
+      // recommendationRootTypeMatches in helpers/recommendationInvalidation).
+      const rootTypeMatches = (rootType: unknown) =>
+        action.contentType !== 'pass' ||
+        !action.rootType ||
+        rootType === action.rootType;
       const newState = { ...state };
       const contentKeys = Object.keys(newState);
       for (const contentKey of contentKeys) {
@@ -1433,7 +1471,8 @@ export default function ContentReducer(
         const nextContentState = patchIfTarget(
           prevContentState,
           prevContentState.contentId === action.contentId &&
-            prevContentState.contentType === action.contentType
+            prevContentState.contentType === action.contentType &&
+            rootTypeMatches(prevContentState.rootType)
         );
         newState[contentKey] = {
           ...nextContentState,
@@ -1453,7 +1492,8 @@ export default function ContentReducer(
             ? patchIfTarget(
                 prevContentState.rootObj,
                 prevContentState.rootId === action.contentId &&
-                  prevContentState.rootType === action.contentType
+                  prevContentState.rootType === action.contentType &&
+                  rootTypeMatches(prevContentState.rootObj.rootType)
               )
             : undefined,
           targetObj: prevContentState.targetObj
@@ -1465,7 +1505,11 @@ export default function ContentReducer(
                   ? patchIfTarget(
                       prevContentState.targetObj[action.contentType],
                       prevContentState.targetObj[action.contentType].id ===
-                        action.contentId
+                        action.contentId &&
+                        rootTypeMatches(
+                          prevContentState.targetObj[action.contentType]
+                            .rootType
+                        )
                     )
                   : undefined
               }

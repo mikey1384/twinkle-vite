@@ -19,6 +19,13 @@ import {
 import { extractLiveCommentFields } from '~/helpers/liveComments';
 import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
+import { readMaxRecommenderLevel } from '~/helpers/contentPermissions';
+import {
+  createRecommendationRefresher,
+  readRecommendationTarget,
+  recommendationRootTypeMatches,
+  type RecommendationTarget
+} from '~/helpers/recommendationInvalidation';
 interface AdminTelemetryEvent {
   message?: string;
   notifyAdmin?: boolean;
@@ -143,10 +150,25 @@ export default function useNotiSocket({
       'recommendation_rewards_changed',
       handleRecommendationRewardsChanged
     );
-    socket.on('new_recommendation_posted', handleNewRecommendation);
+    // Recommendation changes are invalidations: refetch the viewer-aware
+    // detail (never trust broadcast rows, which lack the viewer's own
+    // private-note fields and may predate a privacy change).
+    const recommendationRefresher = createRecommendationRefresher<any>({
+      // its own transport request: never a detail read that predates the
+      // event (an identical GET already in flight would otherwise be joined)
+      load: (target: RecommendationTarget) =>
+        loadContent({ ...target, uncoalesced: true }),
+      apply: applyRefreshedRecommendations,
+      isViewerCurrent: (viewerId: number) =>
+        active && Number(userIdRef.current || 0) === viewerId
+    });
+    socket.on('recommendations_invalidated_v1', handleRecommendationsInvalidated);
+    // legacy event during rollout: same invalidation, attached rows ignored
+    socket.on('new_recommendation_posted', handleRecommendationsInvalidated);
 
     return function cleanUp() {
       active = false;
+      recommendationRefresher.clear();
       socket.off('achievement_progress', handleAchievementProgress);
       socket.off('build_deleted', handleBuildDeleted);
       socket.off('content_closed', handleContentClose);
@@ -162,7 +184,11 @@ export default function useNotiSocket({
         'recommendation_rewards_changed',
         handleRecommendationRewardsChanged
       );
-      socket.off('new_recommendation_posted', handleNewRecommendation);
+      socket.off(
+        'recommendations_invalidated_v1',
+        handleRecommendationsInvalidated
+      );
+      socket.off('new_recommendation_posted', handleRecommendationsInvalidated);
     };
 
     function handleAdminTelemetry(event: AdminTelemetryEvent | string) {
@@ -403,44 +429,55 @@ export default function useNotiSocket({
       onIncreaseNumNewPosts();
     }
 
-    function handleNewRecommendation({
-      uploaderId,
-      recommendations,
-      recommenderId,
-      maxRecommenderLevel,
-      target
-    }: {
-      uploaderId: number;
-      recommendations: any[];
-      recommenderId: number;
-      maxRecommenderLevel?: number;
-      target: { contentId: number; contentType: string };
+    function handleRecommendationsInvalidated(event?: {
+      target?: { contentId?: number; contentType?: string; rootType?: string };
     }) {
-      if (
-        recommenderId === userId ||
-        uploaderId === userId ||
-        hasContentInState(target)
-      ) {
-        // the event carries the complete list; onRecommendContent derives
-        // the protection level from it (0 when the last pick is withdrawn)
-        // unless the event names one
-        onRecommendContent({
-          recommendations,
-          maxRecommenderLevel,
-          contentId: target.contentId,
-          contentType: target.contentType
-        });
+      const target = readRecommendationTarget(event?.target);
+      // only targets this tab displays; others load fresh when opened
+      if (!target || !hasContentInState(target)) return;
+      void recommendationRefresher.invalidate(Number(userId || 0), target);
+    }
+
+    function applyRefreshedRecommendations(
+      target: RecommendationTarget,
+      data: any
+    ) {
+      if (!data || data.notFound || !Array.isArray(data.recommendations)) {
+        return;
       }
+      const maxRecommenderLevel = readMaxRecommenderLevel(data);
+      // onRecommendContent derives the protection level from the complete
+      // list (0 when the last pick is withdrawn) unless the detail names one
+      // the pass discriminator travels with the rows (a mission pass never
+      // patches the achievement pass with the same id), and the read's issue
+      // time lets the store discard detail completions older than it
+      onRecommendContent({
+        recommendations: data.recommendations,
+        ...(maxRecommenderLevel !== undefined ? { maxRecommenderLevel } : {}),
+        contentId: target.contentId,
+        contentType: target.contentType,
+        ...(target.rootType ? { rootType: target.rootType } : {}),
+        ...(typeof data.requestStartedAt === 'number'
+          ? { observedAt: data.requestStartedAt }
+          : {})
+      });
     }
 
     function hasContentInState(target: {
       contentId: number;
       contentType: string;
+      rootType?: string;
     }) {
       const { contentId, contentType } = target;
       const targetKey = `${contentType}${contentId}`;
       const currentContentState = getContentStateSnapshot();
-      if (currentContentState[targetKey]) {
+      if (
+        currentContentState[targetKey] &&
+        recommendationRootTypeMatches(
+          target,
+          currentContentState[targetKey].rootType
+        )
+      ) {
         return true;
       }
       if (contentType === 'comment') {
@@ -450,7 +487,8 @@ export default function useNotiSocket({
         if (!value || typeof value !== 'object') return false;
         if (
           value.contentType === contentType &&
-          Number(value.contentId) === Number(contentId)
+          Number(value.contentId) === Number(contentId) &&
+          recommendationRootTypeMatches(target, value.rootType)
         ) {
           return true;
         }

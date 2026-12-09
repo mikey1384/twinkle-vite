@@ -72,7 +72,7 @@ test('paid confirmation requires a debit and expires at the canonical website-da
     return Notice({ message: props.notice, onConfirm: props.confirmPaid, onDismiss: props.dismissNotice });
   };
   assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
-  assert.equal(confirmModal().props.description, "Today's free pick is used. Add a thoughtful note for +100 KP (not refundable).");
+  assert.equal(confirmModal().props.description, "Today's 2 free picks are used. Add a thoughtful note for +100 KP (not refundable).");
   confirmModal().props.onHide();
   assert.deepEqual(writes, []);
   await render().toggleRecommend();
@@ -233,17 +233,23 @@ test('footer threshold, modal total, individual weights, quotes and Settings lin
   view.dispose();
 });
 
-function contentRequests(post, get) {
+function contentRequests(post, get, put = post) {
   return compile('src/contexts/requestHelpers/content.ts', {
-    './axiosInstance': { post, get }, '~/constants/URL': '/api', axios: {},
+    './axiosInstance': { post, get, put }, '~/constants/URL': '/api', axios: {},
+    '~/helpers/authTokenIdentity': statusHarness.authTokenIdentity,
     '~/helpers/stringHelpers': {}, '~/helpers': {}, '~/helpers/analytics': {},
     '~/helpers/liveComments': {}, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
     '~/helpers/contentBatch': { createContentBatcher: noop },
     '~/helpers/homeFeedImpressions': { HOME_FEED_IMPRESSION_BATCH_SIZE: 50, isPositiveFeedId: id => Number(id) > 0 },
     '~/helpers/aiImageModels': aiImageModels,
     '~/helpers/recommendationResponses': recommendationResponses
-  }).default({ auth: () => ({}), handleError: error => { throw error; } });
+  }).default({
+    // account 1's session token: the editor binds note requests to its viewer
+    auth: () => ({ headers: { authorization: VIEWER_1_TOKEN } }),
+    handleError: error => { throw error; }
+  });
 }
+const VIEWER_1_TOKEN = `h.${Buffer.from(JSON.stringify({ sub: 1 })).toString('base64url')}.s`;
 
 test('inline note submission renders the server decision and supports specific edits', async t => {
   for (const [reward, message] of [
@@ -259,13 +265,14 @@ test('inline note submission renders the server decision and supports specific e
       const view = driver();
       const request = deferred();
       const body = [];
+      // the editor saves notes with the edit-only PUT (2.7.65)
       const requests = contentRequests((url, payload) => {
-        assert.equal(url, '/api/content/recommend');
+        assert.equal(url, '/api/content/recommend/note');
         body.push(payload);
         return request.promise;
       });
       let statusReads = 0;
-      const Status = loadStatus(view, requests.recommendContent, async () => {
+      const Status = loadStatus(view, requests.editRecommendationNote, async () => {
         statusReads++;
         return reward;
       });
@@ -329,7 +336,7 @@ test('note save and status poll render the canonical daily count and update the 
         return { data: { noteReward: reward, karmaPoints } };
       }
     );
-    const Status = loadStatus(view, requests.recommendContent, requests.loadRecommendationNoteStatus, account, update);
+    const Status = loadStatus(view, requests.editRecommendationNote, requests.loadRecommendationNoteStatus, account, update);
     const render = () => view.render(() => Status({
       contentId: 5, contentType: 'subject', uploaderId: 2, justRecommended: true,
       recommendations: [{ userId: 1, username: 'Me' }]

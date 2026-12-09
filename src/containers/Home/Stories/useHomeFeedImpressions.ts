@@ -18,7 +18,8 @@ export function useHomeFeedImpressions() {
       if (checkUserChange(userId) || (storedId && Number(storedId) !== userId)) {
         return;
       }
-      void record(ids, viewer.authHeader).catch(() => {});
+      // false keeps the ids queued for a retry (see createHomeFeedImpressions)
+      return Promise.resolve(record(ids, viewer.authHeader)).catch(() => false);
     });
   }, [viewer, checkUserChange, record]);
 
@@ -85,5 +86,10 @@ export function useHomeFeedImpressions() {
     };
   }, [tracker]);
 
-  return { observeCard, markFeedSeen: tracker?.markFeedSeen };
+  // Awaited by Home's Refresh: buffered views reach the server first.
+  const flushImpressions = useCallback(async () => {
+    await tracker?.flushNow();
+  }, [tracker]);
+
+  return { observeCard, markFeedSeen: tracker?.markFeedSeen, flushImpressions };
 }

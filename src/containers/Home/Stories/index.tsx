@@ -8,6 +8,8 @@ import HomeFilter from './HomeFilter';
 import TopMenu from '../TopMenu';
 import Featured from './Featured';
 import RewardDigestCard from './RewardDigestCard';
+import PublicGroupCard from './PublicGroupCard';
+import HomeFeedRefreshBar from './HomeFeedRefreshBar';
 import ClassOfferCard from '~/containers/Classrooms/OfferCard';
 import ContentPanel from '~/components/ContentPanel';
 import HomeFeedCard from './FeedCard';
@@ -35,7 +37,13 @@ import {
   saveHomeFeedLifelineAnchor,
   takeHomeFeedLifeline
 } from '~/helpers/homeFeedLifeline';
-import { getNewestFeedLastInteraction } from '~/helpers/homeFeedFreshness';
+import {
+  compareRefreshedHomeTop,
+  getNewestFeedLastInteraction,
+  getTopHomeFeedIds,
+  type HomeRefreshOutcome
+} from '~/helpers/homeFeedFreshness';
+import { isPublicGroupFeed } from '~/helpers/publicGroupFeed';
 import { getStoredItem } from '~/helpers/userDataHelpers';
 import { HOME_FEED_PERFORMANCE_FORCE_KEY } from '~/constants/defaultValues';
 import { resetAppShellScroll } from '~/helpers/appShellScroll';
@@ -98,6 +106,8 @@ function writeGemFeedState(on: boolean) {
 
 interface GemFeedHomePage extends HomeFeedPage {
   gemFeedCursor: { anchor: number; nextOffset: number } | null;
+  // the Home visit this page belongs to (null when the response has none)
+  anchor: number | null;
 }
 
 function toGemFeedHomePage(data: any): GemFeedHomePage | null {
@@ -112,7 +122,8 @@ function toGemFeedHomePage(data: any): GemFeedHomePage | null {
   return {
     feeds: data.feeds,
     loadMoreButton,
-    gemFeedCursor: loadMoreButton ? { anchor, nextOffset } : null
+    gemFeedCursor: loadMoreButton ? { anchor, nextOffset } : null,
+    anchor: Number.isFinite(anchor) && anchor > 0 ? anchor : null
   };
 }
 
@@ -343,7 +354,8 @@ export default function Stories() {
     (v) => v.requestHelpers.recordHomeFeedPerformance
   );
   const userId = useKeyContext((v) => v.myState.userId);
-  const { observeCard, markFeedSeen } = useHomeFeedImpressions();
+  const { observeCard, markFeedSeen, flushImpressions } =
+    useHomeFeedImpressions();
   const username = useKeyContext((v) => v.myState.username);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const alertRole = useRoleColor('alert', { fallback: 'gold' });
@@ -384,6 +396,16 @@ export default function Stories() {
   const [loadMoreFeedback, setLoadMoreFeedback] =
     useState<HomeFeedLoadMoreFeedback | null>(null);
   const [loadingNewFeeds, setLoadingNewFeeds] = useState(false);
+  // the Refresh bar above the first card
+  const [feedUpdatedAt, setFeedUpdatedAt] = useState(() => Date.now());
+  const [refreshingFeed, setRefreshingFeed] = useState(false);
+  const [refreshOutcome, setRefreshOutcome] =
+    useState<HomeRefreshOutcome | null>(null);
+  const refreshOutcomeTimerRef = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => window.clearTimeout(refreshOutcomeTimerRef.current),
+    []
+  );
   const [gemFeedActive, setGemFeedActive] = useState(false);
   const categoryRef: React.RefObject<any> = useRef(category);
   const ContainerRef = useRef(null);
@@ -509,6 +531,10 @@ export default function Stories() {
     setLoadingFeeds(false);
     setLoadingMore(false);
     setLoadingNewFeeds(false);
+    // a refresh the previous viewer started never finishes for this one
+    window.clearTimeout(refreshOutcomeTimerRef.current);
+    setRefreshingFeed(false);
+    setRefreshOutcome(null);
   }, [userId]);
 
   useInfiniteScroll({
@@ -751,6 +777,12 @@ export default function Stories() {
               {/* the one-time class-code offer for teachers with no class
                   yet; renders nothing for everyone else */}
               <ClassOfferCard surface="home" />
+              <HomeFeedRefreshBar
+                updatedAt={feedUpdatedAt}
+                refreshing={refreshingFeed}
+                outcome={refreshOutcome}
+                onRefresh={handleManualFeedRefresh}
+              />
               {displayOrder === 'desc' &&
               category !== 'recommended' &&
               numNewPosts > 0 ? (
@@ -773,7 +805,7 @@ export default function Stories() {
                 feedsOutdated && (
                   <Banner
                     color={alertColorKey}
-                    onClick={handleRefreshOutdatedFeed}
+                    onClick={handleManualFeedRefresh}
                     style={{
                       marginBottom: '1rem',
                       opacity: loadingNewFeeds ? 0.5 : 1
@@ -880,6 +912,36 @@ export default function Stories() {
                                 markFeedSeen={markFeedSeen}
                                 digest={feed.previewContent}
                                 index={index}
+                                homeFeedAnchorKey={homeFeedAnchorKey}
+                              />
+                            </div>
+                          </React.Fragment>
+                        ) : null;
+                      }
+                      // a new public chat group: opens its chat room
+                      if (isPublicGroupFeed(feed)) {
+                        return feed.contentId ? (
+                          <React.Fragment key={panelKey}>
+                            {caughtUpDivider}
+                            <div
+                              ref={observeCard}
+                              data-home-feed-id={feedId > 0 ? feed.feedId : undefined}
+                              className={`feed-item ${feedItemCustomClass}`}
+                              data-feed-anchor-id={feedAnchorId}
+                              data-feed-id={feed.feedId || undefined}
+                              data-content-key={contentKey}
+                              data-feed-index={index}
+                              data-scroll-anchor-id={feedAnchorId}
+                              data-scroll-anchor-secondary-id={
+                                feed.feedId || undefined
+                              }
+                              data-scroll-anchor-content-key={contentKey}
+                              data-scroll-anchor-group-key={homeFeedAnchorKey}
+                            >
+                              <PublicGroupCard
+                                feed={feed}
+                                index={index}
+                                markFeedSeen={markFeedSeen}
                                 homeFeedAnchorKey={homeFeedAnchorKey}
                               />
                             </div>
@@ -1593,8 +1655,9 @@ export default function Stories() {
     }
   }
 
-  async function handleRefreshOutdatedFeed() {
-    if (loadingNewFeeds) return;
+  // Resolves with the applied page's feeds, or null when nothing was applied.
+  async function handleRefreshOutdatedFeed(): Promise<any[] | null> {
+    if (loadingNewFeeds) return null;
     const requestUserId = userId;
     const initialNumNewPosts = numNewPostsRef.current;
     const currentCategory = categoryRef.current;
@@ -1621,16 +1684,16 @@ export default function Stories() {
         currentCategory === 'recommended'
           ? await loadRecommendedFirstPage(loadRefreshedPage)
           : await loadRefreshedPage();
-      if (shouldIgnoreStoryRequest(requestUserId)) return;
-      if (categoryRef.current !== currentCategory) return;
+      if (shouldIgnoreStoryRequest(requestUserId)) return null;
+      if (categoryRef.current !== currentCategory) return null;
       if (
         currentCategory === 'uploads' &&
         subFilterRef.current !== currentSubFilter
       ) {
-        return;
+        return null;
       }
-      if (displayOrderRef.current !== currentDisplayOrder) return;
-      applyCanonicalHomeFeedPage({
+      if (displayOrderRef.current !== currentDisplayOrder) return null;
+      const appliedFeeds = applyCanonicalHomeFeedPage({
         data: refreshedFeeds,
         category: currentCategory,
         displayOrder: currentDisplayOrder,
@@ -1639,9 +1702,11 @@ export default function Stories() {
       });
       onSetDisplayOrder(currentDisplayOrder);
       reconcileNumNewPostsAfterRefresh(initialNumNewPosts);
+      return appliedFeeds;
     } catch (error) {
-      if (shouldIgnoreStoryRequest(requestUserId)) return;
+      if (shouldIgnoreStoryRequest(requestUserId)) return null;
       console.error('Error refreshing outdated feed:', error);
+      return null;
     } finally {
       if (!shouldIgnoreStoryRequest(requestUserId)) {
         setLoadingNewFeeds(false);
@@ -1778,6 +1843,39 @@ export default function Stories() {
           scopeKey
         });
     onLoadFeeds({ ...canonicalPage, feedPaginationCursor: nextCursor });
+    setFeedUpdatedAt(Date.now());
+    return canonicalPage.feeds;
+  }
+
+  // The Refresh bar: buffered views reach the server first (awaited, so the
+  // new first page ranks them down), then page 1 is fetched with a fresh
+  // anchor. The top ids, in server order, say what changed.
+  async function handleManualFeedRefresh() {
+    if (refreshingFeed || loadingNewFeeds) return;
+    const requestUserId = userId;
+    // the cards actually rendered (collapsed bounty rows excluded)
+    const previousTopIds = getTopHomeFeedIds(feeds, expandedBountyStacks);
+    window.clearTimeout(refreshOutcomeTimerRef.current);
+    setRefreshOutcome(null);
+    setRefreshingFeed(true);
+    try {
+      await flushImpressions();
+      if (shouldIgnoreStoryRequest(requestUserId)) return;
+      const nextFeeds = await handleRefreshOutdatedFeed();
+      if (!nextFeeds || shouldIgnoreStoryRequest(requestUserId)) return;
+      setRefreshOutcome(
+        compareRefreshedHomeTop(
+          previousTopIds,
+          getTopHomeFeedIds(nextFeeds, expandedBountyStacks)
+        )
+      );
+      refreshOutcomeTimerRef.current = window.setTimeout(
+        () => setRefreshOutcome(null),
+        2000
+      );
+    } finally {
+      if (!shouldIgnoreStoryRequest(requestUserId)) setRefreshingFeed(false);
+    }
   }
 
   // Recommended, picks redesign: the gem feed when the server has it on,
@@ -1866,13 +1964,23 @@ export default function Stories() {
         });
         return;
       }
-      onLoadMoreFeeds({
+      const page = {
         feeds: gemPage.feeds,
         loadMoreButton: gemPage.loadMoreButton,
         feedPaginationCursor: gemPage.gemFeedCursor
           ? toGemPaginationCursor(scopeKey, gemPage.gemFeedCursor)
           : null
-      });
+      };
+      if (gemPage.anchor !== null && gemPage.anchor !== gemCursor.anchor) {
+        // The visit expired and the server started a new one: its first
+        // page replaces the old visit's rows and cursor together (terminal
+        // page included), so the two visits never mix.
+        onLoadFeeds(page);
+        setFeedUpdatedAt(Date.now());
+        scrollToNewestHomeFeed();
+        return;
+      }
+      onLoadMoreFeeds(page);
     } catch (error) {
       if (shouldIgnoreStoryRequest(requestUserId)) return;
       console.error(error);

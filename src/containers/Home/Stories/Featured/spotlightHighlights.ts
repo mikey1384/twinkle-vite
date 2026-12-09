@@ -58,3 +58,17 @@ export function countHiddenSpotlightHighlights({
     mobile: others - Math.min(shown, Math.max(0, mobileVisibleCount))
   };
 }
+
+// A new public chat group's ranked moment (API 2.7.65): category
+// 'public_group', badge "New Group", opened at the server's /chat/ path.
+export function isPublicGroupSpotlight(item: {
+  contentType?: string;
+  category?: string;
+}) {
+  return item?.contentType === 'moment' && item.category === 'public_group';
+}
+
+export function publicGroupBadgeLabel(item: { badgeLabel?: string }) {
+  const label = String(item?.badgeLabel || '').trim();
+  return label || 'New Group';
+}

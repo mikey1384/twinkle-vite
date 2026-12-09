@@ -1,7 +1,9 @@
 import type { RecommendationNoteReward } from '~/types';
 import { readMaxRecommenderLevel } from '~/helpers/contentPermissions';
 import {
+  readOwnRecommendationNote,
   readRecommendationNoteEligibility,
+  type OwnRecommendationNote,
   type RecommendationNoteEligibility
 } from '~/helpers/recommendationNotes';
 
@@ -9,21 +11,27 @@ import {
 // of requestHelpers so the adapters' mapping can be tested without axios.
 
 export type RecommendationNoteStatusResult = RecommendationNoteReward &
-  RecommendationNoteEligibility & { karmaPoints?: number };
+  RecommendationNoteEligibility & {
+    karmaPoints?: number;
+    // the viewer's canonical note (public line + private text when private)
+    recommendationNote?: OwnRecommendationNote | null;
+  };
 
 // GET /content/recommendation-note-status: the reward decision, the
 // viewer's balance and the server's eligibility ruling for this target.
 export function adaptRecommendationNoteStatus(
   data: any
 ): RecommendationNoteStatusResult {
+  const recommendationNote = readOwnRecommendationNote(data);
   return {
     ...(data?.noteReward || {}),
     ...readRecommendationNoteEligibility(data),
-    karmaPoints: data?.karmaPoints
+    karmaPoints: data?.karmaPoints,
+    ...(recommendationNote !== undefined ? { recommendationNote } : {})
   };
 }
 
-// POST /content/recommend. maxRecommenderLevel is kept even when it is 0, so
+// POST /content/recommend and PUT /content/recommend/note. maxRecommenderLevel is kept even when it is 0, so
 // withdrawing the last higher-level pick unlocks Edit and Delete at once.
 export function adaptRecommendResponse(data: any) {
   return {

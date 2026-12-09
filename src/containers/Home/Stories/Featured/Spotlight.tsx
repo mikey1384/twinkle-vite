@@ -30,6 +30,8 @@ import {
   getSpotlightExtraHighlights,
   spotlightHighlightLabel,
   countHiddenSpotlightHighlights,
+  isPublicGroupSpotlight,
+  publicGroupBadgeLabel,
   SPOTLIGHT_MOBILE_VISIBLE_EXTRA_HIGHLIGHTS
 } from './spotlightHighlights';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
@@ -78,6 +80,7 @@ const BADGES: Record<string, [label: string, icon: string]> = {
   chess: ['Chess', 'chess'],
   wordle: ['Wordle', 'font'],
   ai_card: ['AI Card', 'cards-blank'],
+  public_group: ['New Group', 'users'],
   build_milestone: ['App Milestone', 'flag'],
   build_article: ['Article', 'file-text'],
   build_book: ['Book', 'book-open'],
@@ -95,8 +98,12 @@ const APP_BADGES: Record<string, [label: string, icon: string]> = {
   'Twinkle Explorers': ['Twinkle Explorers', 'globe']
 };
 
-function badgeFor(item: HomeSpotlightItem) {
+function badgeFor(item: HomeSpotlightItem): [label: string, icon: string] {
   if (item.contentType !== 'moment') return BADGES[item.contentType];
+  // a new public chat group (API 2.7.65): the server's "New Group" label
+  if (isPublicGroupSpotlight(item)) {
+    return [publicGroupBadgeLabel(item), BADGES.public_group[1]];
+  }
   const category = BADGES[item.category || ''] || BADGES.build_creation;
   if (!item.category?.startsWith('build_')) return category;
   return APP_BADGES[item.badgeLabel || ''] || category;
@@ -432,6 +439,12 @@ const thumbWrapClass = css`
   }
   &[data-loaded='false'] img {
     opacity: 0;
+  }
+  &[data-group-fallback='true'] {
+    background: #eff6ff;
+    border-color: rgba(37, 99, 235, 0.16);
+    color: #2563eb;
+    font-size: 2.6rem;
   }
   @media (max-width: ${mobileMaxWidth}) {
     --spotlight-thumb-h: 6.8rem;
@@ -1045,6 +1058,16 @@ function SpotlightCarousel({
                         }))
                       }
                     />
+                  </div>
+                ) : isPublicGroupSpotlight(activeItem) ? (
+                  <div
+                    className={thumbWrapClass}
+                    data-shape="square"
+                    data-loaded="true"
+                    data-group-fallback="true"
+                    aria-hidden="true"
+                  >
+                    <Icon icon="users" />
                   </div>
                 ) : null}
                 <div className={textColClass}>

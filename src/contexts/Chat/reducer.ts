@@ -2590,6 +2590,7 @@ export default function ChatReducer(
             messagesLoadMoreButton: false,
             isClass: action.data.isClass,
             isClosed: action.data.isClosed,
+            isPublic: Boolean(action.data.isPublic),
             numUnreads: 0,
             twoPeople: false,
             creatorId: action.data.message.userId,

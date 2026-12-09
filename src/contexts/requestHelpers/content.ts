@@ -19,6 +19,10 @@ type AIImageCollectionPictureInput = Pick<
 >;
 import { type BookPreview } from '~/helpers/bookEmbedHelpers';
 import URL from '~/constants/URL';
+import {
+  bindRequestToAccount,
+  isAccountChangedError
+} from '~/helpers/authTokenIdentity';
 import axios from 'axios';
 import { RequestHelpers, type UploadCompletionMeta } from '~/types';
 import {
@@ -885,12 +889,16 @@ export default function contentRequestHelpers({
       contentId,
       contentType,
       rootType,
-      isPinnedComment
+      isPinnedComment,
+      uncoalesced
     }: {
       contentId: number;
       contentType: string;
       rootType?: string;
       isPinnedComment?: boolean;
+      // A recommendation invalidation must read state from after its event:
+      // it never joins an identical detail request already in flight.
+      uncoalesced?: boolean;
     }) {
       try {
         // A socket edit can land while this subject or comment is loading.
@@ -899,9 +907,16 @@ export default function contentRequestHelpers({
           `${URL}/content?contentId=${contentId}&contentType=${contentType}${
             rootType ? `&rootType=${rootType}` : ''
           }${isPinnedComment ? '&isPinnedComment=1' : ''}`,
-          auth()
+          {
+            ...auth(),
+            ...(uncoalesced ? { meta: { collapseKey: null } } : {})
+          }
         );
-        return (contentType === 'comment' || contentType === 'subject') && data
+        // Every detail carries when it was issued: live comment/subject
+        // fields use it, and so do recommendations, so a detail that started
+        // before a newer invalidation read never restores older rows (Content
+        // reducer INIT_CONTENT, RECOMMEND_CONTENT observedAt).
+        return data && typeof data === 'object'
           ? { ...data, requestStartedAt }
           : data;
       } catch (error) {
@@ -1094,25 +1109,34 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
-    async recordFeedImpressions(feedIds: number[], expectedAuthHeader: string) {
+    // Resolves true once the server stored the batch, false when it was not
+    // (network error or non-2xx: the caller keeps the ids for a retry), and
+    // undefined when the batch belongs to a signed-out or switched account
+    // and is dropped.
+    async recordFeedImpressions(
+      feedIds: number[],
+      expectedAuthHeader: string
+    ): Promise<boolean | undefined> {
       const ids = [...new Set(feedIds.filter(isPositiveFeedId))].slice(
         0,
         HOME_FEED_IMPRESSION_BATCH_SIZE
       );
-      if (!ids.length) return;
+      if (!ids.length) return undefined;
       try {
         const { headers } = auth();
         if (!expectedAuthHeader || headers.authorization !== expectedAuthHeader) {
-          return;
+          return undefined;
         }
-        await fetch(`${URL}/content/feeds/impressions`, {
+        const response = await fetch(`${URL}/content/feeds/impressions`, {
           method: 'POST',
           headers: { ...headers, 'Content-Type': 'application/json' },
           body: JSON.stringify({ feedIds: ids }),
           keepalive: true
         });
+        return response.ok;
       } catch {
         // Impressions are best effort, including when the page is closing.
+        return false;
       }
     },
     async recordHomeFeedPerformance(payload: Record<string, unknown>) {
@@ -2786,13 +2810,19 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    // The status carries the owner's private note but no owner id: it is
+    // bound to the expected viewer before it is sent and again before it is
+    // returned (an account switch in another tab rejects it).
     async loadRecommendationNoteStatus(
       target: { contentId: number; contentType: string; rootType?: string },
-      signal: AbortSignal
+      signal: AbortSignal,
+      expectedUserId?: number | null
     ): Promise<RecommendationNoteStatusResult> {
+      const binding = bindRequestToAccount(auth, expectedUserId);
       const { data } = await request.get(`${URL}/content/recommendation-note-status`, {
-        ...auth(), params: target, signal, timeout: 1500
+        ...binding.config, params: target, signal, timeout: 1500
       });
+      binding.assertStillBound();
       return adaptRecommendationNoteStatus(data);
     },
     async recommendContent({
@@ -2804,7 +2834,10 @@ export default function contentRequestHelpers({
       confirmPaid,
       confirmPaidResetAt,
       uploaderId,
-      reason
+      reason,
+      isPrivateNote,
+      privateReason,
+      publicReason
     }: {
       contentId: number;
       contentType: string;
@@ -2815,7 +2848,13 @@ export default function contentRequestHelpers({
       confirmPaidResetAt?: number;
       uploaderId: number;
       reason?: string;
+      isPrivateNote?: boolean;
+      privateReason?: string;
+      publicReason?: string;
     }) {
+      // A private write sends its text only in privateReason and never
+      // `reason`: legacy workers read `reason` as a public note.
+      const isPrivateWrite = isPrivateNote === true || privateReason !== undefined;
       try {
         const { data } = await request.post(
           `${URL}/content/recommend`,
@@ -2827,7 +2866,15 @@ export default function contentRequestHelpers({
             uploaderId,
             shouldRecommend,
             ...(confirmPaid === true ? { confirmPaid: true, confirmPaidResetAt } : {}),
-            ...(reason ? { reason } : {})
+            ...(isPrivateWrite
+              ? {
+                  isPrivateNote: true,
+                  ...(privateReason !== undefined ? { privateReason } : {}),
+                  ...(publicReason !== undefined ? { publicReason } : {})
+                }
+              : reason
+                ? { reason }
+                : {})
           },
           auth()
         );
@@ -2841,6 +2888,58 @@ export default function contentRequestHelpers({
             ['paid_recommend_confirmation_required', 'insufficient_recommend_coins'].includes(quote?.code)) {
           throw Object.assign(new Error(quote.error), { quote });
         }
+        return handleError(error);
+      }
+    },
+    // PUT /content/recommend/note: edits a live recommendation's note for
+    // free (404 when it is gone). Omitting isPrivateNote keeps the privacy
+    // mode; publicReason alone edits "What others see" on a private note.
+    // Private text goes only in privateReason (`reason` is dropped on any
+    // private write). Publishing sends { isPrivateNote: false, reason } with
+    // the exact saved private text; a stale copy rejects with 409
+    // private_note_confirmation_required. With expectedUserId the write is
+    // bound to that viewer (see bindRequestToAccount): another account's
+    // token never carries this owner's note, and a response that arrives
+    // after a switch is rejected instead of applied.
+    async editRecommendationNote({
+      contentId,
+      contentType,
+      rootType,
+      reason,
+      isPrivateNote,
+      privateReason,
+      publicReason,
+      expectedUserId
+    }: {
+      contentId: number;
+      contentType: string;
+      rootType?: string;
+      reason?: string;
+      isPrivateNote?: boolean;
+      privateReason?: string;
+      publicReason?: string;
+      expectedUserId?: number | null;
+    }) {
+      const isPrivateWrite = isPrivateNote === true || privateReason !== undefined;
+      const binding = bindRequestToAccount(auth, expectedUserId);
+      try {
+        const { data } = await request.put(
+          `${URL}/content/recommend/note`,
+          {
+            contentId,
+            contentType,
+            rootType,
+            ...(!isPrivateWrite && reason !== undefined ? { reason } : {}),
+            ...(isPrivateNote !== undefined ? { isPrivateNote } : {}),
+            ...(privateReason !== undefined ? { privateReason } : {}),
+            ...(publicReason !== undefined ? { publicReason } : {})
+          },
+          binding.config
+        );
+        binding.assertStillBound();
+        return adaptRecommendResponse(data);
+      } catch (error) {
+        if (isAccountChangedError(error)) throw error;
         return handleError(error);
       }
     },

@@ -80,7 +80,7 @@ test('a resurfaced post can be marked by dwell or click after ten minutes', (t) 
 test('the top snapshot keeps the first ten valid IDs in display order', () => {
   const ordered = Array.from({ length: 14 }, (_, index) => 28 - index);
   const feeds = [true, null, 0, -1, NaN, 2.5, Number.MAX_SAFE_INTEGER + 1, ...ordered.map(String)]
-    .map((feedId) => ({ feedId }));
+    .map((feedId) => ({ feedId, contentId: 1 }));
   assert.deepEqual(getTopHomeFeedIds(feeds), ordered.slice(0, 10));
   assert.deepEqual(getTopHomeFeedIds(undefined), []);
 });

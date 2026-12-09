@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useAppContext, useMissionContext } from '~/contexts';
-import { formatPicksLeft, usePicksState } from '~/helpers/picksStore';
+import {
+  formatDailyPicksRule,
+  formatPicksLeft,
+  usePicksState
+} from '~/helpers/picksStore';
 import { Color } from '~/constants/css';
 import { css } from '@emotion/css';
 
@@ -60,7 +64,7 @@ export default function FinalStep({
           <p className={loopTitleClass}>How Karma &amp; XP work from here</p>
           <ol>
             <li>
-              Click <b>Recommend</b> (one free pick each day) on posts and comments that
+              Click <b>Recommend</b> ({formatDailyPicksRule(picks)}) on posts and comments that
               stand out — add a short, specific note to earn <b>+100 KP</b>.
             </li>
             <li>

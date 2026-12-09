@@ -971,37 +971,82 @@ export default function Main({
       userId,
       channelName,
       isClosed,
+      isPublic = false,
       canApply
     }: {
       userId: number;
       channelName: string;
       isClosed: boolean;
+      isPublic?: boolean;
       canApply?: () => boolean;
     }) => {
       if (creatingChatRequest.current) return;
       creatingChatRequest.current = true;
       setCreatingChat(true);
       try {
-        const { message, members, pathId, favoriteState } = await createNewChat({
+        const created = await createNewChat({
           userId,
           channelName,
-          isClosed
+          isClosed,
+          isPublic
         });
+        const { message, members, pathId, favoriteState } = created;
         if (!isMounted.current || Number(userIdRef.current) !== Number(userId) || canApply?.() === false) return;
+        // The server's canonical flags win over what the form sent. A worker
+        // from before public groups omits them (and ignores isPublic): the
+        // channel is stored as private, never as the requested state, until
+        // its detail confirms the real flags.
+        const confirmed =
+          typeof created?.isPublic === 'boolean' &&
+          typeof created?.isClosed === 'boolean';
         onCreateNewChannel({
           userId,
           message,
-          isClosed,
+          isClosed: typeof created?.isClosed === 'boolean' ? created.isClosed : isClosed,
+          isPublic: typeof created?.isPublic === 'boolean' ? created.isPublic : false,
           members,
           pathId,
           favoriteState
         });
+        if (!confirmed) {
+          void hydrateCreatedChannelVisibility(message.channelId, userId);
+        }
         socket.emit('join_chat_group', message.channelId);
         navigate(`/chat/${pathId}`);
         setCreateNewChatModalShown(false);
       } finally {
         creatingChatRequest.current = false;
         if (isMounted.current) setCreatingChat(false);
+      }
+
+      async function hydrateCreatedChannelVisibility(
+        channelId: number,
+        requestUserId: number
+      ) {
+        try {
+          const data = await loadChatChannel({
+            channelId,
+            skipUpdateChannelId: true
+          });
+          const channel = data?.channel;
+          if (
+            !isMounted.current ||
+            Number(userIdRef.current) !== Number(requestUserId) ||
+            !channel ||
+            Number(channel.id) !== Number(channelId)
+          ) {
+            return;
+          }
+          onSetChannelState({
+            channelId,
+            newState: {
+              isPublic: Boolean(channel.isPublic),
+              isClosed: Boolean(channel.isClosed)
+            }
+          });
+        } catch {
+          // Opening the channel loads its detail again.
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

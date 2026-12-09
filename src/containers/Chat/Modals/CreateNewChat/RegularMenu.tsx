@@ -15,6 +15,8 @@ export default function RegularMenu({ creatingChat, onBackClick, onHide, onDone 
   const doneColor = useKeyContext((v) => v.theme.done.color);
   const [channelName, setChannelName] = useState('');
   const [isClosed, setIsClosed] = useState(false);
+  // Off by default: a group is private unless its creator opens it up.
+  const [isPublic, setIsPublic] = useState(false);
   const request = useChatDialogRequest(userId);
   const nameId = useId();
   const busy = creatingChat || request.busy;
@@ -29,9 +31,16 @@ export default function RegularMenu({ creatingChat, onBackClick, onHide, onDone 
           aria-describedby={nameId + '-hint'} />
         <p id={nameId + '-hint'} className="field-hint">Up to 150 characters.</p>
       </div>
-      <div className="setting"><label><input type="checkbox" role="switch" checked={!isClosed} disabled={busy}
+      <div className="setting"><label><input type="checkbox" role="switch" checked={isPublic} disabled={busy}
+        aria-describedby={nameId + '-public-hint'}
+        onChange={(event) => setIsPublic(event.target.checked)} /><span>Make this group public</span></label>
+        <p id={nameId + '-public-hint'} className="field-hint">
+          {isPublic ? 'Anyone on Twinkle can find and join it, and it may be featured on Home.' : 'Only people you invite can join.'}
+        </p>
+      </div>
+      <div className="setting"><label><input type="checkbox" role="switch" checked={!isClosed || isPublic} disabled={busy || isPublic}
         onChange={(event) => setIsClosed(!event.target.checked)} /><span>Anyone can invite new members</span></label>
-        <p className="field-hint">You can change this later in group settings.</p>
+        <p className="field-hint">{isPublic ? 'Public groups always allow new members to join.' : 'You can change these later in group settings.'}</p>
       </div>
       {request.error && <p ref={request.errorRef} id={request.errorId} className="error" role="alert">{request.error}</p>}
     </main>
@@ -45,7 +54,7 @@ export default function RegularMenu({ creatingChat, onBackClick, onHide, onDone 
   async function handleDone() {
     if (!valid || creatingChat) return;
     await request.run('Couldn’t create the group. Check your chats before trying again.', async (isCurrent) => {
-      await onDone({ userId, channelName: channelName.trim(), isClosed, canApply: isCurrent });
+      await onDone({ userId, channelName: channelName.trim(), isClosed: isPublic ? false : isClosed, isPublic, canApply: isCurrent });
     });
   }
 }

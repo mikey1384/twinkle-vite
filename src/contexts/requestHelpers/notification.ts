@@ -6,8 +6,7 @@ import { RequestHelpers } from '~/types';
 import { clientVersion } from '~/constants/defaultValues';
 import { buildClientVersionCheckUrl } from '~/helpers/clientUpdate';
 import {
-  authTokenBelongsToUser,
-  createAccountChangedError,
+  bindRequestToAccount,
   isAccountChangedError
 } from '~/helpers/authTokenIdentity';
 import type { CollectionReceipt } from '~/types/rewardsVault';
@@ -71,28 +70,10 @@ export default function notificationRequestHelpers({
   auth,
   handleError
 }: RequestHelpers) {
-  // Binds a request to the account the UI is showing. The credential is read
-  // once and reused for the request, so a token written by another tab after
-  // this point can never authenticate it, and a token that already belongs to
-  // someone else stops the request before it is sent. `assertStillBound`
-  // rejects a response whose credential was replaced while it was in flight.
+  // Binds a request to the account the UI is showing (see
+  // bindRequestToAccount in helpers/authTokenIdentity).
   function bindAccount(userId?: number | null) {
-    const config = auth();
-    if (!userId) {
-      return { config, assertStillBound() {} };
-    }
-    const credential = config?.headers?.authorization;
-    if (!authTokenBelongsToUser(credential, userId)) {
-      throw createAccountChangedError();
-    }
-    return {
-      config,
-      assertStillBound() {
-        if (auth()?.headers?.authorization !== credential) {
-          throw createAccountChangedError();
-        }
-      }
-    };
+    return bindRequestToAccount(auth, userId);
   }
 
   return {

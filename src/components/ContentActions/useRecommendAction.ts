@@ -2,8 +2,13 @@ import { recommendationResult } from '~/helpers/analyticsEvents';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
-import { applyPickResponse, usePicksState } from '~/helpers/picksStore';
 import {
+  applyPickResponse,
+  formatFreePicksUsed,
+  usePicksState
+} from '~/helpers/picksStore';
+import {
+  isBotPostRecommendation,
   readRecommendationNoteEligibility,
   type RecommendationNoteEligibility
 } from '~/helpers/recommendationNotes';
@@ -149,6 +154,14 @@ export function useRecommendAction({
     [uploaderId, userId]
   );
 
+  // whether a note on this pick can earn +100 KP for this viewer
+  const noteCanEarnKarma =
+    !isOwnContent &&
+    !isBotPostRecommendation({ ...noteEligibility, uploaderId }) &&
+    noteEligibility.noteRewardEligible !== false &&
+    noteEligibility.noteRewardSkipReason !== 'self' &&
+    noteEligibility.noteRewardSkipReason !== 'bot_account';
+
   const updateRecommendation = useCallback(
     async (quotedResetAt?: number) => {
       const confirmPaid = quotedResetAt !== undefined;
@@ -233,6 +246,7 @@ export function useRecommendAction({
           onRecommendContent({
             contentId,
             contentType,
+            rootType,
             recommendations: response.recommendations,
             maxRecommenderLevel: response.maxRecommenderLevel
           });
@@ -290,15 +304,21 @@ export function useRecommendAction({
           newState: { twinkleCoins: quote.newTwinkleCoins }
         });
         const cost = Number(quote.coinCost).toLocaleString('en-US');
+        const used = formatFreePicksUsed(quote.picks);
         if (quote.newTwinkleCoins < quote.coinCost) {
           const balance = Number(quote.newTwinkleCoins).toLocaleString('en-US');
           setNotice(
-            `Today's free pick is used. Extra picks cost ${cost} Coins (you have ${balance}).`
+            `${used} Extra picks cost ${cost} Coins (you have ${balance}).`
           );
         } else {
           setPaidIntent({ key: intentKey, resetAt: quote.picks.resetAt });
+          // +100 KP is promised only where a note can earn it: never on
+          // the member's own post, a bot author's post, or a target the
+          // server rules out
           setNotice(
-            `Today's free pick is used. Add a thoughtful note for +100 KP (not refundable).`
+            noteCanEarnKarma
+              ? `${used} Add a thoughtful note for +100 KP (not refundable).`
+              : `${used} Extra picks cost ${cost} Coins (not refundable).`
           );
         }
       }
@@ -315,6 +335,7 @@ export function useRecommendAction({
       isOwnContent,
       isRecommendedByUser,
       loading,
+      noteCanEarnKarma,
       onOpenSigninModal,
       onRecommendContent,
       onSetUserState,
@@ -341,6 +362,7 @@ export function useRecommendAction({
         onRecommendContent({
           contentId,
           contentType,
+          rootType,
           recommendations: res.recommendations,
           maxRecommenderLevel: res.maxRecommenderLevel
         });
@@ -361,6 +383,7 @@ export function useRecommendAction({
       onRecommendContent,
       onSetUserState,
       onUpdated,
+      rootType,
       userId
     ]
   );

@@ -23,6 +23,8 @@ function fixture() {
     // recommendation response shapes and feed impressions: unused here
     '~/helpers/recommendationResponses': {},
     '~/helpers/homeFeedImpressions': {},
+    // account binding for recommendation notes: unused here
+    '~/helpers/authTokenIdentity': {},
     '~/helpers/contentBatch': compile('src/helpers/contentBatch.ts', {})
   }).default({
     auth: () => ({}),

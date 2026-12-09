@@ -761,18 +761,27 @@ export default function ContentActions(
       recommendations,
       contentType,
       contentId,
-      maxRecommenderLevel
+      rootType,
+      maxRecommenderLevel,
+      observedAt
     }: {
       recommendations: object[];
       contentType: string;
       contentId: number;
+      // a pass's mission/achievement discriminator
+      rootType?: string;
       maxRecommenderLevel?: number;
+      // when the read that produced these rows was issued (a socket
+      // invalidation refresh); a write response is observed now
+      observedAt?: number;
     }) {
       return dispatch({
         type: 'RECOMMEND_CONTENT',
         recommendations,
         contentType,
         contentId: Number(contentId),
+        ...(rootType ? { rootType } : {}),
+        observedAt: observedAt ?? getLiveObservedAt(),
         // the list and its protection level travel together: the API's
         // number when given, else worked out from the complete list (0 once
         // the last pick is withdrawn)

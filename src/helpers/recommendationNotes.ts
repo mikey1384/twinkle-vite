@@ -100,3 +100,230 @@ export function readRecommendationNoteEligibility(
   }
   return result;
 }
+
+// Private recommendation notes (API 2.7.65). Only the recommender's own
+// row carries isNotePrivate (and privateReason when private); `reason` is
+// always the public line everyone else sees.
+export const PRIVATE_NOTE_DEFAULT_TAKEAWAY = 'I thought this was worth sharing!';
+
+export interface OwnRecommendationNote {
+  reason: string | null;
+  isNotePrivate: boolean;
+  privateReason?: string;
+}
+
+export interface OwnPrivateNoteState {
+  // false when the row says nothing about privacy (another member's row, a
+  // public broadcast, or an older API): treat it as unknown, never as public
+  known: boolean;
+  isPrivate: boolean;
+  privateReason: string;
+}
+
+const UNKNOWN_PRIVATE_NOTE: OwnPrivateNoteState = {
+  known: false,
+  isPrivate: false,
+  privateReason: ''
+};
+
+export function readOwnPrivateNote(
+  row: any,
+  viewerId?: number | null
+): OwnPrivateNoteState {
+  const viewer = Number(viewerId || 0);
+  if (!row || viewer <= 0 || Number(row.userId) !== viewer) {
+    return UNKNOWN_PRIVATE_NOTE;
+  }
+  if (typeof row.isNotePrivate !== 'boolean') return UNKNOWN_PRIVATE_NOTE;
+  return {
+    known: true,
+    isPrivate: row.isNotePrivate,
+    privateReason:
+      row.isNotePrivate && typeof row.privateReason === 'string'
+        ? row.privateReason
+        : ''
+  };
+}
+
+// GET /content/recommend/note-status → recommendationNote; undefined when
+// the response has no such field (older API), null when there is no row.
+export function readOwnRecommendationNote(
+  data: any
+): OwnRecommendationNote | null | undefined {
+  if (!data || typeof data !== 'object' || !('recommendationNote' in data)) {
+    return undefined;
+  }
+  const note = data.recommendationNote;
+  if (!note || typeof note !== 'object') return null;
+  const isNotePrivate = note.isNotePrivate === true;
+  return {
+    reason: typeof note.reason === 'string' ? note.reason : null,
+    isNotePrivate,
+    ...(isNotePrivate
+      ? { privateReason: typeof note.privateReason === 'string' ? note.privateReason : '' }
+      : {})
+  };
+}
+
+// The viewer's row with the canonical note applied, or null when nothing
+// changed. Other members' rows are returned untouched.
+export function applyOwnRecommendationNote<T extends { userId?: number }>(
+  recommendations: T[],
+  viewerId: number | null | undefined,
+  note: OwnRecommendationNote | null | undefined
+): T[] | null {
+  const viewer = Number(viewerId || 0);
+  if (!note || viewer <= 0 || !Array.isArray(recommendations)) return null;
+  let changed = false;
+  const next = recommendations.map((row: any) => {
+    if (Number(row?.userId) !== viewer) return row;
+    const { privateReason: _old, ...rest } = row;
+    const patched = {
+      ...rest,
+      reason: note.reason,
+      isNotePrivate: note.isNotePrivate,
+      ...(note.isNotePrivate ? { privateReason: note.privateReason ?? '' } : {})
+    };
+    if (
+      row.reason !== patched.reason ||
+      row.isNotePrivate !== patched.isNotePrivate ||
+      row.privateReason !== patched.privateReason
+    ) {
+      changed = true;
+    }
+    return patched;
+  });
+  return changed ? next : null;
+}
+
+// What the note editor sends (API 2.7.65 wire contract).
+// - Public notes keep the long-standing POST `reason` payload.
+// - Private text travels ONLY in `privateReason` and `reason` is omitted, so a
+//   legacy worker (which reads `reason` as public) can never publish it.
+// - Publishing a private note needs the exact saved private string the owner
+//   last saw (line breaks included) as consent. An edited note is first saved
+//   privately, then published with the server's canonical copy, so an older
+//   private draft is never exposed along the way.
+export type RecommendationNoteSave =
+  | { kind: 'public'; reason: string }
+  | { kind: 'private'; body: { isPrivateNote: true; privateReason: string } }
+  | { kind: 'publish'; body: { isPrivateNote: false; reason: string } }
+  | {
+      kind: 'publishEdited';
+      privateBody: { isPrivateNote: true; privateReason: string };
+    };
+
+export function buildRecommendationNoteSave({
+  text,
+  keepPrivate,
+  wasPrivate,
+  savedPrivateReason = ''
+}: {
+  text: string;
+  keepPrivate: boolean;
+  wasPrivate: boolean;
+  savedPrivateReason?: string;
+}): RecommendationNoteSave {
+  if (keepPrivate) {
+    return { kind: 'private', body: { isPrivateNote: true, privateReason: text } };
+  }
+  if (wasPrivate) {
+    const saved = String(savedPrivateReason || '');
+    if (saved.trim() && text === saved.trim()) {
+      return { kind: 'publish', body: { isPrivateNote: false, reason: saved } };
+    }
+    return {
+      kind: 'publishEdited',
+      privateBody: { isPrivateNote: true, privateReason: text }
+    };
+  }
+  return { kind: 'public', reason: text };
+}
+
+// The text the API stores for a note (constants/karmaPicks.ts
+// normalizePickReason): line breaks unified, horizontal whitespace collapsed,
+// surrounding whitespace trimmed and capped at NOTE_MAX_LENGTH code points.
+// Used only to recognise the server's copy of what the owner submitted.
+export function normalizeNoteText(value: unknown) {
+  if (typeof value !== 'string') return '';
+  const collapsed = value
+    .replace(/\r\n?/g, '\n')
+    .replace(/[^\S\n]+/g, ' ')
+    .trim();
+  return Array.from(collapsed).slice(0, NOTE_MAX_LENGTH).join('');
+}
+
+// The canonical private text from a write response, or null when the
+// response does not confirm the private note this owner submitted: a legacy
+// worker that ignored privateReason, or a reread that returned another
+// revision (a concurrent edit in another tab). Callers keep the draft on null
+// and never treat an unconfirmed revision as approved.
+export function readConfirmedPrivateReason(
+  response: any,
+  viewerId: number | null | undefined,
+  submittedText: string
+): string | null {
+  const viewer = Number(viewerId || 0);
+  const rows = response?.recommendations;
+  if (viewer <= 0 || !Array.isArray(rows)) return null;
+  const own = rows.find((row: any) => Number(row?.userId) === viewer);
+  if (
+    !own ||
+    own.isNotePrivate !== true ||
+    typeof own.privateReason !== 'string' ||
+    !own.privateReason.trim()
+  ) {
+    return null;
+  }
+  const expected = normalizeNoteText(submittedText);
+  if (!expected || normalizeNoteText(own.privateReason) !== expected) {
+    return null;
+  }
+  return own.privateReason;
+}
+
+// The private revision a write response holds for this owner, whether or not
+// it matches what they submitted (shown for review, never auto-published).
+export function readResponsePrivateRevision(
+  response: any,
+  viewerId: number | null | undefined
+): string | null {
+  const viewer = Number(viewerId || 0);
+  const rows = response?.recommendations;
+  if (viewer <= 0 || !Array.isArray(rows)) return null;
+  const own = rows.find((row: any) => Number(row?.userId) === viewer);
+  return own?.isNotePrivate === true &&
+    typeof own.privateReason === 'string' &&
+    own.privateReason.trim()
+    ? own.privateReason
+    : null;
+}
+
+export function isPrivateNoteConsentConflict(error: any) {
+  return (
+    Number(error?.status) === 409 &&
+    error?.code === 'private_note_confirmation_required'
+  );
+}
+
+// PUT /content/recommend/note answers 404 when the recommendation is gone
+// (withdrawn in another tab). The edit-only PUT never re-creates it.
+export function isMissingRecommendationError(error: any) {
+  return Number(error?.status) === 404;
+}
+
+// Only what the Recommenders dialog renders for a row: never the owner-only
+// fields (isNotePrivate, privateReason) of the viewer's own row.
+export function toRecommenderDisplayRow(row: any): {
+  id: number;
+  username: string;
+  profilePicUrl: string;
+} {
+  return {
+    id: Number(row?.userId),
+    username: String(row?.username || ''),
+    // passed through as the row has it (the dialog's ProfilePic handles a
+    // missing picture)
+    profilePicUrl: row?.profilePicUrl
+  };
+}

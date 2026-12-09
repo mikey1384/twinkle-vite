@@ -7,6 +7,7 @@ import ContentPreview from '~/components/ContentPreview';
 import Loading from '~/components/Loading';
 import Icon from '~/components/Icon';
 import RecommendationStatus from '~/components/RecommendationStatus';
+import { useStoredRecommendations } from '~/helpers/hooks/useStoredRecommendations';
 import {
   RecommendActionButton,
   RecommendNotice,
@@ -88,9 +89,13 @@ function SecondLookPostCard({
   onRecommendationsUpdated: (post: any, recommendations: any[]) => void;
 }) {
   const navigate = useNavigate();
-  const recommendations = Array.isArray(post.recommendations)
-    ? post.recommendations
-    : [];
+  // the store's copy: socket refetches and note saves update it
+  const recommendations = useStoredRecommendations({
+    contentType: String(post.contentType),
+    contentId: Number(post.id),
+    rootType: post.rootType,
+    fallback: post.recommendations
+  });
   const uploaderId = Number(post.uploader?.id || post.userId || 0);
   const postPath = getHomeFeedContentPath({
     contentId: Number(post.id),

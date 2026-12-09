@@ -10,12 +10,22 @@ import ClampedText from '~/components/ClampedText';
 import {
   NOTE_COUNTER_THRESHOLD,
   NOTE_MAX_LENGTH,
+  applyOwnRecommendationNote,
+  buildRecommendationNoteSave,
   clampNote,
   codePointLength,
   isBotPostRecommendation,
+  isMissingRecommendationError,
+  isPrivateNoteConsentConflict,
+  readConfirmedPrivateReason,
+  readOwnPrivateNote,
   readRecommendationNoteEligibility,
+  readResponsePrivateRevision,
+  toRecommenderDisplayRow,
+  type OwnRecommendationNote,
   type RecommendationNoteEligibility
 } from '~/helpers/recommendationNotes';
+import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import Icon from '~/components/Icon';
 import { TactileActionButton } from '~/components/ContentActions';
 import { mobileMaxWidth } from '~/constants/css';
@@ -30,6 +40,19 @@ const NOTE_POLISH_MIN_LENGTH = 10;
 // the editor grows with the note up to this height, then scrolls
 const NOTE_EDITOR_MAX_HEIGHT_PX = 200;
 const NOTE_POLL_INTERVAL_MS = 1000;
+// A server that ignores privateReason never confirms the private note:
+// the draft stays in the editor instead of being treated as saved.
+const UNCONFIRMED_PRIVATE_SAVE =
+  'Your private note wasn’t saved yet. Please try again in a moment.';
+const PRIVATE_NOTE_CHANGED_NOTICE =
+  'Your private note changed since you opened it. Review the latest version below, then Save to publish it.';
+// The private save returned a revision other than the one submitted (another
+// tab wrote in between): the draft stays, nothing is treated as saved.
+const PRIVATE_SAVE_RACED =
+  'Your private note changed in another tab while saving. Check your note below, then Save again.';
+// The edit-only PUT found no live recommendation to edit.
+const NOTE_NOT_SAVED_RETRY =
+  'Couldn’t save your note right now. Please try again in a moment.';
 const NOTE_POLL_DEADLINE_MS = 13_000;
 const validWeights: readonly number[] = [0, ...RECOMMENDATION_BOOST_MULTIPLIERS];
 
@@ -205,6 +228,176 @@ const noteUndoCss = css`
 
 const noteHintCss = css`
   color: var(--tw-muted, #64748b);
+  font-size: calc(12 * var(--px));
+`;
+
+// "Keep my full note private": one quiet line under the note box.
+const privateToggleCss = css`
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--px));
+  padding: calc(3 * var(--px)) calc(8 * var(--px)) calc(3 * var(--px))
+    calc(6 * var(--px));
+  border: 1px solid transparent;
+  border-radius: calc(8 * var(--px));
+  color: var(--tw-muted, #64748b);
+  font-size: calc(12.5 * var(--px));
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background 0.15s var(--tw-ease),
+    border-color 0.15s var(--tw-ease),
+    color 0.15s var(--tw-ease);
+  input {
+    width: calc(14 * var(--px));
+    height: calc(14 * var(--px));
+    margin: 0;
+    accent-color: #b45309;
+    cursor: inherit;
+  }
+  .tw-private-lock {
+    font-size: 0.92em;
+    opacity: 0.75;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      color: var(--tw-karma-ink, #78350f);
+    }
+  }
+  &[data-on='true'] {
+    background: #ffffff;
+    border-color: var(--tw-karma-border, #fde68a);
+    color: var(--tw-karma-ink, #78350f);
+  }
+  &[data-disabled='true'] {
+    opacity: 0.6;
+    cursor: default;
+  }
+  &:focus-within {
+    border-color: var(--tw-karma-star, #f59e0b);
+  }
+`;
+
+const privateHintCss = css`
+  margin-top: calc(-2 * var(--px));
+  color: var(--tw-muted, #64748b);
+  font-size: calc(12 * var(--px));
+  line-height: 1.4;
+`;
+
+// The recommender's own private note: what others see, then their note.
+const ownPartsCss = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--px));
+  margin-top: calc(3 * var(--px));
+`;
+
+const ownPartCss = css`
+  min-width: 0;
+  padding: calc(6 * var(--px)) calc(9 * var(--px));
+  border: 1px solid var(--tw-karma-border, #fde68a);
+  border-radius: calc(8 * var(--px));
+  background: #ffffff;
+  &[data-part='private'] {
+    background: transparent;
+    border-style: dashed;
+  }
+`;
+
+const ownPartHeadCss = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: calc(8 * var(--px));
+  row-gap: calc(2 * var(--px));
+  font-size: calc(11.5 * var(--px));
+  line-height: 1.5;
+`;
+
+const ownPartLabelCss = css`
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5 * var(--px));
+  color: var(--tw-karma-ink, #78350f);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+`;
+
+const ownPartCaptionCss = css`
+  color: var(--tw-muted, #64748b);
+  font-weight: 500;
+`;
+
+const inlineEditBtnCss = css`
+  margin-left: auto;
+  padding: 0 calc(2 * var(--px));
+  border: 0;
+  border-radius: calc(4 * var(--px));
+  background: transparent;
+  color: var(--tw-karma-ink, #78350f);
+  font-family: var(--tw-font-ui);
+  font-size: calc(11.5 * var(--px));
+  font-weight: 700;
+  opacity: 0.8;
+  cursor: pointer;
+  &:hover {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-karma-border, #fcd34d);
+    outline-offset: 1px;
+  }
+`;
+
+const ownPartBodyCss = css`
+  margin-top: calc(2 * var(--px));
+  color: #92400e;
+  font-style: italic;
+`;
+
+const privateBodyCss = css`
+  margin-top: calc(2 * var(--px));
+  color: var(--tw-ink, #0f172a);
+  white-space: pre-wrap;
+`;
+
+const publicLineFormCss = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--px));
+  margin-top: calc(4 * var(--px));
+`;
+
+const publicLineInputCss = css`
+  flex: 1 1 calc(180 * var(--px));
+  min-width: 0;
+  height: calc(30 * var(--px));
+  box-sizing: border-box;
+  padding: 0 calc(9 * var(--px));
+  border: 1px solid var(--tw-karma-border, #fde68a);
+  border-radius: calc(8 * var(--px));
+  background: #ffffff;
+  color: var(--tw-ink, #0f172a);
+  font-family: var(--tw-font-ui);
+  font-size: calc(13 * var(--px));
+  outline: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 16px;
+  }
+  &:focus {
+    border-color: var(--tw-karma-star, #f59e0b);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+  }
+`;
+
+const noteErrorCss = css`
+  color: #b91c1c;
   font-size: calc(12 * var(--px));
 `;
 
@@ -447,16 +640,52 @@ export default function RecommendationStatus({
   const karmaPoints = useKeyContext((v) => v.myState.karmaPoints);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
-  const recommendContent = useAppContext(
-    (v) => v.requestHelpers.recommendContent
-  );
   const loadRecommendationNoteStatus = useAppContext(
     (v) => v.requestHelpers.loadRecommendationNoteStatus
+  );
+  const editRecommendationNote = useAppContext(
+    (v) => v.requestHelpers.editRecommendationNote
   );
   const polishWriting = useAppContext((v) => v.requestHelpers.polishWriting);
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
-  const [noteText, setNoteText] = useState('');
+  // Editor drafts belong to one viewer and one recommendation target: a
+  // draft written under another account or post never renders here.
+  const editorKey = JSON.stringify([
+    Number(userId || 0),
+    contentType,
+    Number(contentId || 0),
+    rootType || ''
+  ]);
+  const [noteDraft, setNoteDraft] = useState({ key: '', text: '' });
+  const noteText = noteDraft.key === editorKey ? noteDraft.text : '';
+  const setNoteText = (text: string) => setNoteDraft({ key: editorKey, text });
+  const [privateDraft, setPrivateDraft] = useState({ key: '', on: false });
+  const keepPrivate = privateDraft.key === editorKey && privateDraft.on;
+  const [publicLineDraft, setPublicLineDraft] = useState<{
+    key: string;
+    text: string;
+  } | null>(null);
+  const publicLineEditing = publicLineDraft?.key === editorKey;
+  const [savingPublicLine, setSavingPublicLine] = useState(false);
+  const [publicLineError, setPublicLineError] = useState('');
+  const publicLineRequest = useRef(0);
+  // The revision the open editor was seeded with: what the owner is looking
+  // at. A background refresh reseeds only an untouched draft (text and
+  // private toggle as seeded), and publishing a private note sends this
+  // revision's privateReason as the owner's consent. A 409 consent conflict
+  // or an unconfirmed edit reseeds it with the server's revision for review.
+  const editorSeed = useRef<{
+    key: string;
+    text: string;
+    on: boolean;
+    privateReason: string;
+  } | null>(null);
+  // set while the owner reviews a server revision before publishing it:
+  // background refreshes never replace what they are reviewing
+  const publishReview = useRef('');
+  const recommendationsRef = useRef(recommendations);
+  recommendationsRef.current = recommendations;
   const [savingNote, setSavingNote] = useState(false);
   // Inline polish: the note is simply replaced (no "AI-polished" mark, Mikey
   // 12-09); the member's own wording is kept for one-tap Undo.
@@ -514,6 +743,7 @@ export default function RecommendationStatus({
   );
 
   const hasMyRecommendation = Boolean(myRecommendation);
+  const ownNote = readOwnPrivateNote(myRecommendation, userId);
   useEffect(() => {
     setEditingNote(false);
     resetNotePolish();
@@ -522,9 +752,17 @@ export default function RecommendationStatus({
     setNoteError('');
     setNoteReward(null);
     setLiveEligibility({});
+    setNoteDraft({ key: '', text: '' });
+    setPrivateDraft({ key: '', on: false });
+    setPublicLineDraft(null);
+    setPublicLineError('');
+    setSavingPublicLine(false);
+    editorSeed.current = null;
+    publishReview.current = '';
     return () => {
       noteRequest.current += 1;
       polishRequest.current += 1;
+      publicLineRequest.current += 1;
     };
   }, [userId, contentId, contentType, rootType, hasMyRecommendation]);
 
@@ -591,13 +829,15 @@ export default function RecommendationStatus({
       try {
         const reward = await loadRecommendationNoteStatus(
           { contentId, contentType, rootType },
-          controller.signal
+          controller.signal,
+          userId
         );
         if (!isCurrent()) return;
         if (typeof reward?.karmaPoints === 'number') {
           onSetUserState({ userId, newState: { karmaPoints: reward.karmaPoints } });
         }
         rememberEligibility(reward);
+        applyCanonicalNote(reward?.recommendationNote);
         if (reward && reward.status !== 'pending') {
           const result = recommendationResult(reward);
           if (result) trackEvent('recommendation_outcome', {action:'note',result});
@@ -652,7 +892,11 @@ export default function RecommendationStatus({
     const request = noteRequest.current;
     async function loadSavedStatus() {
       try {
-        const reward = await loadRecommendationNoteStatus(target, controller.signal);
+        const reward = await loadRecommendationNoteStatus(
+          target,
+          controller.signal,
+          userId
+        );
         if (
           controller.signal.aborted ||
           request !== noteRequest.current ||
@@ -662,6 +906,7 @@ export default function RecommendationStatus({
           onSetUserState({ userId, newState: { karmaPoints: reward.karmaPoints } });
         }
         rememberEligibility(reward);
+        applyCanonicalNote(reward?.recommendationNote);
         // Keep an automatically opened editor open when its status arrives.
         setEditingNote(true);
         setNoteReward(reward);
@@ -675,21 +920,54 @@ export default function RecommendationStatus({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsSavedStatus, contentId, contentType, rootType, userId]);
 
+  // A private note edits its full text; the public line has its own editor.
+  const seedNoteText = ownNote.isPrivate
+    ? ownNote.privateReason
+    : typeof myRecommendation?.reason === 'string'
+      ? myRecommendation.reason
+      : '';
+  const seedPrivate = ownNote.isPrivate;
+  const seedPrivateReason = ownNote.privateReason;
+  const draftRef = useRef({ text: noteText, on: keepPrivate });
+  draftRef.current = { text: noteText, on: keepPrivate };
   useEffect(() => {
-    resetNotePolish();
-    if (showNoteBar) {
-      setNoteText(
-        typeof myRecommendation?.reason === 'string'
-          ? myRecommendation.reason
-          : ''
-      );
-      setNoteError('');
-      const focusTimer = window.setTimeout(() => {
-        inputRef.current?.focus({ preventScroll: true });
-      }, 90);
-      return () => window.clearTimeout(focusTimer);
+    if (!showNoteBar) {
+      editorSeed.current = null;
+      return;
     }
-  }, [showNoteBar, myRecommendation?.reason, userId, contentId, contentType, rootType]);
+    const seed = editorSeed.current;
+    const opened = !seed || seed.key !== editorKey;
+    if (!opened) {
+      // A background refresh (a socket refetch, Terra's takeaway) changed
+      // the row while the editor is open. Typed text and the private toggle
+      // are the owner's intent: keep them, and keep a revision under review.
+      if (publishReview.current === editorKey) return;
+      const draft = draftRef.current;
+      if (draft.text !== seed.text || draft.on !== seed.on) return;
+      if (
+        seed.text === seedNoteText &&
+        seed.on === seedPrivate &&
+        seed.privateReason === seedPrivateReason
+      ) {
+        return;
+      }
+    }
+    seedEditor({
+      text: seedNoteText,
+      on: seedPrivate,
+      privateReason: seedPrivateReason
+    });
+    if (!opened) return;
+    resetNotePolish();
+    setNoteError('');
+    const focusTimer = window.setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    }, 90);
+    return () => window.clearTimeout(focusTimer);
+    // seedEditor and resetNotePolish only set state for this editorKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showNoteBar, seedNoteText, seedPrivate, seedPrivateReason, editorKey]);
+
 
   // The editor grows with its note (2 rows minimum) up to 200px, then scrolls.
   useEffect(() => {
@@ -925,7 +1203,11 @@ export default function RecommendationStatus({
               // emoji would fill it. clampNote enforces the API's 1,000 code
               // points for typing, paste and polished text alike.
               aria-label="Recommendation note"
-              placeholder="Write why it stood out…"
+              placeholder={
+                keepPrivate
+                  ? 'Write your honest take…'
+                  : 'Write why it stood out…'
+              }
               value={noteText}
               disabled={savingNote || polishingNote}
               onKeyDown={handleNoteKeyDown}
@@ -937,6 +1219,28 @@ export default function RecommendationStatus({
                 if (notePolishHint) setNotePolishHint('');
               }}
             />
+            <label
+              className={privateToggleCss}
+              data-on={keepPrivate}
+              data-disabled={savingNote}
+            >
+              <input
+                type="checkbox"
+                checked={keepPrivate}
+                disabled={savingNote}
+                onChange={(e) =>
+                  setPrivateDraft({ key: editorKey, on: e.target.checked })
+                }
+              />
+              <Icon icon="lock" className="tw-private-lock" />
+              <span>Keep my full note private</span>
+            </label>
+            {keepPrivate && (
+              <div className={privateHintCss}>
+                Other members see only a warm 1-line takeaway. Your full note
+                goes to the Karma judge, and Twinkle admins may review it.
+              </div>
+            )}
             <div className={noteActionsRowCss}>
               {noteLength > NOTE_COUNTER_THRESHOLD && (
                 <span
@@ -1000,7 +1304,7 @@ export default function RecommendationStatus({
             </div>
           </form>
           {noteError ? (
-            <div style={{ color: '#b91c1c', fontSize: 'calc(12 * var(--px))' }}>
+            <div className={noteErrorCss} role="alert">
               {noteError}
             </div>
           ) : notePolishHint ? (
@@ -1043,9 +1347,10 @@ export default function RecommendationStatus({
           }
           users={displayRecommendations.map((user) => {
             const weight = recommendationWeight(user, uploaderId);
+            // only what the dialog renders: the public line, never the
+            // viewer's own owner-only fields
             return {
-              ...user,
-              id: user.userId,
+              ...toRecommenderDisplayRow(user),
               usernameDetail: (
                 <>
                   <span className={weightPillCss} data-boosted={weight > 1} data-weight={weight}>
@@ -1070,6 +1375,9 @@ export default function RecommendationStatus({
     weight,
     isMine
   }: (typeof sortedNotes)[number]) {
+    if (isMine && ownNote.isPrivate) {
+      return renderOwnPrivateNote(recommendation, weight);
+    }
     return (
       <div key={recommendation.userId} className={noteRowCss}>
         <div className={noteMetaCss}>
@@ -1095,9 +1403,202 @@ export default function RecommendationStatus({
     );
   }
 
+  // Only the recommender sees this: the public line everyone else reads,
+  // and their full note (privateReason, never sent to anyone else).
+  function renderOwnPrivateNote(recommendation: any, weight: number) {
+    const publicLine = String(recommendation.reason || '').trim();
+    return (
+      <div
+        key={recommendation.userId}
+        className={noteRowCss}
+        data-private-note="true"
+      >
+        <div className={noteMetaCss}>
+          <b>Your note</b>
+          {weight > 1 && (
+            <span
+              className={weightPillCss}
+              data-boosted="true"
+              title={`${weight}× Recommendation Boost`}
+            >
+              {weight}×
+            </span>
+          )}
+        </div>
+        <div className={ownPartsCss}>
+          <div className={ownPartCss} data-part="public">
+            <div className={ownPartHeadCss}>
+              <span className={ownPartLabelCss}>What others see</span>
+              {canEditNote && !publicLineEditing && (
+                <button
+                  type="button"
+                  className={inlineEditBtnCss}
+                  onClick={() => {
+                    setPublicLineError('');
+                    setPublicLineDraft({ key: editorKey, text: publicLine });
+                  }}
+                >
+                  Edit public line
+                </button>
+              )}
+            </div>
+            {publicLineEditing ? (
+              <form className={publicLineFormCss} onSubmit={handleSavePublicLine}>
+                <input
+                  className={publicLineInputCss}
+                  aria-label="What others see"
+                  value={publicLineDraft?.text ?? ''}
+                  disabled={savingPublicLine}
+                  autoFocus
+                  onChange={(e) => {
+                    setPublicLineDraft({
+                      key: editorKey,
+                      text: clampNote(e.target.value)
+                    });
+                    if (publicLineError) setPublicLineError('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && !savingPublicLine) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      cancelPublicLineEdit();
+                    }
+                  }}
+                />
+                <TactileActionButton
+                  type="submit"
+                  variant="karmaSolid"
+                  size="compact"
+                  className={noteActionBtnCss}
+                  loading={savingPublicLine}
+                  disabled={savingPublicLine}
+                >
+                  Save
+                </TactileActionButton>
+                <TactileActionButton
+                  type="button"
+                  variant="neutral"
+                  size="compact"
+                  className={noteActionBtnCss}
+                  disabled={savingPublicLine}
+                  onClick={cancelPublicLineEdit}
+                >
+                  Cancel
+                </TactileActionButton>
+              </form>
+            ) : (
+              <ClampedText
+                className={ownPartBodyCss}
+                toggleClassName={noteReadMoreCss}
+                text={publicLine}
+                lines={2}
+                quoted
+              />
+            )}
+            {publicLineEditing && publicLineError && (
+              <div className={noteErrorCss} role="alert">
+                {publicLineError}
+              </div>
+            )}
+          </div>
+          <div className={ownPartCss} data-part="private">
+            <div className={ownPartHeadCss}>
+              <span className={ownPartLabelCss}>
+                <Icon icon="lock" />
+                Your private note
+              </span>
+              <span className={ownPartCaptionCss}>Hidden from other members</span>
+            </div>
+            <ClampedText
+              className={privateBodyCss}
+              toggleClassName={noteReadMoreCss}
+              text={ownNote.privateReason.trim()}
+              lines={2}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function cancelPublicLineEdit() {
+    publicLineRequest.current += 1;
+    setPublicLineDraft(null);
+    setPublicLineError('');
+    setSavingPublicLine(false);
+  }
+
+  async function handleSavePublicLine(e: React.FormEvent) {
+    e.preventDefault();
+    if (!publicLineEditing || !contentId || !userId || savingPublicLine) return;
+    const text = clampNote(String(publicLineDraft?.text || '').trim()).trim();
+    if (!text) {
+      setPublicLineError(
+        'What others see can’t be blank while your note is private.'
+      );
+      return;
+    }
+    if (text === String(myRecommendation?.reason || '').trim()) {
+      cancelPublicLineEdit();
+      return;
+    }
+    const request = ++publicLineRequest.current;
+    const isCurrent = () =>
+      request === publicLineRequest.current && !checkUserChange(userId);
+    setSavingPublicLine(true);
+    setPublicLineError('');
+    try {
+      const response = await editRecommendationNote({
+        contentId,
+        contentType,
+        rootType,
+        publicReason: text,
+        expectedUserId: userId
+      });
+      if (!isCurrent()) return;
+      publishSaveResponse(response);
+      setPublicLineDraft(null);
+    } catch (error: any) {
+      if (!isCurrent() || isAccountChangedError(error)) return;
+      const message =
+        typeof error?.message === 'string' && error.message.length < 140
+          ? error.message
+          : '';
+      setPublicLineError(message || 'Could not save your public line. Please try again.');
+    } finally {
+      if (isCurrent()) setSavingPublicLine(false);
+    }
+  }
+
+  // Canonical rows go through the card's handler (useRecommendAction's
+  // handleNoteSaved), which updates the content store, Karma and picks.
+  function publishSaveResponse(response: any) {
+    onNoteSaved?.(response);
+  }
+
+  // The owner-only note from GET /content/recommend/note-status replaces the
+  // viewer's own row (Terra's takeaway snapping in, a manual edit winning).
+  function applyCanonicalNote(note?: OwnRecommendationNote | null) {
+    if (!note) return;
+    const next = applyOwnRecommendationNote(
+      recommendationsRef.current || [],
+      userId,
+      note
+    );
+    if (next) publishSaveResponse({ recommendations: next });
+  }
+
   async function handleSaveNote(e: React.FormEvent) {
     e.preventDefault();
-    if (!canEditNote || !contentId || !userId || saveInFlight.current || polishInFlight.current) return;
+    if (
+      !canEditNote ||
+      !contentId ||
+      !userId ||
+      saveInFlight.current ||
+      polishInFlight.current
+    ) {
+      return;
+    }
     const trimmed = clampNote(noteText.trim());
     if (!trimmed) {
       handleDismiss();
@@ -1108,16 +1609,73 @@ export default function RecommendationStatus({
     const isCurrent = () => request === noteRequest.current && !checkUserChange(userId);
     setSavingNote(true);
     setNoteError('');
+    const target = { contentId, contentType, rootType };
+    // every write is bound to this viewer: another account's token never
+    // carries this owner's note (see bindRequestToAccount)
+    const boundTarget = { ...target, expectedUserId: userId };
+    // consent to publish is the revision this editor showed the owner
+    const seed = editorSeed.current;
+    const savedPrivateReason =
+      seed?.key === editorKey ? seed.privateReason : ownNote.privateReason;
+    const save = buildRecommendationNoteSave({
+      text: trimmed,
+      keepPrivate,
+      wasPrivate: ownNote.isPrivate,
+      savedPrivateReason
+    });
+    let privateStep: any = null;
     try {
-      const response = await recommendContent({
-        contentId,
-        contentType,
-        rootType,
-        uploaderId,
-        shouldRecommend: true,
-        reason: trimmed
-      });
+      let response: any;
+      if (save.kind === 'public') {
+        // Edit-only: a recommendation withdrawn in another tab answers 404
+        // instead of being re-created (which could spend another pick).
+        response = await editRecommendationNote({
+          ...boundTarget,
+          reason: save.reason
+        });
+      } else if (save.kind === 'private') {
+        response = await editRecommendationNote({ ...boundTarget, ...save.body });
+        if (!isCurrent()) return;
+        if (readConfirmedPrivateReason(response, userId, trimmed) === null) {
+          if (readResponsePrivateRevision(response, userId) !== null) {
+            // Saved, but another tab wrote a different revision in between:
+            // show the canonical rows and keep the owner's draft to retry.
+            publishSaveResponse(response);
+            throw new Error(PRIVATE_SAVE_RACED);
+          }
+          // An older server ignored privateReason: keep the draft.
+          throw new Error(UNCONFIRMED_PRIVATE_SAVE);
+        }
+      } else if (save.kind === 'publish') {
+        response = await editRecommendationNote({ ...boundTarget, ...save.body });
+      } else {
+        // Save the edit privately first. Only the server's copy of exactly
+        // what the owner wrote is published in the same click; any other
+        // revision is shown for fresh approval instead.
+        privateStep = await editRecommendationNote({
+          ...boundTarget,
+          ...save.privateBody
+        });
+        if (!isCurrent()) return;
+        const canonical = readConfirmedPrivateReason(privateStep, userId, trimmed);
+        if (canonical === null) {
+          const revision = readResponsePrivateRevision(privateStep, userId);
+          const step = privateStep;
+          privateStep = null;
+          if (revision === null) throw new Error(UNCONFIRMED_PRIVATE_SAVE);
+          publishSaveResponse(step);
+          beginRevisionReview(revision);
+          setNoteError(PRIVATE_NOTE_CHANGED_NOTICE);
+          return;
+        }
+        response = await editRecommendationNote({
+          ...boundTarget,
+          isPrivateNote: false,
+          reason: canonical
+        });
+      }
       if (!isCurrent()) return;
+      publishReview.current = '';
       if (!onNoteSaved && typeof response?.karmaPoints === 'number') {
         onSetUserState({ userId, newState: { karmaPoints: response.karmaPoints } });
       }
@@ -1131,27 +1689,141 @@ export default function RecommendationStatus({
         noNoteReward || savedOnBotPost || savedEligibility.noteRewardEligible === false;
       // no note KP here: just the saved note and Edit
       setNoteReward(savedWithoutReward ? {} : response?.noteReward ?? {});
-      onNoteSaved?.(response);
+      publishSaveResponse(response);
       setEditingNote(false);
       resetNotePolish();
       onDismissNote?.();
     } catch (error: any) {
+      // an account switch: the editor resets for the new viewer
+      if (!isCurrent() || isAccountChangedError(error)) return;
+      if (isPrivateNoteConsentConflict(error)) {
+        await reviewLatestPrivateNote(target, request);
+        return;
+      }
+      if (save.kind === 'public' && isMissingRecommendationError(error)) {
+        await reconcileMissingRecommendation(target, request);
+        return;
+      }
       console.error(error);
-      if (isCurrent()) {
-        const message =
-          typeof error?.message === 'string' && error.message.length < 140
-            ? error.message
-            : 'Could not save your note. Please try again.';
-        setNoteError(message);
-        if (noteReward?.status === 'pending') {
-          // The save invalidated the previous poll. Restart it with a fresh deadline.
-          setNoteReward({ ...noteReward });
+      if (privateStep) {
+        // The private edit landed but publishing did not: show it as saved
+        // privately and keep the toggle off so Save retries the publish.
+        const canonical = readConfirmedPrivateReason(privateStep, userId, trimmed);
+        if (canonical !== null) {
+          publishSaveResponse(privateStep);
+          beginRevisionReview(canonical);
         }
+      }
+      const message =
+        typeof error?.message === 'string' && error.message.length < 140
+          ? error.message
+          : 'Could not save your note. Please try again.';
+      setNoteError(message);
+      if (noteReward?.status === 'pending') {
+        // The save invalidated the previous poll. Restart it with a fresh deadline.
+        setNoteReward({ ...noteReward });
       }
     } finally {
       if (isCurrent()) {
         saveInFlight.current = false;
         setSavingNote(false);
+      }
+    }
+  }
+
+  // Puts the editor's draft, toggle and seed in step for this viewer and
+  // target.
+  function seedEditor(next: { text: string; on: boolean; privateReason: string }) {
+    editorSeed.current = { key: editorKey, ...next };
+    setNoteDraft({ key: editorKey, text: next.text });
+    setPrivateDraft({ key: editorKey, on: next.on });
+  }
+
+  // The owner reviews a server revision with the private toggle off; their
+  // next Save publishes exactly this revision (or 409s if it changed again).
+  function beginRevisionReview(revision: string) {
+    publishReview.current = editorKey;
+    seedEditor({ text: revision, on: false, privateReason: revision });
+  }
+
+  // HTTP 409 private_note_confirmation_required: the saved private note
+  // changed (another tab, a takeaway edit) since the owner approved it.
+  // Nothing was published. Show the current revision and ask again.
+  async function reviewLatestPrivateNote(
+    target: { contentId: number; contentType: string; rootType?: string },
+    request: number
+  ) {
+    const isCurrent = () =>
+      request === noteRequest.current && !checkUserChange(userId);
+    try {
+      const status = await loadRecommendationNoteStatus(
+        target,
+        new AbortController().signal,
+        userId
+      );
+      if (!isCurrent()) return;
+      rememberEligibility(status);
+      const note = status?.recommendationNote;
+      if (!note) {
+        setNoteError(
+          'Couldn’t load your latest note. Close the editor and try again.'
+        );
+        return;
+      }
+      if (!note.isNotePrivate) {
+        // already public (published from another tab): nothing to approve
+        publishReview.current = '';
+        applyCanonicalNote(note);
+        setEditingNote(false);
+        onDismissNote?.();
+        return;
+      }
+      beginRevisionReview(note.privateReason ?? '');
+      applyCanonicalNote(note);
+      setNoteError(PRIVATE_NOTE_CHANGED_NOTICE);
+    } catch (error) {
+      if (isCurrent() && !isAccountChangedError(error)) {
+        setNoteError(
+          'Couldn’t load your latest note. Close the editor and try again.'
+        );
+      }
+    }
+  }
+
+  // The edit-only PUT answered 404. If the owner status confirms the
+  // recommendation is gone (withdrawn in another tab), drop the viewer's row
+  // so this card stops offering a note for it. Otherwise (e.g. a worker
+  // without the edit route during rollout) keep the draft and ask for a retry.
+  // Nothing is ever re-created here.
+  async function reconcileMissingRecommendation(
+    target: { contentId: number; contentType: string; rootType?: string },
+    request: number
+  ) {
+    const isCurrent = () =>
+      request === noteRequest.current && !checkUserChange(userId);
+    try {
+      const status = await loadRecommendationNoteStatus(
+        target,
+        new AbortController().signal,
+        userId
+      );
+      if (!isCurrent()) return;
+      if (status?.recommendationNote === null) {
+        const rows = recommendationsRef.current || [];
+        publishReview.current = '';
+        setEditingNote(false);
+        onDismissNote?.();
+        publishSaveResponse({
+          recommendations: rows.filter(
+            (row: any) => Number(row?.userId) !== Number(userId)
+          )
+        });
+        return;
+      }
+      setNoteError(NOTE_NOT_SAVED_RETRY);
+    } catch (error) {
+      if (isCurrent() && !isAccountChangedError(error)) {
+        setNoteError(NOTE_NOT_SAVED_RETRY);
       }
     }
   }
@@ -1237,6 +1909,7 @@ export default function RecommendationStatus({
   }
 
   function handleDismiss() {
+    publishReview.current = '';
     setEditingNote(false);
     setNoteError('');
     resetNotePolish();

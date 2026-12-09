@@ -137,15 +137,39 @@ test('regular creation guards rapid submits, preserves a failed draft and retrie
   const app = env.mount('CreateNewChat/RegularMenu.tsx', { creatingChat: false, onDone: data => { const d = deferred(); calls.push({ data, ...d }); return d.promise; } });
   input(app.render()).props.onChange({ target: { value: '  Study group  ' } });
   let tree = app.render();
-  find(tree, n => n.type === 'input' && n.props.role === 'switch').props.onChange({ target: { checked: false } });
+  inviteSwitch(tree).props.onChange({ target: { checked: false } });
   tree = app.render(); const create = button(tree, 'Create group');
   create.props.onClick(); create.props.onClick();
   assert.equal(calls.length, 1);
-  assert.deepEqual({ ...calls[0].data, canApply: undefined }, { userId: 1, channelName: 'Study group', isClosed: true, canApply: undefined });
+  assert.deepEqual({ ...calls[0].data, canApply: undefined }, { userId: 1, channelName: 'Study group', isClosed: true, isPublic: false, canApply: undefined });
   assert.equal(button(app.render(), 'Creating group').props.disabled, false);
   calls[0].reject(new Error('offline')); await settle(); tree = app.render();
   assert.equal(input(tree).props.value, '  Study group  '); assert.equal(alert(tree).length, 1);
   button(tree, 'Create group').props.onClick(); assert.equal(calls.length, 2);
+});
+
+const switchLabelled = (tree, label) => find(tree, n => n.type === 'label' && nodes(n, c => c.props?.children === label).length).props.children.find(c => c?.type === 'input');
+const inviteSwitch = tree => switchLabelled(tree, 'Anyone can invite new members');
+const publicSwitch = tree => switchLabelled(tree, 'Make this group public');
+
+test('Make this group public starts off and sends isPublic true (2.7.65)', async () => {
+  const env = environment(), calls = [];
+  const app = env.mount('CreateNewChat/RegularMenu.tsx', { creatingChat: false, onDone: data => { calls.push(data); } });
+  input(app.render()).props.onChange({ target: { value: 'Open study hall' } });
+  let tree = app.render();
+  assert.equal(publicSwitch(tree).props.checked, false, 'private unless the creator opens it');
+  inviteSwitch(tree).props.onChange({ target: { checked: false } });
+  publicSwitch(app.render()).props.onChange({ target: { checked: true } });
+  tree = app.render();
+  assert.equal(publicSwitch(tree).props.checked, true);
+  assert.equal(inviteSwitch(tree).props.checked, true, 'public groups always allow joining');
+  assert.equal(inviteSwitch(tree).props.disabled, true);
+  button(tree, 'Create group').props.onClick(); await settle();
+  assert.deepEqual({ ...calls[0], canApply: undefined }, { userId: 1, channelName: 'Open study hall', isClosed: false, isPublic: true, canApply: undefined });
+  const chat = readFileSync(path.join(__dirname, '../src/contexts/requestHelpers/chat.ts'), 'utf8');
+  assert.match(chat, /\.\.\.\(isPublic === true \? \{ isPublic: true \} : \{\}\)/, 'POST /chat/channel carries isPublic');
+  const main = readFileSync(path.join(__dirname, '../src/containers/Chat/Main.tsx'), 'utf8');
+  assert.match(main, /isClosed,\s*isPublic\s*\}\);/, 'Main forwards isPublic to createNewChat');
 });
 
 test('regular completion is invalidated by unmount or viewer change without late state updates', async () => {

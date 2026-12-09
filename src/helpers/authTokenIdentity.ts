@@ -48,3 +48,32 @@ export function isAccountChangedError(error: unknown) {
     (error as { code?: unknown }).code === ACCOUNT_CHANGED_ERROR_CODE
   );
 }
+
+// Binds one request to the account the UI is showing (the rewards helpers in
+// requestHelpers/notification.ts use the same rule). The credential is read
+// once and reused for the request, so a token another tab writes afterwards
+// can never authenticate it, and a token that already belongs to someone else
+// stops the request before it is sent. `assertStillBound` rejects a response
+// whose credential was replaced while it was in flight. Without an expected
+// account the request is sent as before.
+export function bindRequestToAccount<Config>(
+  auth: () => Config,
+  expectedUserId?: number | null
+) {
+  const config = auth();
+  if (!expectedUserId) {
+    return { config, assertStillBound() {} };
+  }
+  const credential = (config as any)?.headers?.authorization;
+  if (!authTokenBelongsToUser(credential, expectedUserId)) {
+    throw createAccountChangedError();
+  }
+  return {
+    config,
+    assertStillBound() {
+      if ((auth() as any)?.headers?.authorization !== credential) {
+        throw createAccountChangedError();
+      }
+    }
+  };
+}

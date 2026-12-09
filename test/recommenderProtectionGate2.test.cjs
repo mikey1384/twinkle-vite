@@ -62,7 +62,7 @@ test('withdrawing the last headmaster pick through the real adapter unlocks the 
 
 test('the socket event (complete list, no level) stores the list and its level together', () => {
   const store = seeded();
-  // new_recommendation_posted carries only the list
+  // a refreshed recommendation list may arrive without a level
   store.actions.onRecommendContent({ contentId: 5, contentType: 'subject', recommendations: [] });
   assert.equal(store.state.subject5.maxRecommenderLevel, 0);
   assert.equal(protectedFor(store.state.subject5), false);
@@ -82,7 +82,9 @@ test('the socket event (complete list, no level) stores the list and its level t
   assert.equal(store.state.subject5.maxRecommenderLevel, 11);
 
   const socket = source('src/containers/App/Header/hooks/useAPISocket/useNotiSocket.ts');
-  assert.match(socket, /onRecommendContent\(\{\s*recommendations,\s*maxRecommenderLevel,\s*contentId: target\.contentId/);
+  // 2.7.65: the event is an invalidation; the refetched viewer-aware detail
+  // supplies the complete list (and its level when the detail names one)
+  assert.match(socket, /onRecommendContent\(\{\s*recommendations: data\.recommendations,\s*\.\.\.\(maxRecommenderLevel !== undefined \? \{ maxRecommenderLevel \} : \{\}\),\s*contentId: target\.contentId/);
   assert.equal(permissions.maxRecommenderLevelOfList([]), 0);
   assert.equal(permissions.maxRecommenderLevelOfList([{ actualUserHierarchyLevel: 7 }, { actualUserHierarchyLevel: 9 }]), 9);
   assert.equal(permissions.maxRecommenderLevelOfList([{ actualUserHierarchyLevel: 7 }, {}]), undefined);

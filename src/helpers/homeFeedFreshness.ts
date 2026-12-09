@@ -1,10 +1,30 @@
-export function getTopHomeFeedIds(feeds: { feedId?: unknown }[] | null | undefined) {
+import { getBountyStacks } from './homeBountyStacks';
+
+const TOP_HOME_FEED_ID_COUNT = 10;
+
+// The first ten feed ids of the cards Home actually renders, in server
+// order. Rows Home skips (no content, an empty reward digest) and bounty rows
+// collapsed under a stack head are not on screen, so they never count:
+// otherwise a change to a hidden row reads as "fresh" and a change to a
+// visible row past the window reads as "All caught up". `expandedStacks` is
+// Home's open bounty stacks (absent: every stack collapsed, the default).
+export function getTopHomeFeedIds(
+  feeds: { feedId?: unknown; [key: string]: any }[] | null | undefined,
+  expandedStacks: Record<string, boolean> = {}
+) {
+  const list = Array.isArray(feeds) ? feeds : [];
+  const { hidden } = getBountyStacks(list);
   const ids: number[] = [];
-  for (const feed of feeds || []) {
-    const rawId = feed?.feedId;
+  for (let index = 0; index < list.length; index++) {
+    const feed = list[index];
+    if (!feed || !feed.contentId) continue;
+    if (feed.contentType === 'rewardDigest' && !feed.previewContent) continue;
+    const hiddenUnder = hidden.get(index);
+    if (hiddenUnder && !expandedStacks[hiddenUnder]) continue;
+    const rawId = feed.feedId;
     const id = typeof rawId === 'string' ? Number(rawId) : rawId;
     if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) ids.push(id);
-    if (ids.length === 10) break;
+    if (ids.length === TOP_HOME_FEED_ID_COUNT) break;
   }
   return ids;
 }
@@ -57,4 +77,44 @@ export function prependUniqueHomeFeeds(
     return !(id > 0 && seenIncomingIds.has(id));
   });
   return uniqueIncoming.concat(remainingExisting);
+}
+
+export type HomeRefreshOutcome =
+  | { kind: 'fresh'; freshCount: number }
+  | { kind: 'refreshed' }
+  | { kind: 'caughtUp' };
+
+/**
+ * What a manual Home refresh brought, judged on the top feed ids in server
+ * order: new ids at the top are "fresh", a reordered top (seen posts rotated
+ * down) is "refreshed", and the same top in the same order is "caught up".
+ */
+export function compareRefreshedHomeTop(
+  previousTopIds: number[],
+  nextTopIds: number[]
+): HomeRefreshOutcome {
+  const previous = new Set(previousTopIds);
+  const freshCount = nextTopIds.filter((id) => !previous.has(id)).length;
+  if (freshCount > 0) return { kind: 'fresh', freshCount };
+  if (nextTopIds.join(',') !== previousTopIds.join(',')) {
+    return { kind: 'refreshed' };
+  }
+  return { kind: 'caughtUp' };
+}
+
+export function formatHomeRefreshOutcome(outcome: HomeRefreshOutcome) {
+  if (outcome.kind === 'fresh') return `+${outcome.freshCount} fresh`;
+  if (outcome.kind === 'refreshed') return 'Refreshed';
+  return 'All caught up';
+}
+
+// "just now", "3m ago", "2h ago" for the feed's Updated line
+export function formatFeedUpdatedAgo(updatedAtMs: number, nowMs = Date.now()) {
+  const seconds = Math.max(0, Math.floor((nowMs - updatedAtMs) / 1000));
+  if (!Number.isFinite(seconds) || seconds < 60) return 'just now';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }

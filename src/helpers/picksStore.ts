@@ -154,11 +154,45 @@ export function usePicksState(
   return snapshot.ownerId === userId ? snapshot : EMPTY_STATE;
 }
 
+// Human members get 2 free picks a day (API 2.7.65); the server's
+// picks.dailyPicks always wins, this only words copy before it loads.
+export const DEFAULT_DAILY_FREE_PICKS = 2;
+export const PAID_PICK_COIN_COST = 1000;
+
+export function dailyFreePicks(picks?: Pick<PicksStatus, 'dailyPicks'> | null) {
+  const daily = Number(picks?.dailyPicks);
+  return Number.isSafeInteger(daily) && daily > 0 ? daily : DEFAULT_DAILY_FREE_PICKS;
+}
+
+function freePicksNoun(count: number) {
+  return count === 1 ? 'free pick' : 'free picks';
+}
+
+// "2 free picks/day, then 1,000 Coins each"
+export function formatDailyPicksRule(
+  picks?: Pick<PicksStatus, 'dailyPicks'> | null,
+  coinCost = PAID_PICK_COIN_COST
+) {
+  const daily = dailyFreePicks(picks);
+  return `${daily} ${freePicksNoun(daily)}/day, then ${Number(coinCost).toLocaleString('en-US')} Coins each`;
+}
+
+// The lead of the paid-pick quote: "Today's 2 free picks are used."
+export function formatFreePicksUsed(picks?: Pick<PicksStatus, 'dailyPicks'> | null) {
+  const daily = dailyFreePicks(picks);
+  return daily === 1
+    ? "Today's free pick is used."
+    : `Today's ${daily} free picks are used.`;
+}
+
 export function formatPicksLeft(picks: PicksStatus | null) {
   if (!picks) return '';
   if (picks.picksLeft === null) return 'Unlimited recommendations';
-  if (picks.picksLeft === 0) return 'Free pick used · Extra picks cost 1,000 Coins';
-  return `${picks.picksLeft} ${picks.picksLeft === 1 ? 'free pick' : 'free picks'} left today`;
+  if (picks.picksLeft === 0) {
+    const daily = dailyFreePicks(picks);
+    return `${daily === 1 ? 'Free pick' : `All ${daily} free picks`} used · Extra picks cost 1,000 Coins`;
+  }
+  return `${picks.picksLeft} of ${dailyFreePicks(picks)} ${freePicksNoun(dailyFreePicks(picks))} left today`;
 }
 
 export function formatPicksReset(resetAt: number, nowMs = Date.now()) {

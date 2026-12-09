@@ -30,6 +30,7 @@ const content = oneOf(
   'aiCard',
   'aiStory',
   'rewardDigest',
+  'publicGroup',
   'mission',
   'playlist',
   'dailyReflection',

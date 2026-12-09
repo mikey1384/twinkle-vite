@@ -2,6 +2,7 @@ const { bundleSource: bundle } = require('./bundleSource.cjs');
 const { compile, css } = require('./chatDialogHarness.cjs');
 
 const recommendationNotes = bundle('helpers/recommendationNotes.ts');
+const authTokenIdentity = bundle('helpers/authTokenIdentity.ts');
 const RecommendationNoteText = bundle('components/RecommendationNoteText.tsx');
 const ClampedText = bundle('components/ClampedText.tsx');
 
@@ -13,19 +14,23 @@ const context = (myState, requestHelpers = {}, actions = {}) => ({
   useContentContext: select => select({ actions })
 });
 
-function loadStatus(view, recommendContent = noop, loadRecommendationNoteStatus = noop, account = { userId: 1 }, onSetUserState = noop, extraHelpers = {}) {
+// `saveNote` is the editor's note save. Since 2.7.65 every note save from the
+// editor is the edit-only PUT /content/recommend/note (editRecommendationNote),
+// so the mock backs that helper unless a test passes its own.
+function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, account = { userId: 1 }, onSetUserState = noop, extraHelpers = {}) {
   return compile('src/components/RecommendationStatus.tsx', {
     react: view.hooks,
     '~/helpers/analyticsEvents': { recommendationResult: reward => reward?.status },
     '~/helpers/analytics': { trackEvent: noop },
     '@emotion/css': { css },
     'react-router-dom': { Link: 'a' },
-    '~/contexts': context(account, { recommendContent, loadRecommendationNoteStatus, ...extraHelpers }, { onSetUserState }),
+    '~/contexts': context(account, { recommendContent: saveNote, editRecommendationNote: saveNote, loadRecommendationNoteStatus, ...extraHelpers }, { onSetUserState }),
     '~/components/Icon': noop,
     '~/components/Modals/UserListModal': Modal,
     '~/components/RecommendationNoteText': RecommendationNoteText,
     '~/components/ClampedText': ClampedText,
     '~/helpers/recommendationNotes': recommendationNotes,
+    '~/helpers/authTokenIdentity': authTokenIdentity,
     '~/components/ContentActions': { TactileActionButton: 'button' },
     '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
     '~/constants/css': { mobileMaxWidth: '767px' }
@@ -34,4 +39,4 @@ function loadStatus(view, recommendContent = noop, loadRecommendationNoteStatus 
 
 function Modal() { return null; }
 
-module.exports = { bundle, ClampedText, context, loadStatus, Modal, recommendationNotes, RecommendationNoteText };
+module.exports = { authTokenIdentity, bundle, ClampedText, context, loadStatus, Modal, recommendationNotes, RecommendationNoteText };

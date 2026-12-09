@@ -483,17 +483,26 @@ export default function chatRequestHelpers({
       channelName,
       isClass,
       isClosed,
+      isPublic,
       selectedUsers = []
     }: {
       channelName: string;
       isClass: boolean;
       isClosed: boolean;
+      // API 2.7.65: optional, defaults to a private group
+      isPublic?: boolean;
       selectedUsers?: number[];
     }) {
       try {
         const { data } = await request.post(
           `${URL}/chat/channel`,
-          { channelName, isClass, isClosed, selectedUsers },
+          {
+            channelName,
+            isClass,
+            isClosed,
+            ...(isPublic === true ? { isPublic: true } : {}),
+            selectedUsers
+          },
           auth()
         );
         return data;
