@@ -15,7 +15,8 @@ import ProfilePictureItem from './ProfilePictureItem';
 import AICardItem from './AICardItem';
 import DonorLicenseItem from './DonorLicenseItem';
 import Loading from '~/components/Loading';
-import LoggedOutPrompt from '~/components/LoggedOutPrompt';
+import SignInBanner from '~/components/SignInBanner';
+import KarmaUnlocksShowcase from './KarmaUnlocksShowcase';
 import { useAppContext, useViewContext, useKeyContext } from '~/contexts';
 import { priceTable } from '~/constants/defaultValues';
 import RewardBoostItem from './RewardBoostItem';
@@ -193,13 +194,19 @@ export default function Store() {
   }, [pageVisible, userId]);
 
   return (
-    <div style={{ paddingBottom: userId ? '15rem' : 0 }}>
+    <div style={{ paddingBottom: '15rem' }}>
       <header className={settingsPageHeaderClass}>
         <h1>{settingsLabel}</h1>
         <p>Manage your Karma unlocks, notifications, and account preferences.</p>
       </header>
       {!userId ? (
-        <LoggedOutPrompt />
+        <div className={contentWrapperClass}>
+          <SignInBanner
+            title="Log in to unlock Karma perks & manage your account"
+            body="Karma Points grow as you help others, and they're never spent when you unlock a perk."
+          />
+          <KarmaUnlocksShowcase />
+        </div>
       ) : (
         <div ref={settingsListRef} className={contentWrapperClass}>
           <div data-scroll-anchor-id="home-settings:karma">

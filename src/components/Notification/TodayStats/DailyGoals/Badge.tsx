@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useChatContext, useKeyContext } from '~/contexts';
-import { css } from '@emotion/css';
+import { css, keyframes } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import {
@@ -28,18 +28,111 @@ const gradientMap: {
   }
 };
 
+// All three goals done (Mikey 12-09): the tiles become glassy jewels. `deep`
+// colours the lit bottom bevel and lip, `glow` the soft ambient shadow.
+const jewelTones: {
+  [key: string]: { deep: string; glow: string };
+} = {
+  W: { deep: '179, 92, 0', glow: '255, 140, 0' },
+  G: { deep: '150, 0, 82', glow: '255, 40, 120' },
+  A: { deep: '0, 44, 112', glow: '40, 120, 255' }
+};
+
+// One pass of the Platinum light band (PlatinumSurface sheenClass: 105deg
+// soft white band, screen blend), invisible before and after.
+const jewelSweep = keyframes`
+  0% { transform: translate3d(-62%, 0, 0); opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { transform: translate3d(62%, 0, 0); opacity: 0; }
+`;
+
+const glassClass = css`
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  /* curved glossy reflection across the top of the glass */
+  &::before {
+    content: '';
+    position: absolute;
+    left: -25%;
+    right: -25%;
+    top: -62%;
+    height: 108%;
+    border-radius: 50%;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.5) 0%,
+      rgba(255, 255, 255, 0.2) 62%,
+      rgba(255, 255, 255, 0.04) 100%
+    );
+  }
+  /* faint light caught along the bottom of the glass */
+  &::after {
+    content: '';
+    position: absolute;
+    left: 18%;
+    right: 18%;
+    bottom: 3px;
+    height: 32%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgba(255, 255, 255, 0.22),
+      rgba(255, 255, 255, 0)
+    );
+  }
+`;
+
+const shineClass = (index: number) => css`
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -30%;
+  width: 160%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 30%,
+    rgba(255, 255, 255, 0.32) 42%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(255, 255, 255, 0.32) 58%,
+    rgba(255, 255, 255, 0) 70%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  transform: translate3d(-62%, 0, 0);
+  /* W -> G -> A, staggered so it reads as one beam crossing the row */
+  animation: ${jewelSweep} 0.9s cubic-bezier(0.45, 0.05, 0.25, 1)
+    ${0.2 + index * 0.16}s 1 both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    display: none;
+  }
+`;
 
 export default function Badge({
   children,
+  allAchieved,
   compact,
+  index = 0,
   isAchieved,
-  isAmped
+  isAmped,
+  settled = true
 }: {
   children: string;
+  // Every daily goal (W, G, A) is done.
+  allAchieved?: boolean;
   // Tighter size while Live now shares the card (Today's Progress).
   compact?: boolean;
+  // Position in the row; staggers the one-shot shine left to right.
+  index?: number;
   isAchieved: boolean;
   isAmped: boolean;
+  // The loading wave is over; the jewel shine waits for this.
+  settled?: boolean;
 }) {
   const navigate = useNavigate();
   const setMobileMenuShown = useKeyContext((v) => v.helpers.setMobileMenuShown);
@@ -86,6 +179,34 @@ export default function Badge({
     };
   }, []);
 
+  const isJewel = !!allAchieved && settled && !isAmped && !loadingWordle;
+  const tone = jewelTones[children] || jewelTones.A;
+  const restShadow = isJewel
+    ? `inset 0 1px 0 rgba(255, 255, 255, 0.85),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+          inset 0 -3px 0 rgba(${tone.deep}, 0.55),
+          inset 0 -7px 10px -4px rgba(${tone.deep}, 0.45),
+          0 2px 0 rgba(${tone.deep}, 0.75),
+          0 5px 12px -3px rgba(${tone.glow}, 0.5)`
+    : `inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+          0 2px 0 rgba(15, 23, 42, 0.14)`;
+  const hoverShadow = isJewel
+    ? `inset 0 1px 0 rgba(255, 255, 255, 0.9),
+            inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+            inset 0 -3px 0 rgba(${tone.deep}, 0.55),
+            inset 0 -7px 10px -4px rgba(${tone.deep}, 0.45),
+            0 3px 0 rgba(${tone.deep}, 0.75),
+            0 7px 14px -3px rgba(${tone.glow}, 0.55)`
+    : `inset 0 0 0 1px rgba(255, 255, 255, 0.32),
+            0 3px 0 rgba(15, 23, 42, 0.14)`;
+  const activeShadow = isJewel
+    ? `inset 0 1px 0 rgba(255, 255, 255, 0.8),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+          inset 0 -2px 0 rgba(${tone.deep}, 0.55),
+          0 1px 0 rgba(${tone.deep}, 0.75),
+          0 2px 6px -2px rgba(${tone.glow}, 0.45)`
+    : `inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+            0 1px 0 rgba(15, 23, 42, 0.14)`;
   const size = compact ? 38 : 42;
   const label =
     children === 'W' ? 'Wordle' : children === 'G' ? 'Grammarbles' : 'Arena';
@@ -118,10 +239,10 @@ export default function Badge({
         font-family: var(--tw-font-ui);
         font-size: ${compact ? '1.45rem' : '1.55rem'};
         font-weight: 800;
-        text-shadow: 0 1px 1px rgba(15, 23, 42, 0.22);
-        box-shadow:
-          inset 0 0 0 1px rgba(255, 255, 255, 0.28),
-          0 2px 0 rgba(15, 23, 42, 0.14);
+        text-shadow: ${isJewel
+          ? `0 1px 2px rgba(${tone.deep}, 0.6)`
+          : '0 1px 1px rgba(15, 23, 42, 0.22)'};
+        box-shadow: ${restShadow};
         cursor: ${loadingWordle ? 'default' : 'pointer'};
         transition:
           background-color 0.3s ease,
@@ -131,12 +252,13 @@ export default function Badge({
         background: ${background};
         outline: none;
 
+        @media (forced-colors: active) {
+          border: 2px solid ${isAchieved ? 'Highlight' : 'CanvasText'};
+        }
         @media (hover: hover) and (pointer: fine) {
           &:hover {
             transform: translateY(-1px) scale(1.06);
-            box-shadow:
-              inset 0 0 0 1px rgba(255, 255, 255, 0.32),
-              0 3px 0 rgba(15, 23, 42, 0.14);
+            box-shadow: ${hoverShadow};
             ${!isAchieved && !isAmped && !loadingWordle && inactiveGradient
               ? `background: ${inactiveGradient};`
               : ''}
@@ -144,9 +266,7 @@ export default function Badge({
         }
         &:active {
           transform: translateY(1px);
-          box-shadow:
-            inset 0 0 0 1px rgba(255, 255, 255, 0.28),
-            0 1px 0 rgba(15, 23, 42, 0.14);
+          box-shadow: ${activeShadow};
         }
         &:focus-visible {
           box-shadow:
@@ -166,27 +286,20 @@ export default function Badge({
           : ''}
       `}
     >
-      {loadingWordle ? <Icon icon="spinner" pulse /> : children}
-      {isAchieved && !isAmped && !loadingWordle ? (
-        <span
-          aria-hidden="true"
-          className={css`
-            position: absolute;
-            right: 4px;
-            bottom: 3px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: rgba(255, 255, 255, 0.92);
-            font-size: 0.85rem;
-            line-height: 1;
-            text-shadow: 0 1px 2px rgba(15, 23, 42, 0.28);
-            pointer-events: none;
-          `}
-        >
-          <Icon icon="check" />
+      {isJewel ? (
+        <span aria-hidden="true" className={glassClass}>
+          <span className={shineClass(index)} />
         </span>
       ) : null}
+      <span
+        className={css`
+          position: relative;
+          z-index: 2;
+          line-height: 1;
+        `}
+      >
+        {loadingWordle ? <Icon icon="spinner" pulse /> : children}
+      </span>
     </div>
   );
 

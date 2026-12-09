@@ -308,3 +308,92 @@ test('Hottest Today docks full-height prev/next rails to opposite edges and swip
     await browser.close();
   }
 });
+
+test('Hottest Today shows cached or shared artwork at once and rails keep no blue focus box', { timeout: 45_000 }, async () => {
+  const script = await bundleCarousel();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setContent('<style>html{font-size:10px}body{margin:0}#root{width:80vw;height:17rem}</style><div id="root"></div>');
+    await page.addScriptTag({ content: script });
+    const svg = (w, h, fill) => 'data:image/svg+xml,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="${fill}"/></svg>`);
+    const wide = svg(320, 120, '#38bdf8');
+    const portrait = svg(90, 120, '#f97316');
+    // The portrait is already in the browser's image cache before it shows.
+    await page.evaluate(src => new Promise(resolve => {
+      window.cachedImage = new Image();
+      window.cachedImage.onload = resolve;
+      window.cachedImage.src = src;
+    }), portrait);
+    await page.waitForFunction(() => !!window.pending['2:0']);
+    await page.evaluate(items => window.pending['2:0']({ items, hasMore: false, nextOffset: null }), [
+      { id: 1, contentType: 'subject', title: 'Fortress boss cleared', coverUrl: wide },
+      { id: 2, contentType: 'subject', title: 'Cleared a fortress boss', coverUrl: wide },
+      { id: 3, contentType: 'subject', title: 'Boss portrait', coverUrl: portrait }
+    ].map(item => ({ ...item, path: '/subjects/' + item.id, uploader: { username: 'Mira' }, signalLabel: 'hot' })));
+    const thumb = page.locator('[data-shape]');
+    await page.locator('[data-shape="wide"][data-loaded="true"]').waitFor();
+    await page.waitForFunction(() =>
+      getComputedStyle(document.querySelector('[data-shape] img')).opacity === '1'
+    );
+
+    // Read the DOM right after React commits the click, before any image
+    // load event can run: shared and cached artwork must already be visible.
+    const nextNow = () => page.evaluate(async () => {
+      document.querySelector('[aria-label="Next spotlight item"]').click();
+      await null;
+      await null;
+      const tile = document.querySelector('[data-shape]');
+      return {
+        title: document.querySelector('h3').textContent,
+        loaded: tile.dataset.loaded,
+        shape: tile.dataset.shape,
+        opacity: getComputedStyle(tile.querySelector('img')).opacity
+      };
+    });
+    assert.deepEqual(await nextNow(), {
+      title: 'Cleared a fortress boss', loaded: 'true', shape: 'wide', opacity: '1'
+    });
+    assert.deepEqual(await nextNow(), {
+      title: 'Boss portrait', loaded: 'true', shape: 'portrait', opacity: '1'
+    });
+    assert.equal(await thumb.count(), 1);
+
+    const next = page.getByRole('button', { name: 'Next spotlight item' });
+    const previous = page.getByRole('button', { name: 'Previous spotlight item' });
+    await next.click();
+    await page.getByText('#1', { exact: true }).waitFor();
+    await page.mouse.move(1279, 799);
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // settle the tint at once
+    const ring = locator => locator.evaluate(el => {
+      const style = getComputedStyle(el);
+      return {
+        focused: document.activeElement === el,
+        focusVisible: el.matches(':focus-visible'),
+        outline: style.outlineStyle,
+        background: style.backgroundColor
+      };
+    });
+    const tapped = await ring(next);
+    assert.equal(tapped.focused, true);
+    assert.equal(tapped.outline, 'none', 'a click leaves no outline');
+    // Keyboard focus: Shift+Tab from Explore lands on the previous rail.
+    await page.getByRole('link', { name: 'Explore' }).focus();
+    await page.keyboard.press('Shift+Tab');
+    assert.deepEqual(await ring(previous), {
+      focused: true, focusVisible: true, outline: 'none', background: 'rgb(241, 245, 249)'
+    });
+    await page.emulateMedia({ forcedColors: 'active' });
+    assert.deepEqual(await previous.evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.outlineStyle, style.outlineWidth, style.outlineOffset];
+    }), ['solid', '2px', '-3px']);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

@@ -24,6 +24,7 @@ import {
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
 import { useScrollAnchor } from './hooks/useScrollAnchor';
+import { useHomeFeedImpressions } from './useHomeFeedImpressions';
 import {
   getSavedScrollAnchor,
   seedSavedScrollAnchor
@@ -342,6 +343,7 @@ export default function Stories() {
     (v) => v.requestHelpers.recordHomeFeedPerformance
   );
   const userId = useKeyContext((v) => v.myState.userId);
+  const { observeCard, markFeedSeen } = useHomeFeedImpressions();
   const username = useKeyContext((v) => v.myState.username);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const alertRole = useRoleColor('alert', { fallback: 'gold' });
@@ -749,7 +751,9 @@ export default function Stories() {
               {/* the one-time class-code offer for teachers with no class
                   yet; renders nothing for everyone else */}
               <ClassOfferCard surface="home" />
-              {displayOrder === 'desc' && numNewPosts > 0 ? (
+              {displayOrder === 'desc' &&
+              category !== 'recommended' &&
+              numNewPosts > 0 ? (
                 <Banner
                   color={alertColorKey}
                   onClick={handleFetchNewFeeds}
@@ -786,80 +790,140 @@ export default function Stories() {
                   </Banner>
                 )
               )}
-              <div ref={FeedListRef} className={feedListClass}>
-                {(feeds || []).map(
-                  (feed: { [key: string]: any } = {}, index: number) => {
-                    const panelKey = `${category}-${subFilter}-${feed.contentId}-${feed.contentType}-${index}`;
-                    const contentKey = `${feed.contentType}-${feed.contentId}`;
-                    const feedAnchorId = getHomeFeedAnchorId(feed, index);
-                    const stack = bountyStacks.get(index);
-                    const hiddenUnder = hiddenBountyFeeds.get(index);
-                    if (hiddenUnder && !expandedBountyStacks[hiddenUnder]) {
-                      return null;
+              <div
+                ref={FeedListRef}
+                className={feedListClass}
+                onClickCapture={(event) => {
+                  if (!markFeedSeen || !(event.target instanceof Element)) return;
+                  const control = event.target.closest(
+                    'a[href], button, [role="button"], [role="link"]'
+                  );
+                  const card = control?.closest<HTMLElement>('[data-home-feed-id]');
+                  if (card && card.parentElement === event.currentTarget) {
+                    markFeedSeen(Number(card.dataset.homeFeedId));
+                  }
+                }}
+              >
+                {(() => {
+                  let sawFreshItem = false;
+                  let firstPreviouslySeenIndex = -1;
+                  if (category === 'recommended') {
+                    for (let i = 0; i < (feeds || []).length; i++) {
+                      const item = feeds[i];
+                      if (!item || !item.contentId) continue;
+                      if (item.contentType === 'rewardDigest' && !item.previewContent) {
+                        continue;
+                      }
+                      const hiddenUnder = hiddenBountyFeeds.get(i);
+                      if (hiddenUnder && !expandedBountyStacks[hiddenUnder]) {
+                        continue;
+                      }
+                      if (item.previouslySeen === true) {
+                        if (sawFreshItem) {
+                          firstPreviouslySeenIndex = i;
+                        }
+                        break;
+                      }
+                      sawFreshItem = true;
                     }
-                    const stackExpanded = stack
-                      ? !!expandedBountyStacks[stack.headKey]
-                      : false;
-                    // an app's "earning today" card: news, not a post
-                    if (feed.contentType === 'rewardDigest') {
-                      return feed.contentId && feed.previewContent ? (
-                        <div
-                          key={panelKey}
-                          className={`feed-item ${feedItemCustomClass}`}
-                          data-feed-anchor-id={feedAnchorId}
-                          data-feed-id={feed.feedId || undefined}
-                          data-content-key={contentKey}
-                          data-feed-index={index}
-                          data-scroll-anchor-id={feedAnchorId}
-                          data-scroll-anchor-secondary-id={
-                            feed.feedId || undefined
-                          }
-                          data-scroll-anchor-content-key={contentKey}
-                          data-scroll-anchor-group-key={homeFeedAnchorKey}
-                        >
-                          <RewardDigestCard
-                            digest={feed.previewContent}
-                            index={index}
-                            homeFeedAnchorKey={homeFeedAnchorKey}
-                          />
+                  }
+                  return (feeds || []).map(
+                    (feed: { [key: string]: any } = {}, index: number) => {
+                      const feedId = Number(feed.feedId);
+                      const panelKey = `${category}-${subFilter}-${feed.contentId}-${feed.contentType}-${feedId}-${index}`;
+                      const contentKey = `${feed.contentType}-${feed.contentId}`;
+                      const feedAnchorId = getHomeFeedAnchorId(feed, index);
+                      const stack = bountyStacks.get(index);
+                      const hiddenUnder = hiddenBountyFeeds.get(index);
+                      if (hiddenUnder && !expandedBountyStacks[hiddenUnder]) {
+                        return null;
+                      }
+                      const stackExpanded = stack
+                        ? !!expandedBountyStacks[stack.headKey]
+                        : false;
+                      const caughtUpDivider =
+                        index === firstPreviouslySeenIndex ? (
+                          <div
+                            className={seenDividerClass}
+                            role="separator"
+                            aria-label="All caught up. Earlier posts below."
+                            data-testid="home-feed-caught-up-divider"
+                          >
+                            <span className={seenDividerBadgeClass}>
+                              <Icon icon="check-circle" />
+                              <span>All caught up · Earlier posts below</span>
+                            </span>
+                          </div>
+                        ) : null;
+                      // an app's "earning today" card: news, not a post
+                      if (feed.contentType === 'rewardDigest') {
+                        return feed.contentId && feed.previewContent ? (
+                          <React.Fragment key={panelKey}>
+                            {caughtUpDivider}
+                            <div
+                              ref={observeCard}
+                              data-home-feed-id={feedId > 0 ? feed.feedId : undefined}
+                              className={`feed-item ${feedItemCustomClass}`}
+                              data-feed-anchor-id={feedAnchorId}
+                              data-feed-id={feed.feedId || undefined}
+                              data-content-key={contentKey}
+                              data-feed-index={index}
+                              data-scroll-anchor-id={feedAnchorId}
+                              data-scroll-anchor-secondary-id={
+                                feed.feedId || undefined
+                              }
+                              data-scroll-anchor-content-key={contentKey}
+                              data-scroll-anchor-group-key={homeFeedAnchorKey}
+                            >
+                              <RewardDigestCard
+                                feedId={feedId}
+                                markFeedSeen={markFeedSeen}
+                                digest={feed.previewContent}
+                                index={index}
+                                homeFeedAnchorKey={homeFeedAnchorKey}
+                              />
+                            </div>
+                          </React.Fragment>
+                        ) : null;
+                      }
+                      const cardContextHeader =
+                        feed.contentType === 'dailyReflection' &&
+                        category !== 'dailyReflections' ? (
+                        <div className={contextRowClass}>
+                          <span className={contextMetaLabelClass}>
+                            <Icon
+                              icon="book-open"
+                              style={{ color: 'var(--tw-accent-ink, #2563eb)' }}
+                            />
+                            <span>Daily Reflection</span>
+                          </span>
+                          <button
+                            type="button"
+                            className={contextLinkClass}
+                            onClick={() => navigate('/reflections')}
+                          >
+                            See all Reflections
+                          </button>
                         </div>
                       ) : null;
-                    }
-                    const cardContextHeader =
-                      feed.contentType === 'dailyReflection' &&
-                      category !== 'dailyReflections' ? (
-                      <div className={contextRowClass}>
-                        <span className={contextMetaLabelClass}>
-                          <Icon
-                            icon="book-open"
-                            style={{ color: 'var(--tw-accent-ink, #2563eb)' }}
-                          />
-                          <span>Daily Reflection</span>
-                        </span>
-                        <button
-                          type="button"
-                          className={contextLinkClass}
-                          onClick={() => navigate('/reflections')}
-                        >
-                          See all Reflections
-                        </button>
-                      </div>
-                    ) : null;
-                    return feed.contentId ? (
-                      <div
-                        key={panelKey}
-                        className={`feed-item ${feedItemCustomClass}`}
-                        data-feed-anchor-id={feedAnchorId}
-                        data-feed-id={feed.feedId || undefined}
-                        data-content-key={contentKey}
-                        data-feed-index={index}
-                        data-scroll-anchor-id={feedAnchorId}
-                        data-scroll-anchor-secondary-id={
-                          feed.feedId || undefined
-                        }
-                        data-scroll-anchor-content-key={contentKey}
-                        data-scroll-anchor-group-key={homeFeedAnchorKey}
-                      >
+                      return feed.contentId ? (
+                        <React.Fragment key={panelKey}>
+                          {caughtUpDivider}
+                          <div
+                            ref={observeCard}
+                            data-home-feed-id={feedId > 0 ? feed.feedId : undefined}
+                            className={`feed-item ${feedItemCustomClass}`}
+                            data-feed-anchor-id={feedAnchorId}
+                            data-feed-id={feed.feedId || undefined}
+                            data-content-key={contentKey}
+                            data-feed-index={index}
+                            data-scroll-anchor-id={feedAnchorId}
+                            data-scroll-anchor-secondary-id={
+                              feed.feedId || undefined
+                            }
+                            data-scroll-anchor-content-key={contentKey}
+                            data-scroll-anchor-group-key={homeFeedAnchorKey}
+                          >
                         {feed.contentType === 'picture' ? (
                           <ContentPanel
                             contentType="picture"
@@ -875,6 +939,7 @@ export default function Stories() {
                             }`}
                           >
                             <HomeFeedCard
+                              markFeedSeen={markFeedSeen}
                               contextHeader={cardContextHeader}
                               homeFeedAnchorKey={homeFeedAnchorKey}
                               feedAnchorId={feedAnchorId}
@@ -885,6 +950,7 @@ export default function Stories() {
                           </div>
                         ) : (
                           <HomeFeedCard
+                            markFeedSeen={markFeedSeen}
                             contextHeader={cardContextHeader}
                             homeFeedAnchorKey={homeFeedAnchorKey}
                             feedAnchorId={feedAnchorId}
@@ -919,9 +985,10 @@ export default function Stories() {
                           </div>
                         ) : null}
                       </div>
-                    ) : null;
-                  }
-                )}
+                    </React.Fragment>
+                  ) : null;
+                });
+                })()}
                 {loadMoreButton ? (
                   <LoadMoreButton
                     color={
@@ -1890,6 +1957,39 @@ const autoDigestNoteClass = css`
   padding: 0.6rem 0.4rem 0;
   font-size: calc(13 * var(--px));
   color: var(--tw-muted, #64748b);
+`;
+
+const seenDividerClass = css`
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.4rem 0 1.4rem;
+  width: 100%;
+  &::before,
+  &::after {
+    content: '';
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--tw-line, #e2e8f0);
+  }
+`;
+
+const seenDividerBadgeClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  background: var(--tw-surface, #ffffff);
+  font-family: var(--tw-font-ui);
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--tw-muted, #64748b);
+  white-space: nowrap;
+  > svg {
+    color: #22c55e;
+  }
 `;
 
 const caughtUpClass = css`

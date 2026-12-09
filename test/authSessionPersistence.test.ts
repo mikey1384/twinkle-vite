@@ -781,7 +781,7 @@ test('every browser session-producing flow requires confirmed persistence', () =
   assert.match(captureHost, /persistAuthToken\(rawAuthToken\)/);
   assert.match(
     userRequests,
-    /async loadMyData\(\)[\s\S]*?maxRetries: 0[\s\S]*?totalTimeoutMs: 15_000/
+    /async loadMyData\(sessionAuth = auth\(\)\)[\s\S]*?\.\.\.sessionAuth,[\s\S]*?maxRetries: 0[\s\S]*?totalTimeoutMs: 15_000/
   );
   assert.ok(
     captureHost.indexOf('if (error)') <
@@ -789,7 +789,8 @@ test('every browser session-producing flow requires confirmed persistence', () =
   );
   assert.ok(handleInitStart > 0 && handleInitRequest > handleInitStart);
   assert.doesNotMatch(handleInitPreamble, /if \(!userId\)/);
-  assert.match(handleInitPreamble, /const initToken = auth\(\)/);
+  assert.match(handleInitPreamble, /const sessionAuth = auth\(\)/);
+  assert.match(app.slice(handleInitRequest), /^await loadMyData\(sessionAuth\)/);
 });
 
 test('only canonical auth rejection interrupts; unreadable browser storage stays recoverable', () => {

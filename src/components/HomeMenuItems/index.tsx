@@ -377,22 +377,24 @@ export default function HomeMenuItems({
             </div>
           </a>
         </nav>
-        {/* Mikey's Apprentice role page, open to everyone (Mikey 11-15): a
-            plain permanent item like its neighbours, no badge or banner */}
-        <nav
-          className={location.pathname === '/apprentice' ? 'active' : ''}
-          onClick={() => navigate('/apprentice')}
-        >
-          <a href="/apprentice" onClick={(e) => e.preventDefault()}>
-            <div className="homemenu__item">
-              <div className="selection" />
-              <div className="icon">
-                <Icon icon="user-graduate" size="1x" />
+        {/* Mikey's Apprentice role page (Mikey 11-15): a plain permanent item
+            like its neighbours, no badge or banner. Members only (12-09). */}
+        {userId ? (
+          <nav
+            className={location.pathname === '/apprentice' ? 'active' : ''}
+            onClick={() => navigate('/apprentice')}
+          >
+            <a href="/apprentice" onClick={(e) => e.preventDefault()}>
+              <div className="homemenu__item">
+                <div className="selection" />
+                <div className="icon">
+                  <Icon icon="user-graduate" size="1x" />
+                </div>
+                <div className="label label--long">{apprenticeLabel}</div>
               </div>
-              <div className="label label--long">{apprenticeLabel}</div>
-            </div>
-          </a>
-        </nav>
+            </a>
+          </nav>
+        ) : null}
         {managementLevel > 0 && deviceIsMobile && (
           <nav
             className={

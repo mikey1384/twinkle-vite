@@ -23,7 +23,10 @@ import {
   flushChatBootstrapHistory
 } from '~/helpers/chatBootstrapDebug';
 import { readAuthToken, getTwinkleDeviceId } from '~/helpers/userDataHelpers';
-import { getNewestFeedLastInteraction } from '~/helpers/homeFeedFreshness';
+import {
+  getNewestFeedLastInteraction,
+  getTopHomeFeedIds
+} from '~/helpers/homeFeedFreshness';
 import {
   browserReportsOffline,
   markBrowserNetworkOffline,
@@ -648,7 +651,7 @@ export default function useInitSocket({
       return;
     }
     if (!pendingHydrateFromOutdatedRef.current) return;
-    if (!feedsOutdated) {
+    if (!feedsOutdated || category !== 'uploads') {
       pendingHydrateFromOutdatedRef.current = false;
       return;
     }
@@ -660,7 +663,7 @@ export default function useInitSocket({
       void hydrateNumNewPostsIfNeeded(newestLastInteraction);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayOrder, feeds, feedsOutdated, numNewPosts]);
+  }, [category, displayOrder, feeds, feedsOutdated, numNewPosts]);
 
   const checkFeedsOutdated = useCallback(
     async ({
@@ -694,14 +697,23 @@ export default function useInitSocket({
           return;
         }
 
-        const newestLastInteraction = getNewestFeedLastInteraction(
-          feedsRef.current
-        );
+        const checkedFeeds = feedsRef.current;
+        const checkedUserId = userIdRef.current;
+        const newestLastInteraction = getNewestFeedLastInteraction(checkedFeeds);
+        const topFeedIds = getTopHomeFeedIds(checkedFeeds);
+        const checkedTopIds = topFeedIds.join(',');
         const currentCategory = categoryRef.current;
         const currentSubFilter = subFilterRef.current;
+        const isCurrentCheck = () =>
+          userIdRef.current === checkedUserId &&
+          categoryRef.current === currentCategory &&
+          subFilterRef.current === currentSubFilter &&
+          displayOrderRef.current === 'desc' &&
+          getTopHomeFeedIds(feedsRef.current).join(',') === checkedTopIds;
         if (
-          newestLastInteraction > 0 &&
-          (currentCategory === 'uploads' || currentCategory === 'recommended')
+          (currentCategory === 'uploads' && newestLastInteraction > 0) ||
+          (currentCategory === 'recommended' &&
+            (newestLastInteraction > 0 || topFeedIds.length > 0))
         ) {
           isCheckingOutdatedRef.current = true;
           lastOutdatedCheckRef.current = now;
@@ -709,8 +721,10 @@ export default function useInitSocket({
             const outdated = await checkIfHomeOutdated({
               lastInteraction: newestLastInteraction,
               category: currentCategory,
-              subFilter: currentSubFilter
+              subFilter: currentSubFilter,
+              topFeedIds
             });
+            if (!isCurrentCheck()) return;
             let flag = Array.isArray(outdated)
               ? outdated.length > 0
               : !!outdated;
@@ -724,10 +738,13 @@ export default function useInitSocket({
                   : !!newFeeds;
               } catch {}
             }
-            if (flag) {
-              await hydrateNumNewPostsIfNeeded(newestLastInteraction);
+            if (flag && currentCategory === 'uploads' && isCurrentCheck()) {
+              await hydrateNumNewPostsIfNeeded(
+                newestLastInteraction,
+                isCurrentCheck
+              );
             }
-            onSetFeedsOutdated(flag);
+            if (isCurrentCheck()) onSetFeedsOutdated(flag);
           } catch {
             // ignore transient errors
           } finally {
@@ -1151,7 +1168,12 @@ export default function useInitSocket({
         pendingHydrateFromOutdatedRef.current = false;
         return;
       }
+      if (categoryRef.current === 'recommended') {
+        void checkFeedsOutdated({ bypassThrottle: true, withFallback: false });
+        return;
+      }
       onSetFeedsOutdated(true);
+      if (categoryRef.current !== 'uploads') return;
       const newestLastInteraction = getNewestFeedLastInteraction(
         feedsRef.current
       );
@@ -2693,11 +2715,16 @@ export default function useInitSocket({
     }
   }
 
-  async function hydrateNumNewPostsIfNeeded(lastInteraction: number) {
+  async function hydrateNumNewPostsIfNeeded(
+    lastInteraction: number,
+    isCurrent = () =>
+      categoryRef.current === 'uploads' && displayOrderRef.current === 'desc'
+  ) {
     if (!lastInteraction) return;
     if (numNewPostsRef.current > 0) return;
     try {
       const count = await countNewFeeds({ lastInteraction });
+      if (!isCurrent()) return;
       const parsedCount = Number(count);
       if (!Number.isFinite(parsedCount)) {
         throw new Error('Invalid new feed count');
@@ -2710,9 +2737,10 @@ export default function useInitSocket({
       // ignore transient errors
     }
 
-    if (numNewPostsRef.current > 0) return;
+    if (!isCurrent() || numNewPostsRef.current > 0) return;
     try {
       const fallbackFeeds = await loadNewFeeds({ lastInteraction });
+      if (!isCurrent()) return;
       const fallbackCount = Array.isArray(fallbackFeeds)
         ? fallbackFeeds.length
         : 0;

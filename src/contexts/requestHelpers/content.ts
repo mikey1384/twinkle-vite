@@ -29,6 +29,10 @@ import {
 } from '~/helpers/liveComments';
 import { invalidateFeaturedSubjectsRequests } from '~/helpers/featuredSubjects';
 import {
+  HOME_FEED_IMPRESSION_BATCH_SIZE,
+  isPositiveFeedId
+} from '~/helpers/homeFeedImpressions';
+import {
   createContentBatcher,
   type ContentBatchItem
 } from '~/helpers/contentBatch';
@@ -412,15 +416,20 @@ export default function contentRequestHelpers({
     async checkIfHomeOutdated({
       lastInteraction,
       category,
-      subFilter
+      subFilter,
+      topFeedIds
     }: {
       lastInteraction: number;
       category: string;
       subFilter: string;
+      topFeedIds?: number[];
     }) {
       try {
+        const ids = topFeedIds?.filter(isPositiveFeedId).slice(0, 15);
+        const topIdsQuery = ids?.length ? `&topFeedIds=${ids.join(',')}` : '';
         const { data } = await request.get(
-          `${URL}/content/outdated?lastInteraction=${lastInteraction}&category=${category}&subFilter=${subFilter}`
+          `${URL}/content/outdated?lastInteraction=${lastInteraction}&category=${category}&subFilter=${subFilter}${topIdsQuery}`,
+          auth()
         );
         return data;
       } catch (error) {
@@ -1077,6 +1086,27 @@ export default function contentRequestHelpers({
         };
       } catch (error) {
         return handleError(error);
+      }
+    },
+    async recordFeedImpressions(feedIds: number[], expectedAuthHeader: string) {
+      const ids = [...new Set(feedIds.filter(isPositiveFeedId))].slice(
+        0,
+        HOME_FEED_IMPRESSION_BATCH_SIZE
+      );
+      if (!ids.length) return;
+      try {
+        const { headers } = auth();
+        if (!expectedAuthHeader || headers.authorization !== expectedAuthHeader) {
+          return;
+        }
+        await fetch(`${URL}/content/feeds/impressions`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ feedIds: ids }),
+          keepalive: true
+        });
+      } catch {
+        // Impressions are best effort, including when the page is closing.
       }
     },
     async recordHomeFeedPerformance(payload: Record<string, unknown>) {

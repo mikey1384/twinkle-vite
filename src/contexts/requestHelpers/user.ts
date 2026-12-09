@@ -1925,10 +1925,10 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    async loadMyData() {
+    async loadMyData(sessionAuth = auth()) {
       try {
         const { data } = await request.get(`${URL}/user/session`, {
-          ...auth(),
+          ...sessionAuth,
           meta: {
             collapseKey: null,
             // The App session pipeline owns its bounded retry chain. Letting
@@ -3065,9 +3065,9 @@ export default function userRequestHelpers({
     async makeDonation(amount: number) {
       try {
         const {
-          data: { coins, donatedCoins, achievementUnlocked }
+          data: { coins, donatedCoins, achievementUnlocked, kpAwarded, karmaPoints }
         } = await request.post(`${URL}/user/donate`, { amount }, auth());
-        return { coins, donatedCoins, achievementUnlocked };
+        return { coins, donatedCoins, achievementUnlocked, kpAwarded, karmaPoints };
       } catch (error) {
         return handleError(error);
       }

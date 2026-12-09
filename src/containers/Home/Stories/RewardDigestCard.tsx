@@ -67,6 +67,8 @@ export interface RewardDigestPreview {
 }
 
 interface RewardDigestCardProps {
+  feedId?: number;
+  markFeedSeen?: (feedId: number) => void;
   digest: RewardDigestPreview;
   index: number;
   homeFeedAnchorKey?: string;
@@ -103,6 +105,8 @@ function RewardDigestWindow(props: RewardDigestCardProps) {
 // the scroll anchor saved and the open tracked.
 function RewardDigestCard({
   digest,
+  feedId,
+  markFeedSeen,
   index,
   homeFeedAnchorKey
 }: RewardDigestCardProps) {
@@ -277,6 +281,7 @@ function RewardDigestCard({
   }
 
   function openApp(sourceElement: HTMLElement | null, action: string) {
+    if (feedId) markFeedSeen?.(feedId);
     saveScrollAnchorForElement(sourceElement, homeFeedAnchorKey);
     trackEvent('feed_item_open', {
       content_type: 'rewardDigest',

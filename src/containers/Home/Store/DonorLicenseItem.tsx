@@ -164,6 +164,7 @@ export default function DonorLicenseItem({
   const [donationAmount, setDonationAmount] = useState('');
   const [donating, setDonating] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
+  const [lastKpAwarded, setLastKpAwarded] = useState(0);
 
   const donationAmountNumber = useMemo(() => {
     return parseInt(donationAmount.replace(/,/g, '')) || 0;
@@ -261,7 +262,7 @@ export default function DonorLicenseItem({
             </h3>
             <span className={balanceBadgeClass}>
               <Icon icon="coins" />
-              <span>{addCommasToNumber(twinkleCoins || 0)} available</span>
+              <span>Your Coins: {addCommasToNumber(twinkleCoins || 0)}</span>
             </span>
           </div>
 
@@ -303,6 +304,19 @@ export default function DonorLicenseItem({
               <div className={errorTextClass} role="alert">
                 Not enough coins — you have{' '}
                 {addCommasToNumber(twinkleCoins || 0)} {SITE_NAME} Coins.
+              </div>
+            )}
+            {lastKpAwarded > 0 && (
+              <div
+                role="status"
+                style={{
+                  fontSize: '1.3rem',
+                  fontWeight: 700,
+                  color: '#15803d',
+                  marginTop: '0.2rem'
+                }}
+              >
+                +{addCommasToNumber(lastKpAwarded)} KP earned from your donation!
               </div>
             )}
           </div>
@@ -359,7 +373,8 @@ export default function DonorLicenseItem({
                 achievement.
               </p>
               <p className={completedThanksClass}>
-                Thank you for supporting the {SITE_NAME} community!
+                Thank you for supporting the {SITE_NAME} community! Every 10,000
+                Coins donated now also earns +1 KP.
               </p>
             </>
           ) : (
@@ -411,18 +426,28 @@ export default function DonorLicenseItem({
     if (!canMakeDonation) return;
 
     setDonating(true);
+    setLastKpAwarded(0);
     try {
-      const { coins, donatedCoins: updatedDonatedCoins } = await makeDonation(
-        donationAmountNumber
-      );
+      const {
+        coins,
+        donatedCoins: updatedDonatedCoins,
+        karmaPoints: updatedKarmaPoints,
+        kpAwarded
+      } = await makeDonation(donationAmountNumber);
 
       onSetUserState({
         userId,
         newState: {
           twinkleCoins: coins,
-          donatedCoins: updatedDonatedCoins
+          donatedCoins: updatedDonatedCoins,
+          ...(typeof updatedKarmaPoints === 'number'
+            ? { karmaPoints: updatedKarmaPoints }
+            : {})
         }
       });
+      if (typeof kpAwarded === 'number' && kpAwarded > 0) {
+        setLastKpAwarded(kpAwarded);
+      }
       setDonationAmount('');
     } catch (error) {
       console.error('Failed to make donation:', error);

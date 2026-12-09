@@ -139,6 +139,7 @@ function HomeFeedCard({
   feed,
   feedAnchorId,
   homeFeedAnchorKey,
+  markFeedSeen,
   index,
   showcase = false,
   totalCount,
@@ -148,6 +149,7 @@ function HomeFeedCard({
   feed: any;
   feedAnchorId?: string;
   homeFeedAnchorKey?: string;
+  markFeedSeen?: (feedId: number) => void;
   index: number;
   // Showcase mode (profile Notable Activities) hides the uploader heading,
   // actions footer, and comment preview — leaving a read-only rich preview.
@@ -1030,6 +1032,7 @@ function HomeFeedCard({
     sourceElement: HTMLElement | null,
     action?: HomeFeedActionType
   ) {
+    markFeedSeen?.(Number(feed.feedId));
     saveScrollAnchorForElement(sourceElement, homeFeedAnchorKey);
     trackEvent('feed_item_open', {
       content_type: contentType,
@@ -1072,6 +1075,7 @@ function HomeFeedCard({
     sourceElement: HTMLElement | null
   ) {
     if (shouldSuppressPopupDismissNavigation(null)) return;
+    markFeedSeen?.(Number(feed.feedId));
     saveScrollAnchorForElement(sourceElement, homeFeedAnchorKey);
     if (isOwnerTraceActive()) {
       recordOwnerTrace('feed-open', {

@@ -717,13 +717,23 @@ export default function App() {
     () => ({ checkUserChange, setMobileMenuShown }),
     [checkUserChange]
   );
+  const [confirmedImpressionSession, setConfirmedImpressionSession] = useState<{
+    userId: number;
+    authHeader: string;
+    sentOrQueued: Map<number, number>;
+  } | null>(null);
+  const homeFeedImpressionSession =
+    confirmedImpressionSession?.userId === userId
+      ? confirmedImpressionSession
+      : null;
   const keyContextValue = useMemo(
     () => ({
+      homeFeedImpressionSession,
       myState: keyContextMyState,
       theme: themeRoles,
       helpers: keyContextHelpers
     }),
-    [keyContextHelpers, keyContextMyState, themeRoles]
+    [homeFeedImpressionSession, keyContextHelpers, keyContextMyState, themeRoles]
   );
 
   const usingChat = useMemo(
@@ -1532,6 +1542,7 @@ export default function App() {
     onResetSharedPrompts();
     if (!userId) {
       onResetNumNewNotis();
+      setConfirmedImpressionSession(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
@@ -2575,7 +2586,8 @@ export default function App() {
     // and traffic is counted once per page load, not per reconnect
     refreshOnly: boolean
   ): Promise<boolean> {
-    const initToken = auth()?.headers?.authorization;
+    const sessionAuth = auth();
+    const initToken = sessionAuth?.headers?.authorization;
     if (!initToken) return false;
     if (attempts === 0) {
       noteOwnerWakeWork(refreshOnly ? 'session-refresh' : 'session-init');
@@ -2590,11 +2602,17 @@ export default function App() {
     let analyticsUserConfirmed = canonicalAnalyticsUserConfirmed;
 
     try {
-      const data = await loadMyData(location.pathname);
+      const data = await loadMyData(sessionAuth);
       if (sessionChanged()) return false;
       if (!data?.id) {
         throw new Error('Session response did not include a canonical user');
       }
+      const confirmedId = Number(data.id);
+      setConfirmedImpressionSession((previous) =>
+        previous?.userId === confirmedId && previous.authHeader === initToken
+          ? previous
+          : { userId: confirmedId, authHeader: initToken, sentOrQueued: new Map() }
+      );
       // The canonical session response is stronger reachability evidence than
       // Safari's navigator.onLine hint. This lets the ensuing identity update
       // reconnect Socket.IO even if iOS has not refreshed that hint yet.

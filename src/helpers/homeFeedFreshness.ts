@@ -1,3 +1,14 @@
+export function getTopHomeFeedIds(feeds: { feedId?: unknown }[] | null | undefined) {
+  const ids: number[] = [];
+  for (const feed of feeds || []) {
+    const rawId = feed?.feedId;
+    const id = typeof rawId === 'string' ? Number(rawId) : rawId;
+    if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) ids.push(id);
+    if (ids.length === 10) break;
+  }
+  return ids;
+}
+
 /**
  * Returns the newest canonical `lastInteraction` watermark across the currently
  * loaded Home feed. Because page 1 can weave high-gravity gems (`homeCardKind:

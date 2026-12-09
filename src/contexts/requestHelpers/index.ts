@@ -508,6 +508,7 @@ registerMethods('content', [
   'loadStarterPicks',
   'recordContentReadDwell',
   'recordContentView',
+  'recordFeedImpressions',
   'recordHomeFeedPerformance',
   'loadAIStoryTopic',
   'loadAIStoryClear',

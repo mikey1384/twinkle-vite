@@ -191,9 +191,21 @@ const railClass = css`
     background: #e2e8f0;
     color: var(--tw-ink, #0f172a);
   }
+  /* No blue focus box (Mikey 12-09): a tap or click leaves the rail as it
+     was; keyboard focus gets the same quiet tint as hover. */
+  &:focus,
   &:focus-visible {
-    outline: 2px solid var(--tw-accent, #418ceb);
-    outline-offset: -3px;
+    outline: none;
+  }
+  &:focus-visible {
+    background: var(--tw-well-hover, #f1f5f9);
+    color: var(--tw-ink, #0f172a);
+  }
+  @media (forced-colors: active) {
+    &:focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: -3px;
+    }
   }
   &:disabled {
     cursor: default;
@@ -771,6 +783,10 @@ function SpotlightCarousel({
   const mediaUrl = activeItem.coverUrl || activeItem.thumbUrl || null;
   const imageKey = `${activeItem.contentType}:${activeItem.id}:${mediaUrl || ''}`;
   const showMedia = Boolean(mediaUrl && !brokenImages[imageKey]);
+  // The shape belongs to the artwork URL, not the item: two items sharing
+  // one cover (or a URL already in the browser cache) resolve at once
+  // instead of waiting on an onLoad that never fires.
+  const thumbShape = mediaUrl ? thumbShapes[mediaUrl] : undefined;
   const navigable = items.length > 1 || nextOffset !== null;
   const loadingNext =
     requestedOffset !== null && currentIndex === items.length - 1;
@@ -829,25 +845,15 @@ function SpotlightCarousel({
               {showMedia && mediaUrl ? (
                 <div
                   className={thumbWrapClass}
-                  data-shape={thumbShapes[imageKey] || 'square'}
-                  data-loaded={thumbShapes[imageKey] ? 'true' : 'false'}
+                  data-shape={thumbShape || 'square'}
+                  data-loaded={thumbShape ? 'true' : 'false'}
                 >
                   <img
+                    key={mediaUrl}
+                    ref={resolveCachedThumb}
                     src={mediaUrl}
                     alt={activeItem.title}
-                    onLoad={(event) => {
-                      const { naturalWidth, naturalHeight } =
-                        event.currentTarget;
-                      const shape = spotlightThumbShape(
-                        naturalWidth,
-                        naturalHeight
-                      );
-                      setThumbShapes((prev) =>
-                        prev[imageKey] === shape
-                          ? prev
-                          : { ...prev, [imageKey]: shape }
-                      );
-                    }}
+                    onLoad={(event) => recordThumbShape(event.currentTarget)}
                     onError={() =>
                       setBrokenImages((prev) => ({
                         ...prev,
@@ -932,6 +938,21 @@ function SpotlightCarousel({
       </div>
     </ErrorBoundary>
   );
+
+  function recordThumbShape(img: HTMLImageElement) {
+    const url = img.getAttribute('src');
+    if (!url || !(img.naturalWidth > 0)) return;
+    const shape = spotlightThumbShape(img.naturalWidth, img.naturalHeight);
+    setThumbShapes((prev) =>
+      prev[url] === shape ? prev : { ...prev, [url]: shape }
+    );
+  }
+
+  // A cached image can be complete before React attaches onLoad. Reading it
+  // at commit (before paint) shows it on the first frame.
+  function resolveCachedThumb(img: HTMLImageElement | null) {
+    if (img?.complete && img.naturalWidth > 0) recordThumbShape(img);
+  }
 
   function handleTouchStart(event: React.TouchEvent<HTMLDivElement>) {
     const touch = event.touches[0];

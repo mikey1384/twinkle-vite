@@ -3,7 +3,7 @@ import { Color } from '~/constants/css';
 import AchievementItem from '~/components/AchievementItem';
 import UserLevelStatus from './UserLevelStatus';
 import Loading from '~/components/Loading';
-import LoggedOutPrompt from '~/components/LoggedOutPrompt';
+import SignInBanner from '~/components/SignInBanner';
 import { useAppContext, useMissionContext, useKeyContext } from '~/contexts';
 import HomeSectionHeader from '~/components/HomeSectionHeader';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
@@ -40,6 +40,13 @@ export default function Achievements() {
     (v) => v.user.actions.onSetIsAchievementsLoaded
   );
   const achievementsObj = useAppContext((v) => v.user.state.achievementsObj);
+  const loadAllAchievements = useAppContext(
+    (v) => v.requestHelpers.loadAllAchievements
+  );
+  const onSetAchievementsObj = useAppContext(
+    (v) => v.user.actions.onSetAchievementsObj
+  );
+  const [definitionsError, setDefinitionsError] = useState(false);
   const achievementKeys = useMemo(() => {
     const result = [];
     for (const key in achievementsObj) {
@@ -55,7 +62,37 @@ export default function Achievements() {
     initialScroll: { type: 'top' },
     itemsReady: isAchievementsLoaded && achievementKeys.length > 0
   });
-  
+
+  useEffect(() => {
+    if (achievementKeys.length || definitionsError) return;
+    let active = true;
+    async function loadDefinitions() {
+      try {
+        const data = await loadAllAchievements();
+        if (!active) return;
+        if (
+          !data ||
+          typeof data !== 'object' ||
+          Array.isArray(data) ||
+          !Object.keys(data).length
+        ) {
+          throw new Error('Missing achievement definitions');
+        }
+        onSetAchievementsObj(data);
+      } catch {
+        if (active) setDefinitionsError(true);
+      }
+    }
+    void loadDefinitions();
+    return () => {
+      active = false;
+    };
+  }, [
+    achievementKeys.length,
+    definitionsError,
+    loadAllAchievements,
+    onSetAchievementsObj
+  ]);
 
   useEffect(() => {
     if (userId) init();
@@ -96,10 +133,31 @@ export default function Achievements() {
   }, [userId, myAttempts]);
 
   return (
-    <div style={{ paddingBottom: userId ? '15rem' : 0 }}>
+    <div style={{ paddingBottom: '15rem' }}>
       <HomeSectionHeader title="Achievements" style={{ marginBottom: '2rem' }} />
-      {!userId ? (
-        <LoggedOutPrompt />
+      {achievementKeys.length === 0 ? (
+        definitionsError ? (
+          <button type="button" onClick={() => setDefinitionsError(false)}>
+            Couldn’t load achievements. Try again.
+          </button>
+        ) : (
+          <Loading />
+        )
+      ) : !userId ? (
+        <div>
+          <SignInBanner
+            icon="trophy"
+            title="Log in to track your progress and earn Twinkle badges"
+            style={{ marginBottom: '2rem' }}
+          />
+          {achievementKeys.map((key) => (
+            <AchievementItem
+              key={key}
+              isOwner={false}
+              achievement={achievementsObj[key]}
+            />
+          ))}
+        </div>
       ) : !isAchievementsLoaded ? (
         <Loading />
       ) : (

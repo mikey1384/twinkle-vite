@@ -192,6 +192,9 @@ export default function DailyGoals({
         {badgeItems.map((item, index) => (
           <Badge
             key={item}
+            allAchieved={allGoalsAchieved}
+            index={index}
+            settled={!!(isAchievementsLoaded && countdownCompleted)}
             compact={compact}
             isAmped={
               !(isAchievementsLoaded && countdownCompleted) &&
