@@ -406,7 +406,9 @@ export const analyticsEventSchemas = {
   word_battle_complete: { result: oneOf('win', 'loss') },
   grammarbles_quest_complete: { result: oneOf('complete') },
   ai_card_action: { action: oneOf('flip', 'distill', 'burn') },
-  trade_action: { action: oneOf('accept', 'list', 'buy', 'forge') },
+  trade_action: {
+    action: oneOf('accept', 'list', 'buy', 'forge', 'bid', 'instant_sell')
+  },
   onboarding_step: {
     flow: oneOf('tour', 'parent_dashboard'),
     step: oneOf('start', 'finish', 'loaded')

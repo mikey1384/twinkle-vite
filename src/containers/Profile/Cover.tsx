@@ -15,6 +15,7 @@ import UserTitle from '~/components/Texts/UserTitle';
 import AchievementBadges from '~/components/AchievementBadges';
 import ChessLevelBadge from '~/components/ChessLevelBadge';
 import BroughtFriendsBadge from '~/components/BroughtFriendsBadge';
+import MemberTenureBadge from '~/components/MemberTenureBadge';
 import { readReferrals } from '~/components/BroughtFriendsBadge/tiers';
 import Modal from '~/components/Modal';
 import BroughtFriends from './Body/Home/BroughtFriends';
@@ -438,6 +439,7 @@ export default function Cover({
                   width: 'fit-content'
                 }}
               />
+              <MemberTenureBadge joinDate={profile.joinDate} variant="cover" />
             </div>
           </div>
           {!colorSelectorShown && !reposition && (

@@ -22,7 +22,15 @@ import ForgeBench from './ForgeBench';
 import MaterialRecipeInspector, { MaterialFacts } from './MaterialRecipeInspector';
 import { buildOwnedBySlug, catalogRecipesFromForge } from './recipeProgress';
 import MyTradesPanel from './MyTradesPanel';
-import type { ForgeStatePayload, SatchelItem } from './types';
+import {
+  computeInstantSellQuote,
+  instantSellLevelsFor
+} from './auctionHouseMarket';
+import type {
+  AuctionHouseCommoditiesPayload,
+  ForgeStatePayload,
+  SatchelItem
+} from './types';
 
 export type SatchelModalInitialTab = 'auction' | 'satchel' | 'forge' | 'my_trades';
 type TradeSection = 'auction' | 'satchel' | 'my_trades';
@@ -93,6 +101,9 @@ export default function SatchelModal({
   const loadForgeState = useAppContext((v) => v.requestHelpers.loadForgeState);
   const disenchantMaterial = useAppContext(
     (v) => v.requestHelpers.disenchantMaterial
+  );
+  const loadAuctionHouseCommodities = useAppContext(
+    (v) => v.requestHelpers.loadAuctionHouseCommodities
   );
 
   const shellRef = useRef<HTMLDivElement>(null);
@@ -186,6 +197,38 @@ export default function SatchelModal({
       socket.off('satchel_inventory_updated', handleSatchelUpdated);
     };
   }, [isOpen, userId, refresh]);
+
+  // Best buy offer from someone else per material, so the bag can offer a
+  // 1-tap Instant Sell. Read-only market data; never shown as a balance.
+  const [topBidBySlug, setTopBidBySlug] = useState<Record<string, number>>({});
+  const bidsSeqRef = useRef(0);
+  const refreshTopBids = useCallback(async () => {
+    const seq = ++bidsSeqRef.current;
+    try {
+      const payload: AuctionHouseCommoditiesPayload =
+        await loadAuctionHouseCommodities();
+      if (seq !== bidsSeqRef.current) return;
+      const next: Record<string, number> = {};
+      for (const c of payload?.commodities || []) {
+        const top = computeInstantSellQuote(instantSellLevelsFor(c), 0)
+          .topUnitPrice;
+        if (top != null) next[c.itemSlug] = top;
+      }
+      setTopBidBySlug(next);
+    } catch {
+      // Market hints are optional; the plain "Sell on Market" still works.
+    }
+  }, [loadAuctionHouseCommodities]);
+  useEffect(() => {
+    if (isOpen && section === 'satchel') void refreshTopBids();
+  }, [isOpen, section, refreshTopBids]);
+
+  const handleSatchelSnapshot = useCallback((satchel: any) => {
+    if (!satchel || !Array.isArray(satchel.items)) return;
+    setData((prev) =>
+      prev ? { ...prev, satchel: { ...prev.satchel, ...satchel } } : prev
+    );
+  }, []);
 
   const items = useMemo(() => data?.satchel?.items || [], [data]);
   const ownedBySlug = useMemo(() => buildOwnedBySlug(items), [items]);
@@ -526,6 +569,7 @@ export default function SatchelModal({
                 onOpenMyTrades={() => switchSection('my_trades')}
                 onInspectCard={handleInspectCard}
                 onNavigateExternal={handleNavigateExternal}
+                onSatchelUpdated={handleSatchelSnapshot}
               />
             </div>
           ) : section === 'my_trades' ? (
@@ -539,6 +583,7 @@ export default function SatchelModal({
                 onMutated={refresh}
                 onGoSellMaterial={() => jumpToSellOnAH()}
                 onInspectCard={handleInspectCard}
+                onBrowseMarket={(itemSlug) => jumpToBuyOnAH(itemSlug, 1)}
               />
             </div>
           ) : (
@@ -859,18 +904,36 @@ export default function SatchelModal({
 
                                 {selectedItem.tradable && (
                                   <div className={ahQuickActionsCls}>
-                                    {selectedItem.availableQuantity > 0 && (
-                                      <button
-                                        type="button"
-                                        className={ahActionPrimaryCls}
-                                        onClick={() =>
-                                          jumpToSellOnAH(selectedItem.itemSlug)
-                                        }
-                                      >
-                                        <Icon icon="tag" />
-                                        <span>Sell in Trade</span>
-                                      </button>
-                                    )}
+                                    {selectedItem.availableQuantity > 0 &&
+                                      (topBidBySlug[selectedItem.itemSlug] ? (
+                                        <button
+                                          type="button"
+                                          className={ahActionInstantCls}
+                                          onClick={() =>
+                                            jumpToSellOnAH(selectedItem.itemSlug)
+                                          }
+                                        >
+                                          <Icon icon="bolt" />
+                                          <span>
+                                            Instant Sell ·{' '}
+                                            {addCommasToNumber(
+                                              topBidBySlug[selectedItem.itemSlug]
+                                            )}{' '}
+                                            ea
+                                          </span>
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          className={ahActionPrimaryCls}
+                                          onClick={() =>
+                                            jumpToSellOnAH(selectedItem.itemSlug)
+                                          }
+                                        >
+                                          <Icon icon="tag" />
+                                          <span>Sell on Market</span>
+                                        </button>
+                                      ))}
                                     <button
                                       type="button"
                                       className={ahActionSecondaryCls}
@@ -1691,6 +1754,31 @@ const ahActionPrimaryCls = css`
   &:hover {
     background: #1d4ed8;
     border-color: #1d4ed8;
+  }
+`;
+
+const ahActionInstantCls = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #15803d;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  &:hover {
+    background: #15803d;
+  }
+  &:focus-visible {
+    outline: 2px solid #16a34a;
+    outline-offset: 2px;
   }
 `;
 

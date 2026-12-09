@@ -1,5 +1,5 @@
 import { trackEvent } from '~/helpers/analytics';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import AICard from '~/components/AICard';
 import Button from '~/components/Button';
@@ -16,6 +16,19 @@ import {
   computeSellerProceeds,
   DEFAULT_AH_FEE_RATE_PERCENT
 } from './auctionHouseMath';
+import {
+  AH_MAX_BID_QTY,
+  computeBuyOrderEscrow,
+  computeInstantSellQuote,
+  beginTradeRequest,
+  filterCommodities,
+  instantSellLevelsFor,
+  isCommodityActiveMarket,
+  readAskAvailable,
+  sortCommoditiesForMarket,
+  type AskAvailableDetails,
+  type MarketFilter
+} from './auctionHouseMarket';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
 import MaterialRecipeInspector, { MaterialFacts } from './MaterialRecipeInspector';
 import MaterialRecipePopover, {
@@ -29,7 +42,7 @@ import type {
 } from './types';
 
 export type AuctionCategory = 'materials' | 'ai_cards';
-type RarityFilter = 'all' | 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+type RarityFilter = MarketFilter;
 type CardColorFilter =
   | 'all'
   | 'blue'
@@ -48,6 +61,7 @@ type CardQualityFilter =
 
 const RARITY_FILTERS: Array<{ key: RarityFilter; label: string }> = [
   { key: 'all', label: 'All' },
+  { key: 'in_bag', label: 'In My Bag' },
   { key: 'common', label: 'Common' },
   { key: 'uncommon', label: 'Uncommon' },
   { key: 'rare', label: 'Rare' },
@@ -317,15 +331,6 @@ function QuantityStepper({
   );
 }
 
-function makeAhRequestId(prefix: string, slug: string) {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${slug.slice(0, 18)}-${crypto.randomUUID().slice(0, 12)}`;
-  }
-  return `${prefix}-${slug.slice(0, 18)}-${Date.now()}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
-}
-
 export default function AuctionHousePanel({
   category,
   onChangeCategory,
@@ -337,7 +342,8 @@ export default function AuctionHousePanel({
   onMutated,
   onOpenMyTrades,
   onInspectCard,
-  onNavigateExternal
+  onNavigateExternal,
+  onSatchelUpdated
 }: {
   category: AuctionCategory;
   onChangeCategory: (next: AuctionCategory) => void;
@@ -350,6 +356,8 @@ export default function AuctionHousePanel({
   onOpenMyTrades: () => void;
   onInspectCard: (cardId: number) => void;
   onNavigateExternal: (path: string) => void;
+  // canonical Satchel snapshot returned by an Instant Sell
+  onSatchelUpdated?: (satchel: any) => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const username = useKeyContext((v) => v.myState.username);
@@ -384,6 +392,12 @@ export default function AuctionHousePanel({
   const loadListedAICards = useAppContext(
     (v) => v.requestHelpers.loadListedAICards
   );
+  const createAuctionHouseBuyOrder = useAppContext(
+    (v) => v.requestHelpers.createAuctionHouseBuyOrder
+  );
+  const instantSellAuctionHouseItem = useAppContext(
+    (v) => v.requestHelpers.instantSellAuctionHouseItem
+  );
   const cardObj = useChatContext((v) => v.state.cardObj);
 
   const detailRef = useRef<HTMLDivElement>(null);
@@ -392,7 +406,8 @@ export default function AuctionHousePanel({
   const cardsLoadMoreInFlightRef = useRef(false);
   const buyingRef = useRef(false);
   const listingRef = useRef(false);
-
+  const biddingRef = useRef(false);
+  const instantSellingRef = useRef(false);
   // Materials Order Book state
   const [bookData, setBookData] =
     useState<AuctionHouseCommoditiesPayload | null>(null);
@@ -415,6 +430,25 @@ export default function AuctionHousePanel({
   const [listing, setListing] = useState(false);
   const [sellNotice, setSellNotice] = useState('');
 
+  // Buy side: take asks now, or post a buy order (bid) sellers can fill.
+  const [buyMode, setBuyMode] = useState<'now' | 'bid'>('now');
+  const [bidQty, setBidQty] = useState<number>(1);
+  const [bidUnitPrice, setBidUnitPrice] = useState<string>('');
+  const [bidding, setBidding] = useState(false);
+  const bidAttempt = useRef(0);
+  const [quotedBid, setQuotedBid] = useState<(AskAvailableDetails & {
+    attempt: number;
+    requestedQuantity: number;
+  }) | null>(null);
+  const clearBidQuote = useCallback(() => {
+    bidAttempt.current++;
+    setQuotedBid(null);
+  }, []);
+
+  // Sell side: Instant Sell into existing buy orders.
+  const [instantQty, setInstantQty] = useState<number>(1);
+  const [instantSelling, setInstantSelling] = useState(false);
+
   // Feedback banners
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
@@ -430,14 +464,15 @@ export default function AuctionHousePanel({
   const [cardColor, setCardColor] = useState<CardColorFilter>('all');
   const [cardQuality, setCardQuality] = useState<CardQualityFilter>('all');
 
-  const refreshCommodities = useCallback(async () => {
+  const refreshCommodities = useCallback(async (requireFresh = false) => {
     const seq = ++bookSeqRef.current;
+    if (requireFresh) setBookLoading(true);
     try {
-      setBookError('');
       const payload: AuctionHouseCommoditiesPayload =
         await loadAuctionHouseCommodities();
       if (seq !== bookSeqRef.current) return;
       setBookData(payload);
+      setBookError('');
     } catch (err: any) {
       if (seq !== bookSeqRef.current) return;
       setBookError(
@@ -535,6 +570,8 @@ export default function AuctionHousePanel({
       }
       setPanelMode('sell');
       setSellQty(1);
+      setInstantQty(1);
+      clearBidQuote();
       setActionError('');
       setNotice('');
       onClearInitialIntent?.();
@@ -547,6 +584,8 @@ export default function AuctionHousePanel({
     }
     if (initialFocusSlug) {
       setPanelMode('buy');
+      setBuyMode('now');
+      clearBidQuote();
       setSelectedSlug(initialFocusSlug);
       setSearch('');
       setRarityFilter('all');
@@ -560,7 +599,7 @@ export default function AuctionHousePanel({
         );
       }
     }
-  }, [initialFocusSlug, initialFocusQty, initialSellSlug, onClearInitialIntent]);
+  }, [initialFocusSlug, initialFocusQty, initialSellSlug, onClearInitialIntent, clearBidQuote]);
 
   // A material can only be sold while some is owned; fall back to Buy when the
   // canonical count reaches 0 (e.g. after listing the last one).
@@ -576,8 +615,10 @@ export default function AuctionHousePanel({
     }
   }, [panelMode, selectedOwnedQty]);
 
+  // Live markets (asks or bids) float to the top so tradable items are
+  // never buried below empty ones.
   const commodities = useMemo(
-    () => bookData?.commodities || [],
+    () => sortCommoditiesForMarket(bookData?.commodities || []),
     [bookData]
   );
   const recipes = useMemo(() => bookData?.recipes || [], [bookData]);
@@ -587,20 +628,10 @@ export default function AuctionHousePanel({
     [satchelItems]
   );
 
-  const filteredCommodities = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return commodities.filter((c) => {
-      if (rarityFilter !== 'all' && c.rarity !== rarityFilter) return false;
-      if (
-        q &&
-        !c.name.toLowerCase().includes(q) &&
-        !c.flavorText.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [commodities, rarityFilter, search]);
+  const filteredCommodities = useMemo(
+    () => filterCommodities(commodities, { filter: rarityFilter, search }),
+    [commodities, rarityFilter, search]
+  );
 
   const selectedCommodity: AuctionHouseCommodity | null = useMemo(() => {
     if (!commodities.length) return null;
@@ -610,6 +641,13 @@ export default function AuctionHousePanel({
     }
     return filteredCommodities[0] || commodities[0] || null;
   }, [commodities, filteredCommodities, selectedSlug]);
+
+  const selectionSlug = selectedCommodity?.itemSlug;
+  useLayoutEffect(clearBidQuote, [clearBidQuote, userId, category, selectionSlug]);
+  const askOffer = quotedBid?.itemSlug === selectionSlug
+    ? quotedBid
+    : null;
+  const bidBlocked = bidding || buying || !!askOffer || bookLoading || !!bookError;
 
   const [showAllDepth, setShowAllDepth] = useState(false);
 
@@ -706,6 +744,250 @@ export default function AuctionHousePanel({
     [selectedCommodity, panelMode, recipes, ownedBySlug, sellQty]
   );
 
+  // ---- Buy orders (bids) & Instant Sell ----
+  const parsedBidUnitPrice = Math.floor(Number(bidUnitPrice) || 0);
+  const bidEscrow = useMemo(
+    () => computeBuyOrderEscrow(bidQty, parsedBidUnitPrice),
+    [bidQty, parsedBidUnitPrice]
+  );
+  const topBidPrice = selectedCommodity?.highestBuyOrderPrice ?? null;
+  const lastSoldPrice = selectedCommodity?.lastSoldPrice ?? null;
+  const effectiveBuyMode: 'now' | 'bid' =
+    maxBuyableFromBook > 0 ? buyMode : 'bid';
+
+  // Prefill the bid price once per material: one above the best offer while
+  // still under the cheapest ask, else the last sale, else just under the ask.
+  const bidPrefillSlugRef = useRef<string | null>(null);
+  useEffect(() => {
+    const slug = selectedCommodity?.itemSlug || null;
+    if (!slug || bidPrefillSlugRef.current === slug) return;
+    bidPrefillSlugRef.current = slug;
+    setBidQty(1);
+    const ask = selectedCommodity?.lowestUnitPrice ?? null;
+    const top = selectedCommodity?.highestBuyOrderPrice ?? null;
+    const last = selectedCommodity?.lastSoldPrice ?? null;
+    let suggested: number | null = null;
+    if (top != null) {
+      suggested = ask == null || top + 1 < ask ? top + 1 : top;
+    } else if (last != null) {
+      suggested = ask != null && ask > 1 ? Math.min(last, ask - 1) : last;
+    } else if (ask != null && ask > 1) {
+      suggested = ask - 1;
+    }
+    setBidUnitPrice(suggested != null && suggested >= 1 ? String(suggested) : '');
+  }, [selectedCommodity]);
+
+  const instantLevels = useMemo(
+    () => (selectedCommodity ? instantSellLevelsFor(selectedCommodity) : []),
+    [selectedCommodity]
+  );
+  const instantDepth = useMemo(
+    () => computeInstantSellQuote(instantLevels, 0),
+    [instantLevels]
+  );
+  const maxInstantQty = Math.min(maxSellableQty, instantDepth.sellableTotal);
+  const instantQuote = useMemo(
+    () => computeInstantSellQuote(instantLevels, instantQty),
+    [instantLevels, instantQty]
+  );
+  useEffect(() => {
+    setInstantQty((prev) => Math.max(1, Math.min(prev, Math.max(1, maxInstantQty))));
+  }, [maxInstantQty]);
+  const canInstantSell =
+    maxInstantQty > 0 && instantDepth.topUnitPrice != null;
+
+  function applyCoins(coins: unknown) {
+    if (typeof coins === 'number' && userId) {
+      onSetUserState({ userId, newState: { twinkleCoins: coins } });
+    }
+  }
+
+  async function handlePostBuyOrder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!userId || !selectedCommodity || biddingRef.current || bidBlocked || buyingRef.current) return;
+    const escrow = bidEscrow;
+    if (escrow.problem) {
+      setActionError(
+        escrow.problem === 'qty'
+          ? `You can bid on up to ${addCommasToNumber(AH_MAX_BID_QTY)} at once.`
+          : escrow.problem === 'price'
+            ? `The highest bid is ${addCommasToNumber(AH_MAX_UNIT_PRICE_COINS)} Coins each.`
+            : escrow.problem === 'total'
+              ? 'That buy order is too large. Lower the quantity or price.'
+              : 'Enter a price per item and a quantity.'
+      );
+      return;
+    }
+    if (twinkleCoins < escrow.totalCoins) {
+      setActionError(
+        `You need ${addCommasToNumber(
+          escrow.totalCoins - twinkleCoins
+        )} more Coins to post this buy order.`
+      );
+      return;
+    }
+    const slug = selectedCommodity.itemSlug;
+    biddingRef.current = true;
+    setBidding(true);
+    setActionError('');
+    setNotice('');
+    clearBidQuote();
+    const attempt = bidAttempt.current;
+    const request = beginTradeRequest(userId, 'ahbid', slug, escrow.quantity, escrow.unitPrice);
+    try {
+      const result = await createAuctionHouseBuyOrder({
+        itemSlug: slug,
+        quantity: escrow.quantity,
+        unitPrice: escrow.unitPrice,
+        clientRequestId: request.id
+      });
+      request.settle();
+      applyCoins(result?.coins);
+      if (!result?.duplicate) trackEvent('trade_action', { action: 'bid' });
+      const order = result?.order;
+      setNotice(
+        result?.duplicate
+          ? 'That buy order is already posted.'
+          : `Buy order posted: ${addCommasToNumber(
+              order?.qtyTotal ?? escrow.quantity
+            )}× ${selectedCommodity.name} at ${addCommasToNumber(
+              order?.unitPrice ?? escrow.unitPrice
+            )} Coins each. ${addCommasToNumber(
+              order?.escrowedCoins ?? escrow.totalCoins
+            )} Coins are held until it fills, you cancel, or it expires.`
+      );
+      await refreshCommodities();
+    } catch (err: any) {
+      const offer = readAskAvailable(err);
+      request.reject(err);
+      if (attempt !== bidAttempt.current) return;
+      if (offer && offer.itemSlug === slug) {
+        setQuotedBid({ ...offer, attempt, requestedQuantity: escrow.quantity });
+        return;
+      }
+      setActionError(
+        err?.message || 'Could not post that buy order right now. Please try again.'
+      );
+    } finally {
+      biddingRef.current = false;
+      setBidding(false);
+    }
+  }
+
+  async function handleBuyAskOffer() {
+    const offer = askOffer;
+    if (!userId || !offer || offer.attempt !== bidAttempt.current || buyingRef.current || buying) return;
+    if (twinkleCoins < offer.maxTotalCoins) {
+      setActionError(
+        `You need ${addCommasToNumber(
+          offer.maxTotalCoins - twinkleCoins
+        )} more Coins to buy ${offer.quantity}×.`
+      );
+      return;
+    }
+    buyingRef.current = true;
+    setBuying(true);
+    setActionError('');
+    setNotice('');
+    const request = beginTradeRequest(userId, 'ahbuy', offer.itemSlug, offer.quantity, offer.maxTotalCoins);
+    try {
+      const result = await buyAuctionHouseCommodity({
+        itemSlug: offer.itemSlug,
+        quantity: offer.quantity,
+        maxTotalCoins: offer.maxTotalCoins,
+        clientRequestId: request.id
+      });
+      request.settle();
+      applyCoins(result?.coins);
+      const bought = Number(result?.quantityBought) || 0;
+      if (bought > 0) trackEvent('trade_action', { action: 'buy' });
+      const remaining = Math.max(0, offer.requestedQuantity - bought);
+      const stillSelected = offer.attempt === bidAttempt.current;
+      if (stillSelected) {
+        clearBidQuote();
+        if (remaining > 0) setBidQty(remaining);
+      }
+      setNotice(
+        `Bought ${bought}× ${result?.itemName || ''} for ${addCommasToNumber(
+          Number(result?.totalCoinsPaid) || 0
+        )} Coins!${
+          stillSelected && remaining > 0
+            ? ` Want the other ${remaining}? Check the refreshed prices, then post a buy order.`
+            : ''
+        }`
+      );
+      await Promise.allSettled([refreshCommodities(true), onMutated()]);
+    } catch (err: any) {
+      request.reject(err);
+      clearBidQuote();
+      setActionError(
+        err?.message || 'Could not complete this purchase. Check the refreshed prices.'
+      );
+      await refreshCommodities(true);
+    } finally {
+      buyingRef.current = false;
+      setBuying(false);
+    }
+  }
+
+  async function handleInstantSell() {
+    if (!userId || !selectedCommodity || instantSellingRef.current || instantSelling) {
+      return;
+    }
+    const quote = instantQuote;
+    if (
+      quote.fillableQuantity !== instantQty ||
+      quote.minUnitPrice == null ||
+      instantQty > maxSellableQty
+    ) {
+      return;
+    }
+    const slug = selectedCommodity.itemSlug;
+    const itemName = selectedCommodity.name;
+    instantSellingRef.current = true;
+    setInstantSelling(true);
+    setActionError('');
+    setNotice('');
+    setSellNotice('');
+    const request = beginTradeRequest(userId, 'ahsell', slug, instantQty, quote.minUnitPrice);
+    try {
+      const result = await instantSellAuctionHouseItem({
+        itemSlug: slug,
+        quantity: instantQty,
+        minUnitPrice: quote.minUnitPrice,
+        clientRequestId: request.id
+      });
+      request.settle();
+      applyCoins(result?.coins);
+      if (result?.satchel) onSatchelUpdated?.(result.satchel);
+      const filled = Number(result?.filledQty) || 0;
+      if (filled > 0 && !result?.duplicate) {
+        trackEvent('trade_action', { action: 'instant_sell' });
+      }
+      const leftover = Math.max(0, instantQty - filled);
+      setNotice(
+        `Sold ${filled}× ${itemName} instantly for ${addCommasToNumber(
+          Number(result?.totalCoinsEarned) || 0
+        )} Coins!${
+          leftover > 0 ? ` The other ${leftover} stayed in your Satchel.` : ''
+        }`
+      );
+      setInstantQty(1);
+      await Promise.all([refreshCommodities(), onMutated()]);
+    } catch (err: any) {
+      request.reject(err);
+      setActionError(
+        err?.code === 'NO_MATCHING_BIDS'
+          ? 'Those buy offers were just filled or changed. Prices are refreshed — take another look.'
+          : err?.message || 'Instant Sell could not complete. Please try again.'
+      );
+      await refreshCommodities().catch(() => {});
+    } finally {
+      instantSellingRef.current = false;
+      setInstantSelling(false);
+    }
+  }
+
   // Server handles color, quality, and search filtering across all listed cards;
   // hydrate locally from cardObj so real-time buys/burns/unlists reflect live.
   const visibleListedCards = useMemo(() => {
@@ -739,6 +1021,8 @@ export default function AuctionHousePanel({
     setBuyQty(1);
     setActionError('');
     setNotice('');
+    clearBidQuote();
+    setBuyMode('now');
     if (slug !== selectedCommodity?.itemSlug) {
       setSellNotice('');
     }
@@ -750,10 +1034,11 @@ export default function AuctionHousePanel({
     setPanelMode(next);
     setActionError('');
     setNotice('');
+    clearBidQuote();
   }
 
   async function handleBuy(qtyOverride?: number) {
-    if (!selectedCommodity || buyingRef.current || buying) return;
+    if (!userId || !selectedCommodity || buyingRef.current || buying) return;
     const qty = qtyOverride ?? buyQty;
     const quote =
       qtyOverride != null
@@ -773,19 +1058,16 @@ export default function AuctionHousePanel({
     setBuying(true);
     setActionError('');
     setNotice('');
+    const request = beginTradeRequest(userId, 'ahbuy', selectedCommodity.itemSlug, qty, quote.totalCoins);
     try {
       const result = await buyAuctionHouseCommodity({
         itemSlug: selectedCommodity.itemSlug,
         quantity: qty,
         maxTotalCoins: quote.totalCoins,
-        clientRequestId: makeAhRequestId('ahbuy', selectedCommodity.itemSlug)
+        clientRequestId: request.id
       });
-      if (typeof result?.coins === 'number' && userId) {
-        onSetUserState({
-          userId,
-          newState: { twinkleCoins: result.coins }
-        });
-      }
+      request.settle();
+      applyCoins(result?.coins);
       if (result.quantityBought > 0) trackEvent('trade_action', {action:'buy'});
       setNotice(
         `Bought ${result.quantityBought}× ${result.itemName} for ${addCommasToNumber(
@@ -794,6 +1076,7 @@ export default function AuctionHousePanel({
       );
       await Promise.all([refreshCommodities(), onMutated()]);
     } catch (err: any) {
+      request.reject(err);
       setActionError(
         err?.message ||
           err?.response?.data?.error ||
@@ -808,7 +1091,7 @@ export default function AuctionHousePanel({
 
   async function handleCreateListing(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedCommodity || listingRef.current || listing) return;
+    if (!userId || !selectedCommodity || listingRef.current || listing) return;
     if (
       sellQty < 1 ||
       sellQty > maxSellableQty ||
@@ -823,13 +1106,15 @@ export default function AuctionHousePanel({
     setActionError('');
     setNotice('');
     setSellNotice('');
+    const request = beginTradeRequest(userId, 'ahlist', selectedCommodity.itemSlug, sellQty, parsedSellUnitPrice);
     try {
       const result = await listAuctionHouseItem({
         itemSlug: selectedCommodity.itemSlug,
         quantity: sellQty,
         unitPriceCoins: parsedSellUnitPrice,
-        clientRequestId: makeAhRequestId('ahlist', selectedCommodity.itemSlug)
+        clientRequestId: request.id
       });
+      request.settle();
       if (result.listing?.quantityTotal > 0) {
         trackEvent('trade_action', { action: 'list' });
       }
@@ -842,6 +1127,7 @@ export default function AuctionHousePanel({
       // Owned counts and the order book come back from the server.
       await Promise.all([refreshCommodities(), onMutated()]);
     } catch (err: any) {
+      request.reject(err);
       setActionError(
         err?.message ||
           err?.response?.data?.error ||
@@ -1059,6 +1345,9 @@ export default function AuctionHousePanel({
                         selectedCommodity?.itemSlug === item.itemSlug;
                       const craftsCount = countRecipesUsing(item.itemSlug);
                       const popItem = toPopoverItem(item);
+                      const isLive = isCommodityActiveMarket(item);
+                      const topBid = item.highestBuyOrderPrice ?? null;
+                      const lastSold = item.lastSoldPrice ?? null;
                       return (
                         <div
                           key={item.itemSlug}
@@ -1067,7 +1356,15 @@ export default function AuctionHousePanel({
                           aria-pressed={isSelected}
                           aria-label={`${item.name}${
                             item.lowestUnitPrice != null
-                              ? `, ${addCommasToNumber(item.lowestUnitPrice)} Coins each`
+                              ? `, lowest ask ${addCommasToNumber(item.lowestUnitPrice)} Coins`
+                              : ''
+                          }${
+                            topBid != null
+                              ? `, top buy offer ${addCommasToNumber(topBid)} Coins`
+                              : ''
+                          }${
+                            lastSold != null
+                              ? `, last sold ${addCommasToNumber(lastSold)} Coins`
                               : ''
                           }`}
                           className={cx(
@@ -1102,6 +1399,13 @@ export default function AuctionHousePanel({
                           </MaterialRecipePopover>
                           <div className="row-main">
                             <div className="row-title-line">
+                              {isLive && (
+                                <span
+                                  className={liveDotCls}
+                                  title="Active market"
+                                  aria-hidden="true"
+                                />
+                              )}
                               <span className="row-name">{item.name}</span>
                               <span
                                 className="rarity-badge"
@@ -1119,8 +1423,17 @@ export default function AuctionHousePanel({
                                   ? `${addCommasToNumber(item.totalAvailable)} available`
                                   : item.myListedQuantity > 0
                                     ? `Only your ${item.myListedQuantity} listed`
-                                    : 'No active listings'}
+                                    : (item.totalBuyOrderQty ?? 0) > 0
+                                      ? `${addCommasToNumber(
+                                          item.totalBuyOrderQty ?? 0
+                                        )} wanted`
+                                      : 'No active listings'}
                               </span>
+                              {lastSold != null && (
+                                <span className="row-last">
+                                  Last {addCommasToNumber(lastSold)}
+                                </span>
+                              )}
                               {item.myAvailableQuantity > 0 && (
                                 <span className="row-owned">
                                   In bag: {addCommasToNumber(item.myAvailableQuantity)}
@@ -1148,10 +1461,15 @@ export default function AuctionHousePanel({
                                 <span className="row-price">
                                   {addCommasToNumber(item.lowestUnitPrice)}
                                 </span>
-                                <span className="row-price-unit">Coins / ea</span>
+                                <span className="row-price-unit">ask / ea</span>
                               </>
                             ) : (
                               <span className="row-price-empty">—</span>
+                            )}
+                            {topBid != null && (
+                              <span className="row-bid">
+                                Offer {addCommasToNumber(topBid)}
+                              </span>
                             )}
                           </div>
                         </div>
@@ -1203,18 +1521,46 @@ export default function AuctionHousePanel({
                               <span className="owned-pill">
                                 You own {addCommasToNumber(ownedQty)}
                               </span>
-                              {selectedCommodity.lowestUnitPrice != null && (
-                                <span className="owned-pill">
-                                  Lowest{' '}
-                                  {addCommasToNumber(
-                                    selectedCommodity.lowestUnitPrice
-                                  )}{' '}
-                                  Coins
-                                </span>
-                              )}
                             </div>
                           </div>
                         </div>
+
+                        <dl className={priceAnchorsCls} aria-label="Market prices">
+                          <div className="anchor">
+                            <dt>Lowest Ask</dt>
+                            <dd>
+                              {selectedCommodity.lowestUnitPrice != null
+                                ? addCommasToNumber(selectedCommodity.lowestUnitPrice)
+                                : '—'}
+                            </dd>
+                          </div>
+                          <div className="anchor bid">
+                            <dt>Top Buy Offer</dt>
+                            <dd>
+                              {topBidPrice != null
+                                ? addCommasToNumber(topBidPrice)
+                                : '—'}
+                            </dd>
+                          </div>
+                          <div className="anchor">
+                            <dt>Last Sold</dt>
+                            <dd>
+                              {lastSoldPrice != null
+                                ? addCommasToNumber(lastSoldPrice)
+                                : '—'}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        {selectedCommodity.sourceHint ? (
+                          <p className={sourceHintCls}>
+                            <Icon icon="lightbulb" />
+                            <span>
+                              <strong>How to earn:</strong>{' '}
+                              {selectedCommodity.sourceHint}
+                            </span>
+                          </p>
+                        ) : null}
 
                         <FilterBar
                           bordered
@@ -1269,9 +1615,10 @@ export default function AuctionHousePanel({
                           </nav>
                         </FilterBar>
 
+                        <div className={bookGridCls}>
                         <div className={depthSectionCls}>
                           <div className="depth-head">
-                            <span>Order Book Depth</span>
+                            <span>Asks · sellers</span>
                             {selectedCommodity.priceLevels.length > 3 ? (
                               <button
                                 type="button"
@@ -1333,8 +1680,107 @@ export default function AuctionHousePanel({
                             </div>
                           )}
                         </div>
+                        <div className={depthSectionCls}>
+                          <div className="depth-head">
+                            <span>Buy orders · buyers</span>
+                            <span>Highest fills first</span>
+                          </div>
+                          {(selectedCommodity.buyOrderLevels || []).length > 0 ? (
+                            <div className="depth-list">
+                              {(selectedCommodity.buyOrderLevels || []).map(
+                                (lvl) => (
+                                  <div
+                                    key={lvl.unitPrice}
+                                    className="depth-row bid-row"
+                                  >
+                                    <span className="depth-price">
+                                      {addCommasToNumber(lvl.unitPrice)} Coins / ea
+                                      {lvl.hasMine && (
+                                        <span className="mine-tag">Yours</span>
+                                      )}
+                                    </span>
+                                    <span className="depth-qty">
+                                      {addCommasToNumber(lvl.quantity)} wanted
+                                    </span>
+                                  </div>
+                                )
+                              )}
+                            </div>
+                          ) : (
+                            <div className={emptyBoxCls}>
+                              <p>No buy orders yet.</p>
+                            </div>
+                          )}
+                        </div>
+                        </div>
 
                         {isSell ? (
+                          <>
+                          {canInstantSell && (
+                            <section
+                              className={instantSellCardCls}
+                              aria-label={`Instant Sell ${selectedCommodity.name}`}
+                            >
+                              <div className="is-head">
+                                <span className="is-title">
+                                  <Icon icon="bolt" />
+                                  <span>Sell instantly to buyers</span>
+                                </span>
+                                <span className="is-sub">
+                                  {addCommasToNumber(instantDepth.sellableTotal)}{' '}
+                                  wanted · best offer{' '}
+                                  {addCommasToNumber(instantDepth.topUnitPrice ?? 0)}{' '}
+                                  Coins · 0% fee
+                                </span>
+                              </div>
+                              <div className="is-row">
+                                <QuantityStepper
+                                  id="ah-instant-qty"
+                                  value={instantQty}
+                                  max={Math.max(1, maxInstantQty)}
+                                  disabled={instantSelling}
+                                  onChange={setInstantQty}
+                                  decreaseLabel="Decrease instant sell quantity"
+                                  increaseLabel="Increase instant sell quantity"
+                                  showMax
+                                />
+                                <button
+                                  type="button"
+                                  className={instantSellBtnCls}
+                                  disabled={
+                                    instantSelling ||
+                                    instantQuote.fillableQuantity !== instantQty ||
+                                    instantQuote.totalCoins <= 0
+                                  }
+                                  onClick={() => void handleInstantSell()}
+                                >
+                                  <Icon
+                                    icon={instantSelling ? 'spinner' : 'bolt'}
+                                    spin={instantSelling}
+                                  />
+                                  <span>
+                                    {instantSelling
+                                      ? 'Selling...'
+                                      : `Instant Sell (+${addCommasToNumber(
+                                          instantQuote.totalCoins
+                                        )} Coins)`}
+                                  </span>
+                                </button>
+                              </div>
+                              {instantQuote.minUnitPrice != null && (
+                                <p className="is-note">
+                                  Price-protected: never below{' '}
+                                  {addCommasToNumber(instantQuote.minUnitPrice)}{' '}
+                                  Coins each. Coins arrive right away.
+                                </p>
+                              )}
+                            </section>
+                          )}
+                          {canInstantSell && (
+                            <div className={orDividerCls} aria-hidden="true">
+                              <span>or post a sell listing</span>
+                            </div>
+                          )}
                           <form
                             onSubmit={handleCreateListing}
                             className={panelStackCls}
@@ -1532,6 +1978,7 @@ export default function AuctionHousePanel({
                               headingNote="so you know what you’re selling"
                             />
                           </form>
+                          </>
                         ) : (
                           <>
                             {sellNotice && (
@@ -1541,6 +1988,252 @@ export default function AuctionHousePanel({
                               </div>
                             )}
                             {maxBuyableFromBook > 0 && (
+                              <div
+                                className={buyModeToggleCls}
+                                role="tablist"
+                                aria-label="How to buy"
+                              >
+                                <button
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={effectiveBuyMode === 'now'}
+                                  className={
+                                    effectiveBuyMode === 'now' ? 'active' : ''
+                                  }
+                                  onClick={() => {
+                                    setBuyMode('now');
+                                    clearBidQuote();
+                                  }}
+                                >
+                                  Buy now
+                                </button>
+                                <button
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={effectiveBuyMode === 'bid'}
+                                  className={
+                                    effectiveBuyMode === 'bid' ? 'active' : ''
+                                  }
+                                  onClick={() => setBuyMode('bid')}
+                                >
+                                  Post buy order
+                                </button>
+                              </div>
+                            )}
+
+                            {askOffer && (
+                              <div className={askOfferCls} role="status">
+                                <div className="ao-copy">
+                                  <strong>Cheaper listing available</strong>
+                                  <span>
+                                    {addCommasToNumber(askOffer.quantity)}× {selectedCommodity.name} at{' '}
+                                    {addCommasToNumber(askOffer.unitPriceCoins)}{' '}
+                                    Coins each ·{' '}
+                                    {addCommasToNumber(askOffer.maxTotalCoins)}{' '}
+                                    Coins total. Buy now instead?
+                                  </span>
+                                </div>
+                                <div className="ao-actions">
+                                  <Button
+                                    variant="solid"
+                                    color={accentButtonColorKey}
+                                    tone="flat"
+                                    uppercase={false}
+                                    size="sm"
+                                    className={themeSolidBtnCls}
+                                    loading={buying}
+                                    disabled={buying}
+                                    onClick={() => void handleBuyAskOffer()}
+                                  >
+                                    Buy {addCommasToNumber(askOffer.quantity)}× {selectedCommodity.name} for{' '}
+                                    {addCommasToNumber(askOffer.maxTotalCoins)} Coins
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    color="darkerGray"
+                                    tone="flat"
+                                    uppercase={false}
+                                    size="sm"
+                                    disabled={buying}
+                                    onClick={clearBidQuote}
+                                  >
+                                    Not now
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+
+                            {effectiveBuyMode === 'bid' && (
+                              <form
+                                onSubmit={handlePostBuyOrder}
+                                className={panelStackCls}
+                                aria-label={`Post a buy order for ${selectedCommodity.name}`}
+                              >
+                                <div className={marketRefBoxCls}>
+                                  {maxBuyableFromBook <= 0 ? (
+                                    <span>
+                                      <strong>No sellers right now.</strong> Post
+                                      a buy order — anyone holding{' '}
+                                      {selectedCommodity.name} can fill it
+                                      instantly, straight into your Satchel.
+                                    </span>
+                                  ) : (
+                                    <span>
+                                      Name your price. Sellers can fill your
+                                      order anytime in the next 7 days.
+                                    </span>
+                                  )}
+                                  {topBidPrice != null && (
+                                    <div className={quickQtyRowCls}>
+                                      {[
+                                        {
+                                          price: topBidPrice,
+                                          label: `Match top offer (${addCommasToNumber(topBidPrice)})`
+                                        },
+                                        {
+                                          price: topBidPrice + 1,
+                                          label: `Outbid (${addCommasToNumber(topBidPrice + 1)})`
+                                        }
+                                      ].map((chip) => {
+                                        const active =
+                                          parsedBidUnitPrice === chip.price;
+                                        return (
+                                          <Button
+                                            key={chip.label}
+                                            variant={active ? 'soft' : 'outline'}
+                                            shape="pill"
+                                            size="sm"
+                                            color={
+                                              active
+                                                ? accentButtonColorKey
+                                                : 'darkerGray'
+                                            }
+                                            tone="flat"
+                                            uppercase={false}
+                                            className={cx(
+                                              filterChipBtnCls,
+                                              active && filterChipActiveCls
+                                            )}
+                                            disabled={bidding || buying}
+                                            onClick={() => {
+                                              clearBidQuote();
+                                              setBidUnitPrice(String(chip.price));
+                                            }}
+                                          >
+                                            {chip.label}
+                                          </Button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className={twoColFieldsCls}>
+                                  <div className={fieldGroupCls}>
+                                    <label htmlFor="ah-bid-price">
+                                      Your price per item
+                                    </label>
+                                    <div className={priceInputWrapCls}>
+                                      <input
+                                        id="ah-bid-price"
+                                        type="text"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
+                                        autoComplete="off"
+                                        maxLength={8}
+                                        className={inputCls}
+                                        value={bidUnitPrice}
+                                        disabled={bidding || buying}
+                                        placeholder="e.g. 50"
+                                        onChange={(e) => {
+                                          setBidUnitPrice(
+                                            sanitizeDigits(e.target.value, 8)
+                                          );
+                                          clearBidQuote();
+                                        }}
+                                      />
+                                      <span className="unit" aria-hidden="true">
+                                        Coins
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className={fieldGroupCls}>
+                                    <label htmlFor="ah-bid-qty">Quantity</label>
+                                    <QuantityStepper
+                                      id="ah-bid-qty"
+                                      value={bidQty}
+                                      max={AH_MAX_BID_QTY}
+                                      disabled={bidding || buying}
+                                      onChange={(next) => {
+                                        setBidQty(next);
+                                        clearBidQuote();
+                                      }}
+                                      decreaseLabel="Decrease buy order quantity"
+                                      increaseLabel="Increase buy order quantity"
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className={summaryBoxCls}>
+                                  <div className="sum-row total">
+                                    <span>Coins held for this order</span>
+                                    <strong>
+                                      {addCommasToNumber(bidEscrow.totalCoins)}{' '}
+                                      Coins
+                                    </strong>
+                                  </div>
+                                  <div className="sum-row muted">
+                                    <span>Your balance</span>
+                                    <span>
+                                      {addCommasToNumber(twinkleCoins)} Coins
+                                    </span>
+                                  </div>
+                                  <p className="slippage-note">
+                                    0% fee · any unfilled Coins come back if you
+                                    cancel or the order expires.
+                                  </p>
+                                </div>
+
+                                {bidEscrow.totalCoins > 0 &&
+                                  twinkleCoins < bidEscrow.totalCoins && (
+                                    <div className={warnInlineCls}>
+                                      You need{' '}
+                                      {addCommasToNumber(
+                                        bidEscrow.totalCoins - twinkleCoins
+                                      )}{' '}
+                                      more Coins for this buy order.
+                                    </div>
+                                  )}
+
+                                <button
+                                  type="submit"
+                                  className={fullPrimaryBtnCls}
+                                  disabled={
+                                    bidBlocked ||
+                                    !!bidEscrow.problem ||
+                                    twinkleCoins < bidEscrow.totalCoins
+                                  }
+                                >
+                                  <Icon
+                                    icon={bidding ? 'spinner' : 'handshake'}
+                                    spin={bidding}
+                                  />
+                                  <span>
+                                    {bidding
+                                      ? 'Posting buy order...'
+                                      : bidEscrow.unitPrice >= 1
+                                        ? `Post buy order · ${addCommasToNumber(
+                                            bidEscrow.quantity
+                                          )}× at ${addCommasToNumber(
+                                            bidEscrow.unitPrice
+                                          )}`
+                                        : 'Post buy order'}
+                                  </span>
+                                </button>
+                              </form>
+                            )}
+
+                            {effectiveBuyMode === 'now' && maxBuyableFromBook > 0 && (
                               <>
                                 <div className={fieldGroupCls}>
                                   <label htmlFor="ah-buy-qty">
@@ -2538,6 +3231,285 @@ const commodityRowCls = css`
     font-size: 14px;
     color: #94a3b8;
     font-weight: 700;
+  }
+  .row-bid {
+    margin-top: 1px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #15803d;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .row-last {
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
+const liveDotCls = css`
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+`;
+
+const priceAnchorsCls = css`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  .anchor {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    min-width: 0;
+  }
+  .anchor + .anchor {
+    border-left: 1px solid #e2e8f0;
+  }
+  dt {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  dd {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+  }
+  .anchor.bid dd {
+    color: #15803d;
+  }
+`;
+
+const sourceHintCls = css`
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #334155;
+  svg {
+    margin-top: 2px;
+    color: #d97706;
+    flex-shrink: 0;
+  }
+  strong {
+    color: #0f172a;
+  }
+`;
+
+const bookGridCls = css`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  @media (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bid-row .depth-price {
+    color: #15803d;
+  }
+  .mine-tag {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    border: 1px solid var(--ah-accent-border, #bfdbfe);
+    background: var(--ah-accent-tint, #eaf3fe);
+    color: var(--ah-accent-ink, #2563eb);
+    font-size: 11px;
+    font-weight: 700;
+  }
+`;
+
+const buyModeToggleCls = css`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  button {
+    min-height: 36px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
+  }
+  button.active {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--ah-accent, #418ceb);
+    outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button {
+      transition: none;
+    }
+  }
+`;
+
+const askOfferCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ah-accent-border, #bfdbfe);
+  background: var(--ah-accent-tint, #eaf3fe);
+  .ao-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+  }
+  .ao-copy strong {
+    font-size: 14px;
+    color: var(--ah-accent-ink, #2563eb);
+  }
+  .ao-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+`;
+
+const instantSellCardCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #bbf7d0;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
+  .is-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .is-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 800;
+    color: #14532d;
+  }
+  .is-title svg {
+    color: #16a34a;
+  }
+  .is-sub {
+    font-size: 12px;
+    font-weight: 600;
+    color: #166534;
+    font-variant-numeric: tabular-nums;
+  }
+  .is-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    @media (max-width: 520px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .is-note {
+    margin: 0;
+    font-size: 12px;
+    color: #475569;
+  }
+`;
+
+const instantSellBtnCls = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--tw-radius-sm, 10px);
+  border: 1px solid #15803d;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: #15803d;
+      transform: translateY(-1px);
+    }
+  }
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+  &:disabled {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #475569;
+    cursor: not-allowed;
+  }
+  &:focus-visible {
+    outline: 2px solid #16a34a;
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:hover:not(:disabled) {
+      transform: none;
+    }
+  }
+`;
+
+const orDividerCls = css`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #e2e8f0;
   }
 `;
 

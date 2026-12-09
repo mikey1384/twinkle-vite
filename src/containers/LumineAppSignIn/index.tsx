@@ -11,6 +11,7 @@ import {
   parseAmbassadorParams,
   saveAmbassadorAttribution
 } from '~/helpers/ambassadorAttribution';
+import { normalizeShareCode } from '~/liteHost/shareCode';
 
 // /lumine-app/signin?app=<id>&origin=<app address>&challenge=…&state=…&return=…
 // "Sign in with Twinkle" for a Lumine app on its own address. The member is
@@ -32,6 +33,8 @@ export default function LumineAppSignIn() {
   const returnUrl = params.get('return') || '';
   // an app account linking Twinkle (the code is traded at app-session/link)
   const link = params.get('link') === '1';
+  // standalone campaign code forwarded by the app's host (?r=)
+  const shareCode = normalizeShareCode(params.get('r'));
   const parsedAmb = parseAmbassadorParams(location.search);
   const storedAmb = getStoredAmbassadorAttribution();
   useEffect(() => {
@@ -164,6 +167,7 @@ export default function LumineAppSignIn() {
       signUp={
         signingUp && !userId && app ? (
           <AppSignUp
+            key={JSON.stringify([buildId, origin, shareCode])}
             buildId={buildId}
             origin={origin}
             appTitle={app.title}
@@ -171,6 +175,7 @@ export default function LumineAppSignIn() {
             t={SIGNIN_TEXT[lang]}
             initialReferralCode={initialReferralCode}
             ambassadorToken={initialAmbassadorToken}
+            shareCode={shareCode}
             onBack={() => setSigningUp(false)}
             onCreated={(account) => {
               onSignup(account);

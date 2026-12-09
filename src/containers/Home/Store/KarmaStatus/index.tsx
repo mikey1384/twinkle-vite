@@ -8,6 +8,7 @@ import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import AppReferralProgress, { type AppReferrals } from './AppReferralProgress';
 import KarmaExplanationModal from './KarmaExplanationModal';
+import ShareAnalyticsPanel from './ShareAnalyticsPanel';
 import { homePanelClass } from '~/theme/homePanels';
 import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -188,29 +189,6 @@ const launchpadDescClass = css`
   color: #475569;
 `;
 
-const shareDrawerClass = css`
-  margin-top: 0.75rem;
-  padding: 1.15rem 1.3rem;
-  border-radius: 12px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-`;
-
-const shareAppRowClass = css`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-  padding: 0.7rem 0.9rem;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-`;
-
 export default function KarmaStatus({
   karmaPoints,
   level,
@@ -240,8 +218,7 @@ export default function KarmaStatus({
 }) {
   const navigate = useNavigate();
   const [karmaExplanationShown, setKarmaExplanationShown] = useState(false);
-  const [shareDrawerOpen, setShareDrawerOpen] = useState(false);
-  const [copiedBuildId, setCopiedBuildId] = useState<number | null>(null);
+  const [sharePanelOpen, setSharePanelOpen] = useState(false);
   const homeMenuItemActiveRole = useRoleColor('homeMenuItemActive', {
     fallback: 'logoBlue'
   });
@@ -283,24 +260,8 @@ export default function KarmaStatus({
 
   const launchpad = karmaV2?.launchpad || null;
   const referrals = launchpad?.appReferrals;
-  const publishedApps = referrals?.publishedApps || [];
-
-  async function handleCopyAppLink(buildId: number) {
-    const origin =
-      typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : 'https://www.twin-kle.com';
-    const url = `${origin}/app/${buildId}?refBuild=${buildId}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedBuildId(buildId);
-      setTimeout(() => {
-        setCopiedBuildId((curr) => (curr === buildId ? null : curr));
-      }, 2200);
-    } catch {
-      navigate(`/app/${buildId}`);
-    }
-  }
+  const outsideVisitKp = referrals?.cpcOutsideKp ?? 10;
+  const signupKp = referrals?.kpPerAction ?? 200;
 
   return (
     <div className={cx(homePanelClass, karmaCardClass)} style={karmaPanelVars}>
@@ -394,12 +355,15 @@ export default function KarmaStatus({
                     <span className={launchpadTitleClass}>
                       Share Your Lumine App
                     </span>
-                    <span className={kpPillClass}>+150 KP</span>
+                    <span className={kpPillClass}>
+                      +{outsideVisitKp} KP / outside visit · +{signupKp} KP /
+                      signup
+                    </span>
                   </div>
                   <div className={launchpadDescClass}>
-                    Share a published Lumine app link — earn +150 KP when a new
-                    learner joins and completes a mission or learns across 3
-                    days.
+                    Share any published Lumine app&apos;s website outside
+                    Twinkle — earn KP for real visitors &amp; new learners (and
+                    Bridge Builder credit!).
                   </div>
                   {referrals && (
                     <AppReferralProgress referrals={referrals} className={launchpadDescClass} />
@@ -407,80 +371,20 @@ export default function KarmaStatus({
                 </div>
               </div>
               <Button
-                variant="outline"
+                variant={sharePanelOpen ? 'soft' : 'outline'}
                 color="neutral"
                 shape="rounded"
                 size="sm"
-                trailingIcon={
-                  publishedApps.length > 0 ? 'share' : 'arrow-right'
-                }
-                onClick={() => {
-                  if (publishedApps.length > 0) {
-                    setShareDrawerOpen((v) => !v);
-                  } else {
-                    navigate('/build');
-                  }
-                }}
+                trailingIcon={sharePanelOpen ? 'chevron-up' : 'chart-line'}
+                aria-expanded={sharePanelOpen}
+                onClick={() => setSharePanelOpen((v) => !v)}
               >
-                {publishedApps.length > 0 ? 'Share Link' : 'Open Build'}
+                {sharePanelOpen ? 'Hide links & stats' : 'Links & stats'}
               </Button>
             </div>
           </div>
 
-          {shareDrawerOpen && publishedApps.length > 0 && (
-            <div className={shareDrawerClass}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.8rem'
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: '1.4rem',
-                    fontWeight: 700,
-                    color: '#0f172a'
-                  }}
-                >
-                  Copy a referral link for your published Lumine app
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => navigate('/build')}
-                >
-                  Go to Build
-                </Button>
-              </div>
-              {publishedApps.map((app) => (
-                <div key={app.id} className={shareAppRowClass}>
-                  <span
-                    style={{
-                      fontSize: '1.35rem',
-                      fontWeight: 600,
-                      color: '#1e293b'
-                    }}
-                  >
-                    {app.title}
-                  </span>
-                  <Button
-                    variant="solid"
-                    color={copiedBuildId === app.id ? 'success' : 'neutral'}
-                    size="sm"
-                    shape="rounded"
-                    onClick={() => handleCopyAppLink(app.id)}
-                  >
-                    <Icon icon={copiedBuildId === app.id ? 'check' : 'copy'} />
-                    <span>
-                      {copiedBuildId === app.id ? 'Copied!' : 'Copy Share Link'}
-                    </span>
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
+          {sharePanelOpen && <ShareAnalyticsPanel />}
 
           {karmaExplanationShown && (
             <KarmaExplanationModal

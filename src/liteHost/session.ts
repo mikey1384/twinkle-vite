@@ -4,6 +4,7 @@
 // app's code runs on another origin and can never read them).
 import { getTwinkleDeviceId } from '~/helpers/userDataHelpers';
 import { appendLiteHostAmbassadorParams } from './ambassadorAttribution';
+import { appendLiteHostShareCodeParam } from './shareCode';
 
 // Canonical Twinkle production web origins that may host /lumine-app/signin.
 // Accepting all four when a hosted app's baked host.html points to any of them
@@ -105,8 +106,10 @@ export async function createPkcePair() {
 export function createSessionStore(
   config: LiteHostConfig,
   {
-    beforeSignedIn
+    beforeSignedIn,
+    waitForShareDecision
   }: {
+    waitForShareDecision?: () => Promise<void>;
     // Runs with a new session's pass before the app hears about it (the
     // guest's on-device progress is carried over first, so the app's first
     // read as the member already finds it). Never blocks for long.
@@ -459,7 +462,17 @@ export function createSessionStore(
   // twin-kle.com's sign-in window; resolves with its one-time code, or null
   // when it was closed (or the page is leaving for the redirect fallback).
   async function openTwinkleWindow({ link }: { link: boolean }) {
-    const { verifier, challenge } = await createPkcePair();
+    // Reserve the window during the click, before PKCE or campaign attribution
+    // yields. A blocked popup uses the same final URL in the host tab.
+    const popup = window.open('about:blank', 'lumine-signin', 'width=460,height=640');
+    const [{ verifier, challenge }] = await Promise.all([
+      createPkcePair(),
+      waitForShareDecision?.()
+    ]).catch((error) => {
+      popup?.close();
+      throw error;
+    });
+    if (popup?.closed) return null;
     const state = base64Url(crypto.getRandomValues(new Uint8Array(12)));
     // The code is bound to this exact page (the API checks it again when
     // the code is traded).
@@ -473,12 +486,14 @@ export function createSessionStore(
     url.searchParams.set('return', returnUrl);
     if (link) url.searchParams.set('link', '1');
     appendLiteHostAmbassadorParams(url, config.buildId);
-    const popup = window.open(url.toString(), 'lumine-signin', 'width=460,height=640');
+    // the campaign code rides along so a new account credits the sharer
+    appendLiteHostShareCodeParam(url, config.buildId);
     if (!popup) {
       // Popup blocked: the sign-in page redirects back here with the code.
       window.location.assign(url.toString());
       return null;
     }
+    popup.location.href = url.toString();
     return new Promise<{ code: string; verifier: string; returnUrl: string } | null>((resolve) => {
       const allowedOrigins = trustedTwinkleAuthOrigins(config.siteOrigin);
       const timer = window.setInterval(() => {

@@ -166,6 +166,7 @@ async function start() {
       }`
   );
   const session = createSessionStore(config, {
+    waitForShareDecision: (): Promise<void> => telemetry.waitForShareDecision(),
     beforeSignedIn: async (accessToken) => {
       const pending = guestStore.takeForCarryover();
       if (!pending) return;

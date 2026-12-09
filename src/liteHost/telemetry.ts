@@ -7,6 +7,10 @@ import { USER_ACTIVITY_INPUT_EVENT } from '~/helpers/userActivity';
 import type { BuildRuntimeObservationState } from '~/containers/Build/types/runtimeObservationTypes';
 import type { LiteHostConfig } from './session';
 import { appendLiteHostAmbassadorParams } from './ambassadorAttribution';
+import {
+  applyLiteHostShareDecision,
+  readLiteHostShareCandidates
+} from './shareCode';
 
 export type LiteHostFunnelEvent =
   | 'badge_open'
@@ -33,6 +37,7 @@ export interface LiteHostTelemetryErrorSample {
 
 export interface LiteHostTelemetry {
   start(): void;
+  waitForShareDecision(timeoutMs?: number): Promise<void>;
   recordRuntimeObservation(state: BuildRuntimeObservationState): void;
   trackFunnel(event: LiteHostFunnelEvent): void;
   flush(kind?: 'pulse' | 'end'): void;
@@ -47,6 +52,8 @@ const ERROR_FLUSH_DEBOUNCE_MS = 2_500;
 const MAX_PULSES_PER_TAB = 30;
 const MAX_ERRORS_PER_VISIT = 3;
 const MAX_BOOT_MS = 120_000;
+// The same trusted inputs the static host bootstrap records.
+const TRUSTED_INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
 
 export function detectLiteHostSurface(
   hostname: string,
@@ -151,6 +158,7 @@ export function createLiteHostTelemetry({
     deps.perfNowMs ??
     (() => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0));
 
+  let pendingShareDecision: Promise<void> | undefined;
   let started = false;
   let destroyed = false;
   let ended = false;
@@ -169,6 +177,9 @@ export function createLiteHostTelemetry({
   let activeVisibleMs = 0;
   let lastActivityAtMs = nowMs();
   let hostInteracted = false;
+  // Sticky: true only after trusted, visible pointer/key/scroll input (host
+  // or relayed from the app frame). Time, rendering and focus never set it.
+  let interacted = false;
   let engaged = false;
   let meaningfulRender = false;
 
@@ -267,6 +278,9 @@ export function createLiteHostTelemetry({
       token: visitToken,
       activeSeconds: Math.floor(activeVisibleMs / 1000),
       engaged,
+      interacted:
+        interacted ||
+        Boolean((win as { __lumineInteracted?: unknown } | undefined)?.__lumineInteracted === true),
       booted,
       ...(bootMs !== null ? { bootMs } : {}),
       funnelFlags,
@@ -315,6 +329,8 @@ export function createLiteHostTelemetry({
 
   let reportedShowcasePlay = false;
   const onIframeActivity = () => {
+    // verified runtime-user-activity relay from the app frame
+    if (doc?.visibilityState === 'visible') interacted = true;
     recordActivity('iframe');
     if (!reportedShowcasePlay && meaningfulRender && doc?.visibilityState === 'visible' && win?.parent && win.parent !== win) {
       const parentOrigin = sanitizeReferrerOrigin(doc.referrer);
@@ -325,6 +341,11 @@ export function createLiteHostTelemetry({
     }
   };
   const onHostInput = () => recordActivity('host');
+  const onTrustedInput = (event: Event) => {
+    if (event?.isTrusted === true && doc?.visibilityState === 'visible') {
+      interacted = true;
+    }
+  };
   const onVisibilityChange = () => {
     if (!doc) return;
     const atMs = nowMs();
@@ -380,6 +401,9 @@ export function createLiteHostTelemetry({
     win.addEventListener(USER_ACTIVITY_INPUT_EVENT, onIframeActivity);
     win.addEventListener('pointerdown', onHostInput, { passive: true });
     win.addEventListener('keydown', onHostInput, { passive: true });
+    for (const type of TRUSTED_INPUT_EVENTS) {
+      win.addEventListener(type, onTrustedInput, { capture: true, passive: true });
+    }
     win.addEventListener('pagehide', onPageHide);
     win.addEventListener('error', onWindowError, true);
     win.addEventListener('unhandledrejection', onUnhandledRejection);
@@ -417,8 +441,10 @@ export function createLiteHostTelemetry({
         .filter(Boolean).length
     );
     const webdriver = Boolean(nav?.webdriver);
+    // Campaign candidates (`?r=`); the API picks and returns the accepted one.
+    const shareCandidates = readLiteHostShareCandidates(config.buildId, win as any);
 
-    void getAccessToken()
+    const startRequest = getAccessToken()
       .catch(() => null)
       .then((accessToken) => {
         if (destroyed) return null;
@@ -434,12 +460,26 @@ export function createLiteHostTelemetry({
             referrer,
             utmSource: utmSource.slice(0, 64),
             pathDepth,
-            webdriver
+            webdriver,
+            ...(shareCandidates.shareCode
+              ? { shareCode: shareCandidates.shareCode }
+              : {}),
+            ...(shareCandidates.fallbackShareCode
+              ? { fallbackShareCode: shareCandidates.fallbackShareCode }
+              : {})
           })
         });
       })
       .then((response) => (response && response.ok && response.status === 200 ? response.json() : null))
       .then((data: any) => {
+        if (data && typeof data === 'object' && 'acceptedShareCode' in data) {
+          applyLiteHostShareDecision(
+            config.buildId,
+            data.acceptedShareCode,
+            shareCandidates,
+            win as any
+          );
+        }
         if (destroyed) return;
         const token = typeof data?.token === 'string' ? data.token.trim() : '';
         if (!token) return;
@@ -454,6 +494,24 @@ export function createLiteHostTelemetry({
       .catch(() => {
         // Telemetry is strictly fail-open and never disrupts the hosted app.
       });
+    if (shareCandidates.shareCode) {
+      pendingShareDecision = startRequest.finally(() => {
+        pendingShareDecision = undefined;
+      });
+    }
+  }
+
+  async function waitForShareDecision(timeoutMs = 2500) {
+    if (!pendingShareDecision) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        pendingShareDecision,
+        new Promise<void>((resolve) => { timer = setTimeout(resolve, timeoutMs); })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function recordRuntimeObservation(state: BuildRuntimeObservationState) {
@@ -537,6 +595,9 @@ export function createLiteHostTelemetry({
       win.removeEventListener(USER_ACTIVITY_INPUT_EVENT, onIframeActivity);
       win.removeEventListener('pointerdown', onHostInput);
       win.removeEventListener('keydown', onHostInput);
+      for (const type of TRUSTED_INPUT_EVENTS) {
+        win.removeEventListener(type, onTrustedInput, { capture: true });
+      }
       win.removeEventListener('pagehide', onPageHide);
       win.removeEventListener('error', onWindowError, true);
       win.removeEventListener('unhandledrejection', onUnhandledRejection);
@@ -546,6 +607,7 @@ export function createLiteHostTelemetry({
 
   return {
     start,
+    waitForShareDecision,
     recordRuntimeObservation,
     trackFunnel,
     flush,

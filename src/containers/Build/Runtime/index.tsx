@@ -65,6 +65,7 @@ import SocialWalkupOverlay from './SocialWalkupOverlay';
 import CommentLumineProvider from './CommentLumineProvider';
 import CollaborationRequestModal from '~/components/Modals/BuildCollaborationRequestModal';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
+import LumineShareLinkModal from '~/components/Modals/LumineShareLinkModal';
 import RewardSettingsModal from '~/components/Build/Rewards/RewardSettingsModal';
 import useRelease from '~/components/Build/hooks/useRelease';
 import BuildAppNotificationSettingsModal, {
@@ -1205,6 +1206,7 @@ export default function BuildRuntime({
   const [error, setError] = useState('');
   const [appTransferShown, setAppTransferShown] = useState(false);
   const [reachOpen, setReachOpen] = useState(false);
+  const [shareEarnShown, setShareEarnShown] = useState(false);
   const [build, setBuild] = useState<RuntimeBuild | null>(null);
   const [loadedRuntimeSource, setLoadedRuntimeSource] =
     useState<BuildRuntimeSource>('published');
@@ -2826,6 +2828,21 @@ export default function BuildRuntime({
                         )}
                       </button>
                     ) : null}
+                    {!!userId &&
+                    build.isPublic &&
+                    build.publicAddress?.host &&
+                    !build.isRewardReviewProposal ? (
+                      <button
+                        type="button"
+                        className={runtimeActionButtonClass}
+                        onClick={() => setShareEarnShown(true)}
+                        title="Share this app’s website and earn KP"
+                        aria-label="Share & Earn KP"
+                      >
+                        <Icon icon="bullhorn" />
+                        {!compactActions && <span>Share &amp; Earn KP</span>}
+                      </button>
+                    ) : null}
                     {showRuntimeFavoriteButton ? (
                       <FavoriteButton
                         buildId={runtimeFavoriteBuildId}
@@ -3087,6 +3104,14 @@ export default function BuildRuntime({
                 buildId={Number(build.id)}
                 appTitle={String(build.title || '')}
                 onClose={() => setReachOpen(false)}
+              />
+            ) : null}
+            {shareEarnShown && build.publicAddress?.host ? (
+              <LumineShareLinkModal
+                buildId={Number(build.id)}
+                appTitle={String(build.title || '')}
+                host={build.publicAddress.host}
+                onHide={() => setShareEarnShown(false)}
               />
             ) : null}
             {appTransferShown && !build.isRewardReviewProposal && (

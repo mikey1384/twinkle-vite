@@ -55,4 +55,10 @@ export const notiFeedListItem = css`
     white-space: nowrap;
     margin-top: 0.2rem;
   }
+  @media (max-width: ${mobileMaxWidth}) {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    margin-bottom: 0.75rem;
+  }
 `;

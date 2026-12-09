@@ -141,12 +141,11 @@ function labelFromStage(stage: CardImageStage, callingOpenAITime: number) {
   }
 }
 
-// Three columns only fit when every track keeps its minimum: the card column
-// (30rem card + 2.4rem padding), Details (its 2rem frame plus the prompt's 5rem
-// side padding leave ~14rem of text at 28rem), the 24rem menu and two 2rem
-// gaps. Below that the menu moves under Card + Details; otherwise Details is
-// squeezed to one word per line (an 800px dialog has only ~74rem of content).
-const THREE_COLUMN_MIN_WIDTH = '88.4rem';
+// Keep the classic horizontal desktop layout (Card | Details | Menu) whenever
+// the dialog has >= 66rem of content width. AICardModal trims AICardDetails'
+// outer side padding and widens the dialog up to 96rem so all three columns fit
+// side-by-side on desktop without squeezing Details or clipping Menu buttons.
+const THREE_COLUMN_MIN_WIDTH = '66rem';
 
 export default function AICardModal({
   cardId,
@@ -505,7 +504,8 @@ export default function AICardModal({
       isOpen
       onClose={onHide}
       size="lg"
-      bodyPadding="clamp(2.5rem, 3vw, 3rem)"
+      style={{ maxWidth: 'min(96rem, 94vw)' }}
+      bodyPadding="clamp(1.6rem, 2.4vw, 2.4rem)"
       closeOnBackdropClick={!(usermenuShown || signinModalShown)}
       header={
         <div>
@@ -553,16 +553,11 @@ export default function AICardModal({
               /* The menu column keeps a comfortable 24rem on wide modals so
                  List for sale / Burn / Distill never clip. */
               grid-template-columns:
-                auto minmax(0, 1fr) minmax(24rem, 1.05fr);
-              column-gap: 2rem;
-              grid-row-gap: 2rem;
-              /* Narrower: Card + Details on top, Menu/Offers full width
-                 below. The container query follows the modal's real width
-                 (see THREE_COLUMN_MIN_WIDTH); the media query is the fallback
-                 for older browsers. */
-              @media (max-width: 1024px) {
-                grid-template-columns: auto minmax(0, 1fr);
-              }
+                auto minmax(0, 1.15fr) minmax(24rem, 1fr);
+              column-gap: 1.8rem;
+              grid-row-gap: 1.8rem;
+              /* Only stack the Menu underneath on narrow/mobile dialogs where
+                 three side-by-side columns genuinely cannot fit. */
               @container ai-card-modal (max-width: ${THREE_COLUMN_MIN_WIDTH}) {
                 grid-template-columns: auto minmax(0, 1fr);
               }
@@ -580,11 +575,11 @@ export default function AICardModal({
                 display: flex;
                 justify-content: center;
                 align-items: center;
-                padding: 1.4rem 1.2rem;
+                padding: 0.8rem 0.8rem;
                 /* Bound the tilted corners inside the scrollport on tall screens. */
                 .card {
-                  max-width: 30rem;
-                  max-height: 43rem;
+                  max-width: 26rem;
+                  max-height: 39rem;
                 }
                 @media (max-width: ${mobileMaxWidth}) {
                   grid-column: 1;
@@ -605,6 +600,14 @@ export default function AICardModal({
                 grid-row: span 1;
                 display: flex;
                 flex-direction: column;
+                min-width: 0;
+                .ai-card-details {
+                  padding: 1rem 0.4rem;
+                }
+                .ai-card-details__quality,
+                .ai-card-details__prompt {
+                  padding: 0 1.2rem;
+                }
                 @media (max-width: ${mobileMaxWidth}) {
                   grid-column: 2;
                 }
@@ -635,10 +638,6 @@ export default function AICardModal({
                 grid-row: span 1;
                 min-width: 0;
                 box-sizing: border-box;
-                @media (max-width: 1024px) {
-                  grid-column: 1 / -1;
-                  grid-row: 2;
-                }
                 @container ai-card-modal (max-width: ${THREE_COLUMN_MIN_WIDTH}) {
                   grid-column: 1 / -1;
                   grid-row: 2;

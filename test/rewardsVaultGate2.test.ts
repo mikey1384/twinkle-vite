@@ -205,7 +205,7 @@ test('another tab collecting reconciles Coins as well as XP and the feed', () =>
   assert.match(socket, /socket\.on\('connect', refreshRecommendationRewards\)/);
 });
 
-test('the AI Card modal keeps three columns only when Details keeps its width', () => {
+test('the AI Card modal keeps the classic horizontal three-column desktop layout without clipping', () => {
   const modal = readFileSync(
     path.join(process.cwd(), 'src/components/Modals/AICardModal/index.tsx'),
     'utf8'
@@ -213,14 +213,12 @@ test('the AI Card modal keeps three columns only when Details keeps its width', 
   const minWidth = Number(
     modal.match(/const THREE_COLUMN_MIN_WIDTH = '([\d.]+)rem'/)?.[1]
   );
-  // card (30rem + 2.4rem padding) + two 2rem gaps + 24rem menu + 28rem Details
-  assert.ok(minWidth >= 30 + 2.4 + 4 + 24 + 28, `got ${minWidth}rem`);
-  // the 800px (lg) dialog has ~74rem of content: menu goes below the card
-  assert.ok(minWidth > 74);
+  assert.ok(minWidth >= 60 && minWidth <= 70, `got ${minWidth}rem`);
+  assert.match(modal, /maxWidth:\s*'min\(96rem, 94vw\)'/);
+  assert.match(modal, /\.ai-card-details__prompt\s*\{[\s\S]*padding:\s*0 1\.2rem;/);
   assert.equal(
     modal.match(/@container ai-card-modal \(max-width: \$\{THREE_COLUMN_MIN_WIDTH\}\)/g)
       ?.length,
     2
   );
-  assert.doesNotMatch(modal, /@container ai-card-modal \(max-width: 68rem\)/);
 });

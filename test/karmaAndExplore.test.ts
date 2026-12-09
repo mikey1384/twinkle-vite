@@ -32,7 +32,7 @@ test('referral card uses a disclosure only when learners have joined and keeps e
     monthlyCap: 10,
     qualifiedCount: 0,
     pendingCount: 0,
-    kpPerAction: 150,
+    kpPerAction: 200,
     recent: [],
     publishedApps: []
   };
@@ -53,23 +53,25 @@ test('referral card uses a disclosure only when learners have joined and keeps e
     joinedAt: 1
   };
   Object.assign(referrals, {
-    totalReferred: 3,
-    activatedCount: 1,
+    totalReferred: 4,
+    activatedCount: 2,
     inProgressCount: 2,
     monthlyAwarded: 1
   });
   referrals.recent = [
     learner,
     { ...learner, username: 'kim', status: 'activated', kpAwarded: 150 },
+    { ...learner, username: 'pat', status: 'activated', kpAwarded: 0 },
     { ...learner, username: 'lee', missionCompleted: true }
   ];
   const markup = render();
   assert.match(
     markup,
-    /<details><summary[^>]*>3 joined · 1 earned \+150 KP · 2 in progress/
+    /<details><summary[^>]*>4 joined · 2 activated · 2 in progress/
   );
   assert.match(markup, /@alex · via Art club · 2\/3 active days/);
   assert.match(markup, /@kim · via Art club · ✓ \+150 KP earned/);
+  assert.match(markup, /@pat · via Art club · Activated · 0 KP awarded/);
   assert.match(markup, /@lee · via Art club · Mission completed/);
   assert.match(markup, /1\/10 awards in the last 30 days/);
 });

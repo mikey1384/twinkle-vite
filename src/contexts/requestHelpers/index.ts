@@ -82,10 +82,16 @@ registerMethods('inventory', [
   'buyAuctionHouseCommodity',
   'cancelAuctionHouseListing',
   'loadMyAuctionHouseActivity',
-  'reclaimExpiredAuctionListings'
+  'reclaimExpiredAuctionListings',
+  'createAuctionHouseBuyOrder',
+  'instantSellAuctionHouseItem',
+  'cancelAuctionHouseBuyOrder',
+  'reclaimAuctionHouseBuyOrders'
 ]);
 
 registerMethods('build', [
+  'createLumineShareLink',
+  'archiveLumineShareLink',
   'loadLumineMcpAuthorizationRequest',
   'approveLumineMcpAuthorization',
   'denyLumineMcpAuthorization',
@@ -1219,6 +1225,7 @@ registerMethods('user', [
   'loadUserTitles',
   'updateUserTitle',
   'loadKarmaPoints',
+  'loadKarmaShareAnalytics',
   'loadMonthlyLeaderboards',
   'loadMonthlyXp',
   'loadProfile',

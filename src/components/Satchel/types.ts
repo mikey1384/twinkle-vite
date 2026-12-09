@@ -158,6 +158,54 @@ export interface AuctionHouseCommodity {
   disenchantIntoSlug?: string | null;
   disenchantIntoName?: string | null;
   disenchantQty?: number;
+  // Buy-order (bid) side of the book. Top five levels, highest first; the
+  // viewer's own bids are included and flagged with hasMine.
+  highestBuyOrderPrice?: number | null;
+  totalBuyOrderQty?: number;
+  buyOrderLevels?: AuctionHouseBidLevel[];
+  // What Instant Sell can actually fill: top five non-self levels, restricted
+  // buyers skipped, each buyer's stack space allocated. null = nothing.
+  highestExecutableBuyOrderPrice?: number | null;
+  executableBuyOrderLevels?: AuctionHouseExecutableLevel[];
+  lastSoldPrice?: number | null;
+  lastSoldAt?: number | null;
+  sourceHint?: string;
+  hasActiveMarket?: boolean;
+}
+
+export interface AuctionHouseBidLevel {
+  unitPrice: number;
+  quantity: number;
+  orderCount: number;
+  hasMine: boolean;
+}
+
+export interface AuctionHouseExecutableLevel {
+  unitPrice: number;
+  quantity: number;
+}
+
+export interface AuctionHouseBuyOrder {
+  id: number;
+  buyerUserId: number;
+  itemSlug: string;
+  unitPrice: number;
+  qtyTotal: number;
+  qtyRemaining: number;
+  escrowedCoins: number;
+  status: 'active' | 'filled' | 'cancelled' | 'expired';
+  expiresAt: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AuctionHouseInstantFill {
+  tradeId: number;
+  buyOrderId: number;
+  buyerUserId: number;
+  quantity: number;
+  unitPrice: number;
+  grossCoins: number;
 }
 
 export interface AuctionHouseCommoditiesPayload {
@@ -197,7 +245,9 @@ export interface AuctionHouseFill {
 
 export interface AuctionHouseTradeHistoryItem {
   id: number;
-  listingId: number;
+  // exactly one identifies the source: a listing (ask) or a buy order (bid)
+  listingId: number | null;
+  buyOrderId?: number | null;
   role: 'buy' | 'sell';
   itemSlug: string;
   itemName: string;
@@ -229,4 +279,10 @@ export interface MyAuctionHousePayload {
   feeRatePercent: number;
   listingDurationHours: number;
   updatedAt: number;
+  buyOrders?: AuctionHouseBuyOrder[];
+  maxActiveBuyOrders?: number;
+  reclaimedBuyOrders?: AuctionHouseBuyOrder[];
+  refundedCoins?: number;
+  coins?: number;
+  hasMoreExpiredBuyOrders?: boolean;
 }

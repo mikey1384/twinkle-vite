@@ -2022,6 +2022,25 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    // Per-link campaign report for standalone Lumine share links (UTC days,
+    // clamped 1–14 by the server). Links page 25 at a time: pass the previous
+    // page's nextCursor with the same days.
+    async loadKarmaShareAnalytics({
+      days = 14,
+      cursor
+    }: { days?: number; cursor?: string | null } = {}) {
+      try {
+        const params = new URLSearchParams({ days: String(days) });
+        if (cursor) params.set('cursor', cursor);
+        const { data } = await request.get(
+          `${URL}/user/karma/share-analytics?${params.toString()}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadKarmaPoints() {
       try {
         const { data } = await request.get(`${URL}/user/karma`, auth());

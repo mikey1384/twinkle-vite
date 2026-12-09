@@ -1,5 +1,6 @@
 import request from 'axios';
 import URL from '~/constants/URL';
+import { withErrorDetails } from '~/helpers/requestErrorDetails';
 
 export default function inventoryRequestHelpers({
   auth,
@@ -176,6 +177,77 @@ export default function inventoryRequestHelpers({
     async loadMyAuctionHouseActivity() {
       try {
         const { data } = await request.get(`${URL}/inventory/ah/mine`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // Buy orders (bids). A 409 ASK_AVAILABLE carries `details` (the cheaper
+    // ask to confirm), which the shared error shape doesn't keep, so it is
+    // re-attached here.
+    async createAuctionHouseBuyOrder({
+      itemSlug,
+      quantity,
+      unitPrice,
+      clientRequestId
+    }: {
+      itemSlug: string;
+      quantity: number;
+      unitPrice: number;
+      clientRequestId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/buy-orders`,
+          { itemSlug, quantity, unitPrice, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return withErrorDetails(error, handleError);
+      }
+    },
+    async instantSellAuctionHouseItem({
+      itemSlug,
+      quantity,
+      minUnitPrice,
+      clientRequestId
+    }: {
+      itemSlug: string;
+      quantity: number;
+      minUnitPrice: number;
+      clientRequestId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/instant-sell`,
+          { itemSlug, quantity, minUnitPrice, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return withErrorDetails(error, handleError);
+      }
+    },
+    async cancelAuctionHouseBuyOrder(orderId: number) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/buy-orders/${orderId}/cancel`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async reclaimAuctionHouseBuyOrders() {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/buy-orders/reclaim`,
+          {},
+          auth()
+        );
         return data;
       } catch (error) {
         return handleError(error);

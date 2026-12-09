@@ -2,11 +2,30 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useKeyContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { formatTimeRemaining } from './auctionHouseMath';
+import { buyOrderQuantityLabel, loadSettledTradeActivity } from './auctionHouseActivity';
+import { prettifyItemSlug } from './auctionHouseMarket';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
-import type { MyAuctionHousePayload } from './types';
+import type {
+  AuctionHouseBuyOrder,
+  AuctionHouseCommoditiesPayload,
+  MyAuctionHousePayload
+} from './types';
+
+interface ItemMeta {
+  name: string;
+  iconKey: string;
+  rarity: string;
+}
+
+const BUY_ORDER_STATUS_LABEL: Record<AuctionHouseBuyOrder['status'], string> = {
+  active: 'Open',
+  filled: 'Filled',
+  cancelled: 'Cancelled',
+  expired: 'Expired'
+};
 
 function formatShortDate(unixSeconds: number): string {
   if (!unixSeconds) return '';
@@ -24,13 +43,26 @@ export default function MyTradesPanel({
   refreshVersion = 0,
   onMutated,
   onGoSellMaterial,
-  onInspectCard
+  onInspectCard,
+  onBrowseMarket
 }: {
   refreshVersion?: number;
   onMutated: () => Promise<void>;
   onGoSellMaterial: () => void;
   onInspectCard: (cardId: number) => void;
+  onBrowseMarket?: (itemSlug: string) => void;
 }) {
+  const userId = useKeyContext((v) => v.myState.userId);
+  const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
+  const loadAuctionHouseCommodities = useAppContext(
+    (v) => v.requestHelpers.loadAuctionHouseCommodities
+  );
+  const cancelAuctionHouseBuyOrder = useAppContext(
+    (v) => v.requestHelpers.cancelAuctionHouseBuyOrder
+  );
+  const reclaimAuctionHouseBuyOrders = useAppContext(
+    (v) => v.requestHelpers.reclaimAuctionHouseBuyOrders
+  );
   const loadMyAuctionHouseActivity = useAppContext(
     (v) => v.requestHelpers.loadMyAuctionHouseActivity
   );
@@ -57,29 +89,75 @@ export default function MyTradesPanel({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [cancellingBidId, setCancellingBidId] = useState<number | null>(null);
+  const [itemMetaBySlug, setItemMetaBySlug] = useState<
+    Record<string, ItemMeta>
+  >({});
+
+  const applyCoins = useCallback(
+    (coins: unknown) => {
+      if (typeof coins === 'number' && userId) {
+        onSetUserState({ userId, newState: { twinkleCoins: coins } });
+      }
+    },
+    [onSetUserState, userId]
+  );
 
   const refresh = useCallback(async () => {
     const seq = ++reqSeqRef.current;
     try {
       setError('');
-      const [ahRes, listedRes, outgoingRes, incomingRes] = await Promise.all([
-        loadMyAuctionHouseActivity(),
+      const [settled, listedRes, outgoingRes, incomingRes] = await Promise.all([
+        loadSettledTradeActivity({
+          readActivity: loadMyAuctionHouseActivity,
+          reclaim: reclaimAuctionHouseBuyOrders,
+          applyCoins,
+          isCurrent: () => seq === reqSeqRef.current
+        }),
         loadMyListedAICards(0).catch(() => ({ cards: [] })),
         getMyAICardOffers(0).catch(() => ({ offers: [] })),
         getIncomingCardOffers(undefined, false).catch(() => ({ offers: [] }))
       ]);
-      if (seq !== reqSeqRef.current) return;
+      if (!settled || seq !== reqSeqRef.current) return;
+      const { activity: ahRes, refundedCoins, reclaimedItems } = settled;
       setActivity(ahRes);
       setMyCardsListed(Array.isArray(listedRes?.cards) ? listedRes.cards : []);
       setMyCardBids(Array.isArray(outgoingRes?.offers) ? outgoingRes.offers : []);
       setIncomingCardOffers(
         Array.isArray(incomingRes?.offers) ? incomingRes.offers : []
       );
-      if (ahRes?.reclaimedItems?.length > 0) {
-        const summary = ahRes.reclaimedItems
-          .map((r: any) => `${r.quantity}× ${r.itemName}`)
+      // Buy orders carry only an item slug: name and art come from the
+      // market catalog.
+      if ((ahRes?.buyOrders || []).length > 0) {
+        loadAuctionHouseCommodities()
+          .then((payload: AuctionHouseCommoditiesPayload) => {
+            if (seq !== reqSeqRef.current) return;
+            const next: Record<string, ItemMeta> = {};
+            for (const c of payload?.commodities || []) {
+              next[c.itemSlug] = {
+                name: c.name,
+                iconKey: c.iconKey,
+                rarity: c.rarity
+              };
+            }
+            setItemMetaBySlug(next);
+          })
+          .catch(() => {});
+      }
+      const notes: string[] = [];
+      if (reclaimedItems.length > 0) {
+        const summary = reclaimedItems
+          .map((r) => `${r.quantity}× ${r.itemName}`)
           .join(', ');
-        setNotice(`Returned expired listings to your Satchel: ${summary}.`);
+        notes.push(`Returned expired listings to your Satchel: ${summary}.`);
+      }
+      if (refundedCoins > 0) {
+        notes.push(
+          `Refunded ${addCommasToNumber(refundedCoins)} Coins from expired buy orders.`
+        );
+      }
+      if (notes.length > 0) setNotice(notes.join(' '));
+      if (reclaimedItems.length > 0) {
         await onMutated();
       }
     } catch (err: any) {
@@ -99,11 +177,17 @@ export default function MyTradesPanel({
     loadMyListedAICards,
     getMyAICardOffers,
     getIncomingCardOffers,
+    loadAuctionHouseCommodities,
+    reclaimAuctionHouseBuyOrders,
+    applyCoins,
     onMutated
   ]);
 
   useEffect(() => {
     void refresh();
+    return () => {
+      reqSeqRef.current++;
+    };
   }, [refresh, refreshVersion]);
 
   async function handleCancelListing(listingId: number, itemName: string) {
@@ -132,6 +216,40 @@ export default function MyTradesPanel({
     }
   }
 
+  async function handleCancelBuyOrder(orderId: number, itemName: string) {
+    if (cancellingRef.current || cancellingBidId !== null) return;
+    cancellingRef.current = true;
+    setCancellingBidId(orderId);
+    setError('');
+    setNotice('');
+    try {
+      const res = await cancelAuctionHouseBuyOrder(orderId);
+      applyCoins(res?.coins);
+      const refunded = Number(res?.refundedCoins) || 0;
+      setNotice(
+        refunded > 0
+          ? `Cancelled your ${itemName} buy order and refunded ${addCommasToNumber(refunded)} Coins.`
+          : 'That buy order was already closed.'
+      );
+      await refresh();
+    } catch (err: any) {
+      setError(err?.message || 'Could not cancel that buy order right now.');
+    } finally {
+      cancellingRef.current = false;
+      setCancellingBidId(null);
+    }
+  }
+
+  function itemMetaFor(slug: string): ItemMeta {
+    return (
+      itemMetaBySlug[slug] || {
+        name: prettifyItemSlug(slug),
+        iconKey: slug,
+        rarity: 'common'
+      }
+    );
+  }
+
   if (loading) {
     return (
       <div style={{ padding: '3rem 0' }}>
@@ -143,6 +261,16 @@ export default function MyTradesPanel({
   const activeListings = activity?.activeListings || [];
   const recentTrades = activity?.recentTrades || [];
   const maxSlots = activity?.maxActiveListings ?? 25;
+  const buyOrders = activity?.buyOrders || [];
+  const activeBuyOrders = buyOrders.filter((o) => o.status === 'active');
+  const closedBuyOrders = buyOrders
+    .filter((o) => o.status !== 'active')
+    .slice(0, 8);
+  const maxBidSlots = activity?.maxActiveBuyOrders ?? 20;
+  const coinsHeld = activeBuyOrders.reduce(
+    (sum, o) => sum + (Number(o.escrowedCoins) || 0),
+    0
+  );
 
   return (
     <div className={rootCls}>
@@ -242,7 +370,117 @@ export default function MyTradesPanel({
         )}
       </section>
 
-      {/* 2. AI Card Listings & Offers (Canonical AI Card Marketplace) */}
+      {/* 2. Material Buy Orders (bids) */}
+      <section className={cardCls}>
+        <div className={cardHeadCls}>
+          <div>
+            <h3>Your Buy Orders</h3>
+            <p>
+              {activeBuyOrders.length} of {maxBidSlots} open
+              {coinsHeld > 0
+                ? ` · ${addCommasToNumber(coinsHeld)} Coins held`
+                : ''}{' '}
+              · Cancel anytime for a full refund
+            </p>
+          </div>
+        </div>
+
+        {buyOrders.length === 0 ? (
+          <div className={emptyBoxCls}>
+            No buy orders yet. Post one from any material in the Auction House
+            and sellers can fill it instantly.
+          </div>
+        ) : (
+          <div className={listCls}>
+            {[...activeBuyOrders, ...closedBuyOrders].map((order) => {
+              const item = itemMetaFor(order.itemSlug);
+              const meta = getSatchelRarityLightMeta(item.rarity as any);
+              const isActive = order.status === 'active';
+              const isCancelling = cancellingBidId === order.id;
+              return (
+                <div
+                  key={order.id}
+                  className={listingRowCls}
+                  style={isActive ? undefined : { opacity: 0.72 }}
+                >
+                  <div
+                    className="icon-box"
+                    style={{ background: meta.bg, borderColor: meta.border }}
+                  >
+                    <img
+                      src={getSatchelIconUri(item.iconKey)}
+                      alt=""
+                      className="icon-img"
+                    />
+                  </div>
+                  <div className="row-info">
+                    <div className="row-name">
+                      {onBrowseMarket ? (
+                        <button
+                          type="button"
+                          className={linkBtnCls}
+                          onClick={() => onBrowseMarket(order.itemSlug)}
+                        >
+                          {item.name}
+                        </button>
+                      ) : (
+                        item.name
+                      )}
+                      {!isActive && (
+                        <span className={statusChipCls}>
+                          {BUY_ORDER_STATUS_LABEL[order.status]}
+                        </span>
+                      )}
+                    </div>
+                    <div className="row-meta">
+                      <span className="meta-part">
+                        {buyOrderQuantityLabel(order)}
+                      </span>
+                      <strong className="meta-part">
+                        {addCommasToNumber(order.unitPrice)} Coins/ea
+                      </strong>
+                      {isActive ? (
+                        <>
+                          <span className="meta-part">
+                            {addCommasToNumber(order.escrowedCoins)} held
+                          </span>
+                          <span className="meta-time">
+                            {formatTimeRemaining(order.expiresAt)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="meta-time">
+                          {formatShortDate(order.updatedAt)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {isActive && (
+                    <button
+                      type="button"
+                      className={dangerOutlineBtnCls}
+                      disabled={cancellingBidId !== null}
+                      onClick={() =>
+                        void handleCancelBuyOrder(order.id, item.name)
+                      }
+                    >
+                      <Icon
+                        icon={isCancelling ? 'spinner' : 'xmark'}
+                        spin={isCancelling}
+                      />
+                      <span>
+                        {isCancelling ? 'Refunding...' : 'Cancel & Refund'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 3. AI Card Listings & Offers (Canonical AI Card Marketplace) */}
       <section className={cardCls}>
         <div className={cardHeadCls}>
           <div>
@@ -342,12 +580,12 @@ export default function MyTradesPanel({
         )}
       </section>
 
-      {/* 3. Recent Material Trades */}
+      {/* 4. Recent Material Trades */}
       <section className={cardCls}>
         <div className={cardHeadCls}>
           <div>
             <h3>Recent Material Trades</h3>
-            <p>Completed Auction House buys and sales</p>
+            <p>Completed buys, sales, and filled buy orders</p>
           </div>
         </div>
 
@@ -360,6 +598,8 @@ export default function MyTradesPanel({
             {recentTrades.map((trade) => {
               const meta = getSatchelRarityLightMeta(trade.rarity);
               const isBuy = trade.role === 'buy';
+              // Exactly one source: a listing (ask) or a buy order (bid).
+              const viaBuyOrder = trade.buyOrderId != null;
               return (
                 <div key={trade.id} className={tradeRowCls}>
                   <div
@@ -375,7 +615,13 @@ export default function MyTradesPanel({
                   <div className="row-info">
                     <div className="row-title-line">
                       <span className={isBuy ? 'badge-buy' : 'badge-sell'}>
-                        {isBuy ? 'Bought' : 'Sold'}
+                        {isBuy
+                          ? viaBuyOrder
+                            ? 'Bid filled'
+                            : 'Bought'
+                          : viaBuyOrder
+                            ? 'Instant sold'
+                            : 'Sold'}
                       </span>
                       <span className="row-name">
                         {trade.quantity}× {trade.itemName}
@@ -418,6 +664,38 @@ const rootCls = css`
   flex-direction: column;
   gap: 1.2rem;
   min-width: 0;
+`;
+
+const linkBtnCls = css`
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  &:hover {
+    text-decoration: underline;
+  }
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+`;
+
+const statusChipCls = css`
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
 `;
 
 const cardCls = css`

@@ -1,7 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import { Color, mobileMaxWidth } from '~/constants/css';
+import { Z_INDEX } from '~/constants/zIndex';
 import Icon from '~/components/Icon';
 import Button from '~/components/Button';
 import Modal from '~/components/Modal';
@@ -238,12 +246,24 @@ const inlinePriceInputClass = css`
   }
 `;
 
+const POPOVER_GAP = 6;
+const VIEWPORT_MARGIN = 8;
+const MIN_COMFORTABLE_HEIGHT = 160;
+
+type PopoverKey = 'sort' | 'quality' | 'color' | 'style';
+
+// Rendered into document.body with position: fixed so the mobile chip row's
+// overflow-x: auto (which forces overflow-y: auto) can never clip it.
 const popoverClass = css`
-  position: absolute;
-  top: calc(100% + 6px);
+  position: fixed;
+  top: 0;
   left: 0;
-  z-index: 40;
+  z-index: ${Z_INDEX.popover};
+  box-sizing: border-box;
   min-width: 200px;
+  max-width: calc(100vw - ${VIEWPORT_MARGIN * 2}px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: 12px;
   border: 1px solid #e2e8f0;
@@ -252,6 +272,9 @@ const popoverClass = css`
   display: flex;
   flex-direction: column;
   gap: 2px;
+  & > * {
+    flex-shrink: 0;
+  }
 `;
 
 const popoverOptionClass = css`
@@ -386,9 +409,7 @@ export default function CardSearchPanel({
   );
 
   const [queryText, setQueryText] = useState(filters.word || '');
-  const [openPopover, setOpenPopover] = useState<
-    null | 'sort' | 'quality' | 'color' | 'style'
-  >(null);
+  const [openPopover, setOpenPopover] = useState<PopoverKey | null>(null);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
 
@@ -403,20 +424,124 @@ export default function CardSearchPanel({
   const [sheetMaxPrice, setSheetMaxPrice] = useState(priceRange.max || '');
 
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const chipRowRef = useRef<HTMLDivElement | null>(null);
+  const anchorElRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setQueryText(filters.word || '');
   }, [filters.word]);
 
+  // Anchor the open popover directly below its trigger, clamped inside the
+  // viewport. Writes straight to the node so scroll repositioning never
+  // re-renders the panel.
+  function positionPopover() {
+    const anchor = anchorElRef.current;
+    const pop = popoverRef.current;
+    if (!anchor || !pop) return;
+    const rect = anchor.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = window.innerHeight;
+    const popWidth = pop.offsetWidth;
+    const alignRight = openPopover === 'sort';
+    const preferredLeft = alignRight ? rect.right - popWidth : rect.left;
+    const left = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(preferredLeft, vw - popWidth - VIEWPORT_MARGIN)
+    );
+    const spaceBelow = vh - rect.bottom - POPOVER_GAP - VIEWPORT_MARGIN;
+    const spaceAbove = rect.top - POPOVER_GAP - VIEWPORT_MARGIN;
+    const naturalHeight = pop.scrollHeight;
+    const flipUp =
+      spaceBelow < Math.min(naturalHeight, MIN_COMFORTABLE_HEIGHT) &&
+      spaceAbove > spaceBelow;
+    const maxHeight = Math.max(0, flipUp ? spaceAbove : spaceBelow);
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.maxHeight = `${Math.floor(maxHeight)}px`;
+    pop.style.top = flipUp
+      ? `${Math.round(
+          rect.top - POPOVER_GAP - Math.min(naturalHeight, maxHeight)
+        )}px`
+      : `${Math.round(rect.bottom + POPOVER_GAP)}px`;
+  }
+
+  function togglePopover(key: PopoverKey, e: React.MouseEvent<HTMLElement>) {
+    if (openPopover === key) {
+      setOpenPopover(null);
+      return;
+    }
+    anchorElRef.current = e.currentTarget;
+    setOpenPopover(key);
+  }
+
+  useLayoutEffect(() => {
+    if (!openPopover) return;
+    positionPopover();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openPopover, styleSuggestions, filters.style]);
+
   useEffect(() => {
     if (!openPopover) return;
-    function handleOutside(e: MouseEvent) {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
-        setOpenPopover(null);
-      }
+    const chipRow = chipRowRef.current;
+    let lastWidth = window.innerWidth;
+
+    function close() {
+      setOpenPopover(null);
     }
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    function handlePointerDown(e: PointerEvent | MouseEvent) {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (popoverRef.current?.contains(target)) return;
+      close();
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      const anchor = anchorElRef.current;
+      close();
+      anchor?.focus({ preventScroll: true });
+    }
+    function handleWindowScroll(e: Event) {
+      const target = e.target as Node | null;
+      // Scrolling inside the popover's own list is fine.
+      if (target && popoverRef.current?.contains(target)) return;
+      if (target && chipRow && target === chipRow) return;
+      positionPopover();
+    }
+    function handleResize() {
+      // Mobile keyboards change height only; close on real width changes
+      // (rotation, desktop window resize) and just reposition otherwise.
+      if (window.innerWidth !== lastWidth) {
+        close();
+        return;
+      }
+      lastWidth = window.innerWidth;
+      positionPopover();
+    }
+
+    const supportsPointer = 'PointerEvent' in window;
+    const downEvent = supportsPointer ? 'pointerdown' : 'mousedown';
+    document.addEventListener(downEvent, handlePointerDown as EventListener);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleWindowScroll, {
+      capture: true,
+      passive: true
+    });
+    window.addEventListener('resize', handleResize);
+    chipRow?.addEventListener('scroll', close, { passive: true });
+    return () => {
+      document.removeEventListener(
+        downEvent,
+        handlePointerDown as EventListener
+      );
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleWindowScroll, {
+        capture: true
+      });
+      window.removeEventListener('resize', handleResize);
+      chipRow?.removeEventListener('scroll', close);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openPopover]);
 
   useEffect(() => {
@@ -657,6 +782,21 @@ export default function CardSearchPanel({
 
   const sortLabel = filters.isBuyNow ? 'Price: Low' : 'Newest';
 
+  function renderPopover(content: React.ReactNode, style?: React.CSSProperties) {
+    if (typeof document === 'undefined') return null;
+    return createPortal(
+      <div
+        ref={popoverRef}
+        className={popoverClass}
+        style={style}
+        data-testid="ai-cards-filter-popover"
+      >
+        {content}
+      </div>,
+      document.body
+    );
+  }
+
   return (
     <div
       ref={panelRef}
@@ -696,15 +836,14 @@ export default function CardSearchPanel({
           <button
             type="button"
             className={sortSelectBtnClass}
-            onClick={() =>
-              setOpenPopover((v) => (v === 'sort' ? null : 'sort'))
-            }
+            aria-expanded={openPopover === 'sort'}
+            onClick={(e) => togglePopover('sort', e)}
           >
             <span>{sortLabel}</span>
             <Icon icon="chevron-down" style={{ fontSize: '11px' }} />
           </button>
-          {openPopover === 'sort' ? (
-            <div className={popoverClass} style={{ left: 'auto', right: 0 }}>
+          {openPopover === 'sort' ? renderPopover(
+            <>
               <button
                 type="button"
                 className={popoverOptionClass}
@@ -727,7 +866,7 @@ export default function CardSearchPanel({
                 <span>Price: Low to High</span>
                 {filters.isBuyNow ? <Icon icon="check" /> : null}
               </button>
-            </div>
+            </>
           ) : null}
         </div>
 
@@ -743,7 +882,7 @@ export default function CardSearchPanel({
       </form>
 
       {/* Row 2: Compact 34px filter chips */}
-      <div className={chipRowWrapClass}>
+      <div ref={chipRowRef} className={chipRowWrapClass}>
         {userId ? (
           <button
             type="button"
@@ -800,17 +939,16 @@ export default function CardSearchPanel({
             type="button"
             className={chipBaseClass}
             style={getQualityChipStyle(filters.quality || '')}
-            onClick={() =>
-              setOpenPopover((v) => (v === 'quality' ? null : 'quality'))
-            }
+            aria-expanded={openPopover === 'quality'}
+            onClick={(e) => togglePopover('quality', e)}
           >
             <span>
               {filters.quality ? capitalize(filters.quality) : 'Quality'}
             </span>
             <Icon icon="chevron-down" style={{ fontSize: '10px' }} />
           </button>
-          {openPopover === 'quality' ? (
-            <div className={popoverClass}>
+          {openPopover === 'quality' ? renderPopover(
+            <>
               {QUALITY_OPTIONS.map((opt) => (
                 <button
                   key={opt.key || 'any'}
@@ -825,7 +963,7 @@ export default function CardSearchPanel({
                   ) : null}
                 </button>
               ))}
-            </div>
+            </>
           ) : null}
         </div>
 
@@ -836,15 +974,14 @@ export default function CardSearchPanel({
             className={`${chipBaseClass} ${
               filters.color ? chipActiveClass : ''
             }`}
-            onClick={() =>
-              setOpenPopover((v) => (v === 'color' ? null : 'color'))
-            }
+            aria-expanded={openPopover === 'color'}
+            onClick={(e) => togglePopover('color', e)}
           >
             <span>{filters.color ? capitalize(filters.color) : 'Color'}</span>
             <Icon icon="chevron-down" style={{ fontSize: '10px' }} />
           </button>
-          {openPopover === 'color' ? (
-            <div className={popoverClass}>
+          {openPopover === 'color' ? renderPopover(
+            <>
               {COLOR_OPTIONS.map((opt) => (
                 <button
                   key={opt.key || 'any'}
@@ -869,7 +1006,7 @@ export default function CardSearchPanel({
                   ) : null}
                 </button>
               ))}
-            </div>
+            </>
           ) : null}
         </div>
 
@@ -880,15 +1017,14 @@ export default function CardSearchPanel({
             className={`${chipBaseClass} ${
               filters.style ? chipActiveClass : ''
             }`}
-            onClick={() =>
-              setOpenPopover((v) => (v === 'style' ? null : 'style'))
-            }
+            aria-expanded={openPopover === 'style'}
+            onClick={(e) => togglePopover('style', e)}
           >
             <span>{filters.style || 'Style'}</span>
             <Icon icon="chevron-down" style={{ fontSize: '10px' }} />
           </button>
-          {openPopover === 'style' ? (
-            <div className={popoverClass} style={{ minWidth: '230px', padding: '10px' }}>
+          {openPopover === 'style' ? renderPopover(
+            <>
               <input
                 type="text"
                 className={sheetInputClass}
@@ -923,7 +1059,8 @@ export default function CardSearchPanel({
                   <span>{s}</span>
                 </button>
               ))}
-            </div>
+            </>,
+            { minWidth: '230px', padding: '10px' }
           ) : null}
         </div>
 

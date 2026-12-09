@@ -20,7 +20,9 @@ export interface AppReferrals {
   qualifiedCount: number;
   pendingCount: number;
   kpPerAction: number;
-  publishedApps: Array<{ id: number; title: string }>;
+  cpcOutsideKp?: number;
+  cpcMemberKp?: number;
+  publishedApps: Array<{ id: number; title: string; standaloneUrl?: string | null }>;
 }
 
 export default function AppReferralProgress({
@@ -35,15 +37,17 @@ export default function AppReferralProgress({
   return (
     <details className={className}>
       <summary style={{ cursor: 'pointer' }}>
-        {referrals.totalReferred} joined · {referrals.activatedCount} earned +
-        {referrals.kpPerAction} KP · {referrals.inProgressCount} in progress
+        {referrals.totalReferred} joined · {referrals.activatedCount} activated ·{' '}
+        {referrals.inProgressCount} in progress
       </summary>
       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.8rem' }}>
         {referrals.recent.map((learner, index) => {
           let progress = `${Math.min(learner.activeDays, learner.activeDaysRequired)}/${learner.activeDaysRequired} active days`;
           if (learner.missionCompleted) progress = 'Mission completed';
           if (learner.status === 'activated')
-            progress = `✓ +${learner.kpAwarded} KP earned`;
+            progress = learner.kpAwarded > 0
+              ? `✓ +${learner.kpAwarded} KP earned`
+              : 'Activated · 0 KP awarded';
           return (
             <li key={learner.username ?? index}>
               {learner.username ? `@${learner.username}` : 'Learner'} · via{' '}

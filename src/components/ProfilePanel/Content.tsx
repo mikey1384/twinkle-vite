@@ -8,6 +8,7 @@ import RankBar from '~/components/RankBar';
 import UserDetails from '~/components/UserDetails';
 import AchievementBadges from '~/components/AchievementBadges';
 import ChessLevelBadge from '~/components/ChessLevelBadge';
+import MemberTenureBadge from '~/components/MemberTenureBadge';
 import ScopedTheme from '~/theme/ScopedTheme';
 import PlatinumSurface from '~/components/PlatinumSurface';
 import { platinumCoverOf } from '~/constants/profileThemes';
@@ -228,11 +229,21 @@ export default function Content({
                     <UserDetails
                       profile={profile}
                       identityBadge={
-                        <ChessLevelBadge
-                          user={profile}
-                          size="md"
-                          style={{ marginTop: '0.75rem' }}
-                        />
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: '0.6rem',
+                            marginTop: '0.75rem'
+                          }}
+                        >
+                          <ChessLevelBadge user={profile} size="md" />
+                          <MemberTenureBadge
+                            joinDate={profile.joinDate}
+                            variant="panel"
+                          />
+                        </div>
                       }
                       removeStatusMsg={onRemoveStatusMsg}
                       updateStatusMsg={onUpdateStatusMsg}

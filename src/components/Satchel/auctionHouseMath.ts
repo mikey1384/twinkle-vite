@@ -87,6 +87,12 @@ export function formatTimeRemaining(
   if (diff <= 0) return 'Expired';
   const hours = Math.floor(diff / 3600);
   const mins = Math.floor((diff % 3600) / 60);
+  // Seven-day asks and bids read better in days than "167h 59m".
+  if (hours >= 72) {
+    const days = Math.floor(hours / 24);
+    const restHours = hours % 24;
+    return restHours > 0 ? `${days}d ${restHours}h left` : `${days}d left`;
+  }
   if (hours >= 1) {
     return `${hours}h ${mins}m left`;
   }

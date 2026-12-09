@@ -14,6 +14,7 @@ import {
   clearGuardianConsent,
   needsGuardianConsent
 } from '~/helpers/signupPasses';
+import { readAppPass, removeAppPass, saveAppPass, type StoredAppPass } from './appSignupPass';
 import type { SignInLang, SignInText } from './text';
 
 // "Create a free account" in an app's sign-in window (Mikey, 2026-11-25):
@@ -27,32 +28,6 @@ import type { SignInLang, SignInText } from './text';
 // and a guardian request are kept in this browser, so closing the window and
 // coming back from the app resumes where it stopped.
 
-const PASS_KEY = (buildId: number) => `twinkle-app-signup-pass:${buildId}`;
-
-interface StoredPass {
-  token: string;
-  expiresAt: number;
-}
-
-function readPass(buildId: number): StoredPass | null {
-  try {
-    const pass = JSON.parse(localStorage.getItem(PASS_KEY(buildId)) || 'null');
-    if (!pass?.token || Number(pass.expiresAt) * 1000 < Date.now() + 60_000) return null;
-    return pass;
-  } catch {
-    return null;
-  }
-}
-
-function writePass(buildId: number, pass: StoredPass | null) {
-  try {
-    if (pass) localStorage.setItem(PASS_KEY(buildId), JSON.stringify(pass));
-    else localStorage.removeItem(PASS_KEY(buildId));
-  } catch {
-    // private windows: this visit only
-  }
-}
-
 type Step = 'birth' | 'guardian' | 'account';
 
 export default function AppSignUp({
@@ -63,6 +38,7 @@ export default function AppSignUp({
   t,
   initialReferralCode = '',
   ambassadorToken = '',
+  shareCode = '',
   onBack,
   onCreated
 }: {
@@ -73,12 +49,13 @@ export default function AppSignUp({
   t: SignInText;
   initialReferralCode?: string;
   ambassadorToken?: string;
+  shareCode?: string;
   onBack: () => void;
   onCreated: (account: any) => void;
 }) {
   const loadAppSignupPass = useAppContext((v) => v.requestHelpers.loadAppSignupPass);
   const signupFromApp = useAppContext((v) => v.requestHelpers.signupFromApp);
-  const [pass, setPass] = useState<StoredPass | null>(() => readPass(buildId));
+  const [pass, setPass] = useState(() => readAppPass(buildId, origin, shareCode));
   const resumed = pass ? getGuardianConsent(pass.token) : null;
   const [birth, setBirth] = useState<{ birthYear: number; birthMonth: number } | null>(
     resumed ? { birthYear: resumed.birthYear, birthMonth: resumed.birthMonth } : null
@@ -90,11 +67,15 @@ export default function AppSignUp({
   useEffect(() => {
     if (pass) return;
     let cancelled = false;
-    loadAppSignupPass({ buildId, origin })
+    loadAppSignupPass({ buildId, origin, shareCode: shareCode || undefined })
       .then((data: any) => {
         if (cancelled || !data?.token) return;
-        const next = { token: String(data.token), expiresAt: Number(data.expiresAt) };
-        writePass(buildId, next);
+        const next: StoredAppPass = {
+          token: String(data.token),
+          expiresAt: Number(data.expiresAt),
+          ...(shareCode ? { shareCode } : {})
+        };
+        saveAppPass(buildId, origin, next);
         setPass(next);
       })
       .catch(() => {
@@ -103,8 +84,7 @@ export default function AppSignUp({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buildId, origin]);
+  }, [pass, buildId, origin, shareCode, loadAppSignupPass, t.passFailed]);
 
   if (step === 'guardian' && pass && birth) {
     return (
@@ -161,8 +141,8 @@ export default function AppSignUp({
             }
             throw error;
           }
-          writePass(buildId, null);
-          clearGuardianConsent();
+          removeAppPass(buildId, origin, pass.token);
+          if (getGuardianConsent(pass.token)) clearGuardianConsent();
           clearAmbassadorAttribution();
           onCreated(account);
         }}

@@ -7,6 +7,7 @@ import RichText from '~/components/Texts/RichText';
 import AchievementBadges from '~/components/AchievementBadges';
 import ChessLevelBadge from '~/components/ChessLevelBadge';
 import UserTitle from '~/components/Texts/UserTitle';
+import MemberTenureBadge from '~/components/MemberTenureBadge';
 import Loading from '~/components/Loading';
 import UsernameHistoryModal from '~/components/Modals/UsernameHistoryModal';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
@@ -142,6 +143,9 @@ export default function UserPopup({
     (v) => v.user.state.userObj[user.id]?.realName
   );
   const title = useAppContext((v) => v.user.state.userObj[user.id]?.title);
+  const joinDate = useAppContext(
+    (v) => v.user.state.userObj[user.id]?.joinDate
+  );
   const unlockedAchievementIds = useAppContext(
     (v) => v.user.state.userObj[user.id]?.unlockedAchievementIds
   );
@@ -439,6 +443,11 @@ export default function UserPopup({
                       color: ${Color.darkGray()};
                     `}`}
                     onTitleModalShown={setTitleModalShown}
+                  />
+                  <MemberTenureBadge
+                    joinDate={joinDate ?? user.joinDate}
+                    variant="popup"
+                    style={{ marginRight: '0.4rem' }}
                   />
                   {appliedRealName}
                 </div>

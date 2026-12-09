@@ -695,12 +695,32 @@ export default function buildRequestHelpers({
     },
     // "Create a free account" in an app's sign-in window: the app's sign-up
     // pass (the app's maker invites the new member)
-    async loadAppSignupPass({ buildId, origin }: { buildId: number; origin?: string; }) {
+    // `shareCode` is the standalone campaign code forwarded as `?r=`; the API
+    // verifies it and signs it into the pass.
+    async loadAppSignupPass({ buildId, origin, shareCode }: { buildId: number; origin?: string; shareCode?: string; }) {
       try {
-        const { data } = await request.post(`${URL}/build/${buildId}/app-session/signup-pass`, { origin });
+        const { data } = await request.post(`${URL}/build/${buildId}/app-session/signup-pass`, { origin, ...(shareCode ? { shareCode } : {}) });
         return data as { token: string; expiresAt: number; inviterName: string; appTitle: string };
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);
+      }
+    },
+    // Standalone campaign links: any member may share any eligible published
+    // app; the returned `url` is the canonical standalone address with ?r=.
+    async createLumineShareLink({ buildId, label }: { buildId: number; label?: string }) {
+      try {
+        const { data } = await request.post(`${URL}/build/${buildId}/share-links`, label ? { label } : {}, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async archiveLumineShareLink(linkId: number) {
+      try {
+        const { data } = await request.delete(`${URL}/build/share-links/${linkId}`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
       }
     },
     // Creator Reach & Visits: the owner's canonical visit stats (owner only).
