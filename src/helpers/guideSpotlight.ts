@@ -20,6 +20,12 @@ export const TWINKLE_GUIDE_TARGET_IDS = [
   'wand-button',
   'wordle-button',
   'ai-cards-entry',
+  // AI Cards, Satchel, The Forge & Auction House (multi-step tours)
+  'ai-cards-my-cards',
+  'satchel-entry',
+  'forge-recipes',
+  'satchel-materials',
+  'auction-house-tab',
   'lumine-build-entry',
   'daily-reflection-entry',
   'missions-entry',
@@ -42,6 +48,11 @@ export const TWINKLE_GUIDE_TARGET_LABELS: Record<TwinkleGuideTargetId, string> =
   'wand-button': 'Wand button',
   'wordle-button': 'Wordle',
   'ai-cards-entry': 'AI Cards',
+  'ai-cards-my-cards': 'My cards',
+  'satchel-entry': 'Satchel & Forge',
+  'forge-recipes': 'The Forge',
+  'satchel-materials': 'Satchel',
+  'auction-house-tab': 'Auction House',
   'lumine-build-entry': 'Build',
   'daily-reflection-entry': "Today's Q",
   'missions-entry': 'Missions',
@@ -80,6 +91,7 @@ const SAFE_ROUTE_PATH_PATTERNS: RegExp[] = [
 const ALLOWED_ARENA_MODES = new Set(['train', 'battles', 'arena', 'today']);
 const ALLOWED_ARENA_TRAIN_TOOLS = new Set(['ai-story', 'deck', 'skills', 'paper']);
 const ALLOWED_REFLECTION_MODES = new Set(['classic', 'training', 'pictures']);
+export const ALLOWED_AI_CARD_PANELS = new Set(['forge', 'satchel', 'auction-house']);
 const ALLOWED_APP_ADDRESS_SCREENS = new Set(['find', 'buy', 'connect', 'status']);
 const SAFE_DOMAIN_PATTERN =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
@@ -127,6 +139,20 @@ export function sanitizeSafeTwinkleRoute(rawPath: unknown): string | null {
 
   const entries = [...parsed.searchParams.entries()];
   if (entries.length === 0) return pathname;
+
+  if (pathname === '/ai-cards') {
+    // Tour deep-links only: ?panel=forge|satchel|auction-house and ?mine=1
+    // (each at most once), rebuilt in a stable order.
+    const out = new URLSearchParams();
+    for (const [key, value] of entries) {
+      if (out.has(key)) return null;
+      if (key === 'panel' && ALLOWED_AI_CARD_PANELS.has(value)) out.set(key, value);
+      else if (key === 'mine' && value === '1') out.set(key, value);
+      else return null;
+    }
+    out.sort();
+    return `${pathname}?${out.toString()}`;
+  }
 
   if (pathname === '/arena') {
     const out = new URLSearchParams();
@@ -235,7 +261,11 @@ export function friendlyTwinklePageName(rawPath: string): string {
   if (path === '/daily-reflection?mode=training') return 'Daily Reflection · Training';
   if (path === '/daily-reflection?mode=pictures') return 'Daily Reflection · My pictures';
   if (path === '/build') return 'Lumine Build';
-  if (path === '/ai-cards') return 'AI Cards';
+  if (path === '/ai-cards?panel=forge') return 'The Forge';
+  if (path === '/ai-cards?panel=satchel') return 'Satchel';
+  if (path === '/ai-cards?panel=auction-house') return 'Auction House';
+  if (path === '/ai-cards?mine=1') return 'My AI Cards';
+  if (path === '/ai-cards' || path.startsWith('/ai-cards?')) return 'AI Cards';
   if (path === '/missions' || path.startsWith('/missions/')) return 'Missions';
   if (path === '/earn') return 'Earn';
   if (path === '/explore') return 'Explore';
@@ -318,6 +348,9 @@ export function sanitizeSafeScreenContextPath(
   if (pathname === '/subjects' || pathname.startsWith('/subjects/')) return '/subjects';
 
   const exact = sanitizeSafeTwinkleRoute(combined);
+  // Same normalization as twinkle-api's guideTargets.ts (kept in exact parity,
+  // see test/multiStepGuideTour.test.ts): AI Cards with search filters (owner
+  // names, words) is not an allowlisted route, so it reports no path at all.
   if (exact) return exact;
 
   if (pathname === '/arena') {
@@ -366,6 +399,24 @@ function isGuideElementRendered(el: GuideDomElement): boolean {
   if (!el.getClientRects().length) return false;
   const rect = el.getBoundingClientRect();
   return rect.width > 0 && rect.height > 0;
+}
+
+/**
+ * Whether a spotlight's tracked element still is its guide anchor: still on
+ * the page AND still carrying the same `data-twinkle-guide` value. Controls
+ * that move the anchor between buttons (SatchelModal's Satchel / Forge pills)
+ * keep the old button connected, so connected alone is not enough.
+ */
+export function isGuideTargetElementCurrent(
+  element:
+    | { isConnected: boolean; getAttribute(name: string): string | null }
+    | null
+    | undefined,
+  guideTarget?: TwinkleGuideTargetId
+): boolean {
+  if (!element?.isConnected) return false;
+  if (!guideTarget) return true;
+  return element.getAttribute(TWINKLE_GUIDE_ATTRIBUTE) === guideTarget;
 }
 
 /**

@@ -148,10 +148,14 @@ export default function SatchelModal({
   const [actionError, setActionError] = useState('');
   const [inspectedCardId, setInspectedCardId] = useState<number | null>(null);
 
+  // Opening, or a deep-link switching tabs while open (`?panel=` on
+  // /ai-cards during a Zero/Ciel tour): land on that tab uncovered, with any
+  // card opened over the modal closed first.
   useEffect(() => {
     if (isOpen) {
       setSection(mapInitialTabToSection(initialTab));
       setSatchelSub(mapInitialTabToSatchelSub(initialTab));
+      setInspectedCardId(null);
       setAuctionCategory(initialAuctionCategory);
       setForgeRecipeSlug(initialRecipeSlug ?? null);
       setAhFocusSlug(null);
@@ -536,6 +540,7 @@ export default function SatchelModal({
             className={primaryTabBarCls}
             role="tablist"
             aria-label="Trade sections"
+            data-twinkle-guide="satchel-entry"
             onKeyDown={handleTabKeyDown}
           >
             <button
@@ -546,6 +551,7 @@ export default function SatchelModal({
               tabIndex={section === 'auction' ? 0 : -1}
               aria-selected={section === 'auction'}
               aria-controls="trade-panel-auction"
+              data-twinkle-guide="auction-house-tab"
               className={cx(
                 primaryTabBtnCls,
                 section === 'auction' && primaryTabActiveCls
@@ -655,6 +661,9 @@ export default function SatchelModal({
                     type="button"
                     role="tab"
                     aria-selected={satchelSub === 'bag'}
+                    data-twinkle-guide={
+                      satchelSub === 'bag' ? 'satchel-materials' : undefined
+                    }
                     className={cx(
                       subPillCls,
                       satchelSub === 'bag' && subPillActiveCls
@@ -668,6 +677,9 @@ export default function SatchelModal({
                     type="button"
                     role="tab"
                     aria-selected={satchelSub === 'forge'}
+                    data-twinkle-guide={
+                      satchelSub === 'forge' ? 'forge-recipes' : undefined
+                    }
                     className={cx(
                       subPillCls,
                       satchelSub === 'forge' && subPillActiveCls

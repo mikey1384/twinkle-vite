@@ -24,17 +24,53 @@ import { releaseScrollAnchorTopPin } from '~/helpers/scrollAnchorRestorationCoor
 import {
   TWINKLE_GUIDE_TARGET_LABELS,
   findGuideSpotlightTargetElement,
+  isGuideTargetElementCurrent,
   type TwinkleGuideTargetId
 } from '~/helpers/guideSpotlight';
+import {
+  GUIDE_TOUR_TARGET_WAIT_MS,
+  advanceGuideTour,
+  createGuideTourState,
+  guideTourNavigationFor,
+  guideTourNavigationReplaces,
+  guideTourPrimaryLabel,
+  guideTourRouteDecision,
+  guideTourStepLabel,
+  safeGuideTourResultPath,
+  type GuideTourAction,
+  type GuideTourState,
+  type GuideTourStep
+} from '~/helpers/guideTour';
 
 export type WebsiteAgentSpotlightAction =
   'next' | 'clicked' | 'ended' | 'dismissed' | 'navigated' | 'replaced';
+
+// A multi-step guided tour (`spotlight_ui` with `steps`): the member drives
+// it with Back / Next / Done at their own pace, across pages and inside
+// modals (Twinkle Trade's Forge, Satchel and Auction House).
+interface GuideTour {
+  state: GuideTourState;
+  assistant: 'Zero' | 'Ciel' | null;
+  navigate: (to: string, options?: { replace?: boolean }) => void;
+  // Bumped by every Back/Next so a slow step never lands after a newer one.
+  moveToken: number;
+  // The exact stop (page + tour params, see guideTourRouteKey) the member
+  // should be on: where the tour last sent them, or the page a step started
+  // on. Arriving there is the tour's own move; any other route is the
+  // member's, and jumps to that stop of the tour or ends it.
+  expectedRoute: string;
+  // Step 1 is on screen. Until then any other route cancels the start.
+  started: boolean;
+  closed: boolean;
+}
 
 interface Spotlight {
   ref: string;
   guideTarget?: TwinkleGuideTargetId;
   assistant: 'Zero' | 'Ciel' | null;
-  element: Element;
+  // null only for a tour step whose anchor is not on screen (yet): the
+  // caption card waits at the bottom of the screen instead of next to it.
+  element: Element | null;
   caption: string;
   waitForUser: boolean;
   // how soon a spotlight nobody waits on fades (default a minute)
@@ -42,6 +78,9 @@ interface Spotlight {
   // guide spotlights are non-blocking: clicking away outside the callout
   // card dismisses cleanly, and the floating dock stays accessible as a pill
   dismissOnOutsideClick?: boolean;
+  tour?: GuideTour;
+  // The tour is moving to another step (navigating / waiting for its anchor).
+  tourMoving?: boolean;
   finish(action: WebsiteAgentSpotlightAction): void;
 }
 
@@ -172,21 +211,7 @@ export function showGuideSpotlight({
         'Something is on top of that control (an open menu, drawer, or modal).'
     });
   }
-  if (typeof window !== 'undefined' && window.innerWidth <= 640) {
-    setAssistantDockMinimized(true);
-  } else {
-    const dock = document.querySelector('[data-assistant-dock="true"]');
-    if (dock) {
-      const targetRect = element.getBoundingClientRect();
-      const dockRect = dock.getBoundingClientRect();
-      const overlaps =
-        targetRect.left < dockRect.right &&
-        targetRect.right > dockRect.left &&
-        targetRect.top < dockRect.bottom &&
-        targetRect.bottom > dockRect.top;
-      if (overlaps) setAssistantDockMinimized(true);
-    }
-  }
+  minimizeDockIfCovering(element);
   return spotlightElement({
     ref: '',
     guideTarget: target,
@@ -197,6 +222,280 @@ export function showGuideSpotlight({
     autoDismissMs,
     dismissOnOutsideClick: true
   });
+}
+
+// On phones, or when the floating dock overlaps the anchor, the dock shrinks
+// to its 1-tap Peek Pill so the member has a clear view and tap target.
+function minimizeDockIfCovering(element: Element) {
+  if (typeof window !== 'undefined' && window.innerWidth <= 640) {
+    setAssistantDockMinimized(true);
+    return;
+  }
+  const dock = document.querySelector('[data-assistant-dock="true"]');
+  if (!dock) return;
+  const targetRect = element.getBoundingClientRect();
+  const dockRect = dock.getBoundingClientRect();
+  const overlaps =
+    targetRect.left < dockRect.right &&
+    targetRect.right > dockRect.left &&
+    targetRect.top < dockRect.bottom &&
+    targetRect.bottom > dockRect.top;
+  if (overlaps) setAssistantDockMinimized(true);
+}
+
+// The tour on screen, or still starting (waiting for Step 1's anchor). One at
+// a time: a new tour cancels the old one.
+let activeTour: GuideTour | null = null;
+
+function currentRoute() {
+  return `${window.location.pathname}${window.location.search}`;
+}
+
+function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function closeGuideTour(tour: GuideTour) {
+  tour.closed = true;
+  // Cancels a step still waiting for its anchor.
+  tour.moveToken += 1;
+  if (activeTour === tour) activeTour = null;
+  if (current?.tour === tour) setCurrent(null);
+}
+
+async function waitForGuideTarget(
+  target: TwinkleGuideTargetId,
+  timeoutMs: number,
+  cancelled: () => boolean
+) {
+  const deadline = Date.now() + timeoutMs;
+  let element = findGuideSpotlightTargetElement(target);
+  while (!element && Date.now() < deadline && !cancelled()) {
+    await wait(120);
+    element = findGuideSpotlightTargetElement(target);
+  }
+  return cancelled() ? null : element;
+}
+
+// Navigates for a tour step (when the step lives elsewhere) and waits for its
+// anchor. The stop it heads to becomes the tour's expected route, so the
+// route change it causes never ends the tour while any other one does.
+async function navigateForTourStep({
+  tour,
+  step,
+  timeoutMs,
+  cancelled
+}: {
+  tour: GuideTour;
+  step: GuideTourStep;
+  timeoutMs: number;
+  cancelled: () => boolean;
+}) {
+  const from = currentRoute();
+  const to = guideTourNavigationFor(step, from);
+  if (!to) {
+    tour.expectedRoute = from;
+    return waitForGuideTarget(step.target, timeoutMs, cancelled);
+  }
+  tour.expectedRoute = to;
+  // The first move keeps the member's own page in history (Back returns to
+  // it); later moves between /ai-cards panels replace each other.
+  tour.navigate(to, {
+    replace: tour.started && guideTourNavigationReplaces(from, to)
+  });
+  await wait(60);
+  return waitForGuideTarget(step.target, timeoutMs, cancelled);
+}
+
+// Same rule as the first step and single-step spotlights: never ring an
+// anchor something else (an open card, menu or dialog) sits on top of. The
+// step's caption still shows, and the layer rings the anchor once it is clear.
+function uncoveredTourElement(element: Element | null) {
+  if (!element) return null;
+  releaseScrollAnchorTopPin();
+  element.scrollIntoView({ block: 'center' });
+  return isCoveredOnScreen(element) ? null : element;
+}
+
+function showTourStep(tour: GuideTour, element: Element | null) {
+  const step = tour.state.steps[tour.state.index];
+  if (element) {
+    releaseScrollAnchorTopPin();
+    element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    minimizeDockIfCovering(element);
+  }
+  const spotlight: Spotlight = {
+    ref: '',
+    guideTarget: step.target,
+    assistant: tour.assistant,
+    element,
+    caption: step.caption,
+    waitForUser: false,
+    tour,
+    // Shared by this step's "moving" copies, so it matches on the tour.
+    finish() {
+      closeGuideTour(tour);
+    }
+  };
+  setCurrent(spotlight);
+}
+
+/**
+ * Starts a multi-step guided tour: goes to the first step's page, waits for
+ * its anchor, and shows Step 1 of N. Resolves as soon as the first step is on
+ * screen so Zero/Ciel can finish replying while the member steps through.
+ */
+export async function startGuideTour({
+  steps,
+  assistant = null,
+  navigate
+}: {
+  steps: GuideTourStep[];
+  assistant?: 'Zero' | 'Ciel' | null;
+  navigate: (to: string, options?: { replace?: boolean }) => void;
+}): Promise<{
+  ok: boolean;
+  shown: boolean;
+  target: TwinkleGuideTargetId;
+  stepCount: number;
+  path: string;
+  error?: string;
+}> {
+  if (activeTour) closeGuideTour(activeTour);
+  const tour: GuideTour = {
+    state: createGuideTourState(steps),
+    assistant,
+    navigate,
+    moveToken: 0,
+    expectedRoute: currentRoute(),
+    started: false,
+    closed: false
+  };
+  activeTour = tour;
+  const first = steps[0];
+  const token = tour.moveToken;
+  const element = await navigateForTourStep({
+    tour,
+    step: first,
+    timeoutMs: 4_000,
+    cancelled: () => tour.closed || token !== tour.moveToken
+  });
+  // Raw URLs can carry search filters (an owner's username): only an
+  // allowlisted route goes back to Zero/Ciel.
+  const base = {
+    target: first.target,
+    stepCount: steps.length,
+    path: safeGuideTourResultPath(currentRoute())
+  };
+  if (tour.closed || token !== tour.moveToken) {
+    if (!tour.closed) closeGuideTour(tour);
+    return {
+      ok: false,
+      shown: false,
+      ...base,
+      error: 'The member moved to another page before the tour started.'
+    };
+  }
+  if (!element) {
+    closeGuideTour(tour);
+    return {
+      ok: false,
+      shown: false,
+      ...base,
+      error: 'That button is not visible on the current screen right now.'
+    };
+  }
+  if (!uncoveredTourElement(element)) {
+    closeGuideTour(tour);
+    return {
+      ok: false,
+      shown: false,
+      ...base,
+      error: 'Something is on top of that control (an open menu, drawer, or modal).'
+    };
+  }
+  tour.started = true;
+  current?.finish('replaced');
+  showTourStep(tour, element);
+  return { ok: true, shown: true, ...base };
+}
+
+// Shows a step once its anchor is ready (or the wait for it ran out), unless
+// the tour closed or moved on meanwhile.
+async function settleTourStep(
+  tour: GuideTour,
+  token: number,
+  element: Promise<Element | null>
+) {
+  const found = await element;
+  if (tour.closed || token !== tour.moveToken) return;
+  // A missing or covered anchor still shows the step's caption (no ring);
+  // the layer keeps looking for it in case it renders a moment later.
+  showTourStep(tour, uncoveredTourElement(found));
+}
+
+function beginTourMove(tour: GuideTour) {
+  const token = ++tour.moveToken;
+  if (current?.tour === tour) setCurrent({ ...current, tourMoving: true });
+  return token;
+}
+
+// Back / Next / Done / close from the tour card.
+async function moveGuideTour(tour: GuideTour, action: GuideTourAction) {
+  if (tour.closed) return;
+  const nextState = advanceGuideTour(tour.state, action);
+  if (nextState.done) {
+    closeGuideTour(tour);
+    return;
+  }
+  if (nextState.index === tour.state.index) return;
+  tour.state = nextState;
+  const token = beginTourMove(tour);
+  await settleTourStep(
+    tour,
+    token,
+    navigateForTourStep({
+      tour,
+      step: nextState.steps[nextState.index],
+      timeoutMs: GUIDE_TOUR_TARGET_WAIT_MS,
+      cancelled: () => tour.closed || token !== tour.moveToken
+    })
+  );
+}
+
+/**
+ * The member changed the URL (browser Back/Forward, closing a modal that
+ * drops `?panel=`, a link): compares the full page + tour params against the
+ * stop the tour expects. Its own moves pass; another stop of this tour jumps
+ * there; anywhere else ends the tour, even while it still waits for an anchor.
+ */
+function reconcileGuideTourRoute(route: string) {
+  const tour = activeTour;
+  if (!tour || tour.closed) return;
+  const decision = guideTourRouteDecision({
+    steps: tour.state.steps,
+    index: tour.state.index,
+    expectedRoute: tour.expectedRoute,
+    route,
+    started: tour.started
+  });
+  if (decision.kind === 'stay') return;
+  if (decision.kind === 'end') {
+    closeGuideTour(tour);
+    return;
+  }
+  tour.state = { ...tour.state, index: decision.index };
+  tour.expectedRoute = route;
+  const token = beginTourMove(tour);
+  void settleTourStep(
+    tour,
+    token,
+    waitForGuideTarget(
+      tour.state.steps[decision.index].target,
+      GUIDE_TOUR_TARGET_WAIT_MS,
+      () => tour.closed || token !== tour.moveToken
+    )
+  );
 }
 
 function spotlightElement({
@@ -397,11 +696,16 @@ export function useGuideSpotlightState() {
       return;
     }
     const update = () => {
-      if (!spotlight.element.isConnected || typeof window === 'undefined') {
+      const element = spotlight.element;
+      if (
+        !element ||
+        !isGuideTargetElementCurrent(element, spotlight.guideTarget) ||
+        typeof window === 'undefined'
+      ) {
         setTargetNearBottom(false);
         return;
       }
-      const rect = spotlight.element.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
       setTargetNearBottom(rect.bottom > window.innerHeight * 0.65);
     };
     update();
@@ -419,7 +723,13 @@ export function useGuideSpotlightState() {
   return {
     active: true,
     targetLabel: TWINKLE_GUIDE_TARGET_LABELS[spotlight.guideTarget] || 'Tour',
-    targetNearBottom
+    targetNearBottom,
+    ...(spotlight.tour
+      ? {
+          tourStep: spotlight.tour.state.index + 1,
+          tourStepCount: spotlight.tour.state.steps.length
+        }
+      : {})
   };
 }
 
@@ -461,7 +771,9 @@ function setCurrentPrompt(next: PermissionPrompt | null) {
 // waiting on ends now, so their reply finishes instead of holding the chat.
 export function dismissWebsiteAgentPrompts() {
   currentPrompt?.finish('deny');
-  current?.finish('ended');
+  // A guided tour is not waiting on anyone: chatting with Zero/Ciel while
+  // stepping through it keeps it on screen.
+  if (!current?.tour) current?.finish('ended');
 }
 
 export function askWebsiteAgentPermission({
@@ -499,7 +811,10 @@ export function askWebsiteAgentPermission({
 function useAgentKeyboard(
   container: React.RefObject<HTMLDivElement | null>,
   active: boolean,
-  onEscape: () => void
+  onEscape: () => void,
+  // Tours sit over open modals: Esc closes only the tour (caught first, and
+  // marked handled so the modal underneath stays open).
+  ownsEscape = false
 ) {
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
@@ -510,14 +825,19 @@ function useAgentKeyboard(
       ?.querySelector<HTMLElement>('[data-agent-primary]')
       ?.focus({ preventScroll: true });
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onEscapeRef.current();
+      if (event.key !== 'Escape') return;
+      if (ownsEscape) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      onEscapeRef.current();
     }
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, ownsEscape);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, ownsEscape);
       if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
-  }, [active, container]);
+  }, [active, container, ownsEscape]);
 }
 
 function PermissionPromptLayer() {
@@ -620,11 +940,17 @@ function SpotlightLayer() {
     () => current
   );
   const location = useLocation();
+  const route = `${location.pathname}${location.search}`;
   const [rect, setRect] = useState<DOMRect | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  // A walkthrough step waits for the user: Next is focused, Esc stops.
-  useAgentKeyboard(cardRef, Boolean(spotlight?.waitForUser && rect), () =>
-    spotlight?.finish('ended')
+  const tour = spotlight?.tour;
+  // A walkthrough step waits for the user: Next is focused, Esc stops. A
+  // guided tour owns Esc so closing it never closes the modal underneath.
+  useAgentKeyboard(
+    cardRef,
+    Boolean((spotlight?.waitForUser && rect) || tour),
+    () => spotlight?.finish('ended'),
+    Boolean(tour)
   );
   const [cardHeight, setCardHeight] = useState(120);
   // Measured after every render (the caption decides the height); the
@@ -635,32 +961,91 @@ function SpotlightLayer() {
     if (height && height !== cardHeight) setCardHeight(height);
   });
 
-  // Moving to another page ends the spotlight on this one.
+  // Moving to another page ends a spotlight on this one. Legacy spotlights
+  // (highlight, wait_for_user walkthroughs, single-step spotlight_ui) watch
+  // the literal pathname exactly as before, so `/ai-cards` → `/ai-cards/`
+  // still counts as navigated for them.
   useEffect(() => {
-    return () => current?.finish('navigated');
+    return () => {
+      if (current && !current.tour) current.finish('navigated');
+    };
   }, [location.pathname]);
+
+  // Guided tours watch the whole route (path + query, normalized): their own
+  // moves pass, browser Back onto another stop jumps there, and anything else
+  // (another page, a closed panel) ends the tour, even mid-wait.
+  useEffect(() => {
+    reconcileGuideTourRoute(route);
+  }, [route]);
+
+  // Each new tour step brings Next / Done under the keyboard (after a modal
+  // that just opened has taken its own first focus).
+  useEffect(() => {
+    if (!tour || spotlight?.tourMoving) return;
+    const timer = window.setTimeout(() => {
+      cardRef.current
+        ?.querySelector<HTMLElement>('[data-agent-primary]')
+        ?.focus({ preventScroll: true });
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [spotlight, tour]);
 
   useLayoutEffect(() => {
     if (!spotlight) return setRect(null);
     let frame = 0;
+    let lookups = 0;
+    let watched: Element | null = null;
+    function watch(element: Element | null) {
+      if (watched === element) return;
+      watched?.removeEventListener('click', handleClick, true);
+      watched = element;
+      // Tapping the anchor of a tour step is part of the tour, not an exit.
+      if (!spotlight!.tour) {
+        watched?.addEventListener('click', handleClick, true);
+      }
+    }
     function track() {
-      if (!spotlight!.element.isConnected) {
+      // Still the anchor only while connected AND still carrying its
+      // data-twinkle-guide value (a tab switch can move the value to another
+      // button and leave this one on the page).
+      if (
+        !isGuideTargetElementCurrent(spotlight!.element, spotlight!.guideTarget)
+      ) {
         // The page redrew it: follow the same element (same label/guide
         // target, nearest place) instead of dropping the step.
-        const found = spotlight!.guideTarget
-          ? findGuideSpotlightTargetElement(spotlight!.guideTarget)
-          : spotlight!.ref
-            ? findWebsiteAgentElement(spotlight!.ref)
-            : null;
+        const isTour = Boolean(spotlight!.tour);
+        // Tours look again a few times a second (a modal opening, a tab
+        // switching, a slow page) rather than on every frame.
+        const candidate =
+          isTour && lookups++ % 15 !== 0
+            ? null
+            : spotlight!.guideTarget
+              ? findGuideSpotlightTargetElement(spotlight!.guideTarget)
+              : spotlight!.ref
+                ? findWebsiteAgentElement(spotlight!.ref)
+                : null;
+        // A tour never rings an anchor something sits on top of (a card or
+        // dialog opened over it); it rings it once that closes.
+        const found =
+          candidate && isTour && isCoveredOnScreen(candidate) ? null : candidate;
         if (!found) {
-          spotlight!.finish('navigated');
+          if (!isTour) {
+            spotlight!.finish('navigated');
+            return;
+          }
+          // Mid-move a tour keeps its last ring; otherwise the caption waits
+          // at the bottom of the screen until the anchor shows up.
+          if (!spotlight!.tourMoving) setRect(null);
+          frame = requestAnimationFrame(track);
           return;
         }
-        spotlight!.element.removeEventListener('click', handleClick, true);
         spotlight!.element = found;
-        found.addEventListener('click', handleClick, true);
+        watch(found);
+        if (isTour && !spotlight!.tourMoving) {
+          found.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
       }
-      const next = spotlight!.element.getBoundingClientRect();
+      const next = spotlight!.element!.getBoundingClientRect();
       setRect((previous) =>
         previous &&
         previous.top === next.top &&
@@ -675,14 +1060,14 @@ function SpotlightLayer() {
     function handleClick() {
       spotlight!.finish('clicked');
     }
-    spotlight.element.addEventListener('click', handleClick, true);
+    watch(spotlight.element);
     let outsideTimer = 0;
     let outsideAttached = false;
     function handleOutsidePointer(event: PointerEvent) {
       const targetNode = event.target as Node | null;
       if (!targetNode) return;
       if (cardRef.current?.contains(targetNode)) return;
-      if (spotlight!.element.contains(targetNode)) return;
+      if (spotlight!.element?.contains(targetNode)) return;
       // Clicking the floating companion window, Peek Pill, or Quick Ask never kills the tour
       if (
         targetNode instanceof Element &&
@@ -694,20 +1079,24 @@ function SpotlightLayer() {
       }
       spotlight!.finish('dismissed');
     }
-    if (spotlight.dismissOnOutsideClick) {
+    // Tours never end on a tap elsewhere: members click around inside the
+    // modal (Forge, Satchel, Auction House) while stepping through.
+    if (spotlight.dismissOnOutsideClick && !spotlight.tour) {
       outsideTimer = window.setTimeout(() => {
         outsideAttached = true;
         document.addEventListener('pointerdown', handleOutsidePointer, true);
       }, 250);
     }
     track();
-    // A spotlight nobody waits on fades after a minute (or its own time).
-    const timer = spotlight.waitForUser
-      ? undefined
-      : setTimeout(
-          () => spotlight.finish('dismissed'),
-          spotlight.autoDismissMs ?? 60_000
-        );
+    // A spotlight nobody waits on fades after a minute (or its own time);
+    // a guided tour stays until the member finishes or closes it.
+    const timer =
+      spotlight.waitForUser || spotlight.tour
+        ? undefined
+        : setTimeout(
+            () => spotlight.finish('dismissed'),
+            spotlight.autoDismissMs ?? 60_000
+          );
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
@@ -715,7 +1104,7 @@ function SpotlightLayer() {
       if (outsideAttached) {
         document.removeEventListener('pointerdown', handleOutsidePointer, true);
       }
-      spotlight.element.removeEventListener('click', handleClick, true);
+      watch(null);
     };
   }, [spotlight]);
 
@@ -724,7 +1113,7 @@ function SpotlightLayer() {
   const hasRect = Boolean(rect);
   const spotIndex = useMemo(
     () =>
-      spotlight && hasRect && rectRef.current
+      spotlight?.element && hasRect && rectRef.current
         ? chooseCardSpot({
             rect: rectRef.current,
             cardHeight,
@@ -735,47 +1124,61 @@ function SpotlightLayer() {
     [spotlight, cardHeight, hasRect]
   );
 
-  if (!spotlight || !rect) return null;
+  if (!spotlight || (!rect && !tour)) return null;
   const pad = SPOTLIGHT_PAD;
-  const { top: cardTop, left: cardLeft } = cardSpots({ rect, cardHeight })
-    .spots[spotIndex];
+  const cardSpot = rect
+    ? cardSpots({ rect, cardHeight }).spots[spotIndex]
+    : null;
+  const accent =
+    spotlight.assistant === 'Ciel' ? Color.pink() : Color.logoBlue();
 
   return createPortal(
     <div {...{ [WEBSITE_AGENT_UI_ATTRIBUTE]: '' }}>
-      <div
-        data-twinkle-spotlight-ring={spotlight.guideTarget || 'agent'}
-        style={{
-          top: rect.top - pad,
-          left: rect.left - pad,
-          width: rect.width + pad * 2,
-          height: rect.height + pad * 2
-        }}
-        className={css`
-          position: fixed;
-          z-index: ${spotlight.guideTarget ? 2147482990 : 2147483000};
-          pointer-events: none;
-          border-radius: ${borderRadius};
-          border: ${spotlight.guideTarget ? '3px' : '2px'} solid
-            ${spotlight.assistant === 'Ciel' ? Color.pink() : Color.logoBlue()};
-          outline: ${spotlight.guideTarget
-            ? '9999px solid rgba(15, 23, 42, 0.22)'
-            : '9999px solid rgba(15, 23, 42, 0.38)'};
-          animation: ${pulse} 1.8s ease-out infinite;
-          transition:
-            top 0.2s ease,
-            left 0.2s ease,
-            width 0.2s ease,
-            height 0.2s ease;
-        `}
-      />
+      {rect ? (
+        <div
+          data-twinkle-spotlight-ring={spotlight.guideTarget || 'agent'}
+          style={{
+            top: rect.top - pad,
+            left: rect.left - pad,
+            width: rect.width + pad * 2,
+            height: rect.height + pad * 2,
+            opacity: spotlight.tourMoving ? 0.35 : 1
+          }}
+          className={css`
+            position: fixed;
+            z-index: ${spotlight.guideTarget
+              ? GUIDE_RING_Z_INDEX
+              : AGENT_RING_Z_INDEX};
+            pointer-events: none;
+            border-radius: ${borderRadius};
+            border: ${spotlight.guideTarget ? '3px' : '2px'} solid ${accent};
+            outline: ${spotlight.guideTarget
+              ? '9999px solid rgba(15, 23, 42, 0.22)'
+              : '9999px solid rgba(15, 23, 42, 0.38)'};
+            animation: ${pulse} 1.8s ease-out infinite;
+            transition:
+              top 0.25s ease,
+              left 0.25s ease,
+              width 0.25s ease,
+              height 0.25s ease,
+              opacity 0.2s ease;
+          `}
+        />
+      ) : null}
       <div
         ref={cardRef}
         role="dialog"
         aria-live="polite"
-        style={{ left: cardLeft, top: cardTop }}
+        aria-label={tour ? guideTourStepLabel(tour.state) : undefined}
+        data-twinkle-guide-tour-card={tour ? '' : undefined}
+        style={
+          cardSpot ? { left: cardSpot.left, top: cardSpot.top } : undefined
+        }
         className={css`
           position: fixed;
-          z-index: ${spotlight.guideTarget ? 2147482991 : 2147483001};
+          z-index: ${spotlight.guideTarget
+            ? GUIDE_CARD_Z_INDEX
+            : AGENT_CARD_Z_INDEX};
           width: min(${CARD_WIDTH}px, calc(100vw - ${GUTTER * 2}px));
           padding: 1.1rem 1.2rem;
           border-radius: ${borderRadius};
@@ -785,11 +1188,49 @@ function SpotlightLayer() {
           font-size: 1.5rem;
           line-height: 1.45;
           animation: ${appear} 0.2s ease-out;
+          ${tour ? 'transition: top 0.25s ease, left 0.25s ease;' : ''}
+          ${cardSpot
+            ? ''
+            : `
+              left: 50%;
+              bottom: ${GUTTER * 2}px;
+              transform: translateX(-50%);
+              @media (max-width: ${mobileMaxWidth}) {
+                bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
+              }
+            `}
         `}
       >
-        <AssistantLine assistant={spotlight.assistant}>
-          {renderCaption(spotlight.caption)}
-        </AssistantLine>
+        {tour ? (
+          <TourCardHeader
+            tour={tour}
+            accent={accent}
+            onClose={() => spotlight.finish('ended')}
+          />
+        ) : null}
+        <div
+          key={tour ? tour.state.index : undefined}
+          className={css`
+            transition: opacity 0.18s ease;
+            ${tour ? `animation: ${appear} 0.22s ease-out;` : ''}
+          `}
+          style={spotlight.tourMoving ? { opacity: 0.45 } : undefined}
+        >
+          <AssistantLine assistant={spotlight.assistant}>
+            {renderCaption(spotlight.caption)}
+          </AssistantLine>
+          {tour && !rect && !spotlight.tourMoving ? (
+            <div
+              className={css`
+                margin-top: 0.5rem;
+                font-size: 1.2rem;
+                color: ${Color.darkerGray()};
+              `}
+            >
+              I can’t spot that on this screen right now. Next still works.
+            </div>
+          ) : null}
+        </div>
         <div
           className={css`
             display: flex;
@@ -798,7 +1239,23 @@ function SpotlightLayer() {
             margin-top: 0.9rem;
           `}
         >
-          {spotlight.waitForUser ? (
+          {tour ? (
+            <>
+              {tour.state.index > 0 ? (
+                <SpotlightButton
+                  label="Back"
+                  disabled={spotlight.tourMoving}
+                  onClick={() => void moveGuideTour(tour, 'back')}
+                />
+              ) : null}
+              <SpotlightButton
+                primary
+                label={guideTourPrimaryLabel(tour.state)}
+                disabled={spotlight.tourMoving}
+                onClick={() => void moveGuideTour(tour, 'next')}
+              />
+            </>
+          ) : spotlight.waitForUser ? (
             <>
               <SpotlightButton
                 label="Stop"
@@ -821,6 +1278,105 @@ function SpotlightLayer() {
       </div>
     </div>,
     document.body
+  );
+}
+
+// Guide spotlights sit above every modal in the stack (Twinkle Trade's Forge,
+// Satchel and Auction House included: modals top out at Z_INDEX.modalMax)
+// yet below the floating Zero/Ciel dock, so the dock stays tappable. The
+// ring never takes clicks; only the caption card does.
+const GUIDE_RING_Z_INDEX = 2147482990;
+const GUIDE_CARD_Z_INDEX = 2147482991;
+const AGENT_RING_Z_INDEX = 2147483000;
+const AGENT_CARD_Z_INDEX = 2147483001;
+
+// "Step 2 of 4" with progress dots, and a quiet close button.
+function TourCardHeader({
+  tour,
+  accent,
+  onClose
+}: {
+  tour: GuideTour;
+  accent: string;
+  onClose: () => void;
+}) {
+  const { index, steps } = tour.state;
+  return (
+    <div
+      className={css`
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        margin: -0.2rem -0.3rem 0.7rem 0;
+      `}
+    >
+      <div
+        className={css`
+          display: inline-flex;
+          align-items: center;
+          gap: 0.6rem;
+          padding: 0.2rem 0.7rem;
+          border-radius: 999px;
+          background: ${Color.logoBlue(0.08)};
+          font-size: 1.15rem;
+          font-weight: 700;
+          color: ${Color.darkerGray()};
+          font-variant-numeric: tabular-nums;
+        `}
+      >
+        <span>{guideTourStepLabel(tour.state)}</span>
+        <span
+          aria-hidden="true"
+          className={css`
+            display: inline-flex;
+            gap: 0.3rem;
+          `}
+        >
+          {steps.map((step, stepIndex) => (
+            <span
+              key={`${step.target}-${stepIndex}`}
+              className={css`
+                width: ${stepIndex === index ? '1.4rem' : '0.6rem'};
+                height: 0.6rem;
+                border-radius: 999px;
+                background: ${stepIndex <= index
+                  ? accent
+                  : Color.lighterGray()};
+                transition:
+                  width 0.2s ease,
+                  background 0.2s ease;
+              `}
+            />
+          ))}
+        </span>
+      </div>
+      <button
+        type="button"
+        aria-label="Close tour"
+        onClick={onClose}
+        className={css`
+          width: 2.6rem;
+          height: 2.6rem;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: none;
+          border-radius: 999px;
+          background: transparent;
+          color: ${Color.gray()};
+          font-size: 1.8rem;
+          line-height: 1;
+          cursor: pointer;
+          &:hover {
+            background: ${Color.logoBlue(0.08)};
+            color: ${Color.darkerGray()};
+          }
+        `}
+      >
+        ×
+      </button>
+    </div>
   );
 }
 
@@ -972,15 +1528,18 @@ function renderCaption(caption: string) {
 function SpotlightButton({
   label,
   primary,
+  disabled,
   onClick
 }: {
   label: string;
   primary?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
       {...(primary ? { 'data-agent-primary': '' } : {})}
       className={css`
@@ -992,9 +1551,15 @@ function SpotlightButton({
         border: 1px solid ${primary ? Color.logoBlue() : Color.lighterGray()};
         background: ${primary ? Color.logoBlue() : '#fff'};
         color: ${primary ? '#fff' : Color.darkerGray()};
-        transition: filter 0.15s ease;
+        transition:
+          filter 0.15s ease,
+          opacity 0.15s ease;
         &:hover {
           filter: brightness(0.95);
+        }
+        &:disabled {
+          cursor: progress;
+          opacity: 0.6;
         }
       `}
     >

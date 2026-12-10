@@ -20,6 +20,8 @@ import {
 } from '~/contexts';
 import { aiCardSearchFiltersDiffer } from './searchFilterUtils';
 import { normalizeAICardMysteryFilters } from '~/helpers/aiCardSearchFilters';
+import SatchelModal from '~/components/Satchel/SatchelModal';
+import { aiCardsQueryWithout, parseAICardsTourQuery } from '~/helpers/guideTour';
 
 const countActionBarClass = css`
   width: 100%;
@@ -40,6 +42,18 @@ const countMetaClass = css`
   font-weight: 600;
   color: #475569;
   font-variant-numeric: tabular-nums;
+`;
+
+const countActionsClass = css`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+`;
+
+const launcherAnchorClass = css`
+  display: inline-flex;
+  border-radius: 999px;
 `;
 
 export default function AICards() {
@@ -85,6 +99,21 @@ export default function AICards() {
     (v) => v.state.aiCards.prevFilters
   );
   const cardObj = useChatContext((v) => v.state.cardObj);
+  // Deep-links (Zero/Ciel tours, shared links): ?panel=forge|satchel|
+  // auction-house opens Twinkle Trade on that tab; ?mine=1 shows My cards.
+  const { panel: satchelPanel, mine: mineRequested } = useMemo(
+    () => parseAICardsTourQuery(search),
+    [search]
+  );
+
+  useEffect(() => {
+    // Signed out (or still signing in): leave ?mine=1 alone and show every card.
+    if (!mineRequested || !username) return;
+    navigate(
+      aiCardsQueryWithout(search, ['mine'], { 'search[owner]': username }),
+      { replace: true }
+    );
+  }, [mineRequested, navigate, search, username]);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(search.split('?')[1]);
@@ -201,18 +230,37 @@ export default function AICards() {
             ) : null}
           </div>
 
-          {isFilterSet && userId && isSell && !filters.isBuyNow ? (
-            <Button
-              color="theme"
-              variant="solid"
-              shape="rounded"
-              size="sm"
-              onClick={() => setSelectAICardModalShown(true)}
-            >
-              <Icon icon="money-bill-trend-up" />
-              <span>Sell</span>
-            </Button>
-          ) : null}
+          <div className={countActionsClass}>
+            {userId ? (
+              <span
+                className={launcherAnchorClass}
+                data-twinkle-guide={satchelPanel ? undefined : 'satchel-entry'}
+              >
+                <Button
+                  color="forge"
+                  variant="soft"
+                  shape="rounded"
+                  size="sm"
+                  onClick={handleOpenSatchelPanel}
+                >
+                  <Icon icon="hammer" />
+                  <span>Satchel &amp; Forge</span>
+                </Button>
+              </span>
+            ) : null}
+            {isFilterSet && userId && isSell && !filters.isBuyNow ? (
+              <Button
+                color="theme"
+                variant="solid"
+                shape="rounded"
+                size="sm"
+                onClick={() => setSelectAICardModalShown(true)}
+              >
+                <Icon icon="money-bill-trend-up" />
+                <span>Sell</span>
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {isFilterSet ? (
@@ -249,6 +297,13 @@ export default function AICards() {
             }}
           />
         )}
+        {satchelPanel ? (
+          <SatchelModal
+            isOpen
+            initialTab={satchelPanel}
+            onClose={handleCloseSatchelPanel}
+          />
+        ) : null}
         {aiCardModalCardId && (
           <AICardModal
             cardId={aiCardModalCardId}
@@ -264,6 +319,20 @@ export default function AICards() {
       </div>
     </ErrorBoundary>
   );
+
+  function handleOpenSatchelPanel() {
+    // Already showing a panel: swap it in place rather than stacking another
+    // history entry that Back would reopen.
+    navigate(
+      aiCardsQueryWithout(search, ['panel', 'cardId'], { panel: 'satchel' }),
+      { replace: Boolean(satchelPanel) }
+    );
+  }
+
+  function handleCloseSatchelPanel() {
+    // Clearing ?panel keeps a refresh or a return visit from reopening it.
+    navigate(aiCardsQueryWithout(search, ['panel']), { replace: true });
+  }
 
   function handleCardNumberSearch(cardNumber: string | number) {
     const searchParams = new URLSearchParams(search);

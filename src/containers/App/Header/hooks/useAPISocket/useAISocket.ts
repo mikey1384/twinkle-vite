@@ -39,6 +39,7 @@ import {
   noteWebsiteAgentWorking,
   showGuideSpotlight,
   showWebsiteAgentSpotlight,
+  startGuideTour,
   type WebsiteAgentPurchase
 } from '~/containers/App/WebsiteAgentSpotlight';
 import {
@@ -46,6 +47,10 @@ import {
   isTwinkleGuideTarget,
   sanitizeSafeTwinkleRoute
 } from '~/helpers/guideSpotlight';
+import {
+  normalizeGuideTourSteps,
+  safeGuideTourResultPath
+} from '~/helpers/guideTour';
 import { chatRealtimeChannelNeedsCanonicalSummary } from '~/helpers/chatUnreadProjection';
 import useChatLastReadReconciler from '~/helpers/hooks/useChatLastReadReconciler';
 import { useToast } from '~/contexts/Toast';
@@ -571,6 +576,17 @@ export default function useAISocket({
                 waitForUser: payload?.waitForUser === true,
                 assistant: toAgentAssistant(payload?.assistant)
               });
+            } else if (
+              kind === 'spotlight_ui' &&
+              normalizeGuideTourSteps(payload?.steps)
+            ) {
+              // Multi-step guided tour: answers once Step 1 is on screen;
+              // the member steps through with Back / Next / Done.
+              result = await startGuideTour({
+                steps: normalizeGuideTourSteps(payload?.steps)!,
+                assistant: toAgentAssistant(payload?.assistant),
+                navigate: (to, options) => navigate(to, options)
+              });
             } else if (kind === 'spotlight_ui') {
               const rawTarget = String(payload?.target || '').trim();
               if (!isTwinkleGuideTarget(rawTarget)) {
@@ -601,7 +617,9 @@ export default function useAISocket({
                     result = {
                       ok: false,
                       target: rawTarget,
-                      path: `${window.location.pathname}${window.location.search}`,
+                      path: safeGuideTourResultPath(
+                        `${window.location.pathname}${window.location.search}`
+                      ),
                       error:
                         'That button is not visible on the current screen right now.'
                     };
@@ -622,7 +640,9 @@ export default function useAISocket({
                         ok: false,
                         shown: false,
                         target: rawTarget,
-                        path: `${window.location.pathname}${window.location.search}`,
+                        path: safeGuideTourResultPath(
+                          `${window.location.pathname}${window.location.search}`
+                        ),
                         error:
                           outcome?.error ||
                           'Something is covering that control on screen right now.'
@@ -632,7 +652,9 @@ export default function useAISocket({
                         ok: true,
                         shown: true,
                         target: rawTarget,
-                        path: `${window.location.pathname}${window.location.search}`
+                        path: safeGuideTourResultPath(
+                          `${window.location.pathname}${window.location.search}`
+                        )
                       };
                     }
                   }

@@ -889,6 +889,8 @@ export default function CardSearchPanel({
             className={`${chipBaseClass} ${
               filters.owner === username ? chipActiveClass : ''
             }`}
+            aria-pressed={filters.owner === username}
+            data-twinkle-guide="ai-cards-my-cards"
             onClick={handleMyCardsClick}
           >
             My cards
