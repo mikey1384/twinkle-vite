@@ -42,6 +42,53 @@ const KIND_ICON: Record<string, string> = {
   not_right: 'exclamation-triangle'
 };
 
+// ✨ Polish (inline, like the recommendation note, Mikey 12-09): the words are
+// simply replaced, never marked as AI-polished, and the member's own wording
+// is kept for one-tap Undo until they edit it or pick a preset.
+export const WAND_POLISH_MIN_LENGTH = 10;
+// the character count shows only near the limit
+const COUNTER_RATIO = 0.8;
+const OPEN_TASK_FIELD = 'task';
+const thingField = (index: number) => `thing-${index}`;
+
+// The server keeps one line per instruction (every run of whitespace becomes
+// one space), so the textarea only wraps for reading: typed or pasted line
+// breaks become spaces and Enter adds nothing (it never submits either).
+export function oneLineObjective(value: string) {
+  return String(value || '').replace(/\r\n?|\n/g, ' ');
+}
+
+// Polished words, as the server will keep them, within the field's limit
+// (cut at a word boundary when the reply runs long).
+export function fitWandObjective(value: string, maxLength: number) {
+  let text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (text.length <= maxLength) return text;
+  text = text.slice(0, maxLength);
+  if (/[\uD800-\uDBFF]$/.test(text)) text = text.slice(0, -1);
+  const lastSpace = text.lastIndexOf(' ');
+  if (lastSpace >= maxLength * 0.6) text = text.slice(0, lastSpace);
+  return text.replace(/[\s,;:–—-]+$/, '').trim();
+}
+
+export function canPolishWandObjective(value: string) {
+  // UTF-16 length, like the textarea maxLength and the server's check
+  return String(value || '').trim().length >= WAND_POLISH_MIN_LENGTH;
+}
+
+// grows with the words from its rows up to the CSS max-height (~5 lines)
+function fitTextareaHeight(element: HTMLTextAreaElement | null) {
+  if (!element) return;
+  element.style.height = 'auto';
+  const border = element.offsetHeight - element.clientHeight;
+  element.style.height = `${element.scrollHeight + Math.max(0, border)}px`;
+}
+
+function handleObjectiveKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.key === 'Enter' && !event.nativeEvent?.isComposing) {
+    event.preventDefault();
+  }
+}
+
 // The magic wand (twinkle-api helpers/sponsoredHelp/cards.ts): the sender
 // writes 1 to 3 short things for Zero/Ciel to do for the other person,
 // picks Zero or Ciel and some of their own AI Energy, then reads
@@ -116,6 +163,7 @@ export default function SponsoredHelpModal({
   const sendSponsoredHelp = useAppContext((v) => v.requestHelpers.sendSponsoredHelp);
   const createOpenWandCard = useAppContext((v) => v.requestHelpers.createOpenWandCard);
   const editOpenWandCard = useAppContext((v) => v.requestHelpers.editOpenWandCard);
+  const polishWriting = useAppContext((v) => v.requestHelpers.polishWriting);
   const editing = !!openEditCard;
   const [task, setTask] = useState(openEditCard?.task || '');
   // one key per sheet: a retried Insert (double tap, slow network) returns
@@ -136,7 +184,21 @@ export default function SponsoredHelpModal({
   const [preview, setPreview] = useState<SponsoredHelpPreview | null>(null);
   const [working, setWorking] = useState('');
   const [error, setError] = useState('');
+  // one polish at a time; Undo and the quiet hint are kept per field
+  const [polishingField, setPolishingField] = useState('');
+  const [polishUndo, setPolishUndo] = useState<Record<string, string>>({});
+  const [polishHint, setPolishHint] = useState<{
+    field: string;
+    text: string;
+    error?: boolean;
+  } | null>(null);
+  // bumped by every edit, preset pick, row removal and close: a slow reply
+  // whose number is no longer current is dropped
+  const polishRequestRef = useRef(0);
+  const polishFieldRef = useRef('');
   const mountedRef = useRef(true);
+  // auto-growing textareas, refit when the width changes (a phone rotating)
+  const autoFitRef = useRef<Set<HTMLTextAreaElement>>(new Set());
   const submitLockRef = useRef(false);
   const onInsertedRef = useRef(onInserted);
   const onHideRef = useRef(onHide);
@@ -146,6 +208,28 @@ export default function SponsoredHelpModal({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      polishRequestRef.current += 1;
+      polishFieldRef.current = '';
+    };
+  }, []);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let frame = 0;
+    const refit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        for (const element of autoFitRef.current) {
+          if (element.isConnected) fitTextareaHeight(element);
+          else autoFitRef.current.delete(element);
+        }
+      });
+    };
+    window.addEventListener('resize', refit);
+    window.addEventListener('orientationchange', refit);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', refit);
+      window.removeEventListener('orientationchange', refit);
     };
   }, []);
   const personaName = persona === 'ciel' ? 'Ciel' : 'Zero';
@@ -157,14 +241,18 @@ export default function SponsoredHelpModal({
     if (dismissBlocked) return;
     onHide();
   };
-  const canInsert = task.trim().length >= 3 && !working;
+  const polishing = !!polishingField;
+  const canInsert = task.trim().length >= 3 && !working && !polishing;
   const editState = openEditCard
     ? openWandEditState(openEditCard, { task, persona, sponsorCap }, maxSponsorCap)
     : null;
-  const canSave = !!editState?.canSave && !working;
+  const canSave = !!editState?.canSave && !working && !polishing;
   const filled = objectives.map((text) => text.trim()).filter(Boolean);
   const canCheck =
-    filled.length > 0 && filled.every((text) => text.length >= 3) && !working;
+    filled.length > 0 &&
+    filled.every((text) => text.length >= 3) &&
+    !working &&
+    !polishing;
   const who = recipientUsername || preview?.recipientUsername || 'them';
   const max = cardsSupported ? Math.max(1, Math.min(maxObjectives, SPONSORED_HELP_MAX_OBJECTIVES)) : 1;
 
@@ -292,20 +380,39 @@ export default function SponsoredHelpModal({
               role="radio"
               aria-checked={task === value}
               className={cx(choiceClass, presetClass, task === value && (persona === 'ciel' ? cielOnClass : zeroOnClass))}
-              onClick={() => setTask(value)}
+              onClick={() => {
+                clearPolish(OPEN_TASK_FIELD);
+                setTask(value);
+              }}
             >
               {value}
             </button>
           ))}
         </div>
-        <input
-          className={cx(ownTaskClass, hasCustomTask && (persona === 'ciel' ? ownTaskCielOnClass : ownTaskOnClass))}
-          aria-label="Or write your own"
-          placeholder="Or write your own"
-          value={custom ? task : ''}
-          maxLength={objectiveMaxLength}
-          onChange={(event) => setTask(event.target.value)}
-        />
+        <div className={fieldStackClass}>
+          <textarea
+            ref={autoFitTextarea}
+            className={cx(ownTaskClass, hasCustomTask && (persona === 'ciel' ? ownTaskCielOnClass : ownTaskOnClass))}
+            aria-label="Or write your own"
+            placeholder="Or write your own"
+            rows={2}
+            value={custom ? task : ''}
+            maxLength={objectiveMaxLength}
+            onKeyDown={handleObjectiveKeyDown}
+            onChange={(event) => {
+              clearPolish(OPEN_TASK_FIELD);
+              setTask(oneLineObjective(event.target.value));
+              fitTextareaHeight(event.currentTarget);
+            }}
+          />
+          {renderPolishBar({
+            field: OPEN_TASK_FIELD,
+            text: custom ? task : '',
+            label: 'Polish your words with AI',
+            undoLabel: 'Undo polish',
+            apply: setTask
+          })}
+        </div>
         <div className={rowClass}>
           <span className={labelClass}>Who helps</span>
           <div className={choiceRowClass} role="radiogroup" aria-label="Who helps">
@@ -424,6 +531,160 @@ export default function SponsoredHelpModal({
     }
   }
 
+  function autoFitTextarea(element: HTMLTextAreaElement | null) {
+    if (!element) return;
+    autoFitRef.current.add(element);
+    fitTextareaHeight(element);
+  }
+
+  function renderPolishBar({
+    field,
+    text,
+    label,
+    undoLabel,
+    apply
+  }: {
+    field: string;
+    text: string;
+    label: string;
+    undoLabel: string;
+    apply: (next: string) => void;
+  }) {
+    const undoText = polishUndo[field];
+    const hint = polishHint?.field === field ? polishHint : null;
+    const busy = polishingField === field;
+    const showCount = text.length >= Math.floor(objectiveMaxLength * COUNTER_RATIO);
+    return (
+      <div className={polishBarClass} data-wand-polish-bar={field}>
+        {hint ? (
+          <span
+            className={cx(polishHintClass, hint.error && polishErrorClass)}
+            role={hint.error ? 'alert' : 'status'}
+          >
+            {hint.text}
+          </span>
+        ) : null}
+        {showCount ? (
+          <span
+            className={polishCountClass}
+            data-full={text.length >= objectiveMaxLength || undefined}
+            aria-live="polite"
+          >
+            {text.length}/{objectiveMaxLength}
+          </span>
+        ) : null}
+        {undoText !== undefined ? (
+          <button
+            type="button"
+            className={undoClass}
+            aria-label={undoLabel}
+            disabled={!!working}
+            onClick={() => handleUndoPolish(field, apply)}
+          >
+            Undo
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={polishButtonClass}
+            aria-label={label}
+            title="Polish with AI"
+            aria-busy={busy || undefined}
+            data-loading={busy || undefined}
+            disabled={polishing || !!working || !canPolishWandObjective(text)}
+            onClick={() => handlePolish(field, text, apply)}
+          >
+            {busy ? <Icon icon="spinner" pulse /> : <span aria-hidden="true">✨</span>}
+            <span>Polish</span>
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  async function handlePolish(field: string, text: string, apply: (next: string) => void) {
+    const source = text.trim();
+    if (polishFieldRef.current || working || !canPolishWandObjective(source)) return;
+    const request = ++polishRequestRef.current;
+    polishFieldRef.current = field;
+    setPolishingField(field);
+    setPolishHint(null);
+    try {
+      const result = await polishWriting(source, { context: 'wand_objective' });
+      if (request !== polishRequestRef.current || !mountedRef.current) return;
+      const polished = fitWandObjective(String(result?.polishedText || ''), objectiveMaxLength);
+      if (!polished || result?.unchanged || polished === source) {
+        setPolishHint({ field, text: 'Reads well as it is.' });
+        return;
+      }
+      setPolishUndo((current) => ({ ...current, [field]: text }));
+      apply(polished);
+    } catch (polishError: any) {
+      if (request !== polishRequestRef.current || !mountedRef.current) return;
+      const limited = polishError?.response?.status === 429 || polishError?.status === 429;
+      setPolishHint({
+        field,
+        error: true,
+        text: limited ? 'Daily polish limit reached.' : 'Couldn’t polish this. Please try again.'
+      });
+    } finally {
+      if (request === polishRequestRef.current) {
+        polishFieldRef.current = '';
+        if (mountedRef.current) setPolishingField('');
+      }
+    }
+  }
+
+  function handleUndoPolish(field: string, apply: (next: string) => void) {
+    const original = polishUndo[field];
+    if (original === undefined) return;
+    apply(original);
+    clearPolish(field);
+  }
+
+  function cancelPolish() {
+    polishRequestRef.current += 1;
+    polishFieldRef.current = '';
+    setPolishingField('');
+  }
+
+  // their own edit or a preset pick replaces the polished wording
+  function clearPolish(field: string) {
+    if (polishFieldRef.current === field) cancelPolish();
+    setPolishUndo((current) => {
+      if (!(field in current)) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setPolishHint((current) => (current?.field === field ? null : current));
+  }
+
+  // rows below the removed one move up: their Undo and hint move with them
+  function removeObjective(index: number) {
+    if (polishFieldRef.current) cancelPolish();
+    const shift = (field: string) => {
+      const match = /^thing-(\d+)$/.exec(field);
+      if (!match) return field;
+      const at = Number(match[1]);
+      return at < index ? field : at === index ? '' : thingField(at - 1);
+    };
+    setPolishUndo((current) => {
+      const next: Record<string, string> = {};
+      for (const [field, value] of Object.entries(current)) {
+        const moved = shift(field);
+        if (moved) next[moved] = value;
+      }
+      return next;
+    });
+    setPolishHint((current) => {
+      if (!current) return current;
+      const moved = shift(current.field);
+      return moved ? { ...current, field: moved } : null;
+    });
+    setObjectives((current) => current.filter((_, i) => i !== index));
+  }
+
   function renderCompose() {
     return (
       <div className={bodyClass} data-wand-compose>
@@ -435,30 +696,47 @@ export default function SponsoredHelpModal({
           {objectives.map((text, index) => (
             <li key={index}>
               <span className={numberClass}>{index + 1}</span>
-              <input
-                aria-label={`Thing ${index + 1}`}
-                value={text}
-                maxLength={objectiveMaxLength}
-                autoFocus={index === objectives.length - 1}
-                placeholder={
-                  index === 0
-                    ? 'For example: Make a game with Lumine'
-                    : index === 1
-                      ? 'For example: Quiz me on fractions'
-                      : 'For example: Show me the Arena'
-                }
-                onChange={(event) =>
-                  setObjectives((current) =>
-                    current.map((value, i) => (i === index ? event.target.value : value))
-                  )
-                }
-              />
+              <div className={fieldStackClass}>
+                <textarea
+                  ref={autoFitTextarea}
+                  aria-label={`Thing ${index + 1}`}
+                  rows={1}
+                  value={text}
+                  maxLength={objectiveMaxLength}
+                  autoFocus={index === objectives.length - 1}
+                  placeholder={
+                    index === 0
+                      ? 'For example: Make a game with Lumine'
+                      : index === 1
+                        ? 'For example: Quiz me on fractions'
+                        : 'For example: Show me the Arena'
+                  }
+                  onKeyDown={handleObjectiveKeyDown}
+                  onChange={(event) => {
+                    const next = oneLineObjective(event.target.value);
+                    clearPolish(thingField(index));
+                    setObjectives((current) => current.map((value, i) => (i === index ? next : value)));
+                    fitTextareaHeight(event.currentTarget);
+                  }}
+                />
+                {/* empty rows stay clean; the bar appears once there are words */}
+                {text.trim() || polishUndo[thingField(index)] !== undefined || polishHint?.field === thingField(index)
+                  ? renderPolishBar({
+                      field: thingField(index),
+                      text,
+                      label: `Polish thing ${index + 1} with AI`,
+                      undoLabel: `Undo polish for thing ${index + 1}`,
+                      apply: (next) =>
+                        setObjectives((current) => current.map((value, i) => (i === index ? next : value)))
+                    })
+                  : null}
+              </div>
               {objectives.length > 1 ? (
                 <button
                   type="button"
                   className={removeClass}
                   aria-label={`Remove thing ${index + 1}`}
-                  onClick={() => setObjectives((current) => current.filter((_, i) => i !== index))}
+                  onClick={() => removeObjective(index)}
                 >
                   <Icon icon="times" />
                 </button>
@@ -649,17 +927,29 @@ const objectiveListClass = css`
   gap: 0.7rem;
   li {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.8rem;
   }
-  input {
-    flex: 1;
+  li > span:first-of-type {
+    margin-top: 0.85rem;
+  }
+  li > button {
+    margin-top: 0.65rem;
+  }
+  textarea {
+    display: block;
+    width: 100%;
     min-width: 0;
+    box-sizing: border-box;
     font-size: 1.5rem;
+    line-height: 1.45;
     padding: 0.9rem 1rem;
     border-radius: 1rem;
     border: 1px solid ${Color.borderGray()};
     font-family: inherit;
+    resize: none;
+    overflow-y: auto;
+    max-height: calc(1.45em * 5 + 1.8rem + 2px);
     &:focus {
       outline: none;
       border-color: ${Color.logoBlue()};
@@ -734,16 +1024,103 @@ const presetClass = css`
 `;
 
 const ownTaskClass = css`
+  display: block;
   width: 100%;
+  box-sizing: border-box;
   font-size: 1.5rem;
+  line-height: 1.45;
   padding: 0.9rem 1rem;
   border-radius: 1rem;
   border: 1px solid ${Color.borderGray()};
   font-family: inherit;
+  resize: none;
+  overflow-y: auto;
+  max-height: calc(1.45em * 5 + 1.8rem + 2px);
   &:focus {
     outline: none;
     border-color: ${Color.logoBlue()};
     box-shadow: 0 0 0 3px ${Color.logoBlue(0.15)};
+  }
+`;
+
+const fieldStackClass = css`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+`;
+
+const polishBarClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+`;
+
+const polishHintClass = css`
+  flex: 1;
+  min-width: 0;
+  font-size: 1.2rem;
+  color: ${Color.gray()};
+`;
+
+const polishErrorClass = css`
+  color: ${Color.rose()};
+`;
+
+const polishCountClass = css`
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  color: ${Color.gray()};
+  &[data-full] {
+    color: ${Color.rose()};
+    font-weight: 700;
+  }
+`;
+
+const polishButtonClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid ${Color.borderGray()};
+  background: #fff;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: ${Color.darkerGray()};
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  &:hover:not(:disabled) {
+    border-color: ${Color.logoBlue()};
+    color: ${Color.logoBlue()};
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  &[data-loading] {
+    opacity: 1;
+  }
+`;
+
+const undoClass = css`
+  padding: 0.35rem 0.2rem;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: ${Color.darkerGray()};
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 `;
 

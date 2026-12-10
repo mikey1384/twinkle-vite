@@ -3215,10 +3215,14 @@ export default function contentRequestHelpers({
       }
     },
     // context 'recommendation_note' polishes a short (<= 140 char) note on a
-    // recommendation; it is never marked as AI-polished.
+    // recommendation; it is never marked as AI-polished. 'wand_objective'
+    // polishes one wand card instruction (<= 300 chars, one line) inline in
+    // SponsoredHelpModal, also unmarked.
     async polishWriting(
       text: string,
-      options?: { context?: 'post' | 'recommendation_note' }
+      options?: {
+        context?: 'post' | 'recommendation_note' | 'wand_objective';
+      }
     ): Promise<{ polishedText: string; unchanged: boolean }> {
       const context = options?.context;
       const { data } = await request.post(
