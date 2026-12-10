@@ -363,6 +363,10 @@ export function useHostBridge({
     if (!socialBuildId || !userId) return;
     function forwardSocialEvent(event: any) {
       if (Number(event?.buildId) !== socialBuildId) return;
+      // A challenge the member cancelled (or is cancelling): the same guard
+      // the page's socket hook uses, so a cancelled match never reaches the
+      // running app.
+      if (socialWalkupStore.shouldDropMatchReady(event)) return;
       // Do NOT deliver a challenger matchReady into a hidden kept-alive iframe
       // while the player is on Home (1.8s handoff beat) or mid-Grammarbles:
       // doing so would fire social:joined prematurely and break Later/Cancel.

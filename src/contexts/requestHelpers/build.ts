@@ -8081,14 +8081,26 @@ export default function buildRequestHelpers({
       }
     },
 
-    async walkAwayFromMember({ buildId, walkupId }: { buildId: number; walkupId: string }) {
+    // True once the walk-up is gone (withdrawn now, or already ended: 404).
+    // False when the withdrawal did not get through; callers that cancel a
+    // challenge keep it and let the member try again. Never throws.
+    async walkAwayFromMember({
+      buildId,
+      walkupId
+    }: {
+      buildId: number;
+      walkupId: string;
+    }): Promise<boolean> {
       try {
         await request.delete(
           `${URL}/build/${buildId}/social/walkups/mine?walkupId=${encodeURIComponent(walkupId)}`,
           auth()
         );
-      } catch {
+        return true;
+      } catch (error: any) {
         // the walk-up expires on its own
+        const status = Number(error?.response?.status);
+        return status === 404 || status === 410;
       }
     },
 

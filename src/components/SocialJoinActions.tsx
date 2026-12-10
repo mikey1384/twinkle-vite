@@ -69,6 +69,11 @@ const panelCls = css`
     min-width: 0;
     min-height: 3.6rem;
   }
+  /* Watch beside Challenge / Play: only as wide as its word. */
+  .social-buttons > button.social-watch-secondary {
+    flex: 0 0 auto;
+    min-width: 7.2rem;
+  }
   .social-buttons > button span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -188,11 +193,20 @@ export default function SocialJoinActions({
     return null;
 
   const appTitle = String(activity.title || 'this app');
-  const actions = joinActions({ joinable, appTitle, username: member.username });
   const challengeAccepted =
     challengeMatchesHost &&
     activeChallenge?.visit.status === 'matched' &&
     Boolean(activeChallenge.match?.matchKey);
+  // While a challenge to them is out (or accepted), the secondary Watch
+  // steps aside, as on Live now: watching would replace the challenge.
+  const actions = joinActions({
+    joinable,
+    appTitle,
+    username: member.username
+  }).filter(
+    (action, index) =>
+      !(index > 0 && action.intent === 'watch' && (challengeSent || challengeAccepted))
+  );
 
   return (
     <div className={panelCls} data-social-join>
@@ -204,7 +218,7 @@ export default function SocialJoinActions({
       </div>
       {actions.length > 0 ? (
         <div className="social-buttons">
-          {actions.map((action) => {
+          {actions.map((action, index) => {
             const isPlayAction = action.intent === 'play';
             const isSent = isPlayAction && challengeSent;
             const isAccepted = isPlayAction && challengeAccepted;
@@ -233,6 +247,11 @@ export default function SocialJoinActions({
             return (
               <Button
                 key={action.intent}
+                className={
+                  action.intent === 'watch' && index > 0
+                    ? 'social-watch-secondary'
+                    : undefined
+                }
                 color={isAccepted ? 'green' : buttonColor}
                 variant={action.intent === 'watch' ? 'soft' : 'solid'}
                 tone="raised"

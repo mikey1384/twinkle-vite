@@ -25,6 +25,13 @@ export interface Joinable {
   // activity report and kept private by the server. A drop-in room's key
   // (mode 'room'), or a watch room's (any other mode while busy-watchable).
   roomKey?: string;
+  // From the server's presence: this open member also lets people watch
+  // (their app set a watchRoomKey). Challenge/Play and Watch are both offered.
+  watchable?: boolean;
+  // Only on this page's OWN joinable: the private watch room the app keeps
+  // open while it waits for a challenger (open) or plays (busy-watchable).
+  // Sent with the activity report; the server never shares it.
+  watchRoomKey?: string;
 }
 
 export const DROP_IN_MODE = 'room';
@@ -46,15 +53,22 @@ export function readOwnJoinable(payload: any): Joinable | null {
   const joinable = readJoinable({ kind: 'app', joinable: payload });
   if (!joinable) return null;
   delete joinable.dropIn;
+  // The server derives watchable from the watchRoomKey; an app never says it.
+  delete joinable.watchable;
   const roomKey = payload?.roomKey;
   if (
     (joinable.mode === DROP_IN_MODE || joinable.state === 'busy-watchable') &&
-    typeof roomKey === 'string' &&
-    roomKey.length > 0 &&
-    roomKey.length <= DROP_IN_ROOM_KEY_MAX &&
-    ROOM_KEY_PATTERN.test(roomKey)
+    isSocialRoomKey(roomKey)
   )
     joinable.roomKey = roomKey;
+  const watchRoomKey = payload?.watchRoomKey;
+  if (
+    joinable.mode !== DROP_IN_MODE &&
+    (joinable.state === 'busy-watchable' ||
+      (joinable.state === 'open' && joinable.mode !== WATCH_ONLY_MODE)) &&
+    isSocialRoomKey(watchRoomKey)
+  )
+    joinable.watchRoomKey = watchRoomKey;
   return joinable;
 }
 
@@ -74,6 +88,13 @@ export function readJoinable(activity: any): Joinable | null {
     ...(joinable.dropIn === true ? { dropIn: true } : {}),
     ...(joinable.mode === CHALLENGE_MODE && joinable.matchRoom === true
       ? { matchRoom: true }
+      : {}),
+    ...(joinable.state === 'open' &&
+    joinable.mode !== DROP_IN_MODE &&
+    joinable.mode !== WATCH_ONLY_MODE &&
+    joinable.dropIn !== true &&
+    joinable.watchable === true
+      ? { watchable: true }
       : {})
   };
 }
@@ -93,6 +114,40 @@ export function isWatchOnly(joinable: Joinable) {
 }
 function isRoom(joinable: Joinable) {
   return !!joinable.dropIn || joinable.mode === DROP_IN_MODE;
+}
+
+/** Open for a challenge (or a game) AND watchable: both are offered. */
+export function canAlsoWatch(joinable: Joinable | null | undefined): boolean {
+  return (
+    joinable?.state === 'open' &&
+    joinable.watchable === true &&
+    !isRoom(joinable) &&
+    !isWatchOnly(joinable)
+  );
+}
+
+/** Anyone a Watch tap can reach: busy-watchable, or open and watchable. */
+export function canWatchJoinable(joinable: Joinable | null | undefined): boolean {
+  return joinable?.state === 'busy-watchable' || canAlsoWatch(joinable);
+}
+
+/**
+ * The button on the "Watching {host}" bar inside the app: challenge (or
+ * play with) the host while they are open, or be next while they play.
+ * Null when there is nothing to ask for (busy, a room, watch-only, gone).
+ */
+export function watchOverlayChallengeAction(
+  joinable: Joinable | null | undefined
+): { intent: 'play' | 'next'; label: string } | null {
+  if (!joinable || isRoom(joinable) || isWatchOnly(joinable)) return null;
+  if (joinable.state === 'open')
+    return {
+      intent: 'play',
+      label: joinable.mode === CHALLENGE_MODE ? 'Challenge' : 'Play'
+    };
+  if (joinable.state === 'busy-watchable')
+    return { intent: 'next', label: 'Play next' };
+  return null;
 }
 
 /** The few words shown next to a face. The app's own label when it gave one. */
@@ -153,6 +208,31 @@ export function primaryJoinAction(
     : { verb: 'play', intent: 'play' };
 }
 
+/**
+ * The watched host as presence has them now: their live joinable while they
+ * are still in this app, the watch visit's copy when presence knows nothing
+ * of them, and null once presence shows them offline or somewhere else.
+ */
+export function watchedHostJoinable({
+  presence,
+  buildId,
+  fallback
+}: {
+  presence: { isOnline?: boolean; activity?: any } | null | undefined;
+  buildId: number;
+  fallback: Joinable | null;
+}): Joinable | null {
+  if (!presence) return fallback;
+  const activity = presence.activity;
+  if (
+    presence.isOnline === false ||
+    activity?.kind !== 'app' ||
+    Number(activity.id) !== buildId
+  )
+    return null;
+  return readJoinable(activity);
+}
+
 const VERB_RANK: Record<JoinVerb, number> = { join: 0, play: 1, challenge: 1, watch: 2 };
 
 /**
@@ -203,10 +283,19 @@ export function joinActions({
       }
     ];
   }
+  const alsoWatch: JoinAction[] = canAlsoWatch(joinable)
+    ? [{ intent: 'watch', label: 'Watch' }]
+    : [];
   if (primary?.verb === 'play')
-    return [{ intent: 'play', label: `Play ${appTitle} with ${username}` }];
+    return [
+      { intent: 'play', label: `Play ${appTitle} with ${username}` },
+      ...alsoWatch
+    ];
   if (primary?.verb === 'challenge')
-    return [{ intent: 'play', label: `Challenge ${username} to ${appTitle}` }];
+    return [
+      { intent: 'play', label: `Challenge ${username} to ${appTitle}` },
+      ...alsoWatch
+    ];
   const next: JoinAction = { intent: 'next', label: 'Play next' };
   return primary?.verb === 'watch'
     ? [{ intent: 'watch', label: 'Watch' }, next]
@@ -230,7 +319,8 @@ export function createSocialJoinableStore() {
           previous.label === joinable.label &&
           previous.mode === joinable.mode &&
           previous.matchRoom === joinable.matchRoom &&
-          previous.roomKey === joinable.roomKey)
+          previous.roomKey === joinable.roomKey &&
+          previous.watchRoomKey === joinable.watchRoomKey)
       )
         return;
       if (joinable) byBuild.set(buildId, joinable);
@@ -323,6 +413,204 @@ export interface SocialVisit {
   // watch: the host's private watch room, when the server handed one over
   // (only to a visitor allowed to watch). Goes to the app's launch target.
   roomKey?: string;
+  // Sent from the "Watching {host}" bar inside the app (a challenge or Play
+  // next): the watch stream keeps running underneath, and once the walk-up
+  // ends without a match the visit goes back to watching (watchRoomKey).
+  watchingWhileWaiting?: boolean;
+  watchRoomKey?: string;
+  // waiting: the member tapped Cancel and the withdrawal is still on its way.
+  // A matchReady for this host meanwhile is dropped (and the match cancelled)
+  // instead of pulling them into a game they just cancelled.
+  cancelling?: boolean;
+}
+
+/** What a 'released' socket event says happened to a walk-up. */
+export type SocialReleaseStatus = 'declined' | 'timed_out' | 'missed' | 'released';
+
+export function releaseStatus(event: any): SocialReleaseStatus {
+  return event?.declined === true
+    ? 'declined'
+    : event?.timedOut === true
+      ? 'timed_out'
+      : event?.missed === true
+        ? 'missed'
+        : 'released';
+}
+
+/**
+ * A walk-up sent from the "Watching {host}" bar just came back 'waiting'
+ * from the server. Whether to show it depends on what happened while the
+ * request was in flight:
+ * - 'drop': the member signed out or switched accounts; nothing to touch.
+ * - 'withdraw': they left the app (or its state was cleared, or the watch
+ *   moved to someone else): take the new walk-up back, show nothing.
+ * - 'keep': a socket event already moved the visit on (matched, declined,
+ *   cancelled...): never put it back to 'waiting' or drop its match.
+ * - 'ended': the walk-up was already released (declined, timed out) before
+ *   the answer arrived: show that end, not a wait nobody can end.
+ * - 'apply': show the wait.
+ */
+export function reconcileInPlaceWalkup({
+  sameViewer,
+  onAppRoute,
+  before,
+  current,
+  hostId,
+  release
+}: {
+  sameViewer: boolean;
+  onAppRoute: boolean;
+  before: SocialVisit | null;
+  current: SocialVisit | null;
+  hostId: number;
+  release: SocialReleaseStatus | null;
+}): 'drop' | 'withdraw' | 'keep' | 'ended' | 'apply' {
+  if (!sameViewer) return 'drop';
+  if (!onAppRoute) return 'withdraw';
+  if (current !== before) {
+    if (!current || current.host.id !== hostId) return 'withdraw';
+    if (current.status !== 'watch') return 'keep';
+  }
+  if (release) return 'ended';
+  return 'apply';
+}
+
+/**
+ * What this page tells the server it can take when walking up. In place (a
+ * challenge or Play next from the Watch bar) asks for the queue only: a host
+ * who switched to an open room mid-request must not drop the member into it
+ * unseen. Elsewhere a drop-in is welcome. Bounded 1v1 challenges always are.
+ */
+export function walkUpRequestOptions({ stayInPlace }: { stayInPlace: boolean }) {
+  return { dropIn: !stayInPlace, directChallenge: true } as const;
+}
+
+/**
+ * Whether the visit's note shows over the app. A note fades by itself after
+ * a moment (expiredFor) or the member closes it with × (dismissedFor); both
+ * remember the visit key they were for. Only the fade gives way: a watch bar
+ * that faded while the host was busy comes back once it has something to
+ * offer (pinned: Challenge / Play / Play next). A × stays closed.
+ */
+export function visitNoteShown({
+  visitKey,
+  expiredFor,
+  dismissedFor,
+  pinned
+}: {
+  visitKey: string;
+  expiredFor: string;
+  dismissedFor: string;
+  pinned: boolean;
+}): boolean {
+  if (!visitKey || dismissedFor === visitKey) return false;
+  return pinned || expiredFor !== visitKey;
+}
+
+/**
+ * The watch visit to go back to once a walk-up sent while watching ends
+ * without a match (cancelled, declined, timed out, released). Null for any
+ * other visit.
+ */
+export function returnToWatchVisit(visit: SocialVisit | null): SocialVisit | null {
+  if (!visit?.watchingWhileWaiting) return null;
+  return {
+    host: visit.host,
+    status: 'watch',
+    walkupId: null,
+    joinable: visit.joinable,
+    ...(visit.appTitle ? { appTitle: visit.appTitle } : {}),
+    ...(visit.watchRoomKey ? { roomKey: visit.watchRoomKey } : {})
+  };
+}
+
+/**
+ * What a walk-up sent from the "Watching {host}" bar (a challenge or Play
+ * next, inside the app) becomes, without leaving the app or reloading it:
+ * - the server queued it ('waiting'): the visit to show over the stream,
+ *   remembering the watch it came from so it can go back to watching;
+ * - anything else (cooldown, full queue, not available): a gentle toast,
+ *   and the watch visit is left exactly as it was.
+ */
+export function inPlaceWalkupResult({
+  previous,
+  host,
+  intent,
+  appTitle,
+  outcome,
+  now
+}: {
+  previous: SocialVisit | null;
+  host: SocialPerson;
+  intent: JoinIntent;
+  appTitle?: string;
+  outcome: any;
+  now: number;
+}):
+  | { kind: 'toast'; outcome: 'later' | 'watch' | 'unavailable'; message: string }
+  | { kind: 'drop-in'; outcome: 'drop-in' }
+  | { kind: 'visit'; outcome: 'waiting'; visit: SocialVisit } {
+  // In-place requests ask for the queue only (dropIn: false), but a host who
+  // switched to an open room mid-request may still let them straight in:
+  // that is a real join, handled as one, never a silent orphan.
+  if (
+    outcome?.status === 'drop-in' &&
+    Number(outcome.host?.id) === host.id &&
+    typeof outcome.matchKey === 'string' &&
+    typeof outcome.roomKey === 'string'
+  )
+    return { kind: 'drop-in', outcome: 'drop-in' };
+  if (outcome?.status !== 'waiting' || Number(outcome.host?.id) !== host.id) {
+    const status =
+      outcome?.status === 'later'
+        ? 'later'
+        : outcome?.status === 'watch'
+          ? 'watch'
+          : 'unavailable';
+    return {
+      kind: 'toast',
+      outcome: status,
+      message:
+        status === 'later'
+          ? intent === 'next'
+            ? `${host.username} can't take anyone next right now.`
+            : `Give ${host.username} a moment before challenging again.`
+          : `${host.username} isn't available to challenge right now.`
+    };
+  }
+  const watching =
+    previous?.status === 'watch' && previous.host.id === host.id ? previous : null;
+  const isDirectChallenge = outcome.directChallenge === true;
+  const rawTtlMs = Number(outcome.walkup?.ttlMs);
+  const ttlMs =
+    Number.isFinite(rawTtlMs) && rawTtlMs > 0
+      ? Math.min(15 * 60_000, rawTtlMs)
+      : isDirectChallenge
+        ? 45_000
+        : undefined;
+  const title = appTitle || watching?.appTitle;
+  const watchRoomKey = watching?.roomKey || watching?.watchRoomKey;
+  return {
+    kind: 'visit',
+    outcome: 'waiting',
+    visit: {
+      host: outcome.host,
+      status: 'waiting',
+      walkupId: outcome.walkup?.id || null,
+      ...(isDirectChallenge ? { createdAt: now } : {}),
+      expiresAt: outcome.walkup?.expiresAt,
+      ...(ttlMs !== undefined ? { ttlMs, localExpiresAt: now + ttlMs } : {}),
+      joinable: outcome.joinable || null,
+      ...(isDirectChallenge ? { directChallenge: true } : {}),
+      ...(title ? { appTitle: title } : {}),
+      ...(watching
+        ? {
+            watchingWhileWaiting: true,
+            ...(isSocialRoomKey(watchRoomKey) ? { watchRoomKey } : {})
+          }
+        : {})
+    }
+  };
 }
 
 // What the app receives through Twinkle.notifications.getLaunchTarget().
@@ -539,19 +827,15 @@ export function applySocialWalkupEvent(
       ...state,
       visit: {
         ...state.visit,
-        status:
-          event.declined === true
-            ? 'declined'
-            : event.timedOut === true
-              ? 'timed_out'
-              : event.missed === true
-                ? 'missed'
-                : 'released'
+        status: releaseStatus(event)
       }
     };
   }
   return state;
 }
+
+const RECENT_RELEASE_MS = 2 * 60_000;
+const DROPPED_MATCH_MS = 2 * 60_000;
 
 /** One per page: every app this tab hosts or walked up in. */
 export function createSocialWalkupStore({
@@ -569,6 +853,27 @@ export function createSocialWalkupStore({
   // Briefly remembers challenger-cancelled direct challenges (buildId:hostId -> at)
   // so a racing matchReady right after Cancel can immediately notify the host.
   const recentlyCancelled = new Map<string, number>();
+  // matchReady events already dropped by the cancel guard (matchKey -> at).
+  // The page's socket hook and the app frame's bridge both ask the guard
+  // about the same event, in either order, and must get the same answer.
+  const droppedMatchKeys = new Map<string, number>();
+  // 'released' events by walkupId (-> status, at), even for a walk-up this
+  // page has not heard back about yet: a decline can beat the HTTP answer.
+  const recentReleases = new Map<
+    string,
+    { status: SocialReleaseStatus; at: number }
+  >();
+  // Bumped on reset (sign-out, another account): answers to requests sent
+  // before it belong to someone else.
+  let generation = 0;
+  function rememberRelease(event: any) {
+    if (event?.type !== 'released' || typeof event.walkupId !== 'string') return;
+    const at = now();
+    recentReleases.set(event.walkupId, { status: releaseStatus(event), at });
+    for (const [key, entry] of recentReleases) {
+      if (at - entry.at > RECENT_RELEASE_MS) recentReleases.delete(key);
+    }
+  }
   let activeDirectChallengeSnapshot: {
     buildId: number;
     visit: SocialVisit;
@@ -633,6 +938,7 @@ export function createSocialWalkupStore({
     apply(event: any) {
       const buildId = Number(event?.buildId || 0);
       if (!buildId) return;
+      rememberRelease(event);
       write(buildId, applySocialWalkupEvent(read(buildId), event, now()));
     },
     // An event this page learned itself (a drop-in answer) rather than over
@@ -641,6 +947,7 @@ export function createSocialWalkupStore({
     deliver(event: any) {
       const buildId = Number(event?.buildId || 0);
       if (!buildId) return;
+      rememberRelease(event);
       write(buildId, applySocialWalkupEvent(read(buildId), event, now()));
       for (const listener of eventListeners) listener(event);
     },
@@ -678,7 +985,7 @@ export function createSocialWalkupStore({
       );
     },
     setVisit(buildId: number, visit: SocialVisit | null) {
-      if (visit?.status === 'waiting' && visit.host?.id) {
+      if (visit?.status === 'waiting' && !visit.cancelling && visit.host?.id) {
         recentlyCancelled.delete(`${buildId}:${visit.host.id}`);
       }
       write(buildId, {
@@ -722,6 +1029,59 @@ export function createSocialWalkupStore({
       recentlyCancelled.delete(key);
       return now() - at <= windowMs;
     },
+    /**
+     * The one cancellation guard for a challenger's matchReady, asked by
+     * both the page's socket hook (which then cancels the match) and the app
+     * frame's bridge (which then never forwards it): true when the member
+     * cancelled this challenge a moment ago, or is cancelling it right now.
+     * The first true answer is remembered by matchKey, so every listener
+     * agrees whatever order they hear the event in.
+     */
+    shouldDropMatchReady(event: any, windowMs = 15_000) {
+      if (
+        event?.type !== 'matchReady' ||
+        event.role === 'host' ||
+        event.dropIn === true ||
+        typeof event.matchKey !== 'string'
+      )
+        return false;
+      const at = now();
+      for (const [key, droppedAt] of droppedMatchKeys) {
+        if (at - droppedAt > DROPPED_MATCH_MS) droppedMatchKeys.delete(key);
+      }
+      if (droppedMatchKeys.has(event.matchKey)) return true;
+      const buildId = Number(event.buildId);
+      const hostId = Number(event.host?.id);
+      if (!(buildId > 0) || !(hostId > 0)) return false;
+      const visit = read(buildId).visit;
+      if (visit?.status === 'waiting' && !visit.cancelling) return false;
+      const key = `${buildId}:${hostId}`;
+      const cancelledAt = recentlyCancelled.get(key);
+      if (!cancelledAt) return false;
+      recentlyCancelled.delete(key);
+      if (at - cancelledAt > windowMs) return false;
+      droppedMatchKeys.set(event.matchKey, at);
+      return true;
+    },
+    /**
+     * A withdrawal failed: forget the pending cancel. True when it was still
+     * pending; false when the guard already dropped a matchReady for it (the
+     * match was cancelled, so the challenge did end).
+     */
+    forgetChallengeCancelled(buildId: number, hostId: number) {
+      return recentlyCancelled.delete(`${buildId}:${hostId}`);
+    },
+    /** How a walk-up the page has not heard back about yet already ended. */
+    takeRecentRelease(walkupId: string | null | undefined) {
+      if (!walkupId) return null;
+      const entry = recentReleases.get(walkupId);
+      if (!entry) return null;
+      recentReleases.delete(walkupId);
+      return now() - entry.at <= RECENT_RELEASE_MS ? entry.status : null;
+    },
+    getGeneration() {
+      return generation;
+    },
     dismissBanner(buildId: number) {
       if (read(buildId).banner)
         write(buildId, { ...read(buildId), banner: null });
@@ -736,6 +1096,9 @@ export function createSocialWalkupStore({
       byBuild.clear();
       inlineHosts.clear();
       recentlyCancelled.clear();
+      droppedMatchKeys.clear();
+      recentReleases.clear();
+      generation += 1;
       activeDirectChallengeSnapshot = null;
       for (const listener of listeners) listener();
     }
@@ -772,6 +1135,9 @@ export function visitLine(visit: SocialVisit) {
   const game = isGameMode(visit.joinable?.mode || '');
   switch (visit.status) {
     case 'waiting':
+      if (visit.watchingWhileWaiting && visit.directChallenge) {
+        return `Challenge sent to ${name}`;
+      }
       if (visit.joinable?.state === 'open') {
         return `Waiting for ${name}…`;
       }

@@ -18,21 +18,10 @@ export default function useSocialWalkupSocket() {
     }
     function handleEvent(event: any) {
       // Race guard: if challenger tapped Cancel milliseconds after host tapped
-      // Play, matchReady arrives after visit was cleared; cancel the pending
-      // match immediately so the host isn't stranded in an empty room.
-      if (
-        event?.type === 'matchReady' &&
-        event.role !== 'host' &&
-        event.dropIn !== true &&
-        typeof event.matchKey === 'string' &&
-        Number(event.buildId) > 0 &&
-        Number(event.host?.id) > 0 &&
-        socialWalkupStore.get(Number(event.buildId)).visit?.status !== 'waiting' &&
-        socialWalkupStore.consumeRecentlyCancelled(
-          Number(event.buildId),
-          Number(event.host.id)
-        )
-      ) {
+      // Play (or the withdrawal is still on its way), matchReady must not
+      // pull them in: cancel the pending match so the host isn't stranded in
+      // an empty room. The app frame's bridge asks the same guard.
+      if (socialWalkupStore.shouldDropMatchReady(event)) {
         void cancelSocialMatch({
           buildId: Number(event.buildId),
           matchKey: event.matchKey

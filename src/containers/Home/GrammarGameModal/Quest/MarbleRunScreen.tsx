@@ -463,8 +463,15 @@ export default function MarbleRunScreen({
   // keyboard: 1–4 or A–D picks, Enter continues
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA/.test(target.tagName)) return;
+      if (
+        target &&
+        (/INPUT|TEXTAREA|SELECT/.test(target.tagName) ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (challengeOpenRef.current) return;
       const n =
         '1234'.indexOf(e.key) + 1 || 'abcd'.indexOf(e.key.toLowerCase()) + 1;

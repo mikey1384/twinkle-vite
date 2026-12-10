@@ -4,7 +4,8 @@ import React, {
   useImperativeHandle,
   useMemo,
   useRef,
-  useState
+  useState,
+  useSyncExternalStore
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useKeyContext, useViewContext } from '~/contexts';
@@ -59,6 +60,12 @@ import {
   type PreviewLifecycleState
 } from './helpers/previewHelpers';
 import { createIframeFocusController } from '~/helpers/iframeFocus';
+import { modalStack } from '~/helpers/modalStack';
+import {
+  canAutoFocusRuntimeFrame,
+  focusRuntimeFrame,
+  socialLaunchFocusKey
+} from './helpers/runtimeFrameFocus';
 import {
   type BuildViewerAgeTier,
   resolveViewerAgeTier
@@ -1061,6 +1068,57 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         focusController.dispose();
       };
     }, [primaryIframeRef, secondaryIframeRef]);
+
+    // A live app takes the keyboard as soon as it is ready on screen, and
+    // again when a social match is delivered to it (an accepted challenge,
+    // a drop-in, a match that became ready while watching): WASD / J / K
+    // reach the game without a click first. Never while the member is
+    // typing in a field or using a modal or drawer.
+    const runtimeFrameFocusReady =
+      runtimeOnly &&
+      effectivePreviewHostVisible &&
+      pageVisible &&
+      Boolean(previewFrameReady[activePreviewFrame]);
+    const launchFocusKey = runtimeOnly
+      ? socialLaunchFocusKey(launchTarget)
+      : null;
+    const socialFocusBuildId =
+      runtimeOnly && appLifecycleSource === 'published'
+        ? Number(build.id) || 0
+        : 0;
+    const socialMatchFocusKey = useSyncExternalStore(
+      socialWalkupStore.subscribe,
+      () =>
+        socialFocusBuildId
+          ? socialWalkupStore.get(socialFocusBuildId).match?.matchKey || null
+          : null
+    );
+    useEffect(() => {
+      if (!runtimeFrameFocusReady) return;
+      const raf = window.requestAnimationFrame(() => {
+        const frame =
+          activePreviewFrame === 'secondary'
+            ? secondaryIframeRef.current
+            : primaryIframeRef.current;
+        if (!frame || document.activeElement === frame) return;
+        if (
+          !canAutoFocusRuntimeFrame({
+            activeElement: document.activeElement as HTMLElement | null,
+            openModalCount: modalStack.getOpenCount()
+          })
+        )
+          return;
+        focusRuntimeFrame(frame);
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }, [
+      activePreviewFrame,
+      launchFocusKey,
+      primaryIframeRef,
+      runtimeFrameFocusReady,
+      secondaryIframeRef,
+      socialMatchFocusKey
+    ]);
 
     const runtimePreviewFrameSrc = runtimeOnly
       ? previewFrameSources.primary

@@ -17,6 +17,8 @@ import { modalStack } from '~/helpers/modalStack';
 import { useOutsideClick } from '~/helpers/hooks';
 import { lockBodyScroll } from '~/helpers/bodyScrollLock';
 import {
+  canAlsoWatch,
+  canWatchJoinable,
   JOIN_VERB_LABELS,
   joinableBadge,
   primaryJoinAction,
@@ -26,6 +28,7 @@ import {
 import { useActiveDirectChallenge } from '~/helpers/hooks/useSocialWalkups';
 import {
   LIVE_NOW_PICKER_TITLES,
+  pickerArrowTarget,
   type LiveNowApp,
   type LiveNowMember
 } from '~/helpers/liveNow';
@@ -286,6 +289,11 @@ const panelCls = css`
     flex: 0 0 auto;
     min-width: 6.4rem;
   }
+  /* Watch beside Challenge / Play: a quieter second button. */
+  .live-picker-line > button.live-picker-watch {
+    min-width: 0;
+    margin-left: -0.4rem;
+  }
   @media (max-width: 359px) {
     .live-picker-line {
       gap: 0.8rem;
@@ -327,9 +335,14 @@ function reducedMotion() {
  */
 export function liveChoiceFor(
   member: LiveNowMember,
-  liveMembers: LiveNowPickerLiveMembers
+  liveMembers: LiveNowPickerLiveMembers,
+  // "Who do you want to watch?": anyone watchable is watched, including
+  // open members who also let people watch
+  verb?: JoinVerb
 ): { member: LiveNowMember; action: PrimaryJoinAction } | null {
   const live = liveMembers[member.id];
+  if (live && verb === 'watch' && canWatchJoinable(live.joinable))
+    return { member: live, action: { verb: 'watch', intent: 'watch' } };
   const action = live ? primaryJoinAction(live.joinable) : null;
   return live && action ? { member: live, action } : null;
 }
@@ -493,7 +506,7 @@ export default function LiveNowPicker({
 
   const lines = members.map((member) => ({
     member,
-    live: liveChoiceFor(member, liveMembers)
+    live: liveChoiceFor(member, liveMembers, verb)
   }));
 
   return createPortal(
@@ -570,6 +583,13 @@ export default function LiveNowPicker({
               challengeMatchesHost &&
               activeChallenge?.visit.status === 'matched' &&
               Boolean(activeChallenge.match?.matchKey);
+            const alsoWatch =
+              !!live &&
+              (verb === 'challenge' || verb === 'play') &&
+              live.action.verb !== 'watch' &&
+              !challengeSent &&
+              !challengeAccepted &&
+              canAlsoWatch(shown.joinable);
             const label = challengeSent
               ? '✓ Sent ×'
               : challengeAccepted
@@ -630,6 +650,23 @@ export default function LiveNowPicker({
                 >
                   {label || JOIN_VERB_LABELS[verb]}
                 </Button>
+                {alsoWatch ? (
+                  <Button
+                    color={buttonColor}
+                    variant="outline"
+                    tone="flat"
+                    size="sm"
+                    uppercase={false}
+                    className="live-picker-watch"
+                    aria-label={`Watch: ${shown.username}`}
+                    onClick={(event: React.MouseEvent) => {
+                      event?.stopPropagation?.();
+                      chooseWatch(index);
+                    }}
+                  >
+                    Watch
+                  </Button>
+                ) : null}
               </li>
             );
           })}
@@ -645,6 +682,13 @@ export default function LiveNowPicker({
     // A line whose person can no longer be joined does nothing.
     if (!live) return;
     onChoose(live.member, live.action, index + 1);
+  }
+
+  function chooseWatch(index: number) {
+    if (closing) return;
+    const live = lines[index]?.live;
+    if (!live || !canAlsoWatch(live.member.joinable)) return;
+    onChoose(live.member, { verb: 'watch', intent: 'watch' }, index + 1);
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -675,24 +719,23 @@ export default function LiveNowPicker({
       return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      const actions = Array.from(
-        panel.querySelectorAll<HTMLButtonElement>(
-          '.live-picker-line > button:not([disabled])'
+      // Arrows go from person to person (a row with Challenge and Watch is
+      // one stop, keeping the column); Tab moves across a row's buttons.
+      const rows = Array.from(
+        panel.querySelectorAll<HTMLElement>('.live-picker-line')
+      ).map((line) =>
+        Array.from(
+          line.querySelectorAll<HTMLButtonElement>(':scope > button:not([disabled])')
         )
       );
-      if (!actions.length) return;
+      const next = pickerArrowTarget({
+        rows,
+        active: document.activeElement,
+        step: event.key === 'ArrowDown' ? 1 : -1
+      });
+      if (!next) return;
       event.preventDefault();
-      const current = actions.indexOf(
-        document.activeElement as HTMLButtonElement
-      );
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      const next =
-        current < 0
-          ? step > 0
-            ? 0
-            : actions.length - 1
-          : Math.min(actions.length - 1, Math.max(0, current + step));
-      actions[next].focus();
+      next.focus();
     }
   }
 }

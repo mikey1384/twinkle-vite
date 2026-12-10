@@ -5,11 +5,14 @@ import { useToast } from '~/contexts/Toast';
 import { trackEvent } from '~/helpers/analytics';
 import {
   CHALLENGE_MODE,
+  inPlaceWalkupResult,
   isSocialRoomKey,
   joinNotice,
+  reconcileInPlaceWalkup,
   socialLaunchTarget,
   socialJoinableStore,
   socialWalkupStore,
+  walkUpRequestOptions,
   type JoinIntent,
   type SocialMatchReady,
   type SocialPerson,
@@ -103,16 +106,35 @@ export function useWalkUp() {
     intent: JoinIntent;
     source: 'live_now' | 'profile' | 'card';
     appTitle?: string;
+    // Sent from the "Watching {host}" bar inside the app: never navigate
+    // (that would reload the frame and drop the watch stream).
+    stayInPlace?: boolean;
   }): Promise<void> {
     const { buildId, host, intent, source, appTitle } = args;
+    const previousVisit = socialWalkupStore.get(buildId).visit;
+    const alreadyInThisApp = isOnAppRoute(location.pathname, buildId);
+    const stayInPlace =
+      args.stayInPlace === true ||
+      (alreadyInThisApp &&
+        previousVisit?.status === 'watch' &&
+        previousVisit.host.id === host.id &&
+        (intent === 'play' || intent === 'next'));
+    // What the answer is checked against when it arrives (in place only):
+    // the same signed-in member, still in this app, and the visit as it was.
+    const requestedFrom = stayInPlace
+      ? {
+          generation: socialWalkupStore.getGeneration(),
+          visit: previousVisit
+        }
+      : null;
     const outcome = await walkUpToMember({
       buildId,
       hostUserId: host.id,
       intent,
-      // this page can take a drop-in (the host is in an open room)
-      dropIn: true,
-      // this page handles bounded 45s 1v1 challenges while staying on Home
-      directChallenge: true
+      // A drop-in is welcome (the host is in an open room), except in place:
+      // the Watch bar asks for the queue only. Bounded 45s 1v1 challenges
+      // are handled while staying on Home.
+      ...walkUpRequestOptions({ stayInPlace })
     });
     const notice = joinNotice(outcome?.status, host.username);
     if (notice) {
@@ -128,12 +150,156 @@ export function useWalkUp() {
         onClick:
           notice.kind === 'retry'
             ? () => void walkUp(args)
-            : () => navigate(`/app/${buildId}`)
+            : stayInPlace
+              ? undefined
+              : () => navigate(`/app/${buildId}`)
       });
       return;
     }
+    if (requestedFrom) {
+      return landInPlace({
+        buildId,
+        host,
+        intent,
+        source,
+        appTitle,
+        outcome,
+        requestedFrom
+      });
+    }
     return land({ buildId, host, intent, source, appTitle, outcome });
   };
+
+  // A challenge (or Play next) sent while watching inside /app/:buildId. The
+  // app frame is never reloaded: the watch stream keeps running, the bar
+  // over it says where the walk-up stands, and a match arrives through
+  // onMatchReady. Anything short of a walk-up leaves the watch visit alone.
+  function landInPlace({
+    buildId,
+    host,
+    intent,
+    source,
+    appTitle,
+    outcome,
+    requestedFrom
+  }: {
+    buildId: number;
+    host: SocialPerson;
+    intent: JoinIntent;
+    source: 'live_now' | 'profile' | 'card';
+    appTitle?: string;
+    outcome: any;
+    requestedFrom: { generation: number; visit: SocialVisit | null };
+  }) {
+    const sameViewer =
+      socialWalkupStore.getGeneration() === requestedFrom.generation;
+    // The router's location in this closure is from when the tap happened;
+    // where the member is now is the window's.
+    const onAppRoute = isOnAppRoute(window.location.pathname, buildId);
+    const current = socialWalkupStore.get(buildId).visit;
+    const result = inPlaceWalkupResult({
+      previous: requestedFrom.visit,
+      host,
+      intent,
+      appTitle,
+      outcome,
+      now: Date.now()
+    });
+    if (result.kind === 'drop-in') {
+      if (!sameViewer) return;
+      if (!onAppRoute) {
+        // They left before the room let them in: let the host's room go.
+        void cancelSocialMatch({ buildId, matchKey: outcome.matchKey });
+        return;
+      }
+      trackEvent('social_walkup', {
+        app_id: buildId,
+        intent,
+        outcome: 'drop-in',
+        source
+      });
+      // Already in this app: the running frame joins the room through
+      // onMatchReady, no reload.
+      socialWalkupStore.setVisit(buildId, null);
+      socialWalkupStore.deliver({
+        type: 'matchReady',
+        buildId,
+        matchKey: outcome.matchKey,
+        mode: outcome.mode || 'room',
+        host: outcome.host,
+        dropIn: true,
+        roomKey: outcome.roomKey
+      });
+      return;
+    }
+    trackEvent('social_walkup', {
+      app_id: buildId,
+      intent,
+      outcome: result.outcome,
+      source
+    });
+    if (result.kind === 'toast') {
+      if (!sameViewer) return;
+      // The watch visit (and the stream under it) stays exactly as it was.
+      showToast({ message: result.message, duration: 4000 });
+      return;
+    }
+    // A decline (or time-out) can beat the HTTP answer over the socket.
+    const release = socialWalkupStore.takeRecentRelease(result.visit.walkupId);
+    const decision = reconcileInPlaceWalkup({
+      sameViewer,
+      onAppRoute,
+      before: requestedFrom.visit,
+      current,
+      hostId: host.id,
+      release
+    });
+    if (decision === 'drop' || decision === 'keep') return;
+    if (decision === 'withdraw') {
+      // Gone from the app before the answer came: take the walk-up back
+      // instead of leaving a wait behind.
+      if (result.visit.walkupId) {
+        if (result.visit.directChallenge) {
+          socialWalkupStore.noteChallengeCancelled(buildId, host.id);
+        }
+        void walkAwayFromMember({ buildId, walkupId: result.visit.walkupId });
+      }
+      return;
+    }
+    if (decision === 'ended' && release) {
+      // Its note shows, then the watch comes back (watchingWhileWaiting).
+      socialWalkupStore.setVisit(buildId, { ...result.visit, status: release });
+      return;
+    }
+    const { visit } = result;
+    const isDirectChallenge = visit.directChallenge === true;
+    if (isDirectChallenge) {
+      // Only one direct challenge at a time: one sent elsewhere is withdrawn.
+      const prevDirect = socialWalkupStore.getActiveDirectChallenge();
+      if (prevDirect && prevDirect.buildId !== buildId) {
+        if (prevDirect.visit.status === 'waiting' && prevDirect.visit.walkupId) {
+          socialWalkupStore.noteChallengeCancelled(
+            prevDirect.buildId,
+            prevDirect.visit.host.id
+          );
+          void walkAwayFromMember({
+            buildId: prevDirect.buildId,
+            walkupId: prevDirect.visit.walkupId
+          });
+        } else if (
+          prevDirect.visit.status === 'matched' &&
+          prevDirect.match?.matchKey
+        ) {
+          void cancelSocialMatch({
+            buildId: prevDirect.buildId,
+            matchKey: prevDirect.match.matchKey
+          });
+        }
+        socialWalkupStore.setVisit(prevDirect.buildId, null);
+      }
+    }
+    socialWalkupStore.setVisit(buildId, visit);
+  }
 
   function land({
     buildId,
@@ -282,9 +448,7 @@ export function useWalkUp() {
     // Bounded 1v1 challenge: stay on Home (or the current page) with the
     // global floating pill until the host accepts, so unanswered or declined
     // challenges never rip the user away or land on a stale kept-alive screen.
-    const alreadyInThisApp =
-      location.pathname === `/app/${buildId}` ||
-      location.pathname.startsWith(`/app/${buildId}/`);
+    const alreadyInThisApp = isOnAppRoute(location.pathname, buildId);
     if (isDirectChallenge && !alreadyInThisApp) {
       return;
     }
@@ -292,4 +456,10 @@ export function useWalkUp() {
       state: canTarget ? { buildLaunchTarget: socialLaunchTarget(buildId, visit) } : null
     });
   }
+}
+
+function isOnAppRoute(pathname: string, buildId: number) {
+  return (
+    pathname === `/app/${buildId}` || pathname.startsWith(`/app/${buildId}/`)
+  );
 }

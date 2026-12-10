@@ -2,20 +2,26 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, keyframes } from '@emotion/css';
 import ProfilePic from '~/components/ProfilePic';
 import useUserPopupTrigger from '~/components/UserPopup/useUserPopupTrigger';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import { useToast } from '~/contexts/Toast';
 import type { User } from '~/types';
 import {
   useOwnJoinable,
-  useSocialBuildState
+  useSocialBuildState,
+  useWalkUp
 } from '~/helpers/hooks/useSocialWalkups';
 import {
   arrivalText,
   CHALLENGE_ACCEPTED_BANNER_TTL_MS,
   CHALLENGE_MODE,
   queueChipText,
+  returnToWatchVisit,
   socialWalkupStore,
   visitLine,
+  visitNoteShown,
   visitorBannerText,
+  watchedHostJoinable,
+  watchOverlayChallengeAction,
   type SocialPerson,
   type SocialVisit,
   type WaitingVisitor
@@ -36,6 +42,18 @@ export const SOCIAL_BANNER_MS = 12_000;
 export const SOCIAL_ARRIVAL_MS = 4_000;
 const VISIT_NOTE_MS = 9_000;
 const HOST_NOTE_MS = 4_200;
+// A challenge sent while watching that ended without a match: its note shows
+// for a moment, then the "Watching {host}" bar (with Challenge) comes back.
+const WATCH_RESTORE_MS = 4_500;
+const WATCH_RESTORE_STATUSES = new Set<SocialVisit['status']>([
+  'later',
+  'unavailable',
+  'released',
+  'missed',
+  'declined',
+  'timed_out',
+  'cancelled'
+]);
 // A member who turned walk-ups off sees a quiet reminder for a moment when
 // an app could have made them joinable, never a permanent fixture.
 const OFF_CHIP_MS = 8_000;
@@ -363,7 +381,16 @@ const layerClass = css`
   .social-note .social-line {
     font-weight: 600;
   }
+  .social-note .social-primary,
+  .social-note .social-decline {
+    min-height: 36px;
+    padding: 5px 12px;
+  }
+  .social-note .social-primary:hover:not(:disabled) {
+    background: #287d4f;
+  }
 `;
+
 
 export default function SocialWalkupOverlay({
   buildId,
@@ -400,9 +427,32 @@ export default function SocialWalkupOverlay({
   const [listShown, setListShown] = useState(false);
   const [saving, setSaving] = useState(false);
   const [answeringId, setAnsweringId] = useState<string | null>(null);
-  const [noteHiddenFor, setNoteHiddenFor] = useState('');
+  // The visit key whose note faded by itself, and the one closed with ×:
+  // kept apart so a faded watch bar can come back (visitNoteShown).
+  const [noteExpiredFor, setNoteExpiredFor] = useState('');
+  const [noteDismissedFor, setNoteDismissedFor] = useState('');
+  const showToast = useToast();
+  const [challenging, setChallenging] = useState(false);
+  const walkUp = useWalkUp();
   const visit = state.visit;
   const visitKey = visit ? `${visit.host.id}:${visit.status}` : '';
+  // Watching: the host's live presence decides whether Challenge / Play next
+  // is offered on the "Watching {host}" bar.
+  const watchedHostId = visit?.status === 'watch' ? visit.host.id : 0;
+  const watchedHostPresence = useChatContext((v) =>
+    watchedHostId ? v.state.chatStatus?.[watchedHostId] : null
+  );
+  const watchAction =
+    visit?.status === 'watch'
+      ? watchOverlayChallengeAction(
+          watchedHostJoinable({
+            presence: watchedHostPresence,
+            buildId,
+            fallback: visit.joinable
+          })
+        )
+      : null;
+  const watchPinned = !!watchAction;
   const isOpenChallengeMode =
     ownJoinable?.mode === CHALLENGE_MODE && ownJoinable?.state === 'open';
   const bannerIsChallenge = Boolean(
@@ -497,11 +547,27 @@ export default function SocialWalkupOverlay({
   }, [arrivalShownAt, buildId]);
   // "You're next" stays while it is true; every other note is a passing word.
   const visitStatus = visit?.status;
+  // Watching with Challenge on offer: the bar stays (× hides it).
   useEffect(() => {
-    if (!visitKey || visitStatus === 'waiting') return;
-    const timer = setTimeout(() => setNoteHiddenFor(visitKey), VISIT_NOTE_MS);
+    if (!visitKey || visitStatus === 'waiting' || watchPinned) return;
+    const timer = setTimeout(() => setNoteExpiredFor(visitKey), VISIT_NOTE_MS);
     return () => clearTimeout(timer);
-  }, [visitKey, visitStatus]);
+  }, [visitKey, visitStatus, watchPinned]);
+
+  // A challenge (or Play next) sent while watching ended without a match:
+  // after its note, back to watching. The stream never stopped.
+  useEffect(() => {
+    if (!visit?.watchingWhileWaiting || !WATCH_RESTORE_STATUSES.has(visit.status))
+      return;
+    const timer = setTimeout(() => {
+      const current = socialWalkupStore.get(buildId).visit;
+      if (current !== visit) return;
+      setNoteExpiredFor('');
+      setNoteDismissedFor('');
+      socialWalkupStore.setVisit(buildId, returnToWatchVisit(current));
+    }, WATCH_RESTORE_MS);
+    return () => clearTimeout(timer);
+  }, [buildId, visit]);
 
   useEffect(() => {
     const deadline = visit?.localExpiresAt || visit?.expiresAt;
@@ -569,7 +635,16 @@ export default function SocialWalkupOverlay({
 
   const banner = walkupsAllowed ? state.banner : null;
   const waiting = walkupsAllowed ? state.waiting : [];
-  const note = visit && noteHiddenFor !== visitKey ? visit : null;
+  const note =
+    visit &&
+    visitNoteShown({
+      visitKey,
+      expiredFor: noteExpiredFor,
+      dismissedFor: noteDismissedFor,
+      pinned: watchPinned
+    })
+      ? visit
+      : null;
   // The app wants to be joinable but the viewer turned walk-ups off: one
   // quiet chip for a few seconds, so the choice can be found and undone.
   const offChip = offChipWanted && !offChipExpired;
@@ -605,7 +680,20 @@ export default function SocialWalkupOverlay({
           <span>{arrivalText(arrival.user.username)}</span>
         </div>
       ) : null}
-      {note ? <VisitNote visit={note} onHide={handleHideNote} /> : null}
+      {note ? (
+        <VisitNote
+          visit={note}
+          watchAction={note.status === 'watch' ? watchAction : null}
+          challenging={challenging}
+          onChallenge={handleChallengeWhileWatching}
+          onCancel={
+            note.status === 'waiting' && note.directChallenge
+              ? () => void handleCancelChallenge()
+              : undefined
+          }
+          onHide={handleHideNote}
+        />
+      ) : null}
       {state.hostNote && !hostBusyMatch ? (
         <div className="social-card social-note" role="status" data-social-host-note>
           <span className="social-line">{state.hostNote.text}</span>
@@ -853,13 +941,72 @@ export default function SocialWalkupOverlay({
   }
 
   function handleHideNote() {
-    // "You're next" has a way out: hiding it walks away.
+    // "You're next" has a way out: hiding it walks away (back to watching
+    // when it was sent while watching).
     if (visit?.status === 'waiting' && visit.walkupId) {
       void walkAwayFromMember({ buildId, walkupId: visit.walkupId });
-      socialWalkupStore.setVisit(buildId, null);
+      socialWalkupStore.setVisit(buildId, returnToWatchVisit(visit));
       return;
     }
-    setNoteHiddenFor(visitKey);
+    setNoteDismissedFor(visitKey);
+  }
+
+  // Challenge / Play next from the "Watching {host}" bar: the app frame is
+  // never reloaded, so the watch stream keeps running while it is sent.
+  async function handleChallengeWhileWatching() {
+    if (challenging || visit?.status !== 'watch' || !watchAction) return;
+    setChallenging(true);
+    try {
+      await walkUp({
+        buildId,
+        host: visit.host,
+        intent: watchAction.intent,
+        source: 'card',
+        appTitle: visit.appTitle,
+        stayInPlace: true
+      });
+    } finally {
+      setChallenging(false);
+    }
+  }
+
+  // Withdraw a direct challenge without leaving the app. Until the server
+  // confirms, the visit is 'cancelling': a matchReady meanwhile is dropped by
+  // the shared guard (socket hook and app bridge alike) and the match
+  // cancelled. If the withdrawal fails the challenge stays, with a word, so
+  // the member can try again instead of being pulled into a match later.
+  async function handleCancelChallenge() {
+    const current = socialWalkupStore.get(buildId).visit;
+    if (current?.status !== 'waiting' || current.cancelling) return;
+    const cancelling: SocialVisit = { ...current, cancelling: true };
+    socialWalkupStore.setVisit(buildId, cancelling);
+    if (current.directChallenge) {
+      socialWalkupStore.noteChallengeCancelled(buildId, current.host.id);
+    }
+    const withdrawn = current.walkupId
+      ? await walkAwayFromMember({ buildId, walkupId: current.walkupId })
+      : true;
+    const latest = socialWalkupStore.get(buildId).visit;
+    // Left the app meanwhile, or a new walk-up replaced this one.
+    if (!latest || latest.walkupId !== current.walkupId) return;
+    const ended =
+      withdrawn ||
+      // the guard already dropped (and cancelled) a match for it
+      (current.directChallenge === true &&
+        !socialWalkupStore.forgetChallengeCancelled(buildId, current.host.id));
+    if (ended) {
+      socialWalkupStore.setVisit(buildId, returnToWatchVisit(latest));
+      return;
+    }
+    if (latest.status === 'waiting') {
+      const waiting: SocialVisit = { ...latest };
+      delete waiting.cancelling;
+      socialWalkupStore.setVisit(buildId, waiting);
+    }
+    showToast({
+      message: `Couldn't cancel your challenge to ${current.host.username}. Try again.`,
+      duration: 6000
+    });
   }
 
   async function handleToggleWalkups() {
@@ -965,24 +1112,72 @@ function DrainingWalkupFace({
 
 function VisitNote({
   visit,
+  watchAction = null,
+  challenging = false,
+  onChallenge,
+  onCancel,
   onHide
 }: {
   visit: SocialVisit;
+  // watching: Challenge / Play / Play next, asked without leaving the app
+  watchAction?: { intent: 'play' | 'next'; label: string } | null;
+  challenging?: boolean;
+  onChallenge?: () => void;
+  // a direct challenge in flight: withdraw it
+  onCancel?: () => void;
   onHide: () => void;
 }) {
+  const draining =
+    visit.status === 'waiting' && visit.directChallenge && !!visit.ttlMs;
   return (
     <div className="social-card social-note" role="status" data-social-note>
-      <WalkupFace person={visit.host} />
+      {draining ? (
+        <DrainingWalkupFace
+          key={visit.walkupId || 'challenge'}
+          person={visit.host}
+          ttlMs={visit.ttlMs}
+          localExpiresAt={visit.localExpiresAt}
+        />
+      ) : (
+        <WalkupFace person={visit.host} />
+      )}
       <span className="social-line">{visitLine(visit)}</span>
-      <button
-        type="button"
-        className="social-quiet"
-        aria-label={visit.status === 'waiting' ? 'Stop waiting' : 'Hide'}
-        title={visit.status === 'waiting' ? 'Stop waiting' : 'Hide'}
-        onClick={onHide}
-      >
-        ×
-      </button>
+      {watchAction && onChallenge ? (
+        <button
+          type="button"
+          className="social-primary"
+          data-social-watch-challenge={watchAction.intent}
+          aria-label={`${watchAction.label}: ${visit.host.username}`}
+          aria-busy={challenging || undefined}
+          disabled={challenging}
+          onClick={onChallenge}
+        >
+          {watchAction.label}
+        </button>
+      ) : null}
+      {onCancel ? (
+        <button
+          type="button"
+          className="social-decline"
+          data-social-cancel-challenge
+          aria-label={`Cancel challenge to ${visit.host.username}`}
+          aria-busy={visit.cancelling || undefined}
+          disabled={visit.cancelling}
+          onClick={onCancel}
+        >
+          {visit.cancelling ? 'Cancelling…' : 'Cancel'}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="social-quiet"
+          aria-label={visit.status === 'waiting' ? 'Stop waiting' : 'Hide'}
+          title={visit.status === 'waiting' ? 'Stop waiting' : 'Hide'}
+          onClick={onHide}
+        >
+          ×
+        </button>
+      )}
     </div>
   );
 }

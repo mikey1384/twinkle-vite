@@ -38,6 +38,8 @@ import {
   LIVE_NOW_COLLAPSED_APPS,
   LIVE_NOW_GONE_NOTES,
   liveNowRowChoice,
+  liveNowRowWatchChoice,
+  primaryPickerExpanded,
   liveNowTapChoice,
   readLiveNowPickerSignature,
   rowVerb,
@@ -286,6 +288,21 @@ const entryCls = css`
     color: var(--live-now-muted);
     font-variant-numeric: tabular-nums;
   }
+  /* Challenge / Play with Watch under it, when someone open also lets
+     people watch: one tight column, as wide as the wider button, so the
+     title and the join line keep their room. */
+  .live-actions {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+  .live-actions > .live-watch {
+    height: 2.6rem;
+    min-height: 2.6rem;
+    font-size: 1.15rem;
+  }
   @container today-card (max-width: 25.9rem) {
     /* The narrowest cards (320px phones): smaller art and a slimmer Join. */
     gap: 0.6rem;
@@ -301,7 +318,8 @@ const entryCls = css`
       width: 2.2rem;
       height: 2.2rem;
     }
-    > button {
+    > button,
+    .live-actions > button {
       padding-left: 0.7rem;
       padding-right: 0.7rem;
     }
@@ -313,8 +331,17 @@ const entryCls = css`
     .live-main {
       flex-basis: calc(100% - 3.4rem);
     }
-    > button {
+    > button,
+    .live-actions {
       margin-left: auto;
+    }
+    /* Under the title there is width to spare: side by side. */
+    .live-actions {
+      flex-direction: row;
+      align-items: center;
+    }
+    .live-actions > .live-watch {
+      height: auto;
     }
   }
   @container today-card (min-width: 32rem) {
@@ -756,9 +783,11 @@ export default function LiveNow({
               app={app}
               buttonColor={buttonColor}
               pickerOpen={picker?.appId === app.appId}
+              pickerVerb={picker?.appId === app.appId ? picker.verb : null}
               sending={sendingBuildId === app.appId}
               activeChallenge={activeChallenge}
               onJoin={() => join(app, index, 'join')}
+              onWatch={() => watch(app, index)}
               onCancelChallenge={handleCancelActiveChallenge}
             />
           </li>
@@ -792,11 +821,7 @@ export default function LiveNow({
           verb={picker.verb}
           members={picker.members}
           liveMembers={pickerLiveMembers}
-          anchor={
-            rowRefs.current
-              .get(picker.appId)
-              ?.querySelector<HTMLElement>(':scope > button') || null
-          }
+          anchor={pickerAnchor(picker.appId, picker.verb)}
           insideRefs={[pickerRowRef]}
           buttonColor={buttonColor}
           onChoose={handlePickerChoose}
@@ -806,6 +831,77 @@ export default function LiveNow({
       ) : null}
     </section>
   );
+
+  // The row button the picker sits next to: Watch's own button for the
+  // Watch picker of a row that also says Challenge / Play.
+  function pickerAnchor(appId: number, verb: JoinVerb) {
+    const row = rowRefs.current.get(appId);
+    if (!row) return null;
+    return (
+      (verb === 'watch'
+        ? row.querySelector<HTMLElement>(':scope > .live-actions > .live-watch')
+        : null) ||
+      row.querySelector<HTMLElement>(
+        ':scope > button, :scope > .live-actions > button'
+      )
+    );
+  }
+
+  // The row's Watch button (beside Challenge / Play): watch the one person
+  // open and watchable, or pick from two or more. The tap decides from who
+  // is in the app right now.
+  function watch(app: LiveNowApp, index: number) {
+    if (picker?.appId === app.appId) {
+      const wasWatch = picker.verb === 'watch';
+      logPickerDismiss(picker, wasWatch ? 'close' : 'replaced');
+      handlePickerClosed();
+      if (wasWatch) return;
+    } else if (picker) {
+      logPickerDismiss(picker, 'replaced');
+    }
+    const live = liveApps.find((entry) => entry.appId === app.appId) || null;
+    const current = live || app;
+    const choice = liveNowTapChoice('watch', live);
+    trackEvent('live_now_tap', { target: 'join', app_id: app.appId });
+    if (choice.kind === 'pick') {
+      pickerRowRef.current = rowRefs.current.get(app.appId) || null;
+      setPicker({
+        id: ++pickerSeq.current,
+        appId: app.appId,
+        rowIndex: index,
+        verb: 'watch',
+        members: choice.members
+      });
+      trackEvent('live_now_picker_shown', {
+        app_id: app.appId,
+        verb: 'watch',
+        people: choice.members.length
+      });
+      return;
+    }
+    trackEvent('live_now_join', {
+      app_id: app.appId,
+      people: current.count,
+      multiplayer: current.multiplayer,
+      position: index + 1,
+      action: choice.kind === 'walk' ? 'watch' : 'gone'
+    });
+    if (choice.kind !== 'walk') {
+      showToast({ message: LIVE_NOW_GONE_NOTES.watch, duration: 4000 });
+      return;
+    }
+    if (sendingBuildId === app.appId) return;
+    setSendingBuildId(app.appId);
+    void walkUp({
+      buildId: app.appId,
+      host: choice.member,
+      intent: 'watch',
+      source: 'live_now',
+      appTitle: app.title
+    }).finally(() => {
+      setSendingBuildId((sending) => (sending === app.appId ? null : sending));
+    });
+  }
 
   function handlePickerChoose(
     member: LiveNowMember,
@@ -1020,20 +1116,25 @@ function LiveNowRowButton({
   app,
   buttonColor,
   pickerOpen,
+  pickerVerb,
   sending,
   activeChallenge,
   onJoin,
+  onWatch,
   onCancelChallenge
 }: {
   app: LiveNowApp;
   buttonColor: string;
   pickerOpen: boolean;
+  pickerVerb: JoinVerb | null;
   sending: boolean;
   activeChallenge: ReturnType<typeof useActiveDirectChallenge>;
   onJoin: () => void;
+  onWatch: () => void;
   onCancelChallenge: () => void;
 }) {
   const action = bestJoinAction(app.choices);
+  const watchChoice = liveNowRowWatchChoice(app);
   const rowChoice = liveNowRowChoice(app);
   const opensPicker = rowChoice.kind === 'pick';
   const sameSingleHostChallenge =
@@ -1094,7 +1195,7 @@ function LiveNowRowButton({
     : action
       ? JOIN_VERB_LABELS[action.verb]
       : 'Play';
-  return (
+  const primary = (
     <Button
       color={challengeAccepted ? 'green' : buttonColor}
       variant={challengeAccepted ? 'solid' : 'soft'}
@@ -1105,7 +1206,15 @@ function LiveNowRowButton({
       disabled={sending}
       aria-label={`${label}: ${app.title}`}
       aria-haspopup={opensPicker ? 'dialog' : undefined}
-      aria-expanded={opensPicker ? pickerOpen : undefined}
+      aria-expanded={
+        opensPicker
+          ? primaryPickerExpanded({
+              pickerOpen,
+              pickerVerb,
+              primaryVerb: action?.verb || null
+            })
+          : undefined
+      }
       onClick={(event: React.MouseEvent) => {
         event?.stopPropagation?.();
         onJoin();
@@ -1113,6 +1222,38 @@ function LiveNowRowButton({
     >
       {label}
     </Button>
+  );
+  // Challenge / Play, and Watch when someone open also lets people watch.
+  const watchShown =
+    !challengeAccepted &&
+    (action?.verb === 'challenge' || action?.verb === 'play') &&
+    watchChoice.kind !== 'none';
+  if (!watchShown) return primary;
+  const watchOpensPicker = watchChoice.kind === 'pick';
+  return (
+    <span className="live-actions">
+      {primary}
+      <Button
+        className="live-watch"
+        color={buttonColor}
+        variant="outline"
+        tone="flat"
+        size="sm"
+        uppercase={false}
+        disabled={sending}
+        aria-label={`Watch: ${app.title}`}
+        aria-haspopup={watchOpensPicker ? 'dialog' : undefined}
+        aria-expanded={
+          watchOpensPicker ? pickerOpen && pickerVerb === 'watch' : undefined
+        }
+        onClick={(event: React.MouseEvent) => {
+          event?.stopPropagation?.();
+          onWatch();
+        }}
+      >
+        Watch
+      </Button>
+    </span>
   );
 }
 

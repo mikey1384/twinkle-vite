@@ -11,6 +11,8 @@
 import { isActivityShown, type PresenceFlags } from './presenceVisibility';
 import {
   bestJoinAction,
+  canAlsoWatch,
+  canWatchJoinable,
   primaryJoinAction,
   readJoinable,
   type Joinable,
@@ -267,6 +269,15 @@ export function liveNowTapChoice(
 ): LiveNowRowChoice | { kind: 'gone'; verb: JoinVerb } {
   if (!verb) return { kind: 'open' };
   const choices = live?.choices || [];
+  // Watch reaches everyone who can be watched: busy-watchable members, and
+  // open members who also let people watch (their row says Challenge/Play).
+  if (verb === 'watch') {
+    const watchable = choices.filter((member) => canWatchJoinable(member.joinable));
+    if (watchable.length >= 2) return { kind: 'pick', verb, members: watchable };
+    const [only] = watchable;
+    if (!only) return { kind: 'gone', verb };
+    return { kind: 'walk', verb, intent: 'watch', member: only };
+  }
   const sameVerb = choices.filter(
     (member) => primaryJoinAction(member.joinable)?.verb === verb
   );
@@ -275,6 +286,30 @@ export function liveNowTapChoice(
   const action = only ? primaryJoinAction(only.joinable) : null;
   if (!only || !action) return { kind: 'gone', verb };
   return { kind: 'walk', verb, intent: action.intent, member: only };
+}
+
+/**
+ * The row's second button: Watch beside Challenge/Play when someone open
+ * also lets people watch. 'none' when the row's own word is already Watch
+ * or nobody open is watchable (the row keeps its one button).
+ */
+export function liveNowRowWatchChoice(
+  app: Pick<LiveNowApp, 'choices'>
+):
+  | { kind: 'walk'; verb: 'watch'; intent: 'watch'; member: LiveNowMember }
+  | { kind: 'pick'; verb: 'watch'; members: LiveNowMember[] }
+  | { kind: 'none' } {
+  const verb = rowVerb(app);
+  if (verb === 'watch') return { kind: 'none' };
+  const choices = app.choices || [];
+  if (!choices.some((member) => canAlsoWatch(member.joinable)))
+    return { kind: 'none' };
+  const choice = liveNowTapChoice('watch', app);
+  if (choice.kind === 'walk')
+    return { kind: 'walk', verb: 'watch', intent: 'watch', member: choice.member };
+  if (choice.kind === 'pick')
+    return { kind: 'pick', verb: 'watch', members: choice.members };
+  return { kind: 'none' };
 }
 
 // The quiet note when the button's people have all gone by the time of the
@@ -355,4 +390,57 @@ export function createLiveNowSignatureReader({
     }
     return signature;
   };
+}
+
+/**
+ * aria-expanded for a Live now row's main button: true only while the
+ * picker it opened is showing, i.e. the picker's verb is the button's own
+ * (a row whose main button says Watch included). The row's separate Watch
+ * button reports its own picker.
+ */
+export function primaryPickerExpanded({
+  pickerOpen,
+  pickerVerb,
+  primaryVerb
+}: {
+  pickerOpen: boolean;
+  pickerVerb: JoinVerb | null;
+  primaryVerb: JoinVerb | null;
+}): boolean {
+  return pickerOpen && !!pickerVerb && pickerVerb === primaryVerb;
+}
+
+/**
+ * Where ArrowUp / ArrowDown go in the picker: the next (or previous) person
+ * row that has a button, at the same column when it has one (Watch stays on
+ * Watch), else its first. From outside the rows: the first or last row.
+ */
+export function pickerArrowTarget<T>({
+  rows,
+  active,
+  step
+}: {
+  rows: T[][];
+  active: unknown;
+  step: 1 | -1;
+}): T | null {
+  const stops = rows.filter((row) => row.length > 0);
+  if (!stops.length) return null;
+  let rowAt = -1;
+  let column = 0;
+  stops.forEach((row, index) => {
+    const at = row.indexOf(active as T);
+    if (at >= 0) {
+      rowAt = index;
+      column = at;
+    }
+  });
+  const target =
+    rowAt < 0
+      ? step > 0
+        ? 0
+        : stops.length - 1
+      : Math.min(stops.length - 1, Math.max(0, rowAt + step));
+  const row = stops[target];
+  return row[Math.min(column, row.length - 1)] || row[0] || null;
 }
