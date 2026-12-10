@@ -325,6 +325,8 @@ export default function UserPopup({
       style={{
         width: '33rem',
         maxWidth: '50vw',
+        borderRadius: '10px',
+        overflow: 'hidden',
         boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
         opacity: usernameHistoryShown || titleModalShown ? 0 : 1,
         pointerEvents:
@@ -347,10 +349,10 @@ export default function UserPopup({
               overflow: 'hidden',
               isolation: 'isolate',
               background: `radial-gradient(120% 140% at 20% 0%, rgba(255,255,255,0.18), rgba(255,255,255,0) 60%), ${(Color as any)[appliedProfileTheme || 'logoBlue']?.() || Color.logoBlue()}`,
-              minHeight: platinum.photoUrl ? '5.5rem' : '2rem',
-              padding: '0.5rem',
+              minHeight: platinum.photoUrl ? '5.5rem' : '4.2rem',
+              padding: '0.7rem 1rem',
               display: 'flex',
-              alignItems: 'flex-end'
+              alignItems: platinum.photoUrl ? 'flex-end' : 'center'
             }}
           >
             {platinum.isPlatinum && (
@@ -364,6 +366,7 @@ export default function UserPopup({
             )}
             <div style={{ position: 'relative', zIndex: 1, width: '100%' }}>
               <AchievementBadges
+                framed
                 thumbSize="2rem"
                 unlockedAchievementIds={appliedUnlockedAchievementIds}
               />
@@ -373,7 +376,7 @@ export default function UserPopup({
             <div
               style={{
                 display: 'flex',
-                alignItems: 'center',
+                alignItems: 'flex-start',
                 marginBottom: '1rem'
               }}
             >
@@ -426,7 +429,32 @@ export default function UserPopup({
                     {user.username}
                   </span>
                 </div>
-                <div style={{ fontSize: '1.1rem' }}>
+                {appliedRealName ? (
+                  <div
+                    data-popup-row="real-name"
+                    className={css`
+                      margin-top: 0.15rem;
+                      font-size: 1.2rem;
+                      font-weight: 500;
+                      line-height: 1.3;
+                      color: ${Color.darkGray()};
+                    `}
+                  >
+                    {appliedRealName}
+                  </div>
+                ) : null}
+                <div
+                  data-popup-row="metadata"
+                  className={css`
+                    display: flex;
+                    align-items: center;
+                    flex-wrap: wrap;
+                    gap: 0.45rem;
+                    margin-top: 0.35rem;
+                    font-size: 1.1rem;
+                    line-height: 1.3;
+                  `}
+                >
                   <UserTitle
                     user={{
                       ...user,
@@ -438,8 +466,6 @@ export default function UserPopup({
                     style={{ fontSize: '1.1rem' }}
                     className={`unselectable ${css`
                       font-weight: bold;
-                      display: inline;
-                      margin-right: 0.3rem;
                       color: ${Color.darkGray()};
                     `}`}
                     onTitleModalShown={setTitleModalShown}
@@ -447,9 +473,7 @@ export default function UserPopup({
                   <MemberTenureBadge
                     joinDate={joinDate ?? user.joinDate}
                     variant="popup"
-                    style={{ marginRight: '0.4rem' }}
                   />
-                  {appliedRealName}
                 </div>
                 <ChessLevelBadge
                   level={appliedChessMaxLevelUnlocked}

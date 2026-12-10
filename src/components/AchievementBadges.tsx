@@ -3,13 +3,28 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import AchievementItem from '~/components/AchievementItem';
 import { useAppContext } from '~/contexts';
 import { achievementIdToType } from '~/constants/defaultValues';
+import { css } from '@emotion/css';
+
+// Opt-in rounded frame around each badge thumb (UserPopup's top strip). Other
+// callers leave `framed` off and keep the bare thumbs.
+const framedTileClass = css`
+  display: inline-flex;
+  flex-shrink: 0;
+  line-height: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+`;
 
 export default function AchievementBadges({
+  framed = false,
   onClick,
   style,
   thumbSize,
   unlockedAchievementIds = []
 }: {
+  framed?: boolean;
   onClick?: () => void;
   style?: React.CSSProperties;
   thumbSize?: string;
@@ -58,8 +73,9 @@ export default function AchievementBadges({
           cursor: onClick ? 'pointer' : undefined
         }}
       >
-        {achievements.map((achievement) =>
-          achievement ? (
+        {achievements.map((achievement) => {
+          if (!achievement) return null;
+          const item = (
             <AchievementItem
               key={achievement.type}
               isSmall
@@ -67,8 +83,19 @@ export default function AchievementBadges({
               thumbSize={thumbSize}
               achievement={achievement}
             />
-          ) : null
-        )}
+          );
+          return framed ? (
+            <span
+              key={achievement.type}
+              className={framedTileClass}
+              data-achievement-tile="framed"
+            >
+              {item}
+            </span>
+          ) : (
+            item
+          );
+        })}
       </div>
     </ErrorBoundary>
   );

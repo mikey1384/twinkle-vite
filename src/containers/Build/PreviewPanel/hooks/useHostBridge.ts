@@ -2629,6 +2629,13 @@ export function useHostBridge({
 
       if (type === 'runtime-user-activity') {
         // The source window, origin, nonce and current frame were verified above.
+        // The SDK sends this only for trusted pointer/key/wheel/touch input.
+        if (fromTargetWindow && previewHostVisibleRef.current) {
+          // Someone playing only inside the app frame (e.g. an anonymous
+          // visitor opening /app/:buildId) is a person for index.html's GA
+          // gate even though their input never reaches this window.
+          window.twinkleNoteHumanInteraction?.();
+        }
         // The reporter additionally requires this to be the foreground public app.
         if (runtimeOnly && fromTargetWindow && previewHostVisibleRef.current) {
           window.dispatchEvent(

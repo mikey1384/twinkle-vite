@@ -114,14 +114,43 @@
           // Cross-origin embeds have no Twinkle parent analytics owner.
         }
         // Automated browsers (agent Build reviews, render checks, headless
-        // capture) are not visitors. Headless Chrome reports webdriver.
+        // capture), search/AI crawlers and link-preview fetchers are not
+        // visitors. Data-center crawlers hydrating old /videos and /subjects
+        // pages were showing up in GA as Western traffic.
+        // No lookbehind in this regex: older Safari would fail to parse the
+        // whole script. 'bot' only counts as a crawler name (Googlebot/,
+        // PetalBot;, Claude-SearchBot), never as a word of its own: phone
+        // models like 'VR BOT 552' are people. Real device tokens that end
+        // in 'bot' ('CUBOT P50', HTC's 'htc_botdugls') are removed first.
+        var DEVICE_UA_TOKENS = /cubot|htc_botdugls/gi;
+        var AUTOMATED_UA =
+          /bot\/|[a-z]+bot\b|crawl|spider|slurp|facebookexternalhit|slack-imgproxy|whatsapp|pinterestbot|embedly|kakaotalk-scrap|yeti|bingpreview|skypeuripreview|googleother|google-inspection|mediapartners|headless|lighthouse|playwright|puppeteer|selenium|phantomjs|bytespider|gptbot|claudebot|oai-searchbot|perplexitybot|applebot|yandexbot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|baiduspider|meta-externalagent|ccbot|amazonbot|blexbot|dataforseobot/i;
         var isAutomatedBrowser = false;
         try {
+          var userAgent =
+            typeof navigator !== 'undefined'
+              ? String(navigator.userAgent || '').replace(DEVICE_UA_TOKENS, '')
+              : '';
           isAutomatedBrowser =
-            (typeof navigator !== 'undefined' &&
-              (navigator.webdriver === true ||
-                /HeadlessChrome/.test(navigator.userAgent || ''))) ||
-            window.localStorage.getItem('twinkle-analytics-opt-out') === '1';
+            (typeof navigator !== 'undefined' && navigator.webdriver === true) ||
+            AUTOMATED_UA.test(userAgent) ||
+            !!(
+              window.Cypress ||
+              window.__nightmare ||
+              window._phantom ||
+              window.callPhantom
+            ) ||
+            (window.outerWidth === 0 &&
+              window.outerHeight === 0 &&
+              window.innerWidth === 0 &&
+              window.innerHeight === 0);
+        } catch (_error) {
+          // Keep the opt-out check below even if a probe throws.
+        }
+        try {
+          if (window.localStorage.getItem('twinkle-analytics-opt-out') === '1') {
+            isAutomatedBrowser = true;
+          }
         } catch (_error) {
           // Storage can be blocked; the navigator checks above still ran.
         }
@@ -138,6 +167,7 @@
           !isAutomatedBrowser;
         window.twinkleAnalyticsIdentityReady = true;
         window.twinkleConfigureAnalytics = function () {};
+        window.twinkleNoteHumanInteraction = function () {};
         if (!window.twinkleAnalyticsEnabled) return;
         var cachedUserId = 0;
         try {
@@ -146,32 +176,63 @@
           // If storage is unavailable, the app cannot hydrate a cached user.
         }
         window.twinkleAnalyticsIdentityReady = !cachedUserId;
-        // Bots that run JavaScript (one-visit Chrome from data centers, e.g.
-        // Singapore: 2s visits, 2% engaged) still look like real visitors to
-        // GA. Nothing reaches GA until the visitor acts like a person: a
-        // touch, click, key or wheel, or 10 seconds with the page in
-        // view. Until then the app's page views wait in its command queue.
+        // Bots that run JavaScript (headless Chrome from data centers, AI and
+        // SEO scrapers) still look like real visitors to GA, and patient ones
+        // sit on a page as long as it takes. Nothing reaches GA, and gtag.js
+        // is not even downloaded, until the visitor acts like a person: a
+        // touch, click, key, wheel, or a real mouse move. There is no idle
+        // timer: a crawler parked on /videos/28419 never qualifies. A cached
+        // userId alone proves nothing (it can be stale and fail recovery):
+        // a member counts once the server confirms the account, which the
+        // app marks with twinkleAnalyticsMemberVerified. Input inside an
+        // app's sandboxed frame never reaches this window, so the app host
+        // reports it through twinkleNoteHumanInteraction.
+        // Until then the app's page views wait in its command queue.
         // Not 'scroll': the app scrolls by itself (chat jumps to the newest
         // message); wheel, touch and keys cover a person scrolling.
-        var HUMAN_VISIBLE_SECONDS = 10;
+        // mousedown and click: Safari before 13 has no pointer events.
+        var POINTER_MOVE_PX = 25;
         var humanSeen = false;
-        var visibleSeconds = 0;
-        var visibleTimer = null;
         var HUMAN_EVENTS = [
           'pointerdown',
+          'mousedown',
+          'click',
           'touchstart',
           'keydown',
-          'wheel'
+          'wheel',
+          'pointermove'
         ];
-        function onHumanSignal(event) {
-          if (humanSeen) return;
-          // Events a page script dispatches are not a person.
-          if (event && event.isTrusted === false) return;
-          humanSeen = true;
+        // A mouse move counts once the pointer is 25px away from where it was
+        // first seen. Measured from that point, not summed step by step, so
+        // a pointer jittering in place never adds up to a person.
+        var firstMove = null;
+        function isRealPointerMove(event) {
+          var x = Number(event.clientX) || 0;
+          var y = Number(event.clientY) || 0;
+          if (!firstMove) {
+            firstMove = { x: x, y: y };
+            return false;
+          }
+          var dx = x - firstMove.x;
+          var dy = y - firstMove.y;
+          return dx * dx + dy * dy >= POINTER_MOVE_PX * POINTER_MOVE_PX;
+        }
+        function stopListening() {
           for (var i = 0; i < HUMAN_EVENTS.length; i++) {
             window.removeEventListener(HUMAN_EVENTS[i], onHumanSignal, true);
           }
-          if (visibleTimer) clearInterval(visibleTimer);
+        }
+        function onHumanSignal(event) {
+          if (humanSeen) return;
+          // Events a page script dispatches are not a person.
+          if (!event || event.isTrusted === false) return;
+          if (event.type === 'pointermove' && !isRealPointerMove(event)) return;
+          markHuman();
+        }
+        function markHuman() {
+          if (humanSeen) return;
+          humanSeen = true;
+          stopListening();
           window.twinkleConfigureAnalytics();
         }
         for (var i = 0; i < HUMAN_EVENTS.length; i++) {
@@ -180,18 +241,35 @@
             passive: true
           });
         }
-        visibleTimer = setInterval(function () {
-          if (document.visibilityState === 'hidden') return;
-          visibleSeconds += 1;
-          if (visibleSeconds >= HUMAN_VISIBLE_SECONDS) onHumanSignal();
-        }, 1000);
+        // Only for input the app host has verified came from a person inside
+        // the active app frame (useHostBridge's runtime-user-activity relay).
+        window.twinkleNoteHumanInteraction = function () {
+          markHuman();
+        };
+        var tagLoaded = false;
+        function loadGoogleTag() {
+          if (tagLoaded) return;
+          tagLoaded = true;
+          gtag('js', new Date());
+          var script = document.createElement('script');
+          script.async = true;
+          script.src = 'https://www.googletagmanager.com/gtag/js?id=G-S5ZDMC9JF8';
+          document.head.appendChild(script);
+        }
         var analyticsConfigured = false;
         window.twinkleAnalyticsConfigured = false;
         window.twinkleConfigureAnalytics = function () {
           if (analyticsConfigured) return;
+          if (!humanSeen && window.twinkleAnalyticsMemberVerified === true) {
+            humanSeen = true;
+            stopListening();
+          }
           if (!humanSeen || !window.twinkleAnalyticsIdentityReady) return;
           analyticsConfigured = true;
           window.twinkleAnalyticsConfigured = true;
+          // Only now does the browser talk to Google: queued gtag commands in
+          // dataLayer are read by gtag.js once it loads.
+          loadGoogleTag();
           gtag('config', 'G-S5ZDMC9JF8', {
             // Without this gtag would attach the raw address bar to every
             // hit; the app then sets the cleaned URL on each page view.
@@ -209,12 +287,7 @@
             window.twinkleOnAnalyticsConfigured();
           }
         };
-        var script = document.createElement('script');
-        script.async = true;
-        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-S5ZDMC9JF8';
-        document.head.appendChild(script);
         gtag('set', 'linker', { domains: ['twin-kle.com', 'twinkle.network', 'lumine.network'] });
-        gtag('js', new Date());
         if (window.twinkleAnalyticsIdentityReady) {
           window.twinkleConfigureAnalytics();
         }

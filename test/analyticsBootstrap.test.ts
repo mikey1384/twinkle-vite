@@ -141,13 +141,17 @@ test('loads GA only on Twinkle public production websites', () => {
 
   assert.equal(production.analyticsEnabled, true);
   assert.equal(production.analyticsIdentityReady, true);
-  assert.equal(production.appendedScripts.length, 1);
-  assert.equal(production.dataLayer.length, 2);
+  // gtag.js waits for a person; only the linker setting is queued.
+  assert.equal(production.appendedScripts.length, 0);
+  assert.equal(production.dataLayer.length, 1);
   production.actLikePerson();
+  assert.equal(production.appendedScripts.length, 1);
   assert.equal(production.dataLayer.length, 3);
   assert.equal(productionAlias.analyticsEnabled, true);
+  productionAlias.actLikePerson();
   assert.equal(productionAlias.appendedScripts.length, 1);
   assert.equal(lumineProductionAlias.analyticsEnabled, true);
+  lumineProductionAlias.actLikePerson();
   assert.equal(lumineProductionAlias.appendedScripts.length, 1);
   assert.equal(preview.analyticsEnabled, false);
   assert.equal(preview.appendedScripts.length, 0);
@@ -160,16 +164,18 @@ test('delays GA configuration until a cached user identity is resolved', () => {
 
   assert.equal(pendingIdentity.analyticsEnabled, true);
   assert.equal(pendingIdentity.analyticsIdentityReady, false);
-  assert.equal(pendingIdentity.dataLayer.length, 2);
+  assert.equal(pendingIdentity.dataLayer.length, 1);
 
   pendingIdentity.actLikePerson();
   assert.equal(pendingIdentity.configCount(), 0);
+  assert.equal(pendingIdentity.appendedScripts.length, 0);
 
   pendingIdentity.windowObject.twinkleAnalyticsIdentityReady = true;
   pendingIdentity.configureAnalytics();
   pendingIdentity.configureAnalytics();
 
   assert.equal(pendingIdentity.dataLayer.length, 3);
+  assert.equal(pendingIdentity.appendedScripts.length, 1);
 });
 
 test('nothing reaches GA until the visitor acts like a person', () => {
@@ -179,7 +185,14 @@ test('nothing reaches GA until the visitor acts like a person', () => {
   bot.configureAnalytics();
   assert.equal(bot.configCount(), 0);
 
-  for (const type of ['pointerdown', 'touchstart', 'keydown', 'wheel']) {
+  for (const type of [
+    'pointerdown',
+    'mousedown',
+    'click',
+    'touchstart',
+    'keydown',
+    'wheel'
+  ]) {
     const person = runAnalyticsBootstrap();
     person.dispatch(type);
     assert.equal(person.configCount(), 1, type);
@@ -195,19 +208,46 @@ test('nothing reaches GA until the visitor acts like a person', () => {
   scripted.dispatch('pointerdown', false);
   assert.equal(scripted.configCount(), 0);
 
-  // A reader who never touches anything counts after 10 seconds in view.
-  const reader = runAnalyticsBootstrap();
-  reader.passSeconds(10);
-  assert.equal(reader.configCount(), 1);
+  // Time in view alone never counts: patient headless crawlers sit idle.
+  const idle = runAnalyticsBootstrap();
+  idle.passSeconds(60);
+  assert.equal(idle.configCount(), 0);
+  assert.equal(idle.appendedScripts.length, 0);
+});
 
-  // Time in a background tab does not count.
-  const background = runAnalyticsBootstrap();
-  background.documentObject.visibilityState = 'hidden';
-  background.passSeconds(30);
-  assert.equal(background.configCount(), 0);
-  background.documentObject.visibilityState = 'visible';
-  background.passSeconds(10);
-  assert.equal(background.configCount(), 1);
+test('a cached userId alone is not a person until the server confirms it', () => {
+  // Recovery fails: the app calls clearAnalyticsUser, which resolves the
+  // identity as anonymous without ever marking the member verified.
+  const stale = runAnalyticsBootstrap({ cachedUserId: 42 });
+  stale.windowObject.twinkleAnalyticsIdentityReady = true;
+  stale.configureAnalytics();
+  stale.passSeconds(60);
+  assert.equal(stale.configCount(), 0);
+  assert.equal(stale.appendedScripts.length, 0);
+  assert.equal(stale.windowObject.twinkleAnalyticsConfigured, false);
+
+  // Recovery succeeds: setAnalyticsUser marks the member verified.
+  const member = runAnalyticsBootstrap({ cachedUserId: 42 });
+  member.windowObject.twinkleAnalyticsMemberVerified = true;
+  member.windowObject.twinkleAnalyticsIdentityReady = true;
+  member.configureAnalytics();
+  assert.equal(member.configCount(), 1);
+  assert.equal(member.appendedScripts.length, 1);
+});
+
+test('the app host can report a person playing inside an app frame', () => {
+  const player = runAnalyticsBootstrap({ pathname: '/app/884' });
+  player.passSeconds(60);
+  assert.equal(player.configCount(), 0);
+  player.windowObject.twinkleNoteHumanInteraction();
+  assert.equal(player.configCount(), 1);
+  assert.equal(player.appendedScripts.length, 1);
+
+  const preview = runAnalyticsBootstrap({
+    hostname: 'twinkle-git-fix.vercel.app'
+  });
+  preview.windowObject.twinkleNoteHumanInteraction();
+  assert.equal(preview.appendedScripts.length, 0);
 });
 
 test('the app sends its waiting commands once GA is configured', () => {

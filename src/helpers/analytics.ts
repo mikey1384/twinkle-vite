@@ -192,6 +192,9 @@ export function setAnalyticsUser(user: AnalyticsUser) {
       ? String(new Date(Number(user.joinDate) * 1000).getFullYear())
       : undefined
   });
+  // The server confirmed a real account: index.html's human gate need not
+  // wait for a click from a member who just signed in.
+  if (analyticsAvailable()) window.twinkleAnalyticsMemberVerified = true;
   resolveAnalyticsIdentity();
 }
 
