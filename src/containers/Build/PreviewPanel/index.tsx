@@ -62,9 +62,8 @@ import {
 import { createIframeFocusController } from '~/helpers/iframeFocus';
 import { modalStack } from '~/helpers/modalStack';
 import {
-  canAutoFocusRuntimeFrame,
-  focusRuntimeFrame,
-  socialLaunchFocusKey
+  socialLaunchFocusKey,
+  startRuntimeFrameFocusHandoff
 } from './helpers/runtimeFrameFocus';
 import {
   type BuildViewerAgeTier,
@@ -1093,24 +1092,22 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
           ? socialWalkupStore.get(socialFocusBuildId).match?.matchKey || null
           : null
     );
+    // One handoff per reveal / launch / delivered match. The keep-alive layer
+    // may still be flipping from hidden to visible on the first frame (focus
+    // on a hidden frame is a silent no-op), so the handoff retries a few
+    // animation frames until the frame is rendered and focus has landed.
     useEffect(() => {
       if (!runtimeFrameFocusReady) return;
-      const raf = window.requestAnimationFrame(() => {
-        const frame =
+      return startRuntimeFrameFocusHandoff({
+        getFrame: () =>
           activePreviewFrame === 'secondary'
             ? secondaryIframeRef.current
-            : primaryIframeRef.current;
-        if (!frame || document.activeElement === frame) return;
-        if (
-          !canAutoFocusRuntimeFrame({
-            activeElement: document.activeElement as HTMLElement | null,
-            openModalCount: modalStack.getOpenCount()
-          })
-        )
-          return;
-        focusRuntimeFrame(frame);
+            : primaryIframeRef.current,
+        getActiveElement: () => document.activeElement,
+        getOpenModalCount: () => modalStack.getOpenCount(),
+        requestFrame: (callback) => window.requestAnimationFrame(callback),
+        cancelFrame: (handle) => window.cancelAnimationFrame(handle)
       });
-      return () => window.cancelAnimationFrame(raf);
     }, [
       activePreviewFrame,
       launchFocusKey,

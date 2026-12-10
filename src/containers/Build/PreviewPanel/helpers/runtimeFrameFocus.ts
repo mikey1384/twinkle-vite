@@ -66,3 +66,113 @@ export function focusRuntimeFrame(frame: HTMLIFrameElement | null | undefined) {
   }
   return true;
 }
+
+/**
+ * True when the frame is on screen in a way that can take focus. A frame
+ * inside a hidden keep-alive layer (`visibility: hidden`, `data-active` false)
+ * or a `display: none` subtree silently ignores `.focus()`. Opacity does not
+ * matter: a transparent frame can still take focus.
+ */
+export function isRuntimeFrameRendered(
+  frame: HTMLIFrameElement | null | undefined
+): boolean {
+  if (!frame) return false;
+  if (frame.isConnected === false) return false;
+  const checkVisibility = (frame as any).checkVisibility;
+  if (typeof checkVisibility === 'function') {
+    try {
+      return Boolean(
+        checkVisibility.call(frame, {
+          visibilityProperty: true,
+          checkVisibilityCSS: true
+        })
+      );
+    } catch {
+      // fall through to the computed style check
+    }
+  }
+  try {
+    const view = frame.ownerDocument?.defaultView;
+    const style = view?.getComputedStyle?.(frame);
+    if (style && (style.visibility === 'hidden' || style.display === 'none')) {
+      return false;
+    }
+    if (typeof frame.getClientRects === 'function') {
+      return frame.getClientRects().length > 0;
+    }
+  } catch {
+    // treat an unreadable style as rendered; focus() itself is harmless
+  }
+  return true;
+}
+
+export const RUNTIME_FRAME_FOCUS_MAX_ATTEMPTS = 10;
+
+/**
+ * One focus handoff to the live app frame (a launch, a reveal, a delivered
+ * match). Tries on the next animation frame and keeps retrying, a bounded
+ * number of frames, while the frame is not yet rendered (the keep-alive layer
+ * just flipped from hidden to visible) or focus did not land. Stops for good
+ * as soon as the rendered frame has focus, or the member is typing in a field or
+ * using a modal or drawer. Returns a cancel function.
+ */
+export function startRuntimeFrameFocusHandoff({
+  getFrame,
+  getActiveElement,
+  getOpenModalCount = () => 0,
+  isFrameRendered = isRuntimeFrameRendered,
+  requestFrame,
+  cancelFrame,
+  maxAttempts = RUNTIME_FRAME_FOCUS_MAX_ATTEMPTS
+}: {
+  getFrame: () => HTMLIFrameElement | null | undefined;
+  getActiveElement: () => unknown;
+  getOpenModalCount?: () => number;
+  isFrameRendered?: (frame: HTMLIFrameElement) => boolean;
+  requestFrame: (callback: () => void) => number;
+  cancelFrame: (handle: number) => void;
+  maxAttempts?: number;
+}): () => void {
+  let handle: number | null = null;
+  let attempts = 0;
+  let finished = false;
+
+  function finish() {
+    finished = true;
+    handle = null;
+  }
+
+  function attempt() {
+    handle = null;
+    if (finished) return;
+    attempts += 1;
+    const frame = getFrame();
+    const rendered = frame ? isFrameRendered(frame) : false;
+    // Done only when a rendered frame has focus: a frame in a hidden layer
+    // can still be document.activeElement while its keys go nowhere.
+    if (frame && rendered && getActiveElement() === frame) return finish();
+    // A typing/modal/drawer blocker cancels the handoff for good, even when
+    // the iframe ref has not attached yet, so a frame that attaches later
+    // never steals focus from the member.
+    if (
+      !canAutoFocusRuntimeFrame({
+        activeElement: getActiveElement() as FocusableLike | null,
+        openModalCount: getOpenModalCount()
+      })
+    ) {
+      return finish();
+    }
+    if (frame && rendered) {
+      focusRuntimeFrame(frame);
+      if (getActiveElement() === frame) return finish();
+    }
+    if (attempts >= maxAttempts) return finish();
+    handle = requestFrame(attempt);
+  }
+
+  handle = requestFrame(attempt);
+  return () => {
+    if (handle !== null) cancelFrame(handle);
+    finish();
+  };
+}

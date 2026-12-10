@@ -44,6 +44,14 @@ export const BUILD_RUNTIME_RTC_MAX_DATAGRAM_BYTES = 4_096;
 export const BUILD_RUNTIME_RTC_MAX_PEERS = 16;
 export const BUILD_RUNTIME_RTC_MAX_PENDING_CANDIDATES = 32;
 const PRE_ENTRY_CANDIDATE_TTL_MS = 15_000;
+// Hard cap on a pre-entry queue's life from creation: only an opted-in /
+// offering peer that is still appending candidates may refresh it, and never
+// past this.
+const PRE_ENTRY_CANDIDATE_MAX_LIFETIME_MS = 30_000;
+// Unsolicited peers (no opt-in, no offer) may hold at most this many of the
+// BUILD_RUNTIME_RTC_MAX_PEERS pre-entry queue slots, so strangers can never
+// starve opted-in peers.
+const MAX_UNSOLICITED_PRE_ENTRY_QUEUES = 4;
 const PENDING_OFFER_TTL_MS = 10_000;
 const MAX_PENDING_OFFERS_PER_SESSION = 4;
 
@@ -189,6 +197,9 @@ interface PeerEntry {
   transport: BuildRuntimeNetcodeTransport;
   pendingRemoteCandidates: RTCIceCandidateInit[];
   remoteDescriptionSet: boolean;
+  // True while flushPendingCandidates is adding queued candidates; live
+  // arrivals queue behind it so ICE candidate order is preserved.
+  drainingCandidates: boolean;
   handshakeTimer: ReturnType<typeof setTimeout> | null;
   disconnectGraceTimer: ReturnType<typeof setTimeout> | null;
   closed: boolean;
@@ -201,6 +212,7 @@ interface CachedIceEntry {
 
 interface PreEntryCandidateQueue {
   candidates: RTCIceCandidateInit[];
+  createdAt: number;
   expiresAt: number;
 }
 
@@ -308,6 +320,10 @@ export function createBuildRuntimeRtcTransportManager(
       clearTimeout(entry.disconnectGraceTimer);
       entry.disconnectGraceTimer = null;
     }
+  }
+
+  function isSolicitedKey(key: string) {
+    return optedInPeers.has(key) || pendingOffers.has(key);
   }
 
   function pruneExpiredQueues(nowMs: number) {
@@ -554,6 +570,7 @@ export function createBuildRuntimeRtcTransportManager(
       transport: 'websocket',
       pendingRemoteCandidates: initialCandidates,
       remoteDescriptionSet: false,
+      drainingCandidates: false,
       handshakeTimer: null,
       disconnectGraceTimer: null,
       closed: false
@@ -666,16 +683,33 @@ export function createBuildRuntimeRtcTransportManager(
     return entry;
   }
 
+  // Adds queued remote candidates strictly in arrival order. Candidates that
+  // arrive while a drain is running are appended to the same queue and
+  // picked up by the running drain, so they never overtake earlier ones.
   async function flushPendingCandidates(entry: PeerEntry) {
-    if (entry.closed || !entry.pc || !entry.remoteDescriptionSet) return;
-    const queued = entry.pendingRemoteCandidates.splice(0);
-    for (const candidate of queued) {
-      if (entry.closed || !entry.pc) return;
-      try {
-        await entry.pc.addIceCandidate(candidate);
-      } catch {
-        // Ignore stale ICE candidates
+    if (
+      entry.closed ||
+      !entry.pc ||
+      !entry.remoteDescriptionSet ||
+      entry.drainingCandidates
+    ) {
+      return;
+    }
+    entry.drainingCandidates = true;
+    try {
+      while (entry.pendingRemoteCandidates.length > 0) {
+        const pc = entry.pc;
+        if (entry.closed || !pc) return;
+        const candidate = entry.pendingRemoteCandidates.shift();
+        if (!candidate) continue;
+        try {
+          await pc.addIceCandidate(candidate);
+        } catch {
+          // Ignore stale ICE candidates
+        }
       }
+    } finally {
+      entry.drainingCandidates = false;
     }
   }
 
@@ -787,6 +821,7 @@ export function createBuildRuntimeRtcTransportManager(
 
     const key = peerKey(sessionId, peerId);
     optedInPeers.add(key);
+    pruneExpiredQueues(nowFn());
 
     const existing = peers.get(key);
     if (existing && !existing.closed) {
@@ -976,38 +1011,83 @@ export function createBuildRuntimeRtcTransportManager(
       };
       const entry = peers.get(key);
       if (!entry || entry.closed || !entry.pc) {
-        // Buffer early trickle relay candidates arriving while the answerer is
-        // still awaiting TURN credentials (or waiting on local netcode:connect).
-        if (!optedInPeers.has(key) && !pendingOffers.has(key)) return;
+        // Buffer early trickle relay candidates that arrive before there is a
+        // peer connection to add them to: while the answerer awaits TURN
+        // credentials, before local netcode:connect, or even before the offer
+        // itself (signals are separate requests and can overtake each other).
+        // Zero network/TURN/PC allocation; bounded per peer, per session and
+        // overall; dropped on TTL, rtcBye, closePeer, closeSession, destroy.
+        // createConfiguredPeerEntry hands them to the peer connection, which
+        // adds them once its remote description is set.
+        const solicited = optedInPeers.has(key) || pendingOffers.has(key);
+        // An unsolicited peer (no opt-in, no offer yet) gets the same gate
+        // as an unsolicited offer on EVERY arrival: a hidden host never
+        // creates, appends to, or extends a stranger's queue.
+        if (!solicited && !isHostVisible()) return;
         let queue = preEntryCandidates.get(key);
         if (!queue) {
-          if (preEntryCandidates.size >= BUILD_RUNTIME_RTC_MAX_PEERS) return;
+          if (!solicited) {
+            // A few strangers per session, and a small share of the overall
+            // budget.
+            let sessionQueueCount = 0;
+            let unsolicitedQueueCount = 0;
+            for (const k of preEntryCandidates.keys()) {
+              if (k.startsWith(`${sessionId}::`)) sessionQueueCount += 1;
+              if (!isSolicitedKey(k)) unsolicitedQueueCount += 1;
+            }
+            if (sessionQueueCount >= MAX_PENDING_OFFERS_PER_SESSION) return;
+            if (unsolicitedQueueCount >= MAX_UNSOLICITED_PRE_ENTRY_QUEUES) {
+              return;
+            }
+            if (preEntryCandidates.size >= BUILD_RUNTIME_RTC_MAX_PEERS) return;
+          } else if (preEntryCandidates.size >= BUILD_RUNTIME_RTC_MAX_PEERS) {
+            // An opted-in / offering peer takes the slot of the oldest
+            // unsolicited queue (Map order is insertion order).
+            let evictKey: string | null = null;
+            for (const k of preEntryCandidates.keys()) {
+              if (!isSolicitedKey(k)) {
+                evictKey = k;
+                break;
+              }
+            }
+            if (evictKey === null) return;
+            preEntryCandidates.delete(evictKey);
+          }
           queue = {
             candidates: [],
+            createdAt: nowMs,
             expiresAt: nowMs + PRE_ENTRY_CANDIDATE_TTL_MS
           };
           preEntryCandidates.set(key, queue);
         }
-        queue.expiresAt = nowMs + PRE_ENTRY_CANDIDATE_TTL_MS;
-        if (queue.candidates.length < BUILD_RUNTIME_RTC_MAX_PENDING_CANDIDATES) {
-          queue.candidates.push(sanitizedCandidate);
+        if (queue.candidates.length >= BUILD_RUNTIME_RTC_MAX_PENDING_CANDIDATES) {
+          // Full: drop the candidate and leave the expiry alone.
+          return;
+        }
+        queue.candidates.push(sanitizedCandidate);
+        if (solicited) {
+          // Only a peer that is actively connecting keeps its queue alive,
+          // and never past a fixed lifetime from creation. Unsolicited
+          // queues keep their creation TTL.
+          queue.expiresAt = Math.min(
+            nowMs + PRE_ENTRY_CANDIDATE_TTL_MS,
+            queue.createdAt + PRE_ENTRY_CANDIDATE_MAX_LIFETIME_MS
+          );
         }
         return;
       }
-      if (!entry.remoteDescriptionSet) {
-        if (
-          entry.pendingRemoteCandidates.length <
-          BUILD_RUNTIME_RTC_MAX_PENDING_CANDIDATES
-        ) {
-          entry.pendingRemoteCandidates.push(sanitizedCandidate);
-        }
+      // Queue behind any not-yet-added candidates (remote description not
+      // set yet, or a drain in progress) so live arrivals never overtake
+      // queued ones; then drain if possible. With an empty queue and no drain
+      // running this adds the candidate at once.
+      if (
+        entry.pendingRemoteCandidates.length >=
+        BUILD_RUNTIME_RTC_MAX_PENDING_CANDIDATES
+      ) {
         return;
       }
-      try {
-        await entry.pc.addIceCandidate(sanitizedCandidate);
-      } catch {
-        // ignore invalid/stale candidate
-      }
+      entry.pendingRemoteCandidates.push(sanitizedCandidate);
+      await flushPendingCandidates(entry);
       return;
     }
 
