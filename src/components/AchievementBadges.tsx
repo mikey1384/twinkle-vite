@@ -67,6 +67,7 @@ export default function AchievementBadges({
         style={{
           width: 'auto',
           display: 'flex',
+          flexWrap: framed ? 'wrap' : undefined,
           justifyContent: 'center',
           alignItems: 'center',
           gap: '0.5rem',
