@@ -570,14 +570,46 @@ const helpfulClass = css`
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    opacity 0.14s ease,
+    transform 0.1s ease;
   &[aria-pressed='true'] {
     color: #0f172a;
     border-color: #94a3b8;
     background: #f1f5f9;
   }
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
   &:disabled {
     cursor: default;
+    opacity: 0.6;
   }
+  &[data-pending='true'] {
+    cursor: progress;
+    opacity: 0.72;
+    background: #f8fafc;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+`;
+
+const helpfulIconSlotClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15em;
+  flex-shrink: 0;
 `;
 
 const authorClass = css`
@@ -1131,6 +1163,7 @@ function SpotlightCarousel({
     shownCount: extraHighlights.length
   });
   const isMilestone = isMilestoneSpotlight(activeItem);
+  const isSavingHelpful = savingHelpful === activeItem.id;
   const slotKey = `${activeItem.contentType}:${activeItem.id}`;
   const mobileVisibleIndex = extraHighlights.length
     ? (mobileHighlightStep.slotKey === slotKey ? mobileHighlightStep.step : 0) %
@@ -1367,10 +1400,18 @@ function SpotlightCarousel({
                       ? 'Mark this moment as helpful'
                       : 'Sign in to mark this moment as helpful'
                   }
+                  aria-busy={isSavingHelpful}
+                  data-pending={isSavingHelpful ? 'true' : undefined}
                   disabled={savingHelpful !== null}
                   onClick={handleHelpful}
                 >
-                  <Icon icon="thumbs-up" />
+                  <span className={helpfulIconSlotClass} aria-hidden="true">
+                    {isSavingHelpful ? (
+                      <Icon icon="spinner" pulse />
+                    ) : (
+                      <Icon icon="thumbs-up" />
+                    )}
+                  </span>
                   Helpful
                   {activeItem.helpfulCount
                     ? ` ${activeItem.helpfulCount}`
