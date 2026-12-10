@@ -469,6 +469,9 @@ export default function Body({
                   <span className="home-feed-card__subject-prestige">
                     <SubjectPrestigeBadge
                       level={content.prestigeLevel}
+                      sparkPoints={content.sparkPoints}
+                      sparkLevelMin={content.sparkLevelMin}
+                      sparkNextLevelAt={content.sparkNextLevelAt}
                       qualifiedCommenters={content.prestigeQualifiedCommenters}
                     />
                   </span>

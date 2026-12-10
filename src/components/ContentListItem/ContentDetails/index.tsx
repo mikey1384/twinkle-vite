@@ -21,6 +21,9 @@ export default function ContentDetails({
   isListening,
   prestigeLevel,
   prestigeQualifiedCommenters,
+  sparkPoints,
+  sparkLevelMin,
+  sparkNextLevelAt,
   question,
   story,
   title = '',
@@ -56,6 +59,9 @@ export default function ContentDetails({
   isListening?: boolean;
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
+  sparkPoints?: number;
+  sparkLevelMin?: number;
+  sparkNextLevelAt?: number | null;
   question?: string;
   story?: string;
   title?: string;
@@ -92,6 +98,9 @@ export default function ContentDetails({
           description={description}
           prestigeLevel={prestigeLevel}
           prestigeQualifiedCommenters={prestigeQualifiedCommenters}
+          sparkPoints={sparkPoints}
+          sparkLevelMin={sparkLevelMin}
+          sparkNextLevelAt={sparkNextLevelAt}
           title={title}
           uploader={uploader}
         />

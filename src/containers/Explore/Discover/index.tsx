@@ -1120,6 +1120,9 @@ function DiscoverShelves() {
                         <span style={{ display: 'flex' }}>
                           <SubjectPrestigeBadge
                             level={subject.prestigeLevel}
+                            sparkPoints={subject.sparkPoints}
+                            sparkLevelMin={subject.sparkLevelMin}
+                            sparkNextLevelAt={subject.sparkNextLevelAt}
                             qualifiedCommenters={
                               subject.prestigeQualifiedCommenters
                             }

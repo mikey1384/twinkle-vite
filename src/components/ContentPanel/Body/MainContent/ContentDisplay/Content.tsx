@@ -1,4 +1,4 @@
-import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
+import { SubjectSparkProgressBar } from '~/components/SubjectPrestigeBadge';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import MeetupStepDisplay from './MeetupStepDisplay';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
@@ -697,8 +697,11 @@ export default function Content({
         >
           {Number(contentObj?.prestigeLevel) >= 1 && (
             <div style={{ marginTop: '0.7rem' }}>
-              <SubjectPrestigeBadge
+              <SubjectSparkProgressBar
                 level={contentObj?.prestigeLevel}
+                sparkPoints={contentObj?.sparkPoints}
+                sparkLevelMin={contentObj?.sparkLevelMin}
+                sparkNextLevelAt={contentObj?.sparkNextLevelAt}
                 qualifiedCommenters={contentObj?.prestigeQualifiedCommenters}
               />
             </div>

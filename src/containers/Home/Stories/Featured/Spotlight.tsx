@@ -77,6 +77,9 @@ export interface HomeSpotlightItem extends SpotlightAppGrouping {
   isEditorialBoost?: boolean;
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
+  sparkPoints?: number;
+  sparkLevelMin?: number;
+  sparkNextLevelAt?: number | null;
 }
 
 const portraitTabletMediaQuery = `(min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) and (orientation: portrait)`;
@@ -1236,6 +1239,9 @@ function SpotlightCarousel({
                       <SubjectPrestigeBadge
                         compact
                         level={activeItem.prestigeLevel}
+                        sparkPoints={activeItem.sparkPoints}
+                        sparkLevelMin={activeItem.sparkLevelMin}
+                        sparkNextLevelAt={activeItem.sparkNextLevelAt}
                         qualifiedCommenters={
                           activeItem.prestigeQualifiedCommenters
                         }

@@ -158,6 +158,9 @@ function ContentListItem({
     picturePath,
     prestigeLevel,
     prestigeQualifiedCommenters,
+    sparkPoints,
+    sparkLevelMin,
+    sparkNextLevelAt,
     userId: buildUserId,
     uploader = {}
   } = currentContent;
@@ -306,6 +309,9 @@ function ContentListItem({
               onOpen={onOpen}
               prestigeLevel={prestigeLevel}
               prestigeQualifiedCommenters={prestigeQualifiedCommenters}
+              sparkPoints={sparkPoints}
+              sparkLevelMin={sparkLevelMin}
+              sparkNextLevelAt={sparkNextLevelAt}
               question={question}
               rootType={rootContent.contentType}
               expandable={expandable}

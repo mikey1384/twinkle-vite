@@ -19,28 +19,32 @@ test('no prestige renders nothing', () => {
   }
 });
 
-test('Lv.1–5 render their tier, label and a counted tooltip', () => {
-  for (let level = 1; level <= 5; level++) {
-    const html = render({ level, qualifiedCommenters: level * 3 });
+test('levels render their tier, label and a progress tooltip', () => {
+  for (const level of [1, 5, 10, 42, 99]) {
+    const html = render({
+      level,
+      sparkPoints: 3,
+      sparkLevelMin: 0,
+      sparkNextLevelAt: 9
+    });
     assert.match(html, new RegExp(`data-level="${level}"`));
     assert.match(html, new RegExp(`Spark Lv\\.${level}<`));
-    assert.match(
-      html,
-      new RegExp(
-        `title="Spark Lv\\.${level} — Sparked ${level * 3} recommended community replies"`
-      )
-    );
+    assert.match(html, new RegExp(`3 / 9 Spark to Lv\\.${level + 1}`));
   }
-  assert.match(render({ level: 9 }), /data-level="5"/, 'capped at Lv.5');
+  assert.match(render({ level: 250 }), /data-level="100"/, 'capped at Lv.100');
   assert.equal(normalizePrestigeLevel(3.7), 3);
 });
 
-test('tooltip handles one reply and the compact Spotlight label', () => {
+test('tooltip without progress data and the compact Spotlight label', () => {
   assert.equal(
-    getSubjectPrestigeTooltip({ level: 1, qualifiedCommenters: 1 }),
-    'Spark Lv.1 — Sparked 1 recommended community reply'
+    getSubjectPrestigeTooltip({ level: 12 }),
+    'Spark Lv.12 (Emerald)'
   );
-  assert.equal(getSubjectPrestigeTooltip({ level: 2 }), 'Spark Lv.2');
+  assert.equal(
+    getSubjectPrestigeTooltip({ level: 12, qualifiedCommenters: 170 }),
+    'Spark Lv.12 (Emerald)',
+    'legacy commenter counts are not Spark points'
+  );
   const compact = render({ level: 2, qualifiedCommenters: 4, compact: true });
   assert.match(compact, />Lv\.2</);
   assert.doesNotMatch(compact, />Spark Lv\.2</);
@@ -64,7 +68,11 @@ test('every subject surface uses the one badge', () => {
     'components/Subjects/SubjectPanel.tsx'
   ]) {
     const source = readFileSync(path.join(srcDir, file), 'utf8');
-    assert.match(source, /import SubjectPrestigeBadge from '~\/components\/SubjectPrestigeBadge'/, file);
-    assert.match(source, /<SubjectPrestigeBadge/, file);
+    assert.match(
+      source,
+      /import (SubjectPrestigeBadge|\{ SubjectSparkProgressBar \}) from '~\/components\/SubjectPrestigeBadge'/,
+      file
+    );
+    assert.match(source, /<(SubjectPrestigeBadge|SubjectSparkProgressBar)\b/, file);
   }
 });

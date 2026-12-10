@@ -8,12 +8,18 @@ export default function SubjectDetails({
   description,
   prestigeLevel,
   prestigeQualifiedCommenters,
+  sparkPoints,
+  sparkLevelMin,
+  sparkNextLevelAt,
   title,
   uploader
 }: {
   description: string;
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
+  sparkPoints?: number;
+  sparkLevelMin?: number;
+  sparkNextLevelAt?: number | null;
   title: string;
   uploader: User;
 }) {
@@ -29,6 +35,9 @@ export default function SubjectDetails({
           <span style={{ display: 'flex', marginBottom: '0.4rem' }}>
             <SubjectPrestigeBadge
               level={prestigeLevel}
+              sparkPoints={sparkPoints}
+              sparkLevelMin={sparkLevelMin}
+              sparkNextLevelAt={sparkNextLevelAt}
               qualifiedCommenters={prestigeQualifiedCommenters}
             />
           </span>

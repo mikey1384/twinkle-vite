@@ -523,6 +523,9 @@ export default function RootContent({
   onOpen,
   prestigeLevel,
   prestigeQualifiedCommenters,
+  sparkPoints,
+  sparkLevelMin,
+  sparkNextLevelAt,
   question,
   rewardLevel,
   rootContent,
@@ -572,9 +575,12 @@ export default function RootContent({
   navigate: (path: string) => void;
   onClick?: () => void;
   onOpen?: () => void;
-  // a subject's earned prestige (Lv.1–5), shown beside its title
+  // a subject's earned Spark (Lv.1–100), shown beside its title
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
+  sparkPoints?: number;
+  sparkLevelMin?: number;
+  sparkNextLevelAt?: number | null;
   question?: string;
   rewardLevel: number;
   rootContent?: any;
@@ -718,6 +724,9 @@ export default function RootContent({
         description={description}
         prestigeLevel={prestigeLevel}
         prestigeQualifiedCommenters={prestigeQualifiedCommenters}
+        sparkPoints={sparkPoints}
+        sparkLevelMin={sparkLevelMin}
+        sparkNextLevelAt={sparkNextLevelAt}
           forkCount={forkCount}
           favoritedAt={favoritedAt}
           isFavorited={isFavorited}

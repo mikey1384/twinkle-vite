@@ -118,6 +118,9 @@ export interface Content extends WritingProvenanceFields {
   maxRecommenderLevel?: number;
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
+  sparkPoints?: number;
+  sparkLevelMin?: number;
+  sparkNextLevelAt?: number | null;
   contentType: string;
   deleterId?: number;
   description?: string;
@@ -240,9 +243,12 @@ export interface Subject {
   userId?: number;
   uploader: User;
   maxRecommenderLevel?: number;
-  // earned Subject prestige: Lv.1-5 from distinct recommended commenters
+  // earned Subject Spark: Lv.1-100 from sustained recommended human activity
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
+  sparkPoints?: number;
+  sparkLevelMin?: number;
+  sparkNextLevelAt?: number | null;
   isBotAuthor?: boolean;
   noteRewardEligible?: boolean;
   noteRewardSkipReason?: RecommendationNoteSkipReason | null;
