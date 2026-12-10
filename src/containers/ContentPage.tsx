@@ -18,6 +18,17 @@ import {
   homeFeedNavigationKeyShouldClear
 } from '~/helpers/homeFeedActionIntent';
 import { scrollAnchorSavesAreSuppressed } from '~/helpers/scrollAnchorRestorationCoordinator';
+import SubjectSparkForumPage from '~/components/SubjectSparkForum/SparkForumExperience';
+
+const sectionCss = css`
+  width: 65%;
+  min-width: 0;
+  max-width: 100%;
+  @media (max-width: ${mobileMaxWidth}) {
+    width: 100%;
+    min-height: auto;
+  }
+`;
 
 interface ContentExistenceCheck {
   key: string;
@@ -200,6 +211,41 @@ export default function ContentPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contentCheckKey, location.pathname]);
 
+  const pageBody =
+    !contentExistsRejected && !isDeleted && !isDeleteNotification ? (
+      <div
+        key={contentAnchorKey}
+        ref={contentAnchorRef}
+        data-scroll-anchor-id={contentAnchorKey}
+        data-scroll-anchor-secondary-id={String(contentId)}
+        data-scroll-anchor-content-key={`${contentType}:${contentId}`}
+      >
+        <ContentPanel
+          key={contentType + contentId}
+          isContentPage
+          contentPageExistsConfirmed={contentExistsConfirmed}
+          showActualDate
+          className={css`
+            margin-top: 1rem;
+            @media (max-width: ${mobileMaxWidth}) {
+              margin-top: 0;
+            }
+          `}
+          autoExpand
+          commentsLoadLimit={5}
+          contentId={Number(contentId)}
+          contentType={contentType}
+          homeFeedActionIntent={homeFeedActionIntent}
+          onConsumeHomeFeedActionIntent={
+            handleConsumeHomeFeedActionIntent
+          }
+          rootType={rootType}
+        />
+      </div>
+    ) : (
+      <InvalidPage />
+    );
+
   return (
     <ErrorBoundary
       componentPath="ContentPage"
@@ -218,51 +264,18 @@ export default function ContentPage() {
           padding-bottom: 20rem;
         `}
       >
-        <section
-          className={css`
-            width: 65%;
-            min-width: 0;
-            max-width: 100%;
-            @media (max-width: ${mobileMaxWidth}) {
-              width: 100%;
-              min-height: auto;
-            }
-          `}
-        >
-          {!contentExistsRejected && !isDeleted && !isDeleteNotification ? (
-            <div
-              key={contentAnchorKey}
-              ref={contentAnchorRef}
-              data-scroll-anchor-id={contentAnchorKey}
-              data-scroll-anchor-secondary-id={String(contentId)}
-              data-scroll-anchor-content-key={`${contentType}:${contentId}`}
-            >
-              <ContentPanel
-                key={contentType + contentId}
-                isContentPage
-                contentPageExistsConfirmed={contentExistsConfirmed}
-                showActualDate
-                className={css`
-                  margin-top: 1rem;
-                  @media (max-width: ${mobileMaxWidth}) {
-                    margin-top: 0;
-                  }
-                `}
-                autoExpand
-                commentsLoadLimit={5}
-                contentId={Number(contentId)}
-                contentType={contentType}
-                homeFeedActionIntent={homeFeedActionIntent}
-                onConsumeHomeFeedActionIntent={
-                  handleConsumeHomeFeedActionIntent
-                }
-                rootType={rootType}
-              />
-            </div>
-          ) : (
-            <InvalidPage />
-          )}
-        </section>
+        {contentType === 'subject' ? (
+          // Subject Spark forum (12-10): only Subject pages load it; every
+          // other content page renders exactly as before.
+          <SubjectSparkForumPage
+            subjectId={contentId}
+            sectionClassName={sectionCss}
+          >
+            {pageBody}
+          </SubjectSparkForumPage>
+        ) : (
+          <section className={sectionCss}>{pageBody}</section>
+        )}
       </div>
     </ErrorBoundary>
   );

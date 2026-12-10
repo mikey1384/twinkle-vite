@@ -85,6 +85,7 @@ import useRecommenderProtection, {
 } from '~/helpers/hooks/useRecommenderProtection';
 import useSubjectSecretVisibility from '~/helpers/hooks/useSubjectSecretVisibility';
 import { useLumineCommentMenuItem } from '../LumineCommentContext';
+import { useSparkForumComment } from '~/components/SubjectSparkForum/SparkForumComment';
 import { useFeatureOnProfileMenuItem } from '~/components/Comments/useFeatureOnProfileMenuItem';
 import { CommentWandCard } from '~/components/SponsoredHelp/WandCard';
 import { readCommentWandCardId } from '~/helpers/sponsoredHelp';
@@ -371,6 +372,18 @@ function Comment({
     rootContent: parent.contentType === 'build' ? parent : rootContent,
     style: compactDropdownMenuItemStyle
   });
+  // Subject Spark forum chips, tuck and Keeper tools (Subject page only)
+  const sparkComment = useSparkForumComment({
+    comment,
+    parent,
+    userId,
+    menuItemStyle: compactDropdownMenuItemStyle,
+    labelMarginLeft: dropdownLabelMarginLeft
+  });
+  const sparkMenuItem = sparkComment?.menuItem || null;
+  // A soft-tucked reply hides its text AND attachment until this viewer taps
+  // the placeholder; revealing shows both.
+  const sparkTuckHidden = !!sparkComment?.tuckedPlaceholder;
   const featureMenuItem = useFeatureOnProfileMenuItem({
     comment: { ...comment, isDeleted: isDeleted || comment.isDeleted },
     userIsUploader,
@@ -380,6 +393,7 @@ function Comment({
   const dropdownMenuItems = useMemo(() => {
     const items = [];
     if (lumineMenuItem) items.push(lumineMenuItem);
+    if (sparkMenuItem) items.push(sparkMenuItem);
     if (
       userCanEditThis &&
       (!isCommentForASubjectWithSecretMessage ||
@@ -442,6 +456,7 @@ function Comment({
   }, [
     featureMenuItem,
     lumineMenuItem,
+    sparkMenuItem,
     pinSupported,
     banned?.posting,
     comment.id,
@@ -578,9 +593,14 @@ function Comment({
     heightCachedAtMount: previousPlaceholderHeight
   });
 
-  return isDisplayed ? (
+  return isDisplayed && !sparkComment?.filteredOut ? (
     <ScopedTheme theme={themeName} roles={['link', 'reward']}>
-      <div ref={ComponentRef} style={{ marginBottom: '1.25rem' }}>
+      <div
+        ref={ComponentRef}
+        className={sparkComment?.frameClassName}
+        style={{ marginBottom: '1.25rem' }}
+      >
+        {sparkComment?.ribbon}
         <div
           data-scroll-anchor-id={`comment:${commentId}`}
           data-scroll-anchor-secondary-id={String(commentId)}
@@ -667,6 +687,7 @@ function Comment({
                     {!isDeleteNotification ? (
                       <UpdateNoteTag comment={comment} />
                     ) : null}
+                    {sparkComment?.badges}
                   </div>
                   <div style={{ width: '100%' }}>
                     {comment.targetUserId &&
@@ -685,8 +706,10 @@ function Comment({
                     {isCommentForContentSubject && !isDeleteNotification && (
                       <SubjectLink theme={theme} subject={subject} />
                     )}
+                    {sparkComment?.revealedBar}
                     {filePath &&
                       !isDeleteNotification &&
+                      !sparkTuckHidden &&
                       (userId ? (
                         <div
                           className="comment__file"
@@ -756,6 +779,8 @@ function Comment({
                           <SecretComment
                             onClick={() => navigate(`/subjects/${subject?.id}`)}
                           />
+                        ) : sparkComment?.tuckedPlaceholder ? (
+                          sparkComment.tuckedPlaceholder
                         ) : isNotification || isDeleteNotification ? (
                           <div
                             className={css`
@@ -812,7 +837,10 @@ function Comment({
                             {(comment.content || '').trimEnd()}
                           </RichText>
                         ) : null}
-                        {!isHidden && !isNotification && !isDeleteNotification && (
+                        {!isHidden &&
+                          !isNotification &&
+                          !isDeleteNotification &&
+                          !sparkTuckHidden && (
                           <WritingProvenanceBadge {...comment} />
                         )}
                         <div
@@ -868,6 +896,7 @@ function Comment({
                                     />
                                     {!!userId &&
                                       !commentIsEmpty &&
+                                      !sparkTuckHidden &&
                                       askZeroSupported && (
                                         <AskAgentButton
                                           hideLabel
@@ -878,7 +907,9 @@ function Comment({
                                           }}
                                         />
                                       )}
-                                    {!commentIsEmpty && !wandCardId && (
+                                    {!commentIsEmpty &&
+                                      !wandCardId &&
+                                      !sparkTuckHidden && (
                                       <ReadAloudButton
                                         contentKey={`${commentId}-comment-comment`}
                                         text={(comment.content || '').trimEnd()}
@@ -1031,6 +1062,7 @@ function Comment({
             </div>
           )}
         </div>
+        {sparkComment?.modal}
         {confirmModalShown && (
           <ConfirmModal
             onHide={() => setConfirmModalShown(false)}

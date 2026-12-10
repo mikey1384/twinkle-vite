@@ -47,6 +47,14 @@ import {
   createContentBatcher,
   type ContentBatchItem
 } from '~/helpers/contentBatch';
+import {
+  getSparkForumRequestSpec,
+  type SparkForumAction,
+  type SparkForumCommentMetaPatch,
+  type SparkForumPerkId,
+  type SparkForumSettingsPatch,
+  type SubjectSparkForumState
+} from '~/helpers/subjectSparkForum';
 
 const HOME_FEED_LOAD_MORE_TOTAL_TIMEOUT_MS = 60000;
 // As long as one per-card request gets before its first retry.
@@ -82,6 +90,27 @@ export default function contentRequestHelpers({
       helpers.loadFeedContentBatch(items),
     batchPauseMs
   });
+
+  // Subject Spark forum (12-10): every call answers with the canonical
+  // { sparkForum }. Callers wait for it; nothing is applied optimistically.
+  async function sendSparkForumRequest(
+    subjectId: number,
+    action: SparkForumAction
+  ): Promise<{ sparkForum: SubjectSparkForumState }> {
+    const { method, path, body } = getSparkForumRequestSpec(subjectId, action);
+    try {
+      const url = `${URL}${path}`;
+      const { data } =
+        method === 'get'
+          ? await request.get(url, auth())
+          : method === 'delete'
+            ? await request.delete(url, auth())
+            : await request[method](url, body || {}, auth());
+      return { sparkForum: data?.sparkForum };
+    } catch (error) {
+      return handleError(error);
+    }
+  }
 
   const helpers = {
     async loadFeedContent(item: ContentBatchItem) {
@@ -4678,6 +4707,126 @@ export default function contentRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+    async loadSubjectSparkForum(subjectId: number) {
+      return sendSparkForumRequest(subjectId, { type: 'load' });
+    },
+    async unlockSubjectSparkPerk({
+      subjectId,
+      perkId
+    }: {
+      subjectId: number;
+      perkId: SparkForumPerkId;
+    }) {
+      return sendSparkForumRequest(subjectId, { type: 'unlockPerk', perkId });
+    },
+    async respecSubjectSparkPerks(subjectId: number) {
+      return sendSparkForumRequest(subjectId, { type: 'respec' });
+    },
+    async updateSubjectSparkSettings({
+      subjectId,
+      settings
+    }: {
+      subjectId: number;
+      settings: SparkForumSettingsPatch;
+    }) {
+      return sendSparkForumRequest(subjectId, {
+        type: 'updateSettings',
+        settings
+      });
+    },
+    async addSubjectSparkCoKeeper({
+      subjectId,
+      username
+    }: {
+      subjectId: number;
+      username: string;
+    }) {
+      return sendSparkForumRequest(subjectId, {
+        type: 'addCoKeeper',
+        username
+      });
+    },
+    async removeSubjectSparkCoKeeper({
+      subjectId,
+      userId
+    }: {
+      subjectId: number;
+      userId: number;
+    }) {
+      return sendSparkForumRequest(subjectId, {
+        type: 'removeCoKeeper',
+        userId
+      });
+    },
+    async updateSubjectSparkMemberTitle({
+      subjectId,
+      userId,
+      title
+    }: {
+      subjectId: number;
+      userId: number;
+      title: string;
+    }) {
+      return sendSparkForumRequest(subjectId, {
+        type: 'updateMemberTitle',
+        userId,
+        title
+      });
+    },
+    async updateSubjectSparkCommentMeta({
+      subjectId,
+      commentId,
+      meta
+    }: {
+      subjectId: number;
+      commentId: number;
+      meta: SparkForumCommentMetaPatch;
+    }) {
+      return sendSparkForumRequest(subjectId, {
+        type: 'updateCommentMeta',
+        commentId,
+        meta
+      });
+    },
+    async createSubjectSparkPoll({
+      subjectId,
+      question,
+      options
+    }: {
+      subjectId: number;
+      question: string;
+      options: string[];
+    }) {
+      return sendSparkForumRequest(subjectId, {
+        type: 'createPoll',
+        question,
+        options
+      });
+    },
+    async closeSubjectSparkPoll({
+      subjectId,
+      pollId
+    }: {
+      subjectId: number;
+      pollId: number;
+    }) {
+      return sendSparkForumRequest(subjectId, { type: 'closePoll', pollId });
+    },
+    async voteSubjectSparkPoll({
+      subjectId,
+      pollId,
+      optionIndex
+    }: {
+      subjectId: number;
+      pollId: number;
+      optionIndex: number;
+    }) {
+      return sendSparkForumRequest(subjectId, {
+        type: 'votePoll',
+        pollId,
+        optionIndex
+      });
     }
   };
   return helpers;

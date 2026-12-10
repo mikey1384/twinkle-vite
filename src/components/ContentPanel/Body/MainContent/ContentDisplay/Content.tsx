@@ -1,4 +1,5 @@
 import { SubjectSparkProgressBar } from '~/components/SubjectPrestigeBadge';
+import SparkTreeOwnerButton from '~/components/SubjectSparkForum/SparkTreeOwnerButton';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import MeetupStepDisplay from './MeetupStepDisplay';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
@@ -704,6 +705,7 @@ export default function Content({
                 sparkNextLevelAt={contentObj?.sparkNextLevelAt}
                 qualifiedCommenters={contentObj?.prestigeQualifiedCommenters}
               />
+              <SparkTreeOwnerButton subjectId={contentId} />
             </div>
           )}
           <p
