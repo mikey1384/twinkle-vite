@@ -2,6 +2,7 @@ import React, { useReducer, ReactNode, useMemo } from 'react';
 import { createContext } from '../selectableContext';
 import HomeActions from './actions';
 import HomeReducer from './reducer';
+import { initialEarnHomeState } from './earnCache';
 import type { HomeFeedPaginationCursor } from './types';
 
 export const HomeContext = createContext({});
@@ -39,7 +40,12 @@ export const initialHomeState = {
     nextOffset: number | null;
     currentIndex: number;
     fetchedAt: number;
-  }
+  },
+  // XP & KP (/earn) as last shown, so coming back paints it at once:
+  // earnHubByKey, earnBoardTab, earnRewardBoardPeriod, earnBountiesShowAll,
+  // secondLookCache
+  // (viewer-scoped; cleared by RESET_FEEDS on account switch / logout).
+  ...initialEarnHomeState
 };
 
 export function HomeContextProvider({ children }: { children: ReactNode }) {

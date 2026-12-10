@@ -14,10 +14,30 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 const out = '/private/tmp/twinkle-earner-pagination-2026-09-14';
 const contexts = `
 import {useSyncExternalStore} from 'react';
+import HomeReducer from './src/contexts/Home/reducer';
+import {initialEarnHomeState} from './src/contexts/Home/earnCache';
 const listeners = new Set();
+const home = {state: HomeReducer({...initialEarnHomeState}, {type: 'NOOP'})};
+const homeListeners = new Set();
+function homeDispatch(action) {
+ const next = HomeReducer(home.state, action);
+ if (next === home.state) return;
+ home.state = next; homeListeners.forEach(fn => fn());
+}
+home.actions = {
+ onSetEarnHub: ({key, hub}) => homeDispatch({type: 'SET_EARN_HUB', key, hub}),
+ onSetEarnRewardBoardPeriod: ({viewerId, period}) =>
+  homeDispatch({type: 'SET_EARN_REWARD_BOARD_PERIOD', viewerId, period})
+};
+export const useHomeContext = select => useSyncExternalStore(
+ fn=>{homeListeners.add(fn);return()=>homeListeners.delete(fn)},()=>select({state: home.state, actions: home.actions})
+);
 const key = {myState: {userId: 25, profileTheme: 'logoBlue'}};
 const hubs = [], pages = [];
+// The signed-in viewer's session token (the Earn hub binds reads to it).
+const jwt = id => 'h.' + btoa(JSON.stringify({sub: id})).replace(/=+$/, '') + '.s';
 const app = {requestHelpers: {
+ auth: () => ({headers: {authorization: key.myState.userId ? jwt(key.myState.userId) : ''}}),
  loadRewardEarnHub({period}) {return new Promise((resolve,reject)=>hubs.push({period,resolve,reject}));},
  loadRewardEarnStandings(args) {return new Promise((resolve,reject)=>pages.push({...args,resolve,reject}));}
 }};

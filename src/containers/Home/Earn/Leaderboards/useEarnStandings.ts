@@ -10,6 +10,11 @@ interface PageState {
   error: boolean;
 }
 
+// Extra standings pages belong to the canonical `source` they were loaded
+// after. They reset only when new canonical standings arrive (a new `source`)
+// or the board is disabled; a background refresh that merely starts
+// (`refreshing`) blocks new page loads but keeps the loaded pages, so a
+// refresh that fails leaves the member's scrolled-in rows intact.
 export function useEarnStandings(
   source: EarnHubStandings | undefined,
   refreshing: boolean,
@@ -22,7 +27,7 @@ export function useEarnStandings(
   const request = useRef({ sequence: 0 });
   const inFlight = useRef(false);
   const currentSource = useRef(source);
-  currentSource.current = enabled && !refreshing ? source : undefined;
+  currentSource.current = enabled ? source : undefined;
   const page = state?.source === source ? state : null;
   useEffect(() => {
     const lifecycle = request.current;
@@ -32,7 +37,7 @@ export function useEarnStandings(
     return () => {
       lifecycle.sequence++;
     };
-  }, [source, enabled, refreshing]);
+  }, [source, enabled]);
   return {
     entries: page?.entries || source?.entries || [],
     nextCursor: page ? page.nextCursor : source?.nextCursor || null,

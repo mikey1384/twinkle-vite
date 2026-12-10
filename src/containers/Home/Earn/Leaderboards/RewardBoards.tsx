@@ -7,7 +7,8 @@ import Loading from '~/components/Loading';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import Link from '~/components/Link';
 import TopRanker from './YearItem/TopRanker';
-import { useKeyContext } from '~/contexts';
+import { useHomeContext, useKeyContext } from '~/contexts';
+import { readEarnRewardBoardPeriod } from '~/contexts/Home/earnCache';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useEarnHub, type EarnHubPeriod } from '../Bounties/useEarnHub';
@@ -23,9 +24,19 @@ const PERIODS: Array<[EarnHubPeriod, string]> = [
 // whose apps paid the most. Both come from the server; nothing is computed
 // from anything an app or a client submits.
 export default function RewardBoards({ kind }: { kind: 'apps' | 'creators' }) {
-  const [period, setPeriod] = useState<EarnHubPeriod>('week');
-  const { hub, loading } = useEarnHub(period);
   const userId = useKeyContext((v) => v.myState.userId);
+  // Kept in HomeContext (viewer-scoped, reset on logout / account switch) so
+  // coming back to /earn restores the same period as well as the same tab.
+  // Logged-out visitors keep a plain local period.
+  const storedPeriod: EarnHubPeriod = useHomeContext((v) =>
+    readEarnRewardBoardPeriod(v.state, userId)
+  );
+  const onSetEarnRewardBoardPeriod = useHomeContext(
+    (v) => v.actions.onSetEarnRewardBoardPeriod
+  );
+  const [guestPeriod, setGuestPeriod] = useState<EarnHubPeriod>('week');
+  const period = userId ? storedPeriod : guestPeriod;
+  const { hub, loading } = useEarnHub(period);
   const title =
     kind === 'apps' ? 'Earned from apps' : 'Whose apps paid the most';
   const standings = useEarnStandings(hub?.standings, loading, kind === 'apps');
@@ -52,7 +63,7 @@ export default function RewardBoards({ kind }: { kind: 'apps' | 'creators' }) {
                 <nav
                   key={key}
                   className={period === key ? 'active' : ''}
-                  onClick={() => setPeriod(key)}
+                  onClick={() => handleSetPeriod(key)}
                 >
                   {label}
                 </nav>
@@ -133,6 +144,11 @@ export default function RewardBoards({ kind }: { kind: 'apps' | 'creators' }) {
       </div>
     </ErrorBoundary>
   );
+
+  function handleSetPeriod(next: EarnHubPeriod) {
+    if (!userId) return setGuestPeriod(next);
+    onSetEarnRewardBoardPeriod({ viewerId: userId, period: next });
+  }
 }
 
 function Row({

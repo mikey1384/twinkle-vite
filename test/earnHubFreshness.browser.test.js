@@ -12,21 +12,47 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 
 const contexts = `
 import {useSyncExternalStore} from 'react';
+import HomeReducer from './src/contexts/Home/reducer';
+import {initialEarnHomeState} from './src/contexts/Home/earnCache';
 const listeners = new Set();
+const home = {
+  state: HomeReducer({...initialEarnHomeState}, {type: 'NOOP'}),
+  actions: {onSetEarnHub: ({key, hub}) => homeDispatch({type: 'SET_EARN_HUB', key, hub})}
+};
+const homeListeners = new Set();
+function homeDispatch(action) {
+  const next = HomeReducer(home.state, action);
+  if (next === home.state) return;
+  home.state = next;
+  homeListeners.forEach(fn => fn());
+}
 const key = {myState: {userId: 1}};
 const requests = [];
-const app = {requestHelpers: {loadRewardEarnHub({period}) {
+// The signed-in viewer's session token (the Earn hub binds reads to it).
+const jwt = id => 'h.' + btoa(JSON.stringify({sub: id})).replace(/=+$/, '') + '.s';
+const app = {requestHelpers: {
+auth: () => ({headers: {authorization: key.myState.userId ? jwt(key.myState.userId) : ''}}),
+loadRewardEarnHub({period}) {
   return new Promise((resolve, reject) => requests.push({
     userId: key.myState.userId, period, resolve, reject
   }));
 }}};
 export const useAppContext = select => select(app);
+export const useHomeContext = select => useSyncExternalStore(
+  callback => {homeListeners.add(callback); return () => homeListeners.delete(callback)},
+  () => select({state: home.state, actions: home.actions})
+);
 export const useKeyContext = select => useSyncExternalStore(
   callback => {listeners.add(callback); return () => listeners.delete(callback)},
   () => select(key)
 );
 window.earnRequests = requests;
-window.setEarnUser = userId => {key.myState.userId = userId; listeners.forEach(fn => fn())};
+// Like App: every account switch / logout runs RESET_FEEDS.
+window.setEarnUser = userId => {
+  key.myState.userId = userId;
+  homeDispatch({type: 'RESET_FEEDS'});
+  listeners.forEach(fn => fn());
+};
 window.resolveEarn = (index, xp) => {
   const request = requests[index];
   request.resolve({
@@ -130,7 +156,7 @@ test('Earn hub refreshes canonical rewards across navigation, lifecycle and iden
     return JSON.parse(await page.getByTestId(name).textContent());
   }
   try {
-    await t.test('returning after earning fetches a new shared server response', async () => {
+    await t.test('returning after earning shows the cached hub at once and refreshes it in place', async () => {
       const page = await open();
       await page.evaluate(() => window.resolveEarn(0, 100));
       await shown(page, 'bounties', 100);
@@ -139,8 +165,17 @@ test('Earn hub refreshes canonical rewards across navigation, lifecycle and iden
       await page.getByTestId('bounties').waitFor({state: 'detached'});
       await page.evaluate(() => window.setEarnPage({shown: true}));
       await requested(page, 2);
-      assert.deepEqual(await read(page, 'bounties'), {hub: null, loading: true});
+      assert.deepEqual(await read(page, 'bounties'), {
+        hub: {day: new Date().toISOString().slice(0, 10), period: 'week', xp: 100},
+        loading: true
+      });
       await page.evaluate(() => window.resolveEarn(1, 700));
+      await shown(page, 'bounties', 700);
+      await shown(page, 'standings', 700);
+      // A failed background refresh keeps the cached hub.
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await requested(page, 3);
+      await page.evaluate(() => window.rejectEarn(2));
       await shown(page, 'bounties', 700);
       await shown(page, 'standings', 700);
       await page.close();

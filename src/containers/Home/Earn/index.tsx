@@ -13,9 +13,10 @@ import { useAppContext, useHomeContext, useKeyContext } from '~/contexts';
 import { usePicksState } from '~/helpers/picksStore';
 import { useNavigate } from 'react-router-dom';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
+import { readEarnBoardTab, type EarnBoardTab } from '~/contexts/Home/earnCache';
 
 const leaderboardsLabel = 'Leaderboards';
-const BOARD_TABS: Array<['members' | 'apps' | 'creators', string]> = [
+const BOARD_TABS: Array<[EarnBoardTab, string]> = [
   ['members', 'Members'],
   ['apps', 'Apps'],
   ['creators', 'Creators']
@@ -24,11 +25,19 @@ const BOARD_TABS: Array<['members' | 'apps' | 'creators', string]> = [
 export default function Earn() {
   const navigate = useNavigate();
   const earnListRef = useRef<HTMLDivElement | null>(null);
-  const [boardTab, setBoardTab] = useState<'members' | 'apps' | 'creators'>('members');
   const onSetInputModalShown = useHomeContext(
     (v) => v.actions.onSetInputModalShown
   );
   const userId = useKeyContext((v) => v.myState.userId);
+  // Kept in HomeContext (viewer-scoped) so coming back to /earn shows the
+  // same standings tab at the same height.
+  // Logged-out visitors keep a plain local tab.
+  const storedBoardTab: EarnBoardTab = useHomeContext((v) =>
+    readEarnBoardTab(v.state, userId)
+  );
+  const [guestBoardTab, setGuestBoardTab] = useState<EarnBoardTab>('members');
+  const boardTab = userId ? storedBoardTab : guestBoardTab;
+  const onSetEarnBoardTab = useHomeContext((v) => v.actions.onSetEarnBoardTab);
   const loadPicksStatus = useAppContext(
     (v) => v.requestHelpers.loadPicksStatus
   );
@@ -134,6 +143,11 @@ export default function Earn() {
       </div>
     </ErrorBoundary>
   );
+
+  function setBoardTab(tab: EarnBoardTab) {
+    if (!userId) return setGuestBoardTab(tab);
+    onSetEarnBoardTab({ viewerId: userId, tab });
+  }
 
   function handleInputModalButtonClick(modalType?: string) {
     navigate('/');

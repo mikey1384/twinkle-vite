@@ -1,5 +1,10 @@
 import { Dispatch } from '~/types';
 import type { HomeFeedPaginationCursor } from './types';
+import type {
+  EarnBoardTab,
+  EarnRewardBoardPeriod,
+  SecondLookCache
+} from './earnCache';
 
 export default function HomeActions(dispatch: Dispatch) {
   return {
@@ -243,6 +248,40 @@ export default function HomeActions(dispatch: Dispatch) {
         type: 'SET_SPOTLIGHT_CACHE',
         cache
       });
+    },
+    // /earn: keep the last good Earn Hub per `${viewerId}:${period}`
+    onSetEarnHub({ key, hub }: { key: string; hub: object }) {
+      return dispatch({ type: 'SET_EARN_HUB', key, hub });
+    },
+    onSetEarnBoardTab({
+      viewerId,
+      tab
+    }: {
+      viewerId: number;
+      tab: EarnBoardTab;
+    }) {
+      return dispatch({ type: 'SET_EARN_BOARD_TAB', viewerId, tab });
+    },
+    onSetEarnRewardBoardPeriod({
+      viewerId,
+      period
+    }: {
+      viewerId: number;
+      period: EarnRewardBoardPeriod;
+    }) {
+      return dispatch({ type: 'SET_EARN_REWARD_BOARD_PERIOD', viewerId, period });
+    },
+    onSetEarnBountiesShowAll({
+      viewerId,
+      showAll
+    }: {
+      viewerId: number;
+      showAll: boolean;
+    }) {
+      return dispatch({ type: 'SET_EARN_BOUNTIES_SHOW_ALL', viewerId, showAll });
+    },
+    onSetSecondLookCache(cache: SecondLookCache | null) {
+      return dispatch({ type: 'SET_SECOND_LOOK_CACHE', cache });
     },
     onSetChessPuzzleModalShown(shown: boolean) {
       return dispatch({

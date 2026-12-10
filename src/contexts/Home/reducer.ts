@@ -4,6 +4,7 @@ import {
   clearBuildResponsesInCache,
   mergeResponseIntoCache
 } from '~/helpers/recommendationAuthorResponses';
+import { initialEarnHomeState, reduceEarnHomeState } from './earnCache';
 
 export default function HomeReducer(
   state: any,
@@ -16,6 +17,8 @@ export default function HomeReducer(
     action.contentType && action.contentId
       ? action.contentType + action.contentId
       : 'temp';
+  const earnState = reduceEarnHomeState(state, action);
+  if (earnState !== undefined) return earnState;
   switch (action.type) {
     // Home feed gemPick copies of a note follow its confirmed response.
     case 'APPLY_RECOMMENDATION_RESPONSE': {
@@ -124,6 +127,8 @@ export default function HomeReducer(
     case 'RESET_FEEDS':
       return {
         ...state,
+        // Account switch / logout: nothing on /earn may carry over either.
+        ...initialEarnHomeState,
         spotlightCache: null,
         category: 'uploads',
         currentFeaturedIndex: 0,

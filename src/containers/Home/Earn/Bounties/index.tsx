@@ -10,13 +10,15 @@ import AppRow from './AppRow';
 import TopPickCard from './TopPickCard';
 import YourAppCard from './YourAppCard';
 import RecentAppTile from './RecentAppTile';
-import { useEarnHub } from './useEarnHub';
+import { isBountiesShelfHidden, useEarnHub } from './useEarnHub';
 import { recommendationNote } from './appCardHelpers';
 import { BountyTrackingProvider } from './bountyTracking';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
 import { homePanelClass } from '~/theme/homePanels';
 import { SITE_NAME } from '~/constants/siteBrand';
+import { useHomeContext, useKeyContext } from '~/contexts';
+import { readEarnBountiesShowAll } from '~/contexts/Home/earnCache';
 
 // Bounties: every approved app that pays real XP or Coins, with what this
 // member has left in each today, and the builder's card after the grid. The
@@ -41,8 +43,16 @@ export default function Bounties({
     neutralSurface: true
   });
   const isPhone = useIsPhone();
-  const [showAll, setShowAll] = useState(false);
-  if (!loading && !hub?.apps.length) return null;
+  // Kept in HomeContext (viewer-scoped) so coming back to /earn restores the
+  // same expanded or collapsed shelf height.
+  const userId = useKeyContext((v) => v.myState.userId);
+  const showAll: boolean = useHomeContext((v) =>
+    readEarnBountiesShowAll(v.state, userId)
+  );
+  const onSetEarnBountiesShowAll = useHomeContext(
+    (v) => v.actions.onSetEarnBountiesShowAll
+  );
+  if (isBountiesShelfHidden(hub, loading)) return null;
   const apps = hub?.apps || [];
   const ranked = apps.some((app) => app.popularity);
   const pick = hub?.recommendations?.[0];
@@ -177,7 +187,10 @@ export default function Bounties({
           size="md"
           stretch={isPhone}
           aria-expanded={showAll}
-          onClick={() => setShowAll((shown) => !shown)}
+          onClick={() => {
+            if (!userId) return;
+            onSetEarnBountiesShowAll({ viewerId: userId, showAll: !showAll });
+          }}
         >
           {showAll ? 'Show fewer apps' : `See all apps (${apps.length})`}
         </Button>

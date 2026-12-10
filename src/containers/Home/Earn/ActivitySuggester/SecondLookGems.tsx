@@ -27,6 +27,13 @@ import {
 } from '~/helpers/picksStore';
 import { getHomeFeedContentPath } from '~/containers/Home/Stories/FeedCard/helpers/navigation';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
+import {
+  captureViewerCredential,
+  mergeSecondLookRefresh,
+  readAuthCredential,
+  readSecondLookCache,
+  secondLookPostKey
+} from '~/contexts/Home/earnCache';
 
 interface RecentRecommendationItem {
   contentType: string;
@@ -242,6 +249,9 @@ export default function SecondLookGems() {
   const loadKarmaPoints = useAppContext(
     (v) => v.requestHelpers.loadKarmaPoints
   );
+  const auth = useAppContext((v) => v.requestHelpers.auth);
+  const authRef = useRef(auth);
+  authRef.current = auth;
   const onSetContentState = useContentContext(
     (v) => v.actions.onSetContentState
   );
@@ -249,12 +259,54 @@ export default function SecondLookGems() {
     enabled: Boolean(userId)
   });
 
-  const [posts, setPosts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [scoutSummary, setScoutSummary] = useState<KarmaScoutSummary | null>(
-    null
+  // The last list this viewer saw lives in HomeContext (secondLookCache), so
+  // coming back to /earn paints it at once while a background read refreshes
+  // it in place. Local state is stamped with its viewer and never shown to,
+  // or cached for, anyone else.
+  const viewerId = Number(userId || 0);
+  const cached = useHomeContext((v) =>
+    readSecondLookCache(v.state, viewerId)
   );
+  const onSetSecondLookCache = useHomeContext(
+    (v) => v.actions.onSetSecondLookCache
+  );
+  const [data, setData] = useState<{
+    viewerId: number;
+    posts: any[];
+    scoutSummary: KarmaScoutSummary | null;
+    loaded: boolean;
+  }>(() => ({
+    viewerId,
+    posts: cached?.posts || [],
+    scoutSummary: cached?.scoutSummary || null,
+    loaded: !!cached
+  }));
+  const own = data.viewerId === viewerId ? data : null;
+  const posts: any[] = own ? own.posts : cached?.posts || [];
+  const scoutSummary: KarmaScoutSummary | null = own
+    ? own.scoutSummary
+    : cached?.scoutSummary || null;
+  const loading = own ? !own.loaded : !cached;
   const mountedRef = useRef(true);
+  // Recommendations the viewer confirmed here, each stamped with a mutation
+  // version, so a background refresh that started earlier cannot put the
+  // pre-recommendation copy back (see mergeSecondLookRefresh).
+  const mutationVersionRef = useRef(0);
+  const recommendationOverridesRef = useRef(
+    new Map<string, { recommendations: any[]; version: number }>()
+  );
+  // Only the latest Karma Scout summary read may land.
+  const summarySequenceRef = useRef(0);
+
+  useEffect(() => {
+    if (!viewerId || data.viewerId !== viewerId || !data.loaded) return;
+    onSetSecondLookCache({
+      viewerId,
+      posts: data.posts,
+      scoutSummary: data.scoutSummary,
+      fetchedAt: Date.now()
+    });
+  }, [data, viewerId, onSetSecondLookCache]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -263,13 +315,34 @@ export default function SecondLookGems() {
     };
   }, []);
 
+  // Binds a read to the credential of the viewer it will be shown and cached
+  // for (another tab may switch accounts before this tab's userId updates).
+  // A logged-out read is never cached, so it needs no binding.
+  function captureCredential(requestUserId: number) {
+    if (!requestUserId) return () => true;
+    return captureViewerCredential(
+      () => readAuthCredential(authRef.current),
+      requestUserId
+    );
+  }
+
   async function refreshScoutSummary(requestUserId: number) {
     if (!requestUserId) return;
+    const sequence = ++summarySequenceRef.current;
+    const stillBound = captureCredential(requestUserId);
+    if (!stillBound()) return;
     try {
       const karma = await loadKarmaPoints();
-      if (!mountedRef.current || checkUserChange(requestUserId)) return;
+      if (
+        !mountedRef.current ||
+        sequence !== summarySequenceRef.current ||
+        checkUserChange(requestUserId) ||
+        !stillBound()
+      ) {
+        return;
+      }
       if (karma?.picksV2) {
-        setScoutSummary({
+        const summary: KarmaScoutSummary = {
           picks: karma.picks || null,
           pendingPicks: Number(karma.pendingPicks || 0),
           scoutKarma: Number(karma.scoutKarma || 0),
@@ -282,7 +355,12 @@ export default function SecondLookGems() {
           recentRecommendations: Array.isArray(karma.recentRecommendations)
             ? karma.recentRecommendations
             : []
-        });
+        };
+        setData((previous) =>
+          previous.viewerId === requestUserId
+            ? { ...previous, scoutSummary: summary }
+            : previous
+        );
       }
     } catch {
       // Keep last known summary
@@ -292,11 +370,23 @@ export default function SecondLookGems() {
   useEffect(() => {
     let cancelled = false;
     const requestUserId = userId;
-    setLoading(true);
-    setPosts([]);
-    setScoutSummary(null);
+    const requestViewerId = Number(requestUserId || 0);
+    // Start from this viewer's cached list (or nothing), never another's.
+    setData((previous) =>
+      previous.viewerId === requestViewerId
+        ? previous
+        : {
+            viewerId: requestViewerId,
+            posts: cached?.posts || [],
+            scoutSummary: cached?.scoutSummary || null,
+            loaded: !!cached
+          }
+    );
+    const stillBound = captureCredential(requestViewerId);
+    const mutationVersionAtStart = mutationVersionRef.current;
     (async () => {
       try {
+        if (!stillBound()) throw new Error('account changed');
         const [data] = await Promise.all([
           loadSecondLookGems(),
           refreshScoutSummary(requestUserId)
@@ -304,34 +394,56 @@ export default function SecondLookGems() {
         if (
           cancelled ||
           !mountedRef.current ||
-          checkUserChange(requestUserId)
+          checkUserChange(requestUserId) ||
+          !stillBound()
         ) {
           return;
         }
-        const loaded = Array.isArray(data?.posts) ? data.posts : [];
+        if (!Array.isArray(data?.posts)) {
+          // No usable list (handled error): keep what this viewer sees.
+          setData((previous) =>
+            previous.viewerId === requestViewerId
+              ? { ...previous, loaded: true }
+              : previous
+          );
+          return;
+        }
+        // A post the viewer recommended while this read was in flight keeps
+        // its confirmed recommendations, and ContentContext (already updated
+        // by that recommendation) is not overwritten with the older snapshot.
+        const overrides = recommendationOverridesRef.current;
+        const loaded = mergeSecondLookRefresh(
+          data.posts,
+          overrides,
+          mutationVersionAtStart
+        );
         for (const post of loaded) {
+          const override = overrides.get(secondLookPostKey(post));
+          if (override && override.version > mutationVersionAtStart) continue;
           onSetContentState({
             contentId: post.id,
             contentType: post.contentType,
             newState: post
           });
         }
-        setPosts(loaded);
+        setData((previous) =>
+          previous.viewerId === requestViewerId
+            ? { ...previous, posts: loaded, loaded: true }
+            : previous
+        );
       } catch {
+        // A failed refresh keeps the list this viewer already sees.
         if (
           !cancelled &&
           mountedRef.current &&
-          !checkUserChange(requestUserId)
+          !checkUserChange(requestUserId) &&
+          stillBound()
         ) {
-          setPosts([]);
-        }
-      } finally {
-        if (
-          !cancelled &&
-          mountedRef.current &&
-          !checkUserChange(requestUserId)
-        ) {
-          setLoading(false);
+          setData((previous) =>
+            previous.viewerId === requestViewerId
+              ? { ...previous, loaded: true }
+              : previous
+          );
         }
       }
     })();
@@ -481,13 +593,25 @@ export default function SecondLookGems() {
                 key={`${post.contentType}-${post.id}`}
                 post={post}
                 onRecommendationsUpdated={(targetPost, recommendations) => {
-                  setPosts((prev) =>
-                    prev.map((item) =>
-                      item.id === targetPost.id &&
-                      item.contentType === targetPost.contentType
-                        ? { ...item, recommendations }
-                        : item
-                    )
+                  recommendationOverridesRef.current.set(
+                    secondLookPostKey(targetPost),
+                    {
+                      recommendations,
+                      version: ++mutationVersionRef.current
+                    }
+                  );
+                  setData((previous) =>
+                    previous.viewerId === viewerId
+                      ? {
+                          ...previous,
+                          posts: previous.posts.map((item) =>
+                            item.id === targetPost.id &&
+                            item.contentType === targetPost.contentType
+                              ? { ...item, recommendations }
+                              : item
+                          )
+                        }
+                      : previous
                   );
                   if (userId) {
                     void refreshScoutSummary(userId);
