@@ -17,7 +17,8 @@ test('news cards keep relative timestamps for older items', () => {
     '~/helpers/timeStampHelpers': { timeSince: () => '2 days ago' },
     '~/components/Texts/UsernameText': 'span', '~/theme/resolveColor': { resolveColorValue: String },
     '~/components/Icon': 'i', './BuildAppNotificationSettingsModal': 'section',
-    '~/helpers/analytics': {}
+    '~/helpers/analytics': {},
+    '~/helpers/promoterAnalyticsLink': compile('src/helpers/promoterAnalyticsLink.ts', {})
   }).default;
   const tree = view.render(() => NotiItem({ notification: {
     id: 5, timeStamp: String(Math.floor(Date.now() / 1000) - 2 * 86400)

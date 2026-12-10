@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -13,9 +13,17 @@ import {
   formatDwell,
   formatSeriesDate,
   scaleSeries,
+  engagedPercent,
+  isFocusedPromoter,
+  listPromotedApps,
+  readPromoterSummary,
   type CreatedShareLink,
   type PromotedByOther,
+  type PromoterAnalyticsDay,
+  type PromoterFocus,
+  type PromoterSummary,
   type ShareAnalyticsReport,
+  type ShareAnalyticsTab,
   type ShareCampaignLink
 } from './shareAnalytics';
 
@@ -25,6 +33,42 @@ const LABEL_MAX = 60;
 function addCommasToNumber(value: number) {
   return (Number(value) || 0).toLocaleString('en-US');
 }
+
+function plural(n: number, word: string) {
+  return `${word}${Number(n) === 1 ? '' : 's'}`;
+}
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+// A focus request from a promotion.started notification (or its URL).
+// `token` changes on every tap so a second tap re-focuses the same card.
+export type PromoterFocusRequest = PromoterFocus & { token?: string };
+
+export function hasPromoterFocusTarget(
+  focus: PromoterFocus | null | undefined
+): boolean {
+  return (
+    !!focus && ((focus.promoterUserId ?? 0) > 0 || (focus.buildId ?? 0) > 0)
+  );
+}
+
+// Any server-counted impact: visits, joins, activations or royalties.
+function hasPromoterActivity(p: PromotedByOther): boolean {
+  return (
+    (Number(p.outsideVisits) || 0) > 0 ||
+    (Number(p.memberVisits) || 0) > 0 ||
+    (Number(p.signupsJoined) || 0) > 0 ||
+    (Number(p.signupsActivated) || 0) > 0 ||
+    (Number(p.royaltyKpEarned) || 0) > 0
+  );
+}
+
+const SUMMARY_PREVIEW = 3;
 
 // Mini analytics for standalone campaign links: create form, KPI strip,
 // 14-day bars and per-link cards. Presentational only — the container
@@ -46,7 +90,10 @@ export default function ShareAnalyticsView({
   onRetry,
   onOpenBuild,
   onOpenApp,
-  onOpenProfile
+  onOpenProfile,
+  initialTab,
+  promoterFocus = null,
+  loadingFocusedReport = false
 }: {
   report: ShareAnalyticsReport | null;
   error?: string;
@@ -65,23 +112,44 @@ export default function ShareAnalyticsView({
   onOpenBuild: (buildId: number) => void;
   onOpenApp?: (buildId: number) => void;
   onOpenProfile?: (username: string) => void;
+  initialTab?: ShareAnalyticsTab;
+  promoterFocus?: PromoterFocusRequest | null;
+  // A fresh read for the current focus token is still in flight.
+  loadingFocusedReport?: boolean;
 }) {
-  const featured = useMemo(
-    () => report?.featuredAppsToShare || [],
-    [report]
+  const focusKey = promoterFocus
+    ? `${promoterFocus.token ?? ''}|${promoterFocus.promoterUserId ?? ''}|${
+        promoterFocus.buildId ?? ''
+      }`
+    : '';
+  const [tab, setTab] = useState<ShareAnalyticsTab>(
+    initialTab ?? (promoterFocus ? 'promoters' : 'campaigns')
   );
+  const [appFilter, setAppFilter] = useState<number | null>(null);
+  const [seenFocusKey, setSeenFocusKey] = useState(focusKey);
+  if (seenFocusKey !== focusKey) {
+    // A new notification tap: show Promoters across every app so the
+    // focused card is visible.
+    setSeenFocusKey(focusKey);
+    if (focusKey) {
+      setTab('promoters');
+      setAppFilter(null);
+    }
+  }
+  const panelRootRef = useRef<HTMLDivElement | null>(null);
+  const promotersPaneRef = useRef<HTMLDivElement | null>(null);
+  const scrolledFocusKeyRef = useRef('');
+  const featured = useMemo(() => report?.featuredAppsToShare || [], [report]);
   const ownApps = featured.filter((a) => a.isOwnApp);
   const communityApps = featured.filter((a) => !a.isOwnApp);
   const [selectedBuildId, setSelectedBuildId] = useState<number | null>(null);
   const [label, setLabel] = useState('');
-  const [confirmArchiveId, setConfirmArchiveId] = useState<number | null>(
-    null
-  );
+  const [confirmArchiveId, setConfirmArchiveId] = useState<number | null>(null);
   const effectiveBuildId =
     selectedBuildId != null &&
     featured.some((a) => a.buildId === selectedBuildId)
       ? selectedBuildId
-      : featured[0]?.buildId ?? null;
+      : (featured[0]?.buildId ?? null);
   const selectedApp =
     featured.find((a) => a.buildId === effectiveBuildId) || null;
   const selectedPayout = readCampaignPayout(selectedApp);
@@ -91,6 +159,32 @@ export default function ShareAnalyticsView({
     const timer = setTimeout(() => setConfirmArchiveId(null), 4000);
     return () => clearTimeout(timer);
   }, [confirmArchiveId]);
+
+  // The single owner of deep-link scrolling, once per focus request and only
+  // against a report read for that request: the focused card, else the
+  // missing-promotion notice, else (no target ids) the Promoters tab top.
+  useEffect(() => {
+    if (!focusKey || tab !== 'promoters' || !report) return;
+    if (loadingFocusedReport) return;
+    if (scrolledFocusKeyRef.current === focusKey) return;
+    const pane = promotersPaneRef.current;
+    if (!pane) return;
+    scrolledFocusKeyRef.current = focusKey;
+    const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    const target =
+      pane.querySelector<HTMLElement>('[data-focused="true"]') ||
+      pane.querySelector<HTMLElement>(
+        '[data-testid="promoter-focus-missing"]'
+      );
+    if (target) {
+      target.scrollIntoView?.({ behavior, block: 'center' });
+    } else {
+      (panelRootRef.current || pane).scrollIntoView?.({
+        behavior,
+        block: 'start'
+      });
+    }
+  }, [focusKey, tab, report, loadingFocusedReport]);
 
   if (!report) {
     return (
@@ -112,148 +206,532 @@ export default function ShareAnalyticsView({
   const topLinkId =
     links.length > 0 && links[0].kpEarned > 0 ? links[0].id : null;
   const promoters = report.promotedByOthers || [];
+  const promoterSummary = readPromoterSummary(report);
+  const promoterCount = promoterSummary.totalPromoters;
+  const showTabs =
+    promoters.length > 0 || promoterFocus != null || promoterCount > 0;
+  const activeTab: ShareAnalyticsTab = showTabs ? tab : 'campaigns';
   const createdPayout = readCampaignPayout(createdLink);
 
   return (
-    <div className={panelCls} data-testid="share-analytics-panel">
-      {/* Create link */}
-      <form
-        className={createFormCls}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (effectiveBuildId == null || creating) return;
-          onCreate({ buildId: effectiveBuildId, label });
-        }}
-      >
-        <div className={sectionHeadCls}>
-          <span className="title">Create a campaign link</span>
-          <span className="sub">
-            One link per place you share, so you can see which one works.
-          </span>
+    <div
+      ref={panelRootRef}
+      className={panelCls}
+      data-testid="share-analytics-panel"
+    >
+      {showTabs && (
+        <TabSwitcher
+          active={activeTab}
+          promoterCount={promoterCount}
+          onChange={setTab}
+        />
+      )}
+      {activeTab === 'promoters' ? (
+        <div
+          ref={promotersPaneRef}
+          id="share-analytics-tabpanel-promoters"
+          role="tabpanel"
+          aria-labelledby="share-analytics-tab-promoters"
+          className={paneCls}
+          data-testid="promoter-analytics"
+        >
+          <PromoterAnalytics
+            summary={promoterSummary}
+            series={report.promoterDailySeries || []}
+            promoters={promoters}
+            focus={promoterFocus}
+            loadingFocus={loadingFocusedReport}
+            appFilter={appFilter}
+            onAppFilterChange={setAppFilter}
+            onOpenApp={onOpenApp}
+            onOpenProfile={onOpenProfile}
+          />
         </div>
-        {featured.length === 0 ? (
-          <p className={mutedTextCls}>
-            No apps are ready to share yet. Publish a Lumine app with its own
-            address, or check back soon for community picks.
-          </p>
-        ) : (
-          <>
-            <div className={createFieldsCls}>
-              <label className="field">
-                <span className="field-label">App</span>
-                <select
-                  className={inputCls}
-                  value={effectiveBuildId ?? ''}
-                  disabled={creating}
-                  onChange={(e) => setSelectedBuildId(Number(e.target.value))}
-                >
-                  {ownApps.length > 0 && (
-                    <optgroup label="Your apps">
-                      {ownApps.map((a) => (
-                        <option key={a.buildId} value={a.buildId}>
-                          {a.appTitle}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {communityApps.length > 0 && (
-                    <optgroup label="Popular community apps">
-                      {communityApps.map((a) => (
-                        <option key={a.buildId} value={a.buildId}>
-                          {a.appTitle}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field-label">Campaign label (optional)</span>
-                <input
-                  className={inputCls}
-                  type="text"
-                  value={label}
-                  maxLength={LABEL_MAX}
-                  disabled={creating}
-                  placeholder="Where are you sharing? e.g. Class KakaoTalk, Discord"
-                  onChange={(e) => setLabel(e.target.value.slice(0, LABEL_MAX))}
-                />
-              </label>
+      ) : (
+        <div
+          id="share-analytics-tabpanel-campaigns"
+          role={showTabs ? 'tabpanel' : undefined}
+          aria-labelledby={
+            showTabs ? 'share-analytics-tab-campaigns' : undefined
+          }
+          className={paneCls}
+        >
+          {/* Create link */}
+          <form
+            className={createFormCls}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (effectiveBuildId == null || creating) return;
+              onCreate({ buildId: effectiveBuildId, label });
+            }}
+          >
+            <div className={sectionHeadCls}>
+              <span className="title">Create a campaign link</span>
+              <span className="sub">
+                One link per place you share, so you can see which one works.
+              </span>
             </div>
-            {selectedPayout && <LumineCampaignOffer payout={selectedPayout} />}
-            <div className={createActionsCls}>
-              {selectedApp && (
-                <span className={hostHintCls}>
-                  <Icon icon="globe" />
-                  <span>{selectedApp.host}</span>
+            {featured.length === 0 ? (
+              <p className={mutedTextCls}>
+                No apps are ready to share yet. Publish a Lumine app with its
+                own address, or check back soon for community picks.
+              </p>
+            ) : (
+              <>
+                <div className={createFieldsCls}>
+                  <label className="field">
+                    <span className="field-label">App</span>
+                    <select
+                      className={inputCls}
+                      value={effectiveBuildId ?? ''}
+                      disabled={creating}
+                      onChange={(e) =>
+                        setSelectedBuildId(Number(e.target.value))
+                      }
+                    >
+                      {ownApps.length > 0 && (
+                        <optgroup label="Your apps">
+                          {ownApps.map((a) => (
+                            <option key={a.buildId} value={a.buildId}>
+                              {a.appTitle}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {communityApps.length > 0 && (
+                        <optgroup label="Popular community apps">
+                          {communityApps.map((a) => (
+                            <option key={a.buildId} value={a.buildId}>
+                              {a.appTitle}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">
+                      Campaign label (optional)
+                    </span>
+                    <input
+                      className={inputCls}
+                      type="text"
+                      value={label}
+                      maxLength={LABEL_MAX}
+                      disabled={creating}
+                      placeholder="Where are you sharing? e.g. Class KakaoTalk, Discord"
+                      onChange={(e) =>
+                        setLabel(e.target.value.slice(0, LABEL_MAX))
+                      }
+                    />
+                  </label>
+                </div>
+                {selectedPayout && (
+                  <LumineCampaignOffer payout={selectedPayout} />
+                )}
+                <div className={createActionsCls}>
+                  {selectedApp && (
+                    <span className={hostHintCls}>
+                      <Icon icon="globe" />
+                      <span>{selectedApp.host}</span>
+                    </span>
+                  )}
+                  <Button
+                    type="submit"
+                    variant="solid"
+                    color="logoBlue"
+                    size="sm"
+                    shape="rounded"
+                    loading={creating}
+                    disabled={creating || effectiveBuildId == null}
+                    icon="link"
+                  >
+                    {creating ? 'Creating...' : 'Create & Copy Link'}
+                  </Button>
+                </div>
+              </>
+            )}
+            {createError && (
+              <div className={errorRowCls} role="alert">
+                <span>{createError}</span>
+              </div>
+            )}
+            {createdLink?.url && (
+              <div className={createdBoxCls} role="status">
+                <div className="created-copy">
+                  <span className="created-title">
+                    <Icon icon="circle-check" />
+                    {copiedKey === `created-${createdLink.id}`
+                      ? 'Link copied — paste it anywhere outside Twinkle'
+                      : createdCopyFailed
+                        ? 'Link ready — copy it below'
+                        : 'Link ready'}
+                  </span>
+                  <code className="created-url">{createdLink.url}</code>
+                </div>
+                <Button
+                  variant="outline"
+                  color="neutral"
+                  size="sm"
+                  shape="rounded"
+                  icon={
+                    copiedKey === `created-${createdLink.id}` ? 'check' : 'copy'
+                  }
+                  onClick={() =>
+                    onCopy(createdLink.url, `created-${createdLink.id}`)
+                  }
+                >
+                  {copiedKey === `created-${createdLink.id}`
+                    ? 'Copied'
+                    : 'Copy'}
+                </Button>
+                {createdPayout && (
+                  <LumineCampaignOffer
+                    payout={createdPayout}
+                    className={createdOfferCls}
+                  />
+                )}
+              </div>
+            )}
+          </form>
+
+          {/* KPI strip */}
+          <div className={kpiStripCls} aria-label="Last 14 days">
+            <KpiTile
+              label="Outside Visitors"
+              value={addCommasToNumber(summary.outsideVisits)}
+              sub={`Today: ${summary.todayOutsideVisits}/${summary.dailyOutsideCap} paid`}
+            />
+            <KpiTile
+              label="Engaged Visits"
+              value={addCommasToNumber(summary.engagedOutsideVisits)}
+              sub={`${Math.round((Number(summary.engagedRate) || 0) * 100)}% · avg ${formatDwell(summary.avgDwellSec)}`}
+            />
+            <KpiTile
+              label="New Learners Joined"
+              value={addCommasToNumber(summary.signupsJoined)}
+              sub={`${summary.signupsActivated} active / ${summary.signupsJoined} joined`}
+            />
+            <KpiTile
+              label="KP Earned"
+              value={`+${addCommasToNumber(summary.totalKpEarned)} KP`}
+              sub={`Visits ${addCommasToNumber(summary.cpcKpEarned)} · Signups ${addCommasToNumber(summary.cpaKpEarned)} · Royalties ${addCommasToNumber(summary.royaltyKpEarned)}`}
+              highlight
+            />
+          </div>
+
+          {promoters.length > 0 && (
+            <PromotersSummaryBar
+              promoters={promoters}
+              promoterCount={promoterCount}
+              onView={() => setTab('promoters')}
+              onOpenApp={onOpenApp}
+              onOpenProfile={onOpenProfile}
+            />
+          )}
+
+          {/* 14-day chart */}
+          <SeriesChart
+            title="Outside visitors · last 14 days"
+            ariaLabel="Outside visitors per day, last 14 days"
+            bars={bars}
+            hasData={seriesHasData}
+            emptyNote="No outside visitors yet. Share a link where your friends hang out — the first visits show up here."
+            describe={(day, dateLabel) =>
+              `${dateLabel}: ${day.outsideVisits} outside ${plural(
+                day.outsideVisits,
+                'visit'
+              )}, ${day.engagedVisits} engaged, ${day.signups} ${plural(
+                day.signups,
+                'signup'
+              )}, +${day.kpEarned} KP`
+            }
+            tipLines={(day) => [
+              `${addCommasToNumber(day.outsideVisits)} visits`,
+              `${addCommasToNumber(day.engagedVisits)} engaged`,
+              `${addCommasToNumber(day.signups)} ${plural(day.signups, 'signup')}`,
+              `+${addCommasToNumber(day.kpEarned)} KP`
+            ]}
+          />
+
+          {/* Per-link table */}
+          <div className={linksCardCls}>
+            <div className={sectionHeadCls}>
+              <span className="title">Your campaign links</span>
+              {error && (
+                <span className={inlineErrorCls} role="alert">
+                  {error}
                 </span>
               )}
+            </div>
+            {links.length === 0 ? (
+              <p className={mutedTextCls}>
+                Links you create appear here with their own visitors, signups
+                and KP.
+              </p>
+            ) : (
+              <ul className={linkListCls}>
+                {links.map((link) => (
+                  <CampaignLinkRow
+                    key={link.id}
+                    link={link}
+                    isTop={link.id === topLinkId}
+                    copied={copiedKey === `link-${link.id}`}
+                    archiving={archivingId === link.id}
+                    confirmingArchive={confirmArchiveId === link.id}
+                    archiveDisabled={archivingId !== null}
+                    onCopy={() =>
+                      link.url && onCopy(link.url, `link-${link.id}`)
+                    }
+                    onArchive={() => {
+                      if (confirmArchiveId === link.id) {
+                        setConfirmArchiveId(null);
+                        onArchive(link.id);
+                      } else {
+                        setConfirmArchiveId(link.id);
+                      }
+                    }}
+                    onOpenBuild={onOpenBuild}
+                  />
+                ))}
+              </ul>
+            )}
+            {report.nextCursor && onLoadMore && (
               <Button
-                type="submit"
-                variant="solid"
-                color="logoBlue"
+                variant="outline"
+                color="neutral"
                 size="sm"
                 shape="rounded"
-                loading={creating}
-                disabled={creating || effectiveBuildId == null}
-                icon="link"
+                loading={loadingMore}
+                disabled={loadingMore}
+                onClick={onLoadMore}
+                style={{ alignSelf: 'center' }}
               >
-                {creating ? 'Creating...' : 'Create & Copy Link'}
+                {loadingMore ? 'Loading...' : 'Show more links'}
               </Button>
-            </div>
-          </>
-        )}
-        {createError && (
-          <div className={errorRowCls} role="alert">
-            <span>{createError}</span>
-          </div>
-        )}
-        {createdLink?.url && (
-          <div className={createdBoxCls} role="status">
-            <div className="created-copy">
-              <span className="created-title">
-                <Icon icon="circle-check" />
-                {copiedKey === `created-${createdLink.id}`
-                  ? 'Link copied — paste it anywhere outside Twinkle'
-                  : createdCopyFailed
-                    ? 'Link ready — copy it below'
-                    : 'Link ready'}
-              </span>
-              <code className="created-url">{createdLink.url}</code>
-            </div>
-            <Button
-              variant="outline"
-              color="neutral"
-              size="sm"
-              shape="rounded"
-              icon={copiedKey === `created-${createdLink.id}` ? 'check' : 'copy'}
-              onClick={() =>
-                onCopy(createdLink.url, `created-${createdLink.id}`)
-              }
-            >
-              {copiedKey === `created-${createdLink.id}` ? 'Copied' : 'Copy'}
-            </Button>
-            {createdPayout && (
-              <LumineCampaignOffer
-                payout={createdPayout}
-                className={createdOfferCls}
-              />
             )}
           </div>
-        )}
-      </form>
+        </div>
+      )}
+    </div>
+  );
+}
 
-      {/* KPI strip */}
-      <div className={kpiStripCls} aria-label="Last 14 days">
+function TabSwitcher({
+  active,
+  promoterCount,
+  onChange
+}: {
+  active: ShareAnalyticsTab;
+  promoterCount: number;
+  onChange: (tab: ShareAnalyticsTab) => void;
+}) {
+  const tabs: Array<{ key: ShareAnalyticsTab; label: string }> = [
+    { key: 'campaigns', label: 'My Campaigns' },
+    { key: 'promoters', label: 'Promoters' }
+  ];
+  return (
+    <div
+      className={tabListCls}
+      role="tablist"
+      aria-label="Campaign analytics views"
+      onKeyDown={handleKeyDown}
+    >
+      {tabs.map((t) => {
+        const selected = active === t.key;
+        return (
+          <button
+            key={t.key}
+            id={`share-analytics-tab-${t.key}`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={`share-analytics-tabpanel-${t.key}`}
+            tabIndex={selected ? 0 : -1}
+            className={cx(tabCls, selected && tabActiveCls)}
+            onClick={() => onChange(t.key)}
+          >
+            <span>{t.label}</span>
+            {t.key === 'promoters' && promoterCount > 0 && (
+              <span className="tab-count">
+                {addCommasToNumber(promoterCount)}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next: ShareAnalyticsTab =
+      active === 'campaigns' ? 'promoters' : 'campaigns';
+    onChange(next);
+    event.currentTarget
+      .querySelector<HTMLButtonElement>(`#share-analytics-tab-${next}`)
+      ?.focus();
+  }
+}
+
+// Compact invitation on My Campaigns: who is sharing the viewer's apps,
+// and a 1-click jump into the full promoter analytics.
+function PromotersSummaryBar({
+  promoters,
+  promoterCount,
+  onView,
+  onOpenApp,
+  onOpenProfile
+}: {
+  promoters: PromotedByOther[];
+  promoterCount: number;
+  onView: () => void;
+  onOpenApp?: (buildId: number) => void;
+  onOpenProfile?: (username: string) => void;
+}) {
+  const preview = promoters.slice(0, SUMMARY_PREVIEW);
+  const more = promoters.length - preview.length;
+  return (
+    <div className={summaryBarCls} data-testid="promoters-summary-bar">
+      <div className="summary-copy">
+        <span className="summary-title">
+          Members promoting your apps{' '}
+          <span className="summary-count">
+            ({addCommasToNumber(promoterCount || promoters.length)})
+          </span>
+        </span>
+        <span className="summary-sub">
+          Royalties their links earn you appear in KP Earned.
+        </span>
+        <ul className="summary-who">
+          {preview.map((p) => (
+            <li key={`${p.promoterUserId}-${p.buildId}`}>
+              <ProfileLink username={p.username} onOpen={onOpenProfile} />
+              <span className="summary-dot" aria-hidden="true">
+                ·
+              </span>
+              <a
+                className="summary-app"
+                href={`/app/${p.buildId}`}
+                onClick={(e) => {
+                  if (!onOpenApp) return;
+                  e.preventDefault();
+                  onOpenApp(p.buildId);
+                }}
+              >
+                {p.appTitle}
+              </a>
+            </li>
+          ))}
+          {more > 0 && <li className="summary-more">+{more} more</li>}
+        </ul>
+      </div>
+      <Button
+        variant="soft"
+        color="logoBlue"
+        size="sm"
+        shape="rounded"
+        trailingIcon="arrow-right"
+        onClick={onView}
+      >
+        View promoter analytics
+      </Button>
+    </div>
+  );
+}
+
+function ProfileLink({
+  username,
+  className = 'promoter-name',
+  onOpen
+}: {
+  username: string;
+  className?: string;
+  onOpen?: (username: string) => void;
+}) {
+  return (
+    <a
+      className={className}
+      href={`/users/${encodeURIComponent(username)}`}
+      onClick={(e) => {
+        if (!onOpen) return;
+        e.preventDefault();
+        onOpen(username);
+      }}
+    >
+      {username}
+    </a>
+  );
+}
+
+// Promoters tab: creator-side totals, 14-day series and ranked
+// (promoter, app) cards. Server order is the ranking.
+function PromoterAnalytics({
+  summary,
+  series,
+  promoters,
+  focus,
+  loadingFocus,
+  appFilter,
+  onAppFilterChange,
+  onOpenApp,
+  onOpenProfile
+}: {
+  summary: PromoterSummary;
+  series: PromoterAnalyticsDay[];
+  promoters: PromotedByOther[];
+  focus: PromoterFocusRequest | null;
+  loadingFocus: boolean;
+  appFilter: number | null;
+  onAppFilterChange: (buildId: number | null) => void;
+  onOpenApp?: (buildId: number) => void;
+  onOpenProfile?: (username: string) => void;
+}) {
+  const bars = scaleSeries(series);
+  const seriesHasData = bars.some((b) => b.visitPct > 0);
+  const apps = listPromotedApps(promoters);
+  const activeFilter =
+    appFilter != null && apps.some((a) => a.buildId === appFilter)
+      ? appFilter
+      : null;
+  const ranked = promoters.map((p, index) => ({ p, rank: index + 1 }));
+  const visible =
+    activeFilter == null
+      ? ranked
+      : ranked.filter(({ p }) => p.buildId === activeFilter);
+  const top = promoters[0];
+  const topHasImpact = !!top && hasPromoterActivity(top);
+  // Only a real target can be "missing"; a plain ?panel=promoters just
+  // opens the tab. While a fresh read for this tap is in flight, a promoter
+  // created moments ago isn't judged missing against the old report.
+  const focusFound = promoters.some((p) => isFocusedPromoter(p, focus));
+  const awaitingFocus =
+    hasPromoterFocusTarget(focus) && !focusFound && loadingFocus;
+  const focusMissing =
+    hasPromoterFocusTarget(focus) && !focusFound && !loadingFocus;
+  const focusBuildId = Number(focus?.buildId) || 0;
+
+  return (
+    <>
+      <div className={kpiStripCls} aria-label="Promoters, last 14 days">
         <KpiTile
-          label="Outside Visitors"
+          label="Promoter Visitors"
           value={addCommasToNumber(summary.outsideVisits)}
-          sub={`Today: ${summary.todayOutsideVisits}/${summary.dailyOutsideCap} paid`}
+          sub={`${addCommasToNumber(summary.activePromoters)} active ${plural(
+            summary.activePromoters,
+            'promoter'
+          )} · ${addCommasToNumber(summary.memberVisits)} member ${plural(
+            summary.memberVisits,
+            'click'
+          )}`}
         />
         <KpiTile
           label="Engaged Visits"
           value={addCommasToNumber(summary.engagedOutsideVisits)}
-          sub={`${Math.round((Number(summary.engagedRate) || 0) * 100)}% · avg ${formatDwell(summary.avgDwellSec)}`}
+          sub={`${engagedPercent(summary.engagedRate)}% · avg ${formatDwell(
+            summary.avgDwellSec
+          )}`}
         />
         <KpiTile
           label="New Learners Joined"
@@ -261,196 +739,318 @@ export default function ShareAnalyticsView({
           sub={`${summary.signupsActivated} active / ${summary.signupsJoined} joined`}
         />
         <KpiTile
-          label="KP Earned"
-          value={`+${addCommasToNumber(summary.totalKpEarned)} KP`}
-          sub={`Visits ${addCommasToNumber(summary.cpcKpEarned)} · Signups ${addCommasToNumber(summary.cpaKpEarned)} · Royalties ${addCommasToNumber(summary.royaltyKpEarned)}`}
-          highlight
+          label="Royalties Earned"
+          value={`+${addCommasToNumber(summary.royaltyKpEarned)} KP`}
+          sub="From member promotions"
+          warm
         />
       </div>
 
-      {promoters.length > 0 && (
-        <PromotersShelf
-          promoters={promoters}
-          onOpenApp={onOpenApp}
-          onOpenProfile={onOpenProfile}
-        />
-      )}
+      <SeriesChart
+        title="Promoter traffic · last 14 days"
+        ariaLabel="Visits from members promoting your apps, per day, last 14 days"
+        bars={bars}
+        hasData={seriesHasData}
+        emptyNote="No outside visits in the last 14 days."
+        describe={(day, dateLabel) =>
+          `${dateLabel}: ${day.outsideVisits} outside ${plural(
+            day.outsideVisits,
+            'visit'
+          )}, ${day.engagedVisits} engaged, ${day.signups} ${plural(
+            day.signups,
+            'signup'
+          )}, +${day.royaltyKpEarned} royalty KP`
+        }
+        tipLines={(day) => [
+          `${addCommasToNumber(day.outsideVisits)} outside ${plural(
+            day.outsideVisits,
+            'visit'
+          )}`,
+          `${addCommasToNumber(day.engagedVisits)} engaged`,
+          `${addCommasToNumber(day.signups)} ${plural(day.signups, 'signup')}`,
+          `+${addCommasToNumber(day.royaltyKpEarned)} royalty KP`
+        ]}
+      />
 
-      {/* 14-day chart */}
-      <div className={chartCardCls}>
-        <div className={sectionHeadCls}>
-          <span className="title">Outside visitors · last 14 days</span>
-          <span className={legendCls} aria-hidden="true">
-            <span className="swatch visits" /> Visits
-            <span className="swatch engaged" /> Engaged
-          </span>
-        </div>
-        <div
-          className={chartCls}
-          role="group"
-          aria-label="Outside visitors per day, last 14 days"
-        >
-          {bars.map(({ day, visitPct, engagedPct }) => {
-            const dateLabel = formatSeriesDate(day.date);
-            const summaryText = `${dateLabel}: ${day.outsideVisits} outside visit${
-              day.outsideVisits === 1 ? '' : 's'
-            }, ${day.engagedVisits} engaged, ${day.signups} signup${
-              day.signups === 1 ? '' : 's'
-            }, +${day.kpEarned} KP`;
-            return (
-              <div
-                key={day.date}
-                className="bar-col"
-                tabIndex={0}
-                aria-label={summaryText}
-              >
-                <div className="bar-track">
-                  <div
-                    className="bar visits"
-                    style={{ height: `${Math.max(visitPct, 2)}%` }}
-                  />
-                  {engagedPct > 0 && (
-                    <div
-                      className="bar engaged"
-                      style={{ height: `${engagedPct}%` }}
-                    />
-                  )}
-                </div>
-                <div className="bar-tip" role="presentation">
-                  <strong>{dateLabel}</strong>
-                  <span>{addCommasToNumber(day.outsideVisits)} visits</span>
-                  <span>{addCommasToNumber(day.engagedVisits)} engaged</span>
-                  <span>
-                    {addCommasToNumber(day.signups)} signup
-                    {day.signups === 1 ? '' : 's'}
-                  </span>
-                  <span>+{addCommasToNumber(day.kpEarned)} KP</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {bars.length > 0 && (
-          <div className={axisCls} aria-hidden="true">
-            <span>{formatSeriesDate(bars[0].day.date)}</span>
-            <span>{formatSeriesDate(bars[bars.length - 1].day.date)}</span>
-          </div>
-        )}
-        {!seriesHasData && (
-          <p className={mutedTextCls}>
-            No outside visitors yet. Share a link where your friends hang out —
-            the first visits show up here.
-          </p>
-        )}
-      </div>
-
-      {/* Per-link table */}
       <div className={linksCardCls}>
         <div className={sectionHeadCls}>
-          <span className="title">Your campaign links</span>
-          {error && (
-            <span className={inlineErrorCls} role="alert">
-              {error}
-            </span>
-          )}
+          <span className="title">Promoter performance</span>
+          <span className="sub">Ranked by impact · last 14 days</span>
         </div>
-        {links.length === 0 ? (
-          <p className={mutedTextCls}>
-            Links you create appear here with their own visitors, signups and
-            KP.
-          </p>
-        ) : (
-          <ul className={linkListCls}>
-            {links.map((link) => (
-              <CampaignLinkRow
-                key={link.id}
-                link={link}
-                isTop={link.id === topLinkId}
-                copied={copiedKey === `link-${link.id}`}
-                archiving={archivingId === link.id}
-                confirmingArchive={confirmArchiveId === link.id}
-                archiveDisabled={archivingId !== null}
-                onCopy={() => link.url && onCopy(link.url, `link-${link.id}`)}
-                onArchive={() => {
-                  if (confirmArchiveId === link.id) {
-                    setConfirmArchiveId(null);
-                    onArchive(link.id);
-                  } else {
-                    setConfirmArchiveId(link.id);
-                  }
-                }}
-                onOpenBuild={onOpenBuild}
+
+        {apps.length > 1 && (
+          <div className={filterRowCls} role="group" aria-label="Filter by app">
+            <FilterPill
+              label="All apps"
+              selected={activeFilter == null}
+              onClick={() => onAppFilterChange(null)}
+            />
+            {apps.map((a) => (
+              <FilterPill
+                key={a.buildId}
+                label={a.appTitle}
+                selected={activeFilter === a.buildId}
+                onClick={() => onAppFilterChange(a.buildId)}
               />
             ))}
-          </ul>
+          </div>
         )}
-        {report.nextCursor && onLoadMore && (
-          <Button
-            variant="outline"
-            color="neutral"
-            size="sm"
-            shape="rounded"
-            loading={loadingMore}
-            disabled={loadingMore}
-            onClick={onLoadMore}
-            style={{ alignSelf: 'center' }}
+
+        {awaitingFocus && (
+          <p
+            className={mutedTextCls}
+            role="status"
+            data-testid="promoter-focus-loading"
           >
-            {loadingMore ? 'Loading...' : 'Show more links'}
-          </Button>
+            Looking for this promotion…
+          </p>
+        )}
+
+        {focusMissing && (
+          <div
+            className={focusNoticeCls}
+            role="status"
+            data-testid="promoter-focus-missing"
+          >
+            <div className="notice-copy">
+              <span className="notice-title">
+                This promotion isn&apos;t in your list right now
+              </span>
+              <span className="notice-sub">
+                The link may have been archived before anyone visited, or the
+                app may no longer be public. If it brings in visitors, it will
+                appear here.
+              </span>
+            </div>
+            {focusBuildId > 0 && (
+              <OpenAppLink buildId={focusBuildId} onOpenApp={onOpenApp} />
+            )}
+          </div>
+        )}
+
+        {promoters.length === 0 ? (
+          !focusMissing &&
+          !awaitingFocus && (
+            <p className={mutedTextCls}>
+              No members are promoting your apps yet. When someone shares one,
+              their visits, signups and your royalties appear here.
+            </p>
+          )
+        ) : (
+          <ol className={promoterListCls} data-testid="promoted-by-others">
+            {visible.map(({ p, rank }) => (
+              <PromoterCard
+                key={`${p.promoterUserId}-${p.buildId}`}
+                promoter={p}
+                rank={rank}
+                isTop={rank === 1 && topHasImpact}
+                focused={isFocusedPromoter(p, focus)}
+                onOpenApp={onOpenApp}
+                onOpenProfile={onOpenProfile}
+              />
+            ))}
+          </ol>
         )}
       </div>
-    </div>
+    </>
   );
 }
 
-// Members currently promoting the viewer's apps (server list, newest active
-// link first). Royalty totals stay in the KP Earned tile.
-function PromotersShelf({
-  promoters,
+function FilterPill({
+  label,
+  selected,
+  onClick
+}: {
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={cx(filterPillCls, selected && filterPillActiveCls)}
+      aria-pressed={selected}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  );
+}
+
+function OpenAppLink({
+  buildId,
+  onOpenApp
+}: {
+  buildId: number;
+  onOpenApp?: (buildId: number) => void;
+}) {
+  return (
+    <a
+      className={openAppCls}
+      href={`/app/${buildId}`}
+      onClick={(e) => {
+        if (!onOpenApp) return;
+        e.preventDefault();
+        onOpenApp(buildId);
+      }}
+    >
+      Open App →
+    </a>
+  );
+}
+
+function PromoterCard({
+  promoter: p,
+  rank,
+  isTop,
+  focused,
   onOpenApp,
   onOpenProfile
 }: {
-  promoters: PromotedByOther[];
+  promoter: PromotedByOther;
+  rank: number;
+  isTop: boolean;
+  focused: boolean;
   onOpenApp?: (buildId: number) => void;
   onOpenProfile?: (username: string) => void;
 }) {
+  const outside = Number(p.outsideVisits) || 0;
+  const member = Number(p.memberVisits) || 0;
+  const signups = Number(p.signupsJoined) || 0;
+  const activated = Number(p.signupsActivated) || 0;
+  const royaltyKp = Number(p.royaltyKpEarned) || 0;
+  const isActive = p.hasActiveLink !== false;
+  const justStarted = !hasPromoterActivity(p);
   return (
-    <div className={promotersCardCls} data-testid="promoted-by-others">
+    <li
+      className={cx(promoterCardCls, focused && promoterCardFocusedCls)}
+      data-focused={focused ? 'true' : undefined}
+    >
+      <div className="pc-head">
+        <span className="pc-rank" aria-label={`Rank ${rank}`}>
+          {rank}
+        </span>
+        <div className="pc-who">
+          <div className="pc-name-row">
+            <ProfileLink
+              username={p.username}
+              className="pc-name"
+              onOpen={onOpenProfile}
+            />
+            <span className={cx(statusPillCls, !isActive && statusRecentCls)}>
+              {isActive ? 'Active' : 'Recent'}
+            </span>
+            {isTop && <span className={topBadgeCls}>Top driver</span>}
+          </div>
+          <span className="pc-app">
+            <Icon icon="rocket" />
+            <span>{p.appTitle}</span>
+          </span>
+        </div>
+        <OpenAppLink buildId={p.buildId} onOpenApp={onOpenApp} />
+      </div>
+      <dl className={promoterStatsCls}>
+        <div>
+          <dt>Outside visits</dt>
+          <dd>{addCommasToNumber(outside)}</dd>
+          <span className="stat-sub">{addCommasToNumber(member)} member</span>
+        </div>
+        <div>
+          <dt>Engaged</dt>
+          <dd>{addCommasToNumber(Number(p.engagedOutsideVisits) || 0)}</dd>
+          <span className="stat-sub">
+            {engagedPercent(p.engagedRate)}% · {formatDwell(p.avgDwellSec ?? 0)}
+          </span>
+        </div>
+        <div>
+          <dt>Signups</dt>
+          <dd>{addCommasToNumber(signups)}</dd>
+          <span className="stat-sub">
+            {addCommasToNumber(activated)} active
+          </span>
+        </div>
+        <div>
+          <dt>Your royalties</dt>
+          <dd className="kp">
+            +{addCommasToNumber(royaltyKp)} KP
+          </dd>
+        </div>
+      </dl>
+      {justStarted && (
+        <p className="pc-note">
+          Just started — visits will appear here as friends try your app.
+        </p>
+      )}
+    </li>
+  );
+}
+
+// Shared 14-day bar chart: hover or keyboard focus shows the day's tooltip.
+function SeriesChart<T extends { date: string }>({
+  title,
+  ariaLabel,
+  bars,
+  hasData,
+  emptyNote,
+  describe,
+  tipLines
+}: {
+  title: string;
+  ariaLabel: string;
+  bars: Array<{ day: T; visitPct: number; engagedPct: number }>;
+  hasData: boolean;
+  emptyNote: string;
+  describe: (day: T, dateLabel: string) => string;
+  tipLines: (day: T) => string[];
+}) {
+  return (
+    <div className={chartCardCls}>
       <div className={sectionHeadCls}>
-        <span className="title">Members promoting your apps</span>
-        <span className="sub">
-          Royalties their links earn you appear in KP Earned.
+        <span className="title">{title}</span>
+        <span className={legendCls} aria-hidden="true">
+          <span className="swatch visits" /> Visits
+          <span className="swatch engaged" /> Engaged
         </span>
       </div>
-      <ul className={promoterListCls}>
-        {promoters.map((p) => (
-          <li key={`${p.promoterUserId}-${p.buildId}`}>
-            <a
-              className="promoter-name"
-              href={`/users/${encodeURIComponent(p.username)}`}
-              onClick={(e) => {
-                if (!onOpenProfile) return;
-                e.preventDefault();
-                onOpenProfile(p.username);
-              }}
+      <div className={chartCls} role="group" aria-label={ariaLabel}>
+        {bars.map(({ day, visitPct, engagedPct }) => {
+          const dateLabel = formatSeriesDate(day.date);
+          return (
+            <div
+              key={day.date}
+              className="bar-col"
+              tabIndex={0}
+              aria-label={describe(day, dateLabel)}
             >
-              {p.username}
-            </a>
-            <span className="promoter-verb">is sharing</span>
-            <a
-              className="promoter-app"
-              href={`/app/${p.buildId}`}
-              onClick={(e) => {
-                if (!onOpenApp) return;
-                e.preventDefault();
-                onOpenApp(p.buildId);
-              }}
-            >
-              {p.appTitle}
-            </a>
-          </li>
-        ))}
-      </ul>
+              <div className="bar-track">
+                <div
+                  className="bar visits"
+                  style={{ height: `${Math.max(visitPct, 2)}%` }}
+                />
+                {engagedPct > 0 && (
+                  <div
+                    className="bar engaged"
+                    style={{ height: `${engagedPct}%` }}
+                  />
+                )}
+              </div>
+              <div className="bar-tip" role="presentation">
+                <strong>{dateLabel}</strong>
+                {tipLines(day).map((line, i) => (
+                  <span key={i}>{line}</span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {bars.length > 0 && (
+        <div className={axisCls} aria-hidden="true">
+          <span>{formatSeriesDate(bars[0].day.date)}</span>
+          <span>{formatSeriesDate(bars[bars.length - 1].day.date)}</span>
+        </div>
+      )}
+      {!hasData && <p className={mutedTextCls}>{emptyNote}</p>}
     </div>
   );
 }
@@ -459,15 +1059,23 @@ function KpiTile({
   label,
   value,
   sub,
-  highlight = false
+  highlight = false,
+  warm = false
 }: {
   label: string;
   value: string;
   sub: string;
   highlight?: boolean;
+  warm?: boolean;
 }) {
   return (
-    <div className={cx(kpiTileCls, highlight && kpiTileKpCls)}>
+    <div
+      className={cx(
+        kpiTileCls,
+        (highlight || warm) && kpiTileKpCls,
+        warm && kpiTileWarmCls
+      )}
+    >
       <span className="kpi-label">{label}</span>
       <span className="kpi-value">{value}</span>
       <span className="kpi-sub">{sub}</span>
@@ -511,7 +1119,10 @@ function CampaignLinkRow({
             <span className="link-app">{link.appTitle}</span>
             {isTop && <span className={topBadgeCls}>Top link</span>}
             {hasChampionBonus(link) && (
-              <span className={championChipCls} data-testid="link-champion-badge">
+              <span
+                className={championChipCls}
+                data-testid="link-champion-badge"
+              >
                 {CHAMPION_BONUS_LABEL}
               </span>
             )}
@@ -598,6 +1209,7 @@ function CampaignLinkRow({
 
 const panelCls = css`
   margin-top: 0.75rem;
+  scroll-margin-top: 6rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -735,36 +1347,128 @@ const createdOfferCls = css`
   background: #ffffff;
 `;
 
-const promotersCardCls = css`
-  ${cardBase}
+const paneCls = css`
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 1rem;
+  min-width: 0;
 `;
 
-const promoterListCls = css`
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+const tabListCls = css`
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  max-width: 100%;
+`;
+
+const tabCls = css`
+  display: inline-flex;
+  align-items: center;
   gap: 0.5rem;
-  @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: minmax(0, 1fr);
+  min-height: 3.4rem;
+  padding: 0 1.2rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font-family: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+  &:hover {
+    color: #0f172a;
   }
-  li {
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+  .tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    padding: 0.05rem 0.55rem;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 1.1rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+const tabActiveCls = css`
+  border-color: #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  .tab-count {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+`;
+
+const summaryBarCls = css`
+  ${cardBase}
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.2rem;
+  .summary-copy {
     display: flex;
-    align-items: baseline;
-    gap: 0.4rem;
+    flex-direction: column;
+    gap: 0.3rem;
     min-width: 0;
-    padding: 0.7rem 0.9rem;
-    border-radius: 10px;
+    flex: 1 1 26rem;
+  }
+  .summary-title {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .summary-count {
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+  }
+  .summary-sub {
+    font-size: 1.2rem;
+    color: #64748b;
+  }
+  .summary-who {
+    list-style: none;
+    margin: 0.2rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .summary-who li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
     border: 1px solid #e2e8f0;
     background: #f8fafc;
-    font-size: 1.3rem;
-    color: #475569;
+    font-size: 1.2rem;
+    color: #64748b;
   }
-  a {
+  .summary-who a {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -781,15 +1485,273 @@ const promoterListCls = css`
     }
   }
   .promoter-name {
-    flex: 0 1 auto;
     color: #0f172a;
   }
-  .promoter-verb {
-    flex: 0 0 auto;
-  }
-  .promoter-app {
-    flex: 1 1 auto;
+  .summary-app {
     color: #2563eb;
+  }
+  .summary-more {
+    font-weight: 600;
+  }
+`;
+
+const filterRowCls = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+`;
+
+const filterPillCls = css`
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 2.9rem;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-family: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  &:hover {
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+`;
+
+const filterPillActiveCls = css`
+  border-color: #0f172a;
+  background: #0f172a;
+  color: #ffffff;
+  &:hover {
+    border-color: #0f172a;
+    color: #ffffff;
+  }
+`;
+
+const promoterListCls = css`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+`;
+
+const promoterCardCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  scroll-margin: 6rem 0;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+  .pc-head {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-width: 0;
+    @media (max-width: ${mobileMaxWidth}) {
+      gap: 0.65rem;
+    }
+  }
+  .pc-rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.8rem;
+    height: 2.8rem;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+    font-size: 1.25rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .pc-who {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .pc-name-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .pc-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: #0f172a;
+    text-decoration: none;
+    &:hover {
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+  .pc-app {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    font-size: 1.2rem;
+    color: #475569;
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  .pc-note {
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.45;
+    color: #64748b;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+const promoterCardFocusedCls = css`
+  border-color: #2563eb;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+`;
+
+const promoterStatsCls = css`
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+  dt {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  dd {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+  }
+  dd.kp {
+    color: #92400e;
+  }
+  .stat-sub {
+    font-size: 1.1rem;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
+const statusPillCls = css`
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 1.1rem;
+  font-weight: 700;
+`;
+
+const statusRecentCls = css`
+  border-color: #e2e8f0;
+  background: #f1f5f9;
+  color: #64748b;
+`;
+
+const openAppCls = css`
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 3rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  &:hover {
+    border-color: #94a3b8;
+    background: #f8fafc;
+  }
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0 0.8rem;
+  }
+`;
+
+const focusNoticeCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  .notice-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    flex: 1 1 24rem;
+  }
+  .notice-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #1e3a8a;
+  }
+  .notice-sub {
+    font-size: 1.2rem;
+    line-height: 1.45;
+    color: #334155;
   }
 `;
 
@@ -835,6 +1797,14 @@ const kpiTileKpCls = css`
   }
 `;
 
+const kpiTileWarmCls = css`
+  border-color: #fde68a;
+  background: #fffbeb;
+  .kpi-label {
+    color: #b45309;
+  }
+`;
+
 const chartCardCls = css`
   ${cardBase}
   display: flex;
@@ -855,11 +1825,11 @@ const legendCls = css`
     border-radius: 3px;
   }
   .swatch.visits {
-    background: #bfdbfe;
+    background: #4f8ff7;
   }
   .swatch.engaged {
     margin-left: 0.6rem;
-    background: #2563eb;
+    background: #1d4ed8;
   }
 `;
 
@@ -896,15 +1866,16 @@ const chartCls = css`
     border-radius: 5px 5px 0 0;
     transition: height 0.35s ease;
   }
+  /* Visits >= 3:1 on white; engaged stays a clearly darker royal blue. */
   .bar.visits {
-    background: #bfdbfe;
+    background: #4f8ff7;
   }
   .bar.engaged {
-    background: #2563eb;
+    background: #1d4ed8;
   }
   .bar-col:hover .bar.visits,
   .bar-col:focus-visible .bar.visits {
-    background: #93c5fd;
+    background: #3b82f6;
   }
   .bar-col:focus-visible {
     box-shadow: 0 0 0 2px #2563eb;
@@ -960,7 +1931,7 @@ const axisCls = css`
   display: flex;
   justify-content: space-between;
   font-size: 1.15rem;
-  color: #94a3b8;
+  color: #475569;
   margin-top: -0.4rem;
 `;
 

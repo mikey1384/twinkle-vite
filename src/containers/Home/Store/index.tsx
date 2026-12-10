@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import KarmaStatus, { type KarmaV2Breakdown } from './KarmaStatus';
 import RecommendationBoostItem from './RecommendationBoostItem';
 import { setPicksState } from '~/helpers/picksStore';
@@ -24,6 +25,10 @@ import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { SITE_NAME } from '~/constants/siteBrand';
+import {
+  parsePromoterAnalyticsFocus,
+  stripPromoterAnalyticsParams
+} from '~/helpers/promoterAnalyticsLink';
 
 const changePasswordLabel = 'Change your password';
 const changePasswordDescriptionLabel =
@@ -79,6 +84,10 @@ export default function Store() {
   const donatedCoins = useKeyContext((v) => v.myState.donatedCoins);
   const karmaPoints = useKeyContext((v) => v.myState.karmaPoints);
   const userId = useKeyContext((v) => v.myState.userId);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const hasPromoterLink = !!parsePromoterAnalyticsFocus(location.search);
+  const signedInUserRef = useRef(userId);
 
   const unlockUsernameChange = useAppContext(
     (v) => v.requestHelpers.unlockUsernameChange
@@ -98,6 +107,21 @@ export default function Store() {
   const karmaLoaded = Boolean(karma || karmaFailedFor === userId);
   const [unlockingUsernameChange, setUnlockingUsernameChange] = useState(false);
   const settingsListRef = useRef<HTMLDivElement | null>(null);
+  // Signing out unmounts KarmaStatus, so the next account would read the
+  // previous account's ?panel=promoters target fresh. Drop it here.
+  useEffect(() => {
+    const prev = signedInUserRef.current;
+    signedInUserRef.current = userId;
+    if (!prev || userId || !hasPromoterLink) return;
+    navigate(
+      {
+        pathname: location.pathname,
+        search: stripPromoterAnalyticsParams(location.search)
+      },
+      { replace: true, state: null }
+    );
+  }, [hasPromoterLink, location.pathname, location.search, navigate, userId]);
+
   useScrollAnchorRestoration({
     anchorKey: 'home:settings',
     containerRef: settingsListRef,

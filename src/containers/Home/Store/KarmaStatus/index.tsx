@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
@@ -9,6 +9,11 @@ import Icon from '~/components/Icon';
 import AppReferralProgress, { type AppReferrals } from './AppReferralProgress';
 import KarmaExplanationModal from './KarmaExplanationModal';
 import ShareAnalyticsPanel from './ShareAnalyticsPanel';
+import type { PromoterFocusRequest } from './ShareAnalyticsView';
+import {
+  parsePromoterAnalyticsFocus,
+  stripPromoterAnalyticsParams
+} from './shareAnalytics';
 import { describeReferralLaunchpadOffer } from '~/helpers/lumineCampaignPayout';
 import { homePanelClass } from '~/theme/homePanels';
 import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
@@ -183,6 +188,10 @@ const progressMetaClass = css`
   font-variant-numeric: tabular-nums;
 `;
 
+const shareSectionClass = css`
+  scroll-margin-top: 6rem;
+`;
+
 const launchpadDescClass = css`
   margin-top: 0.25rem;
   font-size: 1.35rem;
@@ -218,8 +227,26 @@ export default function KarmaStatus({
   userType: string;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [karmaExplanationShown, setKarmaExplanationShown] = useState(false);
   const [sharePanelOpen, setSharePanelOpen] = useState(false);
+  const [promoterFocus, setPromoterFocus] =
+    useState<PromoterFocusRequest | null>(null);
+  // The viewer that owns the open panel and its focus. Another account
+  // (a switch, not the first sign-in resolve) never inherits either.
+  const [panelOwnerId, setPanelOwnerId] = useState(userId);
+  if (panelOwnerId !== userId) {
+    setPanelOwnerId(userId);
+    if (panelOwnerId > 0) {
+      setSharePanelOpen(false);
+      setPromoterFocus(null);
+    }
+  }
+  const urlOwnerRef = useRef(userId);
+  const urlFocus = parsePromoterAnalyticsFocus(location.search, location.state);
+  const urlFocusPromoterId = urlFocus?.promoterUserId ?? null;
+  const urlFocusBuildId = urlFocus?.buildId ?? null;
+  const hasUrlFocus = !!urlFocus;
   const homeMenuItemActiveRole = useRoleColor('homeMenuItemActive', {
     fallback: 'logoBlue'
   });
@@ -256,6 +283,40 @@ export default function KarmaStatus({
     }
     return '0';
   }, [karmaPoints]);
+
+  // An account switch on /settings?panel=promoters&... drops the previous
+  // account's target from the URL and router state too.
+  useEffect(() => {
+    const prevOwner = urlOwnerRef.current;
+    urlOwnerRef.current = userId;
+    if (!prevOwner || prevOwner === userId || !hasUrlFocus) return;
+    navigate(
+      {
+        pathname: location.pathname,
+        search: stripPromoterAnalyticsParams(location.search)
+      },
+      { replace: true, state: null }
+    );
+  }, [hasUrlFocus, location.pathname, location.search, navigate, userId]);
+
+  // ?panel=promoters (a promotion.started notification, or a reload of
+  // one) opens Promoter Analytics. Each navigation has its own key, so a
+  // second tap while already on /settings re-focuses. Leaving it (browser
+  // Back to plain /settings) clears the consumed focus so URL and state
+  // agree. Scrolling to the target belongs to ShareAnalyticsView alone,
+  // once the report read for this focus has arrived.
+  useEffect(() => {
+    if (!hasUrlFocus) {
+      setPromoterFocus(null);
+      return;
+    }
+    setSharePanelOpen(true);
+    setPromoterFocus({
+      promoterUserId: urlFocusPromoterId,
+      buildId: urlFocusBuildId,
+      token: location.key
+    });
+  }, [hasUrlFocus, location.key, urlFocusBuildId, urlFocusPromoterId]);
 
   if (!userId) return null;
 
@@ -376,7 +437,7 @@ export default function KarmaStatus({
                 size="sm"
                 trailingIcon={sharePanelOpen ? 'chevron-up' : 'chart-line'}
                 aria-expanded={sharePanelOpen}
-                onClick={() => setSharePanelOpen((v) => !v)}
+                onClick={handleToggleSharePanel}
               >
                 {sharePanelOpen ? 'Hide links & stats' : 'Links & stats'}
               </Button>
@@ -384,9 +445,16 @@ export default function KarmaStatus({
           </div>
 
           {/* Keyed by viewer: another account never inherits this panel. */}
-          {sharePanelOpen && (
-            <ShareAnalyticsPanel key={userId} viewerId={userId} />
-          )}
+          <div className={shareSectionClass}>
+            {sharePanelOpen && panelOwnerId === userId && (
+              <ShareAnalyticsPanel
+                key={userId}
+                viewerId={userId}
+                initialTab={promoterFocus ? 'promoters' : undefined}
+                promoterFocus={promoterFocus}
+              />
+            )}
+          </div>
 
           {karmaExplanationShown && (
             <KarmaExplanationModal
@@ -407,4 +475,24 @@ export default function KarmaStatus({
       )}
     </div>
   );
+
+  function handleToggleSharePanel() {
+    if (!sharePanelOpen) {
+      setSharePanelOpen(true);
+      return;
+    }
+    // Hiding ends a notification focus: drop it (and its URL params) so
+    // "Links & stats" reopens My Campaigns as usual.
+    setSharePanelOpen(false);
+    setPromoterFocus(null);
+    if (hasUrlFocus) {
+      navigate(
+        {
+          pathname: location.pathname,
+          search: stripPromoterAnalyticsParams(location.search)
+        },
+        { replace: true, state: null }
+      );
+    }
+  }
 }

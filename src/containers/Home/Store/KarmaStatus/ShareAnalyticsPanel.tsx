@@ -3,8 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import Loading from '~/components/Loading';
 import { useAppContext } from '~/contexts';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
-import ShareAnalyticsView from './ShareAnalyticsView';
-import type { CreatedShareLink, ShareAnalyticsReport } from './shareAnalytics';
+import ShareAnalyticsView, {
+  type PromoterFocusRequest
+} from './ShareAnalyticsView';
+import type {
+  CreatedShareLink,
+  ShareAnalyticsReport,
+  ShareAnalyticsTab
+} from './shareAnalytics';
 
 const COPIED_MS = 2200;
 
@@ -21,9 +27,13 @@ async function copyText(text: string) {
 // read bound to `viewerId`, and a viewer change discards it, invalidates
 // every pending read (first page and pagination) and re-reads.
 export default function ShareAnalyticsPanel({
-  viewerId
+  viewerId,
+  initialTab,
+  promoterFocus = null
 }: {
   viewerId: number;
+  initialTab?: ShareAnalyticsTab;
+  promoterFocus?: PromoterFocusRequest | null;
 }) {
   const navigate = useNavigate();
   const loadKarmaShareAnalytics = useAppContext(
@@ -53,6 +63,16 @@ export default function ShareAnalyticsPanel({
   const [reportViewer, setReportViewer] = useState(viewerId);
   const viewerRef = useRef(viewerId);
   viewerRef.current = viewerId;
+  // Each notification tap carries a new focus token. The report must be
+  // read after that tap before a target can be judged missing: the token a
+  // read started under settles when that read finishes.
+  const focusToken = promoterFocus?.token ?? '';
+  const focusTokenRef = useRef(focusToken);
+  focusTokenRef.current = focusToken;
+  const requestedFocusTokenRef = useRef<string | null>(null);
+  const [focusSettledToken, setFocusSettledToken] = useState<string | null>(
+    null
+  );
 
   if (reportViewer !== viewerId) {
     setReportViewer(viewerId);
@@ -64,11 +84,15 @@ export default function ShareAnalyticsPanel({
     setCreatedCopyFailed(false);
     setCopiedKey(null);
     setLoadingMore(false);
+    setFocusSettledToken(null);
+    requestedFocusTokenRef.current = null;
     seqRef.current += 1;
   }
 
   const refresh = useCallback(async () => {
     const seq = ++seqRef.current;
+    const token = focusTokenRef.current;
+    requestedFocusTokenRef.current = token;
     try {
       setError('');
       const data = await loadKarmaShareAnalytics({
@@ -81,7 +105,10 @@ export default function ShareAnalyticsPanel({
       if (seq !== seqRef.current || isAccountChangedError(err)) return;
       setError(err?.message || 'Could not load your campaign stats.');
     } finally {
-      if (seq === seqRef.current) setLoading(false);
+      if (seq === seqRef.current) {
+        setLoading(false);
+        setFocusSettledToken(token);
+      }
     }
   }, [loadKarmaShareAnalytics, viewerId]);
 
@@ -92,6 +119,16 @@ export default function ShareAnalyticsPanel({
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
     };
   }, [refresh]);
+
+  // Already open and a new promotion.started tap arrives: re-read for this
+  // viewer so a promoter created since the last read is found, not flagged.
+  useEffect(() => {
+    if (!focusToken || requestedFocusTokenRef.current === focusToken) return;
+    void refresh();
+  }, [focusToken, refresh]);
+
+  const loadingFocusedReport =
+    !!focusToken && focusSettledToken !== focusToken;
 
   const flashCopied = useCallback((key: string) => {
     setCopiedKey(key);
@@ -229,6 +266,9 @@ export default function ShareAnalyticsPanel({
       onOpenProfile={(username) =>
         navigate(`/users/${encodeURIComponent(username)}`)
       }
+      initialTab={initialTab}
+      promoterFocus={promoterFocus}
+      loadingFocusedReport={loadingFocusedReport}
     />
   );
 }

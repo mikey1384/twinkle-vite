@@ -1,6 +1,7 @@
 // Standalone Lumine campaign analytics (GET /user/karma/share-analytics).
 // Every number here is the server's; the client only formats it.
 import type { PayoutRates } from '~/helpers/lumineCampaignPayout';
+import type { PromoterFocus } from '~/helpers/promoterAnalyticsLink';
 
 // Payout metadata on every link, featured app and created link (API
 // 2.7.67). Optional so an older response simply shows no offer.
@@ -78,15 +79,53 @@ export interface ShareAnalyticsReport {
   dailySeries: ShareAnalyticsDay[];
   links: ShareCampaignLink[];
   featuredAppsToShare: FeaturedShareApp[];
-  // Members currently promoting the viewer's published apps (up to 25).
+  // Members promoting the viewer's published apps, one row per
+  // (promoter, app), ranked by impact on the server.
   promotedByOthers?: PromotedByOther[];
+  // Creator-side totals and per-day series across every promoter (not just
+  // the rows above). Optional: older responses omit them.
+  promoterSummary?: PromoterSummary;
+  promoterDailySeries?: PromoterAnalyticsDay[];
 }
 
+// Metrics are optional so an older response (names only) still renders.
 export interface PromotedByOther {
   promoterUserId: number;
   username: string;
   buildId: number;
   appTitle: string;
+  hasActiveLink?: boolean;
+  latestLinkAt?: number;
+  outsideVisits?: number;
+  engagedOutsideVisits?: number;
+  engagedRate?: number;
+  avgDwellSec?: number;
+  memberVisits?: number;
+  signupsJoined?: number;
+  signupsActivated?: number;
+  royaltyKpEarned?: number;
+}
+
+export interface PromoterSummary {
+  activePromoters: number;
+  totalPromoters: number;
+  outsideVisits: number;
+  engagedOutsideVisits: number;
+  engagedRate: number;
+  avgDwellSec: number;
+  memberVisits: number;
+  signupsJoined: number;
+  signupsActivated: number;
+  royaltyKpEarned: number;
+}
+
+export interface PromoterAnalyticsDay {
+  date: string;
+  outsideVisits: number;
+  engagedVisits: number;
+  memberVisits: number;
+  signups: number;
+  royaltyKpEarned: number;
 }
 
 // POST /build/:buildId/share-links → { link }
@@ -125,7 +164,9 @@ export function formatDwell(seconds: number): string {
 }
 
 // Bar heights as a percentage of the busiest day (0 when nothing happened).
-export function scaleSeries(series: ShareAnalyticsDay[]) {
+export function scaleSeries<
+  T extends Pick<ShareAnalyticsDay, 'outsideVisits' | 'engagedVisits'>
+>(series: T[]) {
   const max = series.reduce(
     (m, d) => Math.max(m, Number(d.outsideVisits) || 0),
     0
@@ -139,4 +180,91 @@ export function scaleSeries(series: ShareAnalyticsDay[]) {
       engagedPct: max > 0 ? (engaged / max) * 100 : 0
     };
   });
+}
+
+// ---------------------------------------------------------------------------
+// Creator Promoter Analytics: deep links and safe reads.
+
+export type ShareAnalyticsTab = 'campaigns' | 'promoters';
+
+export {
+  PROMOTER_ANALYTICS_PANEL,
+  buildPromoterAnalyticsUrl,
+  isLumineAppPromotionStartedNotification,
+  parsePromoterAnalyticsFocus,
+  stripPromoterAnalyticsParams,
+  type PromoterFocus
+} from '~/helpers/promoterAnalyticsLink';
+
+export function isFocusedPromoter(
+  row: Pick<PromotedByOther, 'promoterUserId' | 'buildId'>,
+  focus: PromoterFocus | null | undefined
+): boolean {
+  if (!focus) return false;
+  const { promoterUserId, buildId } = focus;
+  if (!promoterUserId && !buildId) return false;
+  if (promoterUserId && row.promoterUserId !== promoterUserId) return false;
+  if (buildId && row.buildId !== buildId) return false;
+  return true;
+}
+
+function num(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+// The server's promoter totals, or — for an older response without them —
+// promoter counts from the rows and zero for every metric (never a guess).
+export function readPromoterSummary(
+  report: Pick<ShareAnalyticsReport, 'promoterSummary' | 'promotedByOthers'>
+): PromoterSummary {
+  const s = report.promoterSummary;
+  if (s) {
+    return {
+      activePromoters: num(s.activePromoters),
+      totalPromoters: num(s.totalPromoters),
+      outsideVisits: num(s.outsideVisits),
+      engagedOutsideVisits: num(s.engagedOutsideVisits),
+      engagedRate: num(s.engagedRate),
+      avgDwellSec: num(s.avgDwellSec),
+      memberVisits: num(s.memberVisits),
+      signupsJoined: num(s.signupsJoined),
+      signupsActivated: num(s.signupsActivated),
+      royaltyKpEarned: num(s.royaltyKpEarned)
+    };
+  }
+  const rows = report.promotedByOthers || [];
+  const all = new Set<number>();
+  const active = new Set<number>();
+  for (const row of rows) {
+    all.add(row.promoterUserId);
+    if (row.hasActiveLink !== false) active.add(row.promoterUserId);
+  }
+  return {
+    activePromoters: active.size,
+    totalPromoters: all.size,
+    outsideVisits: 0,
+    engagedOutsideVisits: 0,
+    engagedRate: 0,
+    avgDwellSec: 0,
+    memberVisits: 0,
+    signupsJoined: 0,
+    signupsActivated: 0,
+    royaltyKpEarned: 0
+  };
+}
+
+// Distinct apps in server order, for the app filter pills.
+export function listPromotedApps(
+  rows: PromotedByOther[]
+): Array<{ buildId: number; appTitle: string }> {
+  const seen = new Map<number, string>();
+  for (const row of rows) {
+    if (!seen.has(row.buildId)) seen.set(row.buildId, row.appTitle);
+  }
+  return Array.from(seen, ([buildId, appTitle]) => ({ buildId, appTitle }));
+}
+
+export function engagedPercent(rate: unknown): number {
+  return Math.round(Math.min(1, Math.max(0, num(rate))) * 100);
 }

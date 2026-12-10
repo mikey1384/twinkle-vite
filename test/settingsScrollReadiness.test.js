@@ -32,10 +32,20 @@ test('Settings restores after both sections settle and reuses the same account o
     const Store = compile('src/containers/Home/Store/index.tsx', {
       ...Object.fromEntries(panels.map(name => ['./' + name, stub])),
       react: view.hooks,
+      'react-router-dom': {
+        useLocation: () => ({ pathname: '/settings', search: '', state: null, key: 'k' }),
+        useNavigate: () => () => {}
+      },
+      '~/helpers/promoterAnalyticsLink': {
+        parsePromoterAnalyticsFocus: () => null,
+        stripPromoterAnalyticsParams: () => ''
+      },
       '@emotion/css': { css },
       '~/helpers/picksStore': { setPicksState: stub },
       '~/components/Loading': stub,
       '~/components/LoggedOutPrompt': stub,
+      '~/components/SignInBanner': stub,
+      './KarmaUnlocksShowcase': stub,
       '~/contexts': {
         useAppContext: select => select(app),
         useKeyContext: select => select({ myState: account }),

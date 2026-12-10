@@ -633,7 +633,7 @@ test('analytics: a viewer switch clears A’s campaigns and re-reads bound to B'
 
 test('analytics: the panel is keyed by viewer where Settings mounts it', () => {
   const source = read('src/containers/Home/Store/KarmaStatus/index.tsx');
-  assert.match(source, /<ShareAnalyticsPanel key=\{userId\} viewerId=\{userId\} \/>/);
+  assert.match(source, /<ShareAnalyticsPanel\s+key=\{userId\}\s+viewerId=\{userId\}[\s/]/);
 });
 
 // ---------------------------------------------------------------------------

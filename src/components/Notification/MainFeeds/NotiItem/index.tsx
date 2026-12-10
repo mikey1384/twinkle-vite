@@ -10,6 +10,22 @@ import { resolveColorValue } from '~/theme/resolveColor';
 import Icon from '~/components/Icon';
 import BuildAppNotificationSettingsModal from './BuildAppNotificationSettingsModal';
 import { trackEvent } from '~/helpers/analytics';
+import {
+  buildPromoterAnalyticsUrl,
+  isLumineAppPromotionStartedNotification
+} from '~/helpers/promoterAnalyticsLink';
+
+// Clicks the row must leave alone: buttons (settings gear), links, the
+// username (its own profile card), and anything rendered through a portal
+// (e.g. that card) whose events still bubble through React.
+function isNestedInteractiveClick(event: React.SyntheticEvent<HTMLElement>) {
+  const target = event.target as Node | null;
+  if (!target || !event.currentTarget.contains(target)) return true;
+  const el = (target as HTMLElement).closest
+    ? (target as HTMLElement)
+    : target.parentElement;
+  return !!el?.closest?.('button, a, [data-feed-card-interactive="true"]');
+}
 
 const buildAppItemClass = css`
   position: relative;
@@ -113,6 +129,9 @@ function NotiItem({
   const [settingsModalShown, setSettingsModalShown] = useState(false);
   const isBuildAppNotification = actionObj.contentType === 'buildApp';
   const buildId = Number(actionObj.buildId || targetObj.id || 0);
+  const isPromotionStarted = isLumineAppPromotionStartedNotification(actionObj);
+  const promoterUserId = Number(user?.id) > 0 ? Number(user.id) : null;
+  const notificationDestination = isPromotionStarted ? 'settings' : 'app';
   const buildLaunchTarget = useMemo(
     () =>
       isBuildAppNotification
@@ -160,6 +179,20 @@ function NotiItem({
 
   function openBuildAppNotification() {
     if (!isBuildAppNotification || !buildId) return;
+    if (isPromotionStarted) {
+      // "<user> started promoting your Lumine app": open Promoter Analytics
+      // on that promoter. The URL is the durable source; state is a hint.
+      navigate(buildPromoterAnalyticsUrl({ promoterUserId, buildId }), {
+        state: {
+          openPromoterAnalytics: {
+            promoterUserId,
+            buildId,
+            notificationId: id
+          }
+        }
+      });
+      return;
+    }
     navigate(`/app/${buildId}?notificationId=${id}`, {
       state: {
         buildLaunchTarget,
@@ -170,8 +203,14 @@ function NotiItem({
 
   function handleBuildAppItemKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
-    if (buildId) trackNotificationOpen('app');
+    if (buildId) trackNotificationOpen(notificationDestination);
+    openBuildAppNotification();
+  }
+
+  function handleBuildAppItemClick(event: React.MouseEvent<HTMLElement>) {
+    if (isNestedInteractiveClick(event)) return;
     openBuildAppNotification();
   }
 
@@ -185,8 +224,8 @@ function NotiItem({
       trackNotificationOpen(path.split('?')[0].split('/')[1] || 'home');
       return;
     }
-    if (isBuildAppNotification && buildId && !target?.closest?.('button')) {
-      trackNotificationOpen('app');
+    if (isBuildAppNotification && buildId && !isNestedInteractiveClick(event)) {
+      trackNotificationOpen(notificationDestination);
     }
   }
 
@@ -220,7 +259,7 @@ function NotiItem({
         }`}
         key={id}
         onClickCapture={handleItemClickCapture}
-        onClick={isBuildAppNotification ? openBuildAppNotification : undefined}
+        onClick={isBuildAppNotification ? handleBuildAppItemClick : undefined}
         onKeyDown={
           isBuildAppNotification ? handleBuildAppItemKeyDown : undefined
         }
