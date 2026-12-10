@@ -219,7 +219,7 @@ export const EYES: { name: string; eyes: EyeRect[] }[] = [
   { name: 'Four eyes', eyes: [{ x: -7, y: 3, w: 5, h: 6 }, { x: 2, y: 3, w: 5, h: 6 }, { x: -11, y: 0, w: 3, h: 3 }, { x: 8, y: 0, w: 3, h: 3 }] },
   { name: 'Five eyes', eyes: [{ x: -3, y: 1, w: 6, h: 7 }, { x: -9, y: 0, w: 3, h: 3 }, { x: 6, y: 0, w: 3, h: 3 }, { x: -9, y: 5, w: 3, h: 3 }, { x: 6, y: 5, w: 3, h: 3 }] }
 ];
-/** closed eyes, used for "Asleep" and for the blink frame */
+/** closed eyes for "Asleep" (no eyes); other monsters blink with lids fitted to their own eyes (generator closedEyeCells) */
 export const CLOSED_EYES: Sprite = { name: 'Closed', ax: 8, ay: 0, rows: [
   '................',
   '................',

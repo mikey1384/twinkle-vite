@@ -170,7 +170,7 @@ export function paletteFor(r: MonsterRecipe): string[] {
 // ---------------------------------------------------------------------------------------------
 // 3. Compositor
 // ---------------------------------------------------------------------------------------------
-interface Cell { x: number; y: number; k: string }
+export interface Cell { x: number; y: number; k: string }
 const RAMP: Record<string, number> = { p: 3, s: 6, a: 9, g: 19 };
 const FIXED: Record<string, number> = { P: 2, S: 5, A: 8, G: 18, k: 1, w: 11, e: 12, m: 13, t: 14, T: 15, h: 21, j: 22, b: 23 };
 
@@ -255,7 +255,7 @@ function stamp(cv: Uint8Array, cells: Cell[], opt: { sep?: boolean; depth?: numb
   }
 }
 
-function eyeCells(cells: Cell[], x0: number, y0: number, w: number, h: number, r: MonsterRecipe, centreEye: boolean, leftSide: boolean): void {
+function eyeCells(cells: Cell[], x0: number, y0: number, w: number, h: number, r: Pick<MonsterRecipe, 'angry'>, centreEye: boolean, leftSide: boolean): void {
   const round = w >= 5 && h >= 5;
   for (let y = -1; y <= h; y++) {
     for (let x = -1; x <= w; x++) {
@@ -286,6 +286,51 @@ function eyeCells(cells: Cell[], x0: number, y0: number, w: number, h: number, r
       for (let y = 0; y < cut; y++) cells.push({ x: x0 + x, y: y0 + y, k: y === cut - 1 ? 'k' : 'P' });
     }
   }
+}
+
+/**
+ * A shut eyelid fitted to one eye rect, so a blink keeps the monster's own eye count.
+ * Big eyes get the curved lid of CLOSED_EYES (corners on the middle row, lash one row
+ * below); for the two-eye monster this is CLOSED_EYES pixel for pixel. Small bead eyes
+ * (3 px or less) get a flat lid line across the middle row.
+ */
+export function closedEyeCells(cells: Cell[], x: number, y: number, w: number, h: number): void {
+  const midY = y + Math.floor(h / 2);
+  if (w >= 4) {
+    cells.push({ x, y: midY, k: 'k' }, { x: x + w - 1, y: midY, k: 'k' });
+    for (let i = x + 1; i <= x + w - 2; i++) cells.push({ x: i, y: midY + 1, k: 'k' });
+  } else {
+    for (let i = x; i <= x + w - 1; i++) cells.push({ x: i, y: midY, k: 'k' });
+  }
+}
+
+/**
+ * The eye cells for one face, with the eye box's top at row fy. "Asleep" (no eyes) always
+ * uses CLOSED_EYES; every other monster blinks, yawns and peeks with its own eyes.
+ */
+export function faceEyeCells(r: Pick<MonsterRecipe, 'eyes' | 'angry'>, face: MonsterFace, fy: number): Cell[] {
+  const cells: Cell[] = [];
+  const eyes = EYES[r.eyes]?.eyes ?? [];
+  if (!eyes.length) {
+    cells.push(...spriteCells(CLOSED_EYES, CX, fy));
+  } else if (face === 'closed' || face === 'yawn') {
+    for (const e of eyes) closedEyeCells(cells, CX + e.x, fy + e.y, e.w, e.h);
+  } else if (face === 'peek') {
+    // The biggest eye cracks half open under a lid line; the rest stay shut.
+    const e = eyes.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+    for (const o of eyes) if (o !== e) closedEyeCells(cells, CX + o.x, fy + o.y, o.w, o.h);
+    const open: Cell[] = [];
+    eyeCells(open, CX + e.x, fy + e.y, e.w, e.h, r, e.x + e.w / 2 === 0, e.x < 0);
+    const lid = fy + e.y + Math.floor(e.h / 2);
+    cells.push(...open.filter((c) => c.y > lid));
+    for (let x = -1; x <= e.w; x++) cells.push({ x: CX + e.x + x, y: lid, k: 'k' });
+  } else {
+    for (const e of eyes) {
+      const centre = e.x + e.w / 2 === 0;
+      eyeCells(cells, CX + e.x, fy + e.y, e.w, e.h, r, centre, e.x < 0);
+    }
+  }
+  return cells;
 }
 
 /**
@@ -419,26 +464,8 @@ export function compose(r: MonsterRecipe, opt: ComposeOptions = {}): Uint8Array 
   }
   const fy = headTop + (head.faceY ?? 4);
   {
-    const cells: Cell[] = [];
     const face: MonsterFace = opt.face ?? (opt.blink ? 'closed' : 'open');
-    if (r.eyes === 0 || face === 'closed' || face === 'yawn') {
-      cells.push(...spriteCells(CLOSED_EYES, CX, fy));
-    } else if (face === 'peek') {
-      // The biggest eye cracks half open under a lid line; the rest stay shut.
-      const eyes = EYES[r.eyes].eyes;
-      const e = eyes.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
-      if (eyes.length > 1) cells.push(...spriteCells(CLOSED_EYES, CX, fy));
-      const open: Cell[] = [];
-      eyeCells(open, CX + e.x, fy + e.y, e.w, e.h, r, e.x + e.w / 2 === 0, e.x < 0);
-      const lid = fy + e.y + Math.floor(e.h / 2);
-      cells.push(...open.filter((c) => c.y > lid));
-      for (let x = -1; x <= e.w; x++) cells.push({ x: CX + e.x + x, y: lid, k: 'k' });
-    } else {
-      for (const e of EYES[r.eyes].eyes) {
-        const centre = e.x + e.w / 2 === 0;
-        eyeCells(cells, CX + e.x, fy + e.y, e.w, e.h, r, centre, e.x < 0);
-      }
-    }
+    const cells = faceEyeCells(r, face, fy);
     if (r.level <= 2) { // rosy cheeks on the gentle levels
       for (const x of [CX - 12, CX - 11, CX + 10, CX + 11]) cells.push({ x, y: fy + 9, k: 'b' });
     }
