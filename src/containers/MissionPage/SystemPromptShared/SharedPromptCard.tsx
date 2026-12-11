@@ -231,7 +231,7 @@ function SharedPromptCard({
                   onCommentSubmit?.(writing.getProvenance());
                 }
               }}
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 0 }}
             />
             <WritingPolishButton writing={writing} disabled={commentSubmitting} />
             <Button
@@ -268,11 +268,21 @@ const cardClass = css`
   }
 `;
 
+// The input shrinks (minWidth: 0) so Polish and Send never push past the
+// card edge; on phones the polished state reads "✨ Revert".
 const commentRowClass = css`
   display: flex;
   width: 100%;
   gap: 0.5rem;
   margin-top: 0.5rem;
+  > button {
+    flex-shrink: 0;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    [data-polish-status] {
+      display: none;
+    }
+  }
 `;
 
 const headerActionsClass = css`

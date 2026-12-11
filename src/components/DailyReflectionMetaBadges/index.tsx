@@ -3,6 +3,10 @@ import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
 import Icon from '~/components/Icon';
 import XPAndStreakDisplay from '~/components/XPAndStreakDisplay';
+import AiPolishedBadge, {
+  aiPolishedBadgeClass,
+  aiPolishedIconClass
+} from '~/components/AiPolishedBadge';
 
 const minorWords = new Set(['and', 'or', 'the', 'a', 'an']);
 
@@ -43,20 +47,6 @@ const compactMasterpieceBadgeClass = css`
   border-radius: 999px;
   font-size: 1.1rem;
   font-weight: 800;
-`;
-
-const refinedBadgeClass = css`
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: ${Color.darkerGray()};
-  font-size: 1.2rem;
-  line-height: 1.15;
-  white-space: nowrap;
-`;
-
-const refinedIconClass = css`
-  color: ${Color.logoBlue()};
 `;
 
 export default function DailyReflectionMetaBadges({
@@ -138,18 +128,13 @@ export default function DailyReflectionMetaBadges({
       ) : null}
       {textLabel === 'edited' ? (
         <span
-          className={`${refinedBadgeClass} daily-reflection-meta-badges__edited`}
+          className={`${aiPolishedBadgeClass} daily-reflection-meta-badges__edited`}
         >
-          <Icon className={refinedIconClass} icon="pencil-alt" />
+          <Icon className={aiPolishedIconClass} icon="pencil-alt" />
           <span style={{ fontStyle: 'italic' }}>Edited</span>
         </span>
       ) : textLabel === 'refined' ? (
-        <span
-          className={`${refinedBadgeClass} daily-reflection-meta-badges__refined`}
-        >
-          <span className={refinedIconClass}>✨</span>
-          <span style={{ fontStyle: 'italic' }}>AI-polished</span>
-        </span>
+        <AiPolishedBadge className="daily-reflection-meta-badges__refined" />
       ) : null}
     </div>
   );

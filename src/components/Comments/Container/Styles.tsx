@@ -161,10 +161,12 @@ export const commentContainer = css`
       font-weight: 600;
       color: ${Color.darkerGray()};
     }
+    /* [data-polished]: the clickable "✨ AI-polished" disclosure must match
+       its static <span> twin, so it keeps aiPolishedBadgeClass's font-size. */
     button:where(
         :not([data-input-main-row] button):not(.tw-tactile-btn):not(
             .tw-load-more-btn
-          )
+          ):not([data-polished])
       ) {
       font-size: 1.1rem;
     }

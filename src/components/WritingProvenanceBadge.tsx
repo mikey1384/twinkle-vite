@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { css } from '@emotion/css';
 import { useContentContext } from '~/contexts';
+import AiPolishedBadge from '~/components/AiPolishedBadge';
 import type { WritingProvenanceFields } from '~/types';
 
 const metadataClass = css`
@@ -12,24 +13,16 @@ const metadataClass = css`
   font-size: 1.15rem;
   line-height: 1.4;
 
-  > span, > button {
-    border: 0;
+  > span:not([data-polished]) {
     border-radius: 999px;
     padding: 0.2rem 0.65rem;
-    font: inherit;
     color: #475569;
     background: #f1f5f9;
   }
-  [data-polished] {
-    color: #514782;
-    background: #f0edf8;
-  }
-  button {
-    cursor: pointer;
-  }
-  button:focus-visible {
-    outline: 2px solid #65598e;
-    outline-offset: 2px;
+  /* The quiet AI-polished mark sits beside the pills, centred on their
+     row, with a touch of extra breathing room after a pill. */
+  > [data-polished] {
+    margin-inline-start: 0.2rem;
   }
   > p {
     flex-basis: 100%;
@@ -69,20 +62,12 @@ export default function WritingProvenanceBadge({
       {!!isCopyPasted && <span>Pasted</span>}
       {!!isAiPolished && (
         originalContent ? (
-          <button
-            type="button"
-            data-polished
-            data-feed-card-interactive="true"
-            aria-expanded={expanded}
-            aria-controls={draftId}
-            onClick={(event) => {
-              event.stopPropagation();
-              setExpanded((open) => !open);
-            }}
-          >
-            ✨ AI-polished
-          </button>
-        ) : <span data-polished>✨ AI-polished</span>
+          <AiPolishedBadge
+            expanded={expanded}
+            controlsId={draftId}
+            onToggle={() => setExpanded((open) => !open)}
+          />
+        ) : <AiPolishedBadge />
       )}
       {!!isAiPolished && originalContent && (
         <p id={draftId} hidden={!expanded} data-feed-card-interactive="true">

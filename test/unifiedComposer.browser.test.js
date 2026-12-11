@@ -56,6 +56,7 @@ import {
   faWandMagicSparkles
 } from '@fortawesome/pro-solid-svg-icons';
 import InputForm from './src/components/Forms/InputForm';
+import AiPolishedBadge from './src/components/AiPolishedBadge';
 import { commentContainer } from './src/components/Comments/Container/Styles';
 import {
   runtimeCommentsClass,
@@ -78,6 +79,56 @@ const SAMPLE_IMAGE_DATA_URL =
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#818cf8"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="38" cy="38" r="14" fill="#fef08a"/><path d="M0 95 L40 58 L72 86 L95 66 L120 95 L120 120 L0 120 Z" fill="#1e3a8a" opacity="0.65"/></svg>'
   );
+
+// Measures a composer's toolbar row as laid out. The row may wrap (it never
+// clips Submit); this reports whether its controls share one line, whether
+// every control stays inside the clipping toolbar box, and whether Post/Send
+// and the char-limit counter render in full.
+window.__measureComposer = (rootSelector) => {
+  const shell = document.querySelector(rootSelector + ' [data-input-main-row]');
+  const row = shell.querySelector('[data-input-footer-row]');
+  const clip = row.parentElement;
+  const rect = (el) => el.getBoundingClientRect();
+  const inside = (inner, outer) =>
+    inner.left >= outer.left - 1 &&
+    inner.right <= outer.right + 1 &&
+    inner.top >= outer.top - 1 &&
+    inner.bottom <= outer.bottom + 1;
+  const clipRect = rect(clip);
+  const controls = Array.from(row.children).filter(
+    (el) => el.childElementCount > 0 || el.textContent.trim()
+  );
+  const rects = controls.map(rect);
+  const sharesOneRow =
+    Math.max(...rects.map((r) => r.top)) < Math.min(...rects.map((r) => r.bottom));
+  const post =
+    shell.querySelector('[data-action="post"]') ||
+    shell.querySelector('[data-action="secret-view"]');
+  const postRect = rect(post);
+  const error = shell.querySelector('[data-char-limit-error]');
+  const spacer = error?.parentElement;
+  return {
+    controlCount: controls.length,
+    sharesOneRow,
+    controlsInside: rects.every((r) => inside(r, clipRect)),
+    rowOverflow: row.scrollWidth - row.clientWidth,
+    postInside: inside(postRect, clipRect) && inside(postRect, rect(shell)),
+    postClipped: post.scrollWidth - post.clientWidth,
+    postText: post.textContent.trim(),
+    polishText: shell.querySelector('[data-polish-action]')
+      ? Array.from(shell.querySelectorAll('[data-polish-status], [data-polish-action]'))
+          .filter((el) => getComputedStyle(el).display !== 'none')
+          .map((el) => el.textContent.trim())
+          .join(' ')
+      : null,
+    errorText: error ? error.textContent.trim() : null,
+    errorLines: error ? error.getClientRects().length : 0,
+    errorInside: error ? inside(rect(error), clipRect) && inside(rect(error), rect(spacer)) : null,
+    errorTruncated: spacer ? spacer.scrollWidth - spacer.clientWidth : 0,
+    errorWidth: error ? rect(error).width : 0,
+    docOverflow: document.documentElement.scrollWidth - window.innerWidth
+  };
+};
 
 window.__attachments = {};
 window.__draftStates = {};
@@ -331,6 +382,48 @@ function App() {
             onViewSecretAnswer={() => { window.__secretViews++; }}
             onSubmit={onSubmit}
           />
+        </div>
+      </div>
+    );
+  }
+
+  if (scene === 'narrow-polish-320') {
+    const nestedReply = (id, contentId) => (
+      <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start', marginBottom: '1.6rem' }}>
+        <Avatar letter="R" bg="linear-gradient(135deg, #92400e, #d97706)" />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ fontSize: '1.45rem', margin: '0 0 1rem', lineHeight: 1.42 }}>
+            Orbits are just falling sideways forever.
+          </p>
+          <ReactionBar />
+          <div id={id}>
+            <InputForm
+              isComment
+              enableOpenWand
+              parent={{ contentType: 'comment', contentId }}
+              targetCommentId={contentId}
+              rows={1}
+              placeholder="Reply to Redwood..."
+              onSubmit={onSubmit}
+            />
+          </div>
+        </div>
+      </div>
+    );
+    return (
+      <div style={pageWrap} data-scene="narrow-polish-320" data-tick={tick}>
+        <div className={commentContainer}>
+          <div id="badges-in-comments" style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', marginBottom: '1.2rem' }}>
+            <AiPolishedBadge />
+            <AiPolishedBadge onToggle={() => {}} expanded={false} controlsId="draft-in-comments" />
+          </div>
+          {nestedReply('narrow-polished', 701)}
+          {nestedReply('narrow-error', 702)}
+          {nestedReply('narrow-polished-error', 703)}
+        </div>
+        <div id="badges-in-feed" data-feed-card style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
+          <AiPolishedBadge />
+          <AiPolishedBadge onToggle={() => {}} expanded={false} controlsId="draft-in-feed" />
         </div>
       </div>
     );
@@ -838,7 +931,6 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
           postFontSize: parseFloat(window.getComputedStyle(postBtn).fontSize),
           wandFontSize: parseFloat(window.getComputedStyle(wandBtn).fontSize),
           shellWidth: shell.getBoundingClientRect().width,
-          toolbarWrap: window.getComputedStyle(toolbar).flexWrap,
           toolbarScrollOverflow: toolbar.scrollWidth - toolbar.clientWidth,
           wandLabelDisplay: wandLabel ? window.getComputedStyle(wandLabel).display : 'missing',
           inlineToolsMounted: !!inlineTools,
@@ -859,7 +951,15 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
         activeMetrics.wandFontSize >= 12.5,
         `commentContainer must not crush Wand font-size on mobile (got ${activeMetrics.wandFontSize}px)`
       );
-      assert.equal(activeMetrics.toolbarWrap, 'nowrap');
+      // The row is allowed to wrap (so Submit can never clip), but at 375px
+      // the nested-reply controls fit and must still share a single line.
+      const activeLayout = await page.evaluate(() =>
+        window.__measureComposer('#active-nested-wrap')
+      );
+      assert.equal(activeLayout.sharesOneRow, true, 'Toolbar controls should share one row when they fit');
+      assert.equal(activeLayout.controlsInside, true, 'Toolbar controls must stay inside the toolbar');
+      assert.equal(activeLayout.postInside, true, 'Post must not be clipped');
+      assert.ok(activeLayout.postClipped <= 0, `Post label clipped by ${activeLayout.postClipped}px`);
       assert.ok(
         activeMetrics.toolbarScrollOverflow <= 1,
         `Toolbar overflows horizontally by ${activeMetrics.toolbarScrollOverflow}px`
@@ -1095,6 +1195,99 @@ test('Unified Comment/Reply Composer browser suite', async (t) => {
       assert.equal(result.isCopyPasted, true);
       assert.equal(result.isAiPolished, true);
       assert.equal(await field.inputValue(), '');
+    });
+
+    await t.test('320px nested replies: polished Revert, char-limit counter, and both together stay inside the toolbar', async () => {
+      await page.setViewportSize({ width: 320, height: 1100 });
+      await page.evaluate(() => {
+        window.__attachments = {};
+        window.__draftStates = {};
+        window.__setScene('narrow-polish-320');
+      });
+      await waitFrames(page, 220);
+
+      const polishSource = 'Orbits are falling, just sideways enough to miss.';
+      for (const id of ['#narrow-polished', '#narrow-polished-error']) {
+        const form = page.locator(id);
+        await form.locator('textarea').fill(polishSource);
+        await form.getByRole('button', { name: 'Polish with AI' }).click();
+        await form.getByRole('button', { name: 'Use polished' }).click();
+        assert.equal(await form.locator('textarea').inputValue(), polishSource + ' Neat!');
+      }
+      await page.locator('#narrow-error textarea').fill('a'.repeat(10012));
+      await page.locator('#narrow-polished-error textarea').fill('b'.repeat(10012));
+      await page.locator('#narrow-polished-error textarea').focus();
+      await waitFrames(page, 240);
+
+      const cases = await page.evaluate(() =>
+        Object.fromEntries(
+          ['#narrow-polished', '#narrow-error', '#narrow-polished-error'].map((id) => [
+            id,
+            window.__measureComposer(id)
+          ])
+        )
+      );
+      for (const [id, m] of Object.entries(cases)) {
+        const label = `${id} @320px ${JSON.stringify(m)}`;
+        assert.ok(m.controlCount >= 2, `Expected toolbar controls: ${label}`);
+        assert.equal(m.controlsInside, true, `Controls escaped the toolbar: ${label}`);
+        assert.ok(m.rowOverflow <= 1, `Toolbar overflowed horizontally: ${label}`);
+        assert.equal(m.postInside, true, `Post is clipped: ${label}`);
+        assert.ok(m.postClipped <= 0, `Post label clipped: ${label}`);
+        assert.equal(m.postText, 'Post');
+        assert.ok(m.docOverflow <= 0, `Document overflowed: ${label}`);
+      }
+      for (const id of ['#narrow-polished', '#narrow-polished-error']) {
+        assert.equal(cases[id].polishText, 'Revert', `Narrow polished button reads "✨ Revert" (${id})`);
+      }
+      for (const id of ['#narrow-error', '#narrow-polished-error']) {
+        const m = cases[id];
+        const label = `${id} ${JSON.stringify(m)}`;
+        assert.match(m.errorText || '', /10,012 \/ 10,000/);
+        assert.ok(m.errorTruncated <= 1, `Char-limit counter truncated behind an ellipsis: ${label}`);
+        assert.equal(m.errorInside, true, `Char-limit counter escaped its spacer/toolbar: ${label}`);
+        assert.equal(m.errorLines, 1, `Char-limit counter should render on one line: ${label}`);
+      }
+
+      if (shotsDir) {
+        await page.mouse.move(0, 0);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({
+          path: path.join(shotsDir, '04a-mobile-320-polished-and-char-limit.png'),
+          fullPage: true
+        });
+      }
+    });
+
+    await t.test('AI-polished badge: static and clickable modes share one font-size inside comments and feed cards', async () => {
+      for (const width of [320, 375, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(() => window.__setScene('narrow-polish-320'));
+        await waitFrames(page, 120);
+        const sizes = await page.evaluate(() =>
+          ['#badges-in-comments', '#badges-in-feed'].map((id) => {
+            const [still, button] = document.querySelectorAll(id + ' [data-polished]');
+            const label = (el) => el.querySelector('[data-ai-polished-label]');
+            const style = (el) => getComputedStyle(el);
+            return {
+              id,
+              tags: [still.tagName, button.tagName],
+              fontSizes: [style(still).fontSize, style(button).fontSize],
+              labelSizes: [style(label(still)).fontSize, style(label(button)).fontSize],
+              fontWeights: [style(still).fontWeight, style(button).fontWeight],
+              heights: [still.getBoundingClientRect().height, button.getBoundingClientRect().height]
+            };
+          })
+        );
+        for (const m of sizes) {
+          const label = `${m.id} @${width}px ${JSON.stringify(m)}`;
+          assert.deepEqual(m.tags, ['SPAN', 'BUTTON'], label);
+          assert.equal(m.fontSizes[0], m.fontSizes[1], `Badge font-size differs: ${label}`);
+          assert.equal(m.labelSizes[0], m.labelSizes[1], `Badge label font-size differs: ${label}`);
+          assert.equal(m.fontWeights[0], m.fontWeights[1], `Badge font-weight differs: ${label}`);
+          assert.ok(Math.abs(m.heights[0] - m.heights[1]) <= 0.5, `Badge height differs: ${label}`);
+        }
+      }
     });
 
     await t.test('375px and 320px secret-subject 1-line fit and in-place swap', async () => {

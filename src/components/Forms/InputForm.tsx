@@ -185,6 +185,12 @@ const composerShellClass = css`
       visibility 0s;
   }
 
+  /* Polished state: "✨ AI-polished · Revert" drops its status prefix to
+     "✨ Revert" first, while unpolished "✨ Polish" stays fully readable. */
+  @container composer (max-width: 440px) {
+    [data-polish-status] { display: none; }
+  }
+
   @container composer (max-width: 320px) {
     [data-polish-label] { display: none; }
 
@@ -231,7 +237,13 @@ const composerShellClass = css`
 
   /* On screens > 1512px, root 1rem scales up to 1.5x alongside --px */
   @media (width > 1512px) {
+    @container composer (max-width: 44rem) {
+      [data-polish-status] { display: none; }
+    }
+
     @container composer (max-width: 32rem) {
+      [data-polish-label] { display: none; }
+
       [data-input-toolbar-tools] [data-wand-trigger] {
         padding: 0;
         width: var(--input-tool-size, calc(36 * var(--px)));
@@ -322,11 +334,15 @@ const toolbarInnerClass = css`
   overflow: hidden;
 `;
 
+// Wraps instead of overflowing: toolbarInnerClass clips (overflow: hidden)
+// for the collapse animation, so a too-wide row would cut off Submit. When
+// tools + Polish + Submit cannot share one line, Submit drops to its own
+// right-aligned line (margin-left: auto) and stays fully visible.
 const toolbarRowClass = css`
   min-height: var(--input-toolbar-h, calc(42 * var(--px)));
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: calc(6 * var(--px));
   padding: calc(6 * var(--px)) calc(2 * var(--px)) calc(3 * var(--px));
   margin-top: calc(2 * var(--px));
@@ -336,8 +352,10 @@ const toolbarRowClass = css`
 const sideToolsClass = css`
   display: flex;
   align-items: center;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: calc(6 * var(--px));
-  flex-shrink: 0;
 `;
 
 const attachToolBtnClass = getTactileActionClass({
@@ -358,6 +376,19 @@ const spacerClass = css`
   &:empty {
     padding: 0;
   }
+
+  /* The char-limit counter must stay fully readable. flex-basis: auto makes
+     its content width the hypothetical size, so the wrapping row moves it
+     (and Submit after it) to the next line instead of squeezing it behind an
+     ellipsis. If it alone exceeds a line, it wraps its text rather than
+     clipping. The empty/draft-status spacer keeps flex: 1 (basis 0). */
+  &[data-has-char-limit-error] {
+    flex: 1 1 auto;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
 `;
 
 const charLimitErrorClass = css`
@@ -370,6 +401,8 @@ const submitGroupClass = css`
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  margin-left: auto;
+  max-width: 100%;
 `;
 
 const secretBtnClass = css`
@@ -1157,7 +1190,12 @@ function Composer({
               {!!userId && !disableReason && !hasSecretAnswerAction && isExpanded && (
                 <WritingPolishButton writing={writing} disabled={submitting} />
               )}
-              <div className={spacerClass}>
+              <div
+                className={spacerClass}
+                data-has-char-limit-error={
+                  commentExceedsCharLimit ? 'true' : undefined
+                }
+              >
                 {commentExceedsCharLimit ? (
                   <span
                     role="alert"

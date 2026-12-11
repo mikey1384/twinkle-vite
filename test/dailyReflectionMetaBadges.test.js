@@ -39,7 +39,10 @@ assert.match(
   componentSource,
   /Masterpiece \(\$\{formatDailyReflectionMasterpieceType/
 );
-assert.match(componentSource, /AI-polished/);
+assert.match(
+  componentSource,
+  /<AiPolishedBadge className="daily-reflection-meta-badges__refined" \/>/
+);
 assert.match(componentSource, /linear-gradient\(135deg/);
 
 for (const source of reflectionSurfaces) {

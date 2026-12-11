@@ -51,7 +51,10 @@ export function WritingPolishButton({ writing, disabled }: Props) {
       >
         <span aria-hidden="true">✨</span>
         <span>
-          <span data-polish-label>AI-polished · </span>Revert
+          {/* Narrow composers hide the status prefix first ("✨ Revert"),
+              keeping the action word itself readable. */}
+          <span data-polish-status>AI-polished · </span>
+          <span data-polish-action>Revert</span>
         </span>
       </TactileActionButton>
     );
