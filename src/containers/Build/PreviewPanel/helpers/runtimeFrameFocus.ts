@@ -123,7 +123,8 @@ export function startRuntimeFrameFocusHandoff({
   isFrameRendered = isRuntimeFrameRendered,
   requestFrame,
   cancelFrame,
-  maxAttempts = RUNTIME_FRAME_FOCUS_MAX_ATTEMPTS
+  maxAttempts = RUNTIME_FRAME_FOCUS_MAX_ATTEMPTS,
+  onGiveUp
 }: {
   getFrame: () => HTMLIFrameElement | null | undefined;
   getActiveElement: () => unknown;
@@ -132,6 +133,9 @@ export function startRuntimeFrameFocusHandoff({
   requestFrame: (callback: () => void) => number;
   cancelFrame: (handle: number) => void;
   maxAttempts?: number;
+  // Every attempt ran out without focus landing (never called for a member
+  // typing or in a modal, nor on cancel): why the last attempt failed.
+  onGiveUp?: (reason: 'no_frame' | 'not_rendered' | 'focus_refused') => void;
 }): () => void {
   let handle: number | null = null;
   let attempts = 0;
@@ -166,7 +170,17 @@ export function startRuntimeFrameFocusHandoff({
       focusRuntimeFrame(frame);
       if (getActiveElement() === frame) return finish();
     }
-    if (attempts >= maxAttempts) return finish();
+    if (attempts >= maxAttempts) {
+      finish();
+      if (onGiveUp) {
+        try {
+          onGiveUp(!frame ? 'no_frame' : !rendered ? 'not_rendered' : 'focus_refused');
+        } catch {
+          // a report never affects the handoff
+        }
+      }
+      return;
+    }
     handle = requestFrame(attempt);
   }
 

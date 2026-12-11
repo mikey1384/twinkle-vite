@@ -1,5 +1,9 @@
 import { recommendationResult } from '~/helpers/analyticsEvents';
 import { trackEvent } from '~/helpers/analytics';
+import {
+  featureHealthErrorCode,
+  reportFeatureHealth
+} from '~/helpers/featureHealthBeacon';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
@@ -1931,9 +1935,21 @@ export default function RecommendationStatus({
       }
       setNoteBeforePolish(noteText);
       setNoteText(polished);
+      reportFeatureHealth({
+        feature: 'ai_polish_ui',
+        outcome: 'applied',
+        detail: 'recommendation_note'
+      });
     } catch (error: any) {
       if (request !== polishRequest.current) return;
       console.error(error);
+      reportFeatureHealth({
+        feature: 'ai_polish_ui',
+        outcome: 'error',
+        detail: ['recommendation_note', featureHealthErrorCode(error)]
+          .filter(Boolean)
+          .join(':')
+      });
       setNoteError(
         error?.response?.status === 429 || error?.status === 429
           ? 'Daily polish limit reached.'
@@ -1953,6 +1969,11 @@ export default function RecommendationStatus({
     setNoteBeforePolish(null);
     setNotePolishHint('');
     inputRef.current?.focus();
+    reportFeatureHealth({
+      feature: 'ai_polish_ui',
+      outcome: 'undone',
+      detail: 'recommendation_note'
+    });
   }
 
   function resetNotePolish() {

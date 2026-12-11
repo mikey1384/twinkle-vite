@@ -41,6 +41,7 @@ import {
   type GuideTourState,
   type GuideTourStep
 } from '~/helpers/guideTour';
+import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 
 export type WebsiteAgentSpotlightAction =
   'next' | 'clicked' | 'ended' | 'dismissed' | 'navigated' | 'replaced';
@@ -62,6 +63,9 @@ interface GuideTour {
   // Step 1 is on screen. Until then any other route cancels the start.
   started: boolean;
   closed: boolean;
+  // Feature Health: this tour's terminal outcome (completed or dismissed)
+  // was reported. At most once, and only after 'started'.
+  healthEnded?: boolean;
 }
 
 interface Spotlight {
@@ -255,6 +259,41 @@ function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Feature Health (guided_tour): counts only. The tour is named by its first
+// step's target; detail and meta carry allowlisted target ids, never captions.
+function reportGuideTour(
+  tour: GuideTour,
+  outcome: 'started' | 'step_viewed' | 'completed' | 'dismissed' | 'target_missing',
+  detail: string,
+  meta: Record<string, string | number> = {}
+) {
+  reportFeatureHealth({
+    feature: 'guided_tour',
+    outcome,
+    detail,
+    meta: {
+      tour: tour.state.steps[0]?.target || '',
+      step: tour.state.index + 1,
+      steps: tour.state.steps.length,
+      ...meta
+    }
+  });
+}
+
+// Closes a tour, reporting how a STARTED tour ended (completed, or dismissed
+// with a reason) at most once. A tour that never started reports nothing.
+function endGuideTour(
+  tour: GuideTour,
+  outcome: 'completed' | 'dismissed',
+  detail: string
+) {
+  if (tour.started && !tour.closed && !tour.healthEnded) {
+    tour.healthEnded = true;
+    reportGuideTour(tour, outcome, detail);
+  }
+  closeGuideTour(tour);
+}
+
 function closeGuideTour(tour: GuideTour) {
   tour.closed = true;
   // Cancels a step still waiting for its anchor.
@@ -319,6 +358,11 @@ function uncoveredTourElement(element: Element | null) {
 
 function showTourStep(tour: GuideTour, element: Element | null) {
   const step = tour.state.steps[tour.state.index];
+  reportGuideTour(
+    tour,
+    'step_viewed',
+    `${step.target}:${tour.state.index + 1}`
+  );
   if (element) {
     releaseScrollAnchorTopPin();
     element.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -333,8 +377,8 @@ function showTourStep(tour: GuideTour, element: Element | null) {
     waitForUser: false,
     tour,
     // Shared by this step's "moving" copies, so it matches on the tour.
-    finish() {
-      closeGuideTour(tour);
+    finish(action) {
+      endGuideTour(tour, 'dismissed', `${step.target}:${action}`);
     }
   };
   setCurrent(spotlight);
@@ -361,7 +405,15 @@ export async function startGuideTour({
   path: string;
   error?: string;
 }> {
-  if (activeTour) closeGuideTour(activeTour);
+  // A visible tour that this one replaces ends as dismissed (replaced).
+  if (activeTour) {
+    const replaced = activeTour;
+    endGuideTour(
+      replaced,
+      'dismissed',
+      `${replaced.state.steps[replaced.state.index]?.target || ''}:replaced`
+    );
+  }
   const tour: GuideTour = {
     state: createGuideTourState(steps),
     assistant,
@@ -397,6 +449,7 @@ export async function startGuideTour({
     };
   }
   if (!element) {
+    reportGuideTour(tour, 'target_missing', first.target);
     closeGuideTour(tour);
     return {
       ok: false,
@@ -416,6 +469,7 @@ export async function startGuideTour({
   }
   tour.started = true;
   current?.finish('replaced');
+  reportGuideTour(tour, 'started', first.target);
   showTourStep(tour, element);
   return { ok: true, shown: true, ...base };
 }
@@ -429,6 +483,13 @@ async function settleTourStep(
 ) {
   const found = await element;
   if (tour.closed || token !== tour.moveToken) return;
+  if (!found) {
+    reportGuideTour(
+      tour,
+      'target_missing',
+      tour.state.steps[tour.state.index].target
+    );
+  }
   // A missing or covered anchor still shows the step's caption (no ring);
   // the layer keeps looking for it in case it renders a moment later.
   showTourStep(tour, uncoveredTourElement(found));
@@ -445,7 +506,12 @@ async function moveGuideTour(tour: GuideTour, action: GuideTourAction) {
   if (tour.closed) return;
   const nextState = advanceGuideTour(tour.state, action);
   if (nextState.done) {
-    closeGuideTour(tour);
+    const step = tour.state.steps[tour.state.index];
+    if (action === 'close') {
+      endGuideTour(tour, 'dismissed', `${step.target}:close`);
+    } else {
+      endGuideTour(tour, 'completed', tour.state.steps[0].target);
+    }
     return;
   }
   if (nextState.index === tour.state.index) return;
@@ -481,7 +547,12 @@ function reconcileGuideTourRoute(route: string) {
   });
   if (decision.kind === 'stay') return;
   if (decision.kind === 'end') {
-    closeGuideTour(tour);
+    // Before Step 1 showed, this only cancels the start (nothing reported).
+    endGuideTour(
+      tour,
+      'dismissed',
+      `${tour.state.steps[tour.state.index].target}:left_route`
+    );
     return;
   }
   tour.state = { ...tour.state, index: decision.index };

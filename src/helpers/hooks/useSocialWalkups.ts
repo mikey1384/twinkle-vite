@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppContext } from '~/contexts';
 import { useToast } from '~/contexts/Toast';
 import { trackEvent } from '~/helpers/analytics';
+import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import {
   CHALLENGE_MODE,
   inPlaceWalkupResult,
@@ -14,6 +15,7 @@ import {
   socialWalkupStore,
   walkUpRequestOptions,
   type JoinIntent,
+  type JoinVerb,
   type SocialMatchReady,
   type SocialPerson,
   type SocialVisit
@@ -109,6 +111,9 @@ export function useWalkUp() {
     // Sent from the "Watching {host}" bar inside the app: never navigate
     // (that would reload the frame and drop the watch stream).
     stayInPlace?: boolean;
+    // The button's verb when the caller knows it (Feature Health only: a
+    // Challenge is counted apart from a room Join or a queue Play).
+    verb?: JoinVerb;
   }): Promise<void> {
     const { buildId, host, intent, source, appTitle } = args;
     const previousVisit = socialWalkupStore.get(buildId).visit;
@@ -127,6 +132,12 @@ export function useWalkUp() {
           visit: previousVisit
         }
       : null;
+    // Feature Health (watch_challenge): counts only, e.g. "card:play:in_place".
+    // Only a real Challenge (a head-to-head the member must answer) counts as
+    // one; a room Join or a queue Play is neither Watch nor Challenge.
+    const healthDetail = `${source}:${intent}${stayInPlace ? ':in_place' : ''}`;
+    let isChallenge = intent !== 'watch' && args.verb === 'challenge';
+    if (isChallenge) reportChallengeClicked(healthDetail);
     const outcome = await walkUpToMember({
       buildId,
       hostUserId: host.id,
@@ -136,8 +147,19 @@ export function useWalkUp() {
       // are handled while staying on Home.
       ...walkUpRequestOptions({ stayInPlace })
     });
+    // A head-to-head the caller could not name (a card's "again") shows
+    // itself in the answer.
+    if (intent !== 'watch' && !isChallenge && outcome?.directChallenge === true) {
+      isChallenge = true;
+      reportChallengeClicked(healthDetail);
+    }
+    const challengeHealthDetail = isChallenge ? healthDetail : null;
     const notice = joinNotice(outcome?.status, host.username);
     if (notice) {
+      // A Watch whose host is gone is not a challenge error.
+      if (challengeHealthDetail) {
+        reportChallengeError(challengeHealthDetail, notice.kind);
+      }
       trackEvent('social_walkup', {
         app_id: buildId,
         intent,
@@ -164,10 +186,19 @@ export function useWalkUp() {
         source,
         appTitle,
         outcome,
-        requestedFrom
+        requestedFrom,
+        challengeHealthDetail
       });
     }
-    return land({ buildId, host, intent, source, appTitle, outcome });
+    return land({
+      buildId,
+      host,
+      intent,
+      source,
+      appTitle,
+      outcome,
+      challengeHealthDetail
+    });
   };
 
   // A challenge (or Play next) sent while watching inside /app/:buildId. The
@@ -181,7 +212,8 @@ export function useWalkUp() {
     source,
     appTitle,
     outcome,
-    requestedFrom
+    requestedFrom,
+    challengeHealthDetail
   }: {
     buildId: number;
     host: SocialPerson;
@@ -190,6 +222,7 @@ export function useWalkUp() {
     appTitle?: string;
     outcome: any;
     requestedFrom: { generation: number; visit: SocialVisit | null };
+    challengeHealthDetail: string | null;
   }) {
     const sameViewer =
       socialWalkupStore.getGeneration() === requestedFrom.generation;
@@ -239,6 +272,11 @@ export function useWalkUp() {
       source
     });
     if (result.kind === 'toast') {
+      // A challenge from the Watch bar the host can't take now (busy or
+      // gone; a 'later' cooldown is not a failure).
+      if (challengeHealthDetail && result.outcome !== 'later') {
+        reportChallengeError(challengeHealthDetail, result.outcome);
+      }
       if (!sameViewer) return;
       // The watch visit (and the stream under it) stays exactly as it was.
       showToast({ message: result.message, duration: 4000 });
@@ -307,7 +345,8 @@ export function useWalkUp() {
     intent,
     source,
     appTitle,
-    outcome
+    outcome,
+    challengeHealthDetail
   }: {
     buildId: number;
     host: SocialPerson;
@@ -315,6 +354,7 @@ export function useWalkUp() {
     source: 'live_now' | 'profile' | 'card';
     appTitle?: string;
     outcome: any;
+    challengeHealthDetail: string | null;
   }) {
     if (
       outcome?.status === 'drop-in' &&
@@ -400,6 +440,9 @@ export function useWalkUp() {
             : {})
         }
       : { host, status: 'unavailable', walkupId: null, joinable: null };
+    if (challengeHealthDetail && !hasVisit) {
+      reportChallengeError(challengeHealthDetail, 'unavailable');
+    }
     const previous = socialWalkupStore.get(buildId).visit;
     if (intent === 'watch' && previous?.status === 'waiting' && previous.walkupId) {
       void walkAwayFromMember({ buildId, walkupId: previous.walkupId });
@@ -452,10 +495,35 @@ export function useWalkUp() {
     if (isDirectChallenge && !alreadyInThisApp) {
       return;
     }
+    // Feature Health: a Watch that really begins (it opens the app on the
+    // host's watch target), never a Watch that found nothing to watch.
+    if (intent === 'watch' && canTarget && visit.status === 'watch') {
+      reportFeatureHealth({
+        feature: 'watch_challenge',
+        outcome: 'spectate_started',
+        detail: source
+      });
+    }
     navigate(`/app/${buildId}`, {
       state: canTarget ? { buildLaunchTarget: socialLaunchTarget(buildId, visit) } : null
     });
   }
+}
+
+function reportChallengeClicked(detail: string) {
+  reportFeatureHealth({
+    feature: 'watch_challenge',
+    outcome: 'challenge_clicked',
+    detail
+  });
+}
+
+function reportChallengeError(detail: string, reason: string) {
+  reportFeatureHealth({
+    feature: 'watch_challenge',
+    outcome: 'challenge_error',
+    detail: `${detail}:${reason}`
+  });
 }
 
 function isOnAppRoute(pathname: string, buildId: number) {

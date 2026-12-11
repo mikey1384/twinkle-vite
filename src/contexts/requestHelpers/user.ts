@@ -6,6 +6,10 @@ import request from './axiosInstance';
 import axios from 'axios';
 import URL from '~/constants/URL';
 import { trackEvent } from '~/helpers/analytics';
+import {
+  postClientFeatureHealth,
+  type ClientFeatureHealthPayload
+} from '~/helpers/featureHealthBeacon';
 import { clientVersion } from '~/constants/defaultValues';
 import { RequestHelpers } from '~/types';
 import { queryStringForArray } from '~/helpers/stringHelpers';
@@ -741,6 +745,22 @@ export default function userRequestHelpers({
         return data;
       } catch (error) {
         return handleError(error);
+      }
+    },
+    // Feature Health Telemetry (2.7.74): one allowlisted client health event,
+    // through the same direct keepalive sender reportFeatureHealth uses.
+    // Logged-out viewers send nothing; every failure (a 404 mid-deploy
+    // included) is swallowed and never reaches handleError.
+    async recordClientFeatureHealth(payload: ClientFeatureHealthPayload) {
+      try {
+        if (!auth()?.headers?.authorization) return false;
+        return await postClientFeatureHealth({
+          auth,
+          url: `${URL}/telemetry/client-event`,
+          payload
+        });
+      } catch {
+        return false;
       }
     },
     // Bridge Builder funnel telemetry; fire-and-forget, never shown to anyone.

@@ -896,6 +896,7 @@ export default function LiveNow({
       buildId: app.appId,
       host: choice.member,
       intent: 'watch',
+      verb: 'watch',
       source: 'live_now',
       appTitle: app.title
     }).finally(() => {
@@ -958,6 +959,7 @@ export default function LiveNow({
       buildId: targetAppId,
       host: member,
       intent: action.intent,
+      verb: action.verb,
       source: 'live_now',
       appTitle: app?.title
     }).finally(() => {
@@ -1078,6 +1080,7 @@ export default function LiveNow({
         buildId: app.appId,
         host: choice.member,
         intent: choice.intent,
+        verb: choice.verb,
         source: 'live_now',
         appTitle: app.title
       }).finally(() => {

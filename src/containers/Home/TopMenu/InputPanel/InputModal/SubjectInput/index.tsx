@@ -259,6 +259,7 @@ function SubjectInput({
   const [description, setDescription] = useState(details.description);
   const writing = useWritingProvenance({
     title, text: description, initial: details.writingActivity,
+    healthDetail: 'subject',
     replaceText: (value, field) => field === 'title' ? handleSetTitle(value) : handleSetDescription(value)
   });
   const descriptionFieldShownRef = useRef(subject.descriptionFieldShown);

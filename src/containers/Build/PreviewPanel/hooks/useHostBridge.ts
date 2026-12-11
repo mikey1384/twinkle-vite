@@ -1,3 +1,4 @@
+import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import { getAppInfoRelease } from '~/helpers/buildAppInfo';
 import {
   resolveAppBridgeUrl
@@ -1800,6 +1801,24 @@ export function useHostBridge({
           },
           targetBridge.targetOrigin
         );
+      },
+      onLinkHealth: ({ sessionId, peerId, attemptId, event, reason }) => {
+        // Feature Health: discrete link transitions only (never per frame).
+        // ws_fallback comes only from an active attempt's local failure, with
+        // a closed reason code; connect/relay/fallback count once per
+        // connection attempt so distinct matches are never hidden by the
+        // identical-key cooldown.
+        const perAttempt =
+          event === 'rtc_connected' ||
+          event === 'turn_relay_connected' ||
+          event === 'ws_fallback';
+        reportFeatureHealth({
+          feature: 'netcode_runtime',
+          outcome: event,
+          detail: reason || null,
+          attemptKey: perAttempt ? `${sessionId}|${peerId}|${attemptId}` : null,
+          meta: { build_id: Number(activeWorldSessions.get(sessionId)?.buildId) || 0 }
+        });
       },
       onTransportChange: ({ sessionId, peerId, transport, reason }) => {
         const owned = activeWorldSessions.get(sessionId);

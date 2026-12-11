@@ -1,4 +1,8 @@
 import { trackEvent } from '~/helpers/analytics';
+import {
+  featureHealthErrorCode,
+  reportFeatureHealth
+} from '~/helpers/featureHealthBeacon';
 import { activeGameplayProps } from '~/constants/appShell';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
@@ -196,6 +200,21 @@ export interface BattleApi {
 
 type Phase = 'loading' | 'talk' | 'question' | 'loot' | 'done' | 'error';
 
+// Feature Health: an error screen a member saw (counts only), e.g.
+// detail "rehunt:answer:http_500".
+function reportBattleErrorScreen(
+  mode: string,
+  outcome: 'error_banner' | 'prepare_timeout' | 'sync_error',
+  step: string,
+  error?: unknown
+) {
+  reportFeatureHealth({
+    feature: 'word_battle_screen',
+    outcome,
+    detail: [mode, step, featureHealthErrorCode(error)].filter(Boolean).join(':')
+  });
+}
+
 // Waits that stop while the tab is hidden, so a battle never plays on (and
 // never heats a phone) in the background.
 const wait = (ms: number) =>
@@ -343,6 +362,10 @@ export default function BattleScreen({
   logOpenRef.current = logOpen;
   const [cooldownWaived, setCooldownWaived] = useState(false);
   const [errorText, setErrorText] = useState('');
+  // Feature Health: which battle kind an error screen belongs to.
+  const battleMode = rehunt ? 'rehunt' : practice ? 'practice' : 'battle';
+  const battleModeRef = useRef(battleMode);
+  battleModeRef.current = battleMode;
   // Engine 2: the meters (HP, half-hearts, focus), whose turn it is, a card
   // on screen, the first battle's tip and the HP segments draining now.
   const [meter, setMeter] = useState<BattleMeter | null>(initial.battle || null);
@@ -664,6 +687,7 @@ export default function BattleScreen({
           setEntered(true);
           setErrorText('The battle got out of sync. Tap Try again to resume.');
           setPhase('error');
+          reportBattleErrorScreen(battleModeRef.current, 'sync_error', 'open');
           return;
         }
         const deliveredAtMs = Date.now() - (state.servedAgoMs || 0);
@@ -708,6 +732,11 @@ export default function BattleScreen({
         console.error(error);
         setErrorText('The monster wandered off. Try again in a moment.');
         setPhase('error');
+        if (error?.message === 'battle_prepare_timeout') {
+          reportBattleErrorScreen(battleModeRef.current, 'prepare_timeout', 'open');
+        } else {
+          reportBattleErrorScreen(battleModeRef.current, 'error_banner', 'open', error);
+        }
       }
     })();
     return () => {
@@ -931,6 +960,9 @@ export default function BattleScreen({
       }
       setErrorText('The battle got out of sync. Tap Try again to resume.');
       setPhase('error');
+      if (mounted.current) {
+        reportBattleErrorScreen(battleModeRef.current, 'sync_error', 'continue');
+      }
       return;
     }
     await finish(nextState);
@@ -1039,6 +1071,9 @@ export default function BattleScreen({
       }
       setErrorText('The battle got out of sync. Tap Try again to resume.');
       setPhase('error');
+      if (mounted.current) {
+        reportBattleErrorScreen(battleModeRef.current, 'sync_error', 'deferred');
+      }
       return;
     }
     await finish(nextState);
@@ -1065,8 +1100,11 @@ export default function BattleScreen({
       });
     } catch (error) {
       console.error(error);
+      // Closed while the answer was in flight: no error screen, no beacon.
+      if (!mounted.current) return;
       setErrorText('The connection fizzled. Close and open the word to carry on.');
       setPhase('error');
+      reportBattleErrorScreen(battleModeRef.current, 'error_banner', 'answer', error);
       return;
     }
     if (!mounted.current) return;

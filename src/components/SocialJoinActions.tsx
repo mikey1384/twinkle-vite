@@ -14,6 +14,7 @@ import { isActivityShown } from '~/helpers/presenceVisibility';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   joinActions,
+  primaryJoinAction,
   joinableBadge,
   readJoinable,
   socialWalkupStore,
@@ -311,6 +312,12 @@ export default function SocialJoinActions({
           profilePicUrl: member.profilePicUrl || null
         },
         intent,
+        verb:
+          intent === 'watch'
+            ? 'watch'
+            : intent === 'play'
+              ? primaryJoinAction(joinable)?.verb
+              : undefined,
         source,
         appTitle
       });

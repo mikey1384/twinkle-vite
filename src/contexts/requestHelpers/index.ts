@@ -1,6 +1,8 @@
 import { getStoredItem, getTwinkleDeviceId } from '~/helpers/userDataHelpers';
 import { importWithRecovery } from '~/helpers/lazyImportHelpers';
 import { clientVersion } from '~/constants/defaultValues';
+import URL from '~/constants/URL';
+import { setFeatureHealthTransport } from '~/helpers/featureHealthBeacon';
 
 type RequestHelperModuleName =
   | 'build'
@@ -1209,6 +1211,7 @@ registerMethods('user', [
   'declineMeetupInvite',
   'makeMeetupCrewFounder',
   'disbandMeetupCrew',
+  'recordClientFeatureHealth',
   'trackMeetupQuestView',
   'loadMeetupCheckins',
   'loadLatestMeetupCheckin',
@@ -1408,6 +1411,13 @@ export default function requestHelpers(
     methodCache.set(methodName, helper);
     return helper;
   }
+
+  // Feature Health beacons (reportFeatureHealth) post directly with this
+  // set's synchronous auth provider: never through a lazy helper chunk, so a
+  // stale chunk can never trigger importWithRecovery's reload from a
+  // background beacon. The newest set (the live app's, or the lite host's)
+  // wins.
+  setFeatureHealthTransport({ url: `${URL}/telemetry/client-event`, auth });
 
   return new Proxy(baseHelpers, {
     get(target, prop) {

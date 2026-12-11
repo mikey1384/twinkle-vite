@@ -22,6 +22,10 @@ import {
   type OpenWandCardView,
   type SponsoredHelpPreview
 } from '~/helpers/sponsoredHelp';
+import {
+  featureHealthErrorCode,
+  reportFeatureHealth
+} from '~/helpers/featureHealthBeacon';
 
 export type SponsoredHelpTarget =
   | { channelId: number }
@@ -619,9 +623,17 @@ export default function SponsoredHelpModal({
       }
       setPolishUndo((current) => ({ ...current, [field]: text }));
       apply(polished);
+      reportFeatureHealth({ feature: 'ai_polish_ui', outcome: 'applied', detail: 'wand_objective' });
     } catch (polishError: any) {
       if (request !== polishRequestRef.current || !mountedRef.current) return;
       const limited = polishError?.response?.status === 429 || polishError?.status === 429;
+      reportFeatureHealth({
+        feature: 'ai_polish_ui',
+        outcome: 'error',
+        detail: ['wand_objective', limited ? 'http_429' : featureHealthErrorCode(polishError)]
+          .filter(Boolean)
+          .join(':')
+      });
       setPolishHint({
         field,
         error: true,
@@ -640,6 +652,7 @@ export default function SponsoredHelpModal({
     if (original === undefined) return;
     apply(original);
     clearPolish(field);
+    reportFeatureHealth({ feature: 'ai_polish_ui', outcome: 'undone', detail: 'wand_objective' });
   }
 
   function cancelPolish() {

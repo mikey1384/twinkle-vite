@@ -93,6 +93,7 @@ export default function SubjectInputForm({
   const [submitting, setSubmitting] = useState(false);
   const writing = useWritingProvenance({
     title, text: description, initial: subjectInputForm.writingActivity,
+    healthDetail: 'subject',
     replaceText: (value, field) => field === 'title' ? handleSetTitle(value) : handleSetDescription(value)
   });
 

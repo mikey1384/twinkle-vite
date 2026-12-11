@@ -1,4 +1,14 @@
-import { useCallback, useRef, useState, type ClipboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent
+} from 'react';
+import {
+  featureHealthErrorCode,
+  reportFeatureHealth
+} from '~/helpers/featureHealthBeacon';
 
 export interface WritingProvenance {
   typingDurationSec: number;
@@ -41,12 +51,16 @@ export default function useWritingProvenance({
   text,
   title,
   replaceText,
-  initial
+  initial,
+  healthDetail
 }: {
   text: string;
   title?: string;
   replaceText: (value: string, field: 'title' | 'body') => void;
   initial?: WritingActivity;
+  // Feature Health (ai_polish_ui): set where the composer is tracked, e.g.
+  // 'subject'; unset composers send nothing.
+  healthDetail?: string;
 }) {
   const activity = useRef({ ...(initial || emptyActivity()) });
   const lastEdit = useRef<number | null>(null);
@@ -63,6 +77,15 @@ export default function useWritingProvenance({
     activity.current.polishedField ||
     (title !== undefined && !text.trim() ? 'title' : 'body');
   const source = field === 'title' ? title || '' : text;
+
+  // Closing the composer drops a polish still in flight: its late answer (or
+  // rejection) is stale and never shows a notice or sends a health beacon.
+  useEffect(
+    () => () => {
+      generation.current++;
+    },
+    []
+  );
 
   const invalidate = useCallback(() => {
     generation.current++;
@@ -134,6 +157,15 @@ export default function useWritingProvenance({
       }
     } catch (error: any) {
       if (attempt === generation.current) {
+        if (healthDetail) {
+          reportFeatureHealth({
+            feature: 'ai_polish_ui',
+            outcome: 'error',
+            detail: [healthDetail, featureHealthErrorCode(error)]
+              .filter(Boolean)
+              .join(':')
+          });
+        }
         setNotice(
           error?.response?.status === 429 || error?.status === 429
             ? 'Daily polish limit reached.'
@@ -153,6 +185,13 @@ export default function useWritingProvenance({
     setPolished(true);
     replaceText(preview.after, field);
     invalidate();
+    if (healthDetail) {
+      reportFeatureHealth({
+        feature: 'ai_polish_ui',
+        outcome: 'applied',
+        detail: healthDetail
+      });
+    }
   }
 
   function revert() {
@@ -164,6 +203,13 @@ export default function useWritingProvenance({
     setPolished(false);
     replaceText(original, originalField);
     invalidate();
+    if (healthDetail) {
+      reportFeatureHealth({
+        feature: 'ai_polish_ui',
+        outcome: 'undone',
+        detail: healthDetail
+      });
+    }
   }
 
   return {

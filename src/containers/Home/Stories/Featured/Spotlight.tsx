@@ -27,6 +27,10 @@ import {
 } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import {
+  featureHealthErrorCode,
+  reportFeatureHealth
+} from '~/helpers/featureHealthBeacon';
+import {
   spotlightThumbShape,
   type SpotlightThumbShape
 } from './spotlightThumbShape';
@@ -1501,6 +1505,7 @@ function SpotlightCarousel({
     if (!userId) return openSignin();
     if (savingHelpful !== null) return;
     const momentId = activeItem.id;
+    const wasHelpful = !!activeItem.isHelpful;
     setSavingHelpful(momentId);
     setHelpfulError(null);
     try {
@@ -1512,8 +1517,15 @@ function SpotlightCarousel({
             : item
         )
       );
-    } catch {
+    } catch (error) {
       setHelpfulError(momentId);
+      reportFeatureHealth({
+        feature: 'spotlight_helpful',
+        outcome: 'error',
+        detail: [wasHelpful ? 'unmark' : 'mark', featureHealthErrorCode(error)]
+          .filter(Boolean)
+          .join(':')
+      });
     } finally {
       setSavingHelpful(null);
     }

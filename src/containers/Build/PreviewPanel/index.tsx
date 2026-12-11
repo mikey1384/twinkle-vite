@@ -61,6 +61,7 @@ import {
 } from './helpers/previewHelpers';
 import { createIframeFocusController } from '~/helpers/iframeFocus';
 import { modalStack } from '~/helpers/modalStack';
+import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import {
   socialLaunchFocusKey,
   startRuntimeFrameFocusHandoff
@@ -1106,7 +1107,14 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         getActiveElement: () => document.activeElement,
         getOpenModalCount: () => modalStack.getOpenCount(),
         requestFrame: (callback) => window.requestAnimationFrame(callback),
-        cancelFrame: (handle) => window.cancelAnimationFrame(handle)
+        cancelFrame: (handle) => window.cancelAnimationFrame(handle),
+        // Feature Health: the handoff ran out of attempts (counts only).
+        onGiveUp: (reason) =>
+          reportFeatureHealth({
+            feature: 'netcode_runtime',
+            outcome: 'focus_handoff_failed',
+            detail: socialMatchFocusKey ? `${reason}:social` : reason
+          })
       });
     }, [
       activePreviewFrame,

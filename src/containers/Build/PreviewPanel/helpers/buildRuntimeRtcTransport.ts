@@ -202,7 +202,70 @@ interface PeerEntry {
   drainingCandidates: boolean;
   handshakeTimer: ReturnType<typeof setTimeout> | null;
   disconnectGraceTimer: ReturnType<typeof setTimeout> | null;
+  // Feature Health: this connection attempt's local id, and which of its
+  // one-shot outcomes were reported (ICE connected, relay channel open, a
+  // fallback to WebSocket).
+  attemptId: number;
+  iceConnected: boolean;
+  relayReported: boolean;
+  fallbackReported: boolean;
   closed: boolean;
+}
+
+// Feature Health: the closed set of local reasons an active connection
+// attempt fell back to WebSocket. Never a peer-supplied string (a remote
+// rtcBye reason is not trusted) and never an error message.
+export const BUILD_RUNTIME_RTC_FALLBACK_REASONS = [
+  'ice_timeout',
+  'offer_failed',
+  'answer_failed',
+  'ice_failed',
+  'relay_unavailable',
+  'channel_error',
+  'peer_timeout',
+  'peer_limit'
+] as const;
+export type BuildRuntimeRtcFallbackReason =
+  (typeof BUILD_RUNTIME_RTC_FALLBACK_REASONS)[number];
+
+export type BuildRuntimeRtcLinkHealthEvent =
+  | 'rtc_connected'
+  | 'turn_relay_connected'
+  | 'ws_fallback'
+  | 'stall_detected'
+  | 'session_recovered';
+
+/**
+ * Maps a LOCAL setup/transport failure to its fallback code, or null for a
+ * normal teardown (clean bye, client disconnect, session closed, frame
+ * retired, unmount, a peer's own reason...), which is never a fallback.
+ */
+export function rtcFallbackReasonCode(
+  localReason: unknown
+): BuildRuntimeRtcFallbackReason | null {
+  switch (localReason) {
+    case 'ice-handshake-timeout':
+      return 'ice_timeout';
+    case 'offer-failed':
+      return 'offer_failed';
+    case 'answer-failed':
+      return 'answer_failed';
+    case 'ice-failed':
+    case 'conn-failed':
+      return 'ice_failed';
+    case 'ice-disconnected-timeout':
+      return 'peer_timeout';
+    case 'datachannel-error':
+    case 'datachannel-send-error':
+      return 'channel_error';
+    case 'relay-unavailable':
+    case 'ice-fetch-failed':
+      return 'relay_unavailable';
+    case 'peer-limit-or-rtc-unavailable':
+      return 'peer_limit';
+    default:
+      return null;
+  }
 }
 
 interface CachedIceEntry {
@@ -245,6 +308,19 @@ export interface BuildRuntimeRtcTransportManagerOptions {
     reason: string;
   }) => void;
   isViewerLoggedIn: () => boolean;
+  // Discrete peer-link transitions for Feature Health (never per packet),
+  // separate from onTransportChange (the SDK's notifications): ICE connected
+  // the first time, the relay channel opened, an active attempt fell back to
+  // WebSocket because of a local setup/transport failure (once per attempt,
+  // with a closed reason code), a transient disconnect (grace armed), and a
+  // recovery within the grace window. attemptId is local, never sent.
+  onLinkHealth?: (params: {
+    sessionId: string;
+    peerId: string;
+    attemptId: number;
+    event: BuildRuntimeRtcLinkHealthEvent;
+    reason?: BuildRuntimeRtcFallbackReason;
+  }) => void;
   isHostVisible?: () => boolean;
   isSessionActive?: (sessionId: string) => boolean;
   createPeerConnection?: (config: RTCConfiguration) => RtcPeerConnectionLike;
@@ -286,6 +362,7 @@ export function createBuildRuntimeRtcTransportManager(
   const disconnectGraceMs =
     options.disconnectGraceMs ?? BUILD_RUNTIME_RTC_DISCONNECT_GRACE_MS;
   let disposed = false;
+  let attemptSeq = 0;
 
   function peerKey(sessionId: string, peerId: string) {
     return `${sessionId}::${peerId}`;
@@ -352,12 +429,70 @@ export function createBuildRuntimeRtcTransportManager(
     }
   }
 
+  function notifyLinkHealth(
+    target: { sessionId: string; peerId: string; attemptId: number },
+    event: BuildRuntimeRtcLinkHealthEvent,
+    reason?: BuildRuntimeRtcFallbackReason
+  ) {
+    if (disposed || !options.onLinkHealth) return;
+    try {
+      options.onLinkHealth({
+        sessionId: target.sessionId,
+        peerId: target.peerId,
+        attemptId: target.attemptId,
+        event,
+        ...(reason ? { reason } : {})
+      });
+    } catch {
+      // telemetry never affects the transport
+    }
+  }
+
+  // An active match/attempt fell back to WebSocket because of a LOCAL setup
+  // or transport failure: once per connection attempt, whether or not the
+  // transport value changed (a peer that never left websocket counts too).
+  function reportFallback(
+    target: { sessionId: string; peerId: string },
+    localReason: string,
+    entry?: PeerEntry
+  ) {
+    const code = rtcFallbackReasonCode(localReason);
+    if (!code || disposed || !isSessionActive(target.sessionId)) return;
+    if (entry) {
+      if (entry.fallbackReported) return;
+      entry.fallbackReported = true;
+    }
+    notifyLinkHealth(
+      {
+        sessionId: target.sessionId,
+        peerId: target.peerId,
+        attemptId: entry ? entry.attemptId : ++attemptSeq
+      },
+      'ws_fallback',
+      code
+    );
+  }
+
+  function markRelayOpen(entry: PeerEntry) {
+    setEntryTransport(entry, 'udp-relay', 'datachannel-open');
+    if (entry.relayReported) return;
+    entry.relayReported = true;
+    notifyLinkHealth(entry, 'turn_relay_connected');
+  }
+
   function teardownPeerEntry(
     entry: PeerEntry,
     reason: string,
-    { notifyPeer = false, notifyFallback = true } = {}
+    {
+      notifyPeer = false,
+      notifyFallback = true,
+      // Feature Health: only local failure paths set this; a remote rtcBye,
+      // closePeer/closeSession and destroy never do.
+      localFailure = false
+    } = {}
   ) {
     if (entry.closed) return;
+    if (localFailure) reportFallback(entry, reason, entry);
     entry.closed = true;
     clearEntryTimers(entry);
     const oldDc = entry.dc;
@@ -493,15 +628,20 @@ export function createBuildRuntimeRtcTransportManager(
     dc.onopen = () => {
       if (entry.closed || disposed) return;
       clearEntryTimers(entry);
-      setEntryTransport(entry, 'udp-relay', 'datachannel-open');
+      markRelayOpen(entry);
     };
     dc.onclose = () => {
       if (entry.closed) return;
+      // Not a fallback signal: a channel also closes after a clean bye or
+      // disconnect; real link loss surfaces as ICE failure/timeout.
       teardownPeerEntry(entry, 'datachannel-closed', { notifyPeer: true });
     };
     dc.onerror = () => {
       if (entry.closed) return;
-      teardownPeerEntry(entry, 'datachannel-error', { notifyPeer: true });
+      teardownPeerEntry(entry, 'datachannel-error', {
+        notifyPeer: true,
+        localFailure: true
+      });
     };
     dc.onmessage = (ev) => {
       if (entry.closed || disposed) return;
@@ -521,7 +661,7 @@ export function createBuildRuntimeRtcTransportManager(
     };
     if (dc.readyState === 'open') {
       clearEntryTimers(entry);
-      setEntryTransport(entry, 'udp-relay', 'datachannel-open');
+      markRelayOpen(entry);
     }
   }
 
@@ -573,6 +713,10 @@ export function createBuildRuntimeRtcTransportManager(
       drainingCandidates: false,
       handshakeTimer: null,
       disconnectGraceTimer: null,
+      attemptId: ++attemptSeq,
+      iceConnected: false,
+      relayReported: false,
+      fallbackReported: false,
       closed: false
     };
     peers.set(key, entry);
@@ -580,7 +724,10 @@ export function createBuildRuntimeRtcTransportManager(
     entry.handshakeTimer = setTimeout(() => {
       if (entry.closed) return;
       if (entry.dc?.readyState !== 'open') {
-        teardownPeerEntry(entry, 'ice-handshake-timeout', { notifyPeer: true });
+        teardownPeerEntry(entry, 'ice-handshake-timeout', {
+          notifyPeer: true,
+          localFailure: true
+        });
       }
     }, handshakeTimeoutMs);
 
@@ -630,7 +777,9 @@ export function createBuildRuntimeRtcTransportManager(
           iceState === 'failed' || iceState === 'closed'
             ? `ice-${iceState}`
             : `conn-${connState}`,
-          { notifyPeer: true }
+          // 'closed' is our own close, not a failure (reportFallback maps
+          // only *-failed).
+          { notifyPeer: true, localFailure: true }
         );
         return;
       }
@@ -638,6 +787,7 @@ export function createBuildRuntimeRtcTransportManager(
       //    grace timer (mobile/Wi-Fi hiccups often recover within 1-3 s).
       if (iceState === 'disconnected' || connState === 'disconnected') {
         if (entry.disconnectGraceTimer === null) {
+          notifyLinkHealth(entry, 'stall_detected');
           entry.disconnectGraceTimer = setTimeout(() => {
             entry.disconnectGraceTimer = null;
             if (entry.closed) return;
@@ -652,7 +802,8 @@ export function createBuildRuntimeRtcTransportManager(
               curConn === 'closed'
             ) {
               teardownPeerEntry(entry, 'ice-disconnected-timeout', {
-                notifyPeer: true
+                notifyPeer: true,
+                localFailure: true
               });
             }
           }, disconnectGraceMs);
@@ -669,6 +820,11 @@ export function createBuildRuntimeRtcTransportManager(
         if (entry.disconnectGraceTimer !== null) {
           clearTimeout(entry.disconnectGraceTimer);
           entry.disconnectGraceTimer = null;
+          notifyLinkHealth(entry, 'session_recovered');
+        }
+        if (!entry.iceConnected) {
+          entry.iceConnected = true;
+          notifyLinkHealth(entry, 'rtc_connected');
         }
       }
     };
@@ -739,6 +895,11 @@ export function createBuildRuntimeRtcTransportManager(
       return;
     }
     if (!iceResult.relayAvailable || iceResult.iceServers.length === 0) {
+      // Whatever the server's own reason, the code is the closed local one
+      // (a guest viewer never had a relay to fall back from).
+      if (iceResult.fallbackReason !== 'guest-viewer') {
+        reportFallback({ sessionId, peerId }, 'relay-unavailable');
+      }
       void options
         .sendSignal({
           sessionId,
@@ -767,7 +928,10 @@ export function createBuildRuntimeRtcTransportManager(
         peerId,
         iceServers: iceResult.iceServers
       });
-      if (!entry || !entry.pc) return;
+      if (!entry || !entry.pc) {
+        reportFallback({ sessionId, peerId }, 'peer-limit-or-rtc-unavailable');
+        return;
+      }
       await entry.pc.setRemoteDescription({
         type: 'offer',
         sdp: sanitizedRemoteSdp
@@ -793,7 +957,13 @@ export function createBuildRuntimeRtcTransportManager(
       });
     } catch {
       if (entry && !entry.closed) {
-        teardownPeerEntry(entry, 'answer-failed', { notifyPeer: true });
+        teardownPeerEntry(entry, 'answer-failed', {
+          notifyPeer: true,
+          localFailure: true
+        });
+      } else if (!entry) {
+        // the peer connection itself could not be created
+        reportFallback({ sessionId, peerId }, 'answer-failed');
       }
     }
   }
@@ -874,6 +1044,11 @@ export function createBuildRuntimeRtcTransportManager(
         transport: 'websocket',
         reason: iceResult.fallbackReason || 'relay-unavailable'
       });
+      // Whatever the server's own reason, the code is the closed local one
+      // (a guest viewer never had a relay to fall back from).
+      if (iceResult.fallbackReason !== 'guest-viewer') {
+        reportFallback({ sessionId, peerId }, 'relay-unavailable');
+      }
       return {
         relayAvailable: false,
         transport: 'websocket',
@@ -910,6 +1085,7 @@ export function createBuildRuntimeRtcTransportManager(
         iceServers: iceResult.iceServers
       });
       if (!entry || !entry.pc) {
+        reportFallback({ sessionId, peerId }, 'peer-limit-or-rtc-unavailable');
         return {
           relayAvailable: false,
           transport: 'websocket',
@@ -948,7 +1124,13 @@ export function createBuildRuntimeRtcTransportManager(
       };
     } catch {
       if (entry && !entry.closed) {
-        teardownPeerEntry(entry, 'offer-failed', { notifyPeer: true });
+        teardownPeerEntry(entry, 'offer-failed', {
+          notifyPeer: true,
+          localFailure: true
+        });
+      } else if (!entry) {
+        // the peer connection itself could not be created
+        reportFallback({ sessionId, peerId }, 'offer-failed');
       }
       return {
         relayAvailable: false,
@@ -1179,7 +1361,10 @@ export function createBuildRuntimeRtcTransportManager(
       entry.dc.send(serialized);
       return 'sent';
     } catch {
-      teardownPeerEntry(entry, 'datachannel-send-error', { notifyPeer: true });
+      teardownPeerEntry(entry, 'datachannel-send-error', {
+        notifyPeer: true,
+        localFailure: true
+      });
       return 'not-open';
     }
   }

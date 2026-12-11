@@ -14,6 +14,7 @@ import {
   arrivalText,
   CHALLENGE_ACCEPTED_BANNER_TTL_MS,
   CHALLENGE_MODE,
+  JOIN_VERB_LABELS,
   queueChipText,
   returnToWatchVisit,
   socialWalkupStore,
@@ -961,6 +962,7 @@ export default function SocialWalkupOverlay({
         buildId,
         host: visit.host,
         intent: watchAction.intent,
+        verb: watchAction.label === JOIN_VERB_LABELS.challenge ? 'challenge' : 'play',
         source: 'card',
         appTitle: visit.appTitle,
         stayInPlace: true
