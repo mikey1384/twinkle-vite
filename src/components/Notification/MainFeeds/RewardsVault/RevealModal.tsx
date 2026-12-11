@@ -320,6 +320,7 @@ const extraNotesLabelClass = css`
 
 const extraNoteClass = css`
   display: flex;
+  align-items: flex-start;
   gap: 0.7rem;
   min-width: 0;
 `;

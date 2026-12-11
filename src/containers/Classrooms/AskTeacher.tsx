@@ -200,7 +200,9 @@ export default function AskTeacher({
             profilePicUrl={teacher.profilePicUrl || ''}
             size="4.6rem"
           />
-          <b>{teacher.username}</b>
+          <b className={pickedNameClass} title={teacher.username}>
+            {teacher.username}
+          </b>
           <Button
             variant="ghost"
             color="darkerGray"
@@ -440,4 +442,13 @@ const pickedClass = css`
   button {
     margin-left: auto;
   }
+`;
+
+// Lets a long unbroken username truncate instead of overflowing the row or
+// crushing the avatar.
+const pickedNameClass = css`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;

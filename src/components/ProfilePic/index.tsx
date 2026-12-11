@@ -20,21 +20,36 @@ function toCssSize(value?: number | string) {
 const containerBaseClass = css`
   position: relative;
   display: inline-block;
+  flex-shrink: 0;
   width: var(--profile-pic-size, 7rem);
   max-width: 100%;
   aspect-ratio: 1 / 1;
   user-select: none;
+`;
+
+// The circle and its badges live in a 1:1 frame sized only by the container's
+// width. If a flex parent (align-items: stretch) makes the outer box taller,
+// the frame stays square at the top, so the avatar can never become an oval.
+const squareFrameClass = css`
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
 
   @supports not (aspect-ratio: 1 / 1) {
     /* Safari ≤14 / legacy fallback */
-    display: inline-block;
-    width: var(--profile-pic-size, 7rem);
-    &::before {
-      content: '';
-      display: block;
-      padding-bottom: 100%;
-    }
+    height: 0;
+    padding-bottom: 100%;
   }
+`;
+
+const circleClass = css`
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  overflow: hidden;
 `;
 
 export default function ProfilePic({
@@ -158,56 +173,46 @@ export default function ProfilePic({
       onMouseEnter={() => setChangePictureShown(true)}
       onMouseLeave={() => setChangePictureShown(false)}
     >
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          borderRadius: '50%',
-          overflow: 'hidden'
-        }}
-      >
-        <img
-          alt="Thumbnail"
-          style={{
-            display: 'block',
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover'
-          }}
-          loading="lazy"
-          src={
-            displayedProfilePicUrl && !hasError
-              ? `${cloudFrontURL}${displayedProfilePicUrl}`
-              : '/img/default-avatar-4.png'
-          }
-          onError={() => setHasError(true)}
-        />
-        {!deviceIsMobile && (
-          <ChangePicture
-            shown={
-              myId === userId && isProfilePage && changePictureShown
-                ? true
-                : false
+      <div className={squareFrameClass}>
+        <div className={circleClass}>
+          <img
+            alt="Thumbnail"
+            style={{
+              display: 'block',
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover'
+            }}
+            loading="lazy"
+            src={
+              displayedProfilePicUrl && !hasError
+                ? `${cloudFrontURL}${displayedProfilePicUrl}`
+                : '/img/default-avatar-4.png'
             }
+            onError={() => setHasError(true)}
+          />
+          {!deviceIsMobile && (
+            <ChangePicture
+              shown={
+                myId === userId && isProfilePage && changePictureShown
+                  ? true
+                  : false
+              }
+            />
+          )}
+        </div>
+        {statusTagShown && (
+          <StatusTag
+            status={resolvedStatus}
+            large={large}
+            isProfilePage={isProfilePage}
+            size={statusSize}
           />
         )}
+        {activity && activityShown && activityBadgeShown ? (
+          <ActivityBadge activity={activity} />
+        ) : null}
       </div>
-      {statusTagShown && (
-        <StatusTag
-          status={resolvedStatus}
-          large={large}
-          isProfilePage={isProfilePage}
-          size={statusSize}
-        />
-      )}
-      {activity && activityShown && activityBadgeShown ? (
-        <ActivityBadge activity={activity} />
-      ) : null}
     </div>
   );
 
