@@ -118,6 +118,8 @@ export default function buildRequestHelpers({
   const PUBLIC_BUILD_LEADERBOARD_ORDER_VERSION = 2;
   const withRewardRuntime = createRewardRuntimeRenewal();
   const rewardRateLimitCooldown = createRewardRateLimitCooldown();
+  // A cold Concept Lab is generated on request; the iframe SDK waits 240s.
+  const CONCEPT_LAB_REQUEST_TIMEOUT_MS = 240_000;
 
   function getBuildRequestConfig({
     collapseKey,
@@ -1659,7 +1661,14 @@ export default function buildRequestHelpers({
             `${URL}/build/${buildId}/api/rewards/${op}`,
             payload,
             {
-              ...getBuildRequestConfig({ maxRetries: 0, ...(op === 'bank-result' || op === 'bank-progress' ? { totalTimeoutMs: 10_000 } : {}) }),
+              ...getBuildRequestConfig({
+                maxRetries: 0,
+                ...(op === 'bank-result' || op === 'bank-progress'
+                  ? { totalTimeoutMs: 10_000 }
+                  : op === 'concept-lab'
+                    ? { totalTimeoutMs: CONCEPT_LAB_REQUEST_TIMEOUT_MS }
+                    : {})
+              }),
               headers: { ...headers, 'x-build-reward-runtime': grant, ...(traceId ? { 'x-build-reward-request': traceId } : {}) }
             }
           );
@@ -9198,7 +9207,9 @@ export default function buildRequestHelpers({
       source?: 'math_lab';
       buildId?: number;
       ruleId?: string;
-      setKey?: string;
+      setKey?: string | null;
+      questionIndex?: number;
+      receiptId?: number;
       title?: string;
     }) {
       try {

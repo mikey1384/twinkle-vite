@@ -111,6 +111,15 @@ const execute = new AsyncFunction(
   `function appMcpControlsThisTab() {
      return Boolean(appMcpSessionId) || Boolean(appHelperAttached);
    }
+   function isGuestViewerActive(auth) {
+     return auth?.guest === true;
+   }
+   function triggerGuestRestriction(auth) {
+     auth.restrictions = (auth.restrictions || 0) + 1;
+   }
+   function createPreviewBridgeError(message, code) {
+     return Object.assign(new Error(message), { code });
+   }
    ${
      transformSync(
        `async function bridgeCase() { let response; switch(type) { ${source.slice(start, end)} } return response; }`,
@@ -125,12 +134,14 @@ function harness({
   helperAttached = false,
   grant = 'server-published-grant',
   changeUser = false,
+  guest = false,
   preview,
+  failWith,
   result = { awarded: true, balances: { xp: 120, coins: 15 } }
 }: any = {}) {
   const calls: any[] = [],
     balances: any[] = [];
-  const auth = { userIdRef: { current: 2 } };
+  const auth: any = { userIdRef: { current: 2 }, guest };
   const invoke = (type: string, payload: any = {}) =>
     execute(
       type,
@@ -147,13 +158,14 @@ function harness({
           current: async (request: any) => {
             calls.push(request);
             if (changeUser) auth.userIdRef.current = 3;
+            if (failWith) throw failWith;
             return result;
           }
         }
       },
       { current: (value: any) => balances.push(value) }
     );
-  return { invoke, calls, balances };
+  return { invoke, calls, balances, auth };
 }
 test('editor, workspace and automated preview requests cannot reach the award API', async () => {
   for (const options of [
@@ -519,4 +531,134 @@ test('the host bridge forwards puzzle-vault operations with only their fields', 
     preview.invoke('rewards:explanation-post', { receiptId: 3, text: 'x' })
   );
   assert.equal(preview.calls.length, 0);
+});
+
+// Concept Lab: published app only, puzzle identity only, exact reply and codes.
+test('rewards:concept-lab forwards only the puzzle identity on the published app', async () => {
+  const lab = {
+    ok: true,
+    interactiveLab: {
+      title: 'Pairing',
+      subject: 'math',
+      summary: 's',
+      html: '<p>lab</p>',
+      actions: []
+    },
+    source: 'generated'
+  };
+  const h = harness({ result: lab });
+  assert.deepEqual(
+    await h.invoke('rewards:concept-lab', {
+      ruleId: 'e1-daily',
+      setKey: '2026-12-12',
+      questionIndex: 2,
+      receiptId: 9,
+      runtimeGrant: 'forged',
+      userId: 99,
+      buildId: 7,
+      html: '<script>x</script>',
+      force: true
+    }),
+    lab
+  );
+  await h.invoke('rewards:concept-lab', { ruleId: 'standing', setKey: null });
+  await h.invoke('rewards:concept-lab', { ruleId: 'only' });
+  assert.deepEqual(
+    h.calls.map((call) => [call.operation, call.payload]),
+    [
+      [
+        'concept-lab',
+        { ruleId: 'e1-daily', setKey: '2026-12-12', questionIndex: 2, receiptId: 9 }
+      ],
+      ['concept-lab', { ruleId: 'standing', setKey: null }],
+      ['concept-lab', { ruleId: 'only' }]
+    ]
+  );
+  for (const call of h.calls) {
+    assert.equal(call.buildId, 2460);
+    assert.equal(call.token, 'scoped-token');
+    assert.equal(call.runtimeGrant, 'server-published-grant');
+  }
+  assert.equal(h.balances.length, 0);
+  assert.equal(isMutatingPreviewRequestType('rewards:concept-lab'), false);
+});
+
+test('rewards:concept-lab never reaches the API from drafts, automation or guests', async () => {
+  for (const options of [
+    { runtimeOnly: false },
+    { grant: null },
+    { automated: true },
+    { helperAttached: true }
+  ]) {
+    const h = harness({ ...options, preview: async () => ({ mode: 'preview' }) });
+    await assert.rejects(
+      h.invoke('rewards:concept-lab', { ruleId: 'e1-daily' }),
+      (error: any) => error.code === 'CONCEPT_LAB_PREVIEW'
+    );
+    assert.equal(h.calls.length, 0);
+  }
+  const guest = harness({ guest: true });
+  await assert.rejects(
+    guest.invoke('rewards:concept-lab', { ruleId: 'e1-daily' }),
+    (error: any) => error.code === 'guest_restricted'
+  );
+  assert.equal(guest.auth.restrictions, 1);
+  assert.equal(guest.calls.length, 0);
+  // A published guest has no reward grant: they still get the sign-in
+  // banner, not the preview refusal.
+  const grantlessGuest = harness({ guest: true, grant: null });
+  await assert.rejects(
+    grantlessGuest.invoke('rewards:concept-lab', { ruleId: 'e1-daily' }),
+    (error: any) => error.code === 'guest_restricted'
+  );
+  assert.equal(grantlessGuest.auth.restrictions, 1);
+  assert.equal(grantlessGuest.calls.length, 0);
+  // Drafts and automated tabs are refused before the guest banner.
+  for (const options of [
+    { runtimeOnly: false },
+    { automated: true },
+    { helperAttached: true }
+  ]) {
+    const h = harness({
+      ...options,
+      guest: true,
+      grant: null,
+      preview: async () => ({ mode: 'preview' })
+    });
+    await assert.rejects(
+      h.invoke('rewards:concept-lab', { ruleId: 'e1-daily' }),
+      (error: any) => error.code === 'CONCEPT_LAB_PREVIEW'
+    );
+    assert.equal(h.auth.restrictions, undefined);
+    assert.equal(h.calls.length, 0);
+  }
+});
+
+test('rewards:concept-lab preserves the API error codes', async () => {
+  for (const [code, status] of [
+    ['LESSON_LOCKED', 403],
+    ['CONCEPT_LAB_RATE_LIMIT', 429],
+    ['CONCEPT_LAB_BUSY', 503]
+  ] as const) {
+    const failure = Object.assign(new Error(code), { code, status });
+    const h = harness({ failWith: failure });
+    await assert.rejects(
+      h.invoke('rewards:concept-lab', { ruleId: 'e1-daily', setKey: 'a' }),
+      (error) => error === failure
+    );
+  }
+});
+
+test('the reward request helper gives a cold Concept Lab the SDK’s 240s deadline', () => {
+  const helpers = readFileSync(
+    new URL('../src/contexts/requestHelpers/build.ts', import.meta.url),
+    'utf8'
+  );
+  assert.match(helpers, /const CONCEPT_LAB_REQUEST_TIMEOUT_MS = 240_000;/);
+  const start = helpers.indexOf('async requestBuildRewards(');
+  const end = helpers.indexOf('async requestBuildCardCraft(', start);
+  assert.match(
+    helpers.slice(start, end),
+    /op === 'concept-lab'\s*\?\s*\{ totalTimeoutMs: CONCEPT_LAB_REQUEST_TIMEOUT_MS \}/
+  );
 });

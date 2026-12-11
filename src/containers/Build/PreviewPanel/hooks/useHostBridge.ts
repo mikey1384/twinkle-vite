@@ -6887,6 +6887,57 @@ export function useHostBridge({
             break;
           }
 
+          // Concept Lab for an unlocked reward puzzle: published app only,
+          // never a draft preview, guest or automated tab. Only the puzzle
+          // identity is forwarded; the server checks the lock and returns
+          // { ok, interactiveLab, source } or an error code
+          // (LESSON_LOCKED, CONCEPT_LAB_RATE_LIMIT, CONCEPT_LAB_BUSY).
+          // Order matters: drafts and automated tabs are refused first, then
+          // a published guest gets the sign-in banner (guests have no reward
+          // grant, so the grant check must come after), then a missing grant.
+          case 'rewards:concept-lab': {
+            if (!runtimeOnly || appMcpControlsThisTab()) {
+              throw createPreviewBridgeError(
+                'Concept Labs open in the approved published app.',
+                'CONCEPT_LAB_PREVIEW'
+              );
+            }
+            if (isGuestViewerActive(previewAuth)) {
+              triggerGuestRestriction(previewAuth);
+              throw createPreviewBridgeError(
+                'Sign in to open this Concept Lab.',
+                'guest_restricted'
+              );
+            }
+            const runtimeGrant = activeBuild.rewardRuntimeGrant;
+            if (!runtimeGrant) {
+              throw createPreviewBridgeError(
+                'Concept Labs open in the approved published app.',
+                'CONCEPT_LAB_PREVIEW'
+              );
+            }
+            const labPayload: Record<string, unknown> = {
+              ruleId: payload?.ruleId
+            };
+            for (const key of ['setKey', 'questionIndex', 'receiptId']) {
+              if (payload?.[key] !== undefined) labPayload[key] = payload[key];
+            }
+            const labToken = await ensureBuildApiToken(
+              ['rewards:claim'],
+              previewAuth
+            );
+            response = await requestRefs.requestBuildRewardsRef.current({
+              buildId: activeBuild.id,
+              diagnosticUserId: previewAuth.userIdRef.current,
+              operation: 'concept-lab',
+              payload: labPayload,
+              token: labToken,
+              runtimeGrant,
+              runtimeArtifactVersionId: activeBuild.publishedArtifactVersionId
+            });
+            break;
+          }
+
           case 'land:edit':
           case 'land:cells':
           case 'land:plots':
