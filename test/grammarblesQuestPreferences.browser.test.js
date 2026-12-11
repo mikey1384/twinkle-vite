@@ -978,7 +978,24 @@ test('independent Stomp submits explicitly and keeps each sentence review reacha
     }
     await page.evaluate(() => { window.answerRequests = []; window.showFixture('stomp'); });
     await page.getByRole('button', { name: /^1\s*One\./ }).click();
+    {
+      // a marked sentence is tagged, never crossed out (Mikey 12-12)
+      const marked = page.getByRole('button', { name: /^1\s*One\./ });
+      assert.equal(await marked.getAttribute('aria-pressed'), 'true');
+      assert.equal(await marked.getByText('Stomped', { exact: true }).isVisible(), true);
+      await page.mouse.move(0, 0);
+      // the button itself (not just its text) is never faded, filtered or struck
+      assert.deepEqual(await marked.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { opacity: style.opacity, filter: style.filter, hovered: el.matches(':hover') };
+      }), { opacity: '1', filter: 'none', hovered: false });
+      assert.deepEqual(await marked.evaluate((el) => [el, ...el.querySelectorAll('*')]
+        .map((node) => getComputedStyle(node).textDecorationLine)
+        .filter((line) => line.includes('line-through'))), []);
+      assert.equal(await marked.getByText('One.', { exact: true }).evaluate((el) => getComputedStyle(el).opacity), '1');
+    }
     await page.getByRole('button', { name: /^1\s*One\./ }).click();
+    assert.equal(await page.getByRole('button', { name: /^1\s*One\./ }).getByText('Stomped').count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Submit (Enter)', exact: true }).isEnabled(), false);
     await page.getByRole('button', { name: /^4\s*Four\./ }).click();
     await page.getByRole('button', { name: 'Submit (Enter)', exact: true }).click();
@@ -1042,6 +1059,43 @@ test('independent Stomp submits explicitly and keeps each sentence review reacha
       assert.equal(await page.evaluate(() => window.challengeRequests.length), 0, 'reading a saved ruling makes no AI request');
       await page.keyboard.press('Escape');
       await page.screenshot({ path: path.join(output, `stomp-review-${width}x${height}.png`), animations: 'disabled' });
+    }
+    {
+      // a clean stomp: its wrong sentences are tagged and stay readable,
+      // never crossed out (Mikey 12-12)
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.evaluate(() => {
+        const choices = window.fixtureRun.questions[0].choices;
+        window.showFixture('practice');
+        window.questAnswer = {
+          position: 0, isCorrect: true, selectedIndex: 10, correctIndex: 10, rights: 1, readMs: 1,
+          sentences: [1, 3].map((index) => ({
+            index, text: choices[index], isWrong: true, correctText: choices[index],
+            prompt: choices[index], ruleCard: null, challenge: null
+          }))
+        };
+      });
+      await page.getByRole('button', { name: 'Submit (Enter)', exact: true }).waitFor();
+      await page.getByRole('button', { name: /^2\s*The student/ }).click();
+      await page.getByRole('button', { name: /^4\s*The teacher/ }).click();
+      await page.getByRole('button', { name: 'Submit (Enter)', exact: true }).click();
+      const wrongCards = page.getByRole('button', { name: /✗ Wrong$/ });
+      await wrongCards.first().waitFor();
+      assert.equal(await wrongCards.count(), 2);
+      await page.mouse.move(0, 0);
+      // each wrong card's button itself stays at full strength, unfiltered
+      for (const card of await wrongCards.all()) {
+        assert.deepEqual(await card.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return { opacity: style.opacity, filter: style.filter, hovered: el.matches(':hover') };
+        }), { opacity: '1', filter: 'none', hovered: false });
+      }
+      // no button, nor anything inside one, is crossed out
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('button')]
+        .flatMap((button) => [button, ...button.querySelectorAll('*')])
+        .filter((node) => getComputedStyle(node).textDecorationLine.includes('line-through'))
+        .map((node) => node.textContent)), []);
+      await page.screenshot({ path: path.join(output, 'stomp-review-clean-1280x800.png'), animations: 'disabled' });
     }
     assert.deepEqual(errors, []);
     await page.close();

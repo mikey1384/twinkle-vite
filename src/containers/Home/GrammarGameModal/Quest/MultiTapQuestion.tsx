@@ -194,12 +194,12 @@ export default function MultiTapQuestion({
             const isReviewable =
               settled && !!onSelectReview && !!reviewIndices?.includes(i);
             const isInspecting = isReviewable && activeReviewIndex === i;
-            const isStruck =
-              (!settled && marks.includes(i)) ||
-              (settled && bit(wrongMask, i));
-            const isFadedStomp =
-              (!settled && marks.includes(i)) ||
-              (settled && bit(wrongMask, i) && !(off && !answer!.isCorrect));
+            // Mikey 12-12: no line through the words (it hid the sentence
+            // he wanted to cross-check); a pressed-in card and a tag say it
+            const isMarked = !settled && marks.includes(i);
+            // a wrong sentence the learner dealt with (a miss stays red)
+            const isSettledWrong =
+              settled && bit(wrongMask, i) && !(off && !answer!.isCorrect);
             return (
               <button
                 key={i}
@@ -208,7 +208,9 @@ export default function MultiTapQuestion({
                   cls.choice,
                   choiceExtra,
                   sentenceCls,
-                  isFadedStomp && stompedCls,
+                  isMarked && markedCls,
+                  isMarked && boss && bossMarkedCls,
+                  isSettledWrong && settledWrongCls,
                   settled && !bit(wrongMask, i) && cls.right,
                   off && !answer!.isCorrect && cls.wrong,
                   isReviewable && reviewableCls,
@@ -224,16 +226,23 @@ export default function MultiTapQuestion({
                 onClick={() => (isReviewable ? onSelectReview?.(i) : tap(i))}
               >
                 <span className={cls.key}>{i + 1}</span>
-                <span>
-                  <span className={isStruck ? strikeCls : undefined}>
-                    {sentence}
-                  </span>
+                <span className={sentenceTextCls}>
+                  {sentence}
                   {off && (
                     <span className={ownTagCls}>
                       {who} {bit(own!, i) ? 'stomped it' : 'left it standing'}
                     </span>
                   )}
                 </span>
+                {/* aria-pressed already tells a screen reader it's marked */}
+                {isMarked && (
+                  <span className={cx(stompTagCls, markedTagCls)} aria-hidden>
+                    Stomped
+                  </span>
+                )}
+                {isSettledWrong && (
+                  <span className={cx(stompTagCls, wrongTagCls)}>✗ Wrong</span>
+                )}
               </button>
             );
           })}
@@ -525,15 +534,73 @@ const sentenceCls = css`
     }
   }
 `;
-const strikeCls = css`
-  text-decoration: line-through;
-  text-decoration-thickness: 3px;
+// the sentence itself: never struck, faded or filtered, in any state, so
+// it can always be read and checked against the explanation
+const sentenceTextCls = css`
+  flex: 1 1 auto;
+  min-width: 0;
 `;
-const stompedCls = css`
+// a marked sentence while selecting: stomped down into the board, with a
+// gold rim, on a darker fill so its white text stays easy to read (the
+// light blue practice card was 2.7-3.6:1; this navy is 7.9-10.4:1)
+const markedCls = css`
   && {
-    opacity: 0.76;
-    filter: saturate(0.6);
+    border-color: #ffcb32;
+    background: linear-gradient(#1f4f9e, #173d80);
+    box-shadow:
+      inset 0 0 0 2px #ffcb32,
+      0 1px 0 rgba(26, 20, 38, 0.45);
+    transform: translateY(3px);
   }
+  &&:active {
+    transform: translateY(3px);
+  }
+`;
+// a boss's marked card: deep wine, still its own magenta family and not
+// the practice navy (white text 9.8-12.8:1)
+const bossMarkedCls = css`
+  && {
+    background: linear-gradient(#7a1f4f, #5c1640);
+  }
+`;
+// a wrong sentence once settled: slate, so it can't be taken for a green
+// right one or a red miss, at full strength so it stays easy to read
+const settledWrongCls = css`
+  && {
+    border-color: #3a4560;
+    background: linear-gradient(#66728d, #535f7a);
+    box-shadow: 0 4px 0 #2f3850;
+    color: #fff;
+    opacity: 1;
+  }
+`;
+// the small tag on the card's right edge, out of the sentence's way
+const stompTagCls = css`
+  flex: none;
+  align-self: center;
+  margin-left: 0.8rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 6px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  text-shadow: none;
+  white-space: nowrap;
+  @media (max-height: 480px) {
+    font-size: 0.95rem;
+    padding: 0.1rem 0.45rem;
+  }
+`;
+const markedTagCls = css`
+  background: #1a1426;
+  color: #ffcb32;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+`;
+const wrongTagCls = css`
+  background: rgba(26, 20, 38, 0.55);
+  color: #fff;
 `;
 const reviewableCls = css`
   && {
