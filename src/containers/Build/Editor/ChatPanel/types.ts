@@ -24,6 +24,7 @@ export type BuildLumineModel =
   | 'gpt-6.2-sol'
   | 'claude-sonnet-5-5'
   | 'claude-opus-5-5'
+  | 'gpt-6.3-astra'
   | 'claude-fable-5-2'
   // Retired stored preferences; normalization maps each to its replacement.
   | 'gpt-6.1-sol'

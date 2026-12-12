@@ -80,10 +80,6 @@ test('lumine workspace header exposes simple modes with advanced model choices',
   );
   assert.match(
     selectionHelperSource,
-    /const DEFAULT_LUMINE_MODEL_BY_MODE[\s\S]*?superlight: 'gpt-6-luna'[\s\S]*?light: 'gpt-6\.1-terra'[\s\S]*?medium: 'claude-sonnet-5-5'[\s\S]*?heavy: 'claude-opus-5-5'[\s\S]*?superheavy: 'claude-fable-5-2'/m
-  );
-  assert.match(
-    selectionHelperSource,
     /if \(!preferredOption\) return null;[\s\S]*?model: preferredOption\.model/m
   );
   assert.match(
@@ -119,12 +115,12 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
   assert.deepEqual(getAvailableLumineModes(fallbackOptions), [
     'auto', 'superlight', 'light', 'medium', 'heavy', 'superheavy'
   ]);
-  const withoutSonnet = fallbackOptions.filter(
-    (option) => option.model !== 'claude-sonnet-5-5'
+  const onlyManualMedium = fallbackOptions.filter(
+    (option) => option.mode !== 'medium' || option.manualSelectionOnly
   );
-  assert.ok(!getAvailableLumineModes(withoutSonnet).includes('medium'));
+  assert.ok(!getAvailableLumineModes(onlyManualMedium).includes('medium'));
   assert.equal(
-    getLumineSelectionForMode({ mode: 'medium', modelOptions: withoutSonnet }),
+    getLumineSelectionForMode({ mode: 'medium', modelOptions: onlyManualMedium }),
     null
   );
   assert.deepEqual(
@@ -139,18 +135,20 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
       // Super Light's second choice; choosing the mode still picks Luna.
       ['claude-haiku-5-5', 'superlight', 'medium'],
       ['gpt-6.1-terra', 'light', 'medium'],
+      ['gemini-4-neon', 'medium', 'medium'],
       ['claude-sonnet-5-5', 'medium', 'medium'],
       ['gpt-6.2-sol', 'medium', 'medium'],
       ['claude-opus-5-5', 'heavy', 'medium'],
+      ['gpt-6.3-astra', 'superheavy', 'medium'],
       ['claude-fable-5-2', 'superheavy', 'medium']
     ]
   );
   for (const [mode, model, reasoningEffort] of [
     ['superlight', 'gpt-6-luna', 'medium'],
     ['light', 'gpt-6.1-terra', 'medium'],
-    ['medium', 'claude-sonnet-5-5', 'medium'],
+    ['medium', 'gemini-4-neon', 'medium'],
     ['heavy', 'claude-opus-5-5', 'medium'],
-    ['superheavy', 'claude-fable-5-2', 'medium']
+    ['superheavy', 'gpt-6.3-astra', 'medium']
   ]) {
     assert.deepEqual(
       getLumineSelectionForMode({ mode, modelOptions: fallbackOptions }),
@@ -163,6 +161,40 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
     mode: 'auto',
     source: 'default'
   });
+});
+
+test('Super Heavy prefers Astra while honoring saved Fable picks and older catalogs', async () => {
+  const {
+    getAdvancedLumineModelOptions,
+    getLumineSelectionForMode,
+    getSelectableLumineModelOptions,
+    resolveLumineModelSelectionFromPolicy
+  } = await import('../src/containers/Build/Editor/helpers/lumineModelSelection.ts');
+  const mode = 'superheavy';
+  const [astra, fable] = getAdvancedLumineModelOptions({
+    mode,
+    modelOptions: getSelectableLumineModelOptions(null)
+  });
+  assert.equal(astra.label, 'GPT-6.3 Astra');
+  assert.equal(fable.label, 'Claude Fable 5.2');
+  const policy = {
+    lumineModelOptions: [fable, { ...astra, mode: undefined }]
+  };
+  const modelOptions = getSelectableLumineModelOptions(policy);
+  assert.equal(getLumineSelectionForMode({ mode, modelOptions }).model, astra.model);
+  assert.equal(
+    getLumineSelectionForMode({ mode, modelOptions: [fable] }).model,
+    fable.model
+  );
+  for (const { model } of [astra, fable]) {
+    assert.deepEqual(
+      resolveLumineModelSelectionFromPolicy({
+        ...policy,
+        lumineModelPreference: { model, source: 'stored', reasoningEffort: 'high' }
+      }),
+      { model, mode, source: 'stored', reasoningEffort: 'medium' }
+    );
+  }
 });
 
 test('lumine migrates retired stored choices to their replacement at its own thinking level', async () => {
@@ -266,7 +298,9 @@ test('an older API catalog of retired models and Super Heavy falls back to the c
       'light',
       'medium',
       'medium',
+      'medium',
       'heavy',
+      'superheavy',
       'superheavy'
     ]
   );

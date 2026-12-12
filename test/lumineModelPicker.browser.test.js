@@ -7,9 +7,10 @@ import { mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const require = createRequire(import.meta.url);
-const {
-  chromium
-} = require('/Users/mikey/.npm-packages/lib/node_modules/playwright');
+const { chromium } = require(
+  process.env.PLAYWRIGHT_MODULE ||
+    '/Users/mikey/.npm-packages/lib/node_modules/playwright'
+);
 const repo = fileURLToPath(new URL('..', import.meta.url));
 
 // Mount the actual Header, selector, preference hook and model catalog. Only
@@ -19,11 +20,11 @@ const fixture = `
 import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { library } from '@fortawesome/fontawesome-svg-core';
-import { faBolt, faRobot, faGear, faExpand, faCompress, faSparkles, faChevronDown, faChevronUp, faExclamationCircle, faLock, faGlobe } from '@fortawesome/pro-solid-svg-icons';
+import { faBolt, faRobot, faGear, faExpand, faCompress, faSparkles, faChevronDown, faChevronUp, faExclamationCircle, faLock, faGlobe, faSliders, faTimes } from '@fortawesome/pro-solid-svg-icons';
 import Header from './src/containers/Build/Editor/ChatPanel/Header';
 import useLumineModelSelection from './src/containers/Build/Editor/hooks/useLumineModelSelection';
 import { getSelectableLumineModelOptions, getLumineSelectionForMode } from './src/containers/Build/Editor/helpers/lumineModelSelection';
-library.add(faBolt, faRobot, faGear, faExpand, faCompress, faSparkles, faChevronDown, faChevronUp, faExclamationCircle, faLock, faGlobe);
+library.add(faBolt, faRobot, faGear, faExpand, faCompress, faSparkles, faChevronDown, faChevronUp, faExclamationCircle, faLock, faGlobe, faSliders, faTimes);
 const modelOptions = getSelectableLumineModelOptions(null).map(option => ({...option, typicalCallEnergyUnits:60000}));
 const initialPolicy = {
   limits: {}, usage: {},
@@ -54,7 +55,7 @@ function Fixture() {
       };
     })
   });
-  return <Header copilotPolicy={policy} aiUsagePolicy={energyPolicy} isOwner
+  return <Header compact={window.mobileToolbar} copilotPolicy={policy} aiUsagePolicy={energyPolicy} isOwner
     lumineChatVisibilityControl={{value:'private',savedValue:'private',loading:false,error:'',onSave:()=>true}}
     lumineModelSelectionControl={lumineModelSelectionControl}
     pageFeedbackEvents={[]} twinkleCoins={0} purchasingGenerationReset={false}
@@ -73,7 +74,8 @@ function compileFixture() {
   if (fixtureBundle) return fixtureBundle;
   const stubs = new Set([
     '~/components/Button',
-    '~/components/Modal',
+    '~/helpers',
+    '~/components/ErrorBoundary',
     '~/components/ProgressBar',
     '~/components/LumineRescueEntry',
     '~/components/AiEnergyDashboardModal',
@@ -101,6 +103,12 @@ function compileFixture() {
                 { resolveDir: repo, kind: args.kind }
               );
           });
+          builder.onLoad({ filter: /^~\/helpers$/, namespace: 'stub' }, () => ({
+            contents: 'export const isMobile=()=>!!window.mobileToolbar, isTablet=()=>false;'
+          }));
+          builder.onLoad({ filter: /ErrorBoundary$/, namespace: 'stub' }, () => ({
+            contents: 'export default function Boundary({children}){return children}'
+          }));
           builder.onLoad({ filter: /.*/, namespace: 'stub' }, (args) => ({
             contents:
               args.path === '~/theme/hooks/useRoleColor'
@@ -247,11 +255,11 @@ test(
         assert.equal(await model.isVisible(), true);
         assert.deepEqual(await model.locator('option').evaluateAll(
           items => items.map(item => item.value)
-        ), ['claude-sonnet-5-5', 'gpt-6.2-sol']);
-        assert.equal(await model.inputValue(), 'claude-sonnet-5-5');
+        ), ['gemini-4-neon', 'claude-sonnet-5-5', 'gpt-6.2-sol']);
+        assert.equal(await model.inputValue(), 'gemini-4-neon');
         await page.getByText('The default for building features with several parts.').waitFor();
         await model.selectOption('gpt-6.2-sol');
-        assert.equal(await model.inputValue(), 'claude-sonnet-5-5');
+        assert.equal(await model.inputValue(), 'gemini-4-neon');
         await page.evaluate(() => window.finishModelSave(true));
         await page.getByText('Try another approach to a tricky feature or bug.').waitFor();
         assert.equal(await model.inputValue(), 'gpt-6.2-sol');
@@ -303,6 +311,97 @@ test(
     }
   }
 );
+
+test('Super Heavy defaults to Astra and saves Fable on desktop and mobile', async () => {
+  const result = await compileFixture();
+  const browser = await chromium.launch({ headless: true });
+  const outputDirectory = process.env.LUMINE_PICKER_SCREENSHOTS;
+  if (outputDirectory) mkdirSync(outputDirectory, { recursive: true });
+  try {
+    for (const width of [900, 375]) {
+      const mobile = width === 375;
+      const page = await browser.newPage({
+        viewport: { width, height: 700 },
+        hasTouch: mobile
+      });
+      page.setDefaultTimeout(4000);
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<div id="root"></div><div id="modal"></div>');
+      await page.addStyleTag({
+        content: `*{box-sizing:border-box}html{font-size:10px;--px:1px;--ui-border:#dbe3ed;--theme-border:#418ceb;--chat-text:#2f3747;--build-workshop-title-font-size:1.6rem;--build-workshop-body-font-size:1.4rem;--build-workshop-small-font-size:1.1rem;--build-workshop-meta-font-size:1.1rem}body{margin:0;font-family:Arial;background:#f8fafc}`
+      });
+      await page.evaluate((mobile) => {
+        window.mobileToolbar = mobile;
+        window.startMode = 'heavy';
+      }, mobile);
+      await page.addScriptTag({ content: result.outputFiles[0].text });
+      const mode = page.getByRole('combobox', { name: 'Mode', exact: true });
+      await mode.selectOption('superheavy');
+      assert.deepEqual(await page.evaluate(() => window.pendingModelSave), {
+        model: 'gpt-6.3-astra',
+        reasoningEffort: 'medium'
+      });
+      await page.evaluate(() => window.finishModelSave(true));
+      const toggle = page.getByRole('button', {
+        name: 'Toggle advanced Lumine model choices'
+      });
+      if (mobile) await toggle.tap();
+      else await toggle.click();
+      const picker = mobile
+        ? page.getByRole('dialog', { name: 'Lumine settings' })
+        : page.locator('#root');
+      const model = picker.getByRole('combobox', { name: 'Model', exact: true });
+      assert.equal(await model.inputValue(), 'gpt-6.3-astra');
+      assert.deepEqual(await model.locator('option').allTextContents(), [
+        'GPT-6.3 Astra',
+        'Claude Fable 5.2'
+      ]);
+      for (const id of ['gpt-6.3-astra', 'claude-fable-5-2']) {
+        if (id === 'claude-fable-5-2') {
+          await model.selectOption(id);
+          assert.equal(await model.inputValue(), 'gpt-6.3-astra');
+          await page.evaluate(() => window.finishModelSave(true));
+          await picker
+            .getByText('Another Super Heavy choice for tricky builds.')
+            .waitFor();
+        }
+        assert.equal(await model.inputValue(), id);
+        assert.equal(
+          await picker
+            .getByRole('combobox', { name: 'Mode', exact: true })
+            .inputValue(),
+          'superheavy'
+        );
+        assert.ok(await model.getAttribute('aria-describedby'));
+        const fits = await picker.evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          const controls = element.querySelectorAll('select, [role="meter"]');
+          return (
+            element.scrollWidth <= element.clientWidth &&
+            [...controls].every((control) => {
+              const box = control.getBoundingClientRect();
+              return (
+                box.width > 60 &&
+                box.left >= bounds.left &&
+                box.right <= bounds.right
+              );
+            })
+          );
+        });
+        assert.ok(fits, 'mode, model and Energy meter fit inside the panel');
+        if (outputDirectory) {
+          await page.screenshot({
+            path: path.join(outputDirectory, `superheavy-${width}-${id}.png`),
+            animations: 'disabled'
+          });
+        }
+      }
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
 
 test(
   'real workspace Energy stays compact and refill details are a bounded click/tap popover',

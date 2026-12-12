@@ -127,6 +127,8 @@ const compactToolbarClass = css`
 `;
 
 const dialogHeaderClass = css`
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
   max-height: none;
   overflow: visible;
   border-bottom: 0;
@@ -787,7 +789,7 @@ function LumineModelSelectionSettings({
   const showModelDescription =
     advancedShown &&
     hasAdvancedModelOptions &&
-    control.value.mode === 'medium' &&
+    (control.value.mode === 'medium' || control.value.mode === 'superheavy') &&
     Boolean(selectedOption.description);
 
   return (
@@ -798,6 +800,22 @@ function LumineModelSelectionSettings({
         justify-content: flex-end;
         gap: 0.5rem;
         flex-wrap: wrap;
+        max-width: 100%;
+        [role='dialog'] & {
+          label,
+          select,
+          button,
+          > span {
+            font-size: 1.2rem;
+          }
+          label,
+          button {
+            min-height: 3.6rem;
+          }
+          select {
+            max-width: 13rem;
+          }
+        }
       `}
     >
       <LumineSelect
@@ -874,6 +892,8 @@ function LumineModelSelectionSettings({
           id={modelDescriptionId}
           className={css`
             flex-basis: 100%;
+            /* Keep the picker width stable when the description changes. */
+            contain: ${compact ? 'none' : 'inline-size'};
             text-align: right;
             font-size: 1rem;
             color: #475569;

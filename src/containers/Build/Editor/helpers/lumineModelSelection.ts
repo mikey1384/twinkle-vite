@@ -37,7 +37,7 @@ const DEFAULT_LUMINE_MODEL_BY_MODE: Record<BuildLumineMode, BuildLumineModel> =
     light: 'gpt-6.1-terra',
     medium: 'gemini-4-neon',
     heavy: 'claude-opus-5-5',
-    superheavy: 'claude-fable-5-2'
+    superheavy: 'gpt-6.3-astra'
   };
 
 // Retired models the server migrates (the former Super Heavy's Astra and
@@ -141,11 +141,18 @@ const FALLBACK_LUMINE_MODEL_OPTIONS: BuildLumineModelOption[] = [
     supportedReasoningEfforts: ['medium']
   },
   {
+    model: 'gpt-6.3-astra',
+    mode: 'superheavy',
+    label: 'GPT-6.3 Astra',
+    description: 'Try this for tough builds or bugs that Heavy couldn’t fix.',
+    defaultReasoningEffort: 'medium',
+    supportedReasoningEfforts: ['medium']
+  },
+  {
     model: 'claude-fable-5-2',
     mode: 'superheavy',
     label: 'Claude Fable 5.2',
-    description:
-      'Super Heavy mode: the most capable model, for builds Heavy cannot finish.',
+    description: 'Another Super Heavy choice for tricky builds.',
     defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: ['medium']
   }
@@ -166,6 +173,7 @@ function isCurrentLumineModel(value: unknown): value is BuildLumineModel {
     value === 'gpt-6.2-sol' ||
     value === 'claude-sonnet-5-5' ||
     value === 'claude-opus-5-5' ||
+    value === 'gpt-6.3-astra' ||
     value === 'claude-fable-5-2'
   );
 }
@@ -200,8 +208,7 @@ export function getSelectableLumineModelOptions(
     ? copilotPolicy.lumineModelOptions
     : [];
   // Only current models are offered. During an API/Vite overlap an older
-  // policy may still advertise retired models or Super Heavy; the fallback
-  // list below then stands in for it.
+  // policy may still advertise retired models. Keep any usable lineup it offers.
   const normalizedOptions = policyOptions
     .filter((option) => isCurrentLumineModel(option?.model))
     .map((option) => {
@@ -330,7 +337,9 @@ export function resolveLumineMode({
   ) {
     return 'medium';
   }
-  if (currentModel === 'claude-fable-5-2') return 'superheavy';
+  if (currentModel === 'gpt-6.3-astra' || currentModel === 'claude-fable-5-2') {
+    return 'superheavy';
+  }
   return 'heavy';
 }
 
