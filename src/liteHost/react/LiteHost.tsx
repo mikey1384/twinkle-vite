@@ -392,7 +392,9 @@ export function LiteHostBridge({
   // instead (onAiNeedsAccount runs first, in the bridge's catch)
   const aiBannerShownAtRef = useRef(0);
   const accountKindRef = useRef<'member' | 'app' | 'linked' | null>(accountKind);
-  accountKindRef.current = accountKind;
+  // The bridge checks the current player kind before requesting member
+  // scopes such as secrets:fetch. An app-only login cannot use an owner key.
+  accountKindRef.current = viewer?.id ? accountKind : null;
   const authHostRef = useRef<LiteAuthHost | null>(authHost);
   authHostRef.current = authHost;
   const previewAuth = useRef({

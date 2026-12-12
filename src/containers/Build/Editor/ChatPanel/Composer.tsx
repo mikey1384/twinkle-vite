@@ -1,3 +1,5 @@
+import { scanBuildSecret } from '~/helpers/buildSecretScan';
+import SecretNotice, { BUILT_IN_AI_PROMPT } from './SecretNotice';
 import React, { RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import LumineRescueEntry from '~/components/LumineRescueEntry';
@@ -47,6 +49,9 @@ interface ComposerProps {
     onSwitch: () => void;
   } | null;
   buildId: number;
+  secretNoticeShown: boolean;
+  onSecretDetected: () => void;
+  onOpenAppSecrets?: () => void;
   draftMessage: string;
   generating: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -75,6 +80,9 @@ export default function Composer({
   aiInputDisabledNotice,
   energyModelSwitch,
   buildId,
+  secretNoticeShown,
+  onSecretDetected,
+  onOpenAppSecrets,
   draftMessage,
   generating,
   inputRef,
@@ -240,6 +248,15 @@ export default function Composer({
           </span>
         </div>
       ) : null}
+      {secretNoticeShown ? (
+        <SecretNotice
+          onOpen={onOpenAppSecrets}
+          onUseAI={() => {
+            onDraftMessageChange(BUILT_IN_AI_PROMPT);
+            inputRef.current?.focus();
+          }}
+        />
+      ) : null}
       {aiInputDisabled ? (
         <AIDisabledNotice
           title={
@@ -329,8 +346,19 @@ export default function Composer({
           ref={inputRef}
           aria-label="Message Lumine"
           value={draftMessage}
+          onPaste={(event) => {
+            if (scanBuildSecret(event.clipboardData.getData('text/plain'))) {
+              event.preventDefault();
+              onSecretDetected();
+            }
+          }}
           onChange={(e) => {
             handleDismissSayHiNudge();
+            if (scanBuildSecret(e.target.value)) {
+              e.target.value = '';
+              onSecretDetected();
+              return;
+            }
             onDraftMessageChange(e.target.value);
           }}
           onFocus={handleDismissSayHiNudge}
@@ -431,7 +459,7 @@ export default function Composer({
             style={{ minWidth: '3rem', padding: '0.6rem 0.75rem' }}
           />
           <GameCTAButton
-            onClick={onSubmitMessage}
+            onClick={submitCleanMessage}
             aria-label={generating ? 'Queue message' : 'Send message'}
             disabled={
               aiInputDisabled ||
@@ -532,6 +560,11 @@ export default function Composer({
     );
   }
 
+  function submitCleanMessage() {
+    if (scanBuildSecret(draftMessage)) return onSecretDetected();
+    onSubmitMessage();
+  }
+
   function handleKeyDown(e: React.KeyboardEvent) {
     if (
       e.key === 'Enter' &&
@@ -540,7 +573,7 @@ export default function Composer({
       e.keyCode !== 229
     ) {
       e.preventDefault();
-      if (!submitting) onSubmitMessage();
+      if (!submitting) submitCleanMessage();
     }
   }
 }

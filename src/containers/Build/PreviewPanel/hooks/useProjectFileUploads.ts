@@ -1,3 +1,4 @@
+import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import type { RefObject } from 'react';
 import {
   getBuildAssetUploadValidationError,
@@ -245,6 +246,11 @@ export default function useProjectFileUploads({
     for (const entry of textUploadEntries) {
       try {
         const content = await entry.file.text();
+        if (scanBuildSecret(entry.normalizedPath) || scanBuildSecret(content)) {
+          const error = 'A project file looks like it contains a private key. Remove it before importing and use Settings → App Secrets.';
+          setProjectFileError(error);
+          return { success: false, importedCount: 0, error };
+        }
         uploadedProjectFiles.push({
           path: entry.normalizedPath,
           content

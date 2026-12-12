@@ -10,7 +10,9 @@ const { canUseBuildCommentInLumine, getBuildFeedbackComment,
   getBuildCommentFeedbackHandoff, addBuildCommentFeedback,
   formatBuildCommentFeedbackMessage } = feedbackHelpers;
 const appReferences = compile('src/containers/Build/Editor/helpers/appReferences.ts', {});
-const { createBuildChatDraftStore } = compile('src/containers/Build/Editor/helpers/chatDrafts.ts', {});
+const { createBuildChatDraftStore } = compile('src/containers/Build/Editor/helpers/chatDrafts.ts', {
+  '~/helpers/buildSecretScan': compile('src/helpers/buildSecretScan.ts', {})
+});
 const build = { id: 30, userId: 1, title: 'Math Lab' };
 const comment = { id: 80, content: 'The timer covers the answer on my phone.', uploader: { username: 'Alex' } };
 const feedback = { buildId: 30, buildTitle: 'Math Lab', comment: getBuildFeedbackComment(comment) };

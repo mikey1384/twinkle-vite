@@ -419,6 +419,9 @@ export interface ChatPanelProps {
   chatScrollRef: RefObject<HTMLDivElement | null>;
   chatEndRef: RefObject<HTMLDivElement | null>;
   onChatScroll: () => void;
+  secretNoticeShown: boolean;
+  onSecretDetected: () => void;
+  onOpenAppSecrets?: () => void;
   draftMessage: string;
   draftAppReferences: BuildAppReference[];
   onDraftAppReferencesChange: Dispatch<SetStateAction<BuildAppReference[]>>;

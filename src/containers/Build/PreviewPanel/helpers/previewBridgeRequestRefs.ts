@@ -47,6 +47,7 @@ export interface PreviewHostBridgeRequestRefs {
   deleteBuildRuntimeFileRef: AsyncRequestRef;
   uploadBuildRuntimeFilesRef: AsyncRequestRef;
   uploadBuildRuntimeClipRef: AsyncRequestRef;
+  fetchBuildSecretRef: AsyncRequestRef;
   getBuildRuntimeClipStatusRef: AsyncRequestRef;
   listBuildRuntimeClipsRef: AsyncRequestRef;
   getBuildMediaEnergyRef: AsyncRequestRef;

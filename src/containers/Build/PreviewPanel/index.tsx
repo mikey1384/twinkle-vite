@@ -142,6 +142,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       build,
       code,
       projectFiles,
+      draftSecretNotice,
       streamingProjectFiles = null,
       streamingFocusFilePath = null,
       isOwner,
@@ -969,7 +970,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       previewCodeSignature,
       runtimePreviewSrc: previewFrameSuspended ? null : runtimePreviewSrc,
       viewerKey: previewViewerKey,
-      workspacePreviewSrc: previewFrameSuspended
+      workspacePreviewSrc: previewFrameSuspended || draftSecretNotice
         ? null
         : normalizedPreviewSrcOverride || workspacePreviewSrc,
       onPreviewFrameRetiredRef,
@@ -1691,6 +1692,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
             onViewModeChange={handleViewModeChange}
           />
         )}
+        {!runtimeOnly && viewMode !== 'manual' && draftSecretNotice}
         {runtimeOnly && appHelperToolbarSlot
           ? createPortal(
               <AppHelperToolbarButton
@@ -1753,6 +1755,19 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
               onOpenRuntimeIssueProjectFile={openRuntimeIssueProjectFile}
               onPreviewFrameLoad={handlePreviewFrameLoad}
             />
+          ) : viewMode === 'preview' && draftSecretNotice ? (
+            <button
+              type="button"
+              className={css`
+                display: block;
+                margin: 2rem auto;
+                font-size: 1.5rem;
+                cursor: pointer;
+              `}
+              onClick={() => handleViewModeChange('code')}
+            >
+              Open code
+            </button>
           ) : viewMode === 'preview' ? (
             <PreviewStage
               audioMuted={previewAudioMuted}

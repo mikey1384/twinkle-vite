@@ -73,7 +73,7 @@ export function analyticsRoute(input: string, origin: string) {
   let group = 'other';
   const quiet =
     !local ||
-    /^\/(?:auth|reset|verify|join|cli|mcp\/authorize|app-capture|build\/preview|signup\/guardian)(?:\/|$)/.test(
+    /^\/(?:auth|reset|verify|join|cli|mcp\/authorize|app-capture|app-secrets\/parent|build\/preview|signup\/guardian)(?:\/|$)/.test(
       path
     );
   const tab =

@@ -66,6 +66,7 @@ export interface PreviewLaunchTarget {
 }
 
 export interface PreviewPanelProps {
+  draftSecretNotice?: React.ReactNode;
   className?: string;
   build: Build;
   code: string | null;

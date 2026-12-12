@@ -226,6 +226,9 @@ export default function useAppRequests({
   const queryViewerDb = useAppContext((v) => v.requestHelpers.queryViewerDb);
   const execViewerDb = useAppContext((v) => v.requestHelpers.execViewerDb);
   const exportViewerDb = useAppContext((v) => v.requestHelpers.exportViewerDb);
+  const fetchBuildSecret = useAppContext(
+    (v) => v.requestHelpers.fetchBuildSecret
+  );
   const getBuildApiToken = useAppContext(
     (v) => v.requestHelpers.getBuildApiToken
   );
@@ -554,6 +557,7 @@ export default function useAppRequests({
   const queryViewerDbRef = useRef(queryViewerDb);
   const execViewerDbRef = useRef(execViewerDb);
   const exportViewerDbRef = useRef(exportViewerDb);
+  const fetchBuildSecretRef = useRef(fetchBuildSecret);
   const getBuildApiTokenRef = useRef(getBuildApiToken);
   const getBuildApiUserRef = useRef(getBuildApiUser);
   const getBuildApiUsersRef = useRef(getBuildApiUsers);
@@ -721,6 +725,7 @@ export default function useAppRequests({
     deleteBuildRuntimeFileRef,
     uploadBuildRuntimeFilesRef,
     uploadBuildRuntimeClipRef,
+    fetchBuildSecretRef,
     getBuildRuntimeClipStatusRef,
     listBuildRuntimeClipsRef,
     getBuildMediaEnergyRef,

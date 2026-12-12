@@ -1,3 +1,4 @@
+import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import type { BuildAppReference } from './appReferences';
 import type { BuildCommentFeedback } from '~/helpers/buildCommentFeedback';
 
@@ -36,8 +37,11 @@ export function createBuildChatDraftStore() {
             | ((current: BuildChatDraft[K]) => BuildChatDraft[K])
         ) {
           const current = getSnapshot();
-          const next =
+          let next =
             typeof value === 'function' ? value(current[field]) : value;
+          if (field === 'message' && typeof next === 'string' && scanBuildSecret(next)) {
+            next = '' as BuildChatDraft[K];
+          }
           if (Object.is(current[field], next)) return;
           drafts.delete(key);
           const updated = { ...current, [field]: next };

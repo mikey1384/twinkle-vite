@@ -52,6 +52,7 @@ const HANDOFF_EXEMPT_PREFIXES = [
   // AI app consent (OAuth state, PKCE challenge) and Connected AI Apps
   '/mcp',
   '/signup/guardian',
+  '/app-secrets/parent',
   '/domain/parent',
   '/domains/manage',
   '/lumine-pass/parent',

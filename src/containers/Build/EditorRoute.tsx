@@ -322,7 +322,9 @@ export default function BuildEditorRoute() {
             executionPlan: data.executionPlan || null,
             followUpPrompt: data.followUpPrompt || null,
             runtimeExplorationPlan: data.runtimeExplorationPlan || null,
-            projectManifest: data.projectManifest || null,
+            projectManifest: data.projectManifest
+              ? { ...data.projectManifest, secretWarning: data.secretWarning }
+              : null,
             capabilitySnapshot: data.capabilitySnapshot || null,
             projectFiles: nextProjectFiles,
             projectFilesHash:

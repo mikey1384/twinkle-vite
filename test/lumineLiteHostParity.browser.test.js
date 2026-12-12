@@ -55,6 +55,7 @@ export function createMockHelpers() {
   window.__calls = calls;
   const answers = {
     getBuildApiToken: (a) => ({ token: 'tok-' + a.buildId, scopes: a.scopes, expiresAt: 4102444800 }),
+    fetchBuildSecret: (a) => ({ data: { text: 'Hint for ' + a.input.message } }),
     getPrivateDbItem: (a) => ({ item: { key: a.key, value: 7, updatedAt: 1 } }),
     setPrivateDbItem: (a) => ({ item: { key: a.key, value: a.value, updatedAt: 2 } }),
     getSharedDbEntries: () => ({ entries: [{ id: 1, data: { note: 'hi' }, userId: 5 }], hasMore: false }),
@@ -98,6 +99,7 @@ import { createLiteSocketBinder } from './src/liteHost/react/liteSocket';
 import { createMockHelpers } from 'mock-helpers';
 
 const host = new URLSearchParams(location.search).get('host');
+const mode = new URLSearchParams(location.search).get('mode');
 const helpers = createMockHelpers();
 const viewer = { ...${JSON.stringify(VIEWER)}, rewardRuntimeGrant: 'grant-1', cardCraftRuntimeGrant: null, capabilitySnapshot: { build: { isPublic: true } } };
 const appOrigin = 'http://app.test';
@@ -105,16 +107,17 @@ const appOrigin = 'http://app.test';
 function PreviewPanelHost({ frame, nonce, loadId }) {
   // PreviewPanel/index.tsx's runtime wiring, verbatim in shape.
   const { getBuildApiTokenRef, previewRequestRefs } = useAppRequests({});
-  const build = useMemo(() => ({ id: ${BUILD_ID}, title: 'Fixture App', userId: 9, username: 'maker', isPublic: 1, publishedArtifactVersionId: ${VERSION_ID}, currentArtifactVersionId: ${VERSION_ID}, rewardRuntimeGrant: 'grant-1', cardCraftRuntimeGrant: null }), []);
+  const build = useMemo(() => ({ id: ${BUILD_ID}, title: 'Fixture App', userId: mode === 'workspace' ? viewer.id : 9, username: 'maker', isPublic: 1, publishedArtifactVersionId: ${VERSION_ID}, currentArtifactVersionId: ${VERSION_ID}, rewardRuntimeGrant: 'grant-1', cardCraftRuntimeGrant: null }), []);
   const previewRootRef = useRef(frame);
   const confirmations = useHostConfirmations({ build, keyUserId: viewer.id, previewRootRef });
   const r = (v) => ({ current: v });
-  const previewAuth = useRef({ buildRef: r(build), isOwnerRef: r(false), userIdRef: r(viewer.id), usernameRef: r(viewer.username), profilePicUrlRef: r(viewer.profilePicUrl), ageTierRef: r(viewer.ageTier), guestSessionIdRef: r(null), buildApiTokenRef: r(null), getBuildApiTokenRef, setGuestRestrictionBannerVisible: () => {} }).current;
+  const previewAuth = useRef({ buildRef: r(build), isOwnerRef: r(mode === 'studio'), userIdRef: r(mode === 'guest' ? null : viewer.id), usernameRef: r(viewer.username), profilePicUrlRef: r(viewer.profilePicUrl), ageTierRef: r(viewer.ageTier), guestSessionIdRef: r(null), buildApiTokenRef: r(null), getBuildApiTokenRef, setGuestRestrictionBannerVisible: () => {} }).current;
   const metaRef = useRef({ primary: { buildId: ${BUILD_ID}, codeSignature: null, messageNonce: nonce, viewerKey: 'user:' + viewer.id, bridgeLoadId: loadId, bridgeConfirmed: false, bridgeNonceRequestOpen: true, bridgeNonceRequestExpiresAt: Date.now() + 35000, hasLoaded: false }, secondary: { buildId: null, codeSignature: null, messageNonce: null, viewerKey: null, bridgeLoadId: null, bridgeConfirmed: false, bridgeNonceRequestOpen: false, bridgeNonceRequestExpiresAt: null, hasLoaded: false } });
   const sources = useMemo(() => ({ primary: frame.getAttribute('src'), secondary: null }), []);
   const [, setObs] = useState(() => buildEmptyRuntimeObservationState({ buildId: ${BUILD_ID}, codeSignature: null }));
   useHostBridge({
-    runtimeOnly: true, appLifecycleSource: 'published', captureScratch: null, previewSrcOverride: null, appMcpSessionId: null,
+    runtimeOnly: mode !== 'studio', appLifecycleSource: mode === 'studio' ? null : mode === 'workspace' ? 'workspace' : 'published',
+    captureScratch: mode === 'capture' ? {} : null, previewSrcOverride: mode === 'thumbnail' ? '/capture' : null, appMcpSessionId: null,
     appHelperRelayStateRef: useRef({ announcement: null, paired: null }), appHelperBridgeRef: useRef(null), appHelperEventsRef: useRef(null),
     buildId: build.id, buildIsPublic: 1, isOwner: false, userId: viewer.id, username: viewer.username, ageTier: viewer.ageTier, profilePicUrl: viewer.profilePicUrl,
     resolvedCapabilitySnapshot: viewer.capabilitySnapshot, resolvedRuntimeExplorationPlan: null, audioMuted: false, mountContext: null, launchTarget: null,
@@ -168,7 +171,7 @@ if (host === 'preview') {
   const info = { buildId: ${BUILD_ID}, versionId: ${VERSION_ID}, title: 'Fixture App', owner: { id: 9, username: 'maker' }, siteOrigin: 'http://site.test' };
   createRoot(root).render(
     <LiteHostProviders requestHelpers={helpers} viewer={viewer} onOpenSignin={() => {}}>
-      <LiteHostBridge info={info} frame={frame} viewer={viewer} metaRef={metaRef} retiredRef={retiredRef} onGuestRestricted={() => {}} />
+      <LiteHostBridge info={info} frame={frame} viewer={viewer} accountKind={mode === 'app-only' ? 'app' : 'member'} metaRef={metaRef} retiredRef={retiredRef} onGuestRestricted={() => {}} />
     </LiteHostProviders>
   );
 }
@@ -199,6 +202,7 @@ window.results = {};
     ['shared-db:get-entries', { topicKey: 'notes' }], ['shared-db:add-entry', { topicKey: 'notes', data: { note: 'yo' } }],
     ['coins:balance', {}], ['coins:charge', { priceId: 'gem', requestId: 'req_12345678' }],
     ['ai:chat', { promptId: 1, message: 'hello' }],
+    ['secrets:fetch', { name: 'DEEPSEEK_API_KEY', operation: 'deepseek.chat', input: { message: 'rainbows' }, token: 'ignored', buildId: 42 }],
     ['chat:subscribe', { roomKey: 'lobby' }],
     ['world:join', { worldKey: 'park', roomKey: 'main', player: { name: 'Mira' } }]
   ];
@@ -218,7 +222,12 @@ async function bundle() {
     write: false,
     format: 'iife',
     platform: 'browser',
-    alias: { '~': path.join(repo, 'src'), buffer: 'buffer/', util: 'util/' },
+    alias: {
+      '~': path.join(repo, 'src'),
+      'react-sanitized-html': path.join(repo, 'src/shims/react-sanitized-html.tsx'),
+      buffer: 'buffer/',
+      util: 'util/'
+    },
     define: { 'import.meta.env': '{"VITE_URL":"http://api.test"}', 'process.env.NODE_ENV': '"development"', global: 'window' },
     loader: { '.png': 'empty', '.jpg': 'empty', '.gif': 'empty', '.webp': 'empty', '.svg': 'empty', '.mp3': 'empty', '.wav': 'empty', '.woff2': 'empty', '.woff': 'empty', '.ttf': 'empty' },
     logLevel: 'error',
@@ -244,27 +253,32 @@ async function bundle() {
   return output.outputFiles[0].text;
 }
 
-async function runHost(browser, script, host) {
+async function runHost(browser, script, host, mode = '') {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.route('http://host.test/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><style>html{font-size:10px}iframe{width:100%;height:300px;border:0}</style>' })
   );
-  await page.route('http://app.test/**', (route) => route.fulfill({ contentType: 'text/html', body: frameHtml }));
-  await page.goto(`http://host.test/?host=${host}`);
+  const body = mode
+    ? frameHtml.replace('of steps)', "of steps.filter(([type]) => type === 'secrets:fetch'))")
+    : frameHtml;
+  await page.route('http://app.test/**', (route) => route.fulfill({ contentType: 'text/html', body }));
+  await page.goto(`http://host.test/?host=${host}&mode=${mode}`);
   await page.addScriptTag({ content: script });
   const frame = await (await page.waitForSelector('#app')).contentFrame();
-  // Twinkle's Coins box on the top page: confirm it like a member would.
-  const buy = page.getByRole('button', { name: /Buy for 5 Coins/ });
-  await buy.waitFor({ timeout: 20000 });
-  // Buy turns on after the box has been visible a moment and the website saw
-  // the mouse over it (useCoinConfirm.tsx).
-  const box = await buy.boundingBox();
-  await page.mouse.move(box.x + 2, box.y + 2);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /Buy for 5 Coins/.test(b.textContent) && b.getAttribute('aria-disabled') !== 'true'), null, { timeout: 10000 });
-  await buy.click();
+  if (!mode) {
+    // Twinkle's Coins box on the top page: confirm it like a member would.
+    const buy = page.getByRole('button', { name: /Buy for 5 Coins/ });
+    await buy.waitFor({ timeout: 20000 });
+    // Buy turns on after the box has been visible a moment and the website saw
+    // the mouse over it (useCoinConfirm.tsx).
+    const box = await buy.boundingBox();
+    await page.mouse.move(box.x + 2, box.y + 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /Buy for 5 Coins/.test(b.textContent) && b.getAttribute('aria-disabled') !== 'true'), null, { timeout: 10000 });
+    await buy.click();
+  }
   await frame.waitForFunction(() => window.done === true, null, { timeout: 20000 });
   const results = await frame.evaluate(() => window.results);
   const calls = await page.evaluate(() => window.__calls);
@@ -275,7 +289,7 @@ async function runHost(browser, script, host) {
 
 test('the lite host answers every SDK call exactly like the twin-kle.com app frame', { timeout: 120000 }, async () => {
   const script = await bundle();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     const a = await runHost(browser, script, 'preview');
     const b = await runHost(browser, script, 'lite');
@@ -340,6 +354,12 @@ test('the lite host answers every SDK call exactly like the twin-kle.com app fra
       assert.ok(!normA[type].error, `${type} failed on the website host: ${JSON.stringify(normA[type])}`);
       assert.deepEqual(normB[type], normA[type], `${type} differs`);
     }
+    assert.deepEqual(a.results['secrets:fetch'], { payload: { data: { text: 'Hint for rainbows' } } });
+    assert.deepEqual(b.calls.find((call) => call.method === 'fetchBuildSecret').args, {
+      buildId: BUILD_ID, token: 'tok-' + BUILD_ID, name: 'DEEPSEEK_API_KEY',
+      operation: 'deepseek.chat', input: { message: 'rainbows' }
+    });
+    assert.ok(a.calls.some((call) => call.method === 'getBuildApiToken' && call.args.scopes.includes('secrets:fetch')));
     assert.equal(a.results['coins:charge'].payload.receipt.id, 'rcpt-1');
     assert.equal(b.results['world:join'].payload.session.sessionId, 'world-s1');
 
@@ -373,6 +393,16 @@ test('the lite host answers every SDK call exactly like the twin-kle.com app fra
     assert.equal(b.emits[0].payload.token, 'app-pass');
     const runtimeEvents = (emits) => emits.filter((e) => e.event.startsWith('build_app_')).map((e) => [e.event, e.payload]);
     assert.deepEqual(runtimeEvents(b.emits), runtimeEvents(a.emits));
+
+    for (const mode of ['studio', 'workspace']) {
+      const studio = await runHost(browser, script, 'preview', mode);
+      assert.deepEqual(studio.results['secrets:fetch'], a.results['secrets:fetch']);
+    }
+    for (const mode of ['guest', 'thumbnail', 'capture', 'app-only']) {
+      const denied = await runHost(browser, script, mode === 'app-only' ? 'lite' : 'preview', mode);
+      assert.equal(denied.results['secrets:fetch'].errorCode, 'secret_unavailable', mode);
+      assert.equal(denied.calls.some((call) => call.method === 'fetchBuildSecret'), false);
+    }
   } finally {
     await browser.close();
   }

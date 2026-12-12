@@ -422,6 +422,7 @@ interface HeaderProps {
   onReplaceMainBranch?: () => void;
   onResetBranchToMain?: () => void;
   onMergeBranchTargetChange?: (targetBranchId: number) => void;
+  onOpenAppSecrets?: () => void;
   onOpenCollaborationSettings: () => void;
   onOpenDescriptionModal: () => void;
   onOpenThumbnailModal: () => void;
@@ -660,6 +661,7 @@ export default function Header({
   onDelete,
   canLeaveTeam,
   onLeaveTeam,
+  onOpenAppSecrets,
   onOpenCollaborationSettings,
   onOpenDescriptionModal,
   onOpenThumbnailModal,
@@ -883,9 +885,18 @@ export default function Header({
         onClick: onOpenCollaborationSettings
       });
     }
-    // Anyone who owns this workspace (main project or their own branch) can
-    // connect Claude, ChatGPT, Cursor, or VS Code in 1 click or pull locally
-    // with lumine-cli using their own AI subscription ($0 Twinkle AI Energy).
+    if (isOwner && !isContributionFork && onOpenAppSecrets) {
+      items.push({
+        label: (
+          <>
+            <Icon icon="lock" />
+            <span>App Secrets</span>
+          </>
+        ),
+        onClick: onOpenAppSecrets
+      });
+    }
+    // Connecting a local AI subscription remains available on branches.
     if (isOwner) {
       items.push({
         label: (

@@ -3374,6 +3374,45 @@ export function useHostBridge({
             response = { capabilities: capabilitySnapshotRef.current };
             break;
 
+          case 'secrets:fetch': {
+            const viewerId = previewAuth.userIdRef.current;
+            const unavailable = () =>
+              createPreviewBridgeError(
+                'This service is unavailable here.',
+                'secret_unavailable'
+              );
+            const mayUseKey = () =>
+              viewerId &&
+              viewerId === previewAuth.userIdRef.current &&
+              (!previewAuth.accountKindRef ||
+                previewAuth.accountKindRef.current === 'member' ||
+                previewAuth.accountKindRef.current === 'linked') &&
+              previewAuth.buildRef.current.id === activeBuildId &&
+              (previewAuth.isOwnerRef.current ||
+                appLifecycleSourceRef.current === 'published' ||
+                (appLifecycleSourceRef.current === 'workspace' &&
+                  Number(activeBuild.userId) === viewerId)) &&
+              previewFrameMetaRef.current[sourceFrame].viewerKey ===
+                `user:${viewerId}` &&
+              !captureScratchRef.current &&
+              !previewSrcOverrideRef.current &&
+              !appMcpControlsThisTab() &&
+              previewHostVisibleRef.current &&
+              previewFrameMetaRef.current[sourceFrame].messageNonce ===
+                previewMessageNonce;
+            if (!mayUseKey()) throw unavailable();
+            const token = await ensureBuildApiToken(['secrets:fetch'], previewAuth);
+            if (!mayUseKey()) throw unavailable();
+            response = await requestRefs.fetchBuildSecretRef.current({
+              buildId: activeBuildId,
+              token,
+              name: payload?.name,
+              operation: payload?.operation,
+              input: payload?.input
+            });
+            break;
+          }
+
           case 'ai:list-prompts':
             response = {
               prompts:
