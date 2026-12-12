@@ -89,7 +89,11 @@ function Reaction({
       ref={ReactionRef}
       onMouseEnter={() => { if (!deviceIsMobile) showTooltip(); }}
       onMouseLeave={() => setTooltipContext(null)}
-      onFocusCapture={() => { if (!userListModalShown) showTooltip(); }}
+      onFocusCapture={(event) => {
+        if (!userListModalShown && event.target.matches(':focus-visible')) {
+          showTooltip();
+        }
+      }}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setTooltipContext(null);
       }}

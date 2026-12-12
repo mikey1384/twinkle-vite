@@ -12,6 +12,9 @@ function fromEntries(entries: [string, any][]) {
 
 if (!Object.fromEntries) Object.fromEntries = fromEntries;
 
+import { CacheProvider } from '@emotion/react';
+import { cache } from '@emotion/css';
+import { installHoverGuard } from '~/styles/hover';
 import './styles.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -577,6 +580,7 @@ library.add(
   } catch (_err) {
     // sandboxed embeds can block history access
   }
+  installHoverGuard();
   installDomMutationGuard();
   installHostTrustedInputWatcher();
   startPageDeathTracker();
@@ -587,19 +591,21 @@ library.add(
   if (rootElement) {
     const root = ReactDOM.createRoot(rootElement);
     root.render(
-      <BrowserRouter>
-        <ErrorBoundary componentPath="AppContext">
-          <AppContextProvider>
-            <RootThemeProvider>
-              <ToastProvider>
-                <NavigationFeedbackProvider>
-                  <App />
-                </NavigationFeedbackProvider>
-              </ToastProvider>
-            </RootThemeProvider>
-          </AppContextProvider>
-        </ErrorBoundary>
-      </BrowserRouter>
+      <CacheProvider value={cache}>
+        <BrowserRouter>
+          <ErrorBoundary componentPath="AppContext">
+            <AppContextProvider>
+              <RootThemeProvider>
+                <ToastProvider>
+                  <NavigationFeedbackProvider>
+                    <App />
+                  </NavigationFeedbackProvider>
+                </ToastProvider>
+              </RootThemeProvider>
+            </AppContextProvider>
+          </ErrorBoundary>
+        </BrowserRouter>
+      </CacheProvider>
     );
   } else {
     console.error('Could not find the root element with the ID "react-view".');

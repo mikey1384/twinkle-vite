@@ -1,3 +1,4 @@
+import { canHover } from '~/styles/hover';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Color } from '~/constants/css';
 import {
@@ -190,7 +191,10 @@ export default function SecretMessageInput({
                     ? buttonHoverColorKey
                     : buttonColorKey || 'logoBlue'
                 }
-                onClick={() => (disabled ? null : FileInputRef.current.click())}
+                onClick={() => {
+                  if (!disabled) FileInputRef.current.click();
+                  else if (!canHover()) setOnHover((shown) => !shown);
+                }}
                 onMouseEnter={() => setOnHover(true)}
                 onMouseLeave={() => setOnHover(false)}
                 style={{
@@ -219,6 +223,7 @@ export default function SecretMessageInput({
                   text={`Requires ${addCommasToNumber(
                     FILE_UPLOAD_XP_REQUIREMENT
                   )} XP`}
+                  onDismiss={() => setOnHover(false)}
                   show={onHover}
                 />
               )}

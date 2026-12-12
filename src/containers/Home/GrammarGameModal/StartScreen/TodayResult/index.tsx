@@ -10,7 +10,7 @@ import {
   allPerfectBonusMultiplier
 } from '../../constants';
 import { css } from '@emotion/css';
-import { isMobile } from '~/helpers';
+import { canHover } from '~/styles/hover';
 import { useChain, useSpring, useSpringRef, animated } from '@react-spring/web';
 import ResultLevelRow from './ResultLevelRow';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -30,7 +30,7 @@ const mobileCoinFontSize = '1.3rem';
 export default function TodayResult({ results }: { results: any[] }) {
   const [isAllS, setIsAllS] = useState(false);
   const [showAllPerfect, setShowAllPerfect] = useState(false);
-  const deviceIsMobile = isMobile(navigator);
+  const usesTap = !canHover();
   const [activeRowIdx, setActiveRowIdx] = useState<number | null>(null);
   const perfectRole = useRoleColor('grammarGameScorePerfect', {
     fallback: 'brownOrange'
@@ -493,7 +493,7 @@ export default function TodayResult({ results }: { results: any[] }) {
           isPerfect={row.isPerfect}
           requiredScore={REQUIRED_SCORE}
           scoreToDisplay={row.scoreToDisplay}
-          deviceIsMobile={deviceIsMobile}
+          deviceIsMobile={usesTap}
           onToggleActive={() => handleToggleActive(idx)}
         />
       ))}
@@ -501,7 +501,7 @@ export default function TodayResult({ results }: { results: any[] }) {
   );
 
   function handleToggleActive(rowIndex: number) {
-    if (!deviceIsMobile) return;
+    if (!usesTap) return;
     setActiveRowIdx(activeRowIdx === rowIndex ? null : rowIndex);
   }
 }

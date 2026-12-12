@@ -1,3 +1,4 @@
+import { canHover, hoverQuery, noHoverQuery } from '~/styles/hover';
 import React, { memo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
@@ -205,6 +206,10 @@ function VideoControls({
           align-items: center;
           gap: 1.2rem;
           margin-top: 0.2rem;
+          @media ${noHoverQuery} {
+            flex-wrap: wrap;
+            gap: 0.5rem;
+          }
         `}
       >
         <button
@@ -221,9 +226,16 @@ function VideoControls({
             display: flex;
             align-items: center;
             gap: 0.4rem;
-            &:hover .video-controls__volume-slider {
-              width: 6rem;
-              opacity: 1;
+            @media ${hoverQuery} {
+              .video-controls__volume-slider {
+                width: 0;
+                opacity: 0;
+              }
+              &:hover .video-controls__volume-slider,
+              &:focus-within .video-controls__volume-slider {
+                width: 6rem;
+                opacity: 1;
+              }
             }
           `}
         >
@@ -237,8 +249,7 @@ function VideoControls({
           </button>
           <div
             className={`video-controls__volume-slider ${css`
-              width: 0;
-              opacity: 0;
+              width: 6rem;
               overflow: hidden;
               transition: width 0.2s ease, opacity 0.2s ease;
             `}`}
@@ -434,7 +445,7 @@ function VideoControls({
     if (scrubbing) {
       setScrubFraction(fraction);
       controller.seekTo(fraction * duration);
-    } else {
+    } else if (event.pointerType === 'mouse' && canHover()) {
       setHoverFraction(fraction);
     }
   }

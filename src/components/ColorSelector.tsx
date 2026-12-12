@@ -1,3 +1,4 @@
+import { canHover } from '~/styles/hover';
 import React, { useState } from 'react';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css, cx } from '@emotion/css';
@@ -67,7 +68,12 @@ export default function ColorSelector({
                   selectedColor === color && selectedSwatchClass
                 )}
                 style={swatchStyle(color, unlocked)}
-                onClick={unlocked ? () => setColor(color) : undefined}
+                onClick={() => {
+                  if (unlocked) setColor(color);
+                  else if (!canHover()) {
+                    setHovered((value) => (value === color ? '' : color));
+                  }
+                }}
                 onMouseEnter={() => setHovered(color)}
                 onMouseLeave={() => setHovered('')}
               >
@@ -80,6 +86,7 @@ export default function ColorSelector({
               </button>
               {!unlocked && hovered === color && (
                 <FullTextReveal
+                  onDismiss={() => setHovered('')}
                   show
                   direction="left"
                   style={{

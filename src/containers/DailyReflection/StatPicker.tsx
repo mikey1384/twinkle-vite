@@ -83,7 +83,9 @@ export default function StatPicker({
                 className={statCls}
                 onMouseEnter={() => setHighlighted(axis)}
                 onMouseLeave={() => setHighlighted(null)}
-                onFocus={() => setHighlighted(axis)}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(':focus-visible')) setHighlighted(axis);
+                }}
                 onBlur={() => setHighlighted(null)}
                 onClick={() => onPick(axis)}
               >

@@ -8,6 +8,9 @@
 //
 // The API address is baked in at build time (vite.lite-host.config.ts sets
 // VITE_URL), like the website's.
+import { CacheProvider } from '@emotion/react';
+import { cache } from '@emotion/css';
+import { installHoverGuard } from '~/styles/hover';
 import '../host.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -690,7 +693,12 @@ async function start() {
   const reactRoot = document.createElement('div');
   reactRoot.id = 'lumine-host-root';
   document.body.append(reactRoot, modalRoot);
-  createRoot(reactRoot).render(<Root />);
+  installHoverGuard();
+  createRoot(reactRoot).render(
+    <CacheProvider value={cache}>
+      <Root />
+    </CacheProvider>
+  );
 
   mountBadge({
     config,

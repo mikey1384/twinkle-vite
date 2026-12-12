@@ -146,7 +146,10 @@ test('closing a people dialog or changing viewers prevents late chat navigation 
 
 test('tooltip is a bounded non-interactive description, with no inaccessible link or hover timers', () => {
   const runtime = driver();
-  const Tooltip = load(base + 'Tooltip.tsx', { react: runtime.hooks, 'react-dom': { createPortal: children => children }, '@emotion/css': emotion, '../reactionPickerLayout': { positionReactionPicker: () => ({ top: 0, left: 0 }) } });
+  const Tooltip = load(base + 'Tooltip.tsx', {
+    '~/constants/zIndex': { Z_INDEX: { popover: 100 } },
+    '~/helpers/modalStack': { modalStack: { getOverlayZIndexAboveModals: layer => layer } },
+    react: runtime.hooks, 'react-dom': { createPortal: children => children }, '@emotion/css': emotion, '../reactionPickerLayout': { positionReactionPicker: () => ({ top: 0, left: 0 }) } });
   const originalDocument = global.document; global.document = { getElementById: () => ({}), body: {} };
   try { const tree = runtime.render(() => Tooltip({ id: 'tip', parentContext: {}, displayedReactedUsers: [{ id: 1, username: 'You' }, { id: 2, username: 'Mina' }], total: 3, loading: false })); assert.equal(tree.props.role, 'tooltip'); assert.equal(tree.props.id, 'tip'); assert.equal(tree.props.children, 'You, Mina and 1 other'); assert.equal(findAll(tree, el => el.type === 'a' || el.type === 'button').length, 0); } finally { global.document = originalDocument; }
   const source = readFileSync(path.resolve(__dirname, '..', base + 'Reaction.tsx'), 'utf8'); assert.doesNotMatch(source, /setTimeout|hideTimer/); assert.match(source, /onFocusCapture/); assert.match(source, /event.key === 'Escape'/);
