@@ -417,7 +417,9 @@ export const mobilePreviewStyles = `
         justify-self: center;
         height: auto;
         aspect-ratio: 1 / 1;
-        max-height: none;
+        &:not([data-attachment-preview-kind='image']) {
+          max-height: none;
+        }
       }
       .home-feed-card__rich-embed-image.home-feed-card__rich-embed-internal--subject
         .home-feed-card__target-media-wrap

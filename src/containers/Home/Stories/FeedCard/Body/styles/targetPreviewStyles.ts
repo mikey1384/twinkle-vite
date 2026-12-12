@@ -340,17 +340,13 @@ export const targetPreviewStyles = `
       height: 100%;
       min-height: 0;
     }
-    .home-feed-card__target-subject-embed-slot,
-    .home-feed-card__target-subject-embed-slot > *,
+    /* The wide subject card sizes its own images. Let other embeds grow. */
     .home-feed-card__target-subject-embed-slot
-      .home-feed-card__target-subject-nested-embed {
-      height: auto;
-      max-height: none;
-    }
-    .home-feed-card__target-subject-embed-slot
-      .home-feed-card__target-subject-nested-embed {
+      > .home-feed-card__target-subject-nested-embed:not(img) {
       display: block;
       width: 100%;
+      height: auto;
+      max-height: none;
       border: 0;
       background: transparent;
     }

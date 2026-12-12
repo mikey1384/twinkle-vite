@@ -160,6 +160,20 @@ const wideSubjectEmbedPreviewClass = css`
     margin-top: 0.4rem;
   }
 
+  /* Markdown photos sit below the copy. Uploaded photos fill the side tile.
+     Bound the image surface in either layout, leaving the text free to wrap. */
+  .home-feed-card__target-subject-embed-slot > img,
+  .home-feed-card__target-media-wrap[data-attachment-preview-kind='image'] {
+    max-height: max(18rem, 160px);
+  }
+
+  .home-feed-card__target-subject-embed-slot > img {
+    display: block;
+    width: 100%;
+    height: auto;
+    ${embedMedia}
+  }
+
   .home-feed-card__target-media-wrap {
     box-sizing: border-box;
     display: flex;
@@ -170,9 +184,6 @@ const wideSubjectEmbedPreviewClass = css`
     height: 100%;
     min-width: 0;
     min-height: 7.5rem;
-    &[data-attachment-preview-kind="image"] {
-      max-height: max(18rem, 160px);
-    }
     overflow: hidden;
     border: 0;
     ${embedMedia}

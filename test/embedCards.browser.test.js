@@ -90,6 +90,12 @@ const attachment = item(9, 'subject', {
   filePath: 'fixture',
   fileName: 'portrait.jpg'
 });
+const screenshot = item(13, 'subject', {
+  title: 'Our first night hike in the mountains',
+  description:
+    'Here is the route!\\n\\n![Trail map](https://fixture.test/portrait.jpg)',
+  bookAvailable: false
+});
 const reply = item(12, 'comment', {
   content: 'I wrote about it! ![](https://www.twin-kle.com/app/884/88)',
   uploader: { id: 54, username: 'Chlo_e' }
@@ -115,7 +121,8 @@ const roots = {
   quote,
   landscape,
   long,
-  attachment
+  attachment,
+  screenshot
 };
 const feeds = Object.fromEntries(
   Object.entries(roots).map(([name, target]) => {
@@ -137,8 +144,8 @@ const feeds = Object.fromEntries(
         targetObj:
           target === quote
             ? { comment: quote, subject }
-            : target === subject
-              ? { subject }
+            : target === subject || target === screenshot
+              ? { subject: target }
               : undefined
       })
     ];
@@ -366,6 +373,7 @@ test(
         'thread',
         'long',
         'attachment',
+        'screenshot',
         'link',
         'wide',
         'lengthy'
@@ -421,6 +429,7 @@ test(
           const frames = {
             subject: '.home-feed-card__target-subject',
             attachment: '.home-feed-card__target-subject',
+            screenshot: '.home-feed-card__target-subject',
             video: '.home-feed-card__target-preview',
             url: '.home-feed-card__target-preview',
             lengthy: '.home-feed-card__target-preview',
@@ -535,12 +544,52 @@ test(
                       11
                 )
             );
-          if (sample === 'attachment')
-            assert.ok(
-              await card
-                .locator('[data-attachment-preview-kind="image"]')
-                .evaluate((el) => el.clientHeight <= 180)
+          if (sample === 'attachment' || sample === 'screenshot') {
+            const image = card.locator(
+              sample === 'attachment'
+                ? '[data-attachment-preview-kind="image"] img'
+                : '.home-feed-card__target-subject-embed-slot > img'
             );
+            const layout = await image.evaluate(async (img) => {
+              await img.decode();
+              const subject = img.closest('.home-feed-card__target-subject');
+              const target = subject.closest('.home-feed-card__target-preview');
+              const description = subject.querySelector(
+                '.home-feed-card__target-subject-description'
+              );
+              const actions = subject
+                .closest('article')
+                .querySelector('.home-feed-card__actions');
+              const frame =
+                img.closest('[data-attachment-preview-kind]') || img;
+              const bounds = target.getBoundingClientRect();
+              return {
+                height: img.clientHeight,
+                frameHeight: frame.clientHeight,
+                fit: getComputedStyle(img).objectFit,
+                radius: getComputedStyle(frame).borderRadius,
+                textFits:
+                  description.clientHeight > 0 &&
+                  description.scrollHeight <= description.clientHeight + 1 &&
+                  description.getBoundingClientRect().bottom <= bounds.bottom,
+                mediaFits: img.getBoundingClientRect().bottom <= bounds.bottom,
+                actionsClear: actions.getBoundingClientRect().top >= bounds.bottom
+              };
+            });
+            const limit = width === 375 ? 160 : 180;
+            assert.ok(
+              layout.height > 0 &&
+                layout.height <= layout.frameHeight &&
+                layout.frameHeight <= limit,
+              JSON.stringify(layout)
+            );
+            assert.equal(layout.fit, 'contain');
+            assert.equal(layout.radius, '7px');
+            assert.ok(
+              layout.textFits && layout.mediaFits && layout.actionsClear,
+              JSON.stringify(layout)
+            );
+          }
           if (sample === 'thread')
             assert.ok(
               (await card.innerText()).includes('Our first night hike')
