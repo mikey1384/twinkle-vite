@@ -29,6 +29,7 @@ export function applyAIGeneratedDefinitions({
   return {
     ...(wordObj || {}),
     ...definitionsByPos,
+    ...(Object.values(definitionOrder).some((ids) => ids.length) ? { dictionaryUnavailable: false } : {}),
     definitionOrder,
     partOfSpeechOrder: Array.isArray(partOfSpeechOrder)
       ? partOfSpeechOrder

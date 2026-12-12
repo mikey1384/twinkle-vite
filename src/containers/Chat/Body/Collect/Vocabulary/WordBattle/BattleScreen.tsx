@@ -4,6 +4,7 @@ import {
   reportFeatureHealth
 } from '~/helpers/featureHealthBeacon';
 import { activeGameplayProps } from '~/constants/appShell';
+import { dictionaryView } from '../WordModal/wordShape';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import MonsterSprite, { MonsterPose } from '~/components/WordMonster/MonsterSprite';
@@ -475,6 +476,7 @@ export default function BattleScreen({
   const say = useCallback(
     async (text: string, hold = 550) => {
       if (!mounted.current) return;
+      if (!text?.trim()) return;
       setLine(text);
       setTyped('');
       const step = Math.max(4, TYPE_MS / speed);
@@ -1511,6 +1513,18 @@ export default function BattleScreen({
     verdict && !verdict.correct && verdict.rationale && inlineReasonValues.length === 0
   );
   const showVerdictBanner = Boolean(verdict && (verdict.text || showBannerRationale));
+  const fought = finished?.status === 'won' || finished?.status === 'lost';
+  const hasMeaning = !!finished?.unlocked && dictionaryView(finished.unlocked).posOrder.length > 0;
+  // Legacy "quizzed", "read" and "discovered" results may arrive directly
+  // from start without a single encounter line or a battle to review.
+  let dialogue = typed.trim() ? typed : 'Get ready…';
+  if (phase === 'error') {
+    dialogue = errorText?.trim() || 'The battle was interrupted. Please try again.';
+  } else if (finished && !fought) {
+    dialogue = hasMeaning ? 'The meaning is ready.' : 'No battle or definition is available right now.';
+  } else if (finished && !typed.trim()) {
+    dialogue = finished.status === 'won' ? 'You won the battle!' : 'The monster got away!';
+  }
   const logSource = finished || (manualContinue?.isFinal ? manualContinue.state : null);
   const liveAnnouncement = [
     verdict?.text || '',
@@ -1732,7 +1746,7 @@ export default function BattleScreen({
 
       <div className={windowCls} aria-live="polite">
         <div className={textCls} onClick={skipLine}>
-          {phase === 'error' ? errorText : typed}
+          {dialogue}
           {phase !== 'error' && typed.length < line.length && <span className={caretCls}>▌</span>}
         </div>
         {tip && <div className={tipCls}>{tip}</div>}
@@ -1768,7 +1782,7 @@ export default function BattleScreen({
               </div>
             )}
           </div>
-          <div className={promptCls}>{renderPrompt(question.prompt)}</div>
+          <div className={promptCls}>{renderPrompt(question.prompt?.trim() || 'Choose your answer.')}</div>
           {!practice &&
             revealed &&
             phase === 'question' &&
@@ -2096,14 +2110,16 @@ export default function BattleScreen({
 
       {phase === 'done' && finished && (
         <div className={doneRowCls}>
-          <button
-            type="button"
-            className={reviewBattleButtonCls}
-            data-testid="battle-done-review-btn"
-            onClick={() => setLogOpen(true)}
-          >
-            Review battle
-          </button>
+          {fought && (
+            <button
+              type="button"
+              className={reviewBattleButtonCls}
+              data-testid="battle-done-review-btn"
+              onClick={() => setLogOpen(true)}
+            >
+              Review battle
+            </button>
+          )}
           <button
             type="button"
             className={doneButtonCls}
@@ -2115,7 +2131,7 @@ export default function BattleScreen({
               )
             }
           >
-            {practice ? 'Done ▶' : 'See what it means ▶'}
+            {practice || !hasMeaning ? 'Done ▶' : 'See what it means ▶'}
           </button>
         </div>
       )}

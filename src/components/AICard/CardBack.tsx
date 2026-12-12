@@ -1,4 +1,5 @@
 import React from 'react';
+import { hasDefinitionText, unavailableDefinition } from '~/helpers/wordDefinitions';
 import { css, keyframes } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { Card as CardType } from '~/types';
@@ -345,7 +346,7 @@ export default function CardBack({
   const displayWord = (word || card?.word || '—').trim();
   const isLongWord = displayWord.length >= 11;
 
-  const visibleDefs = definitions.slice(0, 2);
+  const visibleDefs = definitions.filter(hasDefinitionText).slice(0, 2);
   const distinctPOS = Array.from(
     new Set(
       visibleDefs
@@ -632,7 +633,7 @@ export default function CardBack({
                   }
                 `}
               >
-                Look up this word in Word Master for full dictionary notes.
+                {unavailableDefinition}
               </div>
             )}
           </div>

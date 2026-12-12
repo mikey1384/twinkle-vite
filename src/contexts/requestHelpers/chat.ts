@@ -3721,13 +3721,13 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    async lookUpWord(word: string) {
+    async lookUpWord(word: string, { dictionaryOnly = false } = {}) {
       try {
         const { data } = await request.get(
-          `${URL}/chat/vocabulary/word?word=${word}`,
+          `${URL}/chat/vocabulary/word?word=${encodeURIComponent(word)}${dictionaryOnly ? '&dictionaryOnly=1' : ''}`,
           {
             ...auth(),
-            timeout: 10000
+            timeout: 25000
           }
         );
         return data;

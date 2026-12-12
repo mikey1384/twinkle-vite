@@ -1,4 +1,5 @@
 import React from 'react';
+import { unavailableDefinition } from '~/helpers/wordDefinitions';
 import PosBlock from './PosBlock';
 import type { SpinDefinitions } from './EmptyDictionary/BonusRoulette';
 import EmptyDictionary from './EmptyDictionary';
@@ -40,12 +41,14 @@ export default function DictionaryTab({
   onContinueToBattle,
   header,
   footerNote,
+  lookingUp = false,
   concealed = false
 }: {
   header?: React.ReactNode;
   footerNote?: React.ReactNode;
   // A re-hunt is open over this word: its definitions stay out of sight
   // (space kept) until it ends.
+  lookingUp?: boolean;
   concealed?: boolean;
   deletedDefIds: number[];
   definitionOrder: { [key: string]: number[] };
@@ -65,9 +68,6 @@ export default function DictionaryTab({
   onContinueToBattle: () => void;
   onWordMasterBreak?: (status: any) => void;
 }) {
-  // Its own spin changes neither until the modal closes (WordModal.handleClose).
-  const bonusChanceShown = posOrder.length === 0 || bonusRouletteOpen;
-
   return (
     <ErrorBoundary componentPath="Chat/Body/Collect/Vocabulary/WordModal/DictionaryTab">
       <div className={dictionaryBodyCls}>
@@ -77,6 +77,11 @@ export default function DictionaryTab({
           style={concealed ? { visibility: 'hidden' } : undefined}
           aria-hidden={concealed || undefined}
         >
+          {!posOrder.length && (
+            <p role="status" style={{ fontSize: '1.5rem' }}>
+              {lookingUp ? 'Looking up the definition…' : unavailableDefinition}
+            </p>
+          )}
           {posOrder.map((pos) => (
             <PosBlock
               key={pos}
@@ -89,7 +94,7 @@ export default function DictionaryTab({
           {footerNote}
           {/* Docked under the definitions while the first spin is unused;
               the full card when the word has no definitions yet. */}
-          {bonusChanceShown && (
+          {bonusRouletteOpen && (
             <EmptyDictionary
               word={word}
               variant={posOrder.length > 0 ? 'dock' : 'card'}
