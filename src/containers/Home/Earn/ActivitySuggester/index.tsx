@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useHomeContext, useKeyContext } from '~/contexts';
-import EarnXPFromSubjects from './EarnXPFromSubjects';
 import RecommendPosts from './RecommendPosts';
 import RewardPosts from './RewardPosts';
-import StartMenu from './StartMenu';
+import StartMenu, { SubjectQueue } from './StartMenu';
 import SecondLookGems from './SecondLookGems';
 import { usePicksState } from '~/helpers/picksStore';
 import ScopedTheme from '~/theme/ScopedTheme';
@@ -16,7 +17,11 @@ export default function ActivitySuggester({
   style?: React.CSSProperties;
 }) {
   const topMenuSection = useHomeContext((v) => v.state.topMenuSection);
+  const setSection = useHomeContext(
+    (v) => v.actions.onSetTopMenuSectionSection
+  );
   const userId = useKeyContext((v) => v.myState.userId);
+  const showPreviews = !userId || topMenuSection === 'start';
   const loadPicksStatus = useAppContext(
     (v) => v.requestHelpers.loadPicksStatus
   );
@@ -35,16 +40,25 @@ export default function ActivitySuggester({
     <ScopedTheme
       theme={themeName}
       roles={['sectionPanel', 'sectionPanelText']}
-      className={homePanelClass}
+      className={showPreviews ? previewClass : homePanelClass}
       style={combinedStyle}
     >
-      {topMenuSection === 'start' ? (
-        <StartMenu />
+      {!showPreviews && (
+        <button
+          className={backClass}
+          type="button"
+          onClick={() => setSection('start')}
+        >
+          ← Community
+        </button>
+      )}
+      {showPreviews ? (
+        <StartMenu key={userId || 0} />
       ) : topMenuSection === 'subject' ? (
-        <EarnXPFromSubjects />
-      ) : picksV2 ? (
+        <SubjectQueue key={userId} viewerId={userId} fullList />
+      ) : picksV2 || topMenuSection === 'secondLook' ? (
         // Picks redesign: the Recommend/Reward conveyors are retired.
-        <SecondLookGems />
+        <SecondLookGems key={userId || 0} />
       ) : topMenuSection === 'recommend' ? (
         <RecommendPosts />
       ) : (
@@ -53,3 +67,20 @@ export default function ActivitySuggester({
     </ScopedTheme>
   );
 }
+
+const previewClass = css`
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0 10px;
+  }
+`;
+
+const backClass = css`
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 36px;
+  align-self: flex-start;
+  cursor: pointer;
+  color: var(--tw-accent-ink, #2563eb);
+  font-weight: 700;
+`;

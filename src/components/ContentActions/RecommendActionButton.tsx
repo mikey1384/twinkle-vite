@@ -110,6 +110,7 @@ export default function RecommendActionButton({
   isRecommendedByUser,
   count,
   showLabel = false,
+  keepLabelOnMobile = false,
   showCount = false,
   loading = false,
   disabled = false,
@@ -122,6 +123,7 @@ export default function RecommendActionButton({
   isRecommendedByUser: boolean;
   count?: number;
   showLabel?: boolean;
+  keepLabelOnMobile?: boolean;
   showCount?: boolean;
   loading?: boolean;
   disabled?: boolean;
@@ -154,7 +156,7 @@ export default function RecommendActionButton({
   const numericCount = Number(count || 0);
   const hasVisibleCount = Boolean(showCount && numericCount > 0);
   const iconOnly = !showLabel && !hasVisibleCount;
-  const iconOnlyOnMobile = showLabel && !hasVisibleCount;
+  const iconOnlyOnMobile = showLabel && !keepLabelOnMobile && !hasVisibleCount;
   const labelText = isRecommendedByUser ? 'Recommended' : 'Recommend';
   const ariaLabel = hasVisibleCount
     ? `${labelText}, ${numericCount}`
@@ -200,7 +202,7 @@ export default function RecommendActionButton({
         </svg>
       )}
       {showLabel ? (
-        <span className={hideLabelMobileClass}>{labelText}</span>
+        <span className={keepLabelOnMobile ? undefined : hideLabelMobileClass}>{labelText}</span>
       ) : null}
       {hasVisibleCount ? (
         <span className="tw-action-count">{numericCount}</span>

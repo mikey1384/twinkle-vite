@@ -2413,6 +2413,17 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    async loadEarnSubjects() {
+      try {
+        const { data } = await request.get(
+          `${URL}/content/earn/subjects`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadSecondLookGems() {
       try {
         const { data } = await request.get(`${URL}/content/earn/gems`, auth());

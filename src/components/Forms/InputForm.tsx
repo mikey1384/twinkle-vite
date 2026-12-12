@@ -532,6 +532,8 @@ function formatCompactCharLimit(message: string) {
 function Composer({
   draftKey,
   isComment,
+  quickReply = false,
+  onDraftEdit,
   autoFocus,
   className = '',
   disableReason,
@@ -555,6 +557,10 @@ function Composer({
   // allow inserting an open wand card (/wand/<id>) into this composer's text
   enableOpenWand?: boolean;
   isComment?: boolean;
+  // Text-only preview composer. Keep the submit action visible at rest,
+  // and use the usual toolbar, drafts and provenance when writing.
+  quickReply?: boolean;
+  onDraftEdit?: () => void;
   autoFocus?: boolean;
   className?: string;
   disableReason?: string;
@@ -681,7 +687,7 @@ function Composer({
   const inputState = inputStates[draftKey];
   const initialText = disableReason ? '' : inputState?.text || '';
   const attachment = useInputContext(
-    (v) => v.state[contentType + contentId]?.attachment
+    (v) => quickReply ? null : v.state[contentType + contentId]?.attachment
   );
   const textRef = useRef(initialText);
   const [text, setText] = useState(initialText);
@@ -938,7 +944,7 @@ function Composer({
     disabled: !enableOpenWand || !!disableReason
   });
   const showOpenWand = openWand.available && !hasAttachment;
-  const hasSideActions = !!extraButton || !!userId || showOpenWand;
+  const hasSideActions = !!extraButton || (!!userId && !quickReply) || showOpenWand;
   const compactCharLimitMessage = useMemo(
     () =>
       commentExceedsCharLimit
@@ -1074,6 +1080,23 @@ function Composer({
     [disableReason, isExpanded]
   );
 
+  const submitButton = (
+    <TactileActionButton
+      type="button"
+      variant="accent"
+      data-action="post"
+      className="unselectable"
+      disabled={submitDisabled}
+      loading={submitting}
+      onMouseDown={handleKeepFocusMouseDown}
+      onPointerDown={handleKeepFocusPointerDown}
+      onClick={handleSubmit}
+    >
+      {!submitting && <Icon icon="paper-plane" />}
+      <span>{submitButtonLabel || 'Post'}</span>
+    </TactileActionButton>
+  );
+
   return (
     <div style={style} className={cx(composerWrapperClass, className)}>
       <div
@@ -1116,12 +1139,13 @@ function Composer({
                 placeholder={disableReason || placeholder}
                 onChange={handleOnChange}
                 onPaste={writing.recordPaste}
-                onDrop={handleDrop}
+                onDrop={quickReply ? undefined : handleDrop}
                 onKeyUp={handleKeyUp}
                 theme={theme}
               />
             </div>
           </div>
+          {quickReply && !isExpanded && submitButton}
           {!isExpanded && hasSideActions && (
             <div
               data-input-inline-tools
@@ -1231,20 +1255,7 @@ function Composer({
                     )}
                   </button>
                 ) : (
-                  <TactileActionButton
-                    type="button"
-                    variant="accent"
-                    data-action="post"
-                    className="unselectable"
-                    disabled={submitDisabled}
-                    loading={submitting}
-                    onMouseDown={handleKeepFocusMouseDown}
-                    onPointerDown={handleKeepFocusPointerDown}
-                    onClick={handleSubmit}
-                  >
-                    {!submitting && <Icon icon="paper-plane" />}
-                    <span>{submitButtonLabel || 'Post'}</span>
-                  </TactileActionButton>
+                  (!quickReply || isExpanded) && submitButton
                 )}
               </div>
             </div>
@@ -1388,6 +1399,7 @@ function Composer({
 
   function handleSetText(newText: string) {
     if (newText !== textRef.current || newText === '') {
+      onDraftEdit?.();
       setText(newText);
       textRef.current = newText;
       inputStates[draftKey] = {

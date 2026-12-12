@@ -1,8 +1,9 @@
+import type { RecommendationNoteSession } from '~/components/RecommendationStatus';
 import { authTokenBelongsToUser } from '~/helpers/authTokenIdentity';
 
 // XP & KP (/earn) state that should survive leaving the page and coming back:
 // the last Earn Hub per period, the selected standings tab and reward-board
-// period, the Bounties "See all" toggle and the "Worth recommending?" list. Everything here belongs
+// period, the Bounties toggle and both Community previews. Everything belongs
 // to one viewer. Readers check the viewer stamp, writers drop another viewer's
 // copies, and RESET_FEEDS (run on every account switch and logout) clears it.
 
@@ -16,7 +17,92 @@ export interface SecondLookCache {
   fetchedAt: number;
 }
 
+export interface EarnSubject {
+  id: number;
+  contentType: 'subject';
+  uploader: { id: number; username: string; profilePicUrl?: string };
+  rootType?: string;
+  rootId?: number;
+  title?: string;
+  description?: string;
+  numComments?: number;
+  isClosed?: boolean;
+  isClosedBy?: unknown;
+  isDeleted?: boolean;
+}
+
+export interface CommunityCache {
+  viewerId: number;
+  subjects: EarnSubject[] | null;
+  skipped: { subject: string[]; secondLook: string[] };
+  replied: number[];
+  pendingReply?: number | null;
+  replyError?: number | null;
+  // A completed item can disappear from the server's next batch. Keep the
+  // exact snapshot on screen separately from the refreshed list until Next.
+  active: {
+    subject?: { key: string; post: EarnSubject };
+    secondLook?: { key: string; post: any; note?: RecommendationNoteSession };
+  };
+}
+
+export function readCommunityCache(
+  state: Partial<EarnHomeState>,
+  viewerId: number
+) {
+  const cache = state.communityCache;
+  return viewerId && cache?.viewerId === viewerId ? cache : null;
+}
+
+// Preserve server order within each group, including timestamp ties.
+export function openSubjects(rows: EarnSubject[], viewerId: number) {
+  return rows
+    .filter(
+      (row) =>
+        row?.id &&
+        row.contentType === 'subject' &&
+        !row.isClosed &&
+        !row.isClosedBy &&
+        !row.isDeleted &&
+        row.uploader?.id &&
+        Number(row.uploader.id) !== viewerId
+    )
+    .sort((a, b) => Number(b.numComments === 0) - Number(a.numComments === 0));
+}
+
+function communityFor(state: EarnHomeState, viewerId: number): CommunityCache {
+  return (
+    readCommunityCache(state, viewerId) || {
+      viewerId,
+      subjects: null,
+      skipped: { subject: [], secondLook: [] },
+      replied: [],
+      active: {}
+    }
+  );
+}
+
+function nextPreview<
+  T extends {
+    id: number;
+    contentType: string;
+    uploader?: { id: number };
+    isDeleted?: boolean;
+  }
+>(posts: T[], skipped: string[]) {
+  const post = posts.find(
+    (item) =>
+      item?.id &&
+      item.contentType &&
+      item.uploader?.id &&
+      !item.isDeleted &&
+      !skipped.includes(secondLookPostKey(item))
+  );
+  return post ? { key: secondLookPostKey(post), post } : undefined;
+}
+
 export interface EarnHomeState {
+  communityCache: CommunityCache | null;
   // `${viewerId}:${period}` -> EarnHub. Only one viewer's keys at a time.
   earnHubByKey: Record<string, any>;
   // The viewer earnBoardTab / earnRewardBoardPeriod / earnBountiesShowAll
@@ -38,10 +124,14 @@ export const initialEarnHomeState: EarnHomeState = {
   earnBoardTab: DEFAULT_EARN_BOARD_TAB,
   earnRewardBoardPeriod: DEFAULT_EARN_REWARD_BOARD_PERIOD,
   earnBountiesShowAll: false,
+  communityCache: null,
   secondLookCache: null
 };
 
-export function earnHubCacheKey(viewerId: number | null | undefined, period: string) {
+export function earnHubCacheKey(
+  viewerId: number | null | undefined,
+  period: string
+) {
   return `${Number(viewerId || 0)}:${period}`;
 }
 
@@ -64,7 +154,8 @@ export function readEarnBoardTab(
   viewerId: number | null | undefined
 ): EarnBoardTab {
   const viewer = Number(viewerId || 0);
-  if (!viewer || state?.earnUiViewerId !== viewer) return DEFAULT_EARN_BOARD_TAB;
+  if (!viewer || state?.earnUiViewerId !== viewer)
+    return DEFAULT_EARN_BOARD_TAB;
   return state.earnBoardTab || DEFAULT_EARN_BOARD_TAB;
 }
 
@@ -232,11 +323,91 @@ export function reduceEarnHomeState(
         earnBountiesShowAll: !!action.showAll
       };
     }
+    case 'UPDATE_EARN_COMMUNITY': {
+      const viewerId = Number(action.viewerId);
+      if (!viewerId) return state;
+      const current = readCommunityCache(state, viewerId);
+      // Late writes must never recreate a queue after an account reset.
+      if (!current && !Array.isArray(action.subjects)) return state;
+      const cache = communityFor(state, viewerId);
+      const next = { ...cache, active: { ...cache.active } };
+      if (action.finishReply) {
+        const { subjectId, outcome } = action.finishReply;
+        if (cache.pendingReply !== subjectId) return state;
+        next.pendingReply = null;
+        next.replyError = outcome === 'failed' ? subjectId : null;
+        if (outcome === 'posted') {
+          next.replied = [...cache.replied, subjectId].slice(-60);
+        }
+      }
+      if (action.pendingReply) {
+        if (action.pendingReply !== cache.active.subject?.post.id) return state;
+        next.pendingReply = action.pendingReply;
+        next.replyError = null;
+      }
+      if (action.editReply && action.editReply === cache.replyError)
+        next.replyError = null;
+      if (Array.isArray(action.subjects)) {
+        next.subjects = openSubjects(action.subjects, viewerId);
+      }
+      if (action.secondLook) {
+        const pinned = cache.active.secondLook;
+        if (!pinned || action.secondLook.key !== pinned.key) return state;
+        const { recommendations, note } = action.secondLook;
+        if (recommendations) {
+          const mine = recommendations.some(
+            (row: { userId: number }) => Number(row.userId) === viewerId
+          );
+          next.active.secondLook = {
+            ...pinned,
+            post: { ...pinned.post, recommendations },
+            note: mine ? pinned.note : undefined
+          };
+        } else {
+          next.active.secondLook = { ...pinned, note };
+        }
+      }
+      if (action.skip) {
+        const section: keyof CommunityCache['skipped'] = action.skip.section;
+        if (cache.active[section]?.key !== action.skip.key) return state;
+        next.skipped = {
+          ...cache.skipped,
+          [section]: [...cache.skipped[section], action.skip.key].slice(-60)
+        };
+        if (section === 'subject') {
+          if (cache.pendingReply) return state;
+          next.replyError = null;
+          delete next.active.subject;
+        } else {
+          next.active.secondLook = nextPreview(
+            readSecondLookCache(state, viewerId)?.posts || [],
+            next.skipped.secondLook
+          );
+        }
+      }
+      next.active.subject ??= nextPreview(
+        (next.subjects || []).filter((post) => !next.replied.includes(post.id)),
+        next.skipped.subject
+      );
+      return { ...state, communityCache: next };
+    }
     case 'SET_SECOND_LOOK_CACHE': {
       const cache = action.cache as SecondLookCache | null;
       if (cache && !Number(cache.viewerId || 0)) return state;
       if (state.secondLookCache === cache) return state;
-      return { ...state, secondLookCache: cache };
+      if (!cache) return { ...state, secondLookCache: null };
+      const community = communityFor(state, cache.viewerId);
+      const secondLook =
+        community.active.secondLook ||
+        nextPreview(cache.posts, community.skipped.secondLook);
+      return {
+        ...state,
+        secondLookCache: cache,
+        communityCache: {
+          ...community,
+          active: { ...community.active, secondLook }
+        }
+      };
     }
     default:
       return undefined;

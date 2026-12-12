@@ -129,6 +129,7 @@ export default function HomeReducer(
         ...state,
         // Account switch / logout: nothing on /earn may carry over either.
         ...initialEarnHomeState,
+        topMenuSection: 'start',
         spotlightCache: null,
         category: 'uploads',
         currentFeaturedIndex: 0,

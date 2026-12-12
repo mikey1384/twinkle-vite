@@ -30,6 +30,7 @@ test('one recommender opens an accessible list with weight and note beside their
   const Status = compile('src/components/RecommendationStatus.tsx', {
     '~/helpers/analyticsEvents': { recommendationResult: stub },
     '~/helpers/analytics': { trackEvent: stub },
+    '~/helpers/featureHealthBeacon': { featureHealthErrorCode: stub, reportFeatureHealth: stub },
     react: view.hooks, '~/contexts': contexts, 'react-router-dom': router,
     '@emotion/css': { css: () => 'test-style' }, '~/components/Icon': stub,
     '~/constants/css': { mobileMaxWidth: '767px' },

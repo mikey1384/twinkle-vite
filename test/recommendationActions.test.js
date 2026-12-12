@@ -239,6 +239,7 @@ function contentRequests(post, get, put = post) {
     '~/helpers/authTokenIdentity': statusHarness.authTokenIdentity,
     '~/helpers/stringHelpers': {}, '~/helpers': {}, '~/helpers/analytics': {},
     '~/helpers/liveComments': {}, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
+    '~/helpers/subjectSparkForum': {},
     '~/helpers/contentBatch': { createContentBatcher: noop },
     '~/helpers/homeFeedImpressions': { HOME_FEED_IMPRESSION_BATCH_SIZE: 50, isPositiveFeedId: id => Number(id) > 0 },
     '~/helpers/aiImageModels': aiImageModels,

@@ -668,3 +668,101 @@ test('a cached empty Bounties shelf stays hidden while it refreshes', () => {
   assert.equal(isBountiesShelfHidden(null, true), false, 'cold load shows the spinner');
   assert.equal(isBountiesShelfHidden(null, false), true, 'failed cold load');
 });
+
+test('Community keeps open member subjects in newest-first groups, prioritizing first replies', () => {
+  const subject = { contentType: 'subject', uploader: { id: 8 }, numComments: 0 };
+  const subjects = [
+    { ...subject, id: 9, isClosedBy: { id: 8 } },
+    { ...subject, id: 8, numComments: 2 },
+    { ...subject, id: 7, uploader: { id: 1 } },
+    { ...subject, id: 6, isDeleted: true },
+    { ...subject, id: 5 },
+    { ...subject, id: 4, numComments: 1 },
+    { ...subject, id: 3 },
+    { ...subject, id: 2, uploader: null }
+  ];
+  const state = HomeReducer(earnCache.initialEarnHomeState, {
+    type: 'UPDATE_EARN_COMMUNITY', viewerId: 1, subjects
+  });
+  assert.deepEqual(
+    state.communityCache.subjects.map((post: { id: number }) => post.id),
+    [5, 3, 8, 4]
+  );
+  assert.equal(earnCache.readCommunityCache(state, 2), null);
+  assert.equal(earnCache.readCommunityCache(state, 0), null);
+});
+
+test('Community progress is independent even when both queues include the same subject', () => {
+  let state = earnCache.initialEarnHomeState;
+  function update(fields: object) {
+    state = HomeReducer(state, {
+      type: 'UPDATE_EARN_COMMUNITY', viewerId: 1, ...fields
+    });
+  }
+  const post = { id: 5, contentType: 'subject', uploader: { id: 8 } };
+  update({ subjects: [post] });
+  state = HomeReducer(state, {
+    type: 'SET_SECOND_LOOK_CACHE', cache: { viewerId: 1, posts: [post] }
+  });
+  update({ pendingReply: 5 });
+  update({ finishReply: { subjectId: 5, outcome: 'posted' } });
+  update({ skip: { section: 'subject', key: 'subject:5' } });
+  update({ subjects: [] });
+  assert.deepEqual(state.communityCache.skipped.secondLook, []);
+  assert.equal(state.communityCache.active.secondLook.key, 'subject:5');
+  update({ skip: { section: 'secondLook', key: 'subject:5' } });
+  assert.equal(state.communityCache.active.secondLook, undefined);
+  assert.deepEqual(state.communityCache.skipped.subject, ['subject:5']);
+  assert.deepEqual(state.communityCache.replied, [5]);
+  update({ viewerId: 2, subjects: [] });
+  assert.equal(earnCache.readCommunityCache(state, 1), null);
+  assert.deepEqual(state.communityCache.replied, []);
+  assert.deepEqual(state.communityCache.skipped.secondLook, []);
+  assert.equal(HomeReducer(state, { type: 'RESET_FEEDS' }).communityCache, null);
+});
+
+test('Community pins both snapshots across missing or changed results until Next', () => {
+  const post = { id: 10, contentType: 'subject', uploader: { id: 8 }, title: 'Original' };
+  const other = { ...post, id: 11 };
+  let state = earnCache.initialEarnHomeState;
+  function refresh(subjects: object[], posts: object[]) {
+    state = HomeReducer(state, { type: 'UPDATE_EARN_COMMUNITY', viewerId: 1, subjects });
+    state = HomeReducer(state, { type: 'SET_SECOND_LOOK_CACHE', cache: { viewerId: 1, posts } });
+  }
+  refresh([post], [post]);
+  refresh([other], [other, { ...post, title: 'Changed' }]);
+  assert.equal(state.communityCache.active.subject.post, post);
+  assert.equal(state.communityCache.active.secondLook.post, post);
+  for (const section of ['subject', 'secondLook']) {
+    state = HomeReducer(state, {
+      type: 'UPDATE_EARN_COMMUNITY', viewerId: 1, skip: { section, key: 'subject:10' }
+    });
+    assert.equal(state.communityCache.active[section].post, other);
+  }
+});
+
+test('Reply errors and pending writes are scoped to the viewer and item, reset clears the list view', () => {
+  const post = { id: 10, contentType: 'subject', uploader: { id: 8 } };
+  let state = earnCache.initialEarnHomeState;
+  function update(fields: object) {
+    state = HomeReducer(state, { type: 'UPDATE_EARN_COMMUNITY', viewerId: 1, ...fields });
+  }
+  const failure = { finishReply: { subjectId: 10, outcome: 'failed' } };
+  update({ subjects: [post] });
+  update({ pendingReply: 10 });
+  update({ finishReply: { subjectId: 12, outcome: 'posted' } });
+  assert.equal(state.communityCache.pendingReply, 10);
+  update(failure);
+  assert.equal(state.communityCache.replyError, 10);
+  update({ editReply: 12 });
+  assert.equal(state.communityCache.replyError, 10);
+  update({ pendingReply: 10 });
+  assert.equal(state.communityCache.replyError, null);
+  update(failure);
+  update({ skip: { section: 'subject', key: 'subject:10' } });
+  assert.equal(state.communityCache.replyError, null);
+  state = HomeReducer({ ...state, topMenuSection: 'subject' }, { type: 'RESET_FEEDS' });
+  update(failure);
+  assert.equal(state.communityCache, null);
+  assert.equal(state.topMenuSection, 'start');
+});

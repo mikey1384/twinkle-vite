@@ -9,8 +9,7 @@ import Bounties from './Bounties';
 import ActivitySuggester from './ActivitySuggester';
 import TopMenu from '../TopMenu';
 import FilterBar from '~/components/FilterBar';
-import { useAppContext, useHomeContext, useKeyContext } from '~/contexts';
-import { usePicksState } from '~/helpers/picksStore';
+import { useHomeContext, useKeyContext } from '~/contexts';
 import { useNavigate } from 'react-router-dom';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { readEarnBoardTab, type EarnBoardTab } from '~/contexts/Home/earnCache';
@@ -38,13 +37,6 @@ export default function Earn() {
   const [guestBoardTab, setGuestBoardTab] = useState<EarnBoardTab>('members');
   const boardTab = userId ? storedBoardTab : guestBoardTab;
   const onSetEarnBoardTab = useHomeContext((v) => v.actions.onSetEarnBoardTab);
-  const loadPicksStatus = useAppContext(
-    (v) => v.requestHelpers.loadPicksStatus
-  );
-  const { picksV2 } = usePicksState(loadPicksStatus, {
-    enabled: Boolean(userId)
-  });
-
   useScrollAnchorRestoration({
     anchorKey: 'home:earn',
     containerRef: earnListRef,
@@ -86,9 +78,7 @@ export default function Earn() {
             <div>
               <h2 style={{ fontSize: '2rem', margin: 0 }}>Community</h2>
               <p className={sectionSubClass}>
-                {picksV2
-                  ? 'Earn XP from subjects, and recommend great posts other members shared.'
-                  : "Earn XP and Karma Points from other members' posts."}
+                Join a conversation or recommend a post that stands out.
               </p>
             </div>
           </div>

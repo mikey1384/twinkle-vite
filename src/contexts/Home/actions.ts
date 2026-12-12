@@ -1,7 +1,9 @@
+import type { RecommendationNoteSession } from '~/components/RecommendationStatus';
 import { Dispatch } from '~/types';
 import type { HomeFeedPaginationCursor } from './types';
 import type {
   EarnBoardTab,
+  EarnSubject,
   EarnRewardBoardPeriod,
   SecondLookCache
 } from './earnCache';
@@ -279,6 +281,24 @@ export default function HomeActions(dispatch: Dispatch) {
       showAll: boolean;
     }) {
       return dispatch({ type: 'SET_EARN_BOUNTIES_SHOW_ALL', viewerId, showAll });
+    },
+    onUpdateEarnCommunity(update: {
+      viewerId: number;
+      subjects?: EarnSubject[];
+      skip?: { section: 'subject' | 'secondLook'; key: string };
+      pendingReply?: number;
+      editReply?: number;
+      finishReply?: {
+        subjectId: number;
+        outcome: 'posted' | 'failed' | 'detached';
+      };
+      secondLook?: {
+        key: string;
+        recommendations?: any[];
+        note?: RecommendationNoteSession;
+      };
+    }) {
+      return dispatch({ type: 'UPDATE_EARN_COMMUNITY', ...update });
     },
     onSetSecondLookCache(cache: SecondLookCache | null) {
       return dispatch({ type: 'SET_SECOND_LOOK_CACHE', cache });

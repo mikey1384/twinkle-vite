@@ -139,6 +139,7 @@ const noteFormCss = css`
 `;
 
 const noteEditorFormCss = css`
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: calc(6 * var(--px));
@@ -151,6 +152,16 @@ const noteActionsRowCss = css`
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: calc(6 * var(--px));
+  @container (max-width: 265px) {
+    gap: 4px;
+    && .tw-tactile-btn {
+      padding-inline: 6px;
+      gap: 3px;
+    }
+    > span {
+      flex-basis: 100%;
+    }
+  }
 `;
 
 const noteCounterCss = css`
@@ -595,6 +606,19 @@ function noteFeedback(reward: RecommendationNoteReward, karmaPoints?: number) {
   }
 }
 
+// Scoped to one viewer and target. Keep the original private revision with
+// the draft, so restoring it never grants consent to publish a newer edit.
+export interface RecommendationNoteSession {
+  key: string;
+  editing: boolean;
+  welcomeKarma: number;
+  text: string;
+  keepPrivate: boolean;
+  privateReason: string;
+  reward: RecommendationNoteReward | null;
+  eligibility: RecommendationNoteEligibility;
+}
+
 export default function RecommendationStatus({
   contentId,
   contentType,
@@ -615,6 +639,10 @@ export default function RecommendationStatus({
   noteRewardEligible,
   noteRewardSkipReason,
   onNoteSaved,
+  onBusyChange,
+  initialSession,
+  onSessionChange,
+  shortSaveLabel = false,
   onDismissNote
 }: {
   contentId?: number;
@@ -656,6 +684,10 @@ export default function RecommendationStatus({
   noteRewardEligible?: boolean;
   noteRewardSkipReason?: RecommendationNoteEligibility['noteRewardSkipReason'];
   onNoteSaved?: (result: any) => void;
+  onBusyChange?: (busy: boolean) => void;
+  initialSession?: RecommendationNoteSession;
+  onSessionChange?: (session: RecommendationNoteSession) => void;
+  shortSaveLabel?: boolean;
   onDismissNote?: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
@@ -670,7 +702,6 @@ export default function RecommendationStatus({
   );
   const polishWriting = useAppContext((v) => v.requestHelpers.polishWriting);
   const [userListModalShown, setUserListModalShown] = useState(false);
-  const [editingNote, setEditingNote] = useState(false);
   // Editor drafts belong to one viewer and one recommendation target: a
   // draft written under another account or post never renders here.
   const editorKey = JSON.stringify([
@@ -679,10 +710,20 @@ export default function RecommendationStatus({
     Number(contentId || 0),
     rootType || ''
   ]);
-  const [noteDraft, setNoteDraft] = useState({ key: '', text: '' });
+  const restored = useRef(
+    initialSession?.key === editorKey ? initialSession : undefined
+  );
+  const [editingNote, setEditingNote] = useState(!!restored.current?.editing);
+  const [noteDraft, setNoteDraft] = useState({
+    key: editorKey,
+    text: restored.current?.text || ''
+  });
   const noteText = noteDraft.key === editorKey ? noteDraft.text : '';
   const setNoteText = (text: string) => setNoteDraft({ key: editorKey, text });
-  const [privateDraft, setPrivateDraft] = useState({ key: '', on: false });
+  const [privateDraft, setPrivateDraft] = useState({
+    key: editorKey,
+    on: !!restored.current?.keepPrivate
+  });
   const keepPrivate = privateDraft.key === editorKey && privateDraft.on;
   const [publicLineDraft, setPublicLineDraft] = useState<{
     key: string;
@@ -719,10 +760,12 @@ export default function RecommendationStatus({
   const polishRequest = useRef(0);
   const polishInFlight = useRef(false);
   const [noteError, setNoteError] = useState('');
-  const [noteReward, setNoteReward] = useState<RecommendationNoteReward | null>(null);
+  const [noteReward, setNoteReward] = useState<RecommendationNoteReward | null>(
+    restored.current?.reward ?? null
+  );
   // eligibility the note-status and save responses report for this viewer
   const [liveEligibility, setLiveEligibility] =
-    useState<RecommendationNoteEligibility>({});
+    useState<RecommendationNoteEligibility>(restored.current?.eligibility ?? {});
   const saveInFlight = useRef(false);
   const noteRequest = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -767,21 +810,24 @@ export default function RecommendationStatus({
   const hasMyRecommendation = Boolean(myRecommendation);
   const ownNote = readOwnPrivateNote(myRecommendation, userId);
   useEffect(() => {
-    setEditingNote(false);
-    resetNotePolish();
-    saveInFlight.current = false;
-    setSavingNote(false);
-    setNoteError('');
-    setNoteReward(null);
-    setLiveEligibility({});
-    setNoteDraft({ key: '', text: '' });
-    setPrivateDraft({ key: '', on: false });
-    setPublicLineDraft(null);
-    setPublicLineError('');
-    setSavingPublicLine(false);
-    editorSeed.current = null;
-    publishReview.current = '';
+    if (!restored.current) {
+      setEditingNote(false);
+      resetNotePolish();
+      saveInFlight.current = false;
+      setSavingNote(false);
+      setNoteError('');
+      setNoteReward(null);
+      setLiveEligibility({});
+      setNoteDraft({ key: '', text: '' });
+      setPrivateDraft({ key: '', on: false });
+      setPublicLineDraft(null);
+      setPublicLineError('');
+      setSavingPublicLine(false);
+      editorSeed.current = null;
+      publishReview.current = '';
+    }
     return () => {
+      restored.current = undefined;
       noteRequest.current += 1;
       polishRequest.current += 1;
       publicLineRequest.current += 1;
@@ -850,6 +896,13 @@ export default function RecommendationStatus({
           a.index - b.index
       );
   }, [friendPick?.userId, orderedRecommendations, uploaderId, userId]);
+  // Judging runs independently after the write has completed.
+  const busy = savingNote || savingPublicLine;
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
+
   const [moreNotesShown, setMoreNotesShown] = useState(false);
   const moreNotesId = useId();
   useEffect(() => {
@@ -973,8 +1026,19 @@ export default function RecommendationStatus({
   const draftRef = useRef({ text: noteText, on: keepPrivate });
   draftRef.current = { text: noteText, on: keepPrivate };
   useEffect(() => {
+    const session = restored.current;
+    restored.current = undefined;
     if (!showNoteBar) {
       editorSeed.current = null;
+      return;
+    }
+    if (session?.editing && session.key === editorKey) {
+      editorSeed.current = {
+        key: editorKey,
+        text: seedNoteText,
+        on: seedPrivate,
+        privateReason: session.privateReason
+      };
       return;
     }
     const seed = editorSeed.current;
@@ -1010,6 +1074,28 @@ export default function RecommendationStatus({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showNoteBar, seedNoteText, seedPrivate, seedPrivateReason, editorKey]);
 
+
+  useEffect(() => {
+    onSessionChange?.({
+      key: editorKey,
+      editing: showNoteBar,
+      welcomeKarma: showNoteBar ? welcomeKarma : 0,
+      text: showNoteBar ? noteText : '',
+      keepPrivate: showNoteBar && keepPrivate,
+      privateReason: editorSeed.current?.privateReason || '',
+      reward: noteReward,
+      eligibility: {
+        ...readRecommendationNoteEligibility({
+          isBotAuthor, noteRewardEligible, noteRewardSkipReason
+        }),
+        ...liveEligibility
+      }
+    });
+  }, [
+    editorKey, showNoteBar, welcomeKarma, noteText, keepPrivate, noteReward,
+    isBotAuthor, noteRewardEligible, noteRewardSkipReason, liveEligibility,
+    onSessionChange
+  ]);
 
   // The editor grows with its note (2 rows minimum) up to 200px, then scrolls.
   useEffect(() => {
@@ -1352,7 +1438,7 @@ export default function RecommendationStatus({
                 loading={savingNote}
                 disabled={savingNote || polishingNote || !noteText.trim()}
               >
-                {canEarnNoteReward ? 'Save (+100 KP)' : 'Save'}
+                {canEarnNoteReward && !shortSaveLabel ? 'Save (+100 KP)' : 'Save'}
               </TactileActionButton>
               <TactileActionButton
                 type="button"

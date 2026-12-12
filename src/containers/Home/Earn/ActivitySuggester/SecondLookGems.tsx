@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
+import CommunityCard, { CommunityItem } from './CommunityCard';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Button from '~/components/Button';
 import ContentPreview from '~/components/ContentPreview';
 import Loading from '~/components/Loading';
 import Icon from '~/components/Icon';
-import RecommendationStatus from '~/components/RecommendationStatus';
+import RecommendationStatus, { type RecommendationNoteSession } from '~/components/RecommendationStatus';
 import { useStoredRecommendations } from '~/helpers/hooks/useStoredRecommendations';
 import {
   RecommendActionButton,
@@ -31,6 +32,7 @@ import {
   captureViewerCredential,
   mergeSecondLookRefresh,
   readAuthCredential,
+  readCommunityCache,
   readSecondLookCache,
   secondLookPostKey
 } from '~/contexts/Home/earnCache';
@@ -90,8 +92,12 @@ function getRecentStatusMeta(item: RecentRecommendationItem): {
 
 function SecondLookPostCard({
   post,
+  preview = false,
+  note,
   onRecommendationsUpdated
 }: {
+  preview?: boolean;
+  note?: RecommendationNoteSession;
   post: any;
   onRecommendationsUpdated: (post: any, recommendations: any[]) => void;
 }) {
@@ -124,6 +130,87 @@ function SecondLookPostCard({
       }
     }
   });
+
+  const viewerId = useKeyContext((v) => v.myState.userId);
+  const update = useHomeContext((v) => v.actions.onUpdateEarnCommunity);
+  const key = secondLookPostKey(post);
+  const rememberNote = useCallback(
+    (note: RecommendationNoteSession) =>
+      update({ viewerId, secondLook: { key, note } }),
+    [update, viewerId, key]
+  );
+  const [savingNote, setSavingNote] = useState(false);
+  const actions = (
+    <>
+      <div
+        className={preview ? previewActionsClass : cardCtaFooterClass}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <RecommendActionButton
+          isRecommendedByUser={recommendAction.isRecommendedByUser}
+          count={recommendAction.recommendationsCount}
+          showLabel
+          keepLabelOnMobile={preview}
+          disabled={savingNote}
+          style={preview ? { height: 38, width: '100%' } : undefined}
+          showCount={!preview}
+          loading={recommendAction.loading}
+          burstNonce={recommendAction.burstNonce}
+          onClick={recommendAction.toggleRecommend}
+          dataFeedCardInteractive
+        />
+      </div>
+
+      {recommendAction.notice ? (
+        <div onClick={(e) => e.stopPropagation()}>
+          <RecommendNotice
+            message={recommendAction.notice}
+            onConfirm={recommendAction.confirmPaid}
+            onDismiss={recommendAction.dismissNotice}
+          />
+        </div>
+      ) : null}
+
+      {recommendations.length > 0 && (!preview || recommendAction.isRecommendedByUser) ? (
+        <div onClick={(e) => e.stopPropagation()}>
+          <RecommendationStatus
+            compact
+            contentId={Number(post.id)}
+            contentType={String(post.contentType)}
+            rootType={post.rootType}
+            uploaderId={uploaderId}
+            uploaderName={post.uploader?.username}
+            recommendations={recommendations}
+            {...recommendAction.noteEligibility}
+            allowNoteEdit
+            justRecommended={recommendAction.justRecommended}
+            welcomeKarma={recommendAction.welcomeKarma || note?.welcomeKarma}
+            onBusyChange={preview ? setSavingNote : undefined}
+            initialSession={note}
+            onSessionChange={preview ? rememberNote : undefined}
+            shortSaveLabel={preview}
+            onNoteSaved={recommendAction.handleNoteSaved}
+            onDismissNote={recommendAction.dismissNote}
+            style={{ marginTop: 0, marginBottom: 0 }}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (preview) {
+    const name = post.gemPick?.username || recommendations.find(
+      (row) => Number(row.userId) !== uploaderId
+    )?.username;
+    const context = isReadRecently
+      ? post.openedDetail ? 'You opened this recently' : 'You read this recently'
+      : name ? `Recommended by ${name}` : 'A community pick';
+    return (
+      <CommunityItem section="secondLook" post={post} context={context} busy={recommendAction.loading || savingNote}>
+        {actions}
+      </CommunityItem>
+    );
+  }
 
   return (
     <article
@@ -165,52 +252,7 @@ function SecondLookPostCard({
         />
       </div>
 
-      <div
-        className={cardCtaFooterClass}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <RecommendActionButton
-          isRecommendedByUser={recommendAction.isRecommendedByUser}
-          count={recommendAction.recommendationsCount}
-          showLabel
-          showCount
-          loading={recommendAction.loading}
-          burstNonce={recommendAction.burstNonce}
-          onClick={recommendAction.toggleRecommend}
-          dataFeedCardInteractive
-        />
-      </div>
-
-      {recommendAction.notice ? (
-        <div onClick={(e) => e.stopPropagation()}>
-          <RecommendNotice
-            message={recommendAction.notice}
-            onConfirm={recommendAction.confirmPaid}
-            onDismiss={recommendAction.dismissNotice}
-          />
-        </div>
-      ) : null}
-
-      {recommendations.length > 0 ? (
-        <div onClick={(e) => e.stopPropagation()}>
-          <RecommendationStatus
-            compact
-            contentId={Number(post.id)}
-            contentType={String(post.contentType)}
-            rootType={post.rootType}
-            uploaderId={uploaderId}
-            uploaderName={post.uploader?.username}
-            recommendations={recommendations}
-            {...recommendAction.noteEligibility}
-            allowNoteEdit
-            justRecommended={recommendAction.justRecommended}
-            welcomeKarma={recommendAction.welcomeKarma}
-            onNoteSaved={recommendAction.handleNoteSaved}
-            onDismissNote={recommendAction.dismissNote}
-            style={{ marginTop: 0, marginBottom: 0 }}
-          />
-        </div>
-      ) : null}
+      {actions}
     </article>
   );
 
@@ -233,7 +275,9 @@ function SecondLookPostCard({
 // "Worth recommending?": measurable Karma Scout tracker + up to 3 posts
 // (prioritizing posts the member recently read/opened, filled with community
 // second-look recommendations).
-export default function SecondLookGems() {
+export default function SecondLookGems({ preview = false }: { preview?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
@@ -264,6 +308,11 @@ export default function SecondLookGems() {
   // it in place. Local state is stamped with its viewer and never shown to,
   // or cached for, anyone else.
   const viewerId = Number(userId || 0);
+  const progress = useHomeContext((v) => readCommunityCache(v.state, viewerId));
+  const update = useHomeContext((v) => v.actions.onUpdateEarnCommunity);
+  const active = progress?.active.secondLook;
+  const activeKey = useRef(active?.key);
+  activeKey.current = active?.key;
   const cached = useHomeContext((v) =>
     readSecondLookCache(v.state, viewerId)
   );
@@ -286,7 +335,7 @@ export default function SecondLookGems() {
   const scoutSummary: KarmaScoutSummary | null = own
     ? own.scoutSummary
     : cached?.scoutSummary || null;
-  const loading = own ? !own.loaded : !cached;
+  const loading = !failed && (own ? !own.loaded : !cached);
   const mountedRef = useRef(true);
   // Recommendations the viewer confirmed here, each stamped with a mutation
   // version, so a background refresh that started earlier cannot put the
@@ -306,7 +355,8 @@ export default function SecondLookGems() {
       scoutSummary: data.scoutSummary,
       fetchedAt: Date.now()
     });
-  }, [data, viewerId, onSetSecondLookCache]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, viewerId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -369,6 +419,7 @@ export default function SecondLookGems() {
 
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
     const requestUserId = userId;
     const requestViewerId = Number(requestUserId || 0);
     // Start from this viewer's cached list (or nothing), never another's.
@@ -389,25 +440,16 @@ export default function SecondLookGems() {
         if (!stillBound()) throw new Error('account changed');
         const [data] = await Promise.all([
           loadSecondLookGems(),
-          refreshScoutSummary(requestUserId)
+          !preview && refreshScoutSummary(requestUserId)
         ]);
         if (
           cancelled ||
           !mountedRef.current ||
-          checkUserChange(requestUserId) ||
-          !stillBound()
+          checkUserChange(requestUserId)
         ) {
           return;
         }
-        if (!Array.isArray(data?.posts)) {
-          // No usable list (handled error): keep what this viewer sees.
-          setData((previous) =>
-            previous.viewerId === requestViewerId
-              ? { ...previous, loaded: true }
-              : previous
-          );
-          return;
-        }
+        if (!stillBound() || !Array.isArray(data?.posts)) throw new Error('No second look list');
         // A post the viewer recommended while this read was in flight keeps
         // its confirmed recommendations, and ContentContext (already updated
         // by that recommendation) is not overwritten with the older snapshot.
@@ -418,6 +460,9 @@ export default function SecondLookGems() {
           mutationVersionAtStart
         );
         for (const post of loaded) {
+          // A list refresh must not overwrite the pinned recommendation or
+          // editor. Socket updates and confirmed mutations still reach it.
+          if (secondLookPostKey(post) === activeKey.current) continue;
           const override = overrides.get(secondLookPostKey(post));
           if (override && override.version > mutationVersionAtStart) continue;
           onSetContentState({
@@ -436,14 +481,9 @@ export default function SecondLookGems() {
         if (
           !cancelled &&
           mountedRef.current &&
-          !checkUserChange(requestUserId) &&
-          stillBound()
+          !checkUserChange(requestUserId)
         ) {
-          setData((previous) =>
-            previous.viewerId === requestViewerId
-              ? { ...previous, loaded: true }
-              : previous
-          );
+          setFailed(true);
         }
       }
     })();
@@ -451,7 +491,29 @@ export default function SecondLookGems() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, preview, attempt]);
+
+  if (preview) {
+    const post = active?.post;
+    return (
+      <CommunityCard
+        section="secondLook"
+        loading={loading}
+        failed={failed}
+        retry={() => setAttempt(attempt + 1)}
+      >
+        {post && (
+          <SecondLookPostCard
+            key={secondLookPostKey(post)}
+            post={post}
+            preview
+            note={active?.note}
+            onRecommendationsUpdated={handleUpdated}
+          />
+        )}
+      </CommunityCard>
+    );
+  }
 
   const effectivePicks = livePicks || scoutSummary?.picks || null;
   const earnedTotalKp =
@@ -579,9 +641,17 @@ export default function SecondLookGems() {
             for a second look.
           </p>
         </div>
+        {failed && (
+          <div role="alert">
+            Couldn’t refresh posts.{' '}
+            <Button variant="ghost" onClick={() => setAttempt(attempt + 1)}>
+              Try again
+            </Button>
+          </div>
+        )}
         {loading ? (
           <Loading style={{ height: '16rem' }} />
-        ) : posts.length === 0 ? (
+        ) : failed && !posts.length ? null : posts.length === 0 ? (
           <div className={emptyClass}>
             No posts are waiting right now. Spend time reading posts on Home or
             come back tomorrow.
@@ -592,31 +662,7 @@ export default function SecondLookGems() {
               <SecondLookPostCard
                 key={`${post.contentType}-${post.id}`}
                 post={post}
-                onRecommendationsUpdated={(targetPost, recommendations) => {
-                  recommendationOverridesRef.current.set(
-                    secondLookPostKey(targetPost),
-                    {
-                      recommendations,
-                      version: ++mutationVersionRef.current
-                    }
-                  );
-                  setData((previous) =>
-                    previous.viewerId === viewerId
-                      ? {
-                          ...previous,
-                          posts: previous.posts.map((item) =>
-                            item.id === targetPost.id &&
-                            item.contentType === targetPost.contentType
-                              ? { ...item, recommendations }
-                              : item
-                          )
-                        }
-                      : previous
-                  );
-                  if (userId) {
-                    void refreshScoutSummary(userId);
-                  }
-                }}
+                onRecommendationsUpdated={handleUpdated}
               />
             ))}
             <div className={footClass}>
@@ -639,7 +685,43 @@ export default function SecondLookGems() {
       </div>
     </ErrorBoundary>
   );
+
+  function handleUpdated(targetPost: any, recommendations: any[]) {
+    const key = secondLookPostKey(targetPost);
+    if (key === activeKey.current) {
+      update({ viewerId, secondLook: { key, recommendations } });
+    }
+    recommendationOverridesRef.current.set(
+      key,
+      {
+        recommendations,
+        version: ++mutationVersionRef.current
+      }
+    );
+    setData((previous) =>
+      previous.viewerId === viewerId
+        ? {
+            ...previous,
+            posts: previous.posts.map((item) =>
+              item.id === targetPost.id &&
+              item.contentType === targetPost.contentType
+                ? { ...item, recommendations }
+                : item
+            )
+          }
+        : previous
+    );
+    if (!preview && userId) {
+      void refreshScoutSummary(userId);
+    }
+  }
 }
+
+const previewActionsClass = css`
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+`;
 
 const sectionClass = css`
   display: flex;
