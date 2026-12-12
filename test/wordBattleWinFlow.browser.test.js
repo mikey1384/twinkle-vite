@@ -23,7 +23,8 @@ import Modal from '~/components/Modal';
 import installDomMutationGuard from '~/helpers/installDomMutationGuard';
 import WordBattleGate from './${vocab}/WordBattle';
 import { WordleWordPopup } from './${vocab}/WordBattle/Wordle';
-const locked = { content: 'doggy', battle: { locked: true, wordId: 5438, word: 'doggy', wordLevel: 2 } };
+const mary = location.hash === '#mary';
+const locked = mary ? { content: 'mary', battle: { locked: true, wordId: 14897, word: 'mary', wordLevel: 1 } } : { content: 'doggy', battle: { locked: true, wordId: 5438, word: 'doggy', wordLevel: 2 } };
 // A word window holding the gate, as WordModal does: the definitions once
 // Word Master's state has them unlocked.
 function WordWindow() {
@@ -55,12 +56,15 @@ const loot = {
 };
 const stubs = {
   '~/contexts': `
-    const ready = { status: 'ready', wordId: 5438, word: 'doggy', wordLevel: 2, battlesLeft: 5, captured: null };
+    const mary = location.hash === '#mary';
+    const ready = mary ? { status: 'ready', wordId: 14897, word: 'mary', wordLevel: 1, battlesLeft: 5 } : { status: 'ready', wordId: 5438, word: 'doggy', wordLevel: 2, battlesLeft: 5, captured: null };
     const won = { status: 'won', wordId: 5438, word: 'doggy', wordLevel: 2, playId: 1452, hearts: 2, loot: ${JSON.stringify(loot)}, unlocked: { id: 5438, noun: [{ id: 1, definition: 'a dog (child word)' }] } };
     window.calls = [];
     const requestHelpers = {
       loadWordBattle: async () => (window.calls.push('load'), ready),
-      startWordBattle: async () => (window.calls.push('start'), won),
+      startWordBattle: async () => mary
+        ? { ...ready, status: 'quizzed', playId: 7641, hearts: 2, unlocked: { id: 14897, content: 'mary', battle: { status: 'quizzed' } } }
+        : (window.calls.push('start'), won),
       startWordRehunt: async () => won,
       answerWordBattle: async () => won,
       loadWordBattleAudio: async () => new Blob(),
@@ -95,6 +99,8 @@ const stubs = {
     export const useHomeContext = (select) => select({ state: {}, actions: {} });
     export const useInputContext = (select) => select({ state: {}, actions: {} });
   `,
+  '~/contexts/hooks': "export * from '~/contexts';",
+  '~/components/Satchel/SatchelModal': 'export default () => null;',
   '~/components/Texts/UsernameText': 'export default () => null;',
   // The word window's dictionary tab (its edit tools need the whole app):
   // the trophy and the definitions it is handed.
@@ -167,7 +173,7 @@ async function winTheBattle(page) {
 }
 
 test('a won battle reveals its loot and "See what it means" opens the definitions (word window still open)', { timeout: 120000 }, async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     const { page, errors } = await openPage(browser);
     await winTheBattle(page);
@@ -184,7 +190,7 @@ test('a won battle reveals its loot and "See what it means" opens the definition
 });
 
 test('the General Chat Wordle path: win, loot, "See what it means" shows the definitions', { timeout: 120000 }, async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   try {
     const { page, errors } = await openPage(browser, '#wordle');
     await winTheBattle(page);
@@ -199,3 +205,17 @@ test('the General Chat Wordle path: win, loot, "See what it means" shows the def
   }
 });
 
+
+test('MARY Lv1 with a zero-question quizzed result explains the outcome and offers Done', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  try {
+    const { page, errors } = await openPage(browser, '#mary');
+    await page.getByRole('button', { name: /Battle! ▶/ }).click({ timeout: 5000 });
+    await page.getByText('No battle or definition is available right now.').waitFor({ timeout: 5000 });
+    assert.equal(await page.getByRole('button', { name: /Review battle/ }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: /Done ▶/ }).count(), 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

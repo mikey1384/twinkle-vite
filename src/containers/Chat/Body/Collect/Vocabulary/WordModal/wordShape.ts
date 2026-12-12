@@ -1,3 +1,5 @@
+import { hasDefinitionText } from '../../../../../../helpers/wordDefinitions';
+
 // The word modal's view of a word object, built defensively. On 11-23 (website
 // 2.6.29) a battle finished from the Monster Den opened this modal on its
 // first render before the unlocked definitions reached wordsObj, so the order
@@ -29,10 +31,11 @@ interface Definition {
 // without an id dropped).
 export function definitionsByPos(wordObj: Record<string, any> | null | undefined) {
   const result: Record<string, Definition[]> = {};
+  const deleted = new Set(Array.isArray(wordObj?.deletedDefIds) ? wordObj.deletedDefIds.map(Number) : []);
   for (const key of WORD_MODAL_POS_KEYS) {
     const value = wordObj?.[key];
-    result[key] = Array.isArray(value)
-      ? value.filter((def: any) => def && typeof def === 'object' && def.id != null)
+    result[key] = Array.isArray(value) && !wordObj?.dictionaryUnavailable && !wordObj?.battle?.locked
+      ? value.filter((def: any) => def?.id != null && !deleted.has(Number(def.id)) && hasDefinitionText(def))
       : [];
   }
   return result;
@@ -63,12 +66,11 @@ export function normalizeDefinitionOrder(
       : {};
   const result: DefinitionOrder = {};
   for (const key of WORD_MODAL_POS_KEYS) {
+    const available = new Set((partOfSpeeches[key] || []).map((def) => Number(def.id)));
+    if (!available.size) continue;
     const ids = source[key];
-    if (Array.isArray(ids)) {
-      result[key] = ids.filter((id) => id != null).map(Number);
-    } else if (partOfSpeeches[key]?.length) {
-      result[key] = partOfSpeeches[key].map((def) => Number(def.id));
-    }
+    const ordered = Array.isArray(ids) ? ids.map(Number).filter((id) => available.has(id)) : [];
+    result[key] = [...new Set([...ordered, ...available])];
   }
   return result;
 }
@@ -79,4 +81,14 @@ export function normalizePosOrder(partOfSpeechOrder: unknown): string[] {
     return partOfSpeechOrder.filter((pos): pos is string => typeof pos === 'string');
   }
   return [...WORD_MODAL_POS_KEYS];
+}
+
+// A repair can replace every id and even the part of speech. Never let
+// stale ordering metadata hide a new sense or render an empty numbered row.
+export function dictionaryView(word: Record<string, any>) {
+  const parts = definitionsByPos(word);
+  const order = normalizeDefinitionOrder(word.definitionOrder, parts);
+  const posOrder = [...new Set([...normalizePosOrder(word.partOfSpeechOrder), ...WORD_MODAL_POS_KEYS])]
+    .filter((pos) => order[pos]?.length);
+  return { parts, order, posOrder };
 }

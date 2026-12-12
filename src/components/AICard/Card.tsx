@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { hasDefinitionText } from '~/helpers/wordDefinitions';
 import useAICard from '~/helpers/hooks/useAICard';
 import useSizedImage from '~/helpers/hooks/useSizedImage';
 import { isFreshAICardArt } from '~/helpers/sizedImages';
@@ -26,22 +27,39 @@ import { Card as CardType } from '~/types';
 import { composeTouchTiltCardHandlers } from './touchTilt';
 
 const MAX_CACHED_DEFINITIONS = 120;
-const wordDefinitionCache = new Map<
-  number,
-  { word: string | null; definitions: AICardDefinitionItem[] }
->();
+const wordDefinitionCache = new Map<number, AICardDefinitionItem[]>();
+// Remember just the IDs for the session, even after other definitions rotate out.
+const unavailableCardIds = new Set<number>();
+const pendingDefinitions = new Map<number, Promise<AICardDefinitionItem[] | null>>();
 
-function cacheCardDefinition(
+// Closing the card stops UI updates, but a slow response still belongs to
+// this session. Reopening mid-request shares the same promise.
+function fetchCardDefinitions(
   cardId: number,
-  entry: { word: string | null; definitions: AICardDefinitionItem[] }
+  load: (id: number) => Promise<any>
 ) {
-  if (wordDefinitionCache.size >= MAX_CACHED_DEFINITIONS) {
-    const oldestKey = wordDefinitionCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      wordDefinitionCache.delete(oldestKey);
-    }
-  }
-  wordDefinitionCache.set(cardId, entry);
+  const pending = pendingDefinitions.get(cardId);
+  if (pending) return pending;
+  const request = load(cardId)
+    .then((data) => {
+      if (data?.sealed) return null;
+      const definitions: AICardDefinitionItem[] = Array.isArray(data?.definitions)
+        ? data.definitions.filter(hasDefinitionText)
+        : [];
+      if (definitions.length) {
+        if (wordDefinitionCache.size >= MAX_CACHED_DEFINITIONS) {
+          const oldestKey = wordDefinitionCache.keys().next().value;
+          if (oldestKey !== undefined) wordDefinitionCache.delete(oldestKey);
+        }
+        wordDefinitionCache.set(cardId, definitions);
+      } else if (data?.dictionaryUnavailable === true) {
+        unavailableCardIds.add(cardId);
+      }
+      return definitions;
+    })
+    .finally(() => pendingDefinitions.delete(cardId));
+  pendingDefinitions.set(cardId, request);
+  return request;
 }
 
 const fluidCardClass = css`
@@ -113,7 +131,6 @@ export default function Card({
   );
   const [loadingDefinitions, setLoadingDefinitions] = useState(false);
   const [serverSealed, setServerSealed] = useState(false);
-  const lastFetchedCardIdRef = useRef<number | null>(null);
   const prevSealedMysteryRef = useRef<boolean>(false);
 
   const loadAICard = useAppContext((v) => v.requestHelpers.loadAICard);
@@ -165,8 +182,7 @@ export default function Card({
     setIsFlipped(Boolean(effectiveFlippable && initialFlipped));
     setServerSealed(false);
     setLoadingDefinitions(false);
-    lastFetchedCardIdRef.current = null;
-    if (overrideDefinitions) {
+    if (overrideDefinitions?.some(hasDefinitionText)) {
       setDefinitions(overrideDefinitions);
     } else if (finalCard?.wordDefinitions) {
       setDefinitions(finalCard.wordDefinitions);
@@ -180,7 +196,6 @@ export default function Card({
   useEffect(() => {
     if (prevSealedMysteryRef.current && !isSealedMystery) {
       setServerSealed(false);
-      lastFetchedCardIdRef.current = null;
     }
     prevSealedMysteryRef.current = isSealedMystery;
   }, [isSealedMystery]);
@@ -198,13 +213,13 @@ export default function Card({
       setLoadingDefinitions(false);
       return;
     }
-    if (overrideDefinitions) {
+    if (overrideDefinitions?.some(hasDefinitionText)) {
       setServerSealed(false);
       setLoadingDefinitions(false);
       setDefinitions(overrideDefinitions);
       return;
     }
-    if (finalCard.wordDefinitions?.length) {
+    if (finalCard.wordDefinitions?.some(hasDefinitionText)) {
       setServerSealed(false);
       setLoadingDefinitions(false);
       setDefinitions(finalCard.wordDefinitions);
@@ -217,59 +232,32 @@ export default function Card({
     }
 
     const cached = wordDefinitionCache.get(numericId);
-    if (cached) {
+    if (cached || unavailableCardIds.has(numericId)) {
       setServerSealed(false);
       setLoadingDefinitions(false);
-      setDefinitions(cached.definitions);
+      setDefinitions(cached ?? []);
       return;
     }
-    if (lastFetchedCardIdRef.current === numericId || !loadAICardDefinition) {
-      return;
-    }
+    if (!loadAICardDefinition) return;
 
     let cancelled = false;
-    let settled = false;
-    lastFetchedCardIdRef.current = numericId;
     setLoadingDefinitions(true);
 
-    void Promise.resolve(loadAICardDefinition(numericId))
-      .then((data: any) => {
-        settled = true;
+    void fetchCardDefinitions(numericId, loadAICardDefinition)
+      .then((loaded) => {
         if (cancelled) return;
-        if (data?.sealed) {
-          setServerSealed(true);
-          setDefinitions([]);
-          // Allow retry on subsequent flips once reveal propagates.
-          lastFetchedCardIdRef.current = null;
-          return;
-        }
-        setServerSealed(false);
-        const loaded = Array.isArray(data?.definitions) ? data.definitions : [];
-        setDefinitions(loaded);
-        cacheCardDefinition(numericId, {
-          word: typeof data?.word === 'string' ? data.word : null,
-          definitions: loaded
-        });
+        setServerSealed(loaded === null);
+        setDefinitions(loaded ?? []);
       })
       .catch(() => {
-        settled = true;
-        if (!cancelled) {
-          lastFetchedCardIdRef.current = null;
-        }
+        // No cache entry on transport failure. The next flip can retry.
       })
       .finally(() => {
-        settled = true;
-        if (!cancelled) {
-          setLoadingDefinitions(false);
-        }
+        if (!cancelled) setLoadingDefinitions(false);
       });
 
     return () => {
       cancelled = true;
-      if (!settled) {
-        lastFetchedCardIdRef.current = null;
-        setLoadingDefinitions(false);
-      }
     };
   }, [
     effectiveFlippable,

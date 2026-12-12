@@ -33,9 +33,16 @@ const fixture = `
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import WordModal from './${vocab}/WordModal';
+import Definition from './${vocab}/Definition';
+import Card from './src/components/AICard/Card';
 import RoulettePass from './${vocab}/WordMasterBreakModal/RoulettePass';
 function Fixture() {
   const [open, setOpen] = useState(true);
+  if (window.fixtureMode === 'search') return <Definition wordObj={window.fixtureWordsObj.mary} />;
+  if (window.fixtureMode === 'card' || window.fixtureMode === 'slowCard') return <Card
+    card={{ id: 83205, level: 1, edition: 2, quality: 'common', word: 'mary',
+      imagePath: '/mary.png', wordDefinitions: window.fixtureWordsObj.mary.noun }}
+    bind={() => ({})} flippable initialFlipped />;
   if (window.fixtureMode === 'pass') {
     return (
       <div style={{ width: 420, margin: 20 }}>
@@ -55,7 +62,7 @@ createRoot(document.getElementById('react-view')).render(<Fixture />);
 const contextsStub = `
   import { useSyncExternalStore } from 'react';
   const listeners = new Set();
-  window.chatState = { wordsObj: window.fixtureWordsObj || {} };
+  window.chatState = { wordsObj: window.fixtureWordsObj || {}, cardObj: { 83205: { word: 'mary' } } };
   function setWordsObj(next) {
     window.chatState = { ...window.chatState, wordsObj: next };
     listeners.forEach((listener) => listener());
@@ -65,6 +72,7 @@ const contextsStub = `
   const actions = {
     onEditWord: () => {},
     onApplyAIGeneratedDefinitions: ({ word, partOfSpeeches }) => { window.appliedAI = { word, partOfSpeeches }; },
+    onApplyServerWordObj: (wordObj) => merge(wordObj.content, wordObj),
     onSetWordsObj: (wordObj) => merge(wordObj.content, wordObj),
     onUnlockWordDefinitions: (unlocked) => merge(unlocked.content, unlocked),
     onInsertBlackAICardUpdateLog: (message) => { window.rouletteError = message; }
@@ -75,6 +83,18 @@ const contextsStub = `
     return select({ state, actions });
   };
   const requestHelpers = {
+    loadAICardDefinition: async () => {
+      window.flips = (window.flips || 0) + 1;
+      if (window.fixtureMode === 'slowCard') {
+        await new Promise((resolve) => { window.finishCardRequest = resolve; });
+        return { definitions: [], dictionaryUnavailable: true };
+      }
+      return { definitions: window.flips === 1 ? [] : [{ id: 42, partOfSpeech: 'noun', definition: 'A name given to girls.' }] };
+    },
+    lookUpWord: async (word, options) => {
+      window.lookup = { word, options };
+      return window.battleState;
+    },
     loadWordBattle: async () => window.battleState,
     startWordBattle: async () => ({}),
     answerWordBattle: async () => ({}),
@@ -89,7 +109,7 @@ const contextsStub = `
   };
   const user = { state: { myState: {} }, actions: { onSetUserState: ({ newState }) => { window.newUserState = newState; } } };
   export const useAppContext = (select) => select({ requestHelpers, user });
-  const keyState = { myState: { userId: 1, username: 'mikey', twinkleCoins: 5000 }, theme: {} };
+  const keyState = { myState: { userId: 1, username: 'mikey', twinkleCoins: 5000 }, theme: { userLink: {}, xpNumber: {} } };
   export const useKeyContext = (select) => select(keyState);
   const empty = { state: {}, actions: {} };
   export const useNotiContext = (select) => select(empty);
@@ -104,6 +124,9 @@ const contextsStub = `
 
 const stubs = {
   '~/contexts': contextsStub,
+  '~/helpers/hooks/useAICard': 'export default card => ({ word: card.word, layers: {} });',
+  '~/helpers/hooks/useSizedImage': 'export default () => ({});',
+  '~/helpers': 'export const isMobile = () => false; export const isTablet = () => false;',
   '~/contexts/hooks': `export * from '~/contexts';`,
   './BattleScreen': `
     import React from 'react';
@@ -195,7 +218,7 @@ async function openPage(browser, { wordsObj, battleState, spinResult, mode, widt
   await page.evaluate(
     ({ wordsObj, battleState, spinResult, mode }) => {
       window.fixtureWordsObj = wordsObj;
-      window.fixtureWord = 'unobtanium';
+      window.fixtureWord = wordsObj.mary ? 'mary' : 'unobtanium';
       window.battleState = battleState;
       window.spinResult = spinResult;
       window.fixtureMode = mode;
@@ -271,7 +294,7 @@ test('an empty dictionary that becomes locked on spin hands off to the returned 
   const browser = await launch();
   try {
     const { page, errors } = await openPage(browser, {
-      wordsObj: { unobtanium: { content: 'unobtanium' } },
+      wordsObj: { unobtanium: { content: 'unobtanium', bonusRouletteOpen: true } },
       battleState: readyBattle,
       spinResult: spin
     });
@@ -360,6 +383,99 @@ test('RoulettePass still spins on the shared Roulette and offers Continue', { ti
     await page.getByRole('button', { name: /Continue/ }).waitFor();
     await shot(page, '04-roulette-pass');
     assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('mary has an honest empty state in search, WordModal and card #83205, and the modal can hydrate', async () => {
+  const browser = await launch();
+  try {
+    const mary = {
+      id: 14897, content: 'mary', battle: { status: 'quizzed' },
+      bonusRouletteOpen: false, partOfSpeechOrder: ['noun'],
+      definitionOrder: { noun: [36119] },
+      noun: [{ id: 36119, definition: 'No definitions found.' }]
+    };
+    for (const mode of ['search', 'modal', 'card', 'hydrate']) {
+      const battleState = mode === 'hydrate'
+        ? { ...mary, noun: [], interjection: [{ id: 42, definition: 'An old way to say indeed.' }] }
+        : { ...mary, dictionaryUnavailable: true };
+      const { page, errors } = await openPage(browser, { mode, wordsObj: { mary }, battleState });
+      const expected = mode === 'hydrate' ? 'An old way to say indeed.' : 'No definition is available for this word right now.';
+      await page.getByText(expected, { exact: true }).waitFor({ timeout: 5000 });
+      assert.doesNotMatch(await page.locator('body').innerText(), /Bonus Chance|already spun|No definitions found|Look up this word|\?!/);
+      if (mode === 'card') {
+        const card = page.locator('[data-card-flipped]');
+        await card.dispatchEvent('click');
+        await page.locator('[data-card-flipped="false"]').waitFor({ state: 'attached', timeout: 5000 });
+        await card.dispatchEvent('click');
+        await page.getByText('A name given to girls.').waitFor({ timeout: 5000 });
+        assert.equal(await page.evaluate(() => window.flips), 2);
+      }
+      if (mode === 'hydrate') {
+        assert.deepEqual(await page.evaluate(() => window.lookup), { word: 'mary', options: { dictionaryOnly: true } });
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('card #83205 remembers an unavailable dictionary across five more flips', async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openPage(browser, {
+      mode: 'slowCard',
+      wordsObj: { mary: { noun: [] } }
+    });
+    const unavailable = page.getByText('No definition is available for this word right now.', { exact: true });
+    await page.waitForFunction(() => !!window.finishCardRequest, undefined, { timeout: 5000 });
+    // Close and reopen while the repair is running. Close again before
+    // the server replies, then use the result on the next five opens.
+    const flip = async (from) => {
+      await page.locator('[data-card-flipped="' + from + '"]').dispatchEvent('click');
+      await page.locator('[data-card-flipped="' + !from + '"]').waitFor({ state: 'attached', timeout: 5000 });
+    };
+    await flip(true);
+    await flip(false);
+    await flip(true);
+    await page.evaluate(() => window.finishCardRequest());
+    await flip(false);
+    await unavailable.waitFor({ timeout: 5000 });
+    for (let i = 0; i < 5; i++) {
+      await flip(true);
+      await flip(false);
+      await unavailable.waitFor({ timeout: 5000 });
+    }
+    assert.equal(await page.evaluate(() => window.flips), 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('empty dictionary-only refresh keeps both won and lost trophies', async () => {
+  const browser = await launch();
+  try {
+    for (const status of ['won', 'lost']) {
+      const entry = { id: 14897, content: 'mary', noun: [], dictionaryUnavailable: true };
+      const battle = { status, wordLevel: 1, word: 'mary' };
+      const { page, errors } = await openPage(browser, {
+        mode: 'modal',
+        wordsObj: { mary: { ...entry, battle } },
+        battleState: entry
+      });
+      await page.getByText('No definition is available for this word right now.', { exact: true }).waitFor({ timeout: 5000 });
+      assert.deepEqual(await page.evaluate(() => window.lookup), { word: 'mary', options: { dictionaryOnly: true } });
+      assert.deepEqual(await page.evaluate(() => window.chatState.wordsObj.mary.battle), battle);
+      assert.equal(await page.locator('[data-trophy="' + status + '"]').count(), 1);
+      assert.equal(await page.locator('[data-battle-screen]').count(), 0);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
   } finally {
     await browser.close();
   }

@@ -13,16 +13,14 @@ import WordBattleGate, {
   DiscovererMeta,
   isBattleLocked
 } from '../WordBattle';
-import { useChatContext, useKeyContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { wordLevelHash } from '~/constants/defaultValues';
 import type { SpinDefinitions } from './DictionaryTab/EmptyDictionary/BonusRoulette';
 import EmptyDictionary from './DictionaryTab/EmptyDictionary';
 import {
   buildPosObj,
-  definitionsByPos,
-  DefinitionOrder,
-  normalizeDefinitionOrder,
-  normalizePosOrder
+  dictionaryView,
+  DefinitionOrder
 } from './wordShape';
 
 const modalBodyCls = css`
@@ -142,6 +140,9 @@ export default function WordModal({
   onWordMasterBreak?: (status: any) => void;
 }) {
   const wordsObj = useChatContext((v) => v.state.wordsObj);
+  const lookUpWord = useAppContext((v) => v.requestHelpers.lookUpWord);
+  const onApplyServerWordObj = useChatContext((v) => v.actions.onApplyServerWordObj);
+  const [lookupFinishedFor, setLookupFinishedFor] = useState('');
   const onEditWord = useChatContext((v) => v.actions.onEditWord);
   const onApplyAIGeneratedDefinitions = useChatContext(
     (v) => v.actions.onApplyAIGeneratedDefinitions
@@ -170,9 +171,7 @@ export default function WordModal({
 
   const {
     deletedDefIds: rawDeletedDefIds,
-    definitionOrder: rawDefinitionOrder,
-    bonusRouletteOpen = false,
-    partOfSpeechOrder: rawPartOfSpeechOrder
+    bonusRouletteOpen = false
   } = wordObj;
   const deletedDefIds = useMemo<number[]>(
     () => (Array.isArray(rawDeletedDefIds) ? rawDeletedDefIds : []),
@@ -180,21 +179,36 @@ export default function WordModal({
   );
   // Every shape read defensively (wordShape.ts): a part of speech, an order
   // or a definition list that is missing or malformed is skipped.
-  const partOfSpeeches = useMemo(() => definitionsByPos(wordObj), [wordObj]);
-  const posObj = useMemo(() => buildPosObj(partOfSpeeches), [partOfSpeeches]);
-  // Follows the word as it changes while the modal is open (a battle's
-  // unlocked definitions arrive after the first render).
-  const definitionOrder = useMemo(
-    () => normalizeDefinitionOrder(rawDefinitionOrder, partOfSpeeches),
-    [rawDefinitionOrder, partOfSpeeches]
+  const { parts, order: definitionOrder, posOrder } = useMemo(
+    () => dictionaryView(wordObj),
+    [wordObj]
   );
-  const posOrder = useMemo(
-    () =>
-      normalizePosOrder(rawPartOfSpeechOrder).filter(
-        (pos) => Object.keys(posObj[pos] || {}).length > 0
-      ),
-    [rawPartOfSpeechOrder, posObj]
+  const posObj = useMemo(() => buildPosObj(parts), [parts]);
+  const locked = isBattleLocked(wordObj);
+  // A feed or Den snapshot can predate a repair. Opening it should never
+  // record another search strike, start a spin or disclose a locked answer.
+  const needsLookup = Boolean(
+    lookUpWord && !locked && !posOrder.length && lookupFinishedFor !== word
   );
+  useEffect(() => {
+    if (!needsLookup) return;
+    let cancelled = false;
+    void lookUpWord(word, { dictionaryOnly: true })
+      .then((entry: any) => {
+        if (!cancelled && entry?.content === word && !entry.isNew) {
+          onApplyServerWordObj(entry);
+        }
+      })
+      .catch(() => {
+        // Keep the existing word and show the unavailable message.
+      })
+      .finally(() => {
+        if (!cancelled) setLookupFinishedFor(word);
+      });
+    return () => { cancelled = true; };
+    // Context helpers change identity on unrelated chat updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsLookup, word]);
 
   useEffect(() => {
     if (posOrder.length === 0 || hunting) {
@@ -202,7 +216,6 @@ export default function WordModal({
     }
   }, [posOrder, hunting]);
 
-  const locked = isBattleLocked(wordObj);
   const wordLevel = Number(wordObj.wordLevel || wordObj.battle?.wordLevel) || 0;
   // The member discovered this word: a discovery feed of theirs, the row's
   // discoverer, or the discoverer named on it.
@@ -370,15 +383,16 @@ export default function WordModal({
                 <DiscovererMeta discoverer={wordObj.discoverer} align="left" />
               ) : null
             }
+            lookingUp={needsLookup}
             concealed={hunting}
-            footerNote={<BattleExamples examples={wordObj.examples} word={word} />}
+            footerNote={posOrder.length > 0 && <BattleExamples examples={wordObj.examples} word={word} />}
             deletedDefIds={deletedDefIds}
             definitionOrder={editedDefinitionOrder}
             onClose={handleClose}
             onAIDefinitionsGenerated={handleAIDefinitionsGenerated}
             posObj={posObj}
             posOrder={posOrder}
-            bonusRouletteOpen={!!bonusRouletteOpen && !battleRequested}
+            bonusRouletteOpen={!!bonusRouletteOpen && !battleRequested && !needsLookup}
             onContinueToBattle={handleContinueToBattle}
             bonusRouletteSpun={bonusSpun}
             firstDiscoverer={firstDiscoverer}
