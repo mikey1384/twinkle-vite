@@ -214,19 +214,57 @@ export function getPublicAuthorResponse(row: any): {
   };
 }
 
-export const RECOMMENDATION_THANK_MESSAGE =
-  'thanked you for your recommendation.';
-export const RECOMMENDATION_REPLY_MESSAGE =
-  'replied to your recommendation.';
+// News builds one sentence around the link. Older servers send a complete
+// sentence in message, even when there is a target.
+export function getRecommendationResponseNoticeText({
+  responseKind,
+  targetType,
+  targetLabel,
+  targetText,
+  authorReply
+}: {
+  responseKind?: 'thank' | 'reply';
+  targetType: string;
+  targetLabel: string;
+  targetText: string;
+  authorReply?: string;
+}) {
+  const isExcerpt = [
+    'comment',
+    'dailyReflection',
+    'picture',
+    'sharedTopic'
+  ].includes(targetType);
+  const detail = targetLabel && noticeExcerpt(targetText, 64);
+  const label = detail ? `${targetLabel} (${detail})` : targetLabel;
+  if (responseKind === 'reply') {
+    // Give the reply the only quote slot so two voices never run together.
+    const quote = noticeExcerpt(authorReply || '', 100);
+    return {
+      action: 'replied',
+      context: targetLabel
+        ? 'to your recommendation on their'
+        : 'to your recommendation',
+      label: isExcerpt && quote ? targetLabel : label,
+      quote
+    };
+  }
+  return {
+    action: 'thanked you',
+    context: targetLabel ? 'for recommending their' : 'for your recommendation',
+    label: isExcerpt ? targetLabel : label,
+    quote: isExcerpt ? detail : ''
+  };
+}
 
-// News: "<Author> thanked you for your recommendation." The author is the
-// row's top-level user; the action carries the message and responseKind.
-export function getRecommendationResponseNoticeText(actionObj: any) {
-  const message = String(actionObj?.message || '').trim();
-  if (message) return message;
-  return actionObj?.responseKind === 'reply'
-    ? RECOMMENDATION_REPLY_MESSAGE
-    : RECOMMENDATION_THANK_MESSAGE;
+function noticeExcerpt(value: string, limit: number) {
+  const text = value.replace(/\s+/g, ' ').trim();
+  const chars = Array.from(text);
+  if (chars.length <= limit) return text;
+  const prefix = chars.slice(0, limit).join('');
+  const lastSpace = prefix.lastIndexOf(' ');
+  const excerpt = lastSpace > limit * 0.7 ? prefix.slice(0, lastSpace) : prefix;
+  return excerpt.trimEnd() + '…';
 }
 
 // ---------------------------------------------------------------------------
@@ -421,7 +459,7 @@ export function clearBuildResponsesInRewards<T>(
 // ---------------------------------------------------------------------------
 // News: where a recommendationResponse row links.
 //
-// The API sends the target as `{ id, contentType }` only. A profile route
+// Only the id and content type are guaranteed. A profile route
 // needs the username and a mission route its mission type, so those are
 // resolved from caches (or a read) before a link is drawn; until then the
 // row shows plain text rather than "(Deleted)" or the missions index.

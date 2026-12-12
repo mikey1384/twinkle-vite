@@ -849,9 +849,21 @@ export function applyTextSize(string: string): string {
 // Plain-text preview of rich content: strips Twinkle text-size/color markers,
 // underline, image/link markdown, and HTML, then collapses whitespace. Use for
 // compact embed previews so editor markup never leaks as raw characters.
-export function getPlainPreviewText(value: unknown): string {
+export function getPlainPreviewText(
+  value: unknown,
+  { sourceLimit }: { sourceLimit?: number } = {}
+): string {
   if (typeof value !== 'string') return '';
-  return stripTwinkleTextMarkers(value)
+  // Check the raw code point count before removing complete markup. Only a
+  // capped source may end mid-link, mid-label or mid-tag.
+  const source =
+    sourceLimit && Array.from(value).length === sourceLimit
+      ? value
+          .replace(/!?\[[^\]]*\]\([^)]*$/, '')
+          .replace(/!?\[[^\]]*$/, '')
+          .replace(/<[^>]*$/, '')
+      : value;
+  return stripTwinkleTextMarkers(source)
     .replace(/!\[[^\]]*]\([^)]*\)/g, '')
     .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')

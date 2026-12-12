@@ -1,6 +1,10 @@
 import React, { useMemo, memo, useState } from 'react';
 import { getBuildWorkspacePath } from '~/helpers/buildNavigationHelpers';
-import { stringIsEmpty, truncateText } from '~/helpers/stringHelpers';
+import {
+  getPlainPreviewText,
+  stringIsEmpty,
+  truncateText
+} from '~/helpers/stringHelpers';
 import { Color } from '~/constants/css';
 import { Link, useNavigate } from 'react-router-dom';
 import { User } from '~/types';
@@ -62,9 +66,7 @@ function NotiMessage({
     eventSummary?: string;
     id: number;
     leftAt?: number;
-    // recommendationResponse (API 2.7.68): "thanked you for your
-    // recommendation." / "replied to your recommendation."
-    message?: string;
+    authorReply?: string;
     responseKind?: 'thank' | 'reply';
     revokedAt?: number;
     target?: Record<string, any> | null;
@@ -293,30 +295,57 @@ function NotiMessage({
         </>
       );
     }
-    // The author (top-level user) thanked or replied to the viewer's
-    // recommendation; the link opens the recommended content's current text.
     case 'recommendationResponse': {
-      const isReply = actionObj.responseKind === 'reply';
+      const { id, contentType, passType } = targetObj;
+      const hasTarget = Number(id) > 0 && !!contentType;
+      const { action, context, label, quote } =
+        getRecommendationResponseNoticeText({
+          responseKind: actionObj.responseKind,
+          targetType: contentType,
+          authorReply: actionObj.authorReply,
+          targetLabel: hasTarget
+            ? getRecommendationTargetLabel({
+                rootType: contentType,
+                rootTargetType: passType,
+                isTask
+              })
+            : '',
+          targetText: shouldShowNotificationContentDetail(contentType)
+            ? getPlainPreviewText(displayedContent || targetObj.content, {
+                sourceLimit: 160 // LEFT(field, 160) in visibleResponseTargets
+              })
+            : ''
+        });
       return (
         <>
           <span
-            style={{ color: recommendationColorValue, fontWeight: 'bold' }}
-            data-recommendation-response-kind={isReply ? 'reply' : 'thank'}
+            style={{ color: infoColorValue, fontWeight: 'bold' }}
+            data-recommendation-response-kind={
+              actionObj.responseKind || 'thank'
+            }
           >
-            {getRecommendationResponseNoticeText(actionObj)}
+            {action}
           </span>{' '}
-          <span aria-hidden="true" style={{ color: '#e11d48' }}>
-            {isReply ? '↳' : '♥'}
-          </span>
-          {targetObj?.id && targetObj?.contentType ? (
+          {context}
+          {label && (
             <>
-              {' '}
+              {'\u00a0'}
               <RecommendationResponseTargetLink
                 targetObj={targetObj}
-                label={contentPreview}
+                label={label}
               />
             </>
-          ) : null}
+          )}
+          {actionObj.responseKind !== 'reply' && (
+            <span aria-hidden="true" style={{ color: '#e11d48' }}>
+              {'\u00a0♥'}
+            </span>
+          )}
+          {quote && (
+            <span style={{ display: 'block', marginTop: '0.35rem' }}>
+              “{quote}”
+            </span>
+          )}
         </>
       );
     }

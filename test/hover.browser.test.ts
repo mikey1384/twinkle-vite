@@ -26,7 +26,7 @@ const stubs = new Map(
     'helpers/timeStampHelpers': 'export const timeSince = () => "2 hours ago"',
     'helpers/analytics': 'export const trackEvent = () => {}',
     'helpers/stringHelpers':
-      'export const stringIsEmpty = s => !s, truncateText = ({text}) => text',
+      'export const getPlainPreviewText = s => s, stringIsEmpty = s => !s, truncateText = ({text}) => text',
     'helpers/buildNavigationHelpers':
       'export const getBuildWorkspacePath = () => ""',
     'helpers/recommendationAuthorResponses':

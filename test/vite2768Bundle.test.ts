@@ -10,6 +10,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as roulette from '../src/helpers/vocabRouletteOdds';
 import * as responses from '../src/helpers/recommendationAuthorResponses';
+import * as richTextMarkerHelpers from '../src/helpers/richTextMarkerHelpers';
 import * as embeds from '../src/helpers/aiCardEmbedHelpers';
 import * as itemArt from '../src/components/Satchel/itemArt';
 import * as notificationLabels from '../src/components/Notification/notificationLabels';
@@ -446,7 +447,7 @@ test('Thanks ♥ waits for the canonical response (pending, then merged by the p
   view.dispose();
 });
 
-test('News renders recommendationResponse rows (no error fallback) and links to the target', () => {
+test('News renders recommendationResponse rows (no error fallback) and links to the target', async (t) => {
   const NotiMessage = compileLoose('src/components/Notification/MainFeeds/NotiItem/NotiMessage.tsx', {
     react: React,
     'react-router-dom': { Link: 'a', useNavigate: () => () => {} },
@@ -454,30 +455,89 @@ test('News renders recommendationResponse rows (no error fallback) and links to 
     '~/theme/resolveColor': { resolveColorValue: (c: string) => c || '' },
     '~/contexts': { useAppContext: () => undefined },
     '~/helpers/hooks/useContributionInviteStatusUpdater': { useContributionInviteStatusUpdater: () => () => {} },
-    '~/helpers/stringHelpers': { stringIsEmpty: (s: string) => !s, truncateText: ({ text }: any) => text },
+    '~/helpers/stringHelpers': compileLoose('src/helpers/stringHelpers.tsx', {
+      './richTextMarkerHelpers': richTextMarkerHelpers
+    }),
     '~/components/ContentLink': ({ contentType, content }: any) => React.createElement('a', { href: `/${contentType}/${content.id}` }, content.title),
     './RecommendationResponseTargetLink': ({ targetObj, label }: any) => React.createElement('a', { href: `/${targetObj.contentType}/${targetObj.id}` }, label),
     '../../notificationLabels': notificationLabels,
     '~/helpers/buildAppNotificationSummary': appSummary,
     '~/helpers/recommendationAuthorResponses': responses
   }).default;
-  const render = (actionObj: any) => renderToStaticMarkup(React.createElement(NotiMessage, {
+  const render = (actionObj: any, targetObj: any = {}) => renderToStaticMarkup(React.createElement(NotiMessage, {
     actionObj, actionColor: '', infoColor: '', isNotification: true, isTask: false, linkColor: '', mentionColor: '',
     missionColor: '', myId: 7, recommendationColor: '', rewardRootId: 0, rewardType: '', rewardColor: '',
     rewardRootMissionType: '', rewardRootTargetType: '', rewardRootType: '', rootMissionType: '',
-    targetObj: { id: 12, contentType: 'subject', content: 'How tides work' },
+    targetObj,
     targetComment: {},
     targetSubject: {}
   }));
-  const thank = render({ contentType: 'recommendationResponse', id: 41, responseKind: 'thank', message: 'thanked you for your recommendation.' });
-  assert.match(thank, /thanked you for your recommendation\./);
-  assert.match(thank, /href="\/subject\/12"/);
-  assert.doesNotMatch(thank, /There was an error/);
-  const reply = render({ contentType: 'recommendationResponse', id: 41, responseKind: 'reply', message: 'replied to your recommendation.' });
-  assert.match(reply, /replied to your recommendation\./);
-  assert.match(reply, /data-recommendation-response-kind="reply"/);
-  // a row without a message still reads naturally
-  assert.match(render({ contentType: 'recommendationResponse', id: 41, responseKind: 'reply' }), /replied to your recommendation\./);
+  const thank = {
+    contentType: 'recommendationResponse', id: 41, responseKind: 'thank',
+    message: 'thanked you for your recommendation.'
+  };
+  const reply = {
+    ...thank, responseKind: 'reply', message: 'replied to your recommendation.',
+    authorReply: 'I tried  your\nidea! 🌟'
+  };
+  const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+  const targets = {
+    comment: 'comment', subject: 'subject', video: 'video', url: 'link',
+    picture: 'picture', dailyReflection: 'daily reflection', aiStory: 'AI Story',
+    build: 'Build', playlist: 'playlist', user: 'profile', mission: 'mission',
+    missionPass: 'mission completion', achievementPass: 'achievement',
+    xpChange: 'Daily Tasks bonus', sharedTopic: 'shared system prompt',
+    arenaChallenge: 'Arena challenge', domainLaunch: 'live website launch',
+    meetupQuestStep: 'Bridge Builder milestone', bounty: 'bounty', aiCard: 'AI card'
+  };
+  for (const [contentType, label] of Object.entries(targets)) {
+    const target = { id: 12, contentType, content: '' };
+    const thanks = render(thank, target);
+    assert.equal(text(thanks), `thanked you for recommending their ${label} ♥`);
+    assert.ok(thanks.includes(`href="/${contentType}/12"`));
+    const response = render(reply, target);
+    assert.ok(response.includes(`href="/${contentType}/12"`));
+    assert.equal(text(response), `replied to your recommendation on their ${label}“I tried your idea! 🌟”`);
+    assert.match(response, /data-recommendation-response-kind="reply"/);
+  }
+  const subject = { id: 12, contentType: 'subject', content: 'How tides work' };
+  const comment = { ...subject, contentType: 'comment', content: 'Try   drawing\nshadows.' };
+  assert.equal(text(render(thank, comment)),
+    'thanked you for recommending their comment ♥“Try drawing shadows.”');
+  await t.test('comment previews drop markup cut at the 160-character SQL boundary', () => {
+    const prefix = '🌟 <b>Try</b> [drawing](https://example.org) __shadows__. ![](photo.png) ';
+    const url = 'https://cdn.example.org/' + 'a'.repeat(160);
+    for (const markup of [
+      `![](${url})`,
+      `[photo](${url})`,
+      `![${'x'.repeat(160)}](${url})`,
+      `<img src="${url}">`
+    ]) {
+      const content = Array.from(prefix + markup).slice(0, 160).join('');
+      assert.equal(text(render(thank, { ...comment, content })),
+        'thanked you for recommending their comment ♥“🌟 Try drawing shadows.”');
+    }
+    const imageOnly = `![](${url})`.slice(0, 160);
+    assert.equal(text(render(thank, { ...comment, content: imageOnly })),
+      'thanked you for recommending their comment ♥');
+    const completeLink = '[photo](https://example.org/'.padEnd(159, 'a') + ')';
+    assert.equal(text(render(thank, { ...comment, content: completeLink })),
+      'thanked you for recommending their comment ♥“photo”');
+    assert.match(render(thank, { ...comment, content: '2 < 3' }), /“2 &lt; 3”/);
+  });
+  assert.equal(text(render(reply, comment)),
+    'replied to your recommendation on their comment“I tried your idea! 🌟”');
+  assert.match(render({ ...reply, authorReply: '' }, comment), /comment \(Try drawing shadows\.\)/);
+  assert.match(render(thank, subject), />subject \(How tides work\)<\/a>/);
+  assert.match(render(reply, subject), />subject \(How tides work\)<\/a>/);
+  assert.equal(text(render(thank)), 'thanked you for your recommendation ♥');
+  assert.equal(text(render({ ...reply, authorReply: '', message: undefined }, { ...subject, id: 0 })),
+    'replied to your recommendation');
+  assert.doesNotMatch(render(thank, { ...subject, contentType: 'xpChange', content: 'DAILY_XP' }), /DAILY_XP/);
+  assert.doesNotMatch(render({ ...thank, authorReply: 'Hidden' }, subject), /Hidden/);
+  const long = render({ ...reply, authorReply: '🌟'.repeat(101) }, subject);
+  assert.ok(long.includes('🌟'.repeat(100) + '…'));
+  assert.doesNotMatch(long, /�/);
 });
 
 test('public notes show "↳ <Author>: <reply>" and never the viewer’s privateReason', () => {

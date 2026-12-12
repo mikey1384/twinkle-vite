@@ -43,6 +43,8 @@ export function getRecommendationTargetLabel({
   rootType?: string;
   isTask?: boolean;
 }) {
+  if (rootType === 'build') return 'Build';
+  if (rootType === 'meetupQuestStep') return 'Bridge Builder milestone';
   if (rootType === 'xpChange') return DAILY_TASKS_BONUS_LABEL;
   if (rootType === 'dailyReflection') return 'daily reflection';
   if (rootType === 'pass') {

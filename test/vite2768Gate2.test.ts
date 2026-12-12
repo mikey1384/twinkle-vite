@@ -451,7 +451,7 @@ test('profile and mission News targets resolve their route key before linking', 
   const pendingProfile = render({ id: 3, contentType: 'user' });
   assert.doesNotMatch(pendingProfile, /Deleted/, 'a live profile never reads as deleted');
   assert.match(pendingProfile, /data-recommendation-target-pending/);
-  assert.match(render({ id: 3, contentType: 'user' }, { userObj: { 3: { username: 'Mina' } } }), /href="\/users\/Mina"[^>]*>Mina</);
+  assert.match(render({ id: 3, contentType: 'user' }, { userObj: { 3: { username: 'Mina' } } }), /href="\/users\/Mina"[^>]*>profile</);
   const pendingMission = render({ id: 4, contentType: 'mission' });
   assert.doesNotMatch(pendingMission, /href="\/missions"/, 'never the missions index');
   assert.match(render({ id: 4, contentType: 'mission' }, { missionTypeIdHash: { email: 4 } }), /href="\/missions\/email"/);

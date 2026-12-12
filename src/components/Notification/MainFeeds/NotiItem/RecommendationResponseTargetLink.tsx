@@ -3,7 +3,7 @@ import ContentLink from '~/components/ContentLink';
 import { useAppContext, useMissionContext } from '~/contexts';
 import { resolveRecommendationResponseTarget } from '~/helpers/recommendationAuthorResponses';
 
-// The target of a recommendationResponse News row. The API sends only
+// The target of a recommendationResponse News row. The API guarantees
 // `{ id, contentType }`; a profile needs its username and a mission its
 // route key, so those are resolved (from cache, else one read) before the
 // link is drawn. Until then, or if they cannot be found, the label shows as
@@ -79,8 +79,8 @@ export default function RecommendationResponseTargetLink({
     <ContentLink
       contentType={contentType}
       rootType={targetObj.passType}
-      content={{ ...resolved.content, title: label }}
-      label={contentType === 'user' ? '' : undefined}
+      content={resolved.content}
+      label={label.trim()}
     />
   );
 }
