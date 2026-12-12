@@ -56,11 +56,24 @@ test('only chat roots opt into the mission, prompt and profile presentation chan
   for(const file of ['MainContentComponent','UserComponent','DefaultComponent','AICardComponent','AchievementUnlockComponent','AchievementComponent'])dependencies[`./${file}`]=()=>null;
   dependencies['./MissionComponent']=MissionLeaf;dependencies['./SharedPromptComponent']=PromptLeaf;
   dependencies['./UserComponent']=UserLeaf;
+  dependencies['~/components/SponsoredHelp/OpenWandCard'] = () => null;
+  dependencies['../LumineAppHostEmbed'] = () => null;
+  dependencies['~/helpers/lumineAppEmbedLinks'] = {};
   // book links render their own embed (none of these paths is a book link)
   dependencies['~/components/Books/BookEmbed']=()=>null;
   dependencies['~/helpers/bookEmbedHelpers']={parseBookLink:()=>null};
   const Internal=load('src/components/Texts/RichText/Markdown/EmbeddedComponent/InternalComponent/index.tsx',dependencies);
   for(const rootType of ['chat','subject','user',undefined]) {
+    const wand = Internal({ src: '/wand/12', rootType, isPreview: true }).props.children;
+    assert.equal(wand.type, dependencies['~/components/SponsoredHelp/OpenWandCard']);
+    assert.equal(wand.props.openCardId, 12);
+    assert.equal(wand.props.align, rootType === 'chat' ? 'left' : 'center');
+    if (rootType !== 'user') {
+      const card = Internal({ src: '/ai-cards/23', rootType, isPreview: true }).props.children;
+      assert.equal(card.type, dependencies['./AICardComponent']);
+      assert.equal(card.props.src, '/ai-cards/23');
+      assert.equal(card.props.isPreview, true);
+    }
     for(const [src,leaf] of [['/missions/community',MissionLeaf],['/shared-prompts/7',PromptLeaf],['/users/Mina',UserLeaf]]) {
       const child=Internal({src,rootType,isPreview:true}).props.children;
       assert.equal(child.type,leaf);assert.equal(child.props.isChat,rootType==='chat');assert.equal(child.props.isPreview,true);assert.equal(child.props.src,src);

@@ -1,3 +1,4 @@
+import { embedFrame } from '~/components/embedCardStyles';
 import {
   Color,
   borderRadius,
@@ -8,6 +9,11 @@ import {
 export const panelPreviewStyles = `
   /* Targets use their compact natural height and may grow for wrapped names
      or a listing. Keep the surrounding body flexible so nothing is clipped. */
+  &.home-feed-card__body:has(> .home-feed-card__target-preview--type-url),
+  &.home-feed-card__body:has(> .home-feed-card__target-preview--type-video),
+  &.home-feed-card__body:has(> .home-feed-card__target-preview--type-build),
+  &.home-feed-card__body:has(> .home-feed-card__target-preview--type-subject),
+  &.home-feed-card__body:has(> .home-feed-card__target-preview--size-picture),
   &.home-feed-card__body:has(> .home-feed-card__target-preview--size-ai-card),
   &.home-feed-card__body:has(
       > .home-feed-card__target-preview--size-subject-book
@@ -59,11 +65,12 @@ export const panelPreviewStyles = `
     background: transparent;
   }
   .home-feed-card__target-preview {
-    border: 1px solid ${Color.borderGray()};
+    ${embedFrame}
     container-type: inline-size;
   }
   /* Wide subject previews own their shared frame so the home-feed target and
      full-width rich-text embed cannot drift into different card treatments. */
+  .home-feed-card__target-preview--type-picture,
   .home-feed-card__target-preview--type-subject {
     border: 0;
     background: transparent;
@@ -82,17 +89,6 @@ export const panelPreviewStyles = `
   }
   .home-feed-card__target-preview[data-feed-card-interactive='true'] {
     cursor: pointer;
-  }
-  .home-feed-card__target-preview[data-feed-card-interactive='true']:hover {
-    border-color: ${Color.logoBlue(0.34)};
-  }
-  .home-feed-card__target-preview--type-subject[data-feed-card-interactive='true']:hover
-    > .home-feed-card__target-subject {
-    border-color: ${Color.logoBlue(0.34)};
-  }
-  .home-feed-card__target-preview[data-feed-card-interactive='true']:focus-visible {
-    outline: 2px solid ${Color.logoBlue(0.42)};
-    outline-offset: 2px;
   }
   .home-feed-card__panel-preview--has-attachment,
   .home-feed-card__panel-preview--build,
@@ -275,6 +271,11 @@ export const panelPreviewStyles = `
   .home-feed-card__target-preview--size-build-comment {
     height: max(15.5rem, 155px);
   }
+  .home-feed-card__target-preview.home-feed-card__target-preview--type-url,
+  .home-feed-card__target-preview.home-feed-card__target-preview--type-video,
+  .home-feed-card__target-preview.home-feed-card__target-preview--type-build,
+  .home-feed-card__target-preview.home-feed-card__target-preview--type-subject,
+  .home-feed-card__target-preview--size-picture,
   .home-feed-card__target-preview--size-ai-card,
   .home-feed-card__target-preview--size-subject-book {
     height: auto;

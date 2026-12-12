@@ -1,3 +1,4 @@
+import { embedCard, embedMedia } from '~/components/embedCardStyles';
 import React, { useMemo } from 'react';
 import ProfilePic from '~/components/ProfilePic';
 import LoginToViewContent from '~/components/LoginToViewContent';
@@ -94,6 +95,32 @@ const commentContentCSS = css`
       font-size: 1.1rem;
     }
   }
+  &.embedded {
+    ${embedCard}
+    height: auto;
+    grid-template-rows: auto auto;
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 32%);
+    &.no-file {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .thumb {
+      ${embedMedia}
+      overflow: hidden;
+      min-height: 10rem;
+      max-height: 18rem;
+    }
+    .profile {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      min-width: 0;
+    }
+    .content {
+      font-size: max(1.5rem, 15px);
+      line-height: 1.4;
+      color: var(--tw-body, #334155);
+    }
+  }
   .fileViewer {
     grid-area: fileViewer;
   }
@@ -118,6 +145,7 @@ const commentContentCSS = css`
 export default function CommentContent({
   contentId,
   contentType,
+  embedded,
   context,
   onClick,
   secretHidden,
@@ -132,6 +160,7 @@ export default function CommentContent({
 }: {
   contentId: number;
   contentType: string;
+  embedded?: boolean;
   // what the comment was posted on (shown only where a list asks for it)
   context?: string | null;
   // a picker (selectable list) handles the tap instead of opening the page
@@ -164,7 +193,7 @@ export default function CommentContent({
     <div
       className={`${commentContentCSS}${filePath ? '' : ' no-file'}${
         context ? ' with-context' : ''
-      }`}
+      }${embedded ? ' embedded' : ''}`}
       style={
         selected && selectedBorder
           ? {

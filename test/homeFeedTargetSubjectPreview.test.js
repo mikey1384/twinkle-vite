@@ -12,7 +12,7 @@ const subjectTargetPreviewSource = readSource(
   '../src/components/Subjects/HomeFeedSubjectTargetPreview.tsx'
 );
 const targetStylesSource = readSource(
-  '../src/containers/Home/Stories/FeedCard/Body/styles/targetPreviewStyles.ts'
+  '../src/components/Subjects/WideSubjectEmbedPreview.tsx'
 );
 
 assert.match(
@@ -27,7 +27,7 @@ assert.match(subjectTargetPreviewSource, /function getSubjectUploaderName/);
 assert.match(subjectTargetPreviewSource, /uploader\?\.username/);
 assert.match(subjectTargetPreviewSource, /uploaderUsername/);
 assert.match(targetStylesSource, /home-feed-card__target-subject-meta/);
-assert.match(targetStylesSource, /font-size: max\(1\.12rem, 11\.2px\);/);
+assert.match(targetStylesSource, /target-subject-meta \{[^}]*\$\{embedMeta\}/);
 assert.match(targetStylesSource, /text-overflow: ellipsis;/);
 
 console.log('Home feed target subject preview verifier passed.');

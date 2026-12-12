@@ -330,6 +330,7 @@ function compileGalleryPicture(pathname) {
     '@emotion/css': { css },
     'react-router-dom': { Link: 'a', useLocation: () => ({ pathname }) },
     '~/components/MediaFrame': 'media-frame',
+    '~/components/embedCardStyles': {},
     '~/components/Modals/ImageModal': 'image-modal',
     '~/helpers/profileGalleryPicture': {
       galleryPictureUrl: (src) => `https://cdn.test${src}`
@@ -361,6 +362,24 @@ test('feed picture posts put the caption above a flush frame that fills the slot
   assert.equal(frame.props.fit, 'fill');
   assert.equal(frame.props.zoomable, true);
   assert.equal(frame.props.src, 'https://cdn.test/p/garden.jpg');
+});
+
+test('a picture target keeps the entire image inside one parent link', () => {
+  const { ui, GalleryPicture } = compileGalleryPicture('/');
+  const figure = ui.render(() =>
+    GalleryPicture({
+      id: 837,
+      src: '/p/garden.jpg',
+      caption: 'Seeds',
+      embedMode: 'inline',
+      linked: false
+    })
+  );
+  const [caption, media] = flat(figure.props.children);
+  assert.equal(caption.props.children, 'Seeds');
+  assert.equal(media.type, 'div');
+  assert.equal(media.props.children.props.fit, 'natural');
+  assert.equal(media.props.children.props.zoomable, false);
 });
 
 test('home feed panels clamp the photo at 520px and open the permalink', () => {

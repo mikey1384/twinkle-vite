@@ -1,3 +1,10 @@
+import {
+  embedBuildCopy,
+  embedCard,
+  embedMedia,
+  embedMeta,
+  embedTitle
+} from '~/components/embedCardStyles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInViewFlag } from '~/helpers/hooks/useInViewFlag';
 import {
@@ -20,7 +27,7 @@ import CompactSubjectEmbedPreview from '~/components/Subjects/CompactSubjectEmbe
 import WideSubjectEmbedPreview from '~/components/Subjects/WideSubjectEmbedPreview';
 import VideoThumbnail from '~/components/ContentListItem/VideoThumbnail';
 import VideoThumb from '~/components/VideoThumb';
-import { Color, borderRadius } from '~/constants/css';
+import { Color } from '~/constants/css';
 import { cardLevelHash, cloudFrontURL } from '~/constants/defaultValues';
 import { isMobile } from '~/helpers';
 import { getBuildDisplayTitle } from '~/helpers/buildRelationshipHelpers';
@@ -288,6 +295,7 @@ export default function MainContentComponent({
     case 'dailyReflection':
       return (
         <ContentListItem
+          embedMode="inline"
           style={{ minWidth: displayIsMobile ? '100%' : '80%' }}
           contentObj={contentState}
         />
@@ -304,6 +312,16 @@ export default function MainContentComponent({
       return <InvalidContent />;
   }
 }
+
+const wideBuildEmbedClass = css`
+  ${embedCard}
+`;
+
+const buildEmbedClass = css`
+  ${embedCard}
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 32%);
+  ${embedBuildCopy}
+`;
 
 function BuildRichTextEmbed({
   appAddress,
@@ -360,6 +378,7 @@ function BuildRichTextEmbed({
       {narrow ? (
         <BuildMiniCard
           build={buildCardInput}
+          className={buildEmbedClass}
           showActions
           showFavoriteAction
           showShareAction
@@ -367,16 +386,19 @@ function BuildRichTextEmbed({
           onOpen={handleOpenApp}
         />
       ) : (
-        <BuildWideCard
-          build={buildCardInput}
-          showFavoriteAction
-          siteAddress={appAddress}
-          to={`/app/${contentId}`}
-          // written as the app's address: the card and Open app go there
-          onCardClick={appAddress ? handleOpenApp : undefined}
-          updatedAtSource={build?.isPublic ? 'publicVersion' : 'workspace'}
-          onOpenForkHistory={setForkHistoryBuildId}
-        />
+        <div className={wideBuildEmbedClass}>
+          <BuildWideCard
+            embedded
+            build={buildCardInput}
+            showFavoriteAction
+            siteAddress={appAddress}
+            to={`/app/${contentId}`}
+            // written as the app's address: the card and Open app go there
+            onCardClick={appAddress ? handleOpenApp : undefined}
+            updatedAtSource={build?.isPublic ? 'publicVersion' : 'workspace'}
+            onOpenForkHistory={setForkHistoryBuildId}
+          />
+        </div>
       )}
       {forkHistoryBuildId ? (
         <ForkHistoryModal
@@ -982,39 +1004,12 @@ const compactMainContentPreviewClass = css`
   width: 100%;
   min-height: 8.2rem;
   overflow: hidden;
-  padding: 0.8rem 0.9rem;
-  border: 1px solid var(--embed-accent);
-  border-radius: ${borderRadius};
-  background: #fff;
-  color: ${Color.darkerGray()};
+  ${embedCard}
   font: inherit;
   text-align: left;
   cursor: pointer;
   &.compact-main-content-embed--has-media {
     grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 28%);
-  }
-  &.compact-main-content-embed--build {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-    height: 100%;
-    min-height: 10.5rem;
-    padding: 0.85rem;
-    border: 1px solid ${Color.borderGray()};
-    border-left: 0.35rem solid var(--embed-accent);
-    box-shadow: none;
-  }
-  &.compact-main-content-embed--build.compact-main-content-embed--has-media {
-    grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 32%);
-  }
-  &.compact-main-content-embed--build-card {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-    height: 100%;
-    min-height: 10.5rem;
-    padding: 0.85rem;
-    border: 1px solid ${Color.borderGray()};
-    border-left: 0.35rem solid var(--embed-accent);
-    box-shadow: none;
   }
   .compact-main-content-embed__copy {
     display: flex;
@@ -1026,7 +1021,7 @@ const compactMainContentPreviewClass = css`
   .compact-main-content-embed__label {
     align-self: flex-start;
     color: var(--embed-accent);
-    font-size: 1rem;
+    font-size: max(1.1rem, 11px);
     font-weight: 900;
     line-height: 1.1;
   }
@@ -1232,14 +1227,11 @@ const compactMainContentPreviewClass = css`
     width: 100%;
     height: 100%;
     min-height: 0;
-    object-fit: cover;
+    object-fit: contain;
   }
   strong {
     overflow: hidden;
-    color: ${Color.black()};
-    font-size: 1.25rem;
-    font-weight: 900;
-    line-height: 1.15;
+    ${embedTitle}
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -1252,10 +1244,7 @@ const compactMainContentPreviewClass = css`
   p {
     margin: 0;
     overflow: hidden;
-    color: ${Color.darkGray()};
-    font-size: 1.1rem;
-    font-weight: 700;
-    line-height: 1.25;
+    ${embedMeta}
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -1281,11 +1270,8 @@ const compactMainContentPreviewClass = css`
     height: 100%;
     min-height: 6.5rem;
     max-height: 8.8rem;
-    object-fit: cover;
+    ${embedMedia}
     overflow: hidden;
-    border: 1px solid ${Color.borderGray()};
-    border-radius: 0.65rem;
-    background: ${Color.whiteGray()};
   }
   &.compact-main-content-embed--build .compact-main-content-embed__media {
     min-height: 0;

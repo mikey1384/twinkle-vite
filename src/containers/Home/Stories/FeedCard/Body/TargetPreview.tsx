@@ -189,7 +189,13 @@ export default function TargetPreview({
 
   if (contentType === 'comment' && normalizedRootType === 'picture') {
     return renderRootPanel(
-      <GalleryPicture id={resolvedRootObj.id} src={resolvedRootObj.src} caption={resolvedRootObj.caption} compact linked={false} />
+      <GalleryPicture
+        embedMode="inline"
+        id={resolvedRootObj.id}
+        src={resolvedRootObj.src}
+        caption={resolvedRootObj.caption}
+        linked={false}
+      />
     );
   }
 

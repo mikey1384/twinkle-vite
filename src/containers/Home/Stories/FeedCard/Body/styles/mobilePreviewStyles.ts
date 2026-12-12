@@ -1,4 +1,4 @@
-import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
 
 export const mobilePreviewStyles = `
   @media (max-width: ${mobileMaxWidth}) {
@@ -207,15 +207,10 @@ export const mobilePreviewStyles = `
     .home-feed-card__target-preview--size-arena-challenge {
       height: max(14.5rem, 145px);
     }
-    .home-feed-card__panel-preview,
-    .home-feed-card__target-preview {
+    .home-feed-card__panel-preview {
       border-left: 0;
       border-right: 0;
       border-radius: 0;
-    }
-    .home-feed-card__target-preview--type-video {
-      border: 1px solid ${Color.borderGray()};
-      border-radius: ${borderRadius};
     }
     .home-feed-card__reflection-footer.daily-reflection-meta-badges--has-masterpiece.daily-reflection-meta-badges--has-progress {
       display: grid;
@@ -295,8 +290,6 @@ export const mobilePreviewStyles = `
       .home-feed-card__text-preview--with-attachment,
       .home-feed-card__subject-main--with-attachment,
       .home-feed-card__rich-embed-preview--with-text,
-      .home-feed-card__target-content.has-media,
-      .home-feed-card__target-video.has-media,
       .home-feed-card__build-preview,
       .home-feed-card__url-preview {
         grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 34%);
@@ -316,19 +309,13 @@ export const mobilePreviewStyles = `
         width: min(100%, 27rem);
       }
       .home-feed-card__target-video.has-media {
-        grid-template-columns: minmax(18rem, 50%) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
       }
       /* target-url puts its thumbnail in the FIRST column (thumb-left), so the
          shared thumb-right rule above would drop it into the wide 1fr column and
          blow the thumb up past 60%. Keep the thumb column narrow instead. */
       .home-feed-card__target-url.has-media {
         grid-template-columns: minmax(8.5rem, 34%) minmax(0, 1fr);
-      }
-      /* target-subject uses tighter 0.65rem padding (matching targetPreviewStyles
-         and WideSubjectEmbedPreview) so a two-line title, reward bar, meta line
-         and one description line fit inside the fixed 120px mobile target box. */
-      .home-feed-card__target-subject.has-media {
-        padding: 0.65rem;
       }
       /* Phone: a subject's hero attachment stacks as a full-width media row
          under the copy (the comment card's --with-media-attachment model)

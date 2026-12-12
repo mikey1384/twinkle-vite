@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { getMarkdownPreviewPlainText } from '~/helpers/markdownPreviewText';
-import { Color } from '~/constants/css';
 import { User } from '~/types';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 
@@ -44,7 +43,7 @@ export default function SubjectDetails({
         ) : null}
         <p>{title}</p>
         {uploader.username && (
-          <small style={{ color: Color.gray(), fontSize: '1.3rem' }}>
+          <small className="subject-author">
             Posted by {uploader.username}
           </small>
         )}

@@ -1,3 +1,4 @@
+import { embedTitle, embedMeta } from '~/components/embedCardStyles';
 import BuildAttribution from '~/components/Build/BuildAttribution';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -92,6 +93,16 @@ const wideCardClass = css`
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+  }
+
+  &.embedded .build-wide-card__title {
+    ${embedTitle}
+  }
+  &.embedded .build-wide-card__byline {
+    ${embedMeta}
+  }
+  &.embedded .build-wide-card__description {
+    font-size: max(1.3rem, 13px);
   }
 
   &.clickable {
@@ -870,7 +881,7 @@ export default function BuildWideCard({
               ) : null}
             </div>
             {build.username ? (
-              <div className={bylineClass}>
+              <div className={cx(bylineClass, 'build-wide-card__byline')}>
                 <BuildAttribution build={build} />
               </div>
             ) : null}
@@ -899,7 +910,7 @@ export default function BuildWideCard({
               </div>
             )}
             {description ? (
-              <p className={descriptionClass}>{description}</p>
+              <p className={cx(descriptionClass, 'build-wide-card__description')}>{description}</p>
             ) : null}
           </div>
           <div className={badgeRowClass}>

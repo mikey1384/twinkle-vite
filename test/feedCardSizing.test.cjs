@@ -998,6 +998,27 @@ test('keeps mobile main and target subject title typography explicit across vari
   );
 });
 
+test('reserves the picture frame through hydration unless replying to a comment', () => {
+  const content = {
+    contentType: 'comment',
+    content: 'Nice!',
+    rootType: 'picture',
+    rootId: 1
+  };
+  const rootObj = { id: 1, src: '/portrait.jpg' };
+  for (const root of [{}, rootObj]) {
+    assert.equal(
+      getFeedCardSizing({ content, rootObj: root, userId: 1 }).target?.size,
+      'picture'
+    );
+  }
+  const targetObj = { comment: { id: 5, content: 'Nice too!' } };
+  assert.equal(
+    getFeedCardSizing({ content, rootObj, targetObj, userId: 1 }).target?.size,
+    'standard'
+  );
+});
+
 test('protects crowded target-subject titles before lower-priority preview rows', () => {
   const sizing = getFeedCardSizing({
     content: {
@@ -1037,13 +1058,6 @@ test('protects crowded target-subject titles before lower-priority preview rows'
     ),
     'utf8'
   );
-  const targetStylesSource = readFileSync(
-    path.resolve(
-      __dirname,
-      '../src/containers/Home/Stories/FeedCard/Body/styles/targetPreviewStyles.ts'
-    ),
-    'utf8'
-  );
   const mobileStylesSource = readFileSync(
     path.resolve(
       __dirname,
@@ -1052,21 +1066,21 @@ test('protects crowded target-subject titles before lower-priority preview rows'
     'utf8'
   );
   const targetSubjectCopyBlock = getCssBlock(
-    targetStylesSource,
-    '.home-feed-card__target-subject .home-feed-card__target-copy'
+    wideSubjectPreviewSource,
+    '.home-feed-card__target-copy'
   );
-  const protectedTitleRule = targetStylesSource.match(
-    /\.home-feed-card__target-subject \.home-feed-card__target-copy > h4 \{([\s\S]*?)\n\s+\}/
+  const protectedTitleRule = wideSubjectPreviewSource.match(
+    /\.home-feed-card__target-copy > h4 \{([\s\S]*?)\n\s+\}/
   );
-  const targetTitleMinHeightRule = targetStylesSource.match(
-    /\.home-feed-card__target-subject \.home-feed-card__target-copy > h4 \{[\s\S]*?min-height: max\(2\.25rem, 22\.5px\);[\s\S]*?\n\s+\}/
+  const targetTitleMinHeightRule = wideSubjectPreviewSource.match(
+    /\.home-feed-card__target-copy > h4 \{[\s\S]*?min-height: max\(2\.25rem, 22\.5px\);[\s\S]*?\n\s+\}/
   );
   const metadataBlock = getCssBlock(
-    targetStylesSource,
-    '.home-feed-card__target-subject .home-feed-card__target-subject-meta'
+    wideSubjectPreviewSource,
+    '.home-feed-card__target-subject-meta'
   );
   const descriptionSlotBlock = getCssBlock(
-    targetStylesSource,
+    wideSubjectPreviewSource,
     '.home-feed-card__target-subject-description-slot'
   );
   const mobileTitleMinHeightRule = mobileStylesSource.match(
@@ -1090,7 +1104,7 @@ test('protects crowded target-subject titles before lower-priority preview rows'
     subjectTargetPreviewSource,
     /className="home-feed-card__target-subject-description"/
   );
-  assert.match(targetSubjectCopyBlock, /height: 100%;/);
+  assert.match(targetSubjectCopyBlock, /height: auto;/);
   assert.match(targetSubjectCopyBlock, /min-height: 0;/);
   assert.match(targetSubjectCopyBlock, /overflow: hidden;/);
   assert.ok(protectedTitleRule);
@@ -1264,7 +1278,7 @@ test('uses confirmed file extensions without misclassifying opaque image URLs', 
   );
   assert.match(
     mainStylesSource,
-    /\.home-feed-card__rich-embed-preview--with-text\.home-feed-card__rich-embed-preview--compact-image[\s\S]*?> \.home-feed-card__rich-embed-image \{[\s\S]*?height: auto;[\s\S]*?aspect-ratio: 4 \/ 5;[\s\S]*?object-fit: cover;/
+    /\.home-feed-card__rich-embed-preview--with-text\.home-feed-card__rich-embed-preview--compact-image[\s\S]*?> \.home-feed-card__rich-embed-image \{[\s\S]*?height: auto;[\s\S]*?aspect-ratio: 4 \/ 5;[^}]*object-fit: contain;/
   );
   assert.match(
     mainStylesSource,

@@ -1,7 +1,8 @@
+import { embedCard } from '~/components/embedCardStyles';
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
-import { Color, borderRadius } from '~/constants/css';
+import { Color } from '~/constants/css';
 import Icon from '~/components/Icon';
 import { SITE_NAME } from '~/constants/siteBrand';
 
@@ -186,22 +187,9 @@ const compactDefaultEmbedClass = css`
   width: 100%;
   height: 100%;
   min-height: 8.2rem;
-  padding: 0.9rem 1rem;
+  ${embedCard}
   overflow: hidden;
-  border: 1px solid var(--default-embed-accent-border);
-  border-radius: ${borderRadius};
-  background: #fff;
-  color: ${Color.darkerGray()};
   text-decoration: none;
-  box-shadow: inset 0 0 0 1px var(--default-embed-accent-soft);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
-  &:hover,
-  &:focus-visible {
-    border-color: var(--default-embed-accent);
-    text-decoration: none;
-    box-shadow: inset 0 0 0 1px var(--default-embed-accent),
-      0 0 0 3px var(--default-embed-accent-soft);
-  }
   &:hover *,
   &:focus-visible * {
     text-decoration: none;

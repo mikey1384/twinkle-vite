@@ -1,3 +1,10 @@
+import {
+  embedCard,
+  embedMedia,
+  embedOverlap,
+  embedTitle,
+  joinedEmbedCard
+} from '~/components/embedCardStyles';
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { Link, useLocation } from 'react-router-dom';
@@ -15,38 +22,48 @@ import {
 // Home feed panels clamp the frame at 520px (taller photos cover it), profile
 // feed cards (compact) give it the rest of their fixed slot, and the
 // permalink shows the whole photo up to 680px and zooms into the existing
-// image viewer.
+// image viewer. Embedded targets always keep the complete photo visible.
 export default function GalleryPicture({
   id,
   src,
   caption,
   compact = false,
+  embedMode,
   linked = true
 }: {
   id: number;
   src: string;
   caption?: string;
   compact?: boolean;
+  embedMode?: 'inline' | 'joined';
   linked?: boolean;
 }) {
   const { pathname } = useLocation();
   const [viewerShown, setViewerShown] = useState(false);
   const permalink = `/pictures/${id}`;
-  const onPermalink = !compact && pathname === permalink;
+  const embedded = Boolean(embedMode);
+  const onPermalink = !compact && !embedded && pathname === permalink;
   const imageSrc = galleryPictureUrl(src);
   const alt = caption || 'Gallery picture';
   const frame = (
     <MediaFrame
       src={imageSrc}
       alt={alt}
-      fit={compact ? 'fill' : onPermalink ? 'natural' : 'clamp'}
-      maxHeight={onPermalink ? '680px' : '520px'}
-      mobileMaxHeight={onPermalink ? 'min(680px, 78vh)' : 'min(480px, 62vh)'}
-      zoomable
+      fit={embedded || onPermalink ? 'natural' : compact ? 'fill' : 'clamp'}
+      className={embedded ? embeddedMediaClass : undefined}
+      maxHeight={embedded ? '30rem' : onPermalink ? '680px' : '520px'}
+      mobileMaxHeight={
+        embedded ? '24rem' : onPermalink ? 'min(680px, 78vh)' : 'min(480px, 62vh)'
+      }
+      zoomable={!embedded}
     />
   );
   return (
-    <figure className={figureClass} data-compact={compact}>
+    <figure
+      className={figureClass}
+      data-compact={compact}
+      data-embedded={embedMode}
+    >
       {caption && <figcaption>{caption}</figcaption>}
       {onPermalink ? (
         <button
@@ -100,6 +117,19 @@ const figureClass = css`
     }
   }
 
+  &[data-embedded='inline'] {
+    ${embedCard}
+  }
+  &[data-embedded='joined'] {
+    ${joinedEmbedCard}
+    margin-top: ${embedOverlap};
+  }
+  &[data-embedded] {
+    figcaption {
+      ${embedTitle}
+    }
+  }
+
   &[data-compact='true'] {
     height: 100%;
     gap: 0.9rem;
@@ -115,6 +145,13 @@ const figureClass = css`
       flex: 1 1 auto;
       min-height: 0;
     }
+  }
+`;
+
+const embeddedMediaClass = css`
+  && {
+    ${embedMedia}
+    border: 0;
   }
 `;
 

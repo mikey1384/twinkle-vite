@@ -1,3 +1,4 @@
+import { embedMedia, embedMediaRadius } from '~/components/embedCardStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import ImageModal from '~/components/Modals/ImageModal';
 import { Color } from '~/constants/css';
@@ -64,12 +65,13 @@ export default function ImageComponent({
       className={css`
         position: relative;
         display: inline-block;
+        max-width: 100%;
+        ${isPreview ? embedMedia : `border-radius: ${embedMediaRadius};`}
+        overflow: hidden;
         ${isPreview
           ? `
             width: 100%;
             max-height: 18rem;
-            overflow: hidden;
-            border-radius: 0.8rem;
           `
           : ''}
       `}

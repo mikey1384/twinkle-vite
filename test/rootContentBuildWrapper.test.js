@@ -23,8 +23,13 @@ assert.equal(
   'Build root previews must not bypass the RootContent wrapper.'
 );
 assert.match(source, /contentType === 'build' \? ' is-build' : ''/);
-assert.match(source, /hideSideBordersOnMobile \? ' hideSideBordersOnMobile' : ''/);
-assert.match(source, /borderTopLeftRadius: 0, borderTopRightRadius: 0/);
+const styles = readFileSync(
+  new URL('../src/components/embedCardStyles.ts', import.meta.url),
+  'utf8'
+);
+assert.match(source, /embedMode === 'joined' \? joinedEmbedCard : embedCard/);
+assert.match(styles, /joinedEmbedCard =[\s\S]*?border-top-left-radius: 0;\s*border-top-right-radius: 0;/);
+assert.doesNotMatch(styles, /border-(left|right): (0|none)/);
 assert.match(source, /buildCardEmbedded=\{contentType === 'build'\}/);
 assert.match(buildDetailsSource, /clickable = false/);
 assert.match(buildDetailsSource, /<div className="build-details">/);

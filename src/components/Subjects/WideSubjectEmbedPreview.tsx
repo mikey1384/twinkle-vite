@@ -1,6 +1,12 @@
+import {
+  embedCard,
+  embedMedia,
+  embedMeta,
+  embedTitle
+} from '~/components/embedCardStyles';
 import React from 'react';
 import { css } from '@emotion/css';
-import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { useKeyContext } from '~/contexts';
 import HomeFeedSubjectTargetPreview from './HomeFeedSubjectTargetPreview';
 import SubjectMediaPreview from './SubjectMediaPreview';
@@ -76,17 +82,8 @@ const wideSubjectEmbedPreviewClass = css`
   height: auto;
   min-height: max(13rem, 130px);
   overflow: hidden;
-  padding: 0.65rem;
-  border: 1px solid ${Color.borderGray()};
-  border-radius: ${borderRadius};
-  background: #fff;
+  ${embedCard}
   container-type: inline-size;
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      border-color: ${Color.logoBlue(0.34)};
-    }
-  }
 
   .full-width-subject-embed-preview:focus-visible & {
     outline: 2px solid ${Color.logoBlue(0.42)};
@@ -125,10 +122,7 @@ const wideSubjectEmbedPreviewClass = css`
     min-height: max(2.25rem, 22.5px);
     margin: 0;
     overflow: hidden;
-    color: ${Color.black()};
-    font-size: var(--home-feed-content-font-size);
-    font-weight: 850;
-    line-height: 1.18;
+    ${embedTitle}
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -140,10 +134,7 @@ const wideSubjectEmbedPreviewClass = css`
     min-height: max(1.37rem, 13.7px);
     flex: 0 0 auto;
     overflow: hidden;
-    color: ${Color.gray()};
-    font-size: max(1.12rem, 11.2px);
-    font-weight: 700;
-    line-height: 1.22;
+    ${embedMeta}
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -179,10 +170,12 @@ const wideSubjectEmbedPreviewClass = css`
     height: 100%;
     min-width: 0;
     min-height: 7.5rem;
+    &[data-attachment-preview-kind="image"] {
+      max-height: max(18rem, 160px);
+    }
     overflow: hidden;
     border: 0;
-    border-radius: 0.7rem;
-    background: ${Color.whiteGray()};
+    ${embedMedia}
   }
 
   /* Fill helpers for ContentFileViewer/embed wrappers only. The attachment
@@ -210,10 +203,6 @@ const wideSubjectEmbedPreviewClass = css`
   .home-feed-card__target-media-wrap[data-subject-media-kind='video-root'],
   .home-feed-card__target-media-wrap[data-attachment-preview-kind='video'] {
     background: #111827;
-  }
-
-  .home-feed-card__target-media-wrap[data-subject-media-kind='url-root'] img {
-    object-fit: cover;
   }
 
   .home-feed-card__video-attachment {
@@ -387,9 +376,6 @@ const wideSubjectEmbedPreviewClass = css`
 
   @media (max-width: ${mobileMaxWidth}) {
     min-height: max(12rem, 120px);
-    border-left: 0;
-    border-right: 0;
-    border-radius: 0;
 
     &.has-media:has(.home-feed-card__target-file-embed-preview) {
       --subject-file-preview-size: max(12.5rem, 100px);
