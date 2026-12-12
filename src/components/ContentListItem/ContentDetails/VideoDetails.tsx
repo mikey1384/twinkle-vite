@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { getMarkdownPreviewPlainText } from '~/helpers/markdownPreviewText';
-import { Color } from '~/constants/css';
 import { User } from '~/types';
 
 export default function VideoDetails({
@@ -21,7 +20,7 @@ export default function VideoDetails({
     <>
       <div className="title">
         <p>{title}</p>
-        <small style={{ color: Color.gray() }}>
+        <small className="video-author">
           Uploaded by {uploader.username}
         </small>
       </div>

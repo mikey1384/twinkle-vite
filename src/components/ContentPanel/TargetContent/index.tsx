@@ -1,3 +1,8 @@
+import {
+  embedInset,
+  embedOverlap,
+  joinedEmbedCard
+} from '~/components/embedCardStyles';
 import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import useLiveComment from '~/helpers/hooks/useLiveComment';
 import React, { useEffect, useMemo, useRef, useContext, useState } from 'react';
@@ -34,7 +39,7 @@ import LoginToViewContent from '~/components/LoginToViewContent';
 import AiEnergySponsorButton, {
   shouldRenderAiEnergySponsorNotice
 } from '~/components/Comments/AiEnergySponsorButton';
-import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import {
@@ -76,13 +81,9 @@ const targetContentCSS = css`
   white-space: pre-wrap;
   overflow-wrap: break-word;
   word-break: break-word;
-  /* Match ContentListItem: no rounding on top corners */
-  border-radius: 0 0 ${borderRadius} ${borderRadius};
-  border: 1px solid var(--ui-border);
-  padding: 2rem 0 0.5rem 0;
-  background: #fff;
-  margin-top: -1rem;
-  transition: background 0.5s;
+  ${joinedEmbedCard}
+  margin-top: ${embedOverlap};
+  padding-inline: max(0px, calc(${embedInset} - 1rem));
   /* This wrapper already draws a border, so a profile embed inside the target
      must not draw its own or it reads as a double border. */
   .profile-embed-card.profile-embed-card--bordered {
@@ -103,17 +104,8 @@ const targetContentCSS = css`
     color: ${Color.gray()};
     font-size: 1.2rem;
   }
-  &:hover {
-    background: #fff;
-  }
   @media (max-width: ${mobileMaxWidth}) {
     font-size: 1.45rem;
-    border: none;
-    border-radius: 0;
-    margin-left: 0;
-    margin-right: 0;
-    padding: 1.2rem 1.4rem 1rem;
-    margin-top: -0.4rem;
     .detail-block {
       flex-direction: column;
       align-items: flex-start;

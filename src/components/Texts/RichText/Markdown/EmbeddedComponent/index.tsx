@@ -150,6 +150,9 @@ function EmbeddedComponent({
       className={`rich-text-embedded-component${
         isPreview ? ' rich-text-embedded-component--preview' : ''
       }${sizesFromParent ? ' rich-text-embedded-component--fluid' : ''} ${css`
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
         display: flex;
         justify-content: center;
         align-items: ${isChatWandCard ? 'flex-start' : 'center'};
@@ -163,7 +166,7 @@ function EmbeddedComponent({
                 ? '0.4rem 0'
                 : isStatusAppCard
                   ? '0.35rem 0'
-                  : '1rem'
+                  : '1rem 0'
           };
         width: 100%;
       `}`}

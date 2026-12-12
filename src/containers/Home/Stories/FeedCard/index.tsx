@@ -79,7 +79,7 @@ import { useContentDwellTracker } from '~/helpers/hooks/useContentDwellTracker';
 
 const SHOWCASE_CARD_CLASS = 'home-feed-card--showcase';
 const HOME_FEED_CARD_LAYOUT_CACHE_LIMIT = 600;
-const HOME_FEED_CARD_LAYOUT_VERSION = 'subject-mobile-media-v2';
+const HOME_FEED_CARD_LAYOUT_VERSION = 'embed-cards-v3';
 const HOME_FEED_PRIMARY_TEXT_SELECTOR = '.home-feed-card__primary-preview-text';
 const HOME_FEED_CARD_TAP_MOVEMENT_THRESHOLD_PX = 10;
 const HOME_FEED_CARD_TAP_SCROLL_THRESHOLD_PX = 2;
@@ -1799,6 +1799,9 @@ const cardClass = css`
     max-height: none;
     contain-intrinsic-size: auto;
   }
+  &:has(.home-feed-card__target-preview--size-picture) {
+    min-height: 0;
+  }
   &.${SHOWCASE_CARD_CLASS} .home-feed-card__body {
     flex: 0 0 auto;
     height: auto;
@@ -1837,17 +1840,6 @@ const cardClass = css`
     &.${SHOWCASE_CARD_CLASS} {
       border: 1px solid var(--ui-border);
       border-radius: ${borderRadius};
-    }
-    /* Subject targets delegate their frame to the wide subject preview (the
-       target panel itself is borderless), and on mobile that frame drops its
-       side borders + radius to read as a full-bleed band. As the card's last
-       element its bottom border then stacks with the card's own bottom border,
-       so the rule above can't reach it. Drop it here; the band's top border
-       still separates it from the content preview above. */
-    &.${SHOWCASE_CARD_CLASS}
-      .home-feed-card__target-preview--type-subject
-      > .home-feed-card__target-subject {
-      border-bottom: 0;
     }
   }
   &:has([data-open-wand]) {

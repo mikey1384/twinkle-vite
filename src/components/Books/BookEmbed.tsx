@@ -1,3 +1,4 @@
+import { embedCard } from '~/components/embedCardStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -222,13 +223,12 @@ const bookClass = css`
     align-items: center;
     gap: 2.2rem;
     width: 100%;
-    max-width: 64rem;
     min-width: 0;
     height: auto;
     align-self: center;
-    padding: 2rem 2.4rem 2rem 2rem;
-    border: 1px solid #e0d7c8;
-    border-radius: 12px;
+    ${embedCard}
+    max-width: 64rem;
+    border-color: #e0d7c8;
     background: #faf7f0;
     color: #292a26;
     text-align: left;
@@ -236,12 +236,8 @@ const bookClass = css`
     line-height: 1.4;
     white-space: normal;
   }
-  &:hover {
+  &&:hover {
     border-color: #9c997f;
-  }
-  &:focus-visible {
-    outline: 3px solid #418ceb;
-    outline-offset: 3px;
   }
   .book-embed__cover {
     display: flex;
@@ -250,6 +246,7 @@ const bookClass = css`
     justify-content: center;
     width: 100%;
     aspect-ratio: 3 / 4;
+    container-type: inline-size;
     min-width: 0;
     border-radius: 2px 5px 5px 2px;
     background: #314e48;
@@ -333,13 +330,13 @@ const bookClass = css`
     overflow: hidden;
   }
   .book-embed__author {
-    color: #68685e;
+    color: var(--tw-muted, #64748b);
     font-size: max(1.2rem, 12px);
     overflow-wrap: anywhere;
   }
   .book-embed__description {
     margin-top: 0.25rem;
-    color: #52564e;
+    color: var(--tw-body, #334155);
     font-size: max(1.3rem, 13px);
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -374,7 +371,6 @@ const bookClass = css`
   }
   &.book-embed--compact {
     gap: 1.4rem;
-    padding: 1.2rem;
     max-width: 48rem;
   }
   &.book-embed--compact .book-embed__title {
@@ -405,7 +401,6 @@ const bookClass = css`
   @media (max-width: 480px) {
     && {
       gap: 1.4rem;
-      padding: 1.3rem;
     }
     .book-embed__title {
       font-size: max(1.9rem, 19px);
@@ -415,8 +410,8 @@ const bookClass = css`
       font-size: max(1.15rem, 12px);
     }
     .book-embed__cover-type {
-      font-size: max(1.2rem, 12px);
-      padding: 0.9rem;
+      font-size: clamp(9px, 14cqi, 12px);
+      padding: 0.35rem;
     }
   }
 `;

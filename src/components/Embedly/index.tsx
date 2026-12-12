@@ -1,3 +1,9 @@
+import {
+  embedCard,
+  embedMedia,
+  embedMeta,
+  embedTitle
+} from '~/components/embedCardStyles';
 import React, {
   createElement,
   memo,
@@ -140,8 +146,9 @@ function Embedly({
       position: relative;
       overflow: hidden;
       ${!small ? 'flex-direction: column;' : ''};
+      ${!small && !imageOnly ? embedCard : ''}
     `,
-    [small]
+    [small, imageOnly]
   );
   const thumbUrlIsNotAvailable = useMemo(
     () =>
@@ -248,6 +255,7 @@ function Embedly({
   }, [contentId, contentType]);
 
   const InnerContent = useMemo(() => {
+    const Media = noLink ? 'div' : 'a';
     return (
       <div
         style={{
@@ -264,69 +272,36 @@ function Embedly({
               }
             `}
           />
-        ) : noLink ? (
-          <div style={{ width: small ? '25%' : '100%', height: '100%' }}>
-            <section
-              className={css`
-                position: relative;
-                width: 100%;
-                height: 100%;
-                &:after {
-                  content: '';
-                  display: block;
-                  padding-bottom: ${small ? '100%' : '60%'};
-                }
-              `}
-            >
-              <LinkPreviewImage
-                className={css`
-                  position: absolute;
-                  width: 100%;
-                  height: 100%;
-                  object-fit: ${contentType === 'chat' ? 'contain' : 'cover'};
-                `}
-                loading="lazy"
-                src={imageUrl}
-                fallbackSrc={fallbackImage}
-                onFallback={handleImageLoadError}
-                alt={title}
-              />
-            </section>
-          </div>
         ) : (
-          <a
-            style={{ width: small ? '25%' : '100%', height: '100%' }}
-            target="_blank"
-            rel="noopener noreferrer"
-            href={url}
+          <Media
+            {...(noLink
+              ? {}
+              : { target: '_blank', rel: 'noopener noreferrer', href: url })}
+            className={css`
+              display: block;
+              position: relative;
+              overflow: hidden;
+              width: ${small ? '30%' : '100%'};
+              flex-shrink: 0;
+              aspect-ratio: ${small ? '4 / 3' : '16 / 9'};
+              ${imageOnly ? 'height: 100%;' : 'max-height: 32rem;'}
+            `}
           >
-            <section
+            <LinkPreviewImage
               className={css`
-                position: relative;
+                ${embedMedia}
+                position: absolute;
+                inset: 0;
                 width: 100%;
                 height: 100%;
-                &:after {
-                  content: '';
-                  display: block;
-                  padding-bottom: ${small ? '100%' : '60%'};
-                }
               `}
-            >
-              <LinkPreviewImage
-                className={css`
-                  position: absolute;
-                  width: 100%;
-                  height: 100%;
-                  object-fit: ${contentType === 'chat' ? 'contain' : 'cover'};
-                `}
-                loading="lazy"
-                src={imageUrl}
-                fallbackSrc={fallbackImage}
-                onFallback={handleImageLoadError}
-                alt={title}
-              />
-            </section>
-          </a>
+              loading="lazy"
+              src={imageUrl}
+              fallbackSrc={fallbackImage}
+              onFallback={handleImageLoadError}
+              alt={title}
+            />
+          </Media>
         )}
         {!imageOnly &&
           createElement(
@@ -344,9 +319,22 @@ function Embedly({
               href:
                 contentType === 'chat' || directUrl ? directUrl || url : null,
               className: css`
+                min-width: 0;
                 width: 100%;
                 line-height: 1.5;
-                padding: 1rem;
+                overflow-wrap: anywhere;
+                h3 {
+                  ${embedTitle}
+                  margin: 0;
+                }
+                p {
+                  font-size: max(1.4rem, 14px);
+                  color: var(--tw-body, #334155);
+                  margin: 0.4rem 0 0;
+                }
+                p:last-child {
+                  ${embedMeta}
+                }
                 cursor: ${
                   contentType === 'chat' || directUrl || small ? 'pointer' : ''
                 };
@@ -368,7 +356,7 @@ function Embedly({
                 style={{
                   overflow: 'hidden',
                   display: '-webkit-box',
-                  WebkitLineClamp: 1,
+                  WebkitLineClamp: 2,
                   WebkitBoxOrient: 'vertical'
                 }}
               >
@@ -470,29 +458,14 @@ function Embedly({
             > a {
               text-decoration: none;
             }
-            h3 {
-              font-size: ${contentType === 'chat' ? '1.4rem' : '1.9rem'};
-            }
-            p {
-              font-size: ${contentType === 'chat' ? '1.2rem' : '1.5rem'};
-              margin-top: 1rem;
-            }
             @media (max-width: ${mobileMaxWidth}) {
               width: ${contentType === 'chat' ? '85%' : '100%'};
-              h3 {
-                font-size: ${contentType === 'chat' ? '1.3rem' : '1.7rem'};
-              }
-              p {
-                font-size: ${contentType === 'chat' ? '1.1rem' : '1.3rem'};
-              }
             }
           `}
         >
           {previewBlocked ? (
             <BlockedLinkPreview url={directUrl || url} />
-          ) : noLink ? (
-            <div className={contentCss}>{InnerContent}</div>
-          ) : twinkleVideoId ? (
+          ) : !noLink && twinkleVideoId ? (
             <TwinkleVideo
               imageOnly={imageOnly}
               onPlay={handlePlay}

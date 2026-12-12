@@ -117,7 +117,7 @@ const RichTextCss = css`
       aspect-ratio: 16 / 9;
       height: auto !important;
       min-height: 0 !important;
-      max-height: 7.6rem !important;
+      max-height: 18rem !important;
     }
     .compact-main-content-embed--ai-story-card {
       min-height: 9.8rem;
@@ -129,7 +129,7 @@ const RichTextCss = css`
     }
     .compact-main-content-embed__story-image-frame {
       aspect-ratio: 16 / 9;
-      max-height: 6.8rem;
+      max-height: 18rem;
     }
     .compact-main-content-embed__story-title {
       font-size: 1.18rem;
@@ -202,7 +202,7 @@ const RichTextCss = css`
       aspect-ratio: 16 / 9;
       height: auto;
       min-height: 0;
-      max-height: 7.2rem;
+      max-height: 18rem;
     }
     .compact-default-internal-embed__description,
     .compact-main-content-embed__attachment,

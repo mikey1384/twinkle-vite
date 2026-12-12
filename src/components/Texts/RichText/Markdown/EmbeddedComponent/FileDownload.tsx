@@ -1,3 +1,4 @@
+import { embedCard } from '~/components/embedCardStyles';
 import React, { useMemo } from 'react';
 import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -101,6 +102,7 @@ export default function FileDownload({
 }
 
 const fileCardClass = css`
+  ${embedCard}
   box-sizing: border-box;
   display: grid;
   grid-template-columns: 3.6rem minmax(0, 1fr) auto;
@@ -109,12 +111,7 @@ const fileCardClass = css`
   width: min(100%, 42rem);
   max-width: 42rem;
   min-height: 5.35rem;
-  padding: 0.68rem 0.78rem;
   overflow: hidden;
-  border: 1px solid ${Color.borderGray()};
-  border-radius: 0.8rem;
-  background: #fff;
-  color: ${Color.darkerGray()};
   line-height: 1.18;
   text-align: left;
   text-decoration: none;
@@ -201,7 +198,6 @@ const fileCardClass = css`
     gap: 0.62rem;
     width: 100%;
     min-height: 4.85rem;
-    padding: 0.58rem 0.65rem;
 
     .rich-text-file-card__icon {
       width: 3.2rem;

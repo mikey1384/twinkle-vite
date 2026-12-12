@@ -1,3 +1,10 @@
+import {
+  embedBuildCopy,
+  embedInset,
+  embedMedia,
+  embedMeta,
+  embedTitle
+} from '~/components/embedCardStyles';
 import { Color } from '~/constants/css';
 
 export const targetPreviewStyles = `
@@ -15,7 +22,7 @@ export const targetPreviewStyles = `
       font-size: max(1.02rem, 10.2px);
       line-height: 1.22;
     }
-    .home-feed-card__target-content {
+    .home-feed-card__target-content:where(:not(.home-feed-card__target-subject)) {
       box-sizing: border-box;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -24,12 +31,21 @@ export const targetPreviewStyles = `
       height: 100%;
       min-height: 0;
       overflow: hidden;
-      padding: 0.85rem;
-      background: #fff;
+      padding: ${embedInset};
     }
-    .home-feed-card__target-content.has-media {
+    .home-feed-card__target-content.has-media:where(:not(.home-feed-card__target-subject)) {
       grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 32%);
       grid-template-rows: minmax(0, 1fr);
+    }
+    /* A second title line or app status must not push the source out of view. */
+    .home-feed-card__target-preview > :is(
+      .home-feed-card__target-video,
+      .home-feed-card__target-url,
+      .home-feed-card__target-build-card
+    ) {
+      height: auto;
+      min-height: max(12rem, 118px);
+      grid-template-rows: auto;
     }
     .home-feed-card__target-achievement.has-media,
     .home-feed-card__target-daily-goals.has-media {
@@ -44,10 +60,7 @@ export const targetPreviewStyles = `
     }
     .home-feed-card__target-video .home-feed-card__target-video-title {
       margin: 0;
-      color: ${Color.black()};
-      font-size: max(1.7rem, 17px);
-      font-weight: 850;
-      line-height: 1.2;
+      ${embedTitle}
       overflow: hidden;
       display: -webkit-box;
       -webkit-box-orient: vertical;
@@ -56,20 +69,6 @@ export const targetPreviewStyles = `
     .home-feed-card__target-url.has-media {
       grid-template-columns: minmax(8.5rem, 32%) minmax(0, 1fr);
       align-items: stretch;
-    }
-    .home-feed-card__target-subject {
-      align-items: stretch;
-      padding: 0.65rem;
-    }
-    .home-feed-card__target-subject.has-build-embed-media {
-      grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 28%);
-    }
-    .home-feed-card__target-subject .home-feed-card__target-copy {
-      height: 100%;
-      min-height: 0;
-      justify-content: flex-start;
-      gap: 0.24rem;
-      overflow: hidden;
     }
     .home-feed-card__target-mission,
     .home-feed-card__target-achievement {
@@ -161,15 +160,13 @@ export const targetPreviewStyles = `
       min-height: 0;
       min-width: 0;
       overflow: hidden;
-      border: 1px solid ${Color.borderGray()};
-      border-radius: 0.7rem;
-      background: ${Color.whiteGray()};
+      ${embedMedia}
     }
     .home-feed-card__target-daily-reflection-picture img {
       display: block;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
     }
     .home-feed-card__target-daily-reflection--picture
       .home-feed-card__target-daily-reflection-answer {
@@ -270,7 +267,7 @@ export const targetPreviewStyles = `
       height: 100%;
       background: #fff;
     }
-    .home-feed-card__target-copy {
+    .home-feed-card__target-copy:where(:not(.home-feed-card__target-subject > *)) {
       display: flex;
       min-width: 0;
       flex-direction: column;
@@ -281,41 +278,17 @@ export const targetPreviewStyles = `
     }
     .home-feed-card__target-copy h4 {
       margin: 0;
-      color: ${Color.black()};
-      font-size: var(--home-feed-content-font-size);
-      font-weight: 850;
-      line-height: 1.18;
+      ${embedTitle}
       overflow: hidden;
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
-    }
-    .home-feed-card__target-subject .home-feed-card__target-copy > h4 {
-      flex: 0 0 auto;
-    }
-    .home-feed-card__target-subject .home-feed-card__target-copy > h4 {
-      min-height: max(2.25rem, 22.5px);
     }
     .home-feed-card__target-copy h4 span {
       margin-left: 0.38rem;
       color: ${Color.darkGray()};
       font-size: 1.12rem;
       font-weight: 700;
-    }
-    .home-feed-card__target-subject-meta {
-      display: block;
-      min-width: 0;
-      overflow: hidden;
-      color: ${Color.gray()};
-      font-size: max(1.12rem, 11.2px);
-      font-weight: 700;
-      line-height: 1.22;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .home-feed-card__target-subject .home-feed-card__target-subject-meta {
-      flex: 0 0 auto;
-      min-height: max(1.37rem, 13.7px);
     }
     /* Copy paragraphs of the target preview itself. The embed slot hosts
        self-styled foreign components (e.g. ProfileEmbedCard), so their
@@ -332,18 +305,6 @@ export const targetPreviewStyles = `
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
-    }
-    .home-feed-card__target-subject-description-slot {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow: hidden;
-    }
-    .home-feed-card__target-subject-description-slot > * {
-      max-height: 100%;
-    }
-    /* The thumb card's description reads a step below its title. */
-    .home-feed-card__target-subject-description {
-      font-size: max(1.7rem, 17px);
     }
     /* RichText owns the total line limit. A second two-line clamp on its
        paragraph would bypass a one-line target preview and crop the next line. */
@@ -378,11 +339,6 @@ export const targetPreviewStyles = `
       width: 100%;
       height: 100%;
       min-height: 0;
-    }
-    .home-feed-card__target-subject-embed-slot {
-      flex: 0 0 auto;
-      min-height: 0;
-      margin-top: 0.4rem;
     }
     .home-feed-card__target-subject-embed-slot,
     .home-feed-card__target-subject-embed-slot > *,
@@ -470,10 +426,7 @@ export const targetPreviewStyles = `
       min-width: 0;
       min-height: 1.36rem;
       overflow: hidden;
-      color: ${Color.darkGray()};
-      font-size: 1.12rem;
-      font-weight: 850;
-      line-height: 1.18;
+      ${embedMeta}
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -584,9 +537,7 @@ export const targetPreviewStyles = `
       min-height: 0;
       max-height: 100%;
       overflow: hidden;
-      border: 1px solid ${Color.borderGray()};
-      border-radius: 0.7rem;
-      background: ${Color.whiteGray()};
+      ${embedMedia}
     }
     .home-feed-card__target-media-wrap:has(.home-feed-card__attachment-card) {
       border: 0;
@@ -606,24 +557,24 @@ export const targetPreviewStyles = `
     }
     .home-feed-card__target-url .home-feed-card__target-media {
       align-self: stretch;
-      object-fit: cover;
+      object-fit: contain;
     }
     .home-feed-card__target-build-card {
+      ${embedBuildCopy}
       box-sizing: border-box;
       grid-template-columns: minmax(0, 1fr) minmax(8rem, 13rem);
       gap: 0.72rem;
       height: 100%;
       min-height: 0;
       overflow: hidden;
-      padding: 0.85rem 1rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      background: #f8fafc;
+      padding: ${embedInset};
+      border: 0;
+      background: transparent;
       box-shadow: none;
     }
     .home-feed-card__target-preview .home-feed-card__ai-story-preview--target {
       gap: 0.5rem;
-      padding: 0.85rem 1rem;
+      padding: ${embedInset};
       border: 0;
       border-radius: 0;
     }
@@ -662,8 +613,7 @@ export const targetPreviewStyles = `
       align-items: center;
       gap: 0.8rem;
       height: 100%;
-      padding: 0.85rem;
-      background: #fff;
+      padding: ${embedInset};
     }
     .home-feed-card__target-comment--media-only {
       display: block;
@@ -769,10 +719,6 @@ export const targetPreviewStyles = `
     .home-feed-card__target-comment-content.has-embed
       .home-feed-card__target-comment-embed:first-child {
       grid-column: 1 / -1;
-    }
-    .home-feed-card__target-comment-preview.compact-comment-embed--target-root.compact-comment-embed--has-media,
-    .home-feed-card__target-comment-preview.compact-comment-embed--target-root.compact-comment-embed--media-only {
-      grid-template-columns: 4.8rem minmax(0, 1fr) minmax(15rem, 22rem);
     }
     .home-feed-card__target-comment-embed {
       width: 100%;

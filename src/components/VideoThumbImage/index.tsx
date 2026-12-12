@@ -82,7 +82,8 @@ function VideoThumbImage({
             height: '100%',
             margin: 'auto',
             backgroundImage: `url(${src})`,
-            backgroundSize: 'cover',
+            backgroundSize: 'var(--embed-thumb-fit, cover)',
+            backgroundRepeat: 'no-repeat',
             backgroundPosition: 'center'
           }}
         >

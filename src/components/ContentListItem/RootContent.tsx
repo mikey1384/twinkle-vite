@@ -1,3 +1,10 @@
+import {
+  embedCard,
+  embedMedia,
+  embedMeta,
+  embedTitle,
+  joinedEmbedCard
+} from '~/components/embedCardStyles';
 import React, { useMemo } from 'react';
 import VideoThumbImage from '~/components/VideoThumbImage';
 import Embedly from '~/components/Embedly';
@@ -121,10 +128,6 @@ const rootContentCSS = css`
 
   transition: border-color 0.18s ease;
 
-  &.expandable {
-    background: transparent;
-  }
-
   &.no-thumb {
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -158,15 +161,6 @@ const rootContentCSS = css`
     border-color: var(--build-card-border, rgba(71, 126, 235, 0.32));
     background: var(--build-card-bg, #fff);
     box-shadow: none;
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 0.45rem;
-      background: var(--build-card-accent, ${Color.logoBlue()});
-    }
     .build-details {
       grid-area: buildDetails;
       position: relative;
@@ -407,19 +401,12 @@ const rootContentCSS = css`
         'thumb description'
         'thumb description';
     }
-    &.hideSideBordersOnMobile {
-      border-left: none;
-      border-right: none;
-    }
     &.is-build {
       min-height: 10.5rem;
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: 'buildDetails';
       gap: 0.75rem;
       padding: 0.9rem 1rem;
-      &::before {
-        display: none;
-      }
       .build-details {
         gap: 0.5rem;
         width: 100%;
@@ -513,8 +500,7 @@ export default function RootContent({
   fileSize,
   forkCount,
   favoritedAt,
-  hideSideBordersOnMobile,
-  noTopBorderRadius,
+  embedMode,
   isListening,
   isFavorited,
   isPublic,
@@ -560,13 +546,12 @@ export default function RootContent({
   contentId: number;
   createdAt?: number | null;
   description: string;
-  expandable?: boolean;
+  embedMode?: 'inline' | 'joined';
   fileName?: string;
   filePath?: string;
   fileSize?: number;
   forkCount?: number;
   favoritedAt?: number | null;
-  hideSideBordersOnMobile?: boolean;
   innerStyle?: React.CSSProperties;
   isListening?: boolean;
   isFavorited?: boolean;
@@ -605,7 +590,6 @@ export default function RootContent({
   userId?: number;
   itemSelectedColor?: string;
   itemSelectedOpacity?: number;
-  noTopBorderRadius?: boolean;
 }) {
   const { cardVars } = useThemedCardVars({ role: 'sectionPanel' });
   const {
@@ -680,6 +664,58 @@ export default function RootContent({
     &.is-build.selected {
       box-shadow: none;
     }
+    &:not(.embedded) .title > .subject-author {
+      font-size: 1.3rem;
+    }
+    &:not(.embedded) .title > :is(.subject-author, .video-author) {
+      color: ${Color.gray()};
+    }
+    &.embedded {
+      ${embedMode === 'joined' ? joinedEmbedCard : embedCard}
+      height: auto;
+      &.is-build {
+        min-height: 0;
+      }
+      &:not(.is-build) {
+        grid-template-rows: auto auto auto;
+        align-content: center;
+        row-gap: 0.4rem;
+        .title {
+          min-width: 0;
+          margin-bottom: 0;
+        }
+        .title > p {
+          ${embedTitle}
+          max-height: none;
+          -webkit-line-clamp: 2;
+          line-clamp: 2;
+        }
+        .title > small {
+          ${embedMeta}
+        }
+        .description {
+          font-size: max(1.4rem, 14px);
+          line-height: 1.4;
+          color: var(--tw-body, #334155);
+        }
+        .thumb {
+          ${embedMedia}
+          overflow: hidden;
+          min-height: 9rem;
+          max-height: 18rem;
+        }
+      }
+      &:not(.no-thumb):not(.is-build) {
+        grid-template-columns: minmax(0, 1fr) minmax(8rem, 32%);
+        &.is-video {
+          grid-template-columns: minmax(8rem, 36%) minmax(0, 1fr);
+          grid-template-areas:
+            'thumb title'
+            'thumb description'
+            'thumb description';
+        }
+      }
+    }
   `;
 
   const { fileType } = useMemo(
@@ -705,20 +741,17 @@ export default function RootContent({
       }${contentType === 'video' ? 'is-video' : ''}${
         contentType === 'build' ? ' is-build' : ''
       }${hasThumb ? '' : ' no-thumb'}${
-        hideSideBordersOnMobile ? ' hideSideBordersOnMobile' : ''
+        embedMode ? ' embedded' : ''
       }`}
       style={{
         ...cardVars,
-        ...(contentType === 'build' ? buildCardVars : null),
-        ...(noTopBorderRadius
-          ? { borderTopLeftRadius: 0, borderTopRightRadius: 0 }
-          : null)
+        ...(contentType === 'build' ? buildCardVars : null)
       }}
     >
-        <ContentDetails
-          collaboratorCount={collaboratorCount}
-          collaborationMode={collaborationMode}
-          createdAt={createdAt}
+      <ContentDetails
+        collaboratorCount={collaboratorCount}
+        collaborationMode={collaborationMode}
+        createdAt={createdAt}
         isListening={isListening}
         contentType={contentType}
         description={description}

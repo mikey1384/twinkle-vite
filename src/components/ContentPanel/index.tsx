@@ -1,3 +1,4 @@
+import { embedOverlap, joinedEmbedCard } from '~/components/embedCardStyles';
 import useRefreshUnlockedComment from '~/helpers/hooks/useRefreshUnlockedComment';
 import MeetupStepDisplay from './Body/MainContent/ContentDisplay/MeetupStepDisplay';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
@@ -40,25 +41,10 @@ import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { useNavigate } from 'react-router-dom';
 import { useInView } from 'react-intersection-observer';
 import type { HomeFeedActionIntent } from '~/helpers/homeFeedActionIntent';
-const urlCss = css`
-  padding: 1rem;
-  background: #fff;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
-  margin-top: 0.8rem;
-  transition: border-color 0.18s ease;
-  &:hover {
-    border-color: var(--ui-border-strong);
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    border: none;
-    border-radius: 0;
-    margin-left: 0;
-    margin-right: 0;
-    &:hover {
-      border-color: var(--ui-border);
-    }
-  }
+const joinedTargetClass = css`
+  ${joinedEmbedCard}
+  position: relative;
+  margin-top: ${embedOverlap};
 `;
 
 const profileTargetCss = css`
@@ -373,9 +359,6 @@ export default function ContentPanel({
     return !bodyShown ? '15rem' : '';
   }, [bodyShown]);
 
-  const targetTuckMargin = 'calc(-1rem - 1px)';
-  const alignTopWithTarget = targetObj?.comment ? targetTuckMargin : undefined;
-
   const container = useMemo(
     () => css`
       position: relative;
@@ -612,14 +595,12 @@ export default function ContentPanel({
                 )}
                 {contentState.loaded && targetObj?.subject?.id && (
                   <ContentListItem
-                    hideSideBordersOnMobile
-                    noTopBorderRadius
+                    embedMode="joined"
                     style={{
                       zIndex: 1,
                       position: 'relative',
-                      marginTop: alignTopWithTarget ?? targetTuckMargin
+                      marginTop: embedOverlap
                     }}
-                    expandable
                     contentObj={{
                       ...targetObj.subject,
                       contentType: 'subject'
@@ -633,20 +614,18 @@ export default function ContentPanel({
                       card={rootObj.card}
                       summonId={rootObj.id}
                       style={{
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
                     />
                   )}
                 {contentType === 'comment' &&
                   ['aiStory', 'build', 'video'].includes(appliedRootType) && (
                     <ContentListItem
-                      hideSideBordersOnMobile
-                      noTopBorderRadius
+                      embedMode="joined"
                       style={{
                         position: 'relative',
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
-                      expandable
                       contentObj={rootObj}
                     />
                   )}
@@ -654,13 +633,11 @@ export default function ContentPanel({
                   appliedRootType === 'mission' &&
                   rootObj?.missionType && (
                     <ContentListItem
-                      hideSideBordersOnMobile
-                      noTopBorderRadius
+                      embedMode="joined"
                       style={{
                         position: 'relative',
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
-                      expandable
                       contentObj={rootObj}
                       onClick={() =>
                         navigate(
@@ -675,14 +652,7 @@ export default function ContentPanel({
                   appliedRootType === 'url' &&
                   !contentState.rootObj?.notFound &&
                   !rootObj.notFound && (
-                    <div
-                      className={urlCss}
-                      style={{
-                        marginTop: alignTopWithTarget ?? targetTuckMargin,
-                        borderTopLeftRadius: 0,
-                        borderTopRightRadius: 0
-                      }}
-                    >
+                    <div className={joinedTargetClass}>
                       {rootObj.loaded ? (
                         <Embedly small contentId={contentState.rootId} />
                       ) : (
@@ -700,36 +670,25 @@ export default function ContentPanel({
                       style={{
                         position: 'relative',
                         zIndex: 1,
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
                     />
                   )}
                 {contentType === 'comment' &&
                   appliedRootType === 'picture' &&
                   rootObj?.src && (
-                    <GalleryPicture id={rootObj.id} src={rootObj.src} caption={rootObj.caption} />
+                    <GalleryPicture
+                      embedMode="joined"
+                      id={rootObj.id}
+                      src={rootObj.src}
+                      caption={rootObj.caption}
+                    />
                   )}
                 {contentType === 'comment' &&
                   appliedRootType === 'bounty' &&
                   rootObj?.id &&
                   !rootObj.notFound && (
-                    <div
-                      className={css`
-                        background: #fff;
-                        border: 1px solid var(--ui-border);
-                        border-radius: 0 0 ${borderRadius} ${borderRadius};
-                        padding: 1.5rem;
-                        @media (max-width: ${mobileMaxWidth}) {
-                          border: none;
-                          border-radius: 0;
-                        }
-                      `}
-                      style={{
-                        position: 'relative',
-                        zIndex: 1,
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
-                      }}
-                    >
+                    <div className={joinedTargetClass} style={{ zIndex: 1 }}>
                       <BountyContent
                         bounty={rootObj}
                         theme={theme || profileTheme}
@@ -750,7 +709,7 @@ export default function ContentPanel({
                       style={{
                         position: 'relative',
                         zIndex: 1,
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
                     />
                   )}
@@ -761,7 +720,7 @@ export default function ContentPanel({
                       style={{
                         position: 'relative',
                         zIndex: 1,
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
                     >
                       <ArenaChallengePanel challenge={rootObj} />
@@ -771,17 +730,8 @@ export default function ContentPanel({
                   appliedRootType === 'domainLaunch' &&
                   rootObj?.id && (
                     <div
-                      style={{
-                        position: 'relative',
-                        zIndex: 1,
-                        marginTop: alignTopWithTarget ?? targetTuckMargin,
-                        padding: '1.8rem 1rem 0.9rem 1rem',
-                        background: '#fff',
-                        border: '1px solid var(--ui-border)',
-                        borderTop: 0,
-                        borderRadius: '0 0 12px 12px',
-                        cursor: 'pointer'
-                      }}
+                      className={joinedTargetClass}
+                      style={{ zIndex: 1, cursor: 'pointer' }}
                       onClick={() => navigate(`/domain-launches/${rootObj.id}`)}
                     >
                       <DomainLaunchCard content={rootObj as any} compact />
@@ -795,7 +745,7 @@ export default function ContentPanel({
                       style={{
                         position: 'relative',
                         zIndex: 1,
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
                     />
                   )}
@@ -807,7 +757,7 @@ export default function ContentPanel({
                       style={{
                         position: 'relative',
                         zIndex: 1,
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
                     />
                   )}
@@ -819,7 +769,7 @@ export default function ContentPanel({
                       style={{
                         position: 'relative',
                         zIndex: 1,
-                        marginTop: alignTopWithTarget ?? targetTuckMargin
+                        marginTop: embedOverlap
                       }}
                     />
                   )}
@@ -829,7 +779,7 @@ export default function ContentPanel({
                     style={{
                       position: 'relative',
                       zIndex: 1,
-                      marginTop: alignTopWithTarget ?? targetTuckMargin
+                      marginTop: embedOverlap
                     }}
                     onClick={() => navigate(`/users/${rootObj.username}`)}
                   >

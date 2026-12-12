@@ -20,21 +20,19 @@ function ContentListItem({
   onOpen,
   contentObj,
   contentObj: { id: contentId, contentType },
-  expandable,
+  embedMode,
   modalOverModal,
   onContentIsDeleted,
   selectable,
   selected,
   showCommentContext,
-  style,
-  hideSideBordersOnMobile,
-  noTopBorderRadius
+  style
 }: {
   onClick?: () => void;
   // Called when the item opens its own page (not when onClick replaces that).
   onOpen?: () => void;
   contentObj: any;
-  expandable?: boolean;
+  embedMode?: 'inline' | 'joined';
   modalOverModal?: boolean;
   onContentIsDeleted?: (contentId: number) => void;
   selectable?: boolean;
@@ -42,8 +40,6 @@ function ContentListItem({
   // a comment card also names what it was posted on (profile Featured)
   showCommentContext?: boolean;
   style?: React.CSSProperties;
-  hideSideBordersOnMobile?: boolean;
-  noTopBorderRadius?: boolean;
 }) {
   const [ComponentRef, inView, inViewEntry] = useInView();
   const standInReady = useLazyStandInReady(inViewEntry);
@@ -183,8 +179,8 @@ function ContentListItem({
       : contentType === 'dailyReflection' && resolvedPicturePath
         ? `${cloudFrontURL}/${resolvedPicturePath}`
         : undefined);
-  const isBuildItem = contentType === 'build';
-  const placeholderHeightKey = `list-item-${contentType}-${contentId}`;
+  const measured = contentType === 'build' || Boolean(embedMode);
+  const placeholderHeightKey = `list-item-${embedMode || 'list'}-${contentType}-${contentId}`;
   const previousPlaceholderHeight = useMemo(
     () => placeholderHeights[placeholderHeightKey] || 0,
     [placeholderHeightKey]
@@ -204,7 +200,7 @@ function ContentListItem({
     inView,
     PanelRef,
     onSetPlaceholderHeight: (height: number) => {
-      if (!isBuildItem) return;
+      if (!measured) return;
       const nextHeight = Math.ceil(Number(height) || 0);
       if (nextHeight <= 0) return;
       setPlaceholderHeightState((prev) =>
@@ -219,10 +215,10 @@ function ContentListItem({
     }
   });
 
-  // Non-build items are a fixed 17rem box, so their stand-in is exact. A build
-  // card is as tall as its content: its stand-in is only ever its measured
+  // Regular list items use a fixed 17rem slot. Embeds and builds follow
+  // their content, so their stand-in uses only a measured
   // height, and until it has one it renders the card.
-  const contentShown = isBuildItem
+  const contentShown = measured
     ? lazyContentShown({
         inView,
         isVisible,
@@ -247,19 +243,18 @@ function ContentListItem({
 
   useEffect(() => {
     return function cleanUp() {
-      if (isBuildItem && placeholderHeightRef.current > 0) {
+      if (measured && placeholderHeightRef.current > 0) {
         placeholderHeights[placeholderHeightKey] = placeholderHeightRef.current;
       }
     };
-  }, [isBuildItem, placeholderHeightKey]);
+  }, [measured, placeholderHeightKey]);
 
   return (
     <div
       style={{
         width: style?.width || '100%',
-        height: isBuildItem ? undefined : '17rem',
-        overflow: isBuildItem ? 'visible' : 'hidden',
-        ...(expandable ? { marginTop: 'CALC(-1rem - 1px)' } : {}),
+        height: measured ? undefined : '17rem',
+        overflow: measured ? 'visible' : 'hidden',
         ...style
       }}
       ref={ComponentRef}
@@ -267,10 +262,11 @@ function ContentListItem({
       {contentShown ? (
         <div
           ref={PanelRef}
-          style={{ width: '100%', height: isBuildItem ? undefined : '100%' }}
+          style={{ width: '100%', height: measured ? undefined : '100%' }}
         >
           {isCommentItem ? (
             <CommentContent
+              embedded={Boolean(embedMode)}
               contentId={contentId}
               contentType={contentType}
               context={
@@ -314,10 +310,8 @@ function ContentListItem({
               sparkNextLevelAt={sparkNextLevelAt}
               question={question}
               rootType={rootContent.contentType}
-              expandable={expandable}
               selected={selected}
-              hideSideBordersOnMobile={hideSideBordersOnMobile}
-              noTopBorderRadius={noTopBorderRadius}
+              embedMode={embedMode}
               itemSelectedColor={itemSelectedColor}
               itemSelectedOpacity={itemSelectedOpacity}
               isListening={isListening}
@@ -349,7 +343,7 @@ function ContentListItem({
         <div
           style={{
             width: '100%',
-            height: isBuildItem ? placeholderHeight : undefined
+            height: measured ? placeholderHeight : undefined
           }}
         />
       )}

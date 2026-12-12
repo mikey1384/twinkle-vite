@@ -1,3 +1,4 @@
+import { embedFrame, embedInset, embedMedia } from '~/components/embedCardStyles';
 import { Color, mobileMaxWidth } from '~/constants/css';
 
 export const commentPreviewStyles = `
@@ -11,38 +12,19 @@ export const commentPreviewStyles = `
     width: 100%;
     height: 7.4rem;
     min-height: 7.4rem;
-    padding: 0.9rem 1.05rem;
-    border: 1px solid color-mix(in srgb, var(--home-feed-comment-accent, ${Color.logoBlue()}) 42%, #ffffff);
-    border-radius: 1.15rem;
-    background: linear-gradient(180deg, #fff 0%, ${Color.whiteGray(0.28)} 100%);
-    box-shadow: 0 0.18rem 0 rgba(15, 23, 42, 0.06);
-    color: ${Color.darkerGray()};
+    ${embedFrame}
+    padding: 0.9rem ${embedInset};
     cursor: pointer;
     text-align: left;
-    transition:
-      border-color 0.16s ease,
-      box-shadow 0.16s ease;
   }
   .home-feed-card__comment-preview--has-media {
     grid-template-columns: auto minmax(0, 1fr) minmax(5.6rem, 7.2rem) auto;
   }
-  .home-feed-card__comment-preview--ai-energy {
-    border-color: ${Color.borderGray()};
-    background: #fff;
-    box-shadow: none;
-  }
-  .home-feed-card__comment-preview:hover {
-    background: #fff;
-    border-color: color-mix(in srgb, var(--home-feed-comment-accent, ${Color.logoBlue()}) 62%, #ffffff);
-    box-shadow: 0 0.22rem 0 rgba(15, 23, 42, 0.07);
-  }
+  .home-feed-card__comment-preview--ai-energy,
   .home-feed-card__comment-preview--ai-energy:hover {
     border-color: ${Color.borderGray()};
+    background: #fff;
     box-shadow: none;
-  }
-  .home-feed-card__comment-preview:focus-visible {
-    outline: 2px solid var(--home-feed-comment-accent, ${Color.logoBlue()});
-    outline-offset: 2px;
   }
   .home-feed-card__comment-preview-avatar {
     display: flex;
@@ -191,10 +173,14 @@ export const commentPreviewStyles = `
     background: #fff;
     pointer-events: none;
   }
+  .home-feed-card__comment-preview-media--image {
+    ${embedMedia}
+    border: 0;
+  }
   .home-feed-card__comment-preview-media--image img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
   }
   .home-feed-card__comment-preview-media--ai-card {
     align-items: center;
@@ -267,7 +253,7 @@ export const commentPreviewStyles = `
       height: var(--home-feed-card-mobile-comment-preview-height);
       min-height: var(--home-feed-card-mobile-comment-preview-height);
       gap: 0.8rem;
-      padding: 0.8rem 0.9rem;
+      padding-block: 0.8rem;
     }
     .home-feed-card__comment-preview--has-media {
       grid-template-columns: auto minmax(0, 1fr) minmax(5rem, 5.8rem) auto;

@@ -1,3 +1,4 @@
+import { embedCard } from '~/components/embedCardStyles';
 import React, { useCallback, useMemo } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
 import { BuildMiniCard } from '~/components/Build/Cards';
@@ -146,32 +147,29 @@ export default function ContentPreview({
 
   const containerClass = useMemo(
     () => css`
-      border: 1px solid ${embedded ? '#e2e8f0' : 'var(--ui-border)'};
-      border-radius: ${embedded ? 'calc(12 * var(--px))' : borderRadius};
-      background: ${embedded ? '#f8fafc' : '#fff'};
-      padding: ${embedded ? '1.35rem 1.5rem' : '1.6rem'};
       display: flex;
       flex-direction: column;
       gap: ${embedded ? '0.9rem' : '1.2rem'};
-      transition:
-        border-color 0.18s ease,
-        background-color 0.18s ease;
       cursor: pointer;
-      @media (hover: hover) and (pointer: fine) {
-        &:hover {
-          border-color: ${embedded ? '#94a3b8' : 'var(--ui-border-strong)'};
-          ${embedded ? 'background: #f1f5f9;' : ''}
-        }
-      }
-      @media (max-width: ${mobileMaxWidth}) {
-        ${embedded
-          ? 'padding: 1.15rem 1.25rem;'
-          : `
-        border-left: 0;
-        border-right: 0;
-        border-radius: 0;
+      ${embedded
+        ? embedCard
+        : `
+          border: 1px solid var(--ui-border);
+          border-radius: ${borderRadius};
+          background: #fff;
+          padding: 1.6rem;
+          transition: border-color 0.18s ease;
+          @media (hover: hover) and (pointer: fine) {
+            &:hover {
+              border-color: var(--ui-border-strong);
+            }
+          }
+          @media (max-width: ${mobileMaxWidth}) {
+            border-left: 0;
+            border-right: 0;
+            border-radius: 0;
+          }
         `}
-      }
     `,
     [embedded]
   );

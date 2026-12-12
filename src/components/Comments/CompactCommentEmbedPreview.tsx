@@ -1,3 +1,8 @@
+import {
+  embedCard,
+  embedInset,
+  embedMedia
+} from '~/components/embedCardStyles';
 import BookEmbed from '~/components/Books/BookEmbed';
 import { embedStandalonePreviewLinks } from '~/helpers/openWandLinks';
 import { parseBookLink } from '~/helpers/bookEmbedHelpers';
@@ -340,6 +345,7 @@ function CommentMediaPreview({
           filePath={item.filePath}
           fileSize={item.fileSize}
           fillPreview={item.fileType === 'image'}
+          previewObjectFit={item.fileType === 'image' ? 'contain' : undefined}
           thumbHeight="100%"
           thumbUrl={item.thumbUrl}
           userIsUploader={Number(item.uploaderId || 0) === Number(userId || 0)}
@@ -1083,11 +1089,7 @@ const compactCommentEmbedPreviewClass = css`
   width: 100%;
   min-height: 8.4rem;
   overflow: hidden;
-  padding: 0.72rem;
-  border: 1px solid ${Color.borderGray()};
-  border-radius: 0.8rem;
-  background: #fff;
-  color: ${Color.darkerGray()};
+  ${embedCard}
   text-align: left;
   &[role='button'],
   &[data-feed-card-interactive='true'] {
@@ -1111,23 +1113,23 @@ const compactCommentEmbedPreviewClass = css`
     min-height: 0;
     align-items: center;
     gap: 1rem;
-    padding: 0.82rem 0.95rem;
+    padding: ${embedInset};
     border: 0;
     border-radius: inherit;
-    background: linear-gradient(180deg, #fff 0%, ${Color.whiteGray(0.42)} 100%);
+    background: transparent;
     box-shadow: none;
   }
   &.compact-comment-embed--target-root.compact-comment-embed--has-media {
     grid-template-columns: 4.8rem minmax(0, 1fr) minmax(12rem, 18.4rem);
     align-items: center;
     gap: 0.72rem;
-    padding: 0.68rem;
+    padding: ${embedInset};
   }
   &.compact-comment-embed--target-root.compact-comment-embed--media-only {
     grid-template-columns: 4.8rem minmax(0, 1fr) minmax(12rem, 18.4rem);
     align-items: center;
     gap: 0.72rem;
-    padding: 0.68rem;
+    padding: ${embedInset};
   }
   .compact-comment-embed__avatar {
     display: flex;
@@ -1159,6 +1161,10 @@ const compactCommentEmbedPreviewClass = css`
     width: 4.8rem;
     height: 4.8rem;
   }
+  &:not(.compact-comment-embed--nested):not(.compact-comment-embed--column):not(.compact-comment-embed--target-root)
+    > .compact-comment-embed__copy {
+    font-size: max(1.4rem, 14px);
+  }
   .compact-comment-embed__copy {
     display: flex;
     min-width: 0;
@@ -1180,7 +1186,7 @@ const compactCommentEmbedPreviewClass = css`
   }
   .compact-comment-embed__meta .compact-comment-embed__timestamp {
     color: ${Color.gray()};
-    font-size: 1.1rem;
+    font-size: max(1.1rem, 11px);
     font-weight: 600;
     white-space: nowrap;
   }
@@ -1201,7 +1207,7 @@ const compactCommentEmbedPreviewClass = css`
     align-items: center;
     gap: 0.45rem;
     padding: 0.32rem 0.6rem;
-    border-left: 2px solid ${Color.borderGray()};
+    border: 1px solid var(--tw-line, #e2e8f0);
     border-radius: 0.5rem;
     background: ${Color.whiteGray(0.7)};
     color: ${Color.darkGray()};
@@ -1281,7 +1287,7 @@ const compactCommentEmbedPreviewClass = css`
   .compact-comment-embed__meta strong {
     min-width: 0;
     overflow: hidden;
-    font-size: 1.2rem;
+    font-size: max(1.2rem, 12px);
     font-weight: 900;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1316,12 +1322,10 @@ const compactCommentEmbedPreviewClass = css`
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    border: 1px solid ${Color.borderGray()};
-    border-radius: 0.68rem;
-    background: ${Color.whiteGray()};
+    ${embedMedia}
   }
   .compact-comment-embed__media-tile.image {
-    object-fit: cover;
+    object-fit: contain;
   }
   /* /wand/<id>: the gold ✨ Wand tile brings its own frame */
   .compact-comment-embed__media-tile.wand {
@@ -1338,7 +1342,7 @@ const compactCommentEmbedPreviewClass = css`
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
   }
   .compact-comment-embed__media-tile.ai-card,
   .compact-comment-embed__media-tile.build {
@@ -1390,7 +1394,7 @@ const compactCommentEmbedPreviewClass = css`
     width: 100%;
     height: 100%;
     max-height: none;
-    object-fit: cover;
+    object-fit: contain;
   }
   .compact-comment-embed__media-tile.fallback {
     display: flex;
@@ -1589,7 +1593,7 @@ const compactCommentEmbedPreviewClass = css`
     > .compact-comment-embed__media
     > .compact-comment-embed__media-tile.attachment
     img {
-    object-fit: cover;
+    object-fit: contain;
   }
   &.compact-comment-embed--target-root
     > .compact-comment-embed__media
@@ -1625,7 +1629,6 @@ const compactCommentEmbedPreviewClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     grid-template-columns: 4.2rem minmax(0, 1fr);
     min-height: 8rem;
-    padding: 0.62rem;
     &.compact-comment-embed--has-media,
     &.compact-comment-embed--media-only {
       grid-template-columns: 4.2rem minmax(0, 1fr) minmax(7rem, 28%);

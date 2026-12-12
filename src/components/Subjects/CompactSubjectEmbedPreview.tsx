@@ -1,5 +1,11 @@
+import {
+  embedCard,
+  embedMedia,
+  embedMeta,
+  embedTitle
+} from '~/components/embedCardStyles';
 import React from 'react';
-import { Color, borderRadius } from '~/constants/css';
+import { Color } from '~/constants/css';
 import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 
@@ -94,12 +100,7 @@ const compactSubjectEmbedPreviewClass = css`
   width: 100%;
   min-height: 7.6rem;
   overflow: hidden;
-  padding: 0.8rem 0.9rem;
-  border: 1px solid ${Color.borderGray()};
-  border-radius: ${borderRadius};
-  background: #fff;
-  color: ${Color.darkerGray()};
-  box-shadow: inset 0 0 0 1px ${Color.whiteGray()};
+  ${embedCard}
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -145,10 +146,7 @@ const compactSubjectEmbedPreviewClass = css`
   .compact-subject-embed-preview__copy strong {
     display: -webkit-box;
     overflow: hidden;
-    color: ${Color.black()};
-    font-size: 1.25rem;
-    font-weight: 900;
-    line-height: 1.15;
+    ${embedTitle}
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
@@ -157,10 +155,7 @@ const compactSubjectEmbedPreviewClass = css`
     display: -webkit-box;
     margin: 0;
     overflow: hidden;
-    color: ${Color.darkGray()};
-    font-size: 1.1rem;
-    font-weight: 700;
-    line-height: 1.25;
+    ${embedMeta}
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
@@ -180,12 +175,9 @@ const compactSubjectEmbedPreviewClass = css`
     align-self: stretch;
     width: 100%;
     min-height: 5.8rem;
-    max-height: 7.2rem;
+    max-height: max(12rem, 108px);
     overflow: hidden;
-    border: 1px solid ${Color.borderGray()};
-    border-radius: 0.75rem;
-    background: #fff;
-    object-fit: cover;
+    ${embedMedia}
   }
 
   &.compact-subject-embed-preview--inline

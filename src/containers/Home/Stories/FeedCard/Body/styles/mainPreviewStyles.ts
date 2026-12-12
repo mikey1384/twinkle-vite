@@ -1,3 +1,4 @@
+import { embedCard, embedMedia } from '~/components/embedCardStyles';
 import { Color, desktopMinWidth, mobileMaxWidth } from '~/constants/css';
 
 export const mainPreviewStyles = `
@@ -460,7 +461,7 @@ export const mainPreviewStyles = `
       height: auto;
       max-height: 100%;
       aspect-ratio: 4 / 5;
-      object-fit: cover;
+      object-fit: contain;
     }
     /* Internal preview components own their card border. The wrapper supplies
        one only for comment embeds, whose compact surface is intentionally
@@ -990,7 +991,7 @@ export const mainPreviewStyles = `
     height: 100%;
     min-height: 0;
     max-height: none;
-    object-fit: cover;
+    object-fit: contain;
   }
   img.home-feed-card__subject-embed-preview {
     width: 100%;
@@ -1165,7 +1166,7 @@ export const mainPreviewStyles = `
     width: 100%;
     height: 100%;
     max-height: none;
-    object-fit: cover;
+    object-fit: contain;
   }
   .home-feed-card__attachment-preview--comment-image,
   .home-feed-card__attachment-preview--comment-video {
@@ -1587,12 +1588,8 @@ export const mainPreviewStyles = `
     font-weight: 700;
   }
   .home-feed-card__build-preview {
-    box-sizing: border-box;
+    ${embedCard}
     height: 100%;
-    padding: 1.05rem 1.2rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    background: #f8fafc;
   }
   .home-feed-card__url-copy p,
   .home-feed-card__video-copy p {
@@ -2031,28 +2028,24 @@ export const mainPreviewStyles = `
     justify-content: center;
     gap: 0.55rem;
   }
+  .home-feed-card__url-thumb,
+  .home-feed-card__video-thumb {
+    ${embedMedia}
+    min-height: 0;
+    overflow: hidden;
+  }
   .home-feed-card__url-thumb {
     width: min(100%, max(18rem, 180px));
     aspect-ratio: 1 / 1;
-    min-height: 0;
-    overflow: hidden;
-    border: 1px solid var(--ui-border);
-    border-radius: 0.8rem;
-    background: ${Color.whiteGray()};
   }
   .home-feed-card__video-thumb {
-    min-width: 0;
     height: 100%;
-    overflow: hidden;
-    border: 1px solid var(--ui-border);
-    border-radius: 0.8rem;
-    background: ${Color.whiteGray()};
   }
   .home-feed-card__url-thumb img,
   .home-feed-card__video-thumb img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
   }
   .home-feed-card__url-meta-description {
     display: -webkit-box;

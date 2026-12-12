@@ -85,6 +85,7 @@ export type FeedCardTargetSize =
   | 'compact'
   | 'fallback'
   | 'media-comment'
+  | 'picture'
   | 'shared-prompt'
   | 'standard'
   | 'subject-book'
@@ -268,6 +269,8 @@ const TARGET_HEIGHT_REM: Record<
   compact: { desktop: 8.5, mobile: 8.5 },
   fallback: { desktop: 13, mobile: 12 },
   'media-comment': { desktop: 20, mobile: 18 },
+  // Estimate the bounded photo plus caption and frame until the card is measured.
+  picture: { desktop: 36, mobile: 30 },
   // The prompt target stacks a chip, a title and the instructions well, so it
   // needs more room than a plain standard target to show two lines of prompt.
   'shared-prompt': { desktop: 16, mobile: 15 },
@@ -936,6 +939,9 @@ function getTargetPanelSizing({
     return null;
   }
 
+  if (normalizedRootType === 'picture' && content?.contentType === 'comment') {
+    return buildTargetSizing('picture');
+  }
   if (normalizedRootType === 'url') {
     return buildTargetSizing('standard', ['url-target']);
   }
@@ -963,7 +969,6 @@ function getTargetPanelSizing({
           'subject',
           'video',
           'bounty',
-          'picture',
           'domainLaunch',
           'xpChange'
         ];
