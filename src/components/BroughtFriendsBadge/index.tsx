@@ -1,11 +1,9 @@
+import { canHover } from '~/styles/hover';
 import React, { useEffect, useRef, useState } from 'react';
 import FullTextReveal from '~/components/Texts/FullTextRevealFromOuterLayer';
 import { css, keyframes } from '@emotion/css';
-import { isMobile } from '~/helpers';
 import { mobileFullTextRevealShowDuration } from '~/constants/defaultValues';
 import { broughtFriendsHeadline, getBroughtFriendsTier } from './tiers';
-
-const deviceIsMobile = isMobile(navigator);
 
 const glow = keyframes`
   0%, 100% { filter: drop-shadow(0 0 0.15rem var(--bf-tier)); }
@@ -31,7 +29,7 @@ export default function BroughtFriendsBadge({
   const [titleContext, setTitleContext] = useState<any>(null);
 
   useEffect(() => {
-    if (titleContext && deviceIsMobile) {
+    if (titleContext && !canHover()) {
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(
         () => setTitleContext(null),
@@ -53,12 +51,12 @@ export default function BroughtFriendsBadge({
         if (onClick) {
           setTitleContext(null);
           onClick();
-        } else if (deviceIsMobile) {
+        } else if (!canHover()) {
           showLabel();
         }
       }}
-      onMouseOver={deviceIsMobile ? undefined : showLabel}
-      onMouseLeave={deviceIsMobile ? undefined : () => setTitleContext(null)}
+      onMouseOver={showLabel}
+      onMouseLeave={() => setTitleContext(null)}
       style={
         {
           '--bf-tier': tier.color,

@@ -1,3 +1,4 @@
+import { canHover } from '~/styles/hover';
 import useWritingProvenance, { type WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import React, {
@@ -1004,6 +1005,11 @@ function Composer({
       <div
         ref={uploadAnchorRef}
         style={{ position: 'relative', display: 'inline-flex' }}
+        onClick={() => {
+          if (uploadDisabledForXP && !disableReason && !canHover()) {
+            setUploadHovered((shown) => !shown);
+          }
+        }}
         onMouseEnter={() => setUploadHovered(true)}
         onMouseLeave={() => setUploadHovered(false)}
       >
@@ -1015,6 +1021,9 @@ function Composer({
           title="Attach photo or file"
           aria-label="Attach photo or file"
           className={attachToolBtnClass}
+          style={
+            uploadDisabledForXP ? { pointerEvents: 'none' } : undefined
+          }
           onClick={handleOpenUploadModal}
           disabled={uploadDisabled || submitting}
         />

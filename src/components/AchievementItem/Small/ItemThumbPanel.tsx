@@ -1,11 +1,9 @@
+import { canHover } from '~/styles/hover';
 import React, { useState, useEffect, useRef } from 'react';
 import FullTextReveal from '~/components/Texts/FullTextRevealFromOuterLayer';
 import { css } from '@emotion/css';
-import { isMobile } from '~/helpers';
 import { mobileFullTextRevealShowDuration } from '~/constants/defaultValues';
 import { Color } from '~/constants/css';
-
-const deviceIsMobile = isMobile(navigator);
 
 export default function ItemThumbPanel({
   isThumb,
@@ -24,7 +22,7 @@ export default function ItemThumbPanel({
   const ThumbLabelContainerRef: React.RefObject<any> = useRef(null);
   const [titleContext, setTitleContext] = useState(null);
   useEffect(() => {
-    if (titleContext && deviceIsMobile) {
+    if (titleContext && !canHover()) {
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         setTitleContext(null);
@@ -50,15 +48,9 @@ export default function ItemThumbPanel({
     >
       {badgeSrc && (
         <img
-          onMouseOver={() => {
-            const parentElementDimensions =
-              ThumbLabelContainerRef.current?.getBoundingClientRect?.() || {
-                x: 0,
-                y: 0,
-                width: 0,
-                height: 0
-              };
-            setTitleContext(parentElementDimensions);
+          onMouseOver={showLabel}
+          onClick={() => {
+            if (!canHover()) showLabel();
           }}
           loading="lazy"
           onMouseLeave={() => setTitleContext(null)}
@@ -87,4 +79,9 @@ export default function ItemThumbPanel({
       )}
     </div>
   );
+
+  function showLabel() {
+    const rect = ThumbLabelContainerRef.current?.getBoundingClientRect();
+    if (rect) setTitleContext(rect);
+  }
 }

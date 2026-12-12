@@ -561,7 +561,9 @@ export default function CallZero({
       onMouseLeave={() => {
         if (!partnerMenuShown) onSetCallButtonHovered(false);
       }}
-      onFocusCapture={() => onSetCallButtonHovered(true)}
+      onFocusCapture={(event) => {
+        if (event.target.matches(':focus-visible')) onSetCallButtonHovered(true);
+      }}
       onBlurCapture={(event) => {
         if (
           !partnerMenuShown &&

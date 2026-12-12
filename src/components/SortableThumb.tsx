@@ -1,13 +1,12 @@
+import { canHover } from '~/styles/hover';
 import React, { useEffect, useRef, useState } from 'react';
 import { useDragSort } from '~/helpers/hooks';
 import FullTextReveal from '~/components/Texts/FullTextRevealFromOuterLayer';
 import VideoThumbImage from '~/components/VideoThumbImage';
-import { textIsOverflown, isMobile } from '~/helpers';
+import { textIsOverflown } from '~/helpers';
 import { mobileFullTextRevealShowDuration } from '~/constants/defaultValues';
 import { mobileMaxWidth, borderRadius } from '~/constants/css';
 import { css } from '@emotion/css';
-
-const deviceIsMobile = isMobile(navigator);
 
 export default function SortableThumb({
   id,
@@ -29,7 +28,7 @@ export default function SortableThumb({
   });
 
   useEffect(() => {
-    if (titleContext && deviceIsMobile) {
+    if (titleContext && !canHover()) {
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         setTitleContext(null);
@@ -81,7 +80,10 @@ export default function SortableThumb({
         >
           <div
             ref={ThumbLabelContainerRef}
-            onMouseOver={onMouseOver}
+            onMouseOver={showFullTitle}
+            onClick={() => {
+              if (!canHover()) showFullTitle();
+            }}
             onMouseLeave={() => setTitleContext(null)}
           >
             <p
@@ -121,7 +123,7 @@ export default function SortableThumb({
     </div>
   );
 
-  function onMouseOver() {
+  function showFullTitle() {
     if (textIsOverflown(ThumbLabelRef.current)) {
       const parentElementDimensions =
         ThumbLabelContainerRef.current?.getBoundingClientRect?.() || {

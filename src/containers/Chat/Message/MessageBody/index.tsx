@@ -945,7 +945,8 @@ function MessageBody({
             display: ${highlighted || reactionsMenuShown ? 'block' : 'none'};
           }
           &:hover,
-          &:focus-within {
+          &:focus-visible,
+          &:has(:focus-visible) {
             ${
               isMenuButtonsAllowed
                 ? `background-color: ${Color.whiteGray()};`
@@ -955,7 +956,10 @@ function MessageBody({
               display: block;
             }
           }
-          @media (max-width: 1024px), (pointer: coarse) {
+          &:focus-within .menu-button {
+            display: block;
+          }
+          @media (max-width: 1024px), (pointer: coarse), (hover: none), (pointer: none) {
             .menu-button {
               display: block;
             }

@@ -1,3 +1,4 @@
+import { noHoverQuery } from '~/styles/hover';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
@@ -1915,6 +1916,11 @@ const chartCls = css`
     left: auto;
     right: 0;
     transform: none;
+  }
+  @media ${noHoverQuery} {
+    .bar-col:focus .bar-tip {
+      display: flex;
+    }
   }
   .bar-col:hover .bar-tip,
   .bar-col:focus-visible .bar-tip {

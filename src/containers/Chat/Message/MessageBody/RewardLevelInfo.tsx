@@ -1,3 +1,4 @@
+import { canHover } from '~/styles/hover';
 import React, { useMemo, useState } from 'react';
 import FullTextReveal from '~/components/Texts/FullTextReveal';
 import Icon from '~/components/Icon';
@@ -64,7 +65,7 @@ export default function RewardLevelInfo({
         }
       `}
       onClick={
-        deviceIsMobile && isMaxReached
+        (deviceIsMobile || !canHover()) && isMaxReached
           ? () => setXPHovered((hovered) => !hovered)
           : () => null
       }
@@ -148,6 +149,7 @@ export default function RewardLevelInfo({
       )}
       {xpHovered ? (
         <FullTextReveal
+          onDismiss={() => setXPHovered(false)}
           show
           direction="left"
           style={{

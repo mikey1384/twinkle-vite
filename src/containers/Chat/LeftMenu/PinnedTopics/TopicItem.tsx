@@ -1,13 +1,12 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import Icon from '~/components/Icon';
 import FullTextReveal from '~/components/Texts/FullTextReveal';
-import { textIsOverflown, isMobile } from '~/helpers';
+import { textIsOverflown } from '~/helpers';
+import { canHover } from '~/styles/hover';
 import { useOutsideClick } from '~/helpers/hooks';
 import { chatSubnavRowClass } from '../../containers';
 import { cx } from '@emotion/css';
 import { contextRowClass } from '../styles';
-
-const deviceIsMobile = isMobile(navigator);
 
 export default function TopicItem({
   icon,
@@ -23,6 +22,7 @@ export default function TopicItem({
   onIntent?: () => void;
   isSelected: boolean;
 }) {
+  const usesTap = !canHover();
   const [showFullText, setShowFullText] = useState(false);
   const timerRef = useRef<number | null>(null);
   const topicRef = useRef<HTMLDivElement>(null);
@@ -44,7 +44,7 @@ export default function TopicItem({
     (
       event: React.MouseEvent<HTMLSpanElement> | React.TouchEvent<HTMLSpanElement>
     ) => {
-      if (deviceIsMobile) {
+      if (usesTap) {
         if (isSelected) {
           if (textIsOverflown(event.currentTarget)) {
             setShowFullText((prev) => !prev);
@@ -58,17 +58,17 @@ export default function TopicItem({
         }
       }
     },
-    [isSelected]
+    [usesTap, isSelected]
   );
 
   const handleMouseLeave = useCallback(() => {
-    if (!deviceIsMobile) {
+    if (!usesTap) {
       handleDismiss();
     }
-  }, [handleDismiss]);
+  }, [usesTap, handleDismiss]);
 
   useOutsideClick(topicRef, handleDismiss, {
-    enabled: deviceIsMobile && showFullText,
+    enabled: usesTap && showFullText,
     closeOnScroll: true
   });
 
@@ -100,9 +100,9 @@ export default function TopicItem({
           <span
             ref={textRef}
             className="chat-context-label"
-            onMouseEnter={deviceIsMobile ? undefined : handleInteraction}
-            onMouseLeave={deviceIsMobile ? undefined : handleMouseLeave}
-            onClick={deviceIsMobile ? handleInteraction : undefined}
+            onMouseEnter={usesTap ? undefined : handleInteraction}
+            onMouseLeave={usesTap ? undefined : handleMouseLeave}
+            onClick={usesTap ? handleInteraction : undefined}
           >
             {children}
           </span>

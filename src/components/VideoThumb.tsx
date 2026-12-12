@@ -1,3 +1,4 @@
+import { canHover } from '~/styles/hover';
 import React, { useEffect, useCallback, useRef, useState } from 'react';
 import UsernameText from '~/components/Texts/UsernameText';
 import { Link } from 'react-router-dom';
@@ -8,10 +9,9 @@ import Icon from '~/components/Icon';
 import { borderRadius } from '~/constants/css';
 import { css } from '@emotion/css';
 import { mobileFullTextRevealShowDuration } from '~/constants/defaultValues';
-import { textIsOverflown, isMobile } from '~/helpers';
+import { textIsOverflown } from '~/helpers';
 import { useContentState } from '~/helpers/hooks';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
-const deviceIsMobile = isMobile(navigator);
 const addedByLabel = 'Added by';
 
 export default function VideoThumb({
@@ -47,7 +47,7 @@ export default function VideoThumb({
   const [titleContext, setTitleContext] = useState(null);
   const ThumbLabelRef: React.RefObject<any> = useRef(null);
   const ThumbLabelContainerRef: React.RefObject<any> = useRef(null);
-  const onMouseOver = useCallback(() => {
+  const showFullTitle = useCallback(() => {
     if (textIsOverflown(ThumbLabelRef.current)) {
       const parentElementDimensions =
         ThumbLabelContainerRef.current?.getBoundingClientRect?.() || {
@@ -63,7 +63,7 @@ export default function VideoThumb({
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
 
-    if (titleContext && deviceIsMobile) {
+    if (titleContext && !canHover()) {
       timer = setTimeout(() => {
         setTitleContext(null);
       }, mobileFullTextRevealShowDuration);
@@ -123,7 +123,10 @@ export default function VideoThumb({
             >
               <ErrorBoundary componentPath="VideoThumb/TitleContainer">
                 <div
-                  onMouseOver={onMouseOver}
+                  onMouseOver={showFullTitle}
+                  onClick={() => {
+                    if (!canHover()) showFullTitle();
+                  }}
                   onMouseLeave={() => setTitleContext(null)}
                   ref={ThumbLabelContainerRef}
                   style={{ width: '100%' }}

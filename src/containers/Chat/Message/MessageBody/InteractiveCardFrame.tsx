@@ -35,13 +35,17 @@ export default function InteractiveCardFrame({
           display: ${highlighted ? 'block' : 'none'};
         }
         &:hover,
-        &:focus-within {
+        &:focus-visible,
+        &:has(:focus-visible) {
           background-color: ${Color.whiteGray()};
           .menu-button {
             display: block;
           }
         }
-        @media (max-width: 1024px), (pointer: coarse) {
+        &:focus-within .menu-button {
+          display: block;
+        }
+        @media (max-width: 1024px), (pointer: coarse), (hover: none), (pointer: none) {
           .menu-button {
             display: block;
           }

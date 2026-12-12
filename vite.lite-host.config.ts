@@ -1,3 +1,4 @@
+import { emotionAlias, hoverStyles } from './scripts/hoverStyles';
 // Builds the lite host (src/liteHost/react) on its own: one JS file and one
 // CSS file with content hashes, plus current.json naming them. Uploaded to
 // the sites bucket as _lumine/host/* by scripts/lumine-app-hosting-infra.mjs
@@ -154,13 +155,18 @@ export default defineConfig(({ mode }) => {
   }
   const appVersion = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')).version;
   return {
+  css: { postcss: { plugins: [hoverStyles] } },
   resolve: {
-    alias: {
-      '~': resolve(__dirname, 'src'),
-      'react-sanitized-html': resolve(__dirname, 'src/shims/react-sanitized-html.tsx'),
-      buffer: 'buffer/',
-      util: 'util/'
-    }
+    alias: [
+      emotionAlias,
+      { find: '~', replacement: resolve(__dirname, 'src') },
+      {
+        find: 'react-sanitized-html',
+        replacement: resolve(__dirname, 'src/shims/react-sanitized-html.tsx')
+      },
+      { find: 'buffer', replacement: 'buffer/' },
+      { find: 'util', replacement: 'util/' }
+    ]
   },
   define: {
     global: 'window',

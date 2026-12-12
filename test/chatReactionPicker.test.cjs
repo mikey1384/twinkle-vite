@@ -73,9 +73,9 @@ test('reaction trigger has a stable name, expanded state and controlled picker r
   assert.equal(app.trigger.props['aria-expanded'], false);
   assert.equal(app.trigger.props['aria-controls'], 'reaction-fixture');
   assert.equal(app.trigger.props.className, 'menu-button compact-message-control');
-  assert.equal(app.trigger.props.color, 'darkerGray');
-  assert.equal(app.trigger.props.variant, 'solid');
-  assert.equal(app.trigger.props.tone, 'raised');
+  assert.equal(app.trigger.props.color, 'neutral');
+  assert.equal(app.trigger.props.variant, 'outline');
+  assert.equal(app.trigger.props.tone, 'flat');
   assert.equal(app.trigger.props.style, undefined);
   app.render(true); assert.equal(app.trigger.props['aria-expanded'], true);
   assert.equal(app.picker.props.id, 'reaction-fixture');
@@ -116,6 +116,9 @@ test('touch toggles while desktop mouse click preserves hover-to-open behavior',
   touch.render(); touch.trigger.props.onClick({ detail: 1, stopPropagation() {} }); assert.equal(touch.shown, false);
   const desktop = fixture(); desktop.render(); desktop.root.props.onMouseEnter(); assert.equal(desktop.shown, true);
   desktop.render(); desktop.trigger.props.onClick({ detail: 1, stopPropagation() {} }); assert.equal(desktop.shown, true);
+  desktop.render();
+  desktop.trigger.props.onClick({ detail: 1, nativeEvent: { pointerType: 'touch' }, stopPropagation() {} });
+  assert.equal(desktop.shown, false, 'touch also toggles on a desktop user agent');
 });
 
 test('an open action menu suppresses reaction hover but still allows deliberate activation', () => {

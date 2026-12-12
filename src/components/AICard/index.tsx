@@ -1,3 +1,4 @@
+import { canHover } from '~/styles/hover';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Card from './Card';
 import { useGesture } from '@use-gesture/react';
@@ -458,8 +459,10 @@ export default function AICard({
   const bind = useGesture({
     onMove:
       !isEdition2 && !deviceIsMobile && !reducedMotion
-        ? ({ xy: [px, py] }) => {
+        ? ({ xy: [px, py], event }) => {
             if (
+              !canHover() ||
+              ('pointerType' in event && isTouchOrPenPointer(event.pointerType)) ||
               shouldIgnoreCompatibilityMouseEvent(
                 touchGestureRef.current,
                 Date.now()
@@ -840,6 +843,7 @@ export default function AICard({
     if (
       reducedMotion ||
       deviceIsMobile ||
+      !canHover() ||
       nativeMouse?.sourceCapabilities?.firesTouchEvents ||
       shouldIgnoreCompatibilityMouseEvent(touchGestureRef.current, Date.now())
     ) {

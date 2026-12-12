@@ -95,7 +95,11 @@ export default function ReactionButton({
             event?.stopPropagation();
             // Preserve desktop hover-to-open. A mouse click keeps it open;
             // keyboard activation and touch toggle it normally.
-            if (deviceIsMobile || event?.detail === 0) {
+            if (
+              deviceIsMobile ||
+              event?.nativeEvent?.pointerType === 'touch' ||
+              event?.detail === 0
+            ) {
               onSetReactionsMenuShown((shown: boolean) => !shown);
             } else {
               onSetReactionsMenuShown(true);

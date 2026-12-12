@@ -38,7 +38,7 @@ function event(key) { return {key,preventDefault(){this.prevented=true;},stopPro
 test('chat and Wordle actions stay discoverable on tablets and coarse pointers',()=>{
   for(const file of ['index.tsx','InteractiveCardFrame.tsx']) {
     const source=readFileSync(path.resolve(__dirname,'..',base,file),'utf8');
-    assert.match(source,/@media \(max-width: 1024px\), \(pointer: coarse\) \{\s*\.menu-button \{\s*display: block;/);
+    assert.match(source,/@media \(max-width: 1024px\), \(pointer: coarse\), \(hover: none\), \(pointer: none\) \{\s*\.menu-button \{\s*display: block;/);
   }
 });
 

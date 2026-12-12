@@ -1,3 +1,4 @@
+import { hoverQuery } from '~/styles/hover';
 import React, {
   useEffect,
   useMemo,
@@ -1113,17 +1114,19 @@ const ytTheaterWakeLayerClass = css`
   cursor: none;
 `;
 
-// Mirrors YouTube's controls: the theater button is visible only while the
-// cursor is over the player (CSS :hover works across the cross-origin iframe;
-// JS mouse events do not), and fades out when the cursor leaves.
+// CSS hover works across the YouTube iframe. Hide the controls only when
+// there is a pointer that can bring them back.
 const ytHoverWrapperClass = css`
-  & .theater-btn {
-    opacity: 0;
-    pointer-events: none;
-  }
-  &:hover .theater-btn {
-    opacity: 1;
-    pointer-events: auto;
+  @media ${hoverQuery} {
+    & .theater-btn {
+      opacity: 0;
+      pointer-events: none;
+    }
+    &:hover .theater-btn,
+    &:focus-within .theater-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 `;
 

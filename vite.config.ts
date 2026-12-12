@@ -1,3 +1,4 @@
+import { emotionAlias, hoverStyles } from './scripts/hoverStyles';
 import { injectAnalyticsRoutes } from './scripts/analyticsBootstrap.mjs';
 import react from '@vitejs/plugin-react-swc';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
@@ -152,16 +153,18 @@ export default defineConfig(({ command, mode }) => {
         NODE_ENV: nodeEnv
       }
     },
+    css: { postcss: { plugins: [hoverStyles] } },
     resolve: {
-      alias: {
-        '~': resolve(__dirname, 'src'),
-        'react-sanitized-html': resolve(
-          __dirname,
-          'src/shims/react-sanitized-html.tsx'
-        ),
-        buffer: 'buffer/',
-        util: 'util/'
-      }
+      alias: [
+        emotionAlias,
+        { find: '~', replacement: resolve(__dirname, 'src') },
+        {
+          find: 'react-sanitized-html',
+          replacement: resolve(__dirname, 'src/shims/react-sanitized-html.tsx')
+        },
+        { find: 'buffer', replacement: 'buffer/' },
+        { find: 'util', replacement: 'util/' }
+      ]
     },
     build: {
       rollupOptions: {

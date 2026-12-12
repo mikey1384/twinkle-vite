@@ -1,3 +1,4 @@
+import { hoverQuery, noHoverQuery } from '~/styles/hover';
 import {
   type AiImageQuality,
   type OpenAiImageModel
@@ -145,15 +146,27 @@ export default function GeneratedImageDisplay({
             box-shadow: 0 8px 25px rgba(59, 130, 246, 0.15);
           }
 
+          @media ${noHoverQuery} {
+            flex-direction: column;
+            aspect-ratio: auto;
+            > img {
+              width: 100%;
+              aspect-ratio: 1;
+            }
+          }
+
           ${canEdit &&
           `
             &:hover .edit-overlay {
               opacity: 1;
             }
 
-            &:hover .action-buttons {
-              opacity: 1;
-              transform: translate(-50%, -50%) scale(1);
+            @media ${hoverQuery} {
+              &:hover .action-buttons,
+              .action-buttons:focus-within {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+              }
             }
           `}
         `}
@@ -318,6 +331,14 @@ export default function GeneratedImageDisplay({
               z-index: 10;
               opacity: 0;
               transition: all 0.3s ease;
+              @media ${noHoverQuery} {
+                position: static;
+                transform: none;
+                opacity: 1;
+                flex-wrap: wrap;
+                justify-content: center;
+                padding: 1rem 0.5rem;
+              }
             `}`}
           >
             <button
