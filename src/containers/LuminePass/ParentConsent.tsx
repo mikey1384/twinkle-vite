@@ -1,5 +1,5 @@
 import { trackEvent } from '~/helpers/analytics';
-import { checkoutAnalytics, redirectToCheckout, usePassOffer } from '~/helpers/passAnalytics';
+import { guardianSessionFromResponse, saveGuardianSession } from '~/helpers/guardianSession';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
@@ -18,7 +18,8 @@ import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
 interface ParentPreviewData {
-  measurementAdultId: number | null;
+  enrolled: boolean;
+  returning: boolean;
   trialDays: number;
   foundingRemaining: number;
   child: {
@@ -46,7 +47,9 @@ export default function LuminePassParent({
 }: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const gate = useOffenseBetaGate(onAuthorizedChange);
+  const gate = useOffenseBetaGate(onAuthorizedChange, {
+    scope: 'guardian'
+  });
 
   const loadPreview = useAppContext(
     (v) => v.requestHelpers.loadLuminePassParentPreview
@@ -57,10 +60,6 @@ export default function LuminePassParent({
   const declineRequest = useAppContext(
     (v) => v.requestHelpers.declineLuminePassParentRequest
   );
-  const startCheckout = useAppContext(
-    (v) => v.requestHelpers.startLuminePassCheckout
-  );
-
   // Extract bearer approval token from URL fragment (#token=..., with legacy ?token=
   // fallback) or tab-scoped sessionStorage (so page reload / Stripe cancel return
   // keeps the parent's session intact), and strip it from the URL immediately so
@@ -95,8 +94,13 @@ export default function LuminePassParent({
   const [payerName, setPayerName] = useState('');
   const [selectedTier, setSelectedTier] = useState<PassTierKey>('founding_50');
   const [consentAccepted, setConsentAccepted] = useState(false);
-  const [checkoutConsentAccepted, setCheckoutConsentAccepted] = useState(false);
-  const [withdrawalAccepted, setWithdrawalAccepted] = useState(false);
+  const [needsLink, setNeedsLink] = useState(false);
+  const enrolled = preview?.enrolled === true;
+  const consentText = enrolled
+    ? lang === 'ko'
+      ? '이 계정의 보호자이며, 자녀의 공개 작품과 성장 기록을 학부모 홈에서 확인하는 데 동의합니다.'
+      : 'I am the guardian of this child and agree to link this email to their published work and progress in Parent Home.'
+    : PASS_COPY[lang].consentCheckbox;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [declined, setDeclined] = useState(false);
@@ -128,6 +132,9 @@ export default function LuminePassParent({
     if (nextTok && nextTok !== token) {
       saveParentToken(nextTok);
       setDeclined(false);
+      setNeedsLink(false);
+      setConsentAccepted(false);
+      setPayerName('');
       setPreview(null);
       setError('');
       setToken(nextTok);
@@ -171,6 +178,7 @@ export default function LuminePassParent({
       .then((res: any) => {
         if (cancelled) return;
         setPreview(res as ParentPreviewData);
+        setNeedsLink(Boolean(res?.returning));
         const foundingLeft =
           typeof res?.foundingRemaining === 'number' ? res.foundingRemaining : null;
         if (res?.subscription?.priceTier) {
@@ -192,6 +200,7 @@ export default function LuminePassParent({
             err?.code === 'approval_not_valid'
           ) {
             saveParentToken('');
+            setNeedsLink(true);
           }
           setError(err?.message || 'Could not load approval details.');
         }
@@ -202,11 +211,11 @@ export default function LuminePassParent({
     return () => {
       cancelled = true;
     };
-  }, [gate.allowed, gate.simulateLoggedOut, isAcademyOrigin, loadPreview, saveParentToken, token]);
+  }, [gate.allowed, gate.simulateLoggedOut, isAcademyOrigin, saveParentToken, token]);
 
   async function handleStartTrial(e: React.FormEvent) {
     e.preventDefault();
-    if (!token || busy) return;
+    if (!token || busy || !preview || !consentAccepted) return;
     setBusy(true);
     setError('');
     try {
@@ -216,23 +225,20 @@ export default function LuminePassParent({
         lang,
         priceTier: selectedTier,
         consentAccepted,
-        consentCheckboxText: t.consentCheckbox,
+        freeLink: enrolled,
+        consentCheckboxText: consentText,
         simulateLoggedOut: gate.simulateLoggedOut
       });
-      if (res?.subscription) {
-        if (res.idempotent === false) trackEvent('pass_trial_start', {tier: res.subscription.priceTier, audience: gate.audience});
-        setPreview((prev) =>
-          prev
-            ? {
-                ...prev,
-                subscription: {
-                  ...prev.subscription,
-                  ...res.subscription
-                }
-              }
-            : prev
-        );
+      const session = guardianSessionFromResponse(res);
+      if (session.childUserId !== preview.child.userId) {
+        throw new Error(lang === 'ko' ? '자녀 계정을 다시 확인해 주세요.' : 'Please check the child account.');
       }
+      if (!enrolled && res.idempotent === false && res.subscription) {
+        trackEvent('pass_trial_start', {tier: res.subscription.priceTier, audience: gate.audience});
+      }
+      saveGuardianSession(session);
+      saveParentToken('');
+      navigate(`/parent?lang=${lang}`, { replace: true });
     } catch (err: any) {
       setError(err?.message || 'Could not start free trial.');
     } finally {
@@ -252,40 +258,13 @@ export default function LuminePassParent({
       });
       saveParentToken('');
       setDeclined(true);
+      setConsentAccepted(false);
     } catch (err: any) {
       setError(err?.message || 'Could not decline request.');
     } finally {
       setBusy(false);
     }
   }
-
-  async function handleUsdCheckout() {
-    if (!token || busy || !checkoutConsentAccepted || !withdrawalAccepted) return;
-    setBusy(true);
-    setError('');
-    try {
-      const res = await startCheckout({
-        analytics: await checkoutAnalytics(Boolean(gate.userId && gate.userId === preview?.measurementAdultId && gate.userId !== preview?.child.userId) && !gate.simulateLoggedOut, lang),
-        parentToken: token,
-        priceTier: selectedTier,
-        lang,
-        withdrawalNoticeAccepted: withdrawalAccepted,
-        consentAccepted: checkoutConsentAccepted,
-        consentCheckboxText: t.consentCheckbox,
-        simulateLoggedOut: gate.simulateLoggedOut
-      });
-      if (res?.checkoutUrl) {
-        redirectToCheckout(res, 'guardian', gate.audience);
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Could not open USD Stripe Checkout.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const offerRendered = gate.allowed && !gate.checking && !isAcademyOrigin && token && !loadingPreview && !declined && preview && ['trial_active','trial_ended','checkout'].includes(preview.subscription.status) && (selectedTier !== 'founding_50' || preview.foundingRemaining > 0);
-  usePassOffer(selectedTier, offerRendered ? Number(t.plans[selectedTier].price.slice(1)) : null, gate.audience);
 
   if (gate.checking) return null;
 
@@ -294,41 +273,54 @@ export default function LuminePassParent({
   if (isAcademyOrigin) return null;
 
   const subStatus = preview?.subscription?.status || '';
-  const canUpgradeToUsd =
-    subStatus === 'trial_active' || subStatus === 'trial_ended' || subStatus === 'checkout';
-  const isAlreadySubscribed = subStatus === 'active' || subStatus === 'past_due';
   const isAwaitingParent = subStatus === 'awaiting_parent';
+  const returning = needsLink || ['active', 'past_due', 'trial_active', 'trial_ended', 'checkout'].includes(subStatus);
+  const parentHome = lang === 'ko' ? '학부모 홈' : 'Parent Home';
 
   return (
     <div className="lp-page" lang={lang}>
       <PassHeader
         lang={lang}
         subLabel={t.brandSub}
-        onHome={() => navigate(`/lumine-pass?lang=${lang}`)}
+        onHome={() => navigate(`/parent?lang=${lang}`)}
         onSelectLang={handleSelectLang}
       />
 
       <main className="lp-shell-narrow lp-section">
         <div className="lp-card">
-          <span className="lp-eyebrow">{t.heroEyebrow}</span>
+          <span className="lp-eyebrow">{parentHome}</span>
           <h1 className="lp-h1 lp-h1-sub">
-            {t.parentPageTitle}
+            {enrolled
+              ? lang === 'ko' ? '무료로 보호자 연결하기' : 'Link your family for free'
+              : returning || !preview ? parentHome : t.parentPageTitle}
           </h1>
-          <p className="lp-lead">{t.parentPageSub}</p>
+          {enrolled ? (
+            <p className="lp-lead">
+              {lang === 'ko'
+                ? '트윈클 어학원 재원생은 무료입니다. 체험이나 결제 없이 공개 작품과 성장 기록을 확인하세요.'
+                : 'Twinkle Academy enrollment includes free access. See published projects and progress without a trial or payment.'}
+            </p>
+          ) : preview && !returning ? <p className="lp-lead">{t.parentPageSub}</p> : null}
 
-          {error ? <div className="lp-banner lp-banner-error">{error}</div> : null}
+          {error ? <div className="lp-banner lp-banner-error" role="alert">{error}</div> : null}
 
-          {!token ? (
+          {!token || returning ? (
             <div className="lp-banner lp-banner-warm">
-              <strong>{t.parentNoTokenTitle}</strong>
-              <p style={{ margin: '6px 0 12px' }}>{t.parentNoTokenBody}</p>
-              <button
-                type="button"
-                className="lp-btn-primary"
-                onClick={() => navigate(`/lumine-pass?lang=${lang}`)}
-              >
-                {t.heroCtaPrimary}
-              </button>
+              <p>
+                {lang === 'ko'
+                  ? '이미 연결하신 보호자라면 인증한 이메일로 새 로그인 링크를 받으세요. 처음 방문하셨다면 자녀가 보낸 최신 링크를 열어 주세요.'
+                  : 'Already linked? Request a new sign-in link at your verified email. For first-time access, open the latest invitation from your child.'}
+              </p>
+              <div className="lp-hero-actions">
+                {!enrolled ? (
+                  <button type="button" className="lp-btn-primary" onClick={() => navigate(`/billing/manage?lang=${lang}`)}>
+                    {t.navManage}
+                  </button>
+                ) : null}
+                <button type="button" className="lp-btn-secondary" onClick={() => navigate(`/parent?lang=${lang}`)}>
+                  {parentHome}
+                </button>
+              </div>
             </div>
           ) : loadingPreview ? (
             <Loading />
@@ -343,126 +335,7 @@ export default function LuminePassParent({
                 <div>{t.parentBuildsCount(preview.child.publishedBuildsCount)}</div>
               </div>
 
-              {canUpgradeToUsd ? (
-                <>
-                  <div className="lp-banner">
-                    <strong>
-                      {subStatus === 'trial_active'
-                        ? t.parentTrialStartedTitle
-                        : t.statusLabels[subStatus] || t.checkoutCardTitle}
-                    </strong>
-                    <div>
-                      {subStatus === 'trial_active'
-                        ? t.parentTrialStartedBody
-                        : t.checkoutCardLead}
-                    </div>
-                  </div>
-                  <div className="lp-banner lp-banner-warm">{t.pricingDccBanner}</div>
-                  <div className="lp-plans" style={{ gridTemplateColumns: '1fr' }}>
-                    {(['founding_50', 'standard', 'annual'] as PassTierKey[]).map(
-                      (tierKey) => {
-                        const p = t.plans[tierKey];
-                        const soldOut =
-                          tierKey === 'founding_50' &&
-                          typeof preview.foundingRemaining === 'number' &&
-                          preview.foundingRemaining <= 0;
-                        return (
-                          <button
-                            key={tierKey}
-                            type="button"
-                            disabled={soldOut}
-                            aria-pressed={selectedTier === tierKey}
-                            className={`lp-plan-card${
-                              selectedTier === tierKey ? ' is-selected' : ''
-                            }`}
-                            onClick={() => setSelectedTier(tierKey)}
-                          >
-                            <span
-                              className={`lp-plan-badge${
-                                tierKey === 'founding_50'
-                                  ? ' is-founding'
-                                  : tierKey === 'annual'
-                                    ? ' is-annual'
-                                    : ''
-                              }`}
-                            >
-                              {p.badge}
-                            </span>
-                            <span className="lp-plan-name">{p.name}</span>
-                            <span className="lp-plan-price-row">
-                              <span className="lp-plan-price">{p.price}</span>
-                              <span className="lp-plan-period">{p.period}</span>
-                            </span>
-                            <span className="lp-plan-krw">{p.krw}</span>
-                            <span className="lp-plan-note">{p.domainNote}</span>
-                            {tierKey === 'founding_50' &&
-                            typeof preview.foundingRemaining === 'number' ? (
-                              <span className="lp-plan-slots">
-                                {soldOut
-                                  ? t.foundingFull
-                                  : t.foundingLeft(preview.foundingRemaining, 50)}
-                              </span>
-                            ) : null}
-                          </button>
-                        );
-                      }
-                    )}
-                  </div>
-                  <label className="lp-checkbox">
-                    <input
-                      type="checkbox"
-                      checked={checkoutConsentAccepted}
-                      onChange={(e) => setCheckoutConsentAccepted(e.target.checked)}
-                    />
-                    <span>{t.consentCheckbox}</span>
-                  </label>
-                  <label className="lp-checkbox">
-                    <input
-                      type="checkbox"
-                      checked={withdrawalAccepted}
-                      onChange={(e) => setWithdrawalAccepted(e.target.checked)}
-                    />
-                    <span>{t.withdrawalCheckbox}</span>
-                  </label>
-                  <div className="lp-hero-actions">
-                    <button
-                      type="button"
-                      className="lp-btn-primary"
-                      disabled={busy || !checkoutConsentAccepted || !withdrawalAccepted}
-                      onClick={() => void handleUsdCheckout()}
-                    >
-                      {busy ? t.btnSending : t.btnSubscribeUsd}
-                    </button>
-                    <button
-                      type="button"
-                      className="lp-btn-secondary"
-                      onClick={() => navigate(`/billing/manage?lang=${lang}`)}
-                    >
-                      {t.navManage}
-                    </button>
-                  </div>
-                </>
-              ) : isAlreadySubscribed ? (
-                <>
-                  <div className="lp-banner">
-                    <strong>{t.activePassBannerTitle(subStatus)}</strong>
-                    <div>
-                      {t.tierLabels[preview.subscription.priceTier] ||
-                        preview.subscription.priceTier}{' '}
-                      · {t.statusLabels[subStatus] || subStatus}
-                    </div>
-                  </div>
-                  <div className="lp-hero-actions">
-                    <button
-                      type="button"
-                      className="lp-btn-primary"
-                      onClick={() => navigate(`/billing/manage?lang=${lang}`)}
-                    >
-                      {t.navManage}
-                    </button>
-                  </div>
-                </>
-              ) : isAwaitingParent ? (
+              {isAwaitingParent ? (
                 <form className="lp-form-grid" onSubmit={handleStartTrial}>
                   <div className="lp-field">
                     <label htmlFor="lp-guardian-name">{t.labelParentName}</label>
@@ -481,7 +354,7 @@ export default function LuminePassParent({
                       checked={consentAccepted}
                       onChange={(e) => setConsentAccepted(e.target.checked)}
                     />
-                    <span>{t.consentCheckbox}</span>
+                    <span>{consentText}</span>
                   </label>
                   <div className="lp-hero-actions">
                     <button
@@ -489,7 +362,7 @@ export default function LuminePassParent({
                       className="lp-btn-primary"
                       disabled={busy || !consentAccepted}
                     >
-                      {busy ? t.btnSending : t.parentStartTrialBtn}
+                      {busy ? t.btnSending : enrolled ? parentHome : t.parentStartTrialBtn}
                     </button>
                     <button
                       type="button"
@@ -524,19 +397,19 @@ export default function LuminePassParent({
             </div>
           ) : null}
 
-          <div className="lp-exclusion" style={{ marginTop: 22 }}>
+          {!enrolled && preview && !returning ? <div className="lp-exclusion" style={{ marginTop: 22 }}>
             <h3>{t.arenaExclusionTitle}</h3>
             <p>{t.arenaExclusionBody}</p>
-          </div>
+          </div> : null}
 
           <footer className="lp-footer">
             <div>{t.footerSeller}</div>
-            <div>{t.footerLegal}</div>
+            {!enrolled && preview && !returning ? <div>{t.footerLegal}</div> : null}
           </footer>
         </div>
       </main>
 
-      {gate.status?.via !== 'public' ? (
+      {gate.ownerTools ? (
         <PassBetaBar
           lang={lang}
           via={gate.status?.via || null}

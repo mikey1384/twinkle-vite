@@ -2074,3 +2074,77 @@
     transition: none !important;
   }
 }
+
+.lp-creator {
+  padding-block: 30px 12px;
+  max-width: 1000px;
+}
+.lp-creator-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 30px;
+  border: 1px solid var(--lp-line);
+  overflow-wrap: anywhere;
+}
+.lp-creator-grid > div, .lp-creator-grid form {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+.lp-creator-grid form {
+  padding: 20px;
+  border-radius: var(--lp-r-md);
+  background: var(--lp-well);
+}
+.lp-creator-grid p { color: var(--lp-body); }
+.lp-creator-grid dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+}
+.lp-creator-grid dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  line-height: 1.3;
+  text-align: center;
+  padding: 10px 4px;
+  color: var(--lp-blue-ink);
+  border-radius: 10px;
+  background: var(--lp-blue-tint);
+  height: 100%;
+}
+.lp-creator-grid dt { flex: 1; font-size: 14px; }
+.lp-creator-grid dd { margin: 0; font-size: 22px; font-weight: 800; }
+.lp-live-app {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  color: var(--lp-green-ink);
+  font-weight: 700;
+}
+.lp-live-app img, .lp-live-app svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.5;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.lp-live-app strong { display: block; color: var(--lp-ink); }
+.lp-live-app span span { color: var(--lp-muted); font-size: 14px; }
+.lp-form-grid, .lp-field, .lp-plans, .lp-plan-card, .lp-sub-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lp-form-grid { grid-template-columns: minmax(0, 1fr); }
+.lp-input { min-width: 0; font-size: 16px; }
+.lp-banner { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .lp-creator { padding-block: 14px; }
+  .lp-creator-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 18px; }
+  .lp-creator-grid form { padding: 14px; }
+  .lp-live-app { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; }
+}

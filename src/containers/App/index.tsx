@@ -532,6 +532,10 @@ export default function App() {
       location.pathname === '/verify' ||
       location.pathname.startsWith('/verify/') ||
       // a parent's or guardian's consent page needs no account
+      isParentDashboardPagePath(location.pathname) ||
+      location.pathname === '/lumine-pass/parent' ||
+      location.pathname === '/lumine-pass/success' ||
+      location.pathname === '/billing/manage' ||
       location.pathname === '/signup/guardian' ||
       location.pathname === '/bridge-builder/consent' ||
       location.pathname === '/bridge-builder/grown-up' ||

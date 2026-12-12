@@ -11,13 +11,13 @@ import PassHeader from './PassHeader';
 import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
-const PASS_MANAGE_SESSION_KEY = 'twinkle-pass-manage-session';
-
-interface ManageSession {
-  token: string;
-  expiresAt: number;
-  emailMasked: string;
-}
+import {
+  guardianSessionFromResponse,
+  readGuardianSession,
+  saveGuardianSession as saveStoredSession,
+  type GuardianSession as ManageSession
+} from '~/helpers/guardianSession';
+import ChargeNotice from './ChargeNotice';
 
 interface ManagedSubscription {
   buyerKind: string;
@@ -28,6 +28,10 @@ interface ManagedSubscription {
   billingInterval: 'month' | 'year';
   status: string;
   trialDaysLeft: number;
+  trialEndsAt: number | null;
+  firstChargeAt: number | null;
+  enrolled: boolean;
+  paymentScheduled: boolean;
   currency: 'USD';
   amountCents: number;
   cancelAtPeriodEnd: boolean;
@@ -35,36 +39,6 @@ interface ManagedSubscription {
   paidCyclesCount: number;
   includedDomainEligible: boolean;
   hasStripeCustomer: boolean;
-}
-
-function readStoredSession(): ManageSession | null {
-  try {
-    const raw = JSON.parse(
-      window.sessionStorage.getItem(PASS_MANAGE_SESSION_KEY) || 'null'
-    );
-    if (
-      raw &&
-      typeof raw.token === 'string' &&
-      Number(raw.expiresAt) * 1000 > Date.now() + 30_000
-    ) {
-      return raw;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return null;
-}
-
-function saveStoredSession(session: ManageSession | null) {
-  try {
-    if (session) {
-      window.sessionStorage.setItem(PASS_MANAGE_SESSION_KEY, JSON.stringify(session));
-    } else {
-      window.sessionStorage.removeItem(PASS_MANAGE_SESSION_KEY);
-    }
-  } catch {
-    // ignore
-  }
 }
 
 function isLocalPreviewHost() {
@@ -78,7 +52,9 @@ export default function BillingManage({
 }: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const gate = useOffenseBetaGate(onAuthorizedChange);
+  const gate = useOffenseBetaGate(onAuthorizedChange, {
+    scope: 'guardian'
+  });
 
   const requestLink = useAppContext(
     (v) => v.requestHelpers.requestLuminePassManageLink
@@ -97,7 +73,7 @@ export default function BillingManage({
   );
 
   const [lang, setLang] = useState<PassLang>(() => detectPassLang(location.search));
-  const [session, setSession] = useState<ManageSession | null>(() => readStoredSession());
+  const [session, setSession] = useState<ManageSession | null>(() => readGuardianSession(true));
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,7 +81,7 @@ export default function BillingManage({
   const [measurementAdultId, setMeasurementAdultId] = useState<number | null>(null);
   const [subs, setSubs] = useState<ManagedSubscription[] | null>(null);
   const [foundingRemaining, setFoundingRemaining] = useState<number | null>(null);
-  const [stripeCheckoutReady, setStripeCheckoutReady] = useState<boolean>(true);
+  const [stripeCheckoutReady, setStripeCheckoutReady] = useState<boolean>(false);
   const [error, setError] = useState('');
   const [portalBusyId, setPortalBusyId] = useState(0);
   const [upgradeSubId, setUpgradeSubId] = useState<number | null>(null);
@@ -115,7 +91,10 @@ export default function BillingManage({
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const mountedRef = useRef(true);
   const exchangedTokensRef = useRef<Set<string>>(new Set());
+  const exchangeSeq = useRef(0);
+  const pendingToken = new URLSearchParams(location.hash.slice(1)).get('token')?.trim();
 
+  const requestedChildId = Number(new URLSearchParams(location.search).get('childUserId'));
   const t = PASS_COPY[lang];
   const isAcademyOrigin =
     !isTwinkleNetworkHost && !isLumineHost && !isLocalPreviewHost();
@@ -152,11 +131,16 @@ export default function BillingManage({
   //   /billing/manage exchanges cleanly.
   useEffect(() => {
     if (!gate.allowed || isAcademyOrigin) return;
-    const hash = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
-    const rawToken = (hash.get('token') || '').trim();
+    const rawToken = pendingToken;
     if (!rawToken || exchangedTokensRef.current.has(rawToken)) return;
     exchangedTokensRef.current.add(rawToken);
+    const seq = ++exchangeSeq.current;
     setExchanging(true);
+    saveStoredSession(null);
+    setSession(null);
+    setSubs(null);
+    setSentTo('');
+    setUpgradeSubId(null);
     setError('');
     navigate(
       { pathname: location.pathname, search: location.search, hash: '' },
@@ -164,36 +148,31 @@ export default function BillingManage({
     );
     startSession({ token: rawToken, simulateLoggedOut: gate.simulateLoggedOut })
       .then((res: any) => {
-        if (!mountedRef.current || !res?.sessionToken) return;
-        const next: ManageSession = {
-          token: res.sessionToken,
-          expiresAt: Number(res.expiresAt),
-          emailMasked: String(res.emailMasked || '')
-        };
+        if (!mountedRef.current || exchangeSeq.current !== seq) return;
+        const next = guardianSessionFromResponse(res);
         saveStoredSession(next);
         setSession(next);
       })
       .catch((err: any) => {
-        if (mountedRef.current) setError(err?.message || 'Sign-in link expired.');
+        if (mountedRef.current && exchangeSeq.current === seq) setError(err?.message || 'Sign-in link expired.');
       })
       .finally(() => {
-        if (mountedRef.current) setExchanging(false);
+        if (mountedRef.current && exchangeSeq.current === seq) setExchanging(false);
       });
   }, [
     gate.allowed,
     gate.simulateLoggedOut,
     isAcademyOrigin,
-    location.hash,
+    pendingToken,
     location.pathname,
     location.search,
-    navigate,
-    startSession
+    navigate
   ]);
 
   // Load canonical subscriptions for verified email session (or owner beta user)
   useEffect(() => {
     if (!gate.allowed || isAcademyOrigin) return;
-    if (!session && (!gate.userId || gate.simulateLoggedOut)) {
+    if (exchanging || pendingToken || (!session && (!gate.ownerTools || !gate.userId || gate.simulateLoggedOut))) {
       setSubs(null);
       return;
     }
@@ -205,7 +184,8 @@ export default function BillingManage({
       .then((res: any) => {
         if (!cancelled) {
           setMeasurementAdultId(res?.measurementAdultId || null);
-          setSubs(Array.isArray(res?.subscriptions) ? res.subscriptions : []);
+          const rows: ManagedSubscription[] = Array.isArray(res?.subscriptions) ? res.subscriptions : [];
+          setSubs(requestedChildId ? rows.filter((row) => row.userId === requestedChildId) : rows);
           if (typeof res?.foundingRemaining === 'number') {
             setFoundingRemaining(res.foundingRemaining);
           }
@@ -216,7 +196,8 @@ export default function BillingManage({
       })
       .catch((err: any) => {
         if (!cancelled) {
-          if (err?.code === 'manage_session_invalid') {
+          setSubs(null);
+          if (err?.code === 'manage_session_invalid' || err?.status === 403 || err?.status === 404) {
             saveStoredSession(null);
             setSession(null);
             setSubs(null);
@@ -228,13 +209,14 @@ export default function BillingManage({
     return () => {
       cancelled = true;
     };
-  }, [gate.allowed, gate.simulateLoggedOut, gate.userId, isAcademyOrigin, loadSummary, session]);
+  }, [gate.allowed, gate.simulateLoggedOut, gate.userId, gate.ownerTools, isAcademyOrigin, exchanging, pendingToken, session, requestedChildId]);
 
   async function handleSendLink(e: React.FormEvent) {
     e.preventDefault();
     const target = email.trim();
     if (!target || busy) return;
     setBusy(true);
+    setSentTo('');
     setError('');
     try {
       await requestLink({
@@ -285,6 +267,8 @@ export default function BillingManage({
     ) {
       return;
     }
+    const sub = subs?.find((s) => s.id === subId);
+    if (!sub || sub.enrolled || sub.paymentScheduled) return;
     setUpgradeBusy(true);
     setError('');
     try {
@@ -293,6 +277,7 @@ export default function BillingManage({
           subs?.some(s => s.id === subId && (s.buyerKind === 'self' || s.userId !== gate.userId))) && !gate.simulateLoggedOut, lang),
         subscriptionId: subId,
         manageSessionToken: session.token,
+        firstChargeAt: sub.firstChargeAt || undefined,
         priceTier: upgradeTier,
         lang,
         withdrawalNoticeAccepted: upgradeWithdrawal,
@@ -331,12 +316,12 @@ export default function BillingManage({
         subLabel={t.brandSub}
         links={[
           {
-            key: 'offer',
-            label: t.navOffer,
-            onClick: () => navigate(`/lumine-pass?lang=${lang}`)
+            key: 'home',
+            label: lang === 'ko' ? '학부모 홈' : 'Parent Home',
+            onClick: () => navigate(`/parent?lang=${lang}`)
           }
         ]}
-        onHome={() => navigate(`/lumine-pass?lang=${lang}`)}
+        onHome={() => navigate(`/parent?lang=${lang}`)}
         onSelectLang={handleSelectLang}
       />
 
@@ -346,11 +331,11 @@ export default function BillingManage({
           <h1 className="lp-h1 lp-h1-sub">
             {t.manageTitle}
           </h1>
-          <p className="lp-lead">{t.manageSub}</p>
+          {!session ? <p className="lp-lead">{t.manageSub}</p> : null}
 
-          {error ? <div className="lp-banner lp-banner-error">{error}</div> : null}
+          {error ? <div className="lp-banner lp-banner-error" role="alert">{error}</div> : null}
 
-          {exchanging ? (
+          {exchanging || pendingToken ? (
             <Loading />
           ) : (
             <div className="lp-form-grid">
@@ -373,7 +358,7 @@ export default function BillingManage({
 
               {session || (subs !== null && subs.length > 0 && gate.userId && !gate.simulateLoggedOut) ? (
                 subs === null ? (
-                  <Loading />
+                  error ? null : <Loading />
                 ) : subs.length === 0 ? (
                   <div className="lp-banner lp-banner-warm">{t.manageNoSubs}</div>
                 ) : (
@@ -383,7 +368,7 @@ export default function BillingManage({
                         <div className="lp-sub-top">
                           <div>
                             <strong>Lumine Builder Pass · {sub.childUsername}</strong>
-                            <div style={{ fontSize: '0.86rem', color: 'var(--lp-muted)' }}>
+                            <div style={{ fontSize: '1rem', color: 'var(--lp-muted)' }}>
                               {t.tierLabels[sub.priceTier] || sub.priceTier} · $
                               {(sub.amountCents / 100).toFixed(2)} USD /{' '}
                               {t.intervalLabels[sub.billingInterval] || sub.billingInterval}
@@ -398,7 +383,7 @@ export default function BillingManage({
                                   : ''
                             }`}
                           >
-                            {sub.status === 'active' && sub.cancelAtPeriodEnd
+                            {sub.cancelAtPeriodEnd
                               ? lang === 'ko'
                                 ? '해지 예정'
                                 : 'Cancels at period end'
@@ -409,7 +394,7 @@ export default function BillingManage({
                         <div className="lp-meta-grid">
                           <div className="lp-meta-item">
                             <span>
-                              {sub.status === 'active' && sub.cancelAtPeriodEnd
+                              {sub.cancelAtPeriodEnd
                                 ? lang === 'ko'
                                   ? '구독 종료 예정일 (자동 갱신 없음)'
                                   : "Ends on (won't renew)"
@@ -418,7 +403,7 @@ export default function BillingManage({
                                   : 'Trial / Renewal'}
                             </span>
                             <b>
-                              {sub.status === 'trial_active'
+                              {sub.status === 'trial_active' && !sub.paymentScheduled
                                 ? t.activePassTrialLeft(sub.trialDaysLeft)
                                 : sub.nextBillingDate || '—'}
                             </b>
@@ -437,9 +422,19 @@ export default function BillingManage({
                           </div>
                         </div>
 
+                        {sub.enrolled ? (
+                          <div className="lp-banner">
+                            {lang === 'ko'
+                              ? '트윈클 어학원 재원생에게는 무료로 제공됩니다.'
+                              : 'Your Twinkle Academy enrollment includes free access.'}
+                          </div>
+                        ) : null}
+                        {sub.firstChargeAt && !sub.enrolled && upgradeSubId !== sub.id ? (
+                          <ChargeNotice lang={lang} subscription={sub} />
+                        ) : null}
                         {session &&
                         sub.hasStripeCustomer &&
-                        (sub.status === 'active' || sub.status === 'past_due') ? (
+                        (sub.paymentScheduled || sub.status === 'active' || sub.status === 'past_due') ? (
                           <div>
                             <button
                               type="button"
@@ -452,15 +447,16 @@ export default function BillingManage({
                           </div>
                         ) : (
                           <>
-                            {sub.status === 'trial_active' ? (
+                            {sub.status === 'trial_active' && !sub.paymentScheduled && !sub.enrolled ? (
                               <div className="lp-banner" style={{ margin: 0 }}>
                                 {t.manageTrialNoCardNote}
                               </div>
                             ) : null}
-                            {session &&
+                            {session && !sub.enrolled && !sub.paymentScheduled &&
                             (sub.status === 'trial_active' ||
                               sub.status === 'trial_ended' ||
                               sub.status === 'checkout' ||
+                              sub.status === 'expired' ||
                               sub.status === 'canceled' ||
                               sub.status === 'refunded') ? (
                               upgradeSubId === sub.id ? (
@@ -507,6 +503,9 @@ export default function BillingManage({
                                       }
                                     )}
                                   </div>
+                                  {sub.firstChargeAt ? (
+                                    <ChargeNotice lang={lang} subscription={sub} />
+                                  ) : null}
                                   {!stripeCheckoutReady ? (
                                     <div className="lp-banner lp-banner-warm" style={{ margin: 0 }}>
                                       {t.stripePendingNotice}
@@ -657,7 +656,7 @@ export default function BillingManage({
         </div>
       </main>
 
-      {gate.status?.via !== 'public' ? (
+      {gate.ownerTools ? (
         <PassBetaBar
           lang={lang}
           via={gate.status?.via || null}

@@ -27,7 +27,7 @@ export default function TermPass({
 }: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const gate = useOffenseBetaGate(onAuthorizedChange);
+  const gate = useOffenseBetaGate(onAuthorizedChange, { scope: 'pass' });
 
   const loadStatus = useAppContext(
     (v) => v.requestHelpers.loadAcademyTermPassStatus
@@ -63,7 +63,7 @@ export default function TermPass({
     } catch {
       // ignore
     }
-  }, [gate.allowed, gate.simulateLoggedOut, gate.userId, loadStatus]);
+  }, [gate.allowed, gate.simulateLoggedOut, gate.userId]);
 
   useEffect(() => {
     void refresh();
@@ -162,7 +162,7 @@ export default function TermPass({
         </div>
       </main>
 
-      {gate.status?.via !== 'public' ? (
+      {gate.ownerTools ? (
         <PassBetaBar
           lang={lang}
           via={gate.status?.via || null}

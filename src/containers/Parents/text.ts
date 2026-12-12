@@ -85,15 +85,16 @@ export interface ParentsText {
   };
 }
 
+// Creator and peer-play counts from the 2026-12-04 Twinkle activity audit.
 export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
   en: {
     pageTitle: 'Twinkle for parents',
     eyebrow: 'For parents and guardians',
-    heroTitle: 'Your child is going to play games. Let the hours count.',
+    heroTitle: 'Your child makes a game. Friends play it.',
     heroSubhead:
-      'Twinkle is a video game platform where parents actually have control, and where screen time turns into things your child made, problems they solved and words other people read.',
+      'Of 198 creators who published on Twinkle, 194 had another member play their work. That gives them a real audience for the next version.',
     heroLead:
-      'Twinkle began in 2016 as a community for students of Twinkle English Academy in Seoul, and it has grown into a place where members from primary school to adult build games with AI, solve reasoning puzzles, write for a real audience and build together in Minecraft. It feels like a game, because it is one. But at the end of an hour, your child has something to show for it.',
+      'I’m Mikey (Jong Uk Lee). I’ve looked after this community since 2016. Twinkle is free for current Twinkle Academy students. Alumni and families outside the academy can choose a separate Lumine Pass from Stage5 Tools LLC.',
     ctaLearn: 'See what they learn',
     ctaLoop: 'How you stay in the loop',
     learnTitle: 'What your child learns here',
@@ -148,8 +149,8 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
         body: 'Members join as young students and stay into their teens and beyond, levelling up and taking on more responsibility as they go.'
       },
       {
-        title: 'Nothing costs money.',
-        body: 'Coins and points can only be earned, never bought. There is nothing for your child to spend real money on.'
+        title: 'Free for enrolled Twinkle Academy students.',
+        body: 'Students keep free access while enrolled. Leaving the academy never starts a subscription automatically.'
       }
     ],
     loopTitle: 'You stay in the loop',
@@ -168,16 +169,15 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
         body: 'of who invited your child and when you gave consent.'
       }
     ],
-    nextLabel: 'Coming next: your parent view',
-    nextBadge: 'Not built yet',
-    nextNote: "These are what we're building next. None of them is available today.",
+    nextLabel: 'Parent Home',
+    nextBadge: 'By invitation',
+    nextNote: 'During the pilot, your child can invite you by email.',
     next: [
-      'A weekly summary in plain words: “This week Minjun learned 42 new words, solved 5 Math Lab puzzles and published his first game.”',
-      'A card for each skill (reading, vocabulary, reasoning, writing, making) showing progress over time, with real examples.',
-      'Time spent each day, and a daily limit you set.'
+      'Play their published apps and leave a private cheer.',
+      'Follow progress in puzzles, words and grammar. Choose weekly email notes when there’s news.',
+      'Private chats, diaries and drafts stay private.'
     ],
-    nextSignIn:
-      'It will sign you in with a link to the same email you approved with. No extra password.',
+    nextSignIn: 'Confirm your child’s account using the link sent to your email.',
     safetyTitle: 'Safety, plainly',
     safety: [
       {
@@ -193,8 +193,8 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
         body: 'In games and puzzles, Zero and Ciel help your child think a problem through rather than handing over the answer, and they never help anyone win a game against another person.'
       },
       {
-        title: 'No real money.',
-        body: 'Nothing on Twinkle can be bought with real money.'
+        title: 'A separate, optional subscription.',
+        body: 'Stage5 Tools LLC offers Lumine Pass on twinkle.network for eligible families. There is no paid checkout on twin-kle.com. Game coins and XP cannot be bought.'
       }
     ],
     dataTitle: 'Your data.',
@@ -204,7 +204,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
     lawTitle: 'When the law requires it.',
     lawBody:
       'We share information with the police or other authorities when the law requires it, or to protect a child from serious harm.',
-    contactLead: 'Questions? Write to Mikey, who built Twinkle and still runs it:',
+    contactLead: 'For questions about Lumine Pass, billing or refunds, contact Stage5 Tools LLC at',
     askTitle: 'Ask an AI about Twinkle',
     askIntro:
       'Not sure a feature is right for your child? Ask an AI, ours or your own.',
@@ -253,7 +253,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
       'Already pay for an AI assistant like ChatGPT, Claude or Gemini? Soon you can put it to work on your child’s projects.',
     buildBody:
       'You will work on your own copy of a project (a branch), and your child stays the owner: they look at what you and your AI suggest and decide what goes into their game. You help, they lead, and they learn the most valuable skill of all, directing AI and judging its work.',
-    buildWhen: 'This opens together with parent accounts, which are not ready yet.',
+    buildWhen: 'This feature is still in development.',
     footerLine: 'Twinkle · since 2016 · Seoul',
     screenshotNote: 'Real screens from Twinkle',
     shots: {
@@ -265,11 +265,11 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
   ko: {
     pageTitle: 'Twinkle 부모님 안내',
     eyebrow: '부모님과 보호자를 위한 안내',
-    heroTitle: '아이는 오늘도 게임을 할 거예요. 그 시간이 헛되지 않도록.',
+    heroTitle: '아이가 만든 게임을 친구가 해 봅니다. 다음 판은 어떻게 달라질까요?',
     heroSubhead:
-      'Twinkle은 부모님이 실제로 관리할 수 있는 게임 플랫폼입니다. 화면 앞에서 보낸 시간이 아이가 직접 만든 것, 스스로 푼 문제, 다른 사람들이 읽는 글로 남습니다.',
+      '트윈클닷컴에서 작품을 공개한 198명 중 194명의 작품을 다른 회원이 직접 플레이했습니다. 아이에게는 다음 버전을 기다려 주는 친구가 생기는 거죠.',
     heroLead:
-      'Twinkle은 2016년 서울 트윈클 어학원 학생들의 커뮤니티로 시작했습니다. 지금은 초등학생부터 어른까지 AI와 함께 게임을 만들고, 사고력 퍼즐을 풀고, 진짜 독자를 위해 글을 쓰고, 마인크래프트에서 함께 건축하는 곳으로 자랐습니다. 게임처럼 느껴지는 건 실제로 게임이기 때문입니다. 다만 한 시간이 지나면, 아이에게는 보여 줄 무언가가 남습니다.',
+      '안녕하세요. 2016년부터 이곳을 돌봐 온 놀이터 관리자 이종욱 (Mikey)입니다. 트윈클 어학원 재원생은 무료로 이용합니다. 졸업생과 어학원에 다니지 않는 가족은 Stage5 Tools LLC의 별도 구독 서비스인 Lumine Pass를 선택할 수 있습니다.',
     ctaLearn: '무엇을 배우는지 보기',
     ctaLoop: '부모님이 함께하는 방법',
     learnTitle: '아이가 여기서 배우는 것',
@@ -324,8 +324,8 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
         body: '어린 학생으로 들어온 회원들이 10대가 되고 그 이후까지 머물며, 레벨을 올리고 점점 더 많은 역할을 맡습니다.'
       },
       {
-        title: '돈이 들지 않습니다.',
-        body: '코인과 포인트는 얻을 수만 있고 살 수는 없습니다. 아이가 실제 돈을 쓸 곳이 없습니다.'
+        title: '트윈클 어학원 재원생은 무료입니다.',
+        body: '재원 기간에는 무료로 이용하고, 어학원을 그만두어도 자동으로 유료 구독이 시작되지 않습니다.'
       }
     ],
     loopTitle: '부모님이 늘 알고 계실 수 있도록',
@@ -344,16 +344,15 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
         body: '누가 자녀를 초대했는지, 언제 동의하셨는지 저희가 기록해 둡니다.'
       }
     ],
-    nextLabel: '다음 단계: 부모님 화면',
-    nextBadge: '아직 준비 중',
-    nextNote: '지금 만들고 있는 기능입니다. 아래 내용은 아직 이용하실 수 없습니다.',
+    nextLabel: '학부모 홈',
+    nextBadge: '초대 가족 대상',
+    nextNote: '시범 운영 기간에는 참여하는 자녀가 부모님을 이메일로 초대합니다.',
     next: [
-      '쉬운 말로 쓴 주간 요약: “이번 주 민준이는 새 단어 42개를 익히고, Math Lab 퍼즐 5개를 풀고, 처음으로 게임을 공개했어요.”',
-      '읽기, 어휘, 사고력, 글쓰기, 만들기 등 능력별 카드로 시간에 따른 성장을 실제 예시와 함께 보여 드립니다.',
-      '하루 이용 시간, 그리고 부모님이 정하시는 하루 이용 한도.'
+      '자녀가 공개한 작품을 직접 플레이하고 비공개로 응원을 남겨 보세요.',
+      '퍼즐과 단어, 문법 학습 기록을 확인하세요. 새 소식이 있는 주에 이메일을 받도록 설정할 수 있습니다.',
+      '사적인 대화와 일기, 비공개 초안은 보여 드리지 않습니다.'
     ],
-    nextSignIn:
-      '로그인은 동의하실 때 쓰신 이메일로 받는 링크로 합니다. 비밀번호를 따로 만드실 필요가 없습니다.',
+    nextSignIn: '이메일로 받은 링크에서 자녀 계정을 확인하고 동의하시면 됩니다.',
     safetyTitle: '안전에 대해, 있는 그대로',
     safety: [
       {
@@ -369,8 +368,8 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
         body: '게임과 퍼즐에서 Zero와 Ciel은 답을 바로 알려 주기보다 아이가 스스로 생각해 풀도록 돕고, 다른 사람과의 대결에서 누군가를 이기게 돕는 일은 하지 않습니다.'
       },
       {
-        title: '실제 돈은 쓰이지 않습니다.',
-        body: 'Twinkle에서는 무엇도 실제 돈으로 살 수 없습니다.'
+        title: '구독은 별도로 선택합니다.',
+        body: 'Lumine Pass는 Stage5 Tools LLC가 twinkle.network에서 제공하는 선택형 구독입니다. twin-kle.com에는 유료 결제 기능이 없습니다. 게임 코인과 경험치는 구매할 수 없습니다.'
       }
     ],
     dataTitle: '자녀분의 정보.',
@@ -381,7 +380,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
     lawBody:
       '법이 요구하거나 아이를 심각한 위험에서 보호해야 할 때에는 경찰 등 관계 기관에 정보를 제공합니다.',
     contactLead:
-      '궁금한 점은 Twinkle을 만들고 지금도 직접 운영하는 Mikey에게 보내 주세요:',
+      'Lumine Pass 이용·결제·환불 문의는 Stage5 Tools LLC 고객지원으로 보내 주세요.',
     askTitle: 'Twinkle에 대해 AI에게 물어보세요',
     askIntro:
       '이 기능이 우리 아이에게 맞을지 고민되시나요? 저희 AI에게도, 평소 쓰시는 AI에게도 물어보실 수 있습니다.',
@@ -427,7 +426,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
       'ChatGPT, Claude, Gemini 같은 AI를 이미 쓰고 계신가요? 곧 그 AI로 자녀의 프로젝트를 도와주실 수 있습니다.',
     buildBody:
       '부모님은 프로젝트의 내 사본(브랜치)에서 작업하시고, 자녀는 계속 주인으로 남습니다. 부모님과 AI가 제안한 것을 아이가 직접 보고, 무엇을 게임에 넣을지 스스로 정합니다. 부모님은 돕고 아이는 이끌며, AI에게 방향을 주고 그 결과를 판단하는, 가장 값진 능력을 배웁니다.',
-    buildWhen: '아직 준비 중인 부모님 계정과 함께 열립니다.',
+    buildWhen: '현재 준비 중인 기능입니다.',
     footerLine: 'Twinkle · 2016년부터 · 서울',
     screenshotNote: 'Twinkle의 실제 화면',
     shots: {

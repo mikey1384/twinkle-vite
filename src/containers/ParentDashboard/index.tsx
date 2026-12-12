@@ -22,63 +22,17 @@ import type {
   CheerKind,
   ConciergeNote,
   DashboardPayload,
-  DashboardPreferences,
-  FocusAreaKey
+  DashboardPreferences
 } from './types';
 import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './parentDashboard.css';
 
-const PARENT_SESSION_STORAGE_KEY = 'twinkle-parent-dashboard-session';
-const PASS_MANAGE_SESSION_KEY = 'twinkle-pass-manage-session';
-
-interface StoredParentSession {
-  token: string;
-  expiresAt: number;
-  emailMasked: string;
-}
-
-const FOCUS_AREA_KEYS: FocusAreaKey[] = [
-  'building',
-  'math_puzzles',
-  'vocab_grammar',
-  'creative_music_writing'
-];
-
-const DAILY_GOAL_OPTIONS = [30, 45, 60, 90];
-
-function readStoredSession(): StoredParentSession | null {
-  try {
-    for (const key of [PARENT_SESSION_STORAGE_KEY, PASS_MANAGE_SESSION_KEY]) {
-      const raw = JSON.parse(window.sessionStorage.getItem(key) || 'null');
-      if (
-        raw &&
-        typeof raw.token === 'string' &&
-        Number(raw.expiresAt) * 1000 > Date.now() + 30_000
-      ) {
-        return raw;
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return null;
-}
-
-function saveStoredSession(session: StoredParentSession | null) {
-  try {
-    if (session) {
-      window.sessionStorage.setItem(
-        PARENT_SESSION_STORAGE_KEY,
-        JSON.stringify(session)
-      );
-    } else {
-      window.sessionStorage.removeItem(PARENT_SESSION_STORAGE_KEY);
-      window.sessionStorage.removeItem(PASS_MANAGE_SESSION_KEY);
-    }
-  } catch {
-    // ignore storage errors
-  }
-}
+import {
+  guardianSessionFromResponse,
+  readGuardianSession,
+  saveGuardianSession as saveStoredSession,
+  type GuardianSession as StoredParentSession
+} from '~/helpers/guardianSession';
 
 function appendLangParam(rawUrl: string, lang: ParentLang): string {
   try {
@@ -148,13 +102,7 @@ function samePreferences(a: DashboardPreferences, b: DashboardPreferences) {
   return (
     a.digestLang === b.digestLang &&
     a.weeklyDigestEnabled === b.weeklyDigestEnabled &&
-    a.coPlayRemindersEnabled === b.coPlayRemindersEnabled &&
-    a.encouragementBadgeEnabled === b.encouragementBadgeEnabled &&
-    a.dailyScreenGoalMinutes === b.dailyScreenGoalMinutes &&
-    a.quietHoursStartHour === b.quietHoursStartHour &&
-    a.quietHoursEndHour === b.quietHoursEndHour &&
-    a.focusAreas.length === b.focusAreas.length &&
-    a.focusAreas.every((area) => b.focusAreas.includes(area))
+    a.coPlayRemindersEnabled === b.coPlayRemindersEnabled
   );
 }
 
@@ -300,7 +248,9 @@ export default function ParentDashboard({
 }: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const gate = useOffenseBetaGate(onAuthorizedChange);
+  const gate = useOffenseBetaGate(onAuthorizedChange, {
+    scope: 'guardian'
+  });
 
   const requestAccessLink = useAppContext(
     (v) => v.requestHelpers.requestParentDashboardLink
@@ -328,12 +278,12 @@ export default function ParentDashboard({
     detectParentLang(location.search)
   );
   const [session, setSession] = useState<StoredParentSession | null>(() =>
-    readStoredSession()
+    readGuardianSession()
   );
   const [selectedChildId, setSelectedChildId] = useState<number | null>(() => {
     const raw = new URLSearchParams(location.search).get('childUserId');
     const n = Number(raw || 0);
-    return Number.isSafeInteger(n) && n > 0 ? n : null;
+    return Number.isSafeInteger(n) && n > 0 ? n : session?.childUserId ?? null;
   });
 
   const [exchanging, setExchanging] = useState(false);
@@ -381,6 +331,7 @@ export default function ParentDashboard({
   const fetchSeqRef = useRef(0);
   const searchSeqRef = useRef(0);
   const activeChildIdRef = useRef<number | null>(null);
+  const exchangeSeq = useRef(0);
   const exchangedTokensRef = useRef<Set<string>>(new Set());
   const prevAuthContextRef = useRef<{
     userId: number | null | undefined;
@@ -395,11 +346,13 @@ export default function ParentDashboard({
     fetchSeqRef.current += 1;
     saveStoredSession(null);
     setSession(null);
+    setLoadingView(false);
     setDashboard(null);
     setAuthenticated(false);
     setPrefDraft(null);
     setSelectedChildId(null);
     setActiveCheerBuildId(null);
+    setCheerNote('');
     setToast(null);
     setPrefSavedBanner(null);
     if (message) setError(message);
@@ -466,6 +419,8 @@ export default function ParentDashboard({
       return;
     }
     exchangedTokensRef.current.add(pendingHashToken);
+    const seq = ++exchangeSeq.current;
+    retireParentSession();
     setExchanging(true);
     setLinkExchangeError('');
     setError('');
@@ -478,23 +433,24 @@ export default function ParentDashboard({
       simulateLoggedOut: gate.simulateLoggedOut
     })
       .then((res: any) => {
-        if (!mountedRef.current || !res?.sessionToken) return;
-        const nextSession: StoredParentSession = {
-          token: res.sessionToken,
-          expiresAt: Number(res.expiresAt),
-          emailMasked: String(res.emailMasked || '')
-        };
+        if (!mountedRef.current || exchangeSeq.current !== seq) return;
+        const nextSession = guardianSessionFromResponse(res);
+        const requestedChildId = Number(new URLSearchParams(location.search).get('childUserId'));
+        setSelectedChildId(
+          nextSession.childUserId ??
+          (Number.isSafeInteger(requestedChildId) && requestedChildId > 0 ? requestedChildId : null)
+        );
         saveStoredSession(nextSession);
         setSession(nextSession);
         setLinkExchangeError('');
       })
       .catch((err: any) => {
-        if (mountedRef.current) {
+        if (mountedRef.current && exchangeSeq.current === seq) {
           setLinkExchangeError(err?.message || 'Sign-in link expired.');
         }
       })
       .finally(() => {
-        if (mountedRef.current) setExchanging(false);
+        if (mountedRef.current && exchangeSeq.current === seq) setExchanging(false);
       });
   }, [
     gate.allowed,
@@ -503,7 +459,7 @@ export default function ParentDashboard({
     location.search,
     navigate,
     pendingHashToken,
-    startParentSession
+    retireParentSession
   ]);
 
   // Clear all cross-user/cross-mode state whenever the signed-in account,
@@ -541,6 +497,10 @@ export default function ParentDashboard({
   const measuredDashboard = useRef(false);
   const fetchDashboard = useCallback(async () => {
     if (!gate.allowed || exchanging || pendingHashToken) return;
+    if (!session?.token && !gate.ownerTools) {
+      setLoadingView(false);
+      return;
+    }
     const seq = ++fetchSeqRef.current;
     setLoadingView(true);
     setError('');
@@ -553,6 +513,10 @@ export default function ParentDashboard({
       });
       if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       if (res?.authenticated && res?.dashboard) {
+        if (selectedChildId && res.dashboard.child.userId !== selectedChildId) {
+          retireParentSession(lang === 'ko' ? '자녀 계정을 다시 확인해 주세요.' : 'Please check the child account.');
+          return;
+        }
         setAuthenticated(true);
         if (!measuredDashboard.current) {
           measuredDashboard.current = true;
@@ -568,7 +532,7 @@ export default function ParentDashboard({
       }
     } catch (err: any) {
       if (!mountedRef.current || seq !== fetchSeqRef.current) return;
-      if (err?.code === 'parent_session_invalid') {
+      if (err?.code === 'parent_session_invalid' || err?.status === 403 || err?.status === 404) {
         retireParentSession(err?.message || 'Sign-in link expired.');
       } else {
         setError(err?.message || 'Could not load Parent Dashboard.');
@@ -583,7 +547,7 @@ export default function ParentDashboard({
     gate.allowed,
     gate.simulateLoggedOut,
     lang,
-    loadDashboardView,
+    gate.ownerTools,
     pendingHashToken,
     retireParentSession,
     selectedChildId,
@@ -614,7 +578,7 @@ export default function ParentDashboard({
     return () => {
       cancelled = true;
     };
-  }, [designatedByOwner, gate.allowed, gate.simulateLoggedOut, loadAdminCandidates]);
+  }, [designatedByOwner, gate.allowed, gate.simulateLoggedOut]);
 
   const handleSearchCandidates = useCallback(
     async (q: string) => {
@@ -640,10 +604,16 @@ export default function ParentDashboard({
         }
       }
     },
-    [loadAdminCandidates]
+    []
   );
 
   const handleSelectChild = useCallback((childId: number) => {
+    if (childId === activeChildIdRef.current) return;
+    fetchSeqRef.current += 1;
+    setDashboard(null);
+    setPrefDraft(null);
+    setLoadingView(true);
+    setCheerNote('');
     setSelectedChildId(childId);
     setActiveCheerBuildId(null);
     setToast(null);
@@ -671,23 +641,18 @@ export default function ParentDashboard({
   }
 
   function handleSignOutParentSession() {
-    fetchSeqRef.current += 1;
-    saveStoredSession(null);
-    setSession(null);
-    setDashboard(null);
-    setAuthenticated(false);
-    setPrefDraft(null);
-    setSelectedChildId(null);
+    retireParentSession();
     setPinnedAccounts([]);
     setSearchResults([]);
     setLinkSentMsg('');
+    setEmail('');
   }
 
   async function handleSubmitCheer() {
     const buildId = activeCheerBuildId;
     // Read-only simulated preview of a real member: cheers stay off entirely
     if (!dashboard || cheerBusy || buildId === null) return;
-    if (dashboard.viewer.simulatedWrites) return;
+    if (dashboard.viewer.simulatedWrites || dashboard.controls.cheersMuted) return;
     const targetChildId = dashboard.child.userId;
     setCheerBusy(true);
     setCheerError('');
@@ -706,6 +671,9 @@ export default function ParentDashboard({
         return;
       }
       const simulated = Boolean(res?.simulated);
+      if (!res?.cheer || typeof res.cheersCount !== 'number') {
+        throw new Error(lang === 'ko' ? '응원 전송을 확인할 수 없습니다.' : 'Could not confirm your cheer.');
+      }
       showToast(simulated ? t.cheerSavedSim : t.cheerSavedLive, simulated);
       // Close and clear only if the drawer still shows the app just cheered
       if (openCheerBuildIdRef.current === buildId) {
@@ -719,7 +687,7 @@ export default function ParentDashboard({
                 ...prev,
                 portfolio: prev.portfolio.map((app) =>
                   app.buildId === buildId
-                    ? { ...app, cheersCount: app.cheersCount + 1 }
+                    ? { ...app, cheersCount: res.cheersCount }
                     : app
                 ),
                 controls: {
@@ -762,7 +730,11 @@ export default function ParentDashboard({
     try {
       const res = await savePreferences({
         childUserId: targetChildId,
-        patch: prefDraft,
+        patch: {
+          digestLang: prefDraft.digestLang,
+          weeklyDigestEnabled: prefDraft.weeklyDigestEnabled,
+          coPlayRemindersEnabled: prefDraft.coPlayRemindersEnabled
+        },
         sessionToken: session?.token,
         simulateLoggedOut: gate.simulateLoggedOut
       });
@@ -770,20 +742,18 @@ export default function ParentDashboard({
         return;
       }
       // Canonical server state ONLY — apply exact server-validated preferences!
-      if (res?.preferences) {
-        setPrefDraft(res.preferences);
-        setDashboard((prev) =>
-          prev && prev.child.userId === targetChildId
-            ? {
-                ...prev,
-                controls: {
-                  ...prev.controls,
-                  preferences: res.preferences
-                }
-              }
-            : prev
-        );
+      if (!res?.preferences) {
+        throw new Error(lang === 'ko' ? '저장 결과를 확인할 수 없습니다.' : 'Could not confirm saved preferences.');
       }
+      setPrefDraft(res.preferences);
+      setDashboard((prev) =>
+        prev && prev.child.userId === targetChildId
+          ? {
+              ...prev,
+              controls: { ...prev.controls, preferences: res.preferences }
+            }
+          : prev
+      );
       const simulated = Boolean(res?.simulated);
       setPrefSavedBanner({
         text: simulated ? t.prefSavedSim : t.prefSavedLive,
@@ -851,20 +821,6 @@ export default function ParentDashboard({
     }
   }
 
-  const toggleFocusArea = useCallback((area: FocusAreaKey) => {
-    setPrefDraft((prev) => {
-      if (!prev) return prev;
-      const exists = prev.focusAreas.includes(area);
-      const next = exists
-        ? prev.focusAreas.filter((item) => item !== area)
-        : [...prev.focusAreas, area];
-      return {
-        ...prev,
-        focusAreas: next.length > 0 ? next : [area]
-      };
-    });
-  }, []);
-
   const prefsDirty = Boolean(
     prefDraft &&
       dashboard &&
@@ -883,47 +839,10 @@ export default function ParentDashboard({
   const brandMark = isLumineHost ? 'Lumine' : t.brandTitle;
   const greeting = greetingFor(t, new Date().getHours());
 
-  function renderMembershipAction(plan: DashboardPayload['plan']) {
-    if (plan.kind === 'lumine_pass_active' || plan.kind === 'lumine_pass_trial') {
-      return (
-        <a
-          className="pd-btn pd-btn-blue"
-          href={
-            isStage5Origin
-              ? `/billing/manage?lang=${lang}`
-              : appendLangParam(plan.billingManageUrl, lang)
-          }
-        >
-          {t.planManageBtn}
-        </a>
-      );
-    }
-    if (plan.kind === 'academy_enrolled' || plan.kind === 'grandfathered_legacy') {
-      return (
-        <a
-          className="pd-btn pd-btn-soft"
-          href={
-            isStage5Origin
-              ? `/lumine-pass?lang=${lang}`
-              : appendLangParam(plan.upgradeUrl, lang)
-          }
-        >
-          {t.planAcademyLearnMoreBtn}
-        </a>
-      );
-    }
-    return (
-      <a
-        className="pd-btn pd-btn-blue"
-        href={
-          isStage5Origin
-            ? `/lumine-pass?lang=${lang}`
-            : appendLangParam(plan.upgradeUrl, lang)
-        }
-      >
-        {t.planUpgradeBtn}
-      </a>
-    );
+  function billingHref(d: DashboardPayload) {
+    return isStage5Origin
+      ? `/billing/manage?lang=${lang}&childUserId=${d.child.userId}`
+      : appendLangParam(d.plan.billingManageUrl, lang);
   }
 
   function renderDashboard(d: DashboardPayload) {
@@ -1050,7 +969,7 @@ export default function ParentDashboard({
                     <i className={`pd-pdot is-${pill.tone}`} aria-hidden="true" />
                     <b>{d.plan.statusLabel[lang]}</b>
                   </span>
-                  <a href="#pd-membership">{t.trustManage}</a>
+                  <a href={d.plan.kind === 'academy_enrolled' ? '#pd-membership' : billingHref(d)}>{t.trustManage}</a>
                 </div>
                 <div className="pd-trust-row">
                   <span className="pd-trust-ic is-blue" aria-hidden="true">
@@ -1174,10 +1093,11 @@ export default function ParentDashboard({
                           <button
                             type="button"
                             className="pd-btn pd-btn-soft"
+                            disabled={d.controls.cheersMuted}
                             onClick={() => openCheerDrawer(app.buildId)}
                           >
                             <HeartIcon color="#ff8c00" />
-                            {t.portfolioCheerBtn}
+                            {d.controls.cheersMuted ? t.cheersMuted : t.portfolioCheerBtn}
                           </button>
                         </div>
                       </div>
@@ -1367,7 +1287,11 @@ export default function ParentDashboard({
                     : `${t.planNextBilling} · ${d.plan.nextBillingDate}`}
                 </p>
               ) : null}
-              <div className="pd-member-action">{renderMembershipAction(d.plan)}</div>
+              {d.plan.kind !== 'academy_enrolled' ? (
+                <div className="pd-member-action">
+                  <a className="pd-btn pd-btn-blue" href={billingHref(d)}>{t.planManageBtn}</a>
+                </div>
+              ) : null}
               <p className="pd-footnote">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.2" />
@@ -1437,6 +1361,7 @@ export default function ParentDashboard({
                         <button
                           key={dl}
                           type="button"
+                          disabled={prefSaving}
                           aria-pressed={prefDraft.digestLang === dl}
                           onClick={() =>
                             setPrefDraft((prev) =>
@@ -1453,8 +1378,7 @@ export default function ParentDashboard({
                   {(
                     [
                       ['weeklyDigestEnabled', t.prefWeeklyDigest],
-                      ['coPlayRemindersEnabled', t.prefCoPlay],
-                      ['encouragementBadgeEnabled', t.prefCheerBadge]
+                      ['coPlayRemindersEnabled', t.prefCoPlay]
                     ] as const
                   ).map(([key, label]) => (
                     <div className="pd-row" key={key}>
@@ -1465,6 +1389,7 @@ export default function ParentDashboard({
                         type="button"
                         role="switch"
                         className="pd-switch"
+                        disabled={prefSaving}
                         aria-checked={prefDraft[key]}
                         aria-labelledby={`pd-pref-${key}`}
                         onClick={() =>
@@ -1475,118 +1400,6 @@ export default function ParentDashboard({
                       />
                     </div>
                   ))}
-
-                  <div className="pd-row is-stack">
-                    <div className="pd-row-text">
-                      <h4 id="pd-pref-focus">
-                        {t.prefFocusAreas}{' '}
-                        <span className="pd-count-pill pd-num">
-                          {prefDraft.focusAreas.length}
-                        </span>
-                      </h4>
-                      <p>{t.prefFocusDesc}</p>
-                    </div>
-                    <div className="pd-nudges" role="group" aria-labelledby="pd-pref-focus">
-                      {FOCUS_AREA_KEYS.map((area) => (
-                        <button
-                          key={area}
-                          type="button"
-                          className="pd-nudge"
-                          aria-pressed={prefDraft.focusAreas.includes(area)}
-                          onClick={() => toggleFocusArea(area)}
-                        >
-                          <span className="pd-nudge-box" aria-hidden="true">
-                            <CheckIcon size={10} />
-                          </span>
-                          {t.focusLabels[area]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pd-row">
-                    <div className="pd-row-text">
-                      <h4 id="pd-pref-goal">{t.prefDailyGoal}</h4>
-                      <p>{t.prefDailyGoalDesc}</p>
-                    </div>
-                    <div className="pd-seg" role="group" aria-labelledby="pd-pref-goal">
-                      {DAILY_GOAL_OPTIONS.map((mins) => (
-                        <button
-                          key={mins}
-                          type="button"
-                          className="pd-num"
-                          aria-pressed={prefDraft.dailyScreenGoalMinutes === mins}
-                          onClick={() =>
-                            setPrefDraft((prev) =>
-                              prev ? { ...prev, dailyScreenGoalMinutes: mins } : prev
-                            )
-                          }
-                        >
-                          {mins}
-                          {t.prefMinutesUnit}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pd-row">
-                    <div className="pd-row-text">
-                      <h4>
-                        <label htmlFor="pd-quiet-select">{t.prefQuietHours}</label>
-                      </h4>
-                      <p>{t.prefQuietDesc}</p>
-                    </div>
-                    <select
-                      id="pd-quiet-select"
-                      className="pd-select pd-num"
-                      value={
-                        prefDraft.quietHoursStartHour === null
-                          ? 'none'
-                          : `${prefDraft.quietHoursStartHour}-${prefDraft.quietHoursEndHour ?? 7}`
-                      }
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === 'none') {
-                          setPrefDraft((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  quietHoursStartHour: null,
-                                  quietHoursEndHour: null
-                                }
-                              : prev
-                          );
-                        } else {
-                          const [s, end] = val.split('-').map(Number);
-                          setPrefDraft((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  quietHoursStartHour: s,
-                                  quietHoursEndHour: end
-                                }
-                              : prev
-                          );
-                        }
-                      }}
-                    >
-                      <option value="none">{t.prefQuietNone}</option>
-                      <option value="21-7">21:00 – 07:00</option>
-                      <option value="22-7">22:00 – 07:00</option>
-                      <option value="20-7">20:00 – 07:00</option>
-                      {prefDraft.quietHoursStartHour !== null &&
-                      !['21-7', '22-7', '20-7'].includes(
-                        `${prefDraft.quietHoursStartHour}-${prefDraft.quietHoursEndHour ?? 7}`
-                      ) ? (
-                        <option
-                          value={`${prefDraft.quietHoursStartHour}-${prefDraft.quietHoursEndHour ?? 7}`}
-                        >
-                          {String(prefDraft.quietHoursStartHour).padStart(2, '0')}:00 –{' '}
-                          {String(prefDraft.quietHoursEndHour ?? 7).padStart(2, '0')}:00
-                        </option>
-                      ) : null}
-                    </select>
-                  </div>
 
                   <div className="pd-prefs-foot">
                     {prefSavedBanner && !prefsDirty ? (
@@ -1611,7 +1424,7 @@ export default function ParentDashboard({
                     <button
                       type="submit"
                       className="pd-btn pd-btn-blue"
-                      disabled={prefSaving}
+                      disabled={prefSaving || !prefsDirty}
                     >
                       <CheckIcon />
                       {prefSaving ? t.prefSaving : t.prefSaveBtn}
@@ -1646,6 +1459,11 @@ export default function ParentDashboard({
                                 ? t.cheerKindApplause
                                 : t.cheerKindProud)}
                         </p>
+                        {ch.reply ? (
+                          <p className="pd-cheer-note">
+                            <strong>{childName} · </strong>{ch.reply === 'thanks' ? t.replyThanks : t.replyPlay}
+                          </p>
+                        ) : null}
                         <div className="pd-cheer-by">
                           <span className="pd-p-av" aria-hidden="true">
                             {(ch.parentDisplayLabel || '·').slice(0, 1).toUpperCase()}
@@ -1656,7 +1474,7 @@ export default function ParentDashboard({
                     ))}
                   </ul>
                 )}
-                {hasApps ? (
+                {d.controls.cheersMuted ? <p>{t.cheersMuted}</p> : hasApps ? (
                   <button
                     type="button"
                     className="pd-btn pd-btn-orange pd-cheers-send"
@@ -1696,7 +1514,7 @@ export default function ParentDashboard({
 
         <CheerDrawer
           t={t}
-          open={d.portfolio.some((app) => app.buildId === activeCheerBuildId)}
+          open={!d.controls.cheersMuted && d.portfolio.some((app) => app.buildId === activeCheerBuildId)}
           childName={childName}
           apps={d.portfolio}
           activeBuildId={activeCheerBuildId}
@@ -1788,7 +1606,7 @@ export default function ParentDashboard({
         </div>
       </header>
 
-      {exchanging || (loadingView && !dashboard) ? (
+      {pendingHashToken || exchanging || (loadingView && !dashboard) ? (
         <div className="pd-shell pd-loading">
           <Loading />
         </div>
@@ -1872,7 +1690,7 @@ export default function ParentDashboard({
                   >
                     {sendingLink ? t.signInSending : t.signInSubmit}
                   </button>
-                  <a
+                  {gate.status?.via === 'public' || gate.ownerTools ? <a
                     className="pd-btn pd-btn-soft"
                     href={
                       isStage5Origin
@@ -1881,7 +1699,7 @@ export default function ParentDashboard({
                     }
                   >
                     {t.signInOfferCta}
-                  </a>
+                  </a> : null}
                 </div>
               </form>
             )}
@@ -1902,7 +1720,7 @@ export default function ParentDashboard({
         ) : null}
       </div>
 
-      {gate.status?.via !== 'public' ? (
+      {gate.ownerTools ? (
         <ParentBetaBar
           lang={lang}
           via={gate.status?.via || null}

@@ -17,6 +17,8 @@ import {
 } from './copy';
 import PassBetaBar, { type OriginPreviewMode } from './PassBetaBar';
 import PassFooter from './PassFooter';
+import CreatorHandoff from './CreatorHandoff';
+import ChargeNotice from './ChargeNotice';
 import PassHeader from './PassHeader';
 import {
   AcademyIcon,
@@ -68,6 +70,7 @@ interface OfferResponse {
     username: string;
     tier: string;
     isGrandfathered: boolean;
+    enrolled: boolean;
     hasPlanEntitlement: boolean;
     canSelfCheckout: boolean;
     purchaserReason: string;
@@ -78,6 +81,8 @@ interface OfferResponse {
       priceTier: PassTierKey;
       trialDaysLeft: number;
       trialEndsAt: number | null;
+      firstChargeAt: number | null;
+      paymentScheduled?: boolean;
       includedDomainEligible: boolean;
     } | null;
   } | null;
@@ -94,12 +99,11 @@ export default function LuminePass({
 }: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const gate = useOffenseBetaGate(onAuthorizedChange);
+  const gate = useOffenseBetaGate(onAuthorizedChange, {
+    scope: 'pass'
+  });
 
   const loadOffer = useAppContext((v) => v.requestHelpers.loadLuminePassOffer);
-  const requestParentApproval = useAppContext(
-    (v) => v.requestHelpers.requestLuminePassParentApproval
-  );
   const startZeroCardTrial = useAppContext(
     (v) => v.requestHelpers.startLuminePassZeroCardTrial
   );
@@ -118,17 +122,12 @@ export default function LuminePass({
   const [offer, setOffer] = useState<OfferResponse | null>(null);
   const [loadingOffer, setLoadingOffer] = useState(false);
   const [parentEmail, setParentEmail] = useState('');
-  const [parentName, setParentName] = useState('');
   const [consentChecked, setConsentChecked] = useState(false);
   const [checkoutConsentChecked, setCheckoutConsentChecked] = useState(false);
   const [withdrawalChecked, setWithdrawalChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [checkoutError, setCheckoutError] = useState('');
-  const [parentRequestSent, setParentRequestSent] = useState<{
-    emailMasked: string;
-    awaitingAdmin: boolean;
-  } | null>(null);
   const [trialMessage, setTrialMessage] = useState('');
   const [openFaq, setOpenFaq] = useState<number[]>([]);
   const [byoModalOpen, setByoModalOpen] = useState(false);
@@ -151,11 +150,14 @@ export default function LuminePass({
     }
   }, []);
 
+  const offerSeq = useRef(0);
   const refreshOffer = useCallback(async () => {
+    const seq = ++offerSeq.current;
     if (!gate.allowed || isAcademyWall) return;
     setLoadingOffer(true);
     try {
       const data = await loadOffer({ simulateLoggedOut: gate.simulateLoggedOut });
+      if (seq !== offerSeq.current) return;
       if (data && !data.error) {
         setOffer(data as OfferResponse);
         const foundingSpec = Array.isArray(data.plans)
@@ -169,19 +171,27 @@ export default function LuminePass({
         }
       }
     } catch (err: any) {
-      setError(err?.message || 'Could not load Builder Pass details.');
+      if (seq === offerSeq.current) setError(err?.message || 'Could not load Builder Pass details.');
     } finally {
-      setLoadingOffer(false);
+      if (seq === offerSeq.current) setLoadingOffer(false);
     }
-  }, [gate.allowed, gate.simulateLoggedOut, isAcademyWall, loadOffer]);
+  }, [gate.allowed, gate.simulateLoggedOut, isAcademyWall]);
 
   useEffect(() => {
+    setOffer(null);
+    setParentEmail('');
+    setError('');
+    setConsentChecked(false);
+    setCheckoutConsentChecked(false);
+    setWithdrawalChecked(false);
+    setTrialMessage('');
     void refreshOffer();
-  }, [refreshOffer]);
+    return () => { offerSeq.current += 1; };
+  }, [refreshOffer, gate.userId]);
 
   const audience = gate.audience;
   const plan = offer?.plans.find(p => p.tier === selectedTier && p.available);
-  usePassOffer(selectedTier, gate.allowed && !gate.checking && !isAcademyWall && plan ? plan.amountCents / 100 : null, audience);
+  usePassOffer(selectedTier, gate.allowed && !gate.checking && !isAcademyWall && !offer?.viewer?.enrolled && plan ? plan.amountCents / 100 : null, audience);
 
   async function handleAcademyHandoff() {
     const targetPath = withCampaign(`/lumine-pass?lang=${lang}`);
@@ -194,37 +204,6 @@ export default function LuminePass({
     }
   }
 
-  async function handleParentRequest(e: React.FormEvent) {
-    e.preventDefault();
-    if (submitting) return;
-    setError('');
-    setTrialMessage('');
-    setParentRequestSent(null);
-    setSubmitting(true);
-    try {
-      const res = await requestParentApproval({
-        payerEmail: parentEmail.trim(),
-        payerName: parentName.trim(),
-        lang,
-        priceTier: selectedTier
-      });
-      if (res?.alreadyActive) {
-        setTrialMessage(t.trialBoxAlreadyActiveLead);
-        await refreshOffer();
-      } else if (res?.subscriptionId) {
-        trackEvent('pass_parent_request', {tier: selectedTier, audience});
-        setParentRequestSent({
-          emailMasked: String(res.payerEmailMasked || parentEmail.trim()),
-          awaitingAdmin: res.status === 'awaiting_admin'
-        });
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Could not send parent approval link.');
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   async function handleSelfTrial(e: React.FormEvent) {
     e.preventDefault();
     if (submitting) return;
@@ -234,7 +213,6 @@ export default function LuminePass({
     try {
       const res = await startZeroCardTrial({
         payerEmail: parentEmail.trim(),
-        payerName: parentName.trim(),
         lang,
         priceTier: selectedTier,
         consentAccepted: consentChecked,
@@ -262,6 +240,7 @@ export default function LuminePass({
         analytics: await checkoutAnalytics(Boolean(offer?.viewer?.canSelfCheckout && gate.userId === offer.viewer.userId) && !gate.simulateLoggedOut, lang),
         priceTier: selectedTier,
         payerEmail: parentEmail.trim() || undefined,
+        firstChargeAt: offer.viewer?.subscription?.firstChargeAt || undefined,
         lang,
         withdrawalNoticeAccepted: withdrawalChecked,
         consentAccepted: checkoutConsentChecked,
@@ -286,8 +265,10 @@ export default function LuminePass({
 
   const viewer = gate.simulateLoggedOut ? null : offer?.viewer || null;
   const activeSub = viewer?.subscription || null;
+  const creator = viewer && (viewer.enrolled || !viewer.canSelfCheckout) ? viewer : null;
+  const enrolled = Boolean(viewer?.enrolled);
   const isPaidActive =
-    activeSub?.status === 'active' || activeSub?.status === 'past_due';
+    activeSub?.status === 'active' || activeSub?.status === 'past_due' || activeSub?.paymentScheduled;
   const isAlreadyActive =
     activeSub?.status === 'trial_active' ||
     activeSub?.status === 'active' ||
@@ -307,19 +288,21 @@ export default function LuminePass({
 
   // One canonical primary action shared by the hero, the membership card and
   // the closing card, so every "start" button routes the same way.
-  const primaryGoesToManage = Boolean(
-    isPaidActive || (viewer && !viewer.canSelfCheckout && isAlreadyActive)
-  );
-  const primaryCtaLabel = primaryGoesToManage
-    ? t.navManage
-    : viewer && !viewer.canSelfCheckout && viewer.priorTrialUsed
-      ? t.btnSendParentPaidLink
-      : viewer && viewer.canSelfCheckout && (viewer.priorTrialUsed || isAlreadyActive)
+  const primaryGoesToManage = Boolean(isPaidActive && !creator);
+  const primaryCtaLabel = creator
+    ? 'Send parent link'
+    : primaryGoesToManage
+      ? t.navManage
+      : viewer && (viewer.priorTrialUsed || isAlreadyActive)
         ? t.heroCtaSubscribe
         : t.heroCtaPrimary;
   const primaryCtaIsTrial = primaryCtaLabel === t.heroCtaPrimary;
 
   function handlePrimaryCta() {
+    if (creator) {
+      scrollToSection('start-trial');
+      return;
+    }
     if (primaryGoesToManage) {
       navigate(`/billing/manage?lang=${lang}`);
       return;
@@ -358,7 +341,8 @@ export default function LuminePass({
     );
   }
 
-  const headerLinks = isAcademyWall
+  const broaderAccess = gate.ownerTools || gate.status?.via === 'public';
+  const headerLinks = isAcademyWall || enrolled || !offer
     ? []
     : [
         { key: 'plans', label: t.navPlans, onClick: () => scrollToSection('plans') },
@@ -404,8 +388,23 @@ export default function LuminePass({
             </div>
           </div>
         </main>
+      ) : !offer ? (
+        <main className="lp-shell-narrow lp-section">
+          {error ? <p role="alert" className="lp-banner lp-banner-error">{error}</p> : <p role="status">{lang === 'ko' ? '불러오는 중…' : 'Loading…'}</p>}
+        </main>
       ) : (
         <main>
+          {creator ? (
+            <CreatorHandoff
+              key={creator.userId}
+              enrolled={creator.enrolled}
+              returning={creator.priorTrialUsed || isAlreadyActive}
+              audience={audience}
+              lang={lang}
+              priceTier={selectedTier}
+            />
+          ) : null}
+          {!enrolled ? <>
           {/* Hero */}
           <section className="lp-hero">
             <div className="lp-shell lp-hero-grid">
@@ -442,7 +441,9 @@ export default function LuminePass({
                   <div className="lp-banner">
                     <strong>{t.activePassBannerTitle(activeSub.status)}</strong>
                     <div>
-                      {activeSub.status === 'trial_active'
+                      {activeSub.paymentScheduled
+                        ? <ChargeNotice subscription={activeSub} lang={lang} />
+                        : activeSub.status === 'trial_active'
                         ? t.activePassTrialLeft(activeSub.trialDaysLeft)
                         : t.tierLabels[activeSub.priceTier] || activeSub.priceTier}
                     </div>
@@ -454,7 +455,7 @@ export default function LuminePass({
                     {primaryCtaIsTrial ? <StarIcon /> : null}
                     {renderPrimaryLabel()}
                   </button>
-                  {!isPaidActive ? (
+                  {!isPaidActive || creator ? (
                     <button
                       type="button"
                       className="lp-btn-secondary lp-btn-lg"
@@ -762,8 +763,8 @@ export default function LuminePass({
             </div>
           </section>
 
-          {/* Start: trial / parent approval / checkout (canonical server flows) */}
-          <section className="lp-section" ref={trialBoxRef} id="start-trial">
+          {/* Adult trial / checkout or sign-in */}
+          {!creator ? <section className="lp-section" ref={trialBoxRef} id="start-trial">
             <div className="lp-shell lp-start-grid">
               <div className="lp-card">
                 <span className="lp-eyebrow">{t.trialEyebrow}</span>
@@ -775,89 +776,17 @@ export default function LuminePass({
                 <p className="lp-lead">
                   {!viewer
                     ? t.trialBoxLoggedOutLead
-                    : viewer.canSelfCheckout
-                      ? isAlreadyActive
-                        ? t.trialBoxAlreadyActiveLead
-                        : viewer.priorTrialUsed
-                          ? t.trialBoxPriorUsedLead
-                          : t.trialBoxAdultLead
-                      : isAlreadyActive
-                        ? t.trialBoxParentAlreadyActiveLead
-                        : viewer.priorTrialUsed
-                          ? t.trialBoxParentPriorUsedLead
-                          : t.trialBoxParentLead}
+                    : isAlreadyActive
+                      ? t.trialBoxAlreadyActiveLead
+                      : viewer.priorTrialUsed
+                        ? t.trialBoxPriorUsedLead
+                        : t.trialBoxAdultLead}
                 </p>
 
                 {error ? <div className="lp-banner lp-banner-error">{error}</div> : null}
                 {trialMessage ? <div className="lp-banner">{trialMessage}</div> : null}
 
-                {parentRequestSent ? (
-                  <div className="lp-banner">
-                    <strong>
-                      {viewer?.priorTrialUsed ? t.parentPaidLinkReady : t.parentLinkReady}
-                    </strong>
-                    <div>
-                      {parentRequestSent.awaitingAdmin
-                        ? t.parentLinkPendingReviewBody
-                        : viewer?.priorTrialUsed
-                          ? t.parentPaidLinkSentBody(parentRequestSent.emailMasked)
-                          : t.parentLinkSentBody(parentRequestSent.emailMasked)}
-                    </div>
-                  </div>
-                ) : null}
-
-                {viewer && !viewer.canSelfCheckout ? (
-                  isAlreadyActive ? (
-                    <div className="lp-hero-actions">
-                      <button
-                        type="button"
-                        className="lp-btn-secondary"
-                        onClick={() => navigate(`/billing/manage?lang=${lang}`)}
-                      >
-                        {t.navManage}
-                      </button>
-                    </div>
-                  ) : (
-                    <form className="lp-form-grid" onSubmit={handleParentRequest}>
-                      <div className="lp-field">
-                        <label htmlFor="lp-parent-email">{t.labelParentEmail}</label>
-                        <input
-                          id="lp-parent-email"
-                          type="email"
-                          required
-                          className="lp-input"
-                          placeholder={t.placeholderParentEmail}
-                          value={parentEmail}
-                          onChange={(e) => setParentEmail(e.target.value)}
-                        />
-                      </div>
-                      <div className="lp-field">
-                        <label htmlFor="lp-parent-name">{t.labelParentName}</label>
-                        <input
-                          id="lp-parent-name"
-                          type="text"
-                          className="lp-input"
-                          placeholder={t.placeholderParentName}
-                          value={parentName}
-                          onChange={(e) => setParentName(e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <button
-                          type="submit"
-                          className="lp-btn-primary"
-                          disabled={submitting || !parentEmail.trim()}
-                        >
-                          {submitting
-                            ? t.btnSending
-                            : viewer.priorTrialUsed
-                              ? t.btnSendParentPaidLink
-                              : t.btnSendParentLink}
-                        </button>
-                      </div>
-                    </form>
-                  )
-                ) : viewer && viewer.canSelfCheckout ? (
+                {viewer && viewer.canSelfCheckout ? (
                   !viewer.priorTrialUsed && !isAlreadyActive ? (
                     <form className="lp-form-grid" onSubmit={handleSelfTrial}>
                       <div className="lp-field">
@@ -935,6 +864,7 @@ export default function LuminePass({
                     </strong>
                     <div>{t.pricingDccBanner}</div>
                   </div>
+                  {activeSub ? <ChargeNotice subscription={activeSub} lang={lang} /> : null}
                   {offer && !selectedTierCheckoutReady && !loadingOffer ? (
                     <div className="lp-banner lp-banner-warm">{t.stripePendingNotice}</div>
                   ) : null}
@@ -988,7 +918,7 @@ export default function LuminePass({
                 </div>
               ) : null}
             </div>
-          </section>
+          </section> : null}
 
           {/* What's included */}
           <section className="lp-section" id="included">
@@ -1126,15 +1056,16 @@ export default function LuminePass({
                   <button
                     type="button"
                     className="lp-btn-secondary"
-                    onClick={() => navigate(`/showcase?lang=${lang}`)}
+                    onClick={() => navigate(broaderAccess ? `/showcase?lang=${lang}` : `/parents?lang=${lang}`)}
                   >
-                    {t.endShowcase}
+                    {broaderAccess ? t.endShowcase : lang === 'ko' ? '학부모 안내' : 'Parent guide'}
                   </button>
                 </div>
               </div>
               <PassFooter t={t} />
             </div>
           </section>
+          </> : null}
         </main>
       )}
 
@@ -1145,7 +1076,7 @@ export default function LuminePass({
         />
       ) : null}
 
-      {gate.status?.via !== 'public' ? (
+      {gate.ownerTools ? (
         <PassBetaBar
           lang={lang}
           via={gate.status?.via || null}

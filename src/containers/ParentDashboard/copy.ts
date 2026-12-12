@@ -29,13 +29,13 @@ export const PARENT_COPY = {
     navSignOut: '로그아웃',
     navSectionsLabel: '학부모 홈 메뉴',
     langLabel: '언어',
-    privacyPill: '비공개 AI 대화·DM·일기 원문은 절대 표시되지 않습니다',
+    privacyPill: '비공개 AI 대화·DM·일기·초안은 공개되지 않습니다',
 
     signInEyebrow: 'Lumine for Parents · 학부모 홈',
     signInTitle:
       '쇼츠 대신 친구들과 함께 만들고 생각하는 시간을 학부모 홈에서 직접 확인하세요',
     signInLead:
-      '실제 또래 친구들이 플레이하고 응원하는 안전한 커뮤니티 안에서 자녀가 만든 앱을 직접 플레이하고, 영어·수학 사고력의 성장과 운영진의 주간 멘토 노트를 한곳에서 보실 수 있습니다. 사적인 대화와 일기는 철저히 보호됩니다.',
+      '실제 또래 친구들이 플레이하고 응원하는 안전한 커뮤니티 안에서 자녀가 만든 앱을 직접 플레이하고, 영어·수학 사고력의 성장과 주간 소식을 한곳에서 보실 수 있습니다. 사적인 대화와 일기는 철저히 보호됩니다.',
     signInEmailLabel: '보호자 이메일',
     signInEmailPlaceholder: 'parent@example.com',
     signInSubmit: '로그인 링크 받기',
@@ -92,7 +92,7 @@ export const PARENT_COPY = {
     planAcademyOriginNote:
       '멤버십 변경과 14일 무료 체험은 Stage5 공식 사이트(twinkle.network)에서 안전하게 진행됩니다.',
     planArenaExclusion:
-      '가족 멤버십에는 또래 커뮤니티, 창작 스튜디오, 전용 도메인, 주간 멘토 노트가 포함됩니다. 시험 대비용 Arena는 멤버십에 포함되지 않습니다.',
+      '가족 멤버십에는 또래 커뮤니티, 창작 스튜디오, 전용 도메인, 주간 소식이 포함됩니다. 시험 대비용 Arena는 멤버십에 포함되지 않습니다.',
 
     portfolioTitle: '친구들이 실제로 플레이하는 작품',
     portfolioSub:
@@ -130,18 +130,18 @@ export const PARENT_COPY = {
     cheerSimDisabled:
       '읽기 전용 미리보기에서는 실제 회원에게 응원을 보낼 수 없습니다.',
 
-    conciergeEyebrow: '이번 주 멘토 노트',
+    conciergeEyebrow: '이번 주 소식',
     conciergeDinnerLabel: '저녁 식탁 질문',
     conciergeMarkRead: '읽음으로 표시',
     conciergeReadDone: '읽음',
     conciergeUnread: '읽지 않음',
     conciergeCopy: '복사',
     conciergeCopied: '복사했습니다',
-    conciergeSig: '트윈클닷컴 멘토 팀 드림',
-    conciergeEarlier: '지난 멘토 노트',
+    conciergeSig: '트윈클닷컴 학부모 홈',
+    conciergeEarlier: '지난 소식',
     conciergeFallbackBadge: '공개 활동 기반 추천 질문',
     conciergeNoLiveNote:
-      '이번 주 멘토 노트가 아직 올라오지 않았습니다. 아래 질문으로 자녀와 2분만 가볍게 이야기해 보세요.',
+      '이번 주 소식이 아직 올라오지 않았습니다. 아래 질문으로 자녀와 2분만 가볍게 이야기해 보세요.',
 
     growthEyebrow: '성적도, 순위도 없습니다',
     fiveStatTitle: '자녀가 키워 가는 5가지 힘',
@@ -208,29 +208,16 @@ export const PARENT_COPY = {
     exploreNote:
       '막대는 활동별로 기울인 노력을 서로 비교해 보여 드립니다. 성적, 점수, 순위가 아닙니다.',
 
-    controlsEyebrow: '부드러운 보호 장치 · 감시가 아닙니다',
-    controlsTitle: '학부모 설정 및 함께하기',
-    controlsSub:
-      '건강한 기본값이 이미 설정되어 있습니다. 가족의 리듬에 맞게 언제든 조정하실 수 있습니다.',
-    prefDigestLang: '주간 리포트 언어',
-    prefDigestLangDesc: '주간 멘토 리포트 이메일에 사용할 언어입니다.',
-    prefWeeklyDigest: '주간 멘토 리포트 이메일 받기',
-    prefCoPlay: '새 앱이 공개되면 함께 플레이 알림 받기',
-    prefCheerBadge: '내 응원 메시지를 자녀에게 표시',
-    prefFocusAreas: '관심 성장 영역',
-    prefFocusDesc: '선택하신 분야를 부드럽게 더 추천합니다. 선택은 자녀가 합니다.',
-    focusLabels: {
-      building: '게임·앱 직접 만들기',
-      math_puzzles: '수학·논리 퍼즐',
-      vocab_grammar: '영어 독해·단어·문법',
-      creative_music_writing: '음악·글쓰기 창작'
-    },
-    prefDailyGoal: '권장 하루 활동 목표',
-    prefDailyGoalDesc: '엄격한 차단이 아닌 부드러운 목표입니다.',
-    prefMinutesUnit: '분',
-    prefQuietHours: '휴식 시간',
-    prefQuietDesc: '이 시간에는 알림과 추천을 보내지 않습니다.',
-    prefQuietNone: '설정 안 함',
+    controlsEyebrow: '학부모 홈',
+    controlsTitle: '주간 소식과 응원',
+    controlsSub: '새로운 활동이 있을 때만 이메일을 보내 드립니다. 언제든 수신을 중단할 수 있습니다.',
+    prefDigestLang: '이메일 언어',
+    prefDigestLangDesc: '학부모 홈 화면 언어와 별도로 선택하실 수 있습니다.',
+    prefWeeklyDigest: '주간 소식 이메일 받기',
+    prefCoPlay: '주간 이메일에 함께 플레이할 제안 포함',
+    cheersMuted: '응원 받기 일시 중지',
+    replyThanks: '고마워요!',
+    replyPlay: '같이 플레이해요!',
     prefSaveBtn: '설정 저장',
     prefSaving: '저장 중...',
     prefSavedLive: '설정이 저장되었습니다.',
@@ -256,13 +243,13 @@ export const PARENT_COPY = {
     navSignOut: 'Sign Out',
     navSectionsLabel: 'Parent Home sections',
     langLabel: 'Language',
-    privacyPill: 'Private AI chats, DMs & raw reflection diaries are never shown',
+    privacyPill: 'Private chats, diaries and drafts stay private',
 
     signInEyebrow: 'Lumine for Parents · Parent Home',
     signInTitle:
       'Real friends playing what your child builds — replacing mindless scrolling with real craft',
     signInLead:
-      'Inside a safe, troll-free peer community, play the games and apps your child created, follow their English and math thinking, and read weekly mentor notes written by real stewards. Private chats and diaries stay private.',
+      'Inside a safe, troll-free peer community, play the games and apps your child created, follow their English and math thinking, and read weekly notes based on recent activity. Private chats and diaries stay private.',
     signInEmailLabel: 'Parent Email',
     signInEmailPlaceholder: 'parent@example.com',
     signInSubmit: 'Email Sign-In Link',
@@ -319,7 +306,7 @@ export const PARENT_COPY = {
     planAcademyOriginNote:
       'Membership billing and 14-day zero-card trials run securely on Stage5 (twinkle.network).',
     planArenaExclusion:
-      'The family membership covers the peer community, creation studio, custom domain, and weekly mentor notes. Arena test practice is not part of the membership.',
+      'The family membership covers the peer community, creation studio, custom domain, and weekly notes. Arena test practice is not part of the membership.',
 
     portfolioTitle: 'Creations Played by Real Peers',
     portfolioSub:
@@ -357,18 +344,18 @@ export const PARENT_COPY = {
     cheerSimDisabled:
       'Cheers can’t be sent to a real member from the read-only preview.',
 
-    conciergeEyebrow: 'This week’s mentor note',
+    conciergeEyebrow: 'This week’s note',
     conciergeDinnerLabel: 'Dinner-Table Question',
     conciergeMarkRead: 'Mark as read',
     conciergeReadDone: 'Read',
     conciergeUnread: 'Unread',
     conciergeCopy: 'Copy',
     conciergeCopied: 'Copied',
-    conciergeSig: 'With care, your Twinkle mentor team',
-    conciergeEarlier: 'Earlier mentor notes',
+    conciergeSig: 'Twinkle Parent Home',
+    conciergeEarlier: 'Earlier notes',
     conciergeFallbackBadge: 'Activity-based starter',
     conciergeNoLiveNote:
-      'This week’s mentor note isn’t up yet. Here is an easy 2-minute conversation starter from recent activity:',
+      'This week’s note isn’t up yet. Here is an easy 2-minute conversation starter from recent activity:',
 
     growthEyebrow: 'No grades · No rankings',
     fiveStatTitle: 'How Your Child Is Growing',
@@ -435,29 +422,16 @@ export const PARENT_COPY = {
     exploreNote:
       'Bars compare where effort went across these activities — not grades, scores, or rankings.',
 
-    controlsEyebrow: 'Gentle guardrails · never surveillance',
-    controlsTitle: 'Parent Controls & Co-Play',
-    controlsSub:
-      'Healthy defaults are active out of the box. Tune them anytime to fit your family.',
-    prefDigestLang: 'Weekly digest language',
-    prefDigestLangDesc: 'The language of your weekly mentor digest email.',
-    prefWeeklyDigest: 'Receive weekly mentor digest email',
-    prefCoPlay: 'Co-play reminder when a new app is published',
-    prefCheerBadge: 'Show my encouragement notes to my child',
-    prefFocusAreas: 'Gentle focus nudges',
-    prefFocusDesc: 'We gently suggest more of what you pick — your child still chooses.',
-    focusLabels: {
-      building: 'Building Games & Apps',
-      math_puzzles: 'Math & Logic Puzzles',
-      vocab_grammar: 'Reading, Vocab & Grammar',
-      creative_music_writing: 'Music & Writing'
-    },
-    prefDailyGoal: 'Healthy daily goal',
-    prefDailyGoalDesc: 'A soft target, never a hard cutoff.',
-    prefMinutesUnit: 'min',
-    prefQuietHours: 'Quiet hours',
-    prefQuietDesc: 'No notifications or nudges during this window.',
-    prefQuietNone: 'Off',
+    controlsEyebrow: 'Parent Home',
+    controlsTitle: 'Weekly notes & cheers',
+    controlsSub: 'We’ll only email you in weeks with something new to share. You can turn emails off anytime.',
+    prefDigestLang: 'Email language',
+    prefDigestLangDesc: 'This can be different from the language of Parent Home.',
+    prefWeeklyDigest: 'Receive weekly notes by email',
+    prefCoPlay: 'Include ideas for playing together in weekly emails',
+    cheersMuted: 'Cheers paused',
+    replyThanks: 'Thanks!',
+    replyPlay: 'Let’s play together!',
     prefSaveBtn: 'Save Preferences',
     prefSaving: 'Saving...',
     prefSavedLive: 'Preferences saved.',

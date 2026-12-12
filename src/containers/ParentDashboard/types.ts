@@ -4,23 +4,12 @@ import type {
 } from '~/components/ReflectionStatShape';
 import type { ParentLang } from './copy';
 
-export type FocusAreaKey =
-  | 'building'
-  | 'math_puzzles'
-  | 'vocab_grammar'
-  | 'creative_music_writing';
-
 export type CheerKind = 'applause' | 'played_together' | 'proud_note';
 
 export interface DashboardPreferences {
   digestLang: ParentLang;
   weeklyDigestEnabled: boolean;
   coPlayRemindersEnabled: boolean;
-  focusAreas: FocusAreaKey[];
-  quietHoursStartHour: number | null;
-  quietHoursEndHour: number | null;
-  dailyScreenGoalMinutes: number;
-  encouragementBadgeEnabled: boolean;
   updatedAt: number | null;
 }
 
@@ -149,12 +138,14 @@ export interface DashboardPayload {
   };
   controls: {
     preferences: DashboardPreferences;
+    cheersMuted: boolean;
     recentCheers: Array<{
       id: number;
       buildId: number;
       buildTitle: string;
       cheerKind: CheerKind;
       noteText: string;
+      reply?: 'thanks' | 'play_together' | null;
       parentDisplayLabel: string;
       lang: ParentLang;
       createdAt: number;

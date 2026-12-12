@@ -103,8 +103,8 @@ export const PASS_COPY = {
     peekBubbleBy: '— v14를 플레이한 친구',
     peekPeers: '명의 친구가 플레이',
     peekPlay: '플레이하기',
-    peekNoteTitle: '주간 멘토 노트',
-    peekNoteBy: '자녀의 멘토 · 이번 주',
+    peekNoteTitle: '주간 소식',
+    peekNoteBy: '학부모 홈 · 예시',
     peekNote:
       '이번 주 열네 명의 친구가 SkyDash를 테스트했습니다. 자녀분은 의견을 귀 기울여 듣고 보스 점프를 네 번 다시 만들었으며, 그 과정에서 새 단어 9개를 익혔습니다.',
     peekQuestionLabel: '저녁 식탁 질문',
@@ -129,7 +129,7 @@ export const PASS_COPY = {
             ? '결제 수단 확인이 필요합니다'
             : '가족 멤버십 상태',
     activePassTrialLeft: (days: number) =>
-      `무료 체험 ${days}일 남음 · 종료 시 자동으로 결제되지 않습니다.`,
+      `무료 체험 ${days}일 남음 · 구독을 신청하지 않으면 결제되지 않습니다.`,
     plansEyebrow: '멤버십',
     plansTitle: '두 가지 간단한 방법, 하나의 안전한 커뮤니티',
     plansSub:
@@ -146,7 +146,7 @@ export const PASS_COPY = {
     memberPlanTitle: 'Lumine 가족 멤버십',
     memberPlanWho: '졸업생 가정 및 개별 가입 가정',
     memberPlanDesc:
-      '졸업 후에도 자녀의 또래 커뮤니티, 창작 스튜디오, 맞춤 .app/.com 도메인, 부모님 홈, 주간 멘토 노트를 계속 이용하실 수 있습니다. 세계 어디에서나 가입하실 수도 있습니다.',
+      '졸업 후에도 자녀의 또래 커뮤니티, 창작 스튜디오, 맞춤 .app/.com 도메인, 부모님 홈, 주간 소식을 계속 이용하실 수 있습니다. 세계 어디에서나 가입하실 수도 있습니다.',
     billingMonthly: '월간',
     billingYearly: '연간',
     billingAria: '결제 주기',
@@ -157,7 +157,7 @@ export const PASS_COPY = {
     featureCommunity: '안전한 또래 커뮤니티',
     featureStudio: '창작 스튜디오',
     featureHome: '부모님 홈',
-    featureNotes: '주간 멘토 노트',
+    featureNotes: '주간 소식',
     featureDomain: '자녀만의 .app 또는 .com 도메인',
     featureKeep: '아이가 만든 모든 작품 보관',
     switchTitle: '어학원과 멤버십 사이의 전환은 매끄럽습니다.',
@@ -176,9 +176,9 @@ export const PASS_COPY = {
     pillarPlayTitle: '플레이할 수 있는 작품과 진짜 친구들',
     pillarPlayBody:
       '자녀의 게임은 봇이나 낯선 사람이 아닌 실제 아이들이 플레이합니다. 친구들이 응원과 아이디어를 남기면, 아이는 다음 버전을 내놓습니다.',
-    pillarNotesTitle: '세심한 주간 멘토 노트',
+    pillarNotesTitle: '세심한 주간 소식',
     pillarNotesBody:
-      '실제 사람이 아이가 시도한 것, 어려워한 것, 끝까지 해낸 것을 살펴보고 저녁 식탁에서 나눌 좋은 질문 하나를 드립니다.',
+      '공개 작품이나 퍼즐 풀이에 새 소식이 있는 주에는 실제 활동을 바탕으로 아이와 나눌 질문을 보내 드립니다.',
     pillarPrivacyYou: '부모님이 보시는 것',
     pillarPrivacyPrivate: '비공개로 유지',
     pillarPrivacyTitle: '엄격한 개인정보 보호벽',
@@ -201,7 +201,7 @@ export const PASS_COPY = {
       },
       {
         q: '부모로서 무엇을 볼 수 있고, 무엇이 비공개로 유지되나요?',
-        a: '부모님 홈에서는 아이가 만든 작품, 친구들의 반응, 익히고 있는 단어와 기술, 멘토의 주간 노트를 보실 수 있습니다. 아이의 비공개 대화와 일기는 부모님을 포함해 누구에게도 보여지지 않습니다. 저희 팀은 안전이 우려되는 경우에만 개입합니다.'
+        a: '부모님 홈에서는 아이가 만든 작품, 친구들의 반응, 익히고 있는 단어와 기술, 주간 소식을 보실 수 있습니다. 아이의 비공개 대화와 일기는 부모님을 포함해 누구에게도 보여지지 않습니다. 저희 팀은 안전이 우려되는 경우에만 개입합니다.'
       },
       {
         q: '어학원과 멤버십 사이를 옮기면 어떻게 되나요?',
@@ -262,7 +262,7 @@ export const PASS_COPY = {
     foundingFull: '첫 50가정 마감',
     arenaExclusionTitle: '아레나 시험 대비는 포함되지 않습니다',
     arenaExclusionBody:
-      'Lumine 가족 멤버십은 창작 스튜디오, 부모님 홈, 주간 멘토 노트, 앱 호스팅을 제공하는 소프트웨어 구독입니다. 입시·공인시험 대비(아레나: IELTS/SAT/SSAT 등)와 어학원 정규 수업은 유료 멤버십에 포함되지 않으며, 아레나는 판매하지 않습니다.',
+      'Lumine 가족 멤버십은 창작 스튜디오, 부모님 홈, 주간 소식, 앱 호스팅을 제공하는 소프트웨어 구독입니다. 입시·공인시험 대비(아레나: IELTS/SAT/SSAT 등)와 어학원 정규 수업은 유료 멤버십에 포함되지 않으며, 아레나는 판매하지 않습니다.',
     trialEyebrow: '시작하기',
     trialBoxTitle: '카드 없이 14일 무료 체험 시작하기',
     trialBoxUnavailableTitle: '무료 체험 안내',
@@ -424,8 +424,8 @@ export const PASS_COPY = {
     peekBubbleBy: '— a friend, after playing v14',
     peekPeers: 'peers played',
     peekPlay: 'Play it',
-    peekNoteTitle: 'Weekly Mentor Note',
-    peekNoteBy: 'From your child’s mentor · this week',
+    peekNoteTitle: 'Weekly Note',
+    peekNoteBy: 'Parent Home · example',
     peekNote:
       'Fourteen friends tested SkyDash this week. Your child listened, rebuilt the boss jump four times, and learned 9 new words along the way.',
     peekQuestionLabel: 'Dinner-Table Question',
@@ -450,7 +450,7 @@ export const PASS_COPY = {
             ? 'Your payment method needs attention'
             : 'Membership status',
     activePassTrialLeft: (days: number) =>
-      `${days} day(s) left in your free trial · Nothing is charged when it ends.`,
+      `${days} ${days === 1 ? 'day' : 'days'} left in your free trial · No charge unless you subscribe.`,
     plansEyebrow: 'Membership',
     plansTitle: 'Two simple paths. One safe community.',
     plansSub:
@@ -467,7 +467,7 @@ export const PASS_COPY = {
     memberPlanTitle: 'Lumine Family Membership',
     memberPlanWho: 'For alumni & independent families',
     memberPlanDesc:
-      'Keep your child’s peer community, creation studio, custom .app/.com domain, Parent Home, and Weekly Mentor Notes after graduation — or join from anywhere in the world.',
+      'Keep your child’s peer community, creation studio, custom .app/.com domain, Parent Home, and Weekly Notes after graduation — or join from anywhere in the world.',
     billingMonthly: 'Monthly',
     billingYearly: 'Yearly',
     billingAria: 'Billing period',
@@ -478,7 +478,7 @@ export const PASS_COPY = {
     featureCommunity: 'Safe peer community',
     featureStudio: 'Creation studio',
     featureHome: 'Parent Home',
-    featureNotes: 'Weekly Mentor Notes',
+    featureNotes: 'Weekly Notes',
     featureDomain: 'Their own .app or .com domain',
     featureKeep: 'Everything they’ve made, kept',
     switchTitle: 'Moving between the Academy and membership is seamless.',
@@ -498,9 +498,9 @@ export const PASS_COPY = {
     pillarPlayTitle: 'Playable creations & real peers',
     pillarPlayBody:
       'Your child’s games get played by real kids — not bots, not strangers. Friends leave cheers and ideas, and your child ships the next version.',
-    pillarNotesTitle: 'Observant Weekly Mentor Notes',
+    pillarNotesTitle: 'Weekly Notes',
     pillarNotesBody:
-      'A real person notices what your child tried, struggled with, and finished — and gives you one good question to ask at dinner.',
+      'When there’s new progress, get a note about a published project or a puzzle your child solved, with a question you can ask at dinner.',
     pillarPrivacyYou: 'YOU SEE',
     pillarPrivacyPrivate: 'STAYS PRIVATE',
     pillarPrivacyTitle: 'A strict privacy wall',
@@ -524,7 +524,7 @@ export const PASS_COPY = {
       },
       {
         q: 'What can I see as a parent — and what stays private?',
-        a: 'Parent Home shows what your child makes, how friends respond to it, the words and skills they’re picking up, and a weekly note from their mentor. Their private chats and diaries are never shown to you or to anyone else. Our team only steps in when someone’s safety is at risk.'
+        a: 'Parent Home shows what your child makes, how friends respond to it, the words and skills they’re picking up, and a note about recent progress. Their private chats and diaries are never shown to you or to anyone else. Our team only steps in when someone’s safety is at risk.'
       },
       {
         q: 'We’re switching between the Academy and membership. What happens?',
@@ -586,7 +586,7 @@ export const PASS_COPY = {
     foundingFull: 'First 50 families: full',
     arenaExclusionTitle: 'Arena exam prep is not included',
     arenaExclusionBody:
-      'The Lumine Family Membership is a software subscription: creation studio, Parent Home, Weekly Mentor Notes, and app hosting. Exam prep (Arena: IELTS/SAT/SSAT) and academy classes are not part of it, and Arena is never sold.',
+      'The Lumine Family Membership is a software subscription: creation studio, Parent Home, Weekly Notes, and app hosting. Exam prep (Arena: IELTS/SAT/SSAT) and academy classes are not part of it, and Arena is never sold.',
     trialEyebrow: 'Get started',
     trialBoxTitle: 'Start your 14-day free trial — no card',
     trialBoxUnavailableTitle: 'Free trial',

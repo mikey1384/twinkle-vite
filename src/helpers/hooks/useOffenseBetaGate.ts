@@ -11,6 +11,9 @@ export interface OffenseBetaGateState {
 }
 
 export interface UseOffenseBetaGateOptions {
+  // Guardian pages can render a sign-in shell before a bearer token is
+  // verified. Only their own API responses can reveal household data.
+  scope?: 'pass' | 'guardian';
   onNotice?: (message: string) => void;
   requireLoggedOutPreviewOnSimulate?: boolean;
 }
@@ -24,7 +27,7 @@ export function useOffenseBetaGate(
   onAuthorizedChange?: (allowed: boolean) => void,
   options: UseOffenseBetaGateOptions = {}
 ) {
-  const { onNotice, requireLoggedOutPreviewOnSimulate = false } = options;
+  const { scope, onNotice, requireLoggedOutPreviewOnSimulate = false } = options;
   const { userId } = useMyState();
   const loadOffenseBetaStatus = useAppContext(
     (v) => v.requestHelpers.loadOffenseBetaStatus
@@ -66,14 +69,17 @@ export function useOffenseBetaGate(
       const seq = ++reqSeqRef.current;
       setCheckingState(true);
       try {
-        const res = await loadOffenseBetaStatus({ simulateLoggedOut: simOut });
+        const res = await loadOffenseBetaStatus({
+          simulateLoggedOut: simOut,
+          pass: scope === 'pass'
+        });
         if (seq === reqSeqRef.current) {
           setScopedStatus({
             userId: targetUserId,
             state: {
-              allowed: Boolean(res?.allowed),
+              allowed: scope === 'guardian' || Boolean(res?.allowed),
               loggedOutPreview: Boolean(res?.loggedOutPreview),
-              via: res?.via || null,
+              via: res?.via === 'pilot' ? null : res?.via || null,
               audience: res?.audience === 'beta' || res?.via !== 'public' || res?.cookieActive ? 'beta' : 'public',
               cookieActive: Boolean(res?.cookieActive)
             }
@@ -84,7 +90,7 @@ export function useOffenseBetaGate(
           setScopedStatus({
             userId: targetUserId,
             state: {
-              allowed: false,
+              allowed: scope === 'guardian',
               loggedOutPreview: false,
               via: null,
               cookieActive: false
@@ -96,7 +102,7 @@ export function useOffenseBetaGate(
       }
       return seq === reqSeqRef.current;
     },
-    [loadOffenseBetaStatus]
+    [scope]
   );
 
   // Whenever userId changes in the same SPA session, bump reqSeqRef, set
@@ -182,8 +188,6 @@ export function useOffenseBetaGate(
     busy,
     checking,
     effectiveSimulateLoggedOut,
-    enableOffenseBetaSession,
-    loadOffenseBetaStatus,
     requireLoggedOutPreviewOnSimulate,
     status?.cookieActive,
     userId
@@ -213,7 +217,6 @@ export function useOffenseBetaGate(
   }, [
     busy,
     checking,
-    disableOffenseBetaSession,
     effectiveSimulateLoggedOut,
     refresh,
     userId
@@ -227,6 +230,7 @@ export function useOffenseBetaGate(
   return {
     userId,
     status,
+    ownerTools: status?.via === 'user' || status?.via === 'cookie',
     checking,
     busy,
     allowed: Boolean(status?.allowed),

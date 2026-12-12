@@ -9,6 +9,8 @@ import PassHeader from './PassHeader';
 import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
+import { readGuardianSession, saveGuardianSession } from '~/helpers/guardianSession';
+
 const MAX_STATUS_POLLS = 20;
 
 function isLocalPreviewHost() {
@@ -20,6 +22,7 @@ function isLocalPreviewHost() {
 interface CheckoutStatusResult {
   found: boolean;
   confirmed: boolean;
+  childUserId?: number;
   subscription: {
     id: number;
     status: string;
@@ -35,7 +38,9 @@ export default function LuminePassSuccess({
 }: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
-  const gate = useOffenseBetaGate(onAuthorizedChange);
+  const gate = useOffenseBetaGate(onAuthorizedChange, {
+    scope: 'guardian'
+  });
   const loadStatus = useAppContext(
     (v) => v.requestHelpers.loadLuminePassCheckoutStatus
   );
@@ -88,18 +93,30 @@ export default function LuminePassSuccess({
       inFlightRef.current = true;
       setError('');
       try {
+        const session = readGuardianSession(true);
         const res = await loadStatus({
+          sessionToken: session?.token,
           sessionId,
           simulateLoggedOut: gate.simulateLoggedOut
         });
         if (!mountedRef.current) return;
         const parsed = res as CheckoutStatusResult;
+        if (parsed?.confirmed && parsed.childUserId && session) {
+          saveGuardianSession({ ...session, childUserId: parsed.childUserId });
+          navigate(`/parent?lang=${lang}`, { replace: true });
+          return;
+        }
         setState(parsed);
         if (parsed?.confirmed || attemptsRef.current >= MAX_STATUS_POLLS) {
           setStoppedPolling(true);
         }
       } catch (err: any) {
         if (!mountedRef.current) return;
+        if (err?.code === 'manage_session_invalid') {
+          saveGuardianSession(null);
+          navigate(`/billing/manage?lang=${lang}`, { replace: true });
+          return;
+        }
         setError(err?.message || 'Could not confirm checkout status.');
         // Stop background polling on fatal/4xx errors (user can still retry manually).
         setStoppedPolling(true);
@@ -108,7 +125,7 @@ export default function LuminePassSuccess({
         if (mountedRef.current) setLoading(false);
       }
     },
-    [gate.allowed, gate.simulateLoggedOut, isAcademyOrigin, loadStatus, sessionId]
+    [gate.allowed, gate.simulateLoggedOut, isAcademyOrigin, lang, navigate, sessionId]
   );
 
   useEffect(() => {
@@ -138,7 +155,7 @@ export default function LuminePassSuccess({
       <PassHeader
         lang={lang}
         subLabel={t.brandSub}
-        onHome={() => navigate(`/lumine-pass?lang=${lang}`)}
+        onHome={() => navigate(`/parent?lang=${lang}`)}
         onSelectLang={setLang}
       />
 

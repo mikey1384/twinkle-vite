@@ -8760,11 +8760,13 @@ export default function buildRequestHelpers({
     },
 
     async loadOffenseBetaStatus({
-      simulateLoggedOut = false
-    }: { simulateLoggedOut?: boolean } = {}) {
+      simulateLoggedOut = false,
+      pass = false
+    }: { simulateLoggedOut?: boolean; pass?: boolean } = {}) {
       try {
         const authConfig = simulateLoggedOut ? {} : auth();
         const { data } = await request.get(`${URL}/offense-beta/status`, {
+          params: pass ? { scope: 'pass' } : undefined,
           ...authConfig,
           withCredentials: true
         });
@@ -8927,6 +8929,7 @@ export default function buildRequestHelpers({
 
     async startLuminePassZeroCardTrial({
       token,
+      freeLink,
       payerEmail,
       payerName,
       lang = 'ko',
@@ -8936,6 +8939,7 @@ export default function buildRequestHelpers({
       simulateLoggedOut = false
     }: {
       token?: string;
+      freeLink?: boolean;
       payerEmail?: string;
       payerName?: string;
       lang?: 'ko' | 'en';
@@ -8950,6 +8954,7 @@ export default function buildRequestHelpers({
           `${URL}/lumine-pass/trial/start`,
           {
             token,
+            freeLink,
             payerEmail,
             payerName,
             lang,
@@ -8996,6 +9001,7 @@ export default function buildRequestHelpers({
     async startLuminePassCheckout({
       analytics,
       subscriptionId,
+      firstChargeAt,
       parentToken,
       manageSessionToken,
       priceTier,
@@ -9008,6 +9014,7 @@ export default function buildRequestHelpers({
     }: {
       analytics?: { campaign: object; gaClientId?: string; gaSessionId?: string };
       subscriptionId?: number;
+      firstChargeAt?: number;
       parentToken?: string;
       manageSessionToken?: string;
       priceTier: 'founding_50' | 'standard' | 'annual';
@@ -9029,6 +9036,7 @@ export default function buildRequestHelpers({
           {
             analytics,
             subscriptionId,
+            firstChargeAt,
             parentToken,
             manageSessionToken,
             priceTier,
@@ -9052,9 +9060,11 @@ export default function buildRequestHelpers({
 
     async loadLuminePassCheckoutStatus({
       sessionId,
+      sessionToken,
       simulateLoggedOut = false
     }: {
       sessionId: string;
+      sessionToken?: string;
       simulateLoggedOut?: boolean;
     }) {
       try {
@@ -9063,6 +9073,10 @@ export default function buildRequestHelpers({
           `${URL}/lumine-pass/checkout/status?session_id=${encodeURIComponent(sessionId)}`,
           {
             ...authConfig,
+            headers: {
+              ...(authConfig as any).headers,
+              ...(sessionToken ? { 'x-billing-session': sessionToken } : {})
+            },
             withCredentials: true
           }
         );

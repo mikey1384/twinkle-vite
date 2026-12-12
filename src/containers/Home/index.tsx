@@ -9,6 +9,7 @@ import Earn from './Earn';
 import Groups from './Groups';
 import Store from './Store';
 import Stories from './Stories';
+import FamilyCard from './FamilyCard';
 import LocalContext from './Context';
 import Achievements from './Achievements';
 import { container, Left, Center, Right } from './Styles';
@@ -47,6 +48,7 @@ function Home({
               {section === 'earn' && <Earn />}
               {section === 'achievement' && <Achievements />}
               {section === 'store' && <Store />}
+              {section === 'story' && <FamilyCard />}
               {section === 'story' && <Stories />}
             </div>
           </div>

@@ -3975,6 +3975,20 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    async loadParentCreatorSnapshot() {
+      const { data } = await request.get(`${URL}/parent-dashboard/creator`, auth());
+      return data;
+    },
+    async loadParentCheerInbox() {
+      const { data } = await request.get(`${URL}/parent-dashboard/inbox`, auth());
+      return data;
+    },
+    async updateParentCheerInbox(
+      action: { muted: boolean } | { cheerId: number; reply: 'thanks' | 'play_together' | 'dismiss' }
+    ) {
+      const { data } = await request.post(`${URL}/parent-dashboard/inbox`, action, auth());
+      return data;
+    },
     async requestParentDashboardLink({
       email,
       lang = 'ko',

@@ -19,7 +19,7 @@ import { PARENTS_TEXT, type ParentsLang } from './text';
 // ./text.ts, one dictionary per language.
 
 const LANG_KEY = 'twinkle-parents-lang';
-const CONTACT_EMAIL = 'mikey@twin-kle.com';
+const CONTACT_EMAIL = 'support@twinkle.network';
 
 function readStoredLang(): ParentsLang | null {
   try {
