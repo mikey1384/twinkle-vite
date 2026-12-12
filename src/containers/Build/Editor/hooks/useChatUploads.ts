@@ -1,3 +1,4 @@
+import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import { formatBuildAppReferenceMessage } from '../helpers/appReferences';
@@ -43,6 +44,7 @@ interface SendBuildMessageOptions {
 }
 
 interface UseBuildEditorChatUploadsOptions {
+  onSecretDetected: () => void;
   appendLocalBuildChatAssistantMessage: (text: string) => number | null;
   build: Build;
   cleanupBuildChatReferenceUploads: (
@@ -70,6 +72,7 @@ interface UseBuildEditorChatUploadsOptions {
 }
 
 export default function useChatUploads({
+  onSecretDetected,
   appendLocalBuildChatAssistantMessage,
   build,
   cleanupBuildChatReferenceUploads,
@@ -779,6 +782,15 @@ export default function useChatUploads({
       ? selectedFiles.filter((file) => file instanceof File)
       : [];
     if (files.length === 0) {
+      return false;
+    }
+    if (
+      scanBuildSecret(options?.messageText || '') ||
+      scanBuildSecret(options?.historyUserNoteText || '') ||
+      files.some((file) => scanBuildSecret(file.name))
+    ) {
+      setBuildChatUploadModalShown(false);
+      onSecretDetected();
       return false;
     }
     if (options?.consumeComposerDraft && options.messageText != null) {

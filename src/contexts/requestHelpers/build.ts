@@ -1,3 +1,4 @@
+import { assertNoBuildSecret } from '~/helpers/buildSecretScan';
 import { currentCampaign } from '~/helpers/analyticsCampaign';
 import {
   type AiImageQuality,
@@ -3316,6 +3317,10 @@ export default function buildRequestHelpers({
       summary?: string;
       baseFilesHash?: string | null;
     }) {
+      for (const file of files) {
+        assertNoBuildSecret(file.path);
+        assertNoBuildSecret(file.content, file.path);
+      }
       try {
         const { data } = await request.put(
           `${URL}/build/${buildId}/project-files`,
@@ -3363,6 +3368,10 @@ export default function buildRequestHelpers({
       codeSignature?: string | null;
       files: Array<{ path: string; content: string }>;
     }) {
+      for (const file of files) {
+        assertNoBuildSecret(file.path);
+        assertNoBuildSecret(file.content, file.path);
+      }
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/preview-session`,
@@ -5699,6 +5708,51 @@ export default function buildRequestHelpers({
         return data;
       } catch (error) {
         return handleError(error);
+      }
+    },
+
+    async fetchBuildSecret({
+      buildId,
+      token,
+      name,
+      operation,
+      input
+    }: {
+      buildId: number;
+      token: string;
+      name: string;
+      operation: string;
+      input: Record<string, unknown>;
+    }) {
+      try {
+        // A retry can bill the owner twice for one tap.
+        const config = getBuildRequestConfig({
+          maxRetries: 0,
+          totalTimeoutMs: 25000
+        });
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/api/secrets/fetch`,
+          { name, operation, input },
+          { ...config, headers: { ...config.headers, 'x-build-api-token': token } }
+        );
+        return data;
+      } catch (error: any) {
+        // No transport errors, request configs or headers in iframe replies.
+        const body = error?.response?.data;
+        const code = body?.code;
+        if (code === 'rate_limited' || code === 'invalid_input') {
+          throw Object.assign(
+            new Error(
+              code === 'rate_limited'
+                ? 'Please wait a little before trying again.'
+                : 'Check the settings for this connection.'
+            ),
+            { code }
+          );
+        }
+        throw Object.assign(new Error('This service is unavailable right now.'), {
+          code: 'secret_unavailable'
+        });
       }
     },
 

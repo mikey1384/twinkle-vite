@@ -12,6 +12,9 @@ import type {
   ChatPanelProps
 } from './ChatPanel/types';
 import CollaborationPanel from './CollaborationPanel';
+import { scanBuildSecret } from '~/helpers/buildSecretScan';
+import AppSecretsSheet from './AppSecretsSheet';
+import { BUILT_IN_AI_PROMPT, DraftSecretNotice } from './ChatPanel/SecretNotice';
 import Header from './Header';
 import VersionStartPanel from './VersionStartPanel';
 import ForkHistoryModal from '~/components/Modals/BuildForkHistoryModal';
@@ -176,12 +179,18 @@ export default function BuildEditor({
   onProjectFilesDirtyChange,
   savedVersionNotice = null
 }: BuildEditorProps) {
+  const [secretsBuildId, setSecretsBuildId] = useState<number | null>(null);
+  const [secretNoticeBuildId, setSecretNoticeBuildId] = useState<number | null>(null);
   const canEditCurrentBuildProject = isOwner && canEditBuildProject(build);
   const canInspectCurrentBuildProject = canInspectBuildProjectSource({
     canEditProject: canEditCurrentBuildProject,
     serverCanInspectSource: build.canInspectProjectSource
   });
   const currentBuildIsContributionFork = isBuildContributionFork(build);
+  const openAppSecrets =
+    isOwner && build.contributionStatus === 'none'
+      ? () => setSecretsBuildId(build.id)
+      : undefined;
   const canEditCurrentBuildMetadata =
     isOwner && !currentBuildIsContributionFork && canEditBuildProject(build);
   const canEditCurrentBuildThumbnail = isOwner && canEditBuildProject(build);
@@ -1015,6 +1024,7 @@ export default function BuildEditor({
     setBuildChatUploadModalShown,
     startBuildChatUploadProcessing
   } = useChatUploads({
+    onSecretDetected: handleSecretDetected,
     appendLocalBuildChatAssistantMessage,
     build,
     cleanupBuildChatReferenceUploads,
@@ -1145,6 +1155,7 @@ export default function BuildEditor({
     sharedBuildRun
   });
   const { startGeneration, startGreetingGeneration } = useRunStartActions({
+    onSecretDetected: handleSecretDetected,
     aiFeaturesDisabled: AI_FEATURES_DISABLED,
     appendLocalRunEvent,
     clearLocalFollowUpPrompt,
@@ -1191,6 +1202,7 @@ export default function BuildEditor({
     handleStopGeneration,
     sendBuildMessageText
   } = useChatCommandActions({
+    onSecretDetected: handleSecretDetected,
     build,
     buildChatUploadInFlight,
     lumineModelSelectionControl,
@@ -1535,7 +1547,10 @@ export default function BuildEditor({
   useEffect(() => {
     if (didInitialDraftRef.current || !isOwner) return;
     didInitialDraftRef.current = true;
-    if (initialDraft.trim() && !buildChatDraftMessage.trim()) setBuildChatDraftMessage(initialDraft.trim());
+    if (initialDraft.trim() && !buildChatDraftMessage.trim()) {
+      if (scanBuildSecret(initialDraft)) handleSecretDetected();
+      else setBuildChatDraftMessage(initialDraft.trim());
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [build.id, isOwner]);
 
@@ -1785,6 +1800,21 @@ export default function BuildEditor({
   const previewProjectFiles = Array.isArray(build.projectFiles)
     ? build.projectFiles
     : EMPTY_BUILD_PROJECT_FILES;
+  const secretLocation = useMemo(() => {
+    if (!isOwner) return null;
+    const warning = build.projectManifest?.secretWarning;
+    if (warning?.detected) return warning.files[0] || {};
+    // Socket and history updates can supply files without warning metadata.
+    const files = normalizeProjectFilesForBuild(
+      build.projectFiles || [],
+      build.code || ''
+    );
+    for (const file of files) {
+      const hit = scanBuildSecret(file.content || '', file.path);
+      if (hit) return 'file' in hit ? { path: hit.file, line: hit.line } : {};
+    }
+    return null;
+  }, [isOwner, build.projectFiles, build.code, build.projectManifest?.secretWarning]);
   const shouldShowVersionStartPanel =
     !canEditCurrentBuildProject && mergedChatMessages.length === 0;
   const buildWorkspaceCommunicationMode =
@@ -2081,7 +2111,13 @@ export default function BuildEditor({
     onDraftAppReferencesChange: setBuildChatDraftApps,
     draftCommentFeedback: buildChatDraftFeedback,
     onDraftCommentFeedbackChange: setBuildChatDraftFeedback,
-    onDraftMessageChange: setBuildChatDraftMessage,
+    secretNoticeShown: secretNoticeBuildId === build.id,
+    onSecretDetected: handleSecretDetected,
+    onOpenAppSecrets: openAppSecrets,
+    onDraftMessageChange: (value) => {
+      setSecretNoticeBuildId(null);
+      setBuildChatDraftMessage(value);
+    },
     entryNotice: isOwner ? entryNotice : '',
     onDismissEntryNotice: () => setEntryNotice(''),
     onSendMessage: handleSendMessage,
@@ -2144,6 +2180,9 @@ export default function BuildEditor({
     build,
     code: build.code,
     projectFiles: previewProjectFiles,
+    draftSecretNotice: secretLocation ? (
+      <DraftSecretNotice {...secretLocation} onOpen={openAppSecrets} />
+    ) : null,
     streamingProjectFiles: currentBuildRunView.streamingProjectFiles,
     streamingFocusFilePath: currentBuildRunView.streamingFocusFilePath,
     isOwner: canEditCurrentBuildProject,
@@ -2177,6 +2216,7 @@ export default function BuildEditor({
   return (
     <div className={pageClass}>
       <Header
+        onOpenAppSecrets={openAppSecrets}
         build={build}
         forking={forking}
         canEditMetadata={canEditCurrentBuildMetadata}
@@ -2302,6 +2342,21 @@ export default function BuildEditor({
         />
       ) : null}
       <Workspace
+        secretsSheet={
+          openAppSecrets && secretsBuildId === build.id ? (
+            <AppSecretsSheet
+              key={build.id}
+              buildId={build.id}
+              onClose={() => setSecretsBuildId(null)}
+              onUseAI={() => {
+                setSecretsBuildId(null);
+                setSecretNoticeBuildId(null);
+                setBuildChatDraftMessage(BUILT_IN_AI_PROMPT);
+                setMobilePanelTab('lumine');
+              }}
+            />
+          ) : null
+        }
         buildChatPanelWidth={buildChatPanelWidth}
         buildWorkshopScale={buildWorkshopScale}
         chatPanelProps={chatPanelProps}
@@ -2425,6 +2480,12 @@ export default function BuildEditor({
         scrollChatToBottom('auto', { force: true });
       });
     }
+  }
+
+  function handleSecretDetected() {
+    setBuildChatDraftMessage('');
+    setSecretNoticeBuildId(build.id);
+    setMobilePanelTab('lumine');
   }
 
   function handleCommunicationPanelChange(mode: ChatPanelCommunicationMode) {

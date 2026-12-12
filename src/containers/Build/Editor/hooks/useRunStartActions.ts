@@ -1,3 +1,4 @@
+import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import { socket } from '~/constants/sockets/api';
 import { LUMINE_MESSAGE_MAX_CHARS } from '../helpers/chatUploads';
 import type {
@@ -52,6 +53,7 @@ interface AppendLocalRunEventOptions {
 }
 
 interface UseRunStartActionsOptions {
+  onSecretDetected: () => void;
   aiFeaturesDisabled: boolean;
   appendLocalRunEvent: (event: AppendLocalRunEventOptions) => void;
   clearLocalFollowUpPrompt: () => void;
@@ -81,6 +83,7 @@ interface UseRunStartActionsOptions {
 }
 
 export default function useRunStartActions({
+  onSecretDetected,
   aiFeaturesDisabled,
   appendLocalRunEvent,
   clearLocalFollowUpPrompt,
@@ -115,6 +118,13 @@ export default function useRunStartActions({
       lumineModelOnce?: boolean;
     }
   ): Promise<boolean> {
+    if (
+      scanBuildSecret(messageText) ||
+      scanBuildSecret(options?.messageContext || '')
+    ) {
+      onSecretDetected();
+      return false;
+    }
     if (messageText.trim().length > LUMINE_MESSAGE_MAX_CHARS) {
       appendLocalRunEvent({
         kind: 'lifecycle',

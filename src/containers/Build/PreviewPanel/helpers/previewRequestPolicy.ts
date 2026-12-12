@@ -67,6 +67,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'craft:merge',
   // a reveal gives up the player's par bonus for the day
   'craft:hint',
+  'secrets:fetch',
   'ai:chat',
   'ai:generate-object',
   'ai:decide',

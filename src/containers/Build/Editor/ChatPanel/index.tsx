@@ -190,6 +190,9 @@ export default function ChatPanel({
   chatScrollRef,
   chatEndRef,
   onChatScroll,
+  secretNoticeShown,
+  onSecretDetected,
+  onOpenAppSecrets,
   draftMessage,
   draftAppReferences,
   onDraftAppReferencesChange,
@@ -1017,6 +1020,9 @@ export default function ChatPanel({
             </div>
             <BranchSendToOwnerStrip build={branchSendToOwnerBuild} />
             <Composer
+              secretNoticeShown={secretNoticeShown}
+              onSecretDetected={onSecretDetected}
+              onOpenAppSecrets={onOpenAppSecrets}
               compact={short}
               AI_FEATURES_DISABLED={AI_FEATURES_DISABLED}
               aiInputDisabled={aiInputDisabled}

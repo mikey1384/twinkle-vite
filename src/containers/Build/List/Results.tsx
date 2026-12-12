@@ -1,4 +1,5 @@
-import React from 'react';
+import { scanBuildSecret } from '~/helpers/buildSecretScan';
+import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import type { BuildFavoriteChange } from '~/components/Build/FavoriteButton';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
@@ -179,6 +180,8 @@ export default function Results({
       (isMyBuildsTab || (!browseLoading && browseBuilds.length > 0))
   });
 
+  const [secretDetected, setSecretDetected] = useState(false);
+
   if (isMyBuildsTab) {
     if (myBuildsLoading) {
       return <Loading text="Loading builds..." />;
@@ -191,10 +194,21 @@ export default function Results({
             Tell AI what you want to make, like a game, quiz, or helper app. It
             will start building right away.
           </p>
+          {secretDetected ? (
+            <p role="alert" className={emptyBodyClass}>
+              That looks like a private key. I kept it out of your prompt. Start
+              without a key and use Settings → App Secrets in your app, or ask
+              for Twinkle’s built-in AI.
+            </p>
+          ) : null}
           <div className={emptyInputWrapClass}>
             <input
               value={promptInput}
-              onChange={(e) => onPromptInputChange(e.target.value)}
+              onChange={(e) => {
+                const detected = !!scanBuildSecret(e.target.value);
+                setSecretDetected(detected);
+                onPromptInputChange(detected ? '' : e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();

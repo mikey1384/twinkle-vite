@@ -1,3 +1,4 @@
+import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import { socket } from '~/constants/sockets/api';
 import { LUMINE_MESSAGE_MAX_CHARS } from '../helpers/chatUploads';
 import {
@@ -40,6 +41,7 @@ interface ChatCommandRunOrchestration {
 
 interface UseChatCommandActionsOptions {
   build: Build;
+  onSecretDetected: () => void;
   buildChatUploadInFlight: boolean;
   currentBuildIsContributionFork: boolean;
   currentBuildRunView: CurrentBuildRunView;
@@ -105,6 +107,7 @@ interface UseChatCommandActionsOptions {
 
 export default function useChatCommandActions({
   build,
+  onSecretDetected,
   buildChatUploadInFlight,
   currentBuildIsContributionFork,
   currentBuildRunView,
@@ -401,6 +404,13 @@ export default function useChatCommandActions({
       options?.messageContext,
       trailingRuntimeObservationMessageContext
     );
+    if (
+      scanBuildSecret(trimmedMessage) ||
+      scanBuildSecret(enrichedMessageContext || '')
+    ) {
+      onSecretDetected();
+      return false;
+    }
     const requestOptions =
       enrichedMessageContext || options
         ? {

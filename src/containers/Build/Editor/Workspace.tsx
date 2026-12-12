@@ -43,6 +43,7 @@ const panelShellClass = css`
 `;
 
 const workspaceShellBase = css`
+  position: relative;
   --build-workspace-header-height: 4.5rem;
   display: grid;
   min-height: 0;
@@ -150,6 +151,7 @@ const workspaceNoChatClass = css`
 `;
 
 interface WorkspaceProps {
+  secretsSheet?: React.ReactNode;
   buildChatPanelWidth: number;
   buildWorkshopScale: number;
   chatPanelProps: Omit<ChatPanelProps, 'className' | 'workshopScale'>;
@@ -172,6 +174,7 @@ interface WorkspaceProps {
 }
 
 export default function Workspace({
+  secretsSheet,
   buildChatPanelWidth,
   buildWorkshopScale,
   chatPanelProps,
@@ -291,6 +294,7 @@ export default function Workspace({
             ref={previewPanelRef}
           />
         ) : null}
+        {!showMainProjectNavigation && secretsSheet}
       </div>
     </div>
   );

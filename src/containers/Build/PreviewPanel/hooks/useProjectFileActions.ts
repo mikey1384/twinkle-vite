@@ -1,3 +1,4 @@
+import { introducesBuildSecret } from '~/helpers/buildSecretScan';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { ConfirmModalOptions } from '~/components/Modals/hooks/useConfirmModal';
 import {
@@ -229,6 +230,12 @@ export default function useProjectFileActions({
 
   function handleEditableFileContentChange(content: string) {
     if (!isOwner || !activeFile || areProjectFileMutationsLocked()) return;
+    if (introducesBuildSecret(activeFile.content, content)) {
+      setProjectFileError(
+        'That looks like a private key. I kept it out of the file. Use Settings → App Secrets.'
+      );
+      return;
+    }
     setEditableFiles(
       editableProjectFiles.map((file) =>
         file.path === activeFile.path ? { ...file, content } : file

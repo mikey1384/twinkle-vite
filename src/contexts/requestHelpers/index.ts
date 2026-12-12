@@ -336,6 +336,7 @@ registerMethods('build', [
   'execViewerDb',
   'exportViewerDb',
   'getBuildApiToken',
+  'fetchBuildSecret',
   'uploadBuildRuntimeClip',
   'getBuildRuntimeClipStatus',
   'listBuildRuntimeClips',

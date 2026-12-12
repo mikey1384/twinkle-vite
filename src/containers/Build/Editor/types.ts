@@ -150,6 +150,10 @@ export interface Build {
   contributionClosedAt?: number | null;
   contributionMergedByUserId?: number | null;
   projectManifest?: {
+    secretWarning?: {
+      detected: true;
+      files: Array<{ path?: string; line?: number }>;
+    };
     entryPath: string;
     storageMode: string;
     fileCount: number;
