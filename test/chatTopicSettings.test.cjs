@@ -76,6 +76,8 @@ function fixture(kind = 'settings', overrides = {}, options = {}) {
   const loadDraft = options.loadDraft || (async () => null);
   const dependencies = {
     react: hooks,
+    '~/helpers/hooks/useEditPolish': () => options.writing || {},
+    '~/components/WritingPolish': { WritingPolishButton: () => null, WritingPolishPreview: () => null },
     '~/components/Modal': Modal, '~/components/Button': Button, '~/components/Texts/Input': Input,
     '~/components/Buttons/SwitchButton': Switch, './AIChatTopicMenu': Menu, '~/components/Texts/Textarea': Textarea,
     './TopicPostersModal': Picker, '../../topicPosting': topicPosting,
@@ -394,4 +396,30 @@ test('who can post: the chat owner changing a topic owner\'s rule pre-ticks them
   assert.doesNotMatch(html, /owns this topic/);
   hers.button('Edit').onClick(); hers.render();
   assert.deepEqual(hers.picker().alwaysAllowedIds, [9, 5], 'Lucy needs no tick under her own rule');
+});
+
+test('topic label waits for polish selection and publishes only the saved edit metadata', async () => {
+  const writing = { pending: true };
+  const textEdit = { editedAt: 123, isAiPolished: true };
+  const app = fixture('settings', {}, {
+    writing,
+    request: async () => ({
+      topicSettings: { topicTitle: 'Community update', isOwnerPostingOnly: false, textEdit }
+    })
+  });
+  app.render();
+  app.find(input).onChange('Revised community update');
+  app.render();
+  assert.equal(app.button('Save').disabled, true);
+  writing.pending = false;
+  writing.preview = 'Community update';
+  app.render();
+  assert.equal(app.button('Save').disabled, true);
+  writing.preview = '';
+  writing.original = 'Revised community update';
+  app.find(input).onChange('Community update');
+  app.render();
+  await app.button('Save').onClick();
+  assert.equal(app.requests[0].args.polishOriginal, writing.original);
+  assert.deepEqual(app.edits[0].textEdit, textEdit);
 });

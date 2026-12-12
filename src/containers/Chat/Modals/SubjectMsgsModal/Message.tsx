@@ -1,3 +1,5 @@
+import MessageEditMetadata from '../../Message/MessageBody/MessageEditMetadata';
+import { parseMessageSettings } from '../../Message/MessageBody/messageSettings';
 import React, { useMemo } from 'react';
 import ProfilePic from '~/components/ProfilePic';
 import UsernameText from '~/components/Texts/UsernameText';
@@ -25,6 +27,7 @@ export default function Message({
   profilePicUrl,
   thumbUrl,
   timeStamp,
+  settings,
   isReloadedSubject,
   onUsermenuShownChange
 }: {
@@ -39,6 +42,7 @@ export default function Message({
   profilePicUrl: string;
   thumbUrl: string;
   timeStamp: number;
+  settings?: unknown;
   isReloadedSubject: boolean;
   onUsermenuShownChange: (isShown: boolean) => void;
 }) {
@@ -74,6 +78,7 @@ export default function Message({
             onMenuShownChange={onUsermenuShownChange}
           />{' '}
           <span className={MessageStyle.timeStamp}>{displayedTime}</span>
+          <MessageEditMetadata textEdit={parseMessageSettings(settings).textEdit} />
         </div>
         {filePath && (
           <ContentFileViewer

@@ -46,7 +46,7 @@ test('read-aloud is opted in on descriptions and comments', () => {
     'src/components/ContentPanel/Body/MainContent/ContentDisplay/Content.tsx',
     'src/containers/VideoPage/Details/Description.tsx'
   ]) {
-    assert.match(read(file), /\breadAloud\b/, file);
+    assert.match(read(file), /\breadAloud\b|<ReadAloudButton\b/, file);
   }
   const link = read('src/containers/LinkPage/Description.tsx');
   assert.match(link, /<ReadAloudButton[\s\S]*contentKey=\{`url-\$\{linkId\}-description`\}/);

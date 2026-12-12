@@ -1,3 +1,4 @@
+import EditedBadge from '~/components/EditedBadge';
 import React, { useId, useState } from 'react';
 import { css } from '@emotion/css';
 import { useContentContext } from '~/contexts';
@@ -13,7 +14,7 @@ const metadataClass = css`
   font-size: 1.15rem;
   line-height: 1.4;
 
-  > span:not([data-polished]) {
+  > span:not([data-polished]):not([data-edited]) {
     border-radius: 999px;
     padding: 0.2rem 0.65rem;
     color: #475569;
@@ -23,6 +24,10 @@ const metadataClass = css`
      row, with a touch of extra breathing room after a pill. */
   > [data-polished] {
     margin-inline-start: 0.2rem;
+  }
+  > * + [data-edited]::before {
+    content: '·';
+    margin-inline: 0.15rem 0.45rem;
   }
   > p {
     flex-basis: 100%;
@@ -37,6 +42,7 @@ const metadataClass = css`
 `;
 
 export default function WritingProvenanceBadge({
+  editedAt,
   typingDurationSec,
   isCopyPasted,
   isAiPolished,
@@ -54,7 +60,7 @@ export default function WritingProvenanceBadge({
   const seconds = Math.floor(typingDurationSec || 0);
   const minutes = Math.floor(seconds / 60);
   const typed = seconds >= 5 && !isCopyPasted;
-  if (!typed && !isCopyPasted && !isAiPolished) return null;
+  if (!typed && !isCopyPasted && !isAiPolished && !(Number(editedAt) > 0)) return null;
 
   return (
     <div className={metadataClass}>
@@ -69,6 +75,7 @@ export default function WritingProvenanceBadge({
           />
         ) : <AiPolishedBadge />
       )}
+      <EditedBadge editedAt={editedAt} />
       {!!isAiPolished && originalContent && (
         <p id={draftId} hidden={!expanded} data-feed-card-interactive="true">
           <strong>Original draft:</strong>{' '}{originalContent}

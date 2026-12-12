@@ -30,6 +30,7 @@ import TargetChessPosition from './TargetChessPosition';
 import TargetMessage, { RemovedTargetMessage } from './TargetMessage';
 import TargetSubject from './TargetSubject';
 import TextMessage from './TextMessage';
+import MessageEditMetadata from './MessageEditMetadata';
 import { parseMessageSettings } from './messageSettings';
 import WebsiteAgentCard, { isWebsiteAgentCardData } from './WebsiteAgentCard';
 import WebsiteAgentDemo from '~/components/SponsoredHelp/WebsiteAgentDemo';
@@ -54,7 +55,7 @@ interface Props {
   handleAddReaction: (reaction: string) => void;
   handleChessSpoilerClick: () => void;
   handleEditCancel: () => void;
-  handleEditDone: (editedMessage: any) => Promise<any>;
+  handleEditDone: (editedMessage: string, polishOriginal?: string) => Promise<void>;
   handleHideAttachment: () => Promise<void>;
   handleOmokSpoilerClick: () => void;
   handleRemoveReaction: (reaction: string) => void;
@@ -551,6 +552,12 @@ export default function Content({
               socketConnected={socketConnected}
               subjectId={subjectId}
               userCanEditThis={userCanEditThis}
+            />
+          )}
+          {!isEditing && !isCurrentlyStreaming && (
+            <MessageEditMetadata
+              textEdit={parsedSettings.textEdit}
+              hasAiEditNotice={isAIMessage && (!!parsedSettings.aiEdit || !!message.isAIEdited)}
             />
           )}
           {isAIMessage &&

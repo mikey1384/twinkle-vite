@@ -132,6 +132,8 @@ export default function Frame({
           }
           hasCaption
           caption={picture?.caption}
+          editedAt={picture.editedAt}
+          isAiPolished={picture.isAiPolished}
           downloadable={false}
           src={imageUrl}
           userIsUploader={canEditCaption}
@@ -142,10 +144,11 @@ export default function Frame({
     </div>
   );
 
-  async function handleEditCaption(text: string) {
+  async function handleEditCaption(text: string, polishOriginal?: string) {
     if (!canEditCaption) return;
     const data = await updateUserPictureCaption({
       caption: text,
+      polishOriginal,
       pictureId: picture.id
     });
     onUpdatePictureCaption(data);
@@ -156,7 +159,7 @@ export default function Frame({
       onSetContentState({
         contentType: 'picture',
         contentId: picture.id,
-        newState: { caption: saved.caption }
+        newState: { caption: saved.caption, editedAt: saved.editedAt, isAiPolished: saved.isAiPolished }
       });
   }
 }

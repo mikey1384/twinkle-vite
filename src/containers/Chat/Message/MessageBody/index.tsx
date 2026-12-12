@@ -636,30 +636,19 @@ function MessageBody({
   }, [messageId]);
 
   const handleEditDone = useCallback(
-    async (editedMessage: any) => {
-      const messageIsSubject = !!isSubject || !!isReloadedSubject;
-      try {
-        const { messageUpdate, subjectChanged } = await editChatMessage({
-          editedMessage,
-          messageId,
-          isSubject: messageIsSubject,
-          subjectId
-        });
-        onEditMessage({ ...messageUpdate, subjectChanged });
-        Promise.resolve();
-      } catch (error) {
-        console.error(error);
-        return Promise.reject(error);
-      } finally {
-        onSetIsEditing({
-          contentId: messageId,
-          contentType: 'chat',
-          isEditing: false
-        });
-      }
+    async (editedMessage: string, polishOriginal?: string) => {
+      const { messageUpdate, subjectChanged } = await editChatMessage({
+        editedMessage,
+        polishOriginal,
+        messageId,
+        isSubject: !!isSubject || !!isReloadedSubject,
+        subjectId
+      });
+      onEditMessage({ ...messageUpdate, subjectChanged });
+      handleEditCancel();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [channelId, isAIMessage, isReloadedSubject, isSubject, messageId, subjectId]
+    [handleEditCancel, isReloadedSubject, isSubject, messageId, subjectId]
   );
 
   async function reconcileCanonicalReactionResponse({

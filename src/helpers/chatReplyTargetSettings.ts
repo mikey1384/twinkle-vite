@@ -31,14 +31,19 @@ function mergeSettings(message: any, settings: Record<string, unknown>) {
 export function updateChannelMessageSettings(
   channel: any,
   messageId: number,
-  settings: Record<string, unknown>
+  settings: Record<string, unknown>,
+  editedMessage?: string
 ) {
   const id = Number(messageId);
   if (!channel || !id) return channel;
 
   function updateMessage(message: any, fallbackId?: string): any {
     if (!message) return message;
-    let next = Number(message.id || fallbackId || 0) === id ? mergeSettings(message, settings) : message;
+    let next = message;
+    if (Number(message.id || fallbackId || 0) === id) {
+      next = mergeSettings(message, settings);
+      if (editedMessage !== undefined) next.content = editedMessage;
+    }
     if (message.targetMessage) {
       const target = updateMessage(message.targetMessage);
       if (target !== message.targetMessage) next = { ...next, targetMessage: target };

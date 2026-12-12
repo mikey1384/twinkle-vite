@@ -239,16 +239,16 @@ export default function ContentActions(
     },
     onEditComment({
       commentId,
-      editedComment
+      data
     }: {
       commentId: number;
-      editedComment: string;
+      data: object;
     }) {
       return dispatch({
         type: 'EDIT_CONTENT',
         contentType: 'comment',
         contentId: commentId,
-        data: { content: editedComment, originalContent: null, liveObservedAt: getLiveObservedAt() }
+        data: { ...data, liveObservedAt: getLiveObservedAt() }
       });
     },
     onEditContent({
@@ -280,11 +280,11 @@ export default function ContentActions(
       });
       return true;
     },
-    onEditRewardComment({ id, text }: { id: number; text: string }) {
+    onEditRewardComment({ id, data }: { id: number; data: object }) {
       return dispatch({
         type: 'EDIT_REWARD_COMMENT',
         id,
-        text
+        data
       });
     },
     onEditSubject({

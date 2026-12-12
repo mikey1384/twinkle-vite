@@ -774,14 +774,15 @@ function Reply({
     </ErrorBoundary>
   ) : null;
 
-  async function handleEditDone(editedReply: string) {
+  async function handleEditDone(editedReply: string, polishOriginal?: string) {
     try {
-      const { content } = await editContent({
+      const data = await editContent({
+        polishOriginal,
         editedComment: editedReply,
         contentId: reply.id,
         contentType: 'comment'
       });
-      onEditDone({ editedComment: content, commentId: reply.id });
+      onEditDone({ data, commentId: reply.id });
       onSetIsEditing({
         contentId: reply.id,
         contentType: 'comment',

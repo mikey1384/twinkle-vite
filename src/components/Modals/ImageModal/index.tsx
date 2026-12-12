@@ -1,3 +1,4 @@
+import useEditPolish from '~/helpers/hooks/useEditPolish';
 import React, { useMemo, useRef, useState } from 'react';
 import Button from '~/components/Button';
 import Modal from '~/components/Modal';
@@ -23,6 +24,8 @@ import {
 
 export default function ImageModal({
   caption = '',
+  editedAt,
+  isAiPolished,
   altText,
   hasCaption,
   onEditCaption,
@@ -42,9 +45,11 @@ export default function ImageModal({
   className
 }: {
   caption?: string;
+  editedAt?: number;
+  isAiPolished?: boolean;
   altText?: string;
   hasCaption?: boolean;
-  onEditCaption?: (caption: string) => void | Promise<void>;
+  onEditCaption?: (caption: string, polishOriginal?: string) => void | Promise<void>;
   onHide: () => void;
   fileName?: string;
   src: string;
@@ -81,6 +86,7 @@ export default function ImageModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [editedCaption, setEditedCaption] = useState(caption || '');
+  const writing = useEditPolish(editedCaption, setEditedCaption);
   const [isEditing, setIsEditing] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -199,6 +205,7 @@ export default function ImageModal({
               variant="ghost"
               onClick={() => {
                 setIsEditing(false);
+                writing.restore();
                 setEditedCaption(caption || '');
               }}
             >
@@ -209,14 +216,15 @@ export default function ImageModal({
             editedCaption !== caption &&
             !(stringIsEmpty(caption) && stringIsEmpty(editedCaption)) && (
               <Button
-                disabled={!!captionExceedChatLimit}
+                disabled={!!captionExceedChatLimit || writing.pending || !!writing.preview || !userIsUploader}
                 style={{ marginLeft: '1rem' }}
                 color="green"
                 loading={submitting}
                 onClick={async () => {
                   setSubmitting(true);
                   try {
-                    await onEditCaption?.(finalizeEmoji(editedCaption));
+                    await onEditCaption?.(finalizeEmoji(editedCaption), writing.original);
+                    writing.restore();
                     setIsEditing(false);
                   } catch (error) {
                     console.error(error);
@@ -290,6 +298,10 @@ export default function ImageModal({
             }}
           >
             <Caption
+              writing={writing}
+              submitting={submitting}
+              editedAt={editedAt}
+              isAiPolished={isAiPolished}
               editedCaption={editedCaption}
               onSetEditedCaption={setEditedCaption}
               isEditing={isEditing}

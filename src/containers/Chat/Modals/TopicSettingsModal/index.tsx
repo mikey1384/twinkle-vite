@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
+import useEditPolish from '~/helpers/hooks/useEditPolish';
+import type { ChatTextEdit, SavedTopicEdit } from '~/contexts/Chat/canonicalSettingsState';
 import Input from '~/components/Texts/Input';
 import SwitchButton from '~/components/Buttons/SwitchButton';
 import Icon from '~/components/Icon';
@@ -33,6 +36,7 @@ interface CanonicalTopicSettings {
   channelId?: number;
   topicId?: number;
   topicTitle: string;
+  textEdit?: ChatTextEdit;
   isOwnerPostingOnly: boolean;
   postingMode?: TopicPostingMode;
   postingSetBy?: string;
@@ -79,12 +83,7 @@ export default function TopicSettingsModal({
   topicId: number;
   onHide: () => void;
   onDeleteTopic: () => void;
-  onEditTopic: (data: {
-    topicText: string;
-    isOwnerPostingOnly: boolean;
-    customInstructions?: string;
-    isSharedWithOtherUsers?: boolean;
-  }) => void;
+  onEditTopic: (data: SavedTopicEdit) => void;
   topicText?: string;
   isSharedWithOtherUsers?: boolean;
   pathId: string;
@@ -114,6 +113,7 @@ export default function TopicSettingsModal({
   );
   const [confirmModalShown, setConfirmModalShown] = useState(false);
   const [editedTopicText, setEditedTopicText] = useState(topicText || '');
+  const writing = useEditPolish(editedTopicText, setEditedTopicText);
   const startingPostingMode = topicPostingModeOf({
     postingMode: initialPostingMode,
     isOwnerPostingOnly
@@ -254,6 +254,7 @@ export default function TopicSettingsModal({
   const shareUnchanged = !isAIChannel ||
     effectiveShareState === originalShareState;
   const isSubmitDisabled = !!pendingAction || deletionNeedsRefresh ||
+    writing.pending || !!writing.preview ||
     instructionsBusy || !!titleError || !!instructionsInvalid ||
     (baseUnchanged && shareUnchanged && !saveNeedsRetry);
   const formDisabled = !!pendingAction || deletionNeedsRefresh;
@@ -311,9 +312,13 @@ export default function TopicSettingsModal({
             aria-describedby={`${inputId}-help`}
             hasError={!!titleError}
           />
-          <p id={`${inputId}-help`} className={topicSettingsHelpClass} data-error={!!titleError}>
-            {titleError ? `${titleError} ` : ''}{editedTopicText.length} / {charLimit.chat.topic} characters
-          </p>
+          <WritingPolishPreview writing={writing} disabled={formDisabled} />
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', marginTop: '0.6rem' }}>
+            <p id={`${inputId}-help`} className={topicSettingsHelpClass} data-error={!!titleError}>
+              {titleError ? `${titleError} ` : ''}{editedTopicText.length} / {charLimit.chat.topic} characters
+            </p>
+            <WritingPolishButton edit writing={writing} disabled={formDisabled || !!writing.preview} />
+          </div>
         </div>
         {isAIChannel ? (
           <>
@@ -636,6 +641,7 @@ export default function TopicSettingsModal({
       channelId,
       topicId,
       topicText: editedTopicText,
+      ...(writing.original && { polishOriginal: writing.original }),
       ...(postingReady && !postingUnchanged && {
         isOwnerPostingOnly: postingMode === 'owner',
         postingMode,
@@ -703,6 +709,7 @@ export default function TopicSettingsModal({
         channelId,
         topicId,
         topicTitle: settings.topicTitle,
+        textEdit: settings.textEdit,
         isOwnerPostingOnly: settings.isOwnerPostingOnly,
         postingMode: settings.postingMode,
         postingSetBy: settings.postingSetBy,
@@ -724,6 +731,7 @@ export default function TopicSettingsModal({
     }
     onEditTopic({
       topicText: settings.topicTitle,
+      textEdit: settings.textEdit,
       isOwnerPostingOnly: settings.isOwnerPostingOnly,
       ...(isAIChannel && { customInstructions: settings.customInstructions }),
       isSharedWithOtherUsers: savedShareRef.current

@@ -802,7 +802,7 @@ function HomeFeedCard({
                 userId={userId}
               />
               {appliedContent.loaded && !secretHidden && !appliedContent.isNotification &&
-                (contentType === 'subject' || contentType === 'comment') && (
+                ['subject', 'comment', 'url', 'video', 'picture'].includes(contentType) && (
                   <WritingProvenanceBadge {...appliedContent} />
                 )}
               {showcase ? null : (

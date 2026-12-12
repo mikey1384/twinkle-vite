@@ -111,17 +111,14 @@ export default function ExploreActions(dispatch: Dispatch) {
         data
       });
     },
-    onEditPlaylistTitle({
-      playlistId,
-      title
-    }: {
+    onEditPlaylistTitle({ playlistId, data }: {
       playlistId: number;
-      title: string;
+      data: { title: string; editedAt: number | null; isAiPolished: number };
     }) {
       return dispatch({
         type: 'EDIT_PLAYLIST_TITLE',
         playlistId,
-        title
+        data
       });
     },
     onEditVideoThumbs(params: object) {

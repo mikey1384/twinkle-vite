@@ -15,6 +15,9 @@ function fixture(state = {}) {
   const ui = driver();
   const Badge = compile('src/components/WritingProvenanceBadge.tsx', {
     react: ui.hooks,
+    '~/components/EditedBadge': compile('src/components/EditedBadge.tsx', {
+      react: require('react'), '@emotion/css': emotion
+    }),
     '~/contexts': { useContentContext: select => select({state}) },
     '~/components/AiPolishedBadge': { __esModule: true, default: AiPolishedBadge },
     '@emotion/css': emotion
@@ -67,7 +70,9 @@ test('Daily Reflection cards render the shared badge with their stable class', (
     react: require('react'),
     '@emotion/css': emotion,
     '~/constants/css': { Color: { ...colors.Color, gold: () => '', orange: () => '' } },
-    '~/components/Icon': leaf,
+    '~/components/EditedBadge': compile('src/components/EditedBadge.tsx', {
+      react: require('react'), '@emotion/css': emotion
+    }),
     '~/components/XPAndStreakDisplay': leaf,
     '~/components/AiPolishedBadge': { __esModule: true, default: AiPolishedBadge, aiPolishedBadgeClass: 'badge', aiPolishedIconClass: 'icon' }
   }).default;
@@ -75,8 +80,11 @@ test('Daily Reflection cards render the shared badge with their stable class', (
   assert.match(refined, /daily-reflection-meta-badges--has-refined/);
   assert.match(refined, /<span data-polished="true" class="metadata daily-reflection-meta-badges__refined"><span aria-hidden="true" class="metadata">✨<\/span><span data-ai-polished-label="true" style="font-style:italic">AI-polished<\/span><\/span>/);
   const edited = renderToStaticMarkup(Meta({ isRefined: true, isEdited: true }));
-  assert.match(edited, /class="badge daily-reflection-meta-badges__edited"/);
-  assert.doesNotMatch(edited, /AI-polished/);
+  assert.match(edited, /class="metadata daily-reflection-meta-badges__edited">Edited/);
+  assert.match(edited, /AI-polished/);
+  const manual = renderToStaticMarkup(Meta({ isEdited: true }));
+  assert.match(manual, /Edited/);
+  assert.doesNotMatch(manual, /AI-polished/);
 });
 
 test('polish button separates the status prefix from the action label', () => {
@@ -175,6 +183,7 @@ test('editing a comment patches its canonical entry and each embedded copy', () 
   };
   const live = {getLiveObservedAt: () => 9};
   const reduce = compile('src/contexts/Content/reducer.ts', {
+    '~/helpers/recommendationAuthorResponses': {},
     '~/constants/defaultValues': {defaultContentState:{comments:[],subjects:[]}},
     uuid:{}, './idListHelpers':{}, '~/helpers/liveComments':live,
     '~/helpers/contentPageSeed':{}, './spoilerState':{}
@@ -183,7 +192,9 @@ test('editing a comment patches its canonical entry and each embedded copy', () 
     '~/helpers/liveComments':live,'~/helpers/rewardLevelRevision':{},
     '~/helpers/contentPermissions':{}
   }).default(action => { state=reduce(state,action); });
-  actions.onEditComment({commentId:7,editedComment:'new'});
+  actions.onEditComment({commentId:7,data:{content:'new',originalContent:null,editedAt:123,isAiPolished:1}});
+  assert.equal(state.comment7.editedAt, 123);
+  assert.equal(state.comment7.isAiPolished, 1);
   const video = state.video7;
   for (const copy of [state.comment7,video.comments[0],video.targetObj.comment,video.subjects[0].comments[0].replies[0]]) {
     assert.equal(copy.originalContent,null);
@@ -225,6 +236,7 @@ test('subject edits survive older hydration and a later request can refresh the 
   let now = 20;
   const live = { getLiveObservedAt: () => now };
   const reduce = compile('src/contexts/Content/reducer.ts', {
+    '~/helpers/recommendationAuthorResponses': {},
     '~/constants/defaultValues': { defaultContentState: {} },
     uuid: {}, './idListHelpers': {}, '~/helpers/liveComments': live,
     '~/helpers/contentPageSeed': {}, './spoilerState': {}
@@ -254,4 +266,13 @@ test('subject edits survive older hydration and a later request can refresh the 
   actions.onInitContent({ ...target, title: 'later', requestStartedAt: 40 });
   assert.equal(state.subject7.title, 'later');
   assert.equal(state.subject7.liveObservedAt, 40);
+});
+
+test('only confirmed edits display Edited, alone or beside the original writing history', () => {
+  const render = fixture();
+  assert.equal(render({ editedAt: 0 }), null);
+  assert.equal(render({ editedAt: null }), null);
+  assert.match(renderToStaticMarkup(render({ editedAt: 1700 })), />Edited</);
+  const html = renderToStaticMarkup(render({ editedAt: 1700, typingDurationSec: 82, isAiPolished: 1 }));
+  assert.match(html, /Typed in 1m 22s.*AI-polished.*Edited/);
 });

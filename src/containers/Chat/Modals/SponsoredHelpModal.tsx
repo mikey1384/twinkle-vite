@@ -520,6 +520,7 @@ export default function SponsoredHelpModal({
     try {
       const result = await editOpenWandCard(openEditCard.openCardId, {
         task: editState.task,
+        polishOriginal: polishUndo[OPEN_TASK_FIELD],
         presetKey: openWandPresetKey(editState.task) || undefined,
         persona,
         sponsorCap

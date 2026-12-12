@@ -107,6 +107,8 @@ export function readRecommendationNoteEligibility(
 export const PRIVATE_NOTE_DEFAULT_TAKEAWAY = 'I thought this was worth sharing!';
 
 export interface OwnRecommendationNote {
+  noteEditedAt?: number;
+  privateNoteEditedAt?: number;
   reason: string | null;
   isNotePrivate: boolean;
   privateReason?: string;
@@ -159,6 +161,8 @@ export function readOwnRecommendationNote(
   return {
     reason: typeof note.reason === 'string' ? note.reason : null,
     isNotePrivate,
+    ...(note.noteEditedAt ? { noteEditedAt: Number(note.noteEditedAt) } : {}),
+    ...(isNotePrivate && note.privateNoteEditedAt ? { privateNoteEditedAt: Number(note.privateNoteEditedAt) } : {}),
     ...(isNotePrivate
       ? { privateReason: typeof note.privateReason === 'string' ? note.privateReason : '' }
       : {})
@@ -177,16 +181,20 @@ export function applyOwnRecommendationNote<T extends { userId?: number }>(
   let changed = false;
   const next = recommendations.map((row: any) => {
     if (Number(row?.userId) !== viewer) return row;
-    const { privateReason: _old, ...rest } = row;
+    const { privateReason: _old, noteEditedAt: _oldPublicEdit, privateNoteEditedAt: _oldPrivateEdit, ...rest } = row;
     const patched = {
       ...rest,
       reason: note.reason,
       isNotePrivate: note.isNotePrivate,
+      ...(note.noteEditedAt ? { noteEditedAt: note.noteEditedAt } : {}),
+      ...(note.isNotePrivate && note.privateNoteEditedAt ? { privateNoteEditedAt: note.privateNoteEditedAt } : {}),
       ...(note.isNotePrivate ? { privateReason: note.privateReason ?? '' } : {})
     };
     if (
       row.reason !== patched.reason ||
       row.isNotePrivate !== patched.isNotePrivate ||
+      row.noteEditedAt !== patched.noteEditedAt ||
+      row.privateNoteEditedAt !== patched.privateNoteEditedAt ||
       row.privateReason !== patched.privateReason
     ) {
       changed = true;

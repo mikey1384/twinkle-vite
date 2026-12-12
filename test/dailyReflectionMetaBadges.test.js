@@ -63,18 +63,10 @@ assert.match(targetContentSource, /style=\{\{ marginTop: '1rem' \}\}/);
 
 console.log('DailyReflectionMetaBadges guard passed.');
 
-// 2026-10-10: an author's own edit of a shared reflection shows "Edited" in
-// the AI-polished spot, and replaces it (never both): the wording is theirs.
+// An edit and a polish are independent facts.
 assert.match(componentSource, /isEdited\?: boolean;/);
-assert.match(
-  componentSource,
-  /const textLabel: 'edited' \| 'refined' \| null = isEdited\s*\?\s*'edited'\s*:\s*isRefined\s*\?\s*'refined'\s*:\s*null;/
-);
-assert.match(componentSource, /<span style=\{\{ fontStyle: 'italic' \}\}>Edited<\/span>/);
-assert.match(
-  componentSource,
-  /textLabel === 'edited' \? \([\s\S]*daily-reflection-meta-badges__edited[\s\S]*\) : textLabel === 'refined' \? \(/
-);
+assert.match(componentSource, /<EditedBadge\s+isEdited=\{isEdited\}/);
+assert.match(componentSource, /\{isRefined \? \(\s*<AiPolishedBadge/);
 for (const source of reflectionSurfaces) {
   assert.match(source, /isEdited=\{[a-zA-Z]+\??\.isEdited\}/);
   assert.doesNotMatch(source, />Edited</);
@@ -97,7 +89,7 @@ assert.match(
 // Saving goes through the reflection's own route, and a failed save keeps the
 // editor open with the reason shown inline.
 assert.match(contentDisplaySource, /editDailyReflection\(\{/);
-assert.match(editorSource, /setSubmitError\(\s*error\?\.message/);
+assert.match(editorSource, /setSubmitError\(describeContentMutationError\(error,[\s\S]*?contentType === 'dailyReflection' && error\?\.message/);
 assert.match(editorSource, /role="alert"/);
 // The phone feed footer places Edited exactly where it places AI-polished.
 const mobileFeedStyles = readSource(
@@ -107,3 +99,5 @@ assert.match(
   mobileFeedStyles,
   /\.daily-reflection-meta-badges__refined,\s*\S+\s*\.daily-reflection-meta-badges__edited \{\s*grid-column: 2;/
 );
+assert.match(mobileFeedStyles, /__edited \{ grid-row: 1; \}/);
+assert.match(mobileFeedStyles, /__refined \{ grid-row: 2; \}/);

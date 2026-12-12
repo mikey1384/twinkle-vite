@@ -1,15 +1,13 @@
 import { recommendationResult } from '~/helpers/analyticsEvents';
 import { trackEvent } from '~/helpers/analytics';
-import {
-  featureHealthErrorCode,
-  reportFeatureHealth
-} from '~/helpers/featureHealthBeacon';
+import useRecommendationPolish from './RecommendationResponse/useRecommendationPolish';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
 import type { Recommendation, RecommendationNoteReward } from '~/types';
 import UserListModal from '~/components/Modals/UserListModal';
 import RecommendationNoteText from '~/components/RecommendationNoteText';
+import EditedBadge from '~/components/EditedBadge';
 import PublicAuthorReply from '~/components/RecommendationResponse/PublicAuthorReply';
 import ClampedText from '~/components/ClampedText';
 import {
@@ -39,9 +37,6 @@ import { css } from '@emotion/css';
 
 const recommendedByLabel = 'Recommended by';
 const youLabel = 'you';
-// Notes this short have nothing to polish yet (the API counts Unicode code
-// points, so an emoji is one).
-const NOTE_POLISH_MIN_LENGTH = 10;
 // the editor grows with the note up to this height, then scrolls
 const NOTE_EDITOR_MAX_HEIGHT_PX = 200;
 const NOTE_POLL_INTERVAL_MS = 1000;
@@ -216,32 +211,6 @@ const noteActionBtnCss = css`
   }
 `;
 
-const notePolishBtnCss = css`
-  && {
-    --tw-action-h: calc(30 * var(--px));
-    padding: 0 calc(10 * var(--px));
-    font-size: calc(12.5 * var(--px));
-    gap: calc(4 * var(--px));
-  }
-`;
-
-const noteUndoCss = css`
-  padding: 0 calc(2 * var(--px));
-  border: 0;
-  background: transparent;
-  color: var(--tw-karma-ink, #78350f);
-  font-family: var(--tw-font-ui);
-  font-size: calc(12.5 * var(--px));
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-`;
-
 const noteHintCss = css`
   color: var(--tw-muted, #64748b);
   font-size: calc(12 * var(--px));
@@ -391,7 +360,7 @@ const publicLineFormCss = css`
 `;
 
 const publicLineInputCss = css`
-  flex: 1 1 calc(180 * var(--px));
+  flex: 1 1 100%;
   min-width: 0;
   height: calc(30 * var(--px));
   box-sizing: border-box;
@@ -615,6 +584,7 @@ export interface RecommendationNoteSession {
   text: string;
   keepPrivate: boolean;
   privateReason: string;
+  polishOriginal?: string;
   reward: RecommendationNoteReward | null;
   eligibility: RecommendationNoteEligibility;
 }
@@ -656,6 +626,7 @@ export default function RecommendationStatus({
     userId: number;
     username: string;
     reason?: string;
+    noteEditedAt?: number;
     note?: string;
     // Home gemPick carries the author's response to this note (2.7.68).
     authorThanked?: boolean;
@@ -668,6 +639,7 @@ export default function RecommendationStatus({
     userId: number;
     username: string;
     reason?: string;
+    noteEditedAt?: number;
     authorThanked?: boolean;
     authorReply?: string | null;
   };
@@ -700,7 +672,6 @@ export default function RecommendationStatus({
   const editRecommendationNote = useAppContext(
     (v) => v.requestHelpers.editRecommendationNote
   );
-  const polishWriting = useAppContext((v) => v.requestHelpers.polishWriting);
   const [userListModalShown, setUserListModalShown] = useState(false);
   // Editor drafts belong to one viewer and one recommendation target: a
   // draft written under another account or post never renders here.
@@ -750,15 +721,6 @@ export default function RecommendationStatus({
   const recommendationsRef = useRef(recommendations);
   recommendationsRef.current = recommendations;
   const [savingNote, setSavingNote] = useState(false);
-  // Inline polish: the note is simply replaced (no "AI-polished" mark, Mikey
-  // 12-09); the member's own wording is kept for one-tap Undo.
-  const [polishingNote, setPolishingNote] = useState(false);
-  const [noteBeforePolish, setNoteBeforePolish] = useState<string | null>(
-    null
-  );
-  const [notePolishHint, setNotePolishHint] = useState('');
-  const polishRequest = useRef(0);
-  const polishInFlight = useRef(false);
   const [noteError, setNoteError] = useState('');
   const [noteReward, setNoteReward] = useState<RecommendationNoteReward | null>(
     restored.current?.reward ?? null
@@ -769,6 +731,21 @@ export default function RecommendationStatus({
   const saveInFlight = useRef(false);
   const noteRequest = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const notePolish = useRecommendationPolish({
+    text: noteText,
+    replace: setNoteText,
+    setError: setNoteError,
+    saving: savingNote,
+    original: restored.current?.polishOriginal,
+    focus: () => inputRef.current?.focus()
+  });
+  const linePolish = useRecommendationPolish({
+    text: publicLineEditing ? publicLineDraft.text : '',
+    replace: (text) => setPublicLineDraft({ key: editorKey, text }),
+    setError: setPublicLineError,
+    saving: savingPublicLine,
+    field: 'publicLine'
+  });
   const isBotPost = isBotPostRecommendation({
     isBotAuthor: liveEligibility.isBotAuthor ?? isBotAuthor,
     noteRewardSkipReason:
@@ -812,7 +789,8 @@ export default function RecommendationStatus({
   useEffect(() => {
     if (!restored.current) {
       setEditingNote(false);
-      resetNotePolish();
+      notePolish.reset();
+      linePolish.reset();
       saveInFlight.current = false;
       setSavingNote(false);
       setNoteError('');
@@ -829,9 +807,10 @@ export default function RecommendationStatus({
     return () => {
       restored.current = undefined;
       noteRequest.current += 1;
-      polishRequest.current += 1;
       publicLineRequest.current += 1;
     };
+    // Only a change in account, post or recommendation resets these drafts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, contentId, contentType, rootType, hasMyRecommendation]);
 
   const displayRecommendations = useMemo(() => {
@@ -1064,13 +1043,12 @@ export default function RecommendationStatus({
       privateReason: seedPrivateReason
     });
     if (!opened) return;
-    resetNotePolish();
     setNoteError('');
     const focusTimer = window.setTimeout(() => {
       inputRef.current?.focus({ preventScroll: true });
     }, 90);
     return () => window.clearTimeout(focusTimer);
-    // seedEditor and resetNotePolish only set state for this editorKey
+    // seedEditor and notePolish.reset only set state for this editorKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showNoteBar, seedNoteText, seedPrivate, seedPrivateReason, editorKey]);
 
@@ -1083,6 +1061,7 @@ export default function RecommendationStatus({
       text: showNoteBar ? noteText : '',
       keepPrivate: showNoteBar && keepPrivate,
       privateReason: editorSeed.current?.privateReason || '',
+      ...(showNoteBar && notePolish.original ? { polishOriginal: notePolish.original } : {}),
       reward: noteReward,
       eligibility: {
         ...readRecommendationNoteEligibility({
@@ -1092,7 +1071,7 @@ export default function RecommendationStatus({
       }
     });
   }, [
-    editorKey, showNoteBar, welcomeKarma, noteText, keepPrivate, noteReward,
+    editorKey, showNoteBar, welcomeKarma, noteText, notePolish.original, keepPrivate, noteReward,
     isBotAuthor, noteRewardEligible, noteRewardSkipReason, liveEligibility,
     onSessionChange
   ]);
@@ -1197,7 +1176,8 @@ export default function RecommendationStatus({
                   Friend pick from <b>{friendPick.username}</b>
                   {friendNote && (
                     <>
-                      : <RecommendationNoteText text={friendNote} />
+                      : <RecommendationNoteText text={friendNote} />{' '}
+                      <EditedBadge editedAt={friendPick.noteEditedAt} />
                       <PublicAuthorReply
                         row={friendResponseRow}
                         authorName={uploaderName}
@@ -1212,7 +1192,8 @@ export default function RecommendationStatus({
               {showTopPick && topPick && (
                 <span data-top-pick="">
                   Top pick from <b>{topPick.username}</b>:{' '}
-                  <RecommendationNoteText text={topPickNote || ''} />
+                  <RecommendationNoteText text={topPickNote || ''} />{' '}
+                  <EditedBadge editedAt={topPick.noteEditedAt} />
                   <PublicAuthorReply
                     row={topPick}
                     authorName={uploaderName}
@@ -1358,14 +1339,12 @@ export default function RecommendationStatus({
                   : 'Write why it stood out…'
               }
               value={noteText}
-              disabled={savingNote || polishingNote}
+              disabled={savingNote || notePolish.pending}
               onKeyDown={handleNoteKeyDown}
               onChange={(e) => {
                 setNoteText(clampNote(e.target.value));
                 if (noteError) setNoteError('');
-                // their own edit replaces the polished wording
-                if (noteBeforePolish !== null) setNoteBeforePolish(null);
-                if (notePolishHint) setNotePolishHint('');
+                notePolish.recordEdit(e.target.value);
               }}
             />
             <label
@@ -1401,42 +1380,14 @@ export default function RecommendationStatus({
                   {NOTE_MAX_LENGTH.toLocaleString('en-US')}
                 </span>
               )}
-              {noteBeforePolish !== null ? (
-                <button
-                  type="button"
-                  className={noteUndoCss}
-                  disabled={savingNote}
-                  onClick={handleUndoNotePolish}
-                >
-                  Undo
-                </button>
-              ) : (
-                <TactileActionButton
-                  type="button"
-                  variant="neutral"
-                  size="compact"
-                  className={notePolishBtnCss}
-                  title="Polish with AI"
-                  aria-label="Polish note with AI"
-                  loading={polishingNote}
-                  disabled={
-                    savingNote ||
-                    polishingNote ||
-                    codePointLength(noteText.trim()) < NOTE_POLISH_MIN_LENGTH
-                  }
-                  onClick={handlePolishNote}
-                >
-                  {!polishingNote && <span aria-hidden="true">✨</span>}
-                  <span>Polish</span>
-                </TactileActionButton>
-              )}
+              {notePolish.button}
               <TactileActionButton
                 type="submit"
                 variant="karmaSolid"
                 size="compact"
                 className={noteActionBtnCss}
                 loading={savingNote}
-                disabled={savingNote || polishingNote || !noteText.trim()}
+                disabled={savingNote || notePolish.pending || !noteText.trim()}
               >
                 {canEarnNoteReward && !shortSaveLabel ? 'Save (+100 KP)' : 'Save'}
               </TactileActionButton>
@@ -1456,9 +1407,9 @@ export default function RecommendationStatus({
             <div className={noteErrorCss} role="alert">
               {noteError}
             </div>
-          ) : notePolishHint ? (
+          ) : notePolish.hint ? (
             <div className={noteHintCss} role="status">
-              {notePolishHint}
+              {notePolish.hint}
             </div>
           ) : null}
         </div>
@@ -1508,6 +1459,8 @@ export default function RecommendationStatus({
                   {user.reason?.trim() && (
                     <span className={noteQuoteCss}>
                       <RecommendationNoteText text={user.reason} />
+                      {user.noteEditedAt ? ' ' : null}
+                      <EditedBadge editedAt={user.noteEditedAt} />
                       <PublicAuthorReply
                         row={user}
                         authorName={uploaderName}
@@ -1536,6 +1489,7 @@ export default function RecommendationStatus({
       <div key={recommendation.userId} className={noteRowCss}>
         <div className={noteMetaCss}>
           <b>{isMine ? 'Your note' : recommendation.username}</b>
+          <EditedBadge editedAt={recommendation.noteEditedAt} />
           {weight > 1 && (
             <span
               className={weightPillCss}
@@ -1588,11 +1542,13 @@ export default function RecommendationStatus({
           <div className={ownPartCss} data-part="public">
             <div className={ownPartHeadCss}>
               <span className={ownPartLabelCss}>What others see</span>
+              <EditedBadge editedAt={recommendation.noteEditedAt} />
               {canEditNote && !publicLineEditing && (
                 <button
                   type="button"
                   className={inlineEditBtnCss}
                   onClick={() => {
+                    linePolish.reset();
                     setPublicLineError('');
                     setPublicLineDraft({ key: editorKey, text: publicLine });
                   }}
@@ -1607,9 +1563,10 @@ export default function RecommendationStatus({
                   className={publicLineInputCss}
                   aria-label="What others see"
                   value={publicLineDraft?.text ?? ''}
-                  disabled={savingPublicLine}
+                  disabled={savingPublicLine || linePolish.pending}
                   autoFocus
                   onChange={(e) => {
+                    linePolish.recordEdit(e.target.value);
                     setPublicLineDraft({
                       key: editorKey,
                       text: clampNote(e.target.value)
@@ -1624,13 +1581,14 @@ export default function RecommendationStatus({
                     }
                   }}
                 />
+                {linePolish.button}
                 <TactileActionButton
                   type="submit"
                   variant="karmaSolid"
                   size="compact"
                   className={noteActionBtnCss}
                   loading={savingPublicLine}
-                  disabled={savingPublicLine}
+                  disabled={savingPublicLine || linePolish.pending}
                 >
                   Save
                 </TactileActionButton>
@@ -1660,6 +1618,9 @@ export default function RecommendationStatus({
                 />
               </>
             )}
+            {publicLineEditing && linePolish.hint && (
+              <div className={noteHintCss} role="status">{linePolish.hint}</div>
+            )}
             {publicLineEditing && publicLineError && (
               <div className={noteErrorCss} role="alert">
                 {publicLineError}
@@ -1671,6 +1632,7 @@ export default function RecommendationStatus({
               <span className={ownPartLabelCss}>
                 <Icon icon="lock" />
                 Your private note
+                <EditedBadge editedAt={recommendation.privateNoteEditedAt} />
               </span>
               <span className={ownPartCaptionCss}>Hidden from other members</span>
             </div>
@@ -1687,6 +1649,7 @@ export default function RecommendationStatus({
   }
 
   function cancelPublicLineEdit() {
+    linePolish.reset();
     publicLineRequest.current += 1;
     setPublicLineDraft(null);
     setPublicLineError('');
@@ -1695,7 +1658,7 @@ export default function RecommendationStatus({
 
   async function handleSavePublicLine(e: React.FormEvent) {
     e.preventDefault();
-    if (!publicLineEditing || !contentId || !userId || savingPublicLine) return;
+    if (!publicLineEditing || !contentId || !userId || savingPublicLine || linePolish.inFlight.current) return;
     const text = clampNote(String(publicLineDraft?.text || '').trim()).trim();
     if (!text) {
       setPublicLineError(
@@ -1718,6 +1681,7 @@ export default function RecommendationStatus({
         contentType,
         rootType,
         publicReason: text,
+        ...(linePolish.applied ? { editAiPolished: true } : {}),
         expectedUserId: userId
       });
       if (!isCurrent()) return;
@@ -1760,7 +1724,7 @@ export default function RecommendationStatus({
       !contentId ||
       !userId ||
       saveInFlight.current ||
-      polishInFlight.current
+      notePolish.inFlight.current
     ) {
       return;
     }
@@ -1777,7 +1741,11 @@ export default function RecommendationStatus({
     const target = { contentId, contentType, rootType };
     // every write is bound to this viewer: another account's token never
     // carries this owner's note (see bindRequestToAccount)
-    const boundTarget = { ...target, expectedUserId: userId };
+    const boundTarget = {
+      ...target,
+      expectedUserId: userId,
+      ...(seedNoteText && notePolish.applied ? { editAiPolished: true } : {})
+    };
     // consent to publish is the revision this editor showed the owner
     const seed = editorSeed.current;
     const savedPrivateReason =
@@ -1856,7 +1824,7 @@ export default function RecommendationStatus({
       setNoteReward(savedWithoutReward ? {} : response?.noteReward ?? {});
       publishSaveResponse(response);
       setEditingNote(false);
-      resetNotePolish();
+      notePolish.reset();
       onDismissNote?.();
     } catch (error: any) {
       // an account switch: the editor resets for the new viewer
@@ -1899,6 +1867,7 @@ export default function RecommendationStatus({
   // Puts the editor's draft, toggle and seed in step for this viewer and
   // target.
   function seedEditor(next: { text: string; on: boolean; privateReason: string }) {
+    notePolish.reset();
     editorSeed.current = { key: editorKey, ...next };
     setNoteDraft({ key: editorKey, text: next.text });
     setPrivateDraft({ key: editorKey, on: next.on });
@@ -1993,83 +1962,6 @@ export default function RecommendationStatus({
     }
   }
 
-  async function handlePolishNote() {
-    const source = noteText.trim();
-    if (
-      saveInFlight.current ||
-      polishInFlight.current ||
-      codePointLength(source) < NOTE_POLISH_MIN_LENGTH
-    ) {
-      return;
-    }
-    polishInFlight.current = true;
-    const request = ++polishRequest.current;
-    setPolishingNote(true);
-    setNoteError('');
-    setNotePolishHint('');
-    try {
-      const result = await polishWriting(source, {
-        context: 'recommendation_note'
-      });
-      if (request !== polishRequest.current) return;
-      const polished = clampNote(
-        String(result?.polishedText || '').trim()
-      ).trim();
-      if (!polished || result?.unchanged || polished === source) {
-        setNotePolishHint('Your note reads well as it is.');
-        return;
-      }
-      setNoteBeforePolish(noteText);
-      setNoteText(polished);
-      reportFeatureHealth({
-        feature: 'ai_polish_ui',
-        outcome: 'applied',
-        detail: 'recommendation_note'
-      });
-    } catch (error: any) {
-      if (request !== polishRequest.current) return;
-      console.error(error);
-      reportFeatureHealth({
-        feature: 'ai_polish_ui',
-        outcome: 'error',
-        detail: ['recommendation_note', featureHealthErrorCode(error)]
-          .filter(Boolean)
-          .join(':')
-      });
-      setNoteError(
-        error?.response?.status === 429 || error?.status === 429
-          ? 'Daily polish limit reached.'
-          : 'Couldn’t polish this note. Please try again.'
-      );
-    } finally {
-      if (request === polishRequest.current) {
-        polishInFlight.current = false;
-        setPolishingNote(false);
-      }
-    }
-  }
-
-  function handleUndoNotePolish() {
-    if (noteBeforePolish === null) return;
-    setNoteText(noteBeforePolish);
-    setNoteBeforePolish(null);
-    setNotePolishHint('');
-    inputRef.current?.focus();
-    reportFeatureHealth({
-      feature: 'ai_polish_ui',
-      outcome: 'undone',
-      detail: 'recommendation_note'
-    });
-  }
-
-  function resetNotePolish() {
-    polishRequest.current++;
-    polishInFlight.current = false;
-    setPolishingNote(false);
-    setNoteBeforePolish(null);
-    setNotePolishHint('');
-  }
-
   function handleNoteKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     // Enter adds a line; Cmd/Ctrl+Enter saves; Escape closes the editor
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
@@ -2094,7 +1986,7 @@ export default function RecommendationStatus({
     publishReview.current = '';
     setEditingNote(false);
     setNoteError('');
-    resetNotePolish();
+    notePolish.reset();
     onDismissNote?.();
   }
 }

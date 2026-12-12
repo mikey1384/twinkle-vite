@@ -266,6 +266,11 @@ export const mobilePreviewStyles = `
       white-space: nowrap;
       word-break: keep-all;
     }
+    /* With both statuses, give each its own line in the metadata column. */
+    .home-feed-card__reflection-footer.daily-reflection-meta-badges--has-masterpiece.daily-reflection-meta-badges--has-progress.daily-reflection-meta-badges--has-edited.daily-reflection-meta-badges--has-refined {
+      .daily-reflection-meta-badges__edited { grid-row: 1; }
+      .daily-reflection-meta-badges__refined { grid-row: 2; }
+    }
       .home-feed-card__subject-copy
         .home-feed-card__subject-description,
       .home-feed-card__subject-copy

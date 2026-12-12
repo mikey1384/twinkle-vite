@@ -278,83 +278,39 @@ export default function ExploreReducer(
           )
         }
       };
-    case 'EDIT_PLAYLIST_TITLE':
+    case 'EDIT_PLAYLIST_TITLE': {
+      const applyTitle = (playlist: Playlist) =>
+        playlist.id === action.playlistId ? { ...playlist, ...action.data } : playlist;
       return {
         ...state,
         videos: {
           ...state.videos,
-          featuredPlaylists: state.videos.featuredPlaylists.map(
-            (playlist: Playlist) => ({
-              ...playlist,
-              title:
-                playlist.id === action.playlistId
-                  ? action.title
-                  : playlist.title
-            })
-          ),
-          allPlaylists: state.videos.allPlaylists.map((playlist: Playlist) => ({
-            ...playlist,
-            title:
-              playlist.id === action.playlistId ? action.title : playlist.title
-          })),
-          searchedPlaylists: state.videos.searchedPlaylists.map(
-            (playlist: Playlist) => ({
-              ...playlist,
-              title:
-                playlist.id === action.playlistId
-                  ? action.title
-                  : playlist.title
-            })
-          )
+          featuredPlaylists: state.videos.featuredPlaylists.map(applyTitle),
+          allPlaylists: state.videos.allPlaylists.map(applyTitle),
+          searchedPlaylists: state.videos.searchedPlaylists.map(applyTitle)
         }
       };
-    case 'EDIT_VIDEO_THUMBS':
+    }
+    case 'EDIT_VIDEO_THUMBS': {
+      const { videoId, title, url, editedAt, isAiPolished } = action.params;
+      const applyVideo = (playlist: Playlist) => ({
+        ...playlist,
+        playlist: playlist.playlist.map((video) =>
+          video.videoId === videoId
+            ? { ...video, video_title: title, content: url, editedAt, isAiPolished }
+            : video
+        )
+      });
       return {
         ...state,
         videos: {
           ...state.videos,
-          featuredPlaylists: state.videos.featuredPlaylists.map(
-            (playlist: Playlist) => ({
-              ...playlist,
-              playlist: playlist.playlist.map((video) =>
-                video.videoId === action.params.videoId
-                  ? {
-                      ...video,
-                      video_title: action.params.title,
-                      content: action.params.url
-                    }
-                  : video
-              )
-            })
-          ),
-          allPlaylists: state.videos.allPlaylists.map((playlist: Playlist) => ({
-            ...playlist,
-            playlist: playlist.playlist.map((video) =>
-              video.videoId === action.params.videoId
-                ? {
-                    ...video,
-                    video_title: action.params.title,
-                    content: action.params.url
-                  }
-                : video
-            )
-          })),
-          searchedPlaylists: state.videos.searchedPlaylists.map(
-            (playlist: Playlist) => ({
-              ...playlist,
-              playlist: playlist.playlist.map((video) =>
-                video.videoId === action.params.videoId
-                  ? {
-                      ...video,
-                      video_title: action.params.title,
-                      content: action.params.url
-                    }
-                  : video
-              )
-            })
-          )
+          featuredPlaylists: state.videos.featuredPlaylists.map(applyVideo),
+          allPlaylists: state.videos.allPlaylists.map(applyVideo),
+          searchedPlaylists: state.videos.searchedPlaylists.map(applyVideo)
         }
       };
+    }
     case 'LIKE_LINK':
       return {
         ...state,

@@ -6,7 +6,9 @@ import React, {
   useState,
   useRef
 } from 'react';
-import Button from '~/components/Button';
+import EditActions from '~/components/Texts/EditActions';
+import useEditPolish from '~/helpers/hooks/useEditPolish';
+import { describeContentMutationError } from '~/helpers/contentPermissions';
 import TextEditSection from './TextEditSection';
 import { useInputContext, useKeyContext } from '~/contexts';
 import { css } from '@emotion/css';
@@ -19,47 +21,40 @@ import {
   isValidYoutubeUrl,
   replaceFakeAtSymbol
 } from '~/helpers/stringHelpers';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { Color } from '~/constants/css';
 
-const cancelLabel = 'Cancel';
-const doneLabel = 'Done';
-const saveLabel = 'Save';
-
 function ContentEditor({
-  comment,
-  content,
+  disabled,
+  autoFocusTitle,
+  comment = '',
+  content = '',
   contentId,
   contentType,
-  description,
+  description = '',
   filePath,
   onDismiss,
   onEditContent,
   secretAnswer = '',
   style,
-  title
+  title = ''
 }: {
-  comment: string;
-  content: string;
+  disabled?: boolean;
+  autoFocusTitle?: boolean;
+  comment?: string;
+  content?: string;
   contentId: number;
   contentType: string;
-  description: string;
+  description?: string;
   filePath?: string;
   onDismiss: () => void;
   onEditContent: (args: any) => void;
-  secretAnswer: string;
+  secretAnswer?: string;
   style?: React.CSSProperties;
-  title: string;
+  title?: string;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const banned = useKeyContext((v) => v.myState.banned);
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
-
   const defaultInputState = useMemo(
     () => ({
       editedContent: replaceFakeAtSymbol(content || ''),
@@ -179,7 +174,7 @@ function ContentEditor({
         }
         return false;
       case 'comment':
-        if ((editedCommentIsEmpty || editedComment === comment) && !filePath) {
+        if ((editedCommentIsEmpty && !filePath) || editedComment === comment) {
           return true;
         }
         return false;
@@ -223,6 +218,7 @@ function ContentEditor({
   ]);
 
   const handleSetInputState = useCallback((newState: object | null) => {
+    setSubmitError('');
     setInputState(newState);
     inputStateRef.current = newState;
   }, []);
@@ -232,61 +228,58 @@ function ContentEditor({
     onDismiss();
   }, [handleSetInputState, onDismiss]);
 
-  const handleSubmit = useCallback(
-    async (event: any) => {
-      if (banned?.posting) {
-        return;
-      }
-      event.preventDefault();
-      const post = {
+  const bodyKey = contentType === 'comment' ? 'editedComment' : 'editedDescription';
+  const writing = useEditPolish(editForm[bodyKey] || '', (value) =>
+    handleSetInputState({ ...editForm, [bodyKey]: value }), prevInputState?.polishOriginal);
+  const titleWriting = useEditPolish(editedTitle, (value) =>
+    handleSetInputState({ ...editForm, editedTitle: value }), prevInputState?.polishTitleOriginal);
+  const secretWriting = useEditPolish(editedSecretAnswer, (value) =>
+    handleSetInputState({ ...editForm, editedSecretAnswer: value }), prevInputState?.polishSecretOriginal);
+  const blocked = disabled || !!banned?.posting;
+  const reviewing = [writing, titleWriting, secretWriting].some(
+    field => field.pending || !!field.preview
+  );
+  const polish = {
+    polishOriginal: writing.original,
+    polishTitleOriginal: titleWriting.original,
+    polishSecretOriginal: secretWriting.original
+  };
+  const polishRef = useRef(polish);
+  polishRef.current = polish;
+
+  async function handleSubmit() {
+    if (blocked || reviewing || isEditing || editButtonDisabled) return;
+    setIsEditing(true);
+    setSubmitError('');
+    try {
+      await onEditContent({
         ...editForm,
+        ...polish,
+        contentId,
+        contentType,
         editedComment: finalizeEmoji(editedComment),
         editedContent: finalizeEmoji(editedContent),
         editedDescription: finalizeEmoji(editedDescription),
         editedSecretAnswer: finalizeEmoji(editedSecretAnswer),
         editedTitle: finalizeEmoji(editedTitle)
-      };
-      setIsEditing(true);
-      setSubmitError('');
-      try {
-        await onEditContent({ ...post, contentId, contentType });
-        handleDismiss();
-      } catch (error: any) {
-        console.error(error);
-        if (contentType === 'dailyReflection') {
-          // Keep the editor open with the member's text and say why it was
-          // not saved (too short, too long, no longer shared...).
-          setSubmitError(
-            error?.message || 'Could not save your edit. Please try again.'
-          );
-        } else {
-          handleDismiss();
-        }
-      } finally {
-        setIsEditing(false);
-      }
-    },
-    [
-      banned?.posting,
-      contentId,
-      contentType,
-      editForm,
-      editedComment,
-      editedContent,
-      editedDescription,
-      editedSecretAnswer,
-      editedTitle,
-      handleDismiss,
-      onEditContent
-    ]
-  );
+      });
+      handleDismiss();
+    } catch (error: any) {
+      setSubmitError(describeContentMutationError(error,
+        (contentType === 'dailyReflection' && error?.message) ||
+          'Could not save your edit. Please try again.'
+      ));
+    } finally {
+      setIsEditing(false);
+    }
+  }
 
   useEffect(() => {
     return function saveInputStateBeforeUnmount() {
       onSetEditForm({
         contentId,
         contentType,
-        form: inputStateRef.current
+        form: inputStateRef.current && { ...inputStateRef.current, ...polishRef.current }
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -303,6 +296,11 @@ function ContentEditor({
       `}
     >
       <TextEditSection
+        autoFocusTitle={autoFocusTitle}
+        bodyWriting={writing}
+        titleWriting={titleWriting}
+        secretWriting={secretWriting}
+        disabled={isEditing || blocked}
         editedComment={editedComment}
         editedDescription={editedDescription}
         editedSecretAnswer={editedSecretAnswer}
@@ -369,29 +367,15 @@ function ContentEditor({
           {submitError}
         </p>
       ) : null}
-      <div
-        style={{
-          marginTop: '1rem',
-          display: 'flex',
-          flexDirection: 'row-reverse'
-        }}
-      >
-        <Button
-          color={doneColor}
-          loading={isEditing}
-          disabled={editButtonDisabled}
-          onClick={handleSubmit}
-        >
-          {contentType === 'dailyReflection' ? saveLabel : doneLabel}
-        </Button>
-        <Button
-          variant="ghost"
-          style={{ marginRight: '1rem' }}
-          onClick={handleDismiss}
-        >
-          {cancelLabel}
-        </Button>
-      </div>
+      <EditActions
+        writing={contentType === 'subject' ? undefined : writing}
+        disabled={editButtonDisabled || reviewing}
+        blocked={blocked}
+        saving={isEditing}
+        onSave={handleSubmit}
+        onCancel={handleDismiss}
+        saveLabel={contentType === 'dailyReflection' ? 'Save' : 'Done'}
+      />
     </div>
   );
 }

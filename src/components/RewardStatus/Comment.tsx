@@ -1,3 +1,4 @@
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import React, { memo, useMemo, useState } from 'react';
 import ProfilePic from '~/components/ProfilePic';
 import UsernameText from '~/components/Texts/UsernameText';
@@ -167,7 +168,7 @@ function Comment({
                 wordBreak: 'break-word'
               }}
             >
-              {!isEditing && <RichText>{reward.rewardComment}</RichText>}
+              {!isEditing && <><RichText>{reward.rewardComment}</RichText><WritingProvenanceBadge {...reward} /></>}
               {isEditing && (
                 <EditTextArea
                   contentId={reward.id}
@@ -219,10 +220,10 @@ function Comment({
     }
   }
 
-  async function handleSubmitEdit(editedComment: string) {
+  async function handleSubmitEdit(editedComment: string, polishOriginal?: string) {
     try {
-      await editRewardComment({ editedComment, contentId: reward.id });
-      onEditDone({ id: reward.id, text: editedComment });
+      const { rewardComment, editedAt, isAiPolished } = await editRewardComment({ polishOriginal, editedComment, contentId: reward.id });
+      onEditDone({ id: reward.id, data: { rewardComment, editedAt, isAiPolished } });
       onSetIsEditing({
         contentId: reward.id,
         contentType: 'reward',

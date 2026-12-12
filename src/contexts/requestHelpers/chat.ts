@@ -1044,6 +1044,7 @@ export default function chatRequestHelpers({
       channelId,
       topicId,
       topicText,
+      polishOriginal,
       isOwnerPostingOnly,
       postingMode,
       posterIds,
@@ -1053,6 +1054,7 @@ export default function chatRequestHelpers({
       channelId: number;
       topicId: number;
       topicText: string;
+      polishOriginal?: string;
       isOwnerPostingOnly: boolean;
       postingMode?: 'everyone' | 'owner' | 'chosen';
       posterIds?: number[];
@@ -1066,6 +1068,7 @@ export default function chatRequestHelpers({
             channelId,
             topicId,
             topicText,
+            polishOriginal,
             isOwnerPostingOnly,
             postingMode,
             posterIds,
@@ -1268,11 +1271,13 @@ export default function chatRequestHelpers({
     },
     async editChatMessage({
       editedMessage,
+      polishOriginal,
       messageId,
       isSubject,
       subjectId
     }: {
       editedMessage: string;
+      polishOriginal?: string;
       messageId: number;
       isSubject: boolean;
       subjectId: number;
@@ -1280,7 +1285,7 @@ export default function chatRequestHelpers({
       try {
         const { data } = await request.put(
           `${URL}/chat/message`,
-          { editedMessage, messageId, isSubject, subjectId },
+          { editedMessage, polishOriginal, messageId, isSubject, subjectId },
           auth()
         );
         return data;
@@ -3152,11 +3157,13 @@ export default function chatRequestHelpers({
       openCardId: number,
       {
         task,
+        polishOriginal,
         persona,
         sponsorCap,
         presetKey
       }: {
         task: string;
+        polishOriginal?: string;
         persona: 'zero' | 'ciel';
         sponsorCap: number;
         presetKey?: string;
@@ -3165,7 +3172,7 @@ export default function chatRequestHelpers({
       try {
         const { data } = await request.patch(
           `${URL}/chat/sponsored-help/open-cards/${openCardId}`,
-          { task, persona, sponsorCap, presetKey },
+          { task, polishOriginal, persona, sponsorCap, presetKey },
           auth()
         );
         return data;

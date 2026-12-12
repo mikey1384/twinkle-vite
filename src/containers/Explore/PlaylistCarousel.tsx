@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import Carousel from '~/components/Carousel';
 import VideoThumb from '~/components/VideoThumb';
 import DropdownButton from '~/components/Buttons/DropdownButton';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
+import type { WritingProvenanceFields } from '~/types';
 import EditTitleForm from '~/components/Forms/EditTitleForm';
 import EditPlaylistModal from './Modals/EditPlaylistModal';
 import PlaylistModal from '~/components/Modals/PlaylistModal';
@@ -11,7 +13,7 @@ import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { charLimit } from '~/constants/defaultValues';
-import { useAppContext, useExploreContext, useKeyContext } from '~/contexts';
+import { useAppContext, useContentContext, useExploreContext, useKeyContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 const byLabel = 'By';
 const changeVideosLabel = 'Change Videos';
@@ -28,9 +30,11 @@ export default function PlaylistCarousel({
   playlist,
   showAllButton,
   title,
+  editedAt,
+  isAiPolished,
   uploader,
   userIsUploader
-}: {
+}: WritingProvenanceFields & {
   id: number;
   numPlaylistVids: number;
   playlist: any[];
@@ -51,7 +55,7 @@ export default function PlaylistCarousel({
   const onEditPlaylistTitle = useExploreContext(
     (v) => v.actions.onEditPlaylistTitle
   );
-  const [savingEdit, setSavingEdit] = useState(false);
+  const onSetContentState = useContentContext((v) => v.actions.onSetContentState);
   const [onEdit, setOnEdit] = useState(false);
   const [changePLVideosModalShown, setChangePLVideosModalShown] =
     useState(false);
@@ -75,7 +79,7 @@ export default function PlaylistCarousel({
           display: flex;
           align-items: center;
           padding-bottom: 0.8rem;
-          p {
+          > div > p {
             font-size: 2.2rem;
             font-weight: bold;
             cursor: pointer;
@@ -98,7 +102,6 @@ export default function PlaylistCarousel({
         {onEdit ? (
           <EditTitleForm
             autoFocus
-            savingEdit={savingEdit}
             maxLength={charLimit.playlist.title}
             style={{ width: '90%' }}
             title={title}
@@ -114,6 +117,7 @@ export default function PlaylistCarousel({
                 {byLabel} {uploader}
               </small>
             </p>
+            <WritingProvenanceBadge editedAt={editedAt} isAiPolished={isAiPolished} />
           </div>
         )}
         {!onEdit && (userIsUploader || canEditPlaylists) && (
@@ -237,6 +241,8 @@ export default function PlaylistCarousel({
             content: thumb.content,
             rewardLevel: thumb.rewardLevel,
             title: thumb.video_title,
+            editedAt: thumb.editedAt,
+            isAiPolished: thumb.isAiPolished,
             description: thumb.video_description,
             uploaderName: thumb.video_uploader,
             likes: thumb.likes
@@ -247,12 +253,15 @@ export default function PlaylistCarousel({
     });
   }
 
-  async function handleEditedTitleSubmit(title: string) {
-    setSavingEdit(true);
-    await editPlaylistTitle({ title, playlistId });
-    onEditPlaylistTitle({ playlistId, title });
+  async function handleEditedTitleSubmit(title: string, polishTitleOriginal?: string) {
+    const data = await editPlaylistTitle({ title, playlistId, polishTitleOriginal });
+    onEditPlaylistTitle({ playlistId, data });
+    onSetContentState({
+      contentType: 'playlist',
+      contentId: playlistId,
+      newState: data
+    });
     setOnEdit(false);
-    setSavingEdit(false);
   }
 
   async function handleDeleteConfirm() {

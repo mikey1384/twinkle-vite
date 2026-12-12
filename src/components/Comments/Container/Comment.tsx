@@ -1077,22 +1077,22 @@ function Comment({
     </ScopedTheme>
   ) : null;
 
-  async function handleEditDone(editedComment: string) {
+  async function handleEditDone(editedComment: string, polishOriginal?: string) {
     try {
-      const { content } = await editContent({
+      const data = await editContent({
+        polishOriginal,
         editedComment,
         contentId: comment.id,
         contentType: 'comment'
       });
-      onEditDone({ editedComment: content, commentId: comment.id });
+      onEditDone({ data, commentId: comment.id });
       onSetIsEditing({
         contentId: comment.id,
         contentType: 'comment',
         isEditing: false
       });
-      Promise.resolve();
     } catch (error) {
-      Promise.reject(error);
+      throw error;
     }
   }
 

@@ -333,19 +333,21 @@ export default function userRequestHelpers({
       }
     },
     async editRewardComment({
+      polishOriginal,
       editedComment,
       contentId
     }: {
+      polishOriginal?: string;
       editedComment: string;
       contentId: number;
     }) {
       try {
-        await request.put(
+        const { data } = await request.put(
           `${URL}/user/reward`,
-          { editedComment, contentId },
+          { polishOriginal, editedComment, contentId },
           auth()
         );
-        return;
+        return data;
       } catch (error) {
         return handleError(error);
       }
@@ -3043,11 +3045,14 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    async uploadGreeting({ greeting }: { greeting: string }) {
+    async uploadGreeting({ greeting, isAiPolished }: {
+      greeting: string;
+      isAiPolished?: boolean;
+    }) {
       try {
         const { data } = await request.put(
           `${URL}/user/greeting`,
-          { greeting },
+          { greeting, isAiPolished },
           auth()
         );
         return data;
@@ -3233,16 +3238,18 @@ export default function userRequestHelpers({
       }
     },
     async updateUserPictureCaption({
+      polishOriginal,
       caption,
       pictureId
     }: {
+      polishOriginal?: string;
       caption: string;
       pictureId: number;
     }) {
       try {
         const { data } = await request.put(
           `${URL}/user/picture/caption`,
-          { caption, pictureId },
+          { polishOriginal, caption, pictureId },
           auth()
         );
         return data;

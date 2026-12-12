@@ -1,3 +1,4 @@
+import EditedBadge from '~/components/EditedBadge';
 import { observeForeground } from '~/helpers/analyticsExposure';
 import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useRef, useState } from 'react';
@@ -209,6 +210,7 @@ export default function OpenWandCard({
           />
           <div className={taskMainClass}>
             <div className={taskClass}>{card.task}</div>
+            <EditedBadge editedAt={card.editedAt} />
             <div className={lineClass}>{line()}</div>
             {viewer === 'author' && (myTry || showTry) ? (
               <div className={tryNoteClass} data-open-wand-try={myTry ? myTry.status : 'ready'}>

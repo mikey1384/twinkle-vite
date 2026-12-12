@@ -1,3 +1,6 @@
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
+import type useEditPolish from '~/helpers/hooks/useEditPolish';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import React from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import RichText from '~/components/Texts/RichText';
@@ -6,7 +9,7 @@ import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { Color } from '~/constants/css';
 
 export default function Caption({
-  caption,
+  caption, writing, editedAt, isAiPolished, submitting,
   isEditing,
   editedCaption,
   onSetEditedCaption,
@@ -14,6 +17,10 @@ export default function Caption({
   style
 }: {
   caption: string;
+  writing: ReturnType<typeof useEditPolish>;
+  submitting: boolean;
+  editedAt?: number;
+  isAiPolished?: boolean;
   isEditing: boolean;
   editedCaption: string;
   onSetEditedCaption: (text: string) => void;
@@ -49,11 +56,17 @@ export default function Caption({
       <div style={wrapperStyle}>
         <div style={containerStyle}>
           {isEditingCaption ? (
+            <>
             <CaptionEditor
               style={{ width: '100%' }}
               text={editedCaption}
               onSetText={onSetEditedCaption}
             />
+            <WritingPolishPreview writing={writing} disabled={submitting} />
+            <div style={{ marginTop: '0.7rem' }}>
+              <WritingPolishButton edit writing={writing} disabled={submitting || !!writing.preview} />
+            </div>
+            </>
           ) : !stringIsEmpty(caption) ? (
             <RichText
               style={{
@@ -65,6 +78,7 @@ export default function Caption({
               {caption}
             </RichText>
           ) : null}
+          {!isEditingCaption && <WritingProvenanceBadge editedAt={editedAt} isAiPolished={isAiPolished} />}
         </div>
       </div>
     </ErrorBoundary>

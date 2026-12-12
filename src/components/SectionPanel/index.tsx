@@ -1,15 +1,12 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import Body from './Body';
 import SearchInput from '~/components/Texts/SearchInput';
-import Input from '~/components/Texts/Input';
+import EditTitleForm from '~/components/Forms/EditTitleForm';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
-import Button from '~/components/Button';
-import { addEmoji, stringIsEmpty } from '~/helpers/stringHelpers';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
 import { css } from '@emotion/css';
-import { useOutsideClick } from '~/helpers/hooks';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { useSectionPanelVars } from '~/theme/hooks/useSectionPanelVars';
 
@@ -50,7 +47,7 @@ export default function SectionPanel({
   onLoadMore?: () => void;
   children?: React.ReactNode;
   loadMoreButtonShown?: boolean;
-  onEditTitle?: (v: string) => void | Promise<void>;
+  onEditTitle?: (v: string, isAiPolished: boolean) => void | Promise<void>;
   onSearch?: (v: string) => void;
   placeholder?: string;
   searchPlaceholder?: string;
@@ -60,34 +57,17 @@ export default function SectionPanel({
   innerStyle?: React.CSSProperties;
   elevated?: boolean;
 }) {
-  const [savingEdit, setSavingEdit] = useState(false);
   const [loading, setLoading] = useState(false);
   const [onEdit, setOnEdit] = useState(false);
-  const [editedTitle, setEditedTitle] = useState(
-    typeof title === 'string' ? title : ''
-  );
   const {
     themeName,
     accentColorKey: sectionPanelColorKey,
     headerTextColor,
     headerTextShadow,
-    successColor,
     styleVars
   } = useSectionPanelVars({
     customThemeName: customColorTheme
   });
-
-  const TitleInputContainerRef = useRef<HTMLDivElement | null>(null);
-  const TitleInputRef = useRef<HTMLInputElement | null>(null);
-
-  useOutsideClick(
-    [TitleInputRef, TitleInputContainerRef],
-    () => {
-      setOnEdit(false);
-      setEditedTitle(typeof title === 'string' ? title : '');
-    },
-    { enabled: onEdit && !savingEdit }
-  );
 
   const paddingTop = useMemo(() => {
     return inverted ? '1.7rem' : '1rem';
@@ -180,46 +160,17 @@ export default function SectionPanel({
                 width: 100%;
               `}
             >
-              {onEdit ? (
-                <div
-                  ref={TitleInputContainerRef}
-                  className={css`
-                    width: 100%;
-                    display: flex;
-                    align-items: center;
-                  `}
-                >
-                  <Input
-                    inputRef={TitleInputRef as any}
-                    style={{ width: '100%' }}
-                    maxLength={100}
-                    placeholder={placeholder}
-                    autoFocus
-                    onChange={(text) => setEditedTitle(addEmoji(text))}
-                    onKeyPress={(event: { key: string }) => {
-                      if (
-                        !stringIsEmpty(editedTitle) &&
-                        event.key === 'Enter'
-                      ) {
-                        onChangeTitle(editedTitle);
-                      }
-                    }}
-                    value={editedTitle}
-                  />
-                  {!stringIsEmpty(editedTitle) && title !== editedTitle && (
-                    <Button
-                      loading={savingEdit}
-                      style={{ marginLeft: '1rem', zIndex: 1000 }}
-                      variant="soft"
-                      tone="raised"
-                      disabled={savingEdit}
-                      color={successColor}
-                      onClick={() => onChangeTitle(editedTitle)}
-                    >
-                      <Icon icon="check" size="lg" />
-                    </Button>
-                  )}
-                </div>
+              {onEdit && canEdit && onEditTitle ? (
+                <EditTitleForm
+                  autoFocus
+                  title={typeof title === 'string' ? title : ''}
+                  placeholder={placeholder}
+                  onClickOutSide={() => setOnEdit(false)}
+                  onEditSubmit={async (value, original) => {
+                    await onEditTitle(value, !!original);
+                    setOnEdit(false);
+                  }}
+                />
               ) : (
                 <div
                   className={css`
@@ -251,10 +202,7 @@ export default function SectionPanel({
                         text-decoration: underline;
                       }
                     `}
-                    onClick={() => {
-                      setOnEdit(true);
-                      setEditedTitle(typeof title === 'string' ? title : '');
-                    }}
+                    onClick={() => setOnEdit(true)}
                   >
                     <Icon icon="pencil-alt" />
                     &nbsp;&nbsp;{editLabel}
@@ -346,19 +294,6 @@ export default function SectionPanel({
       </div>
     </ScopedTheme>
   );
-
-  async function onChangeTitle(title: string) {
-    if (savingEdit) return;
-    setSavingEdit(true);
-    try {
-      await onEditTitle?.(title);
-      setOnEdit(false);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setSavingEdit(false);
-    }
-  }
 
   async function handleLoadMore() {
     if (!loading) {

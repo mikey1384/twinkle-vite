@@ -1,4 +1,6 @@
 import React, { memo, useMemo, useRef, useState } from 'react';
+import MessageEditMetadata from '../../Message/MessageBody/MessageEditMetadata';
+import type { ChatTextEdit, SavedTopicEdit } from '~/contexts/Chat/canonicalSettingsState';
 import UsernameText from '~/components/Texts/UsernameText';
 import Button from '~/components/Button';
 import moment from 'moment';
@@ -54,17 +56,7 @@ function TopicItem({
   isTwoPeopleChat?: boolean;
   isAIChannel: boolean;
   isOwner: boolean;
-  onEditTopic?: ({
-    topicText,
-    isOwnerPostingOnly,
-    customInstructions,
-    isSharedWithOtherUsers
-  }: {
-    topicText: string;
-    isOwnerPostingOnly: boolean;
-    customInstructions?: string;
-    isSharedWithOtherUsers?: boolean;
-  }) => void;
+  onEditTopic?: (edit: SavedTopicEdit) => void;
   onDeleteTopic?: (id: number) => void;
   pinnedTopicIds: number[];
   content: string;
@@ -72,6 +64,7 @@ function TopicItem({
   username: string;
   timeStamp: number;
   settings: {
+    textEdit?: ChatTextEdit;
     customInstructions?: string;
     isOwnerPostingOnly?: boolean;
     postingMode?: 'everyone' | 'owner' | 'chosen';
@@ -189,6 +182,7 @@ function TopicItem({
               }}
             />
             <small>{displayedTime}</small>
+            <MessageEditMetadata textEdit={settings?.textEdit} />
           </div>
         </div>
       </div>

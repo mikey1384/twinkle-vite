@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import Button from '~/components/Button';
+import EditActions from './EditActions';
+import useEditPolish from '~/helpers/hooks/useEditPolish';
+import { describeContentMutationError } from '~/helpers/contentPermissions';
 import Textarea from '~/components/Texts/Textarea';
 import { useKeyContext } from '~/contexts';
 import { editFormTextStates } from '~/constants/state';
@@ -40,7 +42,7 @@ export default function EditTextArea({
   marginTop?: string;
   maxRows?: number;
   onCancel: () => any;
-  onEditDone: (text: string) => any;
+  onEditDone: (text: string, polishOriginal?: string) => any;
   placeholder?: string;
   rows?: number;
   style?: React.CSSProperties;
@@ -49,14 +51,15 @@ export default function EditTextArea({
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const banned = useKeyContext((v) => v.myState.banned);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
+  const [error, setError] = useState('');
   const submitting = useRef(false);
-
-  const prevEditState =
-    editFormTextStates[contentId + contentType + (isPinned ? 'pinned' : '')];
-
-  const editTextRef = useRef(prevEditState || '');
-  const [editText, setEditText] = useState(prevEditState || '');
+  const key = contentId + contentType + (isPinned ? 'pinned' : '');
+  const saved = editFormTextStates[key];
+  const original = replaceFakeAtSymbol(text);
+  const [editText, setEditText] = useState<string>(saved?.text ?? original);
+  const writing = useEditPolish(editText, handleSetEditText, saved?.original);
+  const draft = useRef({ text: editText, original: writing.original });
+  draft.current = { text: editText, original: writing.original };
   const resolvedRows = compactMode && rows === 4 ? 2 : rows;
   const textAreaClassName = compactMode
     ? css`
@@ -65,17 +68,6 @@ export default function EditTextArea({
         padding: 0.58rem 0.7rem !important;
       `
     : '';
-
-  useEffect(() => {
-    handleSetEditText(prevEditState || editTextRef.current || '');
-  }, [prevEditState]);
-
-  useEffect(() => {
-    if (!editText) {
-      handleSetEditText(replaceFakeAtSymbol(text));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
 
   const commentExceedsCharLimit = useMemo(
     () =>
@@ -89,13 +81,13 @@ export default function EditTextArea({
 
   useEffect(() => {
     return function saveTextBeforeUnmount() {
-      if (editTextRef.current !== text && !submitting.current) {
-        editFormTextStates[
-          contentId + contentType + (isPinned ? 'pinned' : '')
-        ] = editTextRef.current;
+      if (draft.current.text !== original && !submitting.current) {
+        editFormTextStates[key] = draft.current;
+      } else {
+        delete editFormTextStates[key];
       }
     };
-  }, [contentId, contentType, isPinned, text]);
+  }, [key, original]);
 
   return (
     <div style={{ lineHeight: 1, ...style }}>
@@ -111,6 +103,7 @@ export default function EditTextArea({
         hasError={!!commentExceedsCharLimit}
         maxRows={maxRows}
         minRows={resolvedRows}
+        readOnly={isEditing}
         value={editText}
         onChange={handleChange}
         onKeyUp={handleKeyUp}
@@ -120,58 +113,16 @@ export default function EditTextArea({
           {commentExceedsCharLimit?.message}
         </small>
       )}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'row-reverse',
-          gap: compactMode ? '0.45rem' : undefined,
-          marginTop: compactMode ? '0.45rem' : '1rem'
-        }}
-      >
-        <Button
-          color={doneColor}
-          onClick={onSubmit}
-          loading={isEditing}
-          size={compactMode ? 'sm' : 'md'}
-          uppercase={!compactMode}
-          style={
-            compactMode
-              ? {
-                  borderRadius: 8,
-                  fontSize: '1.1rem',
-                  minHeight: '2.4rem',
-                  padding: '0.5rem 0.8rem'
-                }
-              : undefined
-          }
-          disabled={
-            (!allowEmptyText && stringIsEmpty(editText)) ||
-            !!commentExceedsCharLimit ||
-            text === editText ||
-            disabled
-          }
-        >
-          Done
-        </Button>
-        <Button
-          variant="ghost"
-          size={compactMode ? 'sm' : 'md'}
-          uppercase={!compactMode}
-          style={{
-            ...(compactMode
-              ? {
-                  borderRadius: 8,
-                  fontSize: '1.1rem',
-                  minHeight: '2.4rem',
-                  padding: '0.5rem 0.7rem'
-                }
-              : { marginRight: '1rem' })
-          }}
-          onClick={handleCancel}
-        >
-          Cancel
-        </Button>
-      </div>
+      {error && <small role="alert">{error}</small>}
+      <EditActions
+        writing={writing}
+        blocked={disabled || !!banned?.posting}
+        saving={isEditing}
+        disabled={(!allowEmptyText && stringIsEmpty(editText)) ||
+          !!commentExceedsCharLimit || original === editText}
+        onSave={onSubmit}
+        onCancel={handleCancel}
+      />
     </div>
   );
 
@@ -180,7 +131,8 @@ export default function EditTextArea({
   }
 
   function handleCancel() {
-    handleSetEditText('');
+    submitting.current = true;
+    delete editFormTextStates[key];
     onCancel();
   }
 
@@ -192,23 +144,20 @@ export default function EditTextArea({
 
   function handleSetEditText(text: string) {
     setEditText(text);
-    editTextRef.current = text;
+    setError('');
   }
 
   async function onSubmit() {
-    if (banned?.posting) {
-      return;
-    }
+    if (disabled || banned?.posting || submitting.current) return;
     submitting.current = true;
-    if (editFormTextStates[contentId + contentType + 'pinned']) {
-      editFormTextStates[contentId + contentType + 'pinned'] = '';
-    }
-    editFormTextStates[contentId + contentType] = '';
     setIsEditing(true);
     try {
-      await onEditDone(finalizeEmoji(editText));
+      await onEditDone(finalizeEmoji(editText), writing.original);
+      delete editFormTextStates[contentId + contentType + 'pinned'];
+      delete editFormTextStates[contentId + contentType];
     } catch (error) {
-      console.error(error);
+      submitting.current = false;
+      setError(describeContentMutationError(error, 'Could not save your edit. Please try again.'));
     } finally {
       setIsEditing(false);
     }

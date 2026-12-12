@@ -206,7 +206,7 @@ export default function MainContent({
           isNotification={!!isNotification}
           onClickSecretAnswer={onClickSecretAnswer}
         />
-        {(contentType === 'subject' || contentType === 'comment') &&
+        {['subject', 'comment', 'url', 'video', 'picture'].includes(contentType) &&
           !secretHidden && !isEditing && !isNotification &&
           !contentState.isDeleted && !contentState.isDeleteNotification && (
             <WritingProvenanceBadge {...contentState} />

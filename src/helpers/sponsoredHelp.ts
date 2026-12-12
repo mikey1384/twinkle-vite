@@ -528,6 +528,7 @@ export interface OpenWandCardView {
   senderId: number;
   senderUsername: string;
   task: string;
+  editedAt?: number | null;
   taskKind: string;
   sponsorCap: number;
   sponsoredLeft: number;

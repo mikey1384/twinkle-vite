@@ -28,6 +28,7 @@ function mount(polishWriting: PolishFn, props: Record<string, unknown> = {}) {
   const mod = compile(MODAL, {
     react: view.hooks,
     '@emotion/css': { css, cx },
+    '~/helpers/featureHealthBeacon': { reportFeatureHealth: noop, featureHealthErrorCode: noop },
     '~/components/Modal': Modal,
     '~/components/Button': 'button',
     '~/components/Icon': noop,

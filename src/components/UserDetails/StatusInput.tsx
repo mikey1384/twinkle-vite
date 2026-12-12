@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
-import Button from '~/components/Button';
+import EditActions from '~/components/Texts/EditActions';
+import useEditPolish from '~/helpers/hooks/useEditPolish';
 import Textarea from '~/components/Texts/Textarea';
 import ColorSelector from '~/components/ColorSelector';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
 import { Color, borderRadius } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { exceedsCharLimit } from '~/helpers/stringHelpers';
 import Icon from '~/components/Icon';
 
@@ -27,13 +27,12 @@ export default function StatusInput({
   innerRef: React.RefObject<any>;
   onCancel: () => void;
   statusColor: string;
-  onStatusSubmit: () => void;
+  onStatusSubmit: (isAiPolished: boolean) => void;
   onTextChange: (text: string) => void;
   setColor: (color: string) => void;
   submitting?: boolean;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColorKey = doneRole.colorKey || 'blue';
+  const writing = useEditPolish(editedStatusMsg || '', onTextChange);
   const statusExceedsCharLimit = useMemo(
     () =>
       exceedsCharLimit({
@@ -137,40 +136,14 @@ export default function StatusInput({
               selectedColor={statusColor}
             />
           </div>
-          <div
-            style={{
-              marginTop: '1rem',
-              display: 'flex',
-              justifyContent: 'center'
-            }}
-          >
-            <Button
-              disabled={submitting}
-              variant="solid"
-              tone="raised"
-              color="darkerGray"
-              onClick={onCancel}
-              style={{ fontSize: '1.1rem' }}
-            >
-              Cancel
-            </Button>
-            <Button
-              loading={submitting}
-              color={doneColorKey}
-              variant="solid"
-              tone="raised"
-              disabled={
-                !!exceedsCharLimit({
-                  contentType: 'statusMsg',
-                  text: editedStatusMsg
-                })
-              }
-              style={{ marginLeft: '1rem', fontSize: '1.1rem' }}
-              onClick={onStatusSubmit}
-            >
-              Enter
-            </Button>
-          </div>
+          <EditActions
+            writing={writing}
+            saving={submitting}
+            disabled={!!statusExceedsCharLimit}
+            onCancel={onCancel}
+            onSave={() => onStatusSubmit(!!writing.original)}
+            saveLabel="Enter"
+          />
         </div>
       )}
     </ErrorBoundary>

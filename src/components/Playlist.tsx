@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import Loading from '~/components/Loading';
 import VideoThumbImage from '~/components/VideoThumbImage';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import Link from '~/components/Link';
 import InvalidPage from '~/components/InvalidPage';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -18,11 +19,9 @@ const uploadedByLabel = 'Uploaded by';
 
 export default function Playlist({
   onLinkClick = () => null,
-  onLoad,
   playlistId
 }: {
   onLinkClick?: () => void;
-  onLoad?: (params: any) => void;
   playlistId: string | number;
 }) {
   const loadPlaylistVideos = useAppContext(
@@ -59,14 +58,18 @@ export default function Playlist({
     async function handleLoadPlaylistVideos() {
       const {
         title,
+        editedAt,
+        isAiPolished,
         results: videos,
         loadMoreButton
       } = await loadPlaylistVideos({
         playlistId
       });
-      if (typeof onLoad === 'function') {
-        onLoad({ exists: videos.length > 0, title });
-      }
+      onSetContentState({
+        contentType: 'playlist',
+        contentId: Number(playlistId),
+        newState: { title, editedAt, isAiPolished }
+      });
       for (const video of videos) {
         onSetContentState({
           contentId: video.id,
@@ -204,6 +207,7 @@ function PlaylistVideoItem({
         <p style={{ color: Color.gray(), fontSize: '1.5rem' }}>
           {uploadedByLabel} {video.uploaderName}
         </p>
+        <WritingProvenanceBadge {...video} />
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
+import EditedBadge from '~/components/EditedBadge';
+import useRecommendationPolish from './useRecommendationPolish';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import {
   RECOMMENDATION_REPLY_COUNTER_FROM,
@@ -32,6 +34,7 @@ export default function AuthorResponseControls({
   onReply: (args: {
     recommendationId: number;
     replyText: string | null;
+    editAiPolished?: boolean;
   }) => Promise<WriteResult>;
   onResponse: (response: RecommendationResponse) => void;
   // 'reveal' sits inside the Collect modal's warm note cards.
@@ -45,6 +48,9 @@ export default function AuthorResponseControls({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const polish = useRecommendationPolish({
+    text: draft, replace: setDraft, setError, saving: Boolean(pending), field: 'reply'
+  });
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -68,6 +74,7 @@ export default function AuthorResponseControls({
           </span>
           <span className={quoteTextCls}>
             <b>You:</b> {reply}
+            {response?.authorReplyEditedAt ? <> <EditedBadge editedAt={response.authorReplyEditedAt} /></> : null}
           </span>
           <button
             type="button"
@@ -94,6 +101,7 @@ export default function AuthorResponseControls({
                 (event.nativeEvent as unknown as { isComposing?: boolean })
                   ?.isComposing
               );
+              polish.recordEdit(value);
               setDraft(composing ? value : clampReplyDraft(value));
             }}
             onCompositionEnd={(event) =>
@@ -104,7 +112,7 @@ export default function AuthorResponseControls({
             }}
             placeholder="Say thanks in one line…"
             aria-label="Reply to this recommendation"
-            disabled={Boolean(pending)}
+            disabled={Boolean(pending) || polish.pending}
             autoFocus
           />
           <span className={formActionsCls}>
@@ -116,12 +124,13 @@ export default function AuthorResponseControls({
                 {draftLength}/{RECOMMENDATION_REPLY_MAX}
               </small>
             )}
+            {polish.button}
             {reply && (
               <button
                 type="button"
                 className={linkButtonCls}
                 onClick={handleClear}
-                disabled={Boolean(pending)}
+                disabled={Boolean(pending) || polish.pending}
               >
                 {pending === 'clear' ? <Spinner /> : null}
                 Clear
@@ -138,7 +147,7 @@ export default function AuthorResponseControls({
             <button
               type="submit"
               className={saveButtonCls}
-              disabled={Boolean(pending)}
+              disabled={Boolean(pending) || polish.pending}
             >
               {pending === 'save' ? <Spinner /> : null}
               Save
@@ -179,6 +188,7 @@ export default function AuthorResponseControls({
           )}
         </div>
       )}
+      {editing && polish.hint && <small role="status">{polish.hint}</small>}
       {error && (
         <small className={errorCls} role="alert">
           {error}
@@ -188,6 +198,7 @@ export default function AuthorResponseControls({
   );
 
   function startEditing() {
+    polish.reset();
     setError('');
     setDraft(reply || '');
     setEditing(true);
@@ -195,6 +206,7 @@ export default function AuthorResponseControls({
 
   function cancelEditing() {
     if (pending) return;
+    polish.reset();
     setEditing(false);
     setDraft('');
     setError('');
@@ -207,14 +219,14 @@ export default function AuthorResponseControls({
 
   async function handleSave(event: React.FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || polish.inFlight.current) return;
     const replyText = normalizeReplyDraft(draft);
     if (replyText === reply) {
       setEditing(false);
       return;
     }
     const saved = await write(replyText ? 'save' : 'clear', () =>
-      onReply({ recommendationId, replyText })
+      onReply({ recommendationId, replyText, ...(polish.applied ? { editAiPolished: true } : {}) })
     );
     if (saved && mountedRef.current) {
       setEditing(false);
@@ -223,7 +235,7 @@ export default function AuthorResponseControls({
   }
 
   async function handleClear() {
-    if (pending) return;
+    if (pending || polish.inFlight.current) return;
     const saved = await write('clear', () =>
       onReply({ recommendationId, replyText: null })
     );
@@ -442,6 +454,8 @@ const inputCls = css`
 
 const formActionsCls = css`
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;

@@ -451,6 +451,7 @@ test('the socket treats both events as invalidations and ignores attached rows',
 
 function loadContentReducer() {
   return compile('src/contexts/Content/reducer.ts', {
+    '~/helpers/recommendationAuthorResponses': {},
     '~/constants/defaultValues': { defaultContentState: { comments: [], subjects: [] } },
     uuid: {}, './idListHelpers': {}, '~/helpers/liveComments': { getLiveObservedAt: () => 1 },
     '~/helpers/contentPageSeed': {}, './spoilerState': {}
@@ -553,7 +554,7 @@ test('P1 account binding: note writes and status reads never use another account
       get: (url, config) => { sent.push({ url, config }); return new Promise((r) => { release = () => r({ data: { recommendationNote: { reason: 'x', isNotePrivate: true, privateReason: 'A secret' } } }); }); }
     },
     '~/constants/URL': '/api', axios: {}, '~/helpers/stringHelpers': {}, '~/helpers': {}, '~/helpers/analytics': {},
-    '~/helpers/liveComments': { getLiveObservedAt: () => 1 }, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
+    '~/helpers/liveComments': { getLiveObservedAt: () => 1 }, '~/helpers/subjectSparkForum': {}, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
     '~/helpers/contentBatch': { createContentBatcher: noop }, '~/helpers/homeFeedImpressions': {},
     '~/helpers/aiImageModels': {}, '~/helpers/recommendationResponses': recommendationResponses,
     '~/helpers/authTokenIdentity': statusHarness.authTokenIdentity
@@ -663,7 +664,7 @@ test('P1 invalidation reads use their own transport request and older detail com
   const helpers = compile('src/contexts/requestHelpers/content.ts', {
     './axiosInstance': { get: async (url, c) => { config = c; return { data: { recommendations: [] } }; } },
     '~/constants/URL': '/api', axios: {}, '~/helpers/stringHelpers': {}, '~/helpers': {}, '~/helpers/analytics': {},
-    '~/helpers/liveComments': { getLiveObservedAt: () => 42 }, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
+    '~/helpers/liveComments': { getLiveObservedAt: () => 42 }, '~/helpers/subjectSparkForum': {}, '~/helpers/featuredSubjects': {}, '~/helpers/aiImageHistory': {},
     '~/helpers/contentBatch': { createContentBatcher: noop }, '~/helpers/homeFeedImpressions': {},
     '~/helpers/aiImageModels': {}, '~/helpers/recommendationResponses': {}, '~/helpers/authTokenIdentity': {}
   }).default({ auth: () => ({ headers: { authorization: 't' } }), handleError: (error) => { throw error; } });

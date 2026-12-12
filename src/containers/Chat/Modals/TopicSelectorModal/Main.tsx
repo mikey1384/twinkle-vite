@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Loading from '~/components/Loading';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
+import type { SavedTopicEdit } from '~/contexts/Chat/canonicalSettingsState';
 import TopicItem from './TopicItem';
 import Icon from '~/components/Icon';
 import FilterBar from '~/components/FilterBar';
@@ -173,25 +174,7 @@ export default function Main({
                   pinnedTopicIds={pinnedTopicIds}
                   pathId={pathId}
                   {...(activeCurrentTopic as any)}
-                  onEditTopic={({
-                    topicText,
-                    isOwnerPostingOnly,
-                    customInstructions,
-                    isSharedWithOtherUsers
-                  }: {
-                    topicText: string;
-                    isOwnerPostingOnly: boolean;
-                    customInstructions?: string;
-                    isSharedWithOtherUsers?: boolean;
-                  }) =>
-                    handleEditTopic({
-                      topicText,
-                      isOwnerPostingOnly,
-                      topicId: activeCurrentTopicId,
-                      customInstructions,
-                      isSharedWithOtherUsers
-                    })
-                  }
+                  onEditTopic={(edit: SavedTopicEdit) => handleEditTopic(activeCurrentTopicId, edit)}
                   onDeleteTopic={onDeleteTopic}
                 />
               </>
@@ -216,25 +199,7 @@ export default function Main({
                   pinnedTopicIds={pinnedTopicIds}
                   pathId={pathId}
                   {...(activeFeaturedTopic as any)}
-                  onEditTopic={({
-                    topicText,
-                    isOwnerPostingOnly,
-                    customInstructions,
-                    isSharedWithOtherUsers
-                  }: {
-                    topicText: string;
-                    isOwnerPostingOnly: boolean;
-                    customInstructions?: string;
-                    isSharedWithOtherUsers?: boolean;
-                  }) =>
-                    handleEditTopic({
-                      topicText,
-                      isOwnerPostingOnly,
-                      topicId: activeFeaturedTopicId,
-                      customInstructions,
-                      isSharedWithOtherUsers
-                    })
-                  }
+                  onEditTopic={(edit: SavedTopicEdit) => handleEditTopic(activeFeaturedTopicId, edit)}
                   onDeleteTopic={onDeleteTopic}
                 />
               </>
@@ -361,25 +326,7 @@ export default function Main({
                   pinnedTopicIds={pinnedTopicIds}
                   pathId={pathId}
                   {...((subjectObj[subject.id] || subject) as any)}
-                  onEditTopic={({
-                    topicText,
-                    isOwnerPostingOnly,
-                    customInstructions,
-                    isSharedWithOtherUsers
-                  }: {
-                    topicText: string;
-                    isOwnerPostingOnly: boolean;
-                    customInstructions?: string;
-                    isSharedWithOtherUsers?: boolean;
-                  }) =>
-                    handleEditTopic({
-                      topicText,
-                      isOwnerPostingOnly,
-                      topicId: subject.id,
-                      customInstructions,
-                      isSharedWithOtherUsers
-                    })
-                  }
+                  onEditTopic={(edit: SavedTopicEdit) => handleEditTopic(subject.id, edit)}
                   onDeleteTopic={onDeleteTopic}
                 />
               )
@@ -419,25 +366,7 @@ export default function Main({
                   onSelectTopic={onSelectTopic}
                   pathId={pathId}
                   {...((subjectObj[subject?.id] || subject) as any)}
-                  onEditTopic={({
-                    topicText,
-                    isOwnerPostingOnly,
-                    customInstructions,
-                    isSharedWithOtherUsers
-                  }: {
-                    topicText: string;
-                    isOwnerPostingOnly: boolean;
-                    customInstructions?: string;
-                    isSharedWithOtherUsers?: boolean;
-                  }) =>
-                    handleEditTopic({
-                      topicText,
-                      isOwnerPostingOnly,
-                      topicId: subject.id,
-                      customInstructions,
-                      isSharedWithOtherUsers
-                    })
-                  }
+                  onEditTopic={(edit: SavedTopicEdit) => handleEditTopic(subject.id, edit)}
                   onDeleteTopic={onDeleteTopic}
                 />
               )
@@ -474,53 +403,32 @@ export default function Main({
     setActiveTab(tab);
   }
 
-  function handleEditTopic({
-    topicText,
-    isOwnerPostingOnly,
-    topicId,
-    customInstructions,
-    isSharedWithOtherUsers
-  }: {
-    topicText: string;
-    isOwnerPostingOnly: boolean;
-    topicId: number;
-    customInstructions?: string;
-    isSharedWithOtherUsers?: boolean;
-  }) {
-    // Keep both paginated lists in sync with an acknowledged topic edit.
-    // Otherwise their next page replaces the locally edited label with an old snapshot.
+  function handleEditTopic(topicId: number, { topicText, ...saved }: SavedTopicEdit) {
+    // Both paginated lists and the current/featured snapshot share a merge.
+    const update = (topic: any) => ({
+      ...topic,
+      content: topicText,
+      settings: {
+        ...topic?.settings,
+        isOwnerPostingOnly: saved.isOwnerPostingOnly,
+        ...(saved.textEdit && { textEdit: saved.textEdit }),
+        ...(typeof saved.customInstructions === 'string' && {
+          customInstructions: saved.customInstructions
+        }),
+        ...(typeof saved.isSharedWithOtherUsers === 'boolean' && {
+          isSharedWithOtherUsers: saved.isSharedWithOtherUsers
+        })
+      }
+    });
     const updateList = (prev: any) => ({
       ...prev,
-      subjects: prev.subjects.map((subject: any) => subject.id === topicId ? {
-        ...subject,
-        content: topicText,
-        settings: {
-          ...subject.settings,
-          isOwnerPostingOnly,
-          ...(typeof customInstructions !== 'undefined' && { customInstructions }),
-          ...(typeof isSharedWithOtherUsers === 'boolean' && { isSharedWithOtherUsers })
-        }
-      } : subject)
+      subjects: prev.subjects.map((subject: any) =>
+        subject.id === topicId ? update(subject) : subject
+      )
     });
     onSetAllTopicObj(updateList);
     onSetMyTopicObj(updateList);
-    setSubjectObj((prev) => ({
-      ...prev,
-      [topicId]: {
-        ...prev[topicId],
-        content: topicText,
-        settings: {
-          ...(prev[topicId]?.settings || {}),
-          isOwnerPostingOnly,
-          ...(typeof customInstructions !== 'undefined' && {
-            customInstructions
-          }),
-          ...(typeof isSharedWithOtherUsers === 'boolean' && {
-            isSharedWithOtherUsers
-          })
-        }
-      }
-    }));
+    setSubjectObj((prev) => ({ ...prev, [topicId]: update(prev[topicId]) }));
   }
 
   async function handleLoadMoreTopics(mineOnly: boolean) {

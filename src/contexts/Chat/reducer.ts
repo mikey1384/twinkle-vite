@@ -2457,6 +2457,7 @@ export default function ChatReducer(
             channel: state.channelsObj[action.channelId],
             topicId: action.topicId,
             topicTitle: action.topicTitle,
+            textEdit: action.textEdit,
             isOwnerPostingOnly: action.isOwnerPostingOnly,
             postingMode: action.postingMode,
             postingSetBy: action.postingSetBy,
@@ -2968,7 +2969,16 @@ export default function ChatReducer(
       };
     }
     case 'EDIT_MESSAGE': {
-      const prevChannelObj = state.channelsObj[action.channelId];
+      // Only a persisted user edit carries textEdit. Merge its public fields
+      // into each loaded copy without replacing card or generation settings.
+      const prevChannelObj = action.textEdit
+        ? updateChannelMessageSettings(
+            state.channelsObj[action.channelId],
+            action.messageId,
+            { textEdit: action.textEdit },
+            action.editedMessage
+          )
+        : state.channelsObj[action.channelId];
       if (action.settings?.websiteAgentCard?.asyncTask) {
         const previousSettings =
           prevChannelObj?.messagesObj?.[action.messageId]?.settings;

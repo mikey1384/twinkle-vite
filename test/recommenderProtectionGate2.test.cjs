@@ -17,7 +17,8 @@ function contentStore(initial) {
   const reduce = compile('src/contexts/Content/reducer.ts', {
     '~/constants/defaultValues': { defaultContentState: { comments: [], subjects: [] } },
     uuid: {}, './idListHelpers': {}, '~/helpers/liveComments': { getLiveObservedAt: () => 1 },
-    '~/helpers/contentPageSeed': {}, './spoilerState': {}
+    '~/helpers/contentPageSeed': {}, './spoilerState': {},
+    '~/helpers/recommendationAuthorResponses': compile('src/helpers/recommendationAuthorResponses.ts', {})
   }).default;
   const actions = compile('src/contexts/Content/actions.ts', {
     '~/helpers/liveComments': { getLiveObservedAt: () => 1 },
@@ -111,7 +112,7 @@ test('video, link and gallery entry points apply the shared protection check', (
   assert.match(frame, /const canEditCaption = userIsUploader && !protectedByRecommender;/);
   assert.match(frame, /\{canEditCaption && \(\s*<button/);
   assert.match(frame, /userIsUploader=\{canEditCaption\}/);
-  assert.match(frame, /async function handleEditCaption\(text: string\) \{\s*if \(!canEditCaption\) return;/);
+  assert.match(frame, /async function handleEditCaption\(text: string, polishOriginal\?: string\) \{\s*if \(!canEditCaption\) return;/);
   const archived = source('src/containers/Profile/Body/Home/Pictures/AddPictureModal/ArchivedPicture.tsx');
   assert.match(archived, /\{!isSelected && !protectedByRecommender && \(/);
   assert.match(archived, /confirmModalShown && !protectedByRecommender/);
@@ -153,6 +154,7 @@ function imageModalFixture() {
     '~/components/Button': Button,
     '~/components/Modal': 'dialog',
     './Caption': noop,
+    '~/helpers/hooks/useEditPolish': () => ({ pending: false, preview: null, restore: noop }),
     './ImageEditModal': noop,
     '~/components/Icon': noop,
     '~/contexts': {
@@ -257,19 +259,25 @@ test('comment surfaces read protection from the shared hook; protection errors r
 test('an endorsement that arrives mid-edit disables Save and closes the delete confirmation', () => {
   const panel = source('src/components/Subjects/SubjectPanel.tsx');
   assert.match(panel, /useEffect\(\(\) => \{\s*if \(protectedByRecommender\) setConfirmModalShown\(false\);\s*\}, \[protectedByRecommender\]\);/);
-  assert.match(panel, /disabled=\{editDoneButtonDisabled \|\| protectedByRecommender\}/);
-  assert.match(panel, /\{protectedByRecommender \? \(\s*<RecommenderProtectionNotice \/>/);
   assert.match(panel, /\{confirmModalShown && !protectedByRecommender && \(/);
-  assert.match(panel, /async function handleEditDoneRequest\(\) \{\s*\/\/[^\n]*\n\s*if \(protectedByRecommender\) return;/);
-  // an in-flight write the API rejects keeps the draft and explains why
-  assert.match(panel, /catch \(error\) \{\s*\/\/ the draft stays open[\s\S]{0,80}setMutationError\(\s*describeContentMutationError\(/);
+  for (const owner of [panel, source('src/containers/VideoPage/Details/index.tsx'), source('src/containers/LinkPage/Description.tsx')]) {
+    assert.match(owner, /<ContentEditor[\s\S]*?disabled=\{protectedByRecommender\}/);
+    assert.match(owner, /\{protectedByRecommender && <RecommenderProtectionNotice \/>/);
+  }
+  const editor = source('src/components/ContentPanel/Body/ContentEditor/index.tsx');
+  assert.match(editor, /const blocked = disabled \|\|/);
+  assert.match(editor, /<EditActions[\s\S]*?blocked=\{blocked\}/);
+  assert.match(editor, /async function handleSubmit\(\) \{\s*if \(blocked \|\|/);
+  // The shared submit path must leave the draft open when the server rejects it.
+  assert.match(editor, /await onEditContent\([\s\S]*?handleDismiss\(\);\s*\} catch [^{]+\{\s*setSubmitError\(\s*describeContentMutationError\(/);
+  assert.match(source('src/components/Texts/EditActions.tsx'), /onClick=\{onSave\}\s*disabled=\{disabled \|\| blocked/);
   assert.match(panel, /async function deleteThis\(\) \{\s*if \(protectedByRecommender\) \{/);
 
   const target = source('src/components/ContentPanel/TargetContent/Comment.tsx');
   assert.match(target, /useEffect\(\(\) => \{\s*if \(isProtectedByRecommender\) setConfirmModalShown\(false\);\s*\}, \[isProtectedByRecommender\]\);/);
   assert.match(target, /<EditTextArea[\s\S]{0,160}disabled=\{isProtectedByRecommender\}/);
   assert.match(target, /\{confirmModalShown && !isProtectedByRecommender && \(/);
-  assert.match(target, /async function handleEditComment\(editedComment: string\) \{\s*\/\/[^\n]*\n\s*if \(isProtectedByRecommender\) \{/);
+  assert.match(target, /async function handleEditComment\(editedComment: string, polishOriginal\?: string\) \{\s*\/\/[^\n]*\n\s*if \(isProtectedByRecommender\) \{/);
   assert.match(target, /async function deleteComment\(\) \{\s*if \(isProtectedByRecommender\) \{/);
 });
 
@@ -295,7 +303,7 @@ test('Profile Featured and Discover Hot Subjects show earned prestige', () => {
   }
   // Profile Featured → ContentListItem → RootContent → ContentDetails
   const listItem = source('src/components/ContentListItem/index.tsx');
-  assert.match(listItem, /prestigeLevel,\s*prestigeQualifiedCommenters,\s*userId: buildUserId/);
+  assert.match(listItem, /prestigeLevel,\s*prestigeQualifiedCommenters,\s*sparkPoints,\s*sparkLevelMin,\s*sparkNextLevelAt,\s*userId: buildUserId/);
   assert.match(listItem, /prestigeLevel=\{prestigeLevel\}\s*prestigeQualifiedCommenters=\{prestigeQualifiedCommenters\}/);
   assert.match(source('src/components/ContentListItem/RootContent.tsx'), /prestigeLevel=\{prestigeLevel\}\s*prestigeQualifiedCommenters=\{prestigeQualifiedCommenters\}/);
   assert.match(source('src/components/ContentListItem/ContentDetails/index.tsx'), /<SubjectDetails[\s\S]{0,80}prestigeLevel=\{prestigeLevel\}/);

@@ -1,3 +1,4 @@
+import type { ChatTextEdit } from './canonicalSettingsState';
 import type { UserActivity } from '~/helpers/userActivity';
 import type { SharedMediaCacheEntry } from '~/helpers/chatSharedMedia';
 import type { MemberPage, MemberPageRequest } from './memberPage';
@@ -459,6 +460,7 @@ export default function ChatActions(dispatch: Dispatch) {
       channelId,
       topicId,
       topicTitle,
+      textEdit,
       isOwnerPostingOnly,
       postingMode,
       postingSetBy,
@@ -468,6 +470,7 @@ export default function ChatActions(dispatch: Dispatch) {
       channelId: number;
       topicId: number;
       topicTitle?: string;
+      textEdit?: ChatTextEdit;
       isOwnerPostingOnly: boolean;
       postingMode?: string;
       postingSetBy?: string;
@@ -479,6 +482,7 @@ export default function ChatActions(dispatch: Dispatch) {
         channelId,
         topicId,
         topicTitle,
+        textEdit,
         isOwnerPostingOnly,
         postingMode,
         postingSetBy,
@@ -697,6 +701,7 @@ export default function ChatActions(dispatch: Dispatch) {
       messageId,
       isSubject,
       isAIEdited,
+      textEdit,
       subchannelId,
       subjectChanged,
       settings,
@@ -707,6 +712,7 @@ export default function ChatActions(dispatch: Dispatch) {
       messageId: number;
       isSubject: boolean;
       isAIEdited?: boolean;
+      textEdit?: ChatTextEdit;
       subchannelId: number;
       subjectChanged: boolean;
       settings?: Record<string, unknown>;
@@ -719,6 +725,7 @@ export default function ChatActions(dispatch: Dispatch) {
         messageId,
         isSubject,
         isAIEdited,
+        textEdit,
         subchannelId,
         subjectChanged,
         settings,

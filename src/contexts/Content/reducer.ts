@@ -19,7 +19,7 @@ type RewardCapsUpdater = (
   rewardCaps: RewardCaps | undefined
 ) => RewardCaps | undefined;
 
-const liveSubjectFields = ['title', 'description', 'originalContent', 'isAiPolished', 'content'];
+const liveSubjectFields = ['editedAt', 'title', 'description', 'originalContent', 'isAiPolished', 'content'];
 
 function rewardTargetMatches({
   candidateId,
@@ -787,31 +787,21 @@ export default function ContentReducer(
       return newState;
     }
     case 'EDIT_REWARD_COMMENT': {
+      const patchReward = (reward: Reward) =>
+        reward.id === action.id ? { ...reward, ...action.data } : reward;
       const newState = { ...state };
       const contentKeys = Object.keys(newState);
       for (const contentKey of contentKeys) {
         const prevContentState = newState[contentKey];
         newState[contentKey] = {
           ...prevContentState,
-          rewards: prevContentState.rewards?.map((reward: Reward) => ({
-            ...reward,
-            rewardComment:
-              reward.id === action.id ? action.text : reward.rewardComment
-          })),
+          rewards: prevContentState.rewards?.map(patchReward),
           comments: prevContentState.comments?.map((comment: Comment) => ({
             ...comment,
-            rewards: comment.rewards?.map((reward) => ({
-              ...reward,
-              rewardComment:
-                reward.id === action.id ? action.text : reward.rewardComment
-            })),
+            rewards: comment.rewards?.map(patchReward),
             replies: (comment.replies || []).map((reply) => ({
               ...reply,
-              rewards: reply.rewards?.map((reward) => ({
-                ...reward,
-                rewardComment:
-                  reward.id === action.id ? action.text : reward.rewardComment
-              }))
+              rewards: reply.rewards?.map(patchReward)
             }))
           })),
           subjects: prevContentState.subjects?.map((subject: Subject) => ({
@@ -819,24 +809,12 @@ export default function ContentReducer(
             comments: subject.comments.map((comment) => ({
               ...comment,
               rewards: comment.rewards
-                ? comment.rewards.map((reward) => ({
-                    ...reward,
-                    rewardComment:
-                      reward.id === action.id
-                        ? action.text
-                        : reward.rewardComment
-                  }))
+                ? comment.rewards.map(patchReward)
                 : [],
               replies: (comment.replies || []).map((reply) => ({
                 ...reply,
                 rewards: reply.rewards
-                  ? reply.rewards.map((reward) => ({
-                      ...reward,
-                      rewardComment:
-                        reward.id === action.id
-                          ? action.text
-                          : reward.rewardComment
-                    }))
+                  ? reply.rewards.map(patchReward)
                   : []
               }))
             }))
@@ -847,15 +825,7 @@ export default function ContentReducer(
                 comment: prevContentState.targetObj.comment
                   ? {
                       ...prevContentState.targetObj.comment,
-                      rewards: prevContentState.targetObj.comment.rewards?.map(
-                        (reward: Reward) => ({
-                          ...reward,
-                          rewardComment:
-                            reward.id === action.id
-                              ? action.text
-                              : reward.rewardComment
-                        })
-                      )
+                      rewards: prevContentState.targetObj.comment.rewards?.map(patchReward)
                     }
                   : undefined
               }

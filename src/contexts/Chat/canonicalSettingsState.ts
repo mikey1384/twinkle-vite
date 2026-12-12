@@ -1,7 +1,21 @@
+export interface ChatTextEdit {
+  editedAt: number;
+  isAiPolished: boolean;
+}
+
+export interface SavedTopicEdit {
+  topicText: string;
+  textEdit?: ChatTextEdit;
+  isOwnerPostingOnly: boolean;
+  customInstructions?: string;
+  isSharedWithOtherUsers?: boolean;
+}
+
 export function applyCanonicalTopicSettings({
   channel,
   topicId,
   topicTitle,
+  textEdit,
   isOwnerPostingOnly,
   postingMode,
   postingSetBy,
@@ -12,6 +26,7 @@ export function applyCanonicalTopicSettings({
   topicId: number;
   // absent when only the posting rule changed (a refused send's reply)
   topicTitle?: string;
+  textEdit?: ChatTextEdit;
   isOwnerPostingOnly: boolean;
   postingMode?: string;
   postingSetBy?: string;
@@ -35,6 +50,7 @@ export function applyCanonicalTopicSettings({
         settings: {
           ...(typeof postingSetBy === 'string' ? currentSettings : currentTopic?.settings),
           isOwnerPostingOnly,
+          ...(textEdit ? { textEdit } : {}),
           // An API from before chosen members sends neither field.
           ...(typeof postingMode === 'string' ? { postingMode } : {}),
           ...(typeof postingSetBy === 'string' ? { postingSetBy } : {}),

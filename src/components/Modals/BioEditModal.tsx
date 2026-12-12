@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
+import useEditPolish from '~/helpers/hooks/useEditPolish';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import Input from '~/components/Texts/Input';
 import { Color } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -28,10 +30,17 @@ export default function BioEditModal({
   const [secondLine, setSecondLine] = useState(props.secondLine || '');
   const [thirdLine, setThirdLine] = useState(props.thirdLine || '');
 
+  const [error, setError] = useState('');
+  const first = useEditPolish(firstLine, setFirstLine);
+  const second = useEditPolish(secondLine, setSecondLine);
+  const third = useEditPolish(thirdLine, setThirdLine);
+  const reviewing = [first, second, third].some((field) => field.pending || !!field.preview);
+
   const footer = (
     <div>
       <Button
         variant="ghost"
+        disabled={isSubmitting}
         onClick={onHide}
         style={{ marginRight: '0.7rem' }}
       >
@@ -40,15 +49,9 @@ export default function BioEditModal({
       <Button
         color={doneColorKey && doneColorKey in Color ? doneColorKey : 'blue'}
         loading={isSubmitting}
-        onClick={() => {
-          setIsSubmitting(true);
-          onSubmit({
-            firstLine: finalizeEmoji(firstLine),
-            secondLine: finalizeEmoji(secondLine),
-            thirdLine: finalizeEmoji(thirdLine)
-          });
-        }}
+        onClick={handleSubmit}
         disabled={
+          reviewing || isSubmitting ||
           firstLine.length > MAX_CHAR ||
           secondLine.length > MAX_CHAR ||
           thirdLine.length > MAX_CHAR
@@ -63,7 +66,7 @@ export default function BioEditModal({
     <Modal
       modalKey="BioEditModal"
       isOpen={true}
-      onClose={onHide}
+      onClose={() => { if (!isSubmitting) onHide(); }}
       title="Edit Your Bio"
       size="md"
       footer={footer}
@@ -119,22 +122,7 @@ export default function BioEditModal({
               {`If you can't think of anything to write, use the questions below as prompts — you don't have to answer them.`}
             </div>
           </div>
-          <Input
-            autoFocus
-            value={firstLine}
-            onChange={(text) => setFirstLine(addEmoji(text))}
-            placeholder="Write anything you want about yourself"
-          />
-          <div
-            className={css`
-              display: flex;
-              justify-content: flex-end;
-            `}
-          >
-            <small style={{ color: firstLine.length > MAX_CHAR ? 'red' : '' }}>
-              {`(${firstLine.length}/${MAX_CHAR} characters)`}
-            </small>
-          </div>
+          {renderLine(firstLine, setFirstLine, first, true)}
           <div
             className={css`
               margin-top: 0.6rem;
@@ -162,21 +150,7 @@ export default function BioEditModal({
           </div>
         </div>
         <div>
-          <Input
-            value={secondLine}
-            onChange={(text) => setSecondLine(addEmoji(text))}
-            placeholder="Write anything you want about yourself"
-          />
-          <div
-            className={css`
-              display: flex;
-              justify-content: flex-end;
-            `}
-          >
-            <small style={{ color: secondLine.length > MAX_CHAR ? 'red' : '' }}>
-              {`(${secondLine.length}/${MAX_CHAR} characters)`}
-            </small>
-          </div>
+          {renderLine(secondLine, setSecondLine, second)}
           <div
             className={css`
               margin-top: 0.6rem;
@@ -204,21 +178,7 @@ export default function BioEditModal({
           </div>
         </div>
         <div>
-          <Input
-            value={thirdLine}
-            onChange={(text) => setThirdLine(addEmoji(text))}
-            placeholder="Write anything you want about yourself"
-          />
-          <div
-            className={css`
-              display: flex;
-              justify-content: flex-end;
-            `}
-          >
-            <small style={{ color: thirdLine.length > MAX_CHAR ? 'red' : '' }}>
-              {`(${thirdLine.length}/${MAX_CHAR} characters)`}
-            </small>
-          </div>
+          {renderLine(thirdLine, setThirdLine, third)}
           <div
             className={css`
               margin-top: 0.6rem;
@@ -246,7 +206,57 @@ export default function BioEditModal({
             </ul>
           </div>
         </div>
+        {error && <small role="alert">{error}</small>}
       </div>
     </Modal>
   );
+
+  function renderLine(
+    value: string,
+    setValue: (text: string) => void,
+    writing: ReturnType<typeof useEditPolish>,
+    autoFocus = false
+  ) {
+    return (
+      <>
+        <Input
+          autoFocus={autoFocus}
+          disabled={isSubmitting}
+          value={value}
+          onChange={(text) => setValue(addEmoji(text))}
+          placeholder="Write anything you want about yourself"
+        />
+        <WritingPolishPreview writing={writing} disabled={isSubmitting} />
+        <div
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            flexWrap: 'wrap', marginTop: '0.6rem', gap: '0.6rem'
+          }}
+        >
+          <WritingPolishButton writing={writing} edit disabled={isSubmitting || !!writing.preview} />
+          <small style={{ color: value.length > MAX_CHAR ? 'red' : '' }}>
+            {`(${value.length}/${MAX_CHAR} characters)`}
+          </small>
+        </div>
+      </>
+    );
+  }
+
+  async function handleSubmit() {
+    if (isSubmitting || reviewing) return;
+    setError('');
+    setIsSubmitting(true);
+    try {
+      await onSubmit({
+        firstLine: finalizeEmoji(firstLine),
+        secondLine: finalizeEmoji(secondLine),
+        thirdLine: finalizeEmoji(thirdLine),
+        polishedLines: [!!first.original, !!second.original, !!third.original]
+      });
+    } catch {
+      setError('Could not save your bio. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 }

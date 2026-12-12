@@ -11,6 +11,8 @@ export const AI_ENERGY_SPONSOR_REVALIDATE_DELAY_MS = 45 * 1000;
 export const LIVE_COMMENT_FIELDS = [
   'content',
   'originalContent',
+  'editedAt',
+  'isAiPolished',
   'secretHidden',
   'fileName',
   'filePath',

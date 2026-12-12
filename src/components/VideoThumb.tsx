@@ -1,4 +1,5 @@
 import React, { useEffect, useCallback, useRef, useState } from 'react';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import UsernameText from '~/components/Texts/UsernameText';
 import { Link } from 'react-router-dom';
 import FullTextReveal from '~/components/Texts/FullTextRevealFromOuterLayer';
@@ -40,10 +41,15 @@ export default function VideoThumb({
   const likeCount = video.likeCount ?? video.likes?.length ?? 0;
   const linkColor = getLinkColor();
   const userLinkColor = getUserLinkColor();
-  const { isDeleted } = useContentState({
+  const current = useContentState({
     contentType: 'video',
     contentId: video.id
   });
+  const { isDeleted } = current;
+  const latest = Number(current.editedAt) >= Number(video.editedAt || 0) && current.editedAt
+    ? current
+    : video;
+  const title = latest.title ?? video.title;
   const [titleContext, setTitleContext] = useState(null);
   const ThumbLabelRef: React.RefObject<any> = useRef(null);
   const ThumbLabelContainerRef: React.RefObject<any> = useRef(null);
@@ -107,7 +113,7 @@ export default function VideoThumb({
                 <VideoThumbImage
                   videoId={video.id}
                   rewardLevel={video.rewardLevel}
-                  src={`https://img.youtube.com/vi/${video.content}/mqdefault.jpg`}
+                  src={`https://img.youtube.com/vi/${latest.content ?? video.content}/mqdefault.jpg`}
                 />
               </Link>
             </div>
@@ -144,13 +150,13 @@ export default function VideoThumb({
                       }}
                       to={`/${to}`}
                     >
-                      {video.title}
+                      {title}
                     </Link>
                   </p>
                   {titleContext && (
                     <FullTextReveal
                       textContext={titleContext}
-                      text={video.title}
+                      text={title}
                       style={{ fontSize: '1.3rem' }}
                     />
                   )}
@@ -169,6 +175,10 @@ export default function VideoThumb({
                     <div style={{ display: 'inline' }}>
                       {addedByLabel} <UsernameText user={user} />
                     </div>
+                    <WritingProvenanceBadge
+                      editedAt={latest.editedAt}
+                      isAiPolished={latest.isAiPolished}
+                    />
                     {likeCount > 0 && (
                       <div style={{ marginTop: '0.4rem' }}>
                         <Icon icon="thumbs-up" />

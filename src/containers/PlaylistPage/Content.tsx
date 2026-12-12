@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import Playlist from '~/components/Playlist';
 import { useParams } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -8,11 +9,10 @@ import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorResto
 
 export default function Content() {
   const { contentId = 0 } = useParams();
-  const { videos, loaded } = useContentState({
+  const { videos, loaded, title, editedAt, isAiPolished } = useContentState({
     contentType: 'playlist',
     contentId: Number(contentId)
   });
-  const [title, setTitle] = useState('');
   const playlistRef = useRef<HTMLDivElement | null>(null);
   const border = useMemo(
     () => (videos?.length && loaded ? '1px solid var(--ui-border)' : ''),
@@ -45,13 +45,9 @@ export default function Content() {
       `}
     >
       {title && <p style={{ fontSize: '3rem', fontWeight: 'bold' }}>{title}</p>}
+      <WritingProvenanceBadge editedAt={editedAt} isAiPolished={isAiPolished} />
       <div style={{ marginTop: '1rem' }}>
-        <Playlist
-          playlistId={contentId}
-          onLoad={({ title }) => {
-            setTitle(title);
-          }}
-        />
+        <Playlist playlistId={contentId} />
       </div>
     </div>
   );

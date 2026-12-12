@@ -304,7 +304,7 @@ export default function UserDetails({
     setConfirmModalShown(false);
   }
 
-  async function onStatusMsgSubmit() {
+  async function onStatusMsgSubmit(isAiPolished: boolean) {
     if (statusSubmitting) return;
     const statusMsg = finalizeEmoji(editedStatusMsg);
     const statusColor = editedStatusColor || profile.statusColor;
@@ -314,7 +314,8 @@ export default function UserDetails({
         `${URL}/user/statusMsg`,
         {
           statusMsg,
-          statusColor
+          statusColor,
+          isAiPolished
         },
         auth()
       );

@@ -15,6 +15,7 @@ export interface RecommendationResponseFields {
   authorThankedAt?: number | null;
   authorReply?: string | null;
   authorRepliedAt?: number | null;
+  authorReplyEditedAt?: number;
 }
 
 export interface VaultRecommendationNote extends RecommendationResponseFields {

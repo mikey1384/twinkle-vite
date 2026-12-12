@@ -579,6 +579,8 @@ export default function contentRequestHelpers({
     async editContent({
       contentId,
       editedComment,
+      polishOriginal,
+      polishTitleOriginal,
       editedDescription,
       editedSecretAnswer,
       editedTitle,
@@ -587,6 +589,8 @@ export default function contentRequestHelpers({
     }: {
       contentId: number;
       editedComment?: string;
+      polishOriginal?: string;
+      polishTitleOriginal?: string;
       editedDescription?: string;
       editedSecretAnswer?: string;
       editedTitle?: string;
@@ -599,6 +603,8 @@ export default function contentRequestHelpers({
           {
             contentId,
             editedComment,
+            polishOriginal,
+            polishTitleOriginal,
             editedDescription,
             editedSecretAnswer,
             editedTitle,
@@ -614,10 +620,8 @@ export default function contentRequestHelpers({
     },
     async editPlaylistTitle(params: object) {
       try {
-        const {
-          data: { title }
-        } = await request.put(`${URL}/playlist/title`, params, auth());
-        return title;
+        const { data } = await request.put(`${URL}/playlist/title`, params, auth());
+        return data;
       } catch (error) {
         return handleError(error);
       }
@@ -2610,7 +2614,7 @@ export default function contentRequestHelpers({
     }) {
       try {
         const {
-          data: { title, videos, loadMoreButton }
+          data: { title, editedAt, isAiPolished, videos, loadMoreButton }
         } = await request.get(
           `${URL}/playlist/playlist?playlistId=${playlistId}${
             shownVideos
@@ -2632,7 +2636,7 @@ export default function contentRequestHelpers({
               : ''
           }${limit ? `&limit=${limit}` : ''}`
         );
-        return { title, results: videos, loadMoreButton };
+        return { title, editedAt, isAiPolished, results: videos, loadMoreButton };
       } catch (error) {
         return handleError(error);
       }
@@ -2953,7 +2957,7 @@ export default function contentRequestHelpers({
           binding.config
         );
         binding.assertStillBound();
-        // the canonical five fields, normalized by the caller
+        // canonical response fields, normalized by the caller
         return { response: data?.response };
       } catch (error) {
         if (isAccountChangedError(error)) throw error;
@@ -2964,21 +2968,23 @@ export default function contentRequestHelpers({
     async replyToRecommendation({
       recommendationId,
       replyText,
+      editAiPolished,
       expectedUserId
     }: {
       recommendationId: number;
       replyText: string | null;
+      editAiPolished?: boolean;
       expectedUserId: number | null | undefined;
     }) {
       try {
         const binding = bindRequestToRequiredAccount(auth, expectedUserId);
         const { data } = await request.put(
           `${URL}/content/recommendations/${Number(recommendationId)}/reply`,
-          { replyText },
+          { replyText, ...(editAiPolished === true ? { editAiPolished } : {}) },
           binding.config
         );
         binding.assertStillBound();
-        // the canonical five fields, normalized by the caller
+        // canonical response fields, normalized by the caller
         return { response: data?.response };
       } catch (error) {
         if (isAccountChangedError(error)) throw error;
@@ -3003,6 +3009,7 @@ export default function contentRequestHelpers({
       isPrivateNote,
       privateReason,
       publicReason,
+      editAiPolished,
       expectedUserId
     }: {
       contentId: number;
@@ -3012,6 +3019,7 @@ export default function contentRequestHelpers({
       isPrivateNote?: boolean;
       privateReason?: string;
       publicReason?: string;
+      editAiPolished?: boolean;
       expectedUserId?: number | null;
     }) {
       const isPrivateWrite = isPrivateNote === true || privateReason !== undefined;
@@ -3026,6 +3034,7 @@ export default function contentRequestHelpers({
             ...(!isPrivateWrite && reason !== undefined ? { reason } : {}),
             ...(isPrivateNote !== undefined ? { isPrivateNote } : {}),
             ...(privateReason !== undefined ? { privateReason } : {}),
+            ...(editAiPolished === true ? { editAiPolished } : {}),
             ...(publicReason !== undefined ? { publicReason } : {})
           },
           binding.config
@@ -4343,21 +4352,23 @@ export default function contentRequestHelpers({
     // server keeps the original record and never re-grades or pays for it.
     async editDailyReflection({
       responseId,
-      text
+      text,
+      polishOriginal
     }: {
       responseId: number;
       text: string;
+      polishOriginal?: string;
     }): Promise<{
       responseId: number;
       description: string;
-      editedAt: number;
+      editedAt: number | null;
       isEdited: boolean;
       isRefined: boolean;
     }> {
       try {
         const { data } = await request.put(
           `${URL}/content/daily-question/edit`,
-          { responseId, text },
+          { responseId, text, polishOriginal },
           auth()
         );
         return data;

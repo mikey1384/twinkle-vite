@@ -6,16 +6,13 @@ import type { RecommendationNoteEligibility } from '~/helpers/recommendationNote
 import useSubjectAttributionMenuItem from './useSubjectAttributionMenuItem';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import usePendingAction from '~/helpers/hooks/usePendingAction';
-import Button from '~/components/Button';
+import ContentEditor from '~/components/ContentPanel/Body/ContentEditor';
 import UsernameText from '~/components/Texts/UsernameText';
 import Comments from '~/components/Comments';
 import DropdownButton from '~/components/Buttons/DropdownButton';
-import Textarea from '~/components/Texts/Textarea';
 import RichText from '~/components/Texts/RichText';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import Icon from '~/components/Icon';
-import Input from '~/components/Texts/Input';
 import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import type { WritingProvenanceFields } from '~/types';
 import Link from '~/components/Link';
@@ -31,15 +28,9 @@ import {
 } from '~/components/ContentActions';
 import { css } from '@emotion/css';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
-import {
-  stringIsEmpty,
-  addEmoji,
-  finalizeEmoji
-} from '~/helpers/stringHelpers';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
-import { charLimit } from '~/constants/defaultValues';
 import { resolveDirectSubjectRewardLevel } from '~/helpers/rewardLevel';
 import { hasSubjectSecretSignal } from '~/helpers/subjectSecretHelpers';
 import { invalidateSecretVisibilityRequest } from '~/contexts/Content/secretVisibilityRequests';
@@ -47,7 +38,6 @@ const commentLabel = 'Comment';
 const editLabel = 'Edit';
 const byLabel = 'By';
 const removeLabel = 'Remove';
-const secretMessageLabel = 'Secret Message';
 const postedLabel = 'Posted';
 
 export default function SubjectPanel({
@@ -101,9 +91,6 @@ export default function SubjectPanel({
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
 }) {
-  const { pendingAction, runAction } = usePendingAction();
-  const titleMaxChar = charLimit.subject.title;
-  const descriptionMaxChar = charLimit.subject.description;
   const deleteContent = useAppContext((v) => v.requestHelpers.deleteContent);
   const editContent = useAppContext((v) => v.requestHelpers.editContent);
   const loadContent = useAppContext((v) => v.requestHelpers.loadContent);
@@ -119,7 +106,6 @@ export default function SubjectPanel({
   const myId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const { canDelete, canEdit } = useMyLevel();
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const contentColor = useKeyContext((v) => v.theme.content.color);
 
   const {
@@ -186,12 +172,6 @@ export default function SubjectPanel({
   const [onEdit, setOnEdit] = useState(false);
   const [loadingComments, setLoadingComments] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
-  const [editedTitle, setEditedTitle] = useState(title);
-  const [editedDescription, setEditedDescription] = useState(description || '');
-  const [editedSecretAnswer, setEditedSecretAnswer] = useState(
-    secretAnswer || ''
-  );
-  const [editDoneButtonDisabled, setEditDoneButtonDisabled] = useState(true);
   // why the last edit or delete failed (the API's protection 403 included)
   const [mutationError, setMutationError] = useState('');
   // A pick from a higher-level member can arrive while the editor or the
@@ -271,39 +251,6 @@ export default function SubjectPanel({
     });
   }, [byUser, rootRewardLevel]);
 
-  useEffect(() => {
-    if (onEdit) return;
-    setEditedSecretAnswer(displayedSecretAnswerForEdit);
-  }, [displayedSecretAnswerForEdit, onEdit]);
-
-  useEffect(() => {
-    const titleIsEmpty = stringIsEmpty(editedTitle);
-    const titleChanged = editedTitle !== title;
-    const titleExceedsCharLimit = editedTitle.length > titleMaxChar;
-    const descriptionExceedsCharLimit =
-      editedDescription.length > descriptionMaxChar;
-    const secretAnswerExceedsCharLimit =
-      editedSecretAnswer.length > descriptionMaxChar;
-    const descriptionChanged = editedDescription !== description;
-    const secretAnswerChanged =
-      editedSecretAnswer !== displayedSecretAnswerForEdit;
-    const editDoneButtonDisabled =
-      titleExceedsCharLimit ||
-      descriptionExceedsCharLimit ||
-      secretAnswerExceedsCharLimit ||
-      titleIsEmpty ||
-      (!titleChanged && !descriptionChanged && !secretAnswerChanged);
-    setEditDoneButtonDisabled(editDoneButtonDisabled);
-  }, [
-    editedTitle,
-    editedDescription,
-    editedSecretAnswer,
-    title,
-    description,
-    displayedSecretAnswerForEdit,
-    titleMaxChar,
-    descriptionMaxChar
-  ]);
   const CommentsRef: React.RefObject<any> = useRef(null);
 
   return !isDeleted ? (
@@ -415,89 +362,20 @@ export default function SubjectPanel({
           />
         )}
         {onEdit && (
-          <form onSubmit={(event) => event.preventDefault()}>
-            <Input
-              autoFocus
-              placeholder="Enter Title..."
-              value={editedTitle}
-              onChange={(text) => {
-                setEditedTitle(text);
-              }}
-              onKeyUp={(event: any) =>
-                setEditedTitle(addEmoji(event.target.value))
-              }
-              hasError={editedTitle.length > titleMaxChar}
+          <>
+            <ContentEditor
+              autoFocusTitle
+              contentId={subjectId}
+              contentType="subject"
+              title={title}
+              description={description || ''}
+              secretAnswer={displayedSecretAnswerForEdit}
+              disabled={protectedByRecommender}
+              onDismiss={() => setOnEdit(false)}
+              onEditContent={handleEditDone}
             />
-          </form>
-        )}
-        {onEdit && (
-          <div>
-            <Textarea
-              placeholder="Enter Description (Optional)"
-              style={{ marginTop: '1rem' }}
-              minRows={5}
-              value={editedDescription}
-              onChange={(event: any) => {
-                setEditedDescription(event.target.value);
-              }}
-              hasError={editedDescription.length > descriptionMaxChar}
-            />
-            <div style={{ marginTop: '1rem' }}>
-              <span style={{ fontSize: '1.7rem', fontWeight: 'bold' }}>
-                {secretMessageLabel}
-              </span>
-              <Textarea
-                style={{ marginTop: '0.7rem' }}
-                placeholder="Enter Secret Message (Optional)"
-                minRows={5}
-                value={editedSecretAnswer}
-                hasError={editedSecretAnswer.length > descriptionMaxChar}
-                onChange={(event: any) => {
-                  setEditedSecretAnswer(event.target.value);
-                }}
-              />
-            </div>
-            <div
-              style={{
-                marginTop: '1rem',
-                display: 'flex',
-                justifyContent: 'center'
-              }}
-            >
-              <Button
-                variant="ghost"
-                style={{
-                  fontSize: '1.7rem',
-                  marginRight: '1rem'
-                }}
-                onClick={() => {
-                  setOnEdit(false);
-                  setMutationError('');
-                  setEditedTitle(title);
-                  setEditedDescription(description);
-                  setEditedSecretAnswer(displayedSecretAnswerForEdit);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                loading={pendingAction === 'handleEditDone'}
-                color={doneColor}
-                style={{
-                  fontSize: '1.8rem'
-                }}
-                onClick={handleEditDone}
-                disabled={editDoneButtonDisabled || protectedByRecommender}
-              >
-                Done
-              </Button>
-            </div>
-            {protectedByRecommender ? (
-              <RecommenderProtectionNotice />
-            ) : mutationError ? (
-              <RecommenderProtectionNotice message={mutationError} />
-            ) : null}
-          </div>
+            {protectedByRecommender && <RecommenderProtectionNotice />}
+          </>
         )}
         {!onEdit && mutationError && (
           <RecommenderProtectionNotice message={mutationError} />
@@ -761,37 +639,9 @@ export default function SubjectPanel({
     }
   }
 
-  function handleEditDone(...args: Parameters<typeof handleEditDoneRequest>) {
-    return runAction('handleEditDone', () => handleEditDoneRequest(...args));
-  }
-
-  async function handleEditDoneRequest() {
-    // recheck at submit: protection may have arrived after the form opened
-    if (protectedByRecommender) return;
-    setMutationError('');
-    let editedSubject;
-    try {
-      editedSubject = await editContent({
-        contentId: subjectId,
-        contentType: 'subject',
-        editedTitle: finalizeEmoji(editedTitle),
-        editedDescription: finalizeEmoji(editedDescription),
-        editedSecretAnswer: finalizeEmoji(editedSecretAnswer)
-      });
-    } catch (error) {
-      // the draft stays open so nothing typed is lost
-      console.error(error);
-      setMutationError(
-        describeContentMutationError(
-          error,
-          'Could not save your changes. Please try again.'
-        )
-      );
-      return;
-    }
+  async function handleEditDone(params: Parameters<typeof editContent>[0]) {
+    const editedSubject = await editContent(params);
     onSubjectEditDone({ editedSubject, subjectId });
-    setOnEdit(false);
-    setEditDoneButtonDisabled(true);
   }
 
   function handleLoadMoreComments(data: any) {

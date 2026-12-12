@@ -5,6 +5,8 @@ const recommendationNotes = bundle('helpers/recommendationNotes.ts');
 const authTokenIdentity = bundle('helpers/authTokenIdentity.ts');
 const RecommendationNoteText = bundle('components/RecommendationNoteText.tsx');
 const ClampedText = bundle('components/ClampedText.tsx');
+const EditedBadge = bundle('components/EditedBadge.tsx');
+const responses = bundle('helpers/recommendationAuthorResponses.ts');
 const PublicAuthorReply = bundle('components/RecommendationResponse/PublicAuthorReply.tsx');
 
 const noop = () => {};
@@ -14,6 +16,18 @@ const context = (myState, requestHelpers = {}, actions = {}) => ({
   useAppContext: select => select({ requestHelpers, user: { actions } }),
   useContentContext: select => select({ actions })
 });
+
+function loadPolish(view, requestHelpers = {}) {
+  return compile('src/components/RecommendationResponse/useRecommendationPolish.tsx', {
+    react: view.hooks,
+    '@emotion/css': { css },
+    '~/contexts': context({}, requestHelpers),
+    '~/helpers/featureHealthBeacon': { featureHealthErrorCode: noop, reportFeatureHealth: noop },
+    '~/components/ContentActions': { TactileActionButton: 'button' },
+    '~/helpers/recommendationNotes': recommendationNotes,
+    '~/helpers/recommendationAuthorResponses': responses
+  });
+}
 
 // `saveNote` is the editor's note save. Since 2.7.65 every note save from the
 // editor is the edit-only PUT /content/recommend/note (editRecommendationNote),
@@ -28,6 +42,8 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
     'react-router-dom': { Link: 'a' },
     '~/contexts': context(account, { recommendContent: saveNote, editRecommendationNote: saveNote, loadRecommendationNoteStatus, ...extraHelpers }, { onSetUserState }),
     '~/components/Icon': noop,
+    '~/components/EditedBadge': EditedBadge,
+    './RecommendationResponse/useRecommendationPolish': loadPolish(view, extraHelpers),
     '~/components/Modals/UserListModal': Modal,
     '~/components/RecommendationNoteText': RecommendationNoteText,
     '~/components/ClampedText': ClampedText,
@@ -42,4 +58,4 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
 
 function Modal() { return null; }
 
-module.exports = { authTokenIdentity, bundle, ClampedText, context, loadStatus, Modal, PublicAuthorReply, recommendationNotes, RecommendationNoteText };
+module.exports = { EditedBadge, loadPolish, authTokenIdentity, bundle, ClampedText, context, loadStatus, Modal, PublicAuthorReply, recommendationNotes, RecommendationNoteText };

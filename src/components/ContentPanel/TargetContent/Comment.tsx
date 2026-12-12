@@ -1,3 +1,4 @@
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import ProfilePic from '~/components/ProfilePic';
@@ -244,6 +245,7 @@ function Comment({
                   {content}
                 </RichText>
               )}
+              {!comment.secretHidden && <WritingProvenanceBadge {...comment} />}
               {filePath &&
                 (userId ? (
                   <div
@@ -320,7 +322,7 @@ function Comment({
     onDeleteHomeFeedComment(comment.id);
   }
 
-  async function handleEditComment(editedComment: string) {
+  async function handleEditComment(editedComment: string, polishOriginal?: string) {
     // recheck at submit: protection may have arrived after the form opened
     if (isProtectedByRecommender) {
       setMutationError(RECOMMENDER_PROTECTION_NOTICE);
@@ -328,12 +330,13 @@ function Comment({
     }
     setMutationError('');
     try {
-      await editContent({
+      const data = await editContent({
+        polishOriginal,
         editedComment,
         contentId: comment.id,
         contentType: 'comment'
       });
-      onEditDone({ editedComment, commentId: comment.id });
+      onEditDone({ data, commentId: comment.id });
       onSetIsEditing({
         contentId: id,
         contentType: 'comment',

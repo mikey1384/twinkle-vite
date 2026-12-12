@@ -1,3 +1,4 @@
+import EditedBadge from '~/components/EditedBadge';
 import {
   embedCard,
   embedInset,
@@ -245,7 +246,8 @@ export default function CompactCommentEmbedPreview({
           )}
           {liveComment?.timeStamp ? (
             <span className="compact-comment-embed__timestamp">
-              {timeSince(liveComment.timeStamp)}
+              {timeSince(liveComment.timeStamp)}{' '}
+              <EditedBadge editedAt={liveComment.editedAt} />
             </span>
           ) : null}
         </div>

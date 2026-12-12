@@ -1,3 +1,5 @@
+import type useEditPolish from '~/helpers/hooks/useEditPolish';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import React, { useEffect, useRef, useState } from 'react';
 import Textarea from '~/components/Texts/Textarea';
 import Input from '~/components/Texts/Input';
@@ -11,6 +13,7 @@ import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 
 export default function TextEditSection({
+  disabled, autoFocusTitle, bodyWriting, titleWriting, secretWriting,
   editedComment,
   editedDescription,
   editedSecretAnswer,
@@ -28,6 +31,11 @@ export default function TextEditSection({
   secretAnswerExceedsCharLimit,
   titleExceedsCharLimit
 }: {
+  disabled?: boolean;
+  autoFocusTitle?: boolean;
+  bodyWriting: ReturnType<typeof useEditPolish>;
+  titleWriting: ReturnType<typeof useEditPolish>;
+  secretWriting: ReturnType<typeof useEditPolish>;
   editedComment?: string;
   editedDescription?: string;
   editedSecretAnswer?: string;
@@ -69,6 +77,7 @@ export default function TextEditSection({
           `}
         >
           <Input
+            readOnly={disabled}
             hasError={urlError}
             onChange={onUrlChange}
             placeholder={edit[contentType]}
@@ -86,6 +95,8 @@ export default function TextEditSection({
       {contentType !== 'comment' && contentType !== 'dailyReflection' && (
         <>
           <Input
+            readOnly={disabled}
+            autoFocus={autoFocusTitle}
             onChange={onTitleChange}
             onKeyUp={onTitleKeyUp}
             placeholder={edit.title}
@@ -95,6 +106,7 @@ export default function TextEditSection({
           <small style={titleExceedsCharLimit?.style}>
             {titleExceedsCharLimit?.message as React.ReactNode}
           </small>
+          <FieldPolish writing={titleWriting} disabled={disabled} />
         </>
       )}
       <div
@@ -104,6 +116,7 @@ export default function TextEditSection({
         }}
       >
         <Textarea
+          readOnly={disabled}
           minRows={4}
           onChange={onTextAreaChange}
           onKeyUp={onTextAreaKeyUp}
@@ -124,9 +137,11 @@ export default function TextEditSection({
         )}
       </div>
       {contentType === 'subject' && (
-        <div style={{ position: 'relative', marginTop: '1rem' }}>
-          <span style={{ fontWeight: 'bold' }}>Secret Message</span>
+        <div>
+          <FieldPolish writing={bodyWriting} disabled={disabled} />
+          <div style={{ marginTop: '1rem', fontWeight: 'bold' }}>Secret Message</div>
           <Textarea
+            readOnly={disabled}
             minRows={4}
             onChange={onSecretAnswerChange}
             placeholder="Enter Secret Message... (Optional)"
@@ -141,8 +156,21 @@ export default function TextEditSection({
               {secretAnswerExceedsCharLimit.message}
             </small>
           )}
+          <FieldPolish writing={secretWriting} disabled={disabled} />
         </div>
       )}
     </ErrorBoundary>
+  );
+}
+
+function FieldPolish({ writing, disabled }: {
+  writing: ReturnType<typeof useEditPolish>;
+  disabled?: boolean;
+}) {
+  return (
+    <div style={{ marginTop: '0.65rem' }}>
+      <WritingPolishPreview writing={writing} disabled={disabled} />
+      <WritingPolishButton edit writing={writing} disabled={disabled || !!writing.preview} />
+    </div>
   );
 }

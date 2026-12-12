@@ -65,6 +65,8 @@ test('new links enter Explore from the complete canonical server response', () =
 test('edited link lists merge the canonical URL and refreshed preview fields', () => {
   const canonicalEdit = {
     title: 'Edited title',
+    editedAt: 123,
+    isAiPolished: 1,
     content: 'https://example.com/edited',
     actualTitle: 'Edited page title',
     actualDescription: 'Edited page description',
@@ -88,10 +90,43 @@ test('edited link lists merge the canonical URL and refreshed preview fields', (
     nextState.links.links
   ]) {
     assert.equal(collection[0].title, canonicalEdit.title);
+    assert.equal(collection[0].editedAt, canonicalEdit.editedAt);
+    assert.equal(collection[0].isAiPolished, canonicalEdit.isAiPolished);
     assert.equal(collection[0].content, canonicalEdit.content);
     assert.equal(collection[0].actualTitle, canonicalEdit.actualTitle);
     assert.equal(collection[0].siteUrl, canonicalEdit.siteUrl);
     assert.equal(collection[0].thumbUrl, '');
+  }
+});
+
+test('playlist title edits apply server metadata across all Explore lists', () => {
+  const row = { id: 7, title: 'First', playlist: [{ videoId: 123 }] };
+  const other = { id: 9, title: 'Other', playlist: [] };
+  const lists = {
+    featuredPlaylists: [row, other],
+    allPlaylists: [row, other],
+    searchedPlaylists: [row, other]
+  };
+  const data = { title: 'Updated', editedAt: 2000, isAiPolished: 1 };
+  const { videos } = ExploreReducer({ videos: lists }, {
+    type: 'EDIT_PLAYLIST_TITLE',
+    playlistId: row.id,
+    data
+  });
+  const next = ExploreReducer({ videos }, {
+    type: 'EDIT_VIDEO_THUMBS',
+    params: { videoId: 123, title: 'Video', url: 'abc', editedAt: 3000, isAiPolished: 0 }
+  });
+  for (const key of Object.keys(lists)) {
+    assert.deepEqual(videos[key][0], { ...row, ...data });
+    assert.equal(videos[key][1], other);
+    assert.deepEqual(next.videos[key][0].playlist[0], {
+      videoId: 123,
+      video_title: 'Video',
+      content: 'abc',
+      editedAt: 3000,
+      isAiPolished: 0
+    });
   }
 });
 

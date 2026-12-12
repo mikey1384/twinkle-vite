@@ -3,7 +3,7 @@
 // state while a write is in flight and renders only the canonical
 // { response } the API returns (never an optimistic thank or reply).
 //
-// The five fields ride on Rewards rows (source 'recommendation'), Collect
+// These fields ride on Rewards rows (source 'recommendation'), Collect
 // receipts (collectedItems[] and allRecommendationNotes[]), content and
 // comment recommendations[] and Home's gemPick.
 
@@ -13,6 +13,7 @@ export interface RecommendationResponse {
   authorThankedAt: number | null;
   authorReply: string | null;
   authorRepliedAt: number | null;
+  authorReplyEditedAt?: number;
 }
 
 export const RECOMMENDATION_REPLY_MAX = 300;
@@ -41,7 +42,9 @@ export function normalizeRecommendationResponse(
     authorThanked: Boolean(raw.authorThanked),
     authorThankedAt: numberOrNull(raw.authorThankedAt),
     authorReply: textOrNull(raw.authorReply),
-    authorRepliedAt: numberOrNull(raw.authorRepliedAt)
+    authorRepliedAt: numberOrNull(raw.authorRepliedAt),
+    ...(raw.authorReply && numberOrNull(raw.authorReplyEditedAt)
+      ? { authorReplyEditedAt: Number(raw.authorReplyEditedAt) } : {})
   };
 }
 
@@ -57,7 +60,8 @@ const RESPONSE_KEYS = [
   'authorThanked',
   'authorThankedAt',
   'authorReply',
-  'authorRepliedAt'
+  'authorRepliedAt',
+  'authorReplyEditedAt'
 ] as const;
 
 // Merge the canonical response into one row when its recommendationId
@@ -76,7 +80,10 @@ export function applyRecommendationResponse<T>(
     return row;
   }
   const next: any = { ...current };
-  for (const key of RESPONSE_KEYS) next[key] = response[key];
+  for (const key of RESPONSE_KEYS) {
+    if (response[key] === undefined) delete next[key];
+    else next[key] = response[key];
+  }
   return next as T;
 }
 
@@ -353,7 +360,8 @@ function clearResponseFields<T>(row: T): T {
   ) {
     return row;
   }
-  return { ...current, ...CLEARED_RESPONSE } as T;
+  const { authorReplyEditedAt: _editedAt, ...rest } = current;
+  return { ...rest, ...CLEARED_RESPONSE } as T;
 }
 
 function clearRows<T>(rows: T[]) {

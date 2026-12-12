@@ -402,11 +402,11 @@ export default function Intro({
     setBioEditModalShown(false);
   }
 
-  async function handleEditGreeting(greeting: string) {
+  async function handleEditGreeting(greeting: string, isAiPolished: boolean) {
     if (banned?.posting) {
       return;
     }
-    const data = await uploadGreeting({ greeting });
+    const data = await uploadGreeting({ greeting, isAiPolished });
     const canonicalGreeting = getCanonicalProfileGreeting(data);
     onSetUserState({
       userId: canonicalGreeting.userId,
@@ -427,7 +427,7 @@ export default function Intro({
     setConfirmModalShown(false);
   }
 
-  async function handleStatusMsgSubmit() {
+  async function handleStatusMsgSubmit(isAiPolished: boolean) {
     if (banned?.posting || statusSubmitting) {
       return;
     }
@@ -439,7 +439,8 @@ export default function Intro({
         `${URL}/user/statusMsg`,
         {
           statusMsg,
-          statusColor
+          statusColor,
+          isAiPolished
         },
         auth()
       );

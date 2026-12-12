@@ -125,7 +125,7 @@ export default function AuthorRecommendationResponse({
     [runWrite, thankRecommendation]
   );
   const handleReply = useCallback(
-    async (args: { recommendationId: number; replyText: string | null }) => {
+    async (args: { recommendationId: number; replyText: string | null; editAiPolished?: boolean }) => {
       const { response } = await runWrite((expectedUserId) =>
         replyToRecommendation({ ...args, expectedUserId })
       );
@@ -161,6 +161,7 @@ export default function AuthorRecommendationResponse({
 
   return (
     <AuthorResponseControls
+      key={`${viewerId}:${recommendationId}`}
       recommendationId={recommendationId}
       response={readRecommendationResponse(row)}
       onThank={handleThank}

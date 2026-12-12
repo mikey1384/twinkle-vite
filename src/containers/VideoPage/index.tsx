@@ -32,7 +32,6 @@ import {
 } from 'react-router-dom';
 import { Color, tabletMaxWidth, borderRadius } from '~/constants/css';
 import { css } from '@emotion/css';
-import { fetchedVideoCodeFromURL } from '~/helpers/stringHelpers';
 import { useContentState } from '~/helpers/hooks';
 import { useRecordContentPageView } from '~/helpers/hooks/useRecordContentPageView';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
@@ -905,20 +904,13 @@ export default function VideoPage() {
 
   async function handleEditVideoPage(params: any) {
     const data = await editContent(params);
-    const url = fetchedVideoCodeFromURL(params.editedUrl);
-    onEditContent({
-      data: {
-        title: params.editedTitle,
-        description: data.description,
-        content: url
-      },
-      contentType: 'video',
-      contentId: videoId
-    });
+    onEditContent({ data, contentType: 'video', contentId: videoId });
     onEditVideoThumbs({
       videoId,
-      title: params.title,
-      url
+      title: data.title,
+      editedAt: data.editedAt,
+      isAiPolished: data.isAiPolished,
+      url: data.content
     });
   }
 

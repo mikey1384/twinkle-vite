@@ -1,3 +1,5 @@
+import MessageEditMetadata from '../../MessageEditMetadata';
+import { parseMessageSettings } from '../../messageSettings';
 import React, { useContext, useMemo } from 'react';
 import UsernameText from '~/components/Texts/UsernameText';
 import RichText from '~/components/Texts/RichText';
@@ -104,6 +106,7 @@ export default function TextMessage({
           >
             {displayedTime}
           </small>
+          <MessageEditMetadata textEdit={parseMessageSettings(message.settings).textEdit} />
         </section>
         {showNested && !showFullCard && <ReplyNestedContext message={message} displayedThemeColor={displayedThemeColor} />}
         {!showFullCard && <ReplyChessPosition message={message} />}

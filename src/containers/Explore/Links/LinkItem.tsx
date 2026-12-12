@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import UsernameText from '~/components/Texts/UsernameText';
 import UserListModal from '~/components/Modals/UserListModal';
 import DropdownButton from '~/components/Buttons/DropdownButton';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
+import type { WritingProvenanceFields } from '~/types';
 import EditTitleForm from '~/components/Forms/EditTitleForm';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import Embedly from '~/components/Embedly';
@@ -25,7 +27,7 @@ const removeLabel = 'Remove';
 export default function LinkItem({
   link: { id, numComments, likes, timeStamp, title, uploader, ...embedProps }
 }: {
-  link: {
+  link: WritingProvenanceFields & {
     content: string;
     id: number;
     numComments: number;
@@ -72,7 +74,6 @@ export default function LinkItem({
     recommendations,
     ownerId: uploader?.id
   });
-  const [savingEdit, setSavingEdit] = useState(false);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [onEdit, setOnEdit] = useState(false);
@@ -263,8 +264,8 @@ export default function LinkItem({
               {onEdit && (
                 <EditTitleForm
                   autoFocus
-                  savingEdit={savingEdit}
-                  style={{ width: '80%' }}
+                  disabled={protectedByRecommender}
+                  style={{ width: '100%' }}
                   maxLength={200}
                   title={title}
                   onEditSubmit={handleEditedTitleSubmit}
@@ -279,6 +280,9 @@ export default function LinkItem({
               }}
             >
               {uploadedLabel}
+              {!onEdit && (
+                <WritingProvenanceBadge {...embedProps} contentType="url" contentId={id} />
+              )}
             </div>
           </div>
           <div
@@ -327,16 +331,15 @@ export default function LinkItem({
     onDeleteContent({ contentType: 'url', contentId: id });
   }
 
-  async function handleEditedTitleSubmit(text: string) {
-    setSavingEdit(true);
+  async function handleEditedTitleSubmit(text: string, polishTitleOriginal?: string) {
     const data = await editContent({
       editedTitle: text,
+      polishTitleOriginal,
       contentId: id,
       contentType: 'url'
     });
     onEditContent({ data, contentType: 'url', contentId: id });
     onEditLinkPage({ id, data });
     setOnEdit(false);
-    setSavingEdit(false);
   }
 }

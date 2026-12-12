@@ -81,7 +81,7 @@ function TextMessage({
   numMsgs: number;
   isEditing: boolean;
   onEditCancel: () => void;
-  onEditDone: (content: string) => void;
+  onEditDone: (content: string, polishOriginal?: string) => Promise<void>;
   onHideAttachment?: () => void;
   onShowSubjectMsgsModal: (v: any) => void;
   socketConnected: boolean;

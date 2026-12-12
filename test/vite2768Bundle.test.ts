@@ -383,6 +383,10 @@ test('controls appear only on a peer’s live public note', () => {
 test('Thanks ♥ waits for the canonical response (pending, then merged by the parent), and Reply saves one line', async () => {
   const view = driver();
   const Controls = compile('src/components/RecommendationResponse/AuthorResponseControls.tsx', {
+    '~/components/EditedBadge': statusHarness.EditedBadge,
+    './useRecommendationPolish': statusHarness.loadPolish(view, {
+      polishWriting: async () => ({ polishedText: 'Thanks for the example!', unchanged: false })
+    }),
     react: view.hooks,
     '@emotion/css': emotion,
     '~/helpers/authTokenIdentity': authTokenIdentity,
@@ -425,6 +429,17 @@ test('Thanks ♥ waits for the canonical response (pending, then merged by the p
   props.response = seen.at(-1);
   assert.match(textOf(render()), /You: Your example helped me!/);
 
+  find(render(), (n: any) => n.type === 'button' && textOf(n) === 'Edit').props.onClick();
+  const polish = () => find(render(), (n: any) => n.props?.['aria-label'] === 'Polish reply with AI');
+  await polish().props.onClick();
+  assert.equal(find(render(), (n: any) => n.type === 'input').props.value, 'Thanks for the example!');
+  find(render(), (n: any) => n.type === 'button' && textOf(n) === 'Undo').props.onClick();
+  assert.equal(find(render(), (n: any) => n.type === 'input').props.value, 'Your example helped me!');
+  await polish().props.onClick();
+  await find(render(), (n: any) => n.type === 'form').props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(replies.at(-1), { recommendationId: 41, replyText: 'Thanks for the example!', editAiPolished: true });
+  props.response = { ...seen.at(-1), authorReplyEditedAt: 1791500200 };
+  assert.match(renderToStaticMarkup(render()), /Edited/);
   find(render(), (n: any) => n.type === 'button' && textOf(n) === 'Edit').props.onClick();
   await find(render(), (n: any) => n.type === 'button' && /Clear/.test(textOf(n))).props.onClick();
   assert.deepEqual(replies.at(-1), { recommendationId: 41, replyText: null });
@@ -543,8 +558,13 @@ test('/wand/<id> is a Wand embed: ✨ tile, "shared a Wand card", full-width Hom
   assert.match(compact, /internalInfo\?\.kind === 'wand'\) \{\s*return \(\s*<div className="compact-comment-embed__media-tile wand">\s*<WandMiniTile \/>/);
 });
 
-test('package version is 2.7.68 (client-version header and socket handshake)', () => {
-  assert.equal(JSON.parse(read('package.json')).version, '2.7.68');
-  assert.match(read('src/constants/sockets/api.ts'), /clientVersion/);
+test('the client-version header and socket handshake use the package version', async () => {
+  const { loadConfigFromFile } = await import('vite');
+  const loaded = await loadConfigFromFile({ command: 'serve', mode: 'test' });
+  const { version } = JSON.parse(read('package.json'));
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.equal(loaded?.config.define?.__APP_VERSION__, JSON.stringify(version));
+  assert.match(read('src/constants/defaultValues.ts'), /clientVersion =\s*typeof __APP_VERSION__ === 'string' \? __APP_VERSION__/);
+  assert.match(read('src/constants/sockets/api.ts'), /function buildSocketAuthPayload\(\)[\s\S]*?\bclientVersion\b/);
   assert.match(read('src/contexts/requestHelpers/index.ts'), /'x-twinkle-client-version': clientVersion/);
 });

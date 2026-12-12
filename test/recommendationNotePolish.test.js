@@ -102,3 +102,41 @@ test('a saved polished note carries no AI-polished mark and an unchanged polish 
   assert.doesNotMatch(renderToStaticMarkup(render()), /AI-polished/i);
   view.dispose();
 });
+
+test('Polish on a private note’s public line never sends or replaces the private draft', async () => {
+  const view = driver();
+  const calls = [];
+  const saves = [];
+  const row = {
+    userId: 1, username: 'Me', isNotePrivate: true,
+    reason: 'worth reading again', privateReason: 'Sensitive private text', privateNoteEditedAt: 42
+  };
+  const Status = loadStatus(view, async payload => {
+    saves.push(payload);
+    return { recommendations: [{ ...row, reason: payload.publicReason, noteEditedAt: 50 }] };
+  }, noop, { userId: 1 }, noop, {
+    polishWriting: async (text, options) => {
+      calls.push([text, options]);
+      return { polishedText: 'Worth reading again.', unchanged: false };
+    }
+  });
+  const render = () => view.render(() => Status({
+    contentType: 'subject', contentId: 5, uploaderId: 2, recommendations: [row]
+  }));
+  assert.match(renderToStaticMarkup(render()), /Edited/);
+  find(render(), n => n.props?.children === 'Edit public line').props.onClick();
+  const polish = () => find(render(), n => n.props?.['aria-label'] === 'Polish public line with AI');
+  const input = () => find(render(), n => n.props?.['aria-label'] === 'What others see');
+  await polish().props.onClick();
+  assert.deepEqual(calls, [[row.reason, { context: 'recommendation_note' }]]);
+  assert.equal(input().props.value, 'Worth reading again.');
+  find(render(), n => n.props?.children === 'Undo').props.onClick();
+  assert.equal(input().props.value, row.reason);
+  await polish().props.onClick();
+  await find(render(), n => n.type === 'form').props.onSubmit({ preventDefault: noop });
+  assert.deepEqual(saves, [{
+    contentId: 5, contentType: 'subject', rootType: undefined, expectedUserId: 1,
+    publicReason: 'Worth reading again.', editAiPolished: true
+  }]);
+  view.dispose();
+});

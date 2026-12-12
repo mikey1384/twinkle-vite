@@ -1,4 +1,8 @@
 import React, { useRef, useState } from 'react';
+import useEditPolish from '~/helpers/hooks/useEditPolish';
+import usePendingAction from '~/helpers/hooks/usePendingAction';
+import { describeContentMutationError } from '~/helpers/contentPermissions';
+import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import Input from '~/components/Texts/Input';
 import Icon from '~/components/Icon';
 import Button from '~/components/Button';
@@ -14,19 +18,21 @@ import { edit } from '~/constants/placeholders';
 export default function EditTitleForm({
   autoFocus,
   maxLength = 100,
+  placeholder = edit.title,
   onClickOutSide,
   style,
   inputStyle,
   onEditSubmit,
-  savingEdit,
+  disabled,
   ...props
 }: {
   autoFocus?: boolean;
   inputStyle?: any;
   maxLength?: number;
+  placeholder?: string;
   onClickOutSide: () => void;
-  onEditSubmit: (title: string) => void;
-  savingEdit?: boolean;
+  onEditSubmit: (title: string, polishTitleOriginal?: string) => Promise<void>;
+  disabled?: boolean;
   style?: React.CSSProperties;
   title: string;
 }) {
@@ -34,9 +40,15 @@ export default function EditTitleForm({
     fallback: 'green'
   });
   const [title, setTitle] = useState(props.title);
+  const [error, setError] = useState('');
+  const { pendingAction, runAction } = usePendingAction();
+  const writing = useEditPolish(title, setTitle);
+  const savingEdit = !!pendingAction;
+  const saveDisabled =
+    disabled || savingEdit || writing.pending || !!writing.preview || title.length > maxLength;
   const FormRef = useRef(null);
 
-  useOutsideClick(FormRef, onClickOutSide, { enabled: true });
+  useOutsideClick(FormRef, onClickOutSide, { enabled: !savingEdit });
 
   return (
     <div style={style} ref={FormRef}>
@@ -44,11 +56,13 @@ export default function EditTitleForm({
         <Input
           style={{
             width: '100%',
+            minWidth: 0,
             color: title?.length > maxLength && 'red',
             ...inputStyle
           }}
+          disabled={savingEdit}
           autoFocus={autoFocus}
-          placeholder={edit.title}
+          placeholder={placeholder}
           value={title}
           onChange={(text) => setTitle(text)}
           onKeyUp={handleKeyUp}
@@ -57,7 +71,8 @@ export default function EditTitleForm({
           <Button
             loading={savingEdit}
             style={{ marginLeft: '1rem', zIndex: 1000 }}
-            disabled={title?.length > maxLength || savingEdit}
+            disabled={saveDisabled}
+            aria-label="Save title"
             color={successColorKey || 'green'}
             onClick={handleEditSubmit}
           >
@@ -65,7 +80,21 @@ export default function EditTitleForm({
           </Button>
         )}
       </div>
-      <div>
+      <WritingPolishPreview writing={writing} disabled={disabled || savingEdit} />
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          marginTop: '0.6rem',
+          gap: '0.6rem'
+        }}
+      >
+        <WritingPolishButton
+          writing={writing}
+          edit
+          disabled={disabled || savingEdit || !!writing.preview}
+        />
         <small
           style={{
             color: title?.length > maxLength ? 'red' : '',
@@ -76,6 +105,7 @@ export default function EditTitleForm({
           {title?.length}/{maxLength} Characters
         </small>
       </div>
+      {error && <small role="alert">{error}</small>}
     </div>
   );
 
@@ -87,9 +117,16 @@ export default function EditTitleForm({
   }
 
   function handleEditSubmit() {
-    if (title?.length > maxLength || savingEdit) return;
+    if (saveDisabled) return;
     if (!stringIsEmpty(title) && title !== props.title) {
-      onEditSubmit(finalizeEmoji(title));
+      void runAction('save', async () => {
+        setError('');
+        try {
+          await onEditSubmit(finalizeEmoji(title), writing.original);
+        } catch (error) {
+          setError(describeContentMutationError(error, 'Could not save the title. Please try again.'));
+        }
+      });
     } else {
       onClickOutSide();
     }

@@ -67,6 +67,7 @@ export interface Card {
   engine?: string;
 }
 export interface WritingProvenanceFields {
+  editedAt?: number | null;
   typingDurationSec?: number | null;
   isCopyPasted?: boolean | number | null;
   isAiPolished?: boolean | number | null;
@@ -177,6 +178,8 @@ export interface Playlist {
 }
 
 export interface Recommendation {
+  noteEditedAt?: number;
+  privateNoteEditedAt?: number;
   id: number;
   userId: number;
   recommendationBoostLvl?: number;

@@ -1,3 +1,4 @@
+import EditedBadge from '~/components/EditedBadge';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import GalleryPicture from '~/components/GalleryPicture';
@@ -1392,6 +1393,7 @@ export function HomeFeedCommentPreview({
                   <b>Someone</b>
                 )}
                 {previewLabel ? <span>{previewLabel}</span> : null}
+                <EditedBadge editedAt={comment.editedAt} />
               </span>
               <span
                 className={`home-feed-card__comment-preview-text${

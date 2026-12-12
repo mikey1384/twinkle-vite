@@ -29,20 +29,14 @@ import {
   textIsOverflown
 } from '~/helpers';
 import { tabletMaxWidth } from '~/constants/css';
-import {
-  addEmoji,
-  exceedsCharLimit,
-  stringIsEmpty,
-  finalizeEmoji,
-  isValidYoutubeUrl,
-  replaceFakeAtSymbol
-} from '~/helpers/stringHelpers';
+import ContentEditor from '~/components/ContentPanel/Body/ContentEditor';
+import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
+import RecommenderProtectionNotice from '~/components/RecommenderProtectionNotice';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
 import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import {
   useContentContext,
   useExploreContext,
-  useInputContext,
   useKeyContext
 } from '~/contexts';
 import { css } from '@emotion/css';
@@ -105,7 +99,6 @@ export default function Details({
   viewCount?: number;
   videoViews: number;
 }) {
-  const banned = useKeyContext((v) => v.myState.banned);
   const level = useKeyContext((v) => v.myState.level);
   const keyCanEditRewardLevel = useKeyContext(
     (v) => v.myState.canEditRewardLevel
@@ -119,11 +112,9 @@ export default function Details({
   const onSetXpRewardInterfaceShown = useContentContext(
     (v) => v.actions.onSetXpRewardInterfaceShown
   );
-  const editState = useInputContext((v) => v.state['edit' + 'video' + videoId]);
-  const onSetEditForm = useInputContext((v) => v.actions.onSetEditForm);
   const onLikeVideo = useExploreContext((v) => v.actions.onLikeVideo);
 
-  const { isEditing, maxRecommenderLevel, xpRewardInterfaceShown } =
+  const { isEditing, maxRecommenderLevel, xpRewardInterfaceShown, editedAt, isAiPolished } =
     useContentState({
       contentType: 'video',
       contentId: videoId
@@ -158,21 +149,6 @@ export default function Details({
   const RewardInterfaceRef = useRef(null);
   const consumedHomeFeedActionIntentRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (!editState) {
-      onSetEditForm({
-        contentId: videoId,
-        contentType: 'video',
-        form: {
-          editedDescription: replaceFakeAtSymbol(description || ''),
-          editedTitle: title || '',
-          editedUrl: `https://www.youtube.com/watch?v=${content}`
-        }
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editState, title, description, content]);
-
   const userIsUploader = useMemo(
     () => uploader?.id === userId,
     [uploader?.id, userId]
@@ -181,39 +157,6 @@ export default function Details({
   const isRewardedByUser = useMemo(() => {
     return rewards.some((reward) => reward.rewarderId === userId);
   }, [rewards, userId]);
-
-  const {
-    editedTitle: prevEditedTitle = '',
-    editedDescription: prevEditedDescription = '',
-    editedUrl: prevEditedUrl = ''
-  } = editState || {};
-
-  const [editedTitle, setEditedTitle] = useState(prevEditedTitle || title);
-  const editedTitleRef = useRef(editedTitle);
-
-  const [editedDescription, setEditedDescription] = useState(
-    prevEditedDescription || description
-  );
-  const editedDescriptionRef = useRef(editedDescription);
-
-  const [editedUrl, setEditedUrl] = useState(
-    prevEditedUrl || `https://www.youtube.com/watch?v=${content}`
-  );
-  const editedUrlRef = useRef(editedUrl);
-
-  useEffect(() => {
-    handleTitleChange(prevEditedTitle || title);
-  }, [prevEditedTitle, title]);
-
-  useEffect(() => {
-    handleDescriptionChange(prevEditedDescription || description);
-  }, [prevEditedDescription, description]);
-
-  useEffect(() => {
-    handleUrlChange(
-      prevEditedUrl || `https://www.youtube.com/watch?v=${content}`
-    );
-  }, [prevEditedUrl, content]);
 
   const editButtonShown = useMemo(() => {
     if (protectedByRecommender) return false;
@@ -323,21 +266,6 @@ export default function Details({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canDelete, canEdit, protectedByRecommender, userIsUploader, videoId]);
 
-  useEffect(() => {
-    return function onUnmount() {
-      onSetEditForm({
-        contentId: videoId,
-        contentType: 'video',
-        form: {
-          editedDescription: editedDescriptionRef.current,
-          editedTitle: editedTitleRef.current,
-          editedUrl: editedUrlRef.current
-        }
-      });
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   return (
     <ErrorBoundary componentPath="VideoPage/Details">
       <div
@@ -384,58 +312,52 @@ export default function Details({
             }
           `}
         >
-          <div style={{ minWidth: 0, overflow: 'hidden' }}>
-            <BasicInfos
-              style={{
-                marginRight: 0,
-                display: 'flex',
-                flexDirection: 'column'
-              }}
-              editedUrl={editedUrl}
-              editedTitle={editedTitle}
-              onTitleChange={handleTitleChange}
-              innerRef={TitleRef}
-              onTitleKeyUp={(event: any) => {
-                if (event.key === ' ') {
-                  handleTitleChange(addEmoji(event.target.value));
+          {isEditing ? (
+            <div style={{ minWidth: 0 }}>
+              <ContentEditor
+                key={videoId}
+                contentType="video"
+                contentId={videoId}
+                title={title}
+                description={description || ''}
+                content={content}
+                disabled={protectedByRecommender}
+                onDismiss={() =>
+                  onSetIsEditing({ contentId: videoId, contentType: 'video', isEditing: false })
                 }
-              }}
-              onUrlChange={handleUrlChange}
-              onEdit={isEditing}
-              onMouseLeave={() => setTitleHovered(false)}
-              onMouseOver={onMouseOver}
-              onTitleClick={() => {
-                if (textIsOverflown(TitleRef.current)) {
-                  setTitleHovered((titleHovered) => !titleHovered);
-                }
-              }}
-              title={title}
-              titleExceedsCharLimit={titleExceedsCharLimit}
-              titleHovered={titleHovered}
-              timeStamp={timeStamp}
-              uploader={uploader}
-              urlExceedsCharLimit={urlExceedsCharLimit}
-            />
-          </div>
-
-          <div style={{ minWidth: 0 }}>
-            <Description
-              videoId={Number(videoId)}
-              onChange={(event) => handleDescriptionChange(event.target.value)}
-              onEdit={isEditing}
-              onEditCancel={handleEditCancel}
-              onEditFinish={handleEditFinish}
-              onKeyUp={(event) => {
-                if (event.key === ' ') {
-                  handleDescriptionChange(addEmoji(event.target.value));
-                }
-              }}
-              description={description}
-              editedDescription={editedDescription}
-              descriptionExceedsCharLimit={descriptionExceedsCharLimit}
-              determineEditButtonDoneStatus={determineEditButtonDoneStatus}
-            />
-          </div>
+                onEditContent={onEditFinish}
+              />
+              {protectedByRecommender && <RecommenderProtectionNotice />}
+            </div>
+          ) : (
+            <>
+              <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                <BasicInfos
+                  innerRef={TitleRef}
+                  onMouseLeave={() => setTitleHovered(false)}
+                  onMouseOver={onMouseOver}
+                  onTitleClick={() => {
+                    if (textIsOverflown(TitleRef.current)) {
+                      setTitleHovered((titleHovered) => !titleHovered);
+                    }
+                  }}
+                  title={title}
+                  titleHovered={titleHovered}
+                  timeStamp={timeStamp}
+                  uploader={uploader}
+                />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <Description videoId={Number(videoId)} description={description} />
+                <WritingProvenanceBadge
+                  contentType="video"
+                  contentId={videoId}
+                  editedAt={editedAt}
+                  isAiPolished={isAiPolished}
+                />
+              </div>
+            </>
+          )}
 
           <div
             className={css`
@@ -557,65 +479,6 @@ export default function Details({
     changeByUserStatus({ byUser, contentId: videoId, contentType: 'video' });
   }
 
-  function determineEditButtonDoneStatus() {
-    const urlIsInvalid = !isValidYoutubeUrl(editedUrl);
-    const titleIsEmpty = stringIsEmpty(editedTitle);
-    const titleChanged = editedTitle !== title;
-    const urlChanged =
-      editedUrl !== `https://www.youtube.com/watch?v=${content}`;
-    const descriptionChanged = editedDescription !== description;
-    if (urlIsInvalid) return true;
-    if (titleIsEmpty) return true;
-    if (!titleChanged && !descriptionChanged && !urlChanged) return true;
-    if (urlExceedsCharLimit(editedUrl)) return true;
-    if (titleExceedsCharLimit(editedTitle)) return true;
-    if (descriptionExceedsCharLimit(editedDescription)) return true;
-    return false;
-  }
-
-  function handleEditCancel() {
-    onSetEditForm({
-      contentId: videoId,
-      contentType: 'video',
-      editForm: undefined
-    });
-    onSetIsEditing({
-      contentId: videoId,
-      contentType: 'video',
-      isEditing: false
-    });
-  }
-
-  async function handleEditFinish() {
-    try {
-      if (banned?.posting) {
-        return;
-      }
-      const params = {
-        contentId: videoId,
-        contentType: 'video',
-        editedUrl,
-        videoId,
-        editedTitle: finalizeEmoji(editedTitle),
-        editedDescription: finalizeEmoji(editedDescription)
-      };
-      await onEditFinish(params);
-    } catch (error) {
-      console.error('Error in handleEditFinish:', error);
-    } finally {
-      onSetEditForm({
-        contentId: videoId,
-        contentType: 'video',
-        editForm: undefined
-      });
-      onSetIsEditing({
-        contentId: videoId,
-        contentType: 'video',
-        isEditing: false
-      });
-    }
-  }
-
   function handleLikeVideo({
     likes,
     isUnlike
@@ -633,48 +496,9 @@ export default function Details({
     }
   }
 
-  function handleTitleChange(text: string) {
-    setEditedTitle(text);
-    editedTitleRef.current = text;
-  }
-
-  function handleDescriptionChange(text: string) {
-    setEditedDescription(text);
-    editedDescriptionRef.current = text;
-  }
-
-  function handleUrlChange(text: string) {
-    setEditedUrl(text.trim());
-    editedUrlRef.current = text;
-  }
-
   function onMouseOver() {
     if (!deviceIsMobile && textIsOverflown(TitleRef.current)) {
       setTitleHovered(true);
     }
-  }
-
-  function descriptionExceedsCharLimit(descText: string) {
-    return exceedsCharLimit({
-      contentType: 'video',
-      inputType: 'description',
-      text: descText
-    });
-  }
-
-  function titleExceedsCharLimit(titleText: string) {
-    return exceedsCharLimit({
-      contentType: 'video',
-      inputType: 'title',
-      text: titleText
-    });
-  }
-
-  function urlExceedsCharLimit(urlText: string) {
-    return exceedsCharLimit({
-      contentType: 'video',
-      inputType: 'url',
-      text: urlText
-    });
   }
 }

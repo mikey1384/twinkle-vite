@@ -167,14 +167,15 @@ export default function ContentDisplay({
     </ErrorBoundary>
   );
 
-  async function handleEditContent(params: { editedDescription?: string }) {
+  async function handleEditContent(params: { editedDescription?: string; polishOriginal?: string }) {
     if (contentType === 'dailyReflection') {
       // Reflections have their own author-only edit route; the canonical
       // response carries the saved text and its Edited state.
       const { description, editedAt, isEdited, isRefined } =
         await editDailyReflection({
           responseId: contentId,
-          text: params.editedDescription || ''
+          text: params.editedDescription || '',
+          polishOriginal: params.polishOriginal
         });
       onEditContent({
         data: { description, editedAt, isEdited, isRefined },

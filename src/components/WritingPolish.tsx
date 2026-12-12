@@ -7,6 +7,7 @@ import type useWritingProvenance from '~/helpers/hooks/useWritingProvenance';
 interface Props {
   writing: ReturnType<typeof useWritingProvenance>;
   disabled?: boolean;
+  edit?: boolean;
 }
 
 // The same tactile toolbar button as Attach and Wand, so ✨ Polish always
@@ -39,7 +40,7 @@ const strip = css`
   }
 `;
 
-export function WritingPolishButton({ writing, disabled }: Props) {
+export function WritingPolishButton({ writing, disabled, edit }: Props) {
   const request = useAppContext((v) => v.requestHelpers.polishWriting);
   if (writing.polished) {
     return (
@@ -50,12 +51,12 @@ export function WritingPolishButton({ writing, disabled }: Props) {
         onClick={writing.revert}
       >
         <span aria-hidden="true">✨</span>
-        <span>
+        {edit ? <span>Undo</span> : <span>
           {/* Narrow composers hide the status prefix first ("✨ Revert"),
               keeping the action word itself readable. */}
           <span data-polish-status>AI-polished · </span>
           <span data-polish-action>Revert</span>
-        </span>
+        </span>}
       </TactileActionButton>
     );
   }
