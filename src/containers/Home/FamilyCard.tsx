@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
-import { Link } from 'react-router-dom';
 import { useAppContext } from '~/contexts';
 import { useMyState } from '~/helpers/hooks';
 import type { DashboardPayload } from '~/containers/ParentDashboard/types';
@@ -36,21 +35,16 @@ function PrivateInbox() {
 
   if (!inbox?.eligible) return null;
   const cheer = !inbox.muted && inbox.cheers[0];
+  if (!cheer) return null;
   return (
-    <aside className={panel} aria-label="Private family links">
+    <aside className={panel} aria-label="Private parent cheer">
       <div>
-        <Link to="/lumine-pass?lang=en">Share portfolio with a parent</Link>
-        {inbox.muted ? (
-          <button disabled={busy} onClick={() => void act({ muted: false })}>
-            Unmute cheers
-          </button>
-        ) : cheer ? (
-          <button aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? 'Close' : 'Read private cheer'}
-          </button>
-        ) : null}
+        <span>{cheer.parentDisplayLabel} sent you a cheer</span>
+        <button aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Close' : 'Read private cheer'}
+        </button>
       </div>
-      {cheer && open ? (
+      {open ? (
         <>
           <p>
             <strong>{cheer.parentDisplayLabel} · {cheer.buildTitle}</strong><br />
