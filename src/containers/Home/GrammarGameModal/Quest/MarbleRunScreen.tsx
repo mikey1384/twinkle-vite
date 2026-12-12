@@ -2,6 +2,7 @@ import { questPresentationText } from '../Review/QuestQuestionReview';
 import React, {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -73,10 +74,12 @@ import FormatQuestion, {
   foggedCls
 } from './FormatQuestion';
 import QuestRule from './QuestRule';
+import { ownAnswer } from './MultiTapQuestion';
 import type {
   QuestAnswer,
   QuestQuestion,
   QuestResult,
+  QuestRules,
   QuestRun
 } from './types';
 import {
@@ -237,6 +240,13 @@ export default function MarbleRunScreen({
   useEffect(() => setReviewSentence(0), [question?.position]);
   const sentenceReview =
     answer?.sentences?.[reviewSentence] ?? answer?.sentences?.[0];
+  const stompMask = sentenceReview ? ownAnswer(answer, wrongPicks) : null;
+  // Legacy Stomp returns a single pickedText for the wrong sentence left
+  // standing. Independent Stomp gives each misjudgment its own review tab.
+  const missedSentence = sentenceReview
+    ? sentenceReview.isWrong &&
+      (stompMask === null || !(stompMask & (1 << sentenceReview.index)))
+    : question?.format === 'stomp' && !!answer?.pickedText;
   const feedback = sentenceReview || answer;
   const challengeReview = feedback?.challenge
     ? reviews[feedback.challenge.questionId]
@@ -377,7 +387,10 @@ export default function MarbleRunScreen({
     if (run.rules.mode === 'practice') {
       practice.fog = run.rules.modifier === 'fog';
       if (run.rules.modifier === 'chaser')
-        practice.setChaser(run.rules.chaser || { gap: 100, start: 100 });
+        practice.setChaser(
+          run.rules.chaser || { gap: 100, start: 100 },
+          run.rules.chaser?.gap === 0 && rights < run.rules.goal
+        );
     }
     return practice;
     // one engine per run
@@ -537,7 +550,7 @@ export default function MarbleRunScreen({
     !showExample &&
     !toFlag &&
     !!question &&
-    ((phase === 'review' && !!answer && !answer.isCorrect) ||
+    ((phase === 'review' && !!answer && (!answer.isCorrect || answer.caught)) ||
       (phase === 'bossReview' && !!answer));
   const hasExplanationPanel = !!(
     answer?.sentences?.length || feedback?.ruleCard
@@ -660,24 +673,16 @@ export default function MarbleRunScreen({
               <span className={pipLabelCls}>{combo}</span>
             </span>
           )}
-          {modifier === 'chaser' && chaser && (
-            <span
-              className={meterRowCls}
-              title="Slow or wrong answers let the chaser gain"
-            >
-              <span className={pipLabelCls}>Chaser</span>
-              <span className={chaserTrackCls}>
-                <span
-                  className={chaserFillCls}
-                  style={{
-                    transform: `scaleX(${Math.max(0, chaser.gap) / chaser.start})`
-                  }}
-                />
-              </span>
-              <span className={pipLabelCls}>
-                {chaser.gap > 0 ? 'ahead' : 'caught!'}
-              </span>
-            </span>
+          {modifier === 'chaser' && chaser && practice && (
+            <ChaserMeter
+              runner={practice}
+              chaser={chaser}
+              timing={rules?.chaserTiming}
+              paceMs={question?.paceMs}
+              askingSince={phase === 'asking' ? shownAt.current : null}
+              sending={phase === 'sending'}
+              caught={chaser.gap === 0 && !toFlag}
+            />
           )}
           <div
             className={cx(
@@ -987,6 +992,7 @@ export default function MarbleRunScreen({
                           {feedback?.ruleCard && (
                             <RuleCard
                               card={feedback.ruleCard}
+                              missed={missedSentence}
                               look={boss ? 'boss' : 'quest'}
                               pickedChoice={
                                 feedback.pickedText ??
@@ -1210,7 +1216,7 @@ export default function MarbleRunScreen({
       setReady(false);
       if (result.chaser) {
         setChaser(result.chaser);
-        run_.setChaser(result.chaser);
+        run_.setChaser(result.chaser, !!result.caught);
       }
       // Every right sentence's enemy is spared; stomp exactly the wrong set.
       const hint =
@@ -1220,7 +1226,7 @@ export default function MarbleRunScreen({
       run_.answer(result.isCorrect, hint, !!result.forgiven);
       if (result.isCorrect && (result.rights || 0) >= (result.goal || 5))
         setToFlag(true);
-      setPhase(result.isCorrect ? 'waiting' : 'review');
+      setPhase(result.isCorrect && !result.caught ? 'waiting' : 'review');
     } catch (e: any) {
       setError(
         e?.response?.data?.error ||
@@ -1340,7 +1346,12 @@ export default function MarbleRunScreen({
       if (typeof fresh?.combo === 'number') setRefreshedCombo(fresh.combo);
       if (engine instanceof PracticeRun) {
         engine.misses = latestAnswers.filter((a) => !a.isCorrect && !a.forgiven).length;
-        if (freshChaser) { setChaser(freshChaser); engine.setChaser(freshChaser); }
+        if (freshChaser) {
+          setChaser(freshChaser);
+          // A challenge refresh can cross the fifth right answer in flight.
+          const won = toFlag || fresh.rights >= fresh.rules.goal;
+          engine.setChaser(freshChaser, freshChaser.gap === 0 && !won);
+        }
       } else if (engine instanceof BossFight && typeof fresh?.hp === 'number') {
         const graded = latestAnswers.filter((a) => !a.counter && a.grade);
         engine.syncForgivenHits(graded.flatMap((a, i) => a.forgiven ? [i] : []), fresh.hp);
@@ -1363,6 +1374,105 @@ export default function MarbleRunScreen({
       return !shown;
     });
   }
+}
+
+// Defaults for runs opened against an older API. Only the server resolves
+// the answer, including a possible recovery from a preview of zero.
+const CHASER_PACE_MS = 12000;
+const CHASER_EASE_MS = 360;
+const DEFAULT_TIMING = { lossPerSecond: 3, maxSlowLoss: 35 };
+
+function ChaserMeter({
+  runner,
+  chaser,
+  timing = DEFAULT_TIMING,
+  paceMs = CHASER_PACE_MS,
+  askingSince,
+  sending,
+  caught
+}: {
+  runner: PracticeRun;
+  chaser: NonNullable<QuestAnswer['chaser']>;
+  timing?: Extract<QuestRules, { mode: 'practice' }>['chaserTiming'];
+  paceMs?: number;
+  askingSince: number | null;
+  sending: boolean;
+  caught: boolean;
+}) {
+  const fill = useRef<HTMLSpanElement>(null);
+  const [cue, setCue] = useState('ahead');
+
+  useLayoutEffect(() => {
+    // Freeze the last preview frame until the server replies.
+    if (sending) return;
+    function show(gap: number) {
+      runner.shownGap = gap;
+      if (fill.current)
+        fill.current.style.transform = `scaleX(${gap / chaser.start})`;
+    }
+    // Ease both displays together only when settling a server result.
+    // Live creep stays on the question clock without any interpolation lag.
+    const from = runner.shownGap;
+    let frame = 0;
+    if (askingSince === null && from !== chaser.gap) {
+      const start = performance.now();
+      function settle() {
+        const progress = Math.min(1, (performance.now() - start) / CHASER_EASE_MS);
+        show(chaser.gap + (from - chaser.gap) * (1 - progress) ** 3);
+        if (progress < 1) frame = requestAnimationFrame(settle);
+      }
+      frame = requestAnimationFrame(settle);
+      return () => cancelAnimationFrame(frame);
+    }
+    show(chaser.gap);
+    if (askingSince === null) return;
+
+    const due = askingSince + paceMs;
+    let timer = 0;
+    function tick() {
+      const late = performance.now() - due;
+      if (late <= 0) {
+        setCue('ahead');
+        timer = window.setTimeout(tick, 1 - late);
+        return;
+      }
+      const loss = Math.min(
+        timing.maxSlowLoss,
+        (late / 1000) * timing.lossPerSecond
+      );
+      const gap = Math.max(0, chaser.gap - loss);
+      show(gap);
+      if (!gap) setCue('close!');
+      else if (loss === timing.maxSlowLoss) setCue('holding');
+      else {
+        if (!frame) setCue('gaining');
+        frame = requestAnimationFrame(tick);
+      }
+    }
+    tick();
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [askingSince, chaser, paceMs, runner, sending, timing]);
+
+  const label = caught ? 'caught!' : askingSince === null ? 'paused' : cue;
+  return (
+    <span
+      className={cx(
+        meterRowCls,
+        askingSince !== null && cue !== 'ahead' && chaserWarmCls
+      )}
+      title="Slow or wrong answers let the chaser gain"
+      role="status"
+    >
+      <span className={pipLabelCls}>Chaser</span>
+      <span className={chaserTrackCls}>
+        <span className={chaserFillCls} ref={fill} />
+      </span>
+      <span className={cx(pipLabelCls, chaserCueCls)}>{label}</span>
+    </span>
+  );
 }
 
 const audioCls = css`
@@ -1509,8 +1619,10 @@ const sentenceTabCls = css`
   filter: drop-shadow(0 3px 0 #b89a5c);
   margin-bottom: 3px;
   transition: transform 0.06s;
-  &:hover {
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      transform: translateY(-1px);
+    }
   }
   &:active {
     transform: translateY(3px);
@@ -1760,13 +1872,25 @@ const chaserTrackCls = css`
   border-radius: 3px;
   overflow: hidden;
   background: rgba(255, 90, 122, 0.35);
+  box-shadow: var(--chaser-glow, none);
 `;
 const chaserFillCls = css`
   display: block;
   height: 100%;
-  background: #7fd3ff;
+  background: var(--chaser-fill, #7fd3ff);
   transform-origin: left;
-  transition: transform 0.4s ease-out;
+  transition: background-color 180ms;
+`;
+const chaserCueCls = css`
+  min-width: 7em;
+  font-size: 1rem;
+`;
+const chaserWarmCls = css`
+  --chaser-glow: 0 0 8px #ff785c88;
+  --chaser-fill: #ff9378;
+  > span:last-child {
+    color: #ffab91;
+  }
 `;
 const bossChoiceCls = css`
   border-color: #9b2d5c;

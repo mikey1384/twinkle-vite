@@ -89,6 +89,7 @@ export interface QuestQuestion {
   // Fixed task context; never one of the words to tap or pieces to move.
   instruction?: string | null;
   retryOf?: number; // practice: a missed question asked again
+  paceMs?: number; // Chaser: reading and decision time before it gains
   baseTimeMs?: number; // boss: this question's time limit
   graceMs?: number; // boss: its reading allowance, inside the limit, not graded
   revealDelayMs?: number; // boss: the telegraph plus Classic's reading pause
@@ -209,6 +210,7 @@ export type QuestRules =
       // `example` (Mikey 10-11): one page per point the stop teaches
       lessons?: QuestLesson[];
       chaser?: { gap: number; start: number };
+      chaserTiming?: { lossPerSecond: number; maxSlowLoss: number };
     }
   | {
       mode: 'boss';

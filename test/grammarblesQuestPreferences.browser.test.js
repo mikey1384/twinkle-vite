@@ -73,10 +73,11 @@ const app = {user:{actions:{onSetUserState:update=>{window.balanceUpdates.push(u
  claimGrammarQuestWorldMastery:worldId=>new Promise((resolve,reject)=>window.masteryRequests.push({worldId,resolve,reject})),
  startGrammarQuestRun:async target=>{const {nodeId,nemesis}=target;window.startRequests.push(nemesis?'nemesis':nodeId);window.startTargets.push(target);if(window.questStart)return window.questStart(target);if(nemesis)return window.fixtureRun;const world=window.serverQuestState.worlds.find(w=>w.nodes.some(n=>n.id===nodeId));const node=world.nodes.find(n=>n.id===nodeId);return {runId:1,nodeId,worldId:world.id,kind:node.kind,rules:{mode:node.kind==='stop'?'practice':'boss'},questions:[]}},
  loadGrammarReview:async()=>({items:[window.reviewItem],hasMore:false}),
+ loadGrammarQuestRun:async(runId,options)=>window.questLoad(runId,options),
  answerGrammarQuestQuestion:async data=>{window.answerRequests.push(data);return typeof window.questAnswer==='function'?window.questAnswer(data):window.questAnswer},
  resumeGrammarQuestRun:async(runId,position)=>{window.resumeRequests.push({runId,position});return typeof window.questResume==='function'?window.questResume():window.questResume},
  finishGrammarQuestRun:async()=>{window.finishRequests=(window.finishRequests||0)+1;return window.questFinish?window.questFinish():{runId:123,points:610}},
- challengeGrammarQuestion:async data=>{window.challengeRequests.push(data);return {justified:false,explanation:'The reviewer confirmed the answer.'}}
+ challengeGrammarQuestion:async data=>{window.challengeRequests.push(data);return window.questChallenge?window.questChallenge(data):{justified:false,explanation:'The reviewer confirmed the answer.'}}
 }};
 export const useAppContext = select => select(app);
 export const useKeyContext = select => useSyncExternalStore(subscribe,()=>select(state));
@@ -148,7 +149,7 @@ function Fixture(){const [view,setView]=useState({mode:'music',revision:0});
 createRoot(document.getElementById('root')).render(<Fixture/>);
 `;
 
-async function compile({ realBoss = false, realGhost = false } = {}) {
+async function compile({ realBoss = false, realGhost = false, realPractice = false } = {}) {
   const stubs = {
     '~/contexts': contexts,
     '~/helpers':
@@ -171,6 +172,14 @@ async function compile({ realBoss = false, realGhost = false } = {}) {
     './MarbleRun/lab/fitPreview':
       'export const fitPreviewParam=()=>null; export const PREVIEW_QUEST_RUN=null, PREVIEW_QUEST_RESULT=null, PREVIEW_QUEST_ANSWERS=[];'
   };
+  if (realPractice) {
+    stubs['./MarbleRun/level/runner'] = `
+      import {PracticeRun as ActualRun} from '${base}Quest/MarbleRun/level/runner';
+      export class PracticeRun extends ActualRun {
+        constructor(...args){super(...args);window.runner=this;}
+      }
+    `;
+  }
   if (realBoss || realGhost) {
     const fight = path.join(repo, base, 'Quest/MarbleRun/boss/fight.ts');
     const registry = path.join(repo, base, 'Quest/MarbleRun/boss/registry.ts');
@@ -1855,3 +1864,182 @@ test(
     }
   }
 );
+
+async function withChaserPage(runTest) {
+  const script = await compile({ realPractice: true });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', (route) => route.request().isNavigationRequest()
+      ? route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
+      : route.abort());
+    await page.goto('http://localhost:3000/__chaser');
+    await page.clock.install({ time: new Date('2026-12-12T10:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-12-12T10:01:00Z'));
+    await page.addScriptTag({ content: script });
+    await page.waitForFunction(() => !!window.showFixture, null, { polling: 10 });
+    await page.evaluate(() => {
+      const question = {
+        position: 0, format: 'stomp', manualSubmit: true, paceMs: 20000,
+        question: '', choices: ['She goes.', 'We go.', 'They goes.', 'You go.'],
+        skill: 'agreement', skillName: 'Agreement'
+      };
+      window.fixtureRun = {
+        runId: 42, nodeId: 'w7s2', kind: 'stop', worldId: 7,
+        rules: { mode: 'practice', goal: 5, slots: ['stomp'], modifier: 'chaser', chaser: { gap: 100, start: 100 } },
+        questions: [question]
+      };
+    });
+    await runTest(page);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+}
+
+test('Chaser previews only thinking time and Stomp explains the reviewed selection', { timeout: 30000 }, async () => {
+  await withChaserPage(async (page) => {
+    await page.evaluate(() => {
+      const [question] = window.fixtureRun.questions;
+      window.showFixture('practice');
+      window.questAnswer = () => new Promise((resolve) => {
+        window.reply = () => resolve({
+          position: 0, isCorrect: false, selectedIndex: 1, correctIndex: 4, readMs: 1,
+          chaser: { gap: 55, start: 100 },
+          next: { ...question, position: 1, paceMs: undefined },
+          sentences: [0, 2].map((index) => ({
+            index, isWrong: index === 2, pickedText: 'goes',
+            correctText: index ? 'They go.' : 'She goes.',
+            ruleCard: { nameEn: 'Agreement', why: 'Check the subject.', wrongChoices: [{ choice: 'goes', error: 'Check this verb.' }] }
+          }))
+        });
+      });
+    });
+    const meter = page.getByRole('status').filter({ hasText: 'Chaser' });
+    const check = async (cue, gap, canonical) => {
+      assert.ok((await meter.textContent()).includes(cue));
+      assert.ok((await meter.boundingBox()).height < 30, 'warning stays on one line');
+      const scale = await meter.locator('[style*="scaleX"]').evaluate((el) =>
+        new DOMMatrix(getComputedStyle(el).transform).a
+      );
+      assert.ok(Math.abs(scale * 100 - gap) < 0.1, String(scale));
+      const shadow = await page.evaluate(() => [window.runner.shownGap, window.runner.chaser.gap, window.runner.caughtAt]);
+      assert.ok(Math.abs(shadow[0] - gap) < 0.1);
+      assert.deepEqual(shadow.slice(1), [canonical, -1]);
+    };
+    await page.clock.fastForward(20000);
+    await check('ahead', 100, 100);
+    await page.clock.fastForward(5000);
+    await check('gaining', 85, 100);
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await page.clock.fastForward(30000);
+    await check('paused', 85, 100);
+    assert.deepEqual(await page.evaluate(() => window.answerRequests), [
+      { runId: 42, position: 0, choiceIndex: 1, responseMs: 25000 }
+    ]);
+    await page.evaluate(() => window.reply());
+    await page.clock.runFor(100);
+    const settling = await page.evaluate(() => window.runner.shownGap);
+    assert.ok(settling > 55 && settling < 85, 'the shadow glides from the frozen preview to the answer');
+    await check('paused', settling, 55);
+    await page.clock.runFor(2900);
+    await check('paused', 55, 55);
+    assert.equal(await page.getByText('Your pick:', { exact: true }).count(), 1);
+    await page.getByRole('button', { name: 'Sentence 3' }).evaluate((el) => el.click());
+    assert.equal(await page.getByText('Missed:', { exact: true }).count(), 1);
+    assert.equal(await page.getByText('Your pick:', { exact: true }).count(), 0);
+    await page.clock.fastForward(60000);
+    await check('paused', 55, 55);
+    await page.keyboard.press('Enter');
+    await page.clock.fastForward(12000);
+    await check('ahead', 55, 55);
+    await page.clock.fastForward(1000);
+    await check('gaining', 52, 55);
+    await page.clock.fastForward(30000);
+    await check('holding', 20, 55);
+
+    // An empty preview still leaves room for a right answer to recover.
+    await page.evaluate(() => {
+      window.fixtureRun.rules.chaser = { gap: 6, start: 100 };
+      window.showFixture('practice');
+      window.questAnswer = {
+        position: 0, isCorrect: false, selectedIndex: 1, correctIndex: 4,
+        chaser: { gap: 0, start: 100 }, caught: true
+      };
+    });
+    await page.clock.fastForward(22500);
+    await check('close!', 0, 6);
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await page.clock.runFor(50);
+    assert.match(await meter.textContent(), /caught!/);
+    assert.ok(await page.evaluate(() => window.runner.caughtAt >= 0));
+
+    // Legacy Stomp auto-submits at its disclosed count. Its single rule
+    // card describes the wrong sentence left standing.
+    await page.evaluate(() => {
+      Object.assign(window.fixtureRun.questions[0], { manualSubmit: false, targets: 1 });
+      window.showFixture('practice');
+      window.questAnswer = {
+        position: 0, isCorrect: false, selectedIndex: 1, correctIndex: 4,
+        pickedText: 'goes', chaser: { gap: 0, start: 100 }, caught: true,
+        ruleCard: { nameEn: 'Agreement', why: 'Check the subject.', wrongChoices: [{ choice: 'goes', error: 'Check this verb.' }] }
+      };
+    });
+    await page.keyboard.press('1');
+    await page.clock.runFor(50);
+    assert.equal(await page.getByText('Missed:', { exact: true }).count(), 1);
+  });
+});
+
+test('Chaser refresh after a fifth right answer at zero never starts a catch', { timeout: 30000 }, async () => {
+  await withChaserPage(async (page) => {
+    await page.evaluate(() => {
+      const run = window.fixtureRun;
+      run.rights = 4;
+      run.rules.chaser.gap = 36;
+      run.rules.slots = Array(5).fill('stomp');
+      window.showFixture('practice', null, false);
+      window.questAnswer = {
+        ...window.questAnswer, selectedIndex: 1, correctIndex: 4,
+        chaser: { gap: 6, start: 100 }, next: { ...run.questions[0], position: 1 }
+      };
+      window.questChallenge = () => new Promise((resolve) => {
+        window.uphold = () => resolve({ justified: true, explanation: 'The question was corrected.' });
+      });
+      window.refreshedGap = { gap: 0, start: 100 };
+      window.questLoad = (runId, options) => {
+        window.refreshRequest = { runId, options };
+        return { ...run, rights: 5, rules: { ...run.rules, chaser: window.refreshedGap } };
+      };
+    });
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await page.clock.runFor(3500);
+    const press = (name) => page.getByRole('button', { name, exact: true }).evaluate((el) => el.click());
+    await press('Challenge');
+    await press('Start review');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    await page.clock.fastForward(26000);
+    await page.evaluate(() => {
+      window.questAnswer = {
+        position: 1, isCorrect: true, selectedIndex: 4, correctIndex: 4,
+        rights: 5, goal: 5, chaser: { gap: 0, start: 100 }
+      };
+    });
+    await page.keyboard.press('3');
+    await page.keyboard.press('Enter');
+    await page.clock.runFor(50);
+    assert.deepEqual(await page.evaluate(() => [window.answerRequests.at(-1).position, window.runner.chaser.gap, window.runner.caughtAt]), [1, 0, -1]);
+    await page.evaluate(() => window.uphold());
+    await page.clock.runFor(100);
+    assert.deepEqual(await page.evaluate(() => window.refreshRequest), { runId: 42, options: { refresh: true } });
+    assert.ok(await page.evaluate(() => window.runner.chaser === window.refreshedGap));
+    assert.equal(await page.evaluate(() => window.runner.caughtAt), -1);
+    assert.doesNotMatch(await page.getByRole('status').filter({ hasText: 'Chaser' }).textContent(), /caught!/);
+  });
+});

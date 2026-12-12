@@ -139,16 +139,17 @@ export class PracticeRun implements RunView {
   }
 
   // the server's word on the chaser after each answer (and on a reopen)
-  setChaser(chaser: { gap: number; start: number } | null) {
-    if (!chaser) return;
+  setChaser(chaser: { gap: number; start: number }, caught: boolean) {
+    // The meter drives both visuals from the last displayed frame.
     if (!this.chaser) this.shownGap = chaser.gap;
     this.chaser = chaser;
-    if (chaser.gap <= 0 && this.caughtAt < 0) this.caughtAt = this.t;
-    if (chaser.gap > 0) this.caughtAt = -1;
+    if (caught && this.caughtAt < 0) this.caughtAt = this.t;
+    if (!caught) this.caughtAt = -1;
   }
-  // px behind the marble for a gap (it starts off screen)
+  // Keep the full chase visible in the 260px behind the resting marble,
+  // including the shadow's 39px radius. Only a confirmed catch lunges.
   private chaserBehind(gap: number) {
-    return 70 + gap * 3.2;
+    return 78 + 140 * (gap / this.chaser!.start);
   }
   get marbleX() {
     return this.x;
@@ -379,8 +380,6 @@ export class PracticeRun implements RunView {
   }
 
   private drawChaser(g: CanvasRenderingContext2D, cam: number, t: number) {
-    const chaser = this.chaser!;
-    this.shownGap += (Math.max(0, chaser.gap) - this.shownGap) * 0.04;
     const caught = this.caughtAt >= 0;
     // caught: it rolls up onto the marble
     const lunge = caught ? Math.min(1, (t - this.caughtAt) / 500) : 0;

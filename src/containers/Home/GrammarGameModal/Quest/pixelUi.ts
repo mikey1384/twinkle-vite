@@ -179,8 +179,10 @@ export function button(p: Palette, depth: string, text = '#3b2200') {
     cursor: pointer;
     filter: drop-shadow(0 4px 0 ${depth});
     transition: transform 0.06s;
-    &:hover:not(:disabled) {
-      transform: translateY(-1px);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        transform: translateY(-1px);
+      }
     }
     &:active:not(:disabled) {
       transform: translateY(4px);

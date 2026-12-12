@@ -37,6 +37,7 @@ export default function RuleCard({
   look,
   pointOnly = false,
   pickedChoice,
+  missed = false,
   koreanShown,
   onToggleKorean,
   className
@@ -45,6 +46,7 @@ export default function RuleCard({
   look: RuleCardLook;
   pointOnly?: boolean;
   pickedChoice: string | null;
+  missed?: boolean;
   koreanShown: boolean;
   onToggleKorean: () => void;
   className?: string;
@@ -86,7 +88,7 @@ export default function RuleCard({
       )}
       {picked && (
         <div className={cx(pickedCls, k.picked)}>
-          <b>Your pick:</b> {mistakeText(picked)}
+          <b>{missed ? 'Missed:' : 'Your pick:'}</b> {mistakeText(picked)}
         </div>
       )}
       {others.length > 0 && (

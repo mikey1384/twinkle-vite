@@ -606,8 +606,10 @@ const reviewableCls = css`
   && {
     cursor: pointer;
   }
-  &:hover {
-    filter: brightness(1.06);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      filter: brightness(1.06);
+    }
   }
 `;
 const inspectingCls = css`
