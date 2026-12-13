@@ -62,7 +62,6 @@ test('a height cached from an earlier mount may stand in from the first frame', 
 
 const LAZY_LIST_SOURCES = [
   'src/components/Comments/Container/Comment.tsx',
-  'src/components/ContentPanel/index.tsx',
   'src/components/ContentListItem/index.tsx',
   'src/containers/MissionPage/SystemPromptShared/SharedPromptCard.tsx',
   'src/containers/Chat/Body/Collect/Vocabulary/FeedsContainer/Feed/index.tsx'

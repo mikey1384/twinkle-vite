@@ -1,3 +1,5 @@
+import { trackCardScroll } from '../../../../helpers/webkitScrollAnchor';
+
 export interface CardWindowSize {
   height: number;
   width: number;
@@ -110,6 +112,9 @@ export function createCardWindowMeasurementController({
   }
 
   return {
+    currentSize() {
+      return latestSize;
+    },
     syncLatestSize(size: CardWindowSize | undefined) {
       latestSize = size;
     },
@@ -156,6 +161,42 @@ export function createCardWindowMeasurementController({
       sizes.delete(cacheKey);
       latestSize = undefined;
       onClear(cacheKey);
+    }
+  };
+}
+
+// The ref owns this temporary inline style for exactly one panel lifetime.
+// ResizeObserver sees the floor too, so it cannot cache a collapsed first
+// frame. Removing the floor lets the observer publish any genuine shrink.
+export function holdCardHeight(
+  panel: HTMLElement,
+  size?: CardWindowSize,
+  root: HTMLElement | null = null
+) {
+  if (!size || size.height <= 0) return;
+  panel.style.minHeight = `${size.height}px`;
+  let active = true;
+  let elapsed = false;
+  const activity = trackCardScroll(root, () => {
+    if (elapsed) release();
+  });
+  const timer = setTimeout(() => {
+    elapsed = true;
+    if (!activity || activity.idle()) release();
+  }, 500);
+  const limit = setTimeout(release, 4000);
+  function release() {
+    if (!active) return;
+    active = false;
+    clearTimeout(timer);
+    clearTimeout(limit);
+    activity?.stop();
+    panel.style.removeProperty('min-height');
+  }
+  return {
+    release,
+    checkWidth(width: number) {
+      if (shouldInvalidateCardWindowMeasurement(size, width)) release();
     }
   };
 }

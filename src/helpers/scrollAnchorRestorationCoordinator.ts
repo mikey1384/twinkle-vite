@@ -8,6 +8,21 @@ const scrollAnchorTopPinReleaseEventName =
 
 let scrollAnchorSaveSuppressedUntil = 0;
 let scrollAnchorRestoreSuppressedUntil = 0;
+// Observer-driven restores can re-pin long after the last save suppression.
+const activeRestores = new Set<symbol>();
+
+export function beginScrollAnchorRestore() {
+  const token = Symbol();
+  activeRestores.add(token);
+  return () => {
+    activeRestores.delete(token);
+  };
+}
+
+export function scrollAnchorRestoreIsActive() {
+  return activeRestores.size > 0;
+}
+
 let appOwnsScrollRestorationFlag = false;
 
 // The app can only honor scroll ownership for same-document navigation — its

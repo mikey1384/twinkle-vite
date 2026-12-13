@@ -8,6 +8,7 @@ import {
   addScrollAnchorTopPinReleaseListener,
   addScrollAnchorTopResetListener,
   appOwnsScrollRestoration,
+  beginScrollAnchorRestore,
   notifyScrollAnchorExternalSave,
   suppressScrollAnchorSaves,
   scrollAnchorRestoresAreSuppressed,
@@ -616,8 +617,6 @@ export function useScrollAnchorRestoration({
       });
     }
 
-    diag('restore-start');
-
     function restore() {
       if (restoreCancelled) return;
       if (scrollAnchorRestoresAreSuppressed()) {
@@ -654,31 +653,36 @@ export function useScrollAnchorRestoration({
       settleAnchor();
     }
 
-    addRestoreCancelListeners();
-    restore();
+    const endRestore = beginScrollAnchorRestore();
+    try {
+      diag('restore-start');
+      addRestoreCancelListeners();
+      restore();
 
-    if (typeof ResizeObserver === 'function') {
-      resizeObserver = new ResizeObserver(() => {
-        restore();
-      });
-      resizeObserver.observe(containerRef.current);
-    }
-    if (typeof MutationObserver === 'function') {
-      mutationObserver = new MutationObserver(() => {
-        restore();
-      });
-      mutationObserver.observe(containerRef.current, {
-        childList: true,
-        subtree: true
-      });
-    }
-    if (resizeObserver || mutationObserver) {
+      if (typeof ResizeObserver === 'function') {
+        resizeObserver = new ResizeObserver(() => {
+          restore();
+        });
+        resizeObserver.observe(containerRef.current);
+      }
+      if (typeof MutationObserver === 'function') {
+        mutationObserver = new MutationObserver(() => {
+          restore();
+        });
+        mutationObserver.observe(containerRef.current, {
+          childList: true,
+          subtree: true
+        });
+      }
       observerTimer = window.setTimeout(() => {
         resizeObserver?.disconnect();
         mutationObserver?.disconnect();
         markRestoreSettled();
         removeRestoreCancelListeners();
       }, 3000);
+    } catch (error) {
+      cancelPendingRestore('cleanup');
+      throw error;
     }
 
     return () => {
@@ -706,6 +710,7 @@ export function useScrollAnchorRestoration({
     }
 
     function removeRestoreCancelListeners() {
+      endRestore();
       if (!cancelListenersAttached) return;
       cancelListenersAttached = false;
       window.removeEventListener('wheel', handleWheelCancel, {
@@ -756,6 +761,13 @@ export function useScrollAnchorRestoration({
     function cancelPendingRestore(reason = 'cancel') {
       if (restoreCancelled) return;
       restoreCancelled = true;
+      removeRestoreCancelListeners();
+      markRestoreSettled();
+      if (restoreFrame) window.cancelAnimationFrame(restoreFrame);
+      if (settleFrame) window.cancelAnimationFrame(settleFrame);
+      if (observerTimer) window.clearTimeout(observerTimer);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
       // Effect teardown on ordinary unmount/navigation is normal bookkeeping,
       // not an interrupted restore — log it as a distinct teardown so it never
       // counts toward the "restores cancelled" signal. Genuine cancels (touch /
@@ -765,13 +777,6 @@ export function useScrollAnchorRestoration({
         reason,
         note: landedOnAnchor ? 'landed' : 'not-landed'
       });
-      markRestoreSettled();
-      if (restoreFrame) window.cancelAnimationFrame(restoreFrame);
-      if (settleFrame) window.cancelAnimationFrame(settleFrame);
-      if (observerTimer) window.clearTimeout(observerTimer);
-      resizeObserver?.disconnect();
-      mutationObserver?.disconnect();
-      removeRestoreCancelListeners();
     }
 
     function settleAnchor() {
@@ -1007,6 +1012,7 @@ function startTopPinWindow({
   let expiryTimer = 0;
   let resizeObserver: ResizeObserver | null = null;
   let removeReleaseListener: (() => void) | null = null;
+  const endPin = beginScrollAnchorRestore();
   const pin: TopPinWindow = createTopPinWindow({
     now: nowMs,
     readScrollTop: () => getScrollTop(getActiveScroller()),
@@ -1030,6 +1036,7 @@ function startTopPinWindow({
       });
     },
     onEnd(reason, repins) {
+      endPin();
       if (expiryTimer) window.clearTimeout(expiryTimer);
       resizeObserver?.disconnect();
       removeReleaseListener?.();
@@ -1077,29 +1084,34 @@ function startTopPinWindow({
     }, topPinWindowMs + 50);
   }
 
-  window.addEventListener('scroll', handleScroll, { passive: true });
-  for (const eventName of topPinUserInputEvents) {
-    window.addEventListener(eventName, handleUserInput, {
-      capture: true,
-      passive: true
-    });
-  }
-  removeReleaseListener = addScrollAnchorTopPinReleaseListener(() =>
-    pin.stop('released')
-  );
-  if (typeof ResizeObserver === 'function') {
-    resizeObserver = new ResizeObserver(() => {
-      pin.check('resize');
-    });
-    for (const element of [
-      document.documentElement,
-      document.body,
-      getAppScroller()
-    ]) {
-      if (element) resizeObserver.observe(element);
+  try {
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    for (const eventName of topPinUserInputEvents) {
+      window.addEventListener(eventName, handleUserInput, {
+        capture: true,
+        passive: true
+      });
     }
+    removeReleaseListener = addScrollAnchorTopPinReleaseListener(() =>
+      pin.stop('released')
+    );
+    if (typeof ResizeObserver === 'function') {
+      resizeObserver = new ResizeObserver(() => {
+        pin.check('resize');
+      });
+      for (const element of [
+        document.documentElement,
+        document.body,
+        getAppScroller()
+      ]) {
+        if (element) resizeObserver.observe(element);
+      }
+    }
+    scheduleExpiryCheck();
+  } catch (error) {
+    pin.stop('cleanup');
+    throw error;
   }
-  scheduleExpiryCheck();
 }
 
 function applyInitialScroll({

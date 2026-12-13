@@ -723,6 +723,7 @@ function HomeFeedCard({
         {contentShown ? (
           <div
             ref={measurePanel}
+            key="panel"
             className={`${visiblePanelClass} ${tabletMediaAttachmentClassName} ${
               showcase ? SHOWCASE_CARD_CLASS : ''
             }`}

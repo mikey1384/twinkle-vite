@@ -89,7 +89,7 @@ function RewardDigestWindow(props: RewardDigestCardProps) {
   return (
     <div ref={visibilityRef}>
       {contentShown ? (
-        <div ref={panelRef}>
+        <div ref={panelRef} key="panel">
           <DigestContent {...props} />
         </div>
       ) : <div style={{ height: placeholderHeight }} />}

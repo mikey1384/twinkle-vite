@@ -26,20 +26,14 @@ import TargetSharedTopicContent from './TargetSharedTopicContent';
 import TargetDailyReflectionContent from './TargetDailyReflectionContent';
 import { css } from '@emotion/css';
 import { mobileMaxWidth, borderRadius } from '~/constants/css';
-import { placeholderHeights } from '~/constants/state';
-import {
-  isMeasuredHeight,
-  lazyContentShown,
-  useLazyStandInReady
-} from '~/helpers/lazyPlaceholder';
-import { useContentState, useLazyLoad } from '~/helpers/hooks';
+import { useCardWindow } from '~/containers/Home/Stories/hooks/useCardWindow';
+import { useContentState } from '~/helpers/hooks';
 import { useRecordContentPageView } from '~/helpers/hooks/useRecordContentPageView';
 import { useContentDwellTracker } from '~/helpers/hooks/useContentDwellTracker';
 import { contentPageSeedCanRender } from '~/helpers/contentPageSeed';
 import { subjectBookAvailabilityUnknown } from '~/helpers/bookEmbedHelpers';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { useNavigate } from 'react-router-dom';
-import { useInView } from 'react-intersection-observer';
 import type { HomeFeedActionIntent } from '~/helpers/homeFeedActionIntent';
 const joinedTargetClass = css`
   ${joinedEmbedCard}
@@ -106,16 +100,20 @@ export default function ContentPanel({
   isContentPage?: boolean;
   onConsumeHomeFeedActionIntent?: () => void;
 }) {
-  const previousPlaceholderHeight = useMemo(
-    () => placeholderHeights[`${contentType}-${contentId}`],
-    [contentId, contentType]
-  );
-  const [ComponentRef, inView, inViewEntry] = useInView();
-  const standInReady = useLazyStandInReady(inViewEntry);
+  const {
+    visibilityRef: ComponentRef,
+    panelElementRef: PanelRef,
+    panelRef,
+    contentShown: windowShown,
+    placeholderHeight
+  } = useCardWindow({
+    cacheKey: `content-panel:${contentType}:${contentId}`,
+    alwaysShow: Boolean(isContentPage || alwaysShow),
+    measureBeforeHide: true
+  });
   const profileTheme = useKeyContext((v) => v.myState.profileTheme);
   const userId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
-  const PanelRef = useRef(null);
   const navigate = useNavigate();
   const loadContent = useAppContext((v) => v.requestHelpers.loadContent);
   const onAddTags = useContentContext((v) => v.actions.onAddTags);
@@ -199,20 +197,6 @@ export default function ContentPanel({
     rootObj
   });
   const bodyShown = loaded || seededPreviewShown;
-  const placeholderHeightRef = useRef(previousPlaceholderHeight);
-  const [placeholderHeight, setPlaceholderHeight] = useState(
-    previousPlaceholderHeight
-  );
-  const isVisible = useLazyLoad({
-    id: `content-${contentType}-${contentId}`,
-    inView,
-    PanelRef,
-    onSetPlaceholderHeight: (height: number) => {
-      if (!isMeasuredHeight(height)) return;
-      setPlaceholderHeight(height);
-      placeholderHeightRef.current = height;
-    }
-  });
   const hydrationRequestKeyRef = useRef('');
   const fieldHydrationKeyRef = useRef('');
   const inputAtBottom = contentType === 'comment';
@@ -229,13 +213,6 @@ export default function ContentPanel({
       (typeof contentState.collaborationMode !== 'string' ||
         typeof contentState.isPublic === 'undefined')) ||
     subjectBookAvailabilityUnknown(contentType, contentState);
-
-  useEffect(() => {
-    return function cleanUp() {
-      placeholderHeights[`${contentType}-${contentId}`] =
-        placeholderHeightRef.current;
-    };
-  }, [contentId, contentType]);
 
   useEffect(() => {
     const requestUserId = userId;
@@ -335,28 +312,12 @@ export default function ContentPanel({
       isContentPage ||
       started ||
       rootStarted ||
-      lazyContentShown({
-        inView,
-        isVisible,
-        measuredHeight: placeholderHeight,
-        standInReady,
-        heightCachedAtMount: previousPlaceholderHeight
-      }),
-    [
-      alwaysShow,
-      inView,
-      isContentPage,
-      isVisible,
-      placeholderHeight,
-      previousPlaceholderHeight,
-      rootStarted,
-      standInReady,
-      started
-    ]
+      windowShown,
+    [alwaysShow, isContentPage, rootStarted, started, windowShown]
   );
 
   const contentHeight = useMemo(() => {
-    return !bodyShown ? '15rem' : '';
+    return !bodyShown ? '16.4rem' : '';
   }, [bodyShown]);
 
   const container = useMemo(
@@ -503,8 +464,10 @@ export default function ContentPanel({
           >
             {contentShown ? (
               <div
-                ref={PanelRef}
+                ref={panelRef}
+                key="panel"
                 className={css`
+                  box-sizing: border-box;
                   height: ${contentHeight};
                   margin: 0;
                   padding: 0.6rem 0 0.8rem 0;
