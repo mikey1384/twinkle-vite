@@ -50,6 +50,7 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:check',
     'land:edit',
     'land:entities',
+    'land:get-construction',
     'land:history',
     'land:mine',
     'land:my-friends',
@@ -58,7 +59,9 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:remove-entity',
     'land:reset',
     'land:set-app-friends',
-    'land:set-rules'
+    'land:set-rules',
+    'land:start-construction',
+    'land:undo-construction'
   ]);
   const edit = planLandRequest(
     'land:edit',
@@ -397,4 +400,18 @@ test('terrain versions: the review words match the API', () => {
   assert.equal(landTerrainText({}), '');
   assert.ok(landReviewText({ ...land, terrain: { 'tnt-world-v2': 2, 'maze-world-v2': 3 } }).endsWith(words));
   assert.ok(!landReviewText(land).includes('Terrain'));
+});
+
+test('construction requests carry only the selected plan, never a supplied actor or completion', () => {
+  const ctx = { signedIn: true, publicApp: true };
+  const guest = { signedIn: false, publicApp: true };
+  assert.equal(planLandRequest('land:get-construction', {nearby: true}, guest).publicRead, true);
+  assert.equal(planLandRequest('land:get-construction', {requestId: 'one'}, guest).publicRead, false);
+  const plan = { requestId: 'abc', region: 'mountains1', builder: 'ciel', edits: [], terrain: null };
+  const req = planLandRequest('land:start-construction', { ...plan, userId: 5, status: 'done' }, ctx);
+  assert.deepEqual(req.body, plan);
+  assert.equal(req.scope, 'land:write');
+  assert.equal(isMutatingPreviewRequestType('land:start-construction'), true);
+  assert.equal(isMutatingPreviewRequestType('land:undo-construction'), true);
+  assert.deepEqual(planLandRequest('land:get-construction', plan, ctx).body, { region: plan.region, requestId: 'abc' });
 });

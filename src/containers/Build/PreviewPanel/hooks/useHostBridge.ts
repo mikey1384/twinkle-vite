@@ -6981,6 +6981,9 @@ export function useHostBridge({
           case 'land:cells':
           case 'land:plots':
           case 'land:entities':
+          case 'land:get-construction':
+          case 'land:start-construction':
+          case 'land:undo-construction':
           case 'land:place-entity':
           case 'land:remove-entity':
           case 'land:set-rules':

@@ -11,6 +11,9 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:cells',
   'land:plots',
   'land:entities',
+  'land:get-construction',
+  'land:start-construction',
+  'land:undo-construction',
   'land:place-entity',
   'land:remove-entity',
   'land:set-rules',
@@ -75,6 +78,21 @@ const LAND_OPERATIONS: Record<
     scope: 'land:read',
     fields: ['region'],
     publicRead: true
+  },
+  'land:get-construction': {
+    operation: 'get-construction',
+    scope: 'land:read',
+    fields: ['region', 'requestId', 'nearby']
+  },
+  'land:start-construction': {
+    operation: 'start-construction',
+    scope: 'land:write',
+    fields: ['region', 'requestId', 'terrain', 'edits', 'builder']
+  },
+  'land:undo-construction': {
+    operation: 'undo-construction',
+    scope: 'land:write',
+    fields: ['region', 'requestId']
   },
   'land:place-entity': {
     operation: 'place-entity',
@@ -169,7 +187,7 @@ export function planLandRequest(
     operation: entry.operation,
     scope: entry.scope,
     body,
-    publicRead: Boolean(guest && (entry.publicRead || publicGuest)),
+    publicRead: Boolean(guest && (entry.publicRead || publicGuest || (entry.operation === 'get-construction' && body.nearby === true))),
     guestToken: publicGuest && entry.operation === 'edit' ? guestToken || null : null
   };
 }
