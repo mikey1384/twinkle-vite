@@ -55,7 +55,7 @@ export function getDiscoveryStatusLine(
   if (discovery.streamComplete) return "Filing it in Twinkle's word vault";
   if (discovery.streamText) return 'Writing the definition';
   if (elapsedMs < 1500) return "Checking Twinkle's dictionary";
-  if (elapsedMs < 3200) return 'Stamping it NEW';
+  if (elapsedMs < 3200) return 'Checking for a meaning';
   if (elapsedMs < 9000) return 'Writing the definition';
   return EXTRA_STATUS_LINES[
     Math.floor((elapsedMs - 9000) / 3000) % EXTRA_STATUS_LINES.length
@@ -187,20 +187,9 @@ export default function DiscoveryMoment({
       `}
     >
       {working ? (
-        <div
-          className={css`
-            display: flex;
-            width: 100%;
-            align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-          `}
-        >
-          <PixelChip color={Color.gold()} textColor="rgb(110, 70, 0)">
-            NEW WORD
-          </PixelChip>
-          <LevelBlock level={level} />
-        </div>
+        <PixelChip color={Color.gold()} textColor="rgb(110, 70, 0)">
+          CHECKING WORD
+        </PixelChip>
       ) : (
         <Headline
           text={phase === 'discovered' ? 'NEW WORD DISCOVERED!' : 'SO CLOSE!'}

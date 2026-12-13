@@ -73,8 +73,10 @@ export default function Definition({
           <Button
             className={css`
               opacity: 0.8;
-              &:hover {
-                opacity: 1;
+              @media (hover: hover) and (pointer: fine) {
+                &:hover {
+                  opacity: 1;
+                }
               }
             `}
             variant="soft"
@@ -93,8 +95,10 @@ export default function Definition({
       <div style={hunting ? { visibility: 'hidden' } : undefined} aria-hidden={hunting || undefined}>
         {posOrder.length === 0 ? (
           <p style={{ fontSize: '1.5rem', padding: '1rem 0' }}>
-            {isNewWord && !wordObj.id
-              ? 'Discover this word to unlock its meaning.'
+            {wordObj.isNew && !wordObj.id
+              ? wordObj.collectOnly
+                ? 'Collect this phrase to unlock its meaning.'
+                : 'Discover this word to unlock its meaning.'
               : unavailableDefinition}
           </p>
         ) : (

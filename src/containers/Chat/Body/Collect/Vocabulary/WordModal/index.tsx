@@ -216,14 +216,22 @@ export default function WordModal({
     }
   }, [posOrder, hunting]);
 
-  const wordLevel = Number(wordObj.wordLevel || wordObj.battle?.wordLevel) || 0;
-  // The member discovered this word: a discovery feed of theirs, the row's
-  // discoverer, or the discoverer named on it.
-  const firstDiscoverer = Boolean(
-    (wordObj.action === 'register' && myUserId && wordObj.userId === myUserId) ||
+  const wordLevel = wordObj.dictionaryUnavailable
+    ? 0
+    : Number(wordObj.wordLevel || wordObj.battle?.wordLevel) || 0;
+  // First-discoverer credit lasts across years. Only a registration is new.
+  const isJustDiscovered = Boolean(
+    wordObj.action === 'register' && myUserId && wordObj.userId === myUserId
+  );
+  const isFirstDiscoverer = Boolean(
+    isJustDiscovered ||
       (myUserId && wordObj.wordCollectorId === myUserId) ||
       (myUsername && wordObj.discoverer?.username === myUsername)
   );
+  const discoverer = wordObj.discoverer || (
+    isFirstDiscoverer ? { username: myUsername, timeStamp: wordObj.wordDiscoveredAt } : null
+  );
+  const canSpin = bonusRouletteOpen && !wordObj.dictionaryUnavailable && !battleRequested;
   const header = useMemo(() => {
     if (selectedTab === 'edit') return `Edit Definitions of "${word}"`;
     return (
@@ -265,11 +273,11 @@ export default function WordModal({
       });
     }
     onHide();
+    // Context helpers change identity on unrelated chat updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     bonusSpun,
-    onApplyAIGeneratedDefinitions,
     onHide,
-    onSetWordsObj,
     pendingAIDefinitions,
     pendingBattle,
     posOrder.length,
@@ -301,7 +309,8 @@ export default function WordModal({
       setPendingBattle(undefined);
     }
     setBattleRequested(true);
-  }, [onSetWordsObj, pendingBattle, word]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingBattle, word]);
 
   return (
     <Modal
@@ -337,20 +346,22 @@ export default function WordModal({
         {selectedTab === 'dictionary' && locked && (
           <>
             <div className={gateWrapCls}>
-              {firstDiscoverer && (
+              {isJustDiscovered ? (
                 <div className={discoverLineCls}>
                   <span>
                     <b>New word discovered.</b> You&apos;re the first to find it.
                   </span>
                 </div>
+              ) : (
+                <DiscovererMeta discoverer={discoverer} align="left" />
               )}
               {/* Option A: the word's open Bonus Chance sits above its
                   monster; after the spin, Next battles it at once. */}
-              {(bonusRouletteOpen || bonusSpun) && !battleRequested && (
+              {(canSpin || (bonusSpun && !battleRequested)) && (
                 <EmptyDictionary
                   word={word}
                   variant="card"
-                  firstDiscoverer={firstDiscoverer}
+                  firstDiscoverer={isFirstDiscoverer}
                   battleWord={String(wordObj.battle?.word || word)}
                   battleLevel={wordLevel || 3}
                   onAIDefinitionsGenerated={handleAIDefinitionsGenerated}
@@ -379,8 +390,8 @@ export default function WordModal({
                   wordObj={{ ...wordObj, content: word }}
                   onHuntingChange={setHunting}
                 />
-              ) : wordObj.discoverer?.username ? (
-                <DiscovererMeta discoverer={wordObj.discoverer} align="left" />
+              ) : discoverer?.username ? (
+                <DiscovererMeta discoverer={discoverer} align="left" />
               ) : null
             }
             lookingUp={needsLookup}
@@ -392,10 +403,10 @@ export default function WordModal({
             onAIDefinitionsGenerated={handleAIDefinitionsGenerated}
             posObj={posObj}
             posOrder={posOrder}
-            bonusRouletteOpen={!!bonusRouletteOpen && !battleRequested && !needsLookup}
+            bonusRouletteOpen={!!canSpin && !needsLookup}
             onContinueToBattle={handleContinueToBattle}
             bonusRouletteSpun={bonusSpun}
-            firstDiscoverer={firstDiscoverer}
+            firstDiscoverer={isFirstDiscoverer}
             word={word}
             onWordMasterBreak={onWordMasterBreak}
           />

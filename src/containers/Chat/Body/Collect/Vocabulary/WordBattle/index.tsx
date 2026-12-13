@@ -385,7 +385,7 @@ export default function WordBattleGate({
                 : pastLimit
                   ? captured
                     ? `${word.toUpperCase()} waits in your Den. Battles are back at ${resetTimeLabel(state?.resetAt)}.`
-                    : 'Capture it to battle later with full loot, or just read it now (no loot for this word, ever).'
+                    : 'Capture it to battle later for loot, or read it now and skip battle loot. You keep any discovery or collection credit.'
                   : captured && awake
                     ? 'Captured! It waits in your Den, or beat it now to see what it means.'
                     : awake
@@ -947,8 +947,10 @@ const trophyReviewCls = css`
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 2px 0 #e2e8f0;
-  &:hover {
-    background: #f8fafc;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #f8fafc;
+    }
   }
   &:focus-visible {
     outline: 3px solid #1a1426;

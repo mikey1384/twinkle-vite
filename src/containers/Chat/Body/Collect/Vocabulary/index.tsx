@@ -69,6 +69,7 @@ export default function Vocabulary({
     (v) => v.requestHelpers.spinBreakPassRoulette
   );
   const vocabErrorMessage = useChatContext((v) => v.state.vocabErrorMessage);
+  const onSetVocabErrorMessage = useChatContext((v) => v.actions.onSetVocabErrorMessage);
   const wordRegisterStatus = useChatContext((v) => v.state.wordRegisterStatus);
   const onSetCollectType = useAppContext(
     (v) => v.user.actions.onSetCollectType
@@ -217,7 +218,7 @@ export default function Vocabulary({
         ? searchedWord.formOf.lemma
         : '';
     if (isNewWord) {
-      return baseWord ? `You'll discover: ${baseWord}` : 'New word discovered';
+      return baseWord ? `Try discovering “${baseWord}”` : 'Try discovering this word';
     }
     if (isCollectOnlyPhrase) return 'You can collect this phrase';
     if (canHit) {
@@ -582,11 +583,12 @@ export default function Vocabulary({
       return;
     }
 
-    if (discovery?.phase === 'working') return;
-    if (isNewWord && !isSubmitting && searchedWord.content) {
+    if (discovery?.phase === 'working' || isSubmitting) return;
+    onSetVocabErrorMessage('');
+    if (isNewWord && searchedWord.content) {
       return handleDiscover();
     }
-    if ((isNewWord || canHit) && !isSubmitting) {
+    if (isNewWord || canHit) {
       setIsSubmitting(true);
       try {
         if (!searchedWord.content) {
@@ -621,10 +623,22 @@ export default function Vocabulary({
         onEnterComment({ contentType: VOCAB_CHAT_TYPE, text: '' });
         setIsSubmitting(false);
       } catch (error) {
-        console.error(error);
+        handleRegistrationError(error);
         setIsSubmitting(false);
       }
     }
+  }
+
+  function handleRegistrationError(error: unknown) {
+    const { code, message } = (error || {}) as { code?: string; message?: string };
+    if (code === 'word_not_eligible' || code === 'word_definition_unavailable') {
+      // Keep the submit button for a retry only while this lookup is current.
+      if (text.current !== inputText) return;
+      if (code === 'word_not_eligible') setSearchedWord(null);
+      onSetVocabErrorMessage(message || 'We couldn’t collect this word.');
+      return;
+    }
+    console.error(error);
   }
 
   // Discovering a new word: the robots work while POST /word registers it and
@@ -714,8 +728,8 @@ export default function Vocabulary({
       setSearchedWord(null);
       onEnterComment({ contentType: VOCAB_CHAT_TYPE, text: '' });
     } catch (error) {
-      console.error(error);
       setDiscovery(null);
+      handleRegistrationError(error);
     }
     setIsSubmitting(false);
 

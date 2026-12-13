@@ -32,12 +32,27 @@ const vocab = 'src/containers/Chat/Body/Collect/Vocabulary';
 const fixture = `
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import Vocabulary from './${vocab}';
 import WordModal from './${vocab}/WordModal';
+import PromptMessage from './${vocab}/VocabularyWidget/PromptMessage';
 import Definition from './${vocab}/Definition';
 import Card from './src/components/AICard/Card';
 import RoulettePass from './${vocab}/WordMasterBreakModal/RoulettePass';
 function Fixture() {
   const [open, setOpen] = useState(true);
+  if (window.fixtureMode === 'submit') return (
+    <MemoryRouter><div style={{ height: '95vh' }}>
+      <Vocabulary loadingVocabulary={false} displayedThemeColor="blue" />
+    </div></MemoryRouter>
+  );
+  if (window.fixtureMode === 'phrase') return (
+    <div style={{ position: 'relative', height: '10rem', top: 'calc(50vh + 5rem)' }}>
+      <PromptMessage isSearching socketConnected canHit isNewWord={false}
+        searchedWord={window.fixtureWordsObj[window.fixtureWord]}
+        statusMessage="You can collect this phrase" />
+    </div>
+  );
   if (window.fixtureMode === 'search') return <Definition wordObj={window.fixtureWordsObj.mary} />;
   if (window.fixtureMode === 'card' || window.fixtureMode === 'slowCard') return <Card
     card={{ id: 83205, level: 1, edition: 2, quality: 'common', word: 'mary',
@@ -71,6 +86,10 @@ const contextsStub = `
     setWordsObj({ ...window.chatState.wordsObj, [word]: { ...(window.chatState.wordsObj[word] || {}), ...patch } });
   const actions = {
     onEditWord: () => {},
+    onSetVocabErrorMessage: message => {
+      window.chatState = { ...window.chatState, vocabErrorMessage: message };
+      listeners.forEach(listener => listener());
+    },
     onApplyAIGeneratedDefinitions: ({ word, partOfSpeeches }) => { window.appliedAI = { word, partOfSpeeches }; },
     onApplyServerWordObj: (wordObj) => merge(wordObj.content, wordObj),
     onSetWordsObj: (wordObj) => merge(wordObj.content, wordObj),
@@ -83,6 +102,10 @@ const contextsStub = `
     return select({ state, actions });
   };
   const requestHelpers = {
+    fetchWordMasterBreakStatus: async () => ({}),
+    collectVocabulary: async () => new Promise((_, reject) => {
+      window.failRegistration = () => reject(window.registrationError);
+    }),
     loadAICardDefinition: async () => {
       window.flips = (window.flips || 0) + 1;
       if (window.fixtureMode === 'slowCard') {
@@ -104,26 +127,38 @@ const contextsStub = `
     readWordBattle: async () => ({}),
     getVocabRouletteResult: async ({ word }) => {
       window.spunWord = word;
+      if (window.spinResult?.code) throw window.spinResult;
       return window.spinResult;
     }
   };
   const user = { state: { myState: {} }, actions: { onSetUserState: ({ newState }) => { window.newUserState = newState; } } };
   export const useAppContext = (select) => select({ requestHelpers, user });
-  const keyState = { myState: { userId: 1, username: 'mikey', twinkleCoins: 5000 }, theme: { userLink: {}, xpNumber: {} } };
+  const keyState = { myState: { userId: 1, username: window.viewer, twinkleCoins: 5000 }, theme: { userLink: {}, xpNumber: {} } };
   export const useKeyContext = (select) => select(keyState);
   const empty = { state: {}, actions: {} };
-  export const useNotiContext = (select) => select(empty);
+  export const useNotiContext = (select) => select({ state: { socketConnected: true }, actions: {} });
   export const useViewContext = (select) => select(empty);
   export const useContentContext = (select) => select(empty);
   export const useProfileContext = (select) => select(empty);
   export const useHomeContext = (select) => select(empty);
-  export const useInputContext = (select) => select(empty);
+  import { VOCAB_CHAT_TYPE } from '~/constants/defaultValues';
+  export const useInputContext = (select) => select({
+    state: { [VOCAB_CHAT_TYPE]: { text: window.fixtureWord } }, actions: {}
+  });
   export const useMissionContext = (select) => select(empty);
   export const useBuildContext = (select) => select(empty);
 `;
 
 const stubs = {
   '~/contexts': contextsStub,
+  './FeedsContainer': `import React from 'react'; export default ({ style }) => <div style={style} />;`,
+  './MonsterDen': 'export default () => null;',
+  './WordMasterBreakModal': 'export default () => null;',
+  './Backdrop': 'export default () => null;',
+  '~/components/Satchel/SatchelModal': 'export default () => null;',
+  '~/constants/sockets/api': 'export const socket = { on() {}, off() {} };',
+  '~/helpers/analytics': 'export const trackEvent = () => {};',
+  '~/helpers/websiteAgentScreenState': 'export const useAgentScreenState = () => {};',
   '~/helpers/hooks/useAICard': 'export default card => ({ word: card.word, layers: {} });',
   '~/helpers/hooks/useSizedImage': 'export default () => ({});',
   '~/helpers': 'export const isMobile = () => false; export const isTablet = () => false;',
@@ -202,8 +237,8 @@ const unlockedWord = {
   ]
 };
 
-async function openPage(browser, { wordsObj, battleState, spinResult, mode, width = 900 }) {
-  const page = await browser.newPage({ viewport: { width, height: 1000 } });
+async function openPage(browser, { wordsObj, battleState, spinResult, registrationError, viewer = 'mikey', mode, width = 900 }) {
+  const page = await browser.newPage({ viewport: { width, height: width === 375 ? 812 : 1000 }, hasTouch: width === 375 });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/*', (route) =>
@@ -216,14 +251,16 @@ async function openPage(browser, { wordsObj, battleState, spinResult, mode, widt
   );
   await page.goto('http://localhost:3000/');
   await page.evaluate(
-    ({ wordsObj, battleState, spinResult, mode }) => {
+    ({ wordsObj, battleState, spinResult, registrationError, viewer, mode }) => {
       window.fixtureWordsObj = wordsObj;
-      window.fixtureWord = wordsObj.mary ? 'mary' : 'unobtanium';
+      window.fixtureWord = Object.keys(wordsObj)[0];
       window.battleState = battleState;
+      window.viewer = viewer;
+      window.registrationError = registrationError;
       window.spinResult = spinResult;
       window.fixtureMode = mode;
     },
-    { wordsObj, battleState, spinResult, mode }
+    { wordsObj, battleState, spinResult, registrationError, viewer, mode }
   );
   await page.addScriptTag({ content: await compile() });
   return { page, errors };
@@ -290,12 +327,12 @@ test('a locked discovered word shows Bonus Chance + the wild monster; Next after
   }
 });
 
-test('an empty dictionary that becomes locked on spin hands off to the returned battle', async () => {
+test('a repaired dictionary that becomes locked on spin hands off to the returned battle', async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openPage(browser, {
       wordsObj: { unobtanium: { content: 'unobtanium', bonusRouletteOpen: true } },
-      battleState: readyBattle,
+      battleState: { ...readyBattle, ...unlockedWord, battle: undefined },
       spinResult: spin
     });
     await page.getByRole('button', { name: /Bonus Chance · 500/ }).click();
@@ -473,6 +510,121 @@ test('empty dictionary-only refresh keeps both won and lost trophies', async () 
       assert.deepEqual(await page.evaluate(() => window.chatState.wordsObj.mary.battle), battle);
       assert.equal(await page.locator('[data-trophy="' + status + '"]').count(), 1);
       assert.equal(await page.locator('[data-battle-screen]').count(), 0);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Word Master distinguishes new phrases, unavailable entries and prior discoveries at the battle cap', { timeout: 60000 }, async () => {
+  const browser = await launch();
+  try {
+    const phrase = { content: 'garden path', isNew: true, collectOnly: true };
+    const missing = {
+      content: 'unobtanium', wordLevel: 5, id: 77, bonusRouletteOpen: true,
+      dictionaryUnavailable: true, discoverer: { username: 'mikey', timeStamp: 1797120000 }
+    };
+    const collected = {
+      ...lockedWord, content: 'indigo blue', wordLevel: 0, action: 'hit',
+      wordCollectorId: 1, bonusRouletteOpen: false,
+      discoverer: { username: 'AdorableBunny', timeStamp: 1704110400 }
+    };
+    for (const width of [1200, 375]) {
+      for (const [name, word] of Object.entries({ phrase, missing, collected, discovered: lockedWord })) {
+        const { page, errors } = await openPage(browser, {
+          width, wordsObj: { [word.content]: word },
+          viewer: name === 'collected' ? 'AdorableBunny' : 'mikey',
+          mode: name === 'phrase' ? 'phrase' : undefined,
+          battleState: name === 'missing' ? word : {
+            ...readyBattle, word: word.content, battlesLeft: 0, wordLevel: word.wordLevel || 3
+          }
+        });
+        if (name === 'phrase') {
+          await page.getByText('garden path', { exact: true }).waitFor();
+        } else if (name === 'missing') {
+          await page.getByText(/No definition is available/).waitFor();
+        } else {
+          await page.getByRole('button', { name: 'Just read it' }).waitFor();
+        }
+        const body = await page.locator('body').innerText();
+        if (name === 'phrase') {
+          assert.match(body, /Collect this phrase to unlock its meaning/);
+          assert.doesNotMatch(body, /No definition is available/);
+        } else if (name === 'missing') {
+          assert.doesNotMatch(body, /Bonus Chance|Spin the Wheel|EPIC/i);
+          assert.equal(await page.locator('[data-bonus-chance]').count(), 0);
+        } else {
+          assert.match(body, /skip battle loot/);
+          assert.match(body, /keep any discovery or collection credit/);
+          assert.equal(await page.getByRole('button', { name: /Capture/ }).count(), 1);
+          if (name === 'collected') {
+            assert.match(body, /Discovered by AdorableBunny\s+Jan 1, 2024/);
+            assert.doesNotMatch(body, /New word discovered|first to find it/);
+          } else {
+            assert.match(body, /New word discovered. You're the first to find it/);
+            assert.match(body, /First-Discoverer Bonus Chance/i);
+          }
+        }
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await shot(page, `${name}-${width}`);
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('only the registering member sees the celebration and a stale spin ends on refusal', async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openPage(browser, {
+      wordsObj: { unobtanium: { ...lockedWord, userId: 2, discoverer: { username: 'alex' } } },
+      battleState: readyBattle,
+      spinResult: { code: 'word_not_eligible', message: 'Bonus Chance is unavailable.' }
+    });
+    await page.getByText('Discovered by alex').waitFor();
+    assert.doesNotMatch(await page.locator('body').innerText(), /New word discovered|First-Discoverer/i);
+    await page.getByRole('button', { name: /Bonus Chance · 500/ }).click();
+    await page.getByRole('button', { name: 'Spin the Wheel' }).click();
+    await page.getByText('Bonus Chance is unavailable.').waitFor({ timeout: 5000 });
+    assert.equal(await page.getByRole('button', { name: 'Spin the Wheel' }).count(), 0);
+    assert.equal(await page.evaluate(() => window.newUserState), undefined);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a rejected discovery clears the workshop and only a transient failure offers retry', async () => {
+  const browser = await launch();
+  try {
+    for (const [code, collectOnly, width] of [
+      ['word_not_eligible', false, 1200], ['word_not_eligible', false, 375],
+      ['word_definition_unavailable', false, 375], ['word_not_eligible', true, 375]
+    ]) {
+      const retry = code === 'word_definition_unavailable';
+      const word = { content: collectOnly ? 'garden path' : 'unobtanium', frequency: 0.1, isNew: true, collectOnly };
+      const message = retry ? 'Please try again.' : 'Try a different word.';
+      const { page, errors } = await openPage(browser, {
+        mode: 'submit', wordsObj: { [word.content]: word }, battleState: word,
+        width, registrationError: { code, message }
+      });
+      await page.getByText(/to unlock its meaning/).waitFor({ timeout: 5000 });
+      const input = page.getByPlaceholder('Type a word...');
+      await input.press('Enter');
+      await page.waitForFunction(() => !!window.failRegistration, null, { timeout: 3000 });
+      if (!collectOnly) await page.getByText('CHECKING WORD').waitFor({ timeout: 3000 });
+      if (!collectOnly && !retry) await shot(page, `pending-${width}`);
+      assert.doesNotMatch(await page.locator('body').innerText(), /EPIC|New word discovered/i);
+      await page.evaluate(() => window.failRegistration());
+      await page.getByText(message, { exact: true }).waitFor({ timeout: 3000 });
+      assert.doesNotMatch(await page.locator('body').innerText(), /CHECKING WORD|SO CLOSE|Bonus Chance/i);
+      assert.equal(await input.locator('..').getByRole('button').count(), Number(retry));
+      assert.equal(await page.evaluate(() => window.newUserState), undefined);
       assert.deepEqual(errors, []);
       await page.close();
     }

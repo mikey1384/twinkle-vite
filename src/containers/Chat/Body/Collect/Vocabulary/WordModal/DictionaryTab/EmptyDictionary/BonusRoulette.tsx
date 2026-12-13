@@ -233,7 +233,14 @@ function BonusRoulette({
             renderOutcome={renderOutcome}
             postSpinAction={postSpinAction}
             onError={(error) => {
-              setSpinError(describeBonusSpinError(error, odds.wager));
+              const message = describeBonusSpinError(error, odds.wager);
+              if ((error as { code?: string })?.code === 'word_not_eligible') {
+                // A stale wheel can be closed by the server without a wager.
+                setTakenMessage(message);
+                onAIDefinitionsGenerated({ partOfSpeechOrder: [], partOfSpeeches: {} });
+                return;
+              }
+              setSpinError(message);
             }}
           />
           {spinError && (

@@ -92,12 +92,11 @@ export default function DictionaryTab({
             />
           ))}
           {footerNote}
-          {/* Docked under the definitions while the first spin is unused;
-              the full card when the word has no definitions yet. */}
-          {bonusRouletteOpen && (
+          {/* Locked words have their own gate. An empty dictionary has no spin. */}
+          {posOrder.length > 0 && bonusRouletteOpen && (
             <EmptyDictionary
               word={word}
-              variant={posOrder.length > 0 ? 'dock' : 'card'}
+              variant="dock"
               firstDiscoverer={firstDiscoverer}
               onContinueToBattle={onContinueToBattle}
               alreadySpun={bonusRouletteSpun}
