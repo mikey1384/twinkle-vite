@@ -16,6 +16,7 @@ import { css } from '@emotion/css';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { SITE_NAME } from '~/constants/siteBrand';
 
+const Highlights = lazyWithRetry(() => import('./Highlights'));
 const Home = lazyWithRetry(() => import('./Home'));
 const Achievements = lazyWithRetry(() => import('./Achievements'));
 const LikedPosts = lazyWithRetry(() => import('./LikedPosts'));
@@ -30,7 +31,7 @@ export default function Body({
   profile,
   selectedTheme
 }: {
-  profile: { id: number; username: string };
+  profile: { id: number; username: string; canViewHighlights?: boolean };
   selectedTheme: string;
 }) {
   const onSetPageTitle = useViewContext((v) => v.actions.onSetPageTitle);
@@ -38,6 +39,10 @@ export default function Body({
   const location = useLocation();
   const { username } = useParams();
 
+  const highlightsMatch = !!matchPath(
+    '/users/:username/highlights',
+    location.pathname
+  );
   const mainMatch = useMemo(
     () =>
       matchPath(
@@ -80,16 +85,22 @@ export default function Body({
   );
   useEffect(() => {
     const postsMatch =
-      !mainMatch && !achievementsMatch && !watchedMatch && !likesMatch;
-    const subTitle = achievementsMatch
-      ? achievementsLabel
-      : watchedMatch
-        ? watchedLabel
-        : likesMatch
-          ? likesLabel
-          : postsMatch
-            ? postsLabel
-            : '';
+      !highlightsMatch &&
+      !mainMatch &&
+      !achievementsMatch &&
+      !watchedMatch &&
+      !likesMatch;
+    const subTitle = highlightsMatch
+      ? 'Highlights'
+      : achievementsMatch
+        ? achievementsLabel
+        : watchedMatch
+          ? watchedLabel
+          : likesMatch
+            ? likesLabel
+            : postsMatch
+              ? postsLabel
+              : '';
     if (username) {
       onSetPageTitle(
         `${subTitle ? `${subTitle} | ` : ''}${
@@ -99,7 +110,14 @@ export default function Body({
     }
     return () => onSetPageTitle('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [username, mainMatch, achievementsMatch, watchedMatch, likesMatch]);
+  }, [
+    username,
+    highlightsMatch,
+    mainMatch,
+    achievementsMatch,
+    watchedMatch,
+    likesMatch
+  ]);
 
   return (
     <div
@@ -158,6 +176,35 @@ export default function Body({
           >
             <a>{profileLabel}</a>
           </nav>
+          {profile.canViewHighlights && (
+            <nav
+              className={highlightsMatch ? 'active' : ''}
+              style={{ cursor: 'pointer' }}
+              onClick={(event) => {
+                if (
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                if (!highlightsMatch) navigate(`/users/${username}/highlights`);
+              }}
+            >
+              <a
+                href={`/users/${username}/highlights`}
+                className={css`
+                  &:focus-visible {
+                    outline: 2px solid currentColor;
+                    outline-offset: 3px;
+                  }
+                `}
+              >
+                Highlights
+              </a>
+            </nav>
+          )}
           <nav
             className={achievementsMatch ? 'active' : ''}
             style={{ cursor: 'pointer' }}
@@ -189,7 +236,11 @@ export default function Body({
           </nav>
           <nav
             className={
-              !mainMatch && !achievementsMatch && !watchedMatch && !likesMatch
+              !highlightsMatch &&
+              !mainMatch &&
+              !achievementsMatch &&
+              !watchedMatch &&
+              !likesMatch
                 ? 'active'
                 : ''
             }
@@ -219,6 +270,12 @@ export default function Body({
           <Suspense fallback={<Loading />}>
             <Routes>
               <Route
+                path="/highlights"
+                element={
+                  <Highlights key={profile.id} username={profile.username} />
+                }
+              />
+              <Route
                 path="/achievements"
                 element={
                   <Achievements
@@ -246,7 +303,13 @@ export default function Body({
               />
               <Route
                 path="*"
-                element={<Home key={profile.id} profile={profile} selectedTheme={selectedTheme} />}
+                element={
+                  <Home
+                    key={profile.id}
+                    profile={profile}
+                    selectedTheme={selectedTheme}
+                  />
+                }
               />
             </Routes>
           </Suspense>

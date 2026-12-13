@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMatch, useNavigate } from 'react-router-dom';
 import ProfilePic from '~/components/ProfilePic';
 import ColorSelector from '~/components/ColorSelector';
 import Button from '~/components/Button';
@@ -193,6 +193,7 @@ export default function Cover({
   const doneButtonColor = themeRoles.done?.color || 'blue';
 
   const isOwner = profile.id === userId;
+  const canEditCover = !useMatch('/users/:username/highlights') && isOwner;
   const cover = platinumCoverOf(profile, themeName);
   const coverPhoto = cover.photoUrl;
   const coverPosition = reposition
@@ -458,7 +459,7 @@ export default function Cover({
               }}
               style={{
                 position: 'absolute',
-                bottom: profile.id === userId ? '5.5rem' : '1rem',
+                bottom: canEditCover ? '5.5rem' : '1rem',
                 right: '1rem',
                 zIndex: 15
               }}
@@ -492,7 +493,7 @@ export default function Cover({
               </button>
             </div>
           )}
-          {isOwner && !reposition && (
+          {canEditCover && !reposition && (
             <div
               className={cx(
                 css`
@@ -639,7 +640,7 @@ export default function Cover({
             `}
             userId={profile.id}
             onClick={
-              userId === profile.id
+              canEditCover
                 ? () => setProfilePicModalShown(true)
                 : profilePicUrl
                 ? () => setImageModalShown(true)

@@ -58,6 +58,22 @@
       })();
     </script>
     <script>
+      // Remove unlisted highlights links before analytics or router startup.
+      (function () {
+        var tokens = new Map();
+        window.__highlightsToken = function () {
+          var path = window.location.pathname;
+          if (!/^\/users\/[^/]+\/highlights\/?$/i.test(path)) return;
+          var key = path.replace(/\/$/, '').toLowerCase();
+          var token = new URLSearchParams(window.location.hash.slice(1)).get('token');
+          if (token !== null) {
+            window.history.replaceState(window.history.state, '', path + window.location.search);
+            tokens.set(key, token);
+          }
+          return tokens.get(key);
+        };
+        window.__highlightsToken();
+      })();
       // Capture and immediately strip #code=... on /auth/handoff before any
       // external script loads or the fragment lingers in browser history.
       (function () {

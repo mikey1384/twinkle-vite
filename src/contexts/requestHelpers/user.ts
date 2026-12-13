@@ -1,3 +1,4 @@
+import type { Change, Preferences, ResponseData } from '~/containers/Profile/Body/Highlights/model';
 import {
   type AiImageQuality,
   type OpenAiImageModel
@@ -71,6 +72,25 @@ export default function userRequestHelpers({
   token
 }: RequestHelpers) {
   return {
+    async loadHighlights(username: string, token?: string): Promise<ResponseData> {
+      const url = `${URL}/user/highlights`;
+      const response = token !== undefined
+        ? await request.post(`${url}/resolve`, { username, token }, auth())
+        : await request.get(url, { ...auth(), params: { username } });
+      return response.data;
+    },
+    async previewHighlights(id: number, memberCustomizationJson: Preferences): Promise<ResponseData> {
+      return (await request.post(`${URL}/user/highlights/${id}/preview`, { memberCustomizationJson }, auth())).data;
+    },
+    async saveHighlights(id: number, change: Change): Promise<ResponseData> {
+      return (await request.patch(`${URL}/user/highlights/${id}`, change, auth())).data;
+    },
+    async manageHighlightsLink(id: number, change: Change, revoke: boolean): Promise<ResponseData> {
+      const url = `${URL}/user/highlights/${id}/link`;
+      return (revoke
+        ? await request.delete(url, { ...auth(), data: change })
+        : await request.post(url, change, auth())).data;
+    },
     async checkIfPasswordMatches(password: string) {
       try {
         const {

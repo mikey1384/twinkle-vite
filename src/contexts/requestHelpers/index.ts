@@ -1094,6 +1094,10 @@ registerMethods('chat', [
 ]);
 
 registerMethods('user', [
+  'loadHighlights',
+  'previewHighlights',
+  'saveHighlights',
+  'manageHighlightsLink',
   'loadMyClassrooms',
   'createClassroom',
   'loadClassroom',
