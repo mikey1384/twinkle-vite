@@ -1,3 +1,4 @@
+import { actionPanel } from './actionPanel';
 import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '~/components/Modal';
@@ -47,7 +48,7 @@ const cardPagerClass = css`
   align-items: center;
   height: var(--tw-btn-h-sm, calc(34 * var(--px)));
   border: 1px solid var(--tw-line, #e2e8f0);
-  border-radius: var(--tw-radius-pill, 9999px);
+  border-radius: 10px;
   background: var(--tw-surface, #ffffff);
   padding: calc(2 * var(--px));
   flex: none;
@@ -59,7 +60,7 @@ const cardPagerLinkClass = css`
   gap: calc(4 * var(--px));
   height: calc(28 * var(--px));
   padding: 0 calc(10 * var(--px));
-  border-radius: var(--tw-radius-pill, 9999px);
+  border-radius: 8px;
   font-family: var(--tw-font-ui);
   font-size: calc(13 * var(--px));
   font-weight: 600;
@@ -70,10 +71,12 @@ const cardPagerLinkClass = css`
     background-color 0.15s var(--tw-ease),
     color 0.15s var(--tw-ease);
 
-  &:hover {
-    background: var(--tw-well-hover, #f1f5f9);
-    color: var(--tw-ink, #0f172a);
-    text-decoration: none;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--tw-well-hover, #f1f5f9);
+      color: var(--tw-ink, #0f172a);
+      text-decoration: none;
+    }
   }
 
   &:focus-visible {
@@ -146,6 +149,15 @@ function labelFromStage(stage: CardImageStage, callingOpenAITime: number) {
 // the dialog has >= 66rem of content width. AICardModal trims AICardDetails'
 // outer side padding and widens the dialog up to 96rem so all three columns fit
 // side-by-side on desktop without squeezing Details or clipping Menu buttons.
+const qualityBadges: Record<string, { ink: string; background: string; border: string }> = {
+  common: { ink: '#334155', background: '#f8fafc', border: '#cbd5e1' },
+  superior: { ink: '#166534', background: '#dcfce7', border: '#4ade80' },
+  rare: { ink: '#1d4ed8', background: '#dbeafe', border: '#60a5fa' },
+  elite: { ink: '#9a3412', background: '#ffedd5', border: '#fb923c' },
+  legendary: { ink: '#92400e', background: '#fef3c7', border: '#f59e0b' },
+  black: { ink: '#f8fafc', background: '#0f172a', border: '#475569' }
+};
+
 const THREE_COLUMN_MIN_WIDTH = '66rem';
 
 export default function AICardModal({
@@ -212,6 +224,7 @@ export default function AICardModal({
     (v) => v.actions.onUpdateTodayStats
   );
   const card = useChatContext((v) => v.state.cardObj[cardId]);
+  const badge = qualityBadges[card?.quality ?? 'common'] ?? qualityBadges.common;
   const craftBadge = useCardCraftBadge(cardId);
   const [cardNotFound, setCardNotFound] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -603,13 +616,67 @@ export default function AICardModal({
                 flex-direction: column;
                 min-width: 0;
                 .ai-card-details {
-                  padding: 1rem 0.4rem;
+                  justify-content: center;
+                  gap: 14px;
+                  padding: 16px 6px;
+                  overflow-wrap: anywhere;
+                  > div:first-child {
+                    flex-grow: 0;
+                    gap: 18px;
+                  }
                 }
-                .ai-card-details__quality,
+                .ai-card-details__quality {
+                  margin: 0;
+                  padding: 5px 10px;
+                  border-radius: 8px;
+                  background: ${badge.background};
+                  border: 1px solid ${badge.border};
+                  color: ${badge.ink};
+                  > b[style] {
+                    color: inherit !important;
+                  }
+                  font: 650 11px/1.4 var(--tw-font-ui, sans-serif);
+                  letter-spacing: 0.09em;
+                  text-transform: uppercase;
+                }
                 .ai-card-details__prompt {
-                  padding: 0 1.2rem;
+                  margin: 0;
+                  padding: 0 6px;
+                  font-size: 1.65rem;
+                  line-height: 1.55;
+                  color: var(--tw-ink, #0f172a);
+                  text-wrap: pretty;
+                }
+                .ai-card-details__meta {
+                  margin: 0;
+                  color: var(--tw-muted, #475569);
+                  font: 600 13px/1.6 var(--tw-font-ui, sans-serif);
+                  > div {
+                    display: inline;
+                    font: inherit;
+                    color: inherit;
+                    text-shadow: none;
+                    letter-spacing: normal;
+                  }
+                  > div + div::before {
+                    content: ' · ';
+                  }
+                }
+                .ai-card-details__summoned {
+                  margin: 0;
+                  padding: 0;
+                  font-size: 12px;
+                  line-height: 1.5;
+                  color: var(--tw-muted, #64748b);
                 }
                 @media (max-width: ${mobileMaxWidth}) {
+                  .ai-card-details {
+                    gap: 8px;
+                    padding: 8px 4px;
+                    > div:first-child { gap: 10px; }
+                  }
+                  .ai-card-details__prompt { font-size: 1.3rem; padding: 0; }
+                  .ai-card-details__meta, .ai-card-details__summoned { font-size: 11px; }
                   grid-column: 2;
                 }
               `}
@@ -644,7 +711,6 @@ export default function AICardModal({
                   grid-row: 2;
                 }
                 @media (max-width: ${mobileMaxWidth}) {
-                  margin-top: 2rem;
                   grid-column: 1 / -1;
                   grid-row: 2;
                 }
@@ -691,19 +757,19 @@ export default function AICardModal({
                 />
               ) : (
                 <div
-                  className={css`
-                    width: 100%;
-                    height: ${showMenuTabs ? 'calc(100% - 4.5rem)' : '100%'};
+                  className={`${showMenuTabs ? actionPanel : ''} ${css`
                     display: flex;
+                    flex-direction: column;
                     justify-content: center;
                     align-items: center;
-                    flex-direction: column;
                     gap: ${card.isBurned ? '0' : '1.5rem'};
-                    @media (max-width: ${mobileMaxWidth}) {
-                      height: auto;
-                      padding: 1.2rem 0 0.8rem;
-                    }
-                  `}
+                    ${!showMenuTabs && `
+                      height: 100%;
+                      @media (max-width: ${mobileMaxWidth}) {
+                        padding: 1.2rem 0 0.8rem;
+                      }
+                    `}
+                  `}`}
                 >
                   {card.isBurned && card.isDistilled ? (
                     <DistilledCardPanel
@@ -884,7 +950,7 @@ export default function AICardModal({
           ) : null
         }
         end={
-          <Button variant="outline" size="sm" onClick={onHide}>
+          <Button variant="outline" size="sm" style={{ borderRadius: 9 }} onClick={onHide}>
             Close
           </Button>
         }

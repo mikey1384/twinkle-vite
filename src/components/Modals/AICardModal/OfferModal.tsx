@@ -89,6 +89,7 @@ export default function OfferModal({
               onClick={handlePostOffer}
               disabled={!amount || !myId || !!banned?.aiCards}
               style={{
+                borderRadius: 9,
                 fontSize: '1.4rem',
                 marginTop: '2rem'
               }}
@@ -98,7 +99,7 @@ export default function OfferModal({
           </div>
         </main>
         <footer>
-          <Button variant="ghost" onClick={onHide}>
+          <Button variant="ghost" style={{ borderRadius: 9 }} onClick={onHide}>
             Close
           </Button>
         </footer>

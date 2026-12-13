@@ -86,6 +86,7 @@ const contextsStub = `
     setWordsObj({ ...window.chatState.wordsObj, [word]: { ...(window.chatState.wordsObj[word] || {}), ...patch } });
   const actions = {
     onEditWord: () => {},
+    onSetWordRegisterStatus: () => {},
     onSetVocabErrorMessage: message => {
       window.chatState = { ...window.chatState, vocabErrorMessage: message };
       listeners.forEach(listener => listener());
@@ -103,7 +104,8 @@ const contextsStub = `
   };
   const requestHelpers = {
     fetchWordMasterBreakStatus: async () => ({}),
-    collectVocabulary: async () => new Promise((_, reject) => {
+    collectVocabulary: async () => new Promise((resolve, reject) => {
+      window.finishRegistration = resolve;
       window.failRegistration = () => reject(window.registrationError);
     }),
     loadAICardDefinition: async () => {
@@ -143,7 +145,7 @@ const contextsStub = `
   export const useHomeContext = (select) => select(empty);
   import { VOCAB_CHAT_TYPE } from '~/constants/defaultValues';
   export const useInputContext = (select) => select({
-    state: { [VOCAB_CHAT_TYPE]: { text: window.fixtureWord } }, actions: {}
+    state: { [VOCAB_CHAT_TYPE]: { text: window.fixtureWord } }, actions: { onEnterComment: () => {} }
   });
   export const useMissionContext = (select) => select(empty);
   export const useBuildContext = (select) => select(empty);
@@ -628,6 +630,77 @@ test('a rejected discovery clears the workshop and only a transient failure offe
       assert.deepEqual(errors, []);
       await page.close();
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('private GET and POST show a definition without a discovery flash or game controls', async () => {
+  const browser = await launch();
+  const entry = {
+    content: 'aspermia', dictionaryOnly: true,
+    nonCollectibleReason: 'Dictionary only — this medical term stays out of the public game.',
+    definitions: { noun: [{ id: 1, definition: '(medicine) Absence of semen during ejaculation.' }] },
+    partOfSpeechOrder: ['noun'], definitionOrder: { noun: [1] }
+  };
+  try {
+    const modal = await openPage(browser, { wordsObj: { aspermia: {} }, battleState: entry, width: 375 });
+    await modal.page.getByText(entry.nonCollectibleReason).waitFor({ timeout: 5000 });
+    await modal.page.getByText('Close', { exact: true }).click({ timeout: 3000 });
+    await modal.page.locator('[data-closed]').waitFor({ timeout: 3000 });
+    assert.deepEqual(modal.errors, []);
+    await modal.page.close();
+    for (const submit of ['cached', 'reference', 'filtered', 'missing']) {
+      const { page, errors } = await openPage(browser, {
+        mode: 'submit', width: submit === 'reference' ? 1200 : 375, wordsObj: { aspermia: {} },
+        battleState: submit === 'cached' ? entry :
+          submit === 'missing' ? { notFound: true } :
+          { content: entry.content, isNew: false, frequency: 1,
+            canCollect: submit === 'reference', needsPrivateLookup: submit === 'filtered' }
+      });
+      await page.evaluate(() => {
+        window.flashes = [];
+        new MutationObserver(() => {
+          const text = document.body.innerText;
+          if (/discover|bonus chance|roulette|word battle/i.test(text)) window.flashes.push(text);
+        }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
+      const input = page.getByPlaceholder('Type a word...');
+      if (submit !== 'cached') {
+        const lookup = page.getByRole('button', { name: 'Look up' });
+        await lookup.waitFor({ timeout: 5000 });
+        if (submit === 'reference') await input.press('Enter');
+        else await lookup.click();
+        await page.waitForFunction(() => !!window.finishRegistration, null, { timeout: 3000 });
+        await page.evaluate(value => window.finishRegistration(value), entry);
+      }
+      await page.getByText(entry.nonCollectibleReason).waitFor({ timeout: 5000 });
+      assert.match(await page.locator('body').innerText(), /medicine\) Absence of semen/);
+      assert.equal(await input.locator('..').getByRole('button').count(), 0);
+      assert.deepEqual(await page.evaluate(() => window.flashes), []);
+      assert.equal(await page.evaluate(() => window.newUserState), undefined);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a neutral lookup celebrates only after the server confirms registration', async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openPage(browser, {
+      mode: 'submit', width: 375, wordsObj: { unobtanium: {} },
+      battleState: { content: 'unobtanium', canCollect: true, isNew: false, frequency: 1 }
+    });
+    await page.getByRole('button', { name: 'Look up' }).click({ timeout: 5000 });
+    await page.waitForFunction(() => !!window.finishRegistration, null, { timeout: 3000 });
+    assert.doesNotMatch(await page.locator('body').innerText(), /discovered/i);
+    await page.evaluate(() => window.finishRegistration({ coins: 100, xp: 20 }));
+    await page.getByText(/New word discovered!/i).waitFor({ timeout: 10000 });
+    assert.equal(await page.evaluate(() => window.newUserState.twinkleCoins), 100);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }

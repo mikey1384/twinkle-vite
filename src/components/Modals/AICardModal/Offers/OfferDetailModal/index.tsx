@@ -87,7 +87,7 @@ export default function OfferDetailModal({
         </div>
       }
       footer={
-        <Button variant="ghost" onClick={onHide}>
+        <Button variant="ghost" style={{ borderRadius: 9 }} onClick={onHide}>
           Close
         </Button>
       }
@@ -105,7 +105,7 @@ export default function OfferDetailModal({
                 fontSize: '1.3rem'
               }}
             >
-              There is no offer for this price
+              No offers at this price
             </div>
           ) : (
             visibleOffers.map((offer) => (

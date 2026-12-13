@@ -3,13 +3,11 @@ import UsernameText from '~/components/Texts/UsernameText';
 import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import OfferDetailModal from './OfferDetailModal';
-import { Color, mobileMaxWidth } from '~/constants/css';
-import { isMobile } from '~/helpers';
+import { Color } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
-const deviceIsMobile = isMobile(navigator);
 
 export default function OfferPriceListItem({
   cardId,
@@ -45,25 +43,30 @@ export default function OfferPriceListItem({
 
   return (
     <ErrorBoundary componentPath="components/Modals/AICardModal/Offers/OfferListItem">
-      <nav
+      <div
         className={css`
-          height: 7rem;
-          padding: 0 1rem;
+          flex: none;
           display: flex;
-          justify-content: center;
+          gap: 8px;
+          justify-content: space-between;
           align-items: center;
-          font-size: 1.6rem;
+          min-height: 48px;
+          padding: 12px;
+          border: 1px solid var(--tw-line, #e2e8f0);
+          border-radius: 9px;
+          background: var(--tw-surface, #fff);
+          color: var(--tw-muted, #64748b);
+          font-size: 13px;
+          line-height: 1.5;
+          overflow-wrap: anywhere;
           cursor: pointer;
-          border-bottom: 1px solid var(--ui-border);
-          &:hover {
-            background-color: ${Color.highlightGray()};
-          }
-          @media (max-width: ${mobileMaxWidth}) {
-            height: 3rem;
-            font-size: 1.1rem;
+          @media (hover: hover) and (pointer: fine) {
+            &:hover {
+              border-color: #cbd5e1;
+              background: var(--tw-well-hover, #f1f5f9);
+            }
           }
         `}
-        key={offer.price}
         onClick={() => setOfferDetailModalShown(true)}
       >
         <div>
@@ -75,8 +78,10 @@ export default function OfferPriceListItem({
             <b style={{ color: Color.darkerGray() }}>
               {addCommasToNumber(offer.price)}
             </b>
-            {deviceIsMobile ? '' : <span> offer </span>} from{' '}
+            {' coins'}
           </span>
+          <br />
+          From{' '}
           <UsernameText
             onMenuShownChange={onUserMenuShownChange}
             color={Color[userLinkColor]()}
@@ -96,7 +101,20 @@ export default function OfferPriceListItem({
             </span>
           ) : null}
         </div>
-      </nav>
+        <button
+          type="button"
+          aria-label={`View offers for ${offer.price} coins`}
+          className={css`
+            background: transparent;
+            color: inherit;
+            padding: 8px;
+            border: 0;
+            cursor: pointer;
+          `}
+        >
+          <Icon icon="chevron-right" />
+        </button>
+      </div>
       {offerDetailModalShown && (
         <OfferDetailModal
           price={offer.price}

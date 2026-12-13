@@ -3734,7 +3734,7 @@ export default function chatRequestHelpers({
           `${URL}/chat/vocabulary/word?word=${encodeURIComponent(word)}${dictionaryOnly ? '&dictionaryOnly=1' : ''}`,
           {
             ...auth(),
-            timeout: 25000
+            timeout: 35000
           }
         );
         return data;

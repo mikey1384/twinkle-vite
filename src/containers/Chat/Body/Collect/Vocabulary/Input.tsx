@@ -21,6 +21,7 @@ export default function Input({
   loading,
   onInput,
   onSubmit,
+  lookupLabel,
   registerButtonShown,
   isSubmitting
 }: {
@@ -28,6 +29,7 @@ export default function Input({
   loading?: boolean;
   onInput: () => void;
   onSubmit: (text: string) => void;
+  lookupLabel?: string;
   registerButtonShown: boolean;
   isSubmitting: boolean;
 }) {
@@ -195,10 +197,11 @@ export default function Input({
             color={sendButtonColorKey}
             onClick={handleSubmit}
             className={css`
-              border-radius: 50%;
-              padding: 0;
+              border-radius: 999px;
+              padding: ${lookupLabel ? '0 1rem' : '0'};
+              white-space: nowrap;
               min-width: 32px;
-              width: 32px;
+              width: ${lookupLabel ? 'auto' : '32px'};
               height: 32px;
               display: flex;
               align-items: center;
@@ -207,12 +210,12 @@ export default function Input({
 
               @media (max-width: ${mobileMaxWidth}) {
                 min-width: 28px;
-                width: 28px;
+                width: ${lookupLabel ? 'auto' : '28px'};
                 height: 28px;
               }
             `}
           >
-            <Icon icon="arrow-up" />
+            {lookupLabel || <Icon icon="arrow-up" />}
           </Button>
         )}
       </div>

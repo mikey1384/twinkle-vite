@@ -1,3 +1,4 @@
+import PrivateEntry from './PrivateEntry';
 import React, { useState, useMemo } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -51,6 +52,12 @@ export default function Definition({
   );
   const { parts, order, posOrder } = useMemo(() => dictionaryView(wordObj), [wordObj]);
 
+  if (givenWordObj.dictionaryOnly) {
+    return <PrivateEntry entry={givenWordObj} style={{ padding: '1rem', position: 'relative', ...style }} />;
+  }
+  if (givenWordObj.needsPrivateLookup) {
+    return <p style={{ padding: '1rem', ...style }}>{givenWordObj.nonCollectibleReason}</p>;
+  }
   if (battleLocked) {
     return (
       <div style={{ padding: '1rem', position: 'relative', ...style }}>
@@ -95,10 +102,10 @@ export default function Definition({
       <div style={hunting ? { visibility: 'hidden' } : undefined} aria-hidden={hunting || undefined}>
         {posOrder.length === 0 ? (
           <p style={{ fontSize: '1.5rem', padding: '1rem 0' }}>
-            {wordObj.isNew && !wordObj.id
+            {(wordObj.isNew || wordObj.canCollect) && !wordObj.id
               ? wordObj.collectOnly
                 ? 'Collect this phrase to unlock its meaning.'
-                : 'Discover this word to unlock its meaning.'
+                : 'Submit this word to unlock its meaning.'
               : unavailableDefinition}
           </p>
         ) : (

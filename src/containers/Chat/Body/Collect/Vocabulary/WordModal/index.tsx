@@ -1,3 +1,4 @@
+import PrivateEntry from '../Definition/PrivateEntry';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
@@ -142,6 +143,7 @@ export default function WordModal({
   const wordsObj = useChatContext((v) => v.state.wordsObj);
   const lookUpWord = useAppContext((v) => v.requestHelpers.lookUpWord);
   const onApplyServerWordObj = useChatContext((v) => v.actions.onApplyServerWordObj);
+  const [privateEntry, setPrivateEntry] = useState<Record<string, any> | null>(null);
   const [lookupFinishedFor, setLookupFinishedFor] = useState('');
   const onEditWord = useChatContext((v) => v.actions.onEditWord);
   const onApplyAIGeneratedDefinitions = useChatContext(
@@ -196,7 +198,8 @@ export default function WordModal({
     void lookUpWord(word, { dictionaryOnly: true })
       .then((entry: any) => {
         if (!cancelled && entry?.content === word && !entry.isNew) {
-          onApplyServerWordObj(entry);
+          if (entry.dictionaryOnly) setPrivateEntry(entry);
+          else onApplyServerWordObj(entry);
         }
       })
       .catch(() => {
@@ -311,6 +314,18 @@ export default function WordModal({
     setBattleRequested(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingBattle, word]);
+
+  const entry = privateEntry?.content === word ? privateEntry : wordObj;
+  if (entry.dictionaryOnly) {
+    return (
+      <Modal modalKey="WordModal" isOpen size="md" header={word} onClose={onHide}>
+        <PrivateEntry entry={entry} />
+        <ModalFooter>
+          <Button variant="ghost" onClick={onHide}>Close</Button>
+        </ModalFooter>
+      </Modal>
+    );
+  }
 
   return (
     <Modal

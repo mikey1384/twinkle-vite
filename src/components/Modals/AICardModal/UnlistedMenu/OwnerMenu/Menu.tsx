@@ -540,10 +540,6 @@ const ownerActionsCardClass = css`
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  background: var(--tw-well, #f8fafc);
-  border: 1px solid var(--tw-line, #e2e8f0);
-  border-radius: calc(10 * var(--px));
-  padding: calc(12 * var(--px));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: calc(14 * var(--px));

@@ -146,8 +146,29 @@ export default function Vocabulary({
         timerRef.current = setTimeout(() => changeInput(inputText), 1000);
       }
     }
+    let cancelled = false;
+    return () => {
+      cancelled = true;
+      clearTimeout(timerRef.current);
+    };
     async function changeInput(input: string) {
-      const word = await lookUpWord(input);
+      let word;
+      try {
+        word = await lookUpWord(input);
+      } catch {
+        if (!cancelled) onSetVocabErrorMessage('Dictionary unavailable. Please try again.');
+        return;
+      }
+      if (cancelled || !word) return;
+      if (word.notFound) {
+        setSearchedWord({ content: input.toLowerCase(), needsPrivateLookup: true,
+          nonCollectibleReason: 'No Word Master match. Look up this word privately.' });
+        return;
+      }
+      if (word.dictionaryOnly || word.needsPrivateLookup || word.canCollect) {
+        setSearchedWord(word);
+        return;
+      }
       if (word?.wordMasterBreak) {
         handleWordMasterBreakUpdate(word.wordMasterBreak, false);
       }
@@ -163,7 +184,7 @@ export default function Vocabulary({
         setStrikeAnimationKey((prev) => prev + 1);
       }
       maybeSyncStrikeCount(word);
-      if (word.notFound || (word.content && word.content === text.current)) {
+      if (word.content === input.toLowerCase()) {
         onSetWordsObj(word);
         setSearchedWord(word);
       }
@@ -180,9 +201,11 @@ export default function Vocabulary({
   // A phrase nobody has registered is collected, not discovered, unless it
   // is one of the good phrases (Mikey, 11-23): the lookup marks it
   // collectOnly, and it takes the plain collect path (no discovery moment).
+  const privateLookup = !!searchedWord?.needsPrivateLookup;
+  const pendingCollection = !!searchedWord?.canCollect;
   const isCollectOnlyPhrase = useMemo(
-    () => searchedWord?.isNew === true && searchedWord?.collectOnly === true,
-    [searchedWord]
+    () => (pendingCollection || searchedWord?.isNew === true) && searchedWord?.collectOnly === true,
+    [pendingCollection, searchedWord]
   );
   const isNewWord = useMemo(
     () => searchedWord?.isNew === true && !isCollectOnlyPhrase,
@@ -194,31 +217,34 @@ export default function Vocabulary({
   );
 
   const wordIsAlreadyDiscovered = useMemo(
-    () => !!searchedWord?.content && !searchedWord?.isNew,
-    [searchedWord]
+    () => !!searchedWord?.content && !searchedWord?.isNew &&
+      !searchedWord?.dictionaryOnly && !privateLookup && !pendingCollection,
+    [searchedWord, privateLookup, pendingCollection]
   );
 
-  const isCensored = useMemo(() => !!searchedWord?.isCensored, [searchedWord]);
+  const isCensored = useMemo(() => !!(searchedWord?.isCensored || searchedWord?.dictionaryOnly), [searchedWord]);
   const maskWordMasterStatus = useMemo(
     () => Boolean(wordMasterBlocked && searchedWord),
     [wordMasterBlocked, searchedWord]
   );
 
   const statusMessage = useMemo(() => {
+    if (searchedWord?.dictionaryOnly || privateLookup) return '';
     if (maskWordMasterStatus) {
       return 'Break active';
     }
     if (searchedWord?.notFound) return `No results for "${inputText}"`;
     if (isCensored)
-      return 'This word has already been discovered and it is a type of word that cannot be collected';
+      return 'Dictionary only — this word is filtered from the public game.';
     // A form counts as its base word (Mikey, 11-22): name the word that
     // submitting actually discovers or collects.
     const baseWord =
       typeof searchedWord?.formOf?.lemma === 'string'
         ? searchedWord.formOf.lemma
         : '';
+    if (pendingCollection && !isCollectOnlyPhrase) return baseWord ? `Look up “${baseWord}”` : 'Look up this word';
     if (isNewWord) {
-      return baseWord ? `Try discovering “${baseWord}”` : 'Try discovering this word';
+      return baseWord ? `Submit as “${baseWord}”` : 'Submit this word';
     }
     if (isCollectOnlyPhrase) return 'You can collect this phrase';
     if (canHit) {
@@ -232,6 +258,8 @@ export default function Vocabulary({
   }, [
     searchedWord,
     inputText,
+    privateLookup,
+    pendingCollection,
     isNewWord,
     isCollectOnlyPhrase,
     canHit,
@@ -246,9 +274,9 @@ export default function Vocabulary({
   useAgentScreenState(
     'wordMaster',
     {
-      inputText: inputText.slice(0, 100),
+      inputText: privateLookup || searchedWord?.dictionaryOnly ? '' : inputText.slice(0, 100),
       searchedWord:
-        searchedWord && !maskWordMasterStatus
+        searchedWord && !privateLookup && !searchedWord.dictionaryOnly && !maskWordMasterStatus
           ? {
               word: searchedWord.content || null,
               notFound: !!searchedWord.notFound,
@@ -450,8 +478,9 @@ export default function Vocabulary({
           }}
           onSubmit={handleSubmit}
           innerRef={inputRef}
+          lookupLabel={privateLookup || (pendingCollection && !isCollectOnlyPhrase) ? 'Look up' : undefined}
           registerButtonShown={
-            (isNewWord || canHit) && !isCensored && !wordMasterBlocked
+            (isNewWord || canHit || pendingCollection || privateLookup) && !isCensored && !wordMasterBlocked
           }
           isSubmitting={isSubmitting}
         />
@@ -575,7 +604,8 @@ export default function Vocabulary({
     }
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(value: string) {
+    if (value.trim().toLowerCase() !== searchedWord?.content) return;
     if (!searchedWord || inputTextIsEmpty) return;
     if (isCensored) return;
     if (wordMasterBlocked) {
@@ -585,10 +615,10 @@ export default function Vocabulary({
 
     if (discovery?.phase === 'working' || isSubmitting) return;
     onSetVocabErrorMessage('');
-    if (isNewWord && searchedWord.content) {
+    if ((isNewWord || (pendingCollection && !isCollectOnlyPhrase)) && searchedWord.content) {
       return handleDiscover();
     }
-    if (isNewWord || canHit) {
+    if (privateLookup || canHit) {
       setIsSubmitting(true);
       try {
         if (!searchedWord.content) {
@@ -597,6 +627,7 @@ export default function Vocabulary({
 
         const vocabPayload = buildVocabularyPayload(searchedWord);
         const result = await collectVocabulary(vocabPayload);
+        if (showLookupResult(result)) return;
         if (result?.wordMasterBreak) {
           handleWordMasterBreakUpdate(result.wordMasterBreak);
           setIsSubmitting(false);
@@ -629,9 +660,17 @@ export default function Vocabulary({
     }
   }
 
+  function showLookupResult(result: any) {
+    if (!result?.dictionaryOnly && !result?.notFound) return false;
+    setDiscovery(null);
+    setIsSubmitting(false);
+    if (text.current === inputText) setSearchedWord(result);
+    return true;
+  }
+
   function handleRegistrationError(error: unknown) {
     const { code, message } = (error || {}) as { code?: string; message?: string };
-    if (code === 'word_not_eligible' || code === 'word_definition_unavailable') {
+    if (code === 'word_not_eligible' || code === 'word_definition_unavailable' || code === 'private_lookup_limit') {
       // Keep the submit button for a retry only while this lookup is current.
       if (text.current !== inputText) return;
       if (code === 'word_not_eligible') setSearchedWord(null);
@@ -681,6 +720,7 @@ export default function Vocabulary({
           ? { discoveryRace: 'word_already_discovered' }
           : await collectVocabulary(vocabPayload);
       }
+      if (showLookupResult(result)) return;
       if (result?.wordMasterBreak) {
         setDiscovery(null);
         handleWordMasterBreakUpdate(result.wordMasterBreak);

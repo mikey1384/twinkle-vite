@@ -43,13 +43,16 @@ export default function OfferListItem({
     <ErrorBoundary componentPath="components/Modals/AICardModal/Offers/OfferListItem">
       <nav
         className={css`
-          height: 7rem;
+          min-height: 6rem;
+          padding: 10px;
+          overflow-wrap: anywhere;
+          color: var(--tw-body, #334155);
           display: flex;
           justify-content: center;
           align-items: center;
           font-size: 1.6rem;
           @media (max-width: ${mobileMaxWidth}) {
-            height: 3rem;
+            min-height: 48px;
             font-size: 1.1rem;
           }
         `}
@@ -59,15 +62,17 @@ export default function OfferListItem({
             width: '100%',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between '
+            flexWrap: 'wrap',
+            gap: '0.8rem',
+            justifyContent: 'space-between'
           }}
         >
           <div
             style={{
               flexGrow: 1,
               display: 'flex',
-              width: '100%',
-              justifyContent: 'center'
+              flexBasis: '16rem',
+              minWidth: 0
             }}
           >
             <div>
@@ -110,7 +115,7 @@ export default function OfferListItem({
                 color="oceanBlue"
                 variant="solid"
                 mobilePadding="0.5rem"
-                mobileBorderRadius="3px"
+                style={{ borderRadius: 9 }}
                 loading={accepting}
               >
                 <span
@@ -130,7 +135,7 @@ export default function OfferListItem({
                   color="darkGray"
                   variant="ghost"
                   mobilePadding="0.5rem"
-                  mobileBorderRadius="3px"
+                  style={{ borderRadius: 9 }}
                   loading={togglingHide}
                 >
                   <Icon icon="eye-slash" />

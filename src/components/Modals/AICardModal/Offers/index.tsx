@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import OfferPriceListItem from './OfferPriceListItem';
-import Button from '~/components/Button';
+import Icon from '~/components/Icon';
+import MakeOffer from '../MakeOffer';
+import { actionPanel } from '../actionPanel';
 import Loading from '~/components/Loading';
 import { useKeyContext } from '~/contexts';
 import { getVisibleOfferGroups } from './helpers';
@@ -52,64 +54,44 @@ export default function Offers({
   return (
     <ErrorBoundary componentPath="components/Modals/AICardModal/UnlistedMenu/OwnerMenu/Offers">
       <div
-        className={css`
-          height: 37vh;
-          border: 1px solid var(--ui-border);
+        className={`${actionPanel} ${css`
+          gap: 8px;
+          max-height: max(280px, 42vh);
+          overflow-y: auto;
           @media (max-width: ${mobileMaxWidth}) {
-            height: 20vh;
+            max-height: max(220px, 38vh);
           }
-        `}
-        style={{
-          width: '100%',
-          overflow: 'scroll'
-        }}
+        `}`}
       >
         {loaded ? (
           visibleOffers.length === 0 ? (
             <div
               className={css`
-                font-size: 1.6rem;
-                @media (max-width: ${mobileMaxWidth}) {
-                  font-size: 1.1rem;
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                gap: 6px;
+                font-size: 13px;
+                line-height: 1.45;
+                color: var(--tw-muted, #64748b);
+                strong {
+                  color: var(--tw-body, #334155);
+                  font-size: 16px;
                 }
               `}
-              style={{
-                width: '100%',
-                height: '100%',
-                padding: '0 0.5rem',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-                textAlign: 'center'
-              }}
             >
-              There is no offer for this card, yet
-              {ownerId !== userId && (
-                <Button
-                  style={{ marginTop: '2rem' }}
-                  className={css`
-                    @media (max-width: ${mobileMaxWidth}) {
-                      padding: 0.7rem !important;
-                    }
-                  `}
-                  onClick={() => onSetOfferModalShown(true)}
-                  color="green"
-                  disabled={!userId}
-                  variant="soft"
-                  tone="raised"
-                >
-                  <span
-                    className={css`
-                      font-size: 1.6rem;
-                      @media (max-width: ${mobileMaxWidth}) {
-                        font-size: 1.1rem;
-                      }
-                    `}
-                  >
-                    Make offer
-                  </span>
-                </Button>
+              <Icon icon="coins" style={{ fontSize: 21, opacity: 0.65, marginBottom: 4 }} />
+              <strong>No offers yet</strong>
+              <span>{isOwner ? 'Offers for this card will appear here.' : 'Be the first to make an offer.'}</span>
+              {!isOwner && (
+                <MakeOffer
+                  style={{ marginTop: 8 }}
+                  myId={userId}
+                  onSetOfferModalShown={onSetOfferModalShown}
+                />
               )}
             </div>
           ) : (
@@ -145,7 +127,9 @@ export default function Offers({
             </>
           )
         ) : (
-          <Loading style={{ height: 'CALC(100% - 3rem)' }} />
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Loading />
+          </div>
         )}
         {loadMoreShown && (
           <LoadMoreButton
@@ -154,7 +138,7 @@ export default function Offers({
             onClick={handleLoadMore}
             style={{
               width: '100%',
-              borderRadius: 0,
+              borderRadius: 9,
               border: 0
             }}
           />

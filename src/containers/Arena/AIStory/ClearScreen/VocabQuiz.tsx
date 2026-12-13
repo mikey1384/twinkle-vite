@@ -1,3 +1,4 @@
+import PrivateEntry from '~/containers/Chat/Body/Collect/Vocabulary/Definition/PrivateEntry';
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
@@ -1032,6 +1033,27 @@ export default function VocabQuiz({
 
   function renderStatusMessage() {
     if (!answerResult) return null;
+    if (answerResult.dictionaryOnly) {
+      return (
+        <div>
+          <div className={css`
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: ${ARENA.train};
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 0.6rem;
+          `}>
+            <Icon icon="check-circle" />
+            Correct! <em>{answerResult.word}</em>
+          </div>
+          <PrivateEntry entry={answerResult} style={{
+            maxHeight: 'min(20rem, 25vh)', overflowY: 'auto', fontSize: '1.3rem'
+          }} />
+        </div>
+      );
+    }
 
     if (
       answerResult.isCorrect &&
