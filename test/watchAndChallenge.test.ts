@@ -69,13 +69,13 @@ const host = { id: 11, username: 'jaden15', profilePicUrl: null };
 
 // ---- reading joinables ------------------------------------------------------
 
-test('readJoinable keeps watchable only for an open, non-room, non-watch member', () => {
+test('readJoinable keeps watchable only for an open queue or keyed drop-in room', () => {
   assert.equal(readJoinable(inApp(openWatchable1v1))?.watchable, true);
   assert.equal(readJoinable(inApp(openWatchableCoop))?.watchable, true);
   for (const joinable of [
     { ...busyWatchable, watchable: true },
     { state: 'busy', label: '', mode: '1v1', watchable: true },
-    { state: 'open', label: '', mode: 'room', dropIn: true, watchable: true },
+    { state: 'open', label: '', mode: 'room', watchable: true },
     { state: 'open', label: '', mode: 'watch', watchable: true },
     { state: 'open', label: '', mode: '1v1', watchable: 'yes' }
   ]) {
@@ -693,6 +693,12 @@ test('Live now picker: arrows go row to row on dual-action rows, keeping the col
   assert.equal(pickerArrowTarget({ rows: [[]], active: null, step: 1 }), null);
 });
 
+test('only an explicit in-place Join permits a player seat while watching', () => {
+  for (const verb of ['join', 'play', 'challenge', 'watch'] as const) {
+    assert.equal(walkUpRequestOptions({ stayInPlace: true, verb }).dropIn, verb === 'join');
+  }
+});
+
 test('in-place challenge requests are queue-only (dropIn: false)', () => {
   assert.deepEqual(walkUpRequestOptions({ stayInPlace: true }), {
     dropIn: false,
@@ -786,4 +792,43 @@ test('runtime frame focus: social match launch targets get a key, others none', 
   assert.equal(socialLaunchFocusKey(target('watch')), null);
   assert.equal(socialLaunchFocusKey({ source: 'notification', target: {} }), null);
   assert.equal(socialLaunchFocusKey(null), null);
+});
+
+test('Join and Watch use distinct keys, profile actions and Live now intents', () => {
+  const room = { state: 'open', mode: 'room', label: 'Walking the Citadel' };
+  const offer = { ...room, roomKey: 'player-seat', watchRoomKey: 'audience' };
+  assert.deepEqual(readOwnJoinable(offer), offer);
+  assert.equal(readOwnJoinable({ ...offer, watchRoomKey: offer.roomKey })?.watchRoomKey, undefined);
+  const presence = { ...room, dropIn: true, watchable: true };
+  const joinable = readJoinable(inApp({ ...offer, ...presence }))!;
+  assert.deepEqual(joinable, presence);
+  assert.deepEqual(joinActions({ joinable, username: 'Ash', appTitle: 'Dark Citadel' }), [
+    { intent: 'play', label: 'Join Ash in Dark Citadel' },
+    { intent: 'watch', label: 'Watch' }
+  ]);
+  const [row] = group(statusOf(member(11, inApp(presence))));
+  assert.equal(rowVerb(row), 'join');
+  const play = liveNowRowChoice(row);
+  assert.ok(play.kind === 'walk');
+  assert.equal(play.intent, 'play');
+  const watch = liveNowRowWatchChoice(row);
+  assert.ok(watch.kind === 'walk');
+  assert.equal(watch.intent, 'watch');
+  const [closed] = group(statusOf(member(11, inApp({ ...room, dropIn: true }))));
+  assert.equal(liveNowTapChoice('watch', closed).kind, 'gone');
+});
+
+test('Live now keeps a full watch-only room reachable next to a Join-only room', () => {
+  const [row] = group(
+    statusOf(
+      member(11, inApp({ state: 'open', mode: 'room', dropIn: true, label: '' })),
+      member(12, inApp({ state: 'busy-watchable', mode: 'watch', label: '' }))
+    )
+  );
+  const join = liveNowRowChoice(row);
+  const watch = liveNowRowWatchChoice(row);
+  assert.ok(join.kind === 'walk' && join.intent === 'play');
+  assert.equal(join.member.id, 11);
+  assert.ok(watch.kind === 'walk');
+  assert.equal(watch.member.id, 12);
 });

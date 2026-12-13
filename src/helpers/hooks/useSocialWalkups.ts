@@ -111,8 +111,7 @@ export function useWalkUp() {
     // Sent from the "Watching {host}" bar inside the app: never navigate
     // (that would reload the frame and drop the watch stream).
     stayInPlace?: boolean;
-    // The button's verb when the caller knows it (Feature Health only: a
-    // Challenge is counted apart from a room Join or a queue Play).
+    // Explicit Join can take a room seat while the visitor is watching.
     verb?: JoinVerb;
   }): Promise<void> {
     const { buildId, host, intent, source, appTitle } = args;
@@ -142,10 +141,10 @@ export function useWalkUp() {
       buildId,
       hostUserId: host.id,
       intent,
-      // A drop-in is welcome (the host is in an open room), except in place:
+      // A Join from Live now or a profile still works while watching.
       // the Watch bar asks for the queue only. Bounded 45s 1v1 challenges
       // are handled while staying on Home.
-      ...walkUpRequestOptions({ stayInPlace })
+      ...walkUpRequestOptions({ stayInPlace, verb: args.verb })
     });
     // A head-to-head the caller could not name (a card's "again") shows
     // itself in the answer.

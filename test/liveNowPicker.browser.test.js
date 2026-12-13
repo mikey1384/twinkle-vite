@@ -433,3 +433,52 @@ for (const engine of ['chromium', 'webkit']) {
     }
   });
 }
+
+test('chromium: Join and Watch stay separate for open drop-in rooms', { timeout: 60000 }, async () => {
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  try {
+    const { page, errors } = await openPage(browser, { width: 320, height: 844 });
+    await page.evaluate(() => {
+      window.setScene({ name: 'live' });
+      window.citadel = (id, watchable) =>
+        window.person(id, {
+          kind: 'app',
+          id: 3283,
+          title: 'Dark Citadel',
+          thumbnailUrl: null,
+          joinable: { state: 'open', label: 'Walking the Citadel', mode: 'room', dropIn: true, watchable }
+        });
+      window.setChatStatus({ 11: window.citadel(11, true), 12: window.citadel(12, true) });
+    });
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    await button('Watch: Dark Citadel').click();
+    await button('Watch: ana').waitFor();
+    await page.evaluate(() => {
+      window.setChatStatus({ 11: window.citadel(11, true), 12: window.citadel(12, false) });
+    });
+    await button('ana: not available').waitFor();
+    assert.equal(await button('ana: not available').isDisabled(), true);
+    await page.keyboard.press('Escape');
+    await picker(page).waitFor({ state: 'detached' });
+    await button('Join: Dark Citadel').click();
+    await button('Join: ana').waitFor();
+    await button('Watch: KenGo').waitFor();
+    assert.equal(await button('Watch: ana').count(), 0);
+    await picker(page).evaluate(async (panel) => {
+      await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+    });
+    for (const name of ['Join: ana', 'Join: KenGo', 'Watch: KenGo']) {
+      const box = await button(name).boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= 320 && box.y + box.height <= 844, name);
+    }
+    await shot(page, 'join-watch-phone.png');
+    await button('Watch: KenGo').click();
+    await page.waitForFunction(() => window.walkups.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.walkups), [
+      { buildId: 3283, hostUserId: 11, intent: 'watch', dropIn: true, directChallenge: true }
+    ]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

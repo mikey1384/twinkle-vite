@@ -341,8 +341,11 @@ export function liveChoiceFor(
   verb?: JoinVerb
 ): { member: LiveNowMember; action: PrimaryJoinAction } | null {
   const live = liveMembers[member.id];
-  if (live && verb === 'watch' && canWatchJoinable(live.joinable))
+  // A stale Watch line cannot turn into a Join while the picker is open.
+  if (verb === 'watch') {
+    if (!live || !canWatchJoinable(live.joinable)) return null;
     return { member: live, action: { verb: 'watch', intent: 'watch' } };
+  }
   const action = live ? primaryJoinAction(live.joinable) : null;
   return live && action ? { member: live, action } : null;
 }
@@ -585,7 +588,7 @@ export default function LiveNowPicker({
               Boolean(activeChallenge.match?.matchKey);
             const alsoWatch =
               !!live &&
-              (verb === 'challenge' || verb === 'play') &&
+              (verb === 'challenge' || verb === 'play' || verb === 'join') &&
               live.action.verb !== 'watch' &&
               !challengeSent &&
               !challengeAccepted &&

@@ -26,10 +26,10 @@ export interface Joinable {
   // (mode 'room'), or a watch room's (any other mode while busy-watchable).
   roomKey?: string;
   // From the server's presence: this open member also lets people watch
-  // (their app set a watchRoomKey). Challenge/Play and Watch are both offered.
+  // (their app set a watchRoomKey). Join, Challenge or Play sits beside Watch.
   watchable?: boolean;
   // Only on this page's OWN joinable: the private watch room the app keeps
-  // open while it waits for a challenger (open) or plays (busy-watchable).
+  // open while it accepts players (open) or plays (busy-watchable).
   // Sent with the activity report; the server never shares it.
   watchRoomKey?: string;
 }
@@ -63,10 +63,11 @@ export function readOwnJoinable(payload: any): Joinable | null {
     joinable.roomKey = roomKey;
   const watchRoomKey = payload?.watchRoomKey;
   if (
-    joinable.mode !== DROP_IN_MODE &&
-    (joinable.state === 'busy-watchable' ||
-      (joinable.state === 'open' && joinable.mode !== WATCH_ONLY_MODE)) &&
-    isSocialRoomKey(watchRoomKey)
+    isSocialRoomKey(watchRoomKey) &&
+    (joinable.mode === DROP_IN_MODE
+      ? joinable.state === 'open' && joinable.roomKey && watchRoomKey !== joinable.roomKey
+      : joinable.state === 'busy-watchable' ||
+        (joinable.state === 'open' && joinable.mode !== WATCH_ONLY_MODE))
   )
     joinable.watchRoomKey = watchRoomKey;
   return joinable;
@@ -89,13 +90,7 @@ export function readJoinable(activity: any): Joinable | null {
     ...(joinable.mode === CHALLENGE_MODE && joinable.matchRoom === true
       ? { matchRoom: true }
       : {}),
-    ...(joinable.state === 'open' &&
-    joinable.mode !== DROP_IN_MODE &&
-    joinable.mode !== WATCH_ONLY_MODE &&
-    joinable.dropIn !== true &&
-    joinable.watchable === true
-      ? { watchable: true }
-      : {})
+    ...(canAlsoWatch(joinable) ? { watchable: true } : {})
   };
 }
 
@@ -121,8 +116,8 @@ export function canAlsoWatch(joinable: Joinable | null | undefined): boolean {
   return (
     joinable?.state === 'open' &&
     joinable.watchable === true &&
-    !isRoom(joinable) &&
-    !isWatchOnly(joinable)
+    !isWatchOnly(joinable) &&
+    (joinable.mode === DROP_IN_MODE ? joinable.dropIn === true : !joinable.dropIn)
   );
 }
 
@@ -268,6 +263,9 @@ export function joinActions({
   username: string;
 }): JoinAction[] {
   const primary = primaryJoinAction(joinable);
+  const alsoWatch: JoinAction[] = canAlsoWatch(joinable)
+    ? [{ intent: 'watch', label: 'Watch' }]
+    : [];
   // A room (mode 'room') never uses the queue, in any state. Open: Join
   // drops the visitor straight in (or, with no held key, just opens the app).
   // In a match or full: shown busy, no Join and no "Join next"; at most they
@@ -275,7 +273,10 @@ export function joinActions({
   if (isRoom(joinable) || isWatchOnly(joinable)) {
     if (!primary) return [];
     if (primary.verb === 'join')
-      return [{ intent: 'play', label: `Join ${username} in ${appTitle}` }];
+      return [
+        { intent: 'play', label: `Join ${username} in ${appTitle}` },
+        ...alsoWatch
+      ];
     return [
       {
         intent: 'watch',
@@ -283,9 +284,6 @@ export function joinActions({
       }
     ];
   }
-  const alsoWatch: JoinAction[] = canAlsoWatch(joinable)
-    ? [{ intent: 'watch', label: 'Watch' }]
-    : [];
   if (primary?.verb === 'play')
     return [
       { intent: 'play', label: `Play ${appTitle} with ${username}` },
@@ -479,10 +477,16 @@ export function reconcileInPlaceWalkup({
  * What this page tells the server it can take when walking up. In place (a
  * challenge or Play next from the Watch bar) asks for the queue only: a host
  * who switched to an open room mid-request must not drop the member into it
- * unseen. Elsewhere a drop-in is welcome. Bounded 1v1 challenges always are.
+ * unseen. An explicit Join while watching the host does request a seat.
  */
-export function walkUpRequestOptions({ stayInPlace }: { stayInPlace: boolean }) {
-  return { dropIn: !stayInPlace, directChallenge: true } as const;
+export function walkUpRequestOptions({
+  stayInPlace,
+  verb
+}: {
+  stayInPlace: boolean;
+  verb?: JoinVerb;
+}) {
+  return { dropIn: !stayInPlace || verb === 'join', directChallenge: true } as const;
 }
 
 /**
@@ -550,7 +554,7 @@ export function inPlaceWalkupResult({
   | { kind: 'toast'; outcome: 'later' | 'watch' | 'unavailable'; message: string }
   | { kind: 'drop-in'; outcome: 'drop-in' }
   | { kind: 'visit'; outcome: 'waiting'; visit: SocialVisit } {
-  // In-place requests ask for the queue only (dropIn: false), but a host who
+  // Explicit Join allows a drop-in. A host who
   // switched to an open room mid-request may still let them straight in:
   // that is a real join, handled as one, never a silent orphan.
   if (

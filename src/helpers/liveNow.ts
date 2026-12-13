@@ -289,9 +289,8 @@ export function liveNowTapChoice(
 }
 
 /**
- * The row's second button: Watch beside Challenge/Play when someone open
- * also lets people watch. 'none' when the row's own word is already Watch
- * or nobody open is watchable (the row keeps its one button).
+ * A Join row can also have a separate full room that only offers Watch.
+ * Challenge and Play keep their existing open-host rule.
  */
 export function liveNowRowWatchChoice(
   app: Pick<LiveNowApp, 'choices'>
@@ -302,7 +301,7 @@ export function liveNowRowWatchChoice(
   const verb = rowVerb(app);
   if (verb === 'watch') return { kind: 'none' };
   const choices = app.choices || [];
-  if (!choices.some((member) => canAlsoWatch(member.joinable)))
+  if (verb !== 'join' && !choices.some((member) => canAlsoWatch(member.joinable)))
     return { kind: 'none' };
   const choice = liveNowTapChoice('watch', app);
   if (choice.kind === 'walk')

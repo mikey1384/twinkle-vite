@@ -1226,10 +1226,10 @@ function LiveNowRowButton({
       {label}
     </Button>
   );
-  // Challenge / Play, and Watch when someone open also lets people watch.
+  // Join / Challenge / Play, and Watch when someone open also lets people watch.
   const watchShown =
     !challengeAccepted &&
-    (action?.verb === 'challenge' || action?.verb === 'play') &&
+    (action?.verb === 'challenge' || action?.verb === 'play' || action?.verb === 'join') &&
     watchChoice.kind !== 'none';
   if (!watchShown) return primary;
   const watchOpensPicker = watchChoice.kind === 'pick';
