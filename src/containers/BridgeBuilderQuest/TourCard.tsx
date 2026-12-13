@@ -9,7 +9,7 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import {
   BRIDGE_BUILDER_BAR_LEARNING_DAYS,
   BRIDGE_BUILDER_BAR_LEARNING_XP,
-  BRIDGE_BUILDER_INVITE_APP_PATH
+  MINECRAFT_TOUR_APP_PATH
 } from '~/constants/meetupQuest';
 import { QuestNote } from './StepCard';
 import type { TourFriend, TourScreen } from './types';
@@ -240,7 +240,7 @@ export default function TourCard() {
             color="green"
             onClick={() => {
               trackMeetupQuestView('tour_world_open');
-              navigate(BRIDGE_BUILDER_INVITE_APP_PATH);
+              navigate(MINECRAFT_TOUR_APP_PATH);
             }}
           >
             <Icon icon="cubes" style={{ marginRight: '0.6rem' }} />

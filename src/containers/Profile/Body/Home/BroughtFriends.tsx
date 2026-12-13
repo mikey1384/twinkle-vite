@@ -5,6 +5,7 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import { Link } from 'react-router-dom';
 import { css, keyframes } from '@emotion/css';
 import { borderRadius, mobileMaxWidth } from '~/constants/css';
+import { DARK_CITADEL_PRIVATE_ROOM_PATH } from '~/constants/meetupQuest';
 import { SITE_NAME } from '~/constants/siteBrand';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import {
@@ -15,8 +16,6 @@ import {
   getNextBroughtFriendsTier,
   readReferrals
 } from '~/components/BroughtFriendsBadge/tiers';
-
-const DARK_CITADEL_PRIVATE_ROOM_PATH = '/app/2610/vigil/megacitadel/private';
 
 // How a friend joined: a Minecraft vouch, Join Twinkle on a Bridge Builder
 // check-in code, signing up from one of this member's apps on its own

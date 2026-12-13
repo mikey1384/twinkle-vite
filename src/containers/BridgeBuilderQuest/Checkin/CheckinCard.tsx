@@ -14,7 +14,7 @@ import {
   BRIDGE_BUILDER_BAR_DAYS_BEFORE,
   BRIDGE_BUILDER_BAR_LEARNING_DAYS,
   BRIDGE_BUILDER_BAR_LEARNING_XP,
-  BRIDGE_BUILDER_INVITE_APP_PATH,
+  DARK_CITADEL_PRIVATE_ROOM_PATH,
   BRIDGE_BUILDER_INVITE_COPLAY_MINUTES
 } from '~/constants/meetupQuest';
 import { Color, mobileMaxWidth } from '~/constants/css';
@@ -292,9 +292,8 @@ export default function CheckinCard({
                 </div>
                 <ol className={stepsClass}>
                   <li>
-                    In Twinkle Minecraft World, go to{' '}
-                    <b>Play › The Dark Citadel</b>, pick an area and choose{' '}
-                    <b>Private room › Create a room</b>. In the pause menu, tap{' '}
+                    Open <b>Dark Citadel</b> below and choose{' '}
+                    <b>Create a room</b>. In the pause menu, tap{' '}
                     <b>Private room · invite › Copy link</b>. Send the link to
                     your friend and play {BRIDGE_BUILDER_INVITE_COPLAY_MINUTES}{' '}
                     minutes together while they&apos;re a guest.
@@ -322,11 +321,11 @@ export default function CheckinCard({
                     variant="soft"
                     onClick={() => {
                       trackMeetupQuestView('invite_citadel_open');
-                      navigate(BRIDGE_BUILDER_INVITE_APP_PATH);
+                      navigate(DARK_CITADEL_PRIVATE_ROOM_PATH);
                     }}
                   >
                     <Icon icon="cubes" style={{ marginRight: '0.5rem' }} />
-                    Open Twinkle Minecraft World
+                    Open Dark Citadel
                   </Button>
                 </div>
               </div>

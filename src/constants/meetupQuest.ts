@@ -34,5 +34,7 @@ export const BRIDGE_AMBASSADOR_WINDOW_DAYS = 14;
 // friend is a guest (twinkle-api helpers/build/completion/worldCoplay.ts)
 // before Twinkle offers them Join Twinkle
 export const BRIDGE_BUILDER_INVITE_COPLAY_MINUTES = 10;
-// Twinkle Minecraft World, where The Dark Citadel's private rooms are
-export const BRIDGE_BUILDER_INVITE_APP_PATH = '/app/2610';
+// The Minecraft tour and private-room invite have separate destinations.
+export const MINECRAFT_TOUR_APP_PATH = '/app/2610';
+export const DARK_CITADEL_PRIVATE_ROOM_PATH =
+  '/app/3283/vigil/megacitadel/private';
