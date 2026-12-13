@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
 import RichText from '~/components/Texts/RichText';
@@ -41,6 +41,15 @@ export default function AssistantReplyView({
   compactThinking?: boolean;
   onAnswer: (answer: string) => void;
 }) {
+  // The dock replaces its latest reply when another turn begins. Keep the
+  // running workspace mounted until its owner closes it.
+  const [pinned, setPinned] = useState<AssistantReply['conceptLab']>(null);
+  const streamed = useRef(false);
+  React.useEffect(() => {
+    if (!reply.done) streamed.current = true;
+    else if (reply.conceptLab) streamed.current = false;
+  }, [reply.done, reply.conceptLab]);
+  const lab = pinned || (reply.done ? reply.conceptLab : null);
   return (
     <>
       {reply.error ? (
@@ -97,10 +106,12 @@ export default function AssistantReplyView({
         />
       ) : null}
       {reply.done && reply.demo ? <WebsiteAgentDemo demo={reply.demo} /> : null}
-      {reply.done && reply.conceptLab ? (
+      {lab ? (
         <ConceptLabCard
-          key={reply.conceptLab.id}
-          lab={reply.conceptLab}
+          key={lab.id}
+          lab={lab}
+          fresh={streamed.current}
+          onExpandedChange={(open) => setPinned(open ? lab : null)}
           channelId={channelId}
           topicId={topicId}
           inAssistantDock

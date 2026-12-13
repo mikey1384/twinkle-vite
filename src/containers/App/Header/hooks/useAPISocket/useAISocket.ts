@@ -1,4 +1,5 @@
 import { WebsiteAgentDelivery } from '~/helpers/websiteAgentDelivery';
+import { previewArtifact } from '~/helpers/artifactPreview';
 import {
   beginWebsiteAgentDelivery,
   finishWebsiteAgentDelivery
@@ -535,7 +536,9 @@ export default function useAISocket({
           noteWebsiteAgentWorking(toAgentAssistant(payload?.assistant));
           let result: unknown;
           try {
-            if (kind === 'read_page') {
+            if (kind === 'artifact_preview') {
+              result = await previewArtifact(payload?.html);
+            } else if (kind === 'read_page') {
               result = readWebsiteAgentPage();
             } else if (kind === 'navigate') {
               const path = String(payload?.path || '');
@@ -669,7 +672,7 @@ export default function useAISocket({
               ...(tracksWrites ? { code: 'outcome_unknown' } : {})
             };
           }
-          if (import.meta.env.DEV) {
+          if (import.meta.env.DEV && kind !== 'artifact_preview') {
             console.info(
               `[WebsiteAgent] ${kind} ${JSON.stringify(payload || {}).slice(0, 200)} -> ${JSON.stringify(result ?? null).slice(0, 300)}`
             );

@@ -1,10 +1,16 @@
-import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { css } from '@emotion/css';
 import {
-  buildSandboxedConceptLabSrcDoc,
+  createConceptLabFrameSource,
   clampConceptLabHeight,
   CONCEPT_LAB_MAX_STATE_BYTES,
-  generateConceptLabToken,
   type ConceptLabCommandData
 } from '~/helpers/conceptLab';
 import { subscribeConceptLabCommands } from '~/helpers/conceptLabStore';
@@ -25,7 +31,7 @@ interface ConceptLabFrameProps {
   minHeight?: number;
   maxHeight?: number;
   initialState?: Record<string, unknown> | null;
-  paused?: boolean;
+  fill?: boolean;
   onStateChange?: (next: ConceptLabLiveStateEvent) => void;
 }
 
@@ -40,7 +46,7 @@ const ConceptLabFrame = React.forwardRef<
     minHeight = 260,
     maxHeight = 760,
     initialState = null,
-    paused = false,
+    fill = false,
     onStateChange
   },
   ref
@@ -51,24 +57,10 @@ const ConceptLabFrame = React.forwardRef<
   const pendingInitialStateRef = useRef<Record<string, unknown> | null>(
     initialState
   );
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
-
-  const { outToken, inToken, srcDoc } = useMemo(() => {
-    const nextOutToken = generateConceptLabToken();
-    const nextInToken = generateConceptLabToken();
-    const nextScriptNonce = generateConceptLabToken().replace(/[^a-zA-Z0-9_-]/g, '');
-    return {
-      outToken: nextOutToken,
-      inToken: nextInToken,
-      srcDoc: buildSandboxedConceptLabSrcDoc({
-        html,
-        outToken: nextOutToken,
-        inToken: nextInToken,
-        scriptNonce: nextScriptNonce
-      })
-    };
-  }, [html]);
+  const { outToken, inToken, srcDoc } = useMemo(
+    () => createConceptLabFrameSource(html),
+    [html]
+  );
   const [height, setHeight] = useState<number>(() =>
     Math.max(260, Math.min(maxHeight, minHeight))
   );
@@ -125,9 +117,9 @@ const ConceptLabFrame = React.forwardRef<
           const toRestore = pendingInitialStateRef.current;
           pendingInitialStateRef.current = null;
           sendActionToFrame('restore_state', toRestore);
-          return;
+          // Older artifacts may ignore restore_state. Keep their first real
+          // report until the restored board reports a replacement.
         }
-        if (pausedRef.current) return;
         const summary =
           typeof data.summary === 'string'
             ? data.summary.trim().slice(0, 280)
@@ -140,7 +132,10 @@ const ConceptLabFrame = React.forwardRef<
         ) {
           try {
             const serialized = JSON.stringify(data.state);
-            if (serialized && serialized.length <= CONCEPT_LAB_MAX_STATE_BYTES) {
+            if (
+              serialized &&
+              serialized.length <= CONCEPT_LAB_MAX_STATE_BYTES
+            ) {
               state = JSON.parse(serialized);
             }
           } catch {
@@ -160,7 +155,6 @@ const ConceptLabFrame = React.forwardRef<
   // Subscribe to Zero/Ciel live drive_interactive_lab commands targeting THIS exact lab
   useEffect(() => {
     return subscribeConceptLabCommands((cmd: ConceptLabCommandData) => {
-      if (pausedRef.current) return;
       if (!cmd.labId || !labId || cmd.labId !== labId) return;
       sendActionToFrame(cmd.action, cmd.payload);
     });
@@ -172,16 +166,20 @@ const ConceptLabFrame = React.forwardRef<
         width: 100%;
         background: #ffffff;
         overflow: hidden;
-        transition: height 180ms ease;
+        @media (prefers-reduced-motion: no-preference) {
+          transition: height 180ms ease;
+        }
       `}
-      style={{ height: `${height}px` }}
+      style={{
+        height: fill ? '100%' : `${height}px`,
+        transition: fill ? 'none' : undefined
+      }}
     >
       <iframe
         ref={iframeRef}
         title={title || 'Twinkle Concept Lab'}
         srcDoc={srcDoc}
         sandbox="allow-scripts"
-        scrolling="no"
         className={css`
           width: 100%;
           height: 100%;

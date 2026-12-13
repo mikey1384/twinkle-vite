@@ -21,6 +21,8 @@ test('readWebsiteAgentConceptLab parses valid lab settings and rejects malformed
     JSON.stringify({
       websiteAgentConceptLab: {
         id: 42,
+        presentation: 'workspace',
+        previousLabId: 40,
         sourceKind: 'zero_chat',
         persona: 'zero',
         title: 'Bead Swap Invariant Lab',
@@ -32,6 +34,13 @@ test('readWebsiteAgentConceptLab parses valid lab settings and rejects malformed
   );
   assert.ok(lab);
   assert.equal(lab!.id, 42);
+  assert.equal(lab!.presentation, 'workspace');
+  assert.equal(lab!.previousLabId, 40);
+  const malformed = readWebsiteAgentConceptLab({
+    websiteAgentConceptLab: { ...lab, previousLabId: 42, presentation: 'other' }
+  });
+  assert.equal(malformed?.previousLabId, undefined);
+  assert.equal(malformed?.presentation, undefined);
   assert.equal(lab!.title, 'Bead Swap Invariant Lab');
   assert.equal(lab!.actions.length, 1);
 

@@ -86,6 +86,7 @@ import {
   authorizeTwinkleContentNavigation
 } from '../helpers/twinkleContentNavigation';
 import { openAssistantDock } from '~/containers/App/AssistantDock/dockState';
+import { createConceptLabFrameSource } from '~/helpers/conceptLab';
 import { runAppLinkBridgeRequest } from '../helpers/appLinkBridge';
 import {
   createAiCardSummonGate,
@@ -7273,6 +7274,25 @@ export function useHostBridge({
                 subjectId: payload?.subjectId,
                 token: notificationsWriteToken
               });
+            break;
+          }
+
+          case 'conceptLab:createFrame': {
+            // A pure source transformation. No reward access, host execution,
+            // or assistant handoff. The app receives only its own content.
+            const html = payload?.html;
+            if (
+              typeof html !== 'string' ||
+              !html.trim() ||
+              html.length > 65536 ||
+              new TextEncoder().encode(html).length > 65536
+            ) {
+              throw createPreviewBridgeError(
+                'Invalid artifact content.',
+                'invalid_artifact'
+              );
+            }
+            response = createConceptLabFrameSource(html);
             break;
           }
 

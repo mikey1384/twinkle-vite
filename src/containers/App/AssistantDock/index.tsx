@@ -900,6 +900,7 @@ export function DockWindow({
                 ))}
               {reply && (
                 <AssistantReplyView
+                  key={assistant + channelId + '-' + topicId}
                   assistant={assistant}
                   reply={reply}
                   channelId={channelId}

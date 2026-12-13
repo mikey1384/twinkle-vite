@@ -8,6 +8,8 @@ export interface ConceptLabActionDescriptor {
 
 export interface ConceptLabData {
   id: number;
+  presentation?: 'inline' | 'workspace';
+  previousLabId?: number;
   sourceKind: ConceptLabSourceKind;
   persona: 'zero' | 'ciel';
   title: string;
@@ -110,6 +112,14 @@ export function readWebsiteAgentConceptLab(
   return {
     id,
     sourceKind,
+    ...(lab.presentation === 'inline' || lab.presentation === 'workspace'
+      ? { presentation: lab.presentation }
+      : {}),
+    ...(Number.isSafeInteger(lab.previousLabId) &&
+    lab.previousLabId > 0 &&
+    lab.previousLabId !== id
+      ? { previousLabId: lab.previousLabId }
+      : {}),
     persona:
       lab.persona === 'ciel' || lab.persona === 'zero'
         ? lab.persona
@@ -174,6 +184,18 @@ export function generateConceptLabToken(): string {
   return `lab_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
 }
 
+// Both chat and the Build SDK mount this document in an allow-scripts-only
+// iframe. Never insert the fragment into the website or the Build document.
+export function createConceptLabFrameSource(html: string, probe = false) {
+  const outToken = generateConceptLabToken();
+  const inToken = generateConceptLabToken();
+  return {
+    outToken,
+    inToken,
+    srcDoc: buildSandboxedConceptLabSrcDoc({ html, outToken, inToken, probe })
+  };
+}
+
 /**
  * Wraps validated Concept Lab HTML with:
  * 1. Strict sandbox CSP (<meta http-equiv="Content-Security-Policy" ...>)
@@ -185,12 +207,14 @@ export function buildSandboxedConceptLabSrcDoc({
   token,
   outToken,
   inToken,
+  probe = false,
   scriptNonce
 }: {
   html: string;
   token?: string;
   outToken?: string;
   inToken?: string;
+  probe?: boolean;
   scriptNonce?: string;
 }): string {
   // Separate outbound (frame -> host) and inbound (host -> frame) tokens so
@@ -365,6 +389,29 @@ export function buildSandboxedConceptLabSrcDoc({
     if (typeof fn === 'function') actionHandlers.push(fn);
   }
 
+  // Surface the first failure to the existing, user-controlled follow-up
+  // context. Never send stack traces, page URLs or a separate chat request.
+  var failureReported = false;
+  function reportFailure(message, line) {
+    if (failureReported || typeof message !== 'string' || !message) return;
+    failureReported = true;
+    if (${probe}) {
+      nativePostMessage({ source: 'twinkle_concept_lab', token: OUT_TOKEN, type: 'probe_error', line: line || 0 }, '*');
+      return;
+    }
+    reportState({
+      summary: 'The preview encountered an error.',
+      state: { runtimeError: message.slice(0, 240) }
+    });
+  }
+  window.addEventListener('error', function(event) {
+    reportFailure(event.message || 'Script error', event.lineno - fragmentStart + 1);
+  });
+  window.addEventListener('unhandledrejection', function(event) {
+    var reason = event.reason;
+    reportFailure(typeof reason === 'string' ? reason : (reason && reason.message) || 'Rejected promise');
+  });
+
   Object.defineProperty(window, 'TwinkleLab', {
     value: Object.freeze({
       reportState: reportState,
@@ -382,7 +429,7 @@ export function buildSandboxedConceptLabSrcDoc({
     if (data.type === 'lab_action' && typeof data.action === 'string') {
       var payload = data.payload && typeof data.payload === 'object' ? data.payload : {};
       actionHandlers.forEach(function(fn) {
-        try { fn(data.action, payload); } catch (e) {}
+        try { fn(data.action, payload); } catch (e) { reportFailure(e && e.message); }
       });
     }
   });
@@ -419,6 +466,22 @@ export function buildSandboxedConceptLabSrcDoc({
     setTimeout(measure, 120);
   });
   window.addEventListener('load', measure);
+  if (${probe}) {
+    function inspect() {
+      var root = document.documentElement;
+      var hasContent = !!(document.body.innerText.trim() || document.querySelector('canvas,svg,img,input,button,textarea,select') || document.body.offsetHeight);
+      nativePostMessage({
+        source: 'twinkle_concept_lab', token: OUT_TOKEN, type: 'probe',
+        width: window.innerWidth, height: root.scrollHeight,
+        overflow: root.scrollWidth > window.innerWidth + 2,
+        empty: !hasContent,
+        controls: document.querySelectorAll('button,input,a[href],select,textarea,[role="button"]').length
+      }, '*');
+    }
+    window.addEventListener('load', function() { setTimeout(inspect, 60); });
+    window.addEventListener('resize', function() { setTimeout(inspect, 40); });
+  }
+  var fragmentStart = 0;
 })();</script>`;
 
   // Embed the server-canonicalized fragment inside our canonical <head>
@@ -432,5 +495,8 @@ export function buildSandboxedConceptLabSrcDoc({
       (_match, attrs = '') => `<script nonce="${safeNonce}"${attrs || ''}>`
     );
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${cspMeta}${shrinkResetCss}${bridgeScript}</head><body>${inner}</body></html>`;
+  const bridge = probe
+    ? bridgeScript.replace('var fragmentStart = 0;', `var fragmentStart = ${bridgeScript.split('\n').length};`)
+    : bridgeScript;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${cspMeta}${shrinkResetCss}${bridge}</head><body>${inner}</body></html>`;
 }

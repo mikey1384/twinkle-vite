@@ -569,6 +569,8 @@ export default function Content({
             isWebsiteAgentEnabledFor(Number(myId)) &&
             websiteAgentConceptLab && (
               <ConceptLabCard
+                key={websiteAgentConceptLab.id}
+                fresh={wasStreamingRef.current}
                 lab={websiteAgentConceptLab}
                 channelId={channelId}
                 topicId={Number(message.subjectId) || 0}
