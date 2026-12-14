@@ -8,6 +8,12 @@ import {
   type Milestone
 } from './websiteSuggestionBatch';
 
+import WebsiteSuggestionDialogue from './WebsiteSuggestionDialogue';
+import {
+  dialogueLabels,
+  type ThreadHint
+} from '~/helpers/websiteSuggestionThread';
+
 interface Props {
   author: string;
   authorId: number;
@@ -17,7 +23,19 @@ interface Props {
   onReply?: () => void;
 }
 
-export default function WebsiteSuggestion({
+// Discard even a collapsed transcript synchronously, before effects for another
+// viewer or a different source can run.
+export default function WebsiteSuggestion(props: Props) {
+  const { viewerId, messageId, authorId, text } = props;
+  return (
+    <SuggestionPanel
+      key={JSON.stringify([viewerId, messageId, authorId, text])}
+      {...props}
+    />
+  );
+}
+
+function SuggestionPanel({
   author,
   authorId,
   text,
@@ -29,6 +47,9 @@ export default function WebsiteSuggestion({
     (v) => v.requestHelpers.loadWebsiteSuggestionStatuses
   );
   const [history, setHistory] = useState<Milestone[]>([]);
+  const [open, setOpen] = useState(false);
+  const [thread, setThread] = useState<ThreadHint & { sourceHash: string }>();
+  const hasDialogue = useRef(false);
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(
     () =>
@@ -38,7 +59,18 @@ export default function WebsiteSuggestion({
         authorId,
         text,
         load,
-        update: (next) =>
+        isOpen: () => !!details.current?.open,
+        hasDialogue: () => hasDialogue.current,
+        update: (next, hint) => {
+          hasDialogue.current = !!hint;
+          setThread((old) =>
+            old?.sequence === hint?.sequence &&
+            old?.sourceHash === hint?.sourceHash &&
+            old?.kind === hint?.kind
+              ? old
+              : hint
+          );
+          if (!hint && !next.length) setOpen(false);
           setHistory((previous) =>
             previous.length === next.length &&
             previous.every(
@@ -49,54 +81,90 @@ export default function WebsiteSuggestion({
             )
               ? previous
               : next
-          )
+          );
+        }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [viewerId, messageId, authorId, text]
   );
 
-  if (!history.length) return null;
+  if (!history.length && !thread) return null;
   const latest = history[history.length - 1];
-  const [label, icon, color, backgroundColor] = stages[latest.status];
+  const [label, icon, color, backgroundColor] = thread
+    ? ([
+        'Private · ' + dialogueLabels[thread.kind],
+        'lock',
+        '#255288',
+        '#e9f3ff'
+      ] as const)
+    : stages[latest.status];
 
   return (
-    <details className={panel} ref={details}>
+    <details
+      className={panel}
+      ref={details}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
       <summary
-        aria-label={`Suggestion history · ${latest.sample ? 'Private demo · ' : ''}${label}`}
+        aria-label={`Suggestion history · ${latest?.sample ? 'Private demo · ' : ''}${label}`}
         style={{ color, backgroundColor }}
       >
         <Icon icon={icon} />
         <span>
-          {latest.sample ? 'Private demo · ' : ''}
+          {latest?.sample ? 'Private demo · ' : ''}
           {label}
         </span>
         <Icon icon="chevron-down" className="expand-suggestion" />
       </summary>
       <div>
         <strong>Suggested by {author || 'a member'}</strong>
-        <ol aria-label="Progress">
-          {history.map(({ status, createdAt }, index) => {
-            const [name, symbol, tone] = stages[status];
-            const date = new Date(createdAt * 1000);
-            return (
-              <li key={index}>
-                <Icon icon={symbol} style={{ color: tone }} />
-                <span>{name}</span>
-                {!latest.sample && (
-                  <time
-                    dateTime={date.toISOString()}
-                    title={date.toLocaleString()}
-                  >
-                    {date.toLocaleDateString('en', {
-                      month: 'short',
-                      day: 'numeric'
-                    })}
-                  </time>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        {history.length > 0 && (
+          <ol aria-label="Progress">
+            {history.map(({ status, createdAt }, index) => {
+              const [name, symbol, tone] = stages[status];
+              const date = new Date(createdAt * 1000);
+              return (
+                <li key={index}>
+                  <Icon icon={symbol} style={{ color: tone }} />
+                  <span>{name}</span>
+                  {!latest?.sample && (
+                    <time
+                      dateTime={date.toISOString()}
+                      title={date.toLocaleString()}
+                    >
+                      {date.toLocaleDateString('en', {
+                        month: 'short',
+                        day: 'numeric'
+                      })}
+                    </time>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {thread && (
+          <WebsiteSuggestionDialogue
+            key={thread.sourceHash}
+            messageId={messageId}
+            viewerId={viewerId}
+            sourceHash={thread.sourceHash}
+            open={open}
+            sequence={thread.sequence}
+            onAnswered={(next) => {
+              const last = next.entries[next.entries.length - 1];
+              setThread((old) =>
+                old && old.sequence <= last.sequence
+                  ? {
+                      sequence: last.sequence,
+                      kind: last.kind,
+                      sourceHash: next.sourceHash
+                    }
+                  : old
+              );
+            }}
+          />
+        )}
         {onReply && (
           <button
             type="button"
@@ -105,7 +173,8 @@ export default function WebsiteSuggestion({
               onReply();
             }}
           >
-            <Icon icon="reply" /> Reply to this idea
+            <Icon icon="reply" />{' '}
+            {thread ? 'Reply in group chat' : 'Reply to this idea'}
           </button>
         )}
       </div>
@@ -143,7 +212,7 @@ const panel = css`
     }
   }
   summary {
-    min-height: 32px;
+    min-height: 36px;
     list-style: none;
     &::-webkit-details-marker {
       display: none;
@@ -157,7 +226,7 @@ const panel = css`
   }
   > div {
     box-sizing: border-box;
-    width: 300px;
+    width: 340px;
     max-width: 100%;
     margin-top: 6px;
     padding: 12px;

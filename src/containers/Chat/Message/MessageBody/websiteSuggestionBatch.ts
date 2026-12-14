@@ -1,3 +1,8 @@
+import {
+  validHint,
+  type ThreadHint
+} from '../../../../helpers/websiteSuggestionThread';
+
 export const stages = {
   picked: ['Picked by mikey', 'lightbulb', '#854d0e', '#fff7db'],
   in_progress: ['In progress', 'wand-magic-sparkles', '#6041a4', '#f3efff'],
@@ -15,6 +20,7 @@ interface Suggestion {
   messageId: number;
   sourceHash: string;
   history: Milestone[];
+  thread?: ThreadHint;
 }
 interface Subscription {
   viewerId: number;
@@ -22,13 +28,19 @@ interface Subscription {
   authorId: number;
   text: string;
   load: (viewerId: number, ids: number[]) => Promise<Suggestion[]>;
-  update: (history: Milestone[]) => void;
+  isOpen?: () => boolean;
+  hasDialogue?: () => boolean;
+  update: (
+    history: Milestone[],
+    thread?: ThreadHint & { sourceHash: string }
+  ) => void;
 }
 
 const active = new Set<Subscription>();
 const pending = new Set<Subscription>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let refresh: ReturnType<typeof setInterval> | undefined;
+let tick = 0;
 
 // Only visible chat rows register. Keep no data after a row leaves. A remount
 // or edit creates a new subscription, so a late response cannot reach it.
@@ -42,7 +54,14 @@ export function watchSuggestion(row: Subscription) {
     return () => {};
   active.add(row);
   if (active.size === 1) {
-    refresh = setInterval(refreshAll, 90000);
+    tick = 0;
+    refresh = setInterval(() => {
+      // Poll just expanded cards between ordinary full batch refreshes.
+      tick = (tick + 1) % 6;
+      if (!document.hidden) {
+        for (const item of active) if (!tick || item.isOpen?.()) enqueue(item);
+      }
+    }, 15000);
     document.addEventListener('visibilitychange', refreshAll);
     window.addEventListener('online', refreshAll);
   }
@@ -62,6 +81,15 @@ export function watchSuggestion(row: Subscription) {
 
 function refreshAll() {
   if (!document.hidden) active.forEach(enqueue);
+}
+
+export function refreshSuggestion(viewerId: number, messageId: number) {
+  for (const row of active) {
+    if (row.viewerId === viewerId && row.messageId === messageId) {
+      latest.delete(row);
+      enqueue(row);
+    }
+  }
 }
 
 function enqueue(row: Subscription) {
@@ -124,11 +152,25 @@ async function send(rows: Subscription[], retry = true) {
       if (remaining.length && !document.hidden) await send(remaining, false);
       return;
     }
+    // A temporary outage must not destroy a private draft. An authoritative
+    // disappearance, changed source or access denial still clears the panel.
+    if (transientFailure(error)) {
+      for (const row of rows) {
+        if (
+          active.has(row) &&
+          latest.get(row) === token &&
+          !row.hasDialogue?.()
+        )
+          row.update([]);
+      }
+      return;
+    }
     response.clear();
   }
   for (const row of rows) {
     const item = response.get(row.messageId);
     let history: Milestone[] = [];
+    let thread;
     if (
       item &&
       Array.isArray(item.history) &&
@@ -141,9 +183,13 @@ async function send(rows: Subscription[], retry = true) {
           event.createdAt <= 8640000000000
       ) &&
       (await matchesSource(row, item.sourceHash))
-    )
+    ) {
       history = item.history;
-    if (active.has(row) && latest.get(row) === token) row.update(history);
+      if (validHint(item.thread))
+        thread = { ...item.thread, sourceHash: item.sourceHash };
+    }
+    if (active.has(row) && latest.get(row) === token)
+      row.update(history, thread);
   }
 }
 

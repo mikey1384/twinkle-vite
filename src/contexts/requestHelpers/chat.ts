@@ -1,3 +1,4 @@
+import type { PrivateAnswer } from '~/helpers/websiteSuggestionThread';
 import { setFullBatteryUnits } from '~/helpers/battery';
 import {
   normalizeVocabRouletteOdds,
@@ -190,6 +191,29 @@ export default function chatRequestHelpers({
   }
 
   return {
+    async loadWebsiteSuggestionThread(userId: number, messageId: number) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      const { data } = await request.get(
+        `${URL}/chat/website-suggestions/${messageId}/thread`,
+        { ...binding.config, timeout: 12000 }
+      );
+      binding.assertStillBound();
+      return data;
+    },
+    async answerWebsiteSuggestionThread(
+      userId: number,
+      messageId: number,
+      answer: PrivateAnswer
+    ) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      const { data } = await request.post(
+        `${URL}/chat/website-suggestions/${messageId}/thread`,
+        answer,
+        { ...binding.config, timeout: 12000 }
+      );
+      binding.assertStillBound();
+      return data;
+    },
     async loadWebsiteSuggestionStatuses(userId: number, messageIds: number[]) {
       const binding = bindRequestToRequiredAccount(auth, userId);
       const { data } = await request.post(

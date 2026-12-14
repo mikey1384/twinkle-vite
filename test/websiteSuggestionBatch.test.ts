@@ -1,8 +1,13 @@
+import {
+  confirmsAnswer,
+  validThread
+} from '../src/helpers/websiteSuggestionThread';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import {
+  refreshSuggestion,
   watchSuggestion,
   type Milestone
 } from '../src/containers/Chat/Message/MessageBody/websiteSuggestionBatch';
@@ -157,4 +162,141 @@ test('a new access refusal cancels a pending timeout retry immediately', async (
   assert.deepEqual(states, [[]]);
   await wait(425);
   assert.equal(calls, 2);
+});
+
+test('a private question needs no public history and an old batch cannot overwrite a saved answer', async (t) => {
+  const watch = mount(t);
+  const question = { sequence: 1, kind: 'question' } as const;
+  const answer = { sequence: 2, kind: 'answer' } as const;
+  const original = [
+    { messageId: source.messageId, sourceHash, history: [], thread: question }
+  ];
+  let resolve!: (rows: typeof original) => void;
+  const pending = new Promise<typeof original>((done) => (resolve = done));
+  let calls = 0;
+  const hints: unknown[] = [];
+  watch({
+    ...source,
+    load: async () => {
+      if (++calls === 1) return original;
+      if (calls === 2) return pending;
+      return [{ ...original[0], thread: answer }];
+    },
+    update: (events, hint) => hints.push([events, hint])
+  });
+  await wait(100);
+  window.dispatchEvent(new Event('online'));
+  await wait(90);
+  refreshSuggestion(source.viewerId, source.messageId);
+  resolve(original);
+  await wait(100);
+  assert.deepEqual(hints, [
+    [[], { ...question, sourceHash }],
+    [[], { ...answer, sourceHash }]
+  ]);
+});
+
+test('thread snapshots match the original message and cover the known sequence in order', () => {
+  const question = {
+    sequence: 1,
+    kind: 'question',
+    text: 'Which one?',
+    createdAt: 1
+  } as const;
+  const answer = {
+    sequence: 2,
+    kind: 'answer',
+    text: 'First one.',
+    createdAt: 2
+  } as const;
+  const thread = {
+    messageId: source.messageId,
+    sourceHash,
+    sourceFingerprint: 'f'.repeat(64),
+    sequence: 2,
+    entries: [question, answer]
+  };
+  assert.ok(validThread(thread, source.messageId, sourceHash, 2));
+  assert.equal(validThread(thread, source.messageId, sourceHash, 3), false);
+  assert.equal(validThread(thread, source.messageId, 'other hash', 2), false);
+  assert.equal(validThread(thread, source.messageId + 1, sourceHash, 2), false);
+  assert.equal(
+    validThread(
+      { ...thread, entries: [answer, question] },
+      source.messageId,
+      sourceHash,
+      2
+    ),
+    false
+  );
+});
+
+test('a timed-out owner answer is confirmed only at its immutable slot, even after more updates', () => {
+  const draft = {
+    operationId: 'abc',
+    expectedSequence: 1,
+    kind: 'answer',
+    text: ' Yes ',
+    sourceFingerprint: 'f'.repeat(64)
+  } as const;
+  const thread = {
+    messageId: source.messageId,
+    sourceHash,
+    sourceFingerprint: draft.sourceFingerprint,
+    sequence: 3,
+    entries: [
+      {
+        sequence: 1,
+        kind: 'question' as const,
+        text: 'Proceed?',
+        createdAt: 1
+      },
+      { sequence: 2, kind: 'answer' as const, text: 'Yes', createdAt: 2 },
+      { sequence: 3, kind: 'update' as const, text: 'Yes', createdAt: 3 }
+    ]
+  };
+  assert.ok(confirmsAnswer(thread, draft));
+  assert.equal(
+    confirmsAnswer(thread, { ...draft, expectedSequence: 2 }),
+    false
+  );
+  assert.equal(
+    confirmsAnswer(thread, { ...draft, sourceFingerprint: 'd'.repeat(64) }),
+    false
+  );
+  assert.equal(
+    confirmsAnswer(thread, { ...draft, text: 'Actually wait' }),
+    false
+  );
+  assert.equal(
+    confirmsAnswer(thread, { ...draft, expectedSequence: 3 }),
+    false
+  );
+});
+
+test('an outage preserves a dialogue draft until a confirmed access denial', async (t) => {
+  const watch = mount(t);
+  const updates: unknown[] = [];
+  let calls = 0;
+  watch({
+    ...source,
+    hasDialogue: () => true,
+    load: async () => {
+      if (++calls === 1)
+        return [{ ...result[0], thread: { sequence: 1, kind: 'question' } }];
+      throw { response: { status: calls < 4 ? 503 : 403 } };
+    },
+    update: (events, hint) => updates.push([events, hint?.kind])
+  });
+  await wait(95);
+  window.dispatchEvent(new Event('online'));
+  await wait(500);
+  assert.equal(calls, 3);
+  assert.deepEqual(updates, [[history, 'question']]);
+  window.dispatchEvent(new Event('online'));
+  await wait(95);
+  assert.deepEqual(updates, [
+    [history, 'question'],
+    [[], undefined]
+  ]);
 });
