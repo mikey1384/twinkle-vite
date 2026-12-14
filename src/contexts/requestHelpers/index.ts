@@ -878,6 +878,7 @@ registerMethods('mission', [
 ]);
 
 registerMethods('chat', [
+  'loadWebsiteSuggestionStatuses',
   'loadChatSharedMedia',
   'loadChatSharedMediaItem',
   'acceptInvitation',
