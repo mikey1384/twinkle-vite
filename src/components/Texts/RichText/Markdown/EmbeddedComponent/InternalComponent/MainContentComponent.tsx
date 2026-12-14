@@ -69,6 +69,7 @@ function getBuildOwnerProfileTheme(build?: any) {
 
 export default function MainContentComponent({
   appAddress,
+  appPath,
   contentId,
   contentType,
   buildPreviewVariant = 'compact',
@@ -85,6 +86,7 @@ export default function MainContentComponent({
   // an app embed written as the app's own address: its server-verified
   // canonical address, where the card opens (and what Share offers first)
   appAddress?: PublicAppAddress | null;
+  appPath?: string;
   contentId: string;
   contentType: string;
   buildPreviewVariant?: 'compact' | 'wide';
@@ -233,7 +235,7 @@ export default function MainContentComponent({
         profileUserId={profileUserId}
         onOpen={() =>
           openPublicAppAddress(appAddress) ||
-          navigate(getContentPath('build', Number(contentId)))
+          navigate(appPath || getContentPath('build', Number(contentId)))
         }
       />
     );
@@ -261,6 +263,7 @@ export default function MainContentComponent({
     return (
       <CompactMainContentEmbedPreview
         appAddress={appAddress}
+        appPath={appPath}
         buildPreviewVariant={buildPreviewVariant}
         commentPreviewMaxTextLines={commentPreviewMaxTextLines}
         commentPreviewVariant={commentPreviewVariant}
@@ -304,6 +307,7 @@ export default function MainContentComponent({
       return (
         <BuildRichTextEmbed
           appAddress={appAddress}
+          appPath={appPath}
           build={contentState}
           contentId={Number(contentId)}
         />
@@ -325,10 +329,12 @@ const buildEmbedClass = css`
 
 function BuildRichTextEmbed({
   appAddress,
+  appPath,
   build,
   contentId
 }: {
   appAddress?: PublicAppAddress | null;
+  appPath?: string;
   build: any;
   contentId: number;
 }) {
@@ -381,6 +387,7 @@ function BuildRichTextEmbed({
           className={buildEmbedClass}
           showActions
           showFavoriteAction
+          sharePath={appPath}
           showShareAction
           siteAddress={appAddress}
           onOpen={handleOpenApp}
@@ -392,9 +399,10 @@ function BuildRichTextEmbed({
             build={buildCardInput}
             showFavoriteAction
             siteAddress={appAddress}
+            sharePath={appPath}
             to={`/app/${contentId}`}
             // written as the app's address: the card and Open app go there
-            onCardClick={appAddress ? handleOpenApp : undefined}
+            onCardClick={appAddress || appPath ? handleOpenApp : undefined}
             updatedAtSource={build?.isPublic ? 'publicVersion' : 'workspace'}
             onOpenForkHistory={setForkHistoryBuildId}
           />
@@ -412,7 +420,7 @@ function BuildRichTextEmbed({
 
   function handleOpenApp() {
     if (openPublicAppAddress(appAddress)) return;
-    navigate(`/app/${contentId}`);
+    navigate(appPath || `/app/${contentId}`);
   }
 }
 
@@ -443,10 +451,12 @@ function getBuildPreviewInput(content: any, contentId: number) {
 // placeholder is exactly as tall as the card, so the box does not jump when the app arrives.
 export function LazyProfileAppEmbed({
   appAddress,
+  appPath,
   contentId,
   profileUserId
 }: {
   appAddress?: PublicAppAddress | null;
+  appPath?: string;
   contentId: string;
   profileUserId: number;
 }) {
@@ -460,6 +470,7 @@ export function LazyProfileAppEmbed({
       {wasSeen ? (
         <MainContentComponent
           appAddress={appAddress}
+          appPath={appPath}
           contentType="build"
           contentId={contentId}
           isProfileApp
@@ -501,6 +512,7 @@ function StatusAppNote({ icon, text }: { icon?: string; text: string }) {
 
 function CompactMainContentEmbedPreview({
   appAddress,
+  appPath,
   content,
   contentId,
   contentType,
@@ -515,6 +527,7 @@ function CompactMainContentEmbedPreview({
   userId
 }: {
   appAddress?: PublicAppAddress | null;
+  appPath?: string;
   content: any;
   contentId: number;
   contentType: string;
@@ -531,7 +544,7 @@ function CompactMainContentEmbedPreview({
   const label = getContentLabel(contentType, content);
   const title = getContentTitle(contentType, content);
   const body = getContentBody(contentType, content);
-  const path = getContentPath(contentType, contentId);
+  const path = appPath || getContentPath(contentType, contentId);
   const accent = getContentAccent(contentType);
   const isSubject = contentType === 'subject';
   const isBuild = contentType === 'build';

@@ -632,6 +632,7 @@ export function useHostBridge({
   if (!aiCardSummonGateRef.current) {
     aiCardSummonGateRef.current = createAiCardSummonGate();
   }
+  const cardCraftBusyRef = useRef(false);
   const enterInstanceGateRef = useRef<InstanceGate | null>(null);
   if (!enterInstanceGateRef.current) {
     enterInstanceGateRef.current = createInstanceGate();
@@ -647,7 +648,6 @@ export function useHostBridge({
     } | null = null;
     let appMcpPollTimer = 0;
     let mediaActionConfirmationInProgress = false;
-    let cardCraftSelectionOpen = false;
     const aiCardSummonGate =
       aiCardSummonGateRef.current || createAiCardSummonGate();
     const confirmedMediaActionKeys = new WeakMap<Window, Set<string>>();
@@ -1283,11 +1283,13 @@ export function useHostBridge({
     async function craftCardThroughHost({
       activeBuild,
       payload,
-      runtimeGrant
+      runtimeGrant,
+      isCurrent
     }: {
       activeBuild: { id: number; title?: string | null };
       payload: any;
       runtimeGrant: string | null;
+      isCurrent: () => boolean;
     }) {
       if (!previewHostVisibleRef.current) {
         throw createPreviewBridgeError(
@@ -1299,12 +1301,6 @@ export function useHostBridge({
         throw createPreviewBridgeError(
           'Crafting must start from a tap or click in the app.',
           'USER_ACTIVATION_REQUIRED'
-        );
-      }
-      if (cardCraftSelectionOpen) {
-        throw createPreviewBridgeError(
-          'The card crafting window is already open.',
-          'card_craft_in_progress'
         );
       }
       const rawCardId = payload?.cardId;
@@ -1321,6 +1317,20 @@ export function useHostBridge({
           'card_craft_invalid'
         );
       }
+      const viewerId = previewAuth.userIdRef.current;
+      const ensureCurrent = () => {
+        if (
+          !isCurrent() ||
+          !previewHostVisibleRef.current ||
+          viewerId !== previewAuth.userIdRef.current ||
+          (runtimeGrant && appMcpControlsThisTab())
+        ) {
+          throw createPreviewBridgeError(
+            'Open the app again to confirm crafting.',
+            'card_craft_cancelled'
+          );
+        }
+      };
       const readToken = await ensureBuildApiToken(
         ['cardCraft:read'],
         previewAuth
@@ -1332,8 +1342,18 @@ export function useHostBridge({
         token: readToken,
         runtimeGrant
       });
+      ensureCurrent();
       if (!status?.available) {
         const reason = String(status?.reason || 'unavailable');
+        if (
+          reason === 'energy_insufficient' ||
+          reason === 'card_craft_energy_insufficient'
+        ) {
+          throw createPreviewBridgeError(
+            status.message || 'Recharge your AI Battery to craft this card.',
+            'card_craft_energy_insufficient'
+          );
+        }
         throw createPreviewBridgeError(
           status?.message ||
             (reason === 'not_approved'
@@ -1345,6 +1365,16 @@ export function useHostBridge({
         );
       }
       const isLive = status.mode === 'live' && Boolean(runtimeGrant);
+      // Quote the server's live price only. Neither app payload fields nor
+      // preview prices count as permission to charge the player.
+      const cost = isLive ? status.energyCostPercent ?? 0 : 0;
+      if (!Number.isSafeInteger(cost) || cost < 0 || cost > 100) {
+        throw createPreviewBridgeError(
+          'Could not check the AI Battery cost. Try again.',
+          'card_craft_unavailable'
+        );
+      }
+      const remaining = status.energyRemainingPercent;
       const selectCard = requestCardCraftSelectionRef.current;
       if (!selectCard) {
         throw createPreviewBridgeError(
@@ -1352,22 +1382,21 @@ export function useHostBridge({
           'card_craft_unavailable'
         );
       }
-      cardCraftSelectionOpen = true;
-      let cardId: number | null = null;
-      try {
-        cardId = await selectCard({
-          mode: isLive ? 'live' : 'preview',
-          appTitle: String(activeBuild.title || 'This app'),
-          cardId: requestedCardId,
-          acceptedLevels: Array.isArray(status.recipe?.acceptedLevels)
-            ? status.recipe.acceptedLevels
-                .map((level: unknown) => Number(level))
-                .filter((level: number) => level >= 1 && level <= 6)
-            : []
-        });
-      } finally {
-        cardCraftSelectionOpen = false;
-      }
+      const cardId = await selectCard({
+        mode: isLive ? 'live' : 'preview',
+        appTitle: String(activeBuild.title || 'This app'),
+        cardId: requestedCardId,
+        ...(cost ? { energyCostPercent: cost } : {}),
+        ...(cost && Number.isFinite(remaining) && remaining >= 0 && remaining <= 100
+          ? { energyRemainingPercent: remaining }
+          : {}),
+        acceptedLevels: Array.isArray(status.recipe?.acceptedLevels)
+          ? status.recipe.acceptedLevels
+              .map((level: unknown) => Number(level))
+              .filter((level: number) => level >= 1 && level <= 6)
+          : []
+      });
+      ensureCurrent();
       if (!cardId) {
         throw createPreviewBridgeError(
           'The player did not craft a card.',
@@ -1384,13 +1413,36 @@ export function useHostBridge({
         ['cardCraft:craft'],
         previewAuth
       );
-      return requestRefs.requestBuildCardCraftRef.current({
+      ensureCurrent();
+      const result = await requestRefs.requestBuildCardCraftRef.current({
         buildId: activeBuild.id,
         operation: 'craft',
-        payload: { cardId, requestId: payload?.requestId },
+        payload: {
+          cardId,
+          requestId: payload?.requestId,
+          ...(cost ? { confirmedEnergyCostPercent: cost } : {})
+        },
         token: craftToken,
         runtimeGrant
       });
+      // Never subtract a quote locally. A stale or failed battery read must
+      // not turn a successful craft into an apparent failure.
+      if (cost && result?.asset && viewerId === previewAuth.userIdRef.current) {
+        void refreshBattery();
+      }
+      return result;
+
+      async function refreshBattery() {
+        try {
+          const { aiUsagePolicy } =
+            await requestRefs.getAiEnergyPolicyRef.current();
+          if (viewerId === previewAuth.userIdRef.current && aiUsagePolicy) {
+            onAiUsagePolicyUpdateRef.current?.(aiUsagePolicy);
+          }
+        } catch {
+          // The normal Energy refresh will pick up the balance.
+        }
+      }
     }
 
     requestBuildLiveSafetyStopRef.current = async (
@@ -6444,11 +6496,28 @@ export function useHostBridge({
               );
             }
             if (operation === 'craft') {
-              response = await craftCardThroughHost({
-                activeBuild,
-                payload,
-                runtimeGrant: cardCraftGrant
-              });
+              // Lock before the first async status read. Two overlapping
+              // requests must never replace each other's confirmation.
+              if (cardCraftBusyRef.current) {
+                throw createPreviewBridgeError(
+                  'A card is already being crafted.',
+                  'card_craft_in_progress'
+                );
+              }
+              cardCraftBusyRef.current = true;
+              try {
+                response = await craftCardThroughHost({
+                  activeBuild,
+                  payload,
+                  runtimeGrant: cardCraftGrant,
+                  isCurrent: () =>
+                    previewAuth.buildRef.current?.id === activeBuildId &&
+                    previewFrameMetaRef.current[sourceFrame].messageNonce ===
+                      previewMessageNonce
+                });
+              } finally {
+                cardCraftBusyRef.current = false;
+              }
               break;
             }
             const cardCraftToken = await ensureBuildApiToken(

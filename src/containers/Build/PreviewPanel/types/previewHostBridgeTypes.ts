@@ -56,6 +56,8 @@ export interface BuildCardCraftSelectionRequest {
   appTitle: string;
   cardId: number | null;
   acceptedLevels: number[];
+  energyCostPercent?: number;
+  energyRemainingPercent?: number;
 }
 
 export interface BuildLiveSafetyHostSession {

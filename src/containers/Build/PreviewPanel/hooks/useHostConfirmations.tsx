@@ -367,7 +367,7 @@ export default function useHostConfirmations({
       pending?.(null);
       setCardCraftSelection(null);
     };
-  }, []);
+  }, [build.id, keyUserId]);
   const hostConfirmationModals = (
     <>
     {imageGenerationConfirmModal}

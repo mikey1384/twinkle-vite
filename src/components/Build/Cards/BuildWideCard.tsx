@@ -592,6 +592,7 @@ export default function BuildWideCard({
   onCardClick,
   onOpenForkHistory,
   onTagClick,
+  sharePath,
   siteAddress,
   embedded = false
 }: {
@@ -639,6 +640,7 @@ export default function BuildWideCard({
   // embed written as the app's address); shown under the badge and offered
   // first by Share. Without it Share looks the address up itself.
   siteAddress?: PublicAppAddress | null;
+  sharePath?: string;
 }) {
   const navigate = useNavigate();
   const build = useBuildCardData(buildInput);
@@ -1147,7 +1149,7 @@ export default function BuildWideCard({
                 buttonVariant="ghost"
                 buttonTone="flat"
                 uppercase={false}
-                linkPath={`/app/${buildId}`}
+                linkPath={sharePath || `/app/${buildId}`}
                 {...(siteAddress ? { siteAddress } : { appBuildId: buildId })}
                 buttonStyle={{
                   height: '3.2rem',

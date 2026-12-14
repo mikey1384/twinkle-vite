@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  embeddedAppPath,
   isLumineAppHostLink,
   parseLumineAppHostLink
 } from '../src/helpers/lumineAppEmbedLinks';
@@ -146,4 +147,16 @@ test('host resolution cache expires stale entries in effect, bounds size, and se
   const publicHook = read('src/helpers/hooks/usePublicAppAddress.ts');
   assert.match(publicHook, /const MAX_CACHE_ENTRIES = 500;/);
   assert.match(publicHook, /export function seedPublicAppAddress/);
+});
+
+test('app invitations keep their own destination while sharing one card identity', () => {
+  for (const path of ['/app/363/plot-main-5-22', '/app/363/trail-mountains1-8', '/app/42/Scene-2']) {
+    assert.equal(embeddedAppPath(path), path);
+    assert.equal(embeddedAppPath(path + '/?by=alice#top'), path);
+  }
+  for (const src of [
+    '/app/363', '/app/363?ref=1', '/build/363/edit', '/apps/363/preview',
+    '/app/363/../42', '/app/363/a/b', '/app/363/a%2Fb', '/app/363//evil.com',
+    'https://outside.example/app/363/plot-main-5-22'
+  ]) assert.equal(embeddedAppPath(src), undefined, src);
 });

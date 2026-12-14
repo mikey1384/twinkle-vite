@@ -146,3 +146,13 @@ export function parseAppDomainEmbedLink(value: unknown): AppDomainEmbedLink | nu
   }
   return { host, origin: `https://${host}/` };
 }
+
+// Keep a Twinkle.app.getShareUrl destination separate from its numeric
+// content ID. An app's metadata is shared, but each embed opens its own
+// invitation. Only a canonical in-app segment can override the root card.
+export function embeddedAppPath(src: string): string | undefined {
+  const path = src.split(/[?#]/, 1)[0].replace(/\/$/, '');
+  return /^\/app\/[1-9]\d*\/[A-Za-z0-9][A-Za-z0-9-]*$/.test(path)
+    ? path
+    : undefined;
+}

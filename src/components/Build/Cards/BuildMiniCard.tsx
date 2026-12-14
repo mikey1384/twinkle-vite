@@ -362,6 +362,7 @@ export default function BuildMiniCard({
   showActions = false,
   showFavoriteAction = false,
   showShareAction = false,
+  sharePath,
   siteAddress,
   style,
   variant = 'default',
@@ -383,6 +384,7 @@ export default function BuildMiniCard({
   // embed written as the app's address); shown under the badge and offered
   // first by Share
   siteAddress?: PublicAppAddress | null;
+  sharePath?: string;
   style?: React.CSSProperties;
   variant?: 'compactEmbed' | 'default' | 'thumbEmbed';
   onBuild?: (build: any) => void;
@@ -569,7 +571,7 @@ export default function BuildMiniCard({
                     buttonVariant="ghost"
                     buttonTone="flat"
                     color="darkerGray"
-                    linkPath={`/app/${buildId}`}
+                    linkPath={sharePath || `/app/${buildId}`}
                     {...(siteAddress ? { siteAddress } : { appBuildId: Number(buildId) || 0 })}
                     buttonStyle={{
                       height: '2.35rem',

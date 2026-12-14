@@ -122,8 +122,8 @@ test('a bare custom-domain address is an app-domain candidate; anything else is 
 test('hosted-address embeds open the verified address; every app share surface uses the shared menu', () => {
   const main = read('src/components/Texts/RichText/Markdown/EmbeddedComponent/InternalComponent/MainContentComponent.tsx');
   // RichText wide and narrow cards, the feed preview and status cards open the verified address
-  assert.match(main, /onCardClick=\{appAddress \? handleOpenApp : undefined\}/);
-  assert.match(main, /if \(openPublicAppAddress\(appAddress\)\) return;\s*navigate\(`\/app\/\$\{contentId\}`\);/);
+  assert.match(main, /onCardClick=\{appAddress \|\| appPath \? handleOpenApp : undefined\}/);
+  assert.match(main, /if \(openPublicAppAddress\(appAddress\)\) return;\s*navigate\(appPath \|\| `\/app\/\$\{contentId\}`\);/);
   assert.equal((main.match(/openPublicAppAddress\(appAddress\) \|\|\s*navigate\(/g) || []).length, 3);
   assert.match(main, /showShareAction\s*siteAddress=\{appAddress\}/);
 

@@ -15,7 +15,7 @@ const source = readFileSync(
   'utf8'
 );
 const casesStart = source.indexOf("          case 'cardCraft:status':");
-const casesEnd = source.indexOf("          case 'rewards:status':", casesStart);
+const casesEnd = source.indexOf("          case 'craft:state':", casesStart);
 const flowStart = source.indexOf('    async function craftCardThroughHost(');
 const flowEnd = source.indexOf(
   '    requestBuildLiveSafetyStopRef.current = async (',
@@ -27,7 +27,6 @@ const flow = source
   .slice(flowStart, flowEnd)
   // Strip the TypeScript annotations so the slice runs as plain JS.
   .replace(/\}: \{\n[\s\S]*?\n {4}\}\) \{/, '}) {')
-  .replace(/let cardId: number \| null = null;/, 'let cardId = null;')
   .replace(/\(level: unknown\)/g, '(level)')
   .replace(/\(level: number\)/g, '(level)');
 
@@ -44,13 +43,18 @@ const execute = new AsyncFunction(
   'requestRefs',
   'requestCardCraftSelectionRef',
   'navigator',
+  'cardCraftBusyRef',
+  'onAiUsagePolicyUpdateRef',
   `function appMcpControlsThisTab() {
      return Boolean(appMcpSessionId) || Boolean(appHelperAttached);
    }
    function createPreviewBridgeError(message, code) {
      const error = new Error(message); error.code = code; return error;
    }
-   let cardCraftSelectionOpen = false;
+   const activeBuildId = activeBuild.id;
+   const previewHostVisibleRef = { current: true };
+   const sourceFrame = 'primary', previewMessageNonce = 'first';
+   const previewFrameMetaRef = { current: { primary: { messageNonce: previewMessageNonce } } };
    ${flow}
    let response; switch(type) { ${source.slice(casesStart, casesEnd)} } return response;`
 );
@@ -61,6 +65,8 @@ function harness({
   helperAttached = false,
   grant = 'server-cardcraft-grant',
   signedIn = true,
+  afterPick = () => {},
+  refresh = async () => ({ aiUsagePolicy: { energyPercent: 76 } }),
   activated = true,
   status = {
     mode: 'live',
@@ -70,6 +76,12 @@ function harness({
   pick = 77 as number | null
 }: any = {}) {
   const calls: any[] = [];
+  const batteryUpdates: any[] = [];
+  const cardCraftBusyRef = { current: false };
+  const previewAuth = {
+    userIdRef: { current: signedIn ? 5 : null },
+    buildRef: { current: { id: 2610 } }
+  };
   const tokens: string[][] = [];
   const selections: any[] = [];
   const invoke = (type: string, payload: any = {}) =>
@@ -84,8 +96,9 @@ function harness({
         tokens.push(scopes);
         return 'scoped-token';
       },
-      { userIdRef: { current: signedIn ? 5 : null } },
+      previewAuth,
       {
+        getAiEnergyPolicyRef: { current: refresh },
         requestBuildCardCraftRef: {
           current: async (request: any) => {
             calls.push(request);
@@ -104,12 +117,15 @@ function harness({
       {
         current: async (request: any) => {
           selections.push(request);
+          afterPick(previewAuth);
           return pick;
         }
       },
-      { userActivation: { isActive: activated } }
+      { userActivation: { isActive: activated } },
+      cardCraftBusyRef,
+      { current: (policy: unknown) => batteryUpdates.push(policy) }
     );
-  return { invoke, calls, tokens, selections };
+  return { invoke, calls, tokens, selections, batteryUpdates };
 }
 
 test('crafting and saving progress are mutating preview requests', () => {
@@ -232,4 +248,81 @@ test('reads and progress writes use their own scopes; guests get empty answers',
     (error: any) => error.code === 'card_craft_auth'
   );
   assert.equal(guest.calls.length, 0);
+});
+
+
+const paidStatus = {
+  mode: 'live',
+  available: true,
+  recipe: { acceptedLevels: [4, 5] },
+  energyCostPercent: 5,
+  energyRemainingPercent: 81
+};
+
+test('live charge uses only the status quote shown by the host and refreshes canonical Energy', async () => {
+  const h = harness({ status: paidStatus });
+  assert.deepEqual(await h.invoke('cardCraft:status'), paidStatus);
+  await h.invoke('cardCraft:craft', {
+    cardId: 77,
+    requestId: 'one',
+    energyCostPercent: 1,
+    confirmedEnergyCostPercent: 98,
+    energyRemainingPercent: 100
+  });
+  assert.equal(h.selections[0].energyCostPercent, 5);
+  assert.equal(h.selections[0].energyRemainingPercent, 81);
+  assert.deepEqual(h.calls.at(-1).payload, {
+    cardId: 77, requestId: 'one', confirmedEnergyCostPercent: 5
+  });
+  assert.deepEqual(h.batteryUpdates, [{ energyPercent: 76 }]);
+});
+
+test('stale or cancelled consent never spends, and a second tap cannot replace a pending consent', async () => {
+  const h = harness({ status: paidStatus, pick: null });
+  const pending = h.invoke('cardCraft:craft');
+  await Promise.all([
+    assert.rejects(h.invoke('cardCraft:craft'), { code: 'card_craft_in_progress' }),
+    assert.rejects(pending, { code: 'card_craft_cancelled' })
+  ]);
+  assert.equal(h.selections.length, 1);
+  assert.deepEqual(h.calls.map(c => c.operation), ['status']);
+  assert.deepEqual(h.batteryUpdates, []);
+
+  const changed = harness({
+    status: paidStatus,
+    afterPick: (auth: any) => { auth.userIdRef.current = 6; }
+  });
+  await assert.rejects(changed.invoke('cardCraft:craft'), { code: 'card_craft_cancelled' });
+  assert.equal(changed.calls.length, 1);
+});
+
+test('battery read failures cannot invalidate a successful craft, and absent balance is never guessed', async () => {
+  const h = harness({
+    status: { ...paidStatus, energyRemainingPercent: undefined },
+    refresh: async () => { throw Error('offline'); }
+  });
+  assert.equal((await h.invoke('cardCraft:craft')).asset.assetId, 1);
+  assert.equal(h.selections[0].energyRemainingPercent, undefined);
+  assert.deepEqual(h.batteryUpdates, []);
+});
+
+test('invalid and unaffordable quotes cannot prompt for a paid craft', async () => {
+  const low = harness({
+    status: { ...paidStatus, available: false, reason: 'energy_insufficient' }
+  });
+  await assert.rejects(low.invoke('cardCraft:craft'), {
+    code: 'card_craft_energy_insufficient', message: /AI Battery/
+  });
+  assert.equal(low.selections.length, 0);
+  const bad = harness({ status: { ...paidStatus, energyCostPercent: -3 } });
+  await assert.rejects(bad.invoke('cardCraft:craft'), { code: 'card_craft_unavailable' });
+  assert.equal(bad.selections.length, 0);
+});
+
+test('preview never quotes or confirms a live cost, even when the app sends a forged amount', async () => {
+  const h = harness({ grant: null, status: paidStatus });
+  await h.invoke('cardCraft:craft', { confirmedEnergyCostPercent: 5 });
+  assert.equal(h.selections[0].energyCostPercent, undefined);
+  assert.deepEqual(h.calls[1], { preview: true, buildId: 2610, cardId: 77 });
+  assert.deepEqual(h.batteryUpdates, []);
 });

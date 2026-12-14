@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -82,6 +82,8 @@ export default function CardCraftModal({
   );
   const selectedProblem = selectedCard ? getIneligibleReason(selectedCard) : '';
   const isPreview = request.mode === 'preview';
+  const cost = isPreview ? 0 : request.energyCostPercent || 0;
+  const priceId = useId();
 
   useEffect(() => {
     if (request.cardId) {
@@ -124,18 +126,34 @@ export default function CardCraftModal({
             <Button
               color={doneColor}
               variant="solid"
+              aria-describedby={cost ? priceId : undefined}
+              aria-label={cost ? `Craft for ${cost}% AI Battery` : undefined}
               onClick={() => onDone(Number(selectedCard.id))}
             >
-              <Icon icon="wand-magic-sparkles" />
-              <span style={{ marginLeft: '0.7rem' }}>
-                {isPreview ? 'Preview craft' : 'Craft this card'}
-              </span>
+              {cost ? (
+                `Craft for ${cost}%`
+              ) : (
+                <>
+                  <Icon icon="wand-magic-sparkles" />
+                  <span style={{ marginLeft: '0.7rem' }}>
+                    {isPreview ? 'Preview craft' : 'Craft this card'}
+                  </span>
+                </>
+              )}
             </Button>
           ) : null}
         </>
       }
     >
       <div className={`${noSelect} ${bodyClass}`}>
+        {cost && !selectedProblem && !loadError ? (
+          <p id={priceId} className={priceClass} role="status">
+            Crafting uses <strong>{cost}% of your AI Battery</strong>.
+            {request.energyRemainingPercent !== undefined
+              ? ` Your battery is at ${request.energyRemainingPercent}%.`
+              : null}
+          </p>
+        ) : null}
         {loading ? (
           <Loading />
         ) : loadError ? (
@@ -328,6 +346,15 @@ const bodyClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     font-size: 1.3rem;
   }
+`;
+
+const priceClass = css`
+  margin: 0 0 1.2rem;
+  padding: 1rem 1.2rem;
+  border-radius: ${borderRadius};
+  background: #eef5ff;
+  color: #163965;
+  line-height: 1.5;
 `;
 
 const messageClass = css`

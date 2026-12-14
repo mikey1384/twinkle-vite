@@ -13,6 +13,7 @@ import AchievementComponent from './AchievementComponent';
 import OpenWandCard from '~/components/SponsoredHelp/OpenWandCard';
 import LumineAppHostEmbed from '../LumineAppHostEmbed';
 import {
+  embeddedAppPath,
   parseAppDomainEmbedLink,
   parseLumineAppHostLink
 } from '~/helpers/lumineAppEmbedLinks';
@@ -130,6 +131,7 @@ export default function InternalComponent({
         return (
           <LazyProfileAppEmbed
             appAddress={appAddress}
+            appPath={embeddedAppPath(src)}
             contentId={contentId}
             profileUserId={rootType === 'user' ? Number(rootId) || 0 : 0}
           />
@@ -156,6 +158,7 @@ export default function InternalComponent({
       return (
         <MainContentComponent
           appAddress={appAddress}
+          appPath={embeddedAppPath(src)}
           contentType="build"
           contentId={contentId}
           buildPreviewVariant={buildPreviewVariant}

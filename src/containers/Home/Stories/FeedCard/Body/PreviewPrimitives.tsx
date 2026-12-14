@@ -17,6 +17,7 @@ import { getEmbedSvgRepairImageUrl } from '~/helpers/embedSvgRepairHelpers';
 import { useContentState } from '~/helpers/hooks';
 import { processInternalLink } from '~/helpers/stringHelpers';
 import {
+  embeddedAppPath,
   parseAppDomainEmbedLink,
   parseLumineAppHostLink
 } from '~/helpers/lumineAppEmbedLinks';
@@ -482,7 +483,8 @@ function normalizeInternalEmbedSrc(src: string) {
     const buildIdNumber = Math.floor(Number(buildId || 0));
     if (buildIdNumber <= 0) return src;
 
-    return `/app/${buildIdNumber}${url.search}${url.hash}`;
+    const path = embeddedAppPath(src) || `/app/${buildIdNumber}`;
+    return `${path}${url.search}${url.hash}`;
   } catch {
     return src;
   }
