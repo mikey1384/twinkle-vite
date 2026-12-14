@@ -20,6 +20,7 @@ import { LOADING_INDICATOR_GRACE_PERIOD_MS } from '~/constants/ui';
 import { css } from '@emotion/css';
 import { isSupermod } from '~/helpers';
 import {
+  MIKEY_USER_ID,
   CIEL_TWINKLE_ID,
   ZERO_TWINKLE_ID,
   GENERAL_CHAT_ID,
@@ -36,6 +37,7 @@ import TransactionDetails from '../../TransactionDetails';
 import { MessageStyle } from '../../Styles';
 import { chatAuthorClass, chatCompactTimestampClass } from '../../typography';
 import ActionButtons from './ActionButtons';
+import WebsiteSuggestion from './WebsiteSuggestion';
 import Content from './Content';
 import GameOverMessage from './GameOverMessage';
 import TopicMessagePreview from './TopicMessagePreview';
@@ -69,6 +71,7 @@ import {
   canUseGenericChatMessageActions,
   canReplyToChatMessage,
   canReactToChatMessage,
+  getChatMessageKind,
   isInteractiveCardMessage,
   isSenderDeleteOnlyBuildSuggestionMessage
 } from '~/helpers/chatMessageCapabilities';
@@ -700,6 +703,38 @@ function MessageBody({
     await submitReactionMutation({ mutation: 'remove', reaction });
   }
 
+  // Use the full member roster for the website pilot.
+  const ideaSubchannel = currentChannel.subchannelObj?.[subchannelId];
+  const isWebsiteGroup = myId === MIKEY_USER_ID && channelId === 106 && Boolean(currentChannel.isPublic);
+  const eligibleIdea =
+    isWebsiteGroup &&
+    isMenuButtonsAllowed &&
+    genericActionsAllowed &&
+    !isBanned &&
+    !isRestricted &&
+    !isAIMessage &&
+    !isAIChat &&
+    currentChannel.id === channelId &&
+    !currentChannel.isHidden &&
+    !currentChannel.isClosed &&
+    !currentChannel.isClass &&
+    !currentChannel.twoPeople &&
+    currentChannel.allMemberIds?.includes(myId) &&
+    (!subchannelId ||
+      (Number(ideaSubchannel?.rootChannelId) === channelId &&
+        !ideaSubchannel.isRestricted)) &&
+    Number.isSafeInteger(messageId) &&
+    messageId > 0 &&
+    Number(userId) > 0 &&
+    !message.isDeleted &&
+    !message.rootType &&
+    !isSubject &&
+    !isReloadedSubject &&
+    !rewardAmount &&
+    typeof content === 'string' &&
+    content.trim() &&
+    getChatMessageKind(capabilityMessage) === 'message';
+
   const actionButtons = (
     <ActionButtons
       currentChannelId={currentChannel.id}
@@ -1093,6 +1128,17 @@ function MessageBody({
               userId={userId}
             />
             )}
+            {eligibleIdea && !wandCard && !sponsoredHelp && (
+              <WebsiteSuggestion
+                key={JSON.stringify([myId, messageId, userId, content])}
+                viewerId={myId}
+                messageId={messageId}
+                authorId={Number(userId)}
+                author={appliedUsername}
+                text={content}
+                onReply={canReply && !directChatBlocked ? replyToIdea : undefined}
+              />
+            )}
             <AlertActions settings={message?.settings} />
             {actionButtons}
           </div>
@@ -1127,6 +1173,12 @@ function MessageBody({
       </div>
     </ErrorBoundary>
   );
+
+  function replyToIdea() {
+    const target = { ...message, thumbUrl: thumbUrl || recentThumbUrl, timeStamp };
+    onSetReplyTarget({ channelId, subchannelId, target });
+    onReplyClick(target);
+  }
 
   async function handleBookmarkMessage(
     targetMessageId: number,

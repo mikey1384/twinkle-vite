@@ -190,6 +190,16 @@ export default function chatRequestHelpers({
   }
 
   return {
+    async loadWebsiteSuggestionStatuses(userId: number, messageIds: number[]) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      const { data } = await request.post(
+        `${URL}/chat/website-suggestions/statuses`,
+        { messageIds },
+        { ...binding.config, timeout: 12000 }
+      );
+      binding.assertStillBound();
+      return data.suggestions;
+    },
     async loadChatSharedMedia(input: SharedMediaQuery): Promise<SharedMediaPage> {
       try {
         const { data } = await request.get(`${URL}/chat/shared-media`, { ...auth(), params: input });
