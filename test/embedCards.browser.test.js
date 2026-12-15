@@ -18,6 +18,9 @@ import FeedCard from '~/containers/Home/Stories/FeedCard';
 import Comments from '~/components/Comments';
 import Embedly from '~/components/Embedly';
 import ContentPanel from '~/components/ContentPanel';
+import ContentListItem from '~/components/ContentListItem';
+import ContentPage from '~/containers/ContentPage';
+import { Routes, Route, useNavigate } from 'react-router-dom';
 import RichText from '~/components/Texts/RichText';
 import { KeyContext, useContentContext, useChatContext } from '~/contexts';
 import { initialMyState } from '~/contexts/AppContext';
@@ -50,6 +53,7 @@ const subject = item(2, 'subject', {
 const video = item(3, 'video', {
   title: 'A night under the stars',
   content: '12345678901',
+  description: 'Read the **field notes** for this video.',
   ytChannelName: 'Sky Club',
   rewardLevel: 3
 });
@@ -96,6 +100,37 @@ const screenshot = item(13, 'subject', {
     'Here is the route!\\n\\n![Trail map](https://fixture.test/portrait.jpg)',
   bookAvailable: false
 });
+const issue = item(14, 'subject', {
+  title: "Twinkle Website's very own magazine is HERE!",
+  description: '![](https://www.twin-kle.com/magazine/1)',
+  bookAvailable: false
+});
+const mission = item(15, 'mission', {
+  missionType: 'reading',
+  title: 'Read together',
+  description: 'Try this book.\\n\\n![](https://www.twin-kle.com/app/884/88)'
+});
+const journal = item(16, 'subject', {
+  title: 'Our trail journal',
+  description: 'Some notes from the hike. '.repeat(140) +
+    '\\n\\n![](https://www.twin-kle.com/subjects/14)',
+  bookAvailable: false
+});
+const recap = item(17, 'subject', {
+  title: 'This issue and our field notes',
+  description: issue.description + '\\n\\n' + 'Notes from the hike. '.repeat(120)
+});
+const album = item(18, 'subject', {
+  title: 'Trail album',
+  description: Array.from({ length: 5 }, (_, i) =>
+    '![Hike ' + i + '](https://fixture.test/' + i + '/portrait.jpg)'
+  ).join('\\n\\n')
+});
+const altOnly = item(19, 'subject', {
+  title: 'Night on the ridge',
+  description: '![' + 'Details of the ridgeline at sunset. '.repeat(45) +
+    '](https://fixture.test/portrait.jpg)'
+});
 const reply = item(12, 'comment', {
   content: 'I wrote about it! ![](https://www.twin-kle.com/app/884/88)',
   uploader: { id: 54, username: 'Chlo_e' }
@@ -122,6 +157,12 @@ const roots = {
   landscape,
   long,
   attachment,
+  issue,
+  mission,
+  journal,
+  recap,
+  album,
+  altOnly,
   screenshot
 };
 const feeds = Object.fromEntries(
@@ -144,7 +185,7 @@ const feeds = Object.fromEntries(
         targetObj:
           target === quote
             ? { comment: quote, subject }
-            : target === subject || target === screenshot
+            : target.contentType === 'subject'
               ? { subject: target }
               : undefined
       })
@@ -166,8 +207,10 @@ const markdown = {
   inline: '![](https://www.twin-kle.com/subjects/2)'
 };
 function App() {
+  const navigate = useNavigate();
   const ciel = useChatContext((v) => v.actions.onSetCielChannelId);
   const init = useContentContext((v) => v.actions.onInitContent);
+  const remove = useContentContext((v) => v.actions.onDeleteContent);
   const { themeRoles } = useRootTheme();
   const [name, show] = React.useState('picture');
   const [ready, setReady] = React.useState(false);
@@ -177,7 +220,11 @@ function App() {
     );
     localStorage.setItem('homeCallAssistant:711', 'Ciel');
     ciel(333);
-    window.showSample = show;
+    window.deletePartialSubject = () => remove({ contentType: 'subject', contentId: 23 });
+    window.showSample = sample => {
+      if (sample === 'page-issue') navigate('/comments/' + feeds.issue.id);
+      show(sample);
+    };
     setReady(true);
   }, []);
   const viewer = {
@@ -198,12 +245,22 @@ function App() {
         key={name}
         data-sample={name}
         style={{
-          maxWidth: name === 'wide' ? 920 : 660,
+          maxWidth: name === 'page-issue' ? '100%' : name === 'wide' ? 920 : 660,
           margin: '0 auto',
           paddingBlock: 24
         }}
       >
-        {name === 'thread' ? (
+        {name === 'page-issue' ? (
+          <Routes>
+            <Route path="/comments/:contentId" element={<ContentPage />} />
+            <Route path="*" element={null} />
+          </Routes>
+        ) : name === 'partial' ? (
+          <ContentListItem
+            embedMode="joined"
+            contentObj={{ ...issue, id: 23, contentId: 23 }}
+          />
+        ) : name === 'thread' ? (
           <Comments
             style={{ padding: '0 1rem 0.5rem' }}
             commentsShown
@@ -322,6 +379,8 @@ test(
         if (url.pathname === '/ciel.png')
           return route.fulfill({ path: 'public/img/default-avatar-3.png' });
         if (url.origin === origin) return route.continue();
+        if (url.pathname === '/content/check')
+          return route.fulfill({ json: { exists: true } });
         if (url.pathname.includes('/content/books/88/preview'))
           return route.fulfill({
             json: {
@@ -368,6 +427,13 @@ test(
         'panel-video',
         'panel-build',
         'panel-subject',
+        'panel-screenshot',
+        'panel-mission',
+        'panel-journal',
+        'panel-recap',
+        'panel-album',
+        'panel-altOnly',
+        'partial',
         'panel-url',
         'panel-quote',
         'thread',
@@ -376,12 +442,23 @@ test(
         'screenshot',
         'link',
         'wide',
-        'lengthy'
+        'lengthy',
+        'page-issue'
       ]) {
         await page.evaluate((name) => window.showSample(name), sample);
         const card = page.locator('main[data-sample="' + sample + '"]');
         await card.waitFor();
-        if (['thread', 'book', 'chat'].includes(sample)) {
+        if (sample === 'page-issue' || sample === 'panel-recap') {
+          await card.getByRole('link', { name: 'Read Issue 01' }).waitFor({
+            timeout: 5000
+          });
+        }
+        if (sample === 'panel-album' || sample === 'panel-altOnly') {
+          await card.locator('.joined-description img').first().waitFor({
+            timeout: 5000
+          });
+        }
+        if (['thread', 'book', 'chat', 'panel-mission'].includes(sample)) {
           await card
             .locator('.book-embed:visible[aria-busy="false"]')
             .waitFor();
@@ -413,7 +490,11 @@ test(
         if (process.env.EMBED_CAPTURE === 'after') {
           await page.waitForTimeout(320);
           await page.screenshot({
-            path: '../screenshots/' + sample + '-' + device + '-after.png'
+            path: path.join(
+              process.env.EMBED_CAPTURE_DIR || '../screenshots',
+              sample + '-' + device + '-after.png'
+            ),
+            fullPage: sample === 'page-issue'
           });
         }
         try {
@@ -445,6 +526,9 @@ test(
             comment: '.embedded',
             inline: '.embedded',
             'panel-subject': '.embedded',
+            'panel-screenshot': '.embedded',
+            'panel-mission': '.embedded',
+            'page-issue': '.embedded',
             'panel-quote': '.embedded',
             'panel-video': '.embedded',
             'panel-build': '.embedded',
@@ -526,7 +610,131 @@ test(
                 0
               );
           }
-          if (['chat', 'thread', 'book'].includes(sample))
+          if (sample === 'page-issue') {
+            const panel = card.locator('.embedded:visible').first();
+            // Even the invisible overflow measurement must not mount a
+            // second interactive copy of this embed.
+            assert.equal(await panel.locator('a.cover').count(), 1);
+            const english = panel.getByRole('link', { name: 'Read Issue 01' });
+            const korean = panel.getByRole('link', { name: '한국어로 읽기' });
+            assert.equal(await english.getAttribute('href'), '/magazine/1');
+            assert.equal(
+              await korean.getAttribute('href'),
+              '/magazine/1?lang=ko'
+            );
+            const cover = panel.locator('a.cover:visible img');
+            await cover.scrollIntoViewIfNeeded();
+            await cover.evaluate((img) => img.decode());
+            await english.click({ trial: true, timeout: 3000 });
+            await korean.click({ trial: true, timeout: 3000 });
+            if (width === 375) await korean.tap();
+            else await english.press('Enter');
+            await page.waitForURL(
+              (url) =>
+                url.pathname === '/magazine/1' &&
+                url.search === (width === 375 ? '?lang=ko' : ''),
+              { timeout: 3000 }
+            );
+          }
+          if (['panel-recap', 'panel-album', 'panel-altOnly'].includes(sample)) {
+            const body = card.locator('.joined-description');
+            const expand = body.getByRole('button', { name: 'Show more' });
+            const contained = (el) => {
+              const box = el.getBoundingClientRect();
+              for (let p = el.parentElement; p; p = p.parentElement) {
+                if (p.classList.contains('joined-description')) break;
+                if (['hidden', 'clip'].includes(getComputedStyle(p).overflowY) &&
+                    box.bottom > p.getBoundingClientRect().bottom + 1) return false;
+              }
+              return box.height > 0;
+            };
+            if (sample === 'panel-altOnly') {
+              const image = body.locator('img[alt^="Details of the ridgeline"]');
+              await image.evaluate((img) => img.decode());
+              await page.waitForFunction(contained, await image.elementHandle(), { timeout: 3000 });
+              assert.equal(await expand.count(), 0, 'image alt text is not prose');
+            } else {
+              await expand.waitFor({ timeout: 3000 });
+              const before = page.url();
+              if (sample === 'panel-recap') {
+                const read = body.locator('a[lang="ko"]');
+                await page.waitForFunction(contained, await read.elementHandle(), { timeout: 3000 });
+                await read.click({ trial: true, timeout: 3000 });
+              } else {
+                assert.equal(await body.locator('img[alt^="Hike "]').count(), 5);
+                assert.equal(await body.locator('img[alt="Hike 4"]').evaluate(contained), false);
+                // A missing first attachment leaves its wrapper in the tree.
+                // The next available image must still be visible in full.
+                await body.locator('img[alt="Hike 0"]').evaluate((img) => {
+                  img.closest('.rich-text-embedded-component').style.display = 'none';
+                });
+                const second = body.locator('img[alt="Hike 1"]');
+                await page.waitForFunction(contained, await second.elementHandle(), { timeout: 3000 });
+                await expand.waitFor({ timeout: 3000 });
+              }
+              await expand.click({ timeout: 3000 });
+              await body.getByRole('button', { name: 'Show less' }).waitFor({ timeout: 3000 });
+              if (sample === 'panel-album') {
+                const last = body.locator('img[alt="Hike 4"]');
+                await page.waitForFunction(contained, await last.elementHandle(), { timeout: 3000 });
+              }
+              assert.equal(page.url(), before);
+            }
+          }
+          if (sample === 'partial') {
+            const cover = card.locator('a.cover');
+            await cover.waitFor({ timeout: 3000 });
+            await page.evaluate(() => window.deletePartialSubject());
+            await cover.waitFor({ state: 'detached', timeout: 3000 });
+          }
+          if (sample === 'panel-journal') {
+            const panel = card.locator('.embedded:visible').first();
+            const before = page.url();
+            const expand = panel.getByRole('button', { name: 'Show more' });
+            await expand.click({ timeout: 3000 });
+            assert.equal(page.url(), before);
+            await panel.getByRole('button', { name: 'Show less' }).waitFor({
+              timeout: 3000
+            });
+            // Inline references stay shallow even when the referenced
+            // subject has a rich body of its own.
+            const nested = panel.locator('.embedded:visible');
+            assert.equal(await nested.count(), 1);
+            assert.equal(await nested.locator('a.cover').count(), 0);
+            await nested.getByText(/magazine is HERE/).click({ timeout: 3000 });
+            await page.waitForURL('**/subjects/14', { timeout: 3000 });
+          }
+          if (sample === 'panel-mission') {
+            const panel = card.locator('.embedded:visible').first();
+            assert.equal(await panel.locator('.book-embed').count(), 1);
+            assert.ok(
+              await panel.locator('.book-embed').evaluate((book) => {
+                const card = book.closest('.embedded');
+                const thumb = card.querySelector(':scope > .thumb');
+                return book.getBoundingClientRect().top >=
+                  thumb.getBoundingClientRect().bottom;
+              }),
+              'the book should start below the parent thumbnail'
+            );
+          }
+          if (sample === 'panel-screenshot') {
+            const panel = card.locator('.embedded:visible').first();
+            assert.match(await panel.innerText(), /Here is the route!/);
+            const map = panel.locator('img[alt="Trail map"]:visible');
+            assert.equal(await map.count(), 1);
+            await map.evaluate((img) => img.decode());
+            await panel
+              .getByText('Our first night hike in the mountains')
+              .click({ timeout: 3000 });
+            await page.waitForURL('**/subjects/13', { timeout: 3000 });
+          }
+          if (sample === 'panel-video') {
+            await card
+              .locator('.embedded em:visible')
+              .filter({ hasText: 'field notes' })
+              .waitFor({ timeout: 3000 });
+          }
+          if (['chat', 'thread', 'book', 'panel-mission'].includes(sample))
             assert.equal(
               await card.locator('.book-embed:visible').getAttribute('href'),
               '/app/884/88'

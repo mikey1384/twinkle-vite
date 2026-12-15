@@ -217,7 +217,7 @@ test('footer threshold, modal total, individual weights, quotes and Settings lin
     assert.ok(renderToStaticMarkup(row.usernameDetail).includes(label));
   }
   assert.match(renderToStaticMarkup(modal.users[0].usernameDetail), /<q[^>]*>Canonical note<\/q>/);
-  assert.equal(modal.footerLink.props.to, '/settings');
+  assert.equal(modal.footerLink.props.to, '/settings#recommendation-boost');
   modal.footerLink.props.onClick();
   assert.equal(nodes(render(), n => n.type === Modal).length, 0);
 

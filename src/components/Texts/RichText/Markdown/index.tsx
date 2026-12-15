@@ -64,9 +64,7 @@ function Markdown({
   markerColor,
   subjectPreviewVariant,
   theme,
-  onSetIsParsed,
-  embeddedContentRef,
-  onSetHasTopEmbeddedContent
+  onSetIsParsed
 }: {
   contentId?: number | string;
   contentType?: string;
@@ -86,8 +84,6 @@ function Markdown({
   subjectPreviewVariant?: RichTextSubjectPreviewVariant;
   theme?: string;
   onSetIsParsed: (parsed: boolean) => void;
-  embeddedContentRef?: React.RefObject<HTMLDivElement | null>;
-  onSetHasTopEmbeddedContent?: (hasTop: boolean) => void;
 }) {
   const key = useMemo(
     () => `${contentId}-${contentType}`,
@@ -104,8 +100,6 @@ function Markdown({
   const [isProcessed, setIsProcessed] = useState(false);
   const onSetIsParsedRef = useRef(onSetIsParsed);
   onSetIsParsedRef.current = onSetIsParsed;
-  const onSetHasTopEmbeddedContentRef = useRef(onSetHasTopEmbeddedContent);
-  onSetHasTopEmbeddedContentRef.current = onSetHasTopEmbeddedContent;
 
   const processedContent = useMemo(() => {
     const hasExcessivelyLongWord = (text: string) => {
@@ -187,6 +181,7 @@ function Markdown({
     disableImageModal,
     embedPreviewMode,
     isAIMessage,
+    isInvisible,
     onlyTwinkleImages,
     isPreview,
     isProfileComponent,
@@ -207,12 +202,6 @@ function Markdown({
       onSetIsParsedRef.current(true);
     }
   }, [processedContent.hasLongWord, processedContent.processed, isProcessed]);
-
-  useEffect(() => {
-    const firstContent = children.trim().split('\n')[0];
-    const isFirstContentEmbedded = /^!\[.*?\]\(.*?\)/.test(firstContent);
-    onSetHasTopEmbeddedContentRef.current?.(isFirstContentEmbedded);
-  }, [children]);
 
   return (
     <ErrorBoundary componentPath={componentPath}>
@@ -317,6 +306,10 @@ function Markdown({
                   );
                 }
                 case 'img': {
+                  // Measure the prose only. A second card here would mount
+                  // interactive content twice and count its height as text.
+                  // The HTML parser needs an element to replace the image.
+                  if (isInvisible) return <Fragment />;
                   return (
                     <EmbeddedComponent
                       contentId={contentId}
@@ -330,7 +323,6 @@ function Markdown({
                       src={unescapeEqualSignAndDash(domNode.attribs?.src || '')}
                       alt={unescapeEqualSignAndDash(domNode.attribs?.alt || '')}
                       theme={theme}
-                      embeddedContentRef={embeddedContentRef}
                       onlyTwinkleImages={isAIMessage || onlyTwinkleImages}
                     />
                   );
@@ -737,6 +729,7 @@ function Markdown({
             );
           }
           case 'img': {
+            if (isInvisible) return null;
             return (
               <ErrorBoundary
                 componentPath={`${componentPath}/convertToJSX/img`}
@@ -752,7 +745,6 @@ function Markdown({
                   contentType={contentType}
                   embedPreviewMode={embedPreviewMode}
                   subjectPreviewVariant={subjectPreviewVariant}
-                  embeddedContentRef={embeddedContentRef}
                   onlyTwinkleImages={isAIMessage || onlyTwinkleImages}
                   src={unescapeEqualSignAndDash(commonProps?.src || '')}
                   alt={unescapeEqualSignAndDash(commonProps?.alt || '')}

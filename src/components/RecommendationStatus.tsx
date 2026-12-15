@@ -30,7 +30,7 @@ import {
 } from '~/helpers/recommendationNotes';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import Icon from '~/components/Icon';
-import { TactileActionButton } from '~/components/ContentActions';
+import { getTactileActionClass, TactileActionButton } from '~/components/ContentActions';
 import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { css } from '@emotion/css';
@@ -429,6 +429,22 @@ const summaryCss = css`
   margin: 0 0 1rem;
   color: #475569;
   font-size: 1.3rem;
+`;
+
+const boostLinkCss = css`
+  && {
+    flex: 1 1 0;
+    max-width: max-content;
+    margin-right: auto;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--tw-btn-h-md);
+    padding-block: calc(5 * var(--px));
+    white-space: normal;
+    text-align: center;
+    text-decoration: none;
+    line-height: 1.25;
+  }
 `;
 
 const noteQuoteCss = css`
@@ -1438,11 +1454,15 @@ export default function RecommendationStatus({
           }
           footerLink={
             <Link
-              to="/settings"
+              to="/settings#recommendation-boost"
               onClick={() => setUserListModalShown(false)}
-              style={{ fontSize: '1.3rem', marginRight: 'auto' }}
+              className={getTactileActionClass({ className: boostLinkCss })}
+              title="View Recommendation Boost in Settings"
             >
-              Raise your weight up to 5× with Recommendation Boost in Settings →
+              Recommendation Boost
+              <span className={weightPillCss} data-boosted="true">
+                Up to {Math.max(...RECOMMENDATION_BOOST_MULTIPLIERS)}×
+              </span>
             </Link>
           }
           users={displayRecommendations.map((user) => {

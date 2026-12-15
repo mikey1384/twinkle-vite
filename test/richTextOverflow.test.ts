@@ -262,9 +262,8 @@ test('content beyond the collapse ceiling still offers expansion', () => {
   );
   assert.equal(
     isRichTextMeasurementOverflown({
-      scrollHeight: 340,
-      collapseThreshold: 272,
-      extraAllowedHeight: 80
+      scrollHeight: 273,
+      collapseThreshold: 272
     }),
     false
   );

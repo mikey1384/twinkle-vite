@@ -108,6 +108,8 @@ export default function Store() {
   const karmaLoaded = Boolean(karma || karmaFailedFor === userId);
   const [unlockingUsernameChange, setUnlockingUsernameChange] = useState(false);
   const settingsListRef = useRef<HTMLDivElement | null>(null);
+  const showRecommendationBoost = location.hash === '#recommendation-boost';
+  const settingsKey = userId ? 'home:settings' : 'home:settings:guest';
   // Signing out unmounts KarmaStatus, so the next account would read the
   // previous account's ?panel=promoters target fresh. Drop it here.
   useEffect(() => {
@@ -124,10 +126,12 @@ export default function Store() {
   }, [hasPromoterLink, location.pathname, location.search, navigate, userId]);
 
   useScrollAnchorRestoration({
-    anchorKey: 'home:settings',
+    anchorKey: showRecommendationBoost ? `${settingsKey}:recommendation-boost` : settingsKey,
     containerRef: settingsListRef,
-    initialScroll: { type: 'top' },
-    itemsReady: !!userId && myDataLoaded && karmaLoaded
+    initialScroll: showRecommendationBoost
+      ? { type: 'anchor', primaryId: 'home-settings:recommendation-boost', topOffset: 16 }
+      : { type: 'top' },
+    itemsReady: !userId || (myDataLoaded && karmaLoaded)
   });
 
   useEffect(() => {
@@ -225,7 +229,7 @@ export default function Store() {
         <p>Manage your Karma unlocks, notifications, and account preferences.</p>
       </header>
       {!userId ? (
-        <div className={contentWrapperClass}>
+        <div ref={settingsListRef} className={contentWrapperClass}>
           <SignInBanner
             title="Log in to unlock Karma perks & manage your account"
             body="Karma Points grow as you help others, and they're never spent when you unlock a perk."
@@ -316,7 +320,10 @@ export default function Store() {
                   donatedCoins={donatedCoins || 0}
                 />
               </div>
-              <div data-scroll-anchor-id="home-settings:recommendation-boost">
+              <div
+                id="recommendation-boost"
+                data-scroll-anchor-id="home-settings:recommendation-boost"
+              >
                 <RecommendationBoostItem loading={!myDataLoaded} />
               </div>
             </>

@@ -139,15 +139,10 @@ export function resolveRichTextCollapseThreshold({
 
 export function isRichTextMeasurementOverflown({
   scrollHeight,
-  collapseThreshold,
-  extraAllowedHeight = 0
+  collapseThreshold
 }: {
   scrollHeight: number;
   collapseThreshold: number;
-  extraAllowedHeight?: number;
 }) {
-  return (
-    scrollHeight >
-    collapseThreshold + Math.max(0, extraAllowedHeight) + overflowTolerancePx
-  );
+  return scrollHeight > collapseThreshold + overflowTolerancePx;
 }

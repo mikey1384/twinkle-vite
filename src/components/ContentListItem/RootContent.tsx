@@ -14,6 +14,7 @@ import Thumbnail from '../Thumbnail';
 import VideoThumbnail from './VideoThumbnail';
 import ContentDetails from './ContentDetails';
 import { getFileInfoFromFileName } from '~/helpers/stringHelpers';
+import { shouldSkipFeedCardNavigation } from '~/containers/Home/Stories/FeedCard/helpers/navigation';
 import {
   Color,
   mobileMaxWidth,
@@ -48,7 +49,7 @@ const rootContentCSS = css`
   cursor: pointer;
   border-radius: ${borderRadius};
 
-  .title {
+  > .title {
     grid-area: title;
     font-weight: bold !important;
     margin-bottom: 0.5rem;
@@ -91,7 +92,7 @@ const rootContentCSS = css`
     }
   }
 
-  .thumb {
+  > .thumb {
     position: relative;
     height: 100%;
     grid-area: thumb;
@@ -104,7 +105,7 @@ const rootContentCSS = css`
     }
   }
 
-  .description {
+  > .description {
     grid-area: description;
     font-size: 1.1rem;
     color: ${Color.black()};
@@ -142,7 +143,7 @@ const rootContentCSS = css`
       'thumb thumb title title title title'
       'thumb thumb description description description description'
       'thumb thumb description description description description';
-    .thumb {
+    > .thumb {
       justify-content: start;
     }
   }
@@ -478,7 +479,7 @@ const rootContentCSS = css`
   }
   @media (min-width: ${desktopMinWidth}) {
     &:hover {
-      .title {
+      > .title {
         color: ${Color.black()};
       }
     }
@@ -680,25 +681,30 @@ export default function RootContent({
         grid-template-rows: auto auto auto;
         align-content: center;
         row-gap: 0.4rem;
-        .title {
+        > .title {
           min-width: 0;
           margin-bottom: 0;
         }
-        .title > p {
+        > .title > p {
           ${embedTitle}
           max-height: none;
           -webkit-line-clamp: 2;
           line-clamp: 2;
         }
-        .title > small {
+        > .title > small {
           ${embedMeta}
         }
-        .description {
+        > .description,
+        > .joined-description {
           font-size: max(1.4rem, 14px);
           line-height: 1.4;
           color: var(--tw-body, #334155);
         }
-        .thumb {
+        > .joined-description {
+          grid-area: description;
+          min-width: 0;
+        }
+        > .thumb {
           ${embedMedia}
           overflow: hidden;
           min-height: 9rem;
@@ -713,6 +719,22 @@ export default function RootContent({
             'thumb title'
             'thumb description'
             'thumb description';
+        }
+        /* A second card needs its own row, especially on a phone. Keep
+           text-only descriptions beside the thumbnail as before. */
+        &:has(> .joined-description .rich-text-embedded-component) {
+          grid-template-rows: auto auto;
+          grid-template-areas:
+            'title thumb'
+            'description description';
+          > .title {
+            align-self: center;
+          }
+          &.is-video {
+            grid-template-areas:
+              'thumb title'
+              'description description';
+          }
         }
       }
     }
@@ -749,6 +771,7 @@ export default function RootContent({
       }}
     >
       <ContentDetails
+        joined={embedMode === 'joined'}
         collaboratorCount={collaboratorCount}
         collaborationMode={collaborationMode}
         createdAt={createdAt}
@@ -851,7 +874,15 @@ export default function RootContent({
     </div>
   );
 
-  function handleClick() {
+  function handleClick(event: React.MouseEvent<HTMLDivElement>) {
+    // Leave links, expand controls, portaled dialogs and nested cards to
+    // their own handlers. The title, prose and card still open the parent.
+    if (
+      embedMode === 'joined' &&
+      (shouldSkipFeedCardNavigation(event) ||
+        (event.target instanceof Element &&
+          event.target.closest('.joined-description .rich-text-embedded-component')))
+    ) return;
     if (onClick) {
       return onClick();
     }

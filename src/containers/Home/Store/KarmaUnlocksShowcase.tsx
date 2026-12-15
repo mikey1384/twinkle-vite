@@ -25,6 +25,7 @@ interface Tier {
 
 interface Unlock {
   key: string;
+  fragment?: string;
   name: string;
   levels?: string;
   description: string;
@@ -108,6 +109,7 @@ const UNLOCKS: Unlock[] = [
   },
   {
     key: 'recommendationBoost',
+    fragment: 'recommendation-boost',
     name: 'Recommendation Boost',
     levels: `Lv.1–${recKp.length}`,
     description:
@@ -267,7 +269,12 @@ export default function KarmaUnlocksShowcase() {
       </div>
       <ul className={gridClass} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {UNLOCKS.map((unlock) => (
-          <li key={unlock.key} className={cardClass}>
+          <li
+            key={unlock.key}
+            id={unlock.fragment}
+            data-scroll-anchor-id={`home-settings:${unlock.fragment ?? unlock.key}`}
+            className={cardClass}
+          >
             <img
               className={emblemClass}
               src={KARMA_ITEM_EMBLEMS[unlock.key]}

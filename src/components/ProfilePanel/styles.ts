@@ -137,6 +137,19 @@ export const detailsColumnClass = css`
   position: relative;
 `;
 
+// Chess + tenure badges under the name: centered with the name on
+// mobile/tablet (UserDetails centers it up to tabletMaxWidth), left on desktop.
+export const identityBadgesClass = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  @media (max-width: ${tabletMaxWidth}) {
+    justify-content: center;
+  }
+`;
+
 export const profilePicWrapperClass = css`
   width: 100%;
   @media (max-width: ${tabletMaxWidth}) {

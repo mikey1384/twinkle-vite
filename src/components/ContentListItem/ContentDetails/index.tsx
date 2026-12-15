@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import RichText from '~/components/Texts/RichText';
+import { getMarkdownPreviewPlainText } from '~/helpers/markdownPreviewText';
 import VideoDetails from './VideoDetails';
 import SubjectDetails from './SubjectDetails';
 import MissionDetails from './MissionDetails';
@@ -14,6 +16,7 @@ export default function ContentDetails({
   contentType,
   createdAt,
   description = '',
+  joined,
   favoritedAt,
   forkCount,
   isFavorited,
@@ -52,6 +55,7 @@ export default function ContentDetails({
   contentType: string;
   createdAt?: number | null;
   description?: string;
+  joined?: boolean;
   favoritedAt?: number | null;
   forkCount?: number;
   isFavorited?: boolean;
@@ -87,15 +91,10 @@ export default function ContentDetails({
   return (
     <>
       {contentType === 'video' && (
-        <VideoDetails
-          description={description}
-          title={title}
-          uploader={uploader}
-        />
+        <VideoDetails title={title} uploader={uploader} />
       )}
       {contentType === 'subject' && (
         <SubjectDetails
-          description={description}
           prestigeLevel={prestigeLevel}
           prestigeQualifiedCommenters={prestigeQualifiedCommenters}
           sparkPoints={sparkPoints}
@@ -105,8 +104,16 @@ export default function ContentDetails({
           uploader={uploader}
         />
       )}
-      {contentType === 'mission' && (
-        <MissionDetails description={description} title={title} />
+      {contentType === 'mission' && <MissionDetails title={title} />}
+      {(contentType === 'subject' ||
+        contentType === 'video' ||
+        contentType === 'mission') && (
+        <Description
+          contentId={contentId}
+          contentType={contentType}
+          description={description}
+          joined={joined}
+        />
       )}
       {contentType === 'url' && (
         <UrlDetails
@@ -159,5 +166,48 @@ export default function ContentDetails({
         />
       )}
     </>
+  );
+}
+
+function Description({
+  contentId,
+  contentType,
+  description,
+  joined
+}: {
+  contentId: number;
+  contentType: string;
+  description: string;
+  joined?: boolean;
+}) {
+  // The original post beneath a response is an expandable reading surface.
+  // List slots and cards nested inside RichText stay compact. Rendering more
+  // RichText in an inline subject would let subjects embed each other forever.
+  const text = useMemo(
+    () => joined ? description : getMarkdownPreviewPlainText(description),
+    [description, joined]
+  );
+  if (!text?.trim()) return null;
+  if (joined) {
+    return (
+      <div className="joined-description">
+        <RichText
+          contentId={contentId}
+          contentType={contentType}
+          section="joined-description"
+          lineHeight={1.4}
+        >
+          {text}
+        </RichText>
+      </div>
+    );
+  }
+  return (
+    <div
+      className="description"
+      style={contentType === 'video' ? undefined : { lineHeight: 1.3 }}
+    >
+      {text}
+    </div>
   );
 }

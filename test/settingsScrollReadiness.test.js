@@ -22,18 +22,19 @@ test('Settings restores after both sections settle and reuses the same account o
       } }
     }
   };
-  function mount() {
+  function mount(hash = '') {
     const view = driver();
     const readiness = [];
+    let scroll;
     const panels = ['KarmaStatus', 'RecommendationBoostItem', 'ItemPanel', 'ChangePassword',
-      'ChangeUsername', 'ChatNotificationsItem', 'BlockedUsersItem', 'WalkupsItem',
+      'ChangeUsername', 'ChatNotificationsItem', 'TwinkleWorldItem', 'BlockedUsersItem', 'WalkupsItem',
       'ConnectedAppsItem', 'ConnectedAiAppsItem', 'FileSizeItem', 'ProfilePictureItem',
       'AICardItem', 'DonorLicenseItem', 'RewardBoostItem'];
     const Store = compile('src/containers/Home/Store/index.tsx', {
       ...Object.fromEntries(panels.map(name => ['./' + name, stub])),
       react: view.hooks,
       'react-router-dom': {
-        useLocation: () => ({ pathname: '/settings', search: '', state: null, key: 'k' }),
+        useLocation: () => ({ pathname: '/settings', hash, search: '', state: null, key: 'k' }),
         useNavigate: () => () => {}
       },
       '~/helpers/promoterAnalyticsLink': {
@@ -55,7 +56,9 @@ test('Settings restores after both sections settle and reuses the same account o
       '~/constants/defaultValues': { priceTable: {} },
       '~/constants/siteBrand': { SITE_NAME: 'Twinkle' },
       '~/helpers/hooks/useScrollAnchorRestoration': { useScrollAnchorRestoration(options) {
-        assert.equal(options.anchorKey, 'home:settings');
+        const base = account.userId ? 'home:settings' : 'home:settings:guest';
+        assert.equal(options.anchorKey, hash ? base + ':recommendation-boost' : base);
+        scroll = options;
         readiness.push(options.itemsReady);
       } }
     }).default;
@@ -64,6 +67,14 @@ test('Settings restores after both sections settle and reuses the same account o
       const tree = view.render(Store);
       assert.ok(readiness.length);
       assert.ok(readiness.every(value => value === ready));
+      if (hash && ready) {
+        const target = find(tree, node => node.props.id === hash.slice(1));
+        assert.equal(scroll.initialScroll.type, 'anchor');
+        assert.equal(scroll.initialScroll.primaryId, target.props['data-scroll-anchor-id']);
+      } else if (!hash) {
+        assert.equal(scroll.initialScroll.type, 'top');
+        assert.ok(!scroll.ignoreSavedAnchor);
+      }
       for (const id of ['username', 'reward-boost', 'file-size', 'profile-picture',
         'ai-card', 'donor-license', 'recommendation-boost']) {
         assert.equal(nodes(tree, node => node.props['data-scroll-anchor-id'] === 'home-settings:' + id).length,
@@ -74,7 +85,7 @@ test('Settings restores after both sections settle and reuses the same account o
     return { check, dispose: view.dispose };
   }
 
-  const first = mount();
+  const first = mount('#recommendation-boost');
   first.check(false, false);
   sessionReads[0].resolve({ userId: 4, karmaPoints: 1 });
   await settle();
@@ -104,6 +115,6 @@ test('Settings restores after both sections settle and reuses the same account o
   second.check(true, true);
   assert.equal(users[8].karmaPoints, 90);
   account.userId = null;
-  second.check(false, false);
+  second.check(true, false);
   second.dispose();
 });

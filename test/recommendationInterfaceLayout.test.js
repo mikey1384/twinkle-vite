@@ -37,7 +37,7 @@ test('one recommender opens an accessible list with weight and note beside their
     '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
     '~/components/EditedBadge': stub,
     './RecommendationResponse/useRecommendationPolish': statusHarness.loadPolish(view),
-    '~/components/ContentActions': { TactileActionButton: stub },
+    '~/components/ContentActions': { TactileActionButton: stub, getTactileActionClass: () => 'tw-tactile-btn' },
     '~/components/Modals/UserListModal': modal,
     '~/components/RecommendationNoteText': statusHarness.RecommendationNoteText,
     '~/components/ClampedText': statusHarness.ClampedText,
@@ -58,6 +58,6 @@ test('one recommender opens an accessible list with weight and note beside their
   assert.match(markup, /<strong>Total weight: 1×<\/strong>/);
   assert.match(markup, /\(from 1 recommendation\)/);
   assert.match(markup, /<b>Hina<\/b> <span[^>]*>1×<\/span><span[^>]*><q[^>]*>Read the ending<\/q><\/span>/);
-  assert.match(markup, /<footer><a [^>]*href="\/settings"[^>]*>Raise your weight up to 5× with Recommendation Boost in Settings →<\/a>/);
+  assert.match(markup, /<footer><a [^>]*href="\/settings#recommendation-boost"[^>]*>Recommendation Boost<span[^>]*>Up to 5×<\/span><\/a>/);
   view.dispose();
 });

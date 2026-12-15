@@ -31,7 +31,6 @@ function EmbeddedComponent({
   subjectPreviewVariant,
   disableImageModal,
   theme,
-  embeddedContentRef,
   onlyTwinkleImages = false,
   ...commonProps
 }: {
@@ -46,7 +45,6 @@ function EmbeddedComponent({
   subjectPreviewVariant?: RichTextSubjectPreviewVariant;
   disableImageModal?: boolean;
   theme?: string;
-  embeddedContentRef?: React.RefObject<HTMLDivElement | null>;
   // Zero and Ciel's messages: images only from Twinkle's own hosts.
   onlyTwinkleImages?: boolean;
 }) {
@@ -146,7 +144,6 @@ function EmbeddedComponent({
 
   return (
     <div
-      ref={embeddedContentRef}
       className={`rich-text-embedded-component${
         isPreview ? ' rich-text-embedded-component--preview' : ''
       }${sizesFromParent ? ' rich-text-embedded-component--fluid' : ''} ${css`

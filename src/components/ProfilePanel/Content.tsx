@@ -19,6 +19,7 @@ import QuickLinks from './QuickLinks';
 import {
   heroBadgesClass,
   heroSectionClass,
+  identityBadgesClass,
   imageTooLarge10MBLabel,
   leftColumnClass,
   panelContainerClass,
@@ -229,15 +230,7 @@ export default function Content({
                     <UserDetails
                       profile={profile}
                       identityBadge={
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: '0.6rem',
-                            marginTop: '0.75rem'
-                          }}
-                        >
+                        <div className={identityBadgesClass}>
                           <ChessLevelBadge user={profile} size="md" />
                           <MemberTenureBadge
                             joinDate={profile.joinDate}

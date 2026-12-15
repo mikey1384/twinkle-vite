@@ -14,6 +14,7 @@ import {
 } from '~/helpers/lazyPlaceholder';
 import { cloudFrontURL, returnMissionThumb } from '~/constants/defaultValues';
 import { getDisplayedSubjectRewardLevel } from '~/helpers/rewardLevelRevision';
+import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 
 function ContentListItem({
   onClick,
@@ -63,11 +64,16 @@ function ContentListItem({
       : itemSelectedColor;
   }, [itemSelectedColor, itemSelectedOpacity]);
 
-  const [currentContent, setCurrentContent] = useState<any>(contentObj || {});
+  const contentState = useContentState({ contentId, contentType });
+  // Joined cards can receive a fuller parent after the comment renders. Use
+  // the latest fields, including edits and visibility changes, on that render.
+  const currentContent = useMemo(
+    () => contentState.loaded ? { ...contentObj, ...contentState } : contentObj,
+    [contentObj, contentState]
+  );
   const [rootContent, setRootContent] = useState<any>(
     contentObj?.rootObj || {}
   );
-  const contentState = useContentState({ contentId, contentType });
   const rootState = useContentState({
     contentId: currentContent?.rootObj?.id,
     contentType: currentContent?.rootObj?.contentType
@@ -84,20 +90,6 @@ function ContentListItem({
       ? null
       : contentType === 'comment';
   }, [contentType, currentContent.isDeleted, currentContent.notFound]);
-
-  useEffect(() => {
-    if (contentState.loaded) {
-      setCurrentContent((current: any) => ({
-        ...current,
-        ...contentState
-      }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    contentState?.favoritedAt,
-    contentState?.isFavorited,
-    contentState?.loaded
-  ]);
 
   useEffect(() => {
     if (contentType !== 'build' || !contentId) return;
@@ -249,6 +241,17 @@ function ContentListItem({
     };
   }, [measured, placeholderHeightKey]);
 
+  if (
+    embedMode === 'joined' &&
+    // A deletion can arrive before the full parent has loaded.
+    (contentState.isDeleted ||
+      contentState.notFound ||
+      contentState.secretHidden ||
+      currentContent.isDeleted ||
+      currentContent.notFound ||
+      currentContent.secretHidden)
+  ) return null;
+
   return (
     <div
       style={{
@@ -293,7 +296,11 @@ function ContentListItem({
               collaboratorCount={collaboratorCount}
               collaborationMode={collaborationMode}
               createdAt={createdAt}
-              description={description}
+              description={
+                embedMode === 'joined' && contentType === 'subject'
+                  ? getSubjectDisplayDescription(currentContent)
+                  : description
+              }
               fileName={fileName}
               filePath={filePath}
               fileSize={fileSize}

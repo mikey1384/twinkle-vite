@@ -64,6 +64,7 @@ interface SavedScrollAnchor {
 type InitialScrollPolicy =
   | { type: 'preserve' }
   | { type: 'top' }
+  | { type: 'anchor'; primaryId: string; topOffset?: number }
   | {
       type: 'element';
       targetRef: RefObject<HTMLElement | null>;
@@ -103,10 +104,14 @@ export function useScrollAnchorRestoration({
   orderedList?: boolean;
 }) {
   const initialScrollType = initialScroll.type;
+  const initialAnchorId =
+    initialScroll.type === 'anchor' ? initialScroll.primaryId : undefined;
   const initialScrollTargetRef =
     initialScroll.type === 'element' ? initialScroll.targetRef : null;
   const initialScrollTopOffset =
-    initialScroll.type === 'element' ? initialScroll.topOffset : undefined;
+    initialScroll.type === 'element' || initialScroll.type === 'anchor'
+      ? initialScroll.topOffset
+      : undefined;
   const initialScrollAttemptedRef = useRef('');
   const activeIgnoredSavedAnchorKeyRef = useRef('');
   const ignoredSavedAnchorSignaturesRef = useRef<Record<string, string>>({});
@@ -514,8 +519,22 @@ export function useScrollAnchorRestoration({
       (!!savedAnchorRestoreSignature &&
         ignoredSavedAnchorSignaturesRef.current[anchorKey] ===
           savedAnchorRestoreSignature);
-    const savedAnchor =
-      savedAnchorIsIgnored ? undefined : savedScrollAnchors[anchorKey];
+    // An explicit fragment can mount after native fragment scrolling has
+    // finished. Give it the same settling and user-cancellation behavior as
+    // a saved anchor, even on a fresh document. Returning to the plain
+    // route must be able to perform its own initial scroll again.
+    if (initialAnchorId) initialScrollAttemptedRef.current = '';
+    const fragment: SavedScrollAnchor | undefined = initialAnchorId
+      ? {
+          anchorKey,
+          primaryId: initialAnchorId,
+          offset: -(initialScrollTopOffset ?? 0),
+          scrollTop: 0
+        }
+      : undefined;
+    const savedAnchor = fragment
+      ? fragment
+      : savedAnchorIsIgnored ? undefined : savedScrollAnchors[anchorKey];
     const restoreSignature = savedAnchor ? savedAnchorRestoreSignature : '';
     if (scrollAnchorRestoresAreSuppressed()) {
       markSavedAnchorRestoreSettled();
@@ -858,6 +877,7 @@ export function useScrollAnchorRestoration({
   }, [
     anchorKey,
     containerRef,
+    initialAnchorId,
     initialScrollTargetRef,
     initialScrollTopOffset,
     initialScrollType,

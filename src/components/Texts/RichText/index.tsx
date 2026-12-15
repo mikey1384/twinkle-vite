@@ -56,6 +56,33 @@ import { measureOwnerLayout, measureOwnerBlockPreview } from '~/helpers/ownerTra
 const Markdown = lazyWithRetry(() => import('./Markdown'));
 
 const collapsedLineHeight = 1.7;
+const embedLimitVar = '--rich-text-embed-limit';
+
+// Give the first embed in the visible prose its own space. If the resulting
+// boundary crosses a later card, stop just above it instead of clipping it.
+function getEmbedCollapseHeight(body: HTMLDivElement, proseHeight: number) {
+  // A hidden or unmeasurable probe has no usable line budget. Leave the
+  // body expanded until the observer can measure its visible layout.
+  if (proseHeight <= 0) return body.scrollHeight;
+  const root = body.closest('[data-rich-text-body]');
+  const origin = body.getBoundingClientRect().top;
+  let limit = proseHeight;
+  let first = true;
+  for (const card of body.querySelectorAll('.rich-text-embedded-component')) {
+    if (card.closest('[data-rich-text-body]') !== root) continue;
+    const rect = card.getBoundingClientRect();
+    if (rect.height <= 0) continue;
+    const top = rect.top - origin;
+    if (top >= limit) break;
+    if (first) {
+      limit += rect.height;
+      first = false;
+    } else if (rect.bottom - origin > limit) {
+      return Math.ceil(top);
+    }
+  }
+  return Math.ceil(limit);
+}
 
 type RichTextRootStyle = React.CSSProperties & {
   '--rich-text-line-height'?: number;
@@ -414,6 +441,7 @@ function RichText({
     }
   );
   const containerNodeRef = useRef<HTMLDivElement | null>(null);
+  const embedBodyRef = useRef<HTMLDivElement | null>(null);
   const measuredOverflowRef = useRef<boolean | null>(null);
   const isPreviewRef = useRef(isPreview);
   // Preview RichText is deterministic: no expansion state or shared height cache.
@@ -460,8 +488,6 @@ function RichText({
     initialPresentationState
   );
   const { isExpanded, isOverflown } = presentationState;
-  const embeddedContentRef = useRef<HTMLDivElement | null>(null);
-  const [hasTopEmbeddedContent, setHasTopEmbeddedContent] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
 
   useEffect(() => {
@@ -493,6 +519,8 @@ function RichText({
     () => /!\[[^\]]*\]\(([^)\s]+)(?:\s+['"][^'"]*['"])?\)/.test(String(text)),
     [text]
   );
+  const measureEmbeds =
+    !isPreview && !renderAsLiteralText && String(text).includes('![');
   const hasStructuredMarkdown = useMemo(
     () => hasStructuredPreviewMarkdown(String(text || '')),
     [text]
@@ -533,21 +561,21 @@ function RichText({
       if (isPreview) return;
 
       measureOwnerLayout('richtext-overflow', () => {
-      const collapseThreshold = resolveRichTextCollapseThreshold({
+      const proseHeight = resolveRichTextCollapseThreshold({
         computedMaxHeight: window.getComputedStyle(node).maxHeight,
         fallbackClientHeight: node.clientHeight
       });
-      const extraAllowedHeight =
-        !renderAsLiteralText &&
-        hasTopEmbeddedContent &&
-        embeddedContentRef.current
-          ? embeddedContentRef.current.offsetHeight
-          : 0;
+      const body = embedBodyRef.current;
+      const collapseThreshold = body
+        ? getEmbedCollapseHeight(body, proseHeight)
+        : proseHeight;
       const overflown = isRichTextMeasurementOverflown({
-        scrollHeight: node.scrollHeight,
-        collapseThreshold,
-        extraAllowedHeight
+        scrollHeight: (body ?? node).scrollHeight,
+        collapseThreshold
       });
+      if (body) {
+        TextRef.current?.style.setProperty(embedLimitVar, `${collapseThreshold}px`);
+      }
 
       // ResizeObserver is allowed to report the same layout repeatedly. Do not
       // schedule a React update unless the user-visible overflow result changed;
@@ -562,7 +590,7 @@ function RichText({
       );
       });
     },
-    [hasTopEmbeddedContent, isPreview, renderAsLiteralText]
+    [isPreview]
   );
   const measurementConfig = `${Boolean(isPreview)}:${Boolean(
     renderAsLiteralText
@@ -629,11 +657,22 @@ function RichText({
   }, [isPreview, measurementConfig]);
 
   useEffect(() => {
-    if (isPreview || !containerNodeRef.current) {
-      return;
+    if (isPreview) return;
+    const measure = () => {
+      if (containerNodeRef.current) {
+        handleMeasureContainerNode(containerNodeRef.current);
+      }
+    };
+    measure();
+    // Observe the unclamped content. Images and internal cards can settle
+    // later, while expanding or collapsing the parent cannot resize this box.
+    const body = embedBodyRef.current;
+    if (body && typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(measure);
+      observer.observe(body);
+      return () => observer.disconnect();
     }
-    handleMeasureContainerNode(containerNodeRef.current);
-  }, [handleMeasureContainerNode, isPreview, previewCollapsedMaxHeight, text]);
+  }, [handleMeasureContainerNode, isPreview, measureEmbeds, previewCollapsedMaxHeight, text]);
 
   useLayoutEffect(() => {
     const node = TextRef.current;
@@ -797,8 +836,6 @@ function RichText({
           subjectPreviewVariant={appliedSubjectPreviewVariant}
           theme={theme}
           onSetIsParsed={setIsParsed}
-          embeddedContentRef={embeddedContentRef}
-          onSetHasTopEmbeddedContent={setHasTopEmbeddedContent}
         >
           {text}
         </Markdown>
@@ -842,7 +879,9 @@ function RichText({
               isLineClampedPreview ||
               shouldUseBlockPreviewMaxHeight
                 ? undefined
-                : previewCollapsedMaxHeight,
+                : measureEmbeds
+                  ? `var(${embedLimitVar}, ${previewCollapsedMaxHeight})`
+                  : previewCollapsedMaxHeight,
             overflow: fullContentShown ? undefined : 'hidden',
             ...(lineHeight === undefined
               ? {}
@@ -991,7 +1030,15 @@ function RichText({
           }
         `}`}
       >
-        {!isPreview && (
+        {measureEmbeds ? (
+          // Only resolve the CSS line budget here. Measure the single real
+          // Markdown tree below, so neither alt text nor duplicate cards count.
+          <div
+            ref={containerNodeRef}
+            aria-hidden
+            style={{ position: 'absolute', maxHeight: previewCollapsedMaxHeight }}
+          />
+        ) : !isPreview && (
           <ErrorBoundary componentPath="components/Texts/RichText/InvisibleTextContainer">
             <InvisibleTextContainer
               collapsedMaxHeight={previewCollapsedMaxHeight}
@@ -1016,7 +1063,11 @@ function RichText({
           </ErrorBoundary>
         )}
         <ErrorBoundary componentPath="components/Texts/RichText/Markdown">
-          {markdownContent}
+          {measureEmbeds ? (
+            <div ref={embedBodyRef} style={{ display: 'flow-root' }}>
+              {markdownContent}
+            </div>
+          ) : markdownContent}
         </ErrorBoundary>
       </div>
       {((isOverflown && !isPreview) ||

@@ -50,7 +50,7 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
     '~/components/RecommendationResponse/PublicAuthorReply': PublicAuthorReply,
     '~/helpers/recommendationNotes': recommendationNotes,
     '~/helpers/authTokenIdentity': authTokenIdentity,
-    '~/components/ContentActions': { TactileActionButton: 'button' },
+    '~/components/ContentActions': { TactileActionButton: 'button', getTactileActionClass: () => 'tw-tactile-btn' },
     '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
     '~/constants/css': { mobileMaxWidth: '767px' }
   }, { window: { setTimeout, clearTimeout } }).default;

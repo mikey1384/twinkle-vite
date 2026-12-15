@@ -1,10 +1,8 @@
-import React, { useMemo } from 'react';
-import { getMarkdownPreviewPlainText } from '~/helpers/markdownPreviewText';
+import React from 'react';
 import { User } from '~/types';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 
 export default function SubjectDetails({
-  description,
   prestigeLevel,
   prestigeQualifiedCommenters,
   sparkPoints,
@@ -13,7 +11,6 @@ export default function SubjectDetails({
   title,
   uploader
 }: {
-  description: string;
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
   sparkPoints?: number;
@@ -22,37 +19,25 @@ export default function SubjectDetails({
   title: string;
   uploader: User;
 }) {
-  const previewText = useMemo(
-    () => getMarkdownPreviewPlainText(description),
-    [description]
-  );
-
   return (
-    <>
-      <div className="title">
-        {Number(prestigeLevel) >= 1 ? (
-          <span style={{ display: 'flex', marginBottom: '0.4rem' }}>
-            <SubjectPrestigeBadge
-              level={prestigeLevel}
-              sparkPoints={sparkPoints}
-              sparkLevelMin={sparkLevelMin}
-              sparkNextLevelAt={sparkNextLevelAt}
-              qualifiedCommenters={prestigeQualifiedCommenters}
-            />
-          </span>
-        ) : null}
-        <p>{title}</p>
-        {uploader.username && (
-          <small className="subject-author">
-            Posted by {uploader.username}
-          </small>
-        )}
-      </div>
-      {previewText && (
-        <div style={{ lineHeight: 1.3 }} className="description">
-          {previewText}
-        </div>
+    <div className="title">
+      {Number(prestigeLevel) >= 1 ? (
+        <span style={{ display: 'flex', marginBottom: '0.4rem' }}>
+          <SubjectPrestigeBadge
+            level={prestigeLevel}
+            sparkPoints={sparkPoints}
+            sparkLevelMin={sparkLevelMin}
+            sparkNextLevelAt={sparkNextLevelAt}
+            qualifiedCommenters={prestigeQualifiedCommenters}
+          />
+        </span>
+      ) : null}
+      <p>{title}</p>
+      {uploader.username && (
+        <small className="subject-author">
+          Posted by {uploader.username}
+        </small>
       )}
-    </>
+    </div>
   );
 }
