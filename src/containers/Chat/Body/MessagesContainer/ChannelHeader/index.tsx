@@ -8,7 +8,8 @@ import ChatFilter from './ChatFilter';
 import Icon from '~/components/Icon';
 import { isMobile } from '~/helpers';
 import { getDesktopNotificationStatus } from '~/helpers/desktopNotifications';
-import { GENERAL_CHAT_ID, MOD_LEVEL } from '~/constants/defaultValues';
+import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
+import { GENERAL_CHAT_ID, MIKEY_USER_ID, MOD_LEVEL } from '~/constants/defaultValues';
 import { mobileMaxWidth } from '~/constants/css';
 import { css, cx } from '@emotion/css';
 import { chatHeaderClass } from '../../../containers';
@@ -19,6 +20,9 @@ import { useChatPins } from '../../../Pins/context';
 import PinsButton from '../../../Pins/PinsButton';
 import BlockUserModal from '~/components/ChatSafety/BlockUserModal';
 import useBlockedUsers, { canBlockUser } from '~/helpers/hooks/useBlockedUsers';
+const WebsiteSuggestionDutyModal = lazyWithRetry(
+  () => import('../../../Modals/WebsiteSuggestionDutyModal')
+);
 const deviceIsMobile = isMobile(navigator);
 const addToFavoritesLabel = 'Add to favorites';
 const changeTopicLabel = 'Change Topic';
@@ -97,6 +101,17 @@ export default function ChannelHeader({
     (v) => v.requestHelpers.updateChatNotificationMute
   );
   const showToast = useToast();
+  const [dutyOpen, setDutyOpen] = useState(false);
+  const showLumineTools =
+    userId === MIKEY_USER_ID &&
+    selectedChannelId === 106 &&
+    currentChannel.id === selectedChannelId &&
+    !!currentChannel.isPublic &&
+    !currentChannel.twoPeople &&
+    !banned?.chat;
+  useEffect(() => {
+    if (!showLumineTools) setDutyOpen(false);
+  }, [showLumineTools]);
   const [isEditingTopic, setIsEditingTopic] = useState(false);
   const [addToFavoritesShown, setAddToFavoritesShown] = useState(false);
   const [subchannelLoading, setSubchannelLoading] = useState(false);
@@ -333,6 +348,17 @@ export default function ChannelHeader({
       });
       return result;
     }
+    if (showLumineTools) {
+      channelItems.push({
+        label: (
+          <>
+            <Icon icon="wand-magic-sparkles" />
+            <span style={{ marginLeft: '1rem' }}>Lumine replies</span>
+          </>
+        ),
+        onClick: () => setDutyOpen(true)
+      });
+    }
     if (
       !currentChannel.isClosed ||
       Number(currentChannel.creatorId) === Number(userId) ||
@@ -370,6 +396,7 @@ export default function ChannelHeader({
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    showLumineTools,
     currentChannel.creatorId,
     currentChannel.settings?.meetupCrewId,
     currentChannel.isClosed,
@@ -567,6 +594,15 @@ export default function ChannelHeader({
           </div>
         )}
       </div>
+      {showLumineTools && dutyOpen && (
+        <React.Suspense fallback={null}>
+          <WebsiteSuggestionDutyModal
+            key={userId}
+            viewerId={userId}
+            onClose={() => setDutyOpen(false)}
+          />
+        </React.Suspense>
+      )}
       {blockModalMode && partner?.username && (
         <BlockUserModal
           user={{ id: partnerId, username: partner.username }}

@@ -48,7 +48,7 @@ function SuggestionPanel({
   );
   const [history, setHistory] = useState<Milestone[]>([]);
   const [ownerTools, setOwnerTools] = useState(false);
-  const [open, setOpen] = useState(false);
+
   const [thread, setThread] = useState<ThreadHint & { sourceHash: string }>();
   const hasDialogue = useRef(false);
   const details = useRef<HTMLDetailsElement>(null);
@@ -60,7 +60,7 @@ function SuggestionPanel({
         authorId,
         text,
         load,
-        isOpen: () => !!details.current?.open,
+        isOpen: () => hasDialogue.current || !!details.current?.open,
         hasDialogue: () => hasDialogue.current,
         update: (next, hint) => {
           hasDialogue.current = !!hint;
@@ -71,7 +71,7 @@ function SuggestionPanel({
               ? old
               : hint
           );
-          if (!hint && !next.length) setOpen(false);
+
           setHistory((previous) =>
             previous.length === next.length &&
             previous.every(
@@ -114,97 +114,99 @@ function SuggestionPanel({
     : stages[latest.status];
 
   return (
-    <details
+    <div
       className={panel}
-      ref={details}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
     >
-      <summary
-        aria-label={`Suggestion history · ${latest?.sample ? 'Private demo · ' : ''}${label}`}
-        style={{ color, backgroundColor }}
-      >
-        <Icon icon={icon} />
-        <span>
-          {latest?.sample ? 'Private demo · ' : ''}
-          {label}
-        </span>
-        <Icon icon="chevron-down" className="expand-suggestion" />
-      </summary>
-      <div>
-        <strong>Suggested by {author || 'a member'}</strong>
-        {history.length > 0 && (
-          <ol aria-label="Progress">
-            {history.map(({ status, createdAt }, index) => {
-              const [name, symbol, tone] = stages[status];
-              const date = new Date(createdAt * 1000);
-              return (
-                <li key={index}>
-                  <Icon icon={symbol} style={{ color: tone }} />
-                  <span>{name}</span>
-                  {!latest?.sample && (
-                    <time
-                      dateTime={date.toISOString()}
-                      title={date.toLocaleString()}
-                    >
-                      {date.toLocaleDateString('en', {
-                        month: 'short',
-                        day: 'numeric'
-                      })}
-                    </time>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        {thread && (
-          <WebsiteSuggestionDialogue
-            key={thread.sourceHash}
-            messageId={messageId}
-            viewerId={viewerId}
-            sourceHash={thread.sourceHash}
-            open={open}
-            author={author}
-            memberView={memberView}
-            sequence={thread.sequence}
-            onAnswered={(next) => {
-              const last = next.entries[next.entries.length - 1];
-              setThread((old) =>
-                old && old.sequence <= last.sequence
-                  ? {
-                      sequence: last.sequence,
-                      kind: last.kind,
-                      sourceHash: next.sourceHash
-                    }
-                  : old
-              );
-            }}
-          />
-        )}
-        {thread && (
-          <div className="owner-switch">
-            <span>
-              <Icon icon="lock" /> Only you can see this
-            </span>
-            <button type="button" onClick={() => setOwnerTools((v) => !v)}>
-              {memberView ? 'Owner tools' : 'Member view'}
-            </button>
-          </div>
-        )}
-        {onReply && !memberView && (
-          <button
-            type="button"
-            onClick={() => {
-              if (details.current) details.current.open = false;
-              onReply();
-            }}
-          >
-            <Icon icon="reply" />{' '}
-            {thread ? 'Reply in group chat' : 'Reply to this idea'}
+      {thread && (
+        <WebsiteSuggestionDialogue
+          key={thread.sourceHash}
+          messageId={messageId}
+          viewerId={viewerId}
+          sourceHash={thread.sourceHash}
+          text={text}
+          author={author}
+          memberView={memberView}
+          sequence={thread.sequence}
+          onAnswered={(next) => {
+            const last = next.entries[next.entries.length - 1];
+            setThread((old) =>
+              old && old.sequence <= last.sequence
+                ? {
+                    sequence: last.sequence,
+                    kind: last.kind,
+                    sourceHash: next.sourceHash
+                  }
+                : old
+            );
+          }}
+        />
+      )}
+      {thread && (
+        <div className="owner-switch">
+          <span>
+            <Icon icon="lock" /> Only you can see this
+          </span>
+          <button type="button" onClick={() => setOwnerTools((v) => !v)}>
+            {memberView ? 'Owner tools' : 'Member view'}
           </button>
-        )}
-      </div>
-    </details>
+        </div>
+      )}
+      <details ref={details}>
+        <summary
+          aria-label={`Suggestion history · ${latest?.sample ? 'Private demo · ' : ''}${label}`}
+          style={{ color, backgroundColor }}
+        >
+          <Icon icon={icon} />
+          <span>
+            {latest?.sample ? 'Private demo · ' : ''}
+            {label}
+          </span>
+          <Icon icon="chevron-down" className="expand-suggestion" />
+        </summary>
+        <div>
+          <strong>Suggested by {author || 'a member'}</strong>
+          {history.length > 0 && (
+            <ol aria-label="Progress">
+              {history.map(({ status, createdAt }, index) => {
+                const [name, symbol, tone] = stages[status];
+                const date = new Date(createdAt * 1000);
+                return (
+                  <li key={index}>
+                    <Icon icon={symbol} style={{ color: tone }} />
+                    <span>{name}</span>
+                    {!latest?.sample && (
+                      <time
+                        dateTime={date.toISOString()}
+                        title={date.toLocaleString()}
+                      >
+                        {date.toLocaleDateString('en', {
+                          month: 'short',
+                          day: 'numeric'
+                        })}
+                      </time>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {onReply && !memberView && (
+            <button
+              type="button"
+              onClick={() => {
+                if (details.current) details.current.open = false;
+                onReply();
+              }}
+            >
+              <Icon icon="reply" />{' '}
+              {thread ? 'Reply in group chat' : 'Reply to this idea'}
+            </button>
+          )}
+        </div>
+      </details>
+    </div>
   );
 }
 
@@ -247,10 +249,10 @@ const panel = css`
   .expand-suggestion {
     font-size: 0.85em;
   }
-  &[open] .expand-suggestion {
+  details[open] .expand-suggestion {
     transform: rotate(180deg);
   }
-  > div {
+  details > div {
     box-sizing: border-box;
     width: 340px;
     max-width: 100%;
@@ -292,7 +294,7 @@ const panel = css`
   li:last-child {
     font-weight: 600;
   }
-  time {
+  details time {
     color: #58677d;
     font-size: max(12px, 1.2rem);
   }

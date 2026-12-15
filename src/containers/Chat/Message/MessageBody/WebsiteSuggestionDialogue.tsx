@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { useAppContext } from '~/contexts';
+import { MessageStyle } from '~/containers/Chat/Styles';
+import { chatAuthorClass, chatTextClass } from '~/containers/Chat/typography';
+import { useAppContext, useKeyContext } from '~/contexts';
 import Icon from '~/components/Icon';
+import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import { cloudFrontURL } from '~/constants/defaultValues';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { refreshSuggestion } from './websiteSuggestionBatch';
 import {
@@ -17,7 +21,7 @@ interface Props {
   viewerId: number;
   sourceHash: string;
   sequence: number;
-  open: boolean;
+  text: string;
   memberView: boolean;
   author: string;
   onAnswered: (thread: Thread) => void;
@@ -28,11 +32,13 @@ export default function WebsiteSuggestionDialogue({
   viewerId,
   sourceHash,
   sequence,
-  open,
+  text,
   memberView,
   author,
   onAnswered
 }: Props) {
+  const username = useKeyContext((v) => v.myState.username);
+  const profilePicUrl = useKeyContext((v) => v.myState.profilePicUrl);
   const load = useAppContext(
     (v) => v.requestHelpers.loadWebsiteSuggestionThread
   );
@@ -81,7 +87,6 @@ export default function WebsiteSuggestionDialogue({
   }, [resolved, thread, uncertain]);
 
   useEffect(() => {
-    if (!open) return;
     let cancelled = false;
     const token = ++request.current;
     setError('');
@@ -114,12 +119,12 @@ export default function WebsiteSuggestionDialogue({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewerId, messageId, sourceHash, sequence, open, attempt]);
+  }, [viewerId, messageId, sourceHash, sequence, attempt]);
 
   useEffect(() => {
     const node = transcript.current;
-    if (open && node) node.scrollTop = node.scrollHeight;
-  }, [open, thread?.sequence]);
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [thread?.sequence]);
 
   return (
     <div className={dialogue}>
@@ -132,37 +137,65 @@ export default function WebsiteSuggestionDialogue({
         <div
           ref={transcript}
           className={
-            memberView && thread.sequence <= 2
-              ? 'discussion first-turn'
-              : 'discussion'
+            thread.sequence <= 2 ? 'discussion first-turn' : 'discussion'
           }
           role="log"
           aria-label={memberView ? 'Lumine’s response' : 'Private conversation'}
           tabIndex={0}
         >
-          {thread.entries.map((entry) => (
-            <div
-              key={entry.sequence}
-              className={entry.kind === 'answer' ? 'mine' : 'agent'}
-            >
-              <b>
-                {entry.kind === 'answer'
-                  ? 'You'
-                  : memberView
-                    ? `Lumine · ${
-                        entry.kind === 'question'
-                          ? author
-                            ? 'Question for ' + author
-                            : 'Question'
-                          : entry.kind === 'plan'
-                            ? 'Proposed change'
-                            : dialogueLabels[entry.kind]
-                      }`
-                    : `Mikey’s agent · ${dialogueLabels[entry.kind]}`}
-              </b>
-              <p>{entry.text}</p>
-            </div>
-          ))}
+          {thread.entries.map((entry, index) => {
+            const previous = thread.entries[index - 1];
+            const mine = entry.kind === 'answer';
+            const name = username || 'You';
+            const avatar = mine
+              ? profilePicUrl && cloudFrontURL + profilePicUrl
+              : luminePortrait;
+            const date = new Date(entry.createdAt * 1000);
+            const quote = !previous
+              ? author
+              : previous.kind === 'answer'
+                ? name
+                : 'Lumine';
+            return (
+              <article key={entry.sequence} className={MessageStyle.container}>
+                <div className={MessageStyle.profilePic}>
+                  {avatar ? <img alt="" src={avatar} /> : name.slice(0, 1)}
+                </div>
+                <div className={MessageStyle.content}>
+                  <div className={MessageStyle.authorRow}>
+                    <b className={chatAuthorClass}>{mine ? name : 'Lumine'}</b>
+                    <time
+                      className={MessageStyle.timeStamp}
+                      title={date.toLocaleString()}
+                      dateTime={date.toISOString()}
+                    >
+                      {date.toLocaleString('en', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit'
+                      })}
+                    </time>
+                    {!memberView && <span>{dialogueLabels[entry.kind]}</span>}
+                  </div>
+                  {(!previous || (previous.kind === 'answer') !== mine) && (
+                    <blockquote>
+                      <b>{quote}</b> {previous?.text ?? text}
+                    </blockquote>
+                  )}
+                  <div className={MessageStyle.messageWrapper}>
+                    <div
+                      className={MessageStyle.messageSurface}
+                      data-message-surface={mine ? 'own' : 'other'}
+                    >
+                      <div className={chatTextClass}>{entry.text}</div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
       {error && (
@@ -316,42 +349,42 @@ function lostAccess(err: unknown) {
 }
 
 const dialogue = css`
-  margin: 10px 0 0;
-  padding: 10px 0 12px;
-  border-block: 1px solid #dbe4f0;
-
+  margin-top: 6px;
+  max-width: 680px;
   > strong {
     color: #475569;
     font-size: max(12px, 1.2rem);
   }
   .discussion {
-    margin-top: 6px;
-    max-height: min(32vh, 290px);
-    &.first-turn {
-      max-height: min(52vh, 440px);
-    }
+    max-height: min(65vh, 600px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    > div {
-      border-radius: 10px;
-      background: #f2f5fa;
-      margin-top: 8px;
-      padding: 9px 11px;
-      color: #20324d;
-      b {
-        color: #405779;
-        font-size: max(12px, 1.2rem);
-      }
-      p {
-        font-size: max(14px, 1.4rem);
-        line-height: 1.45;
-        margin: 3px 0 0;
-        white-space: pre-wrap;
-      }
+    &.first-turn {
+      max-height: none;
+      overflow: visible;
     }
-    .mine {
-      margin-left: 14px;
-      background: #e8f5ff;
+    article {
+      padding-inline: 0;
+    }
+    img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      object-position: center 20%;
+      border-radius: 50%;
+    }
+    blockquote {
+      margin: 4px 0 0;
+      padding: 2px 9px;
+      border-left: 3px solid #9fb6d4;
+      color: #526782;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    [data-message-surface] {
+      white-space: pre-wrap;
+      box-sizing: border-box;
     }
   }
   textarea {

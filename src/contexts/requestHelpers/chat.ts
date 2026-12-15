@@ -1,3 +1,4 @@
+import type { DutyChoice, SuggestionDuty } from '~/helpers/websiteSuggestionDuty';
 import type { PrivateAnswer } from '~/helpers/websiteSuggestionThread';
 import { setFullBatteryUnits } from '~/helpers/battery';
 import {
@@ -191,6 +192,28 @@ export default function chatRequestHelpers({
   }
 
   return {
+    async loadWebsiteSuggestionDuty(userId: number): Promise<SuggestionDuty> {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      const { data } = await request.get(
+        `${URL}/chat/website-suggestions/duty`,
+        { ...binding.config, timeout: 12000 }
+      );
+      binding.assertStillBound();
+      return data;
+    },
+    async saveWebsiteSuggestionDuty(
+      userId: number,
+      choice: DutyChoice
+    ): Promise<SuggestionDuty> {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      const { data } = await request.post(
+        `${URL}/chat/website-suggestions/duty`,
+        choice,
+        { ...binding.config, timeout: 12000 }
+      );
+      binding.assertStillBound();
+      return data;
+    },
     async loadWebsiteSuggestionThread(userId: number, messageId: number) {
       const binding = bindRequestToRequiredAccount(auth, userId);
       const { data } = await request.get(
