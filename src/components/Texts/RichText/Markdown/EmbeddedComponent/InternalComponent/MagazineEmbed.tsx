@@ -7,10 +7,12 @@ import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorResto
 
 export default function MagazineEmbed({
   path,
-  compact
+  compact,
+  wide
 }: {
   path: string;
   compact?: boolean;
+  wide?: boolean;
 }) {
   const { pathname, search, hash } = parsePath(path);
   const params = new URLSearchParams(search);
@@ -24,7 +26,7 @@ export default function MagazineEmbed({
   });
 
   return (
-    <div className={frame} data-compact={compact || undefined}>
+    <div className={frame} data-wide={wide || undefined} data-compact={compact || undefined}>
       <div className="issue">
         <Link
           {...linkEvents}
@@ -97,6 +99,9 @@ const frame = css`
   container-type: inline-size;
   width: 100%;
   max-width: 580px;
+  &[data-wide] {
+    max-width: none;
+  }
   min-width: 0;
   align-self: center;
   white-space: normal;
@@ -164,6 +169,7 @@ const frame = css`
     color: #ffda4e;
   }
   .actions {
+    max-width: 300px;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
     gap: 10px;

@@ -5,16 +5,15 @@ export const mainPreviewStyles = `
   /* Card details and the subject title wrap independently in tablet columns.
      This preview already clamps its prompt, so let the bounded contents size
      the body instead of clipping them against the estimated feed height.
-     A Book Maker card's height follows the column width (its cover is a
-     quarter of the card at 3:4), so it hugs the same way; its estimate is the
-     smallest card (BOOK_EMBED_PREVIEW_HEIGHT_REM), so no band is left below. */
+     Book and magazine covers also scale with the column width, so use the
+     estimate as a minimum and let the card grow to fit its cover. */
   &.home-feed-card__body:has(
       > .home-feed-card__panel-preview--size-subject-comment-embed
       .home-feed-card__subject-embed-preview > .compact-ai-card-preview
     ),
   &.home-feed-card__body:has(
       > .home-feed-card__panel-preview--size-subject-comment-embed
-      .home-feed-card__subject-embed-preview.home-feed-card__rich-embed-internal--book
+      .home-feed-card__subject-embed-preview.home-feed-card__rich-embed-internal--natural
     ) {
     flex-basis: auto;
     height: auto;
@@ -706,12 +705,12 @@ export const mainPreviewStyles = `
     border: 0;
     background: transparent;
   }
-  .home-feed-card__rich-embed-internal--book {
+  .home-feed-card__rich-embed-internal--natural {
     flex: 0 0 auto;
     height: auto;
     align-items: center;
   }
-  .home-feed-card__rich-embed-internal--book > * {
+  .home-feed-card__rich-embed-internal--natural > * {
     height: auto;
   }
   .home-feed-card__subject-embed-preview.home-feed-card__rich-file-embed {

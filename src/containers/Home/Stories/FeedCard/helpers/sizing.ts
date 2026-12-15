@@ -1,3 +1,4 @@
+import { isMagazineIssuePath } from '~/containers/Magazine/issue';
 import { normalizeRootType } from './navigation';
 import { embedStandalonePreviewLinks } from '~/helpers/openWandLinks';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
@@ -1309,7 +1310,8 @@ function estimateCommentEmbedBodyHeight(
   const gapHeight = Math.max(0, renderedChildrenCount - 1) * layout.gap;
   const embedKind = getSubjectContentSizedEmbedKind(content);
   const embedHeight =
-    embedKind === 'book'
+    // Both covers grow beyond the same minimum as their column widens.
+    embedKind === 'book' || embedKind === 'magazine'
       ? BOOK_EMBED_PREVIEW_HEIGHT_REM[axis]
       : embedKind === 'aiStory'
       ? AI_STORY_EMBED_PREVIEW_HEIGHT_REM[axis]
@@ -1614,6 +1616,7 @@ function getSubjectContentSizedEmbedKind(
   | 'file'
   | 'subject'
   | 'book'
+  | 'magazine'
   | null {
   const embedPreview = getMarkdownImageEmbedPreview(
     getSubjectDisplayDescription(content)
@@ -1624,6 +1627,7 @@ function getSubjectContentSizedEmbedKind(
   if (isMarkdownFileEmbed(embedPreview)) return 'file';
   if (embedPreview.type !== 'internal') return null;
   const info = getInternalEmbedPreviewInfo(embedPreview.src);
+  if (info && isMagazineIssuePath(info.normalizedSrc)) return 'magazine';
   if (info?.kind === 'aiCard' && info.cardId) return 'aiCard';
   if (getAICardCollectionEmbedPreviewTitle(embedPreview.src)) {
     return 'aiCardCollection';

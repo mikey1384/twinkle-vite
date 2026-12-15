@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import BookEmbed from '~/components/Books/BookEmbed';
+import { isMagazineIssuePath } from '~/containers/Magazine/issue';
 import { parseBookLink } from '~/helpers/bookEmbedHelpers';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import MainContentComponent, { LazyProfileAppEmbed } from './MainContentComponent';
@@ -142,9 +143,9 @@ export default function InternalComponent({
         <DefaultComponent linkType={linkType} src={src} isPreview={isPreview} />
       );
     }
-    // Only advertise issues with a published cover and reader.
-    if (/^\/magazine\/1\/?(?:[?#]|$)/.test(src)) {
-      return <MagazineEmbed path={src} compact={isPreview} />;
+    if (isMagazineIssuePath(src)) {
+      const wide = rootType === 'subject' && embedPreviewMode === 'fullWidth';
+      return <MagazineEmbed path={src} compact={isPreview && !wide} wide={wide} />;
     }
     if (book) {
       return (

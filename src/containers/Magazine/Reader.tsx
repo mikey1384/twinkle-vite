@@ -28,6 +28,19 @@ export default function Reader({ issue }: { issue: Issue }) {
   const [wide, setWide] = useState(() => matchMedia(landscape).matches);
   const [showLinks, setShowLinks] = useState(false);
   const picker = useRef<HTMLDialogElement>(null);
+  const interiorCounted = useRef(false);
+  function onPageLoaded(pageNumber: number) {
+    trackEvent('magazine_page', {
+      issue_number: issue.issue,
+      page_number: pageNumber
+    });
+    // Both sheets in a spread can finish loading together. Count one
+    // interior visit per reader, including direct links to later pages.
+    if (issue.issue === 1 && pageNumber > 1 && !interiorCounted.current) {
+      interiorCounted.current = true;
+      trackEvent('magazine_interior', { issue_number: issue.issue });
+    }
+  }
   const { first, last } = spread(page, count, wide);
   const pages = issue.pages.slice(first - 1, last);
   const [backwards, setBackwards] = useState(false);
@@ -165,6 +178,7 @@ export default function Reader({ issue }: { issue: Issue }) {
               <Sheet
                 key={sheet.number}
                 sheet={sheet}
+                onPageLoaded={onPageLoaded}
                 issue={issue}
                 go={go}
                 zoomed={zoomed}
@@ -256,11 +270,13 @@ export default function Reader({ issue }: { issue: Issue }) {
 
 function Sheet({
   sheet,
+  onPageLoaded,
   issue,
   go,
   zoomed
 }: {
   sheet: Page;
+  onPageLoaded: (pageNumber: number) => void;
   issue: Issue;
   go: (number: number) => void;
   zoomed: boolean;
@@ -290,12 +306,9 @@ function Sheet({
             alt={sheet.title}
             onError={() => setFailed(true)}
             onLoad={() => {
-              if (!counted.current)
-                trackEvent('magazine_page', {
-                  issue_number: issue.issue,
-                  page_number: sheet.number
-                });
+              if (counted.current) return;
               counted.current = true;
+              onPageLoaded(sheet.number);
             }}
           />
           <span className="tw-transcript">{sheet.text}</span>

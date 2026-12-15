@@ -109,6 +109,7 @@ const difficulty = (v: unknown) =>
   number(v) ?? oneOf('easy', 'normal', 'medium', 'hard', 'expert')(v);
 export const analyticsEventSchemas = {
   magazine_read: { issue_number: number },
+  magazine_interior: { issue_number: number },
   magazine_page: { issue_number: number, page_number: number },
   magazine_launch: { issue_number: number, page_number: number, app_id: number },
   magazine_download: { issue_number: number },

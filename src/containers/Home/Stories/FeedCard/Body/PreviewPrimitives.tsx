@@ -3,6 +3,7 @@ import {
   parseBookLink,
   subjectBookAvailabilityUnknown
 } from '~/helpers/bookEmbedHelpers';
+import { isMagazineIssuePath } from '~/containers/Magazine/issue';
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import WideSubjectEmbedPreview from '~/components/Subjects/WideSubjectEmbedPreview';
@@ -149,7 +150,9 @@ export function MarkdownEmbedPreview({
     const internalLinkSubType = (internalSrcParts[2] || '').split('?')[0];
     const isBook = Boolean(parseBookLink(internalSrc));
     const internalClassName = [
-      isBook ? 'home-feed-card__rich-embed-internal--book' : '',
+      isBook || isMagazineIssuePath(internalSrc)
+        ? 'home-feed-card__rich-embed-internal--natural'
+        : '',
       internalLinkType === 'subjects'
         ? 'home-feed-card__rich-embed-internal--subject'
         : '',

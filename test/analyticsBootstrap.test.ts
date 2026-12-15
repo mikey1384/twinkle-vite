@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { buildSync } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 import { injectAnalyticsRoutes } from '../scripts/analyticsBootstrap.mjs';
 
 const indexHtml = readFileSync(
@@ -81,7 +83,9 @@ function runAnalyticsBootstrap({
     ? { location: { origin: parentOrigin } }
     : windowObject;
 
-  vm.runInNewContext(analyticsScript, {
+  // The VM has a separate global object. In a browser the bootstrap's
+  // top-level gtag function is also exposed on window.
+  vm.runInNewContext(analyticsScript + '\nwindow.gtag = gtag;', {
     URL,
     URLSearchParams,
     dataLayer,
@@ -327,4 +331,79 @@ test('the first gtag config already uses the cleaned address and referrer', () =
   assert.ok(config, 'config was sent');
   assert.equal(config[2].page_location, 'https://www.twin-kle.com/users/profile');
   assert.equal(config[2].page_referrer, '');
+});
+
+test('Issue 01 email arms survive the guest gate and an untagged page turn', () => {
+  // Run the production analytics dispatch against the bootstrap's fake tag.
+  // No browser, external request, member account or persistent storage.
+  const code = buildSync({
+    entryPoints: [
+      fileURLToPath(new URL('../src/helpers/analytics.ts', import.meta.url))
+    ],
+    define: { 'import.meta.env.PROD': 'true' },
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: 'tracker'
+  }).outputFiles[0].text;
+  for (const [arm, korean] of [
+    ['tw01_active_a', false],
+    ['tw01_active_b', false],
+    ['tw01_active_a', true],
+    ['tw01_active_b', true],
+    ['tw01_active_c', false]
+  ] as const) {
+    const run = runAnalyticsBootstrap({
+      pathname: '/magazine/1',
+      search:
+        (korean ? '?lang=ko&' : '?') +
+        'utm_source=newsletter&utm_medium=email&utm_campaign=' +
+        arm +
+        '&utm_content=private-marker'
+    });
+    const win = run.windowObject;
+    const store = new Map<string, string>();
+    win.sessionStorage = {
+      getItem: (key: string) => store.get(key),
+      setItem: (key: string, value: string) => store.set(key, value)
+    };
+    const tracker = vm.runInNewContext(code + '\ntracker', {
+      window: win,
+      document: run.documentObject,
+      URL,
+      URLSearchParams
+    });
+    const events = () =>
+      run.dataLayer.filter((e: any) => e[0] === 'event') as any[];
+    tracker.trackPageView({ path: '/magazine/1' });
+    tracker.trackEvent('magazine_read', { issue_number: 1 });
+    tracker.clearAnalyticsUser();
+    win.location.href = win.location.origin + '/magazine/1?page=2';
+    assert.equal(events().length, 0);
+    run.actLikePerson();
+    tracker.trackEvent('magazine_page', { issue_number: 1, page_number: 2 });
+    tracker.trackEvent('magazine_interior', { issue_number: 1 });
+    const rows = events();
+    assert.deepEqual(
+      rows.map((row) => row[1]),
+      ['page_view', 'magazine_read', 'magazine_page', 'magazine_interior']
+    );
+    for (const [, , payload] of rows) {
+      assert.equal(payload.campaign_source, 'newsletter');
+      assert.equal(payload.campaign_medium, 'email');
+      assert.equal(
+        payload.campaign_name,
+        arm === 'tw01_active_c' ? undefined : arm
+      );
+      assert.equal(payload.lang, korean ? 'ko' : undefined);
+      assert.equal(payload.content_group, 'magazine');
+      assert.equal(payload.user_id, undefined);
+    }
+    assert.equal(rows[2][2].issue_number, 1);
+    assert.equal(rows[2][2].page_number, 2);
+    assert.equal(rows[3][2].issue_number, 1);
+    assert.equal(rows[3][2].page_number, undefined);
+    assert.ok(!JSON.stringify(rows).includes('private-marker'));
+    assert.ok(![...store.values()].join('').includes('private-marker'));
+  }
 });

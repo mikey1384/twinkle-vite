@@ -3037,3 +3037,28 @@ test('uses domain-launch sizing bucket for domainLaunch cards and supports comme
   assert.equal(commentOnLaunchSizing.card.hasTarget, true);
   assert.equal(commentOnLaunchSizing.target?.size, 'standard');
 });
+
+test('Home sizes published magazine covers naturally and keeps other links in their original panel', () => {
+  function sizingFor(src) {
+    return getFeedCardSizing({
+      content: {
+        contentType: 'subject',
+        title: 'Twinkle World',
+        description: `![](${src})`
+      },
+      userId: 1
+    });
+  }
+  const fallback = sizingFor('/magazine/12');
+  assert.equal(fallback.main.size, 'subject-rich-embed');
+  for (const src of [
+    'https://www.twin-kle.com/magazine/1',
+    '/magazine/1/?lang=ko&page=12#here'
+  ]) {
+    const sizing = sizingFor(src);
+    assert.equal(sizing.main.size, 'subject-comment-embed');
+    assert.equal(sizing.card.bodyHeight, sizing.card.commentEmbedPanelHeight);
+    assert.notEqual(sizing.card.bodyHeight, fallback.card.bodyHeight);
+    assert.notEqual(sizing.card.mobileBodyHeight, fallback.card.mobileBodyHeight);
+  }
+});

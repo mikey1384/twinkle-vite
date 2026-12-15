@@ -21,7 +21,9 @@ export const campaignCodes = {
     'lumine_launch',
     'builder_pass',
     'korean_parent',
-    'parent_launch'
+    'parent_launch',
+    'tw01_active_a',
+    'tw01_active_b'
   ],
   lang: ['en', 'ko'],
   entry_source: ['stage5', 'badge', 'showcase', 'direct', 'app', 'parent']
