@@ -1,0 +1,534 @@
+.tw-mag {
+  --night: #0b112a;
+  --gold: #ffda4e;
+  --mint: #75f8cb;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--night);
+  color: #fff;
+  font:
+    500 max(15px, 1.5rem)/1.5 Inter,
+    Arial,
+    sans-serif;
+}
+.tw-mag a,
+.tw-mag button {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tw-mag button {
+  border: none;
+  background: none;
+  font: inherit;
+  padding: 0;
+}
+.tw-mag :focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+.tw-mag header,
+.tw-actions,
+.tw-tools,
+.tw-pager,
+.tw-mag .tw-download,
+.tw-mag .tw-home,
+.tw-mag .tw-read,
+.tw-mag .tw-page-button {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.tw-mag header {
+  justify-content: space-between;
+}
+.tw-mast {
+  font:
+    700 max(23px, 2.7rem)/1 Ubuntu,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+.tw-mast span {
+  color: #418ceb;
+}
+.tw-mast span span {
+  color: #61e265;
+}
+.tw-mast b {
+  margin-left: 0.2em;
+  color: var(--gold);
+  font-style: italic;
+}
+.tw-mag .tw-home,
+.tw-mag .tw-download {
+  font-weight: 700;
+  font-size: max(14px, 1.4rem);
+  color: #e2e8ff;
+}
+.tw-mag .tw-home:hover,
+.tw-mag .tw-download:hover {
+  color: var(--gold);
+}
+.tw-shelf {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='235'%3E%3Cg fill='%239baef6' opacity='.4'%3E%3Cpath d='m32 36 1 4 4 1-4 1-1 4-1-4-4-1 4-1zM234 136l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'/%3E%3Ccircle cx='100' cy='78' r='1'/%3E%3Ccircle cx='204' cy='205' r='1.5'/%3E%3Ccircle cx='48' cy='169' r='1.5'/%3E%3Ccircle cx='301' cy='61' r='1'/%3E%3Ccircle cx='209' cy='13' r='1'/%3E%3C/g%3E%3C/svg%3E");
+}
+.tw-shelf > header,
+.tw-shelf-inner {
+  width: min(110rem, 90%);
+  margin: auto;
+}
+.tw-shelf > header {
+  padding: max(2rem, env(safe-area-inset-top)) 0 2rem;
+  border-bottom: 1px solid #ffffff26;
+}
+.tw-shelf-inner {
+  padding-bottom: 5rem;
+}
+.tw-feature {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 45% 1fr;
+  gap: 4%;
+  padding: clamp(4rem, 7vh, 8rem) 0;
+}
+.tw-cover {
+  width: min(76%, 40vh);
+  justify-self: center;
+  transform: rotate(-5deg);
+  box-shadow:
+    1px 3px #dde1eb,
+    3px 5px #7d82a7,
+    5px 8px #bdc7de,
+    8px 11px #40486b,
+    1rem 2rem 3rem #000a,
+    0 0 8rem #4357c065;
+  transition: transform 0.22s ease-out;
+}
+.tw-cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1800/2546;
+}
+.tw-issue-tag,
+.tw-stories small {
+  color: var(--mint);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  font-size: max(11px, 1.25rem);
+  margin: 0;
+}
+.tw-issue-tag i {
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 0.6em;
+}
+.tw-feature h1 {
+  font:
+    900 italic clamp(4rem, calc(var(--ui-frame) * 0.064), 9.4rem)/0.96 Inter,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.06em;
+  margin: 2rem 0;
+  transform: rotate(-2deg);
+  text-shadow: 0 0.055em #394b95;
+}
+.tw-feature h1 em {
+  color: var(--gold);
+  text-shadow: 0 0.055em #bf5128;
+}
+.tw-deck {
+  max-width: 43rem;
+  font-size: max(16px, 1.8rem);
+  color: #d1daf6;
+  line-height: 1.6;
+  margin: 3rem 0;
+}
+.tw-actions {
+  gap: 2.5rem;
+  flex-wrap: wrap;
+}
+.tw-mag .tw-read {
+  background: var(--gold);
+  color: #111635;
+  padding: 1.4rem 2.25rem;
+  font-size: max(16px, 1.75rem);
+  border-radius: 1.5rem;
+  box-shadow: 0 0.45rem #e7802b;
+  font-weight: 850;
+  justify-content: center;
+}
+.tw-mag .tw-read:hover {
+  background: #ffe789;
+}
+.tw-mag .tw-read:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.tw-mag h2 {
+  font-size: max(20px, 2.3rem);
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.tw-stories {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.6rem;
+  margin-top: 1.6rem;
+}
+.tw-stories a {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  padding: 1.4rem;
+  border-radius: 1.6rem;
+  background: #182142;
+  border: 1px solid #34436d;
+}
+.tw-stories img {
+  width: 6rem;
+  transform: rotate(-4deg);
+  box-shadow: 0 3px 7px #080c21;
+}
+.tw-stories strong,
+.tw-stories span {
+  display: block;
+}
+.tw-stories strong {
+  font-size: max(16px, 1.75rem);
+}
+.tw-stories span {
+  color: #c2cfec;
+  font-size: max(13px, 1.35rem);
+}
+.tw-stories svg {
+  margin-left: auto;
+  color: var(--gold);
+}
+.tw-stories a:hover {
+  border-color: var(--mint);
+}
+@media (hover: hover) {
+  .tw-cover:hover {
+    transform: rotate(-2deg) scale(1.03);
+  }
+}
+@media (max-width: 970px) {
+  .tw-stories {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .tw-feature {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    gap: 4rem;
+  }
+  .tw-cover {
+    width: min(58vw, 27svh);
+  }
+  .tw-feature h1 {
+    font-size: clamp(42px, 12vw, 62px);
+  }
+  .tw-deck {
+    margin: 2rem auto;
+  }
+  .tw-actions {
+    justify-content: center;
+  }
+  .tw-shelf > header {
+    padding-bottom: 1.7rem;
+  }
+  .tw-mag .tw-home {
+    font-size: 13px;
+  }
+}
+.tw-reader,
+.tw-wait {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tw-wait {
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+}
+.tw-wait button,
+.tw-wait a:not(.tw-mast) {
+  color: var(--gold);
+}
+.tw-reader > header {
+  padding: max(0.7rem, env(safe-area-inset-top))
+    max(1.8rem, env(safe-area-inset-right)) 0.7rem
+    max(1.8rem, env(safe-area-inset-left));
+}
+.tw-tools button,
+.tw-reader .tw-download,
+.tw-pager button,
+.tw-picker button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 1.2rem;
+  font-weight: 700;
+  font-size: max(16px, 1.6rem);
+}
+.tw-reader .tw-download {
+  display: flex;
+  justify-content: center;
+  padding: 0 1.4rem;
+}
+.tw-reader button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.tw-tools button[aria-pressed='true'],
+.tw-pager button:last-child:not(:disabled) {
+  background: var(--gold);
+  color: var(--night);
+}
+.tw-pager {
+  justify-content: center;
+  gap: 1.6rem;
+  padding: 1rem 0 max(1rem, env(safe-area-inset-bottom));
+}
+.tw-pager button {
+  background: #233158;
+  min-width: 6.5rem;
+}
+.tw-pager .tw-page-button {
+  min-width: 15rem;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.tw-pager span span {
+  color: #c2cfec;
+}
+.tw-reader button:not(:disabled):hover,
+.tw-reader .tw-download:hover {
+  box-shadow: inset 0 0 0 2px #8198e5;
+}
+.tw-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  min-height: 0;
+  flex: 1;
+  touch-action: none;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tw-book {
+  box-shadow: 0 0 3rem #0008;
+  max-width: 100%;
+}
+.tw-turn {
+  display: flex;
+  animation: tw-turn 0.26s ease-out;
+  transform-origin: left center;
+}
+.tw-back {
+  transform-origin: right center;
+  animation-name: tw-back;
+}
+@keyframes tw-turn {
+  from {
+    transform: perspective(1200px) rotateY(-9deg);
+    opacity: 0.55;
+  }
+}
+@keyframes tw-back {
+  from {
+    transform: perspective(1200px) rotateY(9deg);
+    opacity: 0.55;
+  }
+}
+.tw-sheet {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  background: #19223d;
+}
+.tw-sheet img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tw-transcript {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.tw-sheet a {
+  position: absolute;
+  border-radius: 4px;
+}
+.tw-sheet a:hover,
+.tw-hints .tw-sheet a,
+.tw-sheet a:focus-visible {
+  background: #58ffdf27;
+  outline: 2px solid #56ffdf;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px #15274c;
+}
+.tw-picker {
+  background: #121c3a;
+  color: white;
+  border: 1px solid #536498;
+  border-radius: 2rem;
+  padding: 0 2rem 2rem;
+  width: min(85rem, 94%);
+  max-height: 85dvh;
+  overscroll-behavior: contain;
+}
+.tw-picker::backdrop {
+  background: #040718da;
+}
+.tw-picker header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #121c3a;
+  padding: 1rem 0;
+}
+.tw-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(max(90px, 11rem), 1fr));
+}
+.tw-grid button {
+  padding: 0.7rem;
+  gap: 0.4rem;
+}
+.tw-grid button[aria-current] {
+  background: var(--gold);
+  color: var(--night);
+}
+.tw-grid img {
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 620px) {
+  .tw-tools {
+    gap: 0;
+  }
+  .tw-reader .tw-download {
+    padding: 0;
+  }
+  .tw-reader .tw-download span {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .tw-reader > header {
+    padding-block: env(safe-area-inset-top) 0;
+  }
+  .tw-pager {
+    padding-block: 0 env(safe-area-inset-bottom);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw-turn {
+    animation: none;
+  }
+  .tw-cover {
+    transition: none;
+  }
+}
+
+.tw-mag:lang(ko) {
+  word-break: keep-all;
+}
+.tw-editions {
+  display: flex;
+  align-items: center;
+  background: #1a264b;
+  border-radius: 1.1rem;
+  padding: 3px;
+}
+.tw-mag .tw-editions a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 54px;
+  padding: 0 1.2rem;
+  border-radius: 0.85rem;
+  font-size: max(13px, 1.4rem);
+  font-weight: 700;
+  color: #d4dffb;
+  white-space: nowrap;
+}
+.tw-mag .tw-editions a[aria-current] {
+  background: var(--mint);
+  color: var(--night);
+}
+.tw-shelf .tw-editions {
+  margin-left: auto;
+  margin-right: 2rem;
+}
+.tw-feature:lang(ko) h1 {
+  line-height: 1.14;
+}
+@media (max-width: 620px) {
+  .tw-shelf .tw-editions {
+    margin-right: 0;
+  }
+  .tw-mag .tw-editions a {
+    padding: 0 0.75rem;
+    min-width: 48px;
+  }
+  .tw-shelf .tw-home span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
+  }
+  .tw-shelf .tw-home {
+    width: 34px;
+    min-height: 42px;
+    justify-content: center;
+  }
+}
+@media (max-width: 470px) {
+  .tw-reader > header {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .tw-reader > header .tw-editions {
+    order: 1;
+    margin: 0 calc(50% - 76px);
+    flex: 1;
+    justify-content: center;
+  }
+  .tw-reader > header .tw-editions a {
+    flex: 1;
+    min-height: 32px;
+  }
+}
+@media (max-width: 360px) {
+  .tw-mag .tw-mast {
+    font-size: 19px;
+  }
+  .tw-mag header {
+    gap: 4px;
+  }
+}

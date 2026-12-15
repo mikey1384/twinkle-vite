@@ -271,6 +271,7 @@ const loadLinkPage = () => import('~/containers/LinkPage');
 const LinkPage = lazyWithRetry(loadLinkPage);
 const PlaylistPage = lazyWithRetry(() => import('~/containers/PlaylistPage'));
 const Privacy = lazyWithRetry(() => import('~/containers/Privacy'));
+const Magazine = lazyWithRetry(() => import('~/containers/Magazine'));
 const SponsorGuide = lazyWithRetry(() => import('~/containers/SponsorGuide'));
 // Mikey's Apprentice: the role page and its private application
 const Apprentice = lazyWithRetry(() => import('~/containers/Apprentice'));
@@ -528,9 +529,11 @@ export default function App() {
   );
   const sessionAccessBlocked =
     awaitingCanonicalSession || Boolean(sessionInterruption);
+  const onMagazinePath = routeMatches('/magazine/:issue?', location.pathname);
   const sessionRecoveryRouteAllowed = Boolean(
     sessionInterruption &&
-    (location.pathname === '/reset' ||
+    (onMagazinePath ||
+      location.pathname === '/reset' ||
       location.pathname.startsWith('/reset/') ||
       location.pathname === '/verify' ||
       location.pathname.startsWith('/verify/') ||
@@ -831,6 +834,7 @@ export default function App() {
   const buildAppLandscapeFullScreen =
     usingFullBuildAppRuntime && isPhoneLandscape;
   const suppressShowcaseChrome =
+    onMagazinePath ||
     (onShowcasePath && showcaseAuthorized) ||
     (onLuminePassPath && luminePassAuthorized) ||
     (onParentDashboardPath && parentDashboardAuthorized);
@@ -1786,6 +1790,7 @@ export default function App() {
                   element={<GuardianConsentPage />}
                 />
                 <Route path="/privacy" element={<Privacy />} />
+                <Route path="/magazine/:issue?" element={<Magazine />} />
                 <Route path="/sponsor" element={<SponsorGuide />} />
                 <Route path="/apprentice" element={<Apprentice />} />
                 <Route path="/users" element={<Home section="people" />} />

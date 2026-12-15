@@ -38,6 +38,7 @@ const sections = [
   'privacy',
   'achievements',
   'apprentice',
+  'magazine',
   'sponsor',
   'teachers',
   'my-classes',

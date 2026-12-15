@@ -1,0 +1,1056 @@
+{
+  "issue": 1,
+  "title": "Twinkle World • Alzebra’s spell duel",
+  "cover": "/magazine-assets/1/01-640.webp",
+  "pdf": "/magazine-assets/1/Twinkle-World-01-English.pdf",
+  "pages": [
+    {
+      "number": 1,
+      "title": "Twinkle World • Alzebra’s spell duel",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/01-200.webp",
+      "src": "/magazine-assets/1/01-1200.webp",
+      "srcSet": "/magazine-assets/1/01-640.webp 640w, /magazine-assets/1/01-1200.webp 1200w, /magazine-assets/1/01-1800.webp 1800w",
+      "text": "Twinkle\nWORLD\nISSUE\nNo. 1\n2026\n9 VIDEO GAMES\nPLAY ONLINE!\nALZEBRA’S\nSPELL DUEL!\nMAKE LAVA CAT IN ONE SENTENCE! P. 6",
+      "links": [
+        {
+          "x": 4.66667,
+          "y": 2.35691,
+          "w": 90.00001,
+          "h": 21.21211,
+          "href": "/magazine/1?page=2",
+          "label": "Page 2 · Start here • 로그인"
+        },
+        {
+          "x": 5.0,
+          "y": 23.45118,
+          "w": 27.66667,
+          "h": 12.49159,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        },
+        {
+          "x": 4.66667,
+          "y": 71.06061,
+          "w": 90.83333,
+          "h": 17.79461,
+          "href": "/magazine/1?page=4",
+          "label": "Page 4 · Alzebra • Beat the bubbles"
+        },
+        {
+          "x": 4.5,
+          "y": 88.61953,
+          "w": 91.66667,
+          "h": 9.42761,
+          "href": "/magazine/1?page=6",
+          "label": "Page 6 · Lumine • Make Lava Cat"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "title": "Start here • 로그인",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/02-200.webp",
+      "src": "/magazine-assets/1/02-1200.webp",
+      "srcSet": "/magazine-assets/1/02-640.webp 640w, /magazine-assets/1/02-1200.webp 1200w, /magazine-assets/1/02-1800.webp 1800w",
+      "text": "START HERE!\nwww.twin-kle.com\nOpen the account menu. Choose Log In.\n계정 메뉴에서 Log In을 누르세요.\nAlready a member?\nIf your Google account is linked, tap “Continue with Google”.\nPick your Twinkle username if asked.\nOr choose “Yes, I have an account”. Enter your username\nand password. Tap “Log me in!”\n비밀번호를 잊었다면 I forgot my password를 누르세요.\nFirst time here?\nChoose “No, I don’t have an account”. If your teacher gave\nyou a code, tap “I have a class code”. Need help? Try\n“Ask my teacher”. Choose Student if asked.\n처음이라면 선생님의 안내에 따라 학생 계정을 만드세요.\n02 TWINKLE WORLD   /   NO. 1 START    /    LOG IN",
+      "links": [
+        {
+          "x": 5.5,
+          "y": 43.36701,
+          "w": 86.16667,
+          "h": 13.43435,
+          "href": "/",
+          "label": "Open Twinkle"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "title": "Watch a video • Contents",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/03-200.webp",
+      "src": "/magazine-assets/1/03-1200.webp",
+      "srcSet": "/magazine-assets/1/03-640.webp 640w, /magazine-assets/1/03-1200.webp 1200w, /magazine-assets/1/03-1800.webp 1800w",
+      "text": "PRESS PLAY!\nFind your video\nSign in and open your teacher’s link.\nOr open Videos, choose All Playlists and\nsearch for the playlist name. Pick your video.\n선생님이 보내 주신 링크를 열거나 재생목록 이름으로 찾아보세요.\nWhere next? TO PLAY, TAP A SCREENSHOT OR SCAN ITS CODE\n04\nAlzebra\n마법 대결\n06\nLava Cat\n게임 만들기\n08\nGrammarbles\n영어 모험\n10\nArcade\n추천 게임\n12\nPuzzle games\n두뇌 게임\n14\nWord Master\n단어 배틀\n16\nBlack cards\n몬스터 카드\n18\nExplorers\n수호자를 만나러 가요\n20\nCrown house\n수호자의 집을 지어요\n22\nTeam up\n친구와 함께\n24\nDaily Reflection\n오늘의 생각\n26\nFor families\n부모님께\n03TWINKLE WORLD   /   NO. 1 START    /    CONTENTS",
+      "links": [
+        {
+          "x": 7.33333,
+          "y": 42.07071,
+          "w": 87.33334,
+          "h": 14.25927,
+          "href": "/videos",
+          "label": "Find videos"
+        },
+        {
+          "x": 7.5,
+          "y": 66.58249,
+          "w": 40.0,
+          "h": 4.36027,
+          "href": "/magazine/1?page=4",
+          "label": "Page 4 · Alzebra • Beat the bubbles"
+        },
+        {
+          "x": 7.5,
+          "y": 71.06061,
+          "w": 40.0,
+          "h": 4.36027,
+          "href": "/magazine/1?page=6",
+          "label": "Page 6 · Lumine • Make Lava Cat"
+        },
+        {
+          "x": 7.5,
+          "y": 75.53872,
+          "w": 40.0,
+          "h": 4.36027,
+          "href": "/magazine/1?page=8",
+          "label": "Page 8 · Grammarbles Quest • Fill the gap"
+        },
+        {
+          "x": 7.5,
+          "y": 80.01684,
+          "w": 40.0,
+          "h": 4.36026,
+          "href": "/magazine/1?page=10",
+          "label": "Page 10 · Arcade • Hold that jump"
+        },
+        {
+          "x": 7.5,
+          "y": 84.49495,
+          "w": 40.0,
+          "h": 4.36027,
+          "href": "/magazine/1?page=12",
+          "label": "Page 12 · Nonogram • Reveal the picture"
+        },
+        {
+          "x": 7.5,
+          "y": 88.97306,
+          "w": 40.0,
+          "h": 4.36027,
+          "href": "/magazine/1?page=14",
+          "label": "Page 14 · Word Master • A sleeping monster"
+        },
+        {
+          "x": 52.66666,
+          "y": 66.58249,
+          "w": 39.99999,
+          "h": 4.36027,
+          "href": "/magazine/1?page=16",
+          "label": "Page 16 · Word Battle Black AI Cards • Into the Forge"
+        },
+        {
+          "x": 52.66666,
+          "y": 71.06061,
+          "w": 39.99999,
+          "h": 4.36027,
+          "href": "/magazine/1?page=18",
+          "label": "Page 18 · Twinkle Explorers • Find Striate"
+        },
+        {
+          "x": 52.66666,
+          "y": 75.53872,
+          "w": 39.99999,
+          "h": 4.36027,
+          "href": "/magazine/1?page=20",
+          "label": "Page 20 · Crown house • Will it fit?"
+        },
+        {
+          "x": 52.66666,
+          "y": 80.01684,
+          "w": 39.99999,
+          "h": 4.36026,
+          "href": "/magazine/1?page=22",
+          "label": "Page 22 · Team up • The silent round"
+        },
+        {
+          "x": 52.66666,
+          "y": 84.49495,
+          "w": 39.99999,
+          "h": 4.36027,
+          "href": "/magazine/1?page=24",
+          "label": "Page 24 · Daily Reflection • A change of mind"
+        },
+        {
+          "x": 52.66666,
+          "y": 88.97306,
+          "w": 39.99999,
+          "h": 4.36027,
+          "href": "/magazine/1?page=26",
+          "label": "Page 26 · 부모님께 드리는 편지"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=1",
+          "label": "Page 1 · Twinkle World • Alzebra’s spell duel"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "title": "Alzebra • Beat the bubbles",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/04-200.webp",
+      "src": "/magazine-assets/1/04-1200.webp",
+      "srcSet": "/magazine-assets/1/04-640.webp 640w, /magazine-assets/1/04-1200.webp 1200w, /magazine-assets/1/04-1800.webp 1800w",
+      "text": "ALZEBRA\nBEAT\nTHE\nBUBBLES!\nFree the egg!\nFollow the lanterns to town. Sleep at the inn.\nFind a Foamlet on the beach. Choose FIGHT.\nPLAY ALZEBRADrag the frost shard onto the ember.\nThey melt. One egg. Two embers. Your spell fires!\nAnother Foamlet waits on page 5.\n04 TWINKLE WORLD   /   NO. 1 ALZEBRA    /    FIGHT",
+      "links": [
+        {
+          "x": 5.66667,
+          "y": 34.46556,
+          "w": 86.33333,
+          "h": 36.54028,
+          "href": "/app/2813",
+          "label": "Play Alzebra"
+        },
+        {
+          "x": 73.50001,
+          "y": 72.59259,
+          "w": 20.16666,
+          "h": 15.20203,
+          "href": "/app/2813",
+          "label": "Play Alzebra"
+        },
+        {
+          "x": 5.0,
+          "y": 90.38721,
+          "w": 63.33334,
+          "h": 4.00673,
+          "href": "/magazine/1?page=5",
+          "label": "Page 5 · Alzebra • Stop the next attack"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "title": "Alzebra • Stop the next attack",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/05-200.webp",
+      "src": "/magazine-assets/1/05-1200.webp",
+      "srcSet": "/magazine-assets/1/05-640.webp 640w, /magazine-assets/1/05-1200.webp 1200w, /magazine-assets/1/05-1800.webp 1800w",
+      "text": "FOAMLET\nBLOOP!\nAnother Foamlet! Cast early! PAPER BONUS\nLand your spell as it winds up to stop the bubble attack.\nTRAY\nWhere does the frost go?\nThe tray refills. Draw an arrow for each shard.\nKeep both sides level. Cross out pairs.\nHow many embers are left? TURN TO CHECK\nOne on each side!\nMelt a pair on each side.\nThree embers remain.\nWhen you win, Alzebra replays\nyour moves as algebra!\n= x\n= +1\n= −1\nx + 1 = 4\nx + 1 − 1 = 4 − 1\nx = 3\n05TWINKLE WORLD   /   NO. 1 ALZEBRA    /    THE REPLAY",
+      "links": [
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "title": "Lumine • Make Lava Cat",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/06-200.webp",
+      "src": "/magazine-assets/1/06-1200.webp",
+      "srcSet": "/magazine-assets/1/06-640.webp 640w, /magazine-assets/1/06-1200.webp 1200w, /magazine-assets/1/06-1800.webp 1800w",
+      "text": "MAKE IT WITH LUMINE\nLAVA\nCAT!\nRED SQUARE JUMPS ON P. 10. WHY NOT A CAT?\n1 Name your game\nSign in. In Build Studio, tap New Build.\nName it Lava Cat. Tap Create Build.\nTAP OR SCAN\nLUMINE2 Tell Lumine\nLumine is your AI game builder. Type this.\nMake a game where a cat jumps over lava.\n06 TWINKLE WORLD   /   NO. 1 LUMINE    /    LAVA CAT",
+      "links": [
+        {
+          "x": 4.83333,
+          "y": 38.65321,
+          "w": 83.66667,
+          "h": 6.0101,
+          "href": "/magazine/1?page=10",
+          "label": "Page 10 · Arcade • Hold that jump"
+        },
+        {
+          "x": 71.49999,
+          "y": 44.78115,
+          "w": 21.16667,
+          "h": 14.73065,
+          "href": "/build",
+          "label": "Build a game with Lumine"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "title": "Lumine • Test a jump",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/07-200.webp",
+      "src": "/magazine-assets/1/07-1200.webp",
+      "srcSet": "/magazine-assets/1/07-640.webp 640w, /magazine-assets/1/07-1200.webp 1200w, /magazine-assets/1/07-1800.webp 1800w",
+      "text": "MEOW!\n3 Try one jump\nOpen Preview. Take a leap, then let a friend play.\nWhere did your friend land?\n4 Change one thing\nTry asking Lumine “Let me double jump!”\nPlay again. Does the second jump help?\nGet the fish! ON PAPER\nGo right. Step 1 space or jump 2. Don’t land in lava!\n1 2 3 4 5 6 7 8 9\nANSWER    /    1  -  3  -  4  -  6  -  8  -  9\n07TWINKLE WORLD   /   NO. 1 LUMINE    /    PLAYTEST",
+      "links": [
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "title": "Grammarbles Quest • Fill the gap",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/08-200.webp",
+      "src": "/magazine-assets/1/08-1200.webp",
+      "srcSet": "/magazine-assets/1/08-640.webp 640w, /magazine-assets/1/08-1200.webp 1200w, /magazine-assets/1/08-1800.webp 1800w",
+      "text": "GRAMMARBLES QUEST\nPLURAL\nSLIME!\nFill the gap Which word would you tap?\nPlay Grammarbles Quest. In Starter Village,\npick the first stop and tap Play. Get five right\nto clear a stop. Four stops lead to this boss.\nBoss trick Counter when the boss changes phase.\nA hit adds 120 damage. Missing the counter won’t hurt your grade.\n08 TWINKLE WORLD   /   NO. 1 GRAMMARBLES    /    WORLD 1",
+      "links": [
+        {
+          "x": 5.66667,
+          "y": 29.01143,
+          "w": 86.33333,
+          "h": 41.67411,
+          "href": "/grammarbles",
+          "label": "Play Grammarbles Quest"
+        },
+        {
+          "x": 5.16667,
+          "y": 77.0707,
+          "w": 87.66667,
+          "h": 12.13805,
+          "href": "/grammarbles",
+          "label": "Play Grammarbles Quest"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "title": "Grammarbles Quest • Spot the crack",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/09-200.webp",
+      "src": "/magazine-assets/1/09-1200.webp",
+      "srcSet": "/magazine-assets/1/09-640.webp 640w, /magazine-assets/1/09-1200.webp 1200w, /magazine-assets/1/09-1800.webp 1800w",
+      "text": "WORLD 2    /    HARBOR TOWN\nSPOT THE\nCRACK!\nSmash the wall!\nWhich word would you kick out?\nRead it aloud. Try leaving one word out. Tap the extra word\nin the game and your marble smashes through the wall!\nTAP EITHER SCREEN TO PLAY GRAMMARBLES QUEST\n09TWINKLE WORLD   /   NO. 1 GRAMMARBLES    /    WORLD 2",
+      "links": [
+        {
+          "x": 7.66667,
+          "y": 27.83637,
+          "w": 86.33334,
+          "h": 43.435,
+          "href": "/grammarbles",
+          "label": "Play Grammarbles Quest"
+        },
+        {
+          "x": 7.0,
+          "y": 89.09091,
+          "w": 87.66667,
+          "h": 5.06734,
+          "href": "/grammarbles",
+          "label": "Play Grammarbles Quest"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "title": "Arcade • Hold that jump",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/10-200.webp",
+      "src": "/magazine-assets/1/10-1200.webp",
+      "srcSet": "/magazine-assets/1/10-640.webp 640w, /magazine-assets/1/10-1200.webp 1200w, /magazine-assets/1/10-1800.webp 1800w",
+      "text": "HOLD THAT JUMP!\nLUMINE ARCADE\nPlay Red Square\nNO-HIT CLEAR • 30 SEC MIN.\n1,500 XP + 150 Coins\nRed Square inspired Lava Cat on page 6.\nJump on the right on a phone. Tap for a hop. Hold to go higher.\nPlay Breadface\nALL CRUMBS • 20 SEC MIN.\n1,200 XP + 120 Coins\nRooftop Warm-up\n10 TWINKLE WORLD   /   NO. 1 ARCADE    /    JUMP TRICKS",
+      "links": [
+        {
+          "x": 5.66667,
+          "y": 35.98859,
+          "w": 56.16666,
+          "h": 22.06322,
+          "href": "/app/2",
+          "label": "Play Red Square"
+        },
+        {
+          "x": 63.83334,
+          "y": 34.52862,
+          "w": 29.5,
+          "h": 16.02694,
+          "href": "/app/2",
+          "label": "Play Red Square"
+        },
+        {
+          "x": 5.66667,
+          "y": 69.67224,
+          "w": 56.16666,
+          "h": 22.33902,
+          "href": "/app/316",
+          "label": "Play Breadface"
+        },
+        {
+          "x": 63.83334,
+          "y": 68.35017,
+          "w": 29.5,
+          "h": 14.96633,
+          "href": "/app/316",
+          "label": "Play Breadface"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "title": "Infinity Craft • Six ways to start",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/11-200.webp",
+      "src": "/magazine-assets/1/11-1200.webp",
+      "srcSet": "/magazine-assets/1/11-640.webp 640w, /magazine-assets/1/11-1200.webp 1200w, /magazine-assets/1/11-1800.webp 1800w",
+      "text": "SIX STARTERS. ONE TARGET.\nPlay Infinity Craft\nDrag Water onto Fire. Steam! What could\nyou make with Steam? Try a second mix.\nToday’s Star 5,000 XP + 500 Coins\nMake the target word using just the six starters. No hints\ntoday? Match or beat the move count marked par for\n3,000 more XP and 300 more Coins.\nSign in to earn in these games. Daily limits apply.\n11TWINKLE WORLD   /   NO. 1 ARCADE    /    INFINITY CRAFT",
+      "links": [
+        {
+          "x": 10.13333,
+          "y": 28.9899,
+          "w": 81.06666,
+          "h": 35.82491,
+          "href": "/app/1499",
+          "label": "Play Infinity Craft"
+        },
+        {
+          "x": 6.66667,
+          "y": 66.22895,
+          "w": 88.00001,
+          "h": 12.37375,
+          "href": "/app/1499",
+          "label": "Play Infinity Craft"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "title": "Nonogram • Reveal the picture",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/12-200.webp",
+      "src": "/magazine-assets/1/12-1200.webp",
+      "srcSet": "/magazine-assets/1/12-640.webp 640w, /magazine-assets/1/12-1200.webp 1200w, /magazine-assets/1/12-1800.webp 1800w",
+      "text": "PIXEL PUZZLE\nLittle Tree   /   Tutorial\nNonogram Puzzle\nIn Daily challenges, solve a\n5 × 5 in at least 20 seconds.\nUp to three per day.\n3,000 XP + 300 Coins\nPLAY\nTAP OR SCAN\n1   1\n2\n5\n4\n5\n4\n3\n4\n1\n2\nPAPER BONUS\nWhat’s in the grid?\nFill the number of squares\nshown in each row or column.\nTwo numbers? Leave a gap\nbetween the two groups.\nTry the 5s first.\nA heart!\n12 TWINKLE WORLD   /   NO. 1 PUZZLE GAMES    /    NONOGRAM",
+      "links": [
+        {
+          "x": 5.33333,
+          "y": 33.77568,
+          "w": 41.5,
+          "h": 29.55302,
+          "href": "/app/1366",
+          "label": "Play Nonogram"
+        },
+        {
+          "x": 50.33332,
+          "y": 51.85186,
+          "w": 41.83335,
+          "h": 13.43434,
+          "href": "/app/1366",
+          "label": "Play Nonogram"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "title": "RushHour • Clear a path",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/13-200.webp",
+      "src": "/magazine-assets/1/13-1200.webp",
+      "srcSet": "/magazine-assets/1/13-640.webp 640w, /magazine-assets/1/13-1200.webp 1200w, /magazine-assets/1/13-1800.webp 1800w",
+      "text": "TRAFFIC JAM!\nClassic   /   Beginner 1\nRushHour\nClassic, then Beginner. Clear\nit without hints. 15 seconds\nminimum. Up to three per day.\n500 XP + 50 Coins\nPLAY\nTAP OR SCAN\nPAPER BONUS\nThree slides to escape!\nSlide each car forward or back.\nNo turns. No jumping. Get the red\ncar out through the exit on the right.\nGreen left one, yellow down two,\nthen slide red to the exit.\n13TWINKLE WORLD   /   NO. 1 PUZZLE GAMES    /    RUSHHOUR",
+      "links": [
+        {
+          "x": 7.66667,
+          "y": 35.01932,
+          "w": 41.5,
+          "h": 27.41928,
+          "href": "/app/2799",
+          "label": "Play RushHour"
+        },
+        {
+          "x": 53.00001,
+          "y": 51.85186,
+          "w": 41.66667,
+          "h": 13.43434,
+          "href": "/app/2799",
+          "label": "Play RushHour"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "title": "Word Master • A sleeping monster",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/14-200.webp",
+      "src": "/magazine-assets/1/14-1200.webp",
+      "srcSet": "/magazine-assets/1/14-640.webp 640w, /magazine-assets/1/14-1200.webp 1200w, /magazine-assets/1/14-1800.webp 1800w",
+      "text": "WORD\nMASTER\nIT’S ALIVE!\nWho got here first?\nType a word in Word Master. First on Twinkle to find it?\nYou’re its discoverer! If someone got there first, look for\na chance to collect it.\nSee a monster?\nTap “Wake it!” or\n“Battle!” To play later,\nuse “Capture” to save\nit in your Monster Den.\nPLAY WORD MASTER\nPAPER BONUS   15\n14 TWINKLE WORLD   /   NO. 1 WORD MASTER    /    DISCOVER",
+      "links": [
+        {
+          "x": 5.66667,
+          "y": 62.01984,
+          "w": 53.33333,
+          "h": 29.51251,
+          "href": "/chat/vocabulary",
+          "label": "Open Word Master and Word Battle"
+        },
+        {
+          "x": 61.83333,
+          "y": 74.59596,
+          "w": 30.83333,
+          "h": 14.96633,
+          "href": "/chat/vocabulary",
+          "label": "Open Word Master and Word Battle"
+        },
+        {
+          "x": 62.16667,
+          "y": 89.79798,
+          "w": 30.0,
+          "h": 4.24242,
+          "href": "/magazine/1?page=15",
+          "label": "Page 15 · Word Battle • Mallow strikes back"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "title": "Word Battle • Mallow strikes back",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/15-200.webp",
+      "src": "/magazine-assets/1/15-1200.webp",
+      "srcSet": "/magazine-assets/1/15-640.webp 640w, /magazine-assets/1/15-1200.webp 1200w, /magazine-assets/1/15-1800.webp 1800w",
+      "text": "MALLOW Lv. 4\nYOU\nWORD BATTLE!\nPAPER BONUS Play two opening moves. Circle each answer.\nATTACK! Hit with the new word. What’s a mallow?\nA a fluffy bird B a flowering plant\nPHANTOM ACCENT! Mallow strikes back!\nDefend with a word you’ve met. Get it right to hit back!\n“A big gray ______ floated across the sky.”\nA cloud B crowd\nFinish to see the meaning. SEE ITS CARD    16\nB, then A. COUNTER BREAK! You stopped Phantom Accent.\nGot away? Try Den, then Escaped, after 24 hours.\n15TWINKLE WORLD   /   NO. 1 WORD BATTLE    /    COUNTER BREAK",
+      "links": [
+        {
+          "x": 55.0,
+          "y": 81.66666,
+          "w": 39.83333,
+          "h": 5.42088,
+          "href": "/magazine/1?page=16",
+          "label": "Page 16 · Word Battle Black AI Cards • Into the Forge"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "title": "Word Battle Black AI Cards • Into the Forge",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/16-200.webp",
+      "src": "/magazine-assets/1/16-1200.webp",
+      "srcSet": "/magazine-assets/1/16-640.webp 640w, /magazine-assets/1/16-1200.webp 1200w, /magazine-assets/1/16-1800.webp 1800w",
+      "text": "WORD BATTLE    /    BLACK AI CARDS\nINTO THE FORGE!\nMALLOW\nSUPERIOR   /   #82705\nLL\nwings\nA + O\ntwo eyes\nTap the card to see it on Twinkle.\nYour monster can star on a Black card!\nWin a new Word Battle to earn Ink Dust. Sometimes you\nget Parchment Essence, too. Both go in your Satchel.\nIn Word Master, tap Trade. Open Forge Bench in your Satchel.\nPick a recipe under Word Battle Black AI Cards. Choose\na word you beat from the Word Inspiration list or let the\nForge pick one. Forging uses up the materials.\nTry the Common recipe NEXT PAGE\n16 TWINKLE WORLD   /   NO. 1 THE FORGE    /    MALLOW",
+      "links": [
+        {
+          "x": 6.76219,
+          "y": 18.9351,
+          "w": 43.47562,
+          "h": 43.67861,
+          "href": "/ai-cards/?cardId=82705",
+          "label": "View the Mallow AI Card"
+        },
+        {
+          "x": 5.16667,
+          "y": 87.08754,
+          "w": 88.33334,
+          "h": 7.07071,
+          "href": "/magazine/1?page=17",
+          "label": "Page 17 · Black card hunt • A three-digit code"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "title": "Black card hunt • A three-digit code",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/17-200.webp",
+      "src": "/magazine-assets/1/17-1200.webp",
+      "srcSet": "/magazine-assets/1/17-640.webp 640w, /magazine-assets/1/17-1200.webp 1200w, /magazine-assets/1/17-1800.webp 1800w",
+      "text": "CRACK THE CODE!\nCount each monster’s eyes. Do the vowels match?\nAERO\nELITE   /   #82712\nCATS\nCOMMON   /   #82828\n STARBURST\nRARE   /   #83256\nTap a card to see it on Twinkle.\n3  /  1  /  2     You found it!\nCOMMON RECIPE 100 Ink Dust + 8 Parchment Essence\nPick Common. When ready, tap “Forge Common Black Card”.\n17TWINKLE WORLD   /   NO. 1 THE FORGE    /    CARD HUNT",
+      "links": [
+        {
+          "x": 7.28733,
+          "y": 18.7515,
+          "w": 29.42535,
+          "h": 29.19732,
+          "href": "/ai-cards/?cardId=82712",
+          "label": "View the Aero AI Card"
+        },
+        {
+          "x": 37.61112,
+          "y": 17.67677,
+          "w": 26.44444,
+          "h": 28.04714,
+          "href": "/ai-cards/?cardId=82828",
+          "label": "View the Cats AI Card"
+        },
+        {
+          "x": 64.954,
+          "y": 18.7515,
+          "w": 29.42535,
+          "h": 29.19732,
+          "href": "/ai-cards/?cardId=83256",
+          "label": "View the Starburst AI Card"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "title": "Twinkle Explorers • Find Striate",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/18-200.webp",
+      "src": "/magazine-assets/1/18-1200.webp",
+      "srcSet": "/magazine-assets/1/18-640.webp 640w, /magazine-assets/1/18-1200.webp 1200w, /magazine-assets/1/18-1800.webp 1800w",
+      "text": "TWINKLE EXPLORERS\nTHIS WORD\nGUARDS\nA HOUSE!\nTAP THE CARD\nMeet Striate!\nThis Black card came to life in\nFirestar’s World. Its guardian now\npatrols M & M Property.\nVisit as a guest\nScan below. Look for “Arrived at\nM & M Property!” Drag to look\naround. Can you find a gold crown\nand a round golden belly?\nWalk with the arrow keys or WASD.\nOn a phone, use the left joystick.\nTAP OR SCAN TO PLAY\n18 TWINKLE WORLD   /   NO. 1 TWINKLE EXPLORERS    /    VISIT",
+      "links": [
+        {
+          "x": 6.0995,
+          "y": 47.43719,
+          "w": 29.80099,
+          "h": 29.57006,
+          "href": "/ai-cards/?cardId=82719",
+          "label": "View the Striate AI Card"
+        },
+        {
+          "x": 72.16667,
+          "y": 78.367,
+          "w": 21.16667,
+          "h": 15.43771,
+          "href": "/app/363/visit-mountains1-107",
+          "label": "Visit Striate in Firestar’s World"
+        },
+        {
+          "x": 5.0,
+          "y": 88.85522,
+          "w": 65.0,
+          "h": 5.06734,
+          "href": "/app/363/visit-mountains1-107",
+          "label": "Visit Striate in Firestar’s World"
+        },
+        {
+          "x": 37.16667,
+          "y": 45.9596,
+          "w": 55.66667,
+          "h": 14.84848,
+          "href": "/magazine/1?page=19",
+          "label": "Page 19 · Twinkle Explorers • Summon a guardian"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "title": "Twinkle Explorers • Summon a guardian",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/19-200.webp",
+      "src": "/magazine-assets/1/19-1200.webp",
+      "srcSet": "/magazine-assets/1/19-640.webp 640w, /magazine-assets/1/19-1200.webp 1200w, /magazine-assets/1/19-1800.webp 1800w",
+      "text": "STRIATE\nMAP-SONG GUARDIAN\nFIRESTAR’S WORLD    /    CREATIVE MODE\nTry a summon\nSign in. Open Menu,\nthen Summon AI Cards.\nGo to My Cards.\nPick a Black Word\nBattle card you own.\nTap Preview for a free\nlook. You keep the card.\nA new summon uses 5% of your full AI Battery.\nYou can summon each card once. Check the cost before you\ntap Bring to life. On your land, tap Guard this plot.\nGive your guardian a dream house 20\n19TWINKLE WORLD   /   NO. 1 TWINKLE EXPLORERS    /    SUMMON",
+      "links": [
+        {
+          "x": 7.66667,
+          "y": 45.8749,
+          "w": 51.66667,
+          "h": 23.97411,
+          "href": "/app/363/visit-mountains1-107",
+          "label": "Visit Striate in Firestar’s World"
+        },
+        {
+          "x": 6.83333,
+          "y": 86.85185,
+          "w": 87.83334,
+          "h": 7.18855,
+          "href": "/magazine/1?page=20",
+          "label": "Page 20 · Crown house • Will it fit?"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 20,
+      "title": "Crown house • Will it fit?",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/20-200.webp",
+      "src": "/magazine-assets/1/20-1200.webp",
+      "srcSet": "/magazine-assets/1/20-640.webp 640w, /magazine-assets/1/20-1200.webp 1200w, /magazine-assets/1/20-1800.webp 1800w",
+      "text": "CAN IT FIT?\nThe crown needs room! PAPER BONUS\nOn paper, this guardian is a rectangle 5 bricks wide\nand 4 high. The opening is only 3 by 3.\nCross out the fewest bricks to make it fit.\nKeep the doorway in the middle. No turning the model!\n5\n4\nPAPER MODEL\nMAKE YOUR DESIGN    21 11 bricks! Take 3 from each side and 5 above.\n20 TWINKLE WORLD   /   NO. 1 CROWN HOUSE    /    PAPER PUZZLE",
+      "links": [
+        {
+          "x": 4.33333,
+          "y": 88.61953,
+          "w": 34.33333,
+          "h": 5.42087,
+          "href": "/magazine/1?page=21",
+          "label": "Page 21 · Crown house • Direct the design"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 21,
+      "title": "Crown house • Direct the design",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/21-200.webp",
+      "src": "/magazine-assets/1/21-1200.webp",
+      "srcSet": "/magazine-assets/1/21-640.webp 640w, /magazine-assets/1/21-1200.webp 1200w, /magazine-assets/1/21-1800.webp 1800w",
+      "text": "CROWN HOUSE!\nLANTERN COTTAGE    /    PRESET PREVIEW\nTry a design\nOn your plot, open\nZero · Ciel · Lumine.\nPick Lumine. Check\nyour AI Battery.\nDesign a brick\nhouse with a\ncrown on top.\nTap Ask. Walk through the private preview. Tap Refine.\nMake the opening 5 blocks wide and 4 blocks high.\nCheck the size again. Happy with it? Tap Build here.\n21TWINKLE WORLD   /   NO. 1 CROWN HOUSE    /    DESIGN STUDIO",
+      "links": [
+        {
+          "x": 7.66667,
+          "y": 48.48959,
+          "w": 52.33334,
+          "h": 24.28345,
+          "href": "/app/363/visit-mountains1-107",
+          "label": "Visit Striate in Firestar’s World"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 22,
+      "title": "Team up • The silent round",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/22-200.webp",
+      "src": "/magazine-assets/1/22-1200.webp",
+      "srcSet": "/magazine-assets/1/22-640.webp 640w, /magazine-assets/1/22-1200.webp 1200w, /magazine-assets/1/22-1800.webp 1800w",
+      "text": "THREE FRIENDS    /    ONE GAME\nNO HINTS!\nCan you keep a straight face?\nPick a game in Build Studio’s Community.\nLet one friend play. No hints from the others!\nTrade jobs after one round.\nOne friend spots the first moment the player hesitates.\nThe other watches for a grin. Did you see the same thing?\n22 TWINKLE WORLD   /   NO. 1 TEAM UP    /    THE SILENT ROUND",
+      "links": [
+        {
+          "x": 5.0,
+          "y": 69.29293,
+          "w": 87.49999,
+          "h": 12.84511,
+          "href": "/build/community/recent",
+          "label": "Explore recent community games"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 23,
+      "title": "Community • Tell the maker",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/23-200.webp",
+      "src": "/magazine-assets/1/23-1200.webp",
+      "srcSet": "/magazine-assets/1/23-640.webp 640w, /magazine-assets/1/23-1200.webp 1200w, /magazine-assets/1/23-1800.webp 1800w",
+      "text": "THE COMMENT CHALLENGE\nTELL THE MAKER!\nWhich moment would you play again?\nTry a comment for Lava Cat, the game on page 6.\n“Cool!”\nWhat made it cool?\nName the exact bit.\n“I thought I’d fall in the lava again.\nThen I jumped a second time in the air\nand landed right on the edge!”\nNow try it for real\nSign in. Open a game someone made. Tap the speech\nbubbles by the game to open Comments. If you want\nto post, tell the maker one true thing you noticed.\nMy favorite part was…\n23TWINKLE WORLD   /   NO. 1 TEAM UP    /    COMMENTS",
+      "links": [
+        {
+          "x": 7.5,
+          "y": 26.04378,
+          "w": 85.83334,
+          "h": 3.77104,
+          "href": "/magazine/1?page=6",
+          "label": "Page 6 · Lumine • Make Lava Cat"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 24,
+      "title": "Daily Reflection • A change of mind",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/24-200.webp",
+      "src": "/magazine-assets/1/24-1200.webp",
+      "srcSet": "/magazine-assets/1/24-640.webp 640w, /magazine-assets/1/24-1200.webp 1200w, /magazine-assets/1/24-1800.webp 1800w",
+      "text": "DAILY REFLECTION\nI changed\nmy mind.\nTake a minute on paper.\nWhen did you change your mind\nabout something today?\nWhat made you think again?\nOPEN ON TWINKLE\n24 TWINKLE WORLD   /   NO. 1 DAILY REFLECTION    /    A QUESTION",
+      "links": [
+        {
+          "x": 72.33334,
+          "y": 78.48484,
+          "w": 19.83333,
+          "h": 15.55556,
+          "href": "/daily-reflection",
+          "label": "Open Daily Reflection"
+        },
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 25,
+      "title": "Daily Reflection • A page for two",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/25-200.webp",
+      "src": "/magazine-assets/1/25-1200.webp",
+      "srcSet": "/magazine-assets/1/25-640.webp 640w, /magazine-assets/1/25-1200.webp 1200w, /magazine-assets/1/25-1800.webp 1800w",
+      "text": "One question, two stories\nAsk someone at home to try it too. Write separately.\nYou each decide how much you want to share.\nAt first, I thought…\nThen I noticed…\nNext time, I might…\nOn Twinkle\nClassic\nGet a question\npicked for you.\nTraining\nPick a stat you\nwant to grow.\nRead the rules first. In timed writing, Backspace is off.\nA 10-second pause sends your answer.\nZero\n Ciel\nWant to share?\nYou can share your writing with an AI\ncompanion on Twinkle. Tap either\nShare with Zero or Share with Ciel.\nShare to Feed is a separate choice.\n25TWINKLE WORLD   /   NO. 1 DAILY REFLECTION    /    YOUR TURN",
+      "links": [
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 26,
+      "title": "부모님께 드리는 편지",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/26-200.webp",
+      "src": "/magazine-assets/1/26-1200.webp",
+      "srcSet": "/magazine-assets/1/26-640.webp 640w, /magazine-assets/1/26-1200.webp 1200w, /magazine-assets/1/26-1800.webp 1800w",
+      "text": "부모님께 드리는 편지\n안녕하세요.\n트윈클 놀이터 관리자 이종욱입니다.\n아이가 만든 게임을 한 판 해 보세요. 고양이가 용암을 뛰어넘다\n그만 빠집니다. 다시 해 봐도 꼭 그 자리에서 빠져요.\n옆에서 말없이 지켜보던 아이가 묻습니다.\n“여기서 한 번 더 점프할 수 있으면 어때?”\n제가 가장 좋아하는 순간입니다. 아이는 자기 생각을 영어로\n전하고, 게임을 조금 고친 뒤 다시 휴대폰을 내밉니다.\n“이번엔 어때?” 아이들이 이렇게 마음껏 만들어 보고 함께\n놀 수 있는 곳. 저는 그런 놀이터를 만들고 싶었습니다.\n26 TWINKLE WORLD   /   NO. 1 FAMILY    /    A LETTER",
+      "links": [
+        {
+          "x": 5.33333,
+          "y": 94.86532,
+          "w": 87.33332,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 27,
+      "title": "아이와 함께하는 첫 놀이",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/27-200.webp",
+      "src": "/magazine-assets/1/27-1200.webp",
+      "srcSet": "/magazine-assets/1/27-640.webp 640w, /magazine-assets/1/27-1200.webp 1200w, /magazine-assets/1/27-1800.webp 1800w",
+      "text": "오늘은 이렇게 물어보세요\n“네가 만든 거, 나도 한 번 해 봐도 돼?”\n아직 만든 게임이 없다면 7쪽에서 고양이와 함께 용암을 건너 보세요.\n먼저 한 판 해 보기 6쪽\n아이에게 설명을 듣기 전에 직접 해 보세요. 어디서 웃었는지,\n어디서 잠깐 멈췄는지 말해 주면 다음 아이디어가 생깁니다.\nDaily Reflection으로 대화 열기 24쪽\n“오늘 네가 생각을 바꾼 순간이 있었어? 내가 먼저 얘기해 볼까?”\n글을 제출해도 피드에 자동으로 올라가지는 않아요.\n아이가 들려주고 싶은 만큼만 들어 주세요.\n함께 지켜 주세요\n실명, 연락처, 학교 이름은 공개 글에 쓰지 않도록 함께 확인해 주세요.\n불편한 일이 생기면 가까운 어른에게 바로 이야기하도록 알려 주세요.\n27TWINKLE WORLD   /   NO. 1 FAMILY    /    PLAY TOGETHER",
+      "links": [
+        {
+          "x": 7.33333,
+          "y": 49.14142,
+          "w": 86.83334,
+          "h": 10.84175,
+          "href": "/magazine/1?page=6",
+          "label": "Page 6 · Lumine • Make Lava Cat"
+        },
+        {
+          "x": 7.33333,
+          "y": 62.92929,
+          "w": 86.83334,
+          "h": 10.84175,
+          "href": "/magazine/1?page=24",
+          "label": "Page 24 · Daily Reflection • A change of mind"
+        },
+        {
+          "x": 7.33333,
+          "y": 94.86532,
+          "w": 87.33334,
+          "h": 4.24242,
+          "href": "/magazine/1?page=3",
+          "label": "Page 3 · Watch a video • Contents"
+        }
+      ]
+    },
+    {
+      "number": 28,
+      "title": "트윈클에서 만나요",
+      "width": 1800,
+      "height": 2546,
+      "thumbnail": "/magazine-assets/1/28-200.webp",
+      "src": "/magazine-assets/1/28-1200.webp",
+      "srcSet": "/magazine-assets/1/28-640.webp 640w, /magazine-assets/1/28-1200.webp 1200w, /magazine-assets/1/28-1800.webp 1800w",
+      "text": "TWINKLE WORLD    /    NO. 1\n“오늘은 네가 안내해 줄래?”\n아이가 좋아하는 곳부터 함께 둘러보세요.\n트윈클 놀이터로 가기\nwww.twin-kle.com\n웹사이트 문의 mikey@twin-kle.com\n수업·수강료 문의 트윈클어학원 대치 본원 02-565-9773",
+      "links": [
+        {
+          "x": 5.5,
+          "y": 82.60943,
+          "w": 18.00001,
+          "h": 12.72727,
+          "href": "/",
+          "label": "Open Twinkle"
+        },
+        {
+          "x": 24.33333,
+          "y": 82.2559,
+          "w": 56.66666,
+          "h": 6.59932,
+          "href": "/",
+          "label": "Open Twinkle"
+        },
+        {
+          "x": 24.33333,
+          "y": 89.44445,
+          "w": 56.16667,
+          "h": 3.6532,
+          "href": "mailto:mikey@twin-kle.com",
+          "label": "Email Twinkle website support"
+        },
+        {
+          "x": 24.33333,
+          "y": 93.68687,
+          "w": 71.0,
+          "h": 3.6532,
+          "href": "tel:+8225659773",
+          "label": "Call Twinkle Academy in Daechi"
+        }
+      ]
+    }
+  ]
+}

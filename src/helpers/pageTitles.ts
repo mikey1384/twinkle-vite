@@ -41,6 +41,7 @@ const sectionTitles = new Map([
   ['exam-report', 'Arena Exam Report'],
   ['explore', 'Explore'],
   ['friends', 'Friends'],
+  ['magazine', 'Twinkle World'],
   ['grammarbles', 'Grammarbles'],
   ['groups', 'Groups'],
   ['join', 'Join a Class'],

@@ -1,0 +1,354 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import Icon from '~/components/Icon';
+import { trackEvent } from '~/helpers/analytics';
+import { Brand, Download, Editions } from './Header';
+import {
+  pageNumber,
+  readPosition,
+  rememberPosition,
+  resolvePageLink,
+  safeDestination,
+  spread,
+  type Issue,
+  type Page
+} from './issue';
+import usePageGestures from './usePageGestures';
+
+const landscape = '(min-width: 840px) and (orientation: landscape)';
+
+export default function Reader({ issue }: { issue: Issue }) {
+  const [search, setSearch] = useSearchParams();
+  const ko = issue.language === 'ko';
+  const count = issue.pages.length;
+  const [saved] = useState(() => readPosition(issue));
+  const page = search.has('page')
+    ? pageNumber(search.get('page'), count)
+    : saved;
+  const [wide, setWide] = useState(() => matchMedia(landscape).matches);
+  const [showLinks, setShowLinks] = useState(false);
+  const picker = useRef<HTMLDialogElement>(null);
+  const { first, last } = spread(page, count, wide);
+  const pages = issue.pages.slice(first - 1, last);
+  const [backwards, setBackwards] = useState(false);
+  const go = useCallback(
+    (number: number) => {
+      setBackwards(number < first);
+      const params = new URLSearchParams(search);
+      params.set('page', String(number));
+      setSearch(params, { replace: true, preventScrollReset: true });
+    },
+    [search, setSearch, first]
+  );
+  const turn = useCallback(
+    (forward: boolean) => {
+      // History updates before React commits a new spread. Fast consecutive
+      // keys must turn from the latest destination, even during that gap.
+      const params = new URLSearchParams(window.location.search);
+      const current = params.has('page')
+        ? pageNumber(params.get('page'), count)
+        : page;
+      const range = spread(current, count, wide);
+      if (forward ? range.last < count : range.first > 1) {
+        go(forward ? range.next : range.previous);
+      }
+    },
+    [page, count, wide, go]
+  );
+  const { stage, book, style, zoomed, toggleZoom, reset } =
+    usePageGestures(turn);
+
+  useEffect(() => {
+    const rule = matchMedia(landscape);
+    function resize() {
+      setWide(rule.matches);
+    }
+    rule.addEventListener('change', resize);
+    return () => rule.removeEventListener('change', resize);
+  }, []);
+
+  useEffect(() => {
+    trackEvent('magazine_read', { issue_number: issue.issue });
+  }, [issue]);
+
+  useEffect(() => {
+    if (search.get('page') !== String(page)) go(page);
+    rememberPosition(issue, page);
+  }, [issue, page, search, go]);
+
+  useEffect(() => {
+    reset();
+  }, [first, last, page, reset]);
+
+  useEffect(() => {
+    function keys(event: KeyboardEvent) {
+      if (
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.defaultPrevented ||
+        picker.current?.open
+      )
+        return;
+      switch (event.key) {
+        case 'ArrowLeft':
+          turn(false);
+          break;
+        case 'ArrowRight':
+          turn(true);
+          break;
+        case 'Home':
+          go(1);
+          break;
+        case 'End':
+          go(count);
+          break;
+        case 'Escape':
+          reset();
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+    }
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  }, [count, go, reset, turn]);
+
+  const zoomLabel = ko
+    ? zoomed
+      ? '화면에 맞추기'
+      : '확대'
+    : zoomed
+      ? 'Fit to screen'
+      : 'Zoom in';
+  return (
+    <main
+      lang={issue.language}
+      className={'tw-mag tw-reader' + (showLinks ? ' tw-hints' : '')}
+    >
+      <header>
+        <Brand language={issue.language} />
+        <Editions language={issue.language} />
+        <div className="tw-tools">
+          <button
+            title={ko ? '링크 강조 표시' : 'Highlight links'}
+            aria-label={ko ? '링크 강조 표시' : 'Highlight links'}
+            aria-pressed={showLinks}
+            onClick={() => setShowLinks(!showLinks)}
+          >
+            <Icon icon="link" />
+          </button>
+          <button title={zoomLabel} aria-label={zoomLabel} onClick={toggleZoom}>
+            <Icon icon={zoomed ? 'minus' : 'plus'} />
+          </button>
+          <Download issue={issue} />
+        </div>
+      </header>
+      <div className="tw-stage" ref={stage}>
+        <div
+          className="tw-book"
+          ref={book}
+          style={{
+            ...style,
+            width:
+              'min(100cqw, ' +
+              (100 * pages.length * pages[0].width) / pages[0].height +
+              'cqh)'
+          }}
+        >
+          <div
+            key={first}
+            className={'tw-turn' + (backwards ? ' tw-back' : '')}
+          >
+            {pages.map((sheet) => (
+              <Sheet
+                key={sheet.number}
+                sheet={sheet}
+                issue={issue}
+                go={go}
+                zoomed={zoomed}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+      <nav
+        className="tw-pager"
+        aria-label={ko ? '페이지 이동' : 'Page controls'}
+      >
+        <button
+          aria-label={ko ? '이전 페이지' : 'Previous page'}
+          disabled={first === 1}
+          onClick={() => turn(false)}
+        >
+          <Icon icon="chevron-left" />
+        </button>
+        <button
+          className="tw-page-button"
+          title={ko ? '전체 보기' : 'All pages'}
+          aria-label={ko ? '모든 페이지 보기' : 'Browse all pages'}
+          onClick={() => {
+            picker.current?.showModal();
+            picker.current
+              ?.querySelector('[aria-current]')
+              ?.scrollIntoView({ block: 'center' });
+          }}
+        >
+          <Icon icon="list" />
+          <span aria-live="polite">
+            {first}
+            {first !== last && '–' + last} <span>/ {count}</span>
+          </span>
+        </button>
+        <button
+          aria-label={ko ? '다음 페이지' : 'Next page'}
+          disabled={last === count}
+          onClick={() => turn(true)}
+        >
+          <Icon icon="chevron-right" />
+        </button>
+      </nav>
+      <dialog
+        className="tw-picker"
+        ref={picker}
+        aria-labelledby="tw-picker-title"
+      >
+        <header>
+          <h2 id="tw-picker-title">
+            {ko ? '창간호 · 전체 보기' : 'Issue 01 · All pages'}
+          </h2>
+          <button
+            aria-label={ko ? '전체 보기 닫기' : 'Close pages'}
+            onClick={() => picker.current?.close()}
+          >
+            <Icon icon="xmark" />
+          </button>
+        </header>
+        <div className="tw-grid">
+          {issue.pages.map((p) => (
+            <button
+              key={p.number}
+              aria-current={p.number === page ? 'page' : undefined}
+              aria-label={
+                (ko ? p.number + '쪽' : 'Page ' + p.number) + ' · ' + p.title
+              }
+              onClick={() => {
+                picker.current?.close();
+                go(p.number);
+              }}
+            >
+              <img
+                loading="lazy"
+                src={p.thumbnail}
+                width={p.width}
+                height={p.height}
+                alt=""
+              />
+              {p.number}
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </main>
+  );
+}
+
+function Sheet({
+  sheet,
+  issue,
+  go,
+  zoomed
+}: {
+  sheet: Page;
+  issue: Issue;
+  go: (number: number) => void;
+  zoomed: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const counted = useRef(false);
+  const navigate = useNavigate();
+  return (
+    <article
+      className="tw-sheet"
+      style={{ aspectRatio: sheet.width + '/' + sheet.height }}
+      aria-label={sheet.title}
+    >
+      {failed ? (
+        <button onClick={() => setFailed(false)}>
+          {issue.language === 'ko'
+            ? sheet.number + '쪽 다시 불러오기'
+            : 'Reload page ' + sheet.number}
+        </button>
+      ) : (
+        <>
+          <img
+            src={sheet.src}
+            srcSet={sheet.srcSet}
+            sizes={zoomed ? '1800px' : 'min(100vw,71vh)'}
+            draggable={false}
+            alt={sheet.title}
+            onError={() => setFailed(true)}
+            onLoad={() => {
+              if (!counted.current)
+                trackEvent('magazine_page', {
+                  issue_number: issue.issue,
+                  page_number: sheet.number
+                });
+              counted.current = true;
+            }}
+          />
+          <span className="tw-transcript">{sheet.text}</span>
+          {sheet.links
+            .filter((link) => safeDestination(link.href))
+            .map(({ x, y, w, h, href, label }, i) => {
+              const { target, page } = resolvePageLink(
+                href,
+                issue,
+                window.location.origin
+              );
+              return (
+                <a
+                  key={i}
+                  href={target}
+                  draggable={false}
+                  aria-label={label}
+                  title={label}
+                  style={{
+                    left: x + '%',
+                    top: y + '%',
+                    width: w + '%',
+                    height: h + '%'
+                  }}
+                  onClick={(e) => {
+                    if (
+                      e.defaultPrevented ||
+                      e.metaKey ||
+                      e.ctrlKey ||
+                      e.shiftKey ||
+                      e.altKey ||
+                      !href.startsWith('/')
+                    )
+                      return;
+                    e.preventDefault();
+                    if (page !== null) {
+                      go(page);
+                    } else {
+                      const app = /^\/app\/(\d+)/.exec(href);
+                      if (app)
+                        trackEvent('magazine_launch', {
+                          issue_number: issue.issue,
+                          page_number: sheet.number,
+                          app_id: Number(app[1])
+                        });
+                      navigate(target);
+                    }
+                  }}
+                />
+              );
+            })}
+        </>
+      )}
+    </article>
+  );
+}
