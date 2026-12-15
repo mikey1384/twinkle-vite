@@ -6,6 +6,7 @@ import MainContentComponent, { LazyProfileAppEmbed } from './MainContentComponen
 import MissionComponent from './MissionComponent';
 import UserComponent from './UserComponent';
 import DefaultComponent from './DefaultComponent';
+import MagazineEmbed from './MagazineEmbed';
 import AICardComponent from './AICardComponent';
 import SharedPromptComponent from './SharedPromptComponent';
 import AchievementUnlockComponent from './AchievementUnlockComponent';
@@ -140,6 +141,10 @@ export default function InternalComponent({
       return (
         <DefaultComponent linkType={linkType} src={src} isPreview={isPreview} />
       );
+    }
+    // Only advertise issues with a published cover and reader.
+    if (/^\/magazine\/1\/?(?:[?#]|$)/.test(src)) {
+      return <MagazineEmbed path={src} compact={isPreview} />;
     }
     if (book) {
       return (
