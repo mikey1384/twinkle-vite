@@ -420,6 +420,7 @@ export interface ChatPanelProps {
   chatEndRef: RefObject<HTMLDivElement | null>;
   onChatScroll: () => void;
   secretNoticeShown: boolean;
+  onDismissSecretNotice: () => void;
   onSecretDetected: () => void;
   onOpenAppSecrets?: () => void;
   draftMessage: string;

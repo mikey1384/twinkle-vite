@@ -52,6 +52,7 @@ interface ComposerProps {
   secretNoticeShown: boolean;
   onSecretDetected: () => void;
   onOpenAppSecrets?: () => void;
+  onAddSecret?: () => void;
   draftMessage: string;
   generating: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -83,6 +84,7 @@ export default function Composer({
   secretNoticeShown,
   onSecretDetected,
   onOpenAppSecrets,
+  onAddSecret,
   draftMessage,
   generating,
   inputRef,
@@ -447,6 +449,16 @@ export default function Composer({
               ? '2 apps referenced'
               : 'Reference an app'}
           </button>
+          {onAddSecret ? (
+            <GameCTAButton
+              onClick={onAddSecret}
+              aria-label="Add a private API key"
+              variant="neutral"
+              size="md"
+              icon="lock"
+              style={{ minWidth: '3rem', padding: '0.6rem 0.75rem' }}
+            />
+          ) : null}
           <GameCTAButton
             onClick={onOpenBuildChatUpload}
             aria-label="Attach a file"

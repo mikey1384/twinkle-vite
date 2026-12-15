@@ -52,6 +52,7 @@ interface TranscriptProps {
   // The roadmap card that belongs at the end of the chat (proposal,
   // milestone celebration or finished roadmap), already decided upstream.
   roadmapCard?: React.ReactNode;
+  secretCard?: React.ReactNode;
   onFixRuntimeObservationMessage: (
     message: ChatMessage
   ) => Promise<boolean> | boolean;
@@ -90,6 +91,7 @@ const Transcript = React.memo(function Transcript({
   thumbnailNudgePrompt,
   onThumbnailNudgeSelect,
   roadmapCard,
+  secretCard,
   onFixRuntimeObservationMessage,
   onDeleteMessage
 }: TranscriptProps) {
@@ -130,7 +132,7 @@ const Transcript = React.memo(function Transcript({
     </div>
   );
 
-  if (messages.length === 0) {
+  if (messages.length === 0 && !secretCard) {
     if (!normalizedRunError) {
       return emptyState;
     }
@@ -226,6 +228,7 @@ const Transcript = React.memo(function Transcript({
           onSelect={onThumbnailNudgeSelect}
         />
       ) : null}
+      {secretCard}
       <div ref={chatEndRef} />
     </div>
   );

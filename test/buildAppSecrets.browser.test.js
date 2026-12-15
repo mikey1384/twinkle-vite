@@ -16,6 +16,8 @@ import React, { useRef, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { createRoot } from 'react-dom/client';
 import AppSecretsSheet from './src/containers/Build/Editor/AppSecretsSheet';
+import SecretPromptBubble from './src/containers/Build/Editor/ChatPanel/SecretPromptBubble';
+import { latestSecretRequest, appSecretRequest } from './src/containers/Build/Editor/ChatPanel/helpers/appSecretRequest';
 import Composer from './src/containers/Build/Editor/ChatPanel/Composer';
 import { DraftSecretNotice } from './src/containers/Build/Editor/ChatPanel/SecretNotice';
 import AppSecretsParent from './src/containers/AppSecretsParent';
@@ -39,7 +41,24 @@ function Studio() {
   const [message,setMessage]=useState('');
   const [blocked,setBlocked]=useState(false);
   const onOpen=location.pathname==='/branch' ? undefined : ()=>setOpen(true);
-  return <section>
+  if (location.pathname === '/inline') {
+    const assistant = {
+      id: 12, role: 'assistant',
+      content: 'Add your key here to connect your app.\\n\\n' +
+        (location.search === '?deepseek' ? '🔒 Settings → App Secrets → DeepSeek' : '🔒 Settings → App Secrets → OpenAI')
+    };
+    const request = latestSecretRequest([assistant], false);
+    return <main className="inline">
+      <h2>Lumine</h2>
+      <p>{appSecretRequest(assistant)?.content}</p>
+      {request && !blocked && <SecretPromptBubble buildId={9} provider={request.provider}
+        intercepted={false} blocked={false} onUseAI={()=>{}}
+        onDismiss={()=>setBlocked(true)}
+        onSendMessage={(...args)=>{window.sent.push(args);return true;}}/>}
+      <textarea aria-label="Message Lumine" defaultValue="Unrelated draft" />
+    </main>;
+  }
+  return <section className="workspace">
     <aside>
       <h2>Lumine</h2>
       {location.pathname==='/legacy' && <DraftSecretNotice path="/app.js" line={7} onOpen={onOpen}/>}
@@ -119,9 +138,11 @@ const providers = [
 ];
 const html = `<!doctype html><meta charset="utf-8"><style>
   * {box-sizing:border-box} html{font:10px system-ui} body{margin:0;background:#f3f5fa}
-  section{height:calc(100dvh - 92px);margin:76px 16px 16px;position:relative;display:grid;grid-template-columns:380px 12px minmax(0,1fr);background:white}
+  .inline{max-width:380px;margin:auto;padding:12px;background:white;font-size:1.5rem}
+  .inline p{white-space:pre-line}.inline textarea{width:100%;margin-top:12px}
+  .workspace{height:calc(100dvh - 92px);margin:76px 16px 16px;position:relative;display:grid;grid-template-columns:380px 12px minmax(0,1fr);background:white}
   aside{display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:15px}
-  @media (max-width:767px){section{grid-template-columns:1fr}}
+  @media (max-width:767px){.workspace{grid-template-columns:1fr}}
 </style><div id="root"></div>`;
 const sample = 'sk-proj-' + 'a1B2C3d4'.repeat(4);
 test('Studio blocks chat keys and supports owner and parent actions at both widths', async () => {
@@ -142,7 +163,8 @@ test('Studio blocks chat keys and supports owner and parent actions at both widt
         errors.push(e.message);
         console.error(e.message);
       });
-      let adult = true,
+      let inline = false,
+        adult = true,
         status = 'none',
         secrets = [],
         requests = 0,
@@ -187,13 +209,13 @@ test('Studio blocks chat keys and supports owner and parent actions at both widt
           status = 'pending';
         } else if (req.method() === 'POST') {
           assert.deepEqual(body, {
-            provider: 'deepseek',
-            name: 'DEEPSEEK_API_KEY',
+            provider: inline ? 'openai' : 'deepseek',
+            name: inline ? 'OPENAI_API_KEY' : 'DEEPSEEK_API_KEY',
             value: sample
           });
           secrets = [
             {
-              ...providers[0],
+              ...providers[inline ? 1 : 0],
               id: 3,
               revision: 1,
               name: body.name,
@@ -242,12 +264,12 @@ test('Studio blocks chat keys and supports owner and parent actions at both widt
           ].some((el) => el.scrollWidth > el.clientWidth + 1)
         );
         assert.equal(overflow, false, state);
-        if (process.env.SECRET_SHOTS)
+        const shots =
+          process.env.BUILD_SECRET_SCREENSHOTS || process.env.SECRET_SHOTS;
+        if (shots)
           await page.screenshot({
-            path: path.join(
-              process.env.SECRET_SHOTS,
-              viewport.width + '-' + state + '.png'
-            )
+            fullPage: state.startsWith('inline-'),
+            path: path.join(shots, viewport.width + '-' + state + '.png')
           });
       };
       const button = (name) => page.getByRole('button', { name, exact: true });
@@ -369,6 +391,76 @@ test('Studio blocks chat keys and supports owner and parent actions at both widt
       await click('Withdraw and pause all keys');
       await page.getByText(/Approval withdrawn/).waitFor();
       assert.equal(decisions, 2);
+      inline = true;
+      status = 'approved';
+      await show('/inline?deepseek');
+      await value.waitFor();
+      assert.equal(await page.locator('select').inputValue(), 'deepseek');
+      await page.getByText('Only sent to api.deepseek.com').waitFor();
+      assert.ok(
+        !(await page.locator('main').innerText()).includes('🔒 Settings → App Secrets → ')
+      );
+      await check('inline-deepseek');
+      status = 'pending';
+      await show('/inline');
+      await page.getByText('Waiting for parent approval').waitFor();
+      assert.equal(await value.count(), 0);
+      assert.equal(await page.locator('dialog').count(), 0);
+      await check('inline-pending');
+      await composer.focus();
+      status = 'approved';
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await value.waitFor();
+      assert.equal(await page.locator('select').inputValue(), 'openai');
+      assert.equal(
+        await page.getByLabel('Name').inputValue(),
+        'OPENAI_API_KEY'
+      );
+      await page.getByText('Only sent to api.openai.com').waitFor();
+      assert.equal(await page.getByLabel('Name').isVisible(), false);
+      assert.ok(await page.getByLabel('API key', { exact: true }).isVisible());
+      assert.equal(
+        await page
+          .locator('[data-agent-off-limits="appSecrets"] input[type=password]')
+          .count(),
+        1
+      );
+      assert.ok(await composer.evaluate((el) => el === document.activeElement));
+      await check('inline-add');
+      await value.fill(sample);
+      const previous = await value.elementHandle();
+      await click('Dismiss');
+      await value.waitFor({ state: 'detached' });
+      assert.equal(await previous.evaluate((el) => el.value), '');
+      assert.deepEqual(await page.evaluate(() => window.sent), []);
+      await show('/inline');
+      await value.fill(sample);
+      await value.press('Enter');
+      await button('Continue with Lumine').waitFor();
+      assert.equal(await value.count(), 0);
+      assert.deepEqual(await page.evaluate(() => [window.sent, window.tests]), [
+        [],
+        []
+      ]);
+      assert.ok(!(await page.locator('body').innerText()).includes(sample));
+      await check('inline-saved');
+      await click('Test with my key');
+      await page.getByText('OpenAI connected successfully.').waitFor();
+      assert.deepEqual(await page.evaluate(() => window.tests), [
+        {
+          name: 'OPENAI_API_KEY',
+          buildId: 9,
+          token: 'test-token',
+          operation: 'openai.text',
+          input: { message: 'Reply with OK.' }
+        }
+      ]);
+      await click('Continue with Lumine');
+      await button('Continue with Lumine').waitFor({ state: 'detached' });
+      assert.equal(await composer.inputValue(), 'Unrelated draft');
+      assert.deepEqual(await page.evaluate(() => window.sent), [
+        ['Please continue using the App Secret named OPENAI_API_KEY.']
+      ]);
       assert.deepEqual(errors, []);
       await page.close();
     }

@@ -1,3 +1,4 @@
+import { appSecretRequest } from './helpers/appSecretRequest';
 import React, { useMemo, useState } from 'react';
 import { LUMINE_KEEPS_WORKING_NOTE } from '../../PreviewPanel/LumineAtWork/activity';
 import { css } from '@emotion/css';
@@ -107,7 +108,7 @@ export default function AssistantMessage({
     message.content
   )
     ? ''
-    : message.content;
+    : appSecretRequest(message, isStreamingTarget)?.content ?? message.content;
   const runtimeObservationResolved = Boolean(
     message.runtimeObservationResolved
   );

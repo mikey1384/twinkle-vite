@@ -2112,6 +2112,7 @@ export default function BuildEditor({
     draftCommentFeedback: buildChatDraftFeedback,
     onDraftCommentFeedbackChange: setBuildChatDraftFeedback,
     secretNoticeShown: secretNoticeBuildId === build.id,
+    onDismissSecretNotice: () => setSecretNoticeBuildId(null),
     onSecretDetected: handleSecretDetected,
     onOpenAppSecrets: openAppSecrets,
     onDraftMessageChange: (value) => {

@@ -8,10 +8,12 @@ export const BUILT_IN_AI_PROMPT =
 
 export default function SecretNotice({
   onOpen,
-  onUseAI
+  onUseAI,
+  inline = false
 }: {
   onOpen?: () => void;
   onUseAI: () => void;
+  inline?: boolean;
 }) {
   return (
     <div
@@ -57,7 +59,7 @@ export default function SecretNotice({
         That looks like a private key. I kept it out of your message. If you’ve
         shared it before, turn it off with the provider and make a new one.
       </p>
-      <SecretAction onOpen={onOpen} />
+      {!inline && <SecretAction onOpen={onOpen} />}
       <button type="button" onClick={onUseAI}>
         Or use Twinkle’s built-in AI (no key needed)
       </button>

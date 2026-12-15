@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { css, cx } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import Icon from '~/components/Icon';
 import {
@@ -68,55 +69,25 @@ export default function AppSecretsSheet({
   onClose: () => void;
   onUseAI: () => void;
 }) {
-  const auth = useAppContext((v) => v.requestHelpers.auth);
-  const authRef = useRef(auth);
-  authRef.current = auth;
-  const getToken = useAppContext((v) => v.requestHelpers.getBuildApiToken);
-  const fetchSecret = useAppContext((v) => v.requestHelpers.fetchBuildSecret);
   const { dialog, anchor } = useSheetPosition();
-  const [settings, setSettings] = useState<SecretSettings | null>(null);
-  const [editor, setEditor] = useState<SavedKey | 'add' | null>(null);
-  const [deleting, setDeleting] = useState<SavedKey | null>(null);
-  const [busy, setBusy] = useState('Loading keys…');
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  const locked = useRef(false);
-  const generation = useRef(0);
-  const [emailVersion, setEmailVersion] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
-  const eligibility = settings?.eligibility;
-  const pending = eligibility?.parentApprovalStatus === 'pending';
-  const canUse = eligibility?.canManageSecrets;
-  const providers = eligibility?.supportedProviders || [];
-
-  useEffect(() => {
-    let active = true;
-    async function refresh() {
-      if (locked.current) return;
-      const id = ++generation.current;
-      try {
-        const result = await manageBuildSecrets(authRef.current().headers, buildId);
-        if (active && id === generation.current) setSettings(result);
-      } catch {
-        if (active && !pending)
-          setError('Couldn’t load App Secrets. Please try again.');
-      } finally {
-        if (active && id === generation.current) setBusy('');
-      }
-    }
-    if (!settings) void refresh();
-    const timer = pending
-      ? window.setInterval(() => {
-          if (document.visibilityState === 'visible') void refresh();
-        }, 12000)
-      : undefined;
-    if (pending) window.addEventListener('focus', refresh);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [buildId, pending, settings]);
+  const {
+    settings,
+    editor,
+    setEditor,
+    deleting,
+    setDeleting,
+    busy,
+    note,
+    error,
+    emailVersion,
+    eligibility,
+    canUse,
+    providers,
+    clear,
+    change,
+    testKey
+  } = useAppSecrets(buildId);
 
   useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;
@@ -347,22 +318,105 @@ export default function AppSecretsSheet({
     </>
   );
 
-  function clear() {
-    setError('');
-    setNote('');
-  }
-
   function back() {
     if ((!editor && !deleting) || busy) return onClose();
     setEditor(null);
     setDeleting(null);
     clear();
   }
+}
+
+function useAppSecrets(buildId: number) {
+  const auth = useAppContext((v) => v.requestHelpers.auth);
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  const getToken = useAppContext((v) => v.requestHelpers.getBuildApiToken);
+  const fetchSecret = useAppContext((v) => v.requestHelpers.fetchBuildSecret);
+  const [settings, setSettings] = useState<SecretSettings | null>(null);
+  const [editor, setEditor] = useState<SavedKey | 'add' | null>(null);
+  const [deleting, setDeleting] = useState<SavedKey | null>(null);
+  const [busy, setBusy] = useState('Loading keys…');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const locked = useRef(false);
+  const generation = useRef(0);
+  const [emailVersion, setEmailVersion] = useState(0);
+  const eligibility = settings?.eligibility;
+  const pending = eligibility?.parentApprovalStatus === 'pending';
+  const canUse = eligibility?.canManageSecrets;
+  const providers = eligibility?.supportedProviders || [];
+
+  useLayoutEffect(
+    () => () => {
+      generation.current++;
+    },
+    []
+  );
+
+  useEffect(() => {
+    let active = true;
+    async function refresh() {
+      if (locked.current) return;
+      const id = ++generation.current;
+      try {
+        const result = await manageBuildSecrets(
+          authRef.current().headers,
+          buildId
+        );
+        if (active && id === generation.current) {
+          setSettings(result);
+          if (pending && result.eligibility.canManageSecrets) {
+            setNote('Parent approved.');
+          }
+        }
+      } catch {
+        if (active && id === generation.current && !pending)
+          setError('Couldn’t load App Secrets. Please try again.');
+      } finally {
+        if (active && id === generation.current) setBusy('');
+      }
+    }
+    if (!settings) void refresh();
+    const timer = pending
+      ? window.setInterval(() => {
+          if (document.visibilityState === 'visible') void refresh();
+        }, 12000)
+      : undefined;
+    if (pending) window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [buildId, pending, settings]);
+
+  return {
+    settings,
+    editor,
+    setEditor,
+    deleting,
+    setDeleting,
+    busy,
+    note,
+    error,
+    emailVersion,
+    eligibility,
+    canUse,
+    providers,
+    clear,
+    change,
+    testKey
+  };
+
+  function clear() {
+    setError('');
+    setNote('');
+  }
 
   async function change(update?: SecretChange) {
     if (locked.current) return;
     locked.current = true;
-    generation.current++;
+    const id = ++generation.current;
     clear();
     setBusy(
       update?.method === 'request'
@@ -373,6 +427,7 @@ export default function AppSecretsSheet({
     );
     try {
       const result = await manageBuildSecrets(auth().headers, buildId, update);
+      if (generation.current !== id) return;
       setSettings(result);
       setEditor(null);
       setDeleting(null);
@@ -384,7 +439,12 @@ export default function AppSecretsSheet({
         case 'POST':
         case 'PUT':
           setNote('Saved safely on Twinkle’s server.');
-          break;
+          return result.secrets.find((key) =>
+            update.method === 'POST'
+              ? key.name === update.body.name &&
+                key.provider === update.body.provider
+              : key.id === update.id
+          );
         case 'DELETE':
           setNote('Key deleted.');
           break;
@@ -397,6 +457,7 @@ export default function AppSecretsSheet({
           break;
       }
     } catch (cause: any) {
+      if (generation.current !== id) return;
       const code = cause?.code;
       setError(changeError(code, cause?.status));
       if (![400, 429].includes(cause?.status) && code !== 'duplicate_name') {
@@ -405,11 +466,13 @@ export default function AppSecretsSheet({
         const latest = await manageBuildSecrets(auth().headers, buildId).catch(
           () => null
         );
-        if (latest) setSettings(latest);
+        if (latest && generation.current === id) setSettings(latest);
       }
     } finally {
-      locked.current = false;
-      setBusy('');
+      if (generation.current === id) {
+        locked.current = false;
+        setBusy('');
+      }
     }
   }
 
@@ -417,11 +480,12 @@ export default function AppSecretsSheet({
     const service = providers.find((item) => item.provider === key.provider);
     if (!service || locked.current) return;
     locked.current = true;
-    generation.current++;
+    const id = ++generation.current;
     clear();
     setBusy('Testing with ' + serviceNames[key.provider] + '…');
     try {
       const { token } = await getToken({ buildId, scopes: ['secrets:fetch'] });
+      if (generation.current !== id) return;
       await fetchSecret({
         buildId,
         token,
@@ -432,17 +496,243 @@ export default function AppSecretsSheet({
             ? { city: 'Seoul' }
             : { message: 'Reply with OK.' }
       });
+      if (generation.current !== id) return;
       setNote(serviceNames[key.provider] + ' connected successfully.');
     } catch (cause: any) {
+      if (generation.current !== id) return;
       setError(
         cause?.code === 'rate_limited'
           ? 'Please wait a little before testing again.'
           : 'The test failed. Check your key and provider account.'
       );
     } finally {
-      locked.current = false;
-      setBusy('');
+      if (generation.current === id) {
+        locked.current = false;
+        setBusy('');
+      }
     }
+  }
+}
+
+const inlineClass = css`
+  && {
+    position: static;
+    width: 100%;
+    border: 1px solid #dce2ec;
+    border-radius: 14px;
+    box-shadow: none;
+    overflow: visible;
+  }
+  summary {
+    cursor: pointer;
+    color: #235bdd;
+  }
+  .body {
+    padding: 14px;
+  }
+  .stack {
+    gap: 12px;
+  }
+  h2 {
+    font-size: 1.8rem;
+  }
+  .toolbar {
+    border-radius: 14px 14px 0 0;
+    padding: 6px 10px 6px 14px;
+  }
+`;
+
+interface InlineAppSecretsProps {
+  buildId: number;
+  provider?: string;
+  onDismiss: () => void;
+  onSaved: (name: string) => void;
+}
+
+export function InlineAppSecrets(props: InlineAppSecretsProps) {
+  return (
+    <InlineSecretForm
+      key={props.buildId + ':' + (props.provider || '')}
+      {...props}
+    />
+  );
+}
+
+function InlineSecretForm({
+  buildId,
+  provider,
+  onDismiss,
+  onSaved
+}: InlineAppSecretsProps) {
+  const {
+    settings,
+    editor,
+    setEditor,
+    busy,
+    note,
+    error,
+    emailVersion,
+    eligibility,
+    canUse,
+    providers,
+    clear,
+    change,
+    testKey
+  } = useAppSecrets(buildId);
+  const [savedId, setSavedId] = useState<SavedKey['id'] | null>(null);
+  const preferred = providers.find(
+    (item) => item.provider === provider
+  )?.provider;
+  const saved =
+    settings?.secrets.filter((key) =>
+      savedId !== null
+        ? key.id === savedId
+        : !preferred || key.provider === preferred
+    ) || [];
+
+  return (
+    <section
+      className={cx(sheetClass, inlineClass)}
+      aria-label="App Secrets"
+      data-agent-off-limits="appSecrets"
+      onPaste={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+      onSubmit={(event) => event.stopPropagation()}
+    >
+      <div className="toolbar row spread">
+        <strong>
+          <Icon icon="lock" /> App Secrets
+        </strong>
+        <button type="button" className="subtle" onClick={onDismiss}>
+          Dismiss
+        </button>
+      </div>
+      <div className="body stack">
+        {(busy || note) && (
+          <div className="notice" role="status">
+            {busy || note}
+          </div>
+        )}
+        {error && <div role="alert">{error}</div>}
+        {!settings && !busy && (
+          <button type="button" onClick={() => change()}>
+            Try again
+          </button>
+        )}
+        {eligibility && (
+          <fieldset className="stack" disabled={!!busy}>
+            {!canUse ? (
+              <ParentApproval
+                key={emailVersion}
+                eligibility={eligibility}
+                send={change}
+              />
+            ) : !providers.length ? (
+              <p>No services are available right now.</p>
+            ) : editor || !saved.length ? (
+              <>
+                <p className="state">
+                  Your key stays out of chat and code. Twinkle sends it only to
+                  the service you choose.
+                </p>
+                <KeyEditor
+                  providers={providers}
+                  inline
+                  savedKeys={settings?.secrets}
+                  saveError={error}
+                  preferredProvider={preferred}
+                  existing={editor && editor !== 'add' ? editor : undefined}
+                  onCancel={() => {
+                    if (!saved.length) return onDismiss();
+                    clear();
+                    setEditor(null);
+                  }}
+                  onSubmit={save}
+                />
+              </>
+            ) : (
+              <>
+                {saved.map((key) => (
+                  <div key={key.id} className="stack">
+                    <div className="row spread">
+                      <code>{key.name}</code>
+                      <span className={key.paused ? 'state paused' : 'state'}>
+                        {key.paused ? 'Paused' : 'Saved'}
+                      </span>
+                    </div>
+                    <p>{key.allowedHost}</p>
+                    <div className="row">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clear();
+                          setEditor(key);
+                        }}
+                      >
+                        Replace
+                      </button>
+                      {key.paused ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            change({
+                              method: 'PATCH',
+                              id: key.id,
+                              body: { paused: false, revision: key.revision }
+                            })
+                          }
+                        >
+                          Resume
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => testKey(key)}>
+                          Test with my key
+                        </button>
+                      )}
+                    </div>
+                    {!key.paused && (
+                      <>
+                        <p className="hint">
+                          Testing sends one real request. Charges may apply.
+                        </p>
+                        <button
+                          type="button"
+                          className="primary"
+                          onClick={() => onSaved(key.name)}
+                        >
+                          Continue with Lumine
+                        </button>
+                        <p className="hint">
+                          This sends Lumine the key’s name and uses AI Energy.
+                          The key stays private.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                ))}
+                {savedId === null && (
+                  <button
+                    type="button"
+                    className="subtle"
+                    onClick={() => {
+                      clear();
+                      setEditor('add');
+                    }}
+                  >
+                    Add another key
+                  </button>
+                )}
+              </>
+            )}
+          </fieldset>
+        )}
+      </div>
+    </section>
+  );
+
+  async function save(update: SecretChange) {
+    const key = await change(update);
+    if (key) setSavedId(key.id);
   }
 }
 
@@ -547,29 +837,77 @@ function ParentApproval({
 
 function KeyEditor({
   providers,
+  preferredProvider,
+  inline = false,
+  savedKeys,
+  saveError,
   existing,
   onCancel,
   onSubmit
 }: {
   providers: Service[];
+  preferredProvider?: Service['provider'];
+  inline?: boolean;
+  savedKeys?: SavedKey[];
+  saveError?: string;
   existing?: SavedKey;
   onCancel: () => void;
   onSubmit: (change: SecretChange) => void;
 }) {
   const [provider, setProvider] = useState(
-    existing?.provider || providers[0]?.provider
+    existing?.provider || preferredProvider || providers[0]?.provider
   );
   const [name, setName] = useState(
     existing?.name || provider?.toUpperCase() + '_API_KEY'
   );
   const [error, setError] = useState('');
   const valueInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const input = valueInput.current;
+    return () => {
+      if (input) input.value = '';
+    };
+  }, []);
+  const nameDetails = useRef<HTMLDetailsElement>(null);
+  const duplicate = !existing && savedKeys?.some((key) => key.name === name);
+  useLayoutEffect(() => {
+    if (nameDetails.current && (duplicate || saveError || error)) {
+      nameDetails.current.open = true;
+    }
+  }, [duplicate, saveError, error]);
+
+  const nameField = (
+    <label>
+      Name
+      <input
+        aria-label="Name"
+        autoComplete="off"
+        spellCheck={false}
+        value={name}
+        readOnly={!!existing}
+        maxLength={64}
+        onChange={(event) => {
+          if (scanBuildSecret(event.target.value)) {
+            setError(
+              'Use the password field for your key. Name is visible in code.'
+            );
+            setName('');
+            return;
+          }
+          setName(event.target.value.toUpperCase());
+        }}
+        required={!inline}
+      />
+      <span className="hint">Lumine uses this name in your code.</span>
+    </label>
+  );
   const host =
     existing?.allowedHost ||
     providers.find((item) => item.provider === provider)?.allowedHost;
   return (
     <form className="stack" onSubmit={submit} autoComplete="off">
-      <h2>{existing ? 'Replace secret' : 'Add secret'}</h2>
+      {!inline && <h2>{existing ? 'Replace secret' : 'Add secret'}</h2>}
+      {inline && existing && <strong>Replace {existing.name}</strong>}
       {!existing && (
         <label>
           Service
@@ -591,35 +929,23 @@ function KeyEditor({
           </select>
         </label>
       )}
+      {!inline && nameField}
+      {inline ? (
+        <p className="hint">Only sent to {host}</p>
+      ) : (
+        <label>
+          Only send to this website
+          <input readOnly value={host || ''} />
+        </label>
+      )}
       <label>
-        Name
-        <input
-          aria-label="Name"
-          autoComplete="off"
-          spellCheck={false}
-          value={name}
-          readOnly={!!existing}
-          maxLength={64}
-          onChange={(event) => {
-            if (scanBuildSecret(event.target.value)) {
-              setError(
-                'Put your private key in Value. Name is visible in code.'
-              );
-              setName('');
-              return;
-            }
-            setName(event.target.value.toUpperCase());
-          }}
-          required
-        />
-        <span className="hint">Lumine uses this name in your code.</span>
-      </label>
-      <label>
-        Only send to this website
-        <input readOnly value={host || ''} />
-      </label>
-      <label>
-        {existing ? 'New value' : 'Value'}
+        {inline
+          ? existing
+            ? 'New API key'
+            : 'API key'
+          : existing
+            ? 'New value'
+            : 'Value'}
         <input
           ref={valueInput}
           type="password"
@@ -638,6 +964,17 @@ function KeyEditor({
           }}
         />
       </label>
+      {inline && !existing && (
+        <details ref={nameDetails}>
+          <summary>Customize the key name</summary>
+          {nameField}
+          {duplicate && (
+            <p role="alert">
+              That name is already in use. Pick a different name.
+            </p>
+          )}
+        </details>
+      )}
       <p>
         {existing && !existing.paused
           ? 'Your app will use the new key right away. '
@@ -661,11 +998,16 @@ function KeyEditor({
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!host || !valueInput.current) return;
+    if (duplicate) {
+      if (nameDetails.current) nameDetails.current.open = true;
+      return;
+    }
     if (
       !/^[A-Z][A-Z0-9_]{0,63}$/.test(name) ||
       /^(TWINKLE|LUMINE)_/.test(name) ||
       scanBuildSecret(name)
     ) {
+      if (nameDetails.current) nameDetails.current.open = true;
       setError(
         'Start with a letter and use only letters, numbers and underscores. TWINKLE_ and LUMINE_ are reserved.'
       );

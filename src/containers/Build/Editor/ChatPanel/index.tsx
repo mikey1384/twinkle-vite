@@ -7,6 +7,9 @@ import BranchMainUpdateNotice from '../BranchMainUpdateNotice';
 import MainProjectButton from '../MainProjectButton';
 import ThreeVendorUpgradeNotice from '../ThreeVendorUpgradeNotice';
 import Composer from './Composer';
+import SecretPromptBubble from './SecretPromptBubble';
+import { BUILT_IN_AI_PROMPT } from './SecretNotice';
+import { latestSecretRequest, resolveSecretCard } from './helpers/appSecretRequest';
 import useAppReferences from './hooks/useAppReferences';
 import useChatPanelSpace from './hooks/useChatPanelSpace';
 import Header from './Header';
@@ -191,6 +194,7 @@ export default function ChatPanel({
   chatEndRef,
   onChatScroll,
   secretNoticeShown,
+  onDismissSecretNotice,
   onSecretDetected,
   onOpenAppSecrets,
   draftMessage,
@@ -565,6 +569,31 @@ export default function ChatPanel({
     !draftMessage.trim() &&
     Boolean(normalizedFollowUpQuestion) &&
     Boolean(normalizedFollowUpSuggestedMessage);
+  const [manualSecretBuild, setManualSecretBuild] = useState<number | null>(null);
+  const [dismissedSecretRequest, setDismissedSecretRequest] = useState('');
+  const secretRequest = useMemo(
+    () => latestSecretRequest(messages, generating),
+    [messages, generating]
+  );
+  const canAddSecret = isOwner && Boolean(onOpenAppSecrets);
+  const secretCard = canAddSecret && !roadmap.planOpened
+    ? resolveSecretCard({
+        buildId,
+        explicit: secretNoticeShown || manualSecretBuild === buildId,
+        request: secretRequest,
+        dismissed: dismissedSecretRequest
+      })
+    : null;
+  useEffect(() => {
+    setManualSecretBuild(null);
+    setDismissedSecretRequest('');
+  }, [buildId]);
+  useEffect(() => {
+    if (!secretCard?.key || activeCommunicationMode !== 'lumine') return;
+    const area = chatScrollRef.current;
+    if (area) area.scrollTop = area.scrollHeight;
+  }, [secretCard?.key, secretNoticeShown, activeCommunicationMode, chatScrollRef]);
+
   const showPendingToolApproval =
     isOwner &&
     Boolean(pendingToolApproval?.question) &&
@@ -729,6 +758,16 @@ export default function ChatPanel({
     if (!preferredCommunicationMode) return;
     setCommunicationMode(preferredCommunicationMode);
   }, [preferredCommunicationMode]);
+
+  function dismissSecretCard() {
+    if (secretRequest) {
+      setDismissedSecretRequest(
+        buildId + ':' + secretRequest.id + ':' + secretRequest.provider
+      );
+    }
+    setManualSecretBuild(null);
+    onDismissSecretNotice();
+  }
 
   function handleToggleLimitsExpanded() {
     setLimitsExpanded((prev) => !prev);
@@ -949,6 +988,22 @@ export default function ChatPanel({
                 activeStreamMessageIds={activeStreamMessageIds}
                 isOwner={isOwner}
                 chatEndRef={chatEndRef}
+                secretCard={secretCard ? (
+                  <SecretPromptBubble
+                    key={secretCard.key}
+                    buildId={buildId}
+                    provider={secretCard.provider}
+                    intercepted={secretNoticeShown}
+                    blocked={generating || aiInputDisabled || uploadInFlight || Boolean(pendingToolApproval) || appReferences.submitting}
+                    onDismiss={dismissSecretCard}
+                    onUseAI={() => {
+                      dismissSecretCard();
+                      onDraftMessageChange(BUILT_IN_AI_PROMPT);
+                      inputRef.current?.focus();
+                    }}
+                    onSendMessage={onSendMessage}
+                  />
+                ) : null}
                 quickReplyShown={
                   showScopedPlanQuickReplies || showGenericFollowUpQuickReplies
                 }
@@ -1020,7 +1075,12 @@ export default function ChatPanel({
             </div>
             <BranchSendToOwnerStrip build={branchSendToOwnerBuild} />
             <Composer
-              secretNoticeShown={secretNoticeShown}
+              secretNoticeShown={secretNoticeShown && !secretCard}
+              onAddSecret={canAddSecret ? () => {
+                setManualSecretBuild(buildId);
+                const area = chatScrollRef.current;
+                if (area) area.scrollTop = area.scrollHeight;
+              } : undefined}
               onSecretDetected={onSecretDetected}
               onOpenAppSecrets={onOpenAppSecrets}
               compact={short}
