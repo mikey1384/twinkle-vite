@@ -18,6 +18,8 @@ interface Props {
   sourceHash: string;
   sequence: number;
   open: boolean;
+  memberView: boolean;
+  author: string;
   onAnswered: (thread: Thread) => void;
 }
 
@@ -27,6 +29,8 @@ export default function WebsiteSuggestionDialogue({
   sourceHash,
   sequence,
   open,
+  memberView,
+  author,
   onAnswered
 }: Props) {
   const load = useAppContext(
@@ -35,6 +39,7 @@ export default function WebsiteSuggestionDialogue({
   const answer = useAppContext(
     (v) => v.requestHelpers.answerWebsiteSuggestionThread
   );
+  const [composing, setComposing] = useState(false);
   const [thread, setThread] = useState<Thread>();
   const [draft, setDraft] = useState<PrivateAnswer>();
   const [sending, setSending] = useState(false);
@@ -44,6 +49,14 @@ export default function WebsiteSuggestionDialogue({
   const request = useRef(0);
   const submitting = useRef(false);
   const [uncertain, setUncertain] = useState<PrivateAnswer>();
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const focusReply = useRef(false);
+  React.useLayoutEffect(() => {
+    if (composing && focusReply.current) {
+      focusReply.current = false;
+      composer.current?.focus();
+    }
+  }, [composing]);
   const transcript = useRef<HTMLDivElement>(null);
   const stale =
     !!draft &&
@@ -110,15 +123,21 @@ export default function WebsiteSuggestionDialogue({
 
   return (
     <div className={dialogue}>
-      <strong>
-        <Icon icon="lock" /> Only you and your agent
-      </strong>
+      {!memberView && (
+        <strong>
+          <Icon icon="lock" /> Only you and your agent
+        </strong>
+      )}
       {thread && (
         <div
           ref={transcript}
-          className="discussion"
+          className={
+            memberView && thread.sequence <= 2
+              ? 'discussion first-turn'
+              : 'discussion'
+          }
           role="log"
-          aria-label="Private conversation"
+          aria-label={memberView ? 'Lumine’s response' : 'Private conversation'}
           tabIndex={0}
         >
           {thread.entries.map((entry) => (
@@ -129,7 +148,17 @@ export default function WebsiteSuggestionDialogue({
               <b>
                 {entry.kind === 'answer'
                   ? 'You'
-                  : `Mikey’s agent · ${dialogueLabels[entry.kind]}`}
+                  : memberView
+                    ? `Lumine · ${
+                        entry.kind === 'question'
+                          ? author
+                            ? 'Question for ' + author
+                            : 'Question'
+                          : entry.kind === 'plan'
+                            ? 'Proposed change'
+                            : dialogueLabels[entry.kind]
+                      }`
+                    : `Mikey’s agent · ${dialogueLabels[entry.kind]}`}
               </b>
               <p>{entry.text}</p>
             </div>
@@ -146,42 +175,66 @@ export default function WebsiteSuggestionDialogue({
       )}
       {thread && sendError && <div role="alert">{sendError}</div>}
       {!ready && !error && <div role="status">Loading conversation…</div>}
-      {thread && (
-        <>
-          <textarea
-            rows={3}
-            placeholder="Answer privately…"
-            aria-label="Private answer to your agent"
-            maxLength={1000}
-            value={draft?.text ?? ''}
-            readOnly={sending}
-            onKeyDown={(e) => e.stopPropagation()}
-            onChange={(e) => edit(e.target.value)}
-          />
-          {stale ? (
-            <>
-              <div role="status">
-                There’s a newer message. Check your answer before sending.
-              </div>
+      {thread && memberView && !composing && !draft && !sending ? (
+        <button
+          type="button"
+          onClick={() => {
+            focusReply.current = true;
+            setComposing(true);
+          }}
+        >
+          <Icon icon="reply" /> Reply to Lumine
+        </button>
+      ) : (
+        thread && (
+          <>
+            <textarea
+              ref={composer}
+              rows={3}
+              placeholder={
+                memberView ? 'Reply to Lumine…' : 'Answer privately…'
+              }
+              aria-label={
+                memberView
+                  ? 'Private reply to Lumine'
+                  : 'Private answer to your agent'
+              }
+              maxLength={1000}
+              value={draft?.text ?? ''}
+              readOnly={sending}
+              onKeyDown={(e) => e.stopPropagation()}
+              onChange={(e) => edit(e.target.value)}
+            />
+            {stale ? (
+              <>
+                <div role="status">
+                  There’s a newer message. Check your answer before sending.
+                </div>
+                <button
+                  type="button"
+                  disabled={!ready || sending || !!error || resolved}
+                  onClick={() => edit(draft!.text, true)}
+                >
+                  Keep draft for this update
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
-                disabled={!ready || sending || !!error || resolved}
-                onClick={() => edit(draft!.text, true)}
+                className="send"
+                disabled={!ready || !draft?.text.trim() || sending || !!error}
+                onClick={send}
               >
-                Keep draft for this update
+                <Icon icon="lock" />{' '}
+                {sending
+                  ? 'Sending…'
+                  : memberView
+                    ? 'Send reply'
+                    : 'Send privately'}
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="send"
-              disabled={!ready || !draft?.text.trim() || sending || !!error}
-              onClick={send}
-            >
-              <Icon icon="lock" /> {sending ? 'Sending…' : 'Send privately'}
-            </button>
-          )}
-        </>
+            )}
+          </>
+        )
       )}
     </div>
   );
@@ -189,6 +242,7 @@ export default function WebsiteSuggestionDialogue({
   function edit(text: string, rebase = false) {
     if (!thread || submitting.current) return;
     setSendError('');
+    setComposing(true);
     if (!text) return setDraft(undefined);
     const base = rebase || !draft ? thread : draft;
     setDraft({
@@ -273,6 +327,9 @@ const dialogue = css`
   .discussion {
     margin-top: 6px;
     max-height: min(32vh, 290px);
+    &.first-turn {
+      max-height: min(52vh, 440px);
+    }
     overflow-y: auto;
     overscroll-behavior: contain;
     > div {

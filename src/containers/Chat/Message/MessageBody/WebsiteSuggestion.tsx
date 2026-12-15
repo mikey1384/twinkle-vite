@@ -47,6 +47,7 @@ function SuggestionPanel({
     (v) => v.requestHelpers.loadWebsiteSuggestionStatuses
   );
   const [history, setHistory] = useState<Milestone[]>([]);
+  const [ownerTools, setOwnerTools] = useState(false);
   const [open, setOpen] = useState(false);
   const [thread, setThread] = useState<ThreadHint & { sourceHash: string }>();
   const hasDialogue = useRef(false);
@@ -90,10 +91,23 @@ function SuggestionPanel({
 
   if (!history.length && !thread) return null;
   const latest = history[history.length - 1];
+  const memberView = !!thread && !ownerTools;
   const [label, icon, color, backgroundColor] = thread
     ? ([
-        'Private · ' + dialogueLabels[thread.kind],
-        'lock',
+        memberView
+          ? (
+              {
+                question: 'Lumine has a question',
+                plan: 'Lumine has a plan',
+                update: 'Update from Lumine',
+                answer: 'You replied',
+                started: 'Task started',
+                completed: 'Task complete',
+                failed: 'Task failed'
+              } as const
+            )[thread.kind]
+          : 'Private · ' + dialogueLabels[thread.kind],
+        memberView ? 'wand-magic-sparkles' : 'lock',
         '#255288',
         '#e9f3ff'
       ] as const)
@@ -150,6 +164,8 @@ function SuggestionPanel({
             viewerId={viewerId}
             sourceHash={thread.sourceHash}
             open={open}
+            author={author}
+            memberView={memberView}
             sequence={thread.sequence}
             onAnswered={(next) => {
               const last = next.entries[next.entries.length - 1];
@@ -165,7 +181,17 @@ function SuggestionPanel({
             }}
           />
         )}
-        {onReply && (
+        {thread && (
+          <div className="owner-switch">
+            <span>
+              <Icon icon="lock" /> Only you can see this
+            </span>
+            <button type="button" onClick={() => setOwnerTools((v) => !v)}>
+              {memberView ? 'Owner tools' : 'Member view'}
+            </button>
+          </div>
+        )}
+        {onReply && !memberView && (
           <button
             type="button"
             onClick={() => {
@@ -233,6 +259,23 @@ const panel = css`
     background: white;
     border: 1px solid #d9e2ef;
     border-radius: 12px;
+  }
+  .owner-switch {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: 6px;
+    color: #546680;
+    font-size: max(12px, 1.2rem);
+    button {
+      background: transparent;
+      width: auto;
+      margin: 0;
+      padding: 4px;
+      min-height: 36px;
+    }
   }
   ol {
     padding: 0;
