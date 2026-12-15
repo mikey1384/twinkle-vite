@@ -191,6 +191,9 @@ const BACKGROUND_ALLOWED_PREVIEW_REQUEST_TYPES = new Set([
   // Graceful teardown / keepalive while hidden
   'world:heartbeat',
   'world:leave',
+  // In-memory lifecycle for an already bound spectator room. Its bridge
+  // never delivers a Join to a background frame.
+  'social:watch-session',
   'netcode:disconnect',
   'live:stop',
   'live:leave',

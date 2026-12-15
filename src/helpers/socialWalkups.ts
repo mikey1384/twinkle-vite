@@ -35,6 +35,18 @@ export interface Joinable {
 }
 
 export const DROP_IN_MODE = 'room';
+// A successful user selection is distinct from its reusable server match.
+// This is only a delivery identifier. It grants no access to a room.
+export function newJoinAttemptId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+}
+
+export function isJoinAttemptId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
+}
+
 export const DROP_IN_ROOM_KEY_MAX = 64;
 const ROOM_KEY_PATTERN = /^[A-Za-z0-9._:-]+$/;
 
@@ -129,19 +141,25 @@ export function canWatchJoinable(joinable: Joinable | null | undefined): boolean
 /**
  * The button on the "Watching {host}" bar inside the app: challenge (or
  * play with) the host while they are open, or be next while they play.
- * Null when there is nothing to ask for (busy, a room, watch-only, gone).
+ * An open drop-in room with a separate spectator channel can also offer
+ * Join. Its app must confirm the live viewer session before we show it.
  */
 export function watchOverlayChallengeAction(
   joinable: Joinable | null | undefined
-): { intent: 'play' | 'next'; label: string } | null {
-  if (!joinable || isRoom(joinable) || isWatchOnly(joinable)) return null;
+): { intent: 'play' | 'next'; label: string; verb: JoinVerb } | null {
+  if (!joinable || isWatchOnly(joinable)) return null;
+  if (isRoom(joinable))
+    return joinable.mode === DROP_IN_MODE && canAlsoWatch(joinable)
+      ? { intent: 'play', verb: 'join', label: JOIN_VERB_LABELS.join }
+      : null;
   if (joinable.state === 'open')
     return {
       intent: 'play',
+      verb: joinable.mode === CHALLENGE_MODE ? 'challenge' : 'play',
       label: joinable.mode === CHALLENGE_MODE ? 'Challenge' : 'Play'
     };
   if (joinable.state === 'busy-watchable')
-    return { intent: 'next', label: 'Play next' };
+    return { intent: 'next', verb: 'play', label: 'Play next' };
   return null;
 }
 
@@ -638,6 +656,7 @@ export function socialLaunchTarget(buildId: number, visit: SocialVisit) {
 
 export interface SocialMatchReady {
   matchKey: string;
+  joinAttemptId?: string;
   mode: string;
   role?: 'host' | 'challenger';
   host: SocialPerson;
@@ -665,12 +684,37 @@ export interface SocialHostNote {
   at: number;
 }
 
+// Memory only. The bridge binds the visit to the frame and world session
+// that actually joined the private spectator room. Never a launch target.
+interface WatchBinding {
+  sessionId: string;
+  visit: SocialVisit;
+  isCurrent: (viewerId?: number) => boolean;
+  deliver: (event: Record<string, unknown>) => boolean;
+}
+
+export interface WatchSeat extends WatchBinding {
+  // A renewed Watch can refresh the bar, but SDK reports must still come
+  // from the exact original World session and its original visit.
+  sourceVisit: SocialVisit;
+  phase: 'watching' | 'parked';
+  pendingUntil?: number;
+}
+
+function isRoomWatch(visit: SocialVisit | null): visit is SocialVisit {
+  return visit?.status === 'watch' && isSocialRoomKey(visit.roomKey) &&
+    (visit.joinable?.mode === DROP_IN_MODE || visit.joinable?.mode === WATCH_ONLY_MODE);
+}
+
+const WATCH_JOIN_ACK_MS = 4000;
+
 export interface SocialBuildState {
   // for the member being joined
   waiting: WaitingVisitor[];
   banner: (WaitingVisitor & { shownAt: number }) | null;
   // for the member who walked up
   visit: SocialVisit | null;
+  watchSeat?: WatchSeat;
   match: SocialMatchReady | null;
   // for the member whose open room someone dropped into: a passing toast
   arrival: SocialArrival | null;
@@ -786,16 +830,32 @@ export function applySocialWalkupEvent(
       ...(visitor ? { visitor } : {}),
       at: now,
       ...(dropIn ? { dropIn: true, roomKey: event.roomKey } : {}),
+      ...(dropIn && role === 'challenger' && event.mode === DROP_IN_MODE &&
+          event.fromWatch !== true && isJoinAttemptId(event.joinAttemptId)
+        ? { joinAttemptId: event.joinAttemptId } : {}),
       ...(event.challengerBusy === true ? { challengerBusy: true } : {})
     };
     // Host accepted from Twinkle's banner: store match for the host's app frame
     // without creating a visitor toast for the host.
-    if (role === 'host') return { ...state, match, hostNote: null };
-    // A drop-in needs no word over the app: the visitor is simply in.
-    if (dropIn) return { ...state, match, visit: null };
+    if (role === 'host') return { ...state, match, hostNote: null, watchSeat: undefined };
+    // A normal drop-in from Home replaces the note. The running spectator
+    // frame still owns its independent binding until it parks or leaves.
+    if (dropIn) {
+      const seat = state.watchSeat;
+      const keep = seat && match.mode === DROP_IN_MODE &&
+        seat.sourceVisit.host.id === host.id && isSocialRoomKey(match.roomKey) &&
+        seat.sourceVisit.roomKey !== match.roomKey;
+      return {
+        ...state, match, visit: null,
+        watchSeat: keep && seat.phase === 'watching'
+          ? { ...seat, pendingUntil: now + WATCH_JOIN_ACK_MS }
+          : keep ? seat : undefined
+      };
+    }
     return {
       ...state,
       match,
+      watchSeat: undefined,
       visit: state.visit
         ? { ...state.visit, status: 'matched' }
         : { host, status: 'matched', walkupId: null, joinable: null }
@@ -908,6 +968,8 @@ export function createSocialWalkupStore({
   }
   function write(buildId: number, next: SocialBuildState) {
     if (next === (byBuild.get(buildId) || EMPTY_SOCIAL_STATE)) return;
+    if (next.watchSeat && !next.watchSeat.isCurrent())
+      next = { ...next, watchSeat: undefined };
     byBuild.set(buildId, next);
     recomputeDirectChallengeSnapshot();
     for (const listener of listeners) listener();
@@ -995,8 +1057,124 @@ export function createSocialWalkupStore({
       write(buildId, {
         ...read(buildId),
         visit,
+        watchSeat: visit && visit === read(buildId).visit ? read(buildId).watchSeat : undefined,
         match: !visit || visit.status === 'waiting' ? null : read(buildId).match
       });
+    },
+    // Comments and kept-alive pages cover the frame without ending its
+    // World session. Release the other walk-up state as usual.
+    suspendWatch(buildId: number, viewerId: number) {
+      const { watchSeat, visit } = read(buildId);
+      if (watchSeat) {
+        if (!watchSeat.isCurrent(viewerId)) return null;
+      } else if (!isRoomWatch(visit)) {
+        return null;
+      }
+      // World.join or the first frame might still be in flight. Preserve
+      // that selection too, but only a verified frame can create a seat.
+      write(buildId, { ...EMPTY_SOCIAL_STATE, watchSeat, visit });
+      return watchSeat?.sourceVisit ?? visit;
+    },
+    // Only an explicit, freshly checked Watch selection may renew an
+    // existing viewer. Ordinary setVisit, even with a clone, invalidates it.
+    renewWatch(buildId: number, expected: WatchSeat | SocialVisit | null, visit: SocialVisit) {
+      const current = read(buildId);
+      const seat = current.watchSeat;
+      const source = seat?.sourceVisit ?? current.visit;
+      if ((seat ?? current.visit) !== expected ||
+          !isRoomWatch(source) || !isRoomWatch(visit) ||
+          visit.host.id !== source.host.id || visit.roomKey !== source.roomKey) return false;
+      if (!seat) return true; // Keep the exact visit a pending World.join captured.
+      if (!seat.isCurrent()) return false;
+      write(buildId, {
+        ...current,
+        watchSeat: { ...seat, visit },
+        visit: seat.phase === 'watching' ? visit : null
+      });
+      return true;
+    },
+    setWatchSession(
+      buildId: number,
+      binding: WatchBinding,
+      phase: 'watching' | 'parked' | 'left'
+    ) {
+      const current = read(buildId);
+      const seat = current.watchSeat;
+      const { visit, sessionId } = binding;
+      if (visit.status !== 'watch' || !isSocialRoomKey(visit.roomKey) ||
+          !sessionId || !binding.isCurrent() ||
+          (seat && (seat.sessionId !== sessionId || seat.sourceVisit !== visit)))
+        return false;
+      // Once the viewer has parked or returned, no old offer for this host
+      // should replay. That includes another Home tap during the picker.
+      const match = seat && current.match?.dropIn && current.match.host.id === visit.host.id
+        ? null : current.match;
+      if (phase === 'left') {
+        if (!seat && current.visit !== visit) return false;
+        write(buildId, { ...current, match, watchSeat: undefined, visit: null });
+        return true;
+      }
+      if (phase === 'parked') {
+        if (!seat) return false;
+        write(buildId, {
+          ...current,
+          match,
+          watchSeat: { ...seat, phase, pendingUntil: undefined },
+          visit: null
+        });
+        return true;
+      }
+      if (phase !== 'watching' || (!seat && current.visit !== visit))
+        return false;
+      if (seat?.phase !== 'watching') {
+        const selected = seat?.visit ?? visit;
+        write(buildId, {
+          ...current,
+          match,
+          watchSeat: { ...binding, phase, sourceVisit: visit, visit: selected },
+          visit: selected
+        });
+      }
+      return true;
+    },
+    forgetWatchSession(buildId: number, sessionId: string) {
+      // A reconnect may confirm a new session against the same Watch visit.
+      // Invalidate this seat immediately, including any pending Join tap.
+      const current = read(buildId);
+      if (current.watchSeat?.sessionId === sessionId)
+        write(buildId, { ...current, watchSeat: undefined });
+    },
+    deliverWatchJoin(buildId: number, seat: WatchSeat, outcome: any) {
+      const current = read(buildId);
+      if (current.watchSeat !== seat || seat.phase !== 'watching' || seat.pendingUntil ||
+          current.visit !== seat.visit || outcome?.status !== 'drop-in' ||
+          outcome.fromWatch !== true || outcome.mode !== DROP_IN_MODE ||
+          outcome.host?.id !== seat.visit.host.id ||
+          watchOverlayChallengeAction(outcome.joinable)?.verb !== 'join' ||
+          !isSocialRoomKey(outcome.roomKey) || outcome.roomKey === seat.visit.roomKey ||
+          typeof outcome.matchKey !== 'string' || !outcome.matchKey) return false;
+      // Deliver only to the original live frame. No social:state replay,
+      // navigation, reload, or second delivery to a kept-alive frame.
+      const pendingUntil = now() + WATCH_JOIN_ACK_MS;
+      if (!seat.deliver({
+        type: 'matchReady', buildId, mode: DROP_IN_MODE, host: outcome.host,
+        matchKey: outcome.matchKey, dropIn: true, roomKey: outcome.roomKey,
+        fromWatch: true, watchSessionId: seat.sessionId, watchJoinExpiresAt: pendingUntil
+      })) return false;
+      // Only an explicit app acknowledgment can hide this visit. Until it
+      // arrives, disable repeat taps for the lifetime of this direct event.
+      write(buildId, { ...current, watchSeat: { ...seat, pendingUntil } });
+      return true;
+    },
+    expireWatchJoin(buildId: number, seat: WatchSeat) {
+      const current = read(buildId);
+      if (current.watchSeat === seat && seat.phase === 'watching' &&
+          seat.pendingUntil && seat.pendingUntil <= now() && seat.isCurrent())
+        write(buildId, {
+          ...current,
+          visit: seat.visit,
+          watchSeat: { ...seat, pendingUntil: undefined }
+        });
     },
     // The viewer tapped "Play now" for a visitor. Only the app can start
     // anything, so this is passed on to the app (onVisitor, wantsNow: true).

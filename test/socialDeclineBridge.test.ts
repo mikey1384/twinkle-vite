@@ -96,5 +96,11 @@ test('decline where social is off is refused before any request', async () => {
 
 test('decline is a mutating request, and the page tells the SDK it can pass it on', () => {
   assert.equal(isMutatingPreviewRequestType('social:decline'), true);
-  assert.match(source, /hostFeatures: isSocialAvailable\(\) \? \['social', 'social-decline'\] : \[\]/);
+  const features = source.match(/hostFeatures: (\[[\s\S]*?\n\s*\]),/);
+  assert.ok(features);
+  const read = new Function('isSocialAvailable', `return ${features[1]}`);
+  for (const name of ['social', 'social-decline', 'social-watch-session']) {
+    assert.ok(read(() => true).includes(name));
+    assert.equal(read(() => false).includes(name), false);
+  }
 });

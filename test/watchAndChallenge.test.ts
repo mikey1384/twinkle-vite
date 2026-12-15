@@ -7,6 +7,7 @@ import {
   createSocialWalkupStore,
   inPlaceWalkupResult,
   joinActions,
+  isJoinAttemptId,
   readJoinable,
   readOwnJoinable,
   reconcileInPlaceWalkup,
@@ -246,24 +247,31 @@ test('Live now: no second button without an open watchable member, or when the r
 
 // ---- watching inside the app ------------------------------------------------
 
-test('watchOverlayChallengeAction: Challenge, Play, Play next, or nothing', () => {
+test('watchOverlayChallengeAction: Join only a separate open room, preserve Challenge, Play and Play next', () => {
   const read = (joinable: any) => readJoinable(inApp(joinable));
+  assert.deepEqual(watchOverlayChallengeAction(read({
+    state: 'open', label: '', mode: 'room', dropIn: true, watchable: true
+  })), { intent: 'play', verb: 'join', label: 'Join' });
   assert.deepEqual(watchOverlayChallengeAction(read(open1v1)), {
     intent: 'play',
+    verb: 'challenge',
     label: 'Challenge'
   });
   assert.deepEqual(watchOverlayChallengeAction(read(openWatchableCoop)), {
     intent: 'play',
+    verb: 'play',
     label: 'Play'
   });
   assert.deepEqual(watchOverlayChallengeAction(read(busyWatchable)), {
     intent: 'next',
+    verb: 'play',
     label: 'Play next'
   });
   for (const joinable of [
     { state: 'busy-watchable', label: '', mode: 'watch' },
     { state: 'busy-watchable', label: '', mode: 'room' },
     { state: 'open', label: '', mode: 'room', dropIn: true },
+    { state: 'open', label: '', mode: 'room', watchable: true },
     { state: 'busy', label: '', mode: '1v1' }
   ]) {
     assert.equal(watchOverlayChallengeAction(read(joinable)), null, JSON.stringify(joinable));
@@ -313,6 +321,71 @@ const watchVisit: SocialVisit = {
   appTitle: 'In the Ring',
   roomKey: 'ring-abc'
 };
+
+test('a Watch seat is bound to the original visit and can return from a cancelled picker', () => {
+  let now = 10000;
+  const store = createSocialWalkupStore({ now: () => now });
+  const events: any[] = [];
+  const joinable = readJoinable(inApp({ state: 'open', mode: 'room', dropIn: true, watchable: true }));
+  const visit = { ...watchVisit, joinable };
+  const binding = {
+    sessionId: 'viewer-1', visit, isCurrent: () => true,
+    deliver(event: any) { events.push(event); return true; }
+  };
+  const reply = {
+    status: 'drop-in', fromWatch: true, mode: 'room', host, joinable,
+    matchKey: 'server-retry', roomKey: 'player-room'
+  };
+  assert.equal(store.setWatchSession(5, binding, 'watching'), false);
+  store.setVisit(5, visit);
+  assert.ok(store.setWatchSession(5, binding, 'watching'));
+  const first = store.get(5).watchSeat!;
+  for (const invalid of [
+    { roomKey: visit.roomKey }, { roomKey: '' }, { fromWatch: undefined },
+    { host: { id: 999 } }, { joinable: busyWatchable }, { matchKey: '' }
+  ]) assert.equal(store.deliverWatchJoin(5, first, { ...reply, ...invalid }), false);
+  assert.equal(events.length, 0);
+  assert.ok(store.deliverWatchJoin(5, first, reply));
+  assert.equal(store.deliverWatchJoin(5, first, reply), false);
+  assert.equal(store.get(5).match, null); // no social:state replay into a reload
+  assert.equal(store.get(5).visit, visit);
+  const pending = store.get(5).watchSeat!;
+  assert.equal(store.deliverWatchJoin(5, pending, reply), false);
+  now = pending.pendingUntil!;
+  store.expireWatchJoin(5, pending);
+  assert.equal(store.get(5).watchSeat?.pendingUntil, undefined);
+  assert.ok(store.deliverWatchJoin(5, store.get(5).watchSeat!, reply));
+  assert.ok(store.setWatchSession(5, binding, 'parked'));
+  assert.equal(store.get(5).visit, null);
+  store.expireWatchJoin(5, pending);
+  assert.equal(store.get(5).visit, null);
+  assert.equal(store.setWatchSession(5, { ...binding, sessionId: 'other' }, 'watching'), false);
+  assert.ok(store.setWatchSession(5, binding, 'watching'));
+  assert.equal(store.get(5).visit, visit);
+  assert.equal(store.deliverWatchJoin(5, first, reply), false);
+  assert.ok(store.deliverWatchJoin(5, store.get(5).watchSeat!, reply));
+  assert.equal(events.length, 3);
+  assert.equal(events[0].watchSessionId, 'viewer-1');
+  assert.doesNotMatch(JSON.stringify(events), /ring-abc/);
+  assert.ok(store.setWatchSession(5, binding, 'left'));
+  assert.equal(store.setWatchSession(5, binding, 'watching'), false);
+  assert.equal(store.get(5).watchSeat, undefined);
+});
+
+test('a disconnected, replaced or signed-out watcher cannot revive an old visit', () => {
+  const store = createSocialWalkupStore();
+  const binding = { sessionId: 'viewer', visit: watchVisit, isCurrent: () => true, deliver: () => false };
+  store.setVisit(5, watchVisit);
+  assert.ok(store.setWatchSession(5, binding, 'watching'));
+  store.forgetWatchSession(5, 'viewer');
+  assert.equal(store.get(5).watchSeat, undefined);
+  assert.ok(store.setWatchSession(5, { ...binding, sessionId: 'reconnected' }, 'watching'));
+  assert.equal(store.setWatchSession(5, binding, 'left'), false);
+  store.setVisit(5, { ...watchVisit });
+  assert.equal(store.setWatchSession(5, binding, 'watching'), false);
+  store.reset();
+  assert.equal(store.setWatchSession(5, binding, 'watching'), false);
+});
 
 test('challenging while watching: a sent challenge keeps the watch to go back to', () => {
   const now = 1_000_000;
@@ -782,6 +855,24 @@ test('runtime frame focus: social match launch targets get a key, others none', 
     socialLaunchFocusKey(target('drop-in', { matchKey: 'm2' })),
     'drop-in:11:m2'
   );
+  const a = 'a'.repeat(32);
+  const b = 'b'.repeat(32);
+  assert.equal(isJoinAttemptId(a), true);
+  assert.equal(isJoinAttemptId('not-an-id'), false);
+  assert.notEqual(
+    socialLaunchFocusKey(target('drop-in', { matchKey: 'm2', joinAttemptId: a })),
+    socialLaunchFocusKey(target('drop-in', { matchKey: 'm2', joinAttemptId: b }))
+  );
+  assert.equal(
+    socialLaunchFocusKey(target('accepted', { matchKey: 'm1', joinAttemptId: a })),
+    'accepted:11:m1'
+  );
+  const store = createSocialWalkupStore();
+  const room = { type: 'matchReady', buildId: 5, mode: 'room', dropIn: true, roomKey: 'seat', host, matchKey: 'm2' };
+  store.deliver({ ...room, joinAttemptId: b });
+  assert.equal(store.get(5).match?.joinAttemptId, b);
+  store.deliver({ ...room, joinAttemptId: 'malformed' });
+  assert.equal(store.get(5).match?.joinAttemptId, undefined);
   assert.equal(socialLaunchFocusKey(target('matched')), 'matched:11:');
   // a new match is a new key (focus again)
   assert.notEqual(

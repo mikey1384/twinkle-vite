@@ -9,6 +9,7 @@ import {
   inPlaceWalkupResult,
   isSocialRoomKey,
   joinNotice,
+  newJoinAttemptId,
   reconcileInPlaceWalkup,
   socialLaunchTarget,
   socialJoinableStore,
@@ -18,7 +19,8 @@ import {
   type JoinVerb,
   type SocialMatchReady,
   type SocialPerson,
-  type SocialVisit
+  type SocialVisit,
+  type WatchSeat
 } from '~/helpers/socialWalkups';
 
 /** This page's walk-up state for one app (host queue and own visit). */
@@ -70,6 +72,7 @@ export function dropInLaunchTarget(
     joinable: any;
     matchKey: string;
     roomKey: string;
+    joinAttemptId?: string;
   }
 ) {
   return {
@@ -82,6 +85,7 @@ export function dropInLaunchTarget(
       status: 'drop-in',
       hostJoinable: outcome.joinable,
       roomKey: outcome.roomKey,
+      ...(outcome.joinAttemptId ? { joinAttemptId: outcome.joinAttemptId } : {}),
       matchKey: outcome.matchKey
     }
   };
@@ -113,9 +117,12 @@ export function useWalkUp() {
     stayInPlace?: boolean;
     // Explicit Join can take a room seat while the visitor is watching.
     verb?: JoinVerb;
+    watchJoin?: { seat: WatchSeat; signal: AbortSignal };
   }): Promise<void> {
     const { buildId, host, intent, source, appTitle } = args;
-    const previousVisit = socialWalkupStore.get(buildId).visit;
+    const { visit: previousVisit, watchSeat } = socialWalkupStore.get(buildId);
+    const watchGeneration = socialWalkupStore.getGeneration();
+    const watchPath = window.location.pathname;
     const alreadyInThisApp = isOnAppRoute(location.pathname, buildId);
     const stayInPlace =
       args.stayInPlace === true ||
@@ -131,21 +138,68 @@ export function useWalkUp() {
           visit: previousVisit
         }
       : null;
+    const watchJoin = args.watchJoin;
+    const isLiveJoin = () =>
+      watchJoin &&
+      !watchJoin.signal.aborted &&
+      !document.hidden &&
+      requestedFrom?.generation === socialWalkupStore.getGeneration() &&
+      isOnAppRoute(window.location.pathname, buildId) &&
+      socialWalkupStore.get(buildId).watchSeat === watchJoin.seat &&
+      socialWalkupStore.get(buildId).visit === watchJoin.seat.visit &&
+      watchJoin.seat.isCurrent() &&
+      watchJoin.seat.phase === 'watching' &&
+      !watchJoin.seat.pendingUntil &&
+      watchJoin.seat.visit.host.id === host.id &&
+      isSocialRoomKey(watchJoin.seat.visit.roomKey);
+    if (watchJoin && (args.verb !== 'join' || intent !== 'play' || !isLiveJoin())) return;
     // Feature Health (watch_challenge): counts only, e.g. "card:play:in_place".
     // Only a real Challenge (a head-to-head the member must answer) counts as
     // one; a room Join or a queue Play is neither Watch nor Challenge.
     const healthDetail = `${source}:${intent}${stayInPlace ? ':in_place' : ''}`;
     let isChallenge = intent !== 'watch' && args.verb === 'challenge';
     if (isChallenge) reportChallengeClicked(healthDetail);
-    const outcome = await walkUpToMember({
+    const answer = await walkUpToMember({
       buildId,
       hostUserId: host.id,
       intent,
-      // A Join from Live now or a profile still works while watching.
-      // the Watch bar asks for the queue only. Bounded 45s 1v1 challenges
-      // are handled while staying on Home.
+      ...(watchJoin ? { fromWatchRoomKey: watchJoin.seat.visit.roomKey } : {}),
       ...walkUpRequestOptions({ stayInPlace, verb: args.verb })
     });
+    // Both delivery routes and all replays of this selection use one ID.
+    // Twinkle may deliberately reuse the server match for another tap.
+    const outcome = !watchJoin && intent === 'play' && answer?.status === 'drop-in' &&
+        answer.host?.id === host.id && answer.mode === 'room' && isSocialRoomKey(answer.roomKey)
+      ? { ...answer, joinAttemptId: newJoinAttemptId() }
+      : answer;
+    if (intent === 'watch' || (watchSeat && !stayInPlace)) {
+      const current = socialWalkupStore.get(buildId);
+      if (socialWalkupStore.getGeneration() !== watchGeneration ||
+          (watchSeat && current.watchSeat !== watchSeat) ||
+          current.visit !== previousVisit ||
+          (current.watchSeat && !current.watchSeat.isCurrent()) ||
+          (previousVisit?.status === 'watch' || watchSeat) &&
+            (document.hidden || window.location.pathname !== watchPath)) return;
+    }
+    if (watchJoin) {
+      if (requestedFrom?.generation !== socialWalkupStore.getGeneration()) return;
+      // Older servers could have seen the host change to a queue mid-tap.
+      // Never leave a queue behind or reinterpret this tap as a challenge.
+      if (outcome?.status === 'waiting' && outcome.walkup?.id)
+        void walkAwayFromMember({ buildId, walkupId: outcome.walkup.id });
+      if (!isLiveJoin()) return;
+      const joined = socialWalkupStore.deliverWatchJoin(buildId, watchJoin.seat, outcome);
+      trackEvent('social_walkup', {
+        app_id: buildId, intent, source, outcome: joined ? 'drop-in' : 'unavailable'
+      });
+      if (!joined) showToast({
+        message: outcome?.status === 'retry'
+          ? "Couldn't check the room. Tap Join to try again."
+          : 'No seat available right now. You can keep watching.',
+        duration: 4000
+      });
+      return;
+    }
     // A head-to-head the caller could not name (a card's "again") shows
     // itself in the answer.
     if (intent !== 'watch' && !isChallenge && outcome?.directChallenge === true) {
@@ -239,7 +293,7 @@ export function useWalkUp() {
     });
     if (result.kind === 'drop-in') {
       if (!sameViewer) return;
-      if (!onAppRoute) {
+      if (!onAppRoute || current !== requestedFrom.visit) {
         // They left before the room let them in: let the host's room go.
         void cancelSocialMatch({ buildId, matchKey: outcome.matchKey });
         return;
@@ -252,11 +306,11 @@ export function useWalkUp() {
       });
       // Already in this app: the running frame joins the room through
       // onMatchReady, no reload.
-      socialWalkupStore.setVisit(buildId, null);
       socialWalkupStore.deliver({
         type: 'matchReady',
         buildId,
         matchKey: outcome.matchKey,
+        joinAttemptId: outcome.joinAttemptId,
         mode: outcome.mode || 'room',
         host: outcome.host,
         dropIn: true,
@@ -367,11 +421,11 @@ export function useWalkUp() {
       if (previous?.status === 'waiting' && previous.walkupId) {
         void walkAwayFromMember({ buildId, walkupId: previous.walkupId });
       }
-      socialWalkupStore.setVisit(buildId, null);
       socialWalkupStore.deliver({
         type: 'matchReady',
         buildId,
         matchKey: outcome.matchKey,
+        joinAttemptId: outcome.joinAttemptId,
         mode: outcome.mode || 'room',
         host: outcome.host,
         dropIn: true,
@@ -477,10 +531,15 @@ export function useWalkUp() {
         }
       }
     }
-    socialWalkupStore.setVisit(
-      buildId,
-      hasVisit || source === 'card' ? visit : null
-    );
+    const watchSeat = socialWalkupStore.get(buildId).watchSeat;
+    const renewed = intent === 'watch' &&
+      socialWalkupStore.renewWatch(buildId, watchSeat ?? previous, visit);
+    if (!renewed) {
+      socialWalkupStore.setVisit(
+        buildId,
+        hasVisit || source === 'card' ? visit : null
+      );
+    }
     trackEvent('social_walkup', {
       app_id: buildId,
       intent,
@@ -502,6 +561,18 @@ export function useWalkUp() {
         outcome: 'spectate_started',
         detail: source
       });
+    }
+    // A confirmed viewer already has its target. Before confirmation the
+    // previous connection might have failed. Let the frame retry in place
+    // without adding a history entry or replacing a pending World visit.
+    if (renewed && alreadyInThisApp) {
+      if (!watchSeat) {
+        navigate(location, {
+          replace: true,
+          state: { ...location.state, buildLaunchTarget: socialLaunchTarget(buildId, visit) }
+        });
+      }
+      return;
     }
     navigate(`/app/${buildId}`, {
       state: canTarget ? { buildLaunchTarget: socialLaunchTarget(buildId, visit) } : null

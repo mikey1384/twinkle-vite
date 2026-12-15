@@ -26,7 +26,8 @@ import { useAppContext, useKeyContext } from '~/contexts';
 import {
   readOwnJoinable,
   socialJoinableStore,
-  socialWalkupStore
+  socialWalkupStore,
+  type SocialVisit
 } from '~/helpers/socialWalkups';
 import {
   ensureBuildApiToken,
@@ -1716,6 +1717,8 @@ export function useHostBridge({
         worldKey: string;
         roomKey: string;
         instanceId: string;
+        watchVisit?: SocialVisit;
+        watchJoinCount?: number;
         // Twinkle.land: the land world this session is bound to, if any.
         landRegion?: string | null;
       }
@@ -1817,7 +1820,8 @@ export function useHostBridge({
       const ev = payload?.event;
       if (
         ev?.type === 'player.left' &&
-        (ev.reason === 'superseded' || ev.reason === 'replaced') &&
+        (ev.reason === 'superseded' || ev.reason === 'replaced' ||
+          activeWorldSessions.get(String(ev.sessionId))?.watchVisit) &&
         ev.sessionId &&
         activeWorldSessions.has(String(ev.sessionId))
       ) {
@@ -1971,6 +1975,7 @@ export function useHostBridge({
       if (activeWorldSessions.size === 0) return;
       const sessionIdsByWindow = new Map<Window, string[]>();
       for (const [sessionId, session] of activeWorldSessions) {
+        if (session.watchVisit) socialWalkupStore.forgetWatchSession(session.buildId, sessionId);
         rtcTransport.closeSession(sessionId, reason);
         if (leaveServer && socket.connected) {
           socket.emit('build_app_world_leave', { sessionId });
@@ -2033,11 +2038,13 @@ export function useHostBridge({
     function trackWorldSession({
       response,
       sourceWindow,
-      buildId
+      buildId,
+      watchVisit
     }: {
       response: any;
       sourceWindow: Window;
       buildId: number;
+      watchVisit?: SocialVisit;
     }) {
       const sessionId = String(response?.session?.sessionId || '').trim();
       if (!sessionId) return;
@@ -2059,6 +2066,13 @@ export function useHostBridge({
         worldKey,
         roomKey,
         instanceId,
+        ...(watchVisit?.status === 'watch' &&
+        response?.session?.userId === Number(userId) &&
+        response?.session?.buildId === buildId &&
+        watchVisit.roomKey === (response?.room?.roomKey || response?.session?.roomKey) &&
+        watchVisit === socialWalkupStore.get(buildId).visit
+          ? { watchVisit }
+          : {}),
         landRegion:
           typeof response?.land?.region === 'string'
             ? response.land.region
@@ -2071,6 +2085,9 @@ export function useHostBridge({
       if (normalized) {
         rtcTransport.closeSession(normalized, 'session-forgotten');
       }
+      const session = activeWorldSessions.get(normalized);
+      if (session?.watchVisit)
+        socialWalkupStore.forgetWatchSession(session.buildId, normalized);
       activeWorldSessions.delete(normalized);
     }
 
@@ -2079,6 +2096,7 @@ export function useHostBridge({
       const sessionIds: string[] = [];
       for (const [sessionId, session] of Array.from(activeWorldSessions)) {
         if (session.sourceWindow !== sourceWindow) continue;
+        if (session.watchVisit) socialWalkupStore.forgetWatchSession(session.buildId, sessionId);
         rtcTransport.closeSession(sessionId, 'frame-retired');
         socket.emit('build_app_world_leave', { sessionId });
         activeWorldSessions.delete(sessionId);
@@ -2094,7 +2112,8 @@ export function useHostBridge({
     }
 
     function leaveAllWorldSessions() {
-      for (const sessionId of activeWorldSessions.keys()) {
+      for (const [sessionId, session] of activeWorldSessions) {
+        if (session.watchVisit) socialWalkupStore.forgetWatchSession(session.buildId, sessionId);
         rtcTransport.closeSession(sessionId, 'sessions-left');
         socket.emit('build_app_world_leave', { sessionId });
       }
@@ -3098,7 +3117,7 @@ export function useHostBridge({
               // 'social-decline': this page passes social.decline on;
               // 'netcode': this page manages IP-private TURN UDP DataChannels.
               hostFeatures: [
-                ...(isSocialAvailable() ? ['social', 'social-decline'] : []),
+                ...(isSocialAvailable() ? ['social', 'social-decline', 'social-watch-session'] : []),
                 'netcode'
               ],
               // The viewer's saved place in this app (Twinkle.app.lifecycle):
@@ -5851,6 +5870,9 @@ export function useHostBridge({
 
           case 'world:join': {
             const viewer = getViewerInfo(previewAuth);
+            const watchVisit = isSocialAvailable() && viewer.isLoggedIn
+              ? socialWalkupStore.get(activeBuild.id).visit
+              : null;
             if (viewer.isLoggedIn) {
               await waitForSocketAuthReady(Number(viewer.id || 0));
             }
@@ -5889,7 +5911,10 @@ export function useHostBridge({
             trackWorldSession({
               response,
               sourceWindow,
-              buildId: activeBuild.id
+              buildId: activeBuild.id,
+              watchVisit: watchVisit && Number(viewer.id) === Number(previewAuth.userIdRef.current)
+                ? watchVisit
+                : undefined
             });
             if (response?.land?.guest) landGuestTokens.set(activeBuild.id, response.land.guest);
             response = stripLandGuestToken(response);
@@ -6112,6 +6137,54 @@ export function useHostBridge({
               token,
               publicRead
             });
+            break;
+          }
+
+          case 'social:watch-session': {
+            response = { applied: false };
+            if (!isSocialAvailable() || !fromTargetWindow ||
+                Number(previewAuth.userIdRef.current) !== Number(userId)) break;
+            // Only a session this frame actually joined with this visit's
+            // spectator key can opt in. A stale leave is a harmless no-op.
+            const sessionId = payload?.sessionId;
+            const session = activeWorldSessions.get(sessionId);
+            const visit = session?.watchVisit;
+            if (!session || session.sourceWindow !== sourceWindow ||
+                session.buildId !== activeBuild.id || !visit ||
+                visit.host.id !== payload?.hostUserId || session.roomKey !== visit.roomKey) break;
+            const phase = payload?.state;
+            if (phase !== 'watching' && phase !== 'parked' && phase !== 'left') break;
+            // A mounted frame can remain the same viewer behind Comments.
+            // Check ownership separately from permission to send it a Join.
+            const isCurrent = (viewerId = Number(userId)) => {
+              const bridge = getMessageTargetBridgeForWindow(sourceWindow);
+              return viewerId === Number(userId) &&
+                activeWorldSessions.get(sessionId) === session &&
+                session.watchVisit === visit && isSocialAvailable() &&
+                previewAuth.buildRef.current?.id === activeBuild.id &&
+                Number(previewAuth.userIdRef.current) === viewerId &&
+                messageTargetFrameRef.current === sourceFrame &&
+                !!bridge.previewNonce && bridge.previewNonce === previewMessageNonce;
+            };
+            const applied = socialWalkupStore.setWatchSession(activeBuild.id, {
+              sessionId,
+              visit,
+              isCurrent,
+              deliver(event) {
+                if (!previewHostVisibleRef.current || !isCurrent()) return false;
+                const bridge = getMessageTargetBridgeForWindow(sourceWindow);
+                session.watchJoinCount = (session.watchJoinCount || 0) + 1;
+                sourceWindow.postMessage({
+                  source: 'twinkle-parent',
+                  type: 'social:event',
+                  payload: { ...event, watchJoinCount: session.watchJoinCount },
+                  previewNonce: bridge.previewNonce
+                }, bridge.targetOrigin);
+                return true;
+              }
+            }, phase);
+            if (phase === 'left') session.watchVisit = undefined;
+            response = { applied };
             break;
           }
 

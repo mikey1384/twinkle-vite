@@ -8054,6 +8054,7 @@ export default function buildRequestHelpers({
       hostUserId,
       intent,
       dropIn = false,
+      fromWatchRoomKey,
       directChallenge = false
     }: {
       buildId: number;
@@ -8061,6 +8062,8 @@ export default function buildRequestHelpers({
       intent: 'play' | 'next' | 'watch';
       // this page can take a drop-in into an open room
       dropIn?: boolean;
+      // Only the Watch bar can require this exact broadcast to still be open.
+      fromWatchRoomKey?: string;
       // this page supports bounded 45s 1v1 challenges (staying on Home until accepted)
       directChallenge?: boolean;
     }) {
@@ -8071,6 +8074,7 @@ export default function buildRequestHelpers({
             hostUserId,
             intent,
             ...(dropIn ? { dropIn: true } : {}),
+            ...(fromWatchRoomKey !== undefined ? { fromWatchRoomKey } : {}),
             ...(directChallenge ? { directChallenge: true } : {})
           },
           auth()

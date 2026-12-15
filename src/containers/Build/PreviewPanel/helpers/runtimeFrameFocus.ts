@@ -5,6 +5,8 @@
 // social match is delivered to it, but never takes focus away from someone
 // typing in a field or using a modal or drawer.
 
+import { isJoinAttemptId } from '../../../../helpers/socialWalkups';
+
 const EDITABLE_SELECTOR =
   'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
 const OVERLAY_SELECTOR =
@@ -52,7 +54,9 @@ export function socialLaunchFocusKey(launchTarget: any): string | null {
   return [
     target.status,
     Number(target.hostUserId) || 0,
-    typeof target.matchKey === 'string' ? target.matchKey : ''
+    typeof target.matchKey === 'string' ? target.matchKey : '',
+    ...(target.status === 'drop-in' && isJoinAttemptId(target.joinAttemptId)
+      ? [target.joinAttemptId] : [])
   ].join(':');
 }
 
