@@ -4,6 +4,9 @@ import Username from './Username';
 import Password from './Password';
 import NameAndEmail from './NameAndEmail';
 import FriendCodeField from './FriendCodeField';
+import TwinkleWorldChoice from '~/components/TwinkleWorldChoice';
+import { useToast } from '~/contexts/Toast';
+import { signupEmailEligibility, twinkleWorldCopy } from '~/helpers/twinkleWorldEmail';
 import Button from '~/components/Button';
 import GoogleAuthButton, {
   useGoogleOAuthClientId
@@ -174,6 +177,20 @@ export default function MainForm({
     if (!lastname) return '';
     return isValidRealname(lastname) ? '' : 'Use English letters for last name';
   }, [lastname]);
+
+  const showToast = useToast();
+  const eligibility = signupEmailEligibility({
+    userType, invite, birthYear, birthMonth, guardianConsent
+  });
+  const offerEmail = isOnFinalPage && isEmailVerified && eligibility !== 'hidden'
+    ? verifiedEmail
+    : '';
+  const [choice, setChoice] = useState<{ email: string; ageConfirmed: boolean } | null>(null);
+  // Returning to a previous step or switching Google accounts resets both
+  // choices. Matching the address also prevents a stale opt-in before effects run.
+  useEffect(() => { setChoice(null); }, [offerEmail]);
+  const selected = Boolean(offerEmail && choice?.email === offerEmail);
+  const optIn = selected && (eligibility === 'eligible' || choice?.ageConfirmed === true);
 
   const isGoogleFinishIncomplete = useMemo(() => {
     const isTeacherRequirementMet =
@@ -451,6 +468,33 @@ export default function MainForm({
           <FriendCodeField value={referralCode} onChange={setReferralCode} />
         </>
       )}
+      {offerEmail && (
+        <div className={css`
+          max-width: 48rem;
+          margin: 1.6rem auto 0;
+          padding: 0.4rem 1.4rem 0.8rem;
+          border-radius: 1.2rem;
+          background: #f4f8ff;
+          border: 1px solid #dce7fb;
+        `}>
+          <TwinkleWorldChoice
+            checked={selected}
+            disabled={signingUp}
+            onChange={(checked) => setChoice(checked
+              ? { email: offerEmail, ageConfirmed: false }
+              : null)}
+          />
+          {selected && eligibility === 'confirm' && (
+            <TwinkleWorldChoice
+              age
+              checked={!!choice?.ageConfirmed}
+              disabled={signingUp}
+              hint={choice?.ageConfirmed ? undefined : twinkleWorldCopy().skip}
+              onChange={(ageConfirmed) => setChoice({ email: offerEmail, ageConfirmed })}
+            />
+          )}
+        </div>
+      )}
       {errorMessage && (
         <p style={{ color: 'red', textAlign: 'center', marginTop: '1rem' }}>
           {errorMessage}
@@ -585,6 +629,8 @@ export default function MainForm({
         className: (classLabel || '').trim(),
         email,
         verifiedEmail,
+        twinkleWorldOptIn: optIn,
+        twinkleWorldAgeConfirmed: optIn && eligibility === 'confirm',
         password: usingGoogle ? '' : password,
         passphrase,
         invite,
@@ -601,8 +647,19 @@ export default function MainForm({
       if (invite) clearSignupInvite();
       clearAppReferral();
       clearAmbassadorAttribution();
-      onSignup(data);
-      onSetUserState({ userId: data.id, newState: data });
+      const { twinkleWorld, ...account } = data;
+      onSignup(account);
+      onSetUserState({ userId: account.id, newState: account });
+      if (optIn) {
+        const copy = twinkleWorldCopy();
+        showToast({
+          message: twinkleWorld?.subscribed === true
+            ? copy.status(true, twinkleWorld.changedAt)
+            : copy.check,
+          duration: 6500,
+          linkTo: '/settings'
+        });
+      }
       setAnalyticsUser(data);
       trackEvent('sign_up', {
         method: usingGoogle ? 'google' : 'password',

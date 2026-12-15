@@ -7,6 +7,7 @@ import ItemPanel from './ItemPanel';
 import ChangePassword from './ChangePassword';
 import ChangeUsername from './ChangeUsername';
 import ChatNotificationsItem from './ChatNotificationsItem';
+import TwinkleWorldItem from './TwinkleWorldItem';
 import BlockedUsersItem from './BlockedUsersItem';
 import WalkupsItem from './WalkupsItem';
 import ConnectedAppsItem from './ConnectedAppsItem';
@@ -250,6 +251,7 @@ export default function Store() {
             />
           </div>
           <ChatNotificationsItem loading={!myDataLoaded} />
+          <TwinkleWorldItem key={userId} />
           <BlockedUsersItem />
           <WalkupsItem loading={!myDataLoaded} />
           <ConnectedAppsItem loading={!myDataLoaded} />

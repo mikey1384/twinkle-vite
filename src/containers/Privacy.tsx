@@ -155,6 +155,18 @@ export default function Privacy() {
         materials, and activities related to the Service and Twinkle English
         Academy.
       </p>
+      <p className={css`
+        margin-bottom: 1.25rem;
+        font-size: 1.1rem;
+      `}>
+        <strong>Twinkle World emails are optional.</strong> If you opt in, the
+        Twinkle website team uses your account ID and verified email address
+        to send promotional emails about new magazine issues until you
+        unsubscribe. You can unsubscribe in Settings or through the link in
+        any issue without affecting your account. While the newsletter operates,
+        we keep a record of your choices and an email address fingerprint to
+        document consent and honor requests to stop emails.
+      </p>
 
       <h3
         className={css`

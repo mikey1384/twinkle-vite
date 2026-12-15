@@ -1289,6 +1289,8 @@ registerMethods('user', [
   'updateProfileCoverSettings',
   'removeProfileCover',
   'removeMemberProfileCover',
+  'getTwinkleWorldPreference',
+  'setTwinkleWorldPreference',
   'signup',
   'createDevAccount',
   'toggleHideWatched',

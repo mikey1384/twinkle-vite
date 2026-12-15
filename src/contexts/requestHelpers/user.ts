@@ -3,6 +3,10 @@ import {
   type AiImageQuality,
   type OpenAiImageModel
 } from '~/helpers/aiImageModels';
+import {
+  TWINKLE_WORLD_VERSION,
+  type TwinkleWorldPreference
+} from '~/helpers/twinkleWorldEmail';
 import request from './axiosInstance';
 import axios from 'axios';
 import URL from '~/constants/URL';
@@ -2845,7 +2849,48 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    async getTwinkleWorldPreference(): Promise<TwinkleWorldPreference> {
+      try {
+        const { data } = await request.get(`${URL}/user/twinkle-world`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async setTwinkleWorldPreference({
+      subscribe,
+      addressBinding,
+      emailTicket,
+      ageConfirmed,
+      resubscribe
+    }: {
+      subscribe: boolean;
+      addressBinding: string;
+      emailTicket?: string;
+      ageConfirmed?: boolean;
+      resubscribe?: boolean;
+    }): Promise<TwinkleWorldPreference> {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/twinkle-world`,
+          {
+            subscribe,
+            addressBinding,
+            version: TWINKLE_WORLD_VERSION,
+            ...(subscribe ? { emailTicket } : {}),
+            ...(subscribe && ageConfirmed ? { ageConfirmed: true } : {}),
+            ...(subscribe && resubscribe ? { resubscribe: true } : {})
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async signup({
+      twinkleWorldOptIn,
+      twinkleWorldAgeConfirmed,
       username,
       firstname,
       lastname,
@@ -2864,6 +2909,8 @@ export default function userRequestHelpers({
       referralCode,
       ambassadorToken
     }: {
+      twinkleWorldOptIn?: boolean;
+      twinkleWorldAgeConfirmed?: boolean;
       branchName: string;
       className: string;
       username: string;
@@ -2895,6 +2942,15 @@ export default function userRequestHelpers({
             email,
             verifiedEmail,
             referralBuildId,
+            ...(twinkleWorldOptIn === true
+              ? {
+                  twinkleWorldOptIn: true,
+                  twinkleWorldConsentVersion: TWINKLE_WORLD_VERSION,
+                  ...(twinkleWorldAgeConfirmed === true
+                    ? { twinkleWorldAgeConfirmed: true }
+                    : {})
+                }
+              : {}),
             // the emailed code's proof, and the invite pass (if any) that
             // stands in for the sign-up question
             emailTicket: getEmailTicket(email),
@@ -3342,10 +3398,12 @@ export default function userRequestHelpers({
     },
     async verifyEmailViaOTPForSignup({
       otp,
-      email
+      email,
+      purpose
     }: {
       otp: string;
       email: string;
+      purpose?: 'twinkleWorld';
     }) {
       try {
         const {
@@ -3356,6 +3414,11 @@ export default function userRequestHelpers({
           )}&email=${encodeURIComponent(email)}`,
           auth()
         );
+        // Return only this fresh proof for settings. Do not cache the code
+        // as a signup ticket or record a signup verification event.
+        if (purpose === 'twinkleWorld') {
+          return success && typeof emailTicket === 'string' ? emailTicket : '';
+        }
         if (success) {
           rememberEmailTicket(email, emailTicket);
           trackEvent('sign_up_email_verify');
