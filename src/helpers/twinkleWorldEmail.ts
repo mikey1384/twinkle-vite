@@ -57,6 +57,9 @@ export function twinkleWorldCopy() {
     subscribe: ko ? '구독하기' : 'Subscribe',
     resubscribe: ko ? '다시 구독하기' : 'Resubscribe',
     unsubscribe: ko ? '수신 거부' : 'Unsubscribe',
+    deliveryPaused: ko
+      ? '구독 중이지만 지금은 이메일을 보내 드릴 수 없어요.'
+      : 'You’re subscribed, but we can’t deliver issues right now.',
     verify: ko
       ? '프로필에서 이메일을 인증하면 구독할 수 있어요.'
       : 'Verify an email in your profile to subscribe.',

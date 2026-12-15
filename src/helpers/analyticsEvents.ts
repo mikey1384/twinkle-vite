@@ -107,12 +107,23 @@ function items(v: unknown) {
 const offer = { currency: oneOf('USD'), value: number, items, audience };
 const difficulty = (v: unknown) =>
   number(v) ?? oneOf('easy', 'normal', 'medium', 'hard', 'expert')(v);
+// Campaign language describes acquisition. An edition can change while
+// reading, so every magazine action carries its displayed edition.
+const magazine = { issue_number: number, edition: oneOf('en', 'ko') };
 export const analyticsEventSchemas = {
-  magazine_read: { issue_number: number },
-  magazine_interior: { issue_number: number },
-  magazine_page: { issue_number: number, page_number: number },
-  magazine_launch: { issue_number: number, page_number: number, app_id: number },
-  magazine_download: { issue_number: number },
+  magazine_read: magazine,
+  magazine_interior: magazine,
+  magazine_page: { ...magazine, page_number: number },
+  magazine_launch: {
+    ...magazine,
+    page_number: number,
+    app_id: number,
+    destination: oneOf(
+      'app', 'home', 'videos', 'build', 'community', 'grammarbles',
+      'word_master', 'ai_cards', 'reflection'
+    )
+  },
+  magazine_download: magazine,
   login: { method },
   sign_up: {
     method,

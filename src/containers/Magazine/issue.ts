@@ -96,6 +96,28 @@ export function safeDestination(url: string) {
   );
 }
 
+// Only the kind of destination and the public app ID belong in the launch
+// event. Never send card IDs, plot names, contact details or a raw URL.
+const launchRoutes = new Map([
+  ['/', 'home'],
+  ['/videos', 'videos'],
+  ['/build', 'build'],
+  ['/build/community/recent', 'community'],
+  ['/grammarbles', 'grammarbles'],
+  ['/chat/vocabulary', 'word_master'],
+  ['/ai-cards', 'ai_cards'],
+  ['/daily-reflection', 'reflection']
+]);
+
+export function launchDetails(href: string) {
+  const path = href.split(/[?#]/, 1)[0];
+  const app = /^\/app\/([1-9]\d*)(?:\/|$)/.exec(path);
+  if (app && Number.isSafeInteger(Number(app[1])))
+    return { destination: 'app', app_id: Number(app[1]) };
+  const destination = launchRoutes.get(path.replace(/(.+)\/$/, '$1'));
+  return destination ? { destination } : null;
+}
+
 export function resolvePageLink(href: string, issue: Issue, origin: string) {
   const url = new URL(href, origin);
   const magazine = /^\/magazine(?:\/|$)/.test(url.pathname);

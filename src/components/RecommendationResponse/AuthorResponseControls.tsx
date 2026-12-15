@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
+import Button from '~/components/Button';
 import EditedBadge from '~/components/EditedBadge';
 import useRecommendationPolish from './useRecommendationPolish';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
@@ -48,8 +49,14 @@ export default function AuthorResponseControls({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const editorRef = useRef<HTMLTextAreaElement>(null);
   const polish = useRecommendationPolish({
-    text: draft, replace: setDraft, setError, saving: Boolean(pending), field: 'reply'
+    text: draft,
+    replace: setDraft,
+    setError,
+    saving: Boolean(pending),
+    field: 'reply',
+    focus: () => editorRef.current?.focus()
   });
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -58,6 +65,19 @@ export default function AuthorResponseControls({
       mountedRef.current = false;
     };
   }, []);
+
+  // Fall back to measuring on browsers without native textarea auto-sizing.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || CSS.supports('field-sizing', 'content')) return;
+    const resize = () => {
+      editor.style.height = 'auto';
+      editor.style.height = `${editor.scrollHeight + 2}px`;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [editing, draft]);
 
   const draftLength = codePointCount(draft);
 
@@ -76,14 +96,15 @@ export default function AuthorResponseControls({
             <b>You:</b> {reply}
             {response?.authorReplyEditedAt ? <> <EditedBadge editedAt={response.authorReplyEditedAt} /></> : null}
           </span>
-          <button
-            type="button"
-            className={linkButtonCls}
+          <Button
+            size="sm"
+            variant="outline"
+            tone="raised"
             onClick={startEditing}
             disabled={Boolean(pending)}
           >
             Edit
-          </button>
+          </Button>
         </div>
       )}
       {editing ? (
@@ -92,7 +113,9 @@ export default function AuthorResponseControls({
               API), enforced here rather than by maxLength, which counts
               UTF-16 units and would stop at 150 emoji. An IME composition
               is clamped once it commits. */}
-          <input
+          <textarea
+            ref={editorRef}
+            rows={3}
             className={inputCls}
             value={draft}
             onChange={(event) => {
@@ -108,50 +131,72 @@ export default function AuthorResponseControls({
               setDraft(clampReplyDraft(event.currentTarget.value))
             }
             onKeyDown={(event) => {
-              if (event.key === 'Escape') cancelEditing();
+              if (
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229
+              )
+                return;
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                cancelEditing();
+              } else if (
+                event.key === 'Enter' &&
+                (event.metaKey || event.ctrlKey)
+              ) {
+                void handleSave(event);
+              }
             }}
-            placeholder="Say thanks in one line…"
+            placeholder="Write a reply…"
             aria-label="Reply to this recommendation"
+            aria-keyshortcuts="Meta+Enter Control+Enter"
             disabled={Boolean(pending) || polish.pending}
             autoFocus
           />
           <span className={formActionsCls}>
-            {draftLength > RECOMMENDATION_REPLY_COUNTER_FROM && (
-              <small
-                className={counterCls}
-                data-full={draftLength >= RECOMMENDATION_REPLY_MAX}
+            <span className={draftActionsCls}>
+              {polish.button}
+              {draftLength > RECOMMENDATION_REPLY_COUNTER_FROM && (
+                <small
+                  className={counterCls}
+                  data-full={draftLength >= RECOMMENDATION_REPLY_MAX}
+                >
+                  {draftLength}/{RECOMMENDATION_REPLY_MAX}
+                </small>
+              )}
+            </span>
+            <span className={saveActionsCls}>
+              {reply && (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  className="clear-reply"
+                  onClick={handleClear}
+                  loading={pending === 'clear'}
+                  disabled={Boolean(pending) || polish.pending}
+                >
+                  Clear
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                tone="raised"
+                onClick={cancelEditing}
+                disabled={Boolean(pending)}
               >
-                {draftLength}/{RECOMMENDATION_REPLY_MAX}
-              </small>
-            )}
-            {polish.button}
-            {reply && (
-              <button
-                type="button"
-                className={linkButtonCls}
-                onClick={handleClear}
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                variant="solid"
+                loading={pending === 'save'}
                 disabled={Boolean(pending) || polish.pending}
               >
-                {pending === 'clear' ? <Spinner /> : null}
-                Clear
-              </button>
-            )}
-            <button
-              type="button"
-              className={ghostButtonCls}
-              onClick={cancelEditing}
-              disabled={Boolean(pending)}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={saveButtonCls}
-              disabled={Boolean(pending) || polish.pending}
-            >
-              {pending === 'save' ? <Spinner /> : null}
-              Save
-            </button>
+                Save
+              </Button>
+            </span>
           </span>
         </form>
       ) : (
@@ -161,30 +206,31 @@ export default function AuthorResponseControls({
               <span aria-hidden="true">♥</span> Thanked
             </span>
           ) : (
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="soft"
+              tone="raised"
+              color="neutral"
               className={thankButtonCls}
               onClick={handleThank}
               disabled={Boolean(pending)}
               aria-busy={pending === 'thank'}
+              loading={pending === 'thank'}
             >
-              {pending === 'thank' ? (
-                <Spinner />
-              ) : (
-                <span aria-hidden="true">♥</span>
-              )}
+              <span aria-hidden="true">♥</span>
               Thanks
-            </button>
+            </Button>
           )}
           {!reply && (
-            <button
-              type="button"
-              className={ghostButtonCls}
+            <Button
+              size="sm"
+              variant="outline"
+              tone="raised"
               onClick={startEditing}
               disabled={Boolean(pending)}
             >
               Reply
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -273,16 +319,22 @@ export default function AuthorResponseControls({
   }
 }
 
-function Spinner() {
-  return <span aria-hidden="true" className={spinnerCls} />;
-}
-
 const stripCls = css`
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   margin-top: 0.15rem;
   min-width: 0;
+
+  && button {
+    min-height: 36px;
+  }
+
+  @media (max-width: 767px) {
+    && button {
+      min-height: 44px;
+    }
+  }
 `;
 
 const revealStripCls = css`
@@ -291,55 +343,31 @@ const revealStripCls = css`
 
 const actionsCls = css`
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-`;
-
-const baseButton = `
-  display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  height: 2.8rem;
-  padding: 0 1rem;
-  border-radius: 999px;
-  font-family: inherit;
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-  &:disabled {
-    cursor: default;
-    opacity: 0.65;
-  }
-  &:focus-visible {
-    outline: 2px solid #e11d48;
-    outline-offset: 2px;
-  }
+  flex-wrap: wrap;
+  gap: 8px;
 `;
 
 const thankButtonCls = css`
-  ${baseButton}
-  border: 1px solid #fecdd3;
-  background: #fff1f2;
-  color: #be123c;
-  &:hover:not(:disabled) {
-    background: #ffe4e6;
-    border-color: #fda4af;
+  && {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+    &:hover:not(:disabled) {
+      background: #ffe4e6;
+      border-color: #fda4af;
+    }
   }
 `;
 
 const thankedCls = css`
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  height: 2.8rem;
-  padding: 0 1rem;
-  border-radius: 999px;
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--tw-radius-sm, 10px);
+  font-size: calc(13 * var(--px));
+  white-space: nowrap;
   border: 1px solid #fcd9a8;
   background: #fff7ed;
   color: #b4234f;
@@ -351,57 +379,12 @@ const thankedCls = css`
   }
 `;
 
-const ghostButtonCls = css`
-  ${baseButton}
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #334155;
-  &:hover:not(:disabled) {
-    border-color: #cbd5e1;
-    color: #0f172a;
-  }
-`;
-
-const saveButtonCls = css`
-  ${baseButton}
-  border: 1px solid #be123c;
-  background: #e11d48;
-  color: #ffffff;
-  &:hover:not(:disabled) {
-    background: #be123c;
-  }
-`;
-
-const linkButtonCls = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0 0.2rem;
-  border: 0;
-  background: transparent;
-  color: #64748b;
-  font-family: inherit;
-  font-size: 1.2rem;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  white-space: nowrap;
-  &:hover:not(:disabled) {
-    color: #0f172a;
-  }
-  &:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-`;
-
 const quoteCls = css`
   display: flex;
   align-items: baseline;
-  gap: 0.5rem;
+  gap: 8px;
   min-width: 0;
-  font-size: 1.3rem;
+  font-size: calc(13 * var(--px));
   line-height: 1.4;
   color: #475569;
 `;
@@ -423,28 +406,33 @@ const quoteTextCls = css`
 
 const formCls = css`
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.8rem;
   width: 100%;
 `;
 
 const inputCls = css`
-  flex: 1 1 18rem;
+  width: 100%;
   min-width: 0;
-  height: 3.4rem;
+  field-sizing: content;
+  min-height: calc(4.5em + 1.6rem + 2px);
+  max-height: min(40vh, 32rem);
+  resize: none;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
   box-sizing: border-box;
-  padding: 0 1.1rem;
-  border-radius: 999px;
-  border: 1px solid #fecdd3;
+  padding: 0.8rem 1.1rem;
+  border-radius: var(--tw-radius-sm, 10px);
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
   background: #ffffff;
   color: #0f172a;
   font-family: inherit;
   font-size: 1.35rem;
   outline: 0;
   &:focus {
-    border-color: #fb7185;
-    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
+    border-color: var(--tw-accent, #418ceb);
+    box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
   }
   @media (max-width: 767px) {
     /* 16px keeps iOS Safari from zooming in on focus */
@@ -453,17 +441,39 @@ const inputCls = css`
 `;
 
 const formActionsCls = css`
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   align-items: center;
-  gap: 0.5rem;
-  margin-left: auto;
+  gap: 10px 16px;
+`;
+
+const draftActionsCls = css`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  @media (max-width: 767px) {
+    width: 100%;
+    justify-content: space-between;
+  }
+`;
+
+const saveActionsCls = css`
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+
+  > .clear-reply {
+    margin-inline-end: auto;
+  }
 `;
 
 const counterCls = css`
   color: #64748b;
-  font-size: 1.15rem;
+  font-size: calc(12 * var(--px));
   font-variant-numeric: tabular-nums;
   &[data-full='true'] {
     color: #b45309;
@@ -475,18 +485,4 @@ const errorCls = css`
   color: #b91c1c;
   font-size: 1.2rem;
   font-weight: 600;
-`;
-
-const spinnerCls = css`
-  width: 1.1rem;
-  height: 1.1rem;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  animation: author-response-spin 0.7s linear infinite;
-  @keyframes author-response-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
 `;

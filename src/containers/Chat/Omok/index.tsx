@@ -481,9 +481,7 @@ export default function Omok({
           paddingTop: isInline ? '0.25rem' : '0.5rem',
           paddingBottom: isInline ? '0.25rem' : '0.5rem'
         }}
-        timerPlacement={
-          isFromModal ? 'overlay' : 'inline'
-        }
+        timerPlacement={isFromModal ? 'modal' : 'inline'}
         size={isInline ? 'compact' : 'regular'}
         statusShown={topInfoShown}
         gameInfo={{

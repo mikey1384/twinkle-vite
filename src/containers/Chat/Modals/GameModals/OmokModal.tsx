@@ -2,7 +2,7 @@ import useUserActivity from '~/helpers/hooks/useUserActivity';
 import React, { useEffect, useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Omok from '../../Omok';
-import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import { useAppContext, useChatContext } from '~/contexts';
 import Modal from '~/components/Modal';
 import ModalContentWrapper from './ModalContentWrapper';
 import GameModalFooter from './GameModalFooter';
@@ -64,8 +64,6 @@ export default function OmokModal({
   const [loaded, setLoaded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [newOmokState, setNewOmokState] = useState<any>(null);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
-  const warningColor = useKeyContext((v) => v.theme.warning.color);
   const [confirmModalShown, setConfirmModalShown] = useState(false);
   const [howToPlayShown, setHowToPlayShown] = useState(false);
   const [acknowledgedResultId, setAcknowledgedResultId] = useState<
@@ -317,8 +315,6 @@ export default function OmokModal({
               })
             }
             doneDisabled={!newOmokState || !socketConnected || submitting}
-            warningColor={warningColor}
-            doneColor={doneColor}
             showHowToPlay
             onHowToPlay={() => setHowToPlayShown(true)}
           />

@@ -106,7 +106,7 @@ const heroClass = css`
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  padding: 2.6rem 2rem 2rem;
+  padding: 1.8rem 2rem;
   text-align: center;
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 50%, #fde68a 100%);
   border-bottom: 1px solid #f6d27a;
@@ -153,15 +153,14 @@ const eyebrowClass = css`
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 1.2rem;
+  font-size: calc(13 * var(--px));
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #b45309;
 `;
 
 const counterClass = css`
-  margin-top: 0.6rem;
   font-size: 4.4rem;
   font-weight: 900;
   line-height: 1.05;
@@ -186,7 +185,9 @@ const heroMetaClass = css`
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
-  margin-top: 1rem;
+  &:not(:empty) {
+    margin-top: 1rem;
+  }
 `;
 
 const heroChipClass = css`
@@ -394,14 +395,19 @@ export default function RevealModal({
       isOpen
       onClose={onHide}
       size="md"
-      hasHeader={false}
+      header={
+        <div className={eyebrowClass}>
+          <Icon icon="party-horn" aria-hidden="true" />
+          Rewards collected
+        </div>
+      }
       showCloseButton
       closeOnBackdropClick={false}
       bodyPadding={0}
       aria-label="Rewards collected"
       footer={
-        <Button variant="solid" color="theme" onClick={onHide}>
-          Done
+        <Button variant="outline" tone="raised" onClick={onHide}>
+          Close
         </Button>
       }
     >
@@ -425,10 +431,6 @@ export default function RevealModal({
               }
             />
           ))}
-          <div className={eyebrowClass}>
-            <Icon icon="party-horn" aria-hidden="true" />
-            Rewards collected
-          </div>
           {xpCollected > 0 ? (
             <div
               className={counterClass}

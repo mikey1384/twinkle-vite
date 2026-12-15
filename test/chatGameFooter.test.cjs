@@ -2,6 +2,7 @@ const {
   assert,
   test,
   compile,
+  css,
   driver,
   nodes,
   deferred,
@@ -12,7 +13,7 @@ function fixture(onDone) {
     Button = () => null;
   const Component = compile(
     'src/containers/Chat/Modals/GameModals/GameModalFooter.tsx',
-    { react: d.hooks, '~/components/Button': Button }
+    { react: d.hooks, '@emotion/css': { css }, '~/components/Button': Button }
   ).default;
   const props = { onClose: () => {}, showDoneButton: true, onDone };
   const render = () => d.render(() => Component(props));
@@ -34,7 +35,7 @@ test('unready board disables mutation controls without trapping Close', () => {
     showCancelMove: true
   });
   const tree = f.render();
-  for (const label of ['Resign', 'Offer draw', 'Cancel', 'Done'])
+  for (const label of ['Resign', 'Offer draw', 'Undo', 'Done'])
     assert.equal(
       nodes(tree, (n) => n.props?.children === label)[0].props.disabled,
       true
@@ -92,4 +93,22 @@ test('Done completion does not update an unmounted footer', async () => {
   p.reject(Error('offline'));
   await settle();
   assert.equal(f.d.lateUpdates, 0);
+});
+
+test('Undo only discards the tentative move and never dismisses the board', () => {
+  const actions = [];
+  const f = fixture(() => actions.push('submit'));
+  Object.assign(f.props, {
+    showCancelMove: true,
+    onClose: () => actions.push('close'),
+    onCancelMove: () => actions.push('undo')
+  });
+  const tree = f.render();
+  const undo = nodes(tree, (n) => n.props?.['aria-label'] === 'Undo move')[0];
+  assert.equal(undo.props.children, 'Undo');
+  undo.props.onClick();
+  assert.deepEqual(actions, ['undo']);
+  nodes(tree, (n) => n.props?.children === 'Close')[0].props.onClick();
+  assert.deepEqual(actions, ['undo', 'close']);
+  f.d.dispose();
 });

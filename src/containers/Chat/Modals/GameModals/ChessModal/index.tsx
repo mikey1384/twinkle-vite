@@ -86,8 +86,6 @@ export default function ChessModal({
     () => currentChannel?.gameState?.chess?.rewindRequestId,
     [currentChannel?.gameState]
   );
-  const warningColor = useKeyContext((v) => v.theme.warning.color);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const setChessMoveViewTimeStamp = useAppContext(
     (v) => v.requestHelpers.setChessMoveViewTimeStamp
   );
@@ -366,8 +364,6 @@ export default function ChessModal({
               banned?.chess ||
               submitting
             }
-            warningColor={warningColor}
-            doneColor={doneColor}
           />
         }
       >

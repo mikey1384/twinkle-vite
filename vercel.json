@@ -95,6 +95,54 @@
   ],
   "rewrites": [
     {
+      "source": "/m/1/alzebra",
+      "destination": "https://api.twinkle.network/telemetry/m/1/alzebra"
+    },
+    {
+      "source": "/m/1/alzebra/pdf",
+      "destination": "https://api.twinkle.network/telemetry/m/1/alzebra/pdf"
+    },
+    {
+      "source": "/m/1/build",
+      "destination": "https://api.twinkle.network/telemetry/m/1/build"
+    },
+    {
+      "source": "/m/1/build/pdf",
+      "destination": "https://api.twinkle.network/telemetry/m/1/build/pdf"
+    },
+    {
+      "source": "/m/1/en/alzebra",
+      "destination": "https://api.twinkle.network/telemetry/m/1/en/alzebra"
+    },
+    {
+      "source": "/m/1/en/alzebra/pdf",
+      "destination": "https://api.twinkle.network/telemetry/m/1/en/alzebra/pdf"
+    },
+    {
+      "source": "/m/1/en/build",
+      "destination": "https://api.twinkle.network/telemetry/m/1/en/build"
+    },
+    {
+      "source": "/m/1/en/build/pdf",
+      "destination": "https://api.twinkle.network/telemetry/m/1/en/build/pdf"
+    },
+    {
+      "source": "/m/1/ko/alzebra",
+      "destination": "https://api.twinkle.network/telemetry/m/1/ko/alzebra"
+    },
+    {
+      "source": "/m/1/ko/alzebra/pdf",
+      "destination": "https://api.twinkle.network/telemetry/m/1/ko/alzebra/pdf"
+    },
+    {
+      "source": "/m/1/ko/build",
+      "destination": "https://api.twinkle.network/telemetry/m/1/ko/build"
+    },
+    {
+      "source": "/m/1/ko/build/pdf",
+      "destination": "https://api.twinkle.network/telemetry/m/1/ko/build/pdf"
+    },
+    {
       "source": "/build/preview/(.*)",
       "has": [{ "type": "host", "value": "preview.lumine.app" }],
       "destination": "https://api.twinkle.network/build/preview/$1"

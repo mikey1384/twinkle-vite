@@ -576,6 +576,7 @@ test('the reply field takes 300 emoji (code points), not 150 UTF-16 pairs, and c
 
   const view = driver();
   const Controls = compile('src/components/RecommendationResponse/AuthorResponseControls.tsx', {
+    '~/components/Button': 'button',
     '~/components/EditedBadge': statusHarness.EditedBadge,
     './useRecommendationPolish': statusHarness.loadPolish(view),
     react: view.hooks,
@@ -604,7 +605,7 @@ test('the reply field takes 300 emoji (code points), not 150 UTF-16 pairs, and c
     return findNode(node.props?.children, match);
   };
   findNode(tree(), (n) => n.type === 'button' && /Reply/.test(String(n.props?.children))).props.onClick();
-  const input = () => findNode(tree(), (n) => n.type === 'input');
+  const input = () => findNode(tree(), (n) => n.type === 'textarea');
   assert.equal(input().props.maxLength, undefined);
   input().props.onChange({ target: { value: '😀'.repeat(250) }, nativeEvent: {} });
   assert.equal(input().props.value, '😀'.repeat(250), '250 emoji: past 150, under 300');

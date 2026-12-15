@@ -109,6 +109,7 @@ const CountdownDisplay = memo(function CountdownDisplay({
 export default function BoardWrapper({
   children,
   statusShown,
+  statusActions,
   gameInfo,
   timerData,
   timerPlacement = 'overlay',
@@ -119,6 +120,7 @@ export default function BoardWrapper({
 }: {
   children: React.ReactNode;
   statusShown?: boolean;
+  statusActions?: React.ReactNode;
   gameInfo?: TopInfo;
   timerData?: {
     shown?: boolean;
@@ -127,7 +129,7 @@ export default function BoardWrapper({
     awaitingOpponentName?: string;
     showAwaitingStatus?: boolean;
   };
-  timerPlacement?: 'overlay' | 'inline';
+  timerPlacement?: 'overlay' | 'inline' | 'modal';
   beforeBoard?: React.ReactNode;
   afterBoard?: React.ReactNode;
   style?: React.CSSProperties;
@@ -311,10 +313,28 @@ export default function BoardWrapper({
     }
   `;
 
+  const countdown = timerData?.shown ? (
+    <CountdownDisplay
+      channelId={timerData.channelId}
+      gameType={timerData.gameType}
+      awaitingOpponentName={timerData.awaitingOpponentName}
+      showAwaitingStatus={timerData.showAwaitingStatus}
+      isCompact={isCompact}
+    />
+  ) : null;
+
   return (
     <div style={{ position: 'relative', width: '100%', ...style }}>
       <div className={gridClass}>
-        <div style={{ justifySelf: 'start' }}>{renderTopLeft()}</div>
+        {timerPlacement === 'modal' ? (
+          <div className={modalStatusClass}>
+            <div>{renderTopLeft()}</div>
+            {countdown && <div className={modalClockClass}>{countdown}</div>}
+            {statusActions}
+          </div>
+        ) : (
+          <div>{renderTopLeft()}</div>
+        )}
 
         <div style={{ justifySelf: 'center' }}>{beforeBoard}</div>
 
@@ -339,41 +359,62 @@ export default function BoardWrapper({
               justifySelf: 'end'
             }}
           >
-            {timerData?.shown && (
-              <CountdownDisplay
-                channelId={timerData.channelId}
-                gameType={timerData.gameType}
-                awaitingOpponentName={timerData.awaitingOpponentName}
-                showAwaitingStatus={timerData.showAwaitingStatus}
-                isCompact={isCompact}
-              />
-            )}
+            {countdown}
           </div>
         ) : (
           <div />
         )}
       </div>
 
-      {timerPlacement === 'overlay' ? (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '1rem',
-            right: '1rem',
-            zIndex: 6
-          }}
-        >
-          {timerData?.shown && (
-            <CountdownDisplay
-              channelId={timerData.channelId}
-              gameType={timerData.gameType}
-              awaitingOpponentName={timerData.awaitingOpponentName}
-              showAwaitingStatus={timerData.showAwaitingStatus}
-              isCompact={isCompact}
-            />
-          )}
-        </div>
-      ) : null}
+      {timerPlacement === 'overlay' && countdown && (
+        <div className={overlayClockClass}>{countdown}</div>
+      )}
     </div>
   );
 }
+
+const overlayClockClass = css`
+  position: absolute;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 6;
+`;
+
+// The bottom corner overlaps the last coordinates on a phone. Use the
+// existing move row for the modal clock, leaving compact chat boards alone.
+const modalStatusClass = css`
+  @media (max-width: ${mobileMaxWidth}) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 0.5rem;
+
+    > :first-child {
+      margin-right: auto;
+      min-width: 0;
+    }
+
+    /* A hidden timer or absent move must not reserve a flex gap. */
+    > :empty {
+      display: none;
+    }
+  }
+`;
+
+const modalClockClass = css`
+  ${overlayClockClass};
+  @media (max-width: ${mobileMaxWidth}) {
+    position: static;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+
+    /* Keep the board still as the countdown changes to red tenths. */
+    > div {
+      text-align: center;
+      min-width: 8rem;
+      line-height: 3rem;
+    }
+  }
+`;

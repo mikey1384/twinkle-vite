@@ -55,7 +55,10 @@ export function Download({ issue }: { issue: Issue }) {
           : 'Download the English PDF'
       }
       onClick={() =>
-        trackEvent('magazine_download', { issue_number: issue.issue })
+        trackEvent('magazine_download', {
+          issue_number: issue.issue,
+          edition: issue.language
+        })
       }
     >
       <Icon icon="download" />

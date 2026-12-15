@@ -29,6 +29,8 @@ import { startPageDeathTracker } from './helpers/pageDeathTracker';
 import { registerChatPushServiceWorkerIfEnabled } from './helpers/desktopNotifications';
 import { runOriginHandoffBootstrap } from './helpers/originHandoff';
 import { captureBuildLandingContext } from './helpers/buildReach';
+import { captureMagazineLanding } from './helpers/twinkleWorld';
+import API_URL from './constants/URL';
 import { BrowserRouter } from 'react-router-dom';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { faAlignJustify } from '@fortawesome/pro-solid-svg-icons/faAlignJustify';
@@ -257,7 +259,7 @@ import App from './containers/App';
 import { NavigationFeedbackProvider } from './containers/App/navigationFeedback';
 import { applyThemeVars, type ThemeName } from './theme';
 import { DEFAULT_PROFILE_THEME } from './constants/defaultValues';
-import { getStoredItem } from './helpers/userDataHelpers';
+import { getStoredItem, readAuthToken } from './helpers/userDataHelpers';
 import { install } from 'resize-observer';
 
 if (!window.ResizeObserver) install();
@@ -511,6 +513,7 @@ library.add(
 );
 
 (async () => {
+  captureMagazineLanding(API_URL, () => readAuthToken().token);
   // Creator Reach: remember the page this tab opened on and where it came
   // from, before any in-app navigation (helpers/buildReach.ts).
   captureBuildLandingContext();

@@ -1,9 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAppNavigationType } from '~/helpers/hooks/useAppNavigationType';
 import Icon from '~/components/Icon';
 import { trackEvent } from '~/helpers/analytics';
+import { captureMagazineLaunch } from '~/helpers/twinkleWorld';
 import { Brand, Download, Editions } from './Header';
 import {
+  launchDetails,
   pageNumber,
   readPosition,
   rememberPosition,
@@ -14,6 +23,9 @@ import {
   type Page
 } from './issue';
 import usePageGestures from './usePageGestures';
+import Discussion from './Discussion';
+import { discussionForSpread } from './stories';
+import './discussion.css';
 
 const landscape = '(min-width: 840px) and (orientation: landscape)';
 
@@ -32,16 +44,54 @@ export default function Reader({ issue }: { issue: Issue }) {
   function onPageLoaded(pageNumber: number) {
     trackEvent('magazine_page', {
       issue_number: issue.issue,
+      edition: issue.language,
       page_number: pageNumber
     });
     // Both sheets in a spread can finish loading together. Count one
     // interior visit per reader, including direct links to later pages.
     if (issue.issue === 1 && pageNumber > 1 && !interiorCounted.current) {
       interiorCounted.current = true;
-      trackEvent('magazine_interior', { issue_number: issue.issue });
+      trackEvent('magazine_interior', {
+        issue_number: issue.issue,
+        edition: issue.language
+      });
     }
   }
   const { first, last } = spread(page, count, wide);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const navigationType = useAppNavigationType();
+  // Preserve the opening spread through rotation, even when the new spread
+  // would include two different stories. Always resolve the actual ID from
+  // published mappings. A POP or reload never opens an old discussion.
+  const opening =
+    navigationType === 'PUSH' ? location.state?.magazineDiscussion : null;
+  const storyRange = spread(page, count, opening?.wide ?? wide);
+  const story = discussionForSpread(
+    issue.issue,
+    storyRange.first,
+    storyRange.last,
+    count
+  );
+  const discussing = Boolean(story && opening?.subjectId === story.subjectId);
+
+  // React may still show this page while a push or a back action is in
+  // flight. Accept only one transition from each displayed history entry.
+  const changingDiscussion = useRef(false);
+  useLayoutEffect(() => {
+    changingDiscussion.current = false;
+  }, [location.key]);
+  function beginDiscussionExit() {
+    if (changingDiscussion.current || !discussing) return false;
+    // Browser Back may have already popped the sheet before the app's
+    // navigation gate has released the previous location.
+    if (window.history.state?.key !== location.key) return false;
+    changingDiscussion.current = true;
+    return true;
+  }
+  function closeDiscussion() {
+    if (beginDiscussionExit()) navigate(-1);
+  }
   const pages = issue.pages.slice(first - 1, last);
   const [backwards, setBackwards] = useState(false);
   const go = useCallback(
@@ -81,7 +131,10 @@ export default function Reader({ issue }: { issue: Issue }) {
   }, []);
 
   useEffect(() => {
-    trackEvent('magazine_read', { issue_number: issue.issue });
+    trackEvent('magazine_read', {
+      issue_number: issue.issue,
+      edition: issue.language
+    });
   }, [issue]);
 
   useEffect(() => {
@@ -100,7 +153,11 @@ export default function Reader({ issue }: { issue: Issue }) {
         event.metaKey ||
         event.ctrlKey ||
         event.defaultPrevented ||
-        picker.current?.open
+        discussing ||
+        document.querySelector('[aria-modal="true"],dialog[open]') ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable ||
+            event.target.closest('input,textarea,select,[role="textbox"]')))
       )
         return;
       switch (event.key) {
@@ -126,7 +183,7 @@ export default function Reader({ issue }: { issue: Issue }) {
     }
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
-  }, [count, go, reset, turn]);
+  }, [count, discussing, go, reset, turn]);
 
   const zoomLabel = ko
     ? zoomed
@@ -222,7 +279,50 @@ export default function Reader({ issue }: { issue: Issue }) {
         >
           <Icon icon="chevron-right" />
         </button>
+        {story && (
+          <a
+            className="tw-story-link"
+            href={'/subjects/' + story.subjectId}
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              if (
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              if (changingDiscussion.current || discussing) return;
+              changingDiscussion.current = true;
+              navigate(
+                {
+                  pathname: location.pathname,
+                  search: location.search,
+                  hash: location.hash
+                },
+                {
+                  state: {
+                    magazineDiscussion: { subjectId: story.subjectId, wide }
+                  },
+                  preventScrollReset: true
+                }
+              );
+            }}
+          >
+            <Icon icon="comments" />
+            {ko ? '이야기 나누기' : 'Discuss this story'}
+          </a>
+        )}
       </nav>
+      {story && discussing && (
+        <Discussion
+          subjectId={story.subjectId}
+          ko={ko}
+          close={closeDiscussion}
+          beginOpenPost={beginDiscussionExit}
+        />
+      )}
       <dialog
         className="tw-picker"
         ref={picker}
@@ -347,14 +447,21 @@ function Sheet({
                     if (page !== null) {
                       go(page);
                     } else {
-                      const app = /^\/app\/(\d+)/.exec(href);
-                      if (app)
+                      const launch = launchDetails(href);
+                      if (launch)
                         trackEvent('magazine_launch', {
                           issue_number: issue.issue,
                           page_number: sheet.number,
-                          app_id: Number(app[1])
+                          edition: issue.language,
+                          ...launch
                         });
                       navigate(target);
+                      captureMagazineLaunch(
+                        e.nativeEvent,
+                        issue.issue,
+                        target,
+                        issue.language
+                      );
                     }
                   }}
                 />

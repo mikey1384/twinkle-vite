@@ -971,6 +971,86 @@ export default function Chess({
     return chessBoardShown && loaded && allowedThemeValues.length > 1;
   }, [chessBoardShown, loaded, allowedThemeValues.length]);
 
+  const boardActions =
+    gameDropdownButtonShown || themeButtonShown ? (
+      <div
+        className={css`
+          position: absolute;
+          top: 1rem;
+          right: 1rem;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          z-index: 8;
+          @media (max-width: ${mobileMaxWidth}) {
+            right: 0;
+            top: 0;
+            ${isFromModal &&
+            `
+              position: relative;
+
+              button[aria-haspopup='menu'] {
+                min-width: 44px;
+                min-height: 44px;
+              }
+            `}
+          }
+        `}
+      >
+        {!deviceIsMobile && isFromModal && allowedThemeValues.length > 1 ? (
+          <DropdownButton
+            color="darkerGray"
+            icon="palette"
+            text={
+              currentTheme
+                ? `Theme: ${
+                    themeOptions.find((o) => o.value === currentTheme)
+                      ?.label || 'Default'
+                  }`
+                : 'Theme'
+            }
+            variant="solid"
+            tone="raised"
+            menuProps={getThemeMenu()}
+          />
+        ) : null}
+        {gameDropdownButtonShown ? (
+          !(isFromModal && !deviceIsMobile) ? (
+            <DropdownButton
+              variant="solid"
+              tone="raised"
+              buttonStyle={{
+                fontSize: '1.1rem',
+                lineHeight: 1
+              }}
+              className={isFromModal ? undefined : 'menu-button'}
+              color="darkerGray"
+              icon={deviceIsMobile ? 'chevron-down' : 'ellipsis-h'}
+              menuProps={dropdownProps}
+              onDropdownShown={setHighlighted}
+            />
+          ) : null
+        ) : null}
+        {themeButtonShown &&
+        !gameDropdownButtonShown &&
+        !(isFromModal && !deviceIsMobile) ? (
+          <DropdownButton
+            variant="solid"
+            tone="raised"
+            buttonStyle={{
+              fontSize: '1.1rem',
+              lineHeight: 1
+            }}
+            className={isFromModal ? undefined : 'menu-button'}
+            color="darkerGray"
+            icon="palette"
+            menuProps={getThemeMenu()}
+            onDropdownShown={setHighlighted}
+          />
+        ) : null}
+      </div>
+    ) : null;
+
   return (
     <div
       className={css`
@@ -1013,79 +1093,12 @@ export default function Chess({
           </div>
         </Modal>
       ) : null}
-      {gameDropdownButtonShown || themeButtonShown ? (
-        <div
-          className={css`
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            z-index: 8;
-            @media (max-width: ${mobileMaxWidth}) {
-              right: 0;
-              top: 0;
-            }
-          `}
-        >
-          {!deviceIsMobile && isFromModal && allowedThemeValues.length > 1 ? (
-            <DropdownButton
-              color="darkerGray"
-              icon="palette"
-              text={
-                currentTheme
-                  ? `Theme: ${
-                      themeOptions.find((o) => o.value === currentTheme)
-                        ?.label || 'Default'
-                    }`
-                  : 'Theme'
-              }
-              variant="solid"
-              tone="raised"
-              menuProps={getThemeMenu()}
-            />
-          ) : null}
-          {gameDropdownButtonShown ? (
-            !(isFromModal && !deviceIsMobile) ? (
-              <DropdownButton
-                variant="solid"
-                tone="raised"
-                buttonStyle={{
-                  fontSize: '1.1rem',
-                  lineHeight: 1
-                }}
-                className={isFromModal ? undefined : 'menu-button'}
-                color="darkerGray"
-                icon={deviceIsMobile ? 'chevron-down' : 'ellipsis-h'}
-                menuProps={dropdownProps}
-                onDropdownShown={setHighlighted}
-              />
-            ) : null
-          ) : null}
-          {themeButtonShown &&
-          !gameDropdownButtonShown &&
-          !(isFromModal && !deviceIsMobile) ? (
-            <DropdownButton
-              variant="solid"
-              tone="raised"
-              buttonStyle={{
-                fontSize: '1.1rem',
-                lineHeight: 1
-              }}
-              className={isFromModal ? undefined : 'menu-button'}
-              color="darkerGray"
-              icon="palette"
-              menuProps={getThemeMenu()}
-              onDropdownShown={setHighlighted}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      {!isFromModal && boardActions}
       <BoardWrapper
+        statusActions={isFromModal ? boardActions : undefined}
         statusShown={gameStatusMessageShown}
         timerPlacement={
-          isFromModal || displaySize === 'inline' ? 'overlay' : 'inline'
+          isFromModal ? 'modal' : displaySize === 'inline' ? 'overlay' : 'inline'
         }
         size={isCompact ? 'compact' : 'regular'}
         gameInfo={{

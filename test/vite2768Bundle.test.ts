@@ -384,6 +384,7 @@ test('controls appear only on a peer’s live public note', () => {
 test('Thanks ♥ waits for the canonical response (pending, then merged by the parent), and Reply saves one line', async () => {
   const view = driver();
   const Controls = compile('src/components/RecommendationResponse/AuthorResponseControls.tsx', {
+    '~/components/Button': 'button',
     '~/components/EditedBadge': statusHarness.EditedBadge,
     './useRecommendationPolish': statusHarness.loadPolish(view, {
       polishWriting: async () => ({ polishedText: 'Thanks for the example!', unchanged: false })
@@ -422,8 +423,13 @@ test('Thanks ♥ waits for the canonical response (pending, then merged by the p
   assert.equal(nodes(render(), (n: any) => n.type === 'button' && /Thanks/.test(textOf(n))).length, 0, 'non-retractable');
 
   find(render(), (n: any) => n.type === 'button' && textOf(n) === 'Reply').props.onClick();
-  const input = find(render(), (n: any) => n.type === 'input');
+  const input = find(render(), (n: any) => n.type === 'textarea');
   assert.equal(input.props.maxLength, undefined, 'the limit is code points, not UTF-16 maxLength');
+  input.props.onKeyDown({ key: 'Enter', nativeEvent: {}, preventDefault: assert.fail });
+  assert.deepEqual(replies, [], 'Enter is available for a line break');
+  input.props.onKeyDown({ key: 'Enter', ctrlKey: true, nativeEvent: { isComposing: true }, preventDefault: assert.fail });
+  input.props.onKeyDown({ key: 'Enter', metaKey: true, nativeEvent: { keyCode: 229 }, preventDefault: assert.fail });
+  assert.deepEqual(replies, [], 'IME confirmation should not submit the draft');
   input.props.onChange({ target: { value: '  Your   example\nhelped me!  ' } });
   await find(render(), (n: any) => n.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(replies, [{ recommendationId: 41, replyText: 'Your example helped me!' }]);
@@ -433,9 +439,9 @@ test('Thanks ♥ waits for the canonical response (pending, then merged by the p
   find(render(), (n: any) => n.type === 'button' && textOf(n) === 'Edit').props.onClick();
   const polish = () => find(render(), (n: any) => n.props?.['aria-label'] === 'Polish reply with AI');
   await polish().props.onClick();
-  assert.equal(find(render(), (n: any) => n.type === 'input').props.value, 'Thanks for the example!');
+  assert.equal(find(render(), (n: any) => n.type === 'textarea').props.value, 'Thanks for the example!');
   find(render(), (n: any) => n.type === 'button' && textOf(n) === 'Undo').props.onClick();
-  assert.equal(find(render(), (n: any) => n.type === 'input').props.value, 'Your example helped me!');
+  assert.equal(find(render(), (n: any) => n.type === 'textarea').props.value, 'Your example helped me!');
   await polish().props.onClick();
   await find(render(), (n: any) => n.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(replies.at(-1), { recommendationId: 41, replyText: 'Thanks for the example!', editAiPolished: true });

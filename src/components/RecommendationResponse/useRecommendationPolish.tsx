@@ -83,7 +83,19 @@ export default function useRecommendationPolish({
       if (!value.trim() || value.trim() === noteBeforePolish?.trim()) setNoteBeforePolish(null);
       if (notePolishHint) setNotePolishHint('');
     },
-    button: noteBeforePolish !== null ? (
+    button: isReply && noteBeforePolish !== null ? (
+      <TactileActionButton
+        type="button"
+        variant="neutral"
+        size="compact"
+        className={notePolishBtnCss}
+        title="Undo polish"
+        disabled={saving}
+        onClick={handleUndoNotePolish}
+      >
+        Undo
+      </TactileActionButton>
+    ) : noteBeforePolish !== null ? (
       <button
         type="button"
         className={noteUndoCss}

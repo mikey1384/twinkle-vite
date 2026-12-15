@@ -12,8 +12,15 @@ import {
 import ItemPanel from './ItemPanel';
 
 export default function TwinkleWorldItem() {
+  const userId = useKeyContext((v) => v.myState.userId);
   const verifiedEmail = useKeyContext((v) => v.myState.verifiedEmail);
-  return <Preference key={verifiedEmail || ''} email={verifiedEmail || ''} />;
+  // Siblings can share an address. Keep consent and OTP state per account.
+  return (
+    <Preference
+      key={`${userId}:${verifiedEmail || ''}`}
+      email={verifiedEmail || ''}
+    />
+  );
 }
 
 function Preference({ email }: { email: string }) {
@@ -52,9 +59,12 @@ function Preference({ email }: { email: string }) {
     return () => {
       active = false;
     };
-  }, [load, attempt]);
+    // The request helper is stable. An account or mailbox change remounts us.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt]);
 
   const subscribed = preference?.subscribed;
+  const paused = subscribed && !preference?.canSubscribe;
   const eligible = Boolean(preference?.canSubscribe && email);
   const requireAge = !subscribed && preference?.needsAgeConfirmation;
   if (!subscribed && preference?.reason === 'role') return null;
@@ -67,13 +77,18 @@ function Preference({ email }: { email: string }) {
             <p role="status" className="email-status">
               {failed
                 ? copy.error
-                : preference
-                  ? copy.status(preference.subscribed, preference.changedAt)
-                  : '…'}
+                : paused
+                  ? copy.deliveryPaused
+                  : preference
+                    ? copy.status(preference.subscribed, preference.changedAt)
+                    : '…'}
             </p>
             {preference && (
               <>
-                <p>{copy.value}</p>
+                {!paused &&
+                  (preference.reason !== 'suppressed' || eligible) && (
+                    <p>{copy.value}</p>
+                  )}
                 {subscribed || eligible ? (
                   <p>{copy.terms}</p>
                 ) : (preference.reason === 'verify_email' || !email) &&

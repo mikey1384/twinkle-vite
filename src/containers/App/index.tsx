@@ -79,6 +79,7 @@ import {
   getAnalyticsPath
 } from '~/helpers/analyticsPageViews';
 import { getConfirmedAnalyticsUserId } from '~/helpers/analyticsIdentity';
+import { linkMagazineMember, observeMagazineRoute } from '~/helpers/twinkleWorld';
 import { startPausingOffscreenAnimations } from '~/helpers/pauseOffscreenAnimations';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { navigateToChatWithPendingChessModal } from '~/helpers/pendingChessModalNavigation';
@@ -1003,8 +1004,13 @@ export default function App() {
     }
   }, [usingBuildAppRuntime]);
 
+  useLayoutEffect(() => {
+    observeMagazineRoute(location.key, analyticsUserIdForSync);
+  }, [location.key, analyticsUserIdForSync]);
+
   useEffect(() => {
     if (!analyticsUserIdForSync) return;
+    linkMagazineMember(analyticsUserIdForSync);
     // The session response establishes the initial GA identity synchronously
     // in handleInit. Keep its properties current afterwards from the same
     // server/socket-owned user state, never from localStorage's cached user.
