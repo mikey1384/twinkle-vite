@@ -246,11 +246,13 @@ export default function OfferEditor({
           <>
             <div className="coin-label" style={{ marginTop: '1.6rem' }}>
               <span>Battery {title.toLowerCase()}</span>
-              {side === 'give' && battery.giveableUnits !== undefined && (
-                <span className="balance">
-                  You can give {batteryPercent(battery.giveableUnits)}% today
-                </span>
-              )}
+              {side === 'give' &&
+                !battery.unavailableMessage &&
+                battery.giveableUnits !== undefined && (
+                  <span className="balance">
+                    You can give {batteryPercent(battery.giveableUnits)}% today
+                  </span>
+                )}
             </div>
             {battery.units ? (
               <div className="battery-chosen">

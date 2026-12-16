@@ -124,7 +124,18 @@ export default function TransactionModal({
     receiveRoomUnits?: number;
     dayEndsAt?: number;
     allowed?: boolean;
+    reasonCode?: string | null;
     message?: string | null;
+    give?: {
+      allowed?: boolean;
+      reasonCode?: string | null;
+      message?: string | null;
+    };
+    receive?: {
+      allowed?: boolean;
+      reasonCode?: string | null;
+      message?: string | null;
+    };
   } | null>(null);
   const loadBatteryTradeInfo = useAppContext(
     (v) => v.requestHelpers.loadBatteryTradeInfo
@@ -277,12 +288,32 @@ export default function TransactionModal({
     ? Math.max(batteryUnits.want - offerBattery, 0)
     : 0;
   const batteryEnabled = !!batteryInfo?.enabled;
-  const batteryError =
-    batteryEnabled &&
-    netGiveBattery > Number(batteryInfo?.giveableUnits || 0) &&
-    netGiveBattery > 0
-      ? "You don't have that much battery left to give today."
+  const fallbackBatteryUnavailable =
+    batteryInfo?.allowed === false
+      ? batteryInfo?.message || "Battery can't be sent between these accounts."
       : '';
+  const giveBatteryUnavailable = batteryInfo?.give
+    ? batteryInfo.give.allowed === false
+      ? batteryInfo.give.message ||
+        "Battery can't be sent between these accounts."
+      : ''
+    : fallbackBatteryUnavailable;
+  const receiveBatteryUnavailable = batteryInfo?.receive
+    ? batteryInfo.receive.allowed === false
+      ? batteryInfo.receive.message ||
+        "Battery can't be sent between these accounts."
+      : ''
+    : fallbackBatteryUnavailable;
+  const batteryError =
+    batteryEnabled && netGiveBattery > 0 && giveBatteryUnavailable
+      ? giveBatteryUnavailable
+      : batteryEnabled && netReceiveBattery > 0 && receiveBatteryUnavailable
+        ? receiveBatteryUnavailable
+        : batteryEnabled &&
+            netGiveBattery > Number(batteryInfo?.giveableUnits || 0) &&
+            netGiveBattery > 0
+          ? "You don't have that much battery left to give today."
+          : '';
   const give = {
     coins: netGiveCoins,
     battery: netGiveBattery,
@@ -522,11 +553,10 @@ export default function TransactionModal({
                         units: batteryUnits,
                         giveableUnits: Number(batteryInfo?.giveableUnits || 0),
                         expiresAt: Number(batteryInfo?.dayEndsAt || 0),
-                        unavailableMessage:
-                          batteryInfo?.allowed === false
-                            ? batteryInfo?.message ||
-                              "Battery can't be sent between these accounts."
-                            : ''
+                        unavailableMessage: {
+                          offer: giveBatteryUnavailable,
+                          want: receiveBatteryUnavailable
+                        }
                       }
                     : null
                 }

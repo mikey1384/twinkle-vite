@@ -10,7 +10,7 @@ export interface TradeBatteryInput {
   units: { offer: number; want: number };
   giveableUnits: number;
   expiresAt: number;
-  unavailableMessage: string;
+  unavailableMessage: string | { offer: string; want: string };
 }
 
 const modesClass = css`
@@ -105,6 +105,14 @@ export default function TransactionInitiator({
   onChooseBattery: (type: 'offer' | 'want') => void;
   onRemoveBattery: (type: 'offer' | 'want') => void;
 }) {
+  const offerUnavailableMessage =
+    typeof battery?.unavailableMessage === 'string'
+      ? battery.unavailableMessage
+      : battery?.unavailableMessage?.offer || '';
+  const wantUnavailableMessage =
+    typeof battery?.unavailableMessage === 'string'
+      ? battery.unavailableMessage
+      : battery?.unavailableMessage?.want || '';
   const batteryExplanation =
     battery &&
     selectedOption === 'want' &&
@@ -167,7 +175,7 @@ export default function TransactionInitiator({
                   units: battery.units.offer,
                   giveableUnits: battery.giveableUnits,
                   expiresAt: battery.expiresAt,
-                  unavailableMessage: battery.unavailableMessage
+                  unavailableMessage: offerUnavailableMessage
                 }
               : null
           }
@@ -193,7 +201,7 @@ export default function TransactionInitiator({
                 ? {
                     units: battery.units.want,
                     expiresAt: battery.expiresAt,
-                    unavailableMessage: battery.unavailableMessage
+                    unavailableMessage: wantUnavailableMessage
                   }
                 : null
             }
