@@ -5,6 +5,7 @@ import {
   createLiteHostTelemetry,
   detectLiteHostSurface,
   LITE_HOST_FUNNEL_BITS,
+  LITE_HOST_MILESTONE_SHIFT,
   sanitizeReferrerOrigin,
   sanitizeTelemetryMessage,
   sanitizeTelemetrySource
@@ -250,4 +251,46 @@ test('embedded Showcase reports one rendered, foreground runtime interaction', (
   } finally {
     telemetry.destroy();
   }
+});
+
+test('trackMilestone encodes anonymous slots 0..7 in high funnelFlags bits, ignores invalid slots, and flushes cleanly', async () => {
+  const win = Object.assign(new FakeEventTarget(), {
+    location: { hostname: 'alzebra.app', pathname: '/', search: '' }
+  });
+  const doc = Object.assign(new FakeEventTarget(), {
+    referrer: '',
+    visibilityState: 'visible'
+  });
+  const calls: Array<{ url: string; body: any }> = [];
+  const fetchImpl: any = async (url: string, init: RequestInit = {}) => {
+    calls.push({ url, body: init.body ? JSON.parse(String(init.body)) : null });
+    if (url.endsWith('/start')) {
+      return { ok: true, status: 200, json: async () => ({ token: 'tok-milestone-1' }) };
+    }
+    return { ok: true, status: 204, json: async () => ({}) };
+  };
+  const telemetry = createLiteHostTelemetry({
+    config: { buildId: 2813, versionId: 19140, apiOrigin: 'https://api.twinkle.network', root: 'lumine.app' },
+    getAccessToken: async () => null,
+    deps: { win: win as any, doc: doc as any, fetchImpl }
+  });
+  telemetry.start();
+  await new Promise((r) => setTimeout(r, 10));
+
+  telemetry.trackMilestone(-1);
+  telemetry.trackMilestone(8);
+  telemetry.trackMilestone(1.5);
+  telemetry.trackMilestone(0);
+  telemetry.trackMilestone(2);
+  telemetry.trackMilestone(2); // duplicate
+  telemetry.flush('pulse');
+
+  const pulse = calls.find((c) => c.url.endsWith('/pulse'));
+  assert.ok(pulse);
+  assert.equal(
+    pulse.body.funnelFlags,
+    (1 << (LITE_HOST_MILESTONE_SHIFT + 0)) | (1 << (LITE_HOST_MILESTONE_SHIFT + 2))
+  );
+  assert.equal(pulse.body.interacted, false); // milestones never forge share-visit interaction
+  telemetry.destroy();
 });

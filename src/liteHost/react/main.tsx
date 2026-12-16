@@ -222,6 +222,19 @@ async function start() {
   });
   setHostTelemetryCallback((event) => telemetry.trackFunnel(event));
   telemetry.start();
+  // Anonymous per-app progression milestones (0..7), strictly origin + source bound.
+  window.addEventListener('message', (event: MessageEvent) => {
+    if (event.source !== frame.contentWindow || event.origin !== config.runOrigin) {
+      return;
+    }
+    const data = event.data;
+    if (!data || data.source !== 'twinkle-build' || data.type !== 'lumine:milestone') {
+      return;
+    }
+    if (Number.isInteger(data.slot)) {
+      telemetry.trackMilestone(data.slot);
+    }
+  });
   // Capture ?by=<handle> or direct custom-domain attribution for Bridge Builder.
   if (!session.get()) {
     captureLiteHostAmbassadorAttribution(config);

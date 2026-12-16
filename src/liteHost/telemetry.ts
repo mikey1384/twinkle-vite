@@ -29,6 +29,9 @@ export const LITE_HOST_FUNNEL_BITS: Record<LiteHostFunnelEvent, number> = {
   click_ai_banner_cta: 1 << 5
 };
 
+export const LITE_HOST_MILESTONE_SHIFT = 8;
+export const LITE_HOST_MILESTONE_SLOTS = 8;
+
 export interface LiteHostTelemetryErrorSample {
   kind: 'error' | 'unhandledrejection' | 'resource' | 'host_error';
   messageSample: string;
@@ -40,6 +43,7 @@ export interface LiteHostTelemetry {
   waitForShareDecision(timeoutMs?: number): Promise<void>;
   recordRuntimeObservation(state: BuildRuntimeObservationState): void;
   trackFunnel(event: LiteHostFunnelEvent): void;
+  trackMilestone(slot: number): void;
   flush(kind?: 'pulse' | 'end'): void;
   destroy(): void;
 }
@@ -49,6 +53,7 @@ const IDLE_CUTOFF_MS = 120_000;
 const ENGAGED_VISIBLE_MS = 10_000;
 const EARLY_RENDER_PULSE_MS = 15_000;
 const ERROR_FLUSH_DEBOUNCE_MS = 2_500;
+const MILESTONE_FLUSH_DEBOUNCE_MS = 2_500;
 const MAX_PULSES_PER_TAB = 30;
 const MAX_ERRORS_PER_VISIT = 3;
 const MAX_BOOT_MS = 120_000;
@@ -169,6 +174,7 @@ export function createLiteHostTelemetry({
   let earlyRenderPulseSent = false;
   let earlyRenderTimer: ReturnType<typeof setTimeout> | null = null;
   let errorFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  let milestoneFlushTimer: ReturnType<typeof setTimeout> | null = null;
   let periodicTimer: ReturnType<typeof setInterval> | null = null;
 
   // Dwell & engagement state
@@ -258,6 +264,10 @@ export function createLiteHostTelemetry({
     if (errorFlushTimer) {
       clearTimeout(errorFlushTimer);
       errorFlushTimer = null;
+    }
+    if (milestoneFlushTimer) {
+      clearTimeout(milestoneFlushTimer);
+      milestoneFlushTimer = null;
     }
 
     accumulateVisibleTime();
@@ -572,6 +582,24 @@ export function createLiteHostTelemetry({
     }
   }
 
+  function trackMilestone(slot: number) {
+    if (destroyed || ended) return;
+    if (!Number.isInteger(slot) || slot < 0 || slot >= LITE_HOST_MILESTONE_SLOTS) {
+      return;
+    }
+    const bit = 1 << (LITE_HOST_MILESTONE_SHIFT + slot);
+    if (funnelFlags & bit) return;
+    funnelFlags |= bit;
+    if (!milestoneFlushTimer) {
+      milestoneFlushTimer = setTimeout(() => {
+        milestoneFlushTimer = null;
+        if (!destroyed && !ended) {
+          sendBeaconPayload('pulse');
+        }
+      }, MILESTONE_FLUSH_DEBOUNCE_MS);
+    }
+  }
+
   function flush(kind: 'pulse' | 'end' = 'pulse') {
     sendBeaconPayload(kind);
   }
@@ -586,6 +614,10 @@ export function createLiteHostTelemetry({
     if (errorFlushTimer) {
       clearTimeout(errorFlushTimer);
       errorFlushTimer = null;
+    }
+    if (milestoneFlushTimer) {
+      clearTimeout(milestoneFlushTimer);
+      milestoneFlushTimer = null;
     }
     if (periodicTimer) {
       clearInterval(periodicTimer);
@@ -610,6 +642,7 @@ export function createLiteHostTelemetry({
     waitForShareDecision,
     recordRuntimeObservation,
     trackFunnel,
+    trackMilestone,
     flush,
     destroy
   };
