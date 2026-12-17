@@ -16,6 +16,9 @@ export const panelPreviewStyles = `
   &.home-feed-card__body:has(> .home-feed-card__target-preview--size-picture),
   &.home-feed-card__body:has(> .home-feed-card__target-preview--size-ai-card),
   &.home-feed-card__body:has(
+      > .home-feed-card__target-preview--size-media-comment
+    ),
+  &.home-feed-card__body:has(
       > .home-feed-card__target-preview--size-subject-book
     ) {
     flex-basis: auto;
@@ -277,6 +280,7 @@ export const panelPreviewStyles = `
   .home-feed-card__target-preview.home-feed-card__target-preview--type-subject,
   .home-feed-card__target-preview--size-picture,
   .home-feed-card__target-preview--size-ai-card,
+  .home-feed-card__target-preview--size-media-comment,
   .home-feed-card__target-preview--size-subject-book {
     height: auto;
     flex: 0 0 auto;
@@ -287,7 +291,7 @@ export const panelPreviewStyles = `
   .home-feed-card__target-preview--size-shared-prompt {
     height: max(16rem, 160px);
   }
-  .home-feed-card__target-preview--size-media-comment {
+  .home-feed-card__target-preview--size-rich-media-comment {
     height: max(20rem, 200px);
   }
   /* Compact Arena paper. Must match TARGET_HEIGHT_REM['arena-challenge'] in
@@ -312,6 +316,12 @@ export const panelPreviewStyles = `
     pointer-events: auto;
   }
   @media (min-width: ${desktopMinWidth}) and (max-width: ${tabletMaxWidth}) {
+    &.home-feed-card__body.home-feed-card__body--tablet-media-attachment:has(
+      > .home-feed-card__target-preview--size-media-comment
+    ) {
+      flex-basis: auto;
+      height: auto;
+    }
     &.home-feed-card__body--tablet-media-attachment
       .home-feed-card__panel-preview--size-media-attachment-with-text {
       height: max(31rem, 310px);
@@ -335,7 +345,7 @@ export const panelPreviewStyles = `
       height: max(15rem, 150px);
     }
     &.home-feed-card__body--tablet-media-attachment
-      .home-feed-card__target-preview--size-media-comment {
+      .home-feed-card__target-preview--size-rich-media-comment {
       height: max(18rem, 180px);
     }
     &.home-feed-card__body--tablet-media-attachment

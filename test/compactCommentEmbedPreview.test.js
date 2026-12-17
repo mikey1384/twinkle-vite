@@ -347,4 +347,36 @@ assert.match(contentPanelCommentSource, /ContentFileViewer/);
 assert.match(contentPanelCommentSource, /ProfilePic/);
 assert.match(contentPanelCommentSource, /UsernameText/);
 
+// Quoted comment image thumbnails wrap <img> inside a positioned tile frame
+// with object-fit: cover and explicit bounded targetRoot dimensions so WebKit
+// never stretches the media cell or strands the +N badge below the image.
+assert.match(
+  compactCommentEmbedSource,
+  /<div className="compact-comment-embed__media-tile image">[\s\S]*?<img/
+);
+assert.match(
+  compactCommentEmbedSource,
+  /\.compact-comment-embed__media-tile\.image img \{[\s\S]*?position: absolute;[\s\S]*?inset: 0;[\s\S]*?object-fit: cover;/
+);
+assert.match(
+  compactCommentEmbedSource,
+  /hasRichCardMedia \? 'compact-comment-embed--rich-media'/
+);
+assert.match(
+  compactCommentEmbedSource,
+  /\.compact-comment-embed--target-root\.compact-comment-embed--build-media,\s*&\.compact-comment-embed--target-root\.compact-comment-embed--rich-media \{\s*grid-template-columns: max\(4\.2rem, 40px\) minmax\(0, 1fr\) minmax\(6\.8rem, 9\.2rem\);/
+);
+assert.match(
+  compactCommentEmbedSource,
+  /\.compact-comment-embed__media-tile\.attachment\s+svg \{\s*font-size: max\(3\.6rem, 34px\) !important;/
+);
+assert.match(
+  compactCommentEmbedSource,
+  /\.compact-comment-embed__media-tile\.attachment\s+svg \{\s*font-size: max\(3\.2rem, 30px\) !important;/
+);
+assert.match(
+  compactCommentEmbedSource,
+  /\.compact-comment-embed--column > \.compact-comment-embed__media \{[\s\S]*?grid-template-rows: minmax\(0, 1fr\);[\s\S]*?aspect-ratio: 16 \/ 10;/
+);
+
 console.log('CompactCommentEmbedPreview guard passed.');

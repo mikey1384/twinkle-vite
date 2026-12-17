@@ -87,6 +87,7 @@ export type FeedCardTargetSize =
   | 'fallback'
   | 'media-comment'
   | 'picture'
+  | 'rich-media-comment'
   | 'shared-prompt'
   | 'standard'
   | 'subject-book'
@@ -269,9 +270,13 @@ const TARGET_HEIGHT_REM: Record<
   'build-comment': { desktop: 15.5, mobile: 12 },
   compact: { desktop: 8.5, mobile: 8.5 },
   fallback: { desktop: 13, mobile: 12 },
-  'media-comment': { desktop: 20, mobile: 18 },
+  // Quoted comment with image/video/file/wand thumbnail: hugs its compact
+  // thumbnail row + up to 3 lines of text instead of reserving tall card slack.
+  'media-comment': { desktop: 11.2, mobile: 9.8 },
   // Estimate the bounded photo plus caption and frame until the card is measured.
   picture: { desktop: 36, mobile: 30 },
+  // Quoted comment carrying a tall internal card embed (AI card, subject, book).
+  'rich-media-comment': { desktop: 20, mobile: 18 },
   // The prompt target stacks a chip, a title and the instructions well, so it
   // needs more room than a plain standard target to show two lines of prompt.
   'shared-prompt': { desktop: 16, mobile: 15 },
@@ -909,6 +914,10 @@ function getTargetPanelSizing({
 
     if (hasTargetCommentBuildEmbed(targetComment)) {
       return buildTargetSizing('build-comment');
+    }
+
+    if (hasTargetCommentRichMediaEmbed(targetComment)) {
+      return buildTargetSizing('rich-media-comment');
     }
 
     if (hasTargetCommentMedia(targetComment)) {
@@ -2749,30 +2758,62 @@ function isTargetCommentCompact(targetComment: any) {
   );
 }
 
-function hasTargetCommentMedia(targetComment: any) {
-  const content = String(targetComment?.content || '');
-  return Boolean(
-    targetComment?.filePath ||
-    targetComment?.actualFilePath ||
-    targetComment?.thumbUrl ||
-    getMarkdownImageEmbedPreview(content)
-  );
+function isTargetCommentTileEmbed(embed: MarkdownImageEmbed) {
+  const internalInfo = getInternalEmbedPreviewInfo(embed.src);
+  if (internalInfo) {
+    return internalInfo.kind !== 'comment';
+  }
+  if (embed.type === 'youtube') {
+    return true;
+  }
+  // Matches CompactCommentEmbedPreview's getMarkdownMediaType image check:
+  // external links without an image extension render as a reference line,
+  // not a media tile.
+  return /\.(apng|avif|gif|hei[cf]|jpe?g|png|webp|svg)(\?|#|$)/i.test(embed.src);
 }
 
-function hasTargetCommentBuildEmbed(targetComment: any) {
+function getFirstTargetCommentTileEmbed(targetComment: any) {
   if (
     targetComment?.filePath ||
     targetComment?.actualFilePath ||
     targetComment?.thumbUrl
   ) {
-    return false;
+    return null;
   }
-  const embedPreview = getMarkdownImageEmbedPreview(
+  const embeds = getMarkdownImageEmbeds(
     String(targetComment?.content || '')
+  ).slice(0, 3);
+  return embeds.find(isTargetCommentTileEmbed) || null;
+}
+
+function hasTargetCommentMedia(targetComment: any) {
+  return Boolean(
+    targetComment?.filePath ||
+    targetComment?.actualFilePath ||
+    targetComment?.thumbUrl ||
+    getFirstTargetCommentTileEmbed(targetComment)
   );
-  return (
-    embedPreview?.type === 'internal' &&
+}
+
+function hasTargetCommentBuildEmbed(targetComment: any) {
+  const embedPreview = getFirstTargetCommentTileEmbed(targetComment);
+  return Boolean(
+    embedPreview &&
     getInternalEmbedPreviewInfo(embedPreview.src)?.kind === 'build'
+  );
+}
+
+function hasTargetCommentRichMediaEmbed(targetComment: any) {
+  const embedPreview = getFirstTargetCommentTileEmbed(targetComment);
+  const kind = embedPreview
+    ? getInternalEmbedPreviewInfo(embedPreview.src)?.kind
+    : undefined;
+  return Boolean(
+    kind &&
+    kind !== 'build' &&
+    kind !== 'wand' &&
+    kind !== 'video' &&
+    kind !== 'comment'
   );
 }
 

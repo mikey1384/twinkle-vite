@@ -200,11 +200,23 @@ export default function AuthorResponseControls({
           </span>
         </form>
       ) : (
-        <div className={actionsCls}>
+        <div
+          className={actionsCls}
+          data-author-thanked={thanked ? '' : undefined}
+        >
           {thanked ? (
-            <span className={thankedCls} data-author-thanked="">
+            <Button
+              size="sm"
+              variant="soft"
+              tone="flat"
+              color="neutral"
+              disabled
+              disabledOpacity={1}
+              className={thankedButtonCls}
+              aria-label="Thanked"
+            >
               <span aria-hidden="true">♥</span> Thanked
-            </span>
+            </Button>
           ) : (
             <Button
               size="sm"
@@ -360,22 +372,15 @@ const thankButtonCls = css`
   }
 `;
 
-const thankedCls = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.5rem 1rem;
-  border-radius: var(--tw-radius-sm, 10px);
-  font-size: calc(13 * var(--px));
-  white-space: nowrap;
-  border: 1px solid #fcd9a8;
-  background: #fff7ed;
-  color: #b4234f;
-  font-size: 1.25rem;
-  font-weight: 800;
-  white-space: nowrap;
-  > span {
-    color: #e11d48;
+const thankedButtonCls = css`
+  && {
+    border-color: #f3cfd7;
+    background: #f9f1f3;
+    color: #7c2d48;
+    cursor: default;
+    > span {
+      color: #be123c;
+    }
   }
 `;
 

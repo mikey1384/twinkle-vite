@@ -194,7 +194,7 @@ export const mobilePreviewStyles = `
     .home-feed-card__target-preview--size-shared-prompt {
       height: max(15rem, 150px);
     }
-    .home-feed-card__target-preview--size-media-comment {
+    .home-feed-card__target-preview--size-rich-media-comment {
       height: max(18rem, 180px);
     }
     /* Mobile counterpart of the subject-embed target height in

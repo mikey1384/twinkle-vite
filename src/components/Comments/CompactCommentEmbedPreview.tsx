@@ -2,7 +2,8 @@ import EditedBadge from '~/components/EditedBadge';
 import {
   embedCard,
   embedInset,
-  embedMedia
+  embedMedia,
+  embedMediaRadius
 } from '~/components/embedCardStyles';
 import BookEmbed from '~/components/Books/BookEmbed';
 import { embedStandalonePreviewLinks } from '~/helpers/openWandLinks';
@@ -167,6 +168,21 @@ export default function CompactCommentEmbedPreview({
       item.embed.type === 'internal' &&
       item.embed.internalInfo?.kind === 'build'
   );
+  const hasRichCardMedia = shownMediaItems.some(
+    (item) =>
+      item?.kind === 'markdown' &&
+      item.embed.type === 'internal' &&
+      item.embed.internalInfo?.kind !== 'build' &&
+      item.embed.internalInfo?.kind !== 'wand' &&
+      item.embed.internalInfo?.kind !== 'video' &&
+      item.embed.internalInfo?.kind !== 'comment'
+  );
+  const hasWandMedia = shownMediaItems.some(
+    (item) =>
+      item?.kind === 'markdown' &&
+      item.embed.type === 'internal' &&
+      item.embed.internalInfo?.kind === 'wand'
+  );
   const interactive = Boolean(onOpen);
   // Reference lines are links. A link may not sit inside role="button", so
   // when the preview has them the outer box stays clickable for pointers but
@@ -181,7 +197,11 @@ export default function CompactCommentEmbedPreview({
         className,
         hasMedia ? 'compact-comment-embed--has-media' : '',
         hasBuildMedia ? 'compact-comment-embed--build-media' : '',
-        !hasText && !hasReferences ? 'compact-comment-embed--media-only' : '',
+        hasRichCardMedia ? 'compact-comment-embed--rich-media' : '',
+        hasWandMedia ? 'compact-comment-embed--wand-media' : '',
+        hasMedia && !hasText && !hasReferences
+          ? 'compact-comment-embed--media-only'
+          : '',
         isNested ? 'compact-comment-embed--nested' : '',
         isTargetRoot ? 'compact-comment-embed--target-root' : '',
         isColumn ? 'compact-comment-embed--column' : '',
@@ -347,7 +367,7 @@ function CommentMediaPreview({
           filePath={item.filePath}
           fileSize={item.fileSize}
           fillPreview={item.fileType === 'image'}
-          previewObjectFit={item.fileType === 'image' ? 'contain' : undefined}
+          previewObjectFit={item.fileType === 'image' ? 'cover' : undefined}
           thumbHeight="100%"
           thumbUrl={item.thumbUrl}
           userIsUploader={Number(item.uploaderId || 0) === Number(userId || 0)}
@@ -933,13 +953,14 @@ function MarkdownImagePreview({ alt, src }: { alt: string; src: string }) {
   }
 
   return (
-    <img
-      className="compact-comment-embed__media-tile image"
-      src={appliedSrc}
-      alt={alt || 'Comment image'}
-      loading="lazy"
-      onError={handleImageError}
-    />
+    <div className="compact-comment-embed__media-tile image">
+      <img
+        src={appliedSrc}
+        alt={alt || 'Comment image'}
+        loading="lazy"
+        onError={handleImageError}
+      />
+    </div>
   );
 
   function handleImageError() {
@@ -1122,16 +1143,24 @@ const compactCommentEmbedPreviewClass = css`
     box-shadow: none;
   }
   &.compact-comment-embed--target-root.compact-comment-embed--has-media {
-    grid-template-columns: 4.8rem minmax(0, 1fr) minmax(12rem, 18.4rem);
+    grid-template-columns: 4.8rem minmax(0, 1fr) auto;
+    height: auto;
     align-items: center;
-    gap: 0.72rem;
+    gap: 0.9rem;
     padding: ${embedInset};
   }
   &.compact-comment-embed--target-root.compact-comment-embed--media-only {
-    grid-template-columns: 4.8rem minmax(0, 1fr) minmax(12rem, 18.4rem);
+    grid-template-columns: 4.8rem minmax(0, 1fr) auto;
+    height: auto;
     align-items: center;
-    gap: 0.72rem;
+    gap: 0.9rem;
     padding: ${embedInset};
+  }
+  &.compact-comment-embed--target-root.compact-comment-embed--build-media,
+  &.compact-comment-embed--target-root.compact-comment-embed--rich-media {
+    grid-template-columns: 4.8rem minmax(0, 1fr) minmax(12rem, 18.4rem);
+    height: 100%;
+    gap: 0.72rem;
   }
   .compact-comment-embed__avatar {
     display: flex;
@@ -1311,6 +1340,7 @@ const compactCommentEmbedPreviewClass = css`
     position: relative;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
     gap: 0.32rem;
     min-width: 0;
@@ -1327,7 +1357,18 @@ const compactCommentEmbedPreviewClass = css`
     ${embedMedia}
   }
   .compact-comment-embed__media-tile.image {
-    object-fit: contain;
+    position: relative;
+  }
+  /* The thumbnail fills whatever box the layout gives the tile and never
+     sizes it, so a loaded image cannot grow the embed in WebKit/Safari. */
+  .compact-comment-embed__media-tile.image img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
   }
   /* /wand/<id>: the gold ✨ Wand tile brings its own frame */
   .compact-comment-embed__media-tile.wand {
@@ -1342,9 +1383,11 @@ const compactCommentEmbedPreviewClass = css`
   .compact-comment-embed__media-tile.video img {
     position: absolute;
     inset: 0;
+    display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: center;
   }
   .compact-comment-embed__media-tile.ai-card,
   .compact-comment-embed__media-tile.build {
@@ -1376,7 +1419,11 @@ const compactCommentEmbedPreviewClass = css`
     width: 100%;
     height: 100%;
   }
+  .compact-comment-embed__media-tile.attachment {
+    position: relative;
+  }
   .compact-comment-embed__media-tile.attachment > div {
+    width: 100%;
     height: 100%;
   }
   /* Internal cards (including error replacements) own their frame. */
@@ -1393,10 +1440,12 @@ const compactCommentEmbedPreviewClass = css`
     height: 100%;
   }
   .compact-comment-embed__media-tile.attachment img {
+    display: block;
     width: 100%;
     height: 100%;
     max-height: none;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: center;
   }
   .compact-comment-embed__media-tile.fallback {
     display: flex;
@@ -1429,20 +1478,23 @@ const compactCommentEmbedPreviewClass = css`
   }
   .compact-comment-embed__media-more {
     position: absolute;
-    right: 0.42rem;
-    bottom: 0.42rem;
+    right: max(0.45rem, 4.5px);
+    bottom: max(0.45rem, 4.5px);
+    z-index: 2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 2rem;
-    height: 2rem;
-    padding: 0 0.48rem;
+    min-width: max(2.2rem, 22px);
+    height: max(2rem, 20px);
+    padding: 0 max(0.5rem, 5px);
     border-radius: 999px;
-    background: rgba(0, 0, 0, 0.68);
+    background: rgba(15, 23, 42, 0.78);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
     color: #fff;
-    font-size: 1rem;
-    font-weight: 900;
+    font-size: max(1.05rem, 10.5px);
+    font-weight: 850;
     line-height: 1;
+    pointer-events: none;
   }
   &.compact-comment-embed--target-root > .compact-comment-embed__copy {
     grid-column: 2;
@@ -1478,13 +1530,17 @@ const compactCommentEmbedPreviewClass = css`
     .compact-comment-embed__reference--link:focus-visible {
     outline-offset: -2px;
   }
-  &.compact-comment-embed--target-root.compact-comment-embed--has-media
+  &.compact-comment-embed--target-root.compact-comment-embed--has-media:not(
+      .compact-comment-embed--with-reference
+    )
     > .compact-comment-embed__copy,
-  &.compact-comment-embed--target-root.compact-comment-embed--media-only
+  &.compact-comment-embed--target-root.compact-comment-embed--media-only:not(
+      .compact-comment-embed--with-reference
+    )
     > .compact-comment-embed__copy {
     grid-column: 2;
     grid-row: auto;
-    align-self: stretch;
+    align-self: center;
   }
   &.compact-comment-embed--target-root
     > .compact-comment-embed__copy
@@ -1518,37 +1574,58 @@ const compactCommentEmbedPreviewClass = css`
     font-weight: 500;
     line-height: 1.2;
   }
-  &.compact-comment-embed--target-root > .compact-comment-embed__media {
-    grid-column: 3;
-    justify-self: end;
-    align-self: center;
-    width: auto;
-    max-width: 100%;
-    height: 100%;
-    max-height: 100%;
-    aspect-ratio: 1 / 1;
-    min-height: 0;
-  }
+  &.compact-comment-embed--target-root > .compact-comment-embed__media,
   &.compact-comment-embed--target-root.compact-comment-embed--has-media
     > .compact-comment-embed__media,
   &.compact-comment-embed--target-root.compact-comment-embed--media-only
     > .compact-comment-embed__media {
+    position: relative;
     grid-column: 3;
     grid-row: auto;
     justify-self: end;
     align-self: center;
+    width: max(11.2rem, 112px);
+    height: max(8.4rem, 84px);
+    min-width: max(11.2rem, 112px);
+    min-height: max(8.4rem, 84px);
+    max-width: max(11.2rem, 112px);
+    max-height: max(8.4rem, 84px);
+    aspect-ratio: auto;
+    border-radius: ${embedMediaRadius};
+    overflow: hidden;
+    background: var(--tw-line, #e2e8f0);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+  }
+  &.compact-comment-embed--target-root.compact-comment-embed--wand-media
+    > .compact-comment-embed__media {
+    background: transparent;
+    box-shadow: none;
+  }
+  &.compact-comment-embed--target-root.compact-comment-embed--rich-media
+    > .compact-comment-embed__media {
     width: auto;
+    min-width: 0;
     max-width: 100%;
     height: 100%;
+    min-height: 0;
     max-height: 100%;
     aspect-ratio: 1 / 1;
-    min-height: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
   &.compact-comment-embed--target-root.compact-comment-embed--build-media
     > .compact-comment-embed__media {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     height: auto;
+    min-height: 0;
+    max-height: 100%;
     aspect-ratio: 16 / 10;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
   &.compact-comment-embed--target-root.compact-comment-embed--build-media
     > .compact-comment-embed__media
@@ -1560,7 +1637,7 @@ const compactCommentEmbedPreviewClass = css`
     > .compact-comment-embed__media
     > .compact-comment-embed__media-tile {
     border: 0;
-    border-radius: 0;
+    border-radius: inherit;
     background: transparent;
     box-shadow: none;
   }
@@ -1568,6 +1645,7 @@ const compactCommentEmbedPreviewClass = css`
     > .compact-comment-embed__media
     > .compact-comment-embed__media-tile.home-feed-card__rich-embed-internal {
     border: 0;
+    border-radius: 0;
     background: transparent;
     box-shadow: none;
   }
@@ -1586,7 +1664,8 @@ const compactCommentEmbedPreviewClass = css`
   }
   &.compact-comment-embed--target-root
     > .compact-comment-embed__media
-    > .compact-comment-embed__media-tile.image,
+    > .compact-comment-embed__media-tile.image
+    img,
   &.compact-comment-embed--target-root
     > .compact-comment-embed__media
     > .compact-comment-embed__media-tile.video
@@ -1595,7 +1674,20 @@ const compactCommentEmbedPreviewClass = css`
     > .compact-comment-embed__media
     > .compact-comment-embed__media-tile.attachment
     img {
-    object-fit: contain;
+    object-fit: cover;
+    object-position: center;
+  }
+  &.compact-comment-embed--target-root
+    > .compact-comment-embed__media
+    > .compact-comment-embed__media-tile.attachment
+    > div {
+    padding: 0 !important;
+  }
+  &.compact-comment-embed--target-root
+    > .compact-comment-embed__media
+    > .compact-comment-embed__media-tile.attachment
+    svg {
+    font-size: max(3.6rem, 34px) !important;
   }
   &.compact-comment-embed--target-root
     > .compact-comment-embed__media
@@ -1615,6 +1707,14 @@ const compactCommentEmbedPreviewClass = css`
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+  }
+  .home-feed-card__rich-embed-image & .compact-comment-embed__media-tile.image,
+  .home-feed-card__rich-embed-image & .compact-comment-embed__media-tile.video,
+  .home-feed-card__rich-embed-image
+    &
+    .compact-comment-embed__media-tile.attachment {
+    border-radius: ${embedMediaRadius};
+    background: var(--tw-line, #e2e8f0);
   }
   &.compact-comment-embed--target-root .compact-main-content-embed__label {
     font-weight: 650;
@@ -1648,7 +1748,29 @@ const compactCommentEmbedPreviewClass = css`
     }
     &.compact-comment-embed--target-root.compact-comment-embed--has-media,
     &.compact-comment-embed--target-root.compact-comment-embed--media-only {
-      grid-template-columns: 4.2rem minmax(0, 1fr) minmax(6.8rem, 9.2rem);
+      grid-template-columns: max(4.2rem, 40px) minmax(0, 1fr) auto;
+      gap: max(0.75rem, 8px);
+    }
+    &.compact-comment-embed--target-root.compact-comment-embed--build-media,
+    &.compact-comment-embed--target-root.compact-comment-embed--rich-media {
+      grid-template-columns: max(4.2rem, 40px) minmax(0, 1fr) minmax(6.8rem, 9.2rem);
+    }
+    &.compact-comment-embed--target-root:not(
+        .compact-comment-embed--build-media
+      ):not(.compact-comment-embed--rich-media)
+      > .compact-comment-embed__media {
+      width: max(9.2rem, 88px);
+      height: max(7rem, 68px);
+      min-width: max(9.2rem, 88px);
+      min-height: max(7rem, 68px);
+      max-width: max(9.2rem, 88px);
+      max-height: max(7rem, 68px);
+    }
+    &.compact-comment-embed--target-root
+      > .compact-comment-embed__media
+      > .compact-comment-embed__media-tile.attachment
+      svg {
+      font-size: max(3.2rem, 30px) !important;
     }
     &.compact-comment-embed--target-root
       > .compact-comment-embed__copy
@@ -1668,8 +1790,8 @@ const compactCommentEmbedPreviewClass = css`
       > .compact-comment-embed__avatar,
     &.compact-comment-embed--target-root.compact-comment-embed--media-only
       > .compact-comment-embed__avatar {
-      width: 4.2rem;
-      height: 4.2rem;
+      width: max(4.2rem, 40px);
+      height: max(4.2rem, 40px);
     }
     &.compact-comment-embed--target-root > .compact-comment-embed__copy {
       font-size: max(1.42rem, 14.2px);
@@ -1730,8 +1852,10 @@ const compactCommentEmbedPreviewClass = css`
       > .compact-comment-embed__media {
       grid-column: 1 / -1;
       grid-row: 1;
+      grid-template-rows: minmax(0, 1fr);
       width: 100%;
-      min-height: 0;
+      min-height: 7rem;
+      aspect-ratio: 16 / 10;
     }
   }
   /* Home feed only: with media, the comment (author + text) comes first and
@@ -1907,13 +2031,14 @@ const compactCommentEmbedPreviewClass = css`
   &.compact-comment-embed--column > .compact-comment-embed__media {
     grid-column: 1;
     grid-row: auto;
+    grid-template-rows: minmax(0, 1fr);
     width: 100%;
     height: auto;
     min-height: 4.5rem;
     max-height: 9rem;
     align-self: start;
     justify-self: stretch;
-    aspect-ratio: auto;
+    aspect-ratio: 16 / 10;
   }
 
   /* Media embeds are rendered separately from this text root. */

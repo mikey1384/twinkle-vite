@@ -419,8 +419,18 @@ test('Thanks ♥ waits for the canonical response (pending, then merged by the p
   assert.deepEqual(seen, [CANONICAL_THANK]);
   assert.match(textOf(render()), /Thanks/, 'the strip shows server state only after the parent merges it');
   props.response = CANONICAL_THANK;
-  assert.match(textOf(render()), /♥ Thanked/);
-  assert.equal(nodes(render(), (n: any) => n.type === 'button' && /Thanks/.test(textOf(n))).length, 0, 'non-retractable');
+  const thankedTree = render();
+  assert.match(textOf(thankedTree), /♥ Thanked/);
+  assert.equal(nodes(thankedTree, (n: any) => n.type === 'button' && /Thanks/.test(textOf(n))).length, 0, 'non-retractable');
+  const thankedButton = find(thankedTree, (n: any) => n.type === 'button' && /♥ Thanked/.test(textOf(n)));
+  assert.equal(thankedButton.props.size, 'sm', 'matches Thanks/Reply button size to avoid height jump');
+  assert.equal(thankedButton.props.variant, 'soft');
+  assert.equal(thankedButton.props.tone, 'flat');
+  assert.equal(thankedButton.props.disabled, true);
+  assert.equal(thankedButton.props.disabledOpacity, 1);
+  assert.equal(thankedButton.props['aria-label'], 'Thanked');
+  assert.equal(thankedButton.props.onClick, undefined, 'settled Thanked button is non-interactive');
+  assert.ok(find(thankedTree, (n: any) => n.props?.['data-author-thanked'] === ''));
 
   find(render(), (n: any) => n.type === 'button' && textOf(n) === 'Reply').props.onClick();
   const input = find(render(), (n: any) => n.type === 'textarea');

@@ -2665,7 +2665,7 @@ test('uses feed-level uploader ids for hidden secret subject sizing', () => {
   );
 });
 
-test('uses media target bucket for media-only target comments', () => {
+test('uses compact media target bucket for image target comments and rich-media bucket for internal card embeds', () => {
   const sizing = getFeedCardSizing({
     content: {
       contentType: 'comment',
@@ -2680,18 +2680,106 @@ test('uses media target bucket for media-only target comments', () => {
     },
     userId: 1
   });
+  const aiCardSizing = getFeedCardSizing({
+    content: {
+      contentType: 'comment',
+      content: 'reply'
+    },
+    targetObj: {
+      comment: {
+        id: 12,
+        content: '![AI Card](/ai-cards/42)'
+      }
+    },
+    userId: 1
+  });
+  const profileSizing = getFeedCardSizing({
+    content: {
+      contentType: 'comment',
+      content: 'reply'
+    },
+    targetObj: {
+      comment: {
+        id: 13,
+        content: '![Profile](/users/mikey)'
+      }
+    },
+    userId: 1
+  });
+  const reflectionSizing = getFeedCardSizing({
+    content: {
+      contentType: 'comment',
+      content: 'reply'
+    },
+    targetObj: {
+      comment: {
+        id: 14,
+        content: '![Reflection](/daily-reflections/7)'
+      }
+    },
+    userId: 1
+  });
+  const missionSizing = getFeedCardSizing({
+    content: {
+      contentType: 'comment',
+      content: 'reply'
+    },
+    targetObj: {
+      comment: {
+        id: 15,
+        content: '![Mission](/missions/3)'
+      }
+    },
+    userId: 1
+  });
+  const commentThenAiCardSizing = getFeedCardSizing({
+    content: {
+      contentType: 'comment',
+      content: 'reply'
+    },
+    targetObj: {
+      comment: {
+        id: 16,
+        content: 'See ![comment](/comments/10) ![AI Card](/ai-cards/42)'
+      }
+    },
+    userId: 1
+  });
+  const commentRefOnlySizing = getFeedCardSizing({
+    content: {
+      contentType: 'comment',
+      content: 'reply'
+    },
+    targetObj: {
+      comment: {
+        id: 17,
+        content: 'See ![comment](/comments/10)'
+      }
+    },
+    userId: 1
+  });
 
   assert.equal(sizing.target?.size, 'media-comment');
   assert.equal(sizing.card.hasTarget, true);
   assert.equal(sizing.card.size, 'comment-with-target-card');
-  // one-line comment panel (4.75 / 4.61) + gap + media target (20 / 18)
-  assert.equal(sizing.card.bodyHeight, 'max(25.6rem, 256px)');
-  assert.equal(sizing.card.mobileBodyHeight, 'max(23.46rem, 234.6px)');
-  assert.equal(sizing.card.desktopHeight, 'calc(max(37.5rem, 375px) + 2px)');
-  assert.equal(sizing.card.mobileHeight, 'calc(max(35.21rem, 352.1px) + 2px)');
+  // one-line comment panel (4.75 / 4.61) + gap + compact media target (11.2 / 9.8)
+  assert.equal(sizing.card.bodyHeight, 'max(16.8rem, 168px)');
+  assert.equal(sizing.card.mobileBodyHeight, 'max(15.26rem, 152.6px)');
+  assert.equal(sizing.card.desktopHeight, 'calc(max(28.7rem, 287px) + 2px)');
+  assert.equal(sizing.card.mobileHeight, 'calc(max(27.01rem, 270.1px) + 2px)');
   assert.match(
     sizing.target?.className || '',
     /home-feed-card__target-preview--size-media-comment/
+  );
+  assert.equal(aiCardSizing.target?.size, 'rich-media-comment');
+  assert.equal(profileSizing.target?.size, 'rich-media-comment');
+  assert.equal(reflectionSizing.target?.size, 'rich-media-comment');
+  assert.equal(missionSizing.target?.size, 'rich-media-comment');
+  assert.equal(commentThenAiCardSizing.target?.size, 'rich-media-comment');
+  assert.equal(commentRefOnlySizing.target?.size, 'standard');
+  assert.match(
+    aiCardSizing.target?.className || '',
+    /home-feed-card__target-preview--size-rich-media-comment/
   );
 });
 
