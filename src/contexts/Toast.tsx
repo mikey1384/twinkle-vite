@@ -78,7 +78,7 @@ const ToastContext = createContext<ShowToast>(() => {});
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
-  const userId = useAppContext((v) => v.user.state.userId);
+  const userId = useAppContext((v) => Number(v.user.state.myState.userId || 0));
   // Queue so back-to-back events (e.g. finishing a grammar game that also
   // crosses a milestone) play one after another instead of clobbering.
   const [queue, setQueue] = useState<QueuedToast[]>([]);

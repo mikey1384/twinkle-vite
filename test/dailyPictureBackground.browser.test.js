@@ -17,13 +17,13 @@ const contexts = `
 import {useSyncExternalStore} from 'react';
 const listeners=new Set();
 window.fixtureUser=1;
-const state={user:{state:{userId:1}},requestHelpers:{
+const state={user:{state:{myState:{userId:1}}},requestHelpers:{
  generateDailyPicture:args=>window.generate(args),loadDailyPicture:id=>window.loadPicture(id)
 }};
 function useSelected(select){return useSyncExternalStore(fn=>{listeners.add(fn);return()=>listeners.delete(fn)},()=>select(state));}
 export const useAppContext=useSelected;
-export const useKeyContext=select=>useSelected(v=>select({myState:{userId:v.user.state.userId,profileTheme:'logoBlue'}}));
-window.switchUser=id=>{window.fixtureUser=id;state.user.state.userId=id;listeners.forEach(fn=>fn());};
+export const useKeyContext=select=>useSelected(v=>select({myState:{userId:v.user.state.myState.userId,profileTheme:'logoBlue'}}));
+window.switchUser=id=>{window.fixtureUser=id;state.user.state.myState.userId=id;listeners.forEach(fn=>fn());};
 `;
 const fixture = `
 import React from 'react';
