@@ -580,7 +580,7 @@ export const mobilePreviewStyles = `
         flex-direction: column;
         height: auto;
         gap: 1rem;
-        padding: 0;
+        padding: 0.85rem 1rem;
       }
       .home-feed-card__subject-main--with-attachment > .home-feed-card__subject-copy {
         display: contents;

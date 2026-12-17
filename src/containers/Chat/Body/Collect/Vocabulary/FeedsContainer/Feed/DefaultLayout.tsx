@@ -136,7 +136,7 @@ export default function DefaultLayout({
           }
         }
         display: grid;
-        grid-template-columns: 140px 1fr 140px;
+        grid-template-columns: 140px minmax(0, 1fr) 140px;
         grid-template-rows: 1fr;
         grid-template-areas: 'avatar content stats';
         gap: 1rem;
@@ -148,7 +148,7 @@ export default function DefaultLayout({
         min-height: 160px;
 
         @media (max-width: ${mobileMaxWidth}) {
-          grid-template-columns: 80px 1fr;
+          grid-template-columns: 80px minmax(0, 1fr);
           grid-template-rows: auto auto;
           grid-template-areas:
             'avatar content'
@@ -238,6 +238,8 @@ export default function DefaultLayout({
       <div
         className={css`
           grid-area: content;
+          min-width: 0;
+          overflow-wrap: anywhere;
           display: flex;
           flex-direction: column;
           gap: 0.6rem;
@@ -256,6 +258,8 @@ export default function DefaultLayout({
               flex-direction: column;
               text-align: center;
               margin-top: 0.2rem;
+              width: 100%;
+              min-width: 0;
               @media (max-width: ${mobileMaxWidth}) {
                 justify-content: flex-start;
               }
@@ -270,16 +274,18 @@ export default function DefaultLayout({
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
-                max-width: 90vw;
+                max-width: 100%;
 
-                &:hover {
-                  text-decoration: underline;
-                  transition: all 0.15s ease-in;
+                @media (hover: hover) and (pointer: fine) {
+                  &:hover {
+                    text-decoration: underline;
+                    transition: all 0.15s ease-in;
+                  }
                 }
 
                 @media (max-width: ${mobileMaxWidth}) {
                   font-size: 1.6rem;
-                  max-width: 55vw;
+                  max-width: 100%;
                 }
               `}
               onClick={() => setWordModalShown(true)}

@@ -79,6 +79,7 @@ export default function TextMessage({
     <div
       style={{
         width: '100%',
+        minWidth: 0,
         marginTop: '0.5rem',
         marginBottom: '1rem',
         padding: showFullCard ? '0 0 0 1rem' : '1rem',
@@ -91,7 +92,7 @@ export default function TextMessage({
         borderRadius
       }}
     >
-      <div style={{ width: '100%' }}>
+      <div style={{ width: '100%', minWidth: 0, overflowWrap: 'anywhere' }}>
         <section style={{ fontWeight: 'bold' }}>
           <UsernameText
             color={Color.black()}

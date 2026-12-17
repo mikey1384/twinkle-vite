@@ -12,6 +12,7 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 interface PromptMessageProps {
   isSearching?: boolean;
   isCensored?: boolean;
+  isPrivateLookup?: boolean;
   searchedWord?: any;
   socketConnected?: boolean;
   vocabErrorMessage?: string;
@@ -102,6 +103,7 @@ const STRIKE_TREMBLE_DURATION_MS = 420;
 export default function PromptMessage({
   isSearching,
   isCensored,
+  isPrivateLookup,
   searchedWord,
   socketConnected,
   vocabErrorMessage,
@@ -175,6 +177,10 @@ export default function PromptMessage({
     promptVisible
   ]);
 
+  const isPrivateDictionary = Boolean(
+    isPrivateLookup || searchedWord?.dictionaryOnly
+  );
+
   const showStatusBar = useMemo(
     () => isSearching && (vocabErrorMessage || statusMessage || isSubmitting),
     [vocabErrorMessage, statusMessage, isSubmitting, isSearching]
@@ -188,8 +194,9 @@ export default function PromptMessage({
       };
     }
     if (maskWordMasterStatus) return Color.darkerGray();
-    if (isCensored) return Color.rose();
     if (vocabErrorMessage) return Color.rose();
+    if (isPrivateDictionary) return '#475569';
+    if (isCensored) return Color.rose();
     if (isNewWord)
       return {
         background: 'linear-gradient(135deg, #ffe259 0%, #ffa751 100%)',
@@ -200,6 +207,7 @@ export default function PromptMessage({
     return Color.darkerGray();
   }, [
     vocabErrorMessage,
+    isPrivateDictionary,
     isNewWord,
     canHit,
     isCensored,
@@ -268,7 +276,13 @@ export default function PromptMessage({
           >
             {showStatusBar && (
               <StatusBar
-                message={isSubmitting ? 'Collecting...' : statusMessage}
+                message={
+                  isSubmitting
+                    ? isPrivateLookup
+                      ? 'Looking up privately...'
+                      : 'Collecting...'
+                    : statusMessage
+                }
                 background={statusBarBackground}
               />
             )}
@@ -339,6 +353,7 @@ export default function PromptMessage({
                           font-weight: bold;
                           font-size: 3rem;
                           margin-bottom: 1rem;
+                          overflow-wrap: anywhere;
                           @media (max-width: ${mobileMaxWidth}) {
                             font-size: 2rem;
                           }

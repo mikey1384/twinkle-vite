@@ -12,6 +12,7 @@ interface VocabularyWidgetProps {
   socketConnected: boolean;
   vocabErrorMessage?: string;
   isCensored?: boolean;
+  isPrivateLookup?: boolean;
   isSubmitting?: boolean;
   statusMessage: string;
   canHit?: boolean;
@@ -35,6 +36,7 @@ export default function VocabularyWidget({
   vocabErrorMessage,
   isSubmitting,
   isCensored,
+  isPrivateLookup,
   statusMessage,
   canHit,
   onWordMasterBreak,
@@ -72,6 +74,7 @@ export default function VocabularyWidget({
           isSubmitting={isSubmitting}
           isNewWord={isNewWord}
           isCensored={isCensored}
+          isPrivateLookup={isPrivateLookup}
           wordRegisterStatus={hasWordRegisterStatus ? wordRegisterStatus : null}
           statusMessage={statusMessage}
           canHit={canHit}

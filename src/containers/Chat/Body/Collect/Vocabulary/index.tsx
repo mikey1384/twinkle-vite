@@ -161,8 +161,12 @@ export default function Vocabulary({
       }
       if (cancelled || !word) return;
       if (word.notFound) {
-        setSearchedWord({ content: input.toLowerCase(), needsPrivateLookup: true,
-          nonCollectibleReason: 'No Word Master match. Look up this word privately.' });
+        setSearchedWord({
+          content: input.toLowerCase(),
+          needsPrivateLookup: true,
+          nonCollectibleReason:
+            'No Word Master match. Look up this word privately.'
+        });
         return;
       }
       if (word.dictionaryOnly || word.needsPrivateLookup || word.canCollect) {
@@ -228,10 +232,16 @@ export default function Vocabulary({
     [wordMasterBlocked, searchedWord]
   );
 
+  const isPrivateDictionaryFlow = Boolean(
+    searchedWord?.dictionaryOnly || privateLookup
+  );
+
   const statusMessage = useMemo(() => {
-    if (searchedWord?.dictionaryOnly || privateLookup) return '';
     if (maskWordMasterStatus) {
       return 'Break active';
+    }
+    if (isPrivateDictionaryFlow) {
+      return 'Not collectible · Dictionary only';
     }
     if (searchedWord?.notFound) return `No results for "${inputText}"`;
     if (isCensored)
@@ -258,7 +268,7 @@ export default function Vocabulary({
   }, [
     searchedWord,
     inputText,
-    privateLookup,
+    isPrivateDictionaryFlow,
     pendingCollection,
     isNewWord,
     isCollectOnlyPhrase,
@@ -274,9 +284,9 @@ export default function Vocabulary({
   useAgentScreenState(
     'wordMaster',
     {
-      inputText: privateLookup || searchedWord?.dictionaryOnly ? '' : inputText.slice(0, 100),
+      inputText: isPrivateDictionaryFlow ? '' : inputText.slice(0, 100),
       searchedWord:
-        searchedWord && !privateLookup && !searchedWord.dictionaryOnly && !maskWordMasterStatus
+        searchedWord && !isPrivateDictionaryFlow && !maskWordMasterStatus
           ? {
               word: searchedWord.content || null,
               notFound: !!searchedWord.notFound,
@@ -286,7 +296,7 @@ export default function Vocabulary({
               isCensored
             }
           : null,
-      statusMessage: statusMessage || null,
+      statusMessage: isPrivateDictionaryFlow ? null : statusMessage || null,
       errorMessage: vocabErrorMessage || null,
       isSubmitting,
       discovery: discovery
@@ -436,6 +446,7 @@ export default function Vocabulary({
         canHit={canHit}
         isNewWord={isNewWord}
         isCensored={isCensored}
+        isPrivateLookup={privateLookup}
         onWordMasterBreak={handleWordMasterBreakUpdate}
         wordMasterBreak={wordMasterBreak}
         wordMasterBreakLoading={wordMasterBreakLoading}
@@ -478,7 +489,14 @@ export default function Vocabulary({
           }}
           onSubmit={handleSubmit}
           innerRef={inputRef}
-          lookupLabel={privateLookup || (pendingCollection && !isCollectOnlyPhrase) ? 'Look up' : undefined}
+          lookupLabel={
+            privateLookup
+              ? 'Look up privately'
+              : pendingCollection && !isCollectOnlyPhrase
+                ? 'Look up'
+                : undefined
+          }
+          isPrivateLookup={isPrivateDictionaryFlow}
           registerButtonShown={
             (isNewWord || canHit || pendingCollection || privateLookup) && !isCensored && !wordMasterBlocked
           }

@@ -1,4 +1,4 @@
-import PrivateEntry from './PrivateEntry';
+import PrivateEntry, { NotCollectibleBadge } from './PrivateEntry';
 import React, { useState, useMemo } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -56,7 +56,54 @@ export default function Definition({
     return <PrivateEntry entry={givenWordObj} style={{ padding: '1rem', position: 'relative', ...style }} />;
   }
   if (givenWordObj.needsPrivateLookup) {
-    return <p style={{ padding: '1rem', ...style }}>{givenWordObj.nonCollectibleReason}</p>;
+    return (
+      <div style={{ padding: '1rem', position: 'relative', ...style }}>
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.65rem',
+            padding: '1.1rem 1.25rem',
+            borderRadius: 8,
+            border: '1px solid #cbd5e1',
+            background: 'var(--tw-well, #f8fafc)',
+            color: 'var(--tw-body, #334155)',
+            fontSize: '1.45rem',
+            lineHeight: 1.5,
+            overflowWrap: 'anywhere'
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem'
+            }}
+          >
+            <NotCollectibleBadge />
+            <span
+              style={{
+                fontSize: '1.25rem',
+                fontWeight: 700,
+                color: '#475569'
+              }}
+            >
+              Private dictionary lookup
+            </span>
+          </div>
+          <p style={{ margin: 0, color: 'var(--tw-ink-2, #1e293b)' }}>
+            {givenWordObj.nonCollectibleReason ||
+              'This word cannot be collected as a Word Master card. You can still look up its definition privately.'}
+          </p>
+          <p style={{ margin: 0, fontSize: '1.3rem', color: '#475569' }}>
+            Private lookups show a dictionary entry only for you and do not add
+            a Word Master card.
+          </p>
+        </div>
+      </div>
+    );
   }
   if (battleLocked) {
     return (

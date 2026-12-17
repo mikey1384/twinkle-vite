@@ -1,4 +1,4 @@
-import PrivateEntry from '../Definition/PrivateEntry';
+import PrivateEntry, { NotCollectibleBadge } from '../Definition/PrivateEntry';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
@@ -318,8 +318,19 @@ export default function WordModal({
   const entry = privateEntry?.content === word ? privateEntry : wordObj;
   if (entry.dictionaryOnly) {
     return (
-      <Modal modalKey="WordModal" isOpen size="md" header={word} onClose={onHide}>
-        <PrivateEntry entry={entry} />
+      <Modal
+        modalKey="WordModal"
+        isOpen
+        size="md"
+        header={
+          <span className={headerCls}>
+            <span className={headerWordCls}>{word}</span>
+            <NotCollectibleBadge />
+          </span>
+        }
+        onClose={onHide}
+      >
+        <PrivateEntry entry={entry} showBadge={false} />
         <ModalFooter>
           <Button variant="ghost" onClick={onHide}>Close</Button>
         </ModalFooter>

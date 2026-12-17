@@ -37,7 +37,7 @@ const rootContentCSS = css`
   display: grid;
   height: 100%;
   background: #fff;
-  grid-template-columns: 4fr minmax(min-content, 1.5fr);
+  grid-template-columns: minmax(0, 4fr) minmax(min-content, 1.5fr);
   grid-template-rows: 2fr 2fr 1fr;
   grid-template-areas:
     'title thumb'
@@ -51,6 +51,7 @@ const rootContentCSS = css`
 
   > .title {
     grid-area: title;
+    min-width: 0;
     font-weight: bold !important;
     margin-bottom: 0.5rem;
     > p {
@@ -95,6 +96,7 @@ const rootContentCSS = css`
   > .thumb {
     position: relative;
     height: 100%;
+    min-width: 0;
     grid-area: thumb;
     display: flex;
     justify-content: end;
@@ -107,6 +109,7 @@ const rootContentCSS = css`
 
   > .description {
     grid-area: description;
+    min-width: 0;
     font-size: 1.1rem;
     color: ${Color.black()};
     transition: color 1s;
@@ -121,6 +124,7 @@ const rootContentCSS = css`
     -moz-line-clamp: 5;
     line-clamp: 5;
     word-wrap: break-word;
+    overflow-wrap: anywhere;
     text-overflow: ellipsis;
     @media (max-width: ${mobileMaxWidth}) {
       font-size: 1.1rem;
@@ -130,7 +134,7 @@ const rootContentCSS = css`
   transition: border-color 0.18s ease;
 
   &.no-thumb {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'title'
       'description'
@@ -138,7 +142,7 @@ const rootContentCSS = css`
   }
 
   &.is-video {
-    grid-template-columns: minmax(min-content, 1fr) 1fr 1fr 1fr 1fr 1fr;
+    grid-template-columns: minmax(min-content, 1fr) repeat(5, minmax(0, 1fr));
     grid-template-areas:
       'thumb thumb title title title title'
       'thumb thumb description description description description'
@@ -384,7 +388,7 @@ const rootContentCSS = css`
       font-weight: 800;
     }
     &.no-thumb {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-areas: 'buildDetails';
     }
     &.selected {
@@ -393,9 +397,9 @@ const rootContentCSS = css`
   }
 
   @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: 6fr 3fr;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 3fr);
     &.is-video {
-      grid-template-columns: 2fr 3fr;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       grid-template-rows: 1fr 2fr;
       grid-template-areas:
         'thumb title'
