@@ -41,8 +41,16 @@ export function updateChannelMessageSettings(
     if (!message) return message;
     let next = message;
     if (Number(message.id || fallbackId || 0) === id) {
-      next = mergeSettings(message, settings);
-      if (editedMessage !== undefined) next.content = editedMessage;
+      const hasSettings = Object.keys(settings).length > 0;
+      if (hasSettings) {
+        next = mergeSettings(message, settings);
+        if (editedMessage !== undefined) next.content = editedMessage;
+      } else if (
+        editedMessage !== undefined &&
+        message.content !== editedMessage
+      ) {
+        next = { ...message, content: editedMessage };
+      }
     }
     if (message.targetMessage) {
       const target = updateMessage(message.targetMessage);

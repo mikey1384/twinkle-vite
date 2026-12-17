@@ -48,7 +48,6 @@ function fixture(relative, initialProps = {}, options = {}) {
     '~/components/ErrorBoundary': ({children}) => children,
     '~/components/Icon': () => null,
     '../TopicSettingsModal': () => null,
-    '../../Message/MessageBody/MessageEditMetadata': () => null,
     '~/components/Modals/ConfirmModal': () => null,
     '~/constants/css': { Color: new Proxy({}, {get:()=>()=>'#334155'}),borderRadius:'8px' },
     '~/constants/defaultValues': {charLimit:{chat:{topic:200}},MAX_PINNED_CHAT_TOPICS:5,GENERAL_CHAT_ID:2},

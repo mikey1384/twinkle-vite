@@ -398,13 +398,16 @@ test('who can post: the chat owner changing a topic owner\'s rule pre-ticks them
   assert.deepEqual(hers.picker().alwaysAllowedIds, [9, 5], 'Lucy needs no tick under her own rule');
 });
 
-test('topic label waits for polish selection and publishes only the saved edit metadata', async () => {
+test('topic label waits for polish selection and saves without chat edit/polish badges metadata', async () => {
   const writing = { pending: true };
-  const textEdit = { editedAt: 123, isAiPolished: true };
   const app = fixture('settings', {}, {
     writing,
     request: async () => ({
-      topicSettings: { topicTitle: 'Community update', isOwnerPostingOnly: false, textEdit }
+      topicSettings: {
+        topicTitle: 'Community update',
+        isOwnerPostingOnly: false,
+        textEdit: { editedAt: 123, isAiPolished: true }
+      }
     })
   });
   app.render();
@@ -420,6 +423,7 @@ test('topic label waits for polish selection and publishes only the saved edit m
   app.find(input).onChange('Community update');
   app.render();
   await app.button('Save').onClick();
-  assert.equal(app.requests[0].args.polishOriginal, writing.original);
-  assert.deepEqual(app.edits[0].textEdit, textEdit);
+  assert.equal('polishOriginal' in app.requests[0].args, false);
+  assert.equal('textEdit' in app.edits[0], false);
+  assert.equal(app.edits[0].topicText, 'Community update');
 });

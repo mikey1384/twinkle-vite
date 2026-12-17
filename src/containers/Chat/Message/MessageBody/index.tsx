@@ -639,10 +639,9 @@ function MessageBody({
   }, [messageId]);
 
   const handleEditDone = useCallback(
-    async (editedMessage: string, polishOriginal?: string) => {
+    async (editedMessage: string) => {
       const { messageUpdate, subjectChanged } = await editChatMessage({
         editedMessage,
-        polishOriginal,
         messageId,
         isSubject: !!isSubject || !!isReloadedSubject,
         subjectId

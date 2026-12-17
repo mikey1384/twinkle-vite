@@ -1,6 +1,5 @@
 import React, { memo, useMemo, useRef, useState } from 'react';
-import MessageEditMetadata from '../../Message/MessageBody/MessageEditMetadata';
-import type { ChatTextEdit, SavedTopicEdit } from '~/contexts/Chat/canonicalSettingsState';
+import type { SavedTopicEdit } from '~/contexts/Chat/canonicalSettingsState';
 import UsernameText from '~/components/Texts/UsernameText';
 import Button from '~/components/Button';
 import moment from 'moment';
@@ -64,7 +63,6 @@ function TopicItem({
   username: string;
   timeStamp: number;
   settings: {
-    textEdit?: ChatTextEdit;
     customInstructions?: string;
     isOwnerPostingOnly?: boolean;
     postingMode?: 'everyone' | 'owner' | 'chosen';
@@ -182,7 +180,6 @@ function TopicItem({
               }}
             />
             <small>{displayedTime}</small>
-            <MessageEditMetadata textEdit={settings?.textEdit} />
           </div>
         </div>
       </div>

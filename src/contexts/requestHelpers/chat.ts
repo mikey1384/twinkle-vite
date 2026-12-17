@@ -1101,7 +1101,6 @@ export default function chatRequestHelpers({
       channelId,
       topicId,
       topicText,
-      polishOriginal,
       isOwnerPostingOnly,
       postingMode,
       posterIds,
@@ -1111,7 +1110,6 @@ export default function chatRequestHelpers({
       channelId: number;
       topicId: number;
       topicText: string;
-      polishOriginal?: string;
       isOwnerPostingOnly: boolean;
       postingMode?: 'everyone' | 'owner' | 'chosen';
       posterIds?: number[];
@@ -1125,7 +1123,6 @@ export default function chatRequestHelpers({
             channelId,
             topicId,
             topicText,
-            polishOriginal,
             isOwnerPostingOnly,
             postingMode,
             posterIds,
@@ -1328,13 +1325,11 @@ export default function chatRequestHelpers({
     },
     async editChatMessage({
       editedMessage,
-      polishOriginal,
       messageId,
       isSubject,
       subjectId
     }: {
       editedMessage: string;
-      polishOriginal?: string;
       messageId: number;
       isSubject: boolean;
       subjectId: number;
@@ -1342,7 +1337,7 @@ export default function chatRequestHelpers({
       try {
         const { data } = await request.put(
           `${URL}/chat/message`,
-          { editedMessage, polishOriginal, messageId, isSubject, subjectId },
+          { editedMessage, messageId, isSubject, subjectId },
           auth()
         );
         return data;

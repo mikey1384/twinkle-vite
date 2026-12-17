@@ -2457,7 +2457,6 @@ export default function ChatReducer(
             channel: state.channelsObj[action.channelId],
             topicId: action.topicId,
             topicTitle: action.topicTitle,
-            textEdit: action.textEdit,
             isOwnerPostingOnly: action.isOwnerPostingOnly,
             postingMode: action.postingMode,
             postingSetBy: action.postingSetBy,
@@ -2969,16 +2968,29 @@ export default function ChatReducer(
       };
     }
     case 'EDIT_MESSAGE': {
-      // Only a persisted user edit carries textEdit. Merge its public fields
-      // into each loaded copy without replacing card or generation settings.
-      const prevChannelObj = action.textEdit
-        ? updateChannelMessageSettings(
-            state.channelsObj[action.channelId],
-            action.messageId,
-            { textEdit: action.textEdit },
-            action.editedMessage
-          )
-        : state.channelsObj[action.channelId];
+      const baseChannelObj = state.channelsObj[action.channelId];
+      // Canonical persisted edits must always reconcile. Temporary stream
+      // snapshots belong only to the generation that still owns this channel.
+      if (
+        action.isAIStreamProjection &&
+        !isActiveAiStreamMessage({
+          currentMessageId: baseChannelObj?.currentlyStreamingAIMsgId,
+          messageId: action.messageId
+        })
+      ) {
+        return state;
+      }
+      // Reconcile persisted edited text into quoted replies and replyTarget
+      // without stamping display-only edit/polish metadata onto settings.
+      const prevChannelObj =
+        !action.isAIStreamProjection && typeof action.editedMessage === 'string'
+          ? updateChannelMessageSettings(
+              baseChannelObj,
+              action.messageId,
+              {},
+              action.editedMessage
+            )
+          : baseChannelObj;
       if (action.settings?.websiteAgentCard?.asyncTask) {
         const previousSettings =
           prevChannelObj?.messagesObj?.[action.messageId]?.settings;
@@ -3002,17 +3014,6 @@ export default function ChatReducer(
             )
           }
         };
-      }
-      // Canonical persisted edits must always reconcile. Temporary stream
-      // snapshots belong only to the generation that still owns this channel.
-      if (
-        action.isAIStreamProjection &&
-        !isActiveAiStreamMessage({
-          currentMessageId: prevChannelObj?.currentlyStreamingAIMsgId,
-          messageId: action.messageId
-        })
-      ) {
-        return state;
       }
       const currentlyStreamingAIMsgId =
         action.settings === undefined

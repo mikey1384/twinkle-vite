@@ -411,7 +411,6 @@ export default function Main({
       settings: {
         ...topic?.settings,
         isOwnerPostingOnly: saved.isOwnerPostingOnly,
-        ...(saved.textEdit && { textEdit: saved.textEdit }),
         ...(typeof saved.customInstructions === 'string' && {
           customInstructions: saved.customInstructions
         }),

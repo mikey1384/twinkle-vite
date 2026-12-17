@@ -241,7 +241,7 @@ test('a confirmed card action updates original, quoted and selected copies acros
   assert.equal(card.settings.status, 'pending');
 });
 
-test('a confirmed chat edit reconciles the message, quotes and active reply without dropping settings', () => {
+test('a confirmed chat edit reconciles the message, quotes and active reply without adding textEdit metadata', () => {
   const original = {
     id: 7,
     content: 'First message',
@@ -254,12 +254,11 @@ test('a confirmed chat edit reconciles the message, quotes and active reply with
       4: { messagesObj: { 9: { id: 9, targetMessage: original } } }
     }
   };
-  const textEdit = { editedAt: 123, isAiPolished: true };
-  const next = updateChannelMessageSettings(channel, 7, { textEdit }, 'New wording');
+  const next = updateChannelMessageSettings(channel, 7, {}, 'New wording');
   const expected = {
     id: 7,
     content: 'New wording',
-    settings: { mentions: {}, aiEdit: { editorId: 8 }, textEdit }
+    settings: original.settings
   };
   assert.deepEqual(next.messagesObj[7], expected);
   assert.deepEqual(next.replyTarget, expected);
