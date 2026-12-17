@@ -9,12 +9,21 @@ import * as shareAnalyticsModule from '../src/containers/Home/Store/KarmaStatus/
 import * as authTokenIdentity from '../src/helpers/authTokenIdentity';
 import * as payoutModule from '../src/helpers/lumineCampaignPayout';
 import {
+  PROMOTER_JUST_STARTED_NOTE,
+  PROMOTER_JUST_STARTED_WINDOW_SEC,
+  PROMOTER_NO_VISITS_YET_NOTE,
   buildPromoterAnalyticsUrl,
+  formatPromoterStartDate,
+  formatPromoterStartTitle,
+  getPromoterStartedAt,
+  getPromoterZeroActivityNote,
   isFocusedPromoter,
   isLumineAppPromotionStartedNotification,
+  isPromoterJustStarted,
   listPromotedApps,
   parsePromoterAnalyticsFocus,
   readPromoterSummary,
+  readTrafficSources,
   type PromotedByOther,
   type ShareAnalyticsReport
 } from '../src/containers/Home/Store/KarmaStatus/shareAnalytics';
@@ -395,6 +404,9 @@ function render2(viewProps: any) {
 // ---------------------------------------------------------------------------
 // Rendering
 
+const NOW_MS = Date.UTC(2026, 11, 17, 12, 0, 0);
+const NOW_SEC = Math.floor(NOW_MS / 1000);
+
 const promoters: PromotedByOther[] = [
   {
     promoterUserId: 11,
@@ -402,6 +414,8 @@ const promoters: PromotedByOther[] = [
     buildId: 7,
     appTitle: 'Math Lab',
     hasActiveLink: true,
+    firstLinkAt: NOW_SEC - 5 * 86400,
+    latestLinkAt: NOW_SEC - 86400,
     outsideVisits: 12,
     engagedOutsideVisits: 9,
     engagedRate: 0.75,
@@ -409,7 +423,12 @@ const promoters: PromotedByOther[] = [
     memberVisits: 4,
     signupsJoined: 2,
     signupsActivated: 1,
-    royaltyKpEarned: 30
+    royaltyKpEarned: 30,
+    trafficSources: [
+      { key: 'kakaotalk', label: 'KakaoTalk', visits: 6 },
+      { key: 'naver', label: 'Naver', visits: 4 },
+      { key: 'direct', label: 'Direct', visits: 2 }
+    ]
   },
   {
     promoterUserId: 12,
@@ -417,6 +436,7 @@ const promoters: PromotedByOther[] = [
     buildId: 8,
     appTitle: 'Word Garden',
     hasActiveLink: false,
+    latestLinkAt: NOW_SEC - 10 * 86400,
     outsideVisits: 3,
     engagedOutsideVisits: 1,
     engagedRate: 0.33,
@@ -431,7 +451,8 @@ const promoters: PromotedByOther[] = [
     username: 'Sol',
     buildId: 7,
     appTitle: 'Math Lab',
-    hasActiveLink: true
+    hasActiveLink: true,
+    firstLinkAt: NOW_SEC - 6 * 3600
   }
 ];
 
@@ -487,6 +508,7 @@ function render(props: Record<string, unknown>) {
       onArchive() {},
       onRetry() {},
       onOpenBuild() {},
+      nowMs: NOW_MS,
       ...props
     } as any)
   );
@@ -685,4 +707,218 @@ test('chart labels and bars meet contrast', () => {
   assert.match(source, /\.bar\.visits \{\s*background: #4f8ff7;/);
   assert.match(source, /\.bar\.engaged \{\s*background: #1d4ed8;/);
   assert.match(source, /\.swatch\.engaged \{\s*margin-left: 0\.6rem;\s*background: #1d4ed8;/);
+});
+
+// ---------------------------------------------------------------------------
+// Start-date (firstLinkAt fallback), 48h truthful copy, and traffic sources
+
+test('getPromoterStartedAt prefers firstLinkAt and falls back to latestLinkAt', () => {
+  const first = NOW_SEC - 12 * 86400;
+  const latest = NOW_SEC - 2 * 86400;
+  assert.equal(getPromoterStartedAt({ firstLinkAt: first, latestLinkAt: latest }), first);
+  assert.equal(getPromoterStartedAt({ latestLinkAt: latest }), latest);
+  assert.equal(getPromoterStartedAt({ firstLinkAt: 0, latestLinkAt: latest }), latest);
+  assert.equal(getPromoterStartedAt({ firstLinkAt: undefined, latestLinkAt: undefined }), null);
+  assert.equal(getPromoterStartedAt({ firstLinkAt: -5, latestLinkAt: NaN }), null);
+});
+
+test('formatPromoterStartDate and formatPromoterStartTitle format same-year and cross-year dates', () => {
+  const sameYearTs = Math.floor(Date.UTC(2026, 11, 12, 15, 30, 0) / 1000);
+  const prevYearTs = Math.floor(Date.UTC(2025, 11, 28, 9, 5, 0) / 1000);
+  assert.equal(
+    formatPromoterStartDate(sameYearTs, { nowMs: NOW_MS, timeZone: 'UTC' }),
+    'Started Dec 12'
+  );
+  assert.equal(
+    formatPromoterStartDate(prevYearTs, { nowMs: NOW_MS, timeZone: 'UTC' }),
+    'Started Dec 28, 2025'
+  );
+  assert.equal(
+    formatPromoterStartTitle(sameYearTs, { timeZone: 'UTC' }),
+    'Started Dec 12, 2026, 3:30 PM'
+  );
+  assert.equal(formatPromoterStartDate(null, { nowMs: NOW_MS }), null);
+  assert.equal(formatPromoterStartTitle(0), undefined);
+});
+
+test('zero-visit copy gates "Just started" strictly on 48h recency', () => {
+  // Within 48h (inclusive) -> Just started
+  assert.equal(isPromoterJustStarted(NOW_SEC - 10, NOW_MS), true);
+  assert.equal(isPromoterJustStarted(NOW_SEC - PROMOTER_JUST_STARTED_WINDOW_SEC, NOW_MS), true);
+  assert.equal(
+    getPromoterZeroActivityNote({ firstLinkAt: NOW_SEC - 47 * 3600 }, NOW_MS),
+    PROMOTER_JUST_STARTED_NOTE
+  );
+  // Older than 48h -> No outside visits yet (even if latestLinkAt is recent!)
+  assert.equal(
+    isPromoterJustStarted(NOW_SEC - PROMOTER_JUST_STARTED_WINDOW_SEC - 1, NOW_MS),
+    false
+  );
+  assert.equal(
+    getPromoterZeroActivityNote(
+      { firstLinkAt: NOW_SEC - 14 * 86400, latestLinkAt: NOW_SEC - 3600 },
+      NOW_MS
+    ),
+    PROMOTER_NO_VISITS_YET_NOTE
+  );
+  // Fallback to latestLinkAt when firstLinkAt is absent
+  assert.equal(
+    getPromoterZeroActivityNote({ latestLinkAt: NOW_SEC - 2 * 3600 }, NOW_MS),
+    PROMOTER_JUST_STARTED_NOTE
+  );
+  assert.equal(
+    getPromoterZeroActivityNote({ latestLinkAt: NOW_SEC - 5 * 86400 }, NOW_MS),
+    PROMOTER_NO_VISITS_YET_NOTE
+  );
+  // Missing timestamps never fabricate "Just started"
+  assert.equal(isPromoterJustStarted(null, NOW_MS), false);
+  assert.equal(getPromoterZeroActivityNote({}, NOW_MS), PROMOTER_NO_VISITS_YET_NOTE);
+});
+
+test('PromoterCard renders start date, truthful 48h copy, and traffic source chips cleanly', () => {
+  const firstOlder = Math.floor(Date.UTC(2026, 11, 3, 12, 0, 0) / 1000);
+  const recentStart = NOW_SEC - 12 * 3600;
+  const fallbackStart = Math.floor(Date.UTC(2026, 11, 10, 12, 0, 0) / 1000);
+  const html = render({
+    initialTab: 'promoters',
+    report: report({
+      promotedByOthers: [
+        {
+          promoterUserId: 31,
+          username: 'ActivePromoter',
+          buildId: 7,
+          appTitle: 'Math Lab',
+          hasActiveLink: true,
+          firstLinkAt: firstOlder,
+          latestLinkAt: recentStart,
+          outsideVisits: 9,
+          engagedOutsideVisits: 7,
+          engagedRate: 0.78,
+          avgDwellSec: 80,
+          memberVisits: 1,
+          signupsJoined: 1,
+          signupsActivated: 1,
+          royaltyKpEarned: 15,
+          trafficSources: [
+            { key: 'kakaotalk', label: 'KakaoTalk', visits: 4 },
+            { key: 'naver', label: 'Naver', visits: 2 },
+            { key: 'google', label: 'Google', visits: 1 },
+            { key: 'facebook', label: 'Facebook', visits: 1 },
+            { key: 'direct', label: 'Direct', visits: 1 }
+          ]
+        },
+        {
+          promoterUserId: 32,
+          username: 'FreshZero',
+          buildId: 7,
+          appTitle: 'Math Lab',
+          hasActiveLink: true,
+          firstLinkAt: recentStart,
+          outsideVisits: 0
+        },
+        {
+          promoterUserId: 33,
+          username: 'OlderZero',
+          buildId: 7,
+          appTitle: 'Math Lab',
+          hasActiveLink: true,
+          latestLinkAt: fallbackStart,
+          outsideVisits: 0,
+          trafficSources: []
+        },
+        {
+          promoterUserId: 34,
+          username: 'LegacyZero',
+          buildId: 7,
+          appTitle: 'Math Lab',
+          hasActiveLink: true
+        }
+      ]
+    })
+  });
+
+  const cards = html.split('data-testid="promoter-card"').slice(1);
+  assert.equal(cards.length, 4);
+
+  // Card 1: prefers firstLinkAt over latestLinkAt, renders exact title + traffic source chips
+  assert.match(cards[0], /data-testid="promoter-started"/);
+  assert.match(cards[0], /dateTime="2026-12-03T12:00:00\.000Z"/);
+  assert.match(cards[0], /title="Started Dec /);
+  assert.match(cards[0], /data-testid="promoter-traffic-sources"/);
+  assert.match(cards[0], /Where visits came from/);
+  assert.match(cards[0], /KakaoTalk[\s\S]*?>4</);
+  assert.match(cards[0], /Naver[\s\S]*?>2</);
+  assert.match(cards[0], /Google[\s\S]*?>1</);
+  assert.match(cards[0], /Facebook[\s\S]*?>1</);
+  assert.match(cards[0], /Direct[\s\S]*?>1</);
+  assert.doesNotMatch(cards[0], /pc-note/);
+
+  // Card 2: <48h zero-visit card shows "Just started" and omits empty source row
+  assert.match(cards[1], /data-testid="promoter-started"/);
+  assert.match(cards[1], /Just started — visits will appear here as friends try your app\./);
+  assert.doesNotMatch(cards[1], /promoter-traffic-sources/);
+
+  // Card 3: >48h fallback to latestLinkAt shows "No outside visits yet", never "Just started"
+  assert.match(cards[2], /dateTime="2026-12-10T12:00:00\.000Z"/);
+  assert.match(cards[2], /No outside visits yet — visits will appear here as friends try your app\./);
+  assert.doesNotMatch(cards[2], /Just started/);
+  assert.doesNotMatch(cards[2], /promoter-traffic-sources/);
+
+  // Card 4: legacy row with no timestamps omits <time> and still shows truthful copy
+  assert.doesNotMatch(cards[3], /promoter-started/);
+  assert.match(cards[3], /No outside visits yet — visits will appear here as friends try your app\./);
+  assert.doesNotMatch(cards[3], /Just started/);
+  assert.doesNotMatch(cards[3], /promoter-traffic-sources/);
+});
+
+test('readTrafficSources sanitizes empty/zero entries and CampaignLinkRow renders chips only when present', () => {
+  assert.deepEqual(readTrafficSources(undefined), []);
+  assert.deepEqual(readTrafficSources([]), []);
+  assert.deepEqual(
+    readTrafficSources([
+      { key: 'kakaotalk', label: 'KakaoTalk', visits: 4 },
+      { key: 'empty', label: '   ', visits: 5 },
+      { key: 'zero', label: 'Naver', visits: 0 },
+      { key: 'neg', label: 'Direct', visits: -2 }
+    ]),
+    [{ key: 'kakaotalk', label: 'KakaoTalk', visits: 4 }]
+  );
+
+  const html = render({
+    initialTab: 'campaigns',
+    report: report({
+      links: [
+        {
+          id: 1,
+          code: 'abc',
+          buildId: 7,
+          appTitle: 'Math Lab',
+          appThumbUrl: null,
+          isOwnApp: true,
+          label: 'Class chat',
+          url: 'https://math.twinkle.ac/?r=abc',
+          host: 'math.twinkle.ac',
+          isCustomDomain: false,
+          showCustomDomainTip: false,
+          isArchived: false,
+          clicks: 5,
+          outsideVisits: 5,
+          engagedOutsideVisits: 3,
+          avgDwellSec: 40,
+          memberVisits: 0,
+          signupsJoined: 0,
+          signupsActivated: 0,
+          kpEarned: 5,
+          createdAt: NOW_SEC - 86400,
+          trafficSources: [
+            { key: 'kakaotalk', label: 'KakaoTalk', visits: 3 },
+            { key: 'direct', label: 'Direct', visits: 2 }
+          ]
+        }
+      ]
+    })
+  });
+  assert.match(html, /data-testid="link-traffic-sources"/);
+  assert.match(html, /KakaoTalk[\s\S]*?>3</);
+  assert.match(html, /Direct[\s\S]*?>2</);
 });

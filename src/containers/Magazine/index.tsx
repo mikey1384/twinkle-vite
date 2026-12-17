@@ -3,8 +3,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { Brand, Download, Editions } from './Header';
 import { issueUrl, readPosition, type Issue, type Language } from './issue';
-import Reader from './Reader';
 import './magazine.css';
+import Reader from './Reader';
+import { Preview } from './LaunchArt';
 
 const latest = 1;
 const stories = [
@@ -175,7 +176,14 @@ function Edition({ language }: { language: Language }) {
           <div className="tw-stories">
             {stories.map(([page, name, line, koreanLine]) => (
               <Link key={page} to={issueUrl(issue, page)}>
-                <img src={issue.pages[page - 1].thumbnail} alt="" />
+                {issue.issue === 1 ? (
+                  <Preview
+                    issueNumber={issue.issue}
+                    page={issue.pages[page - 1]}
+                  />
+                ) : (
+                  <img src={issue.pages[page - 1].thumbnail} alt="" />
+                )}
                 <div>
                   <small>{ko ? page + '쪽' : 'PAGE ' + page}</small>
                   <strong>{name}</strong>

@@ -86,6 +86,10 @@ const headerActionsClass = css`
   justify-content: flex-end;
   gap: 0.55rem;
   flex-wrap: wrap;
+  [role='dialog'] & {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
 `;
 
 const minimizedRowClass = css`
@@ -443,8 +447,8 @@ export default function Header({
       {copilotPolicy ? (
         <div
           className={css`
-            margin-top: 0.4rem;
-            margin-bottom: 1rem;
+            margin-top: 0.25rem;
+            margin-bottom: 0.8rem;
             display: flex;
             flex-direction: column;
             gap: 0.7rem;
@@ -675,7 +679,6 @@ export default function Header({
             <LumineModelSelectionSettings
               control={lumineModelSelectionControl}
               advancedShown={false}
-              showModeLabel
               onToggleAdvanced={() => {
                 setAdvancedModelsShown(true);
                 setSettingsShown(true);
@@ -761,19 +764,47 @@ export default function Header({
   }
 }
 
+// The long labels belong in the native picker. The closed control always
+// shows the short name of the choice returned by the server.
+const modeGuide: Record<BuildLumineMode, { purpose: string; detail: string }> = {
+  auto: {
+    purpose: 'Recommended',
+    detail: 'Lumine picks a model for each task with your Energy in mind.'
+  },
+  superlight: {
+    purpose: 'Save Energy',
+    detail: 'Save Energy on tiny edits like changing colors.'
+  },
+  light: {
+    purpose: 'Quick edits',
+    detail: 'Small edits like adding a sound when you score.'
+  },
+  medium: {
+    purpose: 'New features',
+    detail: 'Add a feature like a shop in your game.'
+  },
+  heavy: {
+    purpose: 'Tricky bugs',
+    detail: 'Fixing tricky bugs can take more Energy.'
+  },
+  superheavy: {
+    purpose: 'Hardest fixes',
+    detail: 'For stubborn bugs. Uses a lot of Energy.'
+  }
+};
+
 function LumineModelSelectionSettings({
   control,
   advancedShown,
   onToggleAdvanced,
-  compact = false,
-  showModeLabel = false
+  compact = false
 }: {
   control: LumineModelSelectionControl;
   advancedShown: boolean;
   onToggleAdvanced: () => void;
   compact?: boolean;
-  showModeLabel?: boolean;
 }) {
+  const modeDescriptionId = useId();
   const modelDescriptionId = useId();
   const availableModes = getAvailableLumineModes(control.modelOptions);
   const selectedOption = getLumineModelOption(
@@ -789,59 +820,107 @@ function LumineModelSelectionSettings({
   const showModelDescription =
     advancedShown &&
     hasAdvancedModelOptions &&
-    (control.value.mode === 'medium' || control.value.mode === 'superheavy') &&
     Boolean(selectedOption.description);
+  const mode = control.value.mode;
+  const guidance = modeGuide[mode];
+  const label = LUMINE_MODE_LABELS[mode];
+  const iconOnlyToggle = compact || advancedShown;
 
   return (
     <div
+      aria-busy={control.loading}
       className={css`
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: flex-end;
-        gap: 0.5rem;
+        gap: 0.25rem 0.45rem;
         flex-wrap: wrap;
+        min-width: 0;
         max-width: 100%;
+        font: 600 max(12px, 1.1rem) / 1.25 var(--tw-font-ui, sans-serif);
+
+        .picker-note {
+          text-align: right;
+          font-size: max(11px, 1.05rem);
+          line-height: 1.2;
+          color: #475569;
+          font-weight: 500;
+          max-width: 100%;
+          min-width: 0;
+        }
+        .picker-mode-note {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          margin: -1px;
+          overflow: hidden;
+          clip: rect(0, 0, 0, 0);
+          clip-path: inset(50%);
+          white-space: nowrap;
+          border: 0;
+        }
+        .picker-model-note {
+          flex-basis: 100%;
+          /* Keep the advanced picker's width stable as models change. */
+          contain: ${compact ? 'none' : 'inline-size'};
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        [role='alert'] {
+          flex-basis: 100%;
+          color: #be123c;
+          font-weight: 700;
+          overflow-wrap: anywhere;
+        }
         [role='dialog'] & {
-          label,
-          select,
-          button,
-          > span {
-            font-size: 1.2rem;
+          justify-content: flex-start;
+          flex-basis: 100%;
+          gap: 0.5rem;
+          .picker-mode-note {
+            position: static;
+            width: auto;
+            height: auto;
+            padding: 0;
+            margin: 0;
+            overflow: visible;
+            clip: auto;
+            clip-path: none;
+            white-space: normal;
           }
-          label,
-          button {
-            min-height: 3.6rem;
-          }
-          select {
-            max-width: 13rem;
+          .picker-note {
+            flex-basis: 100%;
+            contain: none;
+            text-align: left;
+            font-size: max(14px, 1.2rem);
+            line-height: 1.35;
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            overflow-wrap: anywhere;
           }
         }
       `}
     >
       <LumineSelect
         label="Mode"
-        value={control.value.mode}
+        value={mode}
+        selectionLabel={label}
+        descriptionId={!compact ? modeDescriptionId : undefined}
+        hint={guidance.detail}
         disabled={control.loading}
-        compact={compact && !showModeLabel}
-        icon="robot"
+        compact={compact}
+        icon={mode === 'auto' ? 'sparkles' : 'layer-group'}
         onChange={handleModeChange}
       >
         {availableModes.map((mode) => (
           <option key={mode} value={mode}>
-            {LUMINE_MODE_LABELS[mode]}
+            {LUMINE_MODE_LABELS[mode]} · {modeGuide[mode].purpose}
           </option>
         ))}
       </LumineSelect>
-      {control.value.mode === 'auto' && !compact ? (
-        <span
-          className={css`
-            font-size: 1rem;
-            color: #475569;
-          `}
-        >
-          Model chosen per request
-        </span>
-      ) : null}
       {hasAdvancedModelOptions ? (
         <button
           type="button"
@@ -851,32 +930,72 @@ function LumineModelSelectionSettings({
           title="Advanced model choices"
           onClick={onToggleAdvanced}
           className={css`
-            min-height: 2.45rem;
+            && {
+              min-height: max(28px, 2.8rem);
+              ${iconOnlyToggle
+                ? `
+              width: max(28px, 2.8rem);
+              min-width: max(28px, 2.8rem);
+              height: max(28px, 2.8rem);
+              padding: 0;
+            `
+                : 'padding: 0 0.6em;'}
+            }
             display: inline-flex;
             align-items: center;
-            gap: 0.4rem;
-            order: ${compact ? -1 : 0};
+            justify-content: center;
+            gap: 0.4em;
             border: 1px solid var(--ui-border);
-            border-radius: 999px;
+            border-radius: ${compact ? '999px' : '10px'};
             background: #fff;
-            padding: ${compact ? '0 0.72rem' : '0 0.85rem'};
             color: #1d4ed8;
-            font-size: 1rem;
-            font-weight: 900;
-            cursor: ${control.loading ? 'not-allowed' : 'pointer'};
+            font: inherit;
+            cursor: ${control.loading ? 'wait' : 'pointer'};
+            &[aria-expanded='true'] {
+              background: #fff;
+              border-color: #1d4ed8;
+              box-shadow: inset 0 0 0 1px #1d4ed8;
+            }
+            &:focus-visible {
+              outline: 2px solid #1d4ed8;
+              outline-offset: 2px;
+            }
+            @media (hover: hover) and (pointer: fine) {
+              &:hover {
+                border-color: #60a5fa;
+                background: #f8fafc;
+              }
+              &[aria-expanded='true']:hover {
+                background: #fff;
+                border-color: #1d4ed8;
+              }
+            }
+            @media (pointer: coarse) {
+              && {
+                min-height: 40px;
+                min-width: 40px;
+                ${iconOnlyToggle ? 'width: 40px; height: 40px;' : ''}
+              }
+            }
           `}
         >
           <Icon icon="gear" />
-          {compact ? '' : ' Advanced'}
+          {iconOnlyToggle ? null : 'Advanced'}
         </button>
       ) : null}
       {advancedShown && hasAdvancedModelOptions ? (
         <LumineSelect
           label="Model"
           value={selectedOption.model}
+          selectionLabel={selectedOption.label}
+          hint={
+            selectedOption.description
+              ? `${selectedOption.label} — ${selectedOption.description}`
+              : selectedOption.label
+          }
           disabled={control.loading}
           compact={compact}
-          icon="bolt"
+          icon="robot"
           descriptionId={showModelDescription ? modelDescriptionId : undefined}
           onChange={handleModelChange}
         >
@@ -887,31 +1006,27 @@ function LumineModelSelectionSettings({
           ))}
         </LumineSelect>
       ) : null}
+      {!compact && (
+        <span
+          className="picker-note picker-mode-note"
+          id={modeDescriptionId}
+          hidden={showModelDescription}
+        >
+          {mode === 'auto' && <strong>Recommended. </strong>}
+          {guidance.detail}
+        </span>
+      )}
       {showModelDescription ? (
         <span
           id={modelDescriptionId}
-          className={css`
-            flex-basis: 100%;
-            /* Keep the picker width stable when the description changes. */
-            contain: ${compact ? 'none' : 'inline-size'};
-            text-align: right;
-            font-size: 1rem;
-            color: #475569;
-          `}
+          className="picker-note picker-model-note"
+          title={selectedOption.description}
         >
           {selectedOption.description}
         </span>
       ) : null}
       {control.error ? (
-        <span
-          className={css`
-            flex-basis: 100%;
-            text-align: right;
-            color: #be123c;
-            font-size: 1rem;
-            font-weight: 800;
-          `}
-        >
+        <span className="picker-note" role="alert">
           {control.error}
         </span>
       ) : null}
@@ -954,6 +1069,8 @@ function LumineModelSelectionSettings({
 function LumineSelect({
   label,
   value,
+  selectionLabel,
+  hint,
   disabled,
   compact = false,
   icon,
@@ -963,6 +1080,8 @@ function LumineSelect({
 }: {
   label: string;
   value: string;
+  selectionLabel: string;
+  hint?: string;
   disabled?: boolean;
   compact?: boolean;
   icon?: string;
@@ -970,114 +1089,67 @@ function LumineSelect({
   children: React.ReactNode;
   onChange: (value: string) => void;
 }) {
-  if (compact) {
-    return (
-      <label
-        title={label}
-        className={css`
-          position: relative;
-          flex: 0 0 auto;
-          width: 2.45rem;
-          height: 2.45rem;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          border: 1px solid var(--ui-border);
-          border-radius: 999px;
-          background: #fff;
-          color: #1d4ed8;
-          font-size: 1.1rem;
-          cursor: ${disabled ? 'not-allowed' : 'pointer'};
-          transition:
-            border-color 0.15s ease,
-            background-color 0.15s ease,
-            transform 0.15s ease;
-          &:focus-within {
-            outline: 2px solid currentColor;
-            outline-offset: 2px;
-          }
-          &:hover,
-          &:focus-within {
-            border-color: var(--theme-border);
-            background: rgba(65, 140, 235, 0.08);
-            transform: translateY(-1px);
-          }
-        `}
-      >
-        {icon ? <Icon icon={icon} /> : null}
-        <select
-          value={value}
-          disabled={disabled}
-          aria-label={label}
-          aria-describedby={descriptionId}
-          onChange={(event) => onChange(event.target.value)}
-          className={css`
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            border: none;
-            background: transparent;
-            color: transparent;
-            font: inherit;
-            cursor: ${disabled ? 'not-allowed' : 'pointer'};
-            &:focus,
-            &:focus-visible {
-              outline: none;
-              box-shadow: none;
-            }
-          `}
-        >
-          {children}
-        </select>
-      </label>
-    );
-  }
   return (
     <label
+      title={hint || selectionLabel}
       className={css`
+        position: relative;
         display: inline-flex;
         align-items: center;
-        gap: 0.4rem;
-        border: 1px solid var(--ui-border);
-        border-radius: 8px;
-        background: #fff;
-        padding: 0.34rem 0.45rem 0.34rem 0.62rem;
-        color: var(--chat-text);
-        font-size: 1rem;
-        font-weight: 900;
+        gap: 0.4em;
+        max-width: 100%;
+        min-height: max(28px, 2.8rem);
+        padding: 0.2em 0.6em;
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-weight: 700;
+        &:focus-within {
+          outline: 2px solid currentColor;
+          outline-offset: 2px;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          &:hover {
+            border-color: #60a5fa;
+          }
+        }
+        @media (pointer: coarse) {
+          min-height: 40px;
+        }
+        select {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          margin: 0;
+          opacity: 0;
+          font-family: inherit;
+          font-size: max(16px, 1em);
+          cursor: ${disabled ? 'wait' : 'pointer'};
+        }
       `}
     >
+      {icon && <Icon icon={icon} />}
+      {!compact && !icon && <span aria-hidden="true">{label}</span>}
       <span
+        aria-hidden="true"
         className={css`
-          opacity: 0.72;
+          max-width: 10em;
+          overflow: hidden;
+          text-overflow: ellipsis;
           white-space: nowrap;
         `}
       >
-        {label}
+        {selectionLabel}
       </span>
+      <Icon icon={disabled ? 'gear' : 'chevron-down'} spin={disabled} />
       <select
+        aria-label={label}
+        aria-describedby={descriptionId}
         value={value}
         disabled={disabled}
-        aria-describedby={descriptionId}
         onChange={(event) => onChange(event.target.value)}
-        className={css`
-          min-width: 6rem;
-          max-width: 10.5rem;
-          border: none;
-          background: transparent;
-          color: #1d4ed8;
-          font: inherit;
-          font-size: 1rem;
-          font-weight: 900;
-          cursor: ${disabled ? 'not-allowed' : 'pointer'};
-          &:focus-visible {
-            outline: 2px solid currentColor;
-            outline-offset: 2px;
-          }
-        `}
       >
         {children}
       </select>

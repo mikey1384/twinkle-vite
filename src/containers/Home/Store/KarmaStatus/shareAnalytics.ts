@@ -37,6 +37,12 @@ export interface ShareAnalyticsDay {
   kpEarned: number;
 }
 
+export interface ShareTrafficSource {
+  key: string;
+  label: string;
+  visits: number;
+}
+
 export interface ShareCampaignLink extends CampaignPayoutFields {
   id: number;
   code: string;
@@ -59,6 +65,7 @@ export interface ShareCampaignLink extends CampaignPayoutFields {
   signupsActivated: number;
   kpEarned: number;
   createdAt: number;
+  trafficSources?: ShareTrafficSource[];
 }
 
 export interface FeaturedShareApp extends CampaignPayoutFields {
@@ -95,6 +102,7 @@ export interface PromotedByOther {
   buildId: number;
   appTitle: string;
   hasActiveLink?: boolean;
+  firstLinkAt?: number;
   latestLinkAt?: number;
   outsideVisits?: number;
   engagedOutsideVisits?: number;
@@ -104,6 +112,7 @@ export interface PromotedByOther {
   signupsJoined?: number;
   signupsActivated?: number;
   royaltyKpEarned?: number;
+  trafficSources?: ShareTrafficSource[];
 }
 
 export interface PromoterSummary {
@@ -267,4 +276,108 @@ export function listPromotedApps(
 
 export function engagedPercent(rate: unknown): number {
   return Math.round(Math.min(1, Math.max(0, num(rate))) * 100);
+}
+
+export const PROMOTER_JUST_STARTED_WINDOW_SEC = 48 * 60 * 60;
+export const PROMOTER_JUST_STARTED_NOTE =
+  'Just started — visits will appear here as friends try your app.';
+export const PROMOTER_NO_VISITS_YET_NOTE =
+  'No outside visits yet — visits will appear here as friends try your app.';
+
+function positiveUnixSeconds(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
+// Prefer firstLinkAt (when promotion began); gracefully fall back to
+// latestLinkAt when an older API response omits firstLinkAt.
+export function getPromoterStartedAt(
+  row: Pick<PromotedByOther, 'firstLinkAt' | 'latestLinkAt'>
+): number | null {
+  return (
+    positiveUnixSeconds(row.firstLinkAt) ??
+    positiveUnixSeconds(row.latestLinkAt)
+  );
+}
+
+// Gate "Just started" strictly on actual recency (within the last 48 hours).
+export function isPromoterJustStarted(
+  startedAt: number | null,
+  nowMs: number = Date.now()
+): boolean {
+  if (startedAt == null || !Number.isFinite(startedAt) || startedAt <= 0) {
+    return false;
+  }
+  const nowSec = Math.floor(nowMs / 1000);
+  return nowSec - startedAt <= PROMOTER_JUST_STARTED_WINDOW_SEC;
+}
+
+export function getPromoterZeroActivityNote(
+  row: Pick<PromotedByOther, 'firstLinkAt' | 'latestLinkAt'>,
+  nowMs: number = Date.now()
+): string {
+  return isPromoterJustStarted(getPromoterStartedAt(row), nowMs)
+    ? PROMOTER_JUST_STARTED_NOTE
+    : PROMOTER_NO_VISITS_YET_NOTE;
+}
+
+export function formatPromoterStartDate(
+  unixSeconds: number | null | undefined,
+  options: { nowMs?: number; timeZone?: string } = {}
+): string | null {
+  const ts = positiveUnixSeconds(unixSeconds);
+  if (ts == null) return null;
+  const date = new Date(ts * 1000);
+  if (Number.isNaN(date.getTime())) return null;
+  const now = new Date(options.nowMs ?? Date.now());
+  const { timeZone } = options;
+  const dateYear = date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    timeZone
+  });
+  const nowYear = now.toLocaleDateString('en-US', {
+    year: 'numeric',
+    timeZone
+  });
+  const formatted = date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(dateYear !== nowYear ? { year: 'numeric' } : {}),
+    timeZone
+  });
+  return `Started ${formatted}`;
+}
+
+export function formatPromoterStartTitle(
+  unixSeconds: number | null | undefined,
+  options: { timeZone?: string } = {}
+): string | undefined {
+  const ts = positiveUnixSeconds(unixSeconds);
+  if (ts == null) return undefined;
+  const date = new Date(ts * 1000);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return `Started ${date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: options.timeZone
+  })}`;
+}
+
+export function readTrafficSources(
+  sources: ShareTrafficSource[] | null | undefined
+): ShareTrafficSource[] {
+  if (!Array.isArray(sources) || sources.length === 0) return [];
+  const clean: ShareTrafficSource[] = [];
+  for (const item of sources) {
+    if (!item || typeof item !== 'object') continue;
+    const label = String(item.label || '').trim();
+    const visits = Math.max(0, Math.floor(num(item.visits)));
+    if (!label || visits <= 0) continue;
+    const key = String(item.key || label.toLowerCase()).trim();
+    clean.push({ key, label, visits });
+  }
+  return clean;
 }

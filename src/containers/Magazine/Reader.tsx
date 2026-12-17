@@ -10,6 +10,8 @@ import { useAppNavigationType } from '~/helpers/hooks/useAppNavigationType';
 import Icon from '~/components/Icon';
 import { trackEvent } from '~/helpers/analytics';
 import { captureMagazineLaunch } from '~/helpers/twinkleWorld';
+import { LaunchArt, ReaderCaptions, Preview } from './LaunchArt';
+import { onlineText } from './issue01';
 import { Brand, Download, Editions } from './Header';
 import {
   launchDetails,
@@ -352,13 +354,17 @@ export default function Reader({ issue }: { issue: Issue }) {
                 go(p.number);
               }}
             >
-              <img
-                loading="lazy"
-                src={p.thumbnail}
-                width={p.width}
-                height={p.height}
-                alt=""
-              />
+              {issue.issue === 1 ? (
+                <Preview issueNumber={issue.issue} page={p} />
+              ) : (
+                <img
+                  loading="lazy"
+                  src={p.thumbnail}
+                  width={p.width}
+                  height={p.height}
+                  alt=""
+                />
+              )}
               {p.number}
             </button>
           ))}
@@ -411,10 +417,22 @@ function Sheet({
               onPageLoaded(sheet.number);
             }}
           />
-          <span className="tw-transcript">{sheet.text}</span>
+          <span className="tw-transcript">
+            {issue.issue === 1
+              ? onlineText(issue.issue, sheet.text)
+              : sheet.text}
+          </span>
+          {issue.issue === 1 && (
+            <ReaderCaptions
+              issueNumber={issue.issue}
+              number={sheet.number}
+              language={issue.language}
+            />
+          )}
           {sheet.links
             .filter((link) => safeDestination(link.href))
-            .map(({ x, y, w, h, href, label }, i) => {
+            .map((link, i) => {
+              const { x, y, w, h, href, label } = link;
               const { target, page } = resolvePageLink(
                 href,
                 issue,
@@ -464,7 +482,16 @@ function Sheet({
                       );
                     }
                   }}
-                />
+                >
+                  {issue.issue === 1 && (
+                    <LaunchArt
+                      issueNumber={issue.issue}
+                      page={sheet}
+                      language={issue.language}
+                      link={link}
+                    />
+                  )}
+                </a>
               );
             })}
         </>

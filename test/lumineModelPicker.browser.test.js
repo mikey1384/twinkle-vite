@@ -13,6 +13,12 @@ const { chromium } = require(
 );
 const repo = fileURLToPath(new URL('..', import.meta.url));
 
+function launchBrowser(options = { headless: true, timeout: 30_000 }) {
+  return chromium
+    .launch(options)
+    .catch(() => chromium.launch({ ...options, channel: 'chrome' }));
+}
+
 // Mount the actual Header, selector, preference hook and model catalog. Only
 // unrelated header surfaces are stubbed; model saves resolve from a controlled
 // server fixture so pending/failure responses exercise canonical state handling.
@@ -20,11 +26,11 @@ const fixture = `
 import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { library } from '@fortawesome/fontawesome-svg-core';
-import { faBolt, faRobot, faGear, faExpand, faCompress, faSparkles, faChevronDown, faChevronUp, faExclamationCircle, faLock, faGlobe, faSliders, faTimes } from '@fortawesome/pro-solid-svg-icons';
+import { faBolt, faRobot, faGear, faExpand, faCompress, faSparkles, faChevronDown, faChevronUp, faExclamationCircle, faLock, faGlobe, faSliders, faTimes, faLayerGroup } from '@fortawesome/pro-solid-svg-icons';
 import Header from './src/containers/Build/Editor/ChatPanel/Header';
 import useLumineModelSelection from './src/containers/Build/Editor/hooks/useLumineModelSelection';
 import { getSelectableLumineModelOptions, getLumineSelectionForMode } from './src/containers/Build/Editor/helpers/lumineModelSelection';
-library.add(faBolt, faRobot, faGear, faExpand, faCompress, faSparkles, faChevronDown, faChevronUp, faExclamationCircle, faLock, faGlobe, faSliders, faTimes);
+library.add(faBolt, faRobot, faGear, faExpand, faCompress, faSparkles, faChevronDown, faChevronUp, faExclamationCircle, faLock, faGlobe, faSliders, faTimes, faLayerGroup);
 const modelOptions = getSelectableLumineModelOptions(null).map(option => ({...option, typicalCallEnergyUnits:60000}));
 const initialPolicy = {
   limits: {}, usage: {},
@@ -136,7 +142,7 @@ test(
     const outputDirectory = process.env.LUMINE_PICKER_SCREENSHOTS;
     if (outputDirectory) mkdirSync(outputDirectory, { recursive: true });
     try {
-      browser = await chromium.launch({ headless: true, timeout: 30_000 });
+      browser = await launchBrowser({ headless: true, timeout: 30_000 });
       for (const compact of [true, false]) {
         const page = await browser.newPage({
           viewport: { width: compact ? 375 : 900, height: 400 }
@@ -163,6 +169,12 @@ test(
         const toggle = page.getByRole('button', {
           name: 'Toggle advanced Lumine model choices'
         });
+        // The short visible label and the native control must agree, even
+        // during a save. Only the picker needs the longer work examples.
+        const modeLabel = mode.locator('..').locator('span').first();
+        assert.equal(await modeLabel.innerText(), 'Super Light');
+        assert.match(await mode.locator('option[value=auto]').innerText(), /Recommended/);
+        assert.match(await mode.locator('option[value=superlight]').innerText(), /Energy/);
         await toggle.click();
         assert.equal(await model.isVisible(), true);
         for (const nextMode of ['medium', 'heavy', 'superheavy', 'light', 'superlight']) {
@@ -282,11 +294,36 @@ test(
         // their expansion state survive switching back out of Auto.
         await mode.selectOption('auto');
         assert.equal(await mode.inputValue(), 'medium');
+        assert.equal(await modeLabel.innerText(), 'Medium');
         await page.evaluate(() => window.finishModelSave(true));
         await page.waitForFunction(
           () => document.querySelector('select').value === 'auto'
         );
         assert.equal(await model.count(), 0);
+        assert.equal(await modeLabel.innerText(), 'Auto');
+        if (!compact) {
+          const modeNoteId = await mode.getAttribute('aria-describedby');
+          assert.ok(modeNoteId, 'desktop mode control links aria-describedby');
+          const modeNoteMetrics = await page.evaluate((id) => {
+            const note = document.getElementById(id);
+            if (!note) return null;
+            const rect = note.getBoundingClientRect();
+            return {
+              text: note.textContent || '',
+              width: rect.width,
+              height: rect.height
+            };
+          }, modeNoteId);
+          assert.match(modeNoteMetrics?.text || '', /Lumine picks a model.*Energy/);
+          assert.ok(
+            modeNoteMetrics && modeNoteMetrics.width <= 2 && modeNoteMetrics.height <= 2,
+            'desktop mode guide stays visually hidden (sr-only) to preserve header height'
+          );
+          assert.match(
+            (await mode.locator('..').getAttribute('title')) || '',
+            /Lumine picks a model.*Energy/
+          );
+        }
         if (outputDirectory)
           await page.screenshot({
             path: path.join(
@@ -314,7 +351,7 @@ test(
 
 test('Super Heavy defaults to Astra and saves Fable on desktop and mobile', async () => {
   const result = await compileFixture();
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchBrowser({ headless: true, timeout: 30_000 });
   const outputDirectory = process.env.LUMINE_PICKER_SCREENSHOTS;
   if (outputDirectory) mkdirSync(outputDirectory, { recursive: true });
   try {
@@ -373,6 +410,23 @@ test('Super Heavy defaults to Astra and saves Fable on desktop and mobile', asyn
           'superheavy'
         );
         assert.ok(await model.getAttribute('aria-describedby'));
+        const activeToggle = picker.getByRole('button', {
+          name: 'Toggle advanced Lumine model choices'
+        });
+        assert.equal(
+          (await activeToggle.innerText()).trim(),
+          '',
+          'open Advanced toggle collapses to icon-only gear'
+        );
+        if (mobile) {
+          const modalNoteHeight = await picker
+            .locator('.picker-model-note')
+            .evaluate((el) => el.getBoundingClientRect().height);
+          assert.ok(
+            modalNoteHeight > 12,
+            'model note renders visibly inside mobile Settings modal'
+          );
+        }
         const fits = await picker.evaluate((element) => {
           const bounds = element.getBoundingClientRect();
           const controls = element.querySelectorAll('select, [role="meter"]');
@@ -413,7 +467,7 @@ test(
     const outputDirectory = process.env.LUMINE_PICKER_SCREENSHOTS;
     if (outputDirectory) mkdirSync(outputDirectory, { recursive: true });
     try {
-      browser = await chromium.launch({ headless: true, timeout: 10000 });
+      browser = await launchBrowser({ headless: true, timeout: 10000 });
       for (const [width, fontSize, desktopWidth] of [
         [320, 10],
         [375, 10],

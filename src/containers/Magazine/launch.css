@@ -1,0 +1,195 @@
+.tw-sheet,
+.tw-mini {
+  container-type: inline-size;
+}
+.tw-sheet .tw-launch,
+.tw-web-copy,
+.tw-mag .tw-mini > span,
+.tw-stories .tw-mini > span {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tw-sheet .tw-launch {
+  --launch-ink: #091633;
+  --launch-gold: #ffdf38;
+  background: var(--launch-ink);
+  color: var(--launch-ink);
+  border-radius: 0.72cqw;
+  padding: 0.55cqw 0.53cqw 1.25cqw;
+  /* Cover subpixel edges of the old white print tiles at any scale. */
+  box-shadow:
+    0 0 0 1px var(--launch-ink),
+    0 0.38cqw 0 #051028;
+}
+.tw-sheet .tw-launch-face {
+  width: 100%;
+  height: 100%;
+  background: var(--launch-gold);
+  border-radius: 1.4cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.9cqw;
+  border-top: 0.55cqw solid #fff5a1;
+  box-shadow: 0 0.73cqw 0 #ef7825;
+  transition:
+    transform 0.14s ease-out,
+    background-color 0.14s;
+}
+.tw-launch-icon {
+  width: 6.8cqw;
+  height: 6.8cqw;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--launch-ink);
+  color: var(--launch-gold);
+  font-size: 3.3cqw;
+  border-radius: 50%;
+  animation: tw-action-pop 1.4s 0.45s 2;
+}
+.tw-launch-icon svg[data-icon='play'] {
+  margin-left: 0.45cqw;
+}
+.tw-launch strong {
+  font:
+    900 italic 3.4cqw/1.05 Inter,
+    Arial,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+}
+.tw-launch:lang(ko) strong {
+  font-size: 3.15cqw;
+  font-style: normal;
+}
+.tw-launch-wide .tw-launch-face {
+  flex-direction: row;
+  gap: 2cqw;
+}
+.tw-launch-wide .tw-launch-icon {
+  width: 5cqw;
+  height: 5cqw;
+  font-size: 2.7cqw;
+}
+.tw-sheet .tw-launch-badge,
+.tw-launch-badge .tw-launch-face {
+  border-radius: 50%;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+.tw-launch-badge .tw-launch-icon {
+  width: 5.4cqw;
+  height: 5.4cqw;
+  font-size: 2.6cqw;
+}
+.tw-sheet a:focus-visible .tw-launch-face {
+  background: #70fbd7;
+  transform: translateY(-0.4cqw);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tw-sheet a:hover .tw-launch-face {
+    background: #70fbd7;
+    transform: translateY(-0.4cqw);
+  }
+}
+.tw-sheet a:active .tw-launch-face {
+  transform: translateY(0.5cqw);
+  box-shadow: none;
+}
+@keyframes tw-action-pop {
+  0%,
+  45%,
+  100% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.12) rotate(-6deg);
+  }
+  23% {
+    transform: scale(0.96);
+  }
+  33% {
+    transform: scale(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw-sheet .tw-launch-icon {
+    animation: none;
+  }
+  .tw-sheet .tw-launch-face {
+    transition: none;
+    transform: none !important;
+  }
+}
+.tw-web-copy {
+  white-space: nowrap;
+  line-height: 1;
+  font-size: 2.6cqw;
+  font-weight: 800;
+}
+.tw-sheet .tw-web-start,
+.tw-sheet .tw-web-index {
+  background: #fffae9;
+  color: #145ee1;
+}
+.tw-sheet .tw-web-start {
+  justify-content: flex-start;
+  padding-left: 0.5cqw;
+  color: #006066;
+}
+.tw-sheet .tw-web-index {
+  justify-content: flex-end;
+  padding-right: 0.5cqw;
+}
+.tw-sheet .tw-web-visit,
+.tw-sheet .tw-web-tour {
+  background: #101f46;
+  justify-content: flex-start;
+  padding-left: 0.5cqw;
+}
+.tw-sheet .tw-web-visit {
+  font-size: 2.95cqw;
+  font-weight: 500;
+  color: white;
+}
+.tw-sheet .tw-web-tour {
+  color: #ffdb46;
+  letter-spacing: 0.05em;
+}
+.tw-mini {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.tw-stories .tw-mini {
+  width: 6rem;
+  flex-shrink: 0;
+  transform: rotate(-4deg);
+}
+.tw-stories .tw-mini img,
+.tw-grid .tw-mini img {
+  display: block;
+  transform: none;
+  width: 100%;
+  height: auto;
+}
+.tw-mag .tw-mini > span,
+.tw-stories .tw-mini > span {
+  color: #081530;
+  background: #ffdf38;
+  border-radius: 0.65cqw;
+  font-size: 5cqw;
+  line-height: 1;
+  overflow: hidden;
+}
+.tw-stories .tw-mini svg {
+  margin: 0;
+  color: inherit;
+}

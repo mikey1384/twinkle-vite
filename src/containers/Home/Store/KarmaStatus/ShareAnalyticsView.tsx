@@ -12,7 +12,12 @@ import {
 } from '~/helpers/lumineCampaignPayout';
 import {
   formatDwell,
+  formatPromoterStartDate,
+  formatPromoterStartTitle,
   formatSeriesDate,
+  getPromoterStartedAt,
+  getPromoterZeroActivityNote,
+  readTrafficSources,
   scaleSeries,
   engagedPercent,
   isFocusedPromoter,
@@ -25,7 +30,8 @@ import {
   type PromoterSummary,
   type ShareAnalyticsReport,
   type ShareAnalyticsTab,
-  type ShareCampaignLink
+  type ShareCampaignLink,
+  type ShareTrafficSource
 } from './shareAnalytics';
 
 const LABEL_MAX = 60;
@@ -94,7 +100,8 @@ export default function ShareAnalyticsView({
   onOpenProfile,
   initialTab,
   promoterFocus = null,
-  loadingFocusedReport = false
+  loadingFocusedReport = false,
+  nowMs
 }: {
   report: ShareAnalyticsReport | null;
   error?: string;
@@ -117,6 +124,7 @@ export default function ShareAnalyticsView({
   promoterFocus?: PromoterFocusRequest | null;
   // A fresh read for the current focus token is still in flight.
   loadingFocusedReport?: boolean;
+  nowMs?: number;
 }) {
   const focusKey = promoterFocus
     ? `${promoterFocus.token ?? ''}|${promoterFocus.promoterUserId ?? ''}|${
@@ -246,6 +254,7 @@ export default function ShareAnalyticsView({
             onAppFilterChange={setAppFilter}
             onOpenApp={onOpenApp}
             onOpenProfile={onOpenProfile}
+            nowMs={nowMs}
           />
         </div>
       ) : (
@@ -677,7 +686,8 @@ function PromoterAnalytics({
   appFilter,
   onAppFilterChange,
   onOpenApp,
-  onOpenProfile
+  onOpenProfile,
+  nowMs
 }: {
   summary: PromoterSummary;
   series: PromoterAnalyticsDay[];
@@ -688,6 +698,7 @@ function PromoterAnalytics({
   onAppFilterChange: (buildId: number | null) => void;
   onOpenApp?: (buildId: number) => void;
   onOpenProfile?: (username: string) => void;
+  nowMs?: number;
 }) {
   const bars = scaleSeries(series);
   const seriesHasData = bars.some((b) => b.visitPct > 0);
@@ -848,6 +859,7 @@ function PromoterAnalytics({
                 focused={isFocusedPromoter(p, focus)}
                 onOpenApp={onOpenApp}
                 onOpenProfile={onOpenProfile}
+                nowMs={nowMs}
               />
             ))}
           </ol>
@@ -906,7 +918,8 @@ function PromoterCard({
   isTop,
   focused,
   onOpenApp,
-  onOpenProfile
+  onOpenProfile,
+  nowMs
 }: {
   promoter: PromotedByOther;
   rank: number;
@@ -914,6 +927,7 @@ function PromoterCard({
   focused: boolean;
   onOpenApp?: (buildId: number) => void;
   onOpenProfile?: (username: string) => void;
+  nowMs?: number;
 }) {
   const outside = Number(p.outsideVisits) || 0;
   const member = Number(p.memberVisits) || 0;
@@ -921,10 +935,20 @@ function PromoterCard({
   const activated = Number(p.signupsActivated) || 0;
   const royaltyKp = Number(p.royaltyKpEarned) || 0;
   const isActive = p.hasActiveLink !== false;
-  const justStarted = !hasPromoterActivity(p);
+  const noActivity = !hasPromoterActivity(p);
+  const effectiveNowMs = nowMs ?? Date.now();
+  const startedAt = getPromoterStartedAt(p);
+  const startedLabel = formatPromoterStartDate(startedAt, {
+    nowMs: effectiveNowMs
+  });
+  const startedTitle = formatPromoterStartTitle(startedAt);
+  const startedIso =
+    startedAt != null ? new Date(startedAt * 1000).toISOString() : undefined;
+  const trafficSources = readTrafficSources(p.trafficSources);
   return (
     <li
       className={cx(promoterCardCls, focused && promoterCardFocusedCls)}
+      data-testid="promoter-card"
       data-focused={focused ? 'true' : undefined}
     >
       <div className="pc-head">
@@ -943,10 +967,27 @@ function PromoterCard({
             </span>
             {isTop && <span className={topBadgeCls}>Top driver</span>}
           </div>
-          <span className="pc-app">
-            <Icon icon="rocket" />
-            <span>{p.appTitle}</span>
-          </span>
+          <div className="pc-meta-row">
+            <span className="pc-app">
+              <Icon icon="rocket" />
+              <span>{p.appTitle}</span>
+            </span>
+            {startedLabel && startedIso && (
+              <span className="pc-started-group">
+                <span className="pc-meta-dot" aria-hidden="true">
+                  ·
+                </span>
+                <time
+                  className="pc-started"
+                  dateTime={startedIso}
+                  title={startedTitle}
+                  data-testid="promoter-started"
+                >
+                  {startedLabel}
+                </time>
+              </span>
+            )}
+          </div>
         </div>
         <OpenAppLink buildId={p.buildId} onOpenApp={onOpenApp} />
       </div>
@@ -977,12 +1018,48 @@ function PromoterCard({
           </dd>
         </div>
       </dl>
-      {justStarted && (
+      {trafficSources.length > 0 && (
+        <TrafficSourcesRow
+          sources={trafficSources}
+          testId="promoter-traffic-sources"
+        />
+      )}
+      {noActivity && (
         <p className="pc-note">
-          Just started — visits will appear here as friends try your app.
+          {getPromoterZeroActivityNote(p, effectiveNowMs)}
         </p>
       )}
     </li>
+  );
+}
+
+function TrafficSourcesRow({
+  sources,
+  testId
+}: {
+  sources: ShareTrafficSource[];
+  testId: string;
+}) {
+  if (sources.length === 0) return null;
+  return (
+    <div className={trafficSourcesCls} data-testid={testId}>
+      <span className="ts-label">Where visits came from</span>
+      <ul className="ts-list" aria-label="Where visits came from">
+        {sources.map((src, index) => (
+          <li
+            key={`${src.key}-${index}`}
+            className={trafficSourceChipCls}
+            data-source-key={src.key}
+          >
+            <span className="ts-name">{src.label}</span>
+            <span className="ts-dot" aria-hidden="true">
+              ·
+            </span>
+            <span className="ts-count">{addCommasToNumber(src.visits)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -1105,6 +1182,7 @@ function CampaignLinkRow({
   onArchive: () => void;
   onOpenBuild: (buildId: number) => void;
 }) {
+  const trafficSources = readTrafficSources(link.trafficSources);
   return (
     <li className={cx(linkRowCls, link.isArchived && linkRowArchivedCls)}>
       <div className="link-main">
@@ -1188,6 +1266,12 @@ function CampaignLinkRow({
           <dd className="kp">+{addCommasToNumber(link.kpEarned)}</dd>
         </div>
       </dl>
+      {trafficSources.length > 0 && (
+        <TrafficSourcesRow
+          sources={trafficSources}
+          testId="link-traffic-sources"
+        />
+      )}
       {link.showCustomDomainTip && (
         <a
           className={domainTipCls}
@@ -1614,11 +1698,24 @@ const promoterCardCls = css`
       border-radius: 4px;
     }
   }
+  .pc-meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.45rem;
+    min-width: 0;
+    @media (max-width: ${mobileMaxWidth}) {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.15rem;
+    }
+  }
   .pc-app {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
     min-width: 0;
+    max-width: 100%;
     font-size: 1.2rem;
     color: #475569;
     span {
@@ -1627,11 +1724,33 @@ const promoterCardCls = css`
       white-space: nowrap;
     }
   }
+  .pc-started-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .pc-meta-dot {
+    color: #94a3b8;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+    @media (max-width: ${mobileMaxWidth}) {
+      display: none;
+    }
+  }
+  .pc-started {
+    font-size: 1.2rem;
+    color: #475569;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
   .pc-note {
     margin: 0;
     font-size: 1.2rem;
     line-height: 1.45;
-    color: #64748b;
+    color: #475569;
   }
   @media (prefers-reduced-motion: reduce) {
     transition: none;
@@ -1679,6 +1798,67 @@ const promoterStatsCls = css`
     font-size: 1.1rem;
     color: #64748b;
     font-variant-numeric: tabular-nums;
+  }
+`;
+
+const trafficSourcesCls = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #e2e8f0;
+  .ts-label {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #475569;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ts-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+`;
+
+const trafficSourceChipCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #94a3b8;
+  background: #ffffff;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  .ts-name {
+    font-weight: 600;
+    color: #1e293b;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ts-dot {
+    color: #64748b;
+    flex-shrink: 0;
+  }
+  .ts-count {
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
   }
 `;
 
@@ -2044,7 +2224,14 @@ const linkRowCls = css`
 
 const linkRowArchivedCls = css`
   background: #ffffff;
-  opacity: 0.75;
+  border-color: #e2e8f0;
+  .link-thumb {
+    opacity: 0.7;
+  }
+  .link-app,
+  dd:not(.kp) {
+    color: #334155;
+  }
 `;
 
 const linkStatsCls = css`

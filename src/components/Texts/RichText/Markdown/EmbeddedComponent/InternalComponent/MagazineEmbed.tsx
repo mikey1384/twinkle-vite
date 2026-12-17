@@ -156,7 +156,7 @@ const frame = css`
     letter-spacing: 0.13em;
     text-transform: uppercase;
   }
-  .copy strong {
+  .issue .copy strong {
     display: block;
     margin: 5px 0 18px;
     font-size: clamp(21px, 7cqw, 40px);
@@ -209,7 +209,7 @@ const frame = css`
     padding: 12px;
     gap: 14px;
   }
-  &[data-compact] .copy strong {
+  &[data-compact] .issue .copy strong {
     font-size: 20px;
     margin: 0 0 9px;
   }
@@ -217,7 +217,7 @@ const frame = css`
     display: none;
   }
   @container (max-width: 360px) {
-    .copy strong {
+    .issue .copy strong {
       margin: 4px 0 12px;
     }
   }
