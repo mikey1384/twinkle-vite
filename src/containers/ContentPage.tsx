@@ -73,6 +73,9 @@ export default function ContentPage() {
     if (rawContentType === 'domain-launche') {
       return { contentType: 'domainLaunch', rootType: undefined };
     }
+    if (rawContentType === 'moment') {
+      return { contentType: 'spotlightMoment', rootType: undefined };
+    }
     if (rawContentType === 'shared-prompt') {
       return { contentType: 'sharedTopic', rootType: undefined };
     }

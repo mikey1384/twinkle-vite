@@ -31,7 +31,8 @@ const KIND_IDEAS: Record<string, string[]> = {
   arenaChallenge: ['What is the Arena?', 'How do I beat this boss?'],
   aiCard: ['How rare is this card?', 'How do I summon cards?'],
   sharedTopic: ['What does this prompt do?', 'How do I try it?'],
-  domainLaunch: ['What is this app?', 'How do I get my own web address?']
+  domainLaunch: ['What is this app?', 'How do I get my own web address?'],
+  spotlightMoment: ['How do I earn this achievement?', 'How does this game work?']
 };
 
 export function askIdeasFor(

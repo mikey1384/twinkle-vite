@@ -6,6 +6,7 @@ import DomainLaunchCard, {
   DomainLaunchSparkles,
   domainLaunchCardFrameClass
 } from '~/components/DomainLaunchCard';
+import SpotlightMomentCard from '~/components/SpotlightMomentCard';
 import ContentLink from '~/components/ContentLink';
 import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
@@ -698,6 +699,17 @@ export default function ContentPanel({
                       onClick={() => navigate(`/domain-launches/${rootObj.id}`)}
                     >
                       <DomainLaunchCard content={rootObj as any} compact />
+                    </div>
+                  )}
+                {contentType === 'comment' &&
+                  appliedRootType === 'spotlightMoment' &&
+                  rootObj?.id && (
+                    <div
+                      className={joinedTargetClass}
+                      style={{ zIndex: 1, cursor: 'pointer' }}
+                      onClick={() => navigate(`/moments/${rootObj.id}`)}
+                    >
+                      <SpotlightMomentCard content={rootObj as any} compact />
                     </div>
                   )}
                 {contentType === 'comment' &&

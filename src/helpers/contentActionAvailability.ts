@@ -15,7 +15,8 @@ export const contentPanelNoRewardContentTypes = new Set([
   'pass',
   'sharedTopic',
   'xpChange',
-  'arenaChallenge'
+  'arenaChallenge',
+  'spotlightMoment'
 ]);
 
 export const homeFeedUnsupportedRecommendContentTypes = new Set([
@@ -36,7 +37,8 @@ const contentPanelCommentLabelContentTypes = new Set([
   'video',
   'xpChange',
   'meetupQuestStep',
-  'arenaChallenge'
+  'arenaChallenge',
+  'spotlightMoment'
 ]);
 
 export function getContentPanelCommentActionLabel(contentType: string) {

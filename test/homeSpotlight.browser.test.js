@@ -28,6 +28,9 @@ async function bundleCarousel() {
       export const useHomeContext = select => select({state: window.homeState, actions: {
         onSetSpotlightCache: cache => window.dispatchHome({type: 'SET_SPOTLIGHT_CACHE', cache}),
         onSetChessPuzzleModalShown: () => window.events.push('chess')
+      }});
+      export const useContentContext = select => select({actions: {
+        onLikeContent: payload => window.events.push('contentLike:' + payload.contentType + ':' + payload.contentId)
       }});`,
     '~/components/ErrorBoundary': 'export default ({children}) => children;',
     '~/components/Icon': 'export default () => null;',
@@ -37,7 +40,7 @@ async function bundleCarousel() {
         <button onClick={onHide}>Close card {cardId}</button>;`,
     '~/helpers/analytics': 'export const trackEvent = (name, params) => window.measurements.push([name, params]);',
     '~/helpers/lazyImportHelpers': "export { lazy as lazyWithRetry } from 'react';",
-    '~/constants/defaultValues': 'export const GENERAL_CHAT_ID = 2, GENERAL_CHAT_PATH_ID = 102;',
+    '~/constants/defaultValues': 'export const GENERAL_CHAT_ID = 2, GENERAL_CHAT_PATH_ID = 102, cloudFrontURL = "https://cdn.example";',
     '~/constants/css': `export const desktopMinWidth="768px", tabletMaxWidth="1024px", mobileMaxWidth="767px";
       export const Color = {wellGray: opacity => 'rgba(235,235,235,' + opacity + ')'};`
   };
@@ -62,6 +65,10 @@ async function bundleCarousel() {
           toggleSpotlightHelpful: id => new Promise(resolve => {
             window.events.push('helpful:' + id);
             window.pending.helpful = resolve;
+          }),
+          likeContent: ({id, contentType}) => new Promise(resolve => {
+            window.events.push('like:' + contentType + ':' + id);
+            window.pending.like = resolve;
           })
         };
         const root = createRoot(document.getElementById('root'));
@@ -392,6 +399,118 @@ test('Hottest Today shows cached or shared artwork at once and rails keep no blu
       const style = getComputedStyle(el);
       return [style.outlineStyle, style.outlineWidth, style.outlineOffset];
     }), ['solid', '2px', '-3px']);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Celebration moments render real avatars, unified Like/Comment footer, and route lead + sub-rows to /moments/:id and ai_card to /ai-card-summons/:cardId', { timeout: 45_000 }, async () => {
+  const script = await bundleCarousel();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setContent('<style>html{font-size:10px}#root{width:880px;height:17rem}</style><div id="root"></div>');
+    await page.addScriptTag({ content: script });
+    const avatarDataUri = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#2563eb"/></svg>');
+    await page.evaluate(avatar => {
+      window.pending['2:0']({
+        items: [
+          {
+            id: 42,
+            contentType: 'moment',
+            category: 'arena',
+            badgeLabel: 'Arena',
+            title: 'Mastery clear · SAT Math',
+            uploader: { id: 101, username: 'Cristiano', profilePicUrl: avatar },
+            recentActors: [{ id: 101, username: 'Cristiano', profilePicUrl: avatar }],
+            path: '/arena',
+            momentPath: '/moments/42',
+            signalLabel: 'Achievement',
+            isCelebrationMoment: true,
+            likeCount: 3,
+            isLiked: false,
+            commentCount: 2,
+            groupHighlightCount: 2,
+            extraHighlights: [
+              {
+                id: 43,
+                contentType: 'moment',
+                category: 'arena',
+                title: 'Mastery clear · Suneung English',
+                signalLabel: 'Achievement',
+                badgeLabel: 'Arena',
+                path: '/arena',
+                momentPath: '/moments/43',
+                timeStamp: 1,
+                uploaderUsername: 'Lemon78717'
+              }
+            ],
+            timeStamp: 1
+          },
+          {
+            id: 44,
+            contentType: 'moment',
+            category: 'ai_card',
+            badgeLabel: 'AI Card',
+            cardId: 777,
+            title: 'Summoned a Legendary AI Card',
+            uploader: { id: 102, username: 'Mira', profilePicUrl: avatar },
+            recentActors: [{ id: 102, username: 'Mira', profilePicUrl: avatar }],
+            path: '/ai-card-summons/777',
+            signalLabel: 'Achievement',
+            helpfulCount: 1,
+            isHelpful: false,
+            timeStamp: 1
+          }
+        ],
+        offset: 0,
+        limit: 12,
+        nextOffset: 2,
+        hasMore: false
+      });
+    }, avatarDataUri);
+
+    await page.getByText('Mastery clear · SAT Math').waitFor();
+    // Real avatar image renders inside actor stack
+    const avatarCount = await page.locator('[data-testid="spotlight-actor-stack"] img').count();
+    assert.equal(avatarCount, 1);
+
+    // Unified Like + Comment footer replaces Helpful on celebration moments
+    assert.equal(await page.getByRole('button', { name: /Helpful/i }).count(), 0);
+    const likeBtn = page.getByTestId('spotlight-like-button');
+    assert.equal(await likeBtn.getAttribute('aria-pressed'), 'false');
+    await likeBtn.click();
+    await page.evaluate(() => window.pending.like([
+      { id: 1, username: 'A' },
+      { id: 2, username: 'Viewer' },
+      { id: 3, username: 'B' },
+      { id: 4, username: 'C' }
+    ]));
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="spotlight-like-button"]')?.getAttribute('aria-pressed') === 'true'
+    );
+    assert.equal(await likeBtn.getAttribute('aria-pressed'), 'true');
+    assert.match(await likeBtn.innerText(), /4/);
+
+    // Sub-row opens its own /moments/43 page
+    await page.getByRole('link', { name: /Lemon78717/ }).click();
+    await page.getByText('/moments/43', { exact: true }).waitFor();
+
+    // Comment link opens lead /moments/42 page
+    await page.getByTestId('spotlight-comment-link').click();
+    await page.getByText('/moments/42', { exact: true }).waitFor();
+
+    // ai_card navigates straight to /ai-card-summons/777 (no modal intercept)
+    await page.getByRole('button', { name: 'Next spotlight item' }).click();
+    await page.getByText('Summoned a Legendary AI Card').waitFor();
+    await page.getByRole('link', { name: /Summoned a Legendary AI Card/ }).click();
+    await page.getByText('/ai-card-summons/777', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: /Close card/ }).count(), 0);
+
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

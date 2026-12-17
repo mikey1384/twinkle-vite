@@ -6,6 +6,7 @@ import AICardSummonContent from '~/components/AICardSummonContent';
 import AchievementItem from '~/components/AchievementItem';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
 import DomainLaunchCard from '~/components/DomainLaunchCard';
+import SpotlightMomentCard from '~/components/SpotlightMomentCard';
 import { BuildMiniCard } from '~/components/Build/Cards';
 import CompactCommentEmbedPreview from '~/components/Comments/CompactCommentEmbedPreview';
 import Icon from '~/components/Icon';
@@ -231,6 +232,13 @@ export default function TargetPreview({
     if (!resolvedRootObj?.hostname) return null;
     return renderRootPanel(
       <DomainLaunchCard content={resolvedRootObj} compact />
+    );
+  }
+
+  if (contentType === 'comment' && normalizedRootType === 'spotlightMoment') {
+    if (!resolvedRootObj?.title) return null;
+    return renderRootPanel(
+      <SpotlightMomentCard content={resolvedRootObj} compact />
     );
   }
 

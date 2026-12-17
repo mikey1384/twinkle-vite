@@ -22,11 +22,20 @@ export function getSpotlightExtraHighlights(
     if (result.length >= limit) break;
     const title = String(highlight?.title || '').trim();
     const path = String(highlight?.path || '');
+    const rawMomentPath = String(highlight?.momentPath || '');
+    const momentPath =
+      rawMomentPath.startsWith('/') && !rawMomentPath.startsWith('//')
+        ? rawMomentPath
+        : undefined;
     if (!title || !path.startsWith('/') || path.startsWith('//')) continue;
     const key = `${highlight.contentType}:${highlight.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    result.push({ ...highlight, title });
+    result.push({
+      ...highlight,
+      title,
+      ...(momentPath ? { momentPath } : { momentPath: undefined })
+    });
   }
   return result;
 }
@@ -131,6 +140,30 @@ export function isMilestoneSpotlight(item: {
   category?: string;
 }) {
   return item?.contentType === 'moment' && item.category === 'milestone';
+}
+
+export function getSpotlightItemTargetPath(item: {
+  path?: string;
+  momentPath?: string;
+}) {
+  const momentPath = String(item?.momentPath || '').trim();
+  if (momentPath.startsWith('/') && !momentPath.startsWith('//')) {
+    return momentPath;
+  }
+  return String(item?.path || '/');
+}
+
+export function isCelebrationMomentItem(item: {
+  contentType?: string;
+  isCelebrationMoment?: boolean;
+  path?: string;
+  momentPath?: string;
+}) {
+  return Boolean(
+    item?.contentType === 'moment' &&
+      (item.isCelebrationMoment ||
+        String(item.momentPath || item.path || '').startsWith('/moments/'))
+  );
 }
 
 export function milestoneBadgeLabel(item: { badgeLabel?: string }) {

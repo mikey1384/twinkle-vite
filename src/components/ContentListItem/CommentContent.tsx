@@ -18,10 +18,10 @@ import { css } from '@emotion/css';
 
 const commentContentCSS = css`
   display: grid;
-  height: 100%;
+  height: auto;
   background: #fff;
-  grid-template-columns: 2fr 1fr;
-  grid-template-rows: 1fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr);
+  grid-template-rows: auto auto;
   grid-template-areas:
     'profile thumb'
     'content thumb';
@@ -31,16 +31,32 @@ const commentContentCSS = css`
       'profile'
       'content';
   }
+  &.no-file:not(.embedded) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
   align-items: start;
   gap: 0.7rem;
-  padding: 1rem;
+  padding: 1.2rem 1.4rem;
   cursor: pointer;
   border-radius: ${borderRadius};
   .profile {
     grid-area: profile;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
   }
   .thumb {
     grid-area: thumb;
+  }
+  &:not(.embedded) .thumb {
+    width: 100%;
+    min-height: 7.5rem;
+    max-height: 13rem;
+    border-radius: 8px;
+    overflow: hidden;
   }
   .username {
     color: ${Color.darkGray()};
@@ -124,11 +140,9 @@ const commentContentCSS = css`
   .fileViewer {
     grid-area: fileViewer;
   }
-  transition: background 0.5s, border 0.5s;
-  border: 1px solid var(--ui-border);
+  transition: background 0.2s ease, border-color 0.2s ease;
+  border: 1px solid var(--tw-line, var(--ui-border, #e2e8f0));
   @media (max-width: ${mobileMaxWidth}) {
-    border: none;
-    border-radius: 0;
     .content {
       font-size: 1.2rem;
       -webkit-line-clamp: 3;
@@ -137,7 +151,7 @@ const commentContentCSS = css`
   @media (min-width: ${desktopMinWidth}) {
     &:hover {
       background: ${Color.highlightGray()};
-      border: 1px solid var(--ui-border-strong);
+      border-color: var(--tw-line-strong, var(--ui-border-strong, #cbd5e1));
     }
   }
 `;

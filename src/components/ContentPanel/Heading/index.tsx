@@ -74,6 +74,9 @@ function Heading({
     if (contentType === 'domainLaunch') {
       return `/domain-launches/${id}`;
     }
+    if (contentType === 'spotlightMoment') {
+      return `/moments/${id}`;
+    }
     if (contentType === 'sharedTopic') {
       return `/shared-prompts/${id}`;
     }

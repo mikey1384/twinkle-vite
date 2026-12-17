@@ -4,6 +4,7 @@ import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import MeetupStepDisplay from './MeetupStepDisplay';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
 import DomainLaunchCard from '~/components/DomainLaunchCard';
+import SpotlightMomentCard from '~/components/SpotlightMomentCard';
 import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
 import React, { useMemo, useState } from 'react';
@@ -377,6 +378,8 @@ export default function Content({
         return <ArenaChallengePanel challenge={contentObj as any} />;
       case 'domainLaunch':
         return <DomainLaunchCard content={contentObj as any} detailed />;
+      case 'spotlightMoment':
+        return <SpotlightMomentCard content={contentObj as any} detailed />;
       case 'xpChange': {
         const appliedQuestion = getRenderedTextForVocabQuestions(
           bonusQuestion.question,

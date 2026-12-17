@@ -1,10 +1,14 @@
 import React, { useState, useMemo } from 'react';
+import { css, cx } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import ContentListItem from '~/components/ContentListItem';
 import SectionPanel from '~/components/SectionPanel';
+import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import SelectFeaturedSubjects from './SelectFeaturedSubjects';
 import ReorderFeaturedSubjects from './ReorderFeaturedSubjects';
+import FeaturedItemCard from './FeaturedItemCard';
+import { getFeaturedExpandLabel } from './FeaturedItemHelpers';
 import Button from '~/components/Button';
+import { desktopMinWidth, mobileMaxWidth } from '~/constants/css';
 import { useProfileContext, useKeyContext } from '~/contexts';
 import {
   applyMyProfileFeaturedRefs,
@@ -18,11 +22,44 @@ const emptyVisitorLabel = 'Nothing featured yet';
 const selectLabel = 'Select';
 const reorderLabel = 'Reorder';
 
+const gridClass = css`
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(300px, calc((100% - 12px) / 2))), 1fr)
+  );
+  gap: 12px;
+  align-items: stretch;
+  @media (min-width: ${desktopMinWidth}) {
+    > :last-child:nth-child(odd):not(:only-child) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+`;
+
+const singleItemGridClass = css`
+  grid-template-columns: minmax(0, 1fr);
+`;
+
+const itemWrapClass = css`
+  min-width: 0;
+  display: flex;
+`;
+
+const expandRowClass = css`
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+`;
+
 // Profile "Featured": subjects and the member's own comments in one list, in
-// the order they chose (the section key stays featuredSubjects). Both kinds
-// are ContentListItem cards, drawn at once from the canonical rows the profile
-// loaded (GET /user/featured/items, read access already applied); a comment
-// card adds a one-line "Reply on" naming what it was posted on.
+// the order they chose (the section key stays featuredSubjects). Cards render
+// directly from the canonical rows loaded via GET /user/featured/items.
 export default function FeaturedSubjects({
   loaded,
   selectedTheme,
@@ -57,8 +94,6 @@ export default function FeaturedSubjects({
         elevated
         title="Featured"
         loaded={loaded}
-        loadMoreButtonShown={!isExpanded && items.length > 3}
-        onLoadMore={() => setIsExpanded(true)}
         customColorTheme={selectedTheme}
         button={
           isOwnProfile ? (
@@ -89,24 +124,36 @@ export default function FeaturedSubjects({
         isEmpty={items.length === 0}
         emptyMessage={isOwnProfile ? emptyOwnLabel : emptyVisitorLabel}
       >
-        {shownItems.map((item: any) => (
-          <div
-            key={profileFeaturedItemKey(item)}
-            data-scroll-anchor-id={`profile-featured-${
-              item.contentType === 'comment' ? 'comment' : 'subject'
-            }:${item.id}`}
-            data-scroll-anchor-secondary-id={
-              item.contentType === 'comment' ? undefined : String(item.id)
-            }
-            data-scroll-anchor-content-key={profileFeaturedItemKey(item)}
-          >
-            <ContentListItem
-              style={{ marginBottom: '1rem' }}
-              contentObj={item}
-              showCommentContext
+        <div
+          className={cx(gridClass, shownItems.length === 1 && singleItemGridClass)}
+          data-testid="profile-featured-grid"
+        >
+          {shownItems.map((item: any) => (
+            <div
+              key={profileFeaturedItemKey(item)}
+              className={itemWrapClass}
+              data-scroll-anchor-id={`profile-featured-${
+                item.contentType === 'comment' ? 'comment' : 'subject'
+              }:${item.id}`}
+              data-scroll-anchor-secondary-id={
+                item.contentType === 'comment' ? undefined : String(item.id)
+              }
+              data-scroll-anchor-content-key={profileFeaturedItemKey(item)}
+            >
+              <FeaturedItemCard item={item} />
+            </div>
+          ))}
+        </div>
+        {!isExpanded && items.length > 3 && (
+          <div className={expandRowClass}>
+            <LoadMoreButton
+              variant="ghost"
+              theme={selectedTheme}
+              label={getFeaturedExpandLabel(items.length)}
+              onClick={() => setIsExpanded(true)}
             />
           </div>
-        ))}
+        )}
       </SectionPanel>
       {selectModalShown && (
         <SelectFeaturedSubjects
@@ -124,7 +171,13 @@ export default function FeaturedSubjects({
   );
 
   // Both windows hand back the server's canonical list after saving.
-  function handleSaved({ items: savedItems, refs }: { items: any[]; refs?: any[] }) {
+  function handleSaved({
+    items: savedItems,
+    refs
+  }: {
+    items: any[];
+    refs?: any[];
+  }) {
     onSetFeaturedSubjects({ username, subjects: savedItems });
     applyMyProfileFeaturedRefs(
       myId,

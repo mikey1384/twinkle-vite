@@ -89,6 +89,7 @@ const contentLabels: Record<string, string> = {
   bounties: 'Bounty',
   'daily-rewards': 'Daily Goal',
   'shared-prompts': 'Shared Prompt',
+  moments: 'Spotlight Moment',
   management: 'Management'
 };
 
@@ -1012,7 +1013,8 @@ export default function MainNavs({
       !!matchPath({ path: '/pictures/:id' }, pathname) ||
       !!bountyPageMatch ||
       !!dailyRewardPageMatch ||
-      !!sharedPromptPageMatch
+      !!sharedPromptPageMatch ||
+      !!matchPath({ path: '/moments/:id' }, pathname)
     );
   }, [pathname]);
 

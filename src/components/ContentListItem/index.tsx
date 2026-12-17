@@ -171,7 +171,6 @@ function ContentListItem({
       : contentType === 'dailyReflection' && resolvedPicturePath
         ? `${cloudFrontURL}/${resolvedPicturePath}`
         : undefined);
-  const measured = contentType === 'build' || Boolean(embedMode);
   const placeholderHeightKey = `list-item-${embedMode || 'list'}-${contentType}-${contentId}`;
   const previousPlaceholderHeight = useMemo(
     () => placeholderHeights[placeholderHeightKey] || 0,
@@ -192,7 +191,6 @@ function ContentListItem({
     inView,
     PanelRef,
     onSetPlaceholderHeight: (height: number) => {
-      if (!measured) return;
       const nextHeight = Math.ceil(Number(height) || 0);
       if (nextHeight <= 0) return;
       setPlaceholderHeightState((prev) =>
@@ -207,18 +205,16 @@ function ContentListItem({
     }
   });
 
-  // Regular list items use a fixed 17rem slot. Embeds and builds follow
-  // their content, so their stand-in uses only a measured
-  // height, and until it has one it renders the card.
-  const contentShown = measured
-    ? lazyContentShown({
-        inView,
-        isVisible,
-        measuredHeight: placeholderHeight,
-        standInReady,
-        heightCachedAtMount: previousPlaceholderHeight
-      })
-    : isVisible || inView;
+  // List items, embeds and builds all follow their content height, so their
+  // off-screen stand-in uses only a measured height and until measured they
+  // render the card directly.
+  const contentShown = lazyContentShown({
+    inView,
+    isVisible,
+    measuredHeight: placeholderHeight,
+    standInReady,
+    heightCachedAtMount: previousPlaceholderHeight
+  });
 
   useEffect(() => {
     placeholderHeightRef.current = previousPlaceholderHeight;
@@ -235,11 +231,11 @@ function ContentListItem({
 
   useEffect(() => {
     return function cleanUp() {
-      if (measured && placeholderHeightRef.current > 0) {
+      if (placeholderHeightRef.current > 0) {
         placeholderHeights[placeholderHeightKey] = placeholderHeightRef.current;
       }
     };
-  }, [measured, placeholderHeightKey]);
+  }, [placeholderHeightKey]);
 
   if (
     embedMode === 'joined' &&
@@ -256,17 +252,12 @@ function ContentListItem({
     <div
       style={{
         width: style?.width || '100%',
-        height: measured ? undefined : '17rem',
-        overflow: measured ? 'visible' : 'hidden',
         ...style
       }}
       ref={ComponentRef}
     >
       {contentShown ? (
-        <div
-          ref={PanelRef}
-          style={{ width: '100%', height: measured ? undefined : '100%' }}
-        >
+        <div ref={PanelRef} style={{ width: '100%' }}>
           {isCommentItem ? (
             <CommentContent
               embedded={Boolean(embedMode)}
@@ -350,7 +341,7 @@ function ContentListItem({
         <div
           style={{
             width: '100%',
-            height: measured ? placeholderHeight : undefined
+            height: placeholderHeight
           }}
         />
       )}

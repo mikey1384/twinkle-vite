@@ -980,6 +980,7 @@ function getTargetPanelSizing({
           'video',
           'bounty',
           'domainLaunch',
+          'spotlightMoment',
           'xpChange'
         ];
 

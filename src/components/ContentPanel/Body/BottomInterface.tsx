@@ -50,6 +50,7 @@ const askableContentLabels: Record<string, string> = {
   meetupQuestStep: 'this Bridge Builder step',
   arenaChallenge: 'this Arena challenge',
   domainLaunch: 'this live website launch',
+  spotlightMoment: 'this Spotlight moment',
   pass: 'this pass'
 };
 
@@ -61,6 +62,7 @@ const nonEditableContentTypes = [
   'meetupQuestStep',
   'arenaChallenge',
   'domainLaunch',
+  'spotlightMoment',
   'sharedTopic'
 ];
 
@@ -146,6 +148,7 @@ export default function BottomInterface({
   const sharePath = useMemo(() => {
     if (contentType === 'bounty') return `/bounties/${contentId}`;
     if (contentType === 'aiCard') return `/ai-card-summons/${contentId}`;
+    if (contentType === 'spotlightMoment') return `/moments/${contentId}`;
     const contentPath =
       contentType === 'build'
         ? `app/${contentId}`

@@ -22,6 +22,7 @@ import {
 import {
   useAppContext,
   useChatContext,
+  useContentContext,
   useHomeContext,
   useKeyContext
 } from '~/contexts';
@@ -36,11 +37,13 @@ import {
 } from './spotlightThumbShape';
 import {
   getSpotlightExtraHighlights,
+  getSpotlightItemTargetPath,
   spotlightHighlightLabel,
   countHiddenSpotlightHighlights,
   isPublicGroupSpotlight,
   publicGroupBadgeLabel,
   getSpotlightPulse,
+  isCelebrationMomentItem,
   isMilestoneSpotlight,
   milestoneBadgeLabel,
   spotlightAvatarSrc,
@@ -60,6 +63,11 @@ export interface HomeSpotlightItem extends SpotlightAppGrouping {
   badgeLabel?: string;
   helpfulCount?: number;
   isHelpful?: boolean;
+  isCelebrationMoment?: boolean;
+  momentPath?: string;
+  likeCount?: number;
+  isLiked?: boolean;
+  commentCount?: number;
   cardId?: number;
   title: string;
   description?: string;
@@ -561,6 +569,7 @@ const metaRowClass = css`
 `;
 
 const helpfulClass = css`
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -581,10 +590,22 @@ const helpfulClass = css`
     color 0.14s ease,
     opacity 0.14s ease,
     transform 0.1s ease;
+  @media (max-width: ${mobileMaxWidth}) {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -0.8rem -0.3rem;
+    }
+  }
   &[aria-pressed='true'] {
     color: #0f172a;
     border-color: #94a3b8;
     background: #f1f5f9;
+  }
+  &[data-liked='true'] {
+    color: #1d4ed8;
+    border-color: #93c5fd;
+    background: #eff6ff;
   }
   &:active:not(:disabled) {
     transform: scale(0.96);
@@ -616,13 +637,76 @@ const helpfulIconSlotClass = css`
   flex-shrink: 0;
 `;
 
+const celebrationActionsClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  flex-shrink: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    gap: 0.8rem;
+  }
+`;
+
+const commentLinkClass = css`
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  color: #475569;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+  @media (max-width: ${mobileMaxWidth}) {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -0.8rem -0.3rem;
+    }
+  }
+  &:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+    text-decoration: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+const reactionCountClass = css`
+  font-variant-numeric: tabular-nums;
+`;
+
+const reactionLabelDesktopClass = css`
+  @media (max-width: ${mobileMaxWidth}) {
+    display: none;
+  }
+`;
+
 const authorClass = css`
+  flex-shrink: 0;
   font-weight: 600;
   color: #334155;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 12rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    min-width: 7rem;
+    max-width: 11rem;
+  }
 `;
 
 const badgeRowClass = css`
@@ -891,6 +975,8 @@ function SpotlightCarousel({
   const toggleHelpful = useAppContext(
     (v) => v.requestHelpers.toggleSpotlightHelpful
   );
+  const likeContent = useAppContext((v) => v.requestHelpers.likeContent);
+  const onLikeContent = useContentContext((v) => v.actions.onLikeContent);
   const openSignin = useAppContext((v) => v.user.actions.onOpenSigninModal);
   const showChessPuzzle = useHomeContext(
     (v) => v.actions.onSetChessPuzzleModalShown
@@ -938,6 +1024,8 @@ function SpotlightCarousel({
   const [cardId, setCardId] = useState<number | null>(null);
   const [savingHelpful, setSavingHelpful] = useState<number | null>(null);
   const [helpfulError, setHelpfulError] = useState<number | null>(null);
+  const [savingLike, setSavingLike] = useState<number | null>(null);
+  const [likeError, setLikeError] = useState<number | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [thumbShapes, setThumbShapes] = useState<
     Record<string, SpotlightThumbShape>
@@ -1167,7 +1255,10 @@ function SpotlightCarousel({
     shownCount: extraHighlights.length
   });
   const isMilestone = isMilestoneSpotlight(activeItem);
+  const isCelebrationMoment = isCelebrationMomentItem(activeItem);
+  const activeTargetPath = getSpotlightItemTargetPath(activeItem);
   const isSavingHelpful = savingHelpful === activeItem.id;
+  const isSavingLike = savingLike === activeItem.id;
   const slotKey = `${activeItem.contentType}:${activeItem.id}`;
   const mobileVisibleIndex = extraHighlights.length
     ? (mobileHighlightStep.slotKey === slotKey ? mobileHighlightStep.step : 0) %
@@ -1228,7 +1319,7 @@ function SpotlightCarousel({
 
             <div className={leadRowClass}>
               <Link
-                to={activeItem.path}
+                to={activeTargetPath}
                 className={bodyLinkClass}
                 onClick={handleOpen}
               >
@@ -1308,13 +1399,15 @@ function SpotlightCarousel({
                   </div>
                   {extraHighlights.map((highlight, index) => {
                     const label = spotlightHighlightLabel(highlight);
+                    const highlightTargetPath =
+                      getSpotlightItemTargetPath(highlight);
                     const uploader = String(
                       highlight.uploaderUsername || ''
                     ).trim();
                     return (
                       <Link
                         key={`${highlight.contentType}:${highlight.id}`}
-                        to={highlight.path}
+                        to={highlightTargetPath}
                         className={moreFromAppRowClass}
                         data-mobile-hidden={
                           index !== mobileVisibleIndex || undefined
@@ -1393,7 +1486,65 @@ function SpotlightCarousel({
                   <span className={signalClass}>{pulse.line}</span>
                 </>
               )}
-              {activeItem.contentType === 'moment' && (
+              {isCelebrationMoment ? (
+                <span className={celebrationActionsClass}>
+                  <button
+                    type="button"
+                    className={helpfulClass}
+                    data-liked={activeItem.isLiked ? 'true' : undefined}
+                    aria-pressed={!!activeItem.isLiked}
+                    aria-label={
+                      activeItem.isLiked ? 'Unlike this moment' : 'Like this moment'
+                    }
+                    title={
+                      userId
+                        ? activeItem.isLiked
+                          ? 'Unlike this moment'
+                          : 'Like this moment'
+                        : 'Sign in to like this moment'
+                    }
+                    aria-busy={isSavingLike}
+                    data-pending={isSavingLike ? 'true' : undefined}
+                    disabled={savingLike !== null}
+                    data-testid="spotlight-like-button"
+                    onClick={handleLikeMoment}
+                  >
+                    <span className={helpfulIconSlotClass} aria-hidden="true">
+                      {isSavingLike ? (
+                        <Icon icon="spinner" pulse />
+                      ) : (
+                        <Icon icon="thumbs-up" />
+                      )}
+                    </span>
+                    <span className={reactionLabelDesktopClass}>
+                      {activeItem.isLiked ? 'Liked' : 'Like'}
+                    </span>
+                    {activeItem.likeCount ? (
+                      <span className={reactionCountClass}>
+                        {activeItem.likeCount}
+                      </span>
+                    ) : null}
+                  </button>
+                  <Link
+                    to={activeTargetPath}
+                    className={commentLinkClass}
+                    data-testid="spotlight-comment-link"
+                    aria-label="Comment on this moment"
+                    title="Open celebration thread and comments"
+                    onClick={handleOpen}
+                  >
+                    <span className={helpfulIconSlotClass} aria-hidden="true">
+                      <Icon icon="comment-alt" />
+                    </span>
+                    <span className={reactionLabelDesktopClass}>Comment</span>
+                    {activeItem.commentCount ? (
+                      <span className={reactionCountClass}>
+                        {activeItem.commentCount}
+                      </span>
+                    ) : null}
+                  </Link>
+                </span>
+              ) : activeItem.contentType === 'moment' ? (
                 <button
                   type="button"
                   className={helpfulClass}
@@ -1421,10 +1572,14 @@ function SpotlightCarousel({
                     ? ` ${activeItem.helpfulCount}`
                     : ''}
                 </button>
-              )}
+              ) : null}
             </div>
+            {likeError === activeItem.id && isCelebrationMoment && (
+              <span role="status">Couldn’t update Like. Try again.</span>
+            )}
             {helpfulError === activeItem.id &&
-              activeItem.contentType === 'moment' && (
+              activeItem.contentType === 'moment' &&
+              !isCelebrationMoment && (
                 <span role="status">Couldn’t update Helpful. Try again.</span>
               )}
             {failedOffset !== null && currentIndex === items.length - 1 && (
@@ -1501,6 +1656,43 @@ function SpotlightCarousel({
     setCurrentIndex(position);
   }
 
+  async function handleLikeMoment() {
+    if (!userId) return openSignin();
+    if (savingLike !== null) return;
+    const momentId = activeItem.id;
+    setSavingLike(momentId);
+    setLikeError(null);
+    try {
+      const likes = await likeContent({
+        id: momentId,
+        contentType: 'spotlightMoment'
+      });
+      if (!Array.isArray(likes)) {
+        throw new Error('Invalid likes response');
+      }
+      const likeCount = likes.length;
+      const isLiked = likes.some(
+        (like: { id?: number }) => Number(like?.id) === viewerId
+      );
+      setItems((previous) =>
+        previous.map((item) =>
+          item.contentType === 'moment' && item.id === momentId
+            ? { ...item, likeCount, isLiked }
+            : item
+        )
+      );
+      onLikeContent?.({
+        likes,
+        contentId: momentId,
+        contentType: 'spotlightMoment'
+      });
+    } catch {
+      setLikeError(momentId);
+    } finally {
+      setSavingLike(null);
+    }
+  }
+
   async function handleHelpful() {
     if (!userId) return openSignin();
     if (savingHelpful !== null) return;
@@ -1556,7 +1748,8 @@ function SpotlightCarousel({
     interceptInPlaceOpen(event, {
       contentType: highlight.contentType,
       category,
-      cardId: highlight.cardId
+      cardId: highlight.cardId,
+      path: getSpotlightItemTargetPath(highlight)
     });
   }
 
@@ -1576,18 +1769,26 @@ function SpotlightCarousel({
     interceptInPlaceOpen(event, {
       contentType: activeItem.contentType,
       category: activeItem.category,
-      cardId: activeItem.cardId
+      cardId: activeItem.cardId,
+      path: getSpotlightItemTargetPath(activeItem)
     });
   }
 
-  // AI Card moments open their card modal; Chess and Wordle open the game.
+  // Legacy rolling-deploy fallback: older API payloads without /moments/:id or
+  // /ai-card-summons/:id open AI Card modal / Chess / Wordle in place.
   function interceptInPlaceOpen(
     event: React.MouseEvent<HTMLAnchorElement>,
     {
       contentType,
       category,
-      cardId
-    }: { contentType: string; category?: string; cardId?: number }
+      cardId,
+      path
+    }: {
+      contentType: string;
+      category?: string;
+      cardId?: number;
+      path?: string;
+    }
   ) {
     if (
       contentType === 'moment' &&
@@ -1596,6 +1797,13 @@ function SpotlightCarousel({
       !event.shiftKey &&
       !event.altKey
     ) {
+      const normalizedPath = String(path || '');
+      if (
+        normalizedPath.startsWith('/moments/') ||
+        normalizedPath.startsWith('/ai-card-summons/')
+      ) {
+        return;
+      }
       if (category === 'ai_card' && cardId) {
         event.preventDefault();
         setCardId(cardId);

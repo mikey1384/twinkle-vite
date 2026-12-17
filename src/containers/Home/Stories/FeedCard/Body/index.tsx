@@ -4,6 +4,7 @@ import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
 import DomainLaunchCard from '~/components/DomainLaunchCard';
+import SpotlightMomentCard from '~/components/SpotlightMomentCard';
 import RewardChips from '~/components/RewardChips';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AchievementItem from '~/components/AchievementItem';
@@ -279,6 +280,9 @@ export default function Body({
           onNavigate={onNavigate ? (path) => onNavigate(path, null) : undefined}
         />
       );
+    }
+    if (contentType === 'spotlightMoment') {
+      return <SpotlightMomentCard content={content} />;
     }
     if (contentType === 'sharedTopic') {
       return renderSharedTopicPreview();

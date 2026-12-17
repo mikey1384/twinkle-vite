@@ -82,7 +82,9 @@ export default function HeadingText({
                         ? 'Arena challenge'
                         : rootType === 'domainLaunch'
                           ? 'live website launch'
-                          : rootType;
+                          : rootType === 'spotlightMoment'
+                            ? 'Spotlight moment'
+                            : rootType;
   const isSubjectComment =
     contentType === 'comment' &&
     targetObj?.subject &&
@@ -306,6 +308,14 @@ export default function HeadingText({
         </>
       );
     }
+    case 'spotlightMoment': {
+      return (
+        <>
+          <UsernameText user={uploader} color={Color[linkColor]()} /> earned a
+          Spotlight moment{' '}
+        </>
+      );
+    }
     case 'meetupQuestStep': {
       return (
         <>
@@ -483,6 +493,13 @@ export default function HeadingText({
         return (
           <>
             {renderCompactUser()} launched a live website
+          </>
+        );
+      case 'spotlightMoment':
+        return (
+          <>
+            {renderCompactUser()}{' '}
+            {renderCompactAction('earned a Spotlight moment')}
           </>
         );
       case 'meetupQuestStep':

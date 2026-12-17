@@ -35,17 +35,17 @@ function setAlphaExact(rgba: string, a: number) {
 
 const rootContentCSS = css`
   display: grid;
-  height: 100%;
+  height: auto;
   background: #fff;
-  grid-template-columns: minmax(0, 4fr) minmax(min-content, 1.5fr);
-  grid-template-rows: 2fr 2fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 12rem);
+  grid-template-rows: auto auto;
   grid-template-areas:
     'title thumb'
-    'description thumb'
     'description thumb';
   align-items: start;
-  gap: 0.7rem;
-  padding: 1rem;
+  align-content: start;
+  gap: 0.6rem 1rem;
+  padding: 1.2rem 1.4rem;
   cursor: pointer;
   border-radius: ${borderRadius};
 
@@ -53,65 +53,73 @@ const rootContentCSS = css`
     grid-area: title;
     min-width: 0;
     font-weight: bold !important;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0;
     > p {
-      font-size: 2.2rem;
+      font-size: 1.8rem;
+      color: var(--tw-ink, #0f172a);
       margin: 0;
       overflow: hidden;
       display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 1;
+      -webkit-line-clamp: 2;
       display: -moz-box;
       -moz-box-orient: vertical;
-      -moz-line-clamp: 1;
+      -moz-line-clamp: 2;
       display: box;
       box-orient: vertical;
-      line-clamp: 1;
+      line-clamp: 2;
       text-overflow: ellipsis;
       word-wrap: break-word;
       overflow-wrap: break-word;
       word-break: break-word;
-      line-height: 1.5;
-      max-height: 3.3rem;
+      line-height: 1.35;
       @media (max-width: ${mobileMaxWidth}) {
-        font-size: 1.8rem;
-        max-height: 2.7rem;
+        font-size: 1.55rem;
       }
     }
     > small {
       font-size: 1.3rem;
       display: block;
-      margin-top: 0;
+      margin-top: 0.25rem;
       line-height: 1.3;
       @media (max-width: ${mobileMaxWidth}) {
-        font-size: 1.1rem;
+        font-size: 1.15rem;
       }
-    }
-
-    @media (max-width: ${mobileMaxWidth}) {
-      margin-bottom: 0.3rem;
     }
   }
 
   > .thumb {
     position: relative;
+    width: 100%;
     height: 100%;
+    min-height: 8.5rem;
+    max-height: 13.5rem;
     min-width: 0;
     grid-area: thumb;
     display: flex;
     justify-content: end;
     align-items: center;
+    border-radius: 8px;
+    overflow: hidden;
     > img {
       max-height: 100%;
       object-fit: contain;
     }
   }
 
+  &:not(.embedded) > .thumb > img {
+    width: 100%;
+    height: 100%;
+    max-height: 13.5rem;
+    object-fit: cover;
+  }
+
   > .description {
     grid-area: description;
     min-width: 0;
-    font-size: 1.1rem;
-    color: ${Color.black()};
+    font-size: 1.3rem;
+    line-height: 1.45;
+    color: var(--tw-body, #475569);
     transition: color 1s;
     overflow: hidden;
     display: -webkit-box;
@@ -120,14 +128,14 @@ const rootContentCSS = css`
     -moz-box-orient: vertical;
     display: box;
     box-orient: vertical;
-    -webkit-line-clamp: 5;
-    -moz-line-clamp: 5;
-    line-clamp: 5;
+    -webkit-line-clamp: 3;
+    -moz-line-clamp: 3;
+    line-clamp: 3;
     word-wrap: break-word;
     overflow-wrap: anywhere;
     text-overflow: ellipsis;
     @media (max-width: ${mobileMaxWidth}) {
-      font-size: 1.1rem;
+      font-size: 1.25rem;
     }
   }
 
@@ -137,18 +145,24 @@ const rootContentCSS = css`
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'title'
-      'description'
       'description';
+  }
+
+  &.no-thumb:not(.is-build):not(.embedded) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
   }
 
   &.is-video {
     grid-template-columns: minmax(min-content, 1fr) repeat(5, minmax(0, 1fr));
     grid-template-areas:
       'thumb thumb title title title title'
-      'thumb thumb description description description description'
       'thumb thumb description description description description';
     > .thumb {
       justify-content: start;
+      min-height: 0;
+      max-height: none;
     }
   }
 
@@ -400,10 +414,9 @@ const rootContentCSS = css`
     grid-template-columns: minmax(0, 6fr) minmax(0, 3fr);
     &.is-video {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-      grid-template-rows: 1fr 2fr;
+      grid-template-rows: auto auto;
       grid-template-areas:
         'thumb title'
-        'thumb description'
         'thumb description';
     }
     &.is-build {
@@ -643,22 +656,12 @@ export default function RootContent({
 
   const cardThemeCSS = css`
     border-radius: ${borderRadius};
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--tw-line, var(--ui-border, #e2e8f0));
     background: #fff;
     transition: border-color 0.18s ease, box-shadow 0.18s ease;
-    @media (max-width: ${mobileMaxWidth}) {
-      border: none;
-      border-radius: 0;
-      box-shadow: none;
-      &.selected {
-        /* Ensure selection is visible on mobile where border is otherwise removed */
-        border: 2px solid ${selectedBorder};
-        box-shadow: inset 0 0 0 2px ${selectedBorder};
-      }
-    }
     @media (min-width: ${desktopMinWidth}) {
       &:hover {
-        border-color: var(--ui-border-strong);
+        border-color: var(--tw-line-strong, var(--ui-border-strong, #cbd5e1));
       }
     }
     &.selected {

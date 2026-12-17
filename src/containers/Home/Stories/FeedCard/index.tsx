@@ -126,7 +126,8 @@ const ASK_NOUNS: Record<string, string> = {
   meetupQuestStep: 'Bridge Builder step',
   arenaChallenge: 'Arena challenge',
   aiCard: 'AI card',
-  domainLaunch: 'live website launch'
+  domainLaunch: 'live website launch',
+  spotlightMoment: 'Spotlight moment'
 };
 
 // Memoized: Stories re-renders for its own state (loading flags, banners) and

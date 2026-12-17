@@ -14,6 +14,7 @@ export function getHomeFeedContentPath({
   if (contentType === 'meetupQuestStep') return `/bridge-steps/${contentId}`;
   if (contentType === 'arenaChallenge') return `/arena-challenges/${contentId}`;
   if (contentType === 'domainLaunch') return `/domain-launches/${contentId}`;
+  if (contentType === 'spotlightMoment') return `/moments/${contentId}`;
   if (contentType === 'url') return `/links/${contentId}`;
   if (contentType === 'aiStory') return `/ai-stories/${contentId}`;
   if (contentType === 'aiCard') return `/ai-card-summons/${contentId}`;

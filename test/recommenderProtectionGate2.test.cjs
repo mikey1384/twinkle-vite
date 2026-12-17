@@ -301,13 +301,18 @@ test('Profile Featured and Discover Hot Subjects show earned prestige', () => {
   for (const missing of [{}, { prestigeLevel: 0 }]) {
     assert.doesNotMatch(renderSubjectDetails(missing), /Prestige/);
   }
-  // Profile Featured → ContentListItem → RootContent → ContentDetails
+  // ContentListItem → RootContent → ContentDetails → SubjectDetails
   const listItem = source('src/components/ContentListItem/index.tsx');
   assert.match(listItem, /prestigeLevel,\s*prestigeQualifiedCommenters,\s*sparkPoints,\s*sparkLevelMin,\s*sparkNextLevelAt,\s*userId: buildUserId/);
   assert.match(listItem, /prestigeLevel=\{prestigeLevel\}\s*prestigeQualifiedCommenters=\{prestigeQualifiedCommenters\}/);
   assert.match(source('src/components/ContentListItem/RootContent.tsx'), /prestigeLevel=\{prestigeLevel\}\s*prestigeQualifiedCommenters=\{prestigeQualifiedCommenters\}/);
   assert.match(source('src/components/ContentListItem/ContentDetails/index.tsx'), /<SubjectDetails[\s\S]{0,80}prestigeLevel=\{prestigeLevel\}/);
-  assert.match(source('src/containers/Profile/Body/Home/Activities/FeaturedSubjects/index.tsx'), /<ContentListItem[\s\S]{0,80}contentObj=\{item\}/);
+  // Profile Featured → FeaturedItemCard → SubjectPrestigeBadge
+  assert.match(source('src/containers/Profile/Body/Home/Activities/FeaturedSubjects/index.tsx'), /<FeaturedItemCard\s+item=\{item\}\s*\/>/);
+  assert.match(
+    source('src/containers/Profile/Body/Home/Activities/FeaturedSubjects/FeaturedItemCard.tsx'),
+    /Number\(mergedSubject\.prestigeLevel\) >= 1 \? \([\s\S]{0,140}<SubjectPrestigeBadge[\s\S]{0,160}level=\{mergedSubject\.prestigeLevel\}/
+  );
   const discover = source('src/containers/Explore/Discover/index.tsx');
   assert.match(discover, /Number\(subject\.prestigeLevel\) >= 1 \? \([\s\S]{0,120}<SubjectPrestigeBadge\s*level=\{subject\.prestigeLevel\}/);
   const shelf = discover.slice(discover.indexOf('Hot Subjects</h2>'));

@@ -49,7 +49,7 @@ test('Spotlight renders the rows as their own links that never break the rails',
     'utf8'
   );
   assert.match(source, /const extraHighlights = getSpotlightExtraHighlights\(activeItem\)/);
-  assert.match(source, /<Link\s+key=\{`\$\{highlight\.contentType\}:\$\{highlight\.id\}`\}\s+to=\{highlight\.path\}/);
+  assert.match(source, /<Link\s+key=\{`\$\{highlight\.contentType\}:\$\{highlight\.id\}`\}\s+to=\{highlightTargetPath\}/);
   assert.match(source, /event\.stopPropagation\(\);\s*handleOpenHighlight\(highlight, event\)/);
   assert.match(source, /text-overflow: ellipsis;/);
   assert.match(source, /data-has-app-highlights=\{extraHighlights\.length > 0 \|\| undefined\}/);

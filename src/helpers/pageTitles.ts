@@ -18,6 +18,7 @@ const contentTitles = new Map([
   ['bridge-steps', 'Bridge Step'],
   ['arena-challenges', 'Arena Challenge'],
   ['domain-launches', 'Live Domain'],
+  ['moments', 'Spotlight Moment'],
   ['daily-rewards', 'Daily Goal'],
   ['shared-prompts', 'Shared Prompt']
 ]);

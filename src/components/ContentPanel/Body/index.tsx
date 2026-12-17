@@ -619,7 +619,9 @@ export default function Body({
               title={`People who liked this ${
                 contentType === 'domainLaunch'
                   ? 'live website launch'
-                  : contentType
+                  : contentType === 'spotlightMoment'
+                    ? 'Spotlight moment'
+                    : contentType
               }`}
               users={likes}
             />

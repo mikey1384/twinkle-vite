@@ -1666,6 +1666,10 @@ export default function App() {
                   element={<ContentPage />}
                 />
                 <Route
+                  path="/moments/:contentId"
+                  element={<ContentPage />}
+                />
+                <Route
                   path="/shared-prompts/:contentId"
                   element={<ContentPage />}
                 />

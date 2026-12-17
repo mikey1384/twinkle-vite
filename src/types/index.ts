@@ -333,6 +333,9 @@ export interface SpotlightExtraHighlight {
   signalLabel: string;
   badgeLabel?: string;
   path: string;
+  // Additive celebration page path (/moments/:id) so older clients keep
+  // using legacy `path` safely during rolling deploys.
+  momentPath?: string;
   uploaderUsername?: string;
   timeStamp: number;
   // optional: lets a highlight open in place like its lead (AI Card modal,

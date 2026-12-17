@@ -18,6 +18,7 @@ const detailGroups = new Map([
     'daily-rewards',
     'arena-challenges',
     'domain-launches',
+    'moments',
     'shared-prompts',
     'ai-card-summons'
   ].map((s) => [s, s] as const)
