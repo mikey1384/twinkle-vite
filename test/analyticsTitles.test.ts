@@ -197,3 +197,99 @@ test('session resolved on a quiet route is available when the browser resumes me
   assert.deepEqual(calls[0], ['set', { user_id: '27' }]);
   assert.equal(calls[calls.length - 1]?.[1], 'page_view');
 });
+
+test('social_walkup emits entry_surface without reserved attribution keys while preserving campaign and page context', () => {
+  const { calls, analytics, window } = createAnalyticsRecorder();
+  const store = new Map<string, string>();
+  window.sessionStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, value);
+    }
+  };
+  window.location.href =
+    'https://www.twin-kle.com/?utm_source=newsletter&utm_medium=email&utm_campaign=lumine_launch';
+  analytics.trackPageView({ path: window.location.href });
+  analytics.trackEvent('social_walkup', {
+    app_id: 99,
+    intent: 'watch',
+    outcome: 'watch',
+    entry_surface: 'live_now',
+    source: 'live_now',
+    campaign_source: 'evil',
+    page_location: 'https://spoofed.example/'
+  });
+
+  const walkup = calls.find((call) => call[1] === 'social_walkup');
+  assert.ok(walkup, 'social_walkup was dispatched');
+  assert.equal(walkup[2].entry_surface, 'live_now');
+  assert.equal(walkup[2].source, undefined);
+  assert.equal(walkup[2].campaign_source, 'newsletter');
+  assert.equal(walkup[2].campaign_medium, 'email');
+  assert.equal(walkup[2].campaign_name, 'lumine_launch');
+  assert.equal(walkup[2].page_location, 'https://www.twin-kle.com/');
+});
+
+test('mount-time custom events wait for the initial landing page_view before flushing', () => {
+  // Case 1: already configured before React finishes initial mount.
+  const immediate = createAnalyticsRecorder('www.twin-kle.com', {
+    configured: true
+  });
+  immediate.window.location.href = 'https://www.twin-kle.com/';
+  immediate.analytics.trackEvent('live_now_shown', {
+    apps: 2,
+    people: 5,
+    multiplayer_apps: 1
+  });
+  immediate.analytics.trackEvent('spotlight_shown', {
+    surface: 'home_spotlight',
+    board_size_band: '3_plus'
+  });
+  assert.equal(
+    immediate.calls.length,
+    0,
+    'mount-time events wait until landing page_view is tracked'
+  );
+  immediate.analytics.trackPageView({ path: '/' });
+  assert.deepEqual(
+    immediate.calls.map((call) => (call[0] === 'event' ? call[1] : call[0])),
+    ['config', 'page_view', 'live_now_shown', 'spotlight_shown']
+  );
+
+  // Case 2: GA configures before App tracks the initial landing page_view.
+  const earlyConfig = createAnalyticsRecorder('www.twin-kle.com', {
+    configured: false
+  });
+  earlyConfig.window.location.href = 'https://www.twin-kle.com/magazine/1';
+  earlyConfig.analytics.trackEvent('magazine_read', { issue_number: 1 });
+  earlyConfig.window.twinkleAnalyticsConfigured = true;
+  earlyConfig.window.twinkleOnAnalyticsConfigured();
+  assert.equal(
+    earlyConfig.calls.length,
+    0,
+    'resolving GA config before landing page_view does not leak custom events early'
+  );
+  earlyConfig.analytics.trackPageView({ path: '/magazine/1' });
+  assert.deepEqual(
+    earlyConfig.calls.map((call) => (call[0] === 'event' ? call[1] : call[0])),
+    ['config', 'page_view', 'magazine_read']
+  );
+
+  // Case 3: GA configures after both child event and landing page_view enqueue.
+  const deferred = createAnalyticsRecorder('www.twin-kle.com', {
+    configured: false
+  });
+  deferred.window.location.href = 'https://www.twin-kle.com/';
+  deferred.analytics.trackEvent('live_now_shown', {
+    apps: 1,
+    people: 2,
+    multiplayer_apps: 0
+  });
+  deferred.analytics.trackPageView({ path: '/' });
+  assert.equal(deferred.calls.length, 0);
+  deferred.window.twinkleOnAnalyticsConfigured();
+  assert.deepEqual(
+    deferred.calls.map((call) => (call[0] === 'event' ? call[1] : call[0])),
+    ['config', 'page_view', 'live_now_shown']
+  );
+});

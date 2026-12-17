@@ -332,11 +332,18 @@ export const LIVE_NOW_SHOWN_INTERVAL_MS = 10 * 60 * 1000;
 /** One per tab (module level). True when a shown event should be sent now. */
 export function createLiveNowShownTracker({
   intervalMs = LIVE_NOW_SHOWN_INTERVAL_MS,
-  now = Date.now
-}: { intervalMs?: number; now?: () => number } = {}) {
+  now = Date.now,
+  isVisible = () => true,
+  isRecentlyActive = () => true
+}: {
+  intervalMs?: number;
+  now?: () => number;
+  isVisible?: () => boolean;
+  isRecentlyActive?: () => boolean;
+} = {}) {
   let lastAt: number | null = null;
   return function shouldTrack(apps: readonly unknown[]) {
-    if (!apps.length) return false;
+    if (!apps.length || !isVisible() || !isRecentlyActive()) return false;
     const at = now();
     if (lastAt !== null && at - lastAt < intervalMs) return false;
     lastAt = at;

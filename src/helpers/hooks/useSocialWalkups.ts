@@ -190,7 +190,7 @@ export function useWalkUp() {
       if (!isLiveJoin()) return;
       const joined = socialWalkupStore.deliverWatchJoin(buildId, watchJoin.seat, outcome);
       trackEvent('social_walkup', {
-        app_id: buildId, intent, source, outcome: joined ? 'drop-in' : 'unavailable'
+        app_id: buildId, intent, entry_surface: source, outcome: joined ? 'drop-in' : 'unavailable'
       });
       if (!joined) showToast({
         message: outcome?.status === 'retry'
@@ -217,7 +217,7 @@ export function useWalkUp() {
         app_id: buildId,
         intent,
         outcome: notice.kind,
-        source
+        entry_surface: source
       });
       showToast({
         message: notice.message,
@@ -302,7 +302,7 @@ export function useWalkUp() {
         app_id: buildId,
         intent,
         outcome: 'drop-in',
-        source
+        entry_surface: source
       });
       // Already in this app: the running frame joins the room through
       // onMatchReady, no reload.
@@ -322,7 +322,7 @@ export function useWalkUp() {
       app_id: buildId,
       intent,
       outcome: result.outcome,
-      source
+      entry_surface: source
     });
     if (result.kind === 'toast') {
       // A challenge from the Watch bar the host can't take now (busy or
@@ -435,7 +435,7 @@ export function useWalkUp() {
         app_id: buildId,
         intent,
         outcome: 'drop-in',
-        source
+        entry_surface: source
       });
       navigate(`/app/${buildId}`, {
         state: { buildLaunchTarget: dropInLaunchTarget(buildId, outcome) }
@@ -544,7 +544,7 @@ export function useWalkUp() {
       app_id: buildId,
       intent,
       outcome: visit.status,
-      source
+      entry_surface: source
     });
     // Bounded 1v1 challenge: stay on Home (or the current page) with the
     // global floating pill until the host accepts, so unanswered or declined

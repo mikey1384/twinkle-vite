@@ -9,6 +9,7 @@ import { useAppContext, useKeyContext } from '~/contexts';
 import type { User } from '~/types';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { trackEvent } from '~/helpers/analytics';
+import { isAnalyticsForegroundActive } from '~/helpers/analyticsActivity';
 import { useWalkUp } from '~/helpers/hooks/useSocialWalkups';
 import {
   FIRST_CHAT_NOTE,
@@ -52,11 +53,13 @@ export default function SocialTogetherCard({
     let cancelled = false;
     void markSocialMomentSeen({ momentId: card.id }).then((result: any) => {
       if (cancelled || !result?.firstView) return;
-      trackEvent('social_card_shown', {
-        app_id: card.buildId,
-        new_thread: card.isNewThread,
-        first_chat: result.firstChat === true
-      });
+      if (isAnalyticsForegroundActive()) {
+        trackEvent('social_card_shown', {
+          app_id: card.buildId,
+          new_thread: card.isNewThread,
+          first_chat: result.firstChat === true
+        });
+      }
       if (result.firstChat) setFirstChatNote(true);
     });
     return () => {

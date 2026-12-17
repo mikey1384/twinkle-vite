@@ -14,6 +14,11 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import { PRESENCE_HIDDEN_USER_IDS } from '~/helpers/hiddenPresence';
 import { trackEvent } from '~/helpers/analytics';
+import {
+  isAnalyticsTabVisible,
+  isAnalyticsUserRecentlyActive,
+  subscribeToAnalyticsForegroundResume
+} from '~/helpers/analyticsActivity';
 import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
 import { abbreviateNumber, addCommasToNumber } from '~/helpers/stringHelpers';
 import {
@@ -531,8 +536,12 @@ export function useHeldWhileInteracting<T>(value: T, externalHold = false) {
 }
 
 // "Live now shown" telemetry: the first time in this tab, then at most every
-// 10 minutes, shared by every Today's Progress mount (home, mobile menu...).
-const shouldTrackLiveNowShown = createLiveNowShownTracker();
+// 10 minutes while the tab is visible and recently active, shared by every
+// Today's Progress mount (home, mobile menu...).
+const shouldTrackLiveNowShown = createLiveNowShownTracker({
+  isVisible: isAnalyticsTabVisible,
+  isRecentlyActive: isAnalyticsUserRecentlyActive
+});
 
 export default function LiveNow({
   apps,
@@ -633,6 +642,15 @@ export default function LiveNow({
     return () => observer.disconnect();
   }, []);
 
+  const [activityResumeTick, setActivityResumeTick] = useState(0);
+  useEffect(
+    () =>
+      subscribeToAnalyticsForegroundResume(() =>
+        setActivityResumeTick((tick) => tick + 1)
+      ),
+    []
+  );
+
   useEffect(() => {
     if (!onScreen || !shouldTrackLiveNowShown(apps)) return;
     trackEvent('live_now_shown', {
@@ -640,7 +658,7 @@ export default function LiveNow({
       people: apps.reduce((sum, app) => sum + app.count, 0),
       multiplayer_apps: apps.filter((app) => app.multiplayer).length
     });
-  }, [apps, onScreen]);
+  }, [apps, onScreen, activityResumeTick]);
 
   useEffect(() => {
     if (apps.length <= LIVE_NOW_COLLAPSED_APPS) setExpanded(false);

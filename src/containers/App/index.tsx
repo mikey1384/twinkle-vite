@@ -1023,7 +1023,9 @@ export default function App() {
     });
   }, [achievementPoints, analyticsUserIdForSync, joinDate, level, userType]);
 
-  useEffect(() => {
+  // Observe route changes in useLayoutEffect so page_view is recorded ahead of
+  // child useEffect telemetry on both initial mount and SPA navigations.
+  useLayoutEffect(() => {
     analyticsPageViewController.observe({
       path: analyticsPath
     });

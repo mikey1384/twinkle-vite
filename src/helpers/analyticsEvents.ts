@@ -1,4 +1,39 @@
 // Every field has an explicit serializer. Never spread an input object onto the wire.
+// GA4 reserves these parameter names for traffic-acquisition attribution or
+// page context. Sending e.g. `source` on a custom event overwrites
+// `session_source` with `medium = (not set)`, forcing the session into
+// `Unassigned`. Custom event schemas must never declare them; analytics.ts
+// attaches campaign and page context fields explicitly.
+export const GA4_RESERVED_ATTRIBUTION_KEYS: ReadonlySet<string> = new Set([
+  'source',
+  'medium',
+  'campaign',
+  'term',
+  'content',
+  'campaign_source',
+  'campaign_medium',
+  'campaign_name',
+  'campaign_term',
+  'campaign_content',
+  'campaign_id',
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'utm_id',
+  'gclid',
+  'dclid',
+  'srsltid',
+  'wbraid',
+  'gbraid',
+  'page_location',
+  'page_referrer',
+  'page_path',
+  'page_title',
+  'content_group',
+  'ignore_referrer'
+]);
 const number = (v: unknown) =>
   typeof v === 'number' &&
   Number.isFinite(v) &&
@@ -344,7 +379,7 @@ export const analyticsEventSchemas = {
       'cancelled',
       'retry'
     ),
-    source: oneOf('live_now', 'profile', 'card')
+    entry_surface: oneOf('live_now', 'profile', 'card')
   },
   social_card_shown: { app_id: number, new_thread: bool, first_chat: bool },
   social_card_again: { app_id: number, action: verbs },
@@ -478,6 +513,7 @@ export function validateEvent(name: AnalyticsEventName, raw: unknown) {
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const result: Record<string, unknown> = {};
   for (const [key, parse] of Object.entries(analyticsEventSchemas[name])) {
+    if (GA4_RESERVED_ATTRIBUTION_KEYS.has(key)) continue;
     const value = parse(input[key]);
     if (value !== undefined) result[key] = value;
   }

@@ -20,6 +20,7 @@ import {
   wasHostUpdateRequired
 } from '../helpers/hostReload';
 import { USER_ACTIVITY_INPUT_EVENT } from '~/helpers/userActivity';
+import { noteAnalyticsUserActivity } from '~/helpers/analyticsActivity';
 import { resolveImageRequestSettings } from '~/helpers/aiImageModels';
 import { useEffect, useRef } from 'react';
 import { useAppContext, useKeyContext } from '~/contexts';
@@ -2726,6 +2727,7 @@ export function useHostBridge({
           // visitor opening /app/:buildId) is a person for index.html's GA
           // gate even though their input never reaches this window.
           window.twinkleNoteHumanInteraction?.();
+          noteAnalyticsUserActivity();
         }
         // The reporter additionally requires this to be the foreground public app.
         if (runtimeOnly && fromTargetWindow && previewHostVisibleRef.current) {

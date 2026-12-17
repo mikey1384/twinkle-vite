@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   analyticsEventSchemas,
+  GA4_RESERVED_ATTRIBUTION_KEYS,
   type AnalyticsEventName,
   passOffer,
   validateEvent,
@@ -141,4 +142,35 @@ test('every event rejects free text and unknown fields including page overrides'
       name
     );
   }
+});
+
+test('no analytics event schema declares a reserved GA4 attribution key and social_walkup uses entry_surface', () => {
+  for (const [eventName, schema] of Object.entries(analyticsEventSchemas)) {
+    for (const paramName of Object.keys(schema)) {
+      assert.equal(
+        GA4_RESERVED_ATTRIBUTION_KEYS.has(paramName),
+        false,
+        `${eventName}.${paramName} collides with a reserved GA4 attribution key`
+      );
+    }
+  }
+
+  assert.deepEqual(
+    validateEvent('social_walkup', {
+      app_id: 42,
+      intent: 'play',
+      outcome: 'drop-in',
+      entry_surface: 'live_now',
+      source: 'live_now',
+      medium: 'organic',
+      campaign: 'override',
+      campaign_source: 'spoofed'
+    } as Record<string, unknown>),
+    {
+      app_id: 42,
+      intent: 'play',
+      outcome: 'drop-in',
+      entry_surface: 'live_now'
+    }
+  );
 });

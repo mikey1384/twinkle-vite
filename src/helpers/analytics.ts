@@ -6,7 +6,9 @@ import {
 
 import { analyticsRoute, analyticsReferrer } from './analyticsRoutes';
 import { currentCampaign, campaignFields } from './analyticsCampaign';
+import { noteAnalyticsUserActivity } from './analyticsActivity';
 import {
+  GA4_RESERVED_ATTRIBUTION_KEYS,
   validateEvent,
   type AnalyticsEventName,
   type EventPayload
@@ -70,6 +72,27 @@ function resolveAnalyticsIdentity() {
 
 let observedPath = '';
 let previousPath = '';
+let initialPageViewTracked = false;
+const MAX_PRE_LANDING_COMMANDS = 50;
+let preLandingCommands: AnalyticsCommand[] = [];
+
+function stripReservedAttributionKeys(payload: Record<string, unknown>) {
+  const safe: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    if (!GA4_RESERVED_ATTRIBUTION_KEYS.has(key)) safe[key] = value;
+  }
+  return safe;
+}
+
+function flushPreLandingCommands() {
+  if (!preLandingCommands.length) return;
+  const queued = preLandingCommands;
+  preLandingCommands = [];
+  for (const [command, ...args] of queued) {
+    send(command, ...args);
+  }
+}
+
 function pageContext(path: string, referrer: string) {
   const origin = window.location.origin;
   const route = analyticsRoute(path, origin);
@@ -102,6 +125,8 @@ export function trackPageView({
   observedPath = path;
   const context = pageContext(path, previousPath);
   if (!context) return;
+  noteAnalyticsUserActivity();
+  initialPageViewTracked = true;
   send('config', 'G-S5ZDMC9JF8', {
     ...context,
     send_page_view: false,
@@ -111,6 +136,7 @@ export function trackPageView({
     ...campaignFields(currentCampaign()),
     ...context
   });
+  flushPreLandingCommands();
 }
 
 // Coins spent on something, in GA4's standard virtual-currency shape. Pass
@@ -138,15 +164,28 @@ export function trackEvent<K extends AnalyticsEventName>(
     sameRoute ? previousPath : observedPath || document.referrer
   );
   const payload = validateEvent(name, args[0]);
-  if (context && payload)
-    send('event', name, {
+  if (context && payload) {
+    const safePayload = stripReservedAttributionKeys(payload);
+    const eventParams = {
       ...campaignFields(currentCampaign()),
-      ...payload,
-      ...(name === 'begin_checkout' && payload.flow !== 'self'
+      ...safePayload,
+      ...(name === 'begin_checkout' && safePayload.flow !== 'self'
         ? { user_id: null }
         : {}),
       ...context
-    });
+    };
+    // Child effects run before App's landing page_view effect on initial mount.
+    // Hold mount-time custom events until the initial page_view is enqueued so
+    // GA4 always opens the session with page_view rather than a custom event.
+    if (!initialPageViewTracked) {
+      getAnalyticsCommandGate();
+      if (preLandingCommands.length < MAX_PRE_LANDING_COMMANDS) {
+        preLandingCommands.push(['event', name, eventParams]);
+      }
+      return;
+    }
+    send('event', name, eventParams);
+  }
 }
 
 // Call with the server-canonical user payload (login/signup response or

@@ -469,3 +469,137 @@ test('a member ready for a head-to-head game (mode 1v1) is challenged; other que
   assert.equal(coopPick.verb, 'play');
   assert.equal(LIVE_NOW_PICKER_TITLES[coopPick.verb], 'Who do you want to play with?');
 });
+
+test('"Live now shown" suppresses hidden and unattended idle tabs and resumes on foreground interaction', async () => {
+  const { createLiveNowShownTracker, LIVE_NOW_SHOWN_INTERVAL_MS } =
+    await import('../src/helpers/liveNow');
+  const {
+    ANALYTICS_USER_ACTIVITY_WINDOW_MS,
+    createAnalyticsActivityTracker
+  } = await import('../src/helpers/analyticsActivity');
+
+  let clock = 1_000_000;
+  const winListeners = new Map<string, Set<(event: any) => void>>();
+  const docListeners = new Map<string, Set<(event: any) => void>>();
+  const win = {
+    addEventListener(type: string, listener: (event: any) => void) {
+      if (!winListeners.has(type)) winListeners.set(type, new Set());
+      winListeners.get(type)!.add(listener);
+    },
+    removeEventListener(type: string, listener: (event: any) => void) {
+      winListeners.get(type)?.delete(listener);
+    }
+  };
+  const doc = {
+    visibilityState: 'visible',
+    addEventListener(type: string, listener: (event: any) => void) {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type)!.add(listener);
+    },
+    removeEventListener(type: string, listener: (event: any) => void) {
+      docListeners.get(type)?.delete(listener);
+    }
+  };
+  const dispatchWin = (type: string, event: Record<string, unknown> = {}) => {
+    for (const listener of [...(winListeners.get(type) || [])]) {
+      listener({ type, isTrusted: true, ...event });
+    }
+  };
+  const setVisibility = (state: 'visible' | 'hidden') => {
+    doc.visibilityState = state;
+    for (const listener of [...(docListeners.get('visibilitychange') || [])]) {
+      listener({ type: 'visibilitychange' });
+    }
+  };
+
+  const activity = createAnalyticsActivityTracker({
+    now: () => clock,
+    win,
+    doc
+  });
+  let resumeNotifications = 0;
+  activity.subscribe(() => {
+    resumeNotifications++;
+  });
+  const shouldTrack = createLiveNowShownTracker({
+    now: () => clock,
+    isVisible: activity.isVisible,
+    isRecentlyActive: activity.isRecentlyActive
+  });
+  const apps = [{ appId: 1 }];
+
+  // Initial visible load counts immediately.
+  assert.equal(shouldTrack(apps), true, 'visible active initial load');
+
+  // Hidden tab: suppresses emissions across 10-minute intervals without wasting cooldown.
+  setVisibility('hidden');
+  clock += LIVE_NOW_SHOWN_INTERVAL_MS;
+  assert.equal(shouldTrack(apps), false, 'suppressed while tab is hidden');
+
+  // Returning to the tab while still inside the 20-min activity window notifies and emits.
+  const resumesBeforeReturn = resumeNotifications;
+  setVisibility('visible');
+  assert.equal(
+    resumeNotifications,
+    resumesBeforeReturn + 1,
+    'visibility return notifies foreground subscribers'
+  );
+  assert.equal(shouldTrack(apps), true, 'emits upon returning while recently active');
+
+  // Unattended visible tab past the 20-minute activity window never emits ghost impressions.
+  clock += ANALYTICS_USER_ACTIVITY_WINDOW_MS;
+  assert.equal(activity.isRecentlyActive(), false);
+  for (let i = 0; i < 6; i++) {
+    clock += LIVE_NOW_SHOWN_INTERVAL_MS;
+    assert.equal(
+      shouldTrack(apps),
+      false,
+      `unattended tab tick ${i + 1} stays silent`
+    );
+  }
+
+  // Synthetic events and tiny optical-mouse jitter do not wake an idle tab.
+  dispatchWin('click', { isTrusted: false });
+  dispatchWin('pointermove', { clientX: 200, clientY: 200 });
+  dispatchWin('pointermove', { clientX: 205, clientY: 202 });
+  assert.equal(activity.isRecentlyActive(), false);
+  assert.equal(shouldTrack(apps), false);
+
+  // Returning and interacting wakes activity, notifies subscribers once, and emits.
+  const resumesBeforeClick = resumeNotifications;
+  dispatchWin('pointerdown');
+  assert.equal(resumeNotifications, resumesBeforeClick + 1);
+  assert.equal(activity.isRecentlyActive(), true);
+  assert.equal(shouldTrack(apps), true, 'emits after real interaction resumes tab');
+
+  // Active browsing inside the 20-min window continues tracking at 10-min intervals.
+  clock += 5 * 60 * 1000;
+  dispatchWin('wheel');
+  clock += 5 * 60 * 1000;
+  assert.equal(shouldTrack(apps), true, 'normal active browsing keeps tracking');
+
+  // A tab loaded in the background stays inactive until visible and interacted with.
+  doc.visibilityState = 'hidden';
+  const bgActivity = createAnalyticsActivityTracker({
+    now: () => clock,
+    win,
+    doc
+  });
+  const bgShouldTrack = createLiveNowShownTracker({
+    now: () => clock,
+    isVisible: bgActivity.isVisible,
+    isRecentlyActive: bgActivity.isRecentlyActive
+  });
+  assert.equal(bgShouldTrack(apps), false, 'background-loaded tab starts silent');
+  setVisibility('visible');
+  assert.equal(
+    bgShouldTrack(apps),
+    false,
+    'becoming visible without interaction yet still waits for human input'
+  );
+  bgActivity.noteActivity();
+  assert.equal(bgShouldTrack(apps), true, 'emits once visible and interacted with');
+
+  activity.dispose();
+  bgActivity.dispose();
+});
