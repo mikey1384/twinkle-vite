@@ -1,9 +1,11 @@
 import React from 'react';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
+import RichText from '~/components/Texts/RichText';
 import luminePortrait from '~/components/ZeroPic/lumine-full.png';
 import AskLumineSplitButton from './AskLumineSplitButton';
 import LumineLiveActivityCard from './LumineLiveActivityCard';
+import { formatCompactReplyPreviewText } from './lumineReplyHelpers';
 import type {
   AskLumineTargetOptions,
   ProjectChannelCliDutySummary,
@@ -29,6 +31,11 @@ import {
   messageHeaderClass,
   messageRowClass,
   previewActionBtnClass,
+  quotedReplyAvatarClass,
+  quotedReplyBodyClass,
+  quotedReplyBoxClass,
+  quotedReplyHeaderClass,
+  replyActionBtnClass,
   secondaryActionBtnClass,
   statusChipClass,
   timestampClass,
@@ -68,7 +75,8 @@ export default function ProjectMessageRow({
   onOpenCliGuide,
   onInspectPreview,
   onInspectDiff,
-  onToggleVote
+  onToggleVote,
+  onReply
 }: {
   surface?: 'chat' | 'studio';
   message: ProjectChannelMessage;
@@ -89,6 +97,7 @@ export default function ProjectMessageRow({
   onInspectPreview: (artifactVersionId: number) => void;
   onInspectDiff: (messageId: number, paths: string[]) => void;
   onToggleVote: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
+  onReply?: (message: ProjectChannelMessage) => void;
 }) {
   const meta = message.meta;
   const isLumineCard =
@@ -209,8 +218,19 @@ export default function ProjectMessageRow({
           ) : (
             <div
               className={`${lumineCardClass}${isChatSurface ? ` ${chatBodyTextOverrideClass}` : ''}`}
+              data-testid={`pc-lumine-markdown-${message.id}`}
             >
-              {message.content}
+              <RichText
+                isAIMessage
+                hideDictation
+                contentType="chat"
+                contentId={message.id}
+                section="main"
+                readMoreHeightFixed
+                maxLines={5000}
+              >
+                {(message.content || '').trimEnd()}
+              </RichText>
             </div>
           )}
 
@@ -293,34 +313,53 @@ export default function ProjectMessageRow({
             </div>
           ) : null}
 
-          {hasPreview ? (
+          {hasPreview || (!isBuilding && Boolean(onReply)) ? (
             <div className={voteRowClass}>
-              <button
-                type="button"
-                className={votePillClass}
-                data-active={fixedActive ? 'true' : 'false'}
-                disabled={actionBusyId === `vote-${message.id}-playtest_fixed`}
-                onClick={() => onToggleVote(message.id, 'playtest_fixed')}
-              >
-                <span aria-hidden="true">👍</span>
-                Works great
-                {message.votes.playtest_fixed > 0
-                  ? ` · ${message.votes.playtest_fixed}`
-                  : ''}
-              </button>
-              <button
-                type="button"
-                className={votePillClass}
-                data-active={bugActive ? 'true' : 'false'}
-                disabled={actionBusyId === `vote-${message.id}-playtest_bug`}
-                onClick={() => onToggleVote(message.id, 'playtest_bug')}
-              >
-                <span aria-hidden="true">🐛</span>
-                Spot a bug
-                {message.votes.playtest_bug > 0
-                  ? ` · ${message.votes.playtest_bug}`
-                  : ''}
-              </button>
+              {!isBuilding && onReply ? (
+                <button
+                  type="button"
+                  className={replyActionBtnClass}
+                  onClick={() => onReply(message)}
+                  data-testid={`reply-lumine-btn-${message.id}`}
+                >
+                  <Icon icon="reply" />
+                  Reply
+                </button>
+              ) : null}
+              {hasPreview ? (
+                <>
+                  <button
+                    type="button"
+                    className={votePillClass}
+                    data-active={fixedActive ? 'true' : 'false'}
+                    disabled={
+                      actionBusyId === `vote-${message.id}-playtest_fixed`
+                    }
+                    onClick={() => onToggleVote(message.id, 'playtest_fixed')}
+                  >
+                    <span aria-hidden="true">👍</span>
+                    Works great
+                    {message.votes.playtest_fixed > 0
+                      ? ` · ${message.votes.playtest_fixed}`
+                      : ''}
+                  </button>
+                  <button
+                    type="button"
+                    className={votePillClass}
+                    data-active={bugActive ? 'true' : 'false'}
+                    disabled={
+                      actionBusyId === `vote-${message.id}-playtest_bug`
+                    }
+                    onClick={() => onToggleVote(message.id, 'playtest_bug')}
+                  >
+                    <span aria-hidden="true">🐛</span>
+                    Spot a bug
+                    {message.votes.playtest_bug > 0
+                      ? ` · ${message.votes.playtest_bug}`
+                      : ''}
+                  </button>
+                </>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -359,6 +398,34 @@ export default function ProjectMessageRow({
             {formatShortTime(message.timeStamp)}
           </span>
         </div>
+        {message.targetMessage ? (
+          <div
+            className={quotedReplyBoxClass}
+            data-testid={`pc-quoted-reply-${message.id}`}
+          >
+            <div className={quotedReplyHeaderClass}>
+              {message.targetMessage.isLumineSender ? (
+                <span className={quotedReplyAvatarClass}>
+                  <img
+                    src={luminePortrait}
+                    alt="Lumine"
+                    className={lumineAvatarImgClass}
+                  />
+                </span>
+              ) : (
+                <Icon icon="reply" style={{ fontSize: '1.05rem', opacity: 0.7 }} />
+              )}
+              <span>
+                {message.targetMessage.isLumineSender
+                  ? 'Lumine'
+                  : message.targetMessage.username}
+              </span>
+            </div>
+            <div className={quotedReplyBodyClass}>
+              {formatCompactReplyPreviewText(message.targetMessage.content, 120)}
+            </div>
+          </div>
+        ) : null}
         <div
           className={`${memberBubbleClass}${isChatSurface ? ` ${chatBodyTextOverrideClass}` : ''}`}
         >
@@ -368,6 +435,7 @@ export default function ProjectMessageRow({
           onAskLumine &&
           !message.isNotification &&
           Boolean(message.content?.trim())) ||
+        Boolean(onReply && !message.isNotification) ||
         meta?.kind === 'member_idea' ||
         message.votes.upvote_idea > 0 ? (
           <div className={voteRowClass}>
@@ -383,6 +451,17 @@ export default function ProjectMessageRow({
                 testIdPrefix="ask-lumine-btn"
                 onAskLumine={onAskLumine}
               />
+            ) : null}
+            {onReply && !message.isNotification ? (
+              <button
+                type="button"
+                className={replyActionBtnClass}
+                onClick={() => onReply(message)}
+                data-testid={`reply-member-btn-${message.id}`}
+              >
+                <Icon icon="reply" />
+                Reply
+              </button>
             ) : null}
             {meta?.kind === 'member_idea' || message.votes.upvote_idea > 0 ? (
               <button

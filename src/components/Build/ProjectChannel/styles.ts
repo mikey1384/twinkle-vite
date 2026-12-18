@@ -616,8 +616,208 @@ export const lumineCardClass = css`
   color: var(--chat-text, #0f172a);
   font-size: 1.5rem;
   line-height: 1.54;
-  white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+
+  @container (max-width: 520px) {
+    padding: 0.95rem 1.15rem;
+  }
+
+  p + p {
+    margin-top: 0.75rem;
+  }
+  ol,
+  ul {
+    margin: 0.6rem 0;
+    padding-left: 1.9rem;
+  }
+  li {
+    margin: 0.3rem 0;
+  }
+  li > p {
+    margin: 0;
+  }
+  strong {
+    font-weight: 700;
+  }
+  code {
+    font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+    font-size: 0.9em;
+    padding: 0.12rem 0.42rem;
+    border-radius: 6px;
+    background: rgba(37, 99, 235, 0.09);
+    color: #1e3a8a;
+  }
+  pre {
+    margin: 0.75rem 0;
+    max-width: 100%;
+    overflow-x: auto;
+    border-radius: 10px;
+  }
+  pre code {
+    padding: 0;
+    background: transparent;
+    color: inherit;
+  }
+`;
+
+export const replyActionBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 30px;
+  padding: 0.32rem 0.82rem;
+  border-radius: 999px;
+  border: 1px solid var(--tw-line, var(--ui-border, #cbd5e1));
+  background: var(--tw-surface, var(--chat-panel-bg, #ffffff));
+  color: var(--chat-muted-text, #475569);
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--chat-side-bg, #f1f5f9);
+      border-color: var(--tw-accent, #2563eb);
+      color: var(--tw-accent, #1d4ed8);
+    }
+  }
+`;
+
+export const quotedReplyBoxClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  border-left: 3px solid var(--tw-accent, #3b82f6);
+  background: var(--chat-side-bg, #f8fafc);
+  border-top: 1px solid var(--tw-line, var(--ui-border, #e2e8f0));
+  border-right: 1px solid var(--tw-line, var(--ui-border, #e2e8f0));
+  border-bottom: 1px solid var(--tw-line, var(--ui-border, #e2e8f0));
+  max-width: 100%;
+  min-width: 0;
+`;
+
+export const quotedReplyHeaderClass = css`
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: var(--chat-text, #1e293b);
+  min-width: 0;
+`;
+
+export const quotedReplyAvatarClass = css`
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #1c2541;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+`;
+
+export const quotedReplyBodyClass = css`
+  font-size: 1.24rem;
+  line-height: 1.38;
+  color: var(--chat-muted-text, #475569);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+`;
+
+export const studioComposerOuterClass = css`
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--chat-panel-bg, #ffffff);
+`;
+
+export const studioReplyBarClass = css`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1.2rem;
+  background: var(--chat-side-bg, #f8fafc);
+  border-top: 1px solid var(--chat-panel-border, var(--ui-border, #e2e8f0));
+  min-width: 0;
+  @container (max-width: 520px) {
+    padding: 0.6rem 0.95rem;
+    gap: 0.55rem;
+  }
+`;
+
+export const studioReplyBarBodyClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1 1 auto;
+`;
+
+export const studioReplyBarHeaderClass = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  min-width: 0;
+`;
+
+export const studioReplyBarCueClass = css`
+  font-size: 1.22rem;
+  font-weight: 700;
+  color: var(--tw-accent, #1d4ed8);
+  line-height: 1.3;
+  min-width: 0;
+  word-break: break-word;
+`;
+
+export const studioReplyBarPlainCueClass = css`
+  font-size: 1.22rem;
+  font-weight: 700;
+  color: var(--chat-text, #1e293b);
+  line-height: 1.3;
+  min-width: 0;
+  word-break: break-word;
+`;
+
+export const studioReplyBarSnippetClass = css`
+  font-size: 1.2rem;
+  color: var(--chat-muted-text, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+`;
+
+export const studioReplyBarCloseBtnClass = css`
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--chat-muted-text, #64748b);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: rgba(15, 23, 42, 0.08);
+      color: var(--chat-text, #0f172a);
+    }
+  }
 `;
 
 export const askLumineBtnClass = css`

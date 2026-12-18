@@ -1176,11 +1176,40 @@ function prependUniqueChatMessageId({
   messageId: number | string;
 }) {
   const messageIdKey = String(messageId);
-  return messageIds.some(
-    (existingMessageId) => String(existingMessageId) === messageIdKey
-  )
-    ? messageIds
-    : [messageId, ...messageIds];
+  if (
+    messageIds.some(
+      (existingMessageId) => String(existingMessageId) === messageIdKey
+    )
+  ) {
+    return messageIds;
+  }
+  const numericIncoming =
+    typeof messageId === 'number' && Number.isSafeInteger(messageId) && messageId > 0
+      ? messageId
+      : 0;
+  if (numericIncoming > 0) {
+    let insertAt = 0;
+    while (insertAt < messageIds.length) {
+      const existing = messageIds[insertAt];
+      if (
+        typeof existing === 'number' &&
+        Number.isSafeInteger(existing) &&
+        existing > numericIncoming
+      ) {
+        insertAt += 1;
+      } else {
+        break;
+      }
+    }
+    if (insertAt > 0) {
+      return [
+        ...messageIds.slice(0, insertAt),
+        messageId,
+        ...messageIds.slice(insertAt)
+      ];
+    }
+  }
+  return [messageId, ...messageIds];
 }
 
 function getSubmittedChatMessage({

@@ -15,6 +15,7 @@ import type {
 } from '~/containers/Build/PreviewPanel/types';
 import { useAppContext } from '~/contexts';
 import ProjectMessageRow from './ProjectMessageRow';
+import StudioReplyBar from './StudioReplyBar';
 import type {
   AskLumineTargetOptions,
   ProjectChannelLiveRunState,
@@ -28,7 +29,8 @@ import {
   messageListClass,
   openStudioBtnClass,
   playBtnClass,
-  sendBtnClass
+  sendBtnClass,
+  studioComposerOuterClass
 } from './styles';
 
 const stagePaneClass = css`
@@ -177,7 +179,10 @@ export default function InPlacePreviewModal({
   onHandToCli: (message: ProjectChannelMessage) => void;
   onOpenCliGuide: (agentLabel?: string | null) => void;
   onToggleVote: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
-  onSendMessage?: (text: string) => Promise<void>;
+  onSendMessage?: (
+    text: string,
+    targetMessageId?: number | null
+  ) => Promise<void>;
 }) {
   const loadBuild = useAppContext((v) => v.requestHelpers.loadBuild);
   const loadRuntimeBuild = useAppContext(
@@ -201,13 +206,25 @@ export default function InPlacePreviewModal({
   >(null);
   const [selectedFilePath, setSelectedFilePath] = useState<string>('');
   const [draftText, setDraftText] = useState('');
+  const [replyTarget, setReplyTarget] = useState<ProjectChannelMessage | null>(
+    null
+  );
   const [sending, setSending] = useState(false);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
+    } else {
+      setReplyTarget(null);
     }
   }, [initialTab, isOpen]);
+
+  const activeModalBuildId = state?.build?.id || 0;
+  const activeModalChannelId = state?.link?.channelId || 0;
+  useEffect(() => {
+    setReplyTarget(null);
+  }, [activeModalBuildId, activeModalChannelId]);
 
   // Only load the Build workspace/runtime payload (and mount the preview host)
   // once the user explicitly opens the in-place preview — never in scrolling chat rows.
@@ -498,10 +515,12 @@ export default function InPlacePreviewModal({
     e.preventDefault();
     const trimmed = draftText.trim();
     if (!trimmed || !onSendMessage || sending) return;
+    const activeTargetId = replyTarget?.id || null;
     setSending(true);
     try {
-      await onSendMessage(trimmed);
+      await onSendMessage(trimmed, activeTargetId);
       setDraftText('');
+      setReplyTarget(null);
     } finally {
       setSending(false);
     }
@@ -594,28 +613,49 @@ export default function InPlacePreviewModal({
                   setActiveTab('changes');
                 }}
                 onToggleVote={onToggleVote}
+                onReply={
+                  state.permissions.canWrite && onSendMessage
+                    ? (targetMsg) => {
+                        setReplyTarget(targetMsg);
+                        composerInputRef.current?.focus();
+                      }
+                    : undefined
+                }
               />
             ))}
           </div>
           {state.permissions.canWrite && onSendMessage ? (
-            <form className={composerWrapClass} onSubmit={handleComposerSubmit}>
-              <input
-                type="text"
-                className={composerInputClass}
-                value={draftText}
-                onChange={(e) => setDraftText(e.target.value)}
-                placeholder="Message your team..."
-                disabled={sending}
-              />
-              <button
-                type="submit"
-                className={sendBtnClass}
-                disabled={sending || !draftText.trim()}
-              >
-                <Icon icon="paper-plane" />
-                Send
-              </button>
-            </form>
+            <div className={studioComposerOuterClass}>
+              {replyTarget ? (
+                <StudioReplyBar
+                  replyTarget={replyTarget}
+                  isFounder={state.permissions.isFounder}
+                  cliDuty={state.cliDuty}
+                  onClear={() => setReplyTarget(null)}
+                />
+              ) : null}
+              <form className={composerWrapClass} onSubmit={handleComposerSubmit}>
+                <input
+                  ref={composerInputRef}
+                  type="text"
+                  className={composerInputClass}
+                  value={draftText}
+                  onChange={(e) => setDraftText(e.target.value)}
+                  placeholder={
+                    replyTarget ? 'Write a reply...' : 'Message your team...'
+                  }
+                  disabled={sending}
+                />
+                <button
+                  type="submit"
+                  className={sendBtnClass}
+                  disabled={sending || !draftText.trim()}
+                >
+                  <Icon icon="paper-plane" />
+                  Send
+                </button>
+              </form>
+            </div>
           ) : null}
         </div>
       }

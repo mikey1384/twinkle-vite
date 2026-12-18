@@ -125,6 +125,15 @@ export interface AskLumineTargetOptions {
   targetAgentId?: number | null;
 }
 
+export interface ProjectChannelTargetMessage {
+  id: number;
+  userId: number;
+  username: string;
+  content: string;
+  timeStamp: number;
+  isLumineSender: boolean;
+}
+
 export interface ProjectChannelMessage {
   id: number;
   channelId: number;
@@ -134,6 +143,8 @@ export interface ProjectChannelMessage {
   content: string;
   timeStamp: number;
   isNotification: boolean;
+  targetMessageId?: number | null;
+  targetMessage?: ProjectChannelTargetMessage | null;
   meta: {
     kind: ProjectChannelMessageKind;
     origin: ProjectChannelMessageOrigin;

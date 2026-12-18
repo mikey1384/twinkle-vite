@@ -33,6 +33,8 @@ export interface ProjectChannelChatContextValue {
   actionBusyId: string;
   actionError: string;
   onClearActionError: () => void;
+  onShowActionError: (message: string) => void;
+  onUpsertMessage: (message: ProjectChannelMessage) => void;
   dutySaving: boolean;
   cliDutyBusy: boolean;
   onDutyModeChange: (mode: LumineDutyMode) => void;
@@ -269,6 +271,11 @@ export function ProjectChannelChatProvider({
           content: String(msg.content || ''),
           timeStamp: Number(msg.timeStamp || Math.floor(Date.now() / 1000)),
           isNotification: Boolean(msg.isNotification),
+          targetMessageId:
+            msg.targetMessageId != null && Number(msg.targetMessageId) > 0
+              ? Number(msg.targetMessageId)
+              : null,
+          targetMessage: msg.targetMessage || null,
           meta: msg.projectChannelMeta || null,
           votes: {
             upvote_idea: 0,
@@ -399,25 +406,40 @@ export function ProjectChannelChatProvider({
   );
 
   const handleSendInPlaceMessage = useCallback(
-    async (text: string) => {
+    async (text: string, targetMessageId?: number | null) => {
       if (!postProjectChannelMessage || !activeBuildId) return;
       const res = await postProjectChannelMessage({
         buildId: activeBuildId,
-        content: text
+        content: text,
+        ...(targetMessageId ? { targetMessageId } : {})
       });
       if (res?.message) {
         setMessagesById((prev) =>
           mergeMessagePreservingLocalVotes(prev, res.message, false)
         );
       }
-      if (res?.proposalMessage) {
+      const autoReplyMsg =
+        res?.proposalMessage || res?.lumineAutoPrompt?.message || null;
+      if (autoReplyMsg) {
         setMessagesById((prev) =>
-          mergeMessagePreservingLocalVotes(prev, res.proposalMessage, false)
+          mergeMessagePreservingLocalVotes(prev, autoReplyMsg, false)
         );
+      }
+      if (
+        res?.lumineAutoPrompt?.triggered === false &&
+        res?.lumineAutoPrompt?.errorMessage
+      ) {
+        setActionError(String(res.lumineAutoPrompt.errorMessage));
       }
     },
     [activeBuildId, postProjectChannelMessage]
   );
+
+  const handleUpsertMessage = useCallback((message: ProjectChannelMessage) => {
+    setMessagesById((prev) =>
+      mergeMessagePreservingLocalVotes(prev, message, false)
+    );
+  }, []);
 
   const applyCliDutyResponse = useCallback((res: any) => {
     if (!res || !Array.isArray(res.agents)) return;
@@ -561,6 +583,8 @@ export function ProjectChannelChatProvider({
       actionBusyId,
       actionError,
       onClearActionError: () => setActionError(''),
+      onShowActionError: (msg: string) => setActionError(msg),
+      onUpsertMessage: handleUpsertMessage,
       dutySaving,
       cliDutyBusy,
       onDutyModeChange: handleDutyModeChange,
@@ -778,6 +802,7 @@ export function ProjectChannelChatProvider({
     handleSetDefaultRunner,
     handleUnlink,
     handleUpdateCliAgent,
+    handleUpsertMessage,
     hasActiveLumineRun,
     liveRunsByMessageId,
     messagesById,

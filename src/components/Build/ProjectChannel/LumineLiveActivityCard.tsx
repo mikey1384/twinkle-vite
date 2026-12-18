@@ -218,6 +218,40 @@ const liveReplyWrapClass = css`
   line-height: 1.56;
   color: var(--chat-text, #0f172a);
   word-break: break-word;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+
+  p + p {
+    margin-top: 0.7rem;
+  }
+  ol,
+  ul {
+    margin: 0.55rem 0;
+    padding-left: 2rem;
+  }
+  li {
+    margin: 0.25rem 0;
+  }
+  code {
+    font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+    font-size: 0.9em;
+    padding: 0.1rem 0.38rem;
+    border-radius: 6px;
+    background: rgba(37, 99, 235, 0.09);
+    color: #1e3a8a;
+  }
+  pre {
+    margin: 0.7rem 0;
+    max-width: 100%;
+    overflow-x: auto;
+    border-radius: 10px;
+  }
+  pre code {
+    padding: 0;
+    background: transparent;
+    color: inherit;
+  }
 `;
 
 const liveReplyChatOverrideClass = css`
@@ -413,6 +447,7 @@ export default function LumineLiveActivityCard({
           <RichText
             isAIMessage
             isStreaming
+            hideDictation
             contentType="chat"
             contentId={messageId}
             section="main"

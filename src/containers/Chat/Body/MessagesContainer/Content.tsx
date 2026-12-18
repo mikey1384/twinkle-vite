@@ -102,7 +102,10 @@ export default function Content({
     </>
   );
   return (
-    <>
+    <ProjectChannelChatProvider
+      initialState={matchingLinkedProjectChannel}
+      onUnlinked={() => setLinkedProjectChannel(null)}
+    >
       <div
         className={css`
           display: flex;
@@ -118,12 +121,7 @@ export default function Content({
         `}
         style={{ height: containerHeight }}
       >
-        <ProjectChannelChatProvider
-          initialState={matchingLinkedProjectChannel}
-          onUnlinked={() => setLinkedProjectChannel(null)}
-        >
-          {headerAndMessages}
-        </ProjectChannelChatProvider>
+        {headerAndMessages}
       </div>
       <div data-chat-composer className={chatComposerClass}>
         {catchUpStatusShown && (
@@ -205,7 +203,7 @@ export default function Content({
           <PinAwareMessageInput key={messageInputKey} {...messageInputProps} />
         )}
       </div>
-    </>
+    </ProjectChannelChatProvider>
   );
 }
 

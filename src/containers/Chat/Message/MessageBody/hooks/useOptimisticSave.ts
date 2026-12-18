@@ -4,6 +4,7 @@ import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { trackEvent } from '~/helpers/analytics';
 import { relayChatMessage } from '~/helpers/chatMessageSend';
 import { useChatContext } from '~/contexts';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 
 interface Props {
   channelId: number;
@@ -68,6 +69,7 @@ export default function useOptimisticSave({
   const onChangeTopicSettings = useChatContext(
     (v) => v.actions.onChangeTopicSettings
   );
+  const projectChannelChat = useProjectChannelChat();
   useEffect(() => {
     if (!message.id && hasChessBoardState) {
       onUpdateRecentChessMessage({ channelId, message });
@@ -224,7 +226,25 @@ export default function useOptimisticSave({
         return;
       }
 
-      const { messageId, timeStamp, netCoins, aiUsagePolicy } = savedMessage;
+      const {
+        messageId,
+        timeStamp,
+        netCoins,
+        aiUsagePolicy,
+        lumineAutoPrompt
+      } = savedMessage;
+
+      if (lumineAutoPrompt?.message && projectChannelChat?.onUpsertMessage) {
+        projectChannelChat.onUpsertMessage(lumineAutoPrompt.message);
+      } else if (
+        lumineAutoPrompt?.triggered === false &&
+        lumineAutoPrompt?.errorMessage &&
+        projectChannelChat?.onShowActionError
+      ) {
+        projectChannelChat.onShowActionError(
+          String(lumineAutoPrompt.errorMessage)
+        );
+      }
 
       if (!post.isNotification) {
         trackEvent('chat_message_send', {

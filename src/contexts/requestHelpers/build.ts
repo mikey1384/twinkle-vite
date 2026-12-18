@@ -9444,17 +9444,24 @@ export default function buildRequestHelpers({
       buildId,
       content,
       kind,
-      sourceMessageId
+      sourceMessageId,
+      targetMessageId
     }: {
       buildId: number;
       content: string;
       kind?: 'member_idea';
       sourceMessageId?: number;
+      targetMessageId?: number | null;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/project-channel/messages`,
-          { content, ...(kind ? { kind } : {}), ...(sourceMessageId ? { sourceMessageId } : {}) },
+          {
+            content,
+            ...(kind ? { kind } : {}),
+            ...(sourceMessageId ? { sourceMessageId } : {}),
+            ...(targetMessageId ? { targetMessageId } : {})
+          },
           auth()
         );
         return data;

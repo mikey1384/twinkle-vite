@@ -1,6 +1,14 @@
 import React, { useContext, useMemo } from 'react';
 import UsernameText from '~/components/Texts/UsernameText';
 import RichText from '~/components/Texts/RichText';
+import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import { isLumineReplyTarget } from '~/components/Build/ProjectChannel/lumineReplyHelpers';
+import {
+  builderAiTagClass,
+  lumineAvatarImgClass,
+  quotedReplyAvatarClass
+} from '~/components/Build/ProjectChannel/styles';
 import VideoThumb from './VideoThumb';
 import FileThumb from './FileThumb';
 import Spoiler from '../../Spoiler';
@@ -72,6 +80,12 @@ export default function TextMessage({
   const isBuildCard = getReplyTargetEntry(message) === 'buildCard';
   const environment = useContext(ReplyTargetEnvironmentContext);
   const showFullCard = hasReplyTargetCard(message, targetSummary, !!environment);
+  const projectChannelChat = useProjectChannelChat();
+  const projectChannelTargetMsg =
+    projectChannelChat && Number(message?.id || 0) > 0
+      ? projectChannelChat.messagesById.get(Number(message.id)) || null
+      : null;
+  const isLumineTarget = isLumineReplyTarget(message, projectChannelTargetMsg);
 
   return (
     <div
@@ -91,11 +105,43 @@ export default function TextMessage({
       }}
     >
       <div style={{ width: '100%', minWidth: 0, overflowWrap: 'anywhere' }}>
-        <section style={{ fontWeight: 'bold' }}>
-          <UsernameText
-            color={Color.black()}
-            user={{ id: message.userId, username: message.username }}
-          />{' '}
+        <section
+          style={{
+            fontWeight: 'bold',
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.45rem'
+          }}
+        >
+          {isLumineTarget ? (
+            <>
+              <span className={quotedReplyAvatarClass}>
+                <img
+                  src={luminePortrait}
+                  alt="Lumine"
+                  className={lumineAvatarImgClass}
+                />
+              </span>
+              <span
+                style={{ color: Color.black() }}
+                data-testid={`quoted-lumine-sender-${message.id}`}
+              >
+                Lumine
+              </span>
+              <span
+                className={builderAiTagClass}
+                style={{ fontSize: '1rem', padding: '0.1rem 0.55rem' }}
+              >
+                Builder AI
+              </span>
+            </>
+          ) : (
+            <UsernameText
+              color={Color.black()}
+              user={{ id: message.userId, username: message.username }}
+            />
+          )}
           <small
             style={{
               fontWeight: 'normal',
@@ -155,12 +201,19 @@ export default function TextMessage({
           </div>
         ) : (
           <RichText
+            isAIMessage={isLumineTarget}
+            hideDictation={isLumineTarget}
             contentId={message.id}
             contentType="chat"
             theme={displayedThemeColor}
             readMoreHeightFixed
             style={{ marginTop: '0.5rem' }}
             className={css`
+              ol,
+              ul {
+                margin: 0.35rem 0;
+                padding-left: 1.8rem;
+              }
               @media (max-width: ${mobileMaxWidth}) {
                 font-size: 1.3rem;
               }

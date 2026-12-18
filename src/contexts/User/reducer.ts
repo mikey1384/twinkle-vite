@@ -7,6 +7,10 @@ import {
   applyCanonicalUserProfileStatePatch,
   applyCanonicalUserSettingsPatch
 } from './profileState';
+import {
+  appendUniqueUsersDirectoryProfiles,
+  sliceUsersDirectoryPage
+} from './directoryPagination';
 import { reconcileProfileAppearancePatch } from '~/helpers/profileAppearance';
 
 function normalizeCommunityFundsState(data: { [key: string]: any } | null) {
@@ -114,27 +118,29 @@ export default function UserReducer(
         signinModalShown: false
       };
     case 'LOAD_USERS': {
-      let loadMoreButton = false;
-      if (action.data.length > 5) {
-        action.data.pop();
-        loadMoreButton = true;
-      }
+      const { profiles, loadMoreButton } = sliceUsersDirectoryPage<{
+        id?: number | string;
+        [key: string]: any;
+      }>(action.data);
       return {
         ...state,
-        profiles: action.data,
+        profiles,
         loadMoreButton,
         profilesLoaded: true
       };
     }
     case 'LOAD_MORE_USERS': {
-      let loadMoreButton = false;
-      if (action.data.length > 1) {
-        action.data.pop();
-        loadMoreButton = true;
-      }
+      const { profiles: nextProfiles, loadMoreButton } =
+        sliceUsersDirectoryPage<{
+          id?: number | string;
+          [key: string]: any;
+        }>(action.data);
       return {
         ...state,
-        profiles: state.profiles.concat(action.data),
+        profiles: appendUniqueUsersDirectoryProfiles(
+          state.profiles,
+          nextProfiles
+        ),
         loadMoreButton
       };
     }

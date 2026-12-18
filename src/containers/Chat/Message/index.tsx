@@ -18,12 +18,13 @@ import {
 import LocalContext from '../Context';
 import { css } from '@emotion/css';
 import { useInView } from 'react-intersection-observer';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useChatContext } from '~/contexts';
 import { useContentState, useLazyLoad } from '~/helpers/hooks';
 import { MessageHeights } from '~/constants/state';
 import { loadChatMessageInBatch } from './messageLoadBatch';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import { buildChatReplyTargetFromProjectMessage } from '~/components/Build/ProjectChannel/lumineReplyHelpers';
 import ProjectMessageRow from '~/components/Build/ProjectChannel/ProjectMessageRow';
 import { chatMessageWrapperClass } from '~/components/Build/ProjectChannel/styles';
 
@@ -228,6 +229,7 @@ function Message({
     return rootType === 'modification' && !!rootId;
   }, [rootId, rootType]);
 
+  const onSetReplyTarget = useChatContext((v) => v.actions.onSetReplyTarget);
   const projectChannelChat = useProjectChannelChat();
   const projectChannelMsg =
     projectChannelChat && message?.id
@@ -370,6 +372,23 @@ function Message({
                   onInspectPreview={projectChannelChat.onInspectPreview}
                   onInspectDiff={projectChannelChat.onInspectDiff}
                   onToggleVote={projectChannelChat.onToggleVote}
+                  onReply={
+                    !isBanned && !isRestricted
+                      ? (targetProjectMsg) => {
+                          const target = buildChatReplyTargetFromProjectMessage(
+                            targetProjectMsg,
+                            message
+                          );
+                          onSetReplyTarget({
+                            channelId,
+                            subchannelId: (message as { subchannelId?: number })
+                              ?.subchannelId,
+                            target
+                          });
+                          onReplyClick(target);
+                        }
+                      : undefined
+                  }
                 />
               </div>
             ) : contentShown || isOneOfVisibleMessages ? (

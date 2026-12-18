@@ -20,7 +20,8 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 const searchUsersLabel = 'Search Users';
 
 function People() {
-  const lastUserIdRef = useRef(null);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
   const loadUsers = useAppContext((v) => v.requestHelpers.loadUsers);
   const searchUsers = useAppContext((v) => v.requestHelpers.searchUsers);
   const onLoadUsers = useAppContext((v) => v.user.actions.onLoadUsers);
@@ -46,6 +47,8 @@ function People() {
   const searchRole = useRoleColor('search', { fallback: 'logoBlue' });
   const searchColor = searchRole.color;
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(false);
+  const [initError, setInitError] = useState(false);
   const peopleListRef = useRef<HTMLDivElement | null>(null);
   const searchTextRef = useRef(userSearchText);
   const [searchText, setSearchText] = useState(userSearchText);
@@ -63,38 +66,54 @@ function People() {
       ? RANKING_FILTER_LABEL
       : LAST_ONLINE_FILTER_LABEL;
 
+  const loadMoreButtonShown = useMemo(
+    () =>
+      stringIsEmpty(searchText) &&
+      profilesLoaded &&
+      !initialLoading &&
+      !initError &&
+      loadMoreButton,
+    [initError, initialLoading, loadMoreButton, profilesLoaded, searchText]
+  );
+
   useInfiniteScroll({
-    scrollable: profiles.length > 0 && stringIsEmpty(searchText),
+    scrollable:
+      loadMoreButtonShown &&
+      !loading &&
+      profiles.length > 0 &&
+      stringIsEmpty(searchText),
     feedsLength: profiles.length,
     onScrollToBottom: handleLoadMoreProfiles
   });
 
   useEffect(() => {
-    init();
-    async function init() {
-      if (!profilesLoaded || orderUsersBy !== prevOrderUsersBy.current) {
-        const data = await loadUsers({
-          orderBy: orderUsersBy === RANKING_FILTER_LABEL ? 'twinkleXP' : ''
-        });
-        applyUserCards(data);
-        onLoadUsers(data);
-        prevOrderUsersBy.current = orderUsersBy;
-      }
+    const needsInit =
+      !profilesLoaded || orderUsersBy !== prevOrderUsersBy.current;
+    if (!needsInit) {
+      setInitialLoading(false);
+      setInitError(false);
+      return;
     }
+    const reqSeq = (requestSeqRef.current += 1);
+    loadingMoreRef.current = false;
+    setLoading(false);
+    void loadInitialProfiles(reqSeq);
+    return () => {
+      requestSeqRef.current += 1;
+      loadingMoreRef.current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderUsersBy, profilesLoaded]);
 
   useEffect(() => {
     return function cleanUp() {
+      requestSeqRef.current += 1;
+      loadingMoreRef.current = false;
       onSetSearchText({ category: 'user', searchText: searchTextRef.current });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const loadMoreButtonShown = useMemo(
-    () => stringIsEmpty(searchText) && profilesLoaded && loadMoreButton,
-    [loadMoreButton, profilesLoaded, searchText]
-  );
   const displayedProfiles = stringIsEmpty(searchText)
     ? profiles
     : searchedProfiles;
@@ -105,6 +124,8 @@ function People() {
     initialScroll: { type: 'top' },
     itemsReady:
       profilesLoaded &&
+      !initialLoading &&
+      !initError &&
       !searching &&
       displayedProfiles.length > 0
   });
@@ -145,10 +166,22 @@ function People() {
           orderByText={orderUsersBy}
           dropdownLabel={dropdownLabel}
         />
-        {(!profilesLoaded || (!stringIsEmpty(searchText) && searching)) && (
+        {((!profilesLoaded && !initError) ||
+          (initialLoading && stringIsEmpty(searchText)) ||
+          (!stringIsEmpty(searchText) && searching)) && (
           <Loading text={`${searching ? 'Searching' : 'Loading'} Users...`} />
         )}
+        {initError && !initialLoading && stringIsEmpty(searchText) && (
+          <LoadMoreButton
+            filled
+            label="Could not load users — Try Again"
+            style={{ marginTop: '1rem', marginBottom: '1rem' }}
+            onClick={handleRetryInit}
+          />
+        )}
         {profilesLoaded &&
+          !initialLoading &&
+          !initError &&
           stringIsEmpty(searchText) &&
           profiles.map((profile: { id: number }, index: number) => (
             <div
@@ -202,7 +235,7 @@ function People() {
           <LoadMoreButton
             filled
             style={{ marginTop: '1rem', marginBottom: '1rem' }}
-            onClick={() => setLoading(true)}
+            onClick={handleLoadMoreProfiles}
             loading={loading}
           />
         )}
@@ -220,6 +253,36 @@ function People() {
     </div>
   );
 
+  async function loadInitialProfiles(reqSeq: number) {
+    setInitialLoading(true);
+    setInitError(false);
+    try {
+      const data = await loadUsers({
+        orderBy: orderUsersBy === RANKING_FILTER_LABEL ? 'twinkleXP' : ''
+      });
+      if (requestSeqRef.current !== reqSeq) return;
+      applyUserCards(data);
+      onLoadUsers(data);
+      prevOrderUsersBy.current = orderUsersBy;
+    } catch (error) {
+      console.error(error);
+      if (requestSeqRef.current === reqSeq) {
+        setInitError(true);
+      }
+    } finally {
+      if (requestSeqRef.current === reqSeq) {
+        setInitialLoading(false);
+      }
+    }
+  }
+
+  function handleRetryInit() {
+    const reqSeq = (requestSeqRef.current += 1);
+    loadingMoreRef.current = false;
+    setLoading(false);
+    void loadInitialProfiles(reqSeq);
+  }
+
   async function handleSearchUsers(text: string) {
     try {
       const users = await searchUsers(text, { withCards: true });
@@ -227,32 +290,39 @@ function People() {
       onSearchUsers(users);
     } catch (error) {
       console.error(error);
-    } finally {
-      setLoading(false);
     }
   }
 
   async function handleLoadMoreProfiles() {
-    const lastUserId =
-      profiles.length > 0 ? profiles[profiles.length - 1].id : null;
-    if (lastUserIdRef.current === lastUserId) return;
-    lastUserIdRef.current = lastUserId;
+    if (loadingMoreRef.current || initialLoading || !loadMoreButtonShown) {
+      return;
+    }
+    const lastProfile =
+      profiles.length > 0 ? profiles[profiles.length - 1] : null;
+    const lastUserId = Number(lastProfile?.id);
+    if (!Number.isSafeInteger(lastUserId) || lastUserId <= 0) {
+      return;
+    }
+    const reqSeq = requestSeqRef.current;
+    loadingMoreRef.current = true;
     setLoading(true);
     try {
       const data = await loadUsers({
-        lastActive:
-          profiles.length > 0 ? profiles[profiles.length - 1].lastActive : null,
+        lastActive: lastProfile?.lastActive ?? null,
         lastUserId,
-        lastTwinkleXP:
-          profiles.length > 0 ? profiles[profiles.length - 1].twinkleXP : null,
+        lastTwinkleXP: lastProfile?.twinkleXP ?? null,
         orderBy: orderUsersBy === RANKING_FILTER_LABEL ? 'twinkleXP' : ''
       });
+      if (requestSeqRef.current !== reqSeq) return;
       applyUserCards(data);
       onLoadMoreUsers(data);
     } catch (error) {
       console.error(error);
     } finally {
-      setLoading(false);
+      if (requestSeqRef.current === reqSeq) {
+        loadingMoreRef.current = false;
+        setLoading(false);
+      }
     }
   }
 }

@@ -1,5 +1,16 @@
 import React, { useContext, useMemo } from 'react';
 import Icon from '~/components/Icon';
+import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import {
+  formatCompactReplyPreviewText,
+  getLumineReplyBarCue,
+  isLumineReplyTarget
+} from '~/components/Build/ProjectChannel/lumineReplyHelpers';
+import {
+  lumineAvatarImgClass,
+  quotedReplyAvatarClass
+} from '~/components/Build/ProjectChannel/styles';
 import FileInfo from './FileInfo';
 import ReplyTargetSummaryView from '~/containers/Chat/Message/MessageBody/ReplyTargetSummaryView';
 import useReplyTargetSummary from '~/containers/Chat/Message/MessageBody/useReplyTargetSummary';
@@ -40,6 +51,20 @@ export default function TargetMessage({
   const showsOwnContent = getReplyTargetEntry(replyTarget) === 'buildCard';
   const environment = useContext(ReplyTargetEnvironmentContext);
   const showFullCard = hasReplyTargetCard(replyTarget, targetSummary, !!environment);
+  const projectChannelChat = useProjectChannelChat();
+  const projectChannelTargetMsg =
+    projectChannelChat && Number(replyTarget?.id || 0) > 0
+      ? projectChannelChat.messagesById.get(Number(replyTarget.id)) || null
+      : null;
+  const isLumineTarget = isLumineReplyTarget(
+    replyTarget,
+    projectChannelTargetMsg
+  );
+  const lumineReplyCue = getLumineReplyBarCue({
+    isLumineTarget,
+    isFounder: Boolean(projectChannelChat?.state?.permissions?.isFounder),
+    cliDuty: projectChannelChat?.state?.cliDuty
+  });
 
   return (
     <div style={{ width: '100%' }}>
@@ -75,17 +100,60 @@ export default function TargetMessage({
           justifyContent: 'space-between'
         }}
       >
-        <div style={targetSummary || showFullCard ? { width: '100%', minWidth: 0 } : undefined}>
-          <div>
-            <p
-              style={{
-                fontWeight: 'bold',
-                display: 'inline',
-                color: Color.black()
-              }}
-            >
-              {replyTarget.username}
-            </p>{' '}
+        <div style={targetSummary || showFullCard || isLumineTarget ? { width: '100%', minWidth: 0 } : undefined}>
+          <div
+            className={css`
+              display: flex;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 0.5rem;
+              min-width: 0;
+            `}
+          >
+            {isLumineTarget ? (
+              <span
+                className={css`
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 0.5rem;
+                  min-width: 0;
+                `}
+              >
+                <span className={quotedReplyAvatarClass}>
+                  <img
+                    src={luminePortrait}
+                    alt="Lumine"
+                    className={lumineAvatarImgClass}
+                  />
+                </span>
+                <span
+                  data-testid="chat-lumine-reply-cue"
+                  className={css`
+                    font-weight: 700;
+                    font-size: 1.3rem;
+                    color: ${lumineReplyCue?.willPrompt
+                      ? 'var(--tw-accent, #1d4ed8)'
+                      : Color.black()};
+                    line-height: 1.3;
+                    min-width: 0;
+                    word-break: break-word;
+                  `}
+                >
+                  {lumineReplyCue?.cueText || 'Replying to Lumine'}
+                </span>
+              </span>
+            ) : (
+              <p
+                style={{
+                  fontWeight: 'bold',
+                  display: 'inline',
+                  margin: 0,
+                  color: Color.black()
+                }}
+              >
+                {replyTarget.username}
+              </p>
+            )}
             <span
               className={css`
                 font-size: 1.1rem;
@@ -98,7 +166,7 @@ export default function TargetMessage({
               {displayedTimeStamp}
             </span>
           </div>
-          <div style={{ marginTop: '0.5rem' }}>
+          <div style={{ marginTop: '0.45rem' }}>
             {!showFullCard && <ReplyNestedContext message={replyTarget} displayedThemeColor={environment?.displayedThemeColor || 'logoBlue'} />}
             {!showFullCard && <ReplyChessPosition message={replyTarget} />}
             {showFullCard ? (
@@ -114,6 +182,21 @@ export default function TargetMessage({
                   <div>{replyTarget.content}</div>
                 ) : null}
               </ReplyTargetSummaryView>
+            ) : isLumineTarget ? (
+              <div
+                className={css`
+                  font-size: 1.3rem;
+                  line-height: 1.42;
+                  color: var(--chat-muted-text, ${Color.darkerGray()});
+                  display: -webkit-box;
+                  -webkit-line-clamp: 2;
+                  -webkit-box-orient: vertical;
+                  overflow: hidden;
+                  word-break: break-word;
+                `}
+              >
+                {formatCompactReplyPreviewText(replyTarget.content, 240)}
+              </div>
             ) : (
               replyTarget.content || replyTarget.fileName
             )}

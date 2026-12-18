@@ -7,6 +7,7 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import ProjectMessageRow from './ProjectMessageRow';
 import ProjectStrip from './ProjectStrip';
+import StudioReplyBar from './StudioReplyBar';
 import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
 import {
   activationAvatarClass,
@@ -26,7 +27,8 @@ import {
   lumineAvatarImgClass,
   messageListClass,
   projectChannelRootClass,
-  sendBtnClass
+  sendBtnClass,
+  studioComposerOuterClass
 } from './styles';
 import type {
   AskLumineTargetOptions,
@@ -140,7 +142,11 @@ export default function ProjectChannel({
   const [loading, setLoading] = useState(!initialState);
   const [error, setError] = useState('');
   const [composerText, setComposerText] = useState('');
+  const [replyTarget, setReplyTarget] = useState<ProjectChannelMessage | null>(
+    null
+  );
   const [sending, setSending] = useState(false);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
   const [dutySaving, setDutySaving] = useState(false);
   const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
@@ -196,6 +202,12 @@ export default function ProjectChannel({
     loadProjectChannelByChatId,
     surface
   ]);
+
+  const activeBuildIdForReset = state?.build?.id || buildId || 0;
+  const activeChannelIdForReset = state?.link?.channelId || channelId || 0;
+  useEffect(() => {
+    setReplyTarget(null);
+  }, [activeBuildIdForReset, activeChannelIdForReset]);
 
   useEffect(() => {
     if (initialState) {
@@ -263,6 +275,8 @@ export default function ProjectChannel({
         content?: string;
         timeStamp?: number;
         isNotification?: boolean;
+        targetMessageId?: number | null;
+        targetMessage?: ProjectChannelMessage['targetMessage'];
         projectChannelMeta?: ProjectChannelMessage['meta'];
       };
     }) {
@@ -278,6 +292,11 @@ export default function ProjectChannel({
         content: String(msg.content || ''),
         timeStamp: Number(msg.timeStamp || 0),
         isNotification: Boolean(msg.isNotification),
+        targetMessageId:
+          msg.targetMessageId != null && Number(msg.targetMessageId) > 0
+            ? Number(msg.targetMessageId)
+            : null,
+        targetMessage: msg.targetMessage || null,
         meta: msg.projectChannelMeta || null,
         votes: {
           upvote_idea: 0,
@@ -579,27 +598,34 @@ export default function ProjectChannel({
     event.preventDefault();
     const text = composerText.trim();
     if (!text || !state?.build.id || sending) return;
+    const activeReplyTargetId = replyTarget?.id || null;
     setSending(true);
     setError('');
     try {
       const res = await postProjectChannelMessage({
         buildId: state.build.id,
-        content: text
+        content: text,
+        ...(activeReplyTargetId ? { targetMessageId: activeReplyTargetId } : {})
       });
       setComposerText('');
+      setReplyTarget(null);
       if (res?.message) {
         setState((prev) => {
           if (!prev) return prev;
           let nextMsgs = mergeCanonicalMessage(prev.messages, res.message, false);
-          if (res.proposalMessage) {
-            nextMsgs = mergeCanonicalMessage(
-              nextMsgs,
-              res.proposalMessage,
-              false
-            );
+          const autoReplyMsg =
+            res.proposalMessage || res.lumineAutoPrompt?.message || null;
+          if (autoReplyMsg) {
+            nextMsgs = mergeCanonicalMessage(nextMsgs, autoReplyMsg, false);
           }
           return { ...prev, messages: nextMsgs };
         });
+      }
+      if (
+        res?.lumineAutoPrompt?.triggered === false &&
+        res?.lumineAutoPrompt?.errorMessage
+      ) {
+        setError(String(res.lumineAutoPrompt.errorMessage));
       }
     } catch (err: any) {
       setError(
@@ -1181,30 +1207,51 @@ export default function ProjectChannel({
               onInspectPreview={handleInspectPreview}
               onInspectDiff={handleInspectDiff}
               onToggleVote={handleToggleVote}
+              onReply={
+                state.permissions.canWrite
+                  ? (targetMsg) => {
+                      setReplyTarget(targetMsg);
+                      composerInputRef.current?.focus();
+                    }
+                  : undefined
+              }
             />
           ))
         )}
       </div>
 
       {state.permissions.canWrite ? (
-        <form className={composerWrapClass} onSubmit={handleSendMessage}>
-          <input
-            type="text"
-            className={composerInputClass}
-            value={composerText}
-            onChange={(e) => setComposerText(e.target.value)}
-            placeholder="Message your team..."
-            disabled={sending}
-          />
-          <button
-            type="submit"
-            className={sendBtnClass}
-            disabled={sending || !composerText.trim()}
-          >
-            <Icon icon="paper-plane" />
-            Send
-          </button>
-        </form>
+        <div className={studioComposerOuterClass}>
+          {replyTarget ? (
+            <StudioReplyBar
+              replyTarget={replyTarget}
+              isFounder={state.permissions.isFounder}
+              cliDuty={state.cliDuty}
+              onClear={() => setReplyTarget(null)}
+            />
+          ) : null}
+          <form className={composerWrapClass} onSubmit={handleSendMessage}>
+            <input
+              ref={composerInputRef}
+              type="text"
+              className={composerInputClass}
+              value={composerText}
+              onChange={(e) => setComposerText(e.target.value)}
+              placeholder={
+                replyTarget ? 'Write a reply...' : 'Message your team...'
+              }
+              disabled={sending}
+            />
+            <button
+              type="submit"
+              className={sendBtnClass}
+              disabled={sending || !composerText.trim()}
+            >
+              <Icon icon="paper-plane" />
+              Send
+            </button>
+          </form>
+        </div>
       ) : null}
 
       <CliGuideModal

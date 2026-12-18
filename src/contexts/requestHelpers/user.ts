@@ -28,6 +28,10 @@ import type {
 } from '~/types/chat';
 import { SITE_NAME } from '~/constants/siteBrand';
 import { getEmailTicket, rememberEmailTicket } from '~/helpers/signupPasses';
+import {
+  buildLoadUsersQueryString,
+  type LoadUsersParams
+} from '~/contexts/User/directoryPagination';
 import { withLoadedProfileAppearance } from '~/helpers/profileAppearance';
 import {
   bindRequestToAccount,
@@ -2336,21 +2340,16 @@ export default function userRequestHelpers({
       lastUserId,
       lastActive,
       lastTwinkleXP
-    }: {
-      orderBy?: string;
-      lastUserId?: number;
-      lastActive?: number;
-      lastTwinkleXP?: number;
-    } = {}) {
+    }: LoadUsersParams = {}) {
       try {
+        const queryString = buildLoadUsersQueryString({
+          orderBy,
+          lastUserId,
+          lastActive,
+          lastTwinkleXP
+        });
         const { data } = await request.get(
-          `${URL}/user/users${orderBy ? `?orderBy=${orderBy}` : ''}${
-            lastUserId
-              ? `${
-                  orderBy ? '&' : '?'
-                }lastUserId=${lastUserId}&lastActive=${lastActive}&lastTwinkleXP=${lastTwinkleXP}`
-              : ''
-          }`,
+          `${URL}/user/users${queryString}`,
           // signed in: each card carries the viewer's friend button state
           auth()
         );
