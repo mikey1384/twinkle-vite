@@ -1,17 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
-import {
-  LUMINE_DUTY_MODE_OPTIONS,
-  type LumineDutyMode,
-  type ProjectChannelState
-} from './types';
+import type { LumineDutyMode, ProjectChannelState } from './types';
 import {
   consolidatedChatHeaderStripClass,
   desktopOnlyActionClass,
-  dutyChipClass,
-  dutySelectClass,
-  dutySelectLeadingIconClass,
-  dutySelectWrapClass,
   menuDividerClass,
   menuNativeItemBtnClass,
   mobileOnlyMenuSectionClass,
@@ -24,7 +16,9 @@ import {
   projectStripContainerClass,
   projectStripIdentityClass,
   projectStripMetaClass,
+  projectStripStudioMemberCountClass,
   projectStripStudioSubRowClass,
+  projectStripStudioTitleClass,
   projectStripSubRowClass,
   projectStripThumbClass,
   projectStripTitleClass,
@@ -54,8 +48,6 @@ export interface ConsolidatedChatHeaderExtras {
 export default function ProjectStrip({
   surface,
   state,
-  dutySaving,
-  onDutyModeChange,
   onOpenPlay,
   onOpenStudio,
   onOpenInChat,
@@ -68,8 +60,8 @@ export default function ProjectStrip({
 }: {
   surface: 'chat' | 'studio';
   state: ProjectChannelState;
-  dutySaving: boolean;
-  onDutyModeChange: (mode: LumineDutyMode) => void;
+  dutySaving?: boolean;
+  onDutyModeChange?: (mode: LumineDutyMode) => void;
   onOpenPlay: () => void;
   onOpenStudio: () => void;
   onOpenInChat?: () => void;
@@ -104,10 +96,6 @@ export default function ProjectStrip({
     };
   }, [overflowOpen]);
 
-  const dutyMode = state.link?.lumineDutyMode || 'owner_only';
-  const dutyMeta =
-    LUMINE_DUTY_MODE_OPTIONS.find((opt) => opt.value === dutyMode) ||
-    LUMINE_DUTY_MODE_OPTIONS[0];
   const versionLabel =
     state.build.latestVersionNumber > 0
       ? `v${state.build.latestVersionNumber}`
@@ -117,32 +105,6 @@ export default function ProjectStrip({
 
   const isConsolidatedChatHeader =
     surface === 'chat' && Boolean(chatHeaderExtras);
-
-  const dutyControl = state.permissions.isFounder ? (
-    <span className={dutySelectWrapClass}>
-      <span className={dutySelectLeadingIconClass} aria-hidden="true">
-        <Icon icon="sparkles" />
-      </span>
-      <select
-        aria-label="Lumine On Duty mode"
-        className={dutySelectClass}
-        value={dutyMode}
-        disabled={dutySaving}
-        onChange={(e) => onDutyModeChange(e.target.value as LumineDutyMode)}
-      >
-        {LUMINE_DUTY_MODE_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            Lumine: {opt.shortLabel}
-          </option>
-        ))}
-      </select>
-    </span>
-  ) : (
-    <span className={dutyChipClass} title={dutyMeta.description}>
-      <Icon icon="sparkles" />
-      Lumine: {dutyMeta.shortLabel}
-    </span>
-  );
 
   if (isConsolidatedChatHeader && chatHeaderExtras?.isSearchActive) {
     return (
@@ -179,13 +141,18 @@ export default function ProjectStrip({
         {surface === 'studio' ? (
           <div className={projectStripIdentityClass}>
             <div className={projectStripStudioSubRowClass}>
-              <Icon icon="comments" />
-              <span>
+              <Icon icon="comments" style={{ flexShrink: 0, color: '#4f46e5' }} />
+              <span className={projectStripStudioTitleClass}>
                 {state.channel?.channelName || 'Team Channel'}
-                {state.channel
-                  ? ` · ${state.channel.memberCount} ${state.channel.memberCount === 1 ? 'member' : 'members'}`
-                  : ''}
               </span>
+              {state.channel ? (
+                <span
+                  className={projectStripStudioMemberCountClass}
+                  title={`${state.channel.memberCount} ${state.channel.memberCount === 1 ? 'member' : 'members'}`}
+                >
+                  &middot; {state.channel.memberCount}
+                </span>
+              ) : null}
             </div>
           </div>
         ) : (
@@ -198,7 +165,7 @@ export default function ProjectStrip({
               />
             ) : (
               <div className={projectStripThumbClass} aria-hidden="true">
-                {state.build.title.slice(0, 1).toUpperCase() || 'B'}
+                <Icon icon="sparkles" />
               </div>
             )}
             <div className={projectStripMetaClass}>
@@ -223,17 +190,6 @@ export default function ProjectStrip({
         )}
 
         <div className={projectStripActionsClass}>
-          <div className={desktopOnlyActionClass}>{dutyControl}</div>
-          <button
-            type="button"
-            className={`${subtleBtnClass} ${desktopOnlyActionClass}`}
-            onClick={onOpenCliGuide}
-            title="Build with your own AI subscription via Lumine CLI"
-            aria-label="Use via Lumine CLI"
-          >
-            <Icon icon="code" />
-          </button>
-
           {surface === 'chat' ? (
             <>
               <button
@@ -271,17 +227,18 @@ export default function ProjectStrip({
                   onClick={onOpenArchivedForum}
                   title="View read-only historical Build Forum posts"
                 >
-                  Archived Forum ({archivedForumThreadCount})
+                  Archive ({archivedForumThreadCount})
                 </button>
               ) : null}
             </>
           )}
 
-          {/* Unified menu: always shown on consolidated /chat header (so native group settings/search/pins/favorite/leave + Unlink stay 1-tap away without a second bar), and shown at <=520px or when Studio has extra team items */}
+          {/* Unified menu: clean single overflow menu on /chat and Studio */}
           <div
             ref={menuContainerRef}
             className={
               isConsolidatedChatHeader ||
+              surface === 'chat' ||
               (studioTeamMenuItems && studioTeamMenuItems.length > 0)
                 ? unifiedMenuWrapClass
                 : mobileOverflowWrapClass
@@ -299,7 +256,6 @@ export default function ProjectStrip({
             {overflowOpen ? (
               <div className={mobileOverflowMenuClass} role="menu">
                 <div className={mobileOnlyMenuSectionClass}>
-                  {dutyControl}
                   {surface === 'chat' &&
                   chatHeaderExtras?.onOpenInPlacePreview ? (
                     <button
@@ -338,17 +294,6 @@ export default function ProjectStrip({
                       Open in Chat
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className={subtleBtnClass}
-                    onClick={() => {
-                      setOverflowOpen(false);
-                      onOpenCliGuide();
-                    }}
-                  >
-                    <Icon icon="code" />
-                    Use via Lumine CLI
-                  </button>
                   {surface === 'studio' &&
                   archivedForumThreadCount > 0 &&
                   onOpenArchivedForum ? (
@@ -360,7 +305,7 @@ export default function ProjectStrip({
                         onOpenArchivedForum();
                       }}
                     >
-                      Archived Forum ({archivedForumThreadCount})
+                      Archive ({archivedForumThreadCount})
                     </button>
                   ) : null}
                 </div>
@@ -379,6 +324,19 @@ export default function ProjectStrip({
                     <span>Preview &amp; Changes</span>
                   </button>
                 ) : null}
+
+                <button
+                  type="button"
+                  className={menuNativeItemBtnClass}
+                  aria-label="Use via Lumine CLI"
+                  onClick={() => {
+                    setOverflowOpen(false);
+                    onOpenCliGuide();
+                  }}
+                >
+                  <Icon icon="code" />
+                  <span>Use via Lumine CLI</span>
+                </button>
 
                 {studioTeamMenuItems && studioTeamMenuItems.length > 0 ? (
                   <>

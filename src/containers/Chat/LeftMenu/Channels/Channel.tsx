@@ -16,8 +16,91 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { canonicalUnreadBadgeIsShown } from '~/helpers/chatUnreadProjection';
 import { socialCardPreview } from '~/helpers/socialTogetherCard';
 import { chatChannelRowClass } from '../../containers';
+import Icon from '~/components/Icon';
+import type { ProjectChannelSidebarSummary } from '~/components/Build/ProjectChannel/types';
 
 const deletedLabel = 'Deleted';
+
+const studioChannelRowClass = css`
+  background-color: rgba(238, 242, 255, 0.55);
+  box-shadow: inset 3px 0 0 #4f46e5;
+  &[aria-current='page'] {
+    background-color: #e0e7ff;
+    box-shadow: inset 3px 0 0 #4f46e5;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not([aria-current='page']) {
+      background-color: rgba(224, 231, 255, 0.72);
+    }
+  }
+`;
+
+const studioThumbClass = css`
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border: 1px solid rgba(79, 70, 229, 0.22);
+  display: block;
+`;
+
+const studioFallbackTileClass = css`
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background-color: #4f46e5;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+`;
+
+const studioTitleRowClass = css`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+`;
+
+const studioMicroPillClass = css`
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background-color: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #4338ca;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  @container chat-channels (max-width: 180px) {
+    display: none;
+  }
+  @media (width > 1512px) {
+    @container chat-channels (max-width: 18rem) {
+      display: none;
+    }
+  }
+`;
+
+function isLuminePreviewMessage(message?: {
+  isLumineSender?: boolean;
+  projectChannelMeta?: { kind?: string } | null;
+}) {
+  if (!message) return false;
+  if (message.isLumineSender) return true;
+  const kind = message.projectChannelMeta?.kind;
+  return (
+    kind === 'lumine_reply' ||
+    kind === 'lumine_proposal' ||
+    kind === 'cli_reply'
+  );
+}
 
 export default function Channel({
   customChannelNames,
@@ -33,6 +116,7 @@ export default function Channel({
     settings = {},
     partnerUsername,
     pathId,
+    projectChannel = null,
     subchannelObj = {}
   },
   channel,
@@ -59,6 +143,7 @@ export default function Channel({
     settings?: Record<string, any>;
     partnerUsername?: string;
     pathId?: number;
+    projectChannel?: ProjectChannelSidebarSummary | null;
     subchannelObj?: object;
   };
   chatType?: string;
@@ -206,7 +291,9 @@ export default function Channel({
       transferId,
       transactionId,
       notificationType,
-      newOwner
+      newOwner,
+      isLumineSender,
+      projectChannelMeta
     }: {
       content?: string;
       fileName?: string;
@@ -227,12 +314,20 @@ export default function Channel({
       newOwner?: {
         username: string;
       };
+      isLumineSender?: boolean;
+      projectChannelMeta?: { kind?: string } | null;
     }) {
-      const messageSender = senderId
-        ? senderId === userId
-          ? 'You'
-          : senderName
-        : '';
+      const lumineSender = isLuminePreviewMessage({
+        isLumineSender,
+        projectChannelMeta
+      });
+      const messageSender = lumineSender
+        ? 'Lumine'
+        : senderId
+          ? senderId === userId
+            ? 'You'
+            : senderName
+          : '';
       if (rewardAmount) {
         return (
           <span>
@@ -435,22 +530,31 @@ export default function Channel({
   const badgeShown =
     !selected && canonicalUnreadBadgeIsShown(totalNumUnreads);
 
+  const hasProjectChannel = Boolean(projectChannel?.buildId);
+
   return (
     <ErrorBoundary componentPath="Chat/LeftMenu/Channels/Channel">
       <Link
         title={ChannelName}
-        className={cx(chatChannelRowClass, css`
-          @container chat-channels (max-width: 180px) {
-            height: auto;
-            min-height: 56px;
-            padding: 0.8rem 0.6rem;
-          }
-@media (width > 1512px) { @container chat-channels (max-width: 18rem) {
-            height: auto;
-            min-height: 56px;
-            padding: 0.8rem 0.6rem;
-          } }
-        `)}
+        data-project-channel-row={hasProjectChannel ? 'true' : undefined}
+        className={cx(
+          chatChannelRowClass,
+          hasProjectChannel && studioChannelRowClass,
+          css`
+            @container chat-channels (max-width: 180px) {
+              height: auto;
+              min-height: 56px;
+              padding: 0.8rem 0.6rem;
+            }
+            @media (width > 1512px) {
+              @container chat-channels (max-width: 18rem) {
+                height: auto;
+                min-height: 56px;
+                padding: 0.8rem 0.6rem;
+              }
+            }
+          `
+        )}
         to={pathId ? `/chat/${pathId}${lastSubchannelPath ? `/${lastSubchannelPath}` : ''}` : '/chat/new'}
         aria-current={selected ? 'page' : undefined}
         onClick={(event) => {
@@ -467,6 +571,19 @@ export default function Channel({
             alignItems: 'center'
           }}
         >
+          {hasProjectChannel ? (
+            projectChannel?.buildThumbnailUrl ? (
+              <img
+                src={projectChannel.buildThumbnailUrl}
+                alt={projectChannel.buildTitle || ChannelName}
+                className={studioThumbClass}
+              />
+            ) : (
+              <span className={studioFallbackTileClass} aria-hidden="true">
+                <Icon icon="sparkles" />
+              </span>
+            )
+          ) : null}
           <div
             style={{
               display: 'flex',
@@ -478,7 +595,7 @@ export default function Channel({
               justifyContent: 'space-between'
             }}
           >
-            <div>
+            <div className={hasProjectChannel ? studioTitleRowClass : undefined}>
               <p
                 style={{
                   color:
@@ -491,7 +608,9 @@ export default function Channel({
                   margin: 0,
                   padding: 0,
                   textOverflow: 'ellipsis',
-                  overflow: 'hidden'
+                  overflow: 'hidden',
+                  minWidth: 0,
+                  flex: hasProjectChannel ? '0 1 auto' : undefined
                 }}
                 className={css`
                   line-height: normal;
@@ -516,6 +635,9 @@ export default function Channel({
               >
                 {ChannelName}
               </p>
+              {hasProjectChannel ? (
+                <span className={studioMicroPillClass}>Studio</span>
+              ) : null}
             </div>
             <div
               className={css`

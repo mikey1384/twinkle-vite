@@ -2610,6 +2610,71 @@ export default function ChatReducer(
           })
         : nextState;
     }
+    case 'UPSERT_PROJECT_CHANNEL_SUMMARY': {
+      if (!canonicalApplyOwnerMatchesBoundUser(state, action.userId)) {
+        return state;
+      }
+      const incoming = action.channel;
+      const channelId = Number(incoming?.id || 0);
+      if (!channelId) return state;
+      const existing = state.channelsObj[channelId];
+      const nextHomeChannelIds = [
+        channelId,
+        ...(state.homeChannelIds || []).filter(
+          (id: number) => Number(id) !== channelId
+        )
+      ];
+      return {
+        ...state,
+        homeChannelIds: nextHomeChannelIds,
+        channelsObj: {
+          ...state.channelsObj,
+          [channelId]: existing
+            ? {
+                ...existing,
+                ...incoming,
+                messageIds:
+                  Array.isArray(existing.messageIds) &&
+                  existing.messageIds.length > 0
+                    ? existing.messageIds
+                    : incoming.messageIds || [],
+                messagesObj: {
+                  ...(incoming.messagesObj || {}),
+                  ...(existing.messagesObj || {})
+                },
+                projectChannel:
+                  incoming.projectChannel !== undefined
+                    ? incoming.projectChannel
+                    : existing.projectChannel
+              }
+            : {
+                ...incoming,
+                id: channelId,
+                messageIds: incoming.messageIds || [],
+                messagesObj: incoming.messagesObj || {},
+                subchannelIds: incoming.subchannelIds || [],
+                subchannelObj: incoming.subchannelObj || {},
+                unlockedThemes: incoming.unlockedThemes || [],
+                settings: incoming.settings || {},
+                loaded: false
+              }
+        }
+      };
+    }
+    case 'UPDATE_CHANNEL_PROJECT_METADATA': {
+      const channelId = Number(action.channelId || 0);
+      if (!channelId || !state.channelsObj[channelId]) return state;
+      return {
+        ...state,
+        channelsObj: {
+          ...state.channelsObj,
+          [channelId]: {
+            ...state.channelsObj[channelId],
+            projectChannel: action.projectChannel || null
+          }
+        }
+      };
+    }
     case 'CREATE_NEW_DM_CHANNEL': {
       if (!canonicalApplyOwnerMatchesBoundUser(state, action.userId)) {
         return state;

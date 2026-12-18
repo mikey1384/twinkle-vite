@@ -89,6 +89,15 @@ export interface ProjectChannelCredit {
   createdAt: number;
 }
 
+export interface ProjectChannelSidebarSummary {
+  buildId: number;
+  buildTitle: string;
+  buildThumbnailUrl: string | null;
+  channelKind: ProjectChannelKind;
+  lumineDutyMode: LumineDutyMode;
+  buildOwnerId: number;
+}
+
 export interface ProjectChannelState {
   build: {
     id: number;
@@ -138,6 +147,7 @@ export interface ProjectChannelState {
     memberCount: number;
     isPrivateGroup: boolean;
   }>;
+  chatChannelBootstrap?: Record<string, any> | null;
 }
 
 export interface ProjectChannelStudioMenuItem {
@@ -159,6 +169,7 @@ export interface ProjectChannelStudioBridge {
     runRequestId: string;
     buildPrompt: string;
   }) => void;
+  onCancelApprovedBuild?: (messageId: number) => void;
   onOpenArchivedForum?: () => void;
   archivedForumThreadCount?: number;
   studioTeamMenuItems?: ProjectChannelStudioMenuItem[];

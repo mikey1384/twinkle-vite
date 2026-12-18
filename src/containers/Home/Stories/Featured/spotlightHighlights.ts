@@ -27,6 +27,11 @@ export function getSpotlightExtraHighlights(
       rawMomentPath.startsWith('/') && !rawMomentPath.startsWith('//')
         ? rawMomentPath
         : undefined;
+    const rawNativePath = String((highlight as any)?.nativePath || '');
+    const nativePath =
+      rawNativePath.startsWith('/') && !rawNativePath.startsWith('//')
+        ? rawNativePath
+        : undefined;
     if (!title || !path.startsWith('/') || path.startsWith('//')) continue;
     const key = `${highlight.contentType}:${highlight.id}`;
     if (seen.has(key)) continue;
@@ -34,7 +39,8 @@ export function getSpotlightExtraHighlights(
     result.push({
       ...highlight,
       title,
-      ...(momentPath ? { momentPath } : { momentPath: undefined })
+      ...(momentPath ? { momentPath } : { momentPath: undefined }),
+      ...(nativePath ? { nativePath } : {})
     });
   }
   return result;
@@ -145,7 +151,12 @@ export function isMilestoneSpotlight(item: {
 export function getSpotlightItemTargetPath(item: {
   path?: string;
   momentPath?: string;
+  nativePath?: string;
 }) {
+  const nativePath = String(item?.nativePath || '').trim();
+  if (nativePath.startsWith('/') && !nativePath.startsWith('//')) {
+    return nativePath;
+  }
   const momentPath = String(item?.momentPath || '').trim();
   if (momentPath.startsWith('/') && !momentPath.startsWith('//')) {
     return momentPath;

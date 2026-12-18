@@ -77,6 +77,9 @@ function Heading({
     if (contentType === 'spotlightMoment') {
       return `/moments/${id}`;
     }
+    if (contentType === 'newspaperEdition') {
+      return `/newspaper/${contentObj?.dayIndex ?? id}`;
+    }
     if (contentType === 'sharedTopic') {
       return `/shared-prompts/${id}`;
     }
@@ -94,7 +97,7 @@ function Heading({
           ? 'ai-storie'
           : contentType
     }s${subPath}`;
-  }, [contentType, id, passRootType]);
+  }, [contentObj?.dayIndex, contentType, id, passRootType]);
 
   const formattedTime = useMemo(() => {
     if (!displayedTimeStamp) return '';

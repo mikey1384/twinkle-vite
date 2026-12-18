@@ -346,6 +346,11 @@ function Message({
                   ownerUsername={projectChannelChat.state.build.ownerUsername}
                   isFounder={projectChannelChat.state.permissions.isFounder}
                   actionBusyId={projectChannelChat.actionBusyId}
+                  onAskLumine={
+                    projectChannelChat.state.permissions.isFounder
+                      ? projectChannelChat.onAskLumine
+                      : undefined
+                  }
                   onApproveProposal={projectChannelChat.onApproveProposal}
                   onDismissProposal={projectChannelChat.onDismissProposal}
                   onTryOptionB={projectChannelChat.onTryOptionB}

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import BookEmbed from '~/components/Books/BookEmbed';
 import { isMagazineIssuePath } from '~/containers/Magazine/issue';
+import { isNewspaperPath } from '~/helpers/newspaperLinks';
 import { parseBookLink } from '~/helpers/bookEmbedHelpers';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import MainContentComponent, { LazyProfileAppEmbed } from './MainContentComponent';
@@ -8,6 +9,7 @@ import MissionComponent from './MissionComponent';
 import UserComponent from './UserComponent';
 import DefaultComponent from './DefaultComponent';
 import MagazineEmbed from './MagazineEmbed';
+import NewspaperEmbed from './NewspaperEmbed';
 import AICardComponent from './AICardComponent';
 import SharedPromptComponent from './SharedPromptComponent';
 import AchievementUnlockComponent from './AchievementUnlockComponent';
@@ -146,6 +148,10 @@ export default function InternalComponent({
     if (isMagazineIssuePath(src)) {
       const wide = rootType === 'subject' && embedPreviewMode === 'fullWidth';
       return <MagazineEmbed path={src} compact={isPreview && !wide} wide={wide} />;
+    }
+    if (isNewspaperPath(src)) {
+      const wide = rootType === 'subject' && embedPreviewMode === 'fullWidth';
+      return <NewspaperEmbed path={src} compact={isPreview && !wide} wide={wide} />;
     }
     if (book) {
       return (

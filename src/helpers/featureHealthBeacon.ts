@@ -31,7 +31,17 @@ export const FEATURE_HEALTH_CLIENT_EVENTS = {
     'target_missing'
   ],
   spotlight_helpful: ['error'],
-  ai_polish_ui: ['applied', 'undone', 'error']
+  ai_polish_ui: ['applied', 'undone', 'error'],
+  explore_engagement: [
+    'tab_view',
+    'hero_click',
+    'shelf_open',
+    'see_all',
+    'carousel_scroll',
+    'subtab_switch',
+    'search_submit',
+    'newspaper_action'
+  ]
 } as const;
 
 export type FeatureHealthFeature = keyof typeof FEATURE_HEALTH_CLIENT_EVENTS;

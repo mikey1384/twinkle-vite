@@ -50,6 +50,7 @@ const sectionTitles = new Map([
   ['management', 'Management'],
   ['missions', 'Missions'],
   ['my-classes', 'My Classes'],
+  ['newspaper', 'Twinkle Newspaper'],
   ['playlists', 'Playlists'],
   ['privacy', 'Privacy'],
   ['prompts', 'Prompts'],

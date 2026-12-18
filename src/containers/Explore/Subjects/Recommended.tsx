@@ -64,7 +64,11 @@ export default function Recommended({
             No Recommended Subjects
           </div>
         ) : (
-          <SubjectCardGrid subjects={shownSubjects} anchorPrefix="recommended" />
+          <SubjectCardGrid
+            subjects={shownSubjects}
+            anchorPrefix="recommended"
+            isRecommendedSection
+          />
         )}
         {((!expanded && subjects.length > 4) || loadMoreButton) && loaded ? (
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>

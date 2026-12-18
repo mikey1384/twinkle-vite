@@ -200,6 +200,12 @@ export default function useChatSocket({
   const onChangeChannelSettings = useChatContext(
     (v) => v.actions.onChangeChannelSettings
   );
+  const onUpsertProjectChannelSummary = useChatContext(
+    (v) => v.actions.onUpsertProjectChannelSummary
+  );
+  const onUpdateChannelProjectMetadata = useChatContext(
+    (v) => v.actions.onUpdateChannelProjectMetadata
+  );
   const onChangeChatSubject = useChatContext(
     (v) => v.actions.onChangeChatSubject
   );
@@ -521,6 +527,9 @@ export default function useChatSocket({
     socket.on('new_vocab_feed_received', handleReceiveVocabFeed);
     socket.on('new_wordle_attempt_received', handleNewWordleAttempt);
     socket.on('online_status_changed', handleOnlineStatusChange);
+    socket.on('project_channel_created', handleProjectChannelCreated);
+    socket.on('project_channel_updated', handleProjectChannelUpdated);
+    socket.on('project_channel_unlinked', handleProjectChannelUnlinked);
     socket.on('removed_from_channel', handleRemovedFromChannel);
     socket.on('subject_changed', handleTopicChange);
     socket.on('topic_featured', handleTopicFeatured);
@@ -585,12 +594,47 @@ export default function useChatSocket({
       socket.off('new_message_received', handleReceiveMessage);
       socket.off('new_vocab_feed_received', handleReceiveVocabFeed);
       socket.off('online_status_changed', handleOnlineStatusChange);
+      socket.off('project_channel_created', handleProjectChannelCreated);
+      socket.off('project_channel_updated', handleProjectChannelUpdated);
+      socket.off('project_channel_unlinked', handleProjectChannelUnlinked);
       socket.off('removed_from_channel', handleRemovedFromChannel);
       socket.off('new_wordle_attempt_received', handleNewWordleAttempt);
       socket.off('subject_changed', handleTopicChange);
       socket.off('topic_featured', handleTopicFeatured);
       socket.off('topic_settings_changed', onChangeTopicSettings);
     };
+
+    function handleProjectChannelCreated(payload: {
+      channelId?: number;
+      channel?: Record<string, any>;
+    }) {
+      if (!payload?.channel?.id) return;
+      onUpsertProjectChannelSummary({
+        channel: payload.channel,
+        userId
+      });
+    }
+
+    function handleProjectChannelUpdated(payload: {
+      channelId?: number;
+      projectChannel?: Record<string, any> | null;
+    }) {
+      const targetChannelId = Number(payload?.channelId || 0);
+      if (!targetChannelId || payload?.projectChannel === undefined) return;
+      onUpdateChannelProjectMetadata({
+        channelId: targetChannelId,
+        projectChannel: payload.projectChannel || null
+      });
+    }
+
+    function handleProjectChannelUnlinked(payload: { channelId?: number }) {
+      const targetChannelId = Number(payload?.channelId || 0);
+      if (!targetChannelId) return;
+      onUpdateChannelProjectMetadata({
+        channelId: targetChannelId,
+        projectChannel: null
+      });
+    }
 
     function handleAwayStatusChange({
       userId,

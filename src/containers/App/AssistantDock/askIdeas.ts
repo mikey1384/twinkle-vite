@@ -36,9 +36,36 @@ const KIND_IDEAS: Record<string, string[]> = {
 };
 
 export function askIdeasFor(
-  context: { kind: string; rootType?: string; path?: string; focus?: string } | null
+  context: {
+    kind: string;
+    rootType?: string;
+    path?: string;
+    focus?: string;
+    arenaTodayState?: { firstCorrect?: boolean | null; completed?: boolean };
+  } | null
 ): string[] {
   if (!context) return [];
+  if (context.kind === 'arenaToday' || context.kind === 'arenaShared') {
+    if (context.focus === 'check' && !context.arenaTodayState?.completed) {
+      return [
+        'Give me a hint for the understanding check',
+        'Walk me through this explanation step by step',
+        'Show me an interactive visual example'
+      ];
+    }
+    if (context.arenaTodayState?.firstCorrect === true) {
+      return [
+        'Walk me through this explanation step by step',
+        'Show me an interactive visual example',
+        'Explain the key idea behind this question'
+      ];
+    }
+    return [
+      'Walk me through this explanation step by step',
+      'Explain why my answer was wrong',
+      'Show me an interactive visual example'
+    ];
+  }
   if (context.kind === 'build' && context.focus === 'rewards') {
     return ['How do I earn the rewards?', 'Which reward should I try first?'];
   }

@@ -1,22 +1,31 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
+import luminePortrait from '~/components/ZeroPic/lumine-full.png';
 import { socket } from '~/constants/sockets/api';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import ProjectMessageRow from './ProjectMessageRow';
 import ProjectStrip from './ProjectStrip';
 import {
+  activationAvatarClass,
+  activationBodyClass,
   activationCardClass,
-  approvePrimaryBtnClass,
+  activationHeaderClass,
+  activationLinkLabelClass,
+  activationLinkSectionClass,
+  activationPrimaryBtnClass,
+  activationSecondaryBtnClass,
+  activationSelectClass,
+  activationSubLabelClass,
+  activationTitleClass,
   composerInputClass,
   composerWrapClass,
   errorBannerClass,
+  lumineAvatarImgClass,
   messageListClass,
   projectChannelRootClass,
-  secondaryActionBtnClass,
-  sendBtnClass,
-  subtleBtnClass
+  sendBtnClass
 } from './styles';
 import type {
   LumineDutyMode,
@@ -62,6 +71,13 @@ export default function ProjectChannel({
   className
 }: ProjectChannelProps) {
   const navigate = useNavigate();
+  const myUserId = useKeyContext((v) => v.myState.userId);
+  const onUpsertProjectChannelSummary = useChatContext(
+    (v) => v.actions.onUpsertProjectChannelSummary
+  );
+  const onUpdateChannelProjectMetadata = useChatContext(
+    (v) => v.actions.onUpdateChannelProjectMetadata
+  );
   const loadProjectChannel = useAppContext(
     (v) => v.requestHelpers.loadProjectChannel
   );
@@ -83,6 +99,9 @@ export default function ProjectChannel({
   const postProjectChannelMessage = useAppContext(
     (v) => v.requestHelpers.postProjectChannelMessage
   );
+  const askLumineOnProjectChannelMessage = useAppContext(
+    (v) => v.requestHelpers.askLumineOnProjectChannelMessage
+  );
   const createProjectChannelProposal = useAppContext(
     (v) => v.requestHelpers.createProjectChannelProposal
   );
@@ -103,7 +122,9 @@ export default function ProjectChannel({
   const [sending, setSending] = useState(false);
   const [dutySaving, setDutySaving] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
-  const [selectedGroupId, setSelectedGroupId] = useState<number>(0);
+  const [selectedGroupId, setSelectedGroupId] = useState<number>(
+    () => initialState?.eligibleGroups?.[0]?.channelId || 0
+  );
   const [cliGuideState, setCliGuideState] = useState<{
     open: boolean;
     agentLabel?: string | null;
@@ -156,6 +177,13 @@ export default function ProjectChannel({
     if (initialState) {
       setState(initialState);
       setLoading(false);
+      if (
+        !initialState.link &&
+        Array.isArray(initialState.eligibleGroups) &&
+        initialState.eligibleGroups.length > 0
+      ) {
+        setSelectedGroupId(initialState.eligibleGroups[0].channelId);
+      }
       return;
     }
     void refreshState();
@@ -319,12 +347,66 @@ export default function ProjectChannel({
       const next = await activateStudioProjectChannel({
         buildId: targetBuildId
       });
-      if (next?.build) setState(next);
+      if (next?.build) {
+        setState(next);
+        const bootstrapChannel =
+          next.chatChannelBootstrap ||
+          (next.channel && next.link
+            ? {
+                id: next.channel.id,
+                pathId: next.channel.pathId,
+                channelName: next.channel.channelName,
+                creatorId: next.channel.ownerId,
+                twoPeople: false,
+                isClass: false,
+                isClosed: true,
+                isPublic: false,
+                lastUpdated: Math.floor(Date.now() / 1000),
+                numUnreads: 0,
+                messageIds: next.messages?.length
+                  ? [next.messages[next.messages.length - 1].id]
+                  : [],
+                messagesObj: next.messages?.length
+                  ? {
+                      [next.messages[next.messages.length - 1].id]: {
+                        ...next.messages[next.messages.length - 1],
+                        isLumineSender:
+                          next.messages[next.messages.length - 1].meta?.kind ===
+                            'lumine_reply' ||
+                          next.messages[next.messages.length - 1].meta?.kind ===
+                            'lumine_proposal' ||
+                          next.messages[next.messages.length - 1].meta?.kind ===
+                            'cli_reply',
+                        projectChannelMeta:
+                          next.messages[next.messages.length - 1].meta
+                      }
+                    }
+                  : {},
+                projectChannel: {
+                  buildId: next.build.id,
+                  buildTitle: next.build.title,
+                  buildThumbnailUrl: next.build.thumbnailUrl,
+                  channelKind: next.link.channelKind,
+                  lumineDutyMode: next.link.lumineDutyMode,
+                  buildOwnerId: next.build.ownerId
+                }
+              }
+            : null);
+        if (bootstrapChannel?.id) {
+          onUpsertProjectChannelSummary({
+            channel: bootstrapChannel,
+            userId: myUserId
+          });
+          if (socket && typeof socket.emit === 'function') {
+            socket.emit('join_chat_group', bootstrapChannel.id);
+          }
+        }
+      }
     } catch (err: any) {
       setError(
         err?.response?.data?.error ||
           err?.message ||
-          'Could not start Project Channel'
+          'Could not start Team Channel'
       );
     } finally {
       setActionBusyId('');
@@ -341,7 +423,22 @@ export default function ProjectChannel({
         buildId: targetBuildId,
         channelId: selectedGroupId
       });
-      if (next?.build) setState(next);
+      if (next?.build) {
+        setState(next);
+        if (next.channel?.id && next.link) {
+          onUpdateChannelProjectMetadata({
+            channelId: next.channel.id,
+            projectChannel: {
+              buildId: next.build.id,
+              buildTitle: next.build.title,
+              buildThumbnailUrl: next.build.thumbnailUrl,
+              channelKind: next.link.channelKind,
+              lumineDutyMode: next.link.lumineDutyMode,
+              buildOwnerId: next.build.ownerId
+            }
+          });
+        }
+      }
     } catch (err: any) {
       setError(
         err?.response?.data?.error ||
@@ -355,10 +452,17 @@ export default function ProjectChannel({
 
   async function handleUnlinkChannel() {
     if (!state?.build.id) return;
+    const unlinkedChannelId = state.link?.channelId || 0;
     setActionBusyId('unlink');
     setError('');
     try {
       await unlinkBuildProjectChannel({ buildId: state.build.id });
+      if (unlinkedChannelId > 0) {
+        onUpdateChannelProjectMetadata({
+          channelId: unlinkedChannelId,
+          projectChannel: null
+        });
+      }
       if (onUnlinked) {
         onUnlinked();
       } else {
@@ -442,6 +546,55 @@ export default function ProjectChannel({
     }
   }
 
+  async function handleAskLumine(messageId: number) {
+    if (!state?.build.id) return;
+    setActionBusyId(`ask-${messageId}`);
+    setError('');
+    try {
+      const res = await askLumineOnProjectChannelMessage({
+        buildId: state.build.id,
+        messageId
+      });
+      if (res?.message) {
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                messages: mergeCanonicalMessage(prev.messages, res.message, false)
+              }
+            : prev
+        );
+      }
+      if (res?.message?.id && res?.runRequestId && res?.buildPrompt) {
+        if (studioBridge?.onLaunchApprovedBuild) {
+          studioBridge.onLaunchApprovedBuild({
+            messageId: res.message.id,
+            runRequestId: res.runRequestId,
+            buildPrompt: res.buildPrompt
+          });
+        } else if (surface === 'chat') {
+          navigate(`/build/${state.build.id}`, {
+            state: {
+              approvedProjectChannelBuild: {
+                messageId: res.message.id,
+                runRequestId: res.runRequestId,
+                buildPrompt: res.buildPrompt
+              }
+            }
+          });
+        }
+      }
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not ask Lumine on this message'
+      );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
   async function handleApproveProposal(messageId: number) {
     if (!state?.build.id) return;
     setActionBusyId(`approve-${messageId}`);
@@ -493,9 +646,14 @@ export default function ProjectChannel({
 
   async function handleDismissProposal(messageId: number) {
     if (!state?.build.id) return;
+    const targetMsg = state.messages.find((m) => m.id === messageId);
+    const wasBuilding = targetMsg?.meta?.proposalStatus === 'building';
     setActionBusyId(`dismiss-${messageId}`);
     setError('');
     try {
+      if (wasBuilding) {
+        studioBridge?.onCancelApprovedBuild?.(messageId);
+      }
       const res = await dismissProjectChannelProposal({
         buildId: state.build.id,
         messageId
@@ -531,19 +689,35 @@ export default function ProjectChannel({
         sourceMessageId,
         optionLabel: 'Option B'
       });
-      if (res?.proposalMessage) {
+      const createdMsg = res?.message || res?.proposalMessage;
+      if (createdMsg) {
         setState((prev) =>
           prev
             ? {
                 ...prev,
-                messages: mergeCanonicalMessage(
-                  prev.messages,
-                  res.proposalMessage,
-                  false
-                )
+                messages: mergeCanonicalMessage(prev.messages, createdMsg, false)
               }
             : prev
         );
+      }
+      if (createdMsg?.id && res?.runRequestId && res?.buildPrompt) {
+        if (studioBridge?.onLaunchApprovedBuild) {
+          studioBridge.onLaunchApprovedBuild({
+            messageId: createdMsg.id,
+            runRequestId: res.runRequestId,
+            buildPrompt: res.buildPrompt
+          });
+        } else if (surface === 'chat') {
+          navigate(`/build/${state.build.id}`, {
+            state: {
+              approvedProjectChannelBuild: {
+                messageId: createdMsg.id,
+                runRequestId: res.runRequestId,
+                buildPrompt: res.buildPrompt
+              }
+            }
+          });
+        }
       }
     } catch (err: any) {
       setError(
@@ -650,85 +824,89 @@ export default function ProjectChannel({
     return (
       <div
         className={`${projectChannelRootClass}${className ? ` ${className}` : ''}`}
+        style={{ height: 'auto', background: 'transparent' }}
       >
-        <div className={activationCardClass}>
-          <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>
-            Team Project Channel
+        <div
+          className={activationCardClass}
+          data-testid="project-channel-opt-in-card"
+        >
+          <div className={activationHeaderClass}>
+            <div className={activationAvatarClass}>
+              <img
+                src={luminePortrait}
+                alt="Lumine"
+                className={lumineAvatarImgClass}
+              />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div className={activationTitleClass}>Team Channel</div>
+              <div className={activationSubLabelClass}>
+                With Lumine &amp; Twinkle Chat
+              </div>
+            </div>
           </div>
-          <p style={{ margin: 0, color: '#475569', fontSize: '0.92rem' }}>
-            Bring teammates, playtesters, Lumine, and{' '}
-            <code>lumine-cli</code> into one shared live channel synced between{' '}
-            <strong>Build Studio</strong> and <strong>Twinkle Chat</strong>.
+          <p className={activationBodyClass}>
+            Chat with teammates and playtesters right here — Lumine stays quiet
+            until you tap <strong>Ask Lumine</strong> on any message. Synced
+            live with <strong>Twinkle Chat</strong>.
           </p>
           {error ? <div className={errorBannerClass}>{error}</div> : null}
           {state.permissions.isFounder ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <>
               <button
                 type="button"
-                className={approvePrimaryBtnClass}
+                className={activationPrimaryBtnClass}
                 disabled={actionBusyId === 'activate-studio'}
                 onClick={handleActivateStudioChannel}
+                data-testid="start-team-channel-btn"
               >
                 <Icon icon="comments" />
                 {actionBusyId === 'activate-studio'
-                  ? 'Creating Studio Channel...'
-                  : 'Start Private Studio Channel'}
+                  ? 'Starting Team Channel...'
+                  : 'Start Team Channel'}
               </button>
               {state.eligibleGroups.length > 0 ? (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    flexWrap: 'wrap'
-                  }}
-                >
+                <div className={activationLinkSectionClass}>
+                  <label
+                    htmlFor={`pc-link-group-${state.build.id}`}
+                    className={activationLinkLabelClass}
+                  >
+                    Or link an existing Twinkle Chat group
+                  </label>
                   <select
+                    id={`pc-link-group-${state.build.id}`}
                     aria-label="Choose a Twinkle Chat Group to link"
+                    className={activationSelectClass}
                     value={selectedGroupId}
                     onChange={(e) => setSelectedGroupId(Number(e.target.value))}
-                    style={{
-                      flex: '1 1 180px',
-                      padding: '0.45rem 0.65rem',
-                      borderRadius: '10px',
-                      border: '1px solid #cbd5e1',
-                      background: '#ffffff'
-                    }}
                   >
                     {state.eligibleGroups.map((g) => (
                       <option key={g.channelId} value={g.channelId}>
-                        {g.channelName} ({g.memberCount} members)
+                        {g.channelName} ({g.memberCount}{' '}
+                        {g.memberCount === 1 ? 'member' : 'members'})
                       </option>
                     ))}
                   </select>
                   <button
                     type="button"
-                    className={secondaryActionBtnClass}
+                    className={activationSecondaryBtnClass}
                     disabled={actionBusyId === 'link-group' || !selectedGroupId}
                     onClick={handleLinkExistingGroup}
+                    data-testid="link-existing-group-btn"
                   >
-                    Link Existing Group
+                    {actionBusyId === 'link-group'
+                      ? 'Linking Group...'
+                      : 'Link Existing Group'}
                   </button>
                 </div>
               ) : null}
-            </div>
+            </>
           ) : (
-            <div style={{ fontSize: '0.88rem', color: '#64748b' }}>
-              The founder hasn&rsquo;t activated a shared Project Channel for
-              this build yet.
+            <div style={{ fontSize: '1.35rem', color: '#64748b' }}>
+              The founder hasn&rsquo;t turned on a Team Channel for this project
+              yet.
             </div>
           )}
-          {archivedCount > 0 && studioBridge?.onOpenArchivedForum ? (
-            <div>
-              <button
-                type="button"
-                className={subtleBtnClass}
-                onClick={studioBridge.onOpenArchivedForum}
-              >
-                Archived Forum ({archivedCount})
-              </button>
-            </div>
-          ) : null}
         </div>
       </div>
     );
@@ -774,12 +952,12 @@ export default function ProjectChannel({
             style={{
               textAlign: 'center',
               color: '#64748b',
-              fontSize: '0.9rem',
-              padding: '1.5rem 0.5rem'
+              fontSize: '1.35rem',
+              padding: '1.6rem 0.8rem'
             }}
           >
-            Say hello, drop an idea, or mention <strong>@Lumine</strong> when
-            Lumine is on duty.
+            Say hello or chat with your team — tap <strong>Ask Lumine</strong>{' '}
+            on any message when you want Lumine to jump in.
           </div>
         ) : (
           state.messages.map((msg) => (
@@ -788,7 +966,11 @@ export default function ProjectChannel({
               message={msg}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
+              activeRunState={studioBridge?.activeRunState}
               actionBusyId={actionBusyId}
+              onAskLumine={
+                state.permissions.isFounder ? handleAskLumine : undefined
+              }
               onApproveProposal={handleApproveProposal}
               onDismissProposal={handleDismissProposal}
               onTryOptionB={handleTryOptionB}
@@ -813,13 +995,7 @@ export default function ProjectChannel({
             className={composerInputClass}
             value={composerText}
             onChange={(e) => setComposerText(e.target.value)}
-            placeholder={
-              state.link.lumineDutyMode === 'team_mention' ||
-              (state.link.lumineDutyMode === 'owner_only' &&
-                state.permissions.isFounder)
-                ? `Message ${state.channel?.channelName || state.build.title} or @Lumine...`
-                : `Message ${state.channel?.channelName || state.build.title}...`
-            }
+            placeholder="Message your team..."
             disabled={sending}
           />
           <button

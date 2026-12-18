@@ -4,6 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { LUMINE_DUTY_MODE_OPTIONS } from '../src/components/Build/ProjectChannel/types';
+import {
+  finalizeProjectChannelRunWithFallback,
+  isProjectChannelRunFailed,
+  MAX_PROJECT_CHANNEL_REPLY_CHARS,
+  selectCompletedAssistantReply
+} from '../src/components/Build/ProjectChannel/runCompletionHelper';
 
 const viteRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -266,4 +272,249 @@ test('Gate 2 P0/P1/P2 invariants: /chat Approve navigation keys, top-layer CliGu
   assert.match(editorSrc, /onProjectChannelLinked=/);
   assert.match(editorSrc, /hideProjectChannel/);
   assert.match(editorSrc, /archivedForumModalOnly/);
+});
+
+test('Studio Channel Overhaul: distinct Chat Left Sidebar rows, pinned Lumine in Right Members, retired Lumine: Owner only dropdown, real Ask Lumine on any message, Branches & Model/Energy preserved, and warm flat Opt-In Card', () => {
+  const leftChannelSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Chat/LeftMenu/Channels/Channel.tsx'),
+    'utf8'
+  );
+  const rightMembersSrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/containers/Chat/RightMenu/ChatInfo/Members/index.tsx'
+    ),
+    'utf8'
+  );
+  const stripSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/ProjectStrip.tsx'),
+    'utf8'
+  );
+  const stylesSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/styles.ts'),
+    'utf8'
+  );
+  const rowSrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/components/Build/ProjectChannel/ProjectMessageRow.tsx'
+    ),
+    'utf8'
+  );
+  const indexSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/index.tsx'),
+    'utf8'
+  );
+  const chatContextSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/ChatContext.tsx'),
+    'utf8'
+  );
+  const msgBodySrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/containers/Chat/Message/MessageBody/index.tsx'
+    ),
+    'utf8'
+  );
+  const chatPanelSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Build/Editor/ChatPanel/index.tsx'),
+    'utf8'
+  );
+  const editorSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Build/Editor/index.tsx'),
+    'utf8'
+  );
+  const collabSrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/containers/Build/Editor/CollaborationPanel/index.tsx'
+    ),
+    'utf8'
+  );
+  const toolbarSrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/containers/Build/Editor/CollaborationPanel/Toolbar.tsx'
+    ),
+    'utf8'
+  );
+  const chatReducerSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/contexts/Chat/reducer.ts'),
+    'utf8'
+  );
+  const chatSocketSrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/containers/App/Header/hooks/useAPISocket/useChatSocket.ts'
+    ),
+    'utf8'
+  );
+
+  // 1. Distinct Chat Left Sidebar row + Lumine sender preview + zero gradients
+  assert.match(leftChannelSrc, /inset 3px 0 0 #4f46e5/);
+  assert.match(leftChannelSrc, /background-color: #4f46e5;/);
+  assert.match(leftChannelSrc, /Studio<\/span>/);
+  assert.match(leftChannelSrc, /isLuminePreviewMessage/);
+  assert.match(leftChannelSrc, /lumineSender\s*\?\s*'Lumine'/);
+  assert.doesNotMatch(leftChannelSrc, /linear-gradient/);
+
+  // 2. Pinned Lumine in Right Members sidebar beneath owner
+  assert.match(rightMembersSrc, /ZeroPic\/lumine-full\.png/);
+  assert.match(rightMembersSrc, /Studio AI/);
+  assert.match(rightMembersSrc, /LuminePinnedMemberRow/);
+  assert.match(rightMembersSrc, /Number\(member\.id\) === Number\(creatorId\)/);
+
+  // 3. Retired Lumine: Owner only header dropdown + non-clipping 380px Studio header + zero gradients
+  assert.ok(
+    !stripSrc.includes('dutyControl') && !stripSrc.includes('Lumine On Duty'),
+    'Loud purple Lumine: Owner only dropdown must be retired from ProjectStrip'
+  );
+  assert.match(stripSrc, /projectStripStudioTitleClass/);
+  assert.match(stripSrc, /projectStripStudioMemberCountClass/);
+  assert.doesNotMatch(stylesSrc, /linear-gradient/);
+
+  // 4. Real owner-triggered Ask Lumine on EVERY human message (/build & /chat) + real reply persistence
+  assert.match(rowSrc, /ask-lumine-btn-/);
+  assert.match(rowSrc, /Ask Lumine/);
+  assert.match(msgBodySrc, /chat-ask-lumine-btn-/);
+  assert.match(chatContextSrc, /askLumineOnProjectChannelMessage/);
+  assert.match(indexSrc, /askLumineOnProjectChannelMessage/);
+  assert.match(indexSrc, /placeholder="Message your team\.\.\."/);
+  assert.match(editorSrc, /replyContent: latestAssistantReply/);
+  assert.match(editorSrc, /diffSummary,/);
+
+  // 5. Build Studio keeps Branches & Lumine Model/AI Energy accessible when Studio Channel is active
+  assert.match(chatPanelSrc, /studio-channel-nav-toggle/);
+  assert.match(chatPanelSrc, /label: 'Studio Channel'/);
+  assert.match(chatPanelSrc, /label: 'Branches'/);
+  assert.doesNotMatch(chatPanelSrc, /linear-gradient/);
+
+  // 6. Warm flat Opt-In Card + non-overflowing select + single canonical Archive count
+  assert.match(indexSrc, /ZeroPic\/lumine-full\.png/);
+  assert.match(indexSrc, /Start Team Channel/);
+  assert.match(indexSrc, /Link Existing Group/);
+  assert.ok(
+    !indexSrc.includes('<code>lumine-cli</code>'),
+    'Opt-in card hero must use kid-friendly plain copy without raw lumine-cli jargon'
+  );
+  assert.ok(
+    !indexSrc.includes('Archived Forum ({archivedCount})'),
+    'Duplicate Archived Forum button inside opt-in card must be removed'
+  );
+  assert.match(collabSrc, /canonicalArchivedForumCount/);
+  assert.match(toolbarSrc, /toolbar-archive-btn/);
+
+  // 7. Immediate Chat sidebar sync on activation / link / unlink
+  assert.match(chatReducerSrc, /case 'UPSERT_PROJECT_CHANNEL_SUMMARY':/);
+  assert.match(chatReducerSrc, /case 'UPDATE_CHANNEL_PROJECT_METADATA':/);
+  assert.match(chatSocketSrc, /project_channel_created/);
+  assert.match(chatSocketSrc, /project_channel_unlinked/);
+  assert.match(indexSrc, /onUpsertProjectChannelSummary/);
+});
+
+test('Gate 2 regression (P0-2, P0-3, P1-2, P1-3, P2-3): terminalState failure detection, baseline Set vs Date.now() IDs, reply clamp, completion fallback, Try Option B launch, dismiss stops active run, isLumineSender guard, and strict reducer user guard', async () => {
+  // P0-2: terminalState & error detection
+  assert.equal(isProjectChannelRunFailed({ terminalState: 'error', error: null }), true);
+  assert.equal(isProjectChannelRunFailed({ terminalState: 'stopped', error: null }), true);
+  assert.equal(isProjectChannelRunFailed({ terminalState: null, error: 'Out of AI Energy' }), true);
+  assert.equal(isProjectChannelRunFailed({ terminalState: 'complete', error: null }), false);
+
+  // P0-3: baseline Set avoids Date.now() poisoning smaller DB message IDs
+  const transientLocalId = Date.now();
+  const baseline = new Set<number>([101, transientLocalId]);
+  const selected = selectCompletedAssistantReply({
+    messages: [
+      { id: 101, role: 'assistant', content: 'Old persisted message' },
+      { id: transientLocalId, role: 'assistant', content: 'Old transient local message' },
+      { id: 45123, role: 'assistant', content: 'Added the cyan boost pad!' }
+    ],
+    baselineAssistantMessageIds: baseline,
+    activeRunRequestId: null
+  });
+  assert.equal(selected, 'Added the cyan boost pad!');
+
+  // P0-3: activeRunRequestId prevents misattributing an earlier queued run's reply
+  assert.equal(
+    selectCompletedAssistantReply({
+      messages: [
+        { id: 45120, role: 'assistant', requestId: 'req-earlier', content: 'Earlier run reply' }
+      ],
+      baselineAssistantMessageIds: new Set<number>(),
+      activeRunRequestId: 'req-ours'
+    }),
+    undefined
+  );
+  assert.equal(
+    selectCompletedAssistantReply({
+      messages: [
+        { id: 45120, role: 'assistant', requestId: 'req-earlier', content: 'Earlier run reply' },
+        { id: 45121, role: 'assistant', requestId: 'req-ours', content: 'Our real run reply' }
+      ],
+      baselineAssistantMessageIds: new Set<number>(),
+      activeRunRequestId: 'req-ours'
+    }),
+    'Our real run reply'
+  );
+
+  // P0-3: replyContent clamped to <= MAX_PROJECT_CHANNEL_REPLY_CHARS (3200)
+  const clamped = selectCompletedAssistantReply({
+    messages: [{ id: 500, role: 'assistant', content: 'x'.repeat(5000) }],
+    baselineAssistantMessageIds: new Set<number>()
+  });
+  assert.equal(clamped?.length, MAX_PROJECT_CHANNEL_REPLY_CHARS);
+
+  // P0-3: completion failure falls back to status: 'failed' without replyContent
+  const calls: any[] = [];
+  await finalizeProjectChannelRunWithFallback(
+    async (payload) => {
+      calls.push(payload);
+      if (calls.length === 1) throw new Error('secret_detected');
+    },
+    {
+      buildId: 363,
+      messageId: 900,
+      replyContent: 'some reply',
+      status: 'preview_ready'
+    }
+  );
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], {
+    buildId: 363,
+    messageId: 900,
+    status: 'failed'
+  });
+
+  // Structural checks for P1-2, P1-3, P2-3
+  const indexSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/index.tsx'),
+    'utf8'
+  );
+  const chatContextSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/ChatContext.tsx'),
+    'utf8'
+  );
+  const editorSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Build/Editor/index.tsx'),
+    'utf8'
+  );
+  const msgBodySrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Chat/Message/MessageBody/index.tsx'),
+    'utf8'
+  );
+  const chatReducerSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/contexts/Chat/reducer.ts'),
+    'utf8'
+  );
+
+  assert.match(indexSrc, /onCancelApprovedBuild\?\.\(messageId\)/);
+  assert.match(editorSrc, /handleCancelApprovedProjectChannelBuild/);
+  assert.match(editorSrc, /currentBuildRunView\.terminalState/);
+  assert.match(editorSrc, /currentBuildRunView\.error/);
+  assert.match(indexSrc, /handleTryOptionB[\s\S]*?onLaunchApprovedBuild/);
+  assert.match(chatContextSrc, /onTryOptionB[\s\S]*?approvedProjectChannelBuild/);
+  assert.match(msgBodySrc, /!message\?\.isLumineSender/);
+  assert.match(
+    chatReducerSrc,
+    /case 'UPSERT_PROJECT_CHANNEL_SUMMARY':\s*\{\s*if \(!canonicalApplyOwnerMatchesBoundUser\(state, action\.userId\)\)/
+  );
 });

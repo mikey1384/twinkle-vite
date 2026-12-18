@@ -1,13 +1,12 @@
-import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import { trackEvent } from '~/helpers/analytics';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import {
   useAppContext,
-  useChatContext,
   useExploreContext,
   useKeyContext
 } from '~/contexts';
@@ -26,25 +25,13 @@ import {
 import ErrorBoundary from '~/components/ErrorBoundary';
 import AICard from '~/components/AICard';
 import AICardModal from '~/components/Modals/AICardModal';
-import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import VideoThumb from '~/components/VideoThumb';
-import UsernameText from '~/components/Texts/UsernameText';
-import { addCommasToNumber, capitalize } from '~/helpers/stringHelpers';
-import { isRevealedDiscoverCard } from '~/helpers/aiCardDisplay';
-import { timeSince } from '~/helpers/timeStampHelpers';
+import SubjectCardGrid from '../Subjects/SubjectCardGrid';
+import DiscoverNewspaperHero from './DiscoverNewspaperHero';
 
 const MIN_SHELF_ITEMS = 4;
-
-const QUALITY_RANK: Record<string, number> = {
-  black: 6,
-  legendary: 5,
-  elite: 4,
-  rare: 3,
-  superior: 2,
-  common: 1
-};
 
 const discoverWrapClass = css`
   width: 100%;
@@ -122,69 +109,6 @@ const updatePillClass = css`
     box-shadow:
       var(--tw-shadow-pop),
       0 0 0 3px var(--tw-accent-ring, rgba(37, 99, 235, 0.25));
-  }
-`;
-
-const spotlightCardClass = css`
-  width: 100%;
-  min-height: 248px;
-  border-radius: 18px;
-  border: 1px solid #e2e8f0;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #312e81 100%);
-  color: #ffffff;
-  padding: 28px 32px;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 28px;
-  overflow: hidden;
-  @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: 1fr;
-    padding: 20px;
-    min-height: 220px;
-    gap: 18px;
-  }
-`;
-
-const spotlightEyebrowClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #fbbf24;
-  margin-bottom: 10px;
-`;
-
-const spotlightTitleClass = css`
-  margin: 0 0 10px;
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  @media (max-width: ${mobileMaxWidth}) {
-    font-size: 22px;
-  }
-`;
-
-const spotlightBodyClass = css`
-  margin: 0 0 18px;
-  font-size: 15px;
-  line-height: 1.55;
-  color: rgba(241, 245, 249, 0.88);
-  max-width: 56ch;
-`;
-
-const spotlightMediaClass = css`
-  width: 164px;
-  flex-shrink: 0;
-  @media (max-width: ${mobileMaxWidth}) {
-    width: 148px;
-    justify-self: center;
   }
 `;
 
@@ -458,98 +382,21 @@ const emptyTabStateClass = css`
   box-sizing: border-box;
 `;
 
-const subjectsGridClass = css`
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 16px;
-  @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-`;
-
-const subjectCardClass = css`
-  border-radius: 14px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  padding: 16px 18px;
-  box-sizing: border-box;
-  min-width: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 136px;
-  cursor: pointer;
-  transition:
-    border-color 0.16s ease,
-    box-shadow 0.16s ease,
-    transform 0.16s ease;
-  &:hover {
-    border-color: #cbd5e1;
-    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
-    transform: translateY(-2px);
-  }
-`;
-
-const subjectTitleClass = css`
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: #0f172a;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-`;
-
-const subjectExcerptClass = css`
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: #475569;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-`;
-
-const subjectMetaClass = css`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12.5px;
-  color: #64748b;
-  flex-wrap: wrap;
-`;
-
-function stripExcerpt(text: string): string {
-  return String(text || '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/https?:\/\/\S+/gi, ' ')
-    .replace(/[#*_`>[\]()!]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 function ShowcaseColumnCard({
   title,
   headerControl,
   seeAllTo,
   testId,
+  telemetryShelf,
+  onSeeAll,
   children
 }: {
   title: string;
   headerControl?: React.ReactNode;
   seeAllTo: string;
   testId: string;
+  telemetryShelf?: 'ai_cards' | 'lumine_apps';
+  onSeeAll?: () => void;
   children: React.ReactNode;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -557,6 +404,13 @@ function ShowcaseColumnCard({
   function scrollByOffset(direction: -1 | 1) {
     const el = trackRef.current;
     if (!el) return;
+    if (telemetryShelf) {
+      reportFeatureHealth({
+        feature: 'explore_engagement',
+        outcome: 'carousel_scroll',
+        detail: telemetryShelf
+      });
+    }
     el.scrollBy({
       left: direction * Math.max(240, el.clientWidth * 0.75),
       behavior: 'smooth'
@@ -587,7 +441,7 @@ function ShowcaseColumnCard({
           >
             <Icon icon="chevron-right" />
           </button>
-          <Link to={seeAllTo} className={seeAllLinkClass}>
+          <Link to={seeAllTo} className={seeAllLinkClass} onClick={onSeeAll}>
             <span>See all</span>
             <Icon icon="chevron-right" />
           </Link>
@@ -604,11 +458,15 @@ function HorizontalShelf({
   title,
   seeAllTo,
   testId,
+  telemetryShelf,
+  onSeeAll,
   children
 }: {
   title: string;
   seeAllTo: string;
   testId: string;
+  telemetryShelf?: 'reflections' | 'videos';
+  onSeeAll?: () => void;
   children: React.ReactNode;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -616,6 +474,13 @@ function HorizontalShelf({
   function scrollByOffset(direction: -1 | 1) {
     const el = trackRef.current;
     if (!el) return;
+    if (telemetryShelf) {
+      reportFeatureHealth({
+        feature: 'explore_engagement',
+        outcome: 'carousel_scroll',
+        detail: telemetryShelf
+      });
+    }
     el.scrollBy({
       left: direction * Math.max(320, el.clientWidth * 0.7),
       behavior: 'smooth'
@@ -643,7 +508,7 @@ function HorizontalShelf({
           >
             <Icon icon="chevron-right" />
           </button>
-          <Link to={seeAllTo} className={seeAllLinkClass}>
+          <Link to={seeAllTo} className={seeAllLinkClass} onClick={onSeeAll}>
             <span>See all</span>
             <Icon icon="chevron-right" />
           </Link>
@@ -662,10 +527,11 @@ export default function Discover() {
 }
 
 function DiscoverShelves() {
-  const navigate = useNavigate();
-  const cardObj = useChatContext((v) => v.state.cardObj);
   const viewerId = Number(useKeyContext((v) => v.myState.userId) || 0);
 
+  const getNewspaperCurrent = useAppContext(
+    (v) => v.requestHelpers.getNewspaperCurrent
+  );
   const loadAICards = useAppContext((v) => v.requestHelpers.loadAICards);
   const loadDiscoverAICards = useAppContext(
     (v) => v.requestHelpers.loadDiscoverAICards
@@ -709,7 +575,8 @@ function DiscoverShelves() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const {
-    spotlightCard: discoverSpotlightCard,
+    newspaper,
+    newspaperStatus,
     featuredCards: freshCards,
     buyNowCards,
     subjects,
@@ -731,6 +598,7 @@ function DiscoverShelves() {
     let cancelled = false;
     const isCancelled = () => cancelled;
     const helpers: DiscoverHelpers = {
+      getNewspaperCurrent,
       loadAICards,
       loadDiscoverAICards,
       loadFilteredAICards,
@@ -794,24 +662,6 @@ function DiscoverShelves() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const spotlightCard = useMemo(() => {
-    // A live update can burn or seal a card after its shelf was fetched.
-    const canSpotlight = (card: any) =>
-      isRevealedDiscoverCard(card) &&
-      isRevealedDiscoverCard({ ...card, ...cardObj[card.id] });
-    if (canSpotlight(discoverSpotlightCard)) return discoverSpotlightCard;
-    const pool = [...freshCards, ...buyNowCards].filter(canSpotlight);
-    if (!pool.length) return null;
-    return pool.sort(
-      (a, b) =>
-        (Number(b.level) === 6 ? 1 : 0) - (Number(a.level) === 6 ? 1 : 0) ||
-        (QUALITY_RANK[String(b.quality || '').toLowerCase()] || 0) -
-          (QUALITY_RANK[String(a.quality || '').toLowerCase()] || 0) ||
-        Number(b.id || 0) - Number(a.id || 0)
-    )[0];
-  }, [cardObj, discoverSpotlightCard, freshCards, buyNowCards]);
-
-  const spotlightSubject = !spotlightCard ? subjects[0] || null : null;
   const hasAICardsColumn = freshCards.length > 0 || buyNowCards.length > 0;
   const hasLumineAppsColumn = builds.length > 0;
   const activeAICards =
@@ -821,6 +671,7 @@ function DiscoverShelves() {
 
   if (
     !loaded &&
+    !newspaper &&
     !freshCards.length &&
     !builds.length &&
     !subjects.length &&
@@ -857,100 +708,11 @@ function DiscoverShelves() {
             </button>
           </div>
         ) : null}
-        {/* 1. Single Non-Autoplaying Editorial Spotlight Banner */}
-        {spotlightCard ? (
-          <section
-            className={spotlightCardClass}
-            data-testid="discover-spotlight"
-          >
-            <div>
-              <div className={spotlightEyebrowClass}>
-                <Icon icon="sparkles" />
-                <span>
-                  {Number(spotlightCard.level) === 6
-                    ? String(spotlightCard.style || '').toLowerCase() ===
-                      'word battle'
-                      ? 'Featured Word Battle Black Card'
-                      : 'Featured Black AI Card'
-                    : 'Featured AI Card'}
-                  {spotlightCard.quality && spotlightCard.quality !== '???'
-                    ? ` · ${capitalize(spotlightCard.quality)}`
-                    : ''}
-                </span>
-              </div>
-              <h2 className={spotlightTitleClass}>
-                #{spotlightCard.id}{' '}
-                {spotlightCard.word && spotlightCard.word !== '???'
-                  ? spotlightCard.word
-                  : 'Collector Card'}
-              </h2>
-              <p className={spotlightBodyClass}>
-                {spotlightCard.owner?.username
-                  ? `Collected by ${spotlightCard.owner.username}. `
-                  : ''}
-                {spotlightCard.askPrice
-                  ? `Listed for ${addCommasToNumber(spotlightCard.askPrice)} Twinkle Coins. `
-                  : ''}
-                Browse live community AI Cards, trade favorites, or explore
-                fresh creations across Twinkle.
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                <Button
-                  variant="solid"
-                  color="gold"
-                  shape="rounded"
-                  size="md"
-                  onClick={() => openCard(spotlightCard.id, 'featured')}
-                >
-                  <span>Inspect Card</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  color="white"
-                  shape="rounded"
-                  size="md"
-                  onClick={() => navigate('/ai-cards')}
-                >
-                  <span>Browse AI Cards</span>
-                </Button>
-              </div>
-            </div>
-            <div className={spotlightMediaClass}>
-              <AICard
-                card={spotlightCard}
-                fluid
-                detailShown
-                onClick={() => openCard(spotlightCard.id, 'featured')}
-              />
-            </div>
-          </section>
-        ) : spotlightSubject ? (
-          <section
-            className={spotlightCardClass}
-            data-testid="discover-spotlight"
-          >
-            <div>
-              <div className={spotlightEyebrowClass}>
-                <Icon icon="sparkles" />
-                <span>Featured Subject</span>
-              </div>
-              <h2 className={spotlightTitleClass}>{spotlightSubject.title}</h2>
-              <p className={spotlightBodyClass}>
-                {stripExcerpt(spotlightSubject.description) ||
-                  'Join this fresh community discussion on Twinkle.'}
-              </p>
-              <Button
-                variant="solid"
-                color="gold"
-                shape="rounded"
-                size="md"
-                onClick={() => openSubject(spotlightSubject.id)}
-              >
-                <span>Read Subject</span>
-              </Button>
-            </div>
-          </section>
-        ) : null}
+        {/* 1. Twinkle Newspaper Front Page Hero */}
+        <DiscoverNewspaperHero
+          newspaper={newspaper}
+          status={newspaperStatus}
+        />
 
         {/* 2. Prime 2-Column Showcase Band: AI Cards (Featured | For Sale) + Lumine Apps */}
         {hasAICardsColumn || hasLumineAppsColumn ? (
@@ -967,6 +729,8 @@ function DiscoverShelves() {
                 title="AI Cards"
                 seeAllTo={aiCardsSeeAllTo}
                 testId="discover-shelf-fresh-cards"
+                telemetryShelf="ai_cards"
+                onSeeAll={() => handleSeeAll('ai_cards', 'cards', 'card')}
                 headerControl={
                   <div
                     className={segmentedToggleClass}
@@ -1022,6 +786,8 @@ function DiscoverShelves() {
                 title="Lumine Apps"
                 seeAllTo="/build"
                 testId="discover-shelf-apps"
+                telemetryShelf="lumine_apps"
+                onSeeAll={() => handleSeeAll('lumine_apps', 'apps', 'app')}
               >
                 {builds.map((app) => {
                   const rawThumb = String(
@@ -1035,7 +801,15 @@ function DiscoverShelves() {
                   return (
                     <Link
                       key={app.id}
-                      onClick={() => trackEvent('discover_select', {shelf:'apps',action:'open',tab:'all',content_type:'app'})}
+                      onClick={() => {
+                        reportFeatureHealth({
+                          feature: 'explore_engagement',
+                          outcome: 'shelf_open',
+                          detail: 'lumine_apps',
+                          attemptKey: `app:${app.id}`
+                        });
+                        trackEvent('discover_select', {shelf:'apps',action:'open',tab:'all',content_type:'app'});
+                      }}
                       to={`/app/${app.id}`}
                       className={appShelfItemClass}
                     >
@@ -1087,7 +861,7 @@ function DiscoverShelves() {
           </div>
         ) : null}
 
-        {/* 3. Hot Subjects Shelf (2-col clean text cards) */}
+        {/* 3. Hot Subjects Shelf (Unified Option B Color-Banded SubjectCardGrid) */}
         {subjects.length >= MIN_SHELF_ITEMS ? (
           <section
             className={shelfSectionClass}
@@ -1095,71 +869,33 @@ function DiscoverShelves() {
           >
             <div className={shelfHeaderClass}>
               <h2 className={shelfTitleClass}>Hot Subjects</h2>
-              <Link to="/subjects" className={seeAllLinkClass}>
+              <Link
+                to="/subjects"
+                className={seeAllLinkClass}
+                onClick={() => handleSeeAll('subjects', 'subjects', 'subject')}
+              >
                 <span>See all</span>
                 <Icon icon="chevron-right" />
               </Link>
             </div>
-            <div className={subjectsGridClass}>
-              {subjects.map((subject) => {
-                const excerpt = stripExcerpt(subject.description);
-                const replyCount = Number(
-                  subject.numComments ?? subject.commentCount ?? 0
-                );
-                const likeCount = Array.isArray(subject.likes)
-                  ? subject.likes.length
-                  : Number(subject.numLikes || 0);
-                return (
-                  <article
-                    key={subject.id}
-                    className={subjectCardClass}
-                    onClick={() => openSubject(subject.id)}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {Number(subject.prestigeLevel) >= 1 ? (
-                        <span style={{ display: 'flex' }}>
-                          <SubjectPrestigeBadge
-                            level={subject.prestigeLevel}
-                            sparkPoints={subject.sparkPoints}
-                            sparkLevelMin={subject.sparkLevelMin}
-                            sparkNextLevelAt={subject.sparkNextLevelAt}
-                            qualifiedCommenters={
-                              subject.prestigeQualifiedCommenters
-                            }
-                          />
-                        </span>
-                      ) : null}
-                      <h3 className={subjectTitleClass}>{subject.title}</h3>
-                      {excerpt ? (
-                        <p className={subjectExcerptClass}>{excerpt}</p>
-                      ) : null}
-                    </div>
-                    <div className={subjectMetaClass}>
-                      <span onClick={(e) => e.stopPropagation()}>
-                        {subject.uploader?.username ? (
-                          <UsernameText user={subject.uploader} />
-                        ) : (
-                          'Community'
-                        )}
-                        {subject.timeStamp
-                          ? ` · ${timeSince(subject.timeStamp)}`
-                          : ''}
-                      </span>
-                      <span style={{ display: 'inline-flex', gap: '10px' }}>
-                        {likeCount > 0 ? (
-                          <span>
-                            <Icon icon="thumbs-up" /> {likeCount}
-                          </span>
-                        ) : null}
-                        <span>
-                          <Icon icon="comment" /> {replyCount}
-                        </span>
-                      </span>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+            <SubjectCardGrid
+              subjects={subjects}
+              anchorPrefix="discover-hot"
+              onOpenSubject={(subject) => {
+                reportFeatureHealth({
+                  feature: 'explore_engagement',
+                  outcome: 'shelf_open',
+                  detail: 'subjects',
+                  attemptKey: `subject:${subject.id}`
+                });
+                trackEvent('discover_select', {
+                  shelf: 'subjects',
+                  action: 'open',
+                  tab: 'all',
+                  content_type: 'subject'
+                });
+              }}
+            />
           </section>
         ) : null}
 
@@ -1171,11 +907,21 @@ function DiscoverShelves() {
             title="Trending Videos"
             seeAllTo="/videos"
             testId="discover-shelf-videos"
+            telemetryShelf="videos"
+            onSeeAll={() => handleSeeAll('videos', 'videos', 'video')}
           >
             {videos.map((video) => (
               <div key={video.id} className={videoShelfItemClass} onClickCapture={e => {
                 const link = (e.target as Element).closest('a');
-                if (link?.pathname === '/videos/' + video.id) trackEvent('discover_select', {shelf:'videos',action:'open',tab:'all',content_type:'video'});
+                if (link?.pathname === '/videos/' + video.id) {
+                  reportFeatureHealth({
+                    feature: 'explore_engagement',
+                    outcome: 'shelf_open',
+                    detail: 'videos',
+                    attemptKey: `video:${video.id}`
+                  });
+                  trackEvent('discover_select', {shelf:'videos',action:'open',tab:'all',content_type:'video'});
+                }
               }}>
                 <VideoThumb
                   to={`videos/${video.id}`}
@@ -1204,16 +950,41 @@ function DiscoverShelves() {
       wrapRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     }
   }
+  function handleSeeAll(
+    detail: 'ai_cards' | 'lumine_apps' | 'subjects' | 'reflections' | 'videos',
+    shelf: 'cards' | 'apps' | 'subjects' | 'reflections' | 'videos',
+    contentType: 'card' | 'app' | 'subject' | 'dailyReflection' | 'video'
+  ) {
+    reportFeatureHealth({
+      feature: 'explore_engagement',
+      outcome: 'see_all',
+      detail,
+      attemptKey: `see_all:${detail}:${Date.now()}`
+    });
+    trackEvent('discover_select', {
+      shelf,
+      action: 'see_all',
+      tab: 'all',
+      content_type: contentType
+    });
+  }
   function openCard(id: number, tab: 'featured'|'for_sale') {
+    reportFeatureHealth({
+      feature: 'explore_engagement',
+      outcome: 'shelf_open',
+      detail: tab === 'for_sale' ? 'ai_cards_for_sale' : 'ai_cards_featured',
+      attemptKey: `card:${id}`
+    });
     trackEvent('discover_select', {shelf:'cards',action:'open',tab,content_type:'card'});
     setActiveCardId(Number(id));
   }
-  function openSubject(id: number) {
-    trackEvent('discover_select', {shelf:'subjects',action:'open',tab:'all',content_type:'subject'});
-    navigate(`/subjects/${id}`);
-  }
   function selectTab(next: 'featured'|'forSale') {
     if (aiCardTab === next) return;
+    reportFeatureHealth({
+      feature: 'explore_engagement',
+      outcome: 'subtab_switch',
+      detail: next === 'forSale' ? 'ai_cards_for_sale' : 'ai_cards_featured'
+    });
     trackEvent('discover_select', {shelf:'cards',action:'tab',tab: next === 'forSale' ? 'for_sale' : 'featured',content_type:'card'});
     setAiCardTab(next);
   }
@@ -1236,14 +1007,22 @@ const reflectionShelfCardClass = css`
     transform 0.16s ease,
     border-color 0.16s ease,
     box-shadow 0.16s ease;
-  &:hover,
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      text-decoration: none !important;
+      transform: translateY(-2px);
+      border-color: #cbd5e1;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+    }
+    &:hover strong {
+      color: var(--tw-tab-ink, var(--tw-accent, #2563eb));
+    }
+  }
   &:focus-visible {
     text-decoration: none !important;
-    transform: translateY(-2px);
     border-color: #cbd5e1;
     box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
   }
-  &:hover strong,
   &:focus-visible strong {
     color: var(--tw-tab-ink, var(--tw-accent, #2563eb));
   }
@@ -1294,6 +1073,21 @@ function SharedReflections({
         title="Shared Reflections"
         seeAllTo="/reflections"
         testId="discover-shelf-reflections"
+        telemetryShelf="reflections"
+        onSeeAll={() => {
+          reportFeatureHealth({
+            feature: 'explore_engagement',
+            outcome: 'see_all',
+            detail: 'reflections',
+            attemptKey: `see_all:reflections:${Date.now()}`
+          });
+          trackEvent('discover_select', {
+            shelf: 'reflections',
+            action: 'see_all',
+            tab: 'all',
+            content_type: 'dailyReflection'
+          });
+        }}
       >
         {feeds.map((feed) => {
           const { contentId, previewContent: preview } = feed;
@@ -1314,6 +1108,20 @@ function SharedReflections({
               key={contentId}
               to={`/daily-reflections/${contentId}`}
               className={reflectionShelfCardClass}
+              onClick={() => {
+                reportFeatureHealth({
+                  feature: 'explore_engagement',
+                  outcome: 'shelf_open',
+                  detail: 'reflections',
+                  attemptKey: `reflection:${contentId}`
+                });
+                trackEvent('discover_select', {
+                  shelf: 'reflections',
+                  action: 'open',
+                  tab: 'all',
+                  content_type: 'dailyReflection'
+                });
+              }}
             >
               {metaParts.length > 0 ? (
                 <small>{metaParts.join(' · ')}</small>
@@ -1328,7 +1136,24 @@ function SharedReflections({
       {status === 'ready' && !feeds.length && (
         <p style={{ color: '#64748b', margin: 0 }}>No shared reflections yet.</p>
       )}
-      <Link className={seeAllLinkClass} to="/daily-reflection">
+      <Link
+        className={seeAllLinkClass}
+        to="/daily-reflection"
+        onClick={() => {
+          reportFeatureHealth({
+            feature: 'explore_engagement',
+            outcome: 'see_all',
+            detail: 'write_reflection',
+            attemptKey: `see_all:write_reflection:${Date.now()}`
+          });
+          trackEvent('discover_select', {
+            shelf: 'reflections',
+            action: 'cta',
+            tab: 'all',
+            content_type: 'dailyReflection'
+          });
+        }}
+      >
         Write Today’s Reflection →
       </Link>
     </div>

@@ -3,11 +3,15 @@ import { mobileMaxWidth } from '~/constants/css';
 export function getHomeFeedContentPath({
   contentId,
   contentType,
-  rootType
+  rootType,
+  dayIndex,
+  deepPath
 }: {
   contentId: number;
   contentType: string;
   rootType?: string;
+  dayIndex?: number | null;
+  deepPath?: string | null;
 }) {
   // a Bridge Builder step milestone opens its own page (comments, recommend,
   // reward live there); the page links to the crew
@@ -15,6 +19,19 @@ export function getHomeFeedContentPath({
   if (contentType === 'arenaChallenge') return `/arena-challenges/${contentId}`;
   if (contentType === 'domainLaunch') return `/domain-launches/${contentId}`;
   if (contentType === 'spotlightMoment') return `/moments/${contentId}`;
+  if (contentType === 'newspaperEdition') {
+    if (
+      typeof deepPath === 'string' &&
+      deepPath.startsWith('/') &&
+      !deepPath.startsWith('//')
+    ) {
+      return deepPath;
+    }
+    if (typeof dayIndex === 'number' && Number.isFinite(dayIndex)) {
+      return `/newspaper/${dayIndex}`;
+    }
+    return '/newspaper';
+  }
   if (contentType === 'url') return `/links/${contentId}`;
   if (contentType === 'aiStory') return `/ai-stories/${contentId}`;
   if (contentType === 'aiCard') return `/ai-card-summons/${contentId}`;

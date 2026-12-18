@@ -2,12 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { useAppContext, useKeyContext, useNotiContext } from '~/contexts';
 import { buildTodayStatsPatchFromDailyTaskStatus } from '~/helpers';
+import { mobileMaxWidth } from '~/constants/css';
+import AskAgentButton from '~/components/Buttons/AskAgentButton';
 import RewardChips from '~/components/RewardChips';
 import { WEBSITE_AGENT_NO_PLAY_ATTRIBUTE, WEBSITE_AGENT_OFF_LIMITS_ATTRIBUTE } from '~/helpers/websiteAgentPage';
 import Icon from '~/components/Icon';
 import ArenaLoader from '../ArenaLoader';
 import PaperText from '../PaperText';
 import { ARENA } from '../theme';
+import { buildTodayAskContext, shouldShowTodayStickyBar } from './askContext';
 import LearningScene from './LearningScene';
 import PromptMedia, { PromptPicture, type MediaStatus } from './PromptMedia';
 import type { Profile, Prompt, TodayState } from './types';
@@ -106,6 +109,19 @@ export default function TodayQuestion({ sharedId = 0, review = false }: { shared
   const step = lesson?.steps[lessonIndex];
   const showLesson = q?.attempted && (!q.completedVia || exploring);
   const showCheck = showLesson && lesson && lessonIndex >= lesson.totalSteps;
+  const showStickyBar = shouldShowTodayStickyBar({
+    setup,
+    viewingFocus,
+    assignment: q
+  });
+  const askContext = buildTodayAskContext({
+    shared,
+    sharedId,
+    assignment: q,
+    showLesson: Boolean(showLesson),
+    showCheck: Boolean(showCheck),
+    lessonIndex
+  });
   // a failed answer, lesson step or check keeps its message beside the button
   // that was tapped, while that button is on screen; anything else is shown
   // at the top
@@ -184,7 +200,6 @@ export default function TodayQuestion({ sharedId = 0, review = false }: { shared
             <p className={mutedCls}>{shared
               ? `Try more from Home: the first ${data.paidPerDay} each day pay. Your own Today’s Challenge is separate.`
               : 'A new question unlocks at 9 AM Korea time, when one is ready.'}</p>
-            {!exploring && <button className={primaryCls} onClick={() => { setExploring(true); setLessonIndex(0); }}>{q.completedVia === 'correct' ? 'Explore the explanation' : 'Review what I learned'}</button>}
           </div>}
           {!q.attempted ? <div className={paperCls}>
             <span className={eyebrowCls}>{q.skill}</span><h2>{q.title}</h2>
@@ -218,17 +233,78 @@ export default function TodayQuestion({ sharedId = 0, review = false }: { shared
               {inlineError && errorAt === 'lesson' && errorBanner(true)}
               {step.response && <div className={feedbackCls} role="status"><PaperText text={step.response.feedback} /></div>}
             </>}
-            <div className={actionsCls}>
-              {lessonIndex > 0 && <button className={linkCls} disabled={busy} onClick={() => setLessonIndex(i => i - 1)}>Back</button>}
-              {!showCheck && <button className={primaryCls} disabled={busy || lesson.completedSteps <= lessonIndex} onClick={() => setLessonIndex(i => i + 1)}>{lessonIndex + 1 === lesson.totalSteps ? 'Try the understanding check' : 'Next step'}</button>}
-              {exploring && q.completedVia && <button className={linkCls} onClick={() => setExploring(false)}>Done reviewing</button>}
-            </div>
           </div>}
         </>
       )}
       <p className={footCls}>{shared
         ? `The first ${data.paidPerDay} shared questions you clear each day pay, and a paid one clears A. One try per question.`
         : 'One reward per day. First try or guided learning both clear A. Basic and Excellence bonuses keep their own goals.'}</p>
+      {showStickyBar && askContext && (
+        <div
+          className={stickyBarCls}
+          role="region"
+          aria-label="Challenge actions"
+        >
+          <div className={stickyLeftCls}>
+            <AskAgentButton
+              context={askContext}
+              forceFullDock
+              showLabelOnMobile
+              className={stickyAskBtnCls}
+            />
+          </div>
+          <div className={stickyRightCls}>
+            {showLesson && lesson ? (
+              <>
+                {lessonIndex > 0 && (
+                  <button
+                    type="button"
+                    className={stickySecondaryCls}
+                    disabled={busy}
+                    onClick={() => setLessonIndex(i => i - 1)}
+                  >
+                    Back
+                  </button>
+                )}
+                {!showCheck && (
+                  <button
+                    type="button"
+                    className={stickyPrimaryCls}
+                    disabled={busy || lesson.completedSteps <= lessonIndex}
+                    onClick={() => setLessonIndex(i => i + 1)}
+                  >
+                    {lessonIndex + 1 === lesson.totalSteps
+                      ? 'Try the understanding check'
+                      : 'Next step'}
+                  </button>
+                )}
+                {exploring && q?.completedVia && (
+                  <button
+                    type="button"
+                    className={stickySecondaryCls}
+                    onClick={() => setExploring(false)}
+                  >
+                    Done reviewing
+                  </button>
+                )}
+              </>
+            ) : q?.completedVia && !exploring ? (
+              <button
+                type="button"
+                className={stickyPrimaryCls}
+                onClick={() => {
+                  setExploring(true);
+                  setLessonIndex(0);
+                }}
+              >
+                {q.completedVia === 'correct'
+                  ? 'Explore the explanation'
+                  : 'Review what I learned'}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      )}
     </section>
   );
 
@@ -365,3 +441,144 @@ const feedbackCls = css`padding: 1.1rem; border-left: 4px solid #3b795b; backgro
 const learningNoteCls = css`padding: 1rem; background: #fff5d7; border-radius: 8px; margin-bottom: 1.5rem;`;
 const focusListCls = css`display: grid; gap: 0.9rem; margin: 1.2rem 0; > div { display: grid; gap: 0.2rem; padding: 0.9rem 1rem; border: 2px solid #e1e4e7; border-radius: 8px; } dt { font-size: max(1.1rem, 13px); font-weight: 700; color: #556168; } dd { margin: 0; font-weight: 800; overflow-wrap: anywhere; }`;
 const summaryCls = css`white-space: pre-wrap;`;
+const stickyBarCls = css`
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 1rem;
+  padding: 0.9rem 1.15rem;
+  background: ${ARENA.paper};
+  border: 2.5px solid ${ARENA.ink};
+  border-radius: 12px;
+  box-shadow: 3px 4px 0 ${ARENA.ink};
+  @media (max-width: ${mobileMaxWidth}) {
+    bottom: var(--mobile-nav-total-height, 70px);
+    padding: 0.85rem 0.95rem;
+    gap: 0.65rem;
+    border-radius: 12px 12px 0 0;
+    border-bottom: 0;
+    box-shadow: 0 -2px 0 rgba(29, 27, 24, 0.08);
+  }
+`;
+const stickyLeftCls = css`
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+`;
+const stickyRightCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+  max-width: 100%;
+`;
+const stickyAskBtnCls = css`
+  && {
+    --tw-action-h: 44px;
+    --tw-action-lip: ${ARENA.ink};
+    border: 2px solid ${ARENA.ink};
+    background: #ffffff;
+    color: ${ARENA.ink};
+    border-radius: 8px;
+    padding: 0 14px;
+    font-size: 14.5px;
+    font-weight: 700;
+    box-shadow: 0 2px 0 ${ARENA.ink};
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled):hover {
+        background: #f6f2e9;
+        border-color: ${ARENA.ink};
+        color: ${ARENA.ink};
+      }
+    }
+    @media (max-width: ${mobileMaxWidth}) {
+      --tw-action-h: 42px;
+      padding: 0 12px;
+      font-size: 14px;
+    }
+  }
+`;
+const stickyPrimaryCls = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.65rem 1.3rem;
+  color: #ffffff;
+  background: ${ARENA.ink};
+  border: 2px solid ${ARENA.ink};
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: max(1.4rem, 14.5px);
+  font-weight: 800 !important;
+  line-height: 1.2;
+  white-space: nowrap;
+  @media (hover: hover) and (pointer: fine) {
+    &:not(:disabled):hover {
+      background: #33302b;
+      border-color: #33302b;
+    }
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 3px solid #3976bb;
+    outline-offset: 2px;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    min-height: 42px;
+    padding: 0.6rem 1.05rem;
+    font-size: 14px;
+    white-space: normal;
+    text-align: center;
+  }
+`;
+const stickySecondaryCls = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  color: ${ARENA.ink};
+  background: ${ARENA.paper};
+  border: 2px solid #c9c1b4;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: max(1.4rem, 14.5px);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  @media (hover: hover) and (pointer: fine) {
+    &:not(:disabled):hover {
+      background: #f4efe4;
+      border-color: ${ARENA.ink};
+    }
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 3px solid #3976bb;
+    outline-offset: 2px;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    min-height: 42px;
+    padding: 0.55rem 0.95rem;
+    font-size: 14px;
+  }
+`;

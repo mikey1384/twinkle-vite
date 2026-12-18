@@ -16,13 +16,15 @@ export const contentPanelNoRewardContentTypes = new Set([
   'sharedTopic',
   'xpChange',
   'arenaChallenge',
-  'spotlightMoment'
+  'spotlightMoment',
+  'newspaperEdition'
 ]);
 
 export const homeFeedUnsupportedRecommendContentTypes = new Set([
   'build',
   'aiCard',
-  'domainLaunch'
+  'domainLaunch',
+  'newspaperEdition'
 ]);
 
 const contentPanelCommentLabelContentTypes = new Set([
@@ -38,7 +40,8 @@ const contentPanelCommentLabelContentTypes = new Set([
   'xpChange',
   'meetupQuestStep',
   'arenaChallenge',
-  'spotlightMoment'
+  'spotlightMoment',
+  'newspaperEdition'
 ]);
 
 export function getContentPanelCommentActionLabel(contentType: string) {
@@ -148,7 +151,8 @@ export function isContentPanelRecommendActionEnabled({
     actionsReady &&
     !secretHidden &&
     contentType !== 'aiCard' &&
-    contentType !== 'domainLaunch'
+    contentType !== 'domainLaunch' &&
+    contentType !== 'newspaperEdition'
   );
 }
 

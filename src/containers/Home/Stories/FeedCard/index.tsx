@@ -127,7 +127,8 @@ const ASK_NOUNS: Record<string, string> = {
   arenaChallenge: 'Arena challenge',
   aiCard: 'AI card',
   domainLaunch: 'live website launch',
-  spotlightMoment: 'Spotlight moment'
+  spotlightMoment: 'Spotlight moment',
+  newspaperEdition: 'Twinkle Newspaper'
 };
 
 // Memoized: Stories re-renders for its own state (loading flags, banners) and
@@ -628,9 +629,19 @@ function HomeFeedCard({
       getHomeFeedContentPath({
         contentId,
         contentType,
-        rootType: appliedContent.rootType
+        rootType: appliedContent.rootType,
+        dayIndex: appliedContent.dayIndex ?? feed?.dayIndex,
+        deepPath: appliedContent.deepPath ?? feed?.deepPath
       }),
-    [appliedContent.rootType, contentId, contentType]
+    [
+      appliedContent.dayIndex,
+      appliedContent.deepPath,
+      appliedContent.rootType,
+      contentId,
+      contentType,
+      feed?.dayIndex,
+      feed?.deepPath
+    ]
   );
   const likes = Array.isArray(appliedContent.likes) ? appliedContent.likes : [];
   const friendPick =

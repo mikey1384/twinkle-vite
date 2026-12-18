@@ -82,7 +82,13 @@ export interface AssistantAskContext {
   rootType?: string;
   // an app asked about for its rewards (the Earn page), not to play
   // 'replies': the post's latest replies come along ("Summarize the replies")
-  focus?: 'rewards' | 'replies';
+  // 'check': Arena Today's Challenge / Shared Challenge understanding check
+  focus?: 'rewards' | 'replies' | 'check';
+  // Client-only UI hints for Today's Challenge starter chips (never trusted by server)
+  arenaTodayState?: {
+    firstCorrect?: boolean | null;
+    completed?: boolean;
+  };
   // an Arena battle question's number, a drill question's version (the
   // server re-reads the question as the member)
   no?: number;

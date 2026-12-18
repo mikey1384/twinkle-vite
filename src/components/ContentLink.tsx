@@ -48,6 +48,11 @@ export default function ContentLink({
     contentType === 'achievementPass';
   const isAchievementPass =
     contentType === 'achievementPass' || _rootType === 'achievement';
+  const explicitPath = useMemo(() => {
+    const raw =
+      typeof contentObj?.path === 'string' ? contentObj.path.trim() : '';
+    return raw.startsWith('/') && !raw.startsWith('//') ? raw : '';
+  }, [contentObj?.path]);
   const buildPath = useMemo(() => {
     return id ? `/app/${id}` : '';
   }, [id]);
@@ -75,6 +80,8 @@ export default function ContentLink({
       result = 'domain-launches';
     } else if (contentType === 'spotlightMoment') {
       result = 'moments';
+    } else if (contentType === 'newspaperEdition') {
+      result = 'newspaper';
     } else if (contentType === 'sharedTopic') {
       result = 'shared-prompts';
     } else if (contentType === 'dailyReflection') {
@@ -93,9 +100,16 @@ export default function ContentLink({
         ? username
         : contentType === 'mission'
           ? rootMissionType || missionType
-          : id;
-    return path ? `/${path}` : '';
-  }, [contentType, id, isPassType, missionType, rootMissionType, username]);
+          : contentType === 'newspaperEdition'
+            ? typeof contentObj?.dayIndex === 'number' &&
+              Number.isFinite(contentObj.dayIndex)
+              ? contentObj.dayIndex
+              : ''
+            : id;
+    return path !== '' && path !== null && path !== undefined
+      ? `/${path}`
+      : '';
+  }, [contentObj?.dayIndex, contentType, id, isPassType, missionType, rootMissionType, username]);
 
   const appliedLabel = useMemo(() => {
     if (contentType === 'build') {
@@ -126,7 +140,10 @@ export default function ContentLink({
         color: byUser ? userLinkColor : linkColor,
         ...style
       }}
-      to={contentType === 'build' ? buildPath : `/${rootPath}${subPath}`}
+      to={
+        explicitPath ||
+        (contentType === 'build' ? buildPath : `/${rootPath}${subPath}`)
+      }
     >
       {removeLineBreaks(appliedLabel)}
     </Link>

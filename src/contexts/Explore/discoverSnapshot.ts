@@ -9,8 +9,11 @@ export const MAX_SHELF_ITEMS = 8;
 const FRESH_WINDOW_SECONDS = 90 * 86_400;
 
 export type DiscoverReflectionsStatus = 'loading' | 'ready' | 'error';
+export type DiscoverNewspaperStatus = 'loading' | 'ready' | 'unavailable';
 
 export interface DiscoverShelves {
+  newspaper: any | null;
+  newspaperStatus: DiscoverNewspaperStatus;
   spotlightCard: any | null;
   featuredCards: any[];
   buyNowCards: any[];
@@ -32,6 +35,8 @@ export interface DiscoverState extends DiscoverShelves {
 }
 
 export const emptyDiscoverShelves: DiscoverShelves = {
+  newspaper: null,
+  newspaperStatus: 'loading',
   spotlightCard: null,
   featuredCards: [],
   buyNowCards: [],
@@ -51,6 +56,7 @@ export const initialDiscoverState: DiscoverState = {
 };
 
 export interface DiscoverHelpers {
+  getNewspaperCurrent?: () => Promise<any>;
   loadAICards: () => Promise<any>;
   loadDiscoverAICards?: (args: { limit?: number }) => Promise<any>;
   loadFilteredAICards: (args: any) => Promise<any>;
@@ -149,6 +155,22 @@ export async function loadDiscoverShelves(
   };
   const markPrimarySettled = () => emit({ loaded: true });
 
+  async function newspaper() {
+    if (!helpers.getNewspaperCurrent) {
+      emit({ newspaper: null, newspaperStatus: 'unavailable' });
+      return;
+    }
+    try {
+      const state = await helpers.getNewspaperCurrent();
+      emit({
+        newspaper: state || null,
+        newspaperStatus: state?.edition ? 'ready' : 'unavailable'
+      });
+    } catch {
+      emit({ newspaper: null, newspaperStatus: 'unavailable' });
+    }
+  }
+
   async function featuredCards() {
     const ranked = await helpers
       .loadDiscoverAICards?.({ limit: 12 })
@@ -245,6 +267,7 @@ export async function loadDiscoverShelves(
   }
 
   await Promise.allSettled([
+    newspaper().catch(() => {}).finally(markPrimarySettled),
     featuredCards().catch(() => {}).finally(markPrimarySettled),
     buyNowCards().catch(() => {}).finally(markPrimarySettled),
     subjects().catch(() => {}).finally(markPrimarySettled),
@@ -279,7 +302,9 @@ function idsOf(items: any[], key = 'id') {
 // What a viewer would notice: which items each shelf holds. Order shuffles
 // and count ticks alone are not worth interrupting them for.
 export function discoverShelvesSignature(shelves: DiscoverShelves) {
+  const edition = shelves.newspaper?.edition;
   return [
+    `n:${edition?.id ?? ''}:${edition?.revisionNumber ?? ''}`,
     `s:${shelves.spotlightCard?.id ?? ''}`,
     `f:${idsOf(shelves.featuredCards)}`,
     `b:${idsOf(shelves.buyNowCards)}`,
@@ -313,6 +338,8 @@ export function refreshDisplayedShelves(shown: DiscoverShelves, next: DiscoverSh
 
 export function pickDiscoverShelves(state: DiscoverShelves): DiscoverShelves {
   return {
+    newspaper: state.newspaper,
+    newspaperStatus: state.newspaperStatus,
     spotlightCard: state.spotlightCard,
     featuredCards: state.featuredCards,
     buyNowCards: state.buyNowCards,

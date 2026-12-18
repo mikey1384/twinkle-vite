@@ -27,19 +27,15 @@ export const projectStripClass = css`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.9rem 1.4rem;
-  background: linear-gradient(
-    180deg,
-    var(--chat-side-bg, #f8fafc) 0%,
-    var(--chat-panel-bg, #ffffff) 100%
-  );
+  gap: 0.9rem;
+  padding: 0.85rem 1.2rem;
+  background-color: var(--chat-side-bg, #f8fafc);
   border-bottom: 1px solid var(--chat-panel-border, var(--ui-border, #e2e8f0));
   flex-wrap: nowrap;
   @container (max-width: 520px) {
     min-height: 48px;
     padding: 0.7rem 1rem;
-    gap: 0.7rem;
+    gap: 0.65rem;
   }
 `;
 
@@ -64,10 +60,10 @@ export const projectStripIdentityClass = css`
 export const projectStripThumbClass = css`
   width: 36px;
   height: 36px;
-  border-radius: ${RADIUS_BUTTON};
+  border-radius: 10px;
   object-fit: cover;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #3b82f6 0%, #7c3aed 100%);
+  background-color: #4f46e5;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -138,13 +134,28 @@ export const projectStripSubRowClass = css`
 export const projectStripStudioSubRowClass = css`
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: #334155;
-  white-space: nowrap;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #1e293b;
+`;
+
+export const projectStripStudioTitleClass = css`
+  min-width: 0;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+export const projectStripStudioMemberCountClass = css`
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #64748b;
 `;
 
 export const projectStripActionsClass = css`
@@ -586,14 +597,42 @@ export const memberBubbleClass = css`
 export const lumineCardClass = css`
   padding: 1.15rem 1.45rem;
   border-radius: ${RADIUS_CARD};
-  background: linear-gradient(180deg, #f8fbff 0%, #f3f6ff 100%);
+  background-color: #f5f8ff;
   border: 1px solid #dbeafe;
-  box-shadow: 0 3px 12px rgba(59, 130, 246, 0.08);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.07);
   color: var(--chat-text, #0f172a);
   font-size: 1.5rem;
   line-height: 1.54;
   white-space: pre-wrap;
   word-break: break-word;
+`;
+
+export const askLumineBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 30px;
+  padding: 0.35rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #c7d2fe;
+  background-color: #eef2ff;
+  color: #4338ca;
+  font-size: 1.22rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background-color: #e0e7ff;
+      border-color: #a5b4fc;
+    }
+  }
 `;
 
 // Opus P1-2: Container query so both narrow Studio pane (~460px) and mobile
@@ -827,14 +866,155 @@ export const sendBtnClass = css`
 `;
 
 export const activationCardClass = css`
-  margin: 1.4rem;
-  padding: 1.6rem;
-  border-radius: 14px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1.5rem;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border, #e2e8f0);
+  background-color: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.15rem;
+  min-width: 0;
+`;
+
+export const activationHeaderClass = css`
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+`;
+
+export const activationAvatarClass = css`
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: #1c2541;
+  border: 1px solid rgba(28, 37, 65, 0.22);
+`;
+
+export const activationTitleClass = css`
+  font-weight: 800;
+  font-size: 1.55rem;
+  line-height: 1.25;
+  color: #0f172a;
+`;
+
+export const activationSubLabelClass = css`
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #4f46e5;
+`;
+
+export const activationBodyClass = css`
+  margin: 0;
+  color: #334155;
+  font-size: 1.4rem;
+  line-height: 1.5;
+`;
+
+export const activationPrimaryBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0.8rem 1.3rem;
+  border-radius: 10px;
+  border: 1px solid #1d4ed8;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1.4rem;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #1d4ed8;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background-color: #1d4ed8;
+    }
+  }
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 #1d4ed8;
+  }
+`;
+
+export const activationLinkSectionClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--ui-border, #e2e8f0);
+  min-width: 0;
+`;
+
+export const activationLinkLabelClass = css`
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #475569;
+`;
+
+export const activationSelectClass = css`
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 1.35rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  outline: none;
+  &:focus {
+    border-color: #2563eb;
+  }
+`;
+
+export const activationSecondaryBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 0.7rem 1.2rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #1e293b;
+  font-weight: 700;
+  font-size: 1.35rem;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #cbd5e1;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background-color: #f1f5f9;
+    }
+  }
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 #cbd5e1;
+  }
 `;
 
 export const errorBannerClass = css`

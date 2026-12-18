@@ -548,6 +548,7 @@ function ChatInfo({
             ) : null
           }
           members={displayedChannelMembers}
+          projectChannel={currentChannel?.projectChannel || null}
           theme={displayedThemeColor}
           loadMoreMembersShown={currentChannel?.loadMoreMembersShown}
           onlineMemberObj={objectify(onlineChannelMembers)}

@@ -71,6 +71,8 @@ const content = oneOf(
   'dailyReflection',
   'app',
   'card',
+  'newspaper',
+  'magazine',
   'none'
 );
 const method = oneOf('password', 'google', 'class_code', 'lumine_app');
@@ -424,6 +426,7 @@ export const analyticsEventSchemas = {
   },
   discover_select: {
     shelf: oneOf(
+      'newspaper_hero',
       'subjects',
       'videos',
       'links',
@@ -432,9 +435,92 @@ export const analyticsEventSchemas = {
       'playlists',
       'reflections'
     ),
-    action: oneOf('open', 'tab'),
-    tab: oneOf('featured', 'for_sale', 'all'),
+    action: oneOf('open', 'tab', 'see_all', 'scroll', 'cta'),
+    tab: oneOf(
+      'featured',
+      'for_sale',
+      'all',
+      'read_today',
+      'past_issues',
+      'magazine'
+    ),
     content_type: content
+  },
+  explore_navigate: {
+    tab: oneOf(
+      'discover',
+      'newspaper',
+      'ai_cards',
+      'subjects',
+      'videos',
+      'links',
+      'reflections'
+    ),
+    entry_surface: oneOf(
+      'tab_bar',
+      'top_nav',
+      'see_all',
+      'hero',
+      'redirect',
+      'direct'
+    )
+  },
+  newspaper_read: {
+    day_index: number,
+    is_today: bool,
+    revision_number: number,
+    page_key: oneOf(
+      'front',
+      'community',
+      'notices',
+      'scores',
+      'marketplace',
+      'other'
+    ),
+    entry_surface: oneOf(
+      'discover_hero',
+      'explore_tab',
+      'spotlight',
+      'notification',
+      'embed',
+      'legacy_app_redirect',
+      'direct'
+    )
+  },
+  newspaper_story_open: {
+    page_key: oneOf(
+      'front',
+      'community',
+      'notices',
+      'scores',
+      'marketplace',
+      'other'
+    ),
+    story_category: oneOf(
+      'announcement',
+      'subject',
+      'daily_reflection',
+      'build_release',
+      'build_collaboration',
+      'shared_prompt',
+      'public_chat',
+      'ai_card_sale',
+      'daily_reward',
+      'wordle',
+      'grammarbles',
+      'roundup',
+      'other'
+    ),
+    open_mode: oneOf('drawer', 'route')
+  },
+  newspaper_archive_open: {
+    action: oneOf(
+      'open_drawer',
+      'select_edition',
+      'switch_revision',
+      'back_to_today'
+    ),
+    day_index: number
   },
   recommendation_outcome: {
     action: oneOf('note', 'recommend', 'boost'),
@@ -484,6 +570,10 @@ type TerminalEvent =
   | 'spotlight_browse'
   | 'spotlight_shown'
   | 'discover_select'
+  | 'explore_navigate'
+  | 'newspaper_read'
+  | 'newspaper_story_open'
+  | 'newspaper_archive_open'
   | 'wand_action'
   | 'arena_exam_complete'
   | 'word_battle_complete'

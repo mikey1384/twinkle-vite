@@ -14,6 +14,10 @@ import {
   buildPromoterAnalyticsUrl,
   isLumineAppPromotionStartedNotification
 } from '~/helpers/promoterAnalyticsLink';
+import {
+  resolveNewspaperNotificationTarget,
+  TWINKLE_NEWSPAPER_BUILD_ID
+} from '~/helpers/newspaperLinks';
 
 // Clicks the row must leave alone: buttons (settings gear), links, the
 // username (its own profile card), and anything rendered through a portal
@@ -189,6 +193,20 @@ function NotiItem({
             buildId,
             notificationId: id
           }
+        }
+      });
+      return;
+    }
+    if (Number(buildId) === TWINKLE_NEWSPAPER_BUILD_ID) {
+      const targetPath = resolveNewspaperNotificationTarget({
+        notificationId: id,
+        launchTarget: buildLaunchTarget
+      });
+      navigate(targetPath, {
+        state: {
+          buildLaunchTarget,
+          notificationId: id,
+          newspaperEntrySurface: 'notification'
         }
       });
       return;

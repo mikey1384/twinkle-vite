@@ -1169,8 +1169,11 @@ export default function MainNavs({
 
   useEffect(() => {
     const { section } = getSectionFromPathname(pathname);
+    const exploreSubpage = getExploreSubpage(pathname);
     const currentLocation =
-      getExploreSubpage(pathname)?.path || `${pathname}${search || ''}`;
+      exploreSubpage?.key === 'newspaper' && /^\/newspaper\/\d+$/.test(pathname)
+        ? `${pathname}${search || ''}`
+        : exploreSubpage?.path || `${pathname}${search || ''}`;
     if (homeMatch) {
       onSetHomeNav('/');
     } else if (usersMatch) {
@@ -3020,8 +3023,11 @@ export default function MainNavs({
   }
 
   function dismissDynamicReplacementForRemovedTab(removedTab: CustomNavTab) {
+    const exploreSubpage = getExploreSubpage(pathname);
     const currentLocation =
-      getExploreSubpage(pathname)?.path || `${pathname}${search || ''}`;
+      exploreSubpage?.key === 'newspaper' && /^\/newspaper\/\d+$/.test(pathname)
+        ? `${pathname}${search || ''}`
+        : exploreSubpage?.path || `${pathname}${search || ''}`;
     const { section } = getSectionFromPathname(pathname);
     const isCurrentContentTarget =
       removedTab.to === currentLocation &&

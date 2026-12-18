@@ -5,6 +5,7 @@ import luminePortrait from '~/components/ZeroPic/lumine-full.png';
 import type { ProjectChannelMessage, ProjectChannelVoteKind } from './types';
 import {
   approvePrimaryBtnClass,
+  askLumineBtnClass,
   authorNameClass,
   builderAiTagClass,
   chatBodyTextOverrideClass,
@@ -46,7 +47,9 @@ export default function ProjectMessageRow({
   message,
   ownerUsername,
   isFounder,
+  activeRunState = 'idle',
   actionBusyId,
+  onAskLumine,
   onApproveProposal,
   onDismissProposal,
   onTryOptionB,
@@ -60,7 +63,9 @@ export default function ProjectMessageRow({
   message: ProjectChannelMessage;
   ownerUsername: string;
   isFounder: boolean;
+  activeRunState?: 'idle' | 'running' | 'paused';
   actionBusyId: string;
+  onAskLumine?: (messageId: number) => void;
   onApproveProposal: (messageId: number) => void;
   onDismissProposal?: (messageId: number) => void;
   onTryOptionB: (sourceMessageId: number) => void;
@@ -187,7 +192,7 @@ export default function ProjectMessageRow({
             <div className={voteRowClass}>
               <span className={statusChipClass}>
                 <Icon icon="spinner" spin />
-                Lumine is building a playable preview&hellip;
+                Lumine is working on this&hellip;
               </span>
               {isFounder && onDismissProposal ? (
                 <button
@@ -307,21 +312,48 @@ export default function ProjectMessageRow({
         >
           {message.content}
         </div>
-        {meta?.kind === 'member_idea' || message.votes.upvote_idea > 0 ? (
+        {(isFounder &&
+          onAskLumine &&
+          !message.isNotification &&
+          Boolean(message.content?.trim())) ||
+        meta?.kind === 'member_idea' ||
+        message.votes.upvote_idea > 0 ? (
           <div className={voteRowClass}>
-            <button
-              type="button"
-              className={votePillClass}
-              data-active={upvoteActive ? 'true' : 'false'}
-              disabled={actionBusyId === `vote-${message.id}-upvote_idea`}
-              onClick={() => onToggleVote(message.id, 'upvote_idea')}
-            >
-              <span aria-hidden="true">✨</span>
-              Upvote idea
-              {message.votes.upvote_idea > 0
-                ? ` · ${message.votes.upvote_idea}`
-                : ''}
-            </button>
+            {isFounder &&
+            onAskLumine &&
+            !message.isNotification &&
+            Boolean(message.content?.trim()) ? (
+              <button
+                type="button"
+                className={askLumineBtnClass}
+                disabled={
+                  actionBusyId === `ask-${message.id}` ||
+                  activeRunState === 'running'
+                }
+                onClick={() => onAskLumine(message.id)}
+                data-testid={`ask-lumine-btn-${message.id}`}
+              >
+                <Icon icon="sparkles" />
+                {actionBusyId === `ask-${message.id}`
+                  ? 'Asking Lumine...'
+                  : 'Ask Lumine'}
+              </button>
+            ) : null}
+            {meta?.kind === 'member_idea' || message.votes.upvote_idea > 0 ? (
+              <button
+                type="button"
+                className={votePillClass}
+                data-active={upvoteActive ? 'true' : 'false'}
+                disabled={actionBusyId === `vote-${message.id}-upvote_idea`}
+                onClick={() => onToggleVote(message.id, 'upvote_idea')}
+              >
+                <span aria-hidden="true">✨</span>
+                Upvote idea
+                {message.votes.upvote_idea > 0
+                  ? ` · ${message.votes.upvote_idea}`
+                  : ''}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>

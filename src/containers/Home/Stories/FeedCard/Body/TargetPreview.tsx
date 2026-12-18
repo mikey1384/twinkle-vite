@@ -2,6 +2,7 @@ import GalleryPicture from '~/components/GalleryPicture';
 import BountyContent from '~/components/BountyContent';
 import RewardChips from '~/components/RewardChips';
 import React from 'react';
+import { Link } from 'react-router-dom';
 import AICardSummonContent from '~/components/AICardSummonContent';
 import AchievementItem from '~/components/AchievementItem';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
@@ -239,6 +240,74 @@ export default function TargetPreview({
     if (!resolvedRootObj?.title) return null;
     return renderRootPanel(
       <SpotlightMomentCard content={resolvedRootObj} compact />
+    );
+  }
+
+  if (contentType === 'comment' && normalizedRootType === 'newspaperEdition') {
+    if (!resolvedRootObj?.title) return null;
+    const editionPath =
+      resolvedRootObj.deepPath ||
+      (resolvedRootObj.dayIndex != null
+        ? `/newspaper/${resolvedRootObj.dayIndex}`
+        : '/newspaper');
+    return renderRootPanel(
+      <Link
+        to={editionPath}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          padding: '12px 14px',
+          borderRadius: '10px',
+          border: '1px solid var(--tw-line, #e2e8f0)',
+          background: 'var(--tw-surface, #ffffff)',
+          textDecoration: 'none',
+          color: '#0f172a'
+        }}
+      >
+        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              fontSize: '11px',
+              fontWeight: 800,
+              letterSpacing: '0.05em',
+              textTransform: 'uppercase',
+              color: 'var(--tw-accent-ink, #1d4ed8)'
+            }}
+          >
+            <Icon icon="newspaper" />
+            <span>
+              Twinkle Newspaper
+              {resolvedRootObj.dateKey ? ` · ${resolvedRootObj.dateKey}` : ''}
+            </span>
+          </span>
+          <strong
+            style={{
+              fontSize: '14.5px',
+              fontWeight: 800,
+              color: '#0f172a',
+              lineHeight: 1.3
+            }}
+          >
+            {resolvedRootObj.title}
+          </strong>
+        </div>
+        <span
+          style={{
+            flexShrink: 0,
+            fontSize: '12px',
+            fontWeight: 700,
+            color: 'var(--tw-accent-ink, #1d4ed8)'
+          }}
+        >
+          Read →
+        </span>
+      </Link>
     );
   }
 

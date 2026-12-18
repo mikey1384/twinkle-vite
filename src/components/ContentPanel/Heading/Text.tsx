@@ -84,7 +84,9 @@ export default function HeadingText({
                           ? 'live website launch'
                           : rootType === 'spotlightMoment'
                             ? 'Spotlight moment'
-                            : rootType;
+                            : rootType === 'newspaperEdition'
+                              ? 'Twinkle Newspaper'
+                              : rootType;
   const isSubjectComment =
     contentType === 'comment' &&
     targetObj?.subject &&
@@ -316,6 +318,14 @@ export default function HeadingText({
         </>
       );
     }
+    case 'newspaperEdition': {
+      return (
+        <>
+          Twinkle Newspaper edition{' '}
+          {contentObj?.dateKey ? `(${contentObj.dateKey})` : ''}
+        </>
+      );
+    }
     case 'meetupQuestStep': {
       return (
         <>
@@ -500,6 +510,12 @@ export default function HeadingText({
           <>
             {renderCompactUser()}{' '}
             {renderCompactAction('earned a Spotlight moment')}
+          </>
+        );
+      case 'newspaperEdition':
+        return (
+          <>
+            {renderCompactAction('Twinkle Newspaper')}
           </>
         );
       case 'meetupQuestStep':

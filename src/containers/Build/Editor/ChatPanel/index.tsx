@@ -84,7 +84,7 @@ const returnToTeamChannelBannerClass = css`
   justify-content: space-between;
   gap: 0.8rem;
   padding: 0.65rem 1.1rem;
-  background: linear-gradient(90deg, #eff6ff 0%, #f5f3ff 100%);
+  background-color: #eff6ff;
   border-bottom: 1px solid #dbeafe;
   flex-shrink: 0;
 `;
@@ -101,8 +101,10 @@ const returnToTeamChannelBtnClass = css`
   font-size: 1.25rem;
   font-weight: 700;
   cursor: pointer;
-  &:hover {
-    background: #eff6ff;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #eff6ff;
+    }
   }
 `;
 
@@ -298,6 +300,20 @@ export default function ChatPanel({
   const [communicationMode, setCommunicationMode] = useState<CommunicationMode>(
     () => normalizeCommunicationMode(preferredCommunicationMode)
   );
+  const [studioChannelView, setStudioChannelView] = useState<
+    'channel' | 'branches'
+  >('channel');
+  const studioChannelNavOptions = useMemo(() => {
+    const opts: Array<{ value: 'channel' | 'branches'; label: string; icon: string }> = [
+      { value: 'channel', label: 'Studio Channel', icon: 'comments' }
+    ];
+    if (versionsPanel) {
+      opts.push({ value: 'branches', label: 'Branches', icon: 'code-branch' });
+    }
+    return opts;
+  }, [versionsPanel]);
+  const activeStudioChannelView =
+    studioChannelView === 'branches' && versionsPanel ? 'branches' : 'channel';
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const communicationScrollTopsRef = useRef(communicationScrollTops);
   const onCommunicationScrollChangeRef = useRef(onCommunicationScrollChange);
@@ -918,46 +934,109 @@ export default function ChatPanel({
             overflow: 'hidden'
           }}
         >
-          {generating ? (
+          {mainProjectNavigationShown ? (
+            <div className={communicationHeaderClass}>
+              <MainProjectButton
+                className={desktopOnlyMainButtonClass}
+                onClick={onOpenMainProject}
+              />
+              {studioChannelNavOptions.length > 1 ? (
+                <div className={communicationHeaderTabsSlotClass}>
+                  <SegmentedToggle
+                    value={activeStudioChannelView}
+                    options={studioChannelNavOptions}
+                    onChange={setStudioChannelView}
+                    ariaLabel="Switch studio channel or branches"
+                    size="sm"
+                  />
+                </div>
+              ) : null}
+              <span
+                className={communicationHeaderSpacerClass}
+                aria-hidden="true"
+              />
+            </div>
+          ) : studioChannelNavOptions.length > 1 ? (
             <div
-              style={{
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.8rem',
-                padding: '0.65rem 1.1rem',
-                background: 'linear-gradient(90deg, #eff6ff 0%, #f5f3ff 100%)',
-                borderBottom: '1px solid #dbeafe',
-                fontSize: '1.25rem',
-                fontWeight: 700,
-                color: '#1d4ed8'
-              }}
+              className={communicationTabsClass}
+              data-testid="studio-channel-nav-toggle"
             >
-              <span>
-                {generatingStatus || 'Lumine is building your preview...'}
-              </span>
-              <button
-                type="button"
-                onClick={onStopGeneration}
-                style={{
-                  border: '1px solid #fca5a5',
-                  background: '#fef2f2',
-                  color: '#b91c1c',
-                  borderRadius: '8px',
-                  padding: '0.3rem 0.8rem',
-                  fontSize: '1.15rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
-              >
-                Stop
-              </button>
+              <SegmentedToggle
+                value={activeStudioChannelView}
+                options={studioChannelNavOptions}
+                onChange={setStudioChannelView}
+                ariaLabel="Switch studio channel or branches"
+                size="sm"
+              />
             </div>
           ) : null}
-          <div style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden' }}>
-            {unifiedProjectChannelPanel}
-          </div>
+          {activeStudioChannelView === 'branches' && versionsPanel ? (
+            <div className={peoplePaneClass}>{versionsPanel}</div>
+          ) : (
+            <>
+              {isOwner ? (
+                <Header
+                  compact={compact}
+                  short={short}
+                  copilotPolicy={copilotPolicy}
+                  aiUsagePolicy={aiUsagePolicy}
+                  lumineChatVisibilityControl={lumineChatVisibilityControl}
+                  lumineModelSelectionControl={lumineModelSelectionControl}
+                  pageFeedbackEvents={pageFeedbackEvents}
+                  twinkleCoins={twinkleCoins}
+                  purchasingGenerationReset={purchasingGenerationReset}
+                  generationResetError={generationResetError}
+                  generationResetUi={generationResetUi}
+                  limitsExpanded={limitsExpanded}
+                  minimized={lumineHeaderMinimized}
+                  onPurchaseGenerationReset={onPurchaseGenerationReset}
+                  onOpenRuntimeUploadsManager={onOpenRuntimeUploadsManager}
+                  onToggleLimitsExpanded={handleToggleLimitsExpanded}
+                  onToggleMinimized={handleToggleMinimized}
+                />
+              ) : null}
+              {generating ? (
+                <div
+                  style={{
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.8rem',
+                    padding: '0.65rem 1.1rem',
+                    backgroundColor: '#eff6ff',
+                    borderBottom: '1px solid #dbeafe',
+                    fontSize: '1.25rem',
+                    fontWeight: 700,
+                    color: '#1d4ed8'
+                  }}
+                >
+                  <span>
+                    {generatingStatus || 'Lumine is working on your app...'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onStopGeneration}
+                    style={{
+                      border: '1px solid #fca5a5',
+                      background: '#fef2f2',
+                      color: '#b91c1c',
+                      borderRadius: '8px',
+                      padding: '0.3rem 0.8rem',
+                      fontSize: '1.15rem',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Stop
+                  </button>
+                </div>
+              ) : null}
+              <div style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden' }}>
+                {unifiedProjectChannelPanel}
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <>

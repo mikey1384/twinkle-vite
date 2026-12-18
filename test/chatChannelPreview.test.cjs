@@ -17,6 +17,7 @@ function fixture() {
     '~/contexts': { useKeyContext: fn => fn({ myState: { userId: 1 } }), useAppContext: fn => fn({ requestHelpers: { reportError() {} } }), useChatContext: fn => fn({ actions: { onUpdateSelectedChannelId: id => selected.push(id) } }) },
     '~/constants/defaultValues': { VOCAB_CHAT_TYPE: 'vocabulary', AI_CARD_CHAT_TYPE: 'ai-cards' },
     '~/components/ChatReactionEmoji': ({ reaction }) => React.createElement('i', { 'data-reaction': reaction }),
+    '~/components/Icon': ({ icon }) => React.createElement('i', { 'data-icon': icon }),
     '~/constants/chatReactions': { getChatReaction: key => ['fire', 'thumb'].includes(key) ? { label: key === 'fire' ? 'Fire' : 'Thumbs up' } : undefined },
     'react-router-dom': { Link, useNavigate: () => url => routes.push(url) },
     '../../Context': {}, '~/components/ErrorBoundary': ({ children }) => children,
@@ -92,4 +93,53 @@ test('message preview keeps attachment, spoiler, game, reward and notification w
     [{ notificationType: 'owner_change', newOwner: { username: 'Kai' } }, 'transferred ownership to Kai']
   ];
   for (const [message, expected] of cases) assert.ok(markup(app.render({ messagesObj: { 10: { id: 10, userId: 2, username: 'Mina', ...message } } })).includes(expected), expected);
+});
+
+test('project channel rows render thumbnail or sparkles fallback, Studio pill, and Lumine: sender label', () => {
+  const app = fixture();
+  const withThumb = markup(
+    app.render({
+      twoPeople: false,
+      channelName: 'Starlight Racer Studio',
+      projectChannel: {
+        buildId: 88,
+        buildTitle: 'Starlight Racer',
+        buildThumbnailUrl: 'https://cdn.twinkle.test/thumb.png',
+        channelKind: 'studio_private',
+        lumineDutyMode: 'owner_only',
+        buildOwnerId: 1
+      },
+      messagesObj: {
+        10: {
+          id: 10,
+          userId: 1,
+          username: 'Mikey',
+          isLumineSender: true,
+          content: "Hi team! Chat freely here — I'll stay quiet until asked."
+        }
+      }
+    })
+  );
+  assert.match(withThumb, /data-project-channel-row="true"/);
+  assert.match(withThumb, /src="https:\/\/cdn\.twinkle\.test\/thumb\.png"/);
+  assert.match(withThumb, />Studio<\/span>/);
+  assert.match(withThumb, /Lumine: Hi team!/);
+  assert.doesNotMatch(withThumb, /You: Hi team!/);
+
+  const withoutThumb = markup(
+    app.render({
+      twoPeople: false,
+      channelName: 'Pixel Quest Studio',
+      projectChannel: {
+        buildId: 99,
+        buildTitle: 'Pixel Quest',
+        buildThumbnailUrl: null,
+        channelKind: 'studio_private',
+        lumineDutyMode: 'owner_only',
+        buildOwnerId: 1
+      }
+    })
+  );
+  assert.match(withoutThumb, /data-icon="sparkles"/);
+  assert.match(withoutThumb, />Studio<\/span>/);
 });

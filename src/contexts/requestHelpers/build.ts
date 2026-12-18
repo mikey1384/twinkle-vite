@@ -9505,23 +9505,51 @@ export default function buildRequestHelpers({
       }
     },
 
+    async askLumineOnProjectChannelMessage({
+      buildId,
+      messageId,
+      runRequestId
+    }: {
+      buildId: number;
+      messageId: number;
+      runRequestId?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/messages/${messageId}/ask-lumine`,
+          runRequestId ? { runRequestId } : {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async completeProjectChannelProposal({
       buildId,
       messageId,
       artifactVersionId,
       diffSummary,
+      replyContent,
       status
     }: {
       buildId: number;
       messageId: number;
       artifactVersionId?: number;
       diffSummary?: unknown;
+      replyContent?: string;
       status?: 'preview_ready' | 'failed';
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/project-channel/proposals/${messageId}/complete`,
-          { artifactVersionId, diffSummary, status },
+          {
+            artifactVersionId,
+            diffSummary,
+            ...(typeof replyContent === 'string' ? { replyContent } : {}),
+            status
+          },
           auth()
         );
         return data;

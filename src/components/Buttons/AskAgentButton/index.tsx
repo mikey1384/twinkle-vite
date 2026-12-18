@@ -11,6 +11,7 @@ import {
 } from '~/containers/App/AssistantDock/dockState';
 import { summonAssistant } from '~/containers/App/QuickAsk/assistantMode';
 import { useUserAssistant } from '~/helpers/assistantVoice';
+import { triggerAskAgent } from './triggerAskAgent';
 
 const responsiveZeroSquareClass = css`
   && {
@@ -45,6 +46,7 @@ export default function AskAgentButton({
   label,
   assistant: chosenAssistant,
   showLabelOnMobile = false,
+  forceFullDock = false,
   onClick
 }: {
   context: AssistantAskContext;
@@ -54,6 +56,7 @@ export default function AskAgentButton({
   label?: string | ((assistant: 'Zero' | 'Ciel') => string);
   assistant?: 'Zero' | 'Ciel';
   showLabelOnMobile?: boolean;
+  forceFullDock?: boolean;
   onClick?: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
@@ -86,7 +89,10 @@ export default function AskAgentButton({
         onClick={(e) => {
           e.stopPropagation();
           onClick?.();
-          summonAssistant(assistant, context);
+          triggerAskAgent(assistant, context, {
+            forceFullDock,
+            summon: summonAssistant
+          });
         }}
       >
         <AssistantFace assistant={assistant} size="1.8rem" />

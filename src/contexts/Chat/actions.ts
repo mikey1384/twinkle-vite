@@ -576,6 +576,32 @@ export default function ChatActions(dispatch: Dispatch) {
         userId
       });
     },
+    onUpsertProjectChannelSummary({
+      channel,
+      userId
+    }: {
+      channel: Record<string, any>;
+      userId?: number;
+    }) {
+      return dispatch({
+        type: 'UPSERT_PROJECT_CHANNEL_SUMMARY',
+        channel,
+        userId
+      });
+    },
+    onUpdateChannelProjectMetadata({
+      channelId,
+      projectChannel
+    }: {
+      channelId: number;
+      projectChannel: Record<string, any> | null;
+    }) {
+      return dispatch({
+        type: 'UPDATE_CHANNEL_PROJECT_METADATA',
+        channelId,
+        projectChannel
+      });
+    },
     onDeleteMessage({
       messageId,
       channelId,

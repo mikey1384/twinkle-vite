@@ -6,14 +6,122 @@ import {
   useHomeContext,
   useKeyContext
 } from '~/contexts';
-import { Color } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import Icon from '~/components/Icon';
+import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import type { ProjectChannelSidebarSummary } from '~/components/Build/ProjectChannel/types';
 import { css } from '@emotion/css';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import { socket } from '~/constants/sockets/api';
+
+const lumineMemberRowClass = css`
+  display: flex;
+  width: 100%;
+  padding: 1rem;
+  align-items: center;
+`;
+
+const lumineMemberAvatarWrapClass = css`
+  position: relative;
+  width: 4rem;
+  height: 4rem;
+  flex-shrink: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    width: 3rem;
+    height: 3rem;
+  }
+`;
+
+const lumineMemberAvatarCircleClass = css`
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background-color: #1c2541;
+  border: 1px solid rgba(28, 37, 65, 0.22);
+`;
+
+const lumineMemberAvatarImgClass = css`
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  transform: scale(1.16);
+  display: block;
+`;
+
+const lumineOnlineDotClass = css`
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background-color: #22c55e;
+  border: 2px solid #ffffff;
+`;
+
+const lumineMemberLabelWrapClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-left: 2rem;
+  min-width: 0;
+`;
+
+const lumineMemberNameClass = css`
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: ${Color.darkerGray()};
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.3rem;
+  }
+`;
+
+const studioAiPillClass = css`
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  background-color: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #4338ca;
+  font-size: 1.1rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+`;
+
+export function LuminePinnedMemberRow() {
+  return (
+    <div
+      className={lumineMemberRowClass}
+      data-testid="chat-members-lumine-row"
+    >
+      <div className={lumineMemberAvatarWrapClass}>
+        <div className={lumineMemberAvatarCircleClass}>
+          <img
+            src={luminePortrait}
+            alt="Lumine"
+            className={lumineMemberAvatarImgClass}
+          />
+        </div>
+        <span
+          className={lumineOnlineDotClass}
+          aria-label="Online"
+          title="Online"
+        />
+      </div>
+      <div className={lumineMemberLabelWrapClass}>
+        <span className={lumineMemberNameClass}>Lumine</span>
+        <span className={studioAiPillClass}>Studio AI</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Members({
   channelId,
@@ -24,6 +132,7 @@ export default function Members({
   loadMoreMembersShown,
   members,
   onlineMemberObj,
+  projectChannel: projectChannelProp,
   theme
 }: {
   channelId: number;
@@ -35,6 +144,7 @@ export default function Members({
   loadMoreMembersShown: boolean;
   members: any[];
   onlineMemberObj: any;
+  projectChannel?: ProjectChannelSidebarSummary | null;
   theme: string;
 }) {
   const nextMemberCursor = useChatContext(
@@ -46,6 +156,11 @@ export default function Members({
   const allMemberIds = useChatContext(
     (v) => v.state.channelsObj[channelId]?.allMemberIds
   );
+  const contextProjectChannel = useChatContext(
+    (v) => v.state.channelsObj[channelId]?.projectChannel || null
+  );
+  const activeProjectChannel =
+    projectChannelProp !== undefined ? projectChannelProp : contextProjectChannel;
   const userId = useKeyContext((v) => v.myState.userId);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showRemoveButtons, setShowRemoveButtons] = useState(false);
@@ -91,6 +206,20 @@ export default function Members({
   const userIsOwner = useMemo(() => {
     return Number(creatorId) === Number(userId);
   }, [creatorId, userId]);
+
+  const ownerInNotOnCall = useMemo(
+    () =>
+      membersNotOnCall.some(
+        (member) => Number(member?.id) === Number(creatorId)
+      ),
+    [creatorId, membersNotOnCall]
+  );
+  const ownerInOnCall = useMemo(
+    () =>
+      membersOnCall.some((member) => Number(member?.id) === Number(creatorId)),
+    [creatorId, membersOnCall]
+  );
+  const showPinnedLumine = Boolean(activeProjectChannel?.buildId);
 
   return (
     <ErrorBoundary componentPath="Chat/RightMenu/ChatInfo/Members/index">
@@ -173,14 +302,19 @@ export default function Members({
           <div style={{ marginBottom: '2rem' }}>
             {membersOnCall.map((member) =>
               member.id ? (
-                <MemberListItem
-                  key={`oncall-member-${member.id}`}
-                  creatorId={creatorId}
-                  onlineMemberObj={onlineMemberObj}
-                  member={member}
-                  showRemoveButton={showRemoveButtons}
-                  onRemoveMember={() => setMembersToRemove(member.id)}
-                />
+                <React.Fragment key={`oncall-member-${member.id}`}>
+                  <MemberListItem
+                    creatorId={creatorId}
+                    onlineMemberObj={onlineMemberObj}
+                    member={member}
+                    showRemoveButton={showRemoveButtons}
+                    onRemoveMember={() => setMembersToRemove(member.id)}
+                  />
+                  {showPinnedLumine &&
+                  Number(member.id) === Number(creatorId) ? (
+                    <LuminePinnedMemberRow />
+                  ) : null}
+                </React.Fragment>
               ) : null
             )}
           </div>
@@ -197,16 +331,23 @@ export default function Members({
             others
           </div>
         )}
+        {showPinnedLumine && !ownerInNotOnCall && !ownerInOnCall ? (
+          <LuminePinnedMemberRow />
+        ) : null}
         {membersNotOnCall.map((member) =>
           member.id ? (
-            <MemberListItem
-              key={`member-${member.id}`}
-              creatorId={creatorId}
-              onlineMemberObj={onlineMemberObj}
-              member={member}
-              showRemoveButton={showRemoveButtons}
-              onRemoveMember={() => setMembersToRemove(member.id)}
-            />
+            <React.Fragment key={`member-${member.id}`}>
+              <MemberListItem
+                creatorId={creatorId}
+                onlineMemberObj={onlineMemberObj}
+                member={member}
+                showRemoveButton={showRemoveButtons}
+                onRemoveMember={() => setMembersToRemove(member.id)}
+              />
+              {showPinnedLumine && Number(member.id) === Number(creatorId) ? (
+                <LuminePinnedMemberRow />
+              ) : null}
+            </React.Fragment>
           ) : null
         )}
         {loadMoreMembersShown && (

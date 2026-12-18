@@ -76,6 +76,9 @@ import {
   isSenderDeleteOnlyBuildSuggestionMessage
 } from '~/helpers/chatMessageCapabilities';
 import InteractiveCardFrame from './InteractiveCardFrame';
+import Icon from '~/components/Icon';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import { askLumineBtnClass } from '~/components/Build/ProjectChannel/styles';
 
 function MessageBody({
   channelId,
@@ -183,6 +186,7 @@ function MessageBody({
   const [reportModalShown, setReportModalShown] = useState(false);
   const [blockedMessageRevealed, setBlockedMessageRevealed] = useState(false);
   const blockList = useBlockedUsers();
+  const projectChannelChat = useProjectChannelChat();
   // In a direct chat you blocked, nothing can be sent either way, so the
   // message offers no reaction or reply (Report stays).
   const directChatBlocked =
@@ -1139,6 +1143,34 @@ function MessageBody({
               />
             )}
             <AlertActions settings={message?.settings} />
+            {projectChannelChat?.state?.permissions?.isFounder &&
+            !isNotification &&
+            !isAIMessage &&
+            !message?.isLumineSender &&
+            !isInteractiveCard &&
+            !isEditing &&
+            !message?.isDeleted &&
+            Number(messageId) > 0 &&
+            Boolean(String(content || '').trim()) ? (
+              <div style={{ marginTop: '0.55rem' }}>
+                <button
+                  type="button"
+                  className={askLumineBtnClass}
+                  disabled={
+                    projectChannelChat.actionBusyId === `ask-${messageId}`
+                  }
+                  onClick={() =>
+                    projectChannelChat.onAskLumine(Number(messageId))
+                  }
+                  data-testid={`chat-ask-lumine-btn-${messageId}`}
+                >
+                  <Icon icon="sparkles" />
+                  {projectChannelChat.actionBusyId === `ask-${messageId}`
+                    ? 'Asking Lumine...'
+                    : 'Ask Lumine'}
+                </button>
+              </div>
+            ) : null}
             {actionButtons}
           </div>
           {reportModalShown && canReport && (

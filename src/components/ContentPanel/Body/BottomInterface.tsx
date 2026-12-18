@@ -51,6 +51,7 @@ const askableContentLabels: Record<string, string> = {
   arenaChallenge: 'this Arena challenge',
   domainLaunch: 'this live website launch',
   spotlightMoment: 'this Spotlight moment',
+  newspaperEdition: 'this newspaper edition',
   pass: 'this pass'
 };
 
@@ -63,6 +64,7 @@ const nonEditableContentTypes = [
   'arenaChallenge',
   'domainLaunch',
   'spotlightMoment',
+  'newspaperEdition',
   'sharedTopic'
 ];
 
@@ -149,6 +151,9 @@ export default function BottomInterface({
     if (contentType === 'bounty') return `/bounties/${contentId}`;
     if (contentType === 'aiCard') return `/ai-card-summons/${contentId}`;
     if (contentType === 'spotlightMoment') return `/moments/${contentId}`;
+    if (contentType === 'newspaperEdition') {
+      return `/newspaper/${contentObj?.dayIndex ?? contentId}`;
+    }
     const contentPath =
       contentType === 'build'
         ? `app/${contentId}`
@@ -164,7 +169,7 @@ export default function BottomInterface({
                     : contentType
           }s/${contentId}`;
     return `/${contentPath}`;
-  }, [contentType, contentId]);
+  }, [contentObj?.dayIndex, contentType, contentId]);
 
   const isRewardedByUser = useMemo(() => {
     return (

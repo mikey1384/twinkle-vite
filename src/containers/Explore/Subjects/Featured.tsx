@@ -68,6 +68,7 @@ export default function Featured({
           <SubjectCardGrid
             subjects={shownSubjects}
             anchorPrefix="featured"
+            isFeaturedSection
             onOpenSubject={(subject, index) =>
               trackEvent('featured_click', {
                 content_id: subject.id,

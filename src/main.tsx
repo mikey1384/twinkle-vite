@@ -92,6 +92,7 @@ import { faCodeBranch } from '@fortawesome/pro-solid-svg-icons/faCodeBranch';
 import { faComment } from '@fortawesome/pro-solid-svg-icons/faComment';
 import { faCommentAlt } from '@fortawesome/pro-solid-svg-icons/faCommentAlt';
 import { faComments } from '@fortawesome/pro-solid-svg-icons/faComments';
+import { faCompass } from '@fortawesome/pro-solid-svg-icons/faCompass';
 import { faCopy } from '@fortawesome/pro-solid-svg-icons/faCopy';
 import { faClone } from '@fortawesome/pro-solid-svg-icons/faClone';
 import { faCrown } from '@fortawesome/pro-solid-svg-icons/faCrown';
@@ -157,6 +158,7 @@ import { faMagic } from '@fortawesome/pro-solid-svg-icons/faMagic';
 import { faMicrophone } from '@fortawesome/pro-solid-svg-icons/faMicrophone';
 import { faMicrophoneSlash } from '@fortawesome/pro-solid-svg-icons/faMicrophoneSlash';
 import { faMoneyBillTrendUp } from '@fortawesome/pro-solid-svg-icons/faMoneyBillTrendUp';
+import { faNewspaper } from '@fortawesome/pro-solid-svg-icons/faNewspaper';
 import { faMagnifyingGlass } from '@fortawesome/pro-solid-svg-icons/faMagnifyingGlass';
 import { faMinus } from '@fortawesome/pro-solid-svg-icons/faMinus';
 import { faMobileAlt } from '@fortawesome/pro-solid-svg-icons/faMobileAlt';
@@ -352,6 +354,7 @@ library.add(
   faComment,
   faCommentAlt,
   faComments,
+  faCompass,
   faClone,
   faCopy,
   faCrown,
@@ -420,6 +423,7 @@ library.add(
   faMinus,
   faMobileAlt,
   faMoneyBillTrendUp,
+  faNewspaper,
   faPalette,
   faPartyHorn,
   faPaperclip,

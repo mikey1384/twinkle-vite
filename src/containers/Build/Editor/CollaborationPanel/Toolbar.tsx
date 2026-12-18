@@ -79,6 +79,28 @@ const summaryPillClass = css`
   white-space: nowrap;
 `;
 
+const summaryPillBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 999px;
+  background: #f8fafc;
+  color: var(--chat-text);
+  padding: 0.35rem 0.8rem;
+  font-weight: 800;
+  font-size: 1.15rem;
+  white-space: nowrap;
+  cursor: pointer;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+  }
+`;
+
 const errorClass = css`
   color: #be123c;
   font-weight: 800;
@@ -102,6 +124,7 @@ export default function Toolbar({
   contributionStatus,
   embedded,
   forumThreadCount,
+  onOpenArchivedForum,
   isContributionFork,
   isOwner,
   panelExpanded,
@@ -116,6 +139,7 @@ export default function Toolbar({
   contributionStatus?: BuildContributionStatus;
   embedded: boolean;
   forumThreadCount: number;
+  onOpenArchivedForum?: () => void;
   isContributionFork: boolean;
   isOwner: boolean;
   panelExpanded: boolean;
@@ -182,10 +206,26 @@ export default function Toolbar({
           </span>
         )}
         {forumThreadCount > 0 ? (
-          <span className={summaryPillClass} title="Archived forum topics (read-only)">
-            <Icon icon="comment" />
-            Archive ({forumThreadCount})
-          </span>
+          onOpenArchivedForum ? (
+            <button
+              type="button"
+              className={summaryPillBtnClass}
+              onClick={onOpenArchivedForum}
+              title="View archived forum topics (read-only)"
+              data-testid="toolbar-archive-btn"
+            >
+              <Icon icon="comment" />
+              Archive ({forumThreadCount})
+            </button>
+          ) : (
+            <span
+              className={summaryPillClass}
+              title="Archived forum topics (read-only)"
+            >
+              <Icon icon="comment" />
+              Archive ({forumThreadCount})
+            </span>
+          )
         ) : null}
         {!embedded && isOwner && !isContributionFork ? (
           <span className={summaryPillClass}>

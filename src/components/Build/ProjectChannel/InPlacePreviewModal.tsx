@@ -139,6 +139,7 @@ export default function InPlacePreviewModal({
   onClose,
   onOpenFullStudio,
   onOpenPlay,
+  onAskLumine,
   onApproveProposal,
   onDismissProposal,
   onTryOptionB,
@@ -159,6 +160,7 @@ export default function InPlacePreviewModal({
   onClose: () => void;
   onOpenFullStudio: () => void;
   onOpenPlay: () => void;
+  onAskLumine?: (messageId: number) => void;
   onApproveProposal: (messageId: number) => void;
   onDismissProposal: (messageId: number) => void;
   onTryOptionB: (sourceMessageId: number) => void;
@@ -557,6 +559,7 @@ export default function InPlacePreviewModal({
                 ownerUsername={state.build.ownerUsername}
                 isFounder={state.permissions.isFounder}
                 actionBusyId={actionBusyId}
+                onAskLumine={onAskLumine}
                 onApproveProposal={onApproveProposal}
                 onDismissProposal={onDismissProposal}
                 onTryOptionB={onTryOptionB}
@@ -586,7 +589,7 @@ export default function InPlacePreviewModal({
                 className={composerInputClass}
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
-                placeholder={`Message ${state.channel?.channelName || state.build.title} or @Lumine...`}
+                placeholder="Message your team..."
                 disabled={sending}
               />
               <button

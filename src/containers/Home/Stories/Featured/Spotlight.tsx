@@ -65,6 +65,7 @@ export interface HomeSpotlightItem extends SpotlightAppGrouping {
   isHelpful?: boolean;
   isCelebrationMoment?: boolean;
   momentPath?: string;
+  nativePath?: string;
   likeCount?: number;
   isLiked?: boolean;
   commentCount?: number;

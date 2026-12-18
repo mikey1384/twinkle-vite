@@ -106,13 +106,9 @@ const studioProjectChannelCardClass = css`
 const studioEmbeddedProjectChannelCardClass = css`
   display: flex;
   flex-direction: column;
-  flex: 0 0 100%;
-  height: 100%;
-  min-height: 340px;
-  max-height: 660px;
-  border: 1px solid var(--chat-panel-border, #e2e8f0);
-  border-radius: 12px;
-  overflow: hidden;
+  flex: 0 0 auto;
+  min-width: 0;
+  width: 100%;
 `;
 
 const splitClass = css`
@@ -1018,6 +1014,11 @@ export default function CollaborationPanel({
     );
   }
 
+  const canonicalArchivedForumCount = Math.max(
+    Number((build as any).archivedForumThreadCount || 0),
+    forumThreads.length
+  );
+
   return (
     <>
       <section
@@ -1029,7 +1030,12 @@ export default function CollaborationPanel({
           collaborationMode={collaborationMode}
           contributionStatus={build.contributionStatus}
           embedded={embedded}
-          forumThreadCount={forumThreads.length}
+          forumThreadCount={canonicalArchivedForumCount}
+          onOpenArchivedForum={
+            canonicalArchivedForumCount > 0
+              ? () => setArchivedForumModalShown(true)
+              : undefined
+          }
           isContributionFork={isContributionFork}
           isOwner={isOwner}
           panelExpanded={panelExpanded}

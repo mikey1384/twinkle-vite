@@ -32,6 +32,7 @@ export interface ProjectChannelChatContextValue {
     versionLabel?: string
   ) => void;
   onUnlink?: () => void;
+  onAskLumine: (messageId: number) => void;
   onApproveProposal: (messageId: number) => void;
   onDismissProposal: (messageId: number) => void;
   onTryOptionB: (sourceMessageId: number) => void;
@@ -87,6 +88,9 @@ export function ProjectChannelChatProvider({
   );
   const postProjectChannelMessage = useAppContext(
     (v) => v.requestHelpers.postProjectChannelMessage
+  );
+  const askLumineOnProjectChannelMessage = useAppContext(
+    (v) => v.requestHelpers.askLumineOnProjectChannelMessage
   );
   const approveProjectChannelProposal = useAppContext(
     (v) => v.requestHelpers.approveProjectChannelProposal
@@ -311,6 +315,35 @@ export function ProjectChannelChatProvider({
       onOpenStudio: () => navigate(`/build/${buildId}`),
       onOpenInPlacePreview: handleOpenInPlacePreview,
       onUnlink: state.permissions.canManageLink ? handleUnlink : undefined,
+      onAskLumine: async (messageId: number) => {
+        setActionBusyId(`ask-${messageId}`);
+        try {
+          const res = await askLumineOnProjectChannelMessage({
+            buildId,
+            messageId
+          });
+          if (res?.message) {
+            setMessagesById((prev) =>
+              mergeMessagePreservingLocalVotes(prev, res.message, false)
+            );
+          }
+          if (res?.message?.id && res?.runRequestId && res?.buildPrompt) {
+            navigate(`/build/${buildId}`, {
+              state: {
+                approvedProjectChannelBuild: {
+                  messageId: res.message.id,
+                  buildPrompt: res.buildPrompt,
+                  runRequestId: res.runRequestId
+                }
+              }
+            });
+          }
+        } catch (err) {
+          console.error('[ProjectChannel] Ask Lumine failed:', err);
+        } finally {
+          setActionBusyId('');
+        }
+      },
       onApproveProposal: async (messageId: number) => {
         setActionBusyId(`approve-${messageId}`);
         try {
@@ -362,11 +395,25 @@ export function ProjectChannelChatProvider({
             sourceMessageId,
             optionLabel: 'Option B'
           });
-          if (res?.proposalMessage) {
+          const createdMsg = res?.message || res?.proposalMessage;
+          if (createdMsg) {
             setMessagesById((prev) =>
-              mergeMessagePreservingLocalVotes(prev, res.proposalMessage, false)
+              mergeMessagePreservingLocalVotes(prev, createdMsg, false)
             );
           }
+          if (createdMsg?.id && res?.runRequestId && res?.buildPrompt) {
+            navigate(`/build/${buildId}`, {
+              state: {
+                approvedProjectChannelBuild: {
+                  messageId: createdMsg.id,
+                  buildPrompt: res.buildPrompt,
+                  runRequestId: res.runRequestId
+                }
+              }
+            });
+          }
+        } catch (err) {
+          console.error('[ProjectChannel] Option B failed:', err);
         } finally {
           setActionBusyId('');
         }
@@ -407,6 +454,7 @@ export function ProjectChannelChatProvider({
   }, [
     actionBusyId,
     approveProjectChannelProposal,
+    askLumineOnProjectChannelMessage,
     createProjectChannelProposal,
     dismissProjectChannelProposal,
     dutySaving,
@@ -445,6 +493,7 @@ export function ProjectChannelChatProvider({
               setInPlacePreview((prev) => ({ ...prev, open: false }));
               navigate(`/app/${state.build.id}`);
             }}
+            onAskLumine={contextValue.onAskLumine}
             onApproveProposal={contextValue.onApproveProposal}
             onDismissProposal={contextValue.onDismissProposal}
             onTryOptionB={contextValue.onTryOptionB}

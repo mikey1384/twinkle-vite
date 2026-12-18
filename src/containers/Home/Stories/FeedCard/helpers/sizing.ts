@@ -981,6 +981,7 @@ function getTargetPanelSizing({
           'bounty',
           'domainLaunch',
           'spotlightMoment',
+          'newspaperEdition',
           'xpChange'
         ];
 

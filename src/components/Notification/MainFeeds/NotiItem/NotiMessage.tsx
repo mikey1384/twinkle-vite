@@ -101,6 +101,8 @@ function NotiMessage({
     buildId?: number;
     content: string;
     contentType: string;
+    dayIndex?: number;
+    path?: string;
     id: number;
     achievementTitle: string;
     missionTitle: string;
@@ -361,6 +363,8 @@ function NotiMessage({
             rootType={targetObj.passType}
             content={{
               id: targetObj.id,
+              dayIndex: targetObj.dayIndex,
+              path: targetObj.path,
               title: contentPreview
             }}
             label=""
@@ -407,6 +411,8 @@ function NotiMessage({
                 contentType={targetObj.contentType}
                 content={{
                   id: targetObj.id,
+                  dayIndex: targetObj.dayIndex,
+                  path: targetObj.path,
                   title: contentPreview
                 }}
                 style={{ color: contentLinkColor }}
@@ -449,6 +455,8 @@ function NotiMessage({
               rootType={targetObj.passType}
               content={{
                 id: contentPath,
+                dayIndex: targetObj.dayIndex,
+                path: targetObj.path,
                 title: contentPreview
               }}
               label=""
@@ -476,6 +484,8 @@ function NotiMessage({
               contentType={targetObj.contentType}
               content={{
                 id: targetObj.id,
+                dayIndex: targetObj.dayIndex,
+                path: targetObj.path,
                 title: contentPreview
               }}
               label=""
@@ -563,6 +573,8 @@ function NotiMessage({
                 }
               : {
                   id: targetObj.id,
+                  dayIndex: targetObj.dayIndex,
+                  path: targetObj.path,
                   title: targetObj.content,
                   missionType: targetObj.missionType,
                   rootMissionType: targetObj.rootMissionType
@@ -642,6 +654,12 @@ function NotiMessage({
                 : isSubjectResponse
                   ? targetSubject.id
                   : targetObj.id,
+              ...(isReply || isSubjectResponse
+                ? {}
+                : {
+                    dayIndex: targetObj.dayIndex,
+                    path: targetObj.path
+                  }),
               username: targetObj.content
             }}
             label={`${
@@ -698,6 +716,8 @@ function NotiMessage({
             contentType={targetObj.contentType}
             content={{
               id: targetObj.id,
+              dayIndex: targetObj.dayIndex,
+              path: targetObj.path,
               title: `${getNotificationContentTypeLabel({
                 contentType: targetObj.contentType,
                 isTask,

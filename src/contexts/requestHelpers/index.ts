@@ -14,6 +14,7 @@ type RequestHelperModuleName =
   | 'inventory'
   | 'management'
   | 'mission'
+  | 'newspaper'
   | 'notification'
   | 'user'
   | 'zero';
@@ -55,6 +56,7 @@ const helperModuleLoaders: Record<
   inventory: () => import('./inventory'),
   management: () => import('./management'),
   mission: () => import('./mission'),
+  newspaper: () => import('./newspaper'),
   notification: () => import('./notification'),
   user: () => import('./user'),
   zero: () => import('./zero')
@@ -108,6 +110,7 @@ registerMethods('build', [
   'postProjectChannelMessage',
   'createProjectChannelProposal',
   'approveProjectChannelProposal',
+  'askLumineOnProjectChannelMessage',
   'completeProjectChannelProposal',
   'dismissProjectChannelProposal',
   'toggleProjectChannelVote',
@@ -1380,6 +1383,18 @@ registerMethods('user', [
   'sendParentDashboardCheer',
   'markParentConciergeNoteRead',
   'loadParentDashboardAdminCandidates'
+]);
+
+registerMethods('newspaper', [
+  'getNewspaperCurrent',
+  'listNewspaperEditions',
+  'getNewspaperEdition',
+  'generateNewspaperEdition',
+  'getNewspaperNotificationPreferences',
+  'updateNewspaperNotificationPreferences',
+  'getNewspaperPoll',
+  'voteNewspaperPoll',
+  'setNewspaperPollQuestion'
 ]);
 
 registerMethods('zero', [

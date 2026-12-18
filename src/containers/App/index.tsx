@@ -37,6 +37,7 @@ import {
   isParentDashboardPagePath,
   isShowcasePagePath
 } from '~/helpers/appAddressLinks';
+import { newspaperRedirectPath } from '~/helpers/newspaperLinks';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import {
   APP_SHELL_HEADER_OFFSET_STYLE,
@@ -361,6 +362,20 @@ function BuildRuntimeKeepAliveRoute() {
   // checkout (helpers/appAddressLinks.ts).
   const appAddressIntent = appAddressIntentPath(location.pathname, location.search, location.hash);
   if (appAddressIntent) return <Navigate to={appAddressIntent} replace />;
+  const newspaperRedirect = newspaperRedirectPath(
+    location.pathname,
+    location.search,
+    location.state
+  );
+  if (newspaperRedirect) {
+    return (
+      <Navigate
+        to={newspaperRedirect.to}
+        state={newspaperRedirect.state}
+        replace
+      />
+    );
+  }
   return <BuildRuntimeLoading />;
 }
 
@@ -756,7 +771,8 @@ export default function App() {
     // alive host actually mounts for shared book links, not just /app/:buildId.
     () =>
       routeMatches('/app/:buildId/*', location.pathname) &&
-      !appAddressIntentPath(location.pathname, location.search),
+      !appAddressIntentPath(location.pathname, location.search) &&
+      !newspaperRedirectPath(location.pathname, location.search),
     [location.pathname, location.search]
   );
   const usingEmbeddedBuildAppRuntime = useMemo(
@@ -1685,6 +1701,14 @@ export default function App() {
                 <Route
                   path="/explore"
                   element={<Explore category="discover" />}
+                />
+                <Route
+                  path="/newspaper"
+                  element={<Explore category="newspaper" />}
+                />
+                <Route
+                  path="/newspaper/:dayIndex"
+                  element={<Explore category="newspaper" />}
                 />
                 <Route
                   path="/ai-cards"

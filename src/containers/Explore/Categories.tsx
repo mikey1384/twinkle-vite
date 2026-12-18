@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import FilterBar from '~/components/FilterBar';
@@ -7,7 +7,13 @@ import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { mobileMaxWidth } from '~/constants/css';
 import { useKeyContext } from '~/contexts';
+import { trackEvent } from '~/helpers/analytics';
+import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import { EXPLORE_TABS, type ExploreCategory } from '~/helpers/exploreNav';
+
+function tabTelemetryToken(key: ExploreCategory) {
+  return key === 'ai-cards' ? 'ai_cards' : key;
+}
 
 const titleRowClass = css`
   display: flex;
@@ -41,6 +47,11 @@ const stickyTabsClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     padding: 4px 0 6px;
   }
+`;
+
+const barWrapClass = css`
+  position: relative;
+  width: 100%;
   > div {
     margin-bottom: 0 !important;
     height: 44px !important;
@@ -51,13 +62,18 @@ const stickyTabsClass = css`
     padding: 4px;
     gap: 4px;
     overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
     display: flex;
     align-items: center;
     justify-content: flex-start;
     > nav {
       flex: 0 0 auto;
       height: 36px;
-      padding: 0 18px;
+      padding: 0 15px;
       font-size: 14px;
       font-weight: 700;
       white-space: nowrap;
@@ -65,13 +81,34 @@ const stickyTabsClass = css`
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 7px;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
     @media (max-width: ${mobileMaxWidth}) {
+      padding: 4px 28px 4px 4px;
       > nav {
+        padding: 0 13px;
         font-size: 13px;
+        gap: 6px;
       }
     }
   }
+`;
+
+const rightEdgeFadeClass = css`
+  pointer-events: none;
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  bottom: 2px;
+  width: 32px;
+  border-radius: 0 11px 11px 0;
+  background: linear-gradient(
+    to left,
+    var(--tw-surface, #ffffff) 12%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  z-index: 3;
 `;
 
 export default function Categories({
@@ -83,6 +120,55 @@ export default function Categories({
 }) {
   const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
+  const barWrapRef = useRef<HTMLDivElement | null>(null);
+  const [hasRightOverflow, setHasRightOverflow] = useState(false);
+
+  useEffect(() => {
+    const token = tabTelemetryToken(filter);
+    reportFeatureHealth({
+      feature: 'explore_engagement',
+      outcome: 'tab_view',
+      detail: token
+    });
+  }, [filter]);
+
+  useEffect(() => {
+    const container = barWrapRef.current;
+    if (!container) return;
+    const scroller = container.querySelector('.nav-section') as HTMLElement | null;
+    if (!scroller) return;
+
+    const updateOverflow = () => {
+      const remaining = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
+      setHasRightOverflow(remaining > 2);
+    };
+    updateOverflow();
+    scroller.addEventListener('scroll', updateOverflow, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateOverflow);
+      ro.observe(scroller);
+    }
+    window.addEventListener('resize', updateOverflow);
+    return () => {
+      scroller.removeEventListener('scroll', updateOverflow);
+      window.removeEventListener('resize', updateOverflow);
+      ro?.disconnect();
+    };
+  }, []);
+
+  function handleSelectTab(tab: (typeof EXPLORE_TABS)[number]) {
+    const token = tabTelemetryToken(tab.key);
+    trackEvent('explore_navigate', {
+      tab: token,
+      entry_surface: 'tab_bar'
+    });
+    if (tab.key === 'newspaper') {
+      navigate(tab.path, { state: { newspaperEntrySurface: 'explore_tab' } });
+    } else {
+      navigate(tab.path);
+    }
+  }
 
   return (
     <ErrorBoundary componentPath="Explore/Categories">
@@ -102,24 +188,44 @@ export default function Categories({
       </div>
 
       <div className={stickyTabsClass} data-testid="explore-tab-bar">
-        <FilterBar>
-          {EXPLORE_TABS.map((tab) => (
-            <nav
-              key={tab.key}
-              data-testid={`explore-tab-${tab.key}`}
-              className={filter === tab.key ? 'active' : ''}
-              role="link"
-              tabIndex={0}
-              aria-current={filter === tab.key ? 'page' : undefined}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') navigate(tab.path);
-              }}
-              onClick={() => navigate(tab.path)}
-            >
-              {tab.label}
-            </nav>
-          ))}
-        </FilterBar>
+        <div ref={barWrapRef} className={barWrapClass}>
+          <FilterBar>
+            {EXPLORE_TABS.map((tab) => {
+              const isActive = filter === tab.key;
+              return (
+                <nav
+                  key={tab.key}
+                  data-testid={`explore-tab-${tab.key}`}
+                  className={isActive ? 'active' : ''}
+                  role="link"
+                  tabIndex={0}
+                  aria-current={isActive ? 'page' : undefined}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSelectTab(tab);
+                    }
+                  }}
+                  onClick={() => handleSelectTab(tab)}
+                >
+                  <Icon
+                    icon={tab.icon}
+                    style={{
+                      fontSize: '13px',
+                      color: isActive
+                        ? 'var(--tw-tab-ink, var(--tw-accent, #2563eb))'
+                        : '#64748b'
+                    }}
+                  />
+                  <span>{tab.label}</span>
+                </nav>
+              );
+            })}
+          </FilterBar>
+          {hasRightOverflow ? (
+            <div className={rightEdgeFadeClass} aria-hidden="true" />
+          ) : null}
+        </div>
       </div>
     </ErrorBoundary>
   );

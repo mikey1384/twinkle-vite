@@ -23,6 +23,7 @@ export function getNotificationContentTypeLabel({
   if (contentType === 'arenaChallenge') return 'Arena challenge';
   if (contentType === 'domainLaunch') return 'live website launch';
   if (contentType === 'spotlightMoment') return 'Spotlight moment';
+  if (contentType === 'newspaperEdition') return 'Twinkle Newspaper';
   if (contentType === 'pass') {
     return passType === 'achievement'
       ? 'achievement'
