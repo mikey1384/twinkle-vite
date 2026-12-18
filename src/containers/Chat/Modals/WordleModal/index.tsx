@@ -1,4 +1,5 @@
 import useUserActivity from '~/helpers/hooks/useUserActivity';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 import { activeGameplayProps } from '~/constants/appShell';
 import React, {
   useCallback,
@@ -98,6 +99,20 @@ export default function WordleModal({
       guesses.length < MAX_GUESSES
       ? { kind: 'game', id: 'wordle' }
       : null
+  );
+  useUserPlace(
+    {
+      kind: 'wordle',
+      state:
+        activeTab === 'game' &&
+        wordleSnapshotStatus === 'ready' &&
+        !!solution &&
+        !guesses.includes(solution) &&
+        guesses.length < MAX_GUESSES
+          ? 'active'
+          : 'browsing'
+    },
+    { priority: 10 }
   );
   const [overviewModalShown, setOverviewModalShown] = useState(false);
   const [skipShieldModalShown, setSkipShieldModalShown] = useState(false);

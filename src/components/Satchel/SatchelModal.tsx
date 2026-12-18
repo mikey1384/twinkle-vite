@@ -8,6 +8,7 @@ import Loading from '~/components/Loading';
 import AICardModal from '~/components/Modals/AICardModal';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import {
   DISTILLED_ESSENCE_GUIDES,
@@ -125,6 +126,12 @@ export default function SatchelModal({
   );
   const [satchelSub, setSatchelSub] = useState<SatchelSubMode>(() =>
     mapInitialTabToSatchelSub(initialTab)
+  );
+  useUserPlace(
+    section === 'auction' || section === 'my_trades'
+      ? { kind: 'market', state: 'active' }
+      : { kind: 'forge', state: 'active' },
+    { active: isOpen, priority: 10 }
   );
   const [auctionCategory, setAuctionCategory] = useState<AuctionCategory>(
     initialAuctionCategory

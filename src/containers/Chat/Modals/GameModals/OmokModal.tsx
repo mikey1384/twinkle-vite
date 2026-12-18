@@ -1,4 +1,5 @@
 import useUserActivity from '~/helpers/hooks/useUserActivity';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 import React, { useEffect, useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Omok from '../../Omok';
@@ -169,6 +170,13 @@ export default function OmokModal({
     loaded && !howToPlayShown && !gameFinished
       ? { kind: 'game', id: 'omok' }
       : null
+  );
+  useUserPlace(
+    {
+      kind: 'omok',
+      state: loaded && !howToPlayShown && !gameFinished ? 'active' : 'browsing'
+    },
+    { priority: 10 }
   );
 
   const userMadeLastMove = useMemo(

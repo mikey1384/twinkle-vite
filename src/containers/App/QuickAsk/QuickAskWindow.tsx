@@ -47,6 +47,7 @@ import {
   subscribeQuickAskFocus,
   type QuickAskRequest
 } from './state';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 
 // Zero or Ciel in temporary mode (Quick Ask): small questions kept out of
 // the member's main chat so it stays easy to scroll (twinkle-api
@@ -84,6 +85,14 @@ export default function QuickAskWindow({
   request: QuickAskRequest;
 }) {
   const agent = request.agent;
+  useUserPlace(
+    {
+      kind: 'chat-companion',
+      targetId: agent === 'Ciel' ? 'ciel' : 'zero',
+      state: 'active'
+    },
+    { priority: 10 }
+  );
   const streamQuickAsk = useAppContext(
     (v) => v.requestHelpers.streamQuickAsk
   );

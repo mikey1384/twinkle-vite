@@ -10,6 +10,7 @@ import BattleLogModal from '../WordBattle/BattleLogModal';
 import { backInLabel, resetTimeLabel } from '../WordBattle/lines';
 import WordModal from '../WordModal';
 import WordBattleRankings from '~/components/WordBattleRankings';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 
 const PIXEL_FONT = "'Press Start 2P', monospace";
 
@@ -45,6 +46,7 @@ const emptySection: SectionState = { items: [], nextCursor: null, loading: false
 // practice (no loot, no daily battle; the server enforces it). Counts and
 // battles left come from the server; nothing here is guessed.
 export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
+  useUserPlace({ kind: 'monster-den', state: 'active' }, { priority: 5 });
   const loadWordBattleDen = useAppContext((v) => v.requestHelpers.loadWordBattleDen);
   const loadWordBattle = useAppContext((v) => v.requestHelpers.loadWordBattle);
   const startWordBattle = useAppContext((v) => v.requestHelpers.startWordBattle);

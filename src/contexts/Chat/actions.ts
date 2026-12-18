@@ -1,4 +1,5 @@
 import type { UserActivity } from '~/helpers/userActivity';
+import type { PublicPresencePlace } from '~/helpers/userPlace';
 import type { SharedMediaCacheEntry } from '~/helpers/chatSharedMedia';
 import type { MemberPage, MemberPageRequest } from './memberPage';
 import { Dispatch } from '~/types';
@@ -403,6 +404,13 @@ export default function ChatActions(dispatch: Dispatch) {
       observedAt: number;
     }) {
       return dispatch({ type: 'CHANGE_USER_ACTIVITY', ...payload });
+    },
+    onChangeUserPlace(payload: {
+      userId: number;
+      place: PublicPresencePlace | null;
+      observedAt?: number;
+    }) {
+      return dispatch({ type: 'CHANGE_USER_PLACE', ...payload });
     },
     onChangeAwayStatus({
       userId,

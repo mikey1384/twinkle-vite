@@ -1,4 +1,5 @@
 import { activityFromSnapshot } from '~/helpers/userActivity';
+import { placeFromSnapshot } from '~/helpers/userPlace';
 
 // Presence snapshots for the app-wide chatStatus map.
 //
@@ -71,7 +72,8 @@ export function applyPresenceSnapshot({
       if (prev.isOnline !== false) {
         mergedStatus[userId] = {
           ...prev,
-          ...activityFromSnapshot(prev, member, requestedAt)
+          ...activityFromSnapshot(prev, member, requestedAt),
+          ...placeFromSnapshot(prev, member, requestedAt)
         };
       }
       continue;
@@ -81,6 +83,7 @@ export function applyPresenceSnapshot({
         ...prev,
         ...member,
         ...activityFromSnapshot(prev, member, requestedAt),
+        ...placeFromSnapshot(prev, member, requestedAt),
         id: userId,
         isOnline: true,
         ...(typeof member.isAway === 'boolean'
@@ -116,7 +119,9 @@ export function applyPresenceSnapshot({
         ...entry,
         isOnline: false,
         activity: null,
-        activityUpdatedAt: requestedAt
+        activityUpdatedAt: requestedAt,
+        place: null,
+        placeUpdatedAt: requestedAt
       },
       requestedAt
     );

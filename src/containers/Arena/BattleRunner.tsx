@@ -8,6 +8,7 @@ import Icon from '~/components/Icon';
 import { useNavigate } from 'react-router-dom';
 import { useAppContext, useNotiContext } from '~/contexts';
 import useUserActivity from '~/helpers/hooks/useUserActivity';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 import { getArenaBattleActivity } from '~/helpers/arenaActivity';
 import { buildTodayStatsPatchFromDailyTaskStatus } from '~/helpers';
 import { socket } from '~/constants/sockets/api';
@@ -294,6 +295,12 @@ export default function BattleRunner({
   // until it is submitted (re-sits and untimed rematches welcome them)
   const noHelp = !finished && (!!data?.battle.mastery?.solo || !!practice?.timed);
   useUserActivity(getArenaBattleActivity(loadError ? null : data?.battle, battleId));
+  useUserPlace(
+    !loadError && data?.battle && !finished
+      ? { kind: 'arena-battle', state: 'active' }
+      : null,
+    { priority: 5 }
+  );
   const component = data?.battle.component;
   const takingBreak = component?.kind === 'break' && !finished;
   const timed = !!data?.battle.deadlineAt && !finished;

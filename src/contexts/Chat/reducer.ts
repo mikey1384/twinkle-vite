@@ -2,6 +2,7 @@ import { applyMemberPage } from './memberPage';
 import { applyAIGeneratedDefinitions } from './aiGeneratedDefinitions';
 import { newestAsyncTaskCard } from '~/helpers/asyncTaskCard';
 import { applyUserActivityEvent } from '~/helpers/userActivity';
+import { applyUserPlaceEvent } from '~/helpers/userPlace';
 import {
   invalidateSharedMediaCache,
   removeSharedMediaMessage
@@ -2353,7 +2354,12 @@ export default function ChatReducer(
                 ...(action.member || {}),
                 isOnline,
                 ...(!isOnline
-                  ? { activity: null, activityUpdatedAt: Date.now() }
+                  ? {
+                      activity: null,
+                      activityUpdatedAt: Date.now(),
+                      place: null,
+                      placeUpdatedAt: Date.now()
+                    }
                   : {}),
                 isAway: isOnline ? false : prev.isAway,
                 isBusy: isOnline ? false : prev.isBusy,
@@ -2364,7 +2370,12 @@ export default function ChatReducer(
                 id: action.userId,
                 isOnline,
                 ...(!isOnline
-                  ? { activity: null, activityUpdatedAt: Date.now() }
+                  ? {
+                      activity: null,
+                      activityUpdatedAt: Date.now(),
+                      place: null,
+                      placeUpdatedAt: Date.now()
+                    }
                   : {}),
                 ...(derivedLastActive ? { lastActive: derivedLastActive } : {})
               }
@@ -2396,6 +2407,18 @@ export default function ChatReducer(
       const previous = state.chatStatus[action.userId];
       const next = applyUserActivityEvent(previous, {
         activity: action.activity,
+        observedAt: action.observedAt
+      });
+      if (next === previous) return state;
+      return {
+        ...state,
+        chatStatus: { ...state.chatStatus, [action.userId]: next }
+      };
+    }
+    case 'CHANGE_USER_PLACE': {
+      const previous = state.chatStatus[action.userId];
+      const next = applyUserPlaceEvent(previous, {
+        place: action.place,
         observedAt: action.observedAt
       });
       if (next === previous) return state;

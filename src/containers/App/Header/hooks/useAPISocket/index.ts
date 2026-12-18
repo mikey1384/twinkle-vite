@@ -1,4 +1,5 @@
 import useUserActivityReporting from './useUserActivityReporting';
+import useUserPlaceReporting from './useUserPlaceReporting';
 import useSocialWalkupSocket from './useSocialWalkupSocket';
 import useUserActivityRefresh from './useUserActivityRefresh';
 import { useEffect, useMemo, useRef } from 'react';
@@ -49,6 +50,7 @@ export default function useAPISocket({
   subchannelPath: string | null;
 }) {
   useUserActivityReporting();
+  useUserPlaceReporting();
   useSocialWalkupSocket();
   useUserActivityRefresh();
   const userId = useKeyContext((v) => v.myState.userId);

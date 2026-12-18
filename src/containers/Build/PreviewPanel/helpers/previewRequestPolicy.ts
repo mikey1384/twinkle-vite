@@ -201,6 +201,8 @@ const BACKGROUND_ALLOWED_PREVIEW_REQUEST_TYPES = new Set([
   'live:list',
   'replay:leave',
   'chat:unsubscribe',
+  'presence:site:get',
+  'presence:site:unsubscribe',
   'app:exit-instance',
   'app:instance-escape',
   // Structured-return handlers enforcing their own !previewHostVisible refusal

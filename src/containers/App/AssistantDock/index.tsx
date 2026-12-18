@@ -85,6 +85,7 @@ import useAssistantConversation from './useAssistantConversation';
 import AssistantModeBar from '../QuickAsk/AssistantModeBar';
 import { useAssistantMode } from '../QuickAsk/assistantMode';
 import { openQuickAsk } from '../QuickAsk/state';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 
 const WINDOW_WIDTH = 360;
 const appear = keyframes`from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; }`;
@@ -148,6 +149,19 @@ export default function AssistantDock() {
       !askContext &&
       !askedFromItem &&
       !wandSession);
+  useUserPlace(
+    assistant === 'Ciel'
+      ? { kind: 'chat-companion', targetId: 'ciel', state: 'active' }
+      : assistant === 'Zero'
+        ? { kind: 'chat-companion', targetId: 'zero', state: 'active' }
+        : null,
+    {
+      active: Boolean(
+        assistant && (channelId || wandSession) && !minimized && !hidden
+      ),
+      priority: 10
+    }
+  );
   if (!assistant || (!channelId && !wandSession)) return null;
   return createPortal(
     <DockWindow

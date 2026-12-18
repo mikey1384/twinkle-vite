@@ -20,6 +20,16 @@ import {
   wasHostUpdateRequired
 } from '../helpers/hostReload';
 import { USER_ACTIVITY_INPUT_EVENT } from '~/helpers/userActivity';
+import { ADMIN_USER_ID, cloudFrontURL } from '~/constants/defaultValues';
+import { PRESENCE_HIDDEN_USER_IDS } from '~/helpers/hiddenPresence';
+import { getBlockListSnapshot, subscribeBlockList } from '~/helpers/blockList';
+import {
+  buildSitePresenceList,
+  isOfficialTwinkleWorldBuild,
+  SITE_PRESENCE_PUSH_THROTTLE_MS,
+  sitePresenceSignature,
+  sitePresenceStore
+} from '~/helpers/sitePresenceFeed';
 import { noteAnalyticsUserActivity } from '~/helpers/analyticsActivity';
 import { resolveImageRequestSettings } from '~/helpers/aiImageModels';
 import { useEffect, useRef } from 'react';
@@ -348,6 +358,12 @@ export function useHostBridge({
   runtimeOnlyRef.current = runtimeOnly;
   const previewHostVisibleRef = useRef(previewHostVisible);
   previewHostVisibleRef.current = previewHostVisible;
+  const onSitePresenceVisibleRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (previewHostVisible) {
+      onSitePresenceVisibleRef.current?.();
+    }
+  }, [previewHostVisible]);
   const instanceOverlayActiveRef = useRef(instanceOverlayActive);
   instanceOverlayActiveRef.current = instanceOverlayActive;
   const isInstanceRef = useRef(isInstance);
@@ -642,6 +658,125 @@ export function useHostBridge({
 
   useEffect(() => {
     const chatSubscriptions = new Map<string, Set<Window>>();
+    const sitePresenceSubscribers = new Set<Window>();
+    let sitePresenceUnsubStore: (() => void) | null = null;
+    let sitePresenceUnsubBlocks: (() => void) | null = null;
+    let sitePresenceThrottleTimer: number | null = null;
+    let sitePresenceLastPushAt = 0;
+    let sitePresenceLastSignature = '';
+
+    function readCurrentSitePresence() {
+      const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+      if (!viewerUserId) {
+        return { members: [], observedAt: Date.now() };
+      }
+      const blockSnapshot = getBlockListSnapshot();
+      const blockedUserIds =
+        blockSnapshot.ownerId === viewerUserId
+          ? blockSnapshot.blockedIds
+          : undefined;
+      return {
+        members: buildSitePresenceList({
+          chatStatus: sitePresenceStore.getChatStatus(),
+          hiddenUserIds: PRESENCE_HIDDEN_USER_IDS,
+          blockedUserIds,
+          assetOrigin: cloudFrontURL
+        }),
+        observedAt: Date.now()
+      };
+    }
+
+    function teardownSitePresenceFeed() {
+      if (sitePresenceThrottleTimer !== null) {
+        window.clearTimeout(sitePresenceThrottleTimer);
+        sitePresenceThrottleTimer = null;
+      }
+      if (sitePresenceUnsubStore) {
+        sitePresenceUnsubStore();
+        sitePresenceUnsubStore = null;
+      }
+      if (sitePresenceUnsubBlocks) {
+        sitePresenceUnsubBlocks();
+        sitePresenceUnsubBlocks = null;
+      }
+      sitePresenceLastPushAt = 0;
+      sitePresenceLastSignature = '';
+    }
+
+    function unsubscribeSitePresenceWindow(targetWindow: Window | null) {
+      if (targetWindow) {
+        sitePresenceSubscribers.delete(targetWindow);
+      }
+      if (sitePresenceSubscribers.size === 0) {
+        teardownSitePresenceFeed();
+      }
+    }
+
+    function pushSitePresenceToSubscribers(force = false) {
+      if (sitePresenceSubscribers.size === 0 || !previewHostVisibleRef.current) {
+        return;
+      }
+      const snapshot = readCurrentSitePresence();
+      const signature = sitePresenceSignature(snapshot.members);
+      if (!force && signature === sitePresenceLastSignature) {
+        return;
+      }
+      sitePresenceLastSignature = signature;
+      sitePresenceLastPushAt = Date.now();
+      for (const targetWindow of Array.from(sitePresenceSubscribers)) {
+        if (targetWindow.closed) {
+          sitePresenceSubscribers.delete(targetWindow);
+          continue;
+        }
+        const bridge = getMessageTargetBridgeForWindow(targetWindow);
+        if (!bridge.previewNonce) continue;
+        targetWindow.postMessage(
+          {
+            source: 'twinkle-parent',
+            type: 'presence:site:push',
+            previewNonce: bridge.previewNonce,
+            payload: snapshot
+          },
+          bridge.targetOrigin
+        );
+      }
+      if (sitePresenceSubscribers.size === 0) {
+        teardownSitePresenceFeed();
+      }
+    }
+
+    function scheduleSitePresencePush() {
+      if (sitePresenceSubscribers.size === 0 || !previewHostVisibleRef.current) {
+        return;
+      }
+      const elapsed = Date.now() - sitePresenceLastPushAt;
+      if (elapsed >= SITE_PRESENCE_PUSH_THROTTLE_MS) {
+        if (sitePresenceThrottleTimer !== null) {
+          window.clearTimeout(sitePresenceThrottleTimer);
+          sitePresenceThrottleTimer = null;
+        }
+        pushSitePresenceToSubscribers(false);
+        return;
+      }
+      if (sitePresenceThrottleTimer !== null) return;
+      sitePresenceThrottleTimer = window.setTimeout(() => {
+        sitePresenceThrottleTimer = null;
+        pushSitePresenceToSubscribers(false);
+      }, SITE_PRESENCE_PUSH_THROTTLE_MS - elapsed);
+    }
+
+    function ensureSitePresenceFeedAttached() {
+      if (!sitePresenceUnsubStore) {
+        sitePresenceUnsubStore = sitePresenceStore.subscribe(
+          scheduleSitePresencePush
+        );
+      }
+      if (!sitePresenceUnsubBlocks) {
+        sitePresenceUnsubBlocks = subscribeBlockList(scheduleSitePresencePush);
+      }
+    }
+
+    onSitePresenceVisibleRef.current = scheduleSitePresencePush;
     let appMcpRuntime: {
       connectionId: string;
       sourceWindow: Window;
@@ -2475,6 +2610,7 @@ export function useHostBridge({
     }) => {
       leaveWorldSessionsForWindow(sourceWindow);
       if (sourceWindow) {
+        unsubscribeSitePresenceWindow(sourceWindow);
         retireBuildLiveSafetyGrantsForWindow(sourceWindow);
         retireBuildLiveHostSessionsForWindow(sourceWindow);
       }
@@ -5923,6 +6059,50 @@ export function useHostBridge({
             break;
           }
 
+          case 'presence:site:get': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              })
+            ) {
+              throw createPreviewBridgeError(
+                'Site presence is only available to official Twinkle World builds.',
+                'site_presence_unavailable'
+              );
+            }
+            response = readCurrentSitePresence();
+            break;
+          }
+
+          case 'presence:site:subscribe': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              })
+            ) {
+              throw createPreviewBridgeError(
+                'Site presence is only available to official Twinkle World builds.',
+                'site_presence_unavailable'
+              );
+            }
+            sitePresenceSubscribers.add(sourceWindow);
+            ensureSitePresenceFeedAttached();
+            const snapshot = readCurrentSitePresence();
+            sitePresenceLastSignature = sitePresenceSignature(snapshot.members);
+            sitePresenceLastPushAt = Date.now();
+            response = {
+              subscribed: true,
+              ...snapshot
+            };
+            break;
+          }
+
+          case 'presence:site:unsubscribe': {
+            unsubscribeSitePresenceWindow(sourceWindow);
+            response = { subscribed: false };
+            break;
+          }
+
           case 'world:update-presence': {
             const ownedSessionId = assertOwnedWorldSession(
               payload?.sessionId,
@@ -7702,6 +7882,11 @@ export function useHostBridge({
         unsubscribeBuildRuntimeChatRoom(subscribedBuildId, subscribedRoomKey);
       }
       chatSubscriptions.clear();
+      sitePresenceSubscribers.clear();
+      teardownSitePresenceFeed();
+      if (onSitePresenceVisibleRef.current === scheduleSitePresencePush) {
+        onSitePresenceVisibleRef.current = null;
+      }
       for (const target of activeAiImageStatusTargets.values()) {
         if (target.completionFallbackTimer) {
           window.clearTimeout(target.completionFallbackTimer);

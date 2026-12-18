@@ -1,4 +1,5 @@
 import useUserActivity from '~/helpers/hooks/useUserActivity';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 import React, { useEffect, useRef, useState } from 'react';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
@@ -61,6 +62,13 @@ export default function ChessPuzzleModal({ onHide }: { onHide: () => void }) {
   // 10-04). The rankings tab still shows nothing.
   useUserActivity(
     activeTab === 'game' && !error ? { kind: 'game', id: 'chess-puzzles' } : null
+  );
+  useUserPlace(
+    {
+      kind: 'chess-puzzles',
+      state: activeTab === 'game' && !error ? 'active' : 'browsing'
+    },
+    { priority: 10 }
   );
   const submittingRef = useRef(false);
   const pendingAttemptResultRef = useRef<PuzzleResult | null>(null);

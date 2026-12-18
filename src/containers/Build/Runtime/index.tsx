@@ -4,6 +4,7 @@ import { DomainOwnerProgressBanner } from '~/components/Build/AppAddress';
 import BuildAttribution from '~/components/Build/BuildAttribution';
 import { BUILD_OWNERSHIP_CHANGED } from '~/helpers/buildOwnershipEvents';
 import useUserActivity from '~/helpers/hooks/useUserActivity';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Location,
@@ -1665,6 +1666,17 @@ export default function BuildRuntime({
       ? { kind: 'app', id: runtimeBuildId }
       : null,
     { active: runtimeEffectiveHostVisible && !isEmbedded, priority: 0 }
+  );
+  useUserPlace(
+    requestedRuntimeSource === 'published' &&
+      !loading &&
+      !error &&
+      runtimeBuildId === numericBuildId
+      ? { kind: 'app', targetId: String(runtimeBuildId), state: 'active' }
+      : requestedRuntimeSource === 'workspace' && !loading && !error
+        ? { kind: 'build-studio', state: 'active' }
+        : null,
+    { active: runtimeEffectiveHostVisible && !isEmbedded, priority: 5 }
   );
   const runtimeEffectiveAudioMuted =
     runtimeAudioMuted ||

@@ -1,4 +1,5 @@
 import useUserActivity from '~/helpers/hooks/useUserActivity';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 import React, {
   useCallback,
   useEffect,
@@ -224,6 +225,13 @@ export default function ChessModal({
   );
   useUserActivity(
     boardReady && !gameFinished ? { kind: 'game', id: 'chess' } : null
+  );
+  useUserPlace(
+    {
+      kind: 'chess',
+      state: boardReady && !gameFinished ? 'active' : 'browsing'
+    },
+    { priority: 10 }
   );
 
   const boardMoveNumber = Number(boardState?.move?.number || 0);

@@ -38,6 +38,7 @@ import {
   withNewestSocialTogetherCard
 } from '~/helpers/socialTogetherCard';
 import { buildCanonicalChatMessagePageState } from '~/contexts/Chat/messagePageState';
+import { sitePresenceStore } from '~/helpers/sitePresenceFeed';
 import type {
   CanonicalChatChannelUnreadState,
   CanonicalChatReactionUpdate,
@@ -103,6 +104,7 @@ export default function useChatSocket({
   const onChangeUserActivity = useChatContext(
     (v) => v.actions.onChangeUserActivity
   );
+  const onChangeUserPlace = useChatContext((v) => v.actions.onChangeUserPlace);
   const chatStatus = useChatContext((v) => v.state.chatStatus);
   const quickAccessMode = useChatContext(
     (v) => v.state.quickAccess?.mode || 'automatic'
@@ -167,6 +169,9 @@ export default function useChatSocket({
   selectedChannelIdRef.current = selectedChannelId;
   subchannelIdRef.current = subchannelId;
   chatStatusRef.current = chatStatus;
+  useEffect(() => {
+    sitePresenceStore.setChatStatus(chatStatus);
+  }, [chatStatus]);
   pageVisibleRef.current = pageVisible;
   quickAccessModeRef.current = quickAccessMode;
   quickAccessPartnersRef.current = quickAccessPartners;
@@ -497,6 +502,7 @@ export default function useChatSocket({
     socket.on('ai_thinking_status_updated', onChangeAIThinkingStatus);
     socket.on('ai_thought_streamed', handleAIThoughtStream);
     socket.on('user_activity_changed', onChangeUserActivity);
+    socket.on('user_place_changed', onChangeUserPlace);
     socket.on('away_status_changed', handleAwayStatusChange);
     socket.on('busy_status_changed', handleBusyStatusChange);
     socket.on('channel_settings_changed', onChangeChannelSettings);
@@ -556,6 +562,7 @@ export default function useChatSocket({
       socket.off('ai_thinking_status_updated', onChangeAIThinkingStatus);
       socket.off('ai_thought_streamed', handleAIThoughtStream);
       socket.off('user_activity_changed', onChangeUserActivity);
+      socket.off('user_place_changed', onChangeUserPlace);
       socket.off('away_status_changed', handleAwayStatusChange);
       socket.off('busy_status_changed', handleBusyStatusChange);
       socket.off('channel_settings_changed', onChangeChannelSettings);

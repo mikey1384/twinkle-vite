@@ -1,4 +1,5 @@
 import useUserActivity from '~/helpers/hooks/useUserActivity';
+import useUserPlace from '~/helpers/hooks/useUserPlace';
 import React, { Suspense, useMemo, useRef, useState, useEffect } from 'react';
 import { useWelcomeFocusSurface } from '~/containers/App/WelcomeTour/useWelcomeFocusSurface';
 import { css, cx } from '@emotion/css';
@@ -99,6 +100,13 @@ export default function Grammarbles({ onHide }: { onHide: () => void }) {
     activeTab === 'game' && gameState === 'started'
       ? { kind: 'game', id: 'grammarbles' }
       : null
+  );
+  useUserPlace(
+    {
+      kind: 'grammarbles',
+      state: activeTab === 'game' && gameState === 'started' ? 'active' : 'browsing'
+    },
+    { priority: 10 }
   );
   const [questionsReady, setQuestionsReady] = useState(false);
   const [timesPlayedToday, setTimesPlayedToday] = useState(0);
