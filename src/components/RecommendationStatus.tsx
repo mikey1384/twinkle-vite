@@ -361,10 +361,12 @@ const inlineEditBtnCss = css`
   font-weight: 700;
   opacity: 0.8;
   cursor: pointer;
-  &:hover {
-    opacity: 1;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      opacity: 1;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
   &:focus-visible {
     outline: 2px solid var(--tw-karma-border, #fcd34d);
@@ -1024,6 +1026,9 @@ export default function RecommendationStatus({
       .filter((r) => {
         if (isPromotedRecommendation(r)) return false;
         const isMineRow = Number(r.userId) === Number(userId);
+        if (isMineRow && ownNote.isPrivate && ownNote.privateReason.trim()) {
+          return true;
+        }
         if (isMineRow && !ownNote.isPrivate && noteReward?.status === 'pending') {
           return false;
         }
@@ -1048,6 +1053,7 @@ export default function RecommendationStatus({
     noteReward?.status,
     orderedRecommendations,
     ownNote.isPrivate,
+    ownNote.privateReason,
     uploaderId,
     userId
   ]);
@@ -1139,7 +1145,10 @@ export default function RecommendationStatus({
     : canPromoteTarget
       ? audienceMode
       : 'note';
-  const hasSavedNote = Boolean(myRecommendation?.reason?.trim());
+  const hasSavedNote = Boolean(
+    myRecommendation?.reason?.trim() ||
+      (ownNote.isPrivate && ownNote.privateReason.trim())
+  );
   // own posts, bot posts and ruled-out targets have no note reward
   const noNoteReward = Boolean(
     isSelfRecommended || isBotPost || isNoteRewardRuledOut
@@ -1546,7 +1555,7 @@ export default function RecommendationStatus({
             className={noteToggleBtnCss}
             onClick={() => setEditingNote(true)}
           >
-            {myRecommendation?.reason ? 'Edit note' : 'Add note'}
+            {hasSavedNote ? 'Edit note' : 'Add note'}
           </TactileActionButton>
         )}
       </div>
@@ -1910,7 +1919,11 @@ export default function RecommendationStatus({
           <div className={ownPartCss} data-part="public">
             <div className={ownPartHeadCss}>
               <span className={ownPartLabelCss}>What others see</span>
-              <EditedBadge editedAt={recommendation.noteEditedAt} />
+              {publicLine ? (
+                <EditedBadge editedAt={recommendation.noteEditedAt} />
+              ) : !publicLineEditing ? (
+                <span className={ownPartCaptionCss}>· Nothing shown publicly</span>
+              ) : null}
               {canEditNote && !publicLineEditing && (
                 <button
                   type="button"
@@ -1921,7 +1934,7 @@ export default function RecommendationStatus({
                     setPublicLineDraft({ key: editorKey, text: publicLine });
                   }}
                 >
-                  Edit public line
+                  {publicLine ? 'Edit public line' : 'Add public line'}
                 </button>
               )}
             </div>
@@ -1930,6 +1943,7 @@ export default function RecommendationStatus({
                 <input
                   className={publicLineInputCss}
                   aria-label="What others see"
+                  placeholder="Optional — leave blank to show no public note"
                   value={publicLineDraft?.text ?? ''}
                   disabled={savingPublicLine || linePolish.pending}
                   autoFocus
@@ -1960,6 +1974,18 @@ export default function RecommendationStatus({
                 >
                   Save
                 </TactileActionButton>
+                {publicLine && (
+                  <TactileActionButton
+                    type="button"
+                    variant="neutral"
+                    size="compact"
+                    className={noteActionBtnCss}
+                    disabled={savingPublicLine || linePolish.pending}
+                    onClick={() => submitPublicLine('')}
+                  >
+                    Leave blank
+                  </TactileActionButton>
+                )}
                 <TactileActionButton
                   type="button"
                   variant="neutral"
@@ -1971,7 +1997,7 @@ export default function RecommendationStatus({
                   Cancel
                 </TactileActionButton>
               </form>
-            ) : (
+            ) : publicLine ? (
               <>
                 <ClampedText
                   className={ownPartBodyCss}
@@ -1985,7 +2011,7 @@ export default function RecommendationStatus({
                   authorName={uploaderName}
                 />
               </>
-            )}
+            ) : null}
             {publicLineEditing && linePolish.hint && (
               <div className={noteHintCss} role="status">{linePolish.hint}</div>
             )}
@@ -2024,17 +2050,11 @@ export default function RecommendationStatus({
     setSavingPublicLine(false);
   }
 
-  async function handleSavePublicLine(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitPublicLine(rawText: string) {
     if (!publicLineEditing || !contentId || !userId || savingPublicLine || linePolish.inFlight.current) return;
-    const text = clampNote(String(publicLineDraft?.text || '').trim()).trim();
-    if (!text) {
-      setPublicLineError(
-        'What others see can’t be blank while your note is private.'
-      );
-      return;
-    }
-    if (text === String(myRecommendation?.reason || '').trim()) {
+    const text = clampNote(String(rawText || '').trim()).trim();
+    const currentPublicLine = String(myRecommendation?.reason || '').trim();
+    if (text === currentPublicLine) {
       cancelPublicLineEdit();
       return;
     }
@@ -2049,7 +2069,7 @@ export default function RecommendationStatus({
         contentType,
         rootType,
         publicReason: text,
-        ...(linePolish.applied ? { editAiPolished: true } : {}),
+        ...(text && linePolish.applied ? { editAiPolished: true } : {}),
         expectedUserId: userId
       });
       if (!isCurrent()) return;
@@ -2065,6 +2085,11 @@ export default function RecommendationStatus({
     } finally {
       if (isCurrent()) setSavingPublicLine(false);
     }
+  }
+
+  function handleSavePublicLine(e: React.FormEvent) {
+    e.preventDefault();
+    return submitPublicLine(publicLineDraft?.text ?? '');
   }
 
   // Canonical rows go through the card's handler (useRecommendAction's

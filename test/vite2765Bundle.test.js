@@ -200,7 +200,7 @@ test('turning private off publishes the edited text with isPrivateNote false', a
   view.dispose();
 });
 
-test('Edit public line sends only publicReason and handles the blank guard', async () => {
+test('Edit public line allows saving blank, offers 1-click Leave blank, and surfaces server errors', async () => {
   const edits = [];
   const saved = [];
   let fail = false;
@@ -209,27 +209,43 @@ test('Edit public line sends only publicReason and handles the blank guard', asy
     editRecommendationNote: async (body) => {
       edits.push(body);
       if (fail) {
-        throw { status: 400, code: 'invalid_recommendation_note', message: 'Public takeaway cannot be blank while your full note is private' };
+        throw { status: 400, code: 'invalid_recommendation_note', message: 'Public takeaway contains no visible text' };
       }
-      return { recommendations: [{ ...PRIVATE_ROW, reason: body.publicReason }] };
+      return { recommendations: [{ ...PRIVATE_ROW, reason: body.publicReason || null }] };
     }
   });
   byText(render(), 'Edit public line').props.onClick();
   const input = () => find(render(), (n) => n.type === 'input' && n.props['aria-label'] === 'What others see');
-  assert.equal(input().props.value, PRIVATE_ROW.reason);
-  input().props.onChange({ target: { value: '   ' } });
   const form = () => find(render(), (n) => n.type === 'form' && n.props.onSubmit && nodes(n, (c) => c.props?.['aria-label'] === 'What others see').length);
-  await form().props.onSubmit({ preventDefault: noop });
-  assert.deepEqual(edits, [], 'a blank line never reaches the server');
-  assert.match(text(render()), /can’t be blank while your note is private/);
+  assert.equal(input().props.value, PRIVATE_ROW.reason);
+  assert.equal(input().props.placeholder, 'Optional — leave blank to show no public note');
 
+  // Clearing to blank and clicking Save succeeds and sends publicReason: ''.
+  input().props.onChange({ target: { value: '   ' } });
+  const saveBtn = byText(form(), 'Save');
+  assert.equal(Boolean(saveBtn.props.disabled), false, 'Save stays enabled when blank');
+  await form().props.onSubmit({ preventDefault: noop });
+  await settle();
+  assert.deepEqual(edits.at(-1), { contentId: 5, contentType: 'subject', rootType: undefined, publicReason: '', expectedUserId: 1 });
+  assert.equal(saved.at(-1).recommendations[0].reason, null);
+  assert.equal(nodes(render(), (n) => n.props?.['aria-label'] === 'What others see').length, 0, 'editor closed after blank save');
+
+  // Reopen, test server error handling, then 1-click Leave blank and custom text save.
+  byText(render(), 'Edit public line').props.onClick();
   fail = true;
   input().props.onChange({ target: { value: 'Something new' } });
   await form().props.onSubmit({ preventDefault: noop });
   await settle();
-  assert.match(text(render()), /Public takeaway cannot be blank while your full note is private/);
+  assert.match(text(render()), /Public takeaway contains no visible text/);
 
   fail = false;
+  await byText(form(), 'Leave blank').props.onClick();
+  await settle();
+  assert.deepEqual(edits.at(-1), { contentId: 5, contentType: 'subject', rootType: undefined, publicReason: '', expectedUserId: 1 });
+  assert.equal(saved.at(-1).recommendations[0].reason, null);
+  assert.equal(nodes(render(), (n) => n.props?.['aria-label'] === 'What others see').length, 0, 'editor closed after Leave blank');
+
+  byText(render(), 'Edit public line').props.onClick();
   input().props.onChange({ target: { value: 'Loved the example!' } });
   await form().props.onSubmit({ preventDefault: noop });
   await settle();
@@ -237,6 +253,54 @@ test('Edit public line sends only publicReason and handles the blank guard', asy
   assert.equal(saved.at(-1).recommendations[0].reason, 'Loved the example!');
   assert.equal(nodes(render(), (n) => n.props?.['aria-label'] === 'What others see').length, 0, 'editor closed');
   view.dispose();
+});
+
+test('a private note with blank public line shows Nothing shown publicly to the owner and no quote box to others', async () => {
+  const hiddenPublicRow = { ...PRIVATE_ROW, reason: null };
+  const edits = [];
+  const saved = [];
+  const owner = mountStatus({
+    props: {
+      recommendations: [hiddenPublicRow],
+      onNoteSaved: (res) => saved.push(res)
+    },
+    editRecommendationNote: async (body) => {
+      edits.push(body);
+      return { recommendations: [{ ...hiddenPublicRow, reason: body.publicReason || null }] };
+    }
+  });
+  const ownerMarkup = text(owner.render());
+  assert.match(ownerMarkup, /What others see/);
+  assert.match(ownerMarkup, /Nothing shown publicly/);
+  assert.match(ownerMarkup, /Add public line/);
+  assert.doesNotMatch(ownerMarkup, /Edit public line/);
+  assert.match(ownerMarkup, /Your private note/);
+  assert.match(ownerMarkup, /Hidden from other members/);
+  assert.match(ownerMarkup, /third step finally made sense/);
+  assert.match(ownerMarkup, /Edit note/);
+
+  // Clicking Add public line opens the editor so the owner can add one later.
+  byText(owner.render(), 'Add public line').props.onClick();
+  const input = () => find(owner.render(), (n) => n.type === 'input' && n.props['aria-label'] === 'What others see');
+  const form = () => find(owner.render(), (n) => n.type === 'form' && n.props.onSubmit && nodes(n, (c) => c.props?.['aria-label'] === 'What others see').length);
+  assert.equal(input().props.value, '');
+  input().props.onChange({ target: { value: 'Really appreciated this!' } });
+  await form().props.onSubmit({ preventDefault: noop });
+  await settle();
+  assert.deepEqual(edits, [{ contentId: 5, contentType: 'subject', rootType: undefined, publicReason: 'Really appreciated this!', expectedUserId: 1 }]);
+  assert.equal(saved.at(-1).recommendations[0].reason, 'Really appreciated this!');
+  owner.view.dispose();
+
+  // Other members see only Recommended by <user> with zero quote box and zero private copy.
+  const other = mountStatus({
+    account: { userId: 9 },
+    props: { recommendations: [hiddenPublicRow] }
+  });
+  const otherMarkup = text(other.render());
+  assert.match(otherMarkup, /Recommended by/);
+  assert.match(otherMarkup, /Me/);
+  assert.doesNotMatch(otherMarkup, /Nothing shown publicly|What others see|Add public line|Your private note|third step finally made sense|I thought this was worth sharing/);
+  other.view.dispose();
 });
 
 test('the owner note status replaces the displayed row with canonical values', async () => {

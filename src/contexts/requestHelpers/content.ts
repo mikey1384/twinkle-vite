@@ -2910,6 +2910,7 @@ export default function contentRequestHelpers({
       isPrivateNote,
       privateReason,
       publicReason,
+      hidePublicLine,
       writingProvenance,
       requestedAudience,
       audienceSource
@@ -2925,7 +2926,8 @@ export default function contentRequestHelpers({
       reason?: string;
       isPrivateNote?: boolean;
       privateReason?: string;
-      publicReason?: string;
+      publicReason?: string | null;
+      hidePublicLine?: boolean;
       writingProvenance?: unknown;
       requestedAudience?: 'author_reply' | 'karma_justification';
       audienceSource?: 'manual' | 'auto';
@@ -2933,7 +2935,8 @@ export default function contentRequestHelpers({
       // A private write sends its text only in privateReason and never
       // `reason` or `writingProvenance`: legacy workers read `reason` as a
       // public note and private drafts must never persist in public provenance.
-      const isPrivateWrite = isPrivateNote === true || privateReason !== undefined;
+      const isPrivateWrite =
+        isPrivateNote === true || privateReason !== undefined || hidePublicLine === true;
       try {
         const { data } = await request.post(
           `${URL}/content/recommend`,
@@ -2949,7 +2952,8 @@ export default function contentRequestHelpers({
               ? {
                   isPrivateNote: true,
                   ...(privateReason !== undefined ? { privateReason } : {}),
-                  ...(publicReason !== undefined ? { publicReason } : {})
+                  ...(publicReason !== undefined ? { publicReason } : {}),
+                  ...(hidePublicLine !== undefined ? { hidePublicLine } : {})
                 }
               : reason
                 ? {
@@ -3048,6 +3052,7 @@ export default function contentRequestHelpers({
       isPrivateNote,
       privateReason,
       publicReason,
+      hidePublicLine,
       editAiPolished,
       writingProvenance,
       requestedAudience,
@@ -3060,14 +3065,16 @@ export default function contentRequestHelpers({
       reason?: string;
       isPrivateNote?: boolean;
       privateReason?: string;
-      publicReason?: string;
+      publicReason?: string | null;
+      hidePublicLine?: boolean;
       editAiPolished?: boolean;
       writingProvenance?: unknown;
       requestedAudience?: 'author_reply' | 'karma_justification';
       audienceSource?: 'manual' | 'auto';
       expectedUserId?: number | null;
     }) {
-      const isPrivateWrite = isPrivateNote === true || privateReason !== undefined;
+      const isPrivateWrite =
+        isPrivateNote === true || privateReason !== undefined || hidePublicLine === true;
       const binding = bindRequestToAccount(auth, expectedUserId);
       try {
         const { data } = await request.put(
@@ -3083,7 +3090,8 @@ export default function contentRequestHelpers({
             ...(isPrivateNote !== undefined ? { isPrivateNote } : {}),
             ...(privateReason !== undefined ? { privateReason } : {}),
             ...(editAiPolished === true ? { editAiPolished } : {}),
-            ...(publicReason !== undefined ? { publicReason } : {})
+            ...(publicReason !== undefined ? { publicReason } : {}),
+            ...(hidePublicLine !== undefined ? { hidePublicLine } : {})
           },
           binding.config
         );
