@@ -34,6 +34,7 @@ import {
 } from './newMessageIndicator';
 import LumineDialoguePhase from './LumineDialoguePhase';
 import { useChatPins } from '../../Pins/context';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 
 const unseenButtonThreshold = -1;
 const deviceIsMobile = isMobile(navigator);
@@ -146,6 +147,7 @@ export default function DisplayedMessages({
   subchannel: Record<string, any>;
 }) {
   const pins = useChatPins();
+  const projectChannelChat = useProjectChannelChat();
   const navigate = useNavigate();
   const {
     actions: {
@@ -983,7 +985,14 @@ export default function DisplayedMessages({
                   <Message
                     groupWithPrevious={
                       !isSearchActive &&
-                      canGroupChatMessages(messages[index + 1], message)
+                      canGroupChatMessages(messages[index + 1], message, {
+                        previousProjectMeta: projectChannelChat?.messagesById.get(
+                          Number(messages[index + 1]?.id || 0)
+                        )?.meta,
+                        currentProjectMeta: projectChannelChat?.messagesById.get(
+                          Number(message?.id || 0)
+                        )?.meta
+                      })
                     }
                     nextMessageHasTopic={
                       index !== 0

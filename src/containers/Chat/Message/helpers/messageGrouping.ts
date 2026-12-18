@@ -2,6 +2,7 @@ const GROUP_WINDOW_SECONDS = 5 * 60;
 const GROUP_BOUNDARIES = [
   'rootType',
   'isNotification',
+  'isLumineSender',
   'isCallMsg',
   'isSubject',
   'isReloadedSubject',
@@ -30,6 +31,26 @@ const GROUP_BOUNDARIES = [
 
 type MessageSummary = Record<string, unknown>;
 
+const LUMINE_PROJECT_MESSAGE_KINDS = new Set([
+  'lumine_reply',
+  'lumine_proposal',
+  'cli_reply'
+]);
+
+export function isLumineProjectChannelMessage(
+  message?: MessageSummary | null,
+  projectChannelMessageMeta?: { kind?: string | null } | null
+): boolean {
+  if (!message && !projectChannelMessageMeta) return false;
+  if (Boolean(message?.isLumineSender)) return true;
+  const embeddedKind =
+    (message?.projectChannelMeta as { kind?: string | null } | undefined)?.kind ||
+    (message?.meta as { kind?: string | null } | undefined)?.kind ||
+    projectChannelMessageMeta?.kind ||
+    null;
+  return Boolean(embeddedKind && LUMINE_PROJECT_MESSAGE_KINDS.has(embeddedKind));
+}
+
 function isPlainMessage(message?: MessageSummary) {
   return (
     !!message &&
@@ -38,6 +59,7 @@ function isPlainMessage(message?: MessageSummary) {
     message.isLoaded !== false &&
     typeof message.content === 'string' &&
     message.content.trim().length > 0 &&
+    !isLumineProjectChannelMessage(message) &&
     !GROUP_BOUNDARIES.some((key) => !!message[key])
   );
 }
@@ -46,8 +68,23 @@ function isPlainMessage(message?: MessageSummary) {
 // This is presentation only: every message retains its own ID, actions and receipts.
 export function canGroupChatMessages(
   previous?: MessageSummary,
-  current?: MessageSummary
+  current?: MessageSummary,
+  options?: {
+    previousProjectMeta?: { kind?: string | null } | null;
+    currentProjectMeta?: { kind?: string | null } | null;
+  }
 ) {
+  const prevIsLumine = isLumineProjectChannelMessage(
+    previous,
+    options?.previousProjectMeta
+  );
+  const currIsLumine = isLumineProjectChannelMessage(
+    current,
+    options?.currentProjectMeta
+  );
+  if (prevIsLumine || currIsLumine) {
+    return false;
+  }
   if (!previous || !current || !isPlainMessage(previous) || !isPlainMessage(current)) {
     return false;
   }

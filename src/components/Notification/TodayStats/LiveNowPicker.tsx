@@ -294,6 +294,50 @@ const panelCls = css`
     min-width: 0;
     margin-left: -0.4rem;
   }
+  .live-picker-foot {
+    flex: 0 0 auto;
+    padding: 0.5rem 0.6rem 0.6rem;
+    border-top: 1px solid var(--ui-border);
+  }
+  .live-picker-open {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    width: 100%;
+    min-height: 3.8rem;
+    padding: 0.6rem 1rem;
+    border: 0;
+    border-radius: 1rem;
+    background: transparent;
+    color: ${Color.darkerGray()};
+    font: inherit;
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  .live-picker-open-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .live-picker-open-arrow {
+    flex: 0 0 auto;
+    color: ${Color.gray()};
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .live-picker-open:hover {
+      background: rgba(65, 140, 235, 0.07);
+    }
+  }
+  .live-picker-open:focus-visible {
+    outline: 2px solid ${Color.logoBlue()};
+    outline-offset: 1px;
+  }
   @media (max-width: 359px) {
     .live-picker-line {
       gap: 0.8rem;
@@ -359,6 +403,7 @@ export default function LiveNowPicker({
   insideRefs,
   buttonColor,
   onChoose,
+  onOpenApp,
   onDismiss,
   onClosed
 }: {
@@ -378,6 +423,8 @@ export default function LiveNowPicker({
     action: PrimaryJoinAction,
     position: number
   ) => void;
+  // opens the app directly without joining a room or player
+  onOpenApp?: () => void;
   // the member dismissed it (counted now) ...
   onDismiss: (how: LiveNowPickerDismiss) => void;
   // ... and its exit animation has finished
@@ -464,7 +511,8 @@ export default function LiveNowPicker({
         : { top, left, above }
     );
   }, [anchor, mode]);
-  useLayoutEffect(place, [place, members.length]);
+  const hasOpenApp = Boolean(onOpenApp);
+  useLayoutEffect(place, [place, members.length, hasOpenApp]);
   useEffect(() => {
     if (mode !== 'popover') return;
     let frame = 0;
@@ -497,9 +545,10 @@ export default function LiveNowPicker({
     if (!panel || focusedRef.current) return;
     if (mode === 'popover' && !position) return;
     focusedRef.current = true;
-    const first = panel.querySelector<HTMLButtonElement>(
-      '.live-picker-line > button:not([disabled])'
-    );
+    const first =
+      panel.querySelector<HTMLButtonElement>(
+        '.live-picker-line > button:not([disabled])'
+      ) || panel.querySelector<HTMLButtonElement>('.live-picker-open');
     (first || panel).focus({ preventScroll: true });
   }, [mode, position]);
 
@@ -674,6 +723,22 @@ export default function LiveNowPicker({
             );
           })}
         </ul>
+        {onOpenApp ? (
+          <div className="live-picker-foot">
+            <button
+              type="button"
+              className="live-picker-open"
+              onClick={openApp}
+            >
+              <span className="live-picker-open-label">
+                Open {app.title}
+              </span>
+              <span className="live-picker-open-arrow" aria-hidden>
+                →
+              </span>
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>,
     portalTarget
@@ -692,6 +757,11 @@ export default function LiveNowPicker({
     const live = lines[index]?.live;
     if (!live || !canAlsoWatch(live.member.joinable)) return;
     onChoose(live.member, { verb: 'watch', intent: 'watch' }, index + 1);
+  }
+
+  function openApp() {
+    if (closing) return;
+    onOpenApp?.();
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -731,6 +801,10 @@ export default function LiveNowPicker({
           line.querySelectorAll<HTMLButtonElement>(':scope > button:not([disabled])')
         )
       );
+      const openButton = panel.querySelector<HTMLButtonElement>(
+        '.live-picker-open:not([disabled])'
+      );
+      if (openButton) rows.push([openButton]);
       const next = pickerArrowTarget({
         rows,
         active: document.activeElement,

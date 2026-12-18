@@ -14,11 +14,6 @@ import type {
 } from './ChatPanel/types';
 import CollaborationPanel from './CollaborationPanel';
 import ProjectChannel from '~/components/Build/ProjectChannel';
-import {
-  finalizeProjectChannelRunWithFallback,
-  isProjectChannelRunFailed,
-  selectCompletedAssistantReply
-} from '~/components/Build/ProjectChannel/runCompletionHelper';
 import Icon from '~/components/Icon';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
@@ -87,7 +82,6 @@ import type {
 import type { BuildLiveRunState } from '~/contexts/Build/reducer';
 import type { BuildRuntimeExplorationPlan } from '../types/runtimeObservationTypes';
 import {
-  useAppContext,
   useBuildContext,
   useKeyContext,
   useNotiContext,
@@ -320,9 +314,6 @@ export default function BuildEditor({
   );
   const onUpdateTodayStats = useNotiContext(
     (v) => v.actions.onUpdateTodayStats
-  );
-  const completeProjectChannelProposal = useAppContext(
-    (v) => v.requestHelpers.completeProjectChannelProposal
   );
   const initialProjectChannelId = Number(
     (build as any)?.projectChannelSummary?.channelId || 0
@@ -1261,223 +1252,12 @@ export default function BuildEditor({
     userId
   });
 
-  // P0 #5 + Studio Channel Overhaul: End-to-end execution bridge for founder-triggered
-  // ProjectChannel Ask Lumine / approved runs. Drives the canonical Lumine generation +
-  // Build Energy billing flow, and persists Lumine's REAL reply summary + diffSummary +
-  // artifactVersionId back onto the Project Channel message row on completion.
-  const activeApprovedProposalRef = useRef<{
-    buildId: number;
-    messageId: number;
-    startedGenerating: boolean;
-    activeRunRequestId: string | null;
-    baselineAssistantMessageIds: Set<number>;
-    baselineArtifactVersionId: number;
-    baselineProjectFiles: Map<string, string>;
-  } | null>(null);
-  const mergedChatMessagesRef = useRef(mergedChatMessages);
-  mergedChatMessagesRef.current = mergedChatMessages;
-  const currentProjectFilesRef = useRef(build.projectFiles);
-  currentProjectFilesRef.current = build.projectFiles;
-  const consumedApprovedBuildKeyRef = useRef('');
-  const setMobilePanelTabRef = useRef(setMobilePanelTab);
-  setMobilePanelTabRef.current = setMobilePanelTab;
-
-  const handleCancelApprovedProjectChannelBuild = useCallback(
-    (messageId: number) => {
-      if (activeApprovedProposalRef.current?.messageId === messageId) {
-        activeApprovedProposalRef.current = null;
-        if (currentBuildRunView.generating) {
-          handleStopGeneration();
-        }
-      }
-    },
-    [currentBuildRunView.generating, handleStopGeneration]
-  );
-
-  const handleLaunchApprovedProjectChannelBuild = useCallback(
-    async ({
-      messageId,
-      buildPrompt
-    }: {
-      messageId: number;
-      runRequestId: string;
-      buildPrompt: string;
-    }) => {
-      const rootId = Number(build.contributionRootBuildId || build.id || 0);
-      if (!rootId || !messageId || !buildPrompt.trim()) return;
-      const baselineAssistantMessageIds = new Set<number>(
-        (mergedChatMessagesRef.current || [])
-          .filter((msg: any) => msg?.role === 'assistant')
-          .map((msg: any) => Number(msg?.id || 0))
-          .filter((id: number) => id > 0)
-      );
-      const baselineProjectFiles = new Map<string, string>();
-      for (const file of currentProjectFilesRef.current || []) {
-        if (file?.path) {
-          baselineProjectFiles.set(String(file.path), String(file.content || ''));
-        }
-      }
-      activeApprovedProposalRef.current = {
-        buildId: rootId,
-        messageId,
-        startedGenerating: false,
-        activeRunRequestId: null,
-        baselineAssistantMessageIds,
-        baselineArtifactVersionId: Number(build.currentArtifactVersionId || 0),
-        baselineProjectFiles
-      };
-      setMobilePanelTabRef.current('lumine');
-      try {
-        const launched = await sendBuildMessageText(buildPrompt);
-        if (
-          launched === false &&
-          activeApprovedProposalRef.current?.messageId === messageId
-        ) {
-          activeApprovedProposalRef.current = null;
-          await finalizeProjectChannelRunWithFallback(
-            completeProjectChannelProposal,
-            {
-              buildId: rootId,
-              messageId,
-              status: 'failed'
-            }
-          );
-        }
-      } catch {
-        if (activeApprovedProposalRef.current?.messageId === messageId) {
-          activeApprovedProposalRef.current = null;
-          await finalizeProjectChannelRunWithFallback(
-            completeProjectChannelProposal,
-            {
-              buildId: rootId,
-              messageId,
-              status: 'failed'
-            }
-          );
-        }
-      }
-    },
-    [
-      build.contributionRootBuildId,
-      build.currentArtifactVersionId,
-      build.id,
-      completeProjectChannelProposal,
-      sendBuildMessageText
-    ]
-  );
-
-  useEffect(() => {
-    const tracked = activeApprovedProposalRef.current;
-    if (!tracked) return;
-    if (currentBuildRunView.generating) {
-      tracked.startedGenerating = true;
-      if (currentBuildRunView.requestId) {
-        tracked.activeRunRequestId = currentBuildRunView.requestId;
-      }
-      return;
-    }
-    if (!tracked.startedGenerating) return;
-    activeApprovedProposalRef.current = null;
-    const failed = isProjectChannelRunFailed({
-      terminalState: currentBuildRunView.terminalState,
-      error: currentBuildRunView.error
-    });
-    const latestArtifactVersionId = Number(
-      build.currentArtifactVersionId || 0
-    );
-    const latestAssistantReply = selectCompletedAssistantReply({
-      messages: mergedChatMessagesRef.current || [],
-      baselineAssistantMessageIds: tracked.baselineAssistantMessageIds,
-      activeRunRequestId: tracked.activeRunRequestId
-    });
-
-    // Compute real file diff summary against the pre-run snapshot
-    const currentFiles = new Map<string, string>();
-    for (const file of currentProjectFilesRef.current || []) {
-      if (file?.path) {
-        currentFiles.set(String(file.path), String(file.content || ''));
-      }
-    }
-    const changedPaths: string[] = [];
-    let addedLines = 0;
-    let removedLines = 0;
-    const allPaths = new Set([
-      ...tracked.baselineProjectFiles.keys(),
-      ...currentFiles.keys()
-    ]);
-    for (const filePath of allPaths) {
-      const before = tracked.baselineProjectFiles.get(filePath);
-      const after = currentFiles.get(filePath);
-      if (before === after) continue;
-      changedPaths.push(filePath);
-      const beforeLines = before ? before.split('\n').length : 0;
-      const afterLines = after ? after.split('\n').length : 0;
-      if (afterLines >= beforeLines) {
-        addedLines += Math.max(1, afterLines - beforeLines);
-      } else {
-        removedLines += Math.max(1, beforeLines - afterLines);
-      }
-    }
-    const diffSummary =
-      changedPaths.length > 0
-        ? {
-            filesChanged: changedPaths.length,
-            addedLines,
-            removedLines,
-            paths: changedPaths.slice(0, 24)
-          }
-        : undefined;
-
-    const hasNewArtifactVersion =
-      !failed &&
-      latestArtifactVersionId > 0 &&
-      (latestArtifactVersionId !== tracked.baselineArtifactVersionId ||
-        changedPaths.length > 0);
-
-    void finalizeProjectChannelRunWithFallback(completeProjectChannelProposal, {
-      buildId: tracked.buildId,
-      messageId: tracked.messageId,
-      artifactVersionId: hasNewArtifactVersion
-        ? latestArtifactVersionId
-        : undefined,
-      diffSummary,
-      replyContent: latestAssistantReply,
-      status: failed ? 'failed' : 'preview_ready'
-    });
-  }, [
-    build.currentArtifactVersionId,
-    completeProjectChannelProposal,
-    currentBuildRunView.error,
-    currentBuildRunView.generating,
-    currentBuildRunView.requestId,
-    currentBuildRunView.terminalState
-  ]);
-
-  useEffect(() => {
-    const incoming = (location.state as any)?.approvedProjectChannelBuild;
-    if (
-      !incoming?.messageId ||
-      !incoming?.buildPrompt ||
-      !isOwner ||
-      consumedApprovedBuildKeyRef.current ===
-        `${incoming.messageId}:${incoming.runRequestId}`
-    ) {
-      return;
-    }
-    consumedApprovedBuildKeyRef.current = `${incoming.messageId}:${incoming.runRequestId}`;
-    navigate(location.pathname + location.search, {
-      replace: true,
-      state: {}
-    });
-    void handleLaunchApprovedProjectChannelBuild(incoming);
-  }, [
-    handleLaunchApprovedProjectChannelBuild,
-    isOwner,
-    location.pathname,
-    location.search,
-    location.state,
-    navigate
-  ]);
+  // Server owns Project Channel Lumine execution & terminal settlement; keep
+  // Build Studio's preview & file editor synced whenever a new artifact lands.
+  const handleProjectChannelArtifactVersionUpdated = useCallback(() => {
+    void handleBuildReloadFromServer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [build.id]);
 
   useEffect(() => {
     if (!branchMainUpdateRootBuildId || !branchMainUpdateContributionBuildId) {
@@ -2319,8 +2099,8 @@ export default function BuildEditor({
           routeForumThreadId || buildWorkspaceUi?.selectedForumThreadId || 0
         }
         onSelectedForumThreadChange={handleBuildWorkspaceForumThreadChange}
-        onLaunchApprovedProjectChannelBuild={
-          isOwner ? handleLaunchApprovedProjectChannelBuild : undefined
+        onProjectChannelArtifactVersionUpdated={
+          handleProjectChannelArtifactVersionUpdated
         }
         onInspectProjectChannelPreview={() => {
           previewPanelRef.current?.showPreview();
@@ -2361,12 +2141,7 @@ export default function BuildEditor({
               setHasLinkedProjectChannel(true);
             }
           },
-          onLaunchApprovedBuild: isOwner
-            ? handleLaunchApprovedProjectChannelBuild
-            : undefined,
-          onCancelApprovedBuild: isOwner
-            ? handleCancelApprovedProjectChannelBuild
-            : undefined,
+          onArtifactVersionUpdated: handleProjectChannelArtifactVersionUpdated,
           onInspectPreviewVersion: () => {
             previewPanelRef.current?.showPreview();
             setMobilePanelTab('preview');

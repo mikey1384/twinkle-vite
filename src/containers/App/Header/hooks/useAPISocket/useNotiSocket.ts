@@ -5,6 +5,7 @@ import { useToast } from '~/contexts/Toast';
 import { getAchievementBadge } from '~/components/AchievementItem/achievementBadges';
 import { achievementTypeToId } from '~/constants/defaultValues';
 import {
+  useHomeContext,
   useKeyContext,
   useMissionContext,
   useNotiContext,
@@ -12,6 +13,12 @@ import {
   useContentContext,
   useManagementContext
 } from '~/contexts';
+import {
+  getHomeFeedBroadcastCheckDelayMs,
+  getNewestFeedLastInteraction,
+  getTopHomeFeedIds,
+  shouldRunHomeBroadcastFeedCheck
+} from '~/helpers/homeFeedFreshness';
 import {
   clearAchievementProgressEventMemory,
   consumeAchievementProgressEvent
@@ -33,9 +40,11 @@ interface AdminTelemetryEvent {
 }
 
 export default function useNotiSocket({
-  onUpdateMyXp
+  onUpdateMyXp,
+  pathname
 }: {
   onUpdateMyXp: () => void;
+  pathname?: string;
 }) {
   const onUpdateMyXpRef = useRef(onUpdateMyXp);
   onUpdateMyXpRef.current = onUpdateMyXp;
@@ -50,9 +59,15 @@ export default function useNotiSocket({
   const onIncreaseNumNewNotis = useNotiContext(
     (v) => v.actions.onIncreaseNumNewNotis
   );
-  const onIncreaseNumNewPosts = useNotiContext(
-    (v) => v.actions.onIncreaseNumNewPosts
+  const category = useHomeContext((v) => v.state.category);
+  const subFilter = useHomeContext((v) => v.state.subFilter);
+  const displayOrder = useHomeContext((v) => v.state.displayOrder);
+  const feeds = useHomeContext((v) => v.state.feeds);
+  const onSetFeedsOutdated = useHomeContext(
+    (v) => v.actions.onSetFeedsOutdated
   );
+  const numNewPosts = useNotiContext((v) => v.state.numNewPosts);
+  const onSetNumNewPosts = useNotiContext((v) => v.actions.onSetNumNewPosts);
   const onLikeContent = useContentContext((v) => v.actions.onLikeContent);
   const onLoadNotifications = useNotiContext(
     (v) => v.actions.onLoadNotifications
@@ -78,6 +93,10 @@ export default function useNotiSocket({
     (v) => v.getContentStateSnapshot
   );
 
+  const checkIfHomeOutdated = useAppContext(
+    (v) => v.requestHelpers.checkIfHomeOutdated
+  );
+  const countNewFeeds = useAppContext((v) => v.requestHelpers.countNewFeeds);
   const fetchNotifications = useAppContext(
     (v) => v.requestHelpers.fetchNotifications
   );
@@ -86,6 +105,20 @@ export default function useNotiSocket({
   const loadRewards = useAppContext((v) => v.requestHelpers.loadRewards);
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
+  const categoryRef = useRef(category);
+  categoryRef.current = category;
+  const subFilterRef = useRef(subFilter);
+  subFilterRef.current = subFilter;
+  const displayOrderRef = useRef(displayOrder);
+  displayOrderRef.current = displayOrder;
+  const feedsRef = useRef(feeds);
+  feedsRef.current = feeds;
+  const numNewPostsRef = useRef(numNewPosts);
+  numNewPostsRef.current = numNewPosts;
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const newPostVerifyTimerRef = useRef<number | null>(null);
+  const verifySeqRef = useRef(0);
 
   const showToast = useToast();
   const achievementsObj = useAppContext((v) => v.user.state.achievementsObj);
@@ -168,6 +201,11 @@ export default function useNotiSocket({
 
     return function cleanUp() {
       active = false;
+      verifySeqRef.current += 1;
+      if (newPostVerifyTimerRef.current !== null) {
+        window.clearTimeout(newPostVerifyTimerRef.current);
+        newPostVerifyTimerRef.current = null;
+      }
       recommendationRefresher.clear();
       socket.off('achievement_progress', handleAchievementProgress);
       socket.off('build_deleted', handleBuildDeleted);
@@ -411,22 +449,111 @@ export default function useNotiSocket({
       });
     }
 
-    function handleNewPost({ comment, target }: { comment: any; target: any }) {
+    function canRunBroadcastFeedCheck() {
+      const currentPathname =
+        pathnameRef.current ??
+        (typeof window !== 'undefined' ? window.location?.pathname : '');
+      const currentVisibility =
+        typeof document === 'undefined' ? 'visible' : document.visibilityState;
+      return shouldRunHomeBroadcastFeedCheck({
+        pathname: currentPathname,
+        visibilityState: currentVisibility
+      });
+    }
+
+    function scheduleCanonicalNewPostCheck() {
+      if (displayOrderRef.current !== 'desc') return;
+      if (!canRunBroadcastFeedCheck()) return;
+      if (newPostVerifyTimerRef.current !== null) return;
+      newPostVerifyTimerRef.current = window.setTimeout(() => {
+        newPostVerifyTimerRef.current = null;
+        void verifyCanonicalNewPosts();
+      }, getHomeFeedBroadcastCheckDelayMs());
+    }
+
+    async function verifyCanonicalNewPosts() {
+      if (!active || displayOrderRef.current !== 'desc') return;
+      if (!canRunBroadcastFeedCheck()) return;
+      const seq = ++verifySeqRef.current;
+      const checkedUserId = userIdRef.current;
+      const checkedCategory = categoryRef.current;
+      const checkedSubFilter = subFilterRef.current;
+      const checkedFeeds = feedsRef.current;
+      const newestLastInteraction = getNewestFeedLastInteraction(checkedFeeds);
+      const topFeedIds = getTopHomeFeedIds(checkedFeeds);
+      const checkedTopIds = topFeedIds.join(',');
+      const isCurrent = () =>
+        active &&
+        verifySeqRef.current === seq &&
+        canRunBroadcastFeedCheck() &&
+        userIdRef.current === checkedUserId &&
+        categoryRef.current === checkedCategory &&
+        subFilterRef.current === checkedSubFilter &&
+        displayOrderRef.current === 'desc' &&
+        getTopHomeFeedIds(feedsRef.current).join(',') === checkedTopIds;
+
+      if (checkedCategory === 'recommended') {
+        if (newestLastInteraction <= 0 && topFeedIds.length === 0) return;
+        try {
+          const outdated = await checkIfHomeOutdated({
+            lastInteraction: newestLastInteraction,
+            category: checkedCategory,
+            subFilter: checkedSubFilter,
+            topFeedIds
+          });
+          if (!isCurrent()) return;
+          const flag = Array.isArray(outdated)
+            ? outdated.length > 0
+            : Boolean(outdated);
+          onSetFeedsOutdated(flag);
+        } catch {
+          // ignore transient errors
+        }
+        return;
+      }
+
+      if (newestLastInteraction <= 0) return;
+      try {
+        const count = await countNewFeeds({
+          lastInteraction: newestLastInteraction
+        });
+        if (!isCurrent()) return;
+        const parsedCount = Number(count);
+        if (!Number.isFinite(parsedCount)) return;
+        const nextCount = Math.max(0, Math.floor(parsedCount));
+        if (nextCount !== numNewPostsRef.current) {
+          onSetNumNewPosts(nextCount);
+        }
+      } catch {
+        // ignore transient errors
+      }
+    }
+
+    function handleNewPost({
+      comment,
+      target,
+      homeFeedVisible
+    }: {
+      comment?: any;
+      target?: any;
+      homeFeedVisible?: boolean;
+    } = {}) {
       if (comment) {
-        if (target.commentId || target.replyId) {
+        if (target?.commentId || target?.replyId) {
           onUploadReply({
             ...target,
             ...comment
           });
         } else {
           onUploadComment({
-            contentId: target.contentId,
-            contentType: target.contentType,
+            contentId: target?.contentId,
+            contentType: target?.contentType,
             ...comment
           });
         }
       }
-      onIncreaseNumNewPosts();
+      if (homeFeedVisible === false) return;
+      scheduleCanonicalNewPostCheck();
     }
 
     function handleRecommendationsInvalidated(event?: {

@@ -44,6 +44,7 @@ import {
   LIVE_NOW_GONE_NOTES,
   liveNowRowChoice,
   liveNowRowWatchChoice,
+  liveNowSurfaceTapChoice,
   primaryPickerExpanded,
   liveNowTapChoice,
   readLiveNowPickerSignature,
@@ -748,7 +749,7 @@ export default function LiveNow({
               else rowRefs.current.delete(app.appId);
             }}
             className={entryCls}
-            onClick={() => join(app, index, 'app')}
+            onClick={() => openApp(app, index)}
           >
             <span className="live-thumb" aria-hidden>
               <AppThumb app={app} />
@@ -804,7 +805,7 @@ export default function LiveNow({
               pickerVerb={picker?.appId === app.appId ? picker.verb : null}
               sending={sendingBuildId === app.appId}
               activeChallenge={activeChallenge}
-              onJoin={() => join(app, index, 'join')}
+              onJoin={() => join(app, index)}
               onWatch={() => watch(app, index)}
               onCancelChallenge={handleCancelActiveChallenge}
             />
@@ -843,6 +844,7 @@ export default function LiveNow({
           insideRefs={[pickerRowRef]}
           buttonColor={buttonColor}
           onChoose={handlePickerChoose}
+          onOpenApp={handlePickerOpenApp}
           onDismiss={(how) => handlePickerDismiss(how, picker.id)}
           onClosed={() => handlePickerClosed(picker.id)}
         />
@@ -987,6 +989,31 @@ export default function LiveNow({
     });
   }
 
+  function handlePickerOpenApp() {
+    if (!picker) return;
+    pickerEnded.current.add(picker.id);
+    const app =
+      liveApps.find((entry) => entry.appId === picker.appId) ||
+      apps.find((entry) => entry.appId === picker.appId);
+    const targetAppId = picker.appId;
+    trackEvent('live_now_picker_choose', {
+      app_id: targetAppId,
+      verb: 'open',
+      people: picker.members.length
+    });
+    trackEvent('live_now_join', {
+      app_id: targetAppId,
+      people: app?.count,
+      multiplayer: app?.multiplayer,
+      position: picker.rowIndex + 1,
+      action: 'open'
+    });
+    pickerNow.current = null;
+    setPicker(null);
+    pickerRowRef.current = null;
+    navigate(`/app/${targetAppId}`);
+  }
+
   type PickerState = NonNullable<typeof picker>;
   function logPickerDismiss(current: PickerState, how: LiveNowPickerDismiss) {
     if (pickerEnded.current.has(current.id)) return;
@@ -1014,28 +1041,54 @@ export default function LiveNow({
     pickerRowRef.current = null;
   }
 
-  function join(app: LiveNowApp, index: number, target: 'app' | 'join') {
-    // The row's button says what this does (bestJoinAction): Join an open
-    // room, Play with someone ready for a game, or Watch. Tapping the row
-    // itself does the same; with nothing to join it opens the app, as always
-    // (nobody busy is queued on without the member choosing them). With two
-    // or more people offering that verb, the member picks whom (Mikey,
-    // 11-25); a second tap on the same row closes the picker.
-    // (A tap on another row closes it as an outside tap.)
-    if (picker?.appId === app.appId) {
-      logPickerDismiss(picker, 'close');
+  function openApp(app: LiveNowApp, index: number) {
+    // Tapping the app itself (thumbnail, title, or row body outside the action
+    // buttons and member popups) opens the app directly without joining a room
+    // or forcing the room/player picker.
+    if (picker) {
+      logPickerDismiss(
+        picker,
+        picker.appId === app.appId ? 'close' : 'replaced'
+      );
       handlePickerClosed();
-      return;
     }
-    // Another picker still open (its outside dismissal may not have landed
-    // yet): it is replaced.
-    if (picker) logPickerDismiss(picker, 'replaced');
+    const live = liveApps.find((entry) => entry.appId === app.appId) || null;
+    const current = live || app;
+    const choice = liveNowSurfaceTapChoice('app', rowVerb(app), live);
+    trackEvent('live_now_tap', { target: 'app', app_id: app.appId });
+    trackEvent('live_now_join', {
+      app_id: app.appId,
+      people: current.count,
+      multiplayer: current.multiplayer,
+      position: index + 1,
+      action: choice.kind
+    });
+    navigate(`/app/${app.appId}`);
+  }
+
+  function join(app: LiveNowApp, index: number) {
+    // The row's primary button says what this does (bestJoinAction): Join an
+    // open room, Play/Challenge someone ready for a game, or Watch. With
+    // nothing to join it opens the app, as always (nobody busy is queued on
+    // without the member choosing them). With two or more people offering that
+    // verb, the member picks whom (Mikey, 11-25); a second tap on the same
+    // button closes the picker.
+    if (picker?.appId === app.appId) {
+      const wasSameVerb = picker.verb === rowVerb(app);
+      logPickerDismiss(picker, wasSameVerb ? 'close' : 'replaced');
+      handlePickerClosed();
+      if (wasSameVerb) return;
+    } else if (picker) {
+      // Another picker still open (its outside dismissal may not have landed
+      // yet): it is replaced.
+      logPickerDismiss(picker, 'replaced');
+    }
     // The tap does what the button's word says (that word may come from rows
     // held still under the pointer), with whoever offers it right now.
     const live = liveApps.find((entry) => entry.appId === app.appId) || null;
     const current = live || app;
-    const choice = liveNowTapChoice(rowVerb(app), live);
-    trackEvent('live_now_tap', { target, app_id: app.appId });
+    const choice = liveNowSurfaceTapChoice('join', rowVerb(app), live);
+    trackEvent('live_now_tap', { target: 'join', app_id: app.appId });
     if (choice.kind === 'pick') {
       pickerRowRef.current = rowRefs.current.get(app.appId) || null;
       setPicker({

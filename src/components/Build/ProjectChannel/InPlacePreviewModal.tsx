@@ -16,6 +16,7 @@ import type {
 import { useAppContext } from '~/contexts';
 import ProjectMessageRow from './ProjectMessageRow';
 import type {
+  ProjectChannelLiveRunState,
   ProjectChannelMessage,
   ProjectChannelState,
   ProjectChannelVoteKind
@@ -134,6 +135,8 @@ export default function InPlacePreviewModal({
   artifactVersionId,
   state,
   messages,
+  liveRunsByMessageId,
+  activeRunState = 'idle',
   actionBusyId,
   onPortalContainerChange,
   onClose,
@@ -155,6 +158,8 @@ export default function InPlacePreviewModal({
   artifactVersionId?: number | null;
   state: ProjectChannelState;
   messages: ProjectChannelMessage[];
+  liveRunsByMessageId?: Map<number, ProjectChannelLiveRunState>;
+  activeRunState?: 'idle' | 'running' | 'paused';
   actionBusyId: string;
   onPortalContainerChange?: (el: HTMLDivElement | null) => void;
   onClose: () => void;
@@ -556,8 +561,10 @@ export default function InPlacePreviewModal({
                 key={msg.id}
                 surface="studio"
                 message={msg}
+                liveRun={liveRunsByMessageId?.get(msg.id) || msg.liveRun}
                 ownerUsername={state.build.ownerUsername}
                 isFounder={state.permissions.isFounder}
+                activeRunState={activeRunState}
                 actionBusyId={actionBusyId}
                 onAskLumine={onAskLumine}
                 onApproveProposal={onApproveProposal}

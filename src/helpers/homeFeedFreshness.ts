@@ -118,3 +118,63 @@ export function formatFeedUpdatedAgo(updatedAtMs: number, nowMs = Date.now()) {
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
 }
+
+export const HOME_FEED_BROADCAST_CHECK_MIN_DELAY_MS = 250;
+export const HOME_FEED_BROADCAST_CHECK_JITTER_MS = 2000;
+
+/**
+ * Spreads broadcast-triggered Home feed freshness checks across a randomized
+ * jitter window so a single `new_upload` / `home_outdated` broadcast never
+ * causes a synchronized lockstep stampede across connected tabs.
+ */
+export function getHomeFeedBroadcastCheckDelayMs(
+  random: () => number = Math.random
+): number {
+  const value = Number(random());
+  const clamped = Number.isFinite(value)
+    ? Math.min(0.999999, Math.max(0, value))
+    : 0;
+  return (
+    HOME_FEED_BROADCAST_CHECK_MIN_DELAY_MS +
+    Math.floor(clamped * HOME_FEED_BROADCAST_CHECK_JITTER_MS)
+  );
+}
+
+/**
+ * Broadcast-triggered Home feed verification only matters while the tab is
+ * visible on Home (`/`). Hidden tabs and off-Home routes re-check on return
+ * via the existing visibility/focus/mount hooks.
+ */
+export function shouldRunHomeBroadcastFeedCheck({
+  pathname,
+  visibilityState
+}: {
+  pathname?: string | null;
+  visibilityState?: string | null;
+}): boolean {
+  if (visibilityState && visibilityState !== 'visible') return false;
+  return pathname === '/';
+}
+
+/**
+ * Reconciles `numNewPosts` after a manual Refresh or New Posts load finishes.
+ * - If new posts arrived mid-refresh (`latest > initial`), keep only the delta.
+ * - If the count stayed the same OR dropped (`latest <= initial`) while still
+ *   non-zero (e.g. canonical verification lowered it mid-refresh), clear to 0.
+ * - Returns `null` when no state change is needed.
+ */
+export function getReconciledNumNewPostsAfterRefresh({
+  initialNumNewPosts,
+  latestNumNewPosts
+}: {
+  initialNumNewPosts: number;
+  latestNumNewPosts: number;
+}): number | null {
+  if (latestNumNewPosts > initialNumNewPosts) {
+    return latestNumNewPosts - initialNumNewPosts;
+  }
+  if (latestNumNewPosts <= initialNumNewPosts && latestNumNewPosts !== 0) {
+    return 0;
+  }
+  return null;
+}

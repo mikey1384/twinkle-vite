@@ -41,6 +41,62 @@ export interface ProjectChannelDiffSummary {
   paths: string[];
 }
 
+export type ProjectChannelLuminePhase =
+  | 'planning'
+  | 'working'
+  | 'checking'
+  | 'saving';
+
+export interface ProjectChannelLumineStep {
+  id: string;
+  label: string;
+  toolName?: string | null;
+  toolPhase?: string | null;
+  state: 'active' | 'done';
+}
+
+export interface ProjectChannelLiveRunState {
+  status: string | null;
+  phase: ProjectChannelLuminePhase | string | null;
+  steps: ProjectChannelLumineStep[];
+  thoughtContent: string;
+  isThinkingHard: boolean;
+  isThoughtComplete: boolean;
+  replyPreview: string;
+  queuePosition?: number | null;
+  updatedAt?: number;
+}
+
+export interface ProjectChannelLumineStreamEvent {
+  channelId: number;
+  buildId: number;
+  messageId: number;
+  runRequestId: string;
+  kind:
+    | 'status'
+    | 'thought'
+    | 'tool_step'
+    | 'reply_delta'
+    | 'reply_snapshot'
+    | 'queue'
+    | 'done';
+  phase?: string | null;
+  status?: string | null;
+  step?: ProjectChannelLumineStep;
+  thought?: {
+    content: string;
+    isDelta: boolean;
+    isComplete: boolean;
+    isThinkingHard: boolean;
+    startOffset?: number;
+  };
+  replyDelta?: string;
+  replySnapshot?: string;
+  replyStartOffset?: number;
+  queuePosition?: number | null;
+  updatedAt: number;
+}
+
 export interface ProjectChannelMessage {
   id: number;
   channelId: number;
@@ -73,6 +129,7 @@ export interface ProjectChannelMessage {
     playtest_bug: number;
     viewerVotes: ProjectChannelVoteKind[];
   };
+  liveRun?: ProjectChannelLiveRunState | null;
 }
 
 export interface ProjectChannelCredit {
@@ -163,13 +220,8 @@ export interface ProjectChannelStudioBridge {
   activeRunState?: 'idle' | 'running' | 'paused';
   onInspectPreviewVersion?: (artifactVersionId: number) => void;
   onInspectDiff?: (messageId: number, paths: string[]) => void;
+  onArtifactVersionUpdated?: (artifactVersionId: number) => void;
   onOpenFilesTab?: () => void;
-  onLaunchApprovedBuild?: (payload: {
-    messageId: number;
-    runRequestId: string;
-    buildPrompt: string;
-  }) => void;
-  onCancelApprovedBuild?: (messageId: number) => void;
   onOpenArchivedForum?: () => void;
   archivedForumThreadCount?: number;
   studioTeamMenuItems?: ProjectChannelStudioMenuItem[];

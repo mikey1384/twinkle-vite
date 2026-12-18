@@ -343,8 +343,16 @@ function Message({
                 <ProjectMessageRow
                   surface="chat"
                   message={projectChannelMsg}
+                  liveRun={
+                    projectChannelChat.liveRunsByMessageId.get(
+                      projectChannelMsg.id
+                    ) || projectChannelMsg.liveRun
+                  }
                   ownerUsername={projectChannelChat.state.build.ownerUsername}
                   isFounder={projectChannelChat.state.permissions.isFounder}
+                  activeRunState={
+                    projectChannelChat.hasActiveLumineRun ? 'running' : 'idle'
+                  }
                   actionBusyId={projectChannelChat.actionBusyId}
                   onAskLumine={
                     projectChannelChat.state.permissions.isFounder

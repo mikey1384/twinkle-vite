@@ -40,6 +40,7 @@ import {
 import {
   compareRefreshedHomeTop,
   getNewestFeedLastInteraction,
+  getReconciledNumNewPostsAfterRefresh,
   getTopHomeFeedIds,
   type HomeRefreshOutcome
 } from '~/helpers/homeFeedFreshness';
@@ -1625,7 +1626,7 @@ export default function Stories() {
             categoryRef.current = 'uploads';
             onChangeCategory('uploads');
 
-            const { data } = await loadFeeds();
+            const { data } = await loadFeeds({ refresh: true });
             if (shouldIgnoreStoryRequest(requestUserId)) return;
             if (categoryRef.current === 'uploads') {
               applyCanonicalHomeFeedPage({
@@ -1670,6 +1671,10 @@ export default function Stories() {
     const currentOrderBy =
       categoryObj[currentCategory]?.orderBy || 'lastInteraction';
     const isRecommended = categoryObj[currentCategory]?.isRecommended;
+    const previousNewestLastInteraction =
+      currentCategory === 'uploads' && currentDisplayOrder === 'desc'
+        ? getNewestFeedLastInteraction(feeds)
+        : 0;
 
     try {
       setLoadingNewFeeds(true);
@@ -1678,11 +1683,15 @@ export default function Stories() {
           filter: currentFilter,
           order: currentDisplayOrder,
           orderBy: currentOrderBy,
-          isRecommended
+          isRecommended,
+          refresh: true,
+          ...(previousNewestLastInteraction > 0
+            ? { sinceLastInteraction: previousNewestLastInteraction }
+            : {})
         });
       const { data: refreshedFeeds } =
         currentCategory === 'recommended'
-          ? await loadRecommendedFirstPage(loadRefreshedPage)
+          ? await loadRecommendedFirstPage(loadRefreshedPage, { refresh: true })
           : await loadRefreshedPage();
       if (shouldIgnoreStoryRequest(requestUserId)) return null;
       if (categoryRef.current !== currentCategory) return null;
@@ -1715,14 +1724,16 @@ export default function Stories() {
   }
 
   function reconcileNumNewPostsAfterRefresh(initialNumNewPosts: number) {
-    const latestNumNewPosts = numNewPostsRef.current;
-    if (latestNumNewPosts > initialNumNewPosts) {
-      onSetNumNewPosts(latestNumNewPosts - initialNumNewPosts);
+    const nextCount = getReconciledNumNewPostsAfterRefresh({
+      initialNumNewPosts,
+      latestNumNewPosts: numNewPostsRef.current
+    });
+    if (nextCount === null) return;
+    if (nextCount > 0) {
+      onSetNumNewPosts(nextCount);
       return;
     }
-    if (latestNumNewPosts === initialNumNewPosts && latestNumNewPosts !== 0) {
-      onResetNumNewPosts();
-    }
+    onResetNumNewPosts();
   }
 
   async function handleDisplayOrder(requestedOrder?: string) {
@@ -1855,6 +1866,10 @@ export default function Stories() {
     const requestUserId = userId;
     // the cards actually rendered (collapsed bounty rows excluded)
     const previousTopIds = getTopHomeFeedIds(feeds, expandedBountyStacks);
+    const previousNewestLastInteraction =
+      categoryRef.current === 'uploads' && displayOrder === 'desc'
+        ? getNewestFeedLastInteraction(feeds)
+        : 0;
     window.clearTimeout(refreshOutcomeTimerRef.current);
     setRefreshOutcome(null);
     setRefreshingFeed(true);
@@ -1863,12 +1878,19 @@ export default function Stories() {
       if (shouldIgnoreStoryRequest(requestUserId)) return;
       const nextFeeds = await handleRefreshOutdatedFeed();
       if (!nextFeeds || shouldIgnoreStoryRequest(requestUserId)) return;
-      setRefreshOutcome(
-        compareRefreshedHomeTop(
-          previousTopIds,
-          getTopHomeFeedIds(nextFeeds, expandedBountyStacks)
-        )
+      const outcome = compareRefreshedHomeTop(
+        previousTopIds,
+        getTopHomeFeedIds(nextFeeds, expandedBountyStacks)
       );
+      setRefreshOutcome(outcome);
+      const hasNewTopPost =
+        outcome.kind === 'fresh' ||
+        (previousNewestLastInteraction > 0 &&
+          Number(nextFeeds[0]?.lastInteraction || 0) >
+            previousNewestLastInteraction);
+      if (hasNewTopPost) {
+        scrollToNewestHomeFeed();
+      }
       refreshOutcomeTimerRef.current = window.setTimeout(
         () => setRefreshOutcome(null),
         2000
@@ -1881,11 +1903,16 @@ export default function Stories() {
   // Recommended, picks redesign: the gem feed when the server has it on,
   // otherwise the legacy recommended page from `loadLegacy`.
   async function loadRecommendedFirstPage(
-    loadLegacy: () => Promise<{ data: any; filter?: string }>
+    loadLegacy: () => Promise<{ data: any; filter?: string }>,
+    { refresh = false }: { refresh?: boolean } = {}
   ): Promise<{ data: any; filter?: string }> {
     const known = readGemFeedState();
     if (known === false) return loadLegacy();
-    const gemRequest = loadGemFeed({ offset: 0 }).then(
+    const gemRequest = (
+      refresh
+        ? loadGemFeed({ offset: 0, refresh: true })
+        : loadGemFeed({ offset: 0 })
+    ).then(
       (data: any) => toGemFeedHomePage(data),
       (error: unknown) => {
         console.error('Gem feed failed, using the recommended feed:', error);

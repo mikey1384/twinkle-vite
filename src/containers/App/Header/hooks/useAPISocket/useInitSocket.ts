@@ -24,8 +24,10 @@ import {
 } from '~/helpers/chatBootstrapDebug';
 import { readAuthToken, getTwinkleDeviceId } from '~/helpers/userDataHelpers';
 import {
+  getHomeFeedBroadcastCheckDelayMs,
   getNewestFeedLastInteraction,
-  getTopHomeFeedIds
+  getTopHomeFeedIds,
+  shouldRunHomeBroadcastFeedCheck
 } from '~/helpers/homeFeedFreshness';
 import {
   browserReportsOffline,
@@ -157,6 +159,7 @@ export default function useInitSocket({
   chatType,
   currentPathId,
   onInit,
+  pathname,
   selectedChannelId,
   subchannelPath,
   usingChatRef
@@ -165,6 +168,7 @@ export default function useInitSocket({
   chatType: string;
   currentPathId: string | number;
   onInit: (options?: { refreshOnly?: boolean }) => Promise<boolean>;
+  pathname?: string;
   selectedChannelId: number;
   subchannelPath: string | null;
   usingChatRef: React.RefObject<boolean>;
@@ -288,6 +292,9 @@ export default function useInitSocket({
   const heartbeatStopRef = useRef<(() => void) | null>(null);
   const serverDisconnectReconnectTimerRef = useRef<number | null>(null);
   const featuredSubjectsRefreshTimerRef = useRef<number | null>(null);
+  const homeOutdatedCheckTimerRef = useRef<number | null>(null);
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const plannedServerHandoffAtRef = useRef(0);
   const socketBindRetryTimerRef = useRef<number | null>(null);
   const socketBindRetryCountRef = useRef(0);
@@ -1022,6 +1029,10 @@ export default function useInitSocket({
         clearTimeout(featuredSubjectsRefreshTimerRef.current);
         featuredSubjectsRefreshTimerRef.current = null;
       }
+      if (homeOutdatedCheckTimerRef.current) {
+        clearTimeout(homeOutdatedCheckTimerRef.current);
+        homeOutdatedCheckTimerRef.current = null;
+      }
       socketBindAttemptRef.current += 1;
       clearSocketBindRetryTimer();
       socketBindRetryCountRef.current = 0;
@@ -1168,23 +1179,47 @@ export default function useInitSocket({
         pendingHydrateFromOutdatedRef.current = false;
         return;
       }
-      if (categoryRef.current === 'recommended') {
-        void checkFeedsOutdated({ bypassThrottle: true, withFallback: false });
+      if (
+        categoryRef.current === 'recommended' ||
+        categoryRef.current === 'uploads'
+      ) {
+        pendingHydrateFromOutdatedRef.current = false;
+        const currentPathname =
+          pathnameRef.current ??
+          (typeof window !== 'undefined' ? window.location?.pathname : '');
+        const currentVisibility =
+          typeof document === 'undefined' ? 'visible' : document.visibilityState;
+        if (
+          !shouldRunHomeBroadcastFeedCheck({
+            pathname: currentPathname,
+            visibilityState: currentVisibility
+          })
+        ) {
+          return;
+        }
+        if (homeOutdatedCheckTimerRef.current) return;
+        homeOutdatedCheckTimerRef.current = window.setTimeout(() => {
+          homeOutdatedCheckTimerRef.current = null;
+          const latestPathname =
+            pathnameRef.current ??
+            (typeof window !== 'undefined' ? window.location?.pathname : '');
+          const latestVisibility =
+            typeof document === 'undefined'
+              ? 'visible'
+              : document.visibilityState;
+          if (
+            !shouldRunHomeBroadcastFeedCheck({
+              pathname: latestPathname,
+              visibilityState: latestVisibility
+            })
+          ) {
+            return;
+          }
+          void checkFeedsOutdated({ bypassThrottle: true, withFallback: false });
+        }, getHomeFeedBroadcastCheckDelayMs());
         return;
       }
       onSetFeedsOutdated(true);
-      if (categoryRef.current !== 'uploads') return;
-      const newestLastInteraction = getNewestFeedLastInteraction(
-        feedsRef.current
-      );
-      if (newestLastInteraction > 0) {
-        pendingHydrateFromOutdatedRef.current = false;
-        if (numNewPostsRef.current === 0) {
-          void hydrateNumNewPostsIfNeeded(newestLastInteraction);
-        }
-        return;
-      }
-      pendingHydrateFromOutdatedRef.current = true;
     }
 
     async function refreshFeaturedSubjects() {

@@ -482,3 +482,70 @@ test('chromium: Join and Watch stay separate for open drop-in rooms', { timeout:
     await browser.close();
   }
 });
+
+test('chromium: tapping the app opens /app/:buildId directly while Join opens Which room? with direct-open footer', { timeout: 60000 }, async () => {
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  try {
+    const { page, errors } = await openPage(browser, { width: 320, height: 844 });
+    await page.evaluate(() => {
+      window.setScene({ name: 'live' });
+      const room = (id, appId, title) =>
+        window.person(id, {
+          kind: 'app',
+          id: appId,
+          title,
+          thumbnailUrl: null,
+          multiplayer: true,
+          joinable: { state: 'open', label: 'Waiting for players', mode: 'room', dropIn: true }
+        });
+      window.setChatStatus({
+        11: room(11, 3283, 'Dark Citadel'),
+        12: room(12, 3283, 'Dark Citadel'),
+        14: room(14, 2809, 'Among Us')
+      });
+    });
+
+    const citadelRow = page.locator('section[aria-label="Live now"] li', { hasText: 'Dark Citadel' });
+    await citadelRow.waitFor();
+
+    // Tapping the app title opens /app/3283 directly without opening "Which room?" or walking up.
+    await citadelRow.locator('.live-title').click();
+    await page.waitForFunction(() => window.lastLocation?.pathname === '/app/3283');
+    assert.equal(await picker(page).count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.walkups), []);
+    assert.equal(await page.evaluate(() => window.lastLocation.state), null);
+
+    // Tapping the app thumbnail on a single-room app also opens /app/2809 directly without joining.
+    const amongRow = page.locator('section[aria-label="Live now"] li', { hasText: 'Among Us' });
+    await amongRow.locator('.live-thumb').click();
+    await page.waitForFunction(() => window.lastLocation?.pathname === '/app/2809');
+    assert.equal(await picker(page).count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.walkups), []);
+
+    // Tapping Join opens "Which room?" with the direct-open footer button.
+    await page.getByRole('button', { name: 'Join: Dark Citadel', exact: true }).click();
+    await picker(page).waitFor();
+    await page.getByRole('heading', { name: 'Which room?' }).waitFor();
+    const openFooterBtn = picker(page).getByRole('button', { name: 'Open Dark Citadel', exact: true });
+    await openFooterBtn.waitFor();
+
+    // Verify no horizontal overflow at 320px phone width.
+    const overflow = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-live-now-picker] *')].filter((node) => {
+        const r = node.getBoundingClientRect();
+        return r.width && (r.right > window.innerWidth + 0.5 || r.left < -0.5);
+      }).length
+    );
+    assert.equal(overflow, 0);
+
+    // Tapping the footer button closes the picker and opens /app/3283 directly without walking up.
+    await openFooterBtn.click();
+    await picker(page).waitFor({ state: 'detached' });
+    await page.waitForFunction(() => window.lastLocation?.pathname === '/app/3283');
+    assert.deepEqual(await page.evaluate(() => window.walkups), []);
+    assert.equal(await page.evaluate(() => window.lastLocation.state), null);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

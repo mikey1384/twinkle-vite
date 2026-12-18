@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   groupLiveNowApps,
   liveNowRowChoice,
+  liveNowSurfaceTapChoice,
   liveNowTapChoice,
+  pickerArrowTarget,
   readLiveNowPickerSignature,
   rowVerb,
   LIVE_NOW_MAX_APPS,
@@ -602,4 +604,42 @@ test('"Live now shown" suppresses hidden and unattended idle tabs and resumes on
 
   activity.dispose();
   bgActivity.dispose();
+});
+
+test('tapping the app surface always opens directly while tapping Join still joins or opens Which room?', () => {
+  const [oneRoom] = group(statusOf(member(81, inApp(roomOpen))));
+  const [twoRooms] = group(
+    statusOf(member(81, inApp(roomOpen)), member(82, inApp(roomOpen)))
+  );
+
+  // Tapping the app (thumbnail/title/body) never forces a room walk-up or picker.
+  assert.deepEqual(liveNowSurfaceTapChoice('app', rowVerb(oneRoom), oneRoom), {
+    kind: 'open'
+  });
+  assert.deepEqual(liveNowSurfaceTapChoice('app', rowVerb(twoRooms), twoRooms), {
+    kind: 'open'
+  });
+
+  // Tapping the Join button keeps joining directly for 1 room and opening
+  // "Which room?" for 2+ rooms.
+  const singleJoin = liveNowSurfaceTapChoice('join', rowVerb(oneRoom), oneRoom);
+  assert.equal(singleJoin.kind, 'walk');
+  assert.ok(singleJoin.kind === 'walk');
+  assert.equal(singleJoin.verb, 'join');
+  assert.equal(singleJoin.member.id, 81);
+
+  const multiJoin = liveNowSurfaceTapChoice('join', rowVerb(twoRooms), twoRooms);
+  assert.equal(multiJoin.kind, 'pick');
+  assert.ok(multiJoin.kind === 'pick');
+  assert.equal(multiJoin.verb, 'join');
+  assert.equal(LIVE_NOW_PICKER_TITLES[multiJoin.verb], 'Which room?');
+  assert.deepEqual(
+    multiJoin.members.map((entry) => entry.id),
+    [81, 82]
+  );
+
+  // Picker keyboard arrow navigation reaches the direct-open footer row after rooms.
+  const rows = [['join-81'], ['join-82'], ['open-app']];
+  assert.equal(pickerArrowTarget({ rows, active: 'join-82', step: 1 }), 'open-app');
+  assert.equal(pickerArrowTarget({ rows, active: 'open-app', step: -1 }), 'join-82');
 });

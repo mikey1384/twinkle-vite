@@ -1157,7 +1157,8 @@ function MessageBody({
                   type="button"
                   className={askLumineBtnClass}
                   disabled={
-                    projectChannelChat.actionBusyId === `ask-${messageId}`
+                    projectChannelChat.actionBusyId === `ask-${messageId}` ||
+                    projectChannelChat.hasActiveLumineRun
                   }
                   onClick={() =>
                     projectChannelChat.onAskLumine(Number(messageId))

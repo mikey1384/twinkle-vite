@@ -92,8 +92,7 @@ test('Unified ProjectChannel integrates into BOTH /chat (consolidated single-row
   assert.match(workspaceSrc, /id: 'changes'/);
   assert.match(chatPanelSrc, /unifiedProjectChannelActive/);
   assert.match(editorSrc, /unifiedProjectChannelActive:/);
-  assert.match(editorSrc, /handleLaunchApprovedProjectChannelBuild/);
-  assert.match(editorSrc, /completeProjectChannelProposal/);
+  assert.match(editorSrc, /handleProjectChannelArtifactVersionUpdated/);
   assert.match(editorSrc, /showChanges\(/);
   assert.ok(
     !collabPanelSrc.includes('markBuildContributionForumViewed('),
@@ -236,9 +235,9 @@ test('Gate 2 P0/P1/P2 invariants: /chat Approve navigation keys, top-layer CliGu
     'utf8'
   );
 
-  // P0 #1: ChatContext checks runRequestId + buildPrompt and passes buildPrompt to Editor
-  assert.match(chatContextSrc, /res\?\.runRequestId && res\?\.buildPrompt/);
-  assert.match(chatContextSrc, /buildPrompt:\s*res\.buildPrompt/);
+  // Server-owned execution: ChatContext stays right in /chat and streams live progress
+  assert.match(chatContextSrc, /useProjectChannelLumineStream/);
+  assert.doesNotMatch(chatContextSrc, /approvedProjectChannelBuild/);
   assert.doesNotMatch(chatContextSrc, /approvedPrompt/);
   // P2: Live ordinary messages inside InPlacePreviewModal side rail
   assert.match(chatContextSrc, /new_message_received/);
@@ -380,8 +379,8 @@ test('Studio Channel Overhaul: distinct Chat Left Sidebar rows, pinned Lumine in
   assert.match(chatContextSrc, /askLumineOnProjectChannelMessage/);
   assert.match(indexSrc, /askLumineOnProjectChannelMessage/);
   assert.match(indexSrc, /placeholder="Message your team\.\.\."/);
-  assert.match(editorSrc, /replyContent: latestAssistantReply/);
-  assert.match(editorSrc, /diffSummary,/);
+  assert.match(rowSrc, /LumineLiveActivityCard/);
+  assert.match(editorSrc, /onArtifactVersionUpdated:/);
 
   // 5. Build Studio keeps Branches & Lumine Model/AI Energy accessible when Studio Channel is active
   assert.match(chatPanelSrc, /studio-channel-nav-toggle/);
@@ -506,12 +505,9 @@ test('Gate 2 regression (P0-2, P0-3, P1-2, P1-3, P2-3): terminalState failure de
     'utf8'
   );
 
-  assert.match(indexSrc, /onCancelApprovedBuild\?\.\(messageId\)/);
-  assert.match(editorSrc, /handleCancelApprovedProjectChannelBuild/);
-  assert.match(editorSrc, /currentBuildRunView\.terminalState/);
-  assert.match(editorSrc, /currentBuildRunView\.error/);
-  assert.match(indexSrc, /handleTryOptionB[\s\S]*?onLaunchApprovedBuild/);
-  assert.match(chatContextSrc, /onTryOptionB[\s\S]*?approvedProjectChannelBuild/);
+  assert.match(indexSrc, /useProjectChannelLumineStream/);
+  assert.match(editorSrc, /handleProjectChannelArtifactVersionUpdated/);
+  assert.doesNotMatch(chatContextSrc, /approvedProjectChannelBuild/);
   assert.match(msgBodySrc, /!message\?\.isLumineSender/);
   assert.match(
     chatReducerSrc,

@@ -7,6 +7,7 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import ProjectMessageRow from './ProjectMessageRow';
 import ProjectStrip from './ProjectStrip';
+import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
 import {
   activationAvatarClass,
   activationBodyClass,
@@ -130,6 +131,8 @@ export default function ProjectChannel({
     agentLabel?: string | null;
   }>({ open: false, agentLabel: null });
   const listRef = useRef<HTMLDivElement | null>(null);
+  const studioBridgeRef = useRef(studioBridge);
+  studioBridgeRef.current = studioBridge;
   const autoScrolledChannelIdRef = useRef<number>(0);
   const stickToBottomRef = useRef<boolean>(true);
 
@@ -209,18 +212,23 @@ export default function ProjectChannel({
       ) {
         return;
       }
+      const incoming = payload.message;
       setState((prev) =>
         prev
           ? {
               ...prev,
-              messages: mergeCanonicalMessage(
-                prev.messages,
-                payload.message!,
-                true
-              )
+              messages: mergeCanonicalMessage(prev.messages, incoming, true)
             }
           : prev
       );
+      if (
+        incoming.meta?.proposalStatus === 'preview_ready' &&
+        Number(incoming.meta?.artifactVersionId || 0) > 0
+      ) {
+        studioBridgeRef.current?.onArtifactVersionUpdated?.(
+          Number(incoming.meta.artifactVersionId)
+        );
+      }
     }
 
     function handleNewNativeChatMessage(payload: {
@@ -305,6 +313,15 @@ export default function ProjectChannel({
       socket.off('project_channel_unlinked', handleChannelUnlinked);
     };
   }, [onUnlinked, refreshState, state?.link?.channelId, surface]);
+
+  const liveRunsByMessageId = useProjectChannelLumineStream({
+    channelId: state?.link?.channelId || 0,
+    messages: state?.messages || []
+  });
+  const hasActiveChannelRun =
+    Boolean(
+      state?.messages.some((m) => m.meta?.proposalStatus === 'building')
+    ) || liveRunsByMessageId.size > 0;
 
   // Opus Gate 1 P1: Auto-scroll the Studio message list to the latest message
   // on initial load and when new messages arrive while near the bottom, without
@@ -565,25 +582,7 @@ export default function ProjectChannel({
             : prev
         );
       }
-      if (res?.message?.id && res?.runRequestId && res?.buildPrompt) {
-        if (studioBridge?.onLaunchApprovedBuild) {
-          studioBridge.onLaunchApprovedBuild({
-            messageId: res.message.id,
-            runRequestId: res.runRequestId,
-            buildPrompt: res.buildPrompt
-          });
-        } else if (surface === 'chat') {
-          navigate(`/build/${state.build.id}`, {
-            state: {
-              approvedProjectChannelBuild: {
-                messageId: res.message.id,
-                runRequestId: res.runRequestId,
-                buildPrompt: res.buildPrompt
-              }
-            }
-          });
-        }
-      }
+      // Server owns execution and streams live progress right into this channel.
     } catch (err: any) {
       setError(
         err?.response?.data?.error ||
@@ -614,25 +613,6 @@ export default function ProjectChannel({
             : prev
         );
       }
-      if (res?.runRequestId && res?.buildPrompt) {
-        if (studioBridge?.onLaunchApprovedBuild) {
-          studioBridge.onLaunchApprovedBuild({
-            messageId,
-            runRequestId: res.runRequestId,
-            buildPrompt: res.buildPrompt
-          });
-        } else if (surface === 'chat') {
-          navigate(`/build/${state.build.id}`, {
-            state: {
-              approvedProjectChannelBuild: {
-                messageId,
-                runRequestId: res.runRequestId,
-                buildPrompt: res.buildPrompt
-              }
-            }
-          });
-        }
-      }
     } catch (err: any) {
       setError(
         err?.response?.data?.error ||
@@ -646,14 +626,9 @@ export default function ProjectChannel({
 
   async function handleDismissProposal(messageId: number) {
     if (!state?.build.id) return;
-    const targetMsg = state.messages.find((m) => m.id === messageId);
-    const wasBuilding = targetMsg?.meta?.proposalStatus === 'building';
     setActionBusyId(`dismiss-${messageId}`);
     setError('');
     try {
-      if (wasBuilding) {
-        studioBridge?.onCancelApprovedBuild?.(messageId);
-      }
       const res = await dismissProjectChannelProposal({
         buildId: state.build.id,
         messageId
@@ -699,25 +674,6 @@ export default function ProjectChannel({
               }
             : prev
         );
-      }
-      if (createdMsg?.id && res?.runRequestId && res?.buildPrompt) {
-        if (studioBridge?.onLaunchApprovedBuild) {
-          studioBridge.onLaunchApprovedBuild({
-            messageId: createdMsg.id,
-            runRequestId: res.runRequestId,
-            buildPrompt: res.buildPrompt
-          });
-        } else if (surface === 'chat') {
-          navigate(`/build/${state.build.id}`, {
-            state: {
-              approvedProjectChannelBuild: {
-                messageId: createdMsg.id,
-                runRequestId: res.runRequestId,
-                buildPrompt: res.buildPrompt
-              }
-            }
-          });
-        }
       }
     } catch (err: any) {
       setError(
@@ -963,10 +919,16 @@ export default function ProjectChannel({
           state.messages.map((msg) => (
             <ProjectMessageRow
               key={msg.id}
+              surface={surface}
               message={msg}
+              liveRun={liveRunsByMessageId.get(msg.id) || msg.liveRun}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
-              activeRunState={studioBridge?.activeRunState}
+              activeRunState={
+                hasActiveChannelRun
+                  ? 'running'
+                  : studioBridge?.activeRunState
+              }
               actionBusyId={actionBusyId}
               onAskLumine={
                 state.permissions.isFounder ? handleAskLumine : undefined

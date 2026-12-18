@@ -155,6 +155,7 @@ export default function useAPISocket({
     chatType,
     currentPathId,
     onInit,
+    pathname,
     selectedChannelId,
     subchannelPath,
     usingChatRef
@@ -183,7 +184,7 @@ export default function useAPISocket({
   });
   useChessSocket({ selectedChannelId });
   useCommunitySocket();
-  useNotiSocket({ onUpdateMyXp: handleUpdateMyXp });
+  useNotiSocket({ onUpdateMyXp: handleUpdateMyXp, pathname });
   useUserSocket();
 
   async function handleUpdateMyXp() {

@@ -2,7 +2,12 @@ import React from 'react';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
 import luminePortrait from '~/components/ZeroPic/lumine-full.png';
-import type { ProjectChannelMessage, ProjectChannelVoteKind } from './types';
+import LumineLiveActivityCard from './LumineLiveActivityCard';
+import type {
+  ProjectChannelLiveRunState,
+  ProjectChannelMessage,
+  ProjectChannelVoteKind
+} from './types';
 import {
   approvePrimaryBtnClass,
   askLumineBtnClass,
@@ -45,6 +50,7 @@ function formatShortTime(ts: number): string {
 export default function ProjectMessageRow({
   surface = 'studio',
   message,
+  liveRun,
   ownerUsername,
   isFounder,
   activeRunState = 'idle',
@@ -61,6 +67,7 @@ export default function ProjectMessageRow({
 }: {
   surface?: 'chat' | 'studio';
   message: ProjectChannelMessage;
+  liveRun?: ProjectChannelLiveRunState | null;
   ownerUsername: string;
   isFounder: boolean;
   activeRunState?: 'idle' | 'running' | 'paused';
@@ -137,11 +144,34 @@ export default function ProjectMessageRow({
             </span>
           </div>
 
-          <div
-            className={`${lumineCardClass}${isChatSurface ? ` ${chatBodyTextOverrideClass}` : ''}`}
-          >
-            {message.content}
-          </div>
+          {isBuilding ? (
+            <>
+              <LumineLiveActivityCard
+                liveRun={liveRun || message.liveRun}
+                surface={surface}
+                messageId={message.id}
+              />
+              {isFounder && onDismissProposal ? (
+                <div className={voteRowClass}>
+                  <button
+                    type="button"
+                    className={secondaryActionBtnClass}
+                    disabled={actionBusyId === `dismiss-${message.id}`}
+                    onClick={() => onDismissProposal(message.id)}
+                    data-testid={`cancel-lumine-btn-${message.id}`}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div
+              className={`${lumineCardClass}${isChatSurface ? ` ${chatBodyTextOverrideClass}` : ''}`}
+            >
+              {message.content}
+            </div>
+          )}
 
           {isPendingProposal ? (
             isFounder ? (
@@ -186,25 +216,6 @@ export default function ProjectMessageRow({
                 </span>
               </div>
             )
-          ) : null}
-
-          {isBuilding ? (
-            <div className={voteRowClass}>
-              <span className={statusChipClass}>
-                <Icon icon="spinner" spin />
-                Lumine is working on this&hellip;
-              </span>
-              {isFounder && onDismissProposal ? (
-                <button
-                  type="button"
-                  className={secondaryActionBtnClass}
-                  disabled={actionBusyId === `dismiss-${message.id}`}
-                  onClick={() => onDismissProposal(message.id)}
-                >
-                  Cancel
-                </button>
-              ) : null}
-            </div>
           ) : null}
 
           {/* Opus P1-5: Unified 10px button/diff geometry; drop redundant "Preview ready" chip */}

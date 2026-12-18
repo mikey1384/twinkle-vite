@@ -11,8 +11,11 @@ import { socket } from '~/constants/sockets/api';
 import { useAppContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import InPlacePreviewModal from './InPlacePreviewModal';
+import { errorBannerClass } from './styles';
+import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
 import type {
   LumineDutyMode,
+  ProjectChannelLiveRunState,
   ProjectChannelMessage,
   ProjectChannelState,
   ProjectChannelVoteKind
@@ -21,7 +24,11 @@ import type {
 export interface ProjectChannelChatContextValue {
   state: ProjectChannelState;
   messagesById: Map<number, ProjectChannelMessage>;
+  liveRunsByMessageId: Map<number, ProjectChannelLiveRunState>;
+  hasActiveLumineRun: boolean;
   actionBusyId: string;
+  actionError: string;
+  onClearActionError: () => void;
   dutySaving: boolean;
   onDutyModeChange: (mode: LumineDutyMode) => void;
   onOpenPlay: () => void;
@@ -111,6 +118,7 @@ export function ProjectChannelChatProvider({
   >(() => new Map((initialState?.messages || []).map((m) => [m.id, m])));
   const [dutySaving, setDutySaving] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
+  const [actionError, setActionError] = useState('');
   const [cliGuideState, setCliGuideState] = useState<{
     open: boolean;
     agentLabel?: string | null;
@@ -130,6 +138,7 @@ export function ProjectChannelChatProvider({
     setMessagesById(
       new Map((initialState?.messages || []).map((m) => [m.id, m]))
     );
+    setActionError('');
     if (!initialState?.link) {
       setInPlacePreview((prev) => (prev.open ? { ...prev, open: false } : prev));
     }
@@ -281,6 +290,18 @@ export function ProjectChannelChatProvider({
     [messagesById]
   );
 
+  const liveRunsByMessageId = useProjectChannelLumineStream({
+    channelId: activeChannelId,
+    messages: orderedMessages
+  });
+
+  const hasActiveLumineRun = useMemo(
+    () =>
+      orderedMessages.some((m) => m.meta?.proposalStatus === 'building') ||
+      liveRunsByMessageId.size > 0,
+    [liveRunsByMessageId.size, orderedMessages]
+  );
+
   const handleSendInPlaceMessage = useCallback(
     async (text: string) => {
       if (!postProjectChannelMessage || !activeBuildId) return;
@@ -308,7 +329,11 @@ export function ProjectChannelChatProvider({
     return {
       state,
       messagesById,
+      liveRunsByMessageId,
+      hasActiveLumineRun,
       actionBusyId,
+      actionError,
+      onClearActionError: () => setActionError(''),
       dutySaving,
       onDutyModeChange: handleDutyModeChange,
       onOpenPlay: () => navigate(`/app/${buildId}`),
@@ -317,6 +342,7 @@ export function ProjectChannelChatProvider({
       onUnlink: state.permissions.canManageLink ? handleUnlink : undefined,
       onAskLumine: async (messageId: number) => {
         setActionBusyId(`ask-${messageId}`);
+        setActionError('');
         try {
           const res = await askLumineOnProjectChannelMessage({
             buildId,
@@ -327,25 +353,22 @@ export function ProjectChannelChatProvider({
               mergeMessagePreservingLocalVotes(prev, res.message, false)
             );
           }
-          if (res?.message?.id && res?.runRequestId && res?.buildPrompt) {
-            navigate(`/build/${buildId}`, {
-              state: {
-                approvedProjectChannelBuild: {
-                  messageId: res.message.id,
-                  buildPrompt: res.buildPrompt,
-                  runRequestId: res.runRequestId
-                }
-              }
-            });
-          }
-        } catch (err) {
+          // Server owns execution and streams live progress right into /chat;
+          // stay right here instead of forcing navigation to /build.
+        } catch (err: any) {
           console.error('[ProjectChannel] Ask Lumine failed:', err);
+          setActionError(
+            err?.response?.data?.error ||
+              err?.message ||
+              'Could not ask Lumine right now. Please try again.'
+          );
         } finally {
           setActionBusyId('');
         }
       },
       onApproveProposal: async (messageId: number) => {
         setActionBusyId(`approve-${messageId}`);
+        setActionError('');
         try {
           const res = await approveProjectChannelProposal({
             buildId,
@@ -356,23 +379,20 @@ export function ProjectChannelChatProvider({
               mergeMessagePreservingLocalVotes(prev, res.message, false)
             );
           }
-          if (res?.runRequestId && res?.buildPrompt) {
-            navigate(`/build/${buildId}`, {
-              state: {
-                approvedProjectChannelBuild: {
-                  messageId,
-                  buildPrompt: res.buildPrompt,
-                  runRequestId: res.runRequestId
-                }
-              }
-            });
-          }
+        } catch (err: any) {
+          console.error('[ProjectChannel] Approve proposal failed:', err);
+          setActionError(
+            err?.response?.data?.error ||
+              err?.message ||
+              'Could not approve preview build right now.'
+          );
         } finally {
           setActionBusyId('');
         }
       },
       onDismissProposal: async (messageId: number) => {
         setActionBusyId(`dismiss-${messageId}`);
+        setActionError('');
         try {
           const res = await dismissProjectChannelProposal({
             buildId,
@@ -383,12 +403,20 @@ export function ProjectChannelChatProvider({
               mergeMessagePreservingLocalVotes(prev, res.message, false)
             );
           }
+        } catch (err: any) {
+          console.error('[ProjectChannel] Dismiss proposal failed:', err);
+          setActionError(
+            err?.response?.data?.error ||
+              err?.message ||
+              'Could not cancel right now.'
+          );
         } finally {
           setActionBusyId('');
         }
       },
       onTryOptionB: async (sourceMessageId: number) => {
         setActionBusyId(`optb-${sourceMessageId}`);
+        setActionError('');
         try {
           const res = await createProjectChannelProposal({
             buildId,
@@ -401,19 +429,13 @@ export function ProjectChannelChatProvider({
               mergeMessagePreservingLocalVotes(prev, createdMsg, false)
             );
           }
-          if (createdMsg?.id && res?.runRequestId && res?.buildPrompt) {
-            navigate(`/build/${buildId}`, {
-              state: {
-                approvedProjectChannelBuild: {
-                  messageId: createdMsg.id,
-                  buildPrompt: res.buildPrompt,
-                  runRequestId: res.runRequestId
-                }
-              }
-            });
-          }
-        } catch (err) {
+        } catch (err: any) {
           console.error('[ProjectChannel] Option B failed:', err);
+          setActionError(
+            err?.response?.data?.error ||
+              err?.message ||
+              'Could not generate Option B right now.'
+          );
         } finally {
           setActionBusyId('');
         }
@@ -453,6 +475,7 @@ export function ProjectChannelChatProvider({
     };
   }, [
     actionBusyId,
+    actionError,
     approveProjectChannelProposal,
     askLumineOnProjectChannelMessage,
     createProjectChannelProposal,
@@ -461,6 +484,8 @@ export function ProjectChannelChatProvider({
     handleDutyModeChange,
     handleOpenInPlacePreview,
     handleUnlink,
+    hasActiveLumineRun,
+    liveRunsByMessageId,
     messagesById,
     navigate,
     state,
@@ -470,6 +495,42 @@ export function ProjectChannelChatProvider({
   return (
     <ProjectChannelChatContext.Provider value={contextValue}>
       {children}
+      {actionError ? (
+        <div
+          role="alert"
+          data-testid="pc-chat-action-error"
+          className={errorBannerClass}
+          style={{
+            position: 'fixed',
+            bottom: '8.4rem',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1200,
+            maxWidth: 'min(92vw, 520px)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)'
+          }}
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            aria-label="Dismiss error"
+            style={{
+              border: 'none',
+              background: 'transparent',
+              color: 'inherit',
+              fontWeight: 800,
+              cursor: 'pointer',
+              padding: '0 0.25rem'
+            }}
+          >
+            &times;
+          </button>
+        </div>
+      ) : null}
       {state?.link && contextValue ? (
         <>
           <InPlacePreviewModal
@@ -480,6 +541,8 @@ export function ProjectChannelChatProvider({
             artifactVersionId={inPlacePreview.artifactVersionId}
             state={state}
             messages={orderedMessages}
+            liveRunsByMessageId={liveRunsByMessageId}
+            activeRunState={hasActiveLumineRun ? 'running' : 'idle'}
             actionBusyId={actionBusyId}
             onPortalContainerChange={setInPlacePortalContainer}
             onClose={() =>

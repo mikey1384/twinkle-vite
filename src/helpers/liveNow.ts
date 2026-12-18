@@ -239,7 +239,7 @@ export type LiveNowRowChoice =
   | { kind: 'pick'; verb: JoinVerb; members: LiveNowMember[] };
 
 /**
- * What tapping a Live now row (or its button) does. The row's verb is the
+ * What tapping a Live now row's primary button does. The row's verb is the
  * best one anyone offers (bestJoinAction). With two or more members offering
  * that verb the member chooses whom (Mikey, 11-25); with one, one tap.
  */
@@ -253,6 +253,33 @@ export function liveNowRowChoice(
 /** The word on a row's button: the best verb anyone offers, or null (Play). */
 export function rowVerb(app: Pick<LiveNowApp, 'choices'>): JoinVerb | null {
   return bestJoinAction(app.choices || [])?.verb || null;
+}
+
+/**
+ * What a tap on a Live now row does based on which part was tapped:
+ * - 'app' (thumbnail, title, or row body outside the action buttons): always
+ *   opens the app directly so a member can just use it without joining a room
+ *   or picking a player.
+ * - 'join' (the row's primary Join / Challenge / Play / Watch button): does
+ *   what the button says via liveNowTapChoice.
+ */
+export function liveNowSurfaceTapChoice(
+  target: 'app',
+  verb: JoinVerb | null,
+  live: Pick<LiveNowApp, 'choices'> | null | undefined
+): { kind: 'open' };
+export function liveNowSurfaceTapChoice(
+  target: 'join',
+  verb: JoinVerb | null,
+  live: Pick<LiveNowApp, 'choices'> | null | undefined
+): LiveNowRowChoice | { kind: 'gone'; verb: JoinVerb };
+export function liveNowSurfaceTapChoice(
+  target: 'app' | 'join',
+  verb: JoinVerb | null,
+  live: Pick<LiveNowApp, 'choices'> | null | undefined
+): LiveNowRowChoice | { kind: 'gone'; verb: JoinVerb } {
+  if (target === 'app') return { kind: 'open' };
+  return liveNowTapChoice(verb, live);
 }
 
 /**

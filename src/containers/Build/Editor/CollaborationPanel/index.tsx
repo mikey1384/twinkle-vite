@@ -137,7 +137,7 @@ export default function CollaborationPanel({
   onScrollTopChange,
   initialSelectedForumThreadId = 0,
   onSelectedForumThreadChange,
-  onLaunchApprovedProjectChannelBuild,
+  onProjectChannelArtifactVersionUpdated,
   onInspectProjectChannelPreview,
   onInspectProjectChannelDiff,
   onProjectChannelLinked,
@@ -1152,7 +1152,7 @@ export default function CollaborationPanel({
                 onProjectChannelLinked?.();
               }
             },
-            onLaunchApprovedBuild: onLaunchApprovedProjectChannelBuild,
+            onArtifactVersionUpdated: onProjectChannelArtifactVersionUpdated,
             onInspectPreviewVersion: onInspectProjectChannelPreview,
             onInspectDiff: onInspectProjectChannelDiff,
             onOpenArchivedForum:

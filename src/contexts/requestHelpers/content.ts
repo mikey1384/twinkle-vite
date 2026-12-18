@@ -1060,6 +1060,8 @@ export default function contentRequestHelpers({
       searchBeforeId,
       searchText,
       username,
+      sinceLastInteraction,
+      refresh,
       signal
     }: {
       lastFeedId?: number;
@@ -1077,6 +1079,8 @@ export default function contentRequestHelpers({
       // Next search page: the nextCursor.searchBeforeId of the previous one.
       searchBeforeId?: number;
       username?: string;
+      sinceLastInteraction?: number;
+      refresh?: boolean;
       signal?: AbortSignal;
     } = {}) {
       try {
@@ -1096,6 +1100,15 @@ export default function contentRequestHelpers({
         }
         if (isRecommended) {
           params.set('isRecommended', '1');
+        }
+        if (sinceLastInteraction && sinceLastInteraction > 0) {
+          params.set(
+            'sinceLastInteraction',
+            String(Math.floor(sinceLastInteraction))
+          );
+        }
+        if (refresh) {
+          params.set('refresh', '1');
         }
         if (lastFeedId) {
           params.set('lastFeedId', String(lastFeedId));
@@ -2404,10 +2417,19 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
-    async loadGemFeed({ offset = 0, anchor }: { offset?: number; anchor?: number }) {
+    async loadGemFeed({
+      offset = 0,
+      anchor,
+      refresh
+    }: {
+      offset?: number;
+      anchor?: number;
+      refresh?: boolean;
+    }) {
       try {
         const params = new URLSearchParams({ offset: String(offset) });
         if (anchor) params.set('anchor', String(anchor));
+        if (refresh) params.set('refresh', '1');
         const { data } = await request.get(
           `${URL}/content/feeds/gems?${params.toString()}`,
           auth()
