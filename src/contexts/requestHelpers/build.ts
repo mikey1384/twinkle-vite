@@ -9508,16 +9508,173 @@ export default function buildRequestHelpers({
     async askLumineOnProjectChannelMessage({
       buildId,
       messageId,
-      runRequestId
+      runRequestId,
+      targetRunner,
+      targetAgentId
     }: {
       buildId: number;
       messageId: number;
       runRequestId?: string;
+      targetRunner?: 'builtin' | 'cli';
+      targetAgentId?: number | null;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/project-channel/messages/${messageId}/ask-lumine`,
-          runRequestId ? { runRequestId } : {},
+          {
+            ...(runRequestId ? { runRequestId } : {}),
+            ...(targetRunner ? { targetRunner } : {}),
+            ...(targetAgentId ? { targetAgentId } : {})
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async loadBuildChannelCliAgents({ buildId }: { buildId: number }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/channel/cli-agents`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async assignBuildChannelCliAgent({
+      buildId,
+      agentName,
+      providerLabel,
+      dailyTaskLimit,
+      setAsDefault
+    }: {
+      buildId: number;
+      agentName: string;
+      providerLabel?: string;
+      dailyTaskLimit?: number | null;
+      setAsDefault?: boolean;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/channel/cli-agents`,
+          {
+            agentName,
+            ...(providerLabel !== undefined ? { providerLabel } : {}),
+            ...(dailyTaskLimit !== undefined ? { dailyTaskLimit } : {}),
+            ...(setAsDefault !== undefined ? { setAsDefault } : {})
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async updateBuildChannelCliAgent({
+      buildId,
+      agentId,
+      agentName,
+      providerLabel,
+      dailyTaskLimit,
+      isEnabled
+    }: {
+      buildId: number;
+      agentId: number;
+      agentName?: string;
+      providerLabel?: string;
+      dailyTaskLimit?: number | null;
+      isEnabled?: boolean;
+    }) {
+      try {
+        const { data } = await request.patch(
+          `${URL}/build/${buildId}/channel/cli-agents/${agentId}`,
+          {
+            ...(agentName !== undefined ? { agentName } : {}),
+            ...(providerLabel !== undefined ? { providerLabel } : {}),
+            ...(dailyTaskLimit !== undefined ? { dailyTaskLimit } : {}),
+            ...(isEnabled !== undefined ? { isEnabled } : {})
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async removeBuildChannelCliAgent({
+      buildId,
+      agentId
+    }: {
+      buildId: number;
+      agentId: number;
+    }) {
+      try {
+        const { data } = await request.delete(
+          `${URL}/build/${buildId}/channel/cli-agents/${agentId}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async setBuildChannelDefaultRunner({
+      buildId,
+      defaultCliAgentId
+    }: {
+      buildId: number;
+      defaultCliAgentId: number | null;
+    }) {
+      try {
+        const { data } = await request.put(
+          `${URL}/build/${buildId}/channel/default-runner`,
+          { defaultCliAgentId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async fallbackBuildChannelCliTask({
+      buildId,
+      taskId
+    }: {
+      buildId: number;
+      taskId: number;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/channel/cli-tasks/${taskId}/fallback`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async cancelBuildChannelCliTask({
+      buildId,
+      taskId
+    }: {
+      buildId: number;
+      taskId: number;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/channel/cli-tasks/${taskId}/cancel`,
+          {},
           auth()
         );
         return data;

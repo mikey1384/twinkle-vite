@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
-import type { LumineDutyMode, ProjectChannelState } from './types';
+import RunnerSelectorPill from './RunnerSelectorPill';
+import type {
+  LumineDutyMode,
+  ProjectChannelCliAgent,
+  ProjectChannelState
+} from './types';
 import {
   consolidatedChatHeaderStripClass,
   desktopOnlyActionClass,
@@ -48,6 +53,12 @@ export interface ConsolidatedChatHeaderExtras {
 export default function ProjectStrip({
   surface,
   state,
+  viewerUserId = 0,
+  cliDutyBusy = false,
+  onSetDefaultRunner,
+  onAssignCliAgent,
+  onUpdateCliAgent,
+  onRemoveCliAgent,
   onOpenPlay,
   onOpenStudio,
   onOpenInChat,
@@ -60,8 +71,23 @@ export default function ProjectStrip({
 }: {
   surface: 'chat' | 'studio';
   state: ProjectChannelState;
+  viewerUserId?: number;
+  cliDutyBusy?: boolean;
   dutySaving?: boolean;
   onDutyModeChange?: (mode: LumineDutyMode) => void;
+  onSetDefaultRunner?: (defaultCliAgentId: number | null) => Promise<void> | void;
+  onAssignCliAgent?: (input: {
+    agentName: string;
+    providerLabel?: string;
+    dailyTaskLimit?: number | null;
+    setAsDefault?: boolean;
+  }) => Promise<ProjectChannelCliAgent | null | void> | void;
+  onUpdateCliAgent?: (input: {
+    agentId: number;
+    isEnabled?: boolean;
+    dailyTaskLimit?: number | null;
+  }) => Promise<void> | void;
+  onRemoveCliAgent?: (agentId: number) => Promise<void> | void;
   onOpenPlay: () => void;
   onOpenStudio: () => void;
   onOpenInChat?: () => void;
@@ -190,6 +216,20 @@ export default function ProjectStrip({
         )}
 
         <div className={projectStripActionsClass}>
+          {state.link ? (
+            <RunnerSelectorPill
+              buildId={state.build.id}
+              cliDuty={state.cliDuty}
+              isFounder={state.permissions.isFounder}
+              canAssignAgent={state.permissions.canWrite}
+              viewerUserId={viewerUserId}
+              busy={cliDutyBusy}
+              onSetDefaultRunner={onSetDefaultRunner}
+              onAssignAgent={onAssignCliAgent}
+              onUpdateAgent={onUpdateCliAgent}
+              onRemoveAgent={onRemoveCliAgent}
+            />
+          ) : null}
           {surface === 'chat' ? (
             <>
               <button

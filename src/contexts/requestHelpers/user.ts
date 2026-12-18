@@ -1986,6 +1986,30 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    async loadKarmaHistory({
+      lastCreatedAt,
+      lastId,
+      limit
+    }: {
+      lastCreatedAt?: number | null;
+      lastId?: number | null;
+      limit?: number;
+    } = {}) {
+      try {
+        const params = new URLSearchParams();
+        if (lastCreatedAt) params.set('lastCreatedAt', String(lastCreatedAt));
+        if (lastId) params.set('lastId', String(lastId));
+        if (limit) params.set('limit', String(limit));
+        const qs = params.toString();
+        const { data } = await request.get(
+          `${URL}/user/karma/history${qs ? `?${qs}` : ''}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadMyData(sessionAuth = auth()) {
       try {
         const { data } = await request.get(`${URL}/user/session`, {

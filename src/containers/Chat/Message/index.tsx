@@ -348,6 +348,7 @@ function Message({
                       projectChannelMsg.id
                     ) || projectChannelMsg.liveRun
                   }
+                  cliDuty={projectChannelChat.state.cliDuty}
                   ownerUsername={projectChannelChat.state.build.ownerUsername}
                   isFounder={projectChannelChat.state.permissions.isFounder}
                   activeRunState={
@@ -361,6 +362,8 @@ function Message({
                   }
                   onApproveProposal={projectChannelChat.onApproveProposal}
                   onDismissProposal={projectChannelChat.onDismissProposal}
+                  onFallbackCliTask={projectChannelChat.onFallbackCliTask}
+                  onCancelCliTask={projectChannelChat.onCancelCliTask}
                   onTryOptionB={projectChannelChat.onTryOptionB}
                   onHandToCli={projectChannelChat.onHandToCli}
                   onOpenCliGuide={projectChannelChat.onOpenCliGuide}

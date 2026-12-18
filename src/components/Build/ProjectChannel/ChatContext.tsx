@@ -8,13 +8,16 @@ import React, {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { socket } from '~/constants/sockets/api';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import InPlacePreviewModal from './InPlacePreviewModal';
 import { errorBannerClass } from './styles';
 import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
 import type {
+  AskLumineTargetOptions,
   LumineDutyMode,
+  ProjectChannelCliAgent,
+  ProjectChannelCliDutySummary,
   ProjectChannelLiveRunState,
   ProjectChannelMessage,
   ProjectChannelState,
@@ -23,6 +26,7 @@ import type {
 
 export interface ProjectChannelChatContextValue {
   state: ProjectChannelState;
+  viewerUserId: number;
   messagesById: Map<number, ProjectChannelMessage>;
   liveRunsByMessageId: Map<number, ProjectChannelLiveRunState>;
   hasActiveLumineRun: boolean;
@@ -30,7 +34,21 @@ export interface ProjectChannelChatContextValue {
   actionError: string;
   onClearActionError: () => void;
   dutySaving: boolean;
+  cliDutyBusy: boolean;
   onDutyModeChange: (mode: LumineDutyMode) => void;
+  onSetDefaultRunner: (defaultCliAgentId: number | null) => Promise<void>;
+  onAssignCliAgent: (input: {
+    agentName: string;
+    providerLabel?: string;
+    dailyTaskLimit?: number | null;
+    setAsDefault?: boolean;
+  }) => Promise<ProjectChannelCliAgent | null>;
+  onUpdateCliAgent: (input: {
+    agentId: number;
+    isEnabled?: boolean;
+    dailyTaskLimit?: number | null;
+  }) => Promise<void>;
+  onRemoveCliAgent: (agentId: number) => Promise<void>;
   onOpenPlay: () => void;
   onOpenStudio: () => void;
   onOpenInPlacePreview: (
@@ -39,9 +57,11 @@ export interface ProjectChannelChatContextValue {
     versionLabel?: string
   ) => void;
   onUnlink?: () => void;
-  onAskLumine: (messageId: number) => void;
+  onAskLumine: (messageId: number, target?: AskLumineTargetOptions) => void;
   onApproveProposal: (messageId: number) => void;
   onDismissProposal: (messageId: number) => void;
+  onFallbackCliTask: (taskId: number) => void;
+  onCancelCliTask: (taskId: number) => void;
   onTryOptionB: (sourceMessageId: number) => void;
   onHandToCli: (message: ProjectChannelMessage) => void;
   onOpenCliGuide: (agentLabel?: string | null) => void;
@@ -87,6 +107,10 @@ export function ProjectChannelChatProvider({
   children: React.ReactNode;
 }) {
   const navigate = useNavigate();
+  const viewerUserId = useKeyContext((v) => v.myState.userId);
+  const onUpdateChannelProjectMetadata = useChatContext(
+    (v) => v.actions.onUpdateChannelProjectMetadata
+  );
   const updateProjectChannelDutyMode = useAppContext(
     (v) => v.requestHelpers.updateProjectChannelDutyMode
   );
@@ -111,12 +135,31 @@ export function ProjectChannelChatProvider({
   const toggleProjectChannelVote = useAppContext(
     (v) => v.requestHelpers.toggleProjectChannelVote
   );
+  const assignBuildChannelCliAgent = useAppContext(
+    (v) => v.requestHelpers.assignBuildChannelCliAgent
+  );
+  const updateBuildChannelCliAgent = useAppContext(
+    (v) => v.requestHelpers.updateBuildChannelCliAgent
+  );
+  const removeBuildChannelCliAgent = useAppContext(
+    (v) => v.requestHelpers.removeBuildChannelCliAgent
+  );
+  const setBuildChannelDefaultRunner = useAppContext(
+    (v) => v.requestHelpers.setBuildChannelDefaultRunner
+  );
+  const fallbackBuildChannelCliTask = useAppContext(
+    (v) => v.requestHelpers.fallbackBuildChannelCliTask
+  );
+  const cancelBuildChannelCliTask = useAppContext(
+    (v) => v.requestHelpers.cancelBuildChannelCliTask
+  );
 
   const [state, setState] = useState<ProjectChannelState | null>(initialState);
   const [messagesById, setMessagesById] = useState<
     Map<number, ProjectChannelMessage>
   >(() => new Map((initialState?.messages || []).map((m) => [m.id, m])));
   const [dutySaving, setDutySaving] = useState(false);
+  const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
   const [actionError, setActionError] = useState('');
   const [cliGuideState, setCliGuideState] = useState<{
@@ -146,6 +189,31 @@ export function ProjectChannelChatProvider({
 
   const activeChannelId = state?.link?.channelId || 0;
   const activeBuildId = state?.build?.id || 0;
+
+  const syncSidebarCliDuty = useCallback(
+    (nextState: ProjectChannelState | null) => {
+      if (!nextState?.link || !nextState?.build) return;
+      onUpdateChannelProjectMetadata({
+        channelId: nextState.link.channelId,
+        projectChannel: {
+          buildId: nextState.build.id,
+          buildTitle: nextState.build.title,
+          buildThumbnailUrl: nextState.build.thumbnailUrl,
+          channelKind: nextState.link.channelKind,
+          lumineDutyMode: nextState.link.lumineDutyMode,
+          buildOwnerId: nextState.build.ownerId,
+          cliDuty: nextState.cliDuty || { defaultCliAgentId: null, agents: [] }
+        }
+      });
+    },
+    [onUpdateChannelProjectMetadata]
+  );
+
+  useEffect(() => {
+    if (state?.link) {
+      syncSidebarCliDuty(state);
+    }
+  }, [state, syncSidebarCliDuty]);
 
   useEffect(() => {
     if (!activeChannelId || !socket) return;
@@ -213,6 +281,32 @@ export function ProjectChannelChatProvider({
       });
     }
 
+    function handleCliAgentsUpdated(payload: {
+      channelId?: number;
+      cliDuty?: ProjectChannelCliDutySummary;
+      lumineDutyMode?: LumineDutyMode;
+    }) {
+      if (Number(payload?.channelId) !== Number(activeChannelId)) return;
+      if (!payload?.cliDuty) return;
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              cliDuty: payload.cliDuty,
+              link: prev.link
+                ? {
+                    ...prev.link,
+                    defaultCliAgentId: payload.cliDuty!.defaultCliAgentId,
+                    ...(payload.lumineDutyMode
+                      ? { lumineDutyMode: payload.lumineDutyMode }
+                      : {})
+                  }
+                : prev.link
+            }
+          : prev
+      );
+    }
+
     function handleChannelUnlinked(payload: { channelId?: number }) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
       onUnlinked();
@@ -220,11 +314,13 @@ export function ProjectChannelChatProvider({
 
     socket.on('project_channel_message_updated', handleMessageUpdated);
     socket.on('project_channel_updated', handleChannelUpdated);
+    socket.on('project_channel_cli_agents_updated', handleCliAgentsUpdated);
     socket.on('project_channel_unlinked', handleChannelUnlinked);
     socket.on('new_message_received', handleNewMessageReceived);
     return () => {
       socket.off('project_channel_message_updated', handleMessageUpdated);
       socket.off('project_channel_updated', handleChannelUpdated);
+      socket.off('project_channel_cli_agents_updated', handleCliAgentsUpdated);
       socket.off('project_channel_unlinked', handleChannelUnlinked);
       socket.off('new_message_received', handleNewMessageReceived);
     };
@@ -323,11 +419,142 @@ export function ProjectChannelChatProvider({
     [activeBuildId, postProjectChannelMessage]
   );
 
+  const applyCliDutyResponse = useCallback((res: any) => {
+    if (!res || !Array.isArray(res.agents)) return;
+    const nextCliDuty: ProjectChannelCliDutySummary = {
+      defaultCliAgentId: res.defaultCliAgentId ?? null,
+      agents: res.agents
+    };
+    setState((prev) =>
+      prev
+        ? {
+            ...prev,
+            cliDuty: nextCliDuty,
+            link: prev.link
+              ? {
+                  ...prev.link,
+                  defaultCliAgentId: nextCliDuty.defaultCliAgentId,
+                  ...(res.lumineDutyMode
+                    ? { lumineDutyMode: res.lumineDutyMode }
+                    : {})
+                }
+              : prev.link
+          }
+        : prev
+    );
+  }, []);
+
+  const handleSetDefaultRunner = useCallback(
+    async (defaultCliAgentId: number | null) => {
+      if (!activeBuildId || cliDutyBusy) return;
+      setCliDutyBusy(true);
+      setActionError('');
+      try {
+        const res = await setBuildChannelDefaultRunner({
+          buildId: activeBuildId,
+          defaultCliAgentId
+        });
+        applyCliDutyResponse(res);
+      } catch (err: any) {
+        setActionError(
+          err?.response?.data?.error ||
+            err?.message ||
+            'Could not update default runner.'
+        );
+      } finally {
+        setCliDutyBusy(false);
+      }
+    },
+    [
+      activeBuildId,
+      applyCliDutyResponse,
+      cliDutyBusy,
+      setBuildChannelDefaultRunner
+    ]
+  );
+
+  const handleAssignCliAgent = useCallback(
+    async (input: {
+      agentName: string;
+      providerLabel?: string;
+      dailyTaskLimit?: number | null;
+      setAsDefault?: boolean;
+    }) => {
+      if (!activeBuildId) return null;
+      setCliDutyBusy(true);
+      setActionError('');
+      try {
+        const res = await assignBuildChannelCliAgent({
+          buildId: activeBuildId,
+          ...input
+        });
+        applyCliDutyResponse(res);
+        return res?.agent || null;
+      } finally {
+        setCliDutyBusy(false);
+      }
+    },
+    [activeBuildId, applyCliDutyResponse, assignBuildChannelCliAgent]
+  );
+
+  const handleUpdateCliAgent = useCallback(
+    async (input: {
+      agentId: number;
+      isEnabled?: boolean;
+      dailyTaskLimit?: number | null;
+    }) => {
+      if (!activeBuildId || cliDutyBusy) return;
+      setCliDutyBusy(true);
+      setActionError('');
+      try {
+        const res = await updateBuildChannelCliAgent({
+          buildId: activeBuildId,
+          ...input
+        });
+        applyCliDutyResponse(res);
+      } catch (err: any) {
+        setActionError(
+          err?.response?.data?.error ||
+            err?.message ||
+            'Could not update CLI agent.'
+        );
+      } finally {
+        setCliDutyBusy(false);
+      }
+    },
+    [activeBuildId, applyCliDutyResponse, cliDutyBusy, updateBuildChannelCliAgent]
+  );
+
+  const handleRemoveCliAgent = useCallback(
+    async (agentId: number) => {
+      if (!activeBuildId || cliDutyBusy) return;
+      setCliDutyBusy(true);
+      setActionError('');
+      try {
+        const res = await removeBuildChannelCliAgent({
+          buildId: activeBuildId,
+          agentId
+        });
+        applyCliDutyResponse(res);
+      } catch (err: any) {
+        setActionError(
+          err?.response?.data?.error ||
+            err?.message ||
+            'Could not unassign CLI agent.'
+        );
+      } finally {
+        setCliDutyBusy(false);
+      }
+    },
+    [activeBuildId, applyCliDutyResponse, cliDutyBusy, removeBuildChannelCliAgent]
+  );
+
   const contextValue = useMemo<ProjectChannelChatContextValue | null>(() => {
     if (!state?.link) return null;
     const buildId = state.build.id;
     return {
       state,
+      viewerUserId,
       messagesById,
       liveRunsByMessageId,
       hasActiveLumineRun,
@@ -335,18 +562,32 @@ export function ProjectChannelChatProvider({
       actionError,
       onClearActionError: () => setActionError(''),
       dutySaving,
+      cliDutyBusy,
       onDutyModeChange: handleDutyModeChange,
+      onSetDefaultRunner: handleSetDefaultRunner,
+      onAssignCliAgent: handleAssignCliAgent,
+      onUpdateCliAgent: handleUpdateCliAgent,
+      onRemoveCliAgent: handleRemoveCliAgent,
       onOpenPlay: () => navigate(`/app/${buildId}`),
       onOpenStudio: () => navigate(`/build/${buildId}`),
       onOpenInPlacePreview: handleOpenInPlacePreview,
       onUnlink: state.permissions.canManageLink ? handleUnlink : undefined,
-      onAskLumine: async (messageId: number) => {
+      onAskLumine: async (
+        messageId: number,
+        target?: AskLumineTargetOptions
+      ) => {
         setActionBusyId(`ask-${messageId}`);
         setActionError('');
         try {
           const res = await askLumineOnProjectChannelMessage({
             buildId,
-            messageId
+            messageId,
+            ...(target?.targetRunner
+              ? { targetRunner: target.targetRunner }
+              : {}),
+            ...(target?.targetAgentId
+              ? { targetAgentId: target.targetAgentId }
+              : {})
           });
           if (res?.message) {
             setMessagesById((prev) =>
@@ -361,6 +602,52 @@ export function ProjectChannelChatProvider({
             err?.response?.data?.error ||
               err?.message ||
               'Could not ask Lumine right now. Please try again.'
+          );
+        } finally {
+          setActionBusyId('');
+        }
+      },
+      onFallbackCliTask: async (taskId: number) => {
+        setActionBusyId(`fallback-${taskId}`);
+        setActionError('');
+        try {
+          const res = await fallbackBuildChannelCliTask({
+            buildId,
+            taskId
+          });
+          if (res?.message) {
+            setMessagesById((prev) =>
+              mergeMessagePreservingLocalVotes(prev, res.message, false)
+            );
+          }
+        } catch (err: any) {
+          setActionError(
+            err?.response?.data?.error ||
+              err?.message ||
+              'Could not switch to Built-in Lumine right now.'
+          );
+        } finally {
+          setActionBusyId('');
+        }
+      },
+      onCancelCliTask: async (taskId: number) => {
+        setActionBusyId(`cancel-cli-${taskId}`);
+        setActionError('');
+        try {
+          const res = await cancelBuildChannelCliTask({
+            buildId,
+            taskId
+          });
+          if (res?.message) {
+            setMessagesById((prev) =>
+              mergeMessagePreservingLocalVotes(prev, res.message, false)
+            );
+          }
+        } catch (err: any) {
+          setActionError(
+            err?.response?.data?.error ||
+              err?.message ||
+              'Could not cancel CLI task right now.'
           );
         } finally {
           setActionBusyId('');
@@ -478,18 +765,26 @@ export function ProjectChannelChatProvider({
     actionError,
     approveProjectChannelProposal,
     askLumineOnProjectChannelMessage,
+    cancelBuildChannelCliTask,
+    cliDutyBusy,
     createProjectChannelProposal,
     dismissProjectChannelProposal,
     dutySaving,
+    fallbackBuildChannelCliTask,
+    handleAssignCliAgent,
     handleDutyModeChange,
     handleOpenInPlacePreview,
+    handleRemoveCliAgent,
+    handleSetDefaultRunner,
     handleUnlink,
+    handleUpdateCliAgent,
     hasActiveLumineRun,
     liveRunsByMessageId,
     messagesById,
     navigate,
     state,
-    toggleProjectChannelVote
+    toggleProjectChannelVote,
+    viewerUserId
   ]);
 
   return (
@@ -559,6 +854,8 @@ export function ProjectChannelChatProvider({
             onAskLumine={contextValue.onAskLumine}
             onApproveProposal={contextValue.onApproveProposal}
             onDismissProposal={contextValue.onDismissProposal}
+            onFallbackCliTask={contextValue.onFallbackCliTask}
+            onCancelCliTask={contextValue.onCancelCliTask}
             onTryOptionB={contextValue.onTryOptionB}
             onHandToCli={contextValue.onHandToCli}
             onOpenCliGuide={contextValue.onOpenCliGuide}

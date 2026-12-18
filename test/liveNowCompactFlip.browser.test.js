@@ -195,13 +195,13 @@ test(
       await page.addScriptTag({ content: script });
       await page.locator('img[alt="Badge"]').first().waitFor();
       await page.waitForFunction(() => window.achievementLoads === 1);
-      // Today's KP gain (never the 1,350 lifetime total) opens the Karma Store.
-      const storeLink = page.getByRole('link', {
-        name: '+240 KP earned today. Open Karma Store',
+      // Today's KP gain (never the 1,350 lifetime total) opens Karma award history.
+      const karmaButton = page.getByRole('button', {
+        name: '+240 KP earned today. View Karma award history',
         exact: true
       });
       assert.equal(await page.getByText('1,350').count(), 0);
-      assert.equal(await storeLink.getAttribute('href'), '/settings');
+      assert.equal(await karmaButton.count(), 1);
       // Remember the exact badge element: a remount would replace it.
       await page.evaluate(() => {
         window.firstBadge = document.querySelector('img[alt="Badge"]');
@@ -214,7 +214,7 @@ test(
       for (let round = 0; round < 3; round++) {
         await page.evaluate(() => window.setChatStatus(window.live));
         await page.getByText('Live now', { exact: true }).waitFor();
-        assert.equal(await storeLink.getAttribute('href'), '/settings');
+        assert.equal(await karmaButton.count(), 1);
         assert.equal(
           await page.evaluate(
             () =>

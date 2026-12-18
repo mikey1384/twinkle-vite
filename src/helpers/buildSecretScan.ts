@@ -1,9 +1,9 @@
 // Keep byte-identical with twinkle-vite/src/helpers/buildSecretScan.ts.
 // Match credential syntax, never arbitrary high-entropy IDs or prose.
 const credentialPattern =
-  /(?:^|[^A-Za-z0-9])(sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{35}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|AKIA[A-Z0-9]{16})|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)|\b[Bb][Ee][Aa][Rr][Ee][Rr][ \t]+([A-Za-z0-9._~+/-]{20,})/g;
+  /(?:^|[^A-Za-z0-9])(sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{35}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|AKIA[A-Z0-9]{16}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)|\b[Bb][Ee][Aa][Rr][Ee][Rr][ \t]+([A-Za-z0-9._~+/-]{20,})/g;
 const keyAssignment =
-  /\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|appid)["']?\s*[:=]\s*["']?(sk-[A-Za-z0-9_-]{5,}|[A-Za-z0-9._~+/-]{24,})/gi;
+  /\b(?:[a-z0-9_]*(?:api[_-]?key|access[_-]?token|client[_-]?secret|secret[_-]?key|secret[_-]?access[_-]?key|jwt[_-]?secret|auth[_-]?token|twinkle[_-]?token|database[_-]?url)|appid)["']?\s*[:=]\s*["']?(sk-[A-Za-z0-9_-]{5,}|(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|rediss):\/\/[^\s"']{12,}|[A-Za-z0-9._~+/-]{16,})/gi;
 const placeholder =
   /^(?:sk-)?(?:YOUR[_-]|REPLACE[_-]|INSERT[_-]|EXAMPLE[_-]|PLACEHOLDER|[A-Z][A-Z0-9_]*_(?:API_KEY|SECRET|TOKEN)$)/i;
 
@@ -11,7 +11,7 @@ function isExample(token: string) {
   if (token.startsWith('-----BEGIN ')) return false;
   if (placeholder.test(token)) return true;
   const value = token.replace(
-    /^(?:sk-(?:proj-|ant-)?|AIza|ghp_|github_pat_|xox[baprs]-|AKIA)/,
+    /^(?:sk-(?:proj-|ant-)?|AIza|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)/,
     ''
   );
   return (
@@ -67,7 +67,7 @@ function normalize(text: string, restore?: Array<(spans: Span[]) => void>) {
 function secretSpans(text: string) {
   if (
     !text ||
-    !/sk-|AIza|ghp_|github_pat_|xox[baprs]-|AKIA|PRIVATE KEY|bearer|api[_-]?key|access[_-]?token|client[_-]?secret|appid|\\[xu]|%[\da-f]{2}|["']\s*\+/i.test(
+    !/sk-|AIza|gh[pousr]_|github_pat_|xox[baprs]-|AKIA|eyJ|PRIVATE KEY|bearer|api[_-]?key|access[_-]?token|client[_-]?secret|secret[_-]?key|secret[_-]?access[_-]?key|jwt[_-]?secret|auth[_-]?token|twinkle[_-]?token|database[_-]?url|appid|\\[xu]|%[\da-f]{2}|["']\s*\+/i.test(
       text
     )
   )
@@ -81,6 +81,7 @@ function secretSpans(text: string) {
         isExample(token) ||
         (pattern === keyAssignment &&
           !/^sk-/i.test(token) &&
+          !/:\/\//.test(token) &&
           !(/\d/.test(token) && /[a-z]/i.test(token)))
       )
         continue;

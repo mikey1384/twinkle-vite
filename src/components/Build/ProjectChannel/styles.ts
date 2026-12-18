@@ -82,6 +82,7 @@ export const projectStripThumbClass = css`
 export const projectStripMetaClass = css`
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
   gap: 0.15rem;
 `;
@@ -91,6 +92,7 @@ export const projectStripTitleRowClass = css`
   align-items: center;
   gap: 0.6rem;
   min-width: 0;
+  max-width: 100%;
 `;
 
 export const projectStripTitleClass = css`
@@ -100,8 +102,9 @@ export const projectStripTitleClass = css`
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
   @container (max-width: 520px) {
-    font-size: 1.4rem;
+    font-size: 1.32rem;
   }
 `;
 
@@ -116,6 +119,9 @@ export const versionPillClass = css`
   font-size: 1.15rem;
   font-weight: 700;
   flex-shrink: 0;
+  @container (max-width: 520px) {
+    display: none;
+  }
 `;
 
 export const projectStripSubRowClass = css`
@@ -165,6 +171,9 @@ export const projectStripActionsClass = css`
   flex-shrink: 0;
   flex-wrap: nowrap;
   max-width: 100%;
+  @container (max-width: 520px) {
+    gap: 0.42rem;
+  }
 `;
 
 export const desktopOnlyActionClass = css`
@@ -244,7 +253,8 @@ export const menuNativeItemBtnClass = css`
     }
   }
   @container (max-width: 520px) {
-    min-height: 40px;
+    min-height: 34px;
+    padding: 0.45rem 0.78rem;
   }
 `;
 
@@ -279,7 +289,8 @@ export const dutySelectWrapClass = css`
     }
   }
   @container (max-width: 520px) {
-    min-height: 40px;
+    min-height: 34px;
+    padding: 0.45rem 0.78rem;
   }
 `;
 
@@ -315,7 +326,8 @@ export const dutySelectClass = css`
     cursor: not-allowed;
   }
   @container (max-width: 520px) {
-    min-height: 40px;
+    min-height: 34px;
+    padding: 0.45rem 0.78rem;
   }
 `;
 
@@ -345,8 +357,8 @@ export const playBtnClass = css`
     box-shadow: 0 1px 0 #166534;
   }
   @container (max-width: 520px) {
-    padding: 0.5rem 0.95rem;
-    font-size: 1.25rem;
+    padding: 0.45rem 0.78rem;
+    font-size: 1.18rem;
   }
 `;
 
@@ -397,7 +409,8 @@ export const subtleBtnClass = css`
     }
   }
   @container (max-width: 520px) {
-    min-height: 40px;
+    min-height: 34px;
+    padding: 0.45rem 0.78rem;
   }
 `;
 

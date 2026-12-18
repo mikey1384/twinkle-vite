@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css, cx } from '@emotion/css';
 import { Color } from '~/constants/css';
@@ -22,6 +21,7 @@ import { useThemedCardVars } from '~/theme/hooks/useThemedCardVars';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import AiEnergyDashboardModal from '~/components/AiEnergyDashboardModal';
 import { FULL_RECHARGE_COST } from '~/components/AiEnergyDashboardModal/helpers';
+import KarmaHistoryModal from './KarmaHistoryModal';
 
 // The heading stays neutral charcoal on every theme (Mikey 12-08): the
 // profile color is kept for accents, not repeated on every title.
@@ -128,7 +128,9 @@ const gainsStripCls = css`
     font-size: 1.2rem;
     font-weight: 700;
   }
-  a.today-gain {
+  button.today-gain {
+    appearance: none;
+    margin: 0;
     color: var(--tw-karma-ink, #78350f);
     cursor: pointer;
     transition:
@@ -140,6 +142,12 @@ const gainsStripCls = css`
       background: #fffbeb;
       border-color: var(--tw-karma-border, #fde68a);
       text-decoration: none;
+      outline: none;
+    }
+    &:focus-visible {
+      box-shadow:
+        0 0 0 2px #ffffff,
+        0 0 0 4px var(--tw-accent, #3b82f6);
     }
     &:active {
       transform: translateY(1px);
@@ -287,6 +295,7 @@ export default function TodayStats({
   const [myTodayRank, setMyTodayRank] = useState<number | null>(null);
   const [aiEnergyDashboardModalShown, setAiEnergyDashboardModalShown] =
     useState(false);
+  const [karmaHistoryModalShown, setKarmaHistoryModalShown] = useState(false);
   const todayProgressRole = useRoleColor('todayProgressText', {
     fallback: 'logoBlue'
   });
@@ -490,22 +499,25 @@ export default function TodayStats({
                   <b style={{ color: COIN_COLOR }}>{coinsAmount.text}</b>{' '}
                   <small style={{ color: COIN_COLOR }}>{coinsLabel}</small>
                 </span>
-                <Link
+                <button
+                  type="button"
                   className="today-gain"
-                  to="/settings"
                   data-zero={kpGainedToday === 0 ? 'true' : undefined}
-                  title="Earned today · Open Karma Store"
+                  title="View Karma award history"
                   aria-label={`${
                     kpAmount.exact || kpAmount.text
-                  } KP earned today. Open Karma Store`}
-                  onClick={(event) => event.stopPropagation()}
+                  } KP earned today. View Karma award history`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setKarmaHistoryModalShown(true);
+                  }}
                 >
                   <span className="kp-star" aria-hidden="true">
                     ★
                   </span>
                   <b>{kpAmount.text}</b>{' '}
                   <small>KP</small>
-                </Link>
+                </button>
               </div>
               {/* One stable tree in both layouts: switching compact only swaps
                 CSS, so AchievementProgress (which loads achievements on
@@ -583,6 +595,12 @@ export default function TodayStats({
                 <AiEnergyDashboardModal
                   modalLevel={3}
                   onHide={() => setAiEnergyDashboardModalShown(false)}
+                />
+              )}
+              {karmaHistoryModalShown && (
+                <KarmaHistoryModal
+                  initialKpGainedToday={kpGainedToday}
+                  onHide={() => setKarmaHistoryModalShown(false)}
                 />
               )}
             </div>

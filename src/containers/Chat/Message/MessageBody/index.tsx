@@ -76,9 +76,8 @@ import {
   isSenderDeleteOnlyBuildSuggestionMessage
 } from '~/helpers/chatMessageCapabilities';
 import InteractiveCardFrame from './InteractiveCardFrame';
-import Icon from '~/components/Icon';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
-import { askLumineBtnClass } from '~/components/Build/ProjectChannel/styles';
+import AskLumineSplitButton from '~/components/Build/ProjectChannel/AskLumineSplitButton';
 
 function MessageBody({
   channelId,
@@ -1153,23 +1152,14 @@ function MessageBody({
             Number(messageId) > 0 &&
             Boolean(String(content || '').trim()) ? (
               <div style={{ marginTop: '0.55rem' }}>
-                <button
-                  type="button"
-                  className={askLumineBtnClass}
-                  disabled={
-                    projectChannelChat.actionBusyId === `ask-${messageId}` ||
-                    projectChannelChat.hasActiveLumineRun
-                  }
-                  onClick={() =>
-                    projectChannelChat.onAskLumine(Number(messageId))
-                  }
-                  data-testid={`chat-ask-lumine-btn-${messageId}`}
-                >
-                  <Icon icon="sparkles" />
-                  {projectChannelChat.actionBusyId === `ask-${messageId}`
-                    ? 'Asking Lumine...'
-                    : 'Ask Lumine'}
-                </button>
+                <AskLumineSplitButton
+                  messageId={Number(messageId)}
+                  cliDuty={projectChannelChat.state.cliDuty}
+                  busy={projectChannelChat.actionBusyId === `ask-${messageId}`}
+                  disabled={projectChannelChat.hasActiveLumineRun}
+                  testIdPrefix="chat-ask-lumine-btn"
+                  onAskLumine={projectChannelChat.onAskLumine}
+                />
               </div>
             ) : null}
             {actionButtons}

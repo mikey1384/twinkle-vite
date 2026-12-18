@@ -97,6 +97,34 @@ export interface ProjectChannelLumineStreamEvent {
   updatedAt: number;
 }
 
+export interface ProjectChannelCliAgent {
+  id: number;
+  buildId: number;
+  ownerUserId: number;
+  ownerUsername: string;
+  ownerProfilePicUrl?: string | null;
+  agentName: string;
+  providerLabel: string;
+  dailyTaskLimit?: number | null;
+  tasksUsedToday?: number;
+  isEnabled: boolean;
+  isOnline: boolean;
+  lastSeenAt?: number | null;
+  activeWatcherCount: number;
+  createdAt?: number;
+  updatedAt?: number;
+}
+
+export interface ProjectChannelCliDutySummary {
+  defaultCliAgentId: number | null;
+  agents: ProjectChannelCliAgent[];
+}
+
+export interface AskLumineTargetOptions {
+  targetRunner?: 'builtin' | 'cli';
+  targetAgentId?: number | null;
+}
+
 export interface ProjectChannelMessage {
   id: number;
   channelId: number;
@@ -121,6 +149,13 @@ export interface ProjectChannelMessage {
       cliVersion?: string | null;
       agentLabel?: string | null;
       idempotencyKey?: string | null;
+      taskId?: number | null;
+      agentId?: number | null;
+      ownerUserId?: number | null;
+      ownerUsername?: string | null;
+      taskStatus?: string | null;
+      isAgentOnline?: boolean | null;
+      failureReason?: string | null;
     } | null;
   } | null;
   votes: {
@@ -153,6 +188,7 @@ export interface ProjectChannelSidebarSummary {
   channelKind: ProjectChannelKind;
   lumineDutyMode: LumineDutyMode;
   buildOwnerId: number;
+  cliDuty?: ProjectChannelCliDutySummary;
 }
 
 export interface ProjectChannelState {
@@ -174,9 +210,11 @@ export interface ProjectChannelState {
     channelId: number;
     channelKind: ProjectChannelKind;
     lumineDutyMode: LumineDutyMode;
+    defaultCliAgentId?: number | null;
     legacyChatCutoffId: number | null;
     createdAt: number;
   } | null;
+  cliDuty?: ProjectChannelCliDutySummary;
   channel: {
     id: number;
     pathId: number;

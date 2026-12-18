@@ -2,15 +2,17 @@ import React from 'react';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
 import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import AskLumineSplitButton from './AskLumineSplitButton';
 import LumineLiveActivityCard from './LumineLiveActivityCard';
 import type {
+  AskLumineTargetOptions,
+  ProjectChannelCliDutySummary,
   ProjectChannelLiveRunState,
   ProjectChannelMessage,
   ProjectChannelVoteKind
 } from './types';
 import {
   approvePrimaryBtnClass,
-  askLumineBtnClass,
   authorNameClass,
   builderAiTagClass,
   chatBodyTextOverrideClass,
@@ -51,6 +53,7 @@ export default function ProjectMessageRow({
   surface = 'studio',
   message,
   liveRun,
+  cliDuty,
   ownerUsername,
   isFounder,
   activeRunState = 'idle',
@@ -58,6 +61,8 @@ export default function ProjectMessageRow({
   onAskLumine,
   onApproveProposal,
   onDismissProposal,
+  onFallbackCliTask,
+  onCancelCliTask,
   onTryOptionB,
   onHandToCli,
   onOpenCliGuide,
@@ -68,13 +73,16 @@ export default function ProjectMessageRow({
   surface?: 'chat' | 'studio';
   message: ProjectChannelMessage;
   liveRun?: ProjectChannelLiveRunState | null;
+  cliDuty?: ProjectChannelCliDutySummary | null;
   ownerUsername: string;
   isFounder: boolean;
   activeRunState?: 'idle' | 'running' | 'paused';
   actionBusyId: string;
-  onAskLumine?: (messageId: number) => void;
+  onAskLumine?: (messageId: number, target?: AskLumineTargetOptions) => void;
   onApproveProposal: (messageId: number) => void;
   onDismissProposal?: (messageId: number) => void;
+  onFallbackCliTask?: (taskId: number) => void;
+  onCancelCliTask?: (taskId: number) => void;
   onTryOptionB: (sourceMessageId: number) => void;
   onHandToCli: (message: ProjectChannelMessage) => void;
   onOpenCliGuide: (agentLabel?: string | null) => void;
@@ -151,13 +159,46 @@ export default function ProjectMessageRow({
                 surface={surface}
                 messageId={message.id}
               />
-              {isFounder && onDismissProposal ? (
+              {isFounder &&
+              (onDismissProposal ||
+                (isViaLumineCli && Number(meta?.cliMeta?.taskId || 0) > 0)) ? (
                 <div className={voteRowClass}>
+                  {isViaLumineCli &&
+                  Number(meta?.cliMeta?.taskId || 0) > 0 &&
+                  onFallbackCliTask ? (
+                    <button
+                      type="button"
+                      className={approvePrimaryBtnClass}
+                      disabled={
+                        actionBusyId === `fallback-${meta!.cliMeta!.taskId}`
+                      }
+                      onClick={() =>
+                        onFallbackCliTask(Number(meta!.cliMeta!.taskId))
+                      }
+                      data-testid={`fallback-builtin-lumine-btn-${message.id}`}
+                    >
+                      <Icon icon="sparkles" />
+                      {actionBusyId === `fallback-${meta!.cliMeta!.taskId}`
+                        ? 'Switching...'
+                        : 'Run with Built-In Lumine instead'}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className={secondaryActionBtnClass}
-                    disabled={actionBusyId === `dismiss-${message.id}`}
-                    onClick={() => onDismissProposal(message.id)}
+                    disabled={
+                      actionBusyId === `dismiss-${message.id}` ||
+                      (Number(meta?.cliMeta?.taskId || 0) > 0 &&
+                        actionBusyId === `cancel-cli-${meta!.cliMeta!.taskId}`)
+                    }
+                    onClick={() => {
+                      const cliTaskId = Number(meta?.cliMeta?.taskId || 0);
+                      if (isViaLumineCli && cliTaskId > 0 && onCancelCliTask) {
+                        onCancelCliTask(cliTaskId);
+                      } else {
+                        onDismissProposal?.(message.id);
+                      }
+                    }}
                     data-testid={`cancel-lumine-btn-${message.id}`}
                   >
                     Cancel
@@ -334,21 +375,14 @@ export default function ProjectMessageRow({
             onAskLumine &&
             !message.isNotification &&
             Boolean(message.content?.trim()) ? (
-              <button
-                type="button"
-                className={askLumineBtnClass}
-                disabled={
-                  actionBusyId === `ask-${message.id}` ||
-                  activeRunState === 'running'
-                }
-                onClick={() => onAskLumine(message.id)}
-                data-testid={`ask-lumine-btn-${message.id}`}
-              >
-                <Icon icon="sparkles" />
-                {actionBusyId === `ask-${message.id}`
-                  ? 'Asking Lumine...'
-                  : 'Ask Lumine'}
-              </button>
+              <AskLumineSplitButton
+                messageId={message.id}
+                cliDuty={cliDuty}
+                busy={actionBusyId === `ask-${message.id}`}
+                disabled={activeRunState === 'running'}
+                testIdPrefix="ask-lumine-btn"
+                onAskLumine={onAskLumine}
+              />
             ) : null}
             {meta?.kind === 'member_idea' || message.votes.upvote_idea > 0 ? (
               <button

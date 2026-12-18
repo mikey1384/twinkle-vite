@@ -534,8 +534,14 @@ export default function ChannelHeader({
         <ProjectStrip
           surface="chat"
           state={projectChannel.state}
+          viewerUserId={projectChannel.viewerUserId}
+          cliDutyBusy={projectChannel.cliDutyBusy}
           dutySaving={projectChannel.dutySaving}
           onDutyModeChange={projectChannel.onDutyModeChange}
+          onSetDefaultRunner={projectChannel.onSetDefaultRunner}
+          onAssignCliAgent={projectChannel.onAssignCliAgent}
+          onUpdateCliAgent={projectChannel.onUpdateCliAgent}
+          onRemoveCliAgent={projectChannel.onRemoveCliAgent}
           onOpenPlay={projectChannel.onOpenPlay}
           onOpenStudio={projectChannel.onOpenStudio}
           onOpenCliGuide={() => projectChannel.onOpenCliGuide(null)}

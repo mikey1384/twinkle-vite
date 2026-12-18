@@ -16,6 +16,7 @@ import type {
 import { useAppContext } from '~/contexts';
 import ProjectMessageRow from './ProjectMessageRow';
 import type {
+  AskLumineTargetOptions,
   ProjectChannelLiveRunState,
   ProjectChannelMessage,
   ProjectChannelState,
@@ -145,6 +146,8 @@ export default function InPlacePreviewModal({
   onAskLumine,
   onApproveProposal,
   onDismissProposal,
+  onFallbackCliTask,
+  onCancelCliTask,
   onTryOptionB,
   onHandToCli,
   onOpenCliGuide,
@@ -165,9 +168,11 @@ export default function InPlacePreviewModal({
   onClose: () => void;
   onOpenFullStudio: () => void;
   onOpenPlay: () => void;
-  onAskLumine?: (messageId: number) => void;
+  onAskLumine?: (messageId: number, target?: AskLumineTargetOptions) => void;
   onApproveProposal: (messageId: number) => void;
   onDismissProposal: (messageId: number) => void;
+  onFallbackCliTask?: (taskId: number) => void;
+  onCancelCliTask?: (taskId: number) => void;
   onTryOptionB: (sourceMessageId: number) => void;
   onHandToCli: (message: ProjectChannelMessage) => void;
   onOpenCliGuide: (agentLabel?: string | null) => void;
@@ -562,6 +567,7 @@ export default function InPlacePreviewModal({
                 surface="studio"
                 message={msg}
                 liveRun={liveRunsByMessageId?.get(msg.id) || msg.liveRun}
+                cliDuty={state.cliDuty}
                 ownerUsername={state.build.ownerUsername}
                 isFounder={state.permissions.isFounder}
                 activeRunState={activeRunState}
@@ -569,6 +575,8 @@ export default function InPlacePreviewModal({
                 onAskLumine={onAskLumine}
                 onApproveProposal={onApproveProposal}
                 onDismissProposal={onDismissProposal}
+                onFallbackCliTask={onFallbackCliTask}
+                onCancelCliTask={onCancelCliTask}
                 onTryOptionB={onTryOptionB}
                 onHandToCli={onHandToCli}
                 onOpenCliGuide={onOpenCliGuide}

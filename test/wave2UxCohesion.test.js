@@ -186,11 +186,11 @@ test('Today Stats carries kpGainedToday (0 from an older API) and resets it', as
   assert.equal(state.todayStats.kpGainedToday, 0);
 });
 
-test('Today’s Progress shows today’s +KP (not lifetime) as a Karma Store link', () => {
+test('Today’s Progress shows today’s +KP (not lifetime) as a Karma history button', () => {
   const card = source('src/components/Notification/TodayStats/index.tsx');
   assert.doesNotMatch(card, /KarmaStoreChip/);
   assert.match(card, /todayStats\?\.kpGainedToday/);
-  assert.match(card, /to="\/settings"/);
-  assert.match(card, /title="Earned today · Open Karma Store"/);
+  assert.match(card, /KarmaHistoryModal/);
+  assert.match(card, /title="View Karma award history"/);
   assert.doesNotMatch(card, /useRoleColor\('xpNumber'|useRoleColor\('recommendation'/, 'XP and Coin colors are invariant');
 });

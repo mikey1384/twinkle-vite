@@ -29,7 +29,9 @@ import {
   sendBtnClass
 } from './styles';
 import type {
+  AskLumineTargetOptions,
   LumineDutyMode,
+  ProjectChannelCliDutySummary,
   ProjectChannelMessage,
   ProjectChannelProps,
   ProjectChannelState,
@@ -115,6 +117,24 @@ export default function ProjectChannel({
   const toggleProjectChannelVote = useAppContext(
     (v) => v.requestHelpers.toggleProjectChannelVote
   );
+  const assignBuildChannelCliAgent = useAppContext(
+    (v) => v.requestHelpers.assignBuildChannelCliAgent
+  );
+  const updateBuildChannelCliAgent = useAppContext(
+    (v) => v.requestHelpers.updateBuildChannelCliAgent
+  );
+  const removeBuildChannelCliAgent = useAppContext(
+    (v) => v.requestHelpers.removeBuildChannelCliAgent
+  );
+  const setBuildChannelDefaultRunner = useAppContext(
+    (v) => v.requestHelpers.setBuildChannelDefaultRunner
+  );
+  const fallbackBuildChannelCliTask = useAppContext(
+    (v) => v.requestHelpers.fallbackBuildChannelCliTask
+  );
+  const cancelBuildChannelCliTask = useAppContext(
+    (v) => v.requestHelpers.cancelBuildChannelCliTask
+  );
 
   const [state, setState] = useState<ProjectChannelState | null>(initialState);
   const [loading, setLoading] = useState(!initialState);
@@ -122,6 +142,7 @@ export default function ProjectChannel({
   const [composerText, setComposerText] = useState('');
   const [sending, setSending] = useState(false);
   const [dutySaving, setDutySaving] = useState(false);
+  const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<number>(
     () => initialState?.eligibleGroups?.[0]?.channelId || 0
@@ -293,6 +314,32 @@ export default function ProjectChannel({
       }
     }
 
+    function handleCliAgentsUpdated(payload: {
+      channelId?: number;
+      cliDuty?: ProjectChannelCliDutySummary;
+      lumineDutyMode?: LumineDutyMode;
+    }) {
+      if (Number(payload?.channelId) !== Number(activeChannelId)) return;
+      if (!payload?.cliDuty) return;
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              cliDuty: payload.cliDuty,
+              link: prev.link
+                ? {
+                    ...prev.link,
+                    defaultCliAgentId: payload.cliDuty!.defaultCliAgentId,
+                    ...(payload.lumineDutyMode
+                      ? { lumineDutyMode: payload.lumineDutyMode }
+                      : {})
+                  }
+                : prev.link
+            }
+          : prev
+      );
+    }
+
     function handleChannelUnlinked(payload: { channelId?: number }) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
       if (onUnlinked) {
@@ -305,11 +352,13 @@ export default function ProjectChannel({
     socket.on('project_channel_message_updated', handleMessageUpdated);
     socket.on('new_message_received', handleNewNativeChatMessage);
     socket.on('project_channel_updated', handleChannelUpdated);
+    socket.on('project_channel_cli_agents_updated', handleCliAgentsUpdated);
     socket.on('project_channel_unlinked', handleChannelUnlinked);
     return () => {
       socket.off('project_channel_message_updated', handleMessageUpdated);
       socket.off('new_message_received', handleNewNativeChatMessage);
       socket.off('project_channel_updated', handleChannelUpdated);
+      socket.off('project_channel_cli_agents_updated', handleCliAgentsUpdated);
       socket.off('project_channel_unlinked', handleChannelUnlinked);
     };
   }, [onUnlinked, refreshState, state?.link?.channelId, surface]);
@@ -563,14 +612,19 @@ export default function ProjectChannel({
     }
   }
 
-  async function handleAskLumine(messageId: number) {
+  async function handleAskLumine(
+    messageId: number,
+    target?: AskLumineTargetOptions
+  ) {
     if (!state?.build.id) return;
     setActionBusyId(`ask-${messageId}`);
     setError('');
     try {
       const res = await askLumineOnProjectChannelMessage({
         buildId: state.build.id,
-        messageId
+        messageId,
+        ...(target?.targetRunner ? { targetRunner: target.targetRunner } : {}),
+        ...(target?.targetAgentId ? { targetAgentId: target.targetAgentId } : {})
       });
       if (res?.message) {
         setState((prev) =>
@@ -588,6 +642,179 @@ export default function ProjectChannel({
         err?.response?.data?.error ||
           err?.message ||
           'Could not ask Lumine on this message'
+      );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
+  function applyCliDutyResult(res: any) {
+    if (!res || !Array.isArray(res.agents)) return;
+    const nextCliDuty: ProjectChannelCliDutySummary = {
+      defaultCliAgentId: res.defaultCliAgentId ?? null,
+      agents: res.agents
+    };
+    setState((prev) =>
+      prev
+        ? {
+            ...prev,
+            cliDuty: nextCliDuty,
+            link: prev.link
+              ? {
+                  ...prev.link,
+                  defaultCliAgentId: nextCliDuty.defaultCliAgentId,
+                  ...(res.lumineDutyMode
+                    ? { lumineDutyMode: res.lumineDutyMode }
+                    : {})
+                }
+              : prev.link
+          }
+        : prev
+    );
+  }
+
+  async function handleSetDefaultRunner(defaultCliAgentId: number | null) {
+    if (!state?.build.id || cliDutyBusy) return;
+    setCliDutyBusy(true);
+    setError('');
+    try {
+      const res = await setBuildChannelDefaultRunner({
+        buildId: state.build.id,
+        defaultCliAgentId
+      });
+      applyCliDutyResult(res);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not update default runner'
+      );
+    } finally {
+      setCliDutyBusy(false);
+    }
+  }
+
+  async function handleAssignCliAgent(input: {
+    agentName: string;
+    providerLabel?: string;
+    dailyTaskLimit?: number | null;
+    setAsDefault?: boolean;
+  }) {
+    if (!state?.build.id) return null;
+    setCliDutyBusy(true);
+    setError('');
+    try {
+      const res = await assignBuildChannelCliAgent({
+        buildId: state.build.id,
+        ...input
+      });
+      applyCliDutyResult(res);
+      return res?.agent || null;
+    } finally {
+      setCliDutyBusy(false);
+    }
+  }
+
+  async function handleUpdateCliAgent(input: {
+    agentId: number;
+    isEnabled?: boolean;
+    dailyTaskLimit?: number | null;
+  }) {
+    if (!state?.build.id || cliDutyBusy) return;
+    setCliDutyBusy(true);
+    setError('');
+    try {
+      const res = await updateBuildChannelCliAgent({
+        buildId: state.build.id,
+        ...input
+      });
+      applyCliDutyResult(res);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not update CLI agent'
+      );
+    } finally {
+      setCliDutyBusy(false);
+    }
+  }
+
+  async function handleRemoveCliAgent(agentId: number) {
+    if (!state?.build.id || cliDutyBusy) return;
+    setCliDutyBusy(true);
+    setError('');
+    try {
+      const res = await removeBuildChannelCliAgent({
+        buildId: state.build.id,
+        agentId
+      });
+      applyCliDutyResult(res);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not unassign CLI agent'
+      );
+    } finally {
+      setCliDutyBusy(false);
+    }
+  }
+
+  async function handleFallbackCliTask(taskId: number) {
+    if (!state?.build.id) return;
+    setActionBusyId(`fallback-${taskId}`);
+    setError('');
+    try {
+      const res = await fallbackBuildChannelCliTask({
+        buildId: state.build.id,
+        taskId
+      });
+      if (res?.message) {
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                messages: mergeCanonicalMessage(prev.messages, res.message, false)
+              }
+            : prev
+        );
+      }
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not switch to Built-in Lumine'
+      );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
+  async function handleCancelCliTask(taskId: number) {
+    if (!state?.build.id) return;
+    setActionBusyId(`cancel-cli-${taskId}`);
+    setError('');
+    try {
+      const res = await cancelBuildChannelCliTask({
+        buildId: state.build.id,
+        taskId
+      });
+      if (res?.message) {
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                messages: mergeCanonicalMessage(prev.messages, res.message, false)
+              }
+            : prev
+        );
+      }
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not cancel CLI task'
       );
     } finally {
       setActionBusyId('');
@@ -876,8 +1103,14 @@ export default function ProjectChannel({
       <ProjectStrip
         surface={surface}
         state={state}
+        viewerUserId={myUserId}
+        cliDutyBusy={cliDutyBusy}
         dutySaving={dutySaving}
         onDutyModeChange={handleDutyModeChange}
+        onSetDefaultRunner={handleSetDefaultRunner}
+        onAssignCliAgent={handleAssignCliAgent}
+        onUpdateCliAgent={handleUpdateCliAgent}
+        onRemoveCliAgent={handleRemoveCliAgent}
         onOpenPlay={handleOpenPlay}
         onOpenStudio={handleOpenStudio}
         onOpenInChat={
@@ -922,6 +1155,7 @@ export default function ProjectChannel({
               surface={surface}
               message={msg}
               liveRun={liveRunsByMessageId.get(msg.id) || msg.liveRun}
+              cliDuty={state.cliDuty}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
               activeRunState={
@@ -935,6 +1169,8 @@ export default function ProjectChannel({
               }
               onApproveProposal={handleApproveProposal}
               onDismissProposal={handleDismissProposal}
+              onFallbackCliTask={handleFallbackCliTask}
+              onCancelCliTask={handleCancelCliTask}
               onTryOptionB={handleTryOptionB}
               onHandToCli={() =>
                 setCliGuideState({ open: true, agentLabel: null })

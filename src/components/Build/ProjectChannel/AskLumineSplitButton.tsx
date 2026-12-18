@@ -1,0 +1,289 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { css } from '@emotion/css';
+import Icon from '~/components/Icon';
+import { askLumineBtnClass } from './styles';
+import type {
+  AskLumineTargetOptions,
+  ProjectChannelCliDutySummary
+} from './types';
+
+const splitWrapClass = css`
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+`;
+
+const splitMainBtnClass = css`
+  ${askLumineBtnClass};
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: 0;
+`;
+
+const splitChevronBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.72rem;
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+  border: 1px solid #c7d2fe;
+  border-left: 1px solid #c7d2fe;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: #e0e7ff;
+    }
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+`;
+
+const menuClass = css`
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 0;
+  z-index: 90;
+  min-width: 22rem;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 0.55rem;
+  border-radius: 12px;
+  border: 1px solid var(--tw-line, var(--ui-border, #cbd5e1));
+  background: var(--tw-surface, var(--chat-panel-bg, #ffffff));
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+`;
+
+const menuHeaderClass = css`
+  padding: 0.3rem 0.65rem;
+  font-size: 1.08rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--chat-muted-text, #64748b);
+`;
+
+const menuItemClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--chat-text, #0f172a);
+  font-size: 1.22rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--chat-side-bg, #f1f5f9);
+    }
+  }
+`;
+
+const dotClass = css`
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: #cbd5e1;
+  flex-shrink: 0;
+  &[data-online='true'] {
+    background: #22c55e;
+  }
+`;
+
+const defaultTagClass = css`
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--tw-accent, #2563eb);
+  flex-shrink: 0;
+`;
+
+export default function AskLumineSplitButton({
+  messageId,
+  cliDuty,
+  busy = false,
+  disabled = false,
+  testIdPrefix = 'ask-lumine-btn',
+  onAskLumine
+}: {
+  messageId: number;
+  cliDuty?: ProjectChannelCliDutySummary | null;
+  busy?: boolean;
+  disabled?: boolean;
+  testIdPrefix?: string;
+  onAskLumine: (messageId: number, target?: AskLumineTargetOptions) => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleOutside(event: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function handleEsc(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [menuOpen]);
+
+  const enabledAgents = useMemo(
+    () => (cliDuty?.agents || []).filter((a) => a.isEnabled),
+    [cliDuty?.agents]
+  );
+  const defaultAgentId = cliDuty?.defaultCliAgentId ?? null;
+  const activeDefaultAgent = useMemo(
+    () => enabledAgents.find((a) => a.id === defaultAgentId) || null,
+    [defaultAgentId, enabledAgents]
+  );
+
+  const hasSplit = enabledAgents.length > 0;
+  const mainTitle = activeDefaultAgent
+    ? `Ask ${activeDefaultAgent.agentName} (@${activeDefaultAgent.ownerUsername})`
+    : 'Ask Built-in Lumine';
+
+  if (!hasSplit) {
+    return (
+      <button
+        type="button"
+        className={askLumineBtnClass}
+        disabled={busy || disabled}
+        onClick={() => onAskLumine(messageId)}
+        title={mainTitle}
+        data-testid={`${testIdPrefix}-${messageId}`}
+      >
+        <Icon icon="sparkles" />
+        {busy ? 'Asking Lumine...' : 'Ask Lumine'}
+      </button>
+    );
+  }
+
+  return (
+    <div ref={wrapRef} className={splitWrapClass}>
+      <button
+        type="button"
+        className={splitMainBtnClass}
+        disabled={busy || disabled}
+        onClick={() => onAskLumine(messageId)}
+        title={mainTitle}
+        data-testid={`${testIdPrefix}-${messageId}`}
+      >
+        <Icon icon="sparkles" />
+        {busy ? 'Asking Lumine...' : 'Ask Lumine'}
+      </button>
+      <button
+        type="button"
+        className={splitChevronBtnClass}
+        disabled={busy || disabled}
+        aria-label="Choose runner for this message"
+        aria-expanded={menuOpen}
+        aria-haspopup="menu"
+        onClick={() => setMenuOpen((prev) => !prev)}
+        data-testid={`${testIdPrefix}-chevron-${messageId}`}
+      >
+        <Icon icon="chevron-down" />
+      </button>
+
+      {menuOpen ? (
+        <div
+          className={menuClass}
+          role="menu"
+          data-testid={`${testIdPrefix}-menu-${messageId}`}
+        >
+          <div className={menuHeaderClass}>Run this message with</div>
+          <button
+            type="button"
+            role="menuitem"
+            className={menuItemClass}
+            onClick={() => {
+              setMenuOpen(false);
+              onAskLumine(messageId, { targetRunner: 'builtin' });
+            }}
+            data-testid={`${testIdPrefix}-pick-builtin-${messageId}`}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.55rem',
+                minWidth: 0
+              }}
+            >
+              <Icon
+                icon="sparkles"
+                style={{ color: 'var(--tw-accent, #2563eb)' }}
+              />
+              <span>Built-in Lumine</span>
+            </span>
+            {defaultAgentId === null ? (
+              <span className={defaultTagClass}>Default</span>
+            ) : null}
+          </button>
+          {enabledAgents.map((agent) => (
+            <button
+              key={agent.id}
+              type="button"
+              role="menuitem"
+              className={menuItemClass}
+              onClick={() => {
+                setMenuOpen(false);
+                onAskLumine(messageId, {
+                  targetRunner: 'cli',
+                  targetAgentId: agent.id
+                });
+              }}
+              data-testid={`${testIdPrefix}-pick-agent-${agent.id}-${messageId}`}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.55rem',
+                  minWidth: 0,
+                  overflow: 'hidden'
+                }}
+              >
+                <span
+                  className={dotClass}
+                  data-online={agent.isOnline ? 'true' : 'false'}
+                />
+                <span
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {agent.agentName} ({agent.ownerUsername})
+                </span>
+              </span>
+              {defaultAgentId === agent.id ? (
+                <span className={defaultTagClass}>Default</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
