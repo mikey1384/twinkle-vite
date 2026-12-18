@@ -305,6 +305,33 @@ const destinationHintCss = css`
   line-height: 1.35;
 `;
 
+const keepAsNoteCheckboxCss = css`
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: calc(6 * var(--px));
+  color: var(--tw-karma-ink, #78350f);
+  font-size: calc(12 * var(--px));
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  user-select: none;
+  input[type='checkbox'] {
+    margin: 0;
+    width: calc(14 * var(--px));
+    height: calc(14 * var(--px));
+    accent-color: #d97706;
+    cursor: pointer;
+    &:disabled {
+      cursor: default;
+    }
+  }
+  &[data-disabled='true'] {
+    opacity: 0.6;
+    cursor: default;
+  }
+`;
+
 // The recommender's own private note: what others see, then their note.
 const ownPartsCss = css`
   display: flex;
@@ -688,6 +715,7 @@ export interface RecommendationNoteSession {
   keepPrivate: boolean;
   audienceMode?: 'note' | 'reply';
   isManualAudience?: boolean;
+  keepAsNote?: boolean;
   privateReason: string;
   polishOriginal?: string;
   reward: RecommendationNoteReward | null;
@@ -831,6 +859,21 @@ export default function RecommendationStatus({
     manualAudienceDraft.key === editorKey && manualAudienceDraft.manual;
   const isManualAudienceRef = useRef(isManualAudience);
   isManualAudienceRef.current = isManualAudience;
+  const [keepAsNoteDraft, setKeepAsNoteDraft] = useState<{
+    key: string;
+    on: boolean;
+  }>({
+    key: editorKey,
+    on: Boolean(
+      restored.current?.editing &&
+        restored.current?.audienceMode === 'reply' &&
+        !restored.current?.keepPrivate &&
+        restored.current?.keepAsNote
+    )
+  });
+  const rawKeepAsNote = keepAsNoteDraft.key === editorKey && keepAsNoteDraft.on;
+  const keepAsNoteRef = useRef(rawKeepAsNote);
+  keepAsNoteRef.current = rawKeepAsNote;
   const jevSeqRef = useRef(0);
   const jevAbortRef = useRef<AbortController | null>(null);
   const [publicLineDraft, setPublicLineDraft] = useState<{
@@ -942,6 +985,8 @@ export default function RecommendationStatus({
       setPrivateDraft({ key: '', on: false });
       setAudienceDraft({ key: '', mode: 'note' });
       setManualAudienceDraft({ key: '', manual: false });
+      keepAsNoteRef.current = false;
+      setKeepAsNoteDraft({ key: '', on: false });
       jevSeqRef.current += 1;
       jevAbortRef.current?.abort();
       setPublicLineDraft(null);
@@ -1145,6 +1190,14 @@ export default function RecommendationStatus({
     : canPromoteTarget
       ? audienceMode
       : 'note';
+  const keepAsNote = destination === 'reply' && rawKeepAsNote;
+  keepAsNoteRef.current = keepAsNote;
+  useEffect(() => {
+    if (destination !== 'reply' && rawKeepAsNote) {
+      keepAsNoteRef.current = false;
+      setKeepAsNoteDraft({ key: editorKey, on: false });
+    }
+  }, [destination, rawKeepAsNote, editorKey]);
   const hasSavedNote = Boolean(
     myRecommendation?.reason?.trim() ||
       (ownNote.isPrivate && ownNote.privateReason.trim())
@@ -1202,13 +1255,25 @@ export default function RecommendationStatus({
     !ownNote.isPrivate && Number(myRecommendation?.promotedCommentId || 0) > 0
       ? 'reply'
       : 'note';
-  const draftRef = useRef({ text: noteText, on: keepPrivate, mode: audienceMode });
-  draftRef.current = { text: noteText, on: keepPrivate, mode: audienceMode };
+  const draftRef = useRef({
+    text: noteText,
+    on: keepPrivate,
+    mode: audienceMode,
+    keepAsNote
+  });
+  draftRef.current = {
+    text: noteText,
+    on: keepPrivate,
+    mode: audienceMode,
+    keepAsNote
+  };
   useEffect(() => {
     const session = restored.current;
     restored.current = undefined;
     if (!showNoteBar) {
       editorSeed.current = null;
+      keepAsNoteRef.current = false;
+      setKeepAsNoteDraft({ key: editorKey, on: false });
       return;
     }
     if (session?.editing && session.key === editorKey) {
@@ -1232,7 +1297,8 @@ export default function RecommendationStatus({
       if (
         draft.text !== seed.text ||
         draft.on !== seed.on ||
-        draft.mode !== seed.mode
+        draft.mode !== seed.mode ||
+        draft.keepAsNote
       ) {
         return;
       }
@@ -1263,7 +1329,8 @@ export default function RecommendationStatus({
 
   // Calm live JEV auto-detection as the member types (Note <-> Reply/Comment).
   // Never runs for Private, non-promotable targets, short drafts (<18 chars or
-  // <3 words), or once the member manually clicks any destination segment.
+  // <3 words), while Keep as a note is checked, or once the member manually
+  // clicks any destination segment.
   useEffect(() => {
     jevAbortRef.current?.abort();
     jevAbortRef.current = null;
@@ -1272,6 +1339,7 @@ export default function RecommendationStatus({
       !canPromoteTarget ||
       keepPrivate ||
       isManualAudience ||
+      keepAsNote ||
       savingNote ||
       notePolish.pending ||
       !contentId ||
@@ -1288,7 +1356,8 @@ export default function RecommendationStatus({
       if (
         controller.signal.aborted ||
         seq !== jevSeqRef.current ||
-        isManualAudienceRef.current
+        isManualAudienceRef.current ||
+        keepAsNoteRef.current
       ) {
         return;
       }
@@ -1306,7 +1375,8 @@ export default function RecommendationStatus({
         if (
           controller.signal.aborted ||
           seq !== jevSeqRef.current ||
-          isManualAudienceRef.current
+          isManualAudienceRef.current ||
+          keepAsNoteRef.current
         ) {
           return;
         }
@@ -1329,6 +1399,7 @@ export default function RecommendationStatus({
     canPromoteTarget,
     keepPrivate,
     isManualAudience,
+    keepAsNote,
     savingNote,
     notePolish.pending,
     contentId,
@@ -1349,6 +1420,7 @@ export default function RecommendationStatus({
       keepPrivate: showNoteBar && keepPrivate,
       audienceMode: showNoteBar ? audienceMode : 'note',
       isManualAudience: showNoteBar && isManualAudience,
+      keepAsNote: showNoteBar && keepAsNote,
       privateReason: editorSeed.current?.privateReason || '',
       ...(showNoteBar && notePolish.original ? { polishOriginal: notePolish.original } : {}),
       reward: noteReward,
@@ -1361,7 +1433,7 @@ export default function RecommendationStatus({
     });
   }, [
     editorKey, showNoteBar, welcomeKarma, noteText, notePolish.original, keepPrivate,
-    audienceMode, isManualAudience, noteReward,
+    audienceMode, isManualAudience, keepAsNote, noteReward,
     isBotAuthor, noteRewardEligible, noteRewardSkipReason, liveEligibility,
     onSessionChange
   ]);
@@ -1728,12 +1800,31 @@ export default function RecommendationStatus({
                 {destination === 'private'
                   ? 'Only you see this; others see a short summary'
                   : destination === 'reply'
-                    ? contentType === 'comment'
-                      ? 'Also posts as your reply'
-                      : 'Also posts as your comment'
+                    ? keepAsNote
+                      ? contentType === 'comment'
+                        ? "Stays as a note (won't post as a reply)"
+                        : "Stays as a note (won't post as a comment)"
+                      : contentType === 'comment'
+                        ? 'Posts as your reply'
+                        : 'Posts as your comment'
                     : 'Stays on this recommendation'}
               </span>
             </div>
+            {destination === 'reply' && (
+              <label
+                className={keepAsNoteCheckboxCss}
+                data-keep-as-note-control=""
+                data-disabled={savingNote || undefined}
+              >
+                <input
+                  type="checkbox"
+                  checked={keepAsNote}
+                  disabled={savingNote}
+                  onChange={handleKeepAsNoteChange}
+                />
+                <span>Keep as a note</span>
+              </label>
+            )}
             <div className={noteActionsRowCss}>
               {noteLength > NOTE_COUNTER_THRESHOLD && (
                 <span
@@ -2189,12 +2280,18 @@ export default function RecommendationStatus({
       savedPrivateReason
     });
     const publicAudiencePayload = canPromoteTarget
-      ? {
-          requestedAudience: (audienceMode === 'reply'
-            ? 'author_reply'
-            : 'karma_justification') as 'author_reply' | 'karma_justification',
-          audienceSource: (isManualAudience ? 'manual' : 'auto') as 'manual' | 'auto'
-        }
+      ? keepAsNote
+        ? {
+            requestedAudience: 'author_reply' as const,
+            audienceSource: 'manual' as const,
+            keepAsNote: true
+          }
+        : {
+            requestedAudience: (audienceMode === 'reply'
+              ? 'author_reply'
+              : 'karma_justification') as 'author_reply' | 'karma_justification',
+            audienceSource: (isManualAudience ? 'manual' : 'auto') as 'manual' | 'auto'
+          }
       : {};
     const isUnchangedPublicToggle = Boolean(
       seedNoteText && trimmed === seedNoteText.trim() && !notePolish.applied
@@ -2281,6 +2378,8 @@ export default function RecommendationStatus({
       setNoteReward(savedWithoutReward ? {} : response?.noteReward ?? {});
       publishSaveResponse(response);
       setEditingNote(false);
+      keepAsNoteRef.current = false;
+      setKeepAsNoteDraft({ key: editorKey, on: false });
       notePolish.reset();
       writingActivityRef.current = { activeMs: 0, pastedChars: 0 };
       lastEditAtRef.current = null;
@@ -2323,6 +2422,18 @@ export default function RecommendationStatus({
     }
   }
 
+  function handleKeepAsNoteChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (savingNote) return;
+    const checked = Boolean(e.target.checked);
+    keepAsNoteRef.current = checked;
+    setKeepAsNoteDraft({ key: editorKey, on: checked });
+    if (checked) {
+      jevSeqRef.current += 1;
+      jevAbortRef.current?.abort();
+      jevAbortRef.current = null;
+    }
+  }
+
   function selectDestination(next: ComposerDestination) {
     if (savingNote) return;
     isManualAudienceRef.current = true;
@@ -2330,6 +2441,10 @@ export default function RecommendationStatus({
     jevAbortRef.current?.abort();
     jevAbortRef.current = null;
     setManualAudienceDraft({ key: editorKey, manual: true });
+    if (next !== 'reply') {
+      keepAsNoteRef.current = false;
+      setKeepAsNoteDraft({ key: editorKey, on: false });
+    }
     if (next === 'private') {
       setPrivateDraft({ key: editorKey, on: true });
     } else {
@@ -2355,6 +2470,8 @@ export default function RecommendationStatus({
       isManualAudienceRef.current = false;
       setManualAudienceDraft({ key: editorKey, manual: false });
     }
+    keepAsNoteRef.current = false;
+    setKeepAsNoteDraft({ key: editorKey, on: false });
     jevSeqRef.current += 1;
     jevAbortRef.current?.abort();
     jevAbortRef.current = null;
@@ -2488,6 +2605,8 @@ export default function RecommendationStatus({
   function handleDismiss() {
     publishReview.current = '';
     setEditingNote(false);
+    keepAsNoteRef.current = false;
+    setKeepAsNoteDraft({ key: editorKey, on: false });
     setNoteError('');
     notePolish.reset();
     writingActivityRef.current = { activeMs: 0, pastedChars: 0 };

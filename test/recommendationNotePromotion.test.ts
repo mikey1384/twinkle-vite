@@ -225,9 +225,14 @@ test('UI source contracts: no standalone private checkbox, no provenance on priv
   );
   assert.match(statusSrc, /role="radiogroup"/);
   assert.match(statusSrc, /data-destination-control/);
+  assert.match(statusSrc, /data-keep-as-note-control/);
+  assert.match(statusSrc, /Keep as a note/);
   assert.match(statusSrc, /Stays on this recommendation/);
-  assert.match(statusSrc, /Also posts as your reply/);
-  assert.match(statusSrc, /Also posts as your comment/);
+  assert.match(statusSrc, /Posts as your reply/);
+  assert.match(statusSrc, /Posts as your comment/);
+  assert.match(statusSrc, /Stays as a note \(won't post as a reply\)/);
+  assert.match(statusSrc, /Stays as a note \(won't post as a comment\)/);
+  assert.equal(statusSrc.includes('Also posts as your'), false);
   assert.match(statusSrc, /Only you see this; others see a short summary/);
   assert.equal(statusSrc.includes('Keep my full note private'), false);
 
@@ -238,6 +243,8 @@ test('UI source contracts: no standalone private checkbox, no provenance on priv
   assert.match(reqSrc, /classifyRecommendationNoteAudience/);
   assert.match(reqSrc, /!isPrivateWrite && writingProvenance/);
   assert.match(reqSrc, /!isPrivateWrite && requestedAudience/);
+  assert.match(reqSrc, /!isPrivateWrite && keepAsNote === true/);
+  assert.match(reqSrc, /keepAsNote === true \? \{ keepAsNote: true \} : \{\}/);
 
   const authorControlsSrc = fs.readFileSync(
     path.join(root, 'src/components/RecommendationResponse/AuthorResponseControls.tsx'),
@@ -412,4 +419,354 @@ test('P2-2 & P2-3: unchanged Note->Comment toggle omits writingProvenance; clear
   assert.equal(pastePayloads.length, 1);
   assert.equal(pastePayloads[0].writingProvenance?.isCopyPasted, false);
   pasteView.dispose();
+});
+
+test('Keep as a note checkbox renders only in Comment/Reply tab, updates hint, routes checked submits with author_reply+manual+keepAsNote:true, and resets on tab switch / reopen', async () => {
+  const savedPayloads: any[] = [];
+  const view = driver();
+  const Status = loadStatus(
+    view,
+    async (payload: any) => {
+      savedPayloads.push(payload);
+      return {
+        recommendations: [
+          {
+            id: 20,
+            userId: 1,
+            username: 'alice',
+            reason: payload.reason,
+            promotedCommentId:
+              payload.requestedAudience === 'author_reply' && !payload.keepAsNote
+                ? 910
+                : null,
+            noteAudience: payload.keepAsNote
+              ? 'karma_justification'
+              : payload.requestedAudience
+          }
+        ],
+        noteReward: { status: 'skipped' }
+      };
+    },
+    async () => ({ status: 'skipped' }),
+    { userId: 1, banned: {} }
+  );
+
+  const findKeepCheckbox = (tree: any) => {
+    const matches = nodes(
+      tree,
+      (n: any) => n?.type === 'input' && n?.props?.type === 'checkbox'
+    );
+    assert.ok(matches.length <= 1);
+    return matches[0];
+  };
+  const hintTexts = (tree: any) =>
+    nodes(
+      tree,
+      (n: any) =>
+        n?.type === 'span' &&
+        typeof n?.props?.children === 'string' &&
+        (n.props.children.includes('Posts as your') ||
+          n.props.children.includes('Stays as a note') ||
+          n.props.children.includes('Also posts as your') ||
+          n.props.children.includes('Stays on this recommendation') ||
+          n.props.children.includes('Only you see this'))
+    ).map((n: any) => n.props.children);
+
+  // 1) Subject target (Comment tab)
+  const subjectProps = {
+    contentId: 60,
+    contentType: 'subject',
+    uploaderId: 99,
+    recommendations: [{ id: 20, userId: 1, username: 'alice' }],
+    justRecommended: true
+  };
+  let tree = view.render(() => Status(subjectProps));
+
+  // Default Note tab -> no checkbox
+  assert.equal(findKeepCheckbox(tree), undefined);
+  assert.deepEqual(hintTexts(tree), ['Stays on this recommendation']);
+
+  // Switch to Comment tab -> checkbox renders unchecked + exact hint (never "Also posts...")
+  const getRadios = (t: any) => nodes(t, (n: any) => n?.props?.role === 'radio');
+  getRadios(tree)[1].props.onClick();
+  tree = view.render(() => Status(subjectProps));
+  let checkbox = findKeepCheckbox(tree);
+  assert.ok(checkbox);
+  assert.equal(checkbox.props.checked, false);
+  assert.deepEqual(hintTexts(tree), ['Posts as your comment']);
+  assert.equal(
+    hintTexts(tree).some((text: string) => text.includes('Also posts as your')),
+    false
+  );
+
+  // Type text and submit unchecked -> author_reply + manual
+  find(tree, (n: any) => n?.type === 'textarea').props.onChange({
+    target: { value: 'Loved how clear your explanation was!' }
+  });
+  tree = view.render(() => Status(subjectProps));
+  await find(tree, (n: any) => n?.type === 'form').props.onSubmit({
+    preventDefault() {}
+  });
+  assert.equal(savedPayloads.length, 1);
+  assert.equal(savedPayloads[0].requestedAudience, 'author_reply');
+  assert.equal(savedPayloads[0].audienceSource, 'manual');
+  assert.equal(savedPayloads[0].keepAsNote, undefined);
+
+  // Reopen composer fresh on an existing promoted comment -> opens on Comment tab with checkbox unchecked
+  const promotedProps = {
+    contentId: 60,
+    contentType: 'subject',
+    uploaderId: 99,
+    recommendations: [
+      {
+        id: 20,
+        userId: 1,
+        username: 'alice',
+        reason: 'Loved how clear your explanation was!',
+        promotedCommentId: 910,
+        noteAudience: 'author_reply'
+      }
+    ]
+  };
+  tree = view.render(() => Status(promotedProps));
+  find(
+    tree,
+    (n: any) => n?.type === 'button' && String(n?.props?.children || '').includes('Edit')
+  ).props.onClick();
+  tree = view.render(() => Status(promotedProps));
+  checkbox = findKeepCheckbox(tree);
+  assert.ok(checkbox);
+  assert.equal(checkbox.props.checked, false);
+  assert.deepEqual(hintTexts(tree), ['Posts as your comment']);
+
+  // Check "Keep as a note" -> hint updates cleanly
+  checkbox.props.onChange({ target: { checked: true } });
+  tree = view.render(() => Status(promotedProps));
+  checkbox = findKeepCheckbox(tree);
+  assert.equal(checkbox.props.checked, true);
+  assert.deepEqual(hintTexts(tree), ["Stays as a note (won't post as a comment)"]);
+
+  // Switch to Note tab and back to Comment tab -> checkbox resets to unchecked
+  getRadios(tree)[0].props.onClick();
+  tree = view.render(() => Status(promotedProps));
+  assert.equal(findKeepCheckbox(tree), undefined);
+  getRadios(tree)[1].props.onClick();
+  tree = view.render(() => Status(promotedProps));
+  checkbox = findKeepCheckbox(tree);
+  assert.ok(checkbox);
+  assert.equal(checkbox.props.checked, false);
+  assert.deepEqual(hintTexts(tree), ['Posts as your comment']);
+
+  // Switch to Private tab -> no checkbox; back to Comment -> unchecked
+  checkbox.props.onChange({ target: { checked: true } });
+  tree = view.render(() => Status(promotedProps));
+  assert.equal(findKeepCheckbox(tree).props.checked, true);
+  getRadios(tree)[2].props.onClick();
+  tree = view.render(() => Status(promotedProps));
+  assert.equal(findKeepCheckbox(tree), undefined);
+  getRadios(tree)[1].props.onClick();
+  tree = view.render(() => Status(promotedProps));
+  assert.equal(findKeepCheckbox(tree).props.checked, false);
+
+  // Check "Keep as a note", dismiss composer, reopen fresh -> resets to unchecked
+  findKeepCheckbox(tree).props.onChange({ target: { checked: true } });
+  tree = view.render(() => Status(promotedProps));
+  assert.equal(findKeepCheckbox(tree).props.checked, true);
+  find(
+    tree,
+    (n: any) => n?.type === 'button' && String(n?.props?.children || '') === 'Dismiss'
+  ).props.onClick();
+  tree = view.render(() => Status(promotedProps));
+  find(
+    tree,
+    (n: any) => n?.type === 'button' && String(n?.props?.children || '').includes('Edit')
+  ).props.onClick();
+  tree = view.render(() => Status(promotedProps));
+  assert.equal(findKeepCheckbox(tree).props.checked, false);
+
+  // Check "Keep as a note" and submit -> sends author_reply + manual + keepAsNote: true
+  findKeepCheckbox(tree).props.onChange({ target: { checked: true } });
+  tree = view.render(() => Status(promotedProps));
+  await find(tree, (n: any) => n?.type === 'form').props.onSubmit({
+    preventDefault() {}
+  });
+  assert.equal(savedPayloads.length, 2);
+  assert.equal(savedPayloads[1].requestedAudience, 'author_reply');
+  assert.equal(savedPayloads[1].audienceSource, 'manual');
+  assert.equal(savedPayloads[1].keepAsNote, true);
+  view.dispose();
+
+  // 2) Comment target (Reply tab) uses "reply" wording
+  const replyView = driver();
+  const ReplyStatus = loadStatus(
+    replyView,
+    async () => ({ recommendations: [] }),
+    async () => ({}),
+    { userId: 1, banned: {} }
+  );
+  const replyProps = {
+    contentId: 61,
+    contentType: 'comment',
+    uploaderId: 99,
+    recommendations: [{ id: 21, userId: 1, username: 'alice' }],
+    justRecommended: true
+  };
+  let replyTree = replyView.render(() => ReplyStatus(replyProps));
+  nodes(replyTree, (n: any) => n?.props?.role === 'radio')[1].props.onClick();
+  replyTree = replyView.render(() => ReplyStatus(replyProps));
+  assert.deepEqual(hintTexts(replyTree), ['Posts as your reply']);
+  findKeepCheckbox(replyTree).props.onChange({ target: { checked: true } });
+  replyTree = replyView.render(() => ReplyStatus(replyProps));
+  assert.deepEqual(hintTexts(replyTree), ["Stays as a note (won't post as a reply)"]);
+  replyView.dispose();
+});
+
+test('Keep as a note prevents JEV auto-classification from flipping tab or unsetting checkbox', async () => {
+  const savedPayloads: any[] = [];
+  let classifyCalls = 0;
+  let nextAudience: 'note' | 'reply' = 'reply';
+  const scheduled: Array<() => void> = [];
+  const origSetTimeout = globalThis.setTimeout;
+  const origClearTimeout = globalThis.clearTimeout;
+
+  // Capture JEV debounce timer deterministically without waiting 700ms
+  const timers = new Map<number, () => void>();
+  let nextId = 1;
+  (globalThis as any).setTimeout = (fn: () => void, ms?: number) => {
+    const id = nextId++;
+    if (ms === 700) {
+      timers.set(id, fn);
+      scheduled.push(fn);
+    }
+    return id;
+  };
+  (globalThis as any).clearTimeout = (id: number) => {
+    timers.delete(id);
+  };
+
+  const view = driver();
+  try {
+    const Status = loadStatus(
+      view,
+      async (payload: any) => {
+        savedPayloads.push(payload);
+        return {
+          recommendations: [
+            {
+              id: 30,
+              userId: 1,
+              username: 'alice',
+              reason: payload.reason,
+              promotedCommentId: null,
+              noteAudience: payload.requestedAudience
+            }
+          ]
+        };
+      },
+      async () => ({}),
+      { userId: 1, banned: {} },
+      () => {},
+      {
+        classifyRecommendationNoteAudience: async () => {
+          classifyCalls += 1;
+          return { audience: nextAudience };
+        }
+      }
+    );
+
+    const props = {
+      contentId: 70,
+      contentType: 'subject',
+      uploaderId: 99,
+      recommendations: [{ id: 30, userId: 1, username: 'alice' }],
+      justRecommended: true
+    };
+    let tree = view.render(() => Status(props));
+
+    // Type a reply-like note; JEV auto-selects Comment tab (isManualAudience remains false)
+    find(tree, (n: any) => n?.type === 'textarea').props.onChange({
+      target: { value: 'Hey, your melody in bar 8 really surprised me!' }
+    });
+    tree = view.render(() => Status(props));
+    assert.equal(timers.size, 1);
+    const runFirstJev = [...timers.values()][0];
+    timers.clear();
+    await runFirstJev();
+    tree = view.render(() => Status(props));
+
+    assert.equal(classifyCalls, 1);
+    const radiosAfterJev = nodes(tree, (n: any) => n?.props?.role === 'radio');
+    assert.equal(radiosAfterJev[1].props['aria-checked'], true);
+
+    // Check "Keep as a note" while in JEV-selected Comment tab
+    const checkbox = find(
+      tree,
+      (n: any) => n?.type === 'input' && n?.props?.type === 'checkbox'
+    );
+    assert.ok(checkbox);
+    assert.equal(checkbox.props.checked, false);
+    checkbox.props.onChange({ target: { checked: true } });
+    tree = view.render(() => Status(props));
+
+    // Keep typing text that JEV would classify back to 'note': JEV must NOT schedule or flip
+    nextAudience = 'note';
+    find(tree, (n: any) => n?.type === 'textarea').props.onChange({
+      target: {
+        value: 'Hey, your melody in bar 8 really surprised me and deserves recognition.'
+      }
+    });
+    tree = view.render(() => Status(props));
+    assert.equal(timers.size, 0);
+    assert.equal(classifyCalls, 1);
+    const checkboxStillChecked = find(
+      tree,
+      (n: any) => n?.type === 'input' && n?.props?.type === 'checkbox'
+    );
+    assert.ok(checkboxStillChecked);
+    assert.equal(checkboxStillChecked.props.checked, true);
+
+    // Submit -> strictly sends author_reply + manual + keepAsNote: true
+    await find(tree, (n: any) => n?.type === 'form').props.onSubmit({
+      preventDefault() {}
+    });
+    assert.equal(savedPayloads.length, 1);
+    assert.equal(savedPayloads[0].requestedAudience, 'author_reply');
+    assert.equal(savedPayloads[0].audienceSource, 'manual');
+    assert.equal(savedPayloads[0].keepAsNote, true);
+
+    // Unchecked JEV-selected Reply still submits author_reply + auto (no keepAsNote)
+    const autoProps = {
+      contentId: 71,
+      contentType: 'subject',
+      uploaderId: 99,
+      recommendations: [{ id: 31, userId: 1, username: 'alice' }],
+      justRecommended: true
+    };
+    nextAudience = 'reply';
+    let autoTree = view.render(() => Status(autoProps));
+    find(autoTree, (n: any) => n?.type === 'textarea').props.onChange({
+      target: { value: 'Loved the cello harmony you layered in!' }
+    });
+    autoTree = view.render(() => Status(autoProps));
+    const runAutoJev = [...timers.values()][0];
+    timers.clear();
+    await runAutoJev();
+    autoTree = view.render(() => Status(autoProps));
+    const autoCheckbox = find(
+      autoTree,
+      (n: any) => n?.type === 'input' && n?.props?.type === 'checkbox'
+    );
+    assert.equal(autoCheckbox.props.checked, false);
+    await find(autoTree, (n: any) => n?.type === 'form').props.onSubmit({
+      preventDefault() {}
+    });
+    assert.equal(savedPayloads.length, 2);
+    assert.equal(savedPayloads[1].requestedAudience, 'author_reply');
+    assert.equal(savedPayloads[1].audienceSource, 'auto');
+    assert.equal(savedPayloads[1].keepAsNote, undefined);
+  } finally {
+    view.dispose();
+    (globalThis as any).setTimeout = origSetTimeout;
+    (globalThis as any).clearTimeout = origClearTimeout;
+  }
 });

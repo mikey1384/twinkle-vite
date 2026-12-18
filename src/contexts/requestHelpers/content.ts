@@ -2935,7 +2935,8 @@ export default function contentRequestHelpers({
       hidePublicLine,
       writingProvenance,
       requestedAudience,
-      audienceSource
+      audienceSource,
+      keepAsNote
     }: {
       contentId: number;
       contentType: string;
@@ -2953,6 +2954,7 @@ export default function contentRequestHelpers({
       writingProvenance?: unknown;
       requestedAudience?: 'author_reply' | 'karma_justification';
       audienceSource?: 'manual' | 'auto';
+      keepAsNote?: boolean;
     }) {
       // A private write sends its text only in privateReason and never
       // `reason` or `writingProvenance`: legacy workers read `reason` as a
@@ -2982,7 +2984,8 @@ export default function contentRequestHelpers({
                     reason,
                     ...(writingProvenance ? { writingProvenance } : {}),
                     ...(requestedAudience ? { requestedAudience } : {}),
-                    ...(audienceSource ? { audienceSource } : {})
+                    ...(audienceSource ? { audienceSource } : {}),
+                    ...(keepAsNote === true ? { keepAsNote: true } : {})
                   }
                 : {})
           },
@@ -3079,6 +3082,7 @@ export default function contentRequestHelpers({
       writingProvenance,
       requestedAudience,
       audienceSource,
+      keepAsNote,
       expectedUserId
     }: {
       contentId: number;
@@ -3093,6 +3097,7 @@ export default function contentRequestHelpers({
       writingProvenance?: unknown;
       requestedAudience?: 'author_reply' | 'karma_justification';
       audienceSource?: 'manual' | 'auto';
+      keepAsNote?: boolean;
       expectedUserId?: number | null;
     }) {
       const isPrivateWrite =
@@ -3109,6 +3114,7 @@ export default function contentRequestHelpers({
             ...(!isPrivateWrite && writingProvenance ? { writingProvenance } : {}),
             ...(!isPrivateWrite && requestedAudience ? { requestedAudience } : {}),
             ...(!isPrivateWrite && audienceSource ? { audienceSource } : {}),
+            ...(!isPrivateWrite && keepAsNote === true ? { keepAsNote: true } : {}),
             ...(isPrivateNote !== undefined ? { isPrivateNote } : {}),
             ...(privateReason !== undefined ? { privateReason } : {}),
             ...(editAiPolished === true ? { editAiPolished } : {}),
