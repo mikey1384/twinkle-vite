@@ -150,6 +150,13 @@ export default function ReviewModal({
             {partnerName} accepts or you withdraw the offer.
           </p>
         )}
+        {mode === 'trade' && (terms.give.projectShares?.length || 0) > 0 && (
+          <p className={noticeClass}>
+            Your offered Project Shares are held in escrow until {partnerName}{' '}
+            accepts or you withdraw the offer. Founder Seat (510+ shares) rules
+            still apply automatically.
+          </p>
+        )}
         {mode !== 'show' &&
           mode !== 'request' &&
           (terms.give.builds.length > 0 || terms.receive.builds.length > 0) && (

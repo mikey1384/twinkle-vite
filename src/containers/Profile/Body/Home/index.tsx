@@ -20,6 +20,7 @@ import XPAnalysis from './Activities/XPAnalysis';
 import MissionProgress from './Activities/MissionProgress';
 import Pictures from './Pictures';
 import Builds from './Builds';
+import ProjectsPortfolio from './ProjectsPortfolio';
 import PinnedAICards from './PinnedAICards';
 import ArrangeProfile from './ArrangeProfile';
 import {
@@ -183,6 +184,13 @@ export default function Home({
         selectedTheme={selectedTheme}
       />
     ),
+    projectsPortfolio: (
+      <ProjectsPortfolio
+        profileId={Number(profile.id) || 0}
+        isOwnProfile={isOwnProfile}
+        compact={compactFor('projectsPortfolio')}
+      />
+    ),
     pinnedAICards: (
       <PinnedAICards
         compact={compactFor('pinnedAICards')}
@@ -248,6 +256,7 @@ export default function Home({
     likes: `${showcase?.likes.count ?? 0} likes`,
     reflectionStats: 'Your shared reflection shape',
     builds: 'Featured Lumine apps',
+    projectsPortfolio: 'Project Shares & Creator Royalties',
     pinnedAICards: 'Pinned or top AI cards',
     missionProgress: 'Progress across your missions'
   };

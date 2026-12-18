@@ -26,7 +26,7 @@ export const exchangeGrid = css`
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
   gap: 1.6rem;
   width: 100%;
-  align-items: start;
+  align-items: stretch;
   @media (max-width: 650px) {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.2rem;
@@ -48,6 +48,9 @@ export const panelClass = css`
     --trade-line: #c5d5eb;
   }
   min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--trade-line);
   border-radius: 1.4rem;
   background: #fff;
@@ -85,6 +88,7 @@ export const panelClass = css`
   }
   .inventory {
     padding: 1.4rem;
+    flex: 1;
   }
   .empty {
     border: 1px dashed #d4dce6;

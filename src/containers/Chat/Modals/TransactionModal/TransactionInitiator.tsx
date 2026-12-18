@@ -91,11 +91,11 @@ export default function TransactionInitiator({
   onCoinChange: (type: 'offer' | 'want', value: string) => void;
   onChoose: (
     type: 'offer' | 'want',
-    kind: 'card' | 'group' | 'app' | 'material'
+    kind: 'card' | 'group' | 'app' | 'material' | 'projectShare'
   ) => void;
   onRemove: (
     type: 'offer' | 'want',
-    kind: 'card' | 'group' | 'app' | 'material',
+    kind: 'card' | 'group' | 'app' | 'material' | 'projectShare',
     id: number | string
   ) => void;
   onSetAICardModalCardId: (id: number) => void;

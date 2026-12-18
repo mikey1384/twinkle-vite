@@ -186,6 +186,8 @@ export default function TransactionDetails({
     'not enough battery': 'the battery',
     'not enough materials': 'the materials',
     'item not tradable': 'a tradable material',
+    'not enough project shares': 'the Project Shares',
+    'project shares unavailable': 'a live project for the shares',
     'changed card ownership': 'a card',
     'card burned': 'a card',
     'card unavailable': 'a card',

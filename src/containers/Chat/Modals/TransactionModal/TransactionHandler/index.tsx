@@ -83,11 +83,17 @@ export default function TransactionHandler({
       transactionDetails.offer.materials.some(
         (m: any) => !m?.unavailable && Number(m?.quantity) > 0
       );
+    const hasValidProjectShareOffer =
+      Array.isArray(transactionDetails?.offer?.projectShares) &&
+      transactionDetails.offer.projectShares.some(
+        (s: any) => !s?.unavailable && Number(s?.shares) > 0
+      );
 
     return (
       hasValidCardOffer ||
       hasValidGroupOffer ||
       hasValidMaterialOffer ||
+      hasValidProjectShareOffer ||
       transactionDetails?.offer?.builds?.some(
         (build: any) =>
           !build.unavailable &&
@@ -106,11 +112,17 @@ export default function TransactionHandler({
       transactionDetails.want.materials.some(
         (m: any) => !m?.unavailable && Number(m?.quantity) > 0
       );
+    const hasValidProjectShareOffer =
+      Array.isArray(transactionDetails?.want?.projectShares) &&
+      transactionDetails.want.projectShares.some(
+        (s: any) => !s?.unavailable && Number(s?.shares) > 0
+      );
     return (
       Number(transactionDetails?.want?.coins) > 0 ||
       hasValidCardOffer ||
       hasValidGroupOffer ||
       hasValidMaterialOffer ||
+      hasValidProjectShareOffer ||
       transactionDetails?.want?.builds?.some(
         (build: any) =>
           !build.unavailable &&

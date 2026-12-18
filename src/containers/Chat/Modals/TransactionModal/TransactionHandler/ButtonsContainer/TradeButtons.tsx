@@ -122,6 +122,14 @@ export default function TradeButtons({
     if (disableReasonObj.reason === 'item not tradable') {
       return 'A material in this proposal can no longer be traded. Start a new proposal.';
     }
+    if (disableReasonObj.reason === 'not enough project shares') {
+      return `${responsiblePartyLabel} no longer ${
+        imResponsible ? `have` : `has`
+      } the Project Shares included in this proposal`;
+    }
+    if (disableReasonObj.reason === 'project shares unavailable') {
+      return 'A project in this share proposal is no longer live. Start a new proposal.';
+    }
     if (disableReasonObj.reason === 'card unavailable') {
       return 'A card in this proposal is no longer available. Start a new proposal.';
     }
@@ -267,6 +275,19 @@ export default function TradeButtons({
       }));
       const hasReviewedMaterials =
         reviewedOfferMaterials.length > 0 || reviewedWantMaterials.length > 0;
+      const reviewedOfferProjectShares = (receive.projectShares || []).map(
+        (s) => ({
+          buildId: s.buildId,
+          shares: s.shares
+        })
+      );
+      const reviewedWantProjectShares = (give.projectShares || []).map((s) => ({
+        buildId: s.buildId,
+        shares: s.shares
+      }));
+      const hasReviewedProjectShares =
+        reviewedOfferProjectShares.length > 0 ||
+        reviewedWantProjectShares.length > 0;
       const { coins, isDisabled, disableReason, responsibleParty } =
         await acceptTrade({
           channelId,
@@ -283,6 +304,14 @@ export default function TradeButtons({
                 reviewedMaterials: {
                   offer: reviewedOfferMaterials,
                   want: reviewedWantMaterials
+                }
+              }
+            : {}),
+          ...(hasReviewedProjectShares
+            ? {
+                reviewedProjectShares: {
+                  offer: reviewedOfferProjectShares,
+                  want: reviewedWantProjectShares
                 }
               }
             : {})

@@ -40,8 +40,9 @@ import type {
   AuctionHouseCommodity,
   SatchelItem
 } from './types';
+import ProjectSharesAuctionTab from './ProjectSharesAuctionTab';
 
-export type AuctionCategory = 'materials' | 'ai_cards';
+export type AuctionCategory = 'materials' | 'ai_cards' | 'project_shares';
 type RarityFilter = MarketFilter;
 type CardColorFilter =
   | 'all'
@@ -1240,6 +1241,22 @@ export default function AuctionHousePanel({
             <Icon icon="cards-blank" style={{ marginRight: '0.55rem' }} />
             <span>AI Cards</span>
           </nav>
+          <nav
+            role="tab"
+            tabIndex={0}
+            aria-selected={category === 'project_shares'}
+            className={category === 'project_shares' ? 'active' : ''}
+            onClick={() => onChangeCategory('project_shares')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onChangeCategory('project_shares');
+              }
+            }}
+          >
+            <Icon icon="chart-pie" style={{ marginRight: '0.55rem' }} />
+            <span>Project Shares</span>
+          </nav>
         </FilterBar>
 
         {category === 'materials' && (
@@ -1274,7 +1291,9 @@ export default function AuctionHousePanel({
         </div>
       )}
 
-      {category === 'materials' ? (
+      {category === 'project_shares' ? (
+        <ProjectSharesAuctionTab />
+      ) : category === 'materials' ? (
         bookLoading ? (
           <div className={loadingWrapCls}>
             <Loading text="Loading Auction House prices..." />
@@ -2723,10 +2742,18 @@ const categoryFilterBarCls = css`
 
   && > .nav-section {
     gap: 4px;
-    overflow: visible;
+    overflow-x: auto;
+    overflow-y: visible;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   && > .nav-section > nav {
+    flex: 0 0 auto;
+    white-space: nowrap;
     min-height: 36px;
     padding: 6px 14px;
     border-radius: 7px;
@@ -2763,6 +2790,24 @@ const categoryFilterBarCls = css`
   }
 
   @media (max-width: 1024px) {
+    && > .nav-section {
+      padding-inline: 10px;
+      scroll-padding-inline: 14px;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        transparent 0,
+        #000 14px,
+        #000 calc(100% - 14px),
+        transparent
+      );
+      mask-image: linear-gradient(
+        90deg,
+        transparent 0,
+        #000 14px,
+        #000 calc(100% - 14px),
+        transparent
+      );
+    }
     && > .nav-section > nav {
       min-height: 44px;
       padding: 8px 10px;

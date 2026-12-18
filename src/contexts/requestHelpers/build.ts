@@ -9595,6 +9595,70 @@ export default function buildRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+
+    async loadBuildProjectShares(buildId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/shares`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async enableBuildProjectShares(
+      buildId: number,
+      dividendMode: 'revenue_share' | 'platform_pool' = 'revenue_share'
+    ) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/shares/enable`,
+          { dividendMode },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async grantBuildProjectShares({
+      buildId,
+      recipientUserId,
+      shares,
+      roleLabel,
+      roleNote,
+      creditId,
+      clientRequestId
+    }: {
+      buildId: number;
+      recipientUserId: number;
+      shares: number;
+      roleLabel?: 'team' | 'backer';
+      roleNote?: string;
+      creditId?: number;
+      clientRequestId?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/shares/grant`,
+          {
+            recipientUserId,
+            shares,
+            roleLabel,
+            roleNote,
+            creditId,
+            clientRequestId
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     }
   };
 }

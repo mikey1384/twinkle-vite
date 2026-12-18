@@ -5,6 +5,7 @@ import SelectAICardModal from '../../../../components/Modals/SelectAICardModal';
 import SelectGroupsModal from './SelectGroupsModal';
 import SelectBuildsModal from './SelectBuildsModal';
 import SelectMaterialsModal from './SelectMaterialsModal';
+import SelectProjectSharesModal from './SelectProjectSharesModal';
 import type { TradeBuild } from '~/components/Build/TradeBuilds';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -28,6 +29,7 @@ import {
 } from '../../Trade/helpers/burnValue';
 import type {
   TradeMaterial,
+  TradeProjectShare,
   TradeReview,
   TradeTerms
 } from '../../Trade/types';
@@ -97,6 +99,12 @@ export default function TransactionModal({
   >(null);
   const [selectedMaterials, setSelectedMaterials] = useState<
     Record<'offer' | 'want', TradeMaterial[]>
+  >({ offer: [], want: [] });
+  const [projectShareModalType, setProjectShareModalType] = useState<
+    'offer' | 'want' | null
+  >(null);
+  const [selectedProjectShares, setSelectedProjectShares] = useState<
+    Record<'offer' | 'want', TradeProjectShare[]>
   >({ offer: [], want: [] });
   const [selectedOption, setSelectedOption] = useState(initialOption || 'want');
   const [selectedBuilds, setSelectedBuilds] = useState<
@@ -320,7 +328,8 @@ export default function TransactionModal({
     ...selectedCards('offer', selectedCardIdsObj.offer),
     groupIds: selectedGroupIdsObj.offer,
     builds: selectedBuilds.offer,
-    materials: selectedMaterials.offer
+    materials: selectedMaterials.offer,
+    projectShares: selectedProjectShares.offer
   };
   const hasGive = hasTradeAssets(give);
   // Anything entered on the receive side, before coins and battery are
@@ -334,7 +343,8 @@ export default function TransactionModal({
       selectedCardIdsObj.want.length ||
       selectedGroupIdsObj.want.length ||
       selectedBuilds.want.length ||
-      selectedMaterials.want.length
+      selectedMaterials.want.length ||
+      selectedProjectShares.want.length
     );
   // A give side that came prefilled from an explicit trade intent (a
   // counteroffer, or "Sell or trade" on an app) never turns into a gift by
@@ -356,7 +366,8 @@ export default function TransactionModal({
             ...selectedCards('want', selectedCardIdsObj.want),
             groupIds: selectedGroupIdsObj.want,
             builds: selectedBuilds.want,
-            materials: selectedMaterials.want
+            materials: selectedMaterials.want,
+            projectShares: selectedProjectShares.want
           }
         : emptyBundle()
   };
@@ -376,8 +387,14 @@ export default function TransactionModal({
   const unavailableMaterial = sides.some((side) =>
     selectedMaterials[side].some((mat) => mat.unavailable)
   );
+  const unavailableProjectShare = sides.some((side) =>
+    selectedProjectShares[side].some((share) => share.unavailable)
+  );
   const selectionError =
-    unavailableCard || unavailableApp || unavailableMaterial
+    unavailableCard ||
+    unavailableApp ||
+    unavailableMaterial ||
+    unavailableProjectShare
       ? 'An item is no longer available. Remove it or choose it again; it will not be silently left out.'
       : '';
   const validationError =
@@ -398,6 +415,7 @@ export default function TransactionModal({
     !!groupModalType ||
     !!buildModalType ||
     !!materialModalType ||
+    !!projectShareModalType ||
     !!batteryPickerSide ||
     !!review;
   const mode =
@@ -632,6 +650,30 @@ export default function TransactionModal({
               }}
             />
           )}
+          {projectShareModalType && (
+            <SelectProjectSharesModal
+              type={projectShareModalType}
+              partnerId={partner.id}
+              partnerName={partner.username}
+              isShowMode={selectedOption === 'offer'}
+              selected={selectedProjectShares[projectShareModalType]}
+              excludedBuildIds={[
+                ...selectedProjectShares[
+                  projectShareModalType === 'offer' ? 'want' : 'offer'
+                ].map((s) => s.buildId),
+                ...selectedBuilds.offer.map((b) => b.id),
+                ...selectedBuilds.want.map((b) => b.id)
+              ]}
+              onHide={() => setProjectShareModalType(null)}
+              onDone={(shares) => {
+                setSelectedProjectShares((current) => ({
+                  ...current,
+                  [projectShareModalType]: shares
+                }));
+                setProjectShareModalType(null);
+              }}
+            />
+          )}
           {batteryPickerSide && batteryEnabled && (
             <BatteryAmountPicker
               side={batteryPickerSide === 'offer' ? 'give' : 'receive'}
@@ -709,17 +751,18 @@ export default function TransactionModal({
 
   function handleChoose(
     side: 'offer' | 'want',
-    kind: 'card' | 'group' | 'app' | 'material'
+    kind: 'card' | 'group' | 'app' | 'material' | 'projectShare'
   ) {
     if (kind === 'card') setAICardModalType(side);
     if (kind === 'group') setGroupModalType(side);
     if (kind === 'app') setBuildModalType(side);
     if (kind === 'material') setMaterialModalType(side);
+    if (kind === 'projectShare') setProjectShareModalType(side);
   }
 
   function handleRemove(
     side: 'offer' | 'want',
-    kind: 'card' | 'group' | 'app' | 'material',
+    kind: 'card' | 'group' | 'app' | 'material' | 'projectShare',
     id: number | string
   ) {
     if (kind === 'card')
@@ -742,6 +785,11 @@ export default function TransactionModal({
         ...current,
         [side]: current[side].filter((mat) => mat.itemSlug !== String(id))
       }));
+    if (kind === 'projectShare')
+      setSelectedProjectShares((current) => ({
+        ...current,
+        [side]: current[side].filter((share) => share.buildId !== Number(id))
+      }));
   }
 
   function handleCounterPropose() {
@@ -757,6 +805,10 @@ export default function TransactionModal({
     setSelectedMaterials({
       offer: give.materials || [],
       want: receive.materials || []
+    });
+    setSelectedProjectShares({
+      offer: give.projectShares || [],
+      want: receive.projectShares || []
     });
     // the counteroffer belongs to the day it is made (its battery too)
     setBatteryUnits({ offer: give.battery || 0, want: receive.battery || 0 });
@@ -789,6 +841,14 @@ export default function TransactionModal({
                 quantity: m.quantity
               }))
             }
+          : {}),
+        ...(give.projectShares?.length
+          ? {
+              projectShares: give.projectShares.map((s) => ({
+                buildId: s.buildId,
+                shares: s.shares
+              }))
+            }
           : {})
       },
       wanted: {
@@ -802,6 +862,14 @@ export default function TransactionModal({
               materials: receive.materials.map((m) => ({
                 itemSlug: m.itemSlug,
                 quantity: m.quantity
+              }))
+            }
+          : {}),
+        ...(receive.projectShares?.length
+          ? {
+              projectShares: receive.projectShares.map((s) => ({
+                buildId: s.buildId,
+                shares: s.shares
               }))
             }
           : {})

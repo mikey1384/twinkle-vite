@@ -88,7 +88,14 @@ registerMethods('inventory', [
   'createAuctionHouseBuyOrder',
   'instantSellAuctionHouseItem',
   'cancelAuctionHouseBuyOrder',
-  'reclaimAuctionHouseBuyOrders'
+  'reclaimAuctionHouseBuyOrders',
+  'loadAuctionHouseProjectShares',
+  'listAuctionHouseProjectShares',
+  'buyAuctionHouseProjectShares',
+  'cancelAuctionHouseProjectShareListing',
+  'createAuctionHouseProjectShareBid',
+  'cancelAuctionHouseProjectShareBid',
+  'instantSellAuctionHouseProjectShares'
 ]);
 
 registerMethods('build', [
@@ -472,7 +479,10 @@ registerMethods('build', [
   'openLuminePassBillingPortal',
   'loadAcademyTermPassStatus',
   'redeemAcademyTermPass',
-  'remixConceptLab'
+  'remixConceptLab',
+  'loadBuildProjectShares',
+  'enableBuildProjectShares',
+  'grantBuildProjectShares'
 ]);
 
 registerMethods('community', [
@@ -1109,7 +1119,8 @@ registerMethods('chat', [
   'loadConceptLab',
   'loadChatPins',
   'updateChatPin',
-  'loadChatPinContext'
+  'loadChatPinContext',
+  'loadTradeProjectShares'
 ]);
 
 registerMethods('user', [
@@ -1117,6 +1128,7 @@ registerMethods('user', [
   'previewHighlights',
   'saveHighlights',
   'manageHighlightsLink',
+  'loadUserProjectPortfolio',
   'loadMyClassrooms',
   'createClassroom',
   'loadClassroom',

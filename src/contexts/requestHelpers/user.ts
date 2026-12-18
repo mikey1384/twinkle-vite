@@ -95,6 +95,17 @@ export default function userRequestHelpers({
         ? await request.delete(url, { ...auth(), data: change })
         : await request.post(url, change, auth())).data;
     },
+    async loadUserProjectPortfolio(userId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/user/${userId}/project-portfolio`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async checkIfPasswordMatches(password: string) {
       try {
         const {

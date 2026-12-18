@@ -318,7 +318,8 @@ export default function chatRequestHelpers({
       transactionId,
       reviewedBuildIds,
       reviewedBatteryUnits,
-      reviewedMaterials
+      reviewedMaterials,
+      reviewedProjectShares
     }: {
       channelId: number;
       transactionId: number;
@@ -327,6 +328,10 @@ export default function chatRequestHelpers({
       reviewedMaterials?: {
         offer: Array<{ itemSlug: string; quantity: number }>;
         want: Array<{ itemSlug: string; quantity: number }>;
+      };
+      reviewedProjectShares?: {
+        offer: Array<{ buildId: number; shares: number }>;
+        want: Array<{ buildId: number; shares: number }>;
       };
     }) {
       try {
@@ -337,8 +342,26 @@ export default function chatRequestHelpers({
             transactionId,
             reviewedBuildIds,
             reviewedBatteryUnits,
-            reviewedMaterials
+            reviewedMaterials,
+            reviewedProjectShares
           },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadTradeProjectShares({
+      partnerId,
+      type
+    }: {
+      partnerId: number;
+      type: 'offer' | 'want';
+    }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/trade/project-shares?partnerId=${partnerId}&type=${type}`,
           auth()
         );
         return data;

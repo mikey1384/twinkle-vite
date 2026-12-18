@@ -35,7 +35,7 @@ export default function AssetList({
   groupObjs: Record<number, any>;
   onInspectCard: (id: number) => void;
   onRemove?: (
-    kind: 'card' | 'group' | 'app' | 'material',
+    kind: 'card' | 'group' | 'app' | 'material' | 'projectShare',
     id: number | string
   ) => void;
   showCoins?: boolean;
@@ -239,9 +239,128 @@ export default function AssetList({
           </div>
         );
       })}
+      {(bundle.projectShares || []).map((share) => {
+        const label = share.title || `Project #${share.buildId}`;
+        const pct =
+          share.ownershipPct !== undefined
+            ? share.ownershipPct
+            : Number(((Number(share.shares || 0) / 1000) * 100).toFixed(1));
+        return (
+          <div
+            className={cx('asset', projectShareAssetCls)}
+            key={`share-${share.buildId}`}
+          >
+            <div className="asset-heading">
+              <b>Project Shares</b>
+              {onRemove && (
+                <button
+                  type="button"
+                  className="remove"
+                  aria-label={`Remove shares of ${label}`}
+                  onClick={() => onRemove('projectShare', share.buildId)}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+            <div className="share-row">
+              <div className="share-thumb">
+                {share.thumbnailUrl ? (
+                  <img src={share.thumbnailUrl} alt="" />
+                ) : (
+                  <Icon icon="chart-pie" />
+                )}
+              </div>
+              <div className="share-info">
+                <div className="share-title-line">
+                  <strong className="share-title">{label}</strong>
+                  <span className="share-count">
+                    {Number(share.shares).toLocaleString('en-US')} sh ({pct}%)
+                  </span>
+                </div>
+                <div className="share-sub">
+                  {share.unavailable ? (
+                    <span className="share-unavail">No longer live</span>
+                  ) : (
+                    <span>
+                      Creator Royalties included
+                      {share.founderPct
+                        ? ` · Founder Seat ${share.founderPct}%`
+                        : ''}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
+
+const projectShareAssetCls = css`
+  background: #f8fbff;
+  border-color: #bfdbfe;
+  .share-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .share-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    overflow: hidden;
+    flex: 0 0 auto;
+    border: 1px solid #bfdbfe;
+    background: #eaf3fe;
+    color: #1d4ed8;
+    display: grid;
+    place-items: center;
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+  .share-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .share-title-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .share-title {
+    font-size: 1.35rem;
+    font-weight: 750;
+    color: #0f172a;
+  }
+  .share-count {
+    font-size: 1.25rem;
+    font-weight: 750;
+    color: #1d4ed8;
+    background: #eaf3fe;
+    border: 1px solid #bfdbfe;
+    border-radius: 7px;
+    padding: 0.15rem 0.6rem;
+    white-space: nowrap;
+  }
+  .share-sub {
+    margin-top: 0.25rem;
+    font-size: 1.15rem;
+    color: #475569;
+  }
+  .share-unavail {
+    color: #b91c1c;
+    font-weight: 700;
+  }
+`;
 
 const materialAssetCls = css`
   background: #fafcff;

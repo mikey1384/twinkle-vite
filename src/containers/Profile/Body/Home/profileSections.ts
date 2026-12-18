@@ -1,6 +1,7 @@
 export const profileSectionKeys = [
   'reflectionStats',
   'builds',
+  'projectsPortfolio',
   'pictures',
   'pinnedAICards',
   'achievementsUnlocks',
@@ -18,6 +19,7 @@ export const profileSectionLabels: Record<string, string> = {
   intro: 'Intro',
   pictures: 'Pictures',
   builds: 'Builds',
+  projectsPortfolio: 'Projects I Build & Back',
   pinnedAICards: 'AI Cards',
   featuredSubjects: 'Featured',
   notableActivities: 'Notable Activities',

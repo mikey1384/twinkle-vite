@@ -164,9 +164,9 @@ export default function OfferEditor({
   partnerNote?: string;
   groupObjs: Record<number, any>;
   onCoinChange: (value: string) => void;
-  onChoose: (kind: 'card' | 'group' | 'app' | 'material') => void;
+  onChoose: (kind: 'card' | 'group' | 'app' | 'material' | 'projectShare') => void;
   onRemove: (
-    kind: 'card' | 'group' | 'app' | 'material',
+    kind: 'card' | 'group' | 'app' | 'material' | 'projectShare',
     id: number | string
   ) => void;
   onInspectCard: (id: number) => void;
@@ -190,7 +190,8 @@ export default function OfferEditor({
     bundle.cardIds.length +
     bundle.groupIds.length +
     bundle.builds.length +
-    (bundle.materials?.length || 0);
+    (bundle.materials?.length || 0) +
+    (bundle.projectShares?.length || 0);
   return (
     <section
       className={`${panelClass} ${editorClass}`}
@@ -292,6 +293,14 @@ export default function OfferEditor({
             <Icon icon="laptop-code" />
             Apps <span aria-hidden="true">+</span>
           </button>
+          <button
+            type="button"
+            style={{ gridColumn: '1 / -1' }}
+            onClick={() => onChoose('projectShare')}
+          >
+            <Icon icon="chart-pie" />
+            Project Shares <span aria-hidden="true">+</span>
+          </button>
         </div>
         {count ? (
           <AssetList
@@ -305,8 +314,8 @@ export default function OfferEditor({
           />
         ) : (
           <div className="empty">
-            <strong>No items added</strong>Add cards, materials, groups or
-            Lumine apps.
+            <strong>No items added</strong>Add cards, materials, groups, Lumine
+            apps or Project Shares.
             <br />
             You can mix them all.
           </div>

@@ -12,6 +12,19 @@ export interface TradeMaterial {
   unavailable?: boolean;
 }
 
+export interface TradeProjectShare {
+  buildId: number;
+  shares: number;
+  title?: string;
+  thumbnailUrl?: string | null;
+  isPublic?: boolean;
+  founderUserId?: number;
+  founderUsername?: string | null;
+  founderPct?: number;
+  ownershipPct?: number;
+  unavailable?: boolean;
+}
+
 export interface TradeBundle {
   coins: number;
   // AI Energy battery units (server units; shown as % of a battery)
@@ -20,6 +33,7 @@ export interface TradeBundle {
   groupIds: number[];
   builds: TradeBuild[];
   materials?: TradeMaterial[];
+  projectShares?: TradeProjectShare[];
   burnSummary?: { xp: number; unknownCount: number };
   cards?: any[];
   groups?: any[];

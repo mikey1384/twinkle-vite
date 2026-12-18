@@ -1,5 +1,10 @@
 import { batteryAmountText } from '~/helpers/battery';
-import type { TradeBundle, TradeMaterial, TradeTerms } from '../types';
+import type {
+  TradeBundle,
+  TradeMaterial,
+  TradeProjectShare,
+  TradeTerms
+} from '../types';
 
 export function emptyBundle(): TradeBundle {
   return {
@@ -8,7 +13,8 @@ export function emptyBundle(): TradeBundle {
     cardIds: [],
     groupIds: [],
     builds: [],
-    materials: []
+    materials: [],
+    projectShares: []
   };
 }
 
@@ -35,7 +41,8 @@ export function hasTradeAssets(bundle: TradeBundle) {
       bundle.cardIds.length ||
       bundle.groupIds.length ||
       bundle.builds.length ||
-      bundle.materials?.length
+      bundle.materials?.length ||
+      bundle.projectShares?.length
   );
 }
 
@@ -61,7 +68,56 @@ export function summarizeBundle(bundle: TradeBundle) {
       parts.push(`${total.toLocaleString('en-US')} materials`);
     }
   }
+  if (bundle.projectShares?.length) {
+    const shares = bundle.projectShares.filter((s) => Number(s.shares) > 0);
+    if (shares.length === 1) {
+      const s = shares[0];
+      const name = s.title || `Project #${s.buildId}`;
+      parts.push(
+        `${Number(s.shares).toLocaleString('en-US')} ${name} shares`
+      );
+    } else if (shares.length > 1) {
+      const total = shares.reduce((sum, s) => sum + Number(s.shares || 0), 0);
+      parts.push(`${total.toLocaleString('en-US')} project shares`);
+    }
+  }
   return parts.join(' + ') || 'Nothing';
+}
+
+function normalizeProjectSharesList(raw: unknown): TradeProjectShare[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry: any) => {
+      const buildId = Math.floor(Number(entry?.buildId) || 0);
+      const shares = Math.max(0, Math.floor(Number(entry?.shares) || 0));
+      return {
+        buildId,
+        shares,
+        ...(entry?.title ? { title: String(entry.title) } : {}),
+        ...(entry?.thumbnailUrl !== undefined
+          ? { thumbnailUrl: entry.thumbnailUrl ?? null }
+          : {}),
+        ...(entry?.isPublic !== undefined
+          ? { isPublic: Boolean(entry.isPublic) }
+          : {}),
+        ...(entry?.founderUserId !== undefined
+          ? { founderUserId: Number(entry.founderUserId) }
+          : {}),
+        ...(entry?.founderUsername !== undefined
+          ? { founderUsername: entry.founderUsername ?? null }
+          : {}),
+        ...(entry?.founderPct !== undefined
+          ? { founderPct: Number(entry.founderPct) }
+          : {}),
+        ownershipPct:
+          entry?.ownershipPct !== undefined
+            ? Number(entry.ownershipPct)
+            : Number(((shares / 1000) * 100).toFixed(1)),
+        ...(entry?.unavailable ? { unavailable: true } : {})
+      };
+    })
+    .filter((s) => s.buildId > 0 && s.shares > 0)
+    .sort((a, b) => a.buildId - b.buildId);
 }
 
 function normalizeMaterialsList(raw: unknown): TradeMaterial[] {
@@ -105,6 +161,7 @@ export function normalizeBundle(bundle: any): TradeBundle {
         )
       : [...(bundle?.builds || [])],
     materials: normalizeMaterialsList(bundle?.materials),
+    projectShares: normalizeProjectSharesList(bundle?.projectShares),
     burnSummary: bundle?.burnSummary,
     cards: bundle?.cards || [],
     groups: bundle?.groups || []
@@ -138,7 +195,8 @@ export function tradeTermsKey(transaction: any) {
       [...normalized.cardIds].sort((a, b) => a - b),
       [...normalized.groupIds].sort((a, b) => a - b),
       normalized.builds.map((build) => Number(build.id)).sort((a, b) => a - b),
-      (normalized.materials || []).map((m) => `${m.itemSlug}:${m.quantity}`)
+      (normalized.materials || []).map((m) => `${m.itemSlug}:${m.quantity}`),
+      (normalized.projectShares || []).map((s) => `${s.buildId}:${s.shares}`)
     ];
   };
   return JSON.stringify([

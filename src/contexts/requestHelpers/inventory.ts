@@ -264,6 +264,129 @@ export default function inventoryRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+    async loadAuctionHouseProjectShares() {
+      try {
+        const { data } = await request.get(
+          `${URL}/inventory/ah/shares`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async listAuctionHouseProjectShares({
+      buildId,
+      shares,
+      unitPriceCoins,
+      clientRequestId
+    }: {
+      buildId: number;
+      shares: number;
+      unitPriceCoins: number;
+      clientRequestId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/shares/list`,
+          { buildId, shares, unitPriceCoins, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return withErrorDetails(error, handleError);
+      }
+    },
+    async buyAuctionHouseProjectShares({
+      listingId,
+      shares,
+      maxTotalCoins,
+      clientRequestId
+    }: {
+      listingId: number;
+      shares?: number;
+      maxTotalCoins?: number;
+      clientRequestId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/shares/buy`,
+          { listingId, shares, maxTotalCoins, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return withErrorDetails(error, handleError);
+      }
+    },
+    async cancelAuctionHouseProjectShareListing(listingId: number) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/shares/cancel/${listingId}`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async createAuctionHouseProjectShareBid({
+      buildId,
+      shares,
+      unitPriceCoins,
+      clientRequestId
+    }: {
+      buildId: number;
+      shares: number;
+      unitPriceCoins: number;
+      clientRequestId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/shares/bids`,
+          { buildId, shares, unitPriceCoins, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return withErrorDetails(error, handleError);
+      }
+    },
+    async cancelAuctionHouseProjectShareBid(bidId: number) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/shares/bids/${bidId}/cancel`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async instantSellAuctionHouseProjectShares({
+      buildId,
+      shares,
+      minUnitPriceCoins,
+      clientRequestId
+    }: {
+      buildId: number;
+      shares: number;
+      minUnitPriceCoins?: number;
+      clientRequestId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/inventory/ah/shares/sell-to-bids`,
+          { buildId, shares, minUnitPriceCoins, clientRequestId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return withErrorDetails(error, handleError);
+      }
     }
   };
 }

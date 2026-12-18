@@ -72,6 +72,7 @@ import { faCircle as farCircle } from '@fortawesome/pro-regular-svg-icons/faCirc
 import { faChalkboard } from '@fortawesome/pro-solid-svg-icons/faChalkboard';
 import { faChalkboardTeacher } from '@fortawesome/pro-solid-svg-icons/faChalkboardTeacher';
 import { faChartLine } from '@fortawesome/pro-solid-svg-icons/faChartLine';
+import { faChartPie } from '@fortawesome/pro-solid-svg-icons/faChartPie';
 import { faCheck } from '@fortawesome/pro-solid-svg-icons/faCheck';
 import { faCheckCircle } from '@fortawesome/pro-solid-svg-icons/faCheckCircle';
 import { faChess } from '@fortawesome/pro-solid-svg-icons/faChess';
@@ -333,6 +334,7 @@ library.add(
   faChalkboard,
   faChalkboardTeacher,
   faChartLine,
+  faChartPie,
   faCheck,
   faCheckCircle,
   faChess,
