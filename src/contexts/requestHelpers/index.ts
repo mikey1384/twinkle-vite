@@ -92,6 +92,19 @@ registerMethods('inventory', [
 ]);
 
 registerMethods('build', [
+  'loadProjectChannel',
+  'loadProjectChannelByChatId',
+  'activateStudioProjectChannel',
+  'linkBuildProjectChannel',
+  'unlinkBuildProjectChannel',
+  'updateProjectChannelDutyMode',
+  'postProjectChannelMessage',
+  'createProjectChannelProposal',
+  'approveProjectChannelProposal',
+  'completeProjectChannelProposal',
+  'dismissProjectChannelProposal',
+  'toggleProjectChannelVote',
+  'grantProjectChannelCredit',
   'createLumineShareLink',
   'archiveLumineShareLink',
   'loadLumineMcpAuthorizationRequest',
@@ -272,6 +285,7 @@ registerMethods('build', [
   'callBuildRuntimeCharacterChatStream',
   'listBuildArtifacts',
   'listBuildArtifactVersions',
+  'loadBuildArtifactVersionFiles',
   'restoreBuildArtifactVersion',
   'publishBuild',
   'unpublishBuild',

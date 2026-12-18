@@ -473,6 +473,7 @@ export default function Forum({
   error,
   isBranchScope,
   loading,
+  readOnly = true,
   recentlyCreatedThreadId,
   replyInput,
   replyTarget,
@@ -503,6 +504,7 @@ export default function Forum({
   error: string;
   isBranchScope: boolean;
   loading: boolean;
+  readOnly?: boolean;
   recentlyCreatedThreadId: number;
   replyInput: string;
   replyTarget: BuildForumReply | null;
@@ -534,6 +536,7 @@ export default function Forum({
         canModerate={canModerate}
         error={error}
         isBranchScope={isBranchScope}
+        readOnly={readOnly}
         replyInput={replyInput}
         replyTarget={replyTarget}
         replies={replies}
@@ -561,6 +564,7 @@ export default function Forum({
       error={error}
       isBranchScope={isBranchScope}
       loading={loading}
+      readOnly={readOnly}
       recentlyCreatedThreadId={recentlyCreatedThreadId}
       showScopeTags={showScopeTags}
       threads={threads}
@@ -583,6 +587,7 @@ function ThreadDetail({
   canModerate,
   error,
   isBranchScope,
+  readOnly = true,
   replyInput,
   replyTarget,
   replies,
@@ -604,6 +609,7 @@ function ThreadDetail({
   canModerate: boolean;
   error: string;
   isBranchScope: boolean;
+  readOnly?: boolean;
   replyInput: string;
   replyTarget: BuildForumReply | null;
   replies: BuildForumReply[];
@@ -681,32 +687,34 @@ function ThreadDetail({
                   ) : null}
                 </div>
               </div>
-              <div className={forumPostActionsClass}>
-                <ForumLikeButton
-                  ariaLabel="Like this topic"
-                  count={Number(selectedThread.likeCount || 0)}
-                  liked={isForumItemLiked(selectedThread)}
-                  loading={actionLoading === `like-thread-${selectedThread.id}`}
-                  disabled={Boolean(actionLoading)}
-                  onToggle={() => onToggleThreadLike(selectedThread.id)}
-                />
-                {userCanDeleteForumItem({
-                  item: selectedThread,
-                  userId,
-                  canModerate
-                }) ? (
-                  <GameCTAButton
-                    variant="neutral"
-                    size="sm"
-                    icon="trash-alt"
-                    loading={
-                      actionLoading === `delete-thread-${selectedThread.id}`
-                    }
+              {!readOnly ? (
+                <div className={forumPostActionsClass}>
+                  <ForumLikeButton
+                    ariaLabel="Like this topic"
+                    count={Number(selectedThread.likeCount || 0)}
+                    liked={isForumItemLiked(selectedThread)}
+                    loading={actionLoading === `like-thread-${selectedThread.id}`}
                     disabled={Boolean(actionLoading)}
-                    onClick={() => onDeleteThread(selectedThread.id)}
+                    onToggle={() => onToggleThreadLike(selectedThread.id)}
                   />
-                ) : null}
-              </div>
+                  {userCanDeleteForumItem({
+                    item: selectedThread,
+                    userId,
+                    canModerate
+                  }) ? (
+                    <GameCTAButton
+                      variant="neutral"
+                      size="sm"
+                      icon="trash-alt"
+                      loading={
+                        actionLoading === `delete-thread-${selectedThread.id}`
+                      }
+                      disabled={Boolean(actionLoading)}
+                      onClick={() => onDeleteThread(selectedThread.id)}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             {selectedThread.body ? (
               <div className={forumPostBodyClass}>
@@ -758,61 +766,68 @@ function ThreadDetail({
           ))
         )}
       </div>
-      <div className={forumComposerClass}>
-        <div className={forumComposerTitleClass}>
-          <Icon icon="reply" />
-          Reply
-        </div>
-        {replyTarget && replyTargetUser ? (
-          <div className={forumReplyTargetClass}>
-            <div className={forumReplyTargetHeaderClass}>
-              <span>
-                Replying to{' '}
-                <UsernameText
-                  className={forumUsernameClass}
-                  user={replyTargetUser}
-                />
-              </span>
-              <button
-                type="button"
-                className={forumReplyTargetClearClass}
-                onClick={() => onReplyTargetChange(null)}
-              >
-                <Icon icon="times" />
-              </button>
-            </div>
-            <div className={forumReplyTargetPreviewClass}>
-              {summarizeForumBody(replyTarget.body)}
-            </div>
-          </div>
-        ) : null}
-        <ForumComposerInput
-          className={textareaClass}
-          value={replyInput}
-          onChange={onReplyInputChange}
-          onUploadingChange={setAttachmentUploading}
-          placeholder="Add a reply..."
-          minRows={2}
-          maxRows={8}
-        />
-        <div className={forumActionsClass}>
-          {error ? <span className={errorClass}>{error}</span> : null}
-          <GameCTAButton
-            variant="logoBlue"
-            size="sm"
-            icon="reply"
-            loading={actionLoading === 'create-reply'}
-            disabled={
-              !replyInput.trim() ||
-              Boolean(actionLoading) ||
-              attachmentUploading
-            }
-            onClick={onCreateReply}
-          >
+      {!readOnly ? (
+        <div className={forumComposerClass}>
+          <div className={forumComposerTitleClass}>
+            <Icon icon="reply" />
             Reply
-          </GameCTAButton>
+          </div>
+          {replyTarget && replyTargetUser ? (
+            <div className={forumReplyTargetClass}>
+              <div className={forumReplyTargetHeaderClass}>
+                <span>
+                  Replying to{' '}
+                  <UsernameText
+                    className={forumUsernameClass}
+                    user={replyTargetUser}
+                  />
+                </span>
+                <button
+                  type="button"
+                  className={forumReplyTargetClearClass}
+                  onClick={() => onReplyTargetChange(null)}
+                >
+                  <Icon icon="times" />
+                </button>
+              </div>
+              <div className={forumReplyTargetPreviewClass}>
+                {summarizeForumBody(replyTarget.body)}
+              </div>
+            </div>
+          ) : null}
+          <ForumComposerInput
+            className={textareaClass}
+            value={replyInput}
+            onChange={onReplyInputChange}
+            onUploadingChange={setAttachmentUploading}
+            placeholder="Add a reply..."
+            minRows={2}
+            maxRows={8}
+          />
+          <div className={forumActionsClass}>
+            {error ? <span className={errorClass}>{error}</span> : null}
+            <GameCTAButton
+              variant="logoBlue"
+              size="sm"
+              icon="reply"
+              loading={actionLoading === 'create-reply'}
+              disabled={
+                !replyInput.trim() ||
+                Boolean(actionLoading) ||
+                attachmentUploading
+              }
+              onClick={onCreateReply}
+            >
+              Reply
+            </GameCTAButton>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className={mutedTextClass}>
+          This archived forum topic is read-only. Continue discussions in the
+          unified Project Channel.
+        </div>
+      )}
     </div>
   );
 }
@@ -824,6 +839,7 @@ function ThreadList({
   error,
   isBranchScope,
   loading,
+  readOnly = true,
   recentlyCreatedThreadId,
   showScopeTags,
   threads,
@@ -844,6 +860,7 @@ function ThreadList({
   error: string;
   isBranchScope: boolean;
   loading: boolean;
+  readOnly?: boolean;
   recentlyCreatedThreadId: number;
   showScopeTags: boolean;
   threads: BuildForumThread[];
@@ -862,50 +879,52 @@ function ThreadList({
   return (
     <div className={detailClass}>
       <div className={rowClass}>
-        <strong>Team Forum</strong>
+        <strong>{readOnly ? 'Archived Build Forum (Read-Only)' : 'Team Forum'}</strong>
         <span className={mutedTextClass}>
           {threads.length} {threads.length === 1 ? 'topic' : 'topics'}
         </span>
         {loading ? <span className={mutedTextClass}>Loading...</span> : null}
       </div>
-      <div className={forumComposerClass}>
-        <div className={forumComposerTitleClass}>
-          <Icon icon="comments" />
-          New topic
+      {!readOnly ? (
+        <div className={forumComposerClass}>
+          <div className={forumComposerTitleClass}>
+            <Icon icon="comments" />
+            New topic
+          </div>
+          <input
+            className={forumTitleInputClass}
+            value={titleInput}
+            onChange={(event) => onTitleInputChange(event.target.value)}
+            placeholder="Topic title"
+          />
+          <ForumComposerInput
+            className={textareaClass}
+            value={bodyInput}
+            onChange={onBodyInputChange}
+            onUploadingChange={setAttachmentUploading}
+            placeholder="Optional details..."
+            minRows={3}
+            maxRows={10}
+          />
+          <div className={forumActionsClass}>
+            {error ? <span className={errorClass}>{error}</span> : null}
+            <GameCTAButton
+              variant="logoBlue"
+              size="sm"
+              icon="comment"
+              loading={actionLoading === 'create-thread'}
+              disabled={
+                !titleInput.trim() ||
+                Boolean(actionLoading) ||
+                attachmentUploading
+              }
+              onClick={onCreateThread}
+            >
+              Post Topic
+            </GameCTAButton>
+          </div>
         </div>
-        <input
-          className={forumTitleInputClass}
-          value={titleInput}
-          onChange={(event) => onTitleInputChange(event.target.value)}
-          placeholder="Topic title"
-        />
-        <ForumComposerInput
-          className={textareaClass}
-          value={bodyInput}
-          onChange={onBodyInputChange}
-          onUploadingChange={setAttachmentUploading}
-          placeholder="Optional details..."
-          minRows={3}
-          maxRows={10}
-        />
-        <div className={forumActionsClass}>
-          {error ? <span className={errorClass}>{error}</span> : null}
-          <GameCTAButton
-            variant="logoBlue"
-            size="sm"
-            icon="comment"
-            loading={actionLoading === 'create-thread'}
-            disabled={
-              !titleInput.trim() ||
-              Boolean(actionLoading) ||
-              attachmentUploading
-            }
-            onClick={onCreateThread}
-          >
-            Post Topic
-          </GameCTAButton>
-        </div>
-      </div>
+      ) : null}
       <div className={listClass}>
         {threads.length === 0 ? (
           <span className={mutedTextClass}>No topics yet.</span>

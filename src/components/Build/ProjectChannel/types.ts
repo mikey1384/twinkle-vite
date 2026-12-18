@@ -1,0 +1,217 @@
+import type React from 'react';
+
+export type LumineDutyMode = 'off' | 'owner_only' | 'team_mention' | 'manual_cli';
+
+export type ProjectChannelKind = 'studio_private' | 'linked_group';
+
+export type ProjectChannelRole = 'founder' | 'collaborator' | 'member';
+
+export type ProjectChannelMessageKind =
+  | 'member_idea'
+  | 'lumine_proposal'
+  | 'lumine_reply'
+  | 'cli_prompt'
+  | 'cli_reply'
+  | 'preview_release'
+  | 'share_grant_notice';
+
+export type ProjectChannelMessageOrigin =
+  | 'web'
+  | 'lumine_agent'
+  | 'lumine_cli'
+  | 'system';
+
+export type ProjectProposalStatus =
+  | 'none'
+  | 'proposed'
+  | 'building'
+  | 'preview_ready'
+  | 'dismissed'
+  | 'failed';
+
+export type ProjectChannelVoteKind =
+  | 'upvote_idea'
+  | 'playtest_fixed'
+  | 'playtest_bug';
+
+export interface ProjectChannelDiffSummary {
+  filesChanged: number;
+  addedLines: number;
+  removedLines: number;
+  paths: string[];
+}
+
+export interface ProjectChannelMessage {
+  id: number;
+  channelId: number;
+  userId: number;
+  username: string;
+  profilePicUrl: string | null;
+  content: string;
+  timeStamp: number;
+  isNotification: boolean;
+  meta: {
+    kind: ProjectChannelMessageKind;
+    origin: ProjectChannelMessageOrigin;
+    proposalStatus: ProjectProposalStatus;
+    approvedByUserId: number | null;
+    approvedAt: number | null;
+    sourceMessageId: number | null;
+    artifactVersionId: number | null;
+    branchBuildId: number | null;
+    runRequestId: string | null;
+    diffSummary: ProjectChannelDiffSummary | null;
+    cliMeta: {
+      cliVersion?: string | null;
+      agentLabel?: string | null;
+      idempotencyKey?: string | null;
+    } | null;
+  } | null;
+  votes: {
+    upvote_idea: number;
+    playtest_fixed: number;
+    playtest_bug: number;
+    viewerVotes: ProjectChannelVoteKind[];
+  };
+}
+
+export interface ProjectChannelCredit {
+  id: number;
+  buildId: number;
+  userId: number;
+  username: string;
+  profilePicUrl: string | null;
+  role: 'idea' | 'builder' | 'playtester';
+  sourceMessageId: number | null;
+  artifactVersionId: number | null;
+  grantedByUserId: number;
+  note: string | null;
+  createdAt: number;
+}
+
+export interface ProjectChannelState {
+  build: {
+    id: number;
+    title: string;
+    slug: string;
+    isPublic: boolean;
+    thumbnailUrl: string | null;
+    publishedArtifactVersionId: number;
+    latestVersionNumber: number;
+    ownerId: number;
+    ownerUsername: string;
+    archivedForumThreadCount: number;
+  };
+  link: {
+    id: number;
+    buildId: number;
+    channelId: number;
+    channelKind: ProjectChannelKind;
+    lumineDutyMode: LumineDutyMode;
+    legacyChatCutoffId: number | null;
+    createdAt: number;
+  } | null;
+  channel: {
+    id: number;
+    pathId: number;
+    channelName: string;
+    memberCount: number;
+    isPrivateGroup: boolean;
+    ownerId: number;
+  } | null;
+  permissions: {
+    role: ProjectChannelRole;
+    isFounder: boolean;
+    isCollaborator: boolean;
+    isChannelMember: boolean;
+    canWrite: boolean;
+    canManageLink: boolean;
+    canApproveBuild: boolean;
+    canInvokeLumine: boolean;
+    canUseCliMirror: boolean;
+  };
+  messages: ProjectChannelMessage[];
+  credits: ProjectChannelCredit[];
+  eligibleGroups: Array<{
+    channelId: number;
+    channelName: string;
+    memberCount: number;
+    isPrivateGroup: boolean;
+  }>;
+}
+
+export interface ProjectChannelStudioMenuItem {
+  key: string;
+  label: React.ReactNode;
+  disabled?: boolean;
+  danger?: boolean;
+  separatorBefore?: boolean;
+  onClick: () => void;
+}
+
+export interface ProjectChannelStudioBridge {
+  activeRunState?: 'idle' | 'running' | 'paused';
+  onInspectPreviewVersion?: (artifactVersionId: number) => void;
+  onInspectDiff?: (messageId: number, paths: string[]) => void;
+  onOpenFilesTab?: () => void;
+  onLaunchApprovedBuild?: (payload: {
+    messageId: number;
+    runRequestId: string;
+    buildPrompt: string;
+  }) => void;
+  onOpenArchivedForum?: () => void;
+  archivedForumThreadCount?: number;
+  studioTeamMenuItems?: ProjectChannelStudioMenuItem[];
+  studioTopNoticeSlot?: React.ReactNode;
+  onStateLoaded?: (state: ProjectChannelState) => void;
+}
+
+export interface ProjectChannelChatBridge {
+  onOpenPlayModal?: (buildId: number, artifactVersionId?: number) => void;
+  onOpenStudio?: (buildId: number) => void;
+}
+
+export interface ProjectChannelProps {
+  surface: 'chat' | 'studio';
+  buildId?: number;
+  channelId?: number;
+  initialState?: ProjectChannelState | null;
+  studioBridge?: ProjectChannelStudioBridge;
+  chatBridge?: ProjectChannelChatBridge;
+  onUnlinked?: () => void;
+  className?: string;
+}
+
+export const LUMINE_DUTY_MODE_OPTIONS: Array<{
+  value: LumineDutyMode;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    value: 'owner_only',
+    label: 'Owner only',
+    shortLabel: 'Owner only',
+    description: 'Only the founder can @Lumine here.'
+  },
+  {
+    value: 'team_mention',
+    label: 'Team can @Lumine',
+    shortLabel: 'Team',
+    description:
+      'Teammates can @Lumine for ideas & scoped plans. The creator always approves before Energy is spent.'
+  },
+  {
+    value: 'manual_cli',
+    label: 'Manual CLI',
+    shortLabel: 'Manual CLI',
+    description:
+      'Pause in-channel Lumine auto-replies; mirror work from lumine-cli.'
+  },
+  {
+    value: 'off',
+    label: 'Off',
+    shortLabel: 'Off',
+    description: 'Lumine stays quiet in this channel.'
+  }
+];

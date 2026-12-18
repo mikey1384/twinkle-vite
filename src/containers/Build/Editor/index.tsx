@@ -1,5 +1,6 @@
 import { BUILD_OWNERSHIP_CHANGED } from '~/helpers/buildOwnershipEvents';
 import React, {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -12,6 +13,10 @@ import type {
   ChatPanelProps
 } from './ChatPanel/types';
 import CollaborationPanel from './CollaborationPanel';
+import ProjectChannel from '~/components/Build/ProjectChannel';
+import Icon from '~/components/Icon';
+import Modal from '~/components/Modal';
+import Button from '~/components/Button';
 import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import AppSecretsSheet from './AppSecretsSheet';
 import { BUILT_IN_AI_PROMPT, DraftSecretNotice } from './ChatPanel/SecretNotice';
@@ -77,6 +82,7 @@ import type {
 import type { BuildLiveRunState } from '~/contexts/Build/reducer';
 import type { BuildRuntimeExplorationPlan } from '../types/runtimeObservationTypes';
 import {
+  useAppContext,
   useBuildContext,
   useKeyContext,
   useNotiContext,
@@ -310,6 +316,25 @@ export default function BuildEditor({
   const onUpdateTodayStats = useNotiContext(
     (v) => v.actions.onUpdateTodayStats
   );
+  const completeProjectChannelProposal = useAppContext(
+    (v) => v.requestHelpers.completeProjectChannelProposal
+  );
+  const initialProjectChannelId = Number(
+    (build as any)?.projectChannelSummary?.channelId || 0
+  );
+  const [hasLinkedProjectChannel, setHasLinkedProjectChannel] = useState(
+    () => initialProjectChannelId > 0
+  );
+  const [preferSoloLumineView, setPreferSoloLumineView] = useState(false);
+  const [studioTeamModalOpen, setStudioTeamModalOpen] = useState(false);
+  const [studioArchivedForumModalOpen, setStudioArchivedForumModalOpen] =
+    useState(false);
+  useEffect(() => {
+    setHasLinkedProjectChannel(initialProjectChannelId > 0);
+    setPreferSoloLumineView(false);
+    setStudioTeamModalOpen(false);
+    setStudioArchivedForumModalOpen(false);
+  }, [build.id, initialProjectChannelId]);
   const {
     cleanupBuildChatReferenceUploads,
     createBuildChatAssistantNote,
@@ -1231,6 +1256,124 @@ export default function BuildEditor({
     userId
   });
 
+  // P0 #5: End-to-end execution bridge for founder-approved ProjectChannel proposals.
+  // Drives the canonical Lumine generation + Build Energy billing flow and settles
+  // proposalStatus to preview_ready / failed on completion (never stuck in 'building').
+  const activeApprovedProposalRef = useRef<{
+    buildId: number;
+    messageId: number;
+    startedGenerating: boolean;
+  } | null>(null);
+  const consumedApprovedBuildKeyRef = useRef('');
+  const setMobilePanelTabRef = useRef(setMobilePanelTab);
+  setMobilePanelTabRef.current = setMobilePanelTab;
+
+  const handleLaunchApprovedProjectChannelBuild = useCallback(
+    async ({
+      messageId,
+      buildPrompt
+    }: {
+      messageId: number;
+      runRequestId: string;
+      buildPrompt: string;
+    }) => {
+      const rootId = Number(build.contributionRootBuildId || build.id || 0);
+      if (!rootId || !messageId || !buildPrompt.trim()) return;
+      activeApprovedProposalRef.current = {
+        buildId: rootId,
+        messageId,
+        startedGenerating: false
+      };
+      setMobilePanelTabRef.current('lumine');
+      try {
+        const launched = await sendBuildMessageText(buildPrompt);
+        if (
+          launched === false &&
+          activeApprovedProposalRef.current?.messageId === messageId
+        ) {
+          activeApprovedProposalRef.current = null;
+          await completeProjectChannelProposal({
+            buildId: rootId,
+            messageId,
+            status: 'failed'
+          }).catch(() => {});
+        }
+      } catch {
+        if (activeApprovedProposalRef.current?.messageId === messageId) {
+          activeApprovedProposalRef.current = null;
+          await completeProjectChannelProposal({
+            buildId: rootId,
+            messageId,
+            status: 'failed'
+          }).catch(() => {});
+        }
+      }
+    },
+    [
+      build.contributionRootBuildId,
+      build.id,
+      completeProjectChannelProposal,
+      sendBuildMessageText
+    ]
+  );
+
+  useEffect(() => {
+    const tracked = activeApprovedProposalRef.current;
+    if (!tracked) return;
+    if (currentBuildRunView.generating) {
+      tracked.startedGenerating = true;
+      return;
+    }
+    if (!tracked.startedGenerating) return;
+    activeApprovedProposalRef.current = null;
+    const failed = String(currentBuildRunView.status || '')
+      .toLowerCase()
+      .includes('error');
+    const latestArtifactVersionId = Number(
+      build.currentArtifactVersionId || 0
+    );
+    void completeProjectChannelProposal({
+      buildId: tracked.buildId,
+      messageId: tracked.messageId,
+      artifactVersionId:
+        !failed && latestArtifactVersionId > 0
+          ? latestArtifactVersionId
+          : undefined,
+      status: failed ? 'failed' : 'preview_ready'
+    }).catch(() => {});
+  }, [
+    build.currentArtifactVersionId,
+    completeProjectChannelProposal,
+    currentBuildRunView.generating,
+    currentBuildRunView.status
+  ]);
+
+  useEffect(() => {
+    const incoming = (location.state as any)?.approvedProjectChannelBuild;
+    if (
+      !incoming?.messageId ||
+      !incoming?.buildPrompt ||
+      !isOwner ||
+      consumedApprovedBuildKeyRef.current ===
+        `${incoming.messageId}:${incoming.runRequestId}`
+    ) {
+      return;
+    }
+    consumedApprovedBuildKeyRef.current = `${incoming.messageId}:${incoming.runRequestId}`;
+    navigate(location.pathname + location.search, {
+      replace: true,
+      state: {}
+    });
+    void handleLaunchApprovedProjectChannelBuild(incoming);
+  }, [
+    handleLaunchApprovedProjectChannelBuild,
+    isOwner,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate
+  ]);
+
   useEffect(() => {
     if (!branchMainUpdateRootBuildId || !branchMainUpdateContributionBuildId) {
       branchMainUpdateCheckIdRef.current += 1;
@@ -2071,8 +2214,88 @@ export default function BuildEditor({
           routeForumThreadId || buildWorkspaceUi?.selectedForumThreadId || 0
         }
         onSelectedForumThreadChange={handleBuildWorkspaceForumThreadChange}
+        onLaunchApprovedProjectChannelBuild={
+          isOwner ? handleLaunchApprovedProjectChannelBuild : undefined
+        }
+        onInspectProjectChannelPreview={() => {
+          previewPanelRef.current?.showPreview();
+          setMobilePanelTab('preview');
+        }}
+        onInspectProjectChannelDiff={(_messageId, paths) => {
+          previewPanelRef.current?.showChanges(paths[0]);
+          setMobilePanelTab('preview');
+        }}
+        onProjectChannelLinked={() => {
+          setHasLinkedProjectChannel(true);
+          setPreferSoloLumineView(false);
+        }}
       />
     ),
+    unifiedProjectChannelActive:
+      !currentBuildIsContributionFork &&
+      hasLinkedProjectChannel &&
+      !preferSoloLumineView,
+    onReturnToTeamChannel:
+      !currentBuildIsContributionFork &&
+      hasLinkedProjectChannel &&
+      preferSoloLumineView
+        ? () => setPreferSoloLumineView(false)
+        : undefined,
+    unifiedProjectChannelPanel: !currentBuildIsContributionFork ? (
+      <ProjectChannel
+        surface="studio"
+        buildId={build.id}
+        onUnlinked={() => setHasLinkedProjectChannel(false)}
+        studioBridge={{
+          activeRunState: currentBuildRunView.generating ? 'running' : 'idle',
+          archivedForumThreadCount: Number(
+            (build as any)?.archivedForumThreadCount || 0
+          ),
+          onStateLoaded: (loadedState) => {
+            if (loadedState?.link?.channelId) {
+              setHasLinkedProjectChannel(true);
+            }
+          },
+          onLaunchApprovedBuild: isOwner
+            ? handleLaunchApprovedProjectChannelBuild
+            : undefined,
+          onInspectPreviewVersion: () => {
+            previewPanelRef.current?.showPreview();
+            setMobilePanelTab('preview');
+          },
+          onInspectDiff: (_messageId, paths) => {
+            previewPanelRef.current?.showChanges(paths[0]);
+            setMobilePanelTab('preview');
+          },
+          onOpenArchivedForum:
+            Number((build as any)?.archivedForumThreadCount || 0) > 0
+              ? () => setStudioArchivedForumModalOpen(true)
+              : undefined,
+          studioTeamMenuItems: [
+            {
+              key: 'team-invites',
+              label: (
+                <>
+                  <Icon icon="users" />
+                  <span>Team &amp; Invites</span>
+                </>
+              ),
+              onClick: () => setStudioTeamModalOpen(true)
+            },
+            {
+              key: 'solo-lumine-view',
+              label: (
+                <>
+                  <Icon icon="sparkles" />
+                  <span>Solo Lumine History</span>
+                </>
+              ),
+              onClick: () => setPreferSoloLumineView(true)
+            }
+          ]
+        }}
+      />
+    ) : undefined,
     messages: mergedChatMessages,
     executionPlan: currentBuildRunView.executionPlan,
     scopedPlanQuestion: resolveScopedPlanQuestion(
@@ -2374,6 +2597,79 @@ export default function BuildEditor({
         workspaceShellRef={workspaceShellRef}
         workspaceShellStyle={workspaceShellStyle}
       />
+      {studioTeamModalOpen ? (
+        <Modal
+          modalKey="BuildStudioTeamSheetModal"
+          isOpen
+          onClose={() => setStudioTeamModalOpen(false)}
+          size="lg"
+          title="Team & Collaboration"
+          closeOnBackdropClick
+          footer={
+            <Button
+              variant="ghost"
+              onClick={() => setStudioTeamModalOpen(false)}
+            >
+              Done
+            </Button>
+          }
+        >
+          <div style={{ maxHeight: '72vh', overflowY: 'auto', width: '100%' }}>
+            <CollaborationPanel
+              build={build}
+              embedded
+              hideProjectChannel
+              isOwner={isOwner}
+              onBuildPatch={handleBuildCollaborationPatch}
+              onBuildReload={handleBuildReloadFromServer}
+              onContributionBranchCreated={handleContributionBranchCreated}
+              onCanonicalMerge={handleBuildContributionMerge}
+              onVersionProjectFilesUpdate={handleBuildContributionMerge}
+              onBeforeContributionAction={handleBeforeContributionAction}
+              onAskLumineToResolveConflicts={
+                handleAskLumineToResolveMergeConflicts
+              }
+              mainUpdateNoticeControl={branchMainUpdateNoticeControl}
+              lumineRunActive={currentBuildRunView.generating}
+              projectLumineFixControl={projectLumineFixControl}
+              onAcceptedContributorCountChange={setAcceptedContributorCount}
+              onOpenCollaborationSettings={handleOpenCollaborationSettingsModal}
+              initialScrollTop={buildWorkspaceScrollTops.people || 0}
+              onScrollTopChange={(scrollTop) =>
+                handleBuildWorkspaceCommunicationScrollChange(
+                  'people',
+                  scrollTop
+                )
+              }
+              initialSelectedForumThreadId={
+                routeForumThreadId ||
+                buildWorkspaceUi?.selectedForumThreadId ||
+                0
+              }
+              onSelectedForumThreadChange={handleBuildWorkspaceForumThreadChange}
+            />
+          </div>
+        </Modal>
+      ) : null}
+      {studioArchivedForumModalOpen ? (
+        <CollaborationPanel
+          build={build}
+          embedded
+          hideProjectChannel
+          archivedForumModalOnly
+          onCloseArchivedForumModal={() =>
+            setStudioArchivedForumModalOpen(false)
+          }
+          isOwner={isOwner}
+          onBuildPatch={handleBuildCollaborationPatch}
+          onBuildReload={handleBuildReloadFromServer}
+          onCanonicalMerge={handleBuildContributionMerge}
+          initialSelectedForumThreadId={
+            routeForumThreadId || buildWorkspaceUi?.selectedForumThreadId || 0
+          }
+          onSelectedForumThreadChange={handleBuildWorkspaceForumThreadChange}
+        />
+      ) : null}
       <Modals
         build={build}
         canEditMetadata={canEditCurrentBuildMetadata}

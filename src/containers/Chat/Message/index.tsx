@@ -23,6 +23,9 @@ import { useContentState, useLazyLoad } from '~/helpers/hooks';
 import { MessageHeights } from '~/constants/state';
 import { loadChatMessageInBatch } from './messageLoadBatch';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import ProjectMessageRow from '~/components/Build/ProjectChannel/ProjectMessageRow';
+import { chatMessageWrapperClass } from '~/components/Build/ProjectChannel/styles';
 
 function Message({
   channelId,
@@ -225,6 +228,12 @@ function Message({
     return rootType === 'modification' && !!rootId;
   }, [rootId, rootType]);
 
+  const projectChannelChat = useProjectChannelChat();
+  const projectChannelMsg =
+    projectChannelChat && message?.id
+      ? projectChannelChat.messagesById.get(Number(message.id)) || null
+      : null;
+
   const isAIMessage = useMemo(() => {
     return (
       userId === Number(ZERO_TWINKLE_ID) || userId === Number(CIEL_TWINKLE_ID)
@@ -329,6 +338,24 @@ function Message({
           >
             {!message?.isLoaded && !message?.isNotification ? (
               <LoadingPlaceholder />
+            ) : projectChannelMsg?.meta && projectChannelChat ? (
+              <div className={chatMessageWrapperClass}>
+                <ProjectMessageRow
+                  surface="chat"
+                  message={projectChannelMsg}
+                  ownerUsername={projectChannelChat.state.build.ownerUsername}
+                  isFounder={projectChannelChat.state.permissions.isFounder}
+                  actionBusyId={projectChannelChat.actionBusyId}
+                  onApproveProposal={projectChannelChat.onApproveProposal}
+                  onDismissProposal={projectChannelChat.onDismissProposal}
+                  onTryOptionB={projectChannelChat.onTryOptionB}
+                  onHandToCli={projectChannelChat.onHandToCli}
+                  onOpenCliGuide={projectChannelChat.onOpenCliGuide}
+                  onInspectPreview={projectChannelChat.onInspectPreview}
+                  onInspectDiff={projectChannelChat.onInspectDiff}
+                  onToggleVote={projectChannelChat.onToggleVote}
+                />
+              </div>
             ) : contentShown || isOneOfVisibleMessages ? (
               <MessageBody
                 groupWithPrevious={groupWithPrevious && !isAIMessage}

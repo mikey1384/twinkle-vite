@@ -37,6 +37,9 @@ import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 const panelClass = css`
   display: flex;
   flex-direction: column;
+  flex: 1 1 0;
+  height: 100%;
+  width: 100%;
   min-height: 0;
   overflow: hidden;
   border-right: 1px solid var(--ui-border);
@@ -54,9 +57,7 @@ const communicationTabsClass = css`
   padding: 0.75rem 0.9rem;
   border-bottom: 1px solid var(--ui-border);
   background: #fff;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: none;
-  }
+  flex-shrink: 0;
 `;
 
 const communicationHeaderClass = css`
@@ -70,9 +71,38 @@ const communicationHeaderClass = css`
   padding: 0.75rem 0.9rem;
   border-bottom: 1px solid var(--ui-border);
   background: #fff;
-  /* Compact layouts move Main and communication modes to the Workspace top bar. */
+  flex-shrink: 0;
   @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: none;
+    display: flex;
+    justify-content: center;
+  }
+`;
+
+const returnToTeamChannelBannerClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.65rem 1.1rem;
+  background: linear-gradient(90deg, #eff6ff 0%, #f5f3ff 100%);
+  border-bottom: 1px solid #dbeafe;
+  flex-shrink: 0;
+`;
+
+const returnToTeamChannelBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid #93c5fd;
+  background: #ffffff;
+  color: #1d4ed8;
+  border-radius: 999px;
+  padding: 0.35rem 0.95rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+  &:hover {
+    background: #eff6ff;
   }
 `;
 
@@ -158,6 +188,9 @@ export default function ChatPanel({
   showMainProjectNavigation,
   onOpenMainProject,
   peoplePanel,
+  unifiedProjectChannelPanel,
+  unifiedProjectChannelActive = false,
+  onReturnToTeamChannel,
   versionsPanel,
   luminePanelOverride,
   lumineTabLabel = 'Lumine',
@@ -873,14 +906,105 @@ export default function ChatPanel({
         } as React.CSSProperties
       }
     >
-      {mainProjectNavigationShown ? (
-        <div className={communicationHeaderClass}>
-          <MainProjectButton
-            className={desktopOnlyMainButtonClass}
-            onClick={onOpenMainProject}
-          />
-          {communicationOptions.length > 1 ? (
-            <div className={communicationHeaderTabsSlotClass}>
+      {unifiedProjectChannelActive && unifiedProjectChannelPanel ? (
+        <div
+          className={peoplePaneClass}
+          data-testid="studio-unified-project-channel-pane"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            height: '100%',
+            overflow: 'hidden'
+          }}
+        >
+          {generating ? (
+            <div
+              style={{
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.8rem',
+                padding: '0.65rem 1.1rem',
+                background: 'linear-gradient(90deg, #eff6ff 0%, #f5f3ff 100%)',
+                borderBottom: '1px solid #dbeafe',
+                fontSize: '1.25rem',
+                fontWeight: 700,
+                color: '#1d4ed8'
+              }}
+            >
+              <span>
+                {generatingStatus || 'Lumine is building your preview...'}
+              </span>
+              <button
+                type="button"
+                onClick={onStopGeneration}
+                style={{
+                  border: '1px solid #fca5a5',
+                  background: '#fef2f2',
+                  color: '#b91c1c',
+                  borderRadius: '8px',
+                  padding: '0.3rem 0.8rem',
+                  fontSize: '1.15rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                Stop
+              </button>
+            </div>
+          ) : null}
+          <div style={{ flex: '1 1 0', minHeight: 0, overflow: 'hidden' }}>
+            {unifiedProjectChannelPanel}
+          </div>
+        </div>
+      ) : (
+        <>
+          {onReturnToTeamChannel ? (
+            <div className={returnToTeamChannelBannerClass}>
+              <span
+                style={{
+                  fontSize: '1.25rem',
+                  fontWeight: 700,
+                  color: '#334155'
+                }}
+              >
+                Viewing solo Lumine history
+              </span>
+              <button
+                type="button"
+                className={returnToTeamChannelBtnClass}
+                onClick={onReturnToTeamChannel}
+              >
+                &larr; Back to Team Channel
+              </button>
+            </div>
+          ) : null}
+          {mainProjectNavigationShown ? (
+            <div className={communicationHeaderClass}>
+              <MainProjectButton
+                className={desktopOnlyMainButtonClass}
+                onClick={onOpenMainProject}
+              />
+              {communicationOptions.length > 1 ? (
+                <div className={communicationHeaderTabsSlotClass}>
+                  <SegmentedToggle
+                    value={activeCommunicationMode}
+                    options={communicationOptions}
+                    onChange={handleCommunicationModeChange}
+                    ariaLabel="Switch communication mode"
+                    size="sm"
+                  />
+                </div>
+              ) : null}
+              <span
+                className={communicationHeaderSpacerClass}
+                aria-hidden="true"
+              />
+            </div>
+          ) : communicationOptions.length > 1 ? (
+            <div className={communicationTabsClass}>
               <SegmentedToggle
                 value={activeCommunicationMode}
                 options={communicationOptions}
@@ -890,28 +1014,15 @@ export default function ChatPanel({
               />
             </div>
           ) : null}
-          <span className={communicationHeaderSpacerClass} aria-hidden="true" />
-        </div>
-      ) : communicationOptions.length > 1 ? (
-        <div className={communicationTabsClass}>
-          <SegmentedToggle
-            value={activeCommunicationMode}
-            options={communicationOptions}
-            onChange={handleCommunicationModeChange}
-            ariaLabel="Switch communication mode"
-            size="sm"
-          />
-        </div>
-      ) : null}
-      {activeCommunicationMode === 'people' ? (
-        <div className={peoplePaneClass}>{peoplePanel}</div>
-      ) : activeCommunicationMode === 'versions' ? (
-        <div className={peoplePaneClass}>
-          {versionsPanel || luminePanelOverride}
-        </div>
-      ) : luminePanelOverride ? (
-        <div className={peoplePaneClass}>{luminePanelOverride}</div>
-      ) : (
+          {activeCommunicationMode === 'people' ? (
+            <div className={peoplePaneClass}>{peoplePanel}</div>
+          ) : activeCommunicationMode === 'versions' ? (
+            <div className={peoplePaneClass}>
+              {versionsPanel || luminePanelOverride}
+            </div>
+          ) : luminePanelOverride ? (
+            <div className={peoplePaneClass}>{luminePanelOverride}</div>
+          ) : (
         <div className={lumineSurfaceClass}>
           <div
             className={lumineConversationClass}
@@ -1119,6 +1230,8 @@ export default function ChatPanel({
             </RoadmapWorkspace>
           ) : null}
         </div>
+      )}
+        </>
       )}
       <RuntimeUploadsModal
         buildId={buildId}

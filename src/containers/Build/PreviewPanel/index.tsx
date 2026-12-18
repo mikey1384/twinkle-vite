@@ -1,4 +1,5 @@
 import React, {
+  useCallback,
   useDeferredValue,
   useEffect,
   useImperativeHandle,
@@ -8,7 +9,7 @@ import React, {
   useSyncExternalStore
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useKeyContext, useViewContext } from '~/contexts';
+import { useAppContext, useKeyContext, useViewContext } from '~/contexts';
 import { socialWalkupStore } from '~/helpers/socialWalkups';
 import useBuildAudioMuted from '~/helpers/useBuildAudioMuted';
 import { css } from '@emotion/css';
@@ -27,6 +28,10 @@ import {
   serializeEditableProjectFiles
 } from './helpers/projectFiles';
 import CodeWorkspacePane from './CodeWorkspacePane';
+import {
+  LiveCodeEditor,
+  SourceDiffView
+} from '~/components/ArtifactWorkspace';
 import { useFrameManager } from './hooks/useFrameManager';
 import {
   buildEmptyRuntimeObservationState,
@@ -111,6 +116,9 @@ const GUEST_RESTRICTION_BANNER_TEXT =
   'Some features were restricted because this app uses user-only data. Sign in to access those parts.';
 
 const panelClass = css`
+  flex: 1 1 0;
+  height: 100%;
+  width: 100%;
   min-height: 0;
   min-width: 0;
   display: grid;
@@ -121,6 +129,9 @@ const panelClass = css`
 `;
 
 const runtimePanelClass = css`
+  flex: 1 1 0;
+  height: 100%;
+  width: 100%;
   min-height: 0;
   min-width: 0;
   display: grid;
@@ -185,7 +196,10 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       onExitInstance,
       onEscapeInstance,
       onInstanceFrameReady,
-      onPreviewBootStatusChange
+      onPreviewBootStatusChange,
+      hideToolbar = false,
+      controlledViewMode,
+      onViewModeChange
     }: PreviewPanelProps,
     ref
   ) {
@@ -203,7 +217,28 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         `${destination.pathname}${destination.search}${destination.hash}`
       );
     };
-    const [viewMode, setViewMode] = useState<WorkspaceViewMode>('preview');
+    const [internalViewMode, setInternalViewMode] =
+      useState<WorkspaceViewMode>('preview');
+    const viewMode = controlledViewMode ?? internalViewMode;
+    const viewModeRef = useRef<WorkspaceViewMode>(viewMode);
+    viewModeRef.current = viewMode;
+    const onViewModeChangeRef = useRef(onViewModeChange || null);
+    onViewModeChangeRef.current = onViewModeChange || null;
+    const setViewMode = useCallback(
+      (
+        next:
+          | WorkspaceViewMode
+          | ((prev: WorkspaceViewMode) => WorkspaceViewMode)
+      ) => {
+        const resolved =
+          typeof next === 'function' ? next(viewModeRef.current) : next;
+        if (controlledViewMode === undefined) {
+          setInternalViewMode(resolved);
+        }
+        onViewModeChangeRef.current?.(resolved);
+      },
+      [controlledViewMode]
+    );
     const previewRootRef = useRef<HTMLDivElement | null>(null);
     const onRuntimeObservationChangeRef = useRef(
       onRuntimeObservationChange || null
@@ -216,7 +251,12 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
     const availableWorkspaceViewOptions = useMemo(
       () =>
         workspaceViewOptions.filter((option) => {
-          if (option.value === 'code' && !codeWorkspaceAvailable) return false;
+          if (
+            (option.value === 'code' || option.value === 'changes') &&
+            !codeWorkspaceAvailable
+          ) {
+            return false;
+          }
           return true;
         }),
       [codeWorkspaceAvailable]
@@ -253,7 +293,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       if (!viewModeAvailable) {
         setViewMode('preview');
       }
-    }, [availableWorkspaceViewOptions, viewMode]);
+    }, [availableWorkspaceViewOptions, setViewMode, viewMode]);
     const [runtimeObservationState, setRuntimeObservationState] =
       useState<BuildRuntimeObservationState>(() =>
         buildEmptyRuntimeObservationState({
@@ -534,6 +574,26 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
             frame.focus();
           }
         });
+      },
+      showCode(filePath?: string) {
+        setViewMode('code');
+        if (filePath) {
+          setActiveFilePath(normalizeProjectFilePath(filePath));
+        }
+      },
+      showChanges(filePath?: string) {
+        if (!codeWorkspaceAvailable) return;
+        setViewMode('changes');
+        if (filePath) {
+          setActiveFilePath(normalizeProjectFilePath(filePath));
+        }
+      },
+      openHistory() {
+        setHistoryOpen(true);
+      },
+      reloadPreview() {
+        handleRetryPreviewBoot();
+        setPreviewAccessRetryNonce((nonce) => nonce + 1);
       },
       openProjectFileUploadPicker,
       openProjectFolderImportPicker,
@@ -1593,7 +1653,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         autoReturnToPreviewPendingRef.current = true;
         lastStreamingFocusFilePathRef.current = null;
       }
-    }, [isShowingStreamingCode, viewMode]);
+    }, [isShowingStreamingCode, setViewMode, viewMode]);
 
     useEffect(() => {
       if (runtimeOnly) return;
@@ -1603,7 +1663,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       if (viewMode !== 'preview') {
         setViewMode('preview');
       }
-    }, [isShowingStreamingCode, runtimeOnly, viewMode]);
+    }, [isShowingStreamingCode, runtimeOnly, setViewMode, viewMode]);
 
     useEffect(() => {
       if (!isShowingStreamingCode || !streamingFocusFilePath) return;
@@ -1648,7 +1708,12 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
 
     function handleViewModeChange(nextMode: WorkspaceViewMode) {
       if (nextMode === viewMode) return;
-      if (nextMode === 'code' && !codeWorkspaceAvailable) return;
+      if (
+        (nextMode === 'code' || nextMode === 'changes') &&
+        !codeWorkspaceAvailable
+      ) {
+        return;
+      }
       if (isShowingStreamingCode) {
         streamingAutoFollowEnabledRef.current = nextMode === 'code';
       }
@@ -1663,10 +1728,149 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       await stop(request);
     }
 
+    const loadBuildArtifactVersionFiles = useAppContext(
+      (v) => v.requestHelpers.loadBuildArtifactVersionFiles
+    );
+    const [previousSavedVersionState, setPreviousSavedVersionState] = useState<{
+      key: string;
+      filesByPath: Record<string, string>;
+    } | null>(null);
+    const previousSavedVersionKey = `${build.id}:${build.currentArtifactVersionId || 0}:${persistedProjectFilesSignature.length}`;
+
+    // P1 #5: Lazily load the actual prior saved artifact version's files when
+    // opening the Changes tab with no local unsaved edits, so SourceDiffView
+    // diffs against the real previous saved version instead of an empty string.
+    useEffect(() => {
+      if (
+        runtimeOnly ||
+        viewMode !== 'changes' ||
+        isShowingStreamingCode ||
+        hasUnsavedProjectFileChanges ||
+        !codeWorkspaceAvailable ||
+        !loadBuildArtifactVersionFiles ||
+        previousSavedVersionState?.key === previousSavedVersionKey
+      ) {
+        return;
+      }
+      let cancelled = false;
+      async function fetchPreviousSavedVersion() {
+        try {
+          let artifactId = Number(build.primaryArtifactId || 0);
+          if (!artifactId && listBuildArtifactsRef.current) {
+            const artifactsRes = await listBuildArtifactsRef.current(build.id);
+            artifactId = Number(artifactsRes?.artifacts?.[0]?.id || 0);
+          }
+          if (!artifactId || !listBuildArtifactVersionsRef.current) {
+            if (!cancelled) {
+              setPreviousSavedVersionState({
+                key: previousSavedVersionKey,
+                filesByPath: {}
+              });
+            }
+            return;
+          }
+          const versionsRes = await listBuildArtifactVersionsRef.current({
+            buildId: build.id,
+            artifactId,
+            limit: 6
+          });
+          const versionRows = Array.isArray(versionsRes?.versions)
+            ? versionsRes.versions
+            : [];
+          const currentVerId = Number(build.currentArtifactVersionId || 0);
+          const currentIdx = currentVerId
+            ? versionRows.findIndex((v: any) => Number(v?.id) === currentVerId)
+            : 0;
+          const prevVersion =
+            currentIdx >= 0 ? versionRows[currentIdx + 1] : versionRows[1];
+          if (!prevVersion?.id) {
+            if (!cancelled) {
+              setPreviousSavedVersionState({
+                key: previousSavedVersionKey,
+                filesByPath: {}
+              });
+            }
+            return;
+          }
+          const filesRes = await loadBuildArtifactVersionFiles({
+            buildId: build.id,
+            artifactId,
+            versionId: Number(prevVersion.id)
+          });
+          if (cancelled) return;
+          const filesByPath: Record<string, string> = {};
+          if (Array.isArray(filesRes?.files)) {
+            for (const f of filesRes.files) {
+              if (f?.path) {
+                filesByPath[normalizeProjectFilePath(f.path)] = String(
+                  f.content || ''
+                );
+              }
+            }
+          }
+          setPreviousSavedVersionState({
+            key: previousSavedVersionKey,
+            filesByPath
+          });
+        } catch {
+          if (!cancelled) {
+            setPreviousSavedVersionState({
+              key: previousSavedVersionKey,
+              filesByPath: {}
+            });
+          }
+        }
+      }
+      void fetchPreviousSavedVersion();
+      return () => {
+        cancelled = true;
+      };
+    }, [
+      build.currentArtifactVersionId,
+      build.id,
+      build.primaryArtifactId,
+      codeWorkspaceAvailable,
+      hasUnsavedProjectFileChanges,
+      isShowingStreamingCode,
+      listBuildArtifactVersionsRef,
+      listBuildArtifactsRef,
+      loadBuildArtifactVersionFiles,
+      previousSavedVersionKey,
+      previousSavedVersionState?.key,
+      runtimeOnly,
+      viewMode
+    ]);
+
+    const previousFilesContentByPath = useMemo(() => {
+      const map: Record<string, string> = {};
+      if (Array.isArray(build.previousProjectFiles)) {
+        for (const f of build.previousProjectFiles) {
+          if (f?.path) {
+            map[normalizeProjectFilePath(f.path)] = String(f.content || '');
+          }
+        }
+      }
+      if (
+        previousSavedVersionState?.key === previousSavedVersionKey &&
+        previousSavedVersionState.filesByPath
+      ) {
+        for (const [p, content] of Object.entries(
+          previousSavedVersionState.filesByPath
+        )) {
+          map[p] = content;
+        }
+      }
+      return map;
+    }, [
+      build.previousProjectFiles,
+      previousSavedVersionKey,
+      previousSavedVersionState
+    ]);
+
     return (
       <div
         ref={previewRootRef}
-        className={`${runtimeOnly ? runtimePanelClass : panelClass}${className ? ` ${className}` : ''}`}
+        className={`${runtimeOnly || hideToolbar ? runtimePanelClass : panelClass}${className ? ` ${className}` : ''}`}
       >
         <ProjectFileInputs
           projectAssetInputRef={projectAssetInputRef}
@@ -1682,7 +1886,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
             void handleUploadProjectFiles(fileList);
           }}
         />
-        {!runtimeOnly && (
+        {!runtimeOnly && !hideToolbar && (
           <WorkspaceToolbar
             isOwner={isOwner}
             viewMode={viewMode}
@@ -1693,7 +1897,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
           />
         )}
         {!runtimeOnly && viewMode !== 'manual' && draftSecretNotice}
-        {runtimeOnly && appHelperToolbarSlot
+        {(runtimeOnly || hideToolbar) && appHelperToolbarSlot
           ? createPortal(
               <AppHelperToolbarButton
                 pairing={appHelper}
@@ -1808,6 +2012,118 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
             <AgentManualPaneLoader
               capabilitySnapshot={resolvedCapabilitySnapshot}
             />
+          ) : viewMode === 'changes' ? (
+            isShowingStreamingCode ? (
+              <LiveCodeEditor
+                files={displayedProjectFiles}
+                persistedFileContentByPath={persistedFileContentByPath}
+                activeFilePath={activeFilePath}
+                following={streamingAutoFollowEnabledRef.current}
+                onSelectFile={(path) => {
+                  streamingAutoFollowEnabledRef.current = false;
+                  setActiveFilePath(path);
+                }}
+              />
+            ) : (
+              <div
+                data-testid="build-studio-changes-pane"
+                className={css`
+                  height: 100%;
+                  min-height: 0;
+                  display: flex;
+                  flex-direction: column;
+                  background: #ffffff;
+                `}
+              >
+                {displayedProjectFiles.length > 0 ? (
+                  <div
+                    className={css`
+                      display: flex;
+                      align-items: center;
+                      gap: 0.55rem;
+                      padding: 0.7rem 1rem;
+                      border-bottom: 1px solid var(--chat-panel-border, #e2e8f0);
+                      background: #f8fafc;
+                      overflow-x: auto;
+                      flex-shrink: 0;
+                    `}
+                  >
+                    {displayedProjectFiles.map((file) => {
+                      const prevContent = hasUnsavedProjectFileChanges
+                        ? (persistedFileContentByPath.get(file.path) ?? '')
+                        : (previousFilesContentByPath[file.path] ??
+                          persistedFileContentByPath.get(file.path) ??
+                          '');
+                      const changed = prevContent !== file.content;
+                      return (
+                        <button
+                          key={file.path}
+                          type="button"
+                          onClick={() => setActiveFilePath(file.path)}
+                          className={css`
+                            padding: 0.42rem 0.9rem;
+                            border-radius: 999px;
+                            border: 1px solid
+                              ${file.path === activeFile?.path
+                                ? '#60a5fa'
+                                : '#cbd5e1'};
+                            background: ${file.path === activeFile?.path
+                              ? '#eff6ff'
+                              : '#ffffff'};
+                            color: ${file.path === activeFile?.path
+                              ? '#1d4ed8'
+                              : '#334155'};
+                            font-size: 1.2rem;
+                            font-weight: 700;
+                            cursor: pointer;
+                            white-space: nowrap;
+                          `}
+                        >
+                          {file.path.replace(/^\//, '')}
+                          {changed ? ' •' : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                <div
+                  className={css`
+                    flex: 1 1 0;
+                    min-height: 0;
+                    height: 100%;
+                    display: flex;
+                    flex-direction: column;
+                    overflow: hidden;
+                  `}
+                >
+                  <SourceDiffView
+                    previousCode={
+                      activeFile
+                        ? hasUnsavedProjectFileChanges
+                          ? (persistedFileContentByPath.get(activeFile.path) ??
+                            '')
+                          : (previousFilesContentByPath[activeFile.path] ??
+                            persistedFileContentByPath.get(activeFile.path) ??
+                            '')
+                        : ''
+                    }
+                    currentCode={activeFile?.content || ''}
+                    filePath={activeFile?.path || '/index.html'}
+                    previousLabel={
+                      hasUnsavedProjectFileChanges
+                        ? 'Saved version'
+                        : 'Previous version'
+                    }
+                    currentLabel={
+                      hasUnsavedProjectFileChanges
+                        ? 'Unsaved edits'
+                        : 'Current version'
+                    }
+                    emptyMessage="No file changes yet — edit a file or let Lumine build a preview to inspect changes here."
+                  />
+                </div>
+              </div>
+            )
           ) : (
             <CodeWorkspacePane
               displayedProjectFiles={displayedProjectFiles}

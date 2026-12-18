@@ -66,9 +66,17 @@ export default function ConceptLabCard({
   const [loaded, setLoaded] = useState<{ id: number; html: string } | null>(
     null
   );
+  const [previousLoaded, setPreviousLoaded] = useState<{
+    id: number;
+    html: string;
+  } | null>(null);
   const html =
     lab.html ||
     (loaded?.id === lab.id ? loaded.html : getCachedConceptLabHtml(lab.id));
+  const previousHtml = lab.previousLabId
+    ? getCachedConceptLabHtml(lab.previousLabId) ||
+      (previousLoaded?.id === lab.previousLabId ? previousLoaded.html : null)
+    : null;
   const [error, setError] = useState('');
   const [remixing, setRemixing] = useState(false);
   const [attached, setAttached] = useState(false);
@@ -101,6 +109,29 @@ export default function ConceptLabCard({
     // Request helpers are stable context actions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lab.id, html, reload]);
+
+  useEffect(() => {
+    const prevId = lab.previousLabId;
+    if (!expanded || !prevId || previousHtml) return;
+    let current = true;
+    loadConceptLab(prevId)
+      .then((result: any) => {
+        if (!current) return;
+        const prevSource = result?.lab?.html;
+        if (typeof prevSource === 'string' && prevSource.trim()) {
+          setCachedConceptLabHtml(prevId, prevSource);
+          setPreviousLoaded({ id: prevId, html: prevSource });
+        }
+      })
+      .catch(() => {
+        /* Previous version diff is progressive; ignore fetch errors quietly. */
+      });
+    return () => {
+      current = false;
+    };
+    // Request helpers are stable context actions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, lab.previousLabId, previousHtml]);
 
   const toggle = useCallback(
     (open: boolean) => {
@@ -171,6 +202,8 @@ export default function ConceptLabCard({
     >
       <ConceptLabModal
         lab={lab}
+        html={html}
+        previousHtml={previousHtml}
         expanded={expanded}
         onToggle={toggle}
         assistant={assistant}
@@ -219,7 +252,21 @@ export default function ConceptLabCard({
             role="status"
           >
             {error ? (
-              <button type="button" onClick={refresh}>
+              <button
+                type="button"
+                onClick={refresh}
+                className={css`
+                  min-height: 42px;
+                  padding: 0 14px;
+                  border-radius: 10px;
+                  border: 1px solid #d1dae8;
+                  background: #f7f9fc;
+                  color: #1f5bb5;
+                  font: inherit;
+                  font-weight: 600;
+                  cursor: pointer;
+                `}
+              >
                 Try again
               </button>
             ) : (

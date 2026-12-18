@@ -1,4 +1,4 @@
-import React, { type ComponentProps } from 'react';
+import React, { useEffect, useState, type ComponentProps } from 'react';
 import { css } from '@emotion/css';
 import ChannelHeader from './ChannelHeader';
 import DisplayedMessages from './DisplayedMessages';
@@ -7,6 +7,10 @@ import { chatComposerClass } from '../../containers';
 import { useChatPins } from '../../Pins/context';
 import BlockedChatNotice from '~/components/ChatSafety/BlockedChatNotice';
 import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
+import { ProjectChannelChatProvider } from '~/components/Build/ProjectChannel/ChatContext';
+import type { ProjectChannelState } from '~/components/Build/ProjectChannel/types';
+import { useAppContext } from '~/contexts';
+import { GENERAL_CHAT_ID } from '~/constants/defaultValues';
 
 export default function Content({
   catchUpStatusShown,
@@ -30,6 +34,45 @@ export default function Content({
   onRetryCatchUp: () => void;
 }) {
   const blockList = useBlockedUsers();
+  const loadProjectChannelByChatId = useAppContext(
+    (v) => v.requestHelpers.loadProjectChannelByChatId
+  );
+  const currentChannel = channelHeaderProps.currentChannel;
+  const currentChannelId = Number(currentChannel?.id || 0);
+  const canHaveProjectChannel =
+    currentChannelId > 0 &&
+    currentChannelId !== GENERAL_CHAT_ID &&
+    !currentChannel?.twoPeople &&
+    !currentChannel?.isClass &&
+    !subchannel?.id;
+  const [linkedProjectChannel, setLinkedProjectChannel] =
+    useState<ProjectChannelState | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    // P1 #10: Always reset immediately when switching channels so a previous
+    // channel's Project Strip never flashes on the next channel.
+    setLinkedProjectChannel(null);
+    if (!canHaveProjectChannel || !loadProjectChannelByChatId) {
+      return;
+    }
+    loadProjectChannelByChatId({ channelId: currentChannelId })
+      .then((data: any) => {
+        if (cancelled) return;
+        if (data && data.link && data.build) {
+          setLinkedProjectChannel(data as ProjectChannelState);
+        } else {
+          setLinkedProjectChannel(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedProjectChannel(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canHaveProjectChannel, currentChannelId, loadProjectChannelByChatId]);
+
   const partner = channelHeaderProps.partner;
   const blockedPartner =
     channelHeaderProps.currentChannel.twoPeople &&
@@ -38,6 +81,26 @@ export default function Content({
     blockList.blockedIds.has(Number(partner.id))
       ? { id: Number(partner.id), username: partner.username }
       : null;
+
+  // P1 #8: Match currentChannelId synchronously during render AND keep
+  // ProjectChannelChatProvider stably mounted so hydrating, unlinking, or
+  // switching channels never remounts DisplayedMessages or ChannelHeader.
+  const matchingLinkedProjectChannel =
+    linkedProjectChannel?.link &&
+    Number(linkedProjectChannel.link.channelId) === currentChannelId
+      ? linkedProjectChannel
+      : null;
+
+  // P1 #10 & Mikey 2026-12-17: Preserve 100% of native /chat capabilities
+  // (DisplayedMessages, pagination, uploads, replies, reactions, trades, games,
+  // pins, MessageInput) while consolidating ChannelHeader + ProjectStrip into
+  // ONE single header row (with Topics hidden on linked Lumine project groups).
+  const headerAndMessages = (
+    <>
+      {!subchannel?.isRestricted && <ChannelHeader {...channelHeaderProps} />}
+      <DisplayedMessages {...displayedMessagesProps} />
+    </>
+  );
   return (
     <>
       <div
@@ -55,8 +118,12 @@ export default function Content({
         `}
         style={{ height: containerHeight }}
       >
-        {!subchannel?.isRestricted && <ChannelHeader {...channelHeaderProps} />}
-        <DisplayedMessages {...displayedMessagesProps} />
+        <ProjectChannelChatProvider
+          initialState={matchingLinkedProjectChannel}
+          onUnlinked={() => setLinkedProjectChannel(null)}
+        >
+          {headerAndMessages}
+        </ProjectChannelChatProvider>
       </div>
       <div data-chat-composer className={chatComposerClass}>
         {catchUpStatusShown && (

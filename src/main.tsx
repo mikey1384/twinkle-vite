@@ -204,6 +204,7 @@ import { faSurprise } from '@fortawesome/pro-solid-svg-icons/faSurprise';
 import { faSync } from '@fortawesome/pro-solid-svg-icons/faSync';
 import { faTag } from '@fortawesome/pro-solid-svg-icons/faTag';
 import { faTasks } from '@fortawesome/pro-solid-svg-icons/faTasks';
+import { faTerminal } from '@fortawesome/pro-solid-svg-icons/faTerminal';
 import { faThumbtack } from '@fortawesome/pro-solid-svg-icons/faThumbtack';
 import { faThumbtack as farThumbtack } from '@fortawesome/pro-regular-svg-icons/faThumbtack';
 import { faThumbsDown } from '@fortawesome/pro-solid-svg-icons/faThumbsDown';
@@ -462,6 +463,7 @@ library.add(
   faSync,
   faTag,
   faTasks,
+  faTerminal,
   faThumbsDown,
   faThumbsUp,
   faThumbtack,

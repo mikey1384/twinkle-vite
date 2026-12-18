@@ -4381,6 +4381,26 @@ export default function buildRequestHelpers({
       }
     },
 
+    async loadBuildArtifactVersionFiles({
+      buildId,
+      artifactId,
+      versionId
+    }: {
+      buildId: number;
+      artifactId: number;
+      versionId: number;
+    }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/artifacts/${artifactId}/versions/${versionId}/files`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async restoreBuildArtifactVersion({
       buildId,
       artifactId,
@@ -9288,6 +9308,287 @@ export default function buildRequestHelpers({
         const { data } = await request.post(
           `${URL}/build/remix-concept-lab`,
           params,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async loadProjectChannel({
+      buildId,
+      limit,
+      beforeMessageId
+    }: {
+      buildId: number;
+      limit?: number;
+      beforeMessageId?: number;
+    }) {
+      try {
+        const params = new URLSearchParams();
+        if (limit) params.set('limit', String(limit));
+        if (beforeMessageId) {
+          params.set('beforeMessageId', String(beforeMessageId));
+        }
+        const query = params.toString();
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/project-channel${query ? `?${query}` : ''}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async loadProjectChannelByChatId({
+      channelId,
+      limit,
+      beforeMessageId
+    }: {
+      channelId: number;
+      limit?: number;
+      beforeMessageId?: number;
+    }) {
+      try {
+        const params = new URLSearchParams();
+        if (limit) params.set('limit', String(limit));
+        if (beforeMessageId) {
+          params.set('beforeMessageId', String(beforeMessageId));
+        }
+        const query = params.toString();
+        const { data } = await request.get(
+          `${URL}/build/project-channel/by-channel/${channelId}${query ? `?${query}` : ''}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async activateStudioProjectChannel({
+      buildId,
+      lumineDutyMode
+    }: {
+      buildId: number;
+      lumineDutyMode?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/studio`,
+          lumineDutyMode ? { lumineDutyMode } : {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async linkBuildProjectChannel({
+      buildId,
+      channelId,
+      lumineDutyMode
+    }: {
+      buildId: number;
+      channelId: number;
+      lumineDutyMode?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/link`,
+          { channelId, ...(lumineDutyMode ? { lumineDutyMode } : {}) },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async unlinkBuildProjectChannel({ buildId }: { buildId: number }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/unlink`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async updateProjectChannelDutyMode({
+      buildId,
+      lumineDutyMode
+    }: {
+      buildId: number;
+      lumineDutyMode: string;
+    }) {
+      try {
+        const { data } = await request.patch(
+          `${URL}/build/${buildId}/project-channel/duty`,
+          { lumineDutyMode },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async postProjectChannelMessage({
+      buildId,
+      content,
+      kind,
+      sourceMessageId
+    }: {
+      buildId: number;
+      content: string;
+      kind?: 'member_idea';
+      sourceMessageId?: number;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/messages`,
+          { content, ...(kind ? { kind } : {}), ...(sourceMessageId ? { sourceMessageId } : {}) },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async createProjectChannelProposal({
+      buildId,
+      sourceMessageId,
+      optionLabel
+    }: {
+      buildId: number;
+      sourceMessageId: number;
+      optionLabel?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/proposals`,
+          { sourceMessageId, ...(optionLabel ? { optionLabel } : {}) },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async approveProjectChannelProposal({
+      buildId,
+      messageId,
+      runRequestId
+    }: {
+      buildId: number;
+      messageId: number;
+      runRequestId?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/proposals/${messageId}/approve`,
+          runRequestId ? { runRequestId } : {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async completeProjectChannelProposal({
+      buildId,
+      messageId,
+      artifactVersionId,
+      diffSummary,
+      status
+    }: {
+      buildId: number;
+      messageId: number;
+      artifactVersionId?: number;
+      diffSummary?: unknown;
+      status?: 'preview_ready' | 'failed';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/proposals/${messageId}/complete`,
+          { artifactVersionId, diffSummary, status },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async dismissProjectChannelProposal({
+      buildId,
+      messageId
+    }: {
+      buildId: number;
+      messageId: number;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/proposals/${messageId}/dismiss`,
+          {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async toggleProjectChannelVote({
+      buildId,
+      messageId,
+      voteKind
+    }: {
+      buildId: number;
+      messageId: number;
+      voteKind: 'upvote_idea' | 'playtest_fixed' | 'playtest_bug';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/messages/${messageId}/vote`,
+          { voteKind },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async grantProjectChannelCredit({
+      buildId,
+      userId,
+      role,
+      sourceMessageId,
+      artifactVersionId,
+      note
+    }: {
+      buildId: number;
+      userId: number;
+      role: 'idea' | 'builder' | 'playtester';
+      sourceMessageId?: number;
+      artifactVersionId?: number;
+      note?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/credits`,
+          { userId, role, sourceMessageId, artifactVersionId, note },
           auth()
         );
         return data;

@@ -202,6 +202,41 @@ const panel = css`
   .heading svg {
     color: #416189;
   }
+  .heading button,
+  .thread button,
+  .composer button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 550;
+    min-width: 42px;
+    min-height: 42px;
+    border-radius: 10px;
+    padding: 0 10px;
+    font-size: 1.4rem;
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    &:focus-visible {
+      outline: 2px solid #418ceb;
+      outline-offset: -2px;
+    }
+  }
+  .heading button {
+    background: transparent;
+    color: #435367;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        background: #edf2f8;
+        color: #192332;
+      }
+    }
+  }
   .thread {
     flex: 1;
     min-height: 0;
@@ -227,7 +262,13 @@ const panel = css`
     white-space: normal;
     text-align: left;
     background: #fff;
+    color: #192332;
     border: 1px solid #e0e5ee;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        background: #edf2f8;
+      }
+    }
   }
   form {
     margin: 12px;
@@ -275,8 +316,10 @@ const panel = css`
     color: white;
     border-radius: 50%;
   }
-  .composer button:hover:not(:disabled) {
-    background: #16478f;
-    color: white;
+  @media (hover: hover) and (pointer: fine) {
+    .composer button:hover:not(:disabled) {
+      background: #16478f;
+      color: white;
+    }
   }
 `;

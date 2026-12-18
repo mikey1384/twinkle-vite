@@ -384,6 +384,10 @@ export interface ChatPanelProps {
   showMainProjectNavigation?: boolean;
   onOpenMainProject?: () => void;
   peoplePanel?: ReactNode;
+  unifiedProjectChannelPanel?: ReactNode;
+  unifiedProjectChannelActive?: boolean;
+  onReturnToTeamChannel?: () => void;
+  onOpenTeamUpModal?: () => void;
   versionsPanel?: ReactNode;
   luminePanelOverride?: ReactNode;
   lumineTabLabel?: string;

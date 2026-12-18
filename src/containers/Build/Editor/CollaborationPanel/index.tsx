@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
+import Modal from '~/components/Modal';
+import Button from '~/components/Button';
+import ProjectChannel from '~/components/Build/ProjectChannel';
 import { useAppContext, useBuildContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
 import { mobileMaxWidth } from '~/constants/css';
@@ -85,6 +88,31 @@ const embeddedBodyStackClass = css`
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  height: 100%;
+  min-height: 0;
+`;
+
+const studioProjectChannelCardClass = css`
+  display: flex;
+  flex-direction: column;
+  height: clamp(360px, 60vh, 620px);
+  min-height: 340px;
+  border: 1px solid var(--chat-panel-border, #e2e8f0);
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+`;
+
+const studioEmbeddedProjectChannelCardClass = css`
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 100%;
+  height: 100%;
+  min-height: 340px;
+  max-height: 660px;
+  border: 1px solid var(--chat-panel-border, #e2e8f0);
+  border-radius: 12px;
+  overflow: hidden;
 `;
 
 const splitClass = css`
@@ -112,9 +140,17 @@ export default function CollaborationPanel({
   initialScrollTop = 0,
   onScrollTopChange,
   initialSelectedForumThreadId = 0,
-  onSelectedForumThreadChange
+  onSelectedForumThreadChange,
+  onLaunchApprovedProjectChannelBuild,
+  onInspectProjectChannelPreview,
+  onInspectProjectChannelDiff,
+  onProjectChannelLinked,
+  hideProjectChannel = false,
+  archivedForumModalOnly = false,
+  onCloseArchivedForumModal
 }: CollaborationPanelProps) {
   const navigate = useNavigate();
+  const [archivedForumModalShown, setArchivedForumModalShown] = useState(false);
   const userId = useKeyContext((v) => v.myState.userId);
   const isContributionFork =
     normalizeContributionStatus(build.contributionStatus) !== 'none';
@@ -163,9 +199,6 @@ export default function CollaborationPanel({
   );
   const loadBuildContributionForumThreads = useAppContext(
     (v) => v.requestHelpers.loadBuildContributionForumThreads
-  );
-  const markBuildContributionForumViewed = useAppContext(
-    (v) => v.requestHelpers.markBuildContributionForumViewed
   );
   const createBuildContributionForumThread = useAppContext(
     (v) => v.requestHelpers.createBuildContributionForumThread
@@ -962,6 +995,29 @@ export default function CollaborationPanel({
 
   if (!canShowPanel) return null;
 
+  if (archivedForumModalOnly) {
+    return (
+      <Modal
+        modalKey="ArchivedBuildForumModal"
+        isOpen
+        size="lg"
+        title="Archived Build Forum (Read-Only)"
+        closeOnBackdropClick
+        onClose={() => onCloseArchivedForumModal?.()}
+        footer={
+          <Button
+            variant="ghost"
+            onClick={() => onCloseArchivedForumModal?.()}
+          >
+            Close
+          </Button>
+        }
+      >
+        <div style={{ width: '100%', textAlign: 'left' }}>{renderForum()}</div>
+      </Modal>
+    );
+  }
+
   return (
     <>
       <section
@@ -998,16 +1054,39 @@ export default function CollaborationPanel({
                 {isOwner && !isContributionFork ? (
                   <>
                     {renderOwnerTeamPanel({ showPrompt: false })}
-                    {renderOwnerContributions(true)}
+                    {renderProjectChannel()}
+                    {renderOwnerContributions(false)}
                   </>
                 ) : (
-                  <div className={splitClass}>{renderForum()}</div>
+                  <div className={splitClass}>{renderProjectChannel()}</div>
                 )}
               </>
             )}
           </div>
         ) : null}
       </section>
+      {archivedForumModalShown ? (
+        <Modal
+          modalKey="ArchivedBuildForumModal"
+          isOpen
+          size="lg"
+          title="Archived Build Forum (Read-Only)"
+          closeOnBackdropClick
+          onClose={() => setArchivedForumModalShown(false)}
+          footer={
+            <Button
+              variant="ghost"
+              onClick={() => setArchivedForumModalShown(false)}
+            >
+              Close
+            </Button>
+          }
+        >
+          <div style={{ width: '100%', textAlign: 'left' }}>
+            {renderForum()}
+          </div>
+        </Modal>
+      ) : null}
       {replaceMainConfirmShown ? (
         <ConfirmModal
           title="Replace Main?"
@@ -1042,17 +1121,58 @@ export default function CollaborationPanel({
     </>
   );
 
+  function renderProjectChannel() {
+    if (hideProjectChannel || !rootBuildId) return null;
+    const archivedForumThreadCount = Math.max(
+      Number((build as any).archivedForumThreadCount || 0),
+      forumThreads.length
+    );
+    return (
+      <div
+        className={
+          embedded
+            ? studioEmbeddedProjectChannelCardClass
+            : studioProjectChannelCardClass
+        }
+      >
+        <ProjectChannel
+          surface="studio"
+          buildId={rootBuildId}
+          studioBridge={{
+            activeRunState: lumineRunActive ? 'running' : 'idle',
+            archivedForumThreadCount,
+            onStateLoaded: (loadedState) => {
+              if (loadedState?.link?.channelId) {
+                onProjectChannelLinked?.();
+              }
+            },
+            onLaunchApprovedBuild: onLaunchApprovedProjectChannelBuild,
+            onInspectPreviewVersion: onInspectProjectChannelPreview,
+            onInspectDiff: onInspectProjectChannelDiff,
+            onOpenArchivedForum:
+              archivedForumThreadCount > 0
+                ? () => setArchivedForumModalShown(true)
+                : undefined
+          }}
+        />
+      </div>
+    );
+  }
+
   function renderEmbeddedBody() {
     if (isOwner && !isContributionFork) {
+      const hasPendingRequests = collaborationRequests.length > 0;
       return (
         <div className={embeddedBodyStackClass}>
-          {renderOwnerTeamPanel({
-            showJoinRequests: true,
-            showPrompt: false,
-            showTeamManagement: false
-          })}
-          {renderForum()}
-          {renderOwnerTeamPanel({ showJoinRequests: false })}
+          {hasPendingRequests
+            ? renderOwnerTeamPanel({
+                showJoinRequests: true,
+                showPrompt: false,
+                showTeamManagement: false
+              })
+            : null}
+          {renderProjectChannel()}
+          {renderOwnerTeamPanel({ showJoinRequests: !hasPendingRequests })}
         </div>
       );
     }
@@ -1060,7 +1180,7 @@ export default function CollaborationPanel({
       return (
         <div className={embeddedBodyStackClass}>
           {renderStandaloneProjectLumineFixNotice()}
-          {renderForum()}
+          {renderProjectChannel()}
         </div>
       );
     }
@@ -1072,7 +1192,7 @@ export default function CollaborationPanel({
       <div className={embeddedBodyStackClass}>
         {renderContributionDetail(ownerReview)}
         {renderSubmitToOwnerPanel()}
-        {renderForum()}
+        {renderProjectChannel()}
       </div>
     );
   }
@@ -1154,7 +1274,7 @@ export default function CollaborationPanel({
   }
 
   function renderOwnerContributions(showCommentsFallback = false) {
-    const emptyFallback = showCommentsFallback ? renderForum() : null;
+    const emptyFallback = showCommentsFallback ? renderProjectChannel() : null;
     return (
       <OwnerContributionsPanel
         emptyFallback={emptyFallback}
@@ -1859,9 +1979,9 @@ export default function CollaborationPanel({
   }
 
   async function acknowledgeForumScopeViewed({
-    contributionBuildId: viewedContributionBuildId,
+    contributionBuildId: _viewedContributionBuildId,
     position,
-    scope,
+    scope: _scope,
     scopeIdentity
   }: {
     contributionBuildId: number;
@@ -1887,37 +2007,10 @@ export default function CollaborationPanel({
     ) {
       return;
     }
-    forumMarkInFlightByScopeRef.current[scopeIdentity] = position;
-    try {
-      const result = await markBuildContributionForumViewed({
-        buildId: rootBuildId,
-        contributionBuildId: viewedContributionBuildId || null,
-        forumActivityPosition: position,
-        scope
-      });
-      const canonicalPosition = parseBuildForumActivityPosition(
-        result?.forumReadPosition
-      );
-      if (!canonicalPosition) return;
-      const currentMarkedPosition =
-        lastMarkedForumPositionByScopeRef.current[scopeIdentity];
-      if (
-        !currentMarkedPosition ||
-        compareBuildForumActivityPositions(
-          canonicalPosition,
-          currentMarkedPosition
-        ) > 0
-      ) {
-        lastMarkedForumPositionByScopeRef.current[scopeIdentity] =
-          canonicalPosition;
-      }
-    } catch (error) {
-      console.error('Failed to mark team forum as viewed:', error);
-    } finally {
-      if (forumMarkInFlightByScopeRef.current[scopeIdentity] === position) {
-        delete forumMarkInFlightByScopeRef.current[scopeIdentity];
-      }
-    }
+    // P2 #15: Build Forum writes are retired (410 Gone); no longer call
+    // PUT /:buildId/contribution-forum-viewed. Keep local scope marker only.
+    lastMarkedForumPositionByScopeRef.current[scopeIdentity] = position;
+    return;
   }
 
   async function handleCreateForumThread() {

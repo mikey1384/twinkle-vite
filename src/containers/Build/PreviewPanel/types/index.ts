@@ -49,6 +49,8 @@ export interface Build {
   // Server-issued hash of the canonical project files this client last
   // synced; the draft buffer captures it as its save base when reseeded.
   projectFilesHash?: string | null;
+  // Optional previous snapshot for idle Changes tab diff inspection.
+  previousProjectFiles?: Array<{ path: string; content?: string }> | null;
 }
 
 export interface PreviewMountContext {
@@ -183,6 +185,11 @@ export interface PreviewPanelProps {
   onEscapeInstance?: () => void;
   onInstanceFrameReady?: () => void;
   onPreviewBootStatusChange?: (status: PreviewBootStatus) => void;
+  // When mounted inside ArtifactWorkspaceShell, the shell owns the top toolbar
+  // and drives Preview | Code | Changes | Manual tabs.
+  hideToolbar?: boolean;
+  controlledViewMode?: 'preview' | 'code' | 'changes' | 'manual';
+  onViewModeChange?: (mode: 'preview' | 'code' | 'changes' | 'manual') => void;
 }
 
 export interface PreviewPanelHandle {
@@ -197,6 +204,10 @@ export interface PreviewPanelHandle {
   // Bring the live preview to the front (Preview view) and focus it, e.g.
   // for "Play it now" after a roadmap milestone.
   showPreview: () => void;
+  showCode: (filePath?: string) => void;
+  showChanges: (filePath?: string) => void;
+  openHistory: () => void;
+  reloadPreview: () => void;
   captureThumbnail: () => Promise<string>;
   uploadGeneratedProjectAsset: (
     options: BuildAgentAssetCreateOptions

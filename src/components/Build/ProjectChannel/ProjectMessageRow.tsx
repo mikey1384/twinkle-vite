@@ -1,0 +1,330 @@
+import React from 'react';
+import Icon from '~/components/Icon';
+import ProfilePic from '~/components/ProfilePic';
+import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import type { ProjectChannelMessage, ProjectChannelVoteKind } from './types';
+import {
+  approvePrimaryBtnClass,
+  authorNameClass,
+  builderAiTagClass,
+  chatBodyTextOverrideClass,
+  diffChipBtnClass,
+  lumineActionRowClass,
+  lumineAvatarClass,
+  lumineAvatarImgClass,
+  lumineCardClass,
+  lumineChatAlignedRowClass,
+  lumineChatAvatarClass,
+  lumineIndentedRowClass,
+  memberBubbleClass,
+  messageContentColClass,
+  messageHeaderClass,
+  messageRowClass,
+  previewActionBtnClass,
+  secondaryActionBtnClass,
+  statusChipClass,
+  timestampClass,
+  viaCliBadgeClass,
+  votePillClass,
+  voteRowClass
+} from './styles';
+
+function formatShortTime(ts: number): string {
+  if (!ts) return '';
+  try {
+    return new Date(ts * 1000).toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  } catch {
+    return '';
+  }
+}
+
+export default function ProjectMessageRow({
+  surface = 'studio',
+  message,
+  ownerUsername,
+  isFounder,
+  actionBusyId,
+  onApproveProposal,
+  onDismissProposal,
+  onTryOptionB,
+  onHandToCli,
+  onOpenCliGuide,
+  onInspectPreview,
+  onInspectDiff,
+  onToggleVote
+}: {
+  surface?: 'chat' | 'studio';
+  message: ProjectChannelMessage;
+  ownerUsername: string;
+  isFounder: boolean;
+  actionBusyId: string;
+  onApproveProposal: (messageId: number) => void;
+  onDismissProposal?: (messageId: number) => void;
+  onTryOptionB: (sourceMessageId: number) => void;
+  onHandToCli: (message: ProjectChannelMessage) => void;
+  onOpenCliGuide: (agentLabel?: string | null) => void;
+  onInspectPreview: (artifactVersionId: number) => void;
+  onInspectDiff: (messageId: number, paths: string[]) => void;
+  onToggleVote: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
+}) {
+  const meta = message.meta;
+  const isLumineCard =
+    meta?.kind === 'lumine_proposal' ||
+    meta?.kind === 'lumine_reply' ||
+    meta?.kind === 'cli_reply';
+  // Server-verified provenance ONLY (never spoofable via message text)
+  const isViaLumineCli = meta?.origin === 'lumine_cli';
+  const agentLabel = meta?.cliMeta?.agentLabel || null;
+  const isPendingProposal =
+    meta?.kind === 'lumine_proposal' &&
+    (meta.proposalStatus === 'proposed' || meta.proposalStatus === 'failed');
+  const isBuilding = meta?.proposalStatus === 'building';
+  const hasPreview = Boolean(meta?.artifactVersionId);
+  const diff = meta?.diffSummary;
+  const upvoteActive = message.votes.viewerVotes.includes('upvote_idea');
+  const fixedActive = message.votes.viewerVotes.includes('playtest_fixed');
+  const bugActive = message.votes.viewerVotes.includes('playtest_bug');
+
+  const isChatSurface = surface === 'chat';
+
+  if (isLumineCard) {
+    return (
+      <div
+        className={
+          isChatSurface ? lumineChatAlignedRowClass : lumineIndentedRowClass
+        }
+        data-testid={`pc-lumine-msg-${message.id}`}
+      >
+        <div
+          className={isChatSurface ? lumineChatAvatarClass : lumineAvatarClass}
+        >
+          <img
+            src={luminePortrait}
+            alt="Lumine"
+            className={lumineAvatarImgClass}
+          />
+        </div>
+        <div className={messageContentColClass}>
+          <div className={messageHeaderClass}>
+            <span className={authorNameClass}>Lumine</span>
+            <span className={builderAiTagClass}>Builder AI</span>
+            {isViaLumineCli ? (
+              <button
+                type="button"
+                className={viaCliBadgeClass}
+                onClick={() => onOpenCliGuide(agentLabel)}
+                title={
+                  agentLabel
+                    ? `Built with ${agentLabel} via Lumine CLI — click to learn how to use your own AI subscription`
+                    : 'Built via Lumine CLI — click to learn how to use your own AI subscription'
+                }
+                data-testid={`via-lumine-cli-badge-${message.id}`}
+              >
+                <Icon icon="code" />
+                via Lumine CLI{agentLabel ? ` · ${agentLabel}` : ''}
+              </button>
+            ) : null}
+            <span className={timestampClass}>
+              {formatShortTime(message.timeStamp)}
+            </span>
+          </div>
+
+          <div
+            className={`${lumineCardClass}${isChatSurface ? ` ${chatBodyTextOverrideClass}` : ''}`}
+          >
+            {message.content}
+          </div>
+
+          {isPendingProposal ? (
+            isFounder ? (
+              <div className={lumineActionRowClass}>
+                <button
+                  type="button"
+                  className={approvePrimaryBtnClass}
+                  disabled={actionBusyId === `approve-${message.id}`}
+                  onClick={() => onApproveProposal(message.id)}
+                  data-testid={`approve-build-btn-${message.id}`}
+                >
+                  <Icon icon="sparkles" />
+                  {actionBusyId === `approve-${message.id}`
+                    ? 'Starting Preview...'
+                    : meta?.proposalStatus === 'failed'
+                      ? 'Retry Preview Build'
+                      : 'Approve & Build Preview'}
+                </button>
+                <button
+                  type="button"
+                  className={secondaryActionBtnClass}
+                  disabled={actionBusyId === `optb-${message.id}`}
+                  onClick={() =>
+                    onTryOptionB(meta?.sourceMessageId || message.id)
+                  }
+                >
+                  Try Option B
+                </button>
+                <button
+                  type="button"
+                  className={secondaryActionBtnClass}
+                  onClick={() => onHandToCli(message)}
+                >
+                  <Icon icon="code" />
+                  Run in CLI
+                </button>
+              </div>
+            ) : (
+              <div>
+                <span className={statusChipClass}>
+                  Waiting for {ownerUsername} to approve
+                </span>
+              </div>
+            )
+          ) : null}
+
+          {isBuilding ? (
+            <div className={voteRowClass}>
+              <span className={statusChipClass}>
+                <Icon icon="spinner" spin />
+                Lumine is building a playable preview&hellip;
+              </span>
+              {isFounder && onDismissProposal ? (
+                <button
+                  type="button"
+                  className={secondaryActionBtnClass}
+                  disabled={actionBusyId === `dismiss-${message.id}`}
+                  onClick={() => onDismissProposal(message.id)}
+                >
+                  Cancel
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Opus P1-5: Unified 10px button/diff geometry; drop redundant "Preview ready" chip */}
+          {hasPreview || (diff && diff.filesChanged > 0) ? (
+            <div className={voteRowClass}>
+              {hasPreview && meta?.artifactVersionId ? (
+                <button
+                  type="button"
+                  className={previewActionBtnClass}
+                  onClick={() => onInspectPreview(meta.artifactVersionId!)}
+                  data-testid={`try-preview-btn-${message.id}`}
+                >
+                  <Icon icon="play" />
+                  Try Preview &middot; v{meta.artifactVersionId}
+                </button>
+              ) : null}
+              {diff && diff.filesChanged > 0 ? (
+                <button
+                  type="button"
+                  className={diffChipBtnClass}
+                  onClick={() => onInspectDiff(message.id, diff.paths)}
+                  data-testid={`files-changed-btn-${message.id}`}
+                  title={
+                    diff.paths?.length
+                      ? `Inspect code changes: ${diff.paths.join(', ')} (+${diff.addedLines} -${diff.removedLines})`
+                      : `Inspect code changes (+${diff.addedLines} -${diff.removedLines})`
+                  }
+                >
+                  <Icon icon="code" />
+                  {diff.filesChanged}{' '}
+                  {diff.filesChanged === 1 ? 'file' : 'files'} changed
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {hasPreview ? (
+            <div className={voteRowClass}>
+              <button
+                type="button"
+                className={votePillClass}
+                data-active={fixedActive ? 'true' : 'false'}
+                disabled={actionBusyId === `vote-${message.id}-playtest_fixed`}
+                onClick={() => onToggleVote(message.id, 'playtest_fixed')}
+              >
+                <span aria-hidden="true">👍</span>
+                Works great
+                {message.votes.playtest_fixed > 0
+                  ? ` · ${message.votes.playtest_fixed}`
+                  : ''}
+              </button>
+              <button
+                type="button"
+                className={votePillClass}
+                data-active={bugActive ? 'true' : 'false'}
+                disabled={actionBusyId === `vote-${message.id}-playtest_bug`}
+                onClick={() => onToggleVote(message.id, 'playtest_bug')}
+              >
+                <span aria-hidden="true">🐛</span>
+                Spot a bug
+                {message.votes.playtest_bug > 0
+                  ? ` · ${message.votes.playtest_bug}`
+                  : ''}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={messageRowClass}
+      data-testid={`pc-member-msg-${message.id}`}
+    >
+      <ProfilePic
+        style={{
+          width: isChatSurface ? '3.6rem' : '3.2rem',
+          height: isChatSurface ? '3.6rem' : '3.2rem',
+          flexShrink: 0
+        }}
+        userId={message.userId}
+        profilePicUrl={message.profilePicUrl || ''}
+      />
+      <div className={messageContentColClass}>
+        <div className={messageHeaderClass}>
+          <span className={authorNameClass}>{message.username}</span>
+          {meta?.kind === 'cli_prompt' && isViaLumineCli ? (
+            <button
+              type="button"
+              className={viaCliBadgeClass}
+              onClick={() => onOpenCliGuide(agentLabel)}
+            >
+              <Icon icon="code" />
+              via Lumine CLI
+            </button>
+          ) : null}
+          <span className={timestampClass}>
+            {formatShortTime(message.timeStamp)}
+          </span>
+        </div>
+        <div
+          className={`${memberBubbleClass}${isChatSurface ? ` ${chatBodyTextOverrideClass}` : ''}`}
+        >
+          {message.content}
+        </div>
+        {meta?.kind === 'member_idea' || message.votes.upvote_idea > 0 ? (
+          <div className={voteRowClass}>
+            <button
+              type="button"
+              className={votePillClass}
+              data-active={upvoteActive ? 'true' : 'false'}
+              disabled={actionBusyId === `vote-${message.id}-upvote_idea`}
+              onClick={() => onToggleVote(message.id, 'upvote_idea')}
+            >
+              <span aria-hidden="true">✨</span>
+              Upvote idea
+              {message.votes.upvote_idea > 0
+                ? ` · ${message.votes.upvote_idea}`
+                : ''}
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

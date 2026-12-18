@@ -189,4 +189,15 @@ export interface CollaborationPanelProps {
   onScrollTopChange?: (scrollTop: number) => void;
   initialSelectedForumThreadId?: number;
   onSelectedForumThreadChange?: (threadId: number) => void;
+  onLaunchApprovedProjectChannelBuild?: (payload: {
+    messageId: number;
+    runRequestId: string;
+    buildPrompt: string;
+  }) => void;
+  onInspectProjectChannelPreview?: (artifactVersionId: number) => void;
+  onInspectProjectChannelDiff?: (messageId: number, paths: string[]) => void;
+  onProjectChannelLinked?: () => void;
+  hideProjectChannel?: boolean;
+  archivedForumModalOnly?: boolean;
+  onCloseArchivedForumModal?: () => void;
 }

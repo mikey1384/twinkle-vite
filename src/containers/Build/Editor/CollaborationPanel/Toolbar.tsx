@@ -181,10 +181,12 @@ export default function Toolbar({
               : `Branch ${normalizedContributionStatus}`}
           </span>
         )}
-        <span className={summaryPillClass}>
-          <Icon icon="comment" />
-          {forumThreadCount}
-        </span>
+        {forumThreadCount > 0 ? (
+          <span className={summaryPillClass} title="Archived forum topics (read-only)">
+            <Icon icon="comment" />
+            Archive ({forumThreadCount})
+          </span>
+        ) : null}
         {!embedded && isOwner && !isContributionFork ? (
           <span className={summaryPillClass}>
             <Icon icon="code-branch" />

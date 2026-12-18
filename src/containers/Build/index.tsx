@@ -7,6 +7,7 @@ import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { buildListTabRoutes } from './List/helpers/url';
 
 const BuildEditorRoute = lazyWithRetry(() => import('./EditorRoute'));
+const CliGuideRoute = lazyWithRetry(() => import('./CliGuideRoute'));
 const DomainCheckoutRoute = lazyWithRetry(() => import('./DomainCheckoutRoute'));
 const BuildList = lazyWithRetry(() => import('./List'));
 const New = lazyWithRetry(() => import('./New'));
@@ -24,6 +25,7 @@ export default function Build() {
           <Routes>
             <Route path="/" element={<BuildList />} />
             <Route path="/new" element={<New />} />
+            <Route path="/cli-guide" element={<CliGuideRoute />} />
             {buildListTabRoutes.map(({ path, tab, browseMode }) => (
               <Route
                 key={path}

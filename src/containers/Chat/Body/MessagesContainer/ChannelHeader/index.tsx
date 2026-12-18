@@ -5,6 +5,11 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import LegacyTopic from './LegacyTopic';
 import ChatFilter from './ChatFilter';
+import SearchInput from './ChatFilter/SearchInput';
+import ProjectStrip, {
+  type ConsolidatedChatMenuItem
+} from '~/components/Build/ProjectChannel/ProjectStrip';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 import Icon from '~/components/Icon';
 import { isMobile } from '~/helpers';
 import { getDesktopNotificationStatus } from '~/helpers/desktopNotifications';
@@ -79,6 +84,7 @@ export default function ChannelHeader({
     (v) => v.requestHelpers.trackMeetupQuestView
   );
   const pins = useChatPins();
+  const projectChannel = useProjectChannelChat();
   const {
     actions: { onLoadChatSubject, onSetIsSearchActive },
     requests: { loadChatSubject },
@@ -422,6 +428,157 @@ export default function ChannelHeader({
       !banned?.chat
     );
   }, [selectedChannelId, currentChannel.id, menuProps.length, banned?.chat]);
+
+  // Consolidated single-row header for linked Lumine Project Chat Groups:
+  // NO Topics UI, NO stacked dual bars, 100% of native group actions preserved!
+  const consolidatedProjectNativeMenuItems = useMemo<
+    ConsolidatedChatMenuItem[]
+  >(() => {
+    if (!projectChannel?.state?.link) return [];
+    const items: ConsolidatedChatMenuItem[] = [
+      {
+        key: 'search',
+        label: (
+          <>
+            <Icon icon="search" />
+            <span>Search messages</span>
+          </>
+        ),
+        onClick: () => onSetIsSearchActive(true)
+      }
+    ];
+    if (pins?.showDialog) {
+      const totalPins = pins.snapshot?.total || 0;
+      items.push({
+        key: 'pins',
+        label: (
+          <>
+            <Icon icon="thumbtack" />
+            <span>
+              Pinned messages{totalPins > 0 ? ` (${totalPins})` : ''}
+            </span>
+          </>
+        ),
+        onClick: () => pins.showDialog()
+      });
+    }
+    if (selectedChannelId && currentChannel.id) {
+      items.push({
+        key: 'favorite',
+        label: (
+          <>
+            <Icon
+              style={{ color: 'var(--tw-karma-star, #f59e0b)' }}
+              icon={favorited ? 'star' : ['far', 'star']}
+            />
+            <span>
+              {favorited ? 'Remove from favorites' : addToFavoritesLabel}
+            </span>
+          </>
+        ),
+        onClick: () => onFavoriteClick(selectedChannelId)
+      });
+    }
+    if (!banned?.chat) {
+      let nextSeparator = true;
+      menuProps.forEach((entry, idx) => {
+        if (entry?.separator) {
+          nextSeparator = true;
+          return;
+        }
+        if (!entry?.onClick) return;
+        items.push({
+          key: `native-${idx}`,
+          label: entry.label,
+          disabled: Boolean(entry.disabled),
+          separatorBefore: nextSeparator,
+          onClick: entry.onClick
+        });
+        nextSeparator = false;
+      });
+    }
+    return items;
+  }, [
+    banned?.chat,
+    currentChannel.id,
+    favorited,
+    menuProps,
+    onFavoriteClick,
+    onSetIsSearchActive,
+    pins,
+    projectChannel?.state?.link,
+    selectedChannelId
+  ]);
+
+  if (projectChannel?.state?.link && !isLegacyTopicShown) {
+    return (
+      <ErrorBoundary
+        componentPath="MessagesContainer/ChannelHeader/index"
+        className={cx(
+          chatHeaderClass,
+          css`
+            z-index: 50000;
+            position: relative;
+            width: 100%;
+            flex: 0 0 auto;
+            max-width: 100%;
+            min-width: 0;
+            padding: 0;
+            min-height: 0;
+            height: auto;
+            display: flex;
+            align-items: center;
+          `
+        )}
+      >
+        <ProjectStrip
+          surface="chat"
+          state={projectChannel.state}
+          dutySaving={projectChannel.dutySaving}
+          onDutyModeChange={projectChannel.onDutyModeChange}
+          onOpenPlay={projectChannel.onOpenPlay}
+          onOpenStudio={projectChannel.onOpenStudio}
+          onOpenCliGuide={() => projectChannel.onOpenCliGuide(null)}
+          onUnlink={projectChannel.onUnlink}
+          chatHeaderExtras={{
+            nativeMenuItems: consolidatedProjectNativeMenuItems,
+            isSearchActive,
+            searchInput: (
+              <SearchInput
+                searchText={searchText}
+                onChange={(text) => {
+                  pins?.leaveHistory();
+                  onSearch(text);
+                }}
+              />
+            ),
+            onCloseSearch: () => {
+              onSearch('');
+              onSetIsSearchActive(false);
+            },
+            onOpenInPlacePreview: () =>
+              projectChannel.onOpenInPlacePreview('preview')
+          }}
+        />
+        {showLumineTools && dutyOpen && (
+          <React.Suspense fallback={null}>
+            <WebsiteSuggestionDutyModal
+              key={userId}
+              viewerId={userId}
+              onClose={() => setDutyOpen(false)}
+            />
+          </React.Suspense>
+        )}
+        {blockModalMode && partner?.username && (
+          <BlockUserModal
+            user={{ id: partnerId, username: partner.username }}
+            mode={blockModalMode}
+            onHide={() => setBlockModalMode(null)}
+          />
+        )}
+      </ErrorBoundary>
+    );
+  }
 
   return (
     <ErrorBoundary
