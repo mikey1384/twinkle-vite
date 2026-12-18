@@ -2870,6 +2870,33 @@ export default function contentRequestHelpers({
       binding.assertStillBound();
       return adaptRecommendationNoteStatus(data);
     },
+    // Advisory live typing-time JEV classifier for Note vs Reply/Comment.
+    // Always fails soft with { audience: null } so typing never lags or errors.
+    async classifyRecommendationNoteAudience(
+      payload: {
+        contentId: number;
+        contentType: string;
+        rootType?: string;
+        text: string;
+        isPrivateNote?: boolean;
+      },
+      signal?: AbortSignal
+    ): Promise<{ audience: 'note' | 'reply' | null }> {
+      try {
+        const { data } = await request.post(
+          `${URL}/content/recommend/classify-audience`,
+          payload,
+          { ...auth(), signal, timeout: 2500 }
+        );
+        const audience =
+          data?.audience === 'note' || data?.audience === 'reply'
+            ? data.audience
+            : null;
+        return { audience };
+      } catch {
+        return { audience: null };
+      }
+    },
     async recommendContent({
       contentId,
       contentType,
@@ -2882,7 +2909,10 @@ export default function contentRequestHelpers({
       reason,
       isPrivateNote,
       privateReason,
-      publicReason
+      publicReason,
+      writingProvenance,
+      requestedAudience,
+      audienceSource
     }: {
       contentId: number;
       contentType: string;
@@ -2896,9 +2926,13 @@ export default function contentRequestHelpers({
       isPrivateNote?: boolean;
       privateReason?: string;
       publicReason?: string;
+      writingProvenance?: unknown;
+      requestedAudience?: 'author_reply' | 'karma_justification';
+      audienceSource?: 'manual' | 'auto';
     }) {
       // A private write sends its text only in privateReason and never
-      // `reason`: legacy workers read `reason` as a public note.
+      // `reason` or `writingProvenance`: legacy workers read `reason` as a
+      // public note and private drafts must never persist in public provenance.
       const isPrivateWrite = isPrivateNote === true || privateReason !== undefined;
       try {
         const { data } = await request.post(
@@ -2918,7 +2952,12 @@ export default function contentRequestHelpers({
                   ...(publicReason !== undefined ? { publicReason } : {})
                 }
               : reason
-                ? { reason }
+                ? {
+                    reason,
+                    ...(writingProvenance ? { writingProvenance } : {}),
+                    ...(requestedAudience ? { requestedAudience } : {}),
+                    ...(audienceSource ? { audienceSource } : {})
+                  }
                 : {})
           },
           auth()
@@ -3010,6 +3049,9 @@ export default function contentRequestHelpers({
       privateReason,
       publicReason,
       editAiPolished,
+      writingProvenance,
+      requestedAudience,
+      audienceSource,
       expectedUserId
     }: {
       contentId: number;
@@ -3020,6 +3062,9 @@ export default function contentRequestHelpers({
       privateReason?: string;
       publicReason?: string;
       editAiPolished?: boolean;
+      writingProvenance?: unknown;
+      requestedAudience?: 'author_reply' | 'karma_justification';
+      audienceSource?: 'manual' | 'auto';
       expectedUserId?: number | null;
     }) {
       const isPrivateWrite = isPrivateNote === true || privateReason !== undefined;
@@ -3032,6 +3077,9 @@ export default function contentRequestHelpers({
             contentType,
             rootType,
             ...(!isPrivateWrite && reason !== undefined ? { reason } : {}),
+            ...(!isPrivateWrite && writingProvenance ? { writingProvenance } : {}),
+            ...(!isPrivateWrite && requestedAudience ? { requestedAudience } : {}),
+            ...(!isPrivateWrite && audienceSource ? { audienceSource } : {}),
             ...(isPrivateNote !== undefined ? { isPrivateNote } : {}),
             ...(privateReason !== undefined ? { privateReason } : {}),
             ...(editAiPolished === true ? { editAiPolished } : {}),

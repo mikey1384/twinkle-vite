@@ -5,12 +5,15 @@ import { exchangeGrid, noticeClass, panelClass } from '../../Trade/styles';
 import type { TradeTerms } from '../../Trade/types';
 import { hasTradeAssets } from '../../Trade/helpers/terms';
 import { batteryPercent } from '~/helpers/battery';
+import type { BatteryHoldInfo } from '~/helpers/batteryHold';
+import BatteryHoldNotice from '~/components/BatteryHoldNotice';
 
 export interface TradeBatteryInput {
   units: { offer: number; want: number };
   giveableUnits: number;
   expiresAt: number;
   unavailableMessage: string | { offer: string; want: string };
+  selfBatteryHold?: BatteryHoldInfo | null;
 }
 
 const modesClass = css`
@@ -74,6 +77,7 @@ export default function TransactionInitiator({
   onSetAICardModalCardId,
   coinExplanation,
   battery,
+  onBatteryHoldExpired,
   onChooseBattery,
   onRemoveBattery
 }: {
@@ -102,6 +106,7 @@ export default function TransactionInitiator({
   coinExplanation: string;
   // null while battery trading is off (or not loaded): no battery UI at all
   battery: TradeBatteryInput | null;
+  onBatteryHoldExpired?: () => void;
   onChooseBattery: (type: 'offer' | 'want') => void;
   onRemoveBattery: (type: 'offer' | 'want') => void;
 }) {
@@ -148,6 +153,13 @@ export default function TransactionInitiator({
           new offer. {partner.username} will need to accept it.
         </p>
       )}
+      {selectedOption !== 'offer' && battery?.selfBatteryHold && (
+        <BatteryHoldNotice
+          hold={battery.selfBatteryHold}
+          onExpired={onBatteryHoldExpired}
+          style={{ marginBottom: '1.4rem' }}
+        />
+      )}
       <div
         className={exchangeGrid}
         style={
@@ -175,7 +187,8 @@ export default function TransactionInitiator({
                   units: battery.units.offer,
                   giveableUnits: battery.giveableUnits,
                   expiresAt: battery.expiresAt,
-                  unavailableMessage: offerUnavailableMessage
+                  unavailableMessage: offerUnavailableMessage,
+                  selfBatteryHeld: Boolean(battery.selfBatteryHold)
                 }
               : null
           }
@@ -201,7 +214,8 @@ export default function TransactionInitiator({
                 ? {
                     units: battery.units.want,
                     expiresAt: battery.expiresAt,
-                    unavailableMessage: wantUnavailableMessage
+                    unavailableMessage: wantUnavailableMessage,
+                    selfBatteryHeld: Boolean(battery.selfBatteryHold)
                   }
                 : null
             }

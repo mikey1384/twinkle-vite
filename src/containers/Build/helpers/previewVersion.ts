@@ -48,6 +48,31 @@ export function getBuildPreviewCodeSignature(
   return `${getBuildPreviewVersionKey(build)}:${previewProjectFilesRevision}`;
 }
 
+// Whether a build has any persisted previewable content (or an explicit
+// previewSrcOverride such as RewardProposalPlayModal / ThumbnailCaptureHost).
+// Synthesized empty /index.html placeholders from buildEditableProjectFiles do
+// not count as persisted preview content.
+export function hasPersistedBuildPreviewContent({
+  build,
+  code,
+  persistedProjectFiles,
+  previewSrcOverride
+}: {
+  build: Pick<BuildPreviewVersionSource, 'currentArtifactVersionId'>;
+  code?: string | null;
+  persistedProjectFiles: Array<{ content?: string | null }>;
+  previewSrcOverride?: string | null;
+}) {
+  return (
+    persistedProjectFiles.some((file) =>
+      Boolean(String(file.content || '').trim())
+    ) ||
+    String(code || '').trim().length > 0 ||
+    Number(build.currentArtifactVersionId) > 0 ||
+    Boolean(String(previewSrcOverride || '').trim())
+  );
+}
+
 function getCodeSignatureFilesRevision(codeSignature?: string | null) {
   const signature = String(codeSignature || '');
   const separatorIndex = signature.lastIndexOf(':');

@@ -16,6 +16,10 @@ import ReviewModal from '../../Trade/ReviewModal';
 import BatteryAmountPicker from './BatteryAmountPicker';
 import { fullBatteryUnits } from '~/helpers/battery';
 import {
+  normalizeBatteryHold,
+  type BatteryHoldInfo
+} from '~/helpers/batteryHold';
+import {
   emptyBundle,
   getViewerTradeTerms,
   hasTradeAssets,
@@ -144,6 +148,7 @@ export default function TransactionModal({
       reasonCode?: string | null;
       message?: string | null;
     };
+    batteryHold?: BatteryHoldInfo | null;
   } | null>(null);
   const loadBatteryTradeInfo = useAppContext(
     (v) => v.requestHelpers.loadBatteryTradeInfo
@@ -296,6 +301,9 @@ export default function TransactionModal({
     ? Math.max(batteryUnits.want - offerBattery, 0)
     : 0;
   const batteryEnabled = !!batteryInfo?.enabled;
+  // Trust canonical server batteryHold presence (BatteryHoldNotice anchors
+  // countdown to server remainingSeconds and re-fetches via reloadKey after expiry).
+  const selfBatteryHold = normalizeBatteryHold(batteryInfo?.batteryHold);
   const fallbackBatteryUnavailable =
     batteryInfo?.allowed === false
       ? batteryInfo?.message || "Battery can't be sent between these accounts."
@@ -544,6 +552,8 @@ export default function TransactionModal({
               partner={partner}
               transactionDetails={pendingTransaction}
               channelId={channelId}
+              batteryHold={selfBatteryHold}
+              onBatteryHoldExpired={() => setReloadKey((key) => key + 1)}
             />
           ) : (
             <>
@@ -574,10 +584,12 @@ export default function TransactionModal({
                         unavailableMessage: {
                           offer: giveBatteryUnavailable,
                           want: receiveBatteryUnavailable
-                        }
+                        },
+                        selfBatteryHold
                       }
                     : null
                 }
+                onBatteryHoldExpired={() => setReloadKey((key) => key + 1)}
                 onChooseBattery={setBatteryPickerSide}
                 onRemoveBattery={(side) =>
                   setBatteryUnits((current) => ({ ...current, [side]: 0 }))

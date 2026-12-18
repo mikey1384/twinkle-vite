@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
 import EditedBadge from '~/components/EditedBadge';
@@ -23,13 +24,16 @@ interface WriteResult {
 // { response }, which the parent merges by recommendationId.
 export default function AuthorResponseControls({
   recommendationId,
+  promotedCommentId,
   response,
   onThank,
   onReply,
   onResponse,
+  onNavigate,
   variant = 'row'
 }: {
   recommendationId: number;
+  promotedCommentId?: number | null;
   response: RecommendationResponse | null;
   onThank: (args: { recommendationId: number }) => Promise<WriteResult>;
   onReply: (args: {
@@ -38,11 +42,14 @@ export default function AuthorResponseControls({
     editAiPolished?: boolean;
   }) => Promise<WriteResult>;
   onResponse: (response: RecommendationResponse) => void;
+  onNavigate?: () => void;
   // 'reveal' sits inside the Collect modal's warm note cards.
   variant?: 'row' | 'reveal';
 }) {
   const thanked = Boolean(response?.authorThanked);
   const reply = response?.authorReply || null;
+  const livePromotedCommentId =
+    Number(promotedCommentId || 0) > 0 ? Number(promotedCommentId) : null;
   const [pending, setPending] = useState<'thank' | 'save' | 'clear' | null>(
     null
   );
@@ -233,7 +240,27 @@ export default function AuthorResponseControls({
               Thanks
             </Button>
           )}
-          {!reply && (
+          {!reply && livePromotedCommentId ? (
+            <Link
+              to={`/comments/${livePromotedCommentId}`}
+              className={threadReplyLinkCls}
+              data-reply-in-thread={livePromotedCommentId}
+              onClick={(event) => {
+                if (
+                  onNavigate &&
+                  event.button === 0 &&
+                  !event.metaKey &&
+                  !event.ctrlKey &&
+                  !event.shiftKey &&
+                  !event.altKey
+                ) {
+                  onNavigate();
+                }
+              }}
+            >
+              Reply in thread →
+            </Link>
+          ) : !reply ? (
             <Button
               size="sm"
               variant="outline"
@@ -243,7 +270,7 @@ export default function AuthorResponseControls({
             >
               Reply
             </Button>
-          )}
+          ) : null}
         </div>
       )}
       {editing && polish.hint && <small role="status">{polish.hint}</small>}
@@ -381,6 +408,43 @@ const thankedButtonCls = css`
     > span {
       color: #be123c;
     }
+  }
+`;
+
+const threadReplyLinkCls = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--tw-radius-sm, 10px);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 0 #e2e8f0;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: var(--tw-font-ui);
+  font-size: calc(13 * var(--px));
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.15s var(--tw-ease),
+    border-color 0.15s var(--tw-ease),
+    color 0.15s var(--tw-ease);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+      color: #0f172a;
+      text-decoration: none;
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-accent, #418ceb);
+    outline-offset: 2px;
+  }
+  @media (max-width: 767px) {
+    min-height: 44px;
   }
 `;
 

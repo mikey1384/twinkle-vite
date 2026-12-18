@@ -72,6 +72,10 @@ function mountStatus({
   return { view, render };
 }
 
+const destinationRadios = (tree) => nodes(tree, (n) => n.props?.role === 'radio');
+const privateRadio = (tree) => destinationRadios(tree).at(-1);
+const noteRadio = (tree) => destinationRadios(tree)[0];
+
 // Pillar 1: private notes -------------------------------------------------
 
 test('a public note keeps the single box and saves with the edit-only PUT (never a re-recommend)', async () => {
@@ -85,18 +89,20 @@ test('a public note keeps the single box and saves with the edit-only PUT (never
   });
   const tree = render();
   assert.equal(nodes(tree, (n) => n.type === 'textarea').length, 1, 'one note box');
-  const toggle = find(tree, (n) => n.type === 'input' && n.props.type === 'checkbox');
-  assert.equal(toggle.props.checked, false, 'private mode starts off');
-  assert.match(text(render()), /Keep my full note private/);
-  assert.doesNotMatch(text(render()), /Other members see only a warm 1-line takeaway/);
+  assert.equal(privateRadio(tree).props['aria-checked'], false, 'private mode starts off');
+  assert.match(text(render()), /Stays on this recommendation/);
+  assert.doesNotMatch(text(render()), /Only you see this; others see a short summary/);
   byType(render(), 'textarea').props.onChange({ target: { value: 'The worked example on step two helped.' } });
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.deepEqual(posts, [], 'Save never POSTs (a withdrawn pick must not be re-created)');
-  assert.deepEqual(edits, [{
-    contentId: 5, contentType: 'subject', rootType: undefined, expectedUserId: 1,
-    reason: 'The worked example on step two helped.'
-  }]);
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0].contentId, 5);
+  assert.equal(edits[0].contentType, 'subject');
+  assert.equal(edits[0].expectedUserId, 1);
+  assert.equal(edits[0].reason, 'The worked example on step two helped.');
+  assert.equal(edits[0].requestedAudience, 'karma_justification');
+  assert.equal(edits[0].audienceSource, 'auto');
   assert.equal('isPrivateNote' in edits[0], false);
   view.dispose();
 });
@@ -117,8 +123,8 @@ test('private mode sends the same box as the full note with no public line', asy
     }
   });
   render();
-  find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: true } });
-  assert.match(text(render()), /Other members see only a warm 1-line takeaway\. Your full note goes to the Karma judge, and Twinkle admins may review it\./);
+  privateRadio(render()).props.onClick();
+  assert.match(text(render()), /Only you see this; others see a short summary/);
   assert.equal(byType(render(), 'textarea').props.placeholder, 'Write your honest take…');
   assert.equal(nodes(render(), (n) => n.type === 'textarea').length, 1, 'no second input');
   byType(render(), 'textarea').props.onChange({ target: { value: '  My teacher would never explain it this clearly.  ' } });
@@ -131,6 +137,7 @@ test('private mode sends the same box as the full note with no public line', asy
   }]);
   assert.equal('reason' in edits[0], false, 'private text never travels in reason');
   assert.equal('publicReason' in edits[0], false);
+  assert.equal('writingProvenance' in edits[0], false, 'private draft never travels in public provenance');
   assert.equal(nodes(render(), (n) => n.type === 'textarea').length, 0, 'a confirmed save closes the editor');
   view.dispose();
 });
@@ -162,7 +169,7 @@ test('the editor seeds the private note and never carries a draft across account
   byText(render(), 'Edit note').props.onClick();
   await settle();
   assert.equal(byType(render(), 'textarea').props.value, PRIVATE_ROW.privateReason);
-  assert.equal(find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.checked, true);
+  assert.equal(privateRadio(render()).props['aria-checked'], true);
   byType(render(), 'textarea').props.onChange({ target: { value: 'Draft with a secret name: Jina' } });
   assert.equal(byType(render(), 'textarea').props.value, 'Draft with a secret name: Jina');
 
@@ -184,7 +191,7 @@ test('turning private off publishes the edited text with isPrivateNote false', a
   });
   byText(render(), 'Edit note').props.onClick();
   await settle();
-  find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: false } });
+  noteRadio(render()).props.onClick();
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.equal(edits.length, 1);
@@ -298,12 +305,12 @@ test('a legacy response without isNotePrivate: true keeps the private draft open
     editRecommendationNote: async () => ({ noteReward: {}, recommendations: [{ userId: 1, reason: null }] })
   });
   render();
-  find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: true } });
+  privateRadio(render()).props.onClick();
   byType(render(), 'textarea').props.onChange({ target: { value: 'Secret: my tutor Jina explained it better.' } });
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.equal(byType(render(), 'textarea').props.value, 'Secret: my tutor Jina explained it better.');
-  assert.equal(find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.checked, true);
+  assert.equal(privateRadio(render()).props['aria-checked'], true);
   assert.match(text(render()), /private note wasn’t saved yet/);
   assert.deepEqual(saved, [], 'an unconfirmed response is not applied as saved');
   view.dispose();
@@ -318,10 +325,12 @@ test('publishing sends the exact saved private text (line breaks kept) as consen
   });
   byText(render(), 'Edit note').props.onClick();
   await settle();
-  find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: false } });
+  noteRadio(render()).props.onClick();
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
-  assert.deepEqual(edits, [{ contentId: 5, contentType: 'subject', rootType: undefined, expectedUserId: 1, isPrivateNote: false, reason: multi.privateReason }]);
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0].isPrivateNote, false);
+  assert.equal(edits[0].reason, multi.privateReason);
   view.dispose();
 });
 
@@ -338,14 +347,15 @@ test('an edited private note is saved privately first, then published with the s
   });
   byText(render(), 'Edit note').props.onClick();
   await settle();
-  find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: false } });
+  noteRadio(render()).props.onClick();
   byType(render(), 'textarea').props.onChange({ target: { value: 'New wording,   server copy.' } });
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.equal(edits.length, 2);
   assert.deepEqual(edits[0], { contentId: 5, contentType: 'subject', rootType: undefined, expectedUserId: 1, isPrivateNote: true, privateReason: 'New wording,   server copy.' });
   // the server's copy of exactly what the owner wrote (whitespace normalized)
-  assert.deepEqual(edits[1], { contentId: 5, contentType: 'subject', rootType: undefined, expectedUserId: 1, isPrivateNote: false, reason: 'New wording, server copy.' });
+  assert.equal(edits[1].isPrivateNote, false);
+  assert.equal(edits[1].reason, 'New wording, server copy.');
   assert.notEqual(edits[1].reason, PRIVATE_ROW.privateReason, 'the older private draft is never published');
   view.dispose();
 });
@@ -377,17 +387,18 @@ test('409 private_note_confirmation_required refetches and shows the current rev
   await settle();
   const readsBefore = statusReads.length;
   assert.equal(readsBefore, 1, 'the editor read the owner status once on open');
-  find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: false } });
+  noteRadio(render()).props.onClick();
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.equal(edits[0].reason, PRIVATE_ROW.privateReason);
   assert.equal(statusReads.length, readsBefore + 1, 'owner note-status was read again');
   assert.equal(byType(render(), 'textarea').props.value, latest, 'the current revision is shown');
-  assert.equal(find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.checked, false);
+  assert.equal(privateRadio(render()).props['aria-checked'], false);
   assert.match(text(render()), /changed since you opened it/);
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
-  assert.deepEqual(edits.at(-1), { contentId: 5, contentType: 'subject', rootType: undefined, expectedUserId: 1, isPrivateNote: false, reason: latest });
+  assert.equal(edits.at(-1).isPrivateNote, false);
+  assert.equal(edits.at(-1).reason, latest);
   view.dispose();
 });
 
@@ -395,7 +406,7 @@ test('request helpers never send reason on a private write', () => {
   const helpers = readFileSync(new URL('../src/contexts/requestHelpers/content.ts', import.meta.url), 'utf8');
   const post = helpers.slice(helpers.indexOf('async recommendContent('), helpers.indexOf('async editRecommendationNote('));
   const put = helpers.slice(helpers.indexOf('async editRecommendationNote('), helpers.indexOf('async reorderPlaylistVideos('));
-  assert.match(post, /isPrivateWrite\s*\?\s*\{\s*isPrivateNote: true,[\s\S]*?: reason\s*\?\s*\{ reason \}/);
+  assert.match(post, /isPrivateWrite\s*\?\s*\{\s*isPrivateNote: true,[\s\S]*?: reason\s*\?\s*\{[\s\S]*?reason/);
   assert.match(put, /\.\.\.\(!isPrivateWrite && reason !== undefined \? \{ reason \} : \{\}\)/);
 });
 
@@ -472,7 +483,6 @@ test('recommendation rows replace the list whole: owner-only fields never outliv
 
 // Gate 2 (vite) regressions --------------------------------------------------
 
-const checkbox = (tree) => find(tree, (n) => n.type === 'input' && n.props.type === 'checkbox');
 const jwtFor = (sub) => `h.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.s`;
 
 test('P1 edited publish: a different revision from the private save is shown for approval, never published in the same click', async () => {
@@ -492,14 +502,14 @@ test('P1 edited publish: a different revision from the private save is shown for
   });
   byText(render(), 'Edit note').props.onClick();
   await settle();
-  checkbox(render()).props.onChange({ target: { checked: false } });
+  noteRadio(render()).props.onClick();
   byType(render(), 'textarea').props.onChange({ target: { value: 'My edited wording.' } });
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.equal(edits.length, 1, 'one click sends only the private save');
   assert.equal(edits[0].isPrivateNote, true);
   assert.equal(byType(render(), 'textarea').props.value, concurrent, 'the returned revision is shown');
-  assert.equal(checkbox(render()).props.checked, false);
+  assert.equal(privateRadio(render()).props['aria-checked'], false);
   assert.match(text(render()), /changed since you opened it/);
   // a background refresh with the same revision does not disturb the review
   render({ recommendations: [{ ...PRIVATE_ROW, privateReason: concurrent }] });
@@ -507,7 +517,8 @@ test('P1 edited publish: a different revision from the private save is shown for
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.equal(edits.length, 2);
-  assert.deepEqual(edits[1], { contentId: 5, contentType: 'subject', rootType: undefined, expectedUserId: 1, isPrivateNote: false, reason: concurrent });
+  assert.equal(edits[1].isPrivateNote, false);
+  assert.equal(edits[1].reason, concurrent);
   view.dispose();
 });
 
@@ -522,13 +533,13 @@ test('P1 private save: another revision in the response is not a confirmed save 
     })
   });
   render();
-  checkbox(render()).props.onChange({ target: { checked: true } });
+  privateRadio(render()).props.onClick();
   byType(render(), 'textarea').props.onChange({ target: { value: 'My own private draft.' } });
   await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.equal(nodes(render(), (n) => n.type === 'textarea').length, 1, 'the editor stays open');
   assert.equal(byType(render(), 'textarea').props.value, 'My own private draft.');
-  assert.equal(checkbox(render()).props.checked, true);
+  assert.equal(privateRadio(render()).props['aria-checked'], true);
   assert.match(text(render()), /changed in another tab while saving/);
   view.dispose();
 });
@@ -597,14 +608,14 @@ test('P1 a background refresh keeps a dirty draft and the private toggle', async
   });
   byText(render(), 'Edit note').props.onClick();
   await settle();
-  checkbox(render()).props.onChange({ target: { checked: true } });
+  privateRadio(render()).props.onClick();
   byType(render(), 'textarea').props.onChange({ target: { value: 'Private: my sister helped me get it.' } });
   // a same-target refresh changes the stored public line
   const refreshed = { recommendations: [{ ...publicRow, reason: 'Edited in another tab.' }] };
   render(refreshed);
   const tree = render(refreshed);
   assert.equal(byType(tree, 'textarea').props.value, 'Private: my sister helped me get it.');
-  assert.equal(checkbox(tree).props.checked, true, 'private mode stays on');
+  assert.equal(privateRadio(tree).props['aria-checked'], true, 'private mode stays on');
   await byType(tree, 'form').props.onSubmit({ preventDefault: noop });
   await settle();
   assert.equal(edits.length, 1);

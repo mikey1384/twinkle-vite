@@ -41,6 +41,7 @@ import {
 } from './hooks/useHostBridge';
 import {
   buildPreviewBaseSrc,
+  hasPersistedBuildPreviewContent,
   useRuntimePreviewSrc,
   useWorkspacePreviewSrc
 } from './hooks/useSource';
@@ -881,12 +882,21 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       [runtimeExplorationPlan]
     );
 
+    const hasPersistedPreviewContent = useMemo(
+      () =>
+        hasPersistedBuildPreviewContent({
+          build,
+          code,
+          persistedProjectFiles,
+          previewSrcOverride: normalizedPreviewSrcOverride
+        }),
+      [build, code, normalizedPreviewSrcOverride, persistedProjectFiles]
+    );
+
     const hasRuntimePreview = useMemo(() => {
       if (!runtimeOnly) return false;
-      return (
-        previewProjectFiles.length > 0 || String(code || '').trim().length > 0
-      );
-    }, [code, previewProjectFiles, runtimeOnly]);
+      return hasPersistedPreviewContent;
+    }, [hasPersistedPreviewContent, runtimeOnly]);
 
     const [runtimeAccessError, setRuntimeAccessError] = useState<string | null>(
       null
@@ -914,6 +924,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       retryNonce: previewAccessRetryNonce,
       build,
       runtimeOnly,
+      enabled:
+        !runtimeOnly && viewMode === 'preview' && hasPersistedPreviewContent,
       previewRevision: previewProjectFilesRevision,
       viewMode,
       userId: resolvedUserId || null,
@@ -1026,6 +1038,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       watchdogActive:
         effectivePreviewHostVisible &&
         pageVisible &&
+        hasPersistedPreviewContent &&
         (runtimeOnly || viewMode === 'preview'),
       previewCodeSignature,
       runtimePreviewSrc: previewFrameSuspended ? null : runtimePreviewSrc,

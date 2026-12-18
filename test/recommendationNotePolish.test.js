@@ -98,7 +98,8 @@ test('a saved polished note carries no AI-polished mark and an unchanged polish 
   await find(render(), n => n.type === 'form').props.onSubmit({ preventDefault: noop });
   assert.equal(saves.length, 1);
   assert.equal(saves[0].reason, 'A crisp, specific reason.');
-  assert.equal(Object.keys(saves[0]).some(key => /polish|provenance/i.test(key)), false);
+  assert.equal(saves[0].writingProvenance?.isAiPolished, true);
+  assert.equal(saves[0].writingProvenance?.originalContent, 'it was really good and helpful');
   assert.doesNotMatch(renderToStaticMarkup(render()), /AI-polished/i);
   view.dispose();
 });

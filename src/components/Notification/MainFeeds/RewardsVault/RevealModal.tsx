@@ -602,6 +602,7 @@ function RevealItem({
             recommenderId={recommender?.id}
             target={{ contentType: item.contentType, contentId: item.contentId }}
             onResponse={onRecommendationResponse}
+            onNavigate={onNavigate}
             variant="reveal"
           />
         )}
@@ -611,6 +612,7 @@ function RevealItem({
             notes={extraNotes}
             target={{ contentType: item.contentType, contentId: item.contentId }}
             onRecommendationResponse={onRecommendationResponse}
+            onNavigate={onNavigate}
           />
         )}
       </article>
@@ -633,6 +635,7 @@ function RevealItem({
             notes={notes}
             target={{ contentType: item.contentType, contentId: item.contentId }}
             onRecommendationResponse={onRecommendationResponse}
+            onNavigate={onNavigate}
           />
         )}
       </article>
@@ -657,12 +660,14 @@ function NoteList({
   label,
   notes,
   target,
-  onRecommendationResponse
+  onRecommendationResponse,
+  onNavigate
 }: {
   label: string;
   notes: VaultRecommendationNote[];
   target?: { contentType?: string | null; contentId?: number | null };
   onRecommendationResponse?: (response: RecommendationResponse) => void;
+  onNavigate?: () => void;
 }) {
   return (
     <div className={extraNotesClass}>
@@ -685,6 +690,7 @@ function NoteList({
                 recommenderId={note.userId}
                 target={target}
                 onResponse={onRecommendationResponse}
+                onNavigate={onNavigate}
                 variant="reveal"
               />
             )}

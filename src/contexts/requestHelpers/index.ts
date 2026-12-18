@@ -649,6 +649,7 @@ registerMethods('content', [
   'thankRecommendation',
   'replyToRecommendation',
   'loadRecommendationNoteStatus',
+  'classifyRecommendationNoteAudience',
   'editRecommendationNote',
   'reorderPlaylistVideos',
   'searchContent',

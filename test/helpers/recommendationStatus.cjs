@@ -2,6 +2,7 @@ const { bundleSource: bundle } = require('./bundleSource.cjs');
 const { compile, css } = require('./chatDialogHarness.cjs');
 
 const recommendationNotes = bundle('helpers/recommendationNotes.ts');
+const writingProvenanceHelper = bundle('helpers/hooks/useWritingProvenance.ts');
 const authTokenIdentity = bundle('helpers/authTokenIdentity.ts');
 const RecommendationNoteText = bundle('components/RecommendationNoteText.tsx');
 const ClampedText = bundle('components/ClampedText.tsx');
@@ -40,7 +41,7 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
     '~/helpers/featureHealthBeacon': { featureHealthErrorCode: noop, reportFeatureHealth: noop },
     '@emotion/css': { css },
     'react-router-dom': { Link: 'a' },
-    '~/contexts': context(account, { recommendContent: saveNote, editRecommendationNote: saveNote, loadRecommendationNoteStatus, ...extraHelpers }, { onSetUserState }),
+    '~/contexts': context(account, { recommendContent: saveNote, editRecommendationNote: saveNote, loadRecommendationNoteStatus, classifyRecommendationNoteAudience: async () => ({ audience: null }), ...extraHelpers }, { onSetUserState }),
     '~/components/Icon': noop,
     '~/components/EditedBadge': EditedBadge,
     './RecommendationResponse/useRecommendationPolish': loadPolish(view, extraHelpers),
@@ -49,6 +50,7 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
     '~/components/ClampedText': ClampedText,
     '~/components/RecommendationResponse/PublicAuthorReply': PublicAuthorReply,
     '~/helpers/recommendationNotes': recommendationNotes,
+    '~/helpers/hooks/useWritingProvenance': writingProvenanceHelper,
     '~/helpers/authTokenIdentity': authTokenIdentity,
     '~/components/ContentActions': { TactileActionButton: 'button', getTactileActionClass: () => 'tw-tactile-btn' },
     '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },

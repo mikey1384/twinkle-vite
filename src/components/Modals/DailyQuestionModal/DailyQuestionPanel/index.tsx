@@ -37,18 +37,20 @@ import {
   DAILY_QUESTION_STATUS_INITIAL_SYNC_DELAY_MS,
   DAILY_QUESTION_STATUS_POLL_INTERVAL_MS,
   DAILY_QUESTION_ZERO_PROGRESS_ACTION_DELAY_MS,
-  GRADING_DURATION_MULTIPLIER,
   INACTIVITY_LIMIT,
   MAX_RESPONSE_LENGTH,
-  MIN_GRADING_DURATION_MS,
-  MIN_RESPONSE_LENGTH,
-  PROGRESS_MILESTONE_HOLD,
-  PROGRESS_TICK_MS
+  MIN_RESPONSE_LENGTH
 } from './constants';
 import GradingResult from './GradingResult';
 import PictureDayScreen, { type PictureDayState } from './PictureDayScreen';
 import { dailyPictureJobs } from '~/helpers/dailyPictureJobs';
 import ProgressScreen from './ProgressScreen';
+import {
+  applyGradingProgressEvent,
+  applyGradingProgressFloor,
+  resetGradingProgressState,
+  stopProgressAnimation
+} from './helpers/gradingProgress';
 import {
   clearDailyQuestionLoadingProgress,
   DAILY_QUESTION_MAX_PENDING_PROGRESS,
@@ -423,7 +425,9 @@ export default function DailyQuestionPanel({
   const autoRecoveredReadyRef = useRef(false);
   const gradingProgressRef = useRef(0);
   const gradingTargetRef = useRef(0);
-  const gradingAnimationRef = useRef<NodeJS.Timeout | null>(null);
+  const gradingAnimationRef = useRef<ReturnType<typeof setInterval> | null>(
+    null
+  );
   const userIdRef = useRef(userId);
   const modeRef = useRef(mode);
   const initialLoadingProgressRef = useRef(initialLoadingProgress);
@@ -515,6 +519,31 @@ export default function DailyQuestionPanel({
     []
   );
 
+  const stopGradingAnimation = useCallback(() => {
+    stopProgressAnimation(gradingAnimationRef);
+  }, []);
+
+  const setGradingProgressFloor = useCallback((nextProgress: number) => {
+    applyGradingProgressFloor({
+      nextProgress,
+      progressRef: gradingProgressRef,
+      targetRef: gradingTargetRef,
+      animationRef: gradingAnimationRef,
+      setProgress: setGradingProgress
+    });
+  }, []);
+
+  const resetGradingProgress = useCallback(() => {
+    resetGradingProgressState({
+      completeRef: gradingCompleteRef,
+      progressRef: gradingProgressRef,
+      targetRef: gradingTargetRef,
+      animationRef: gradingAnimationRef,
+      setProgress: setGradingProgress,
+      setMessage: setGradingMessage
+    });
+  }, []);
+
   const handleRetryLoad = useCallback(() => {
     clearDailyQuestionLoadingProgress(userIdRef.current, modeRef.current);
     loadingStartedAtRef.current = Date.now();
@@ -524,66 +553,6 @@ export default function DailyQuestionPanel({
   }, []);
 
   useEffect(() => {
-    function animateProgress(
-      currentRef: React.RefObject<number>,
-      targetRef: React.RefObject<number>,
-      newTarget: number,
-      setter: React.Dispatch<React.SetStateAction<number>>,
-      animationRef: React.RefObject<NodeJS.Timeout | null>,
-      duration: number = 10000
-    ) {
-      if (animationRef.current) {
-        clearInterval(animationRef.current);
-        animationRef.current = null;
-      }
-
-      if (newTarget <= currentRef.current) {
-        currentRef.current = newTarget;
-        targetRef.current = newTarget;
-        setter(newTarget);
-        return;
-      }
-
-      const startValue = currentRef.current;
-      targetRef.current = newTarget;
-      const effectiveTarget =
-        newTarget >= 100
-          ? 100 - PROGRESS_MILESTONE_HOLD
-          : Math.max(startValue, newTarget - PROGRESS_MILESTONE_HOLD);
-      const startedAt = Date.now();
-
-      animationRef.current = setInterval(() => {
-        const elapsed = Date.now() - startedAt;
-        const normalizedTime = Math.max(elapsed / duration, 0);
-        const easedProgress = 1 - Math.exp(-4 * normalizedTime);
-        const nextValue =
-          startValue + (effectiveTarget - startValue) * easedProgress;
-        const normalizedValue = Math.min(
-          effectiveTarget,
-          Math.max(currentRef.current, nextValue)
-        );
-        const displayValue = Math.round(normalizedValue * 10) / 10;
-
-        if (displayValue > currentRef.current) {
-          currentRef.current = displayValue;
-          setter(displayValue);
-        }
-
-        if (
-          elapsed >= duration * 1.5 ||
-          effectiveTarget - normalizedValue <= 0.05
-        ) {
-          if (animationRef.current) {
-            clearInterval(animationRef.current);
-            animationRef.current = null;
-          }
-          const settledValue = Math.round(effectiveTarget * 10) / 10;
-          currentRef.current = settledValue;
-          setter(settledValue);
-        }
-      }, PROGRESS_TICK_MS);
-    }
-
     function handleQuestionProgress({
       step,
       progress,
@@ -611,23 +580,20 @@ export default function DailyQuestionPanel({
       progress: number;
       durationMs?: number;
     }) {
-      setGradingMessage(step);
-      setGradingStageVersion((version) => version + 1);
-      const duration =
-        typeof durationMs === 'number' && durationMs > 0
-          ? Math.max(
-              Math.round(durationMs * GRADING_DURATION_MULTIPLIER),
-              MIN_GRADING_DURATION_MS
-            )
-          : MIN_GRADING_DURATION_MS;
-      animateProgress(
-        gradingProgressRef,
-        gradingTargetRef,
+      applyGradingProgressEvent({
+        step,
         progress,
-        setGradingProgress,
-        gradingAnimationRef,
-        duration
-      );
+        durationMs,
+        isGradingScreen: () => screenRef.current === 'grading',
+        completeRef: gradingCompleteRef,
+        progressRef: gradingProgressRef,
+        targetRef: gradingTargetRef,
+        animationRef: gradingAnimationRef,
+        setProgress: setGradingProgress,
+        setMessage: setGradingMessage,
+        bumpStageVersion: () =>
+          setGradingStageVersion((version) => version + 1)
+      });
     }
 
     socket.on('daily_question_progress', handleQuestionProgress);
@@ -636,11 +602,9 @@ export default function DailyQuestionPanel({
     return () => {
       socket.off('daily_question_progress', handleQuestionProgress);
       socket.off('daily_question_grading_progress', handleGradingProgress);
-      if (gradingAnimationRef.current) {
-        clearInterval(gradingAnimationRef.current);
-      }
+      stopGradingAnimation();
     };
-  }, [applyLoadingProgress]);
+  }, [applyLoadingProgress, stopGradingAnimation]);
 
   const isMountedRef = useRef(true);
   useEffect(() => {
@@ -679,6 +643,7 @@ export default function DailyQuestionPanel({
     typingMetadata?: TypingMetadata | null;
   }) {
     const restoredTypingMetadata = normalizeTypingMetadata(typingMetadata);
+    stopGradingAnimation();
     clearRecoveryPoll();
     activeClientRequestIdRef.current = null;
     committedResponseRef.current = responseText || '';
@@ -694,6 +659,7 @@ export default function DailyQuestionPanel({
         Boolean((responseText || '').trim()) &&
         !restoredTypingMetadata
     );
+    screenRef.current = 'start';
     setScreen('start');
     isSubmittingRef.current = false;
   }
@@ -753,7 +719,8 @@ export default function DailyQuestionPanel({
     fallbackOriginalResponse?: string;
   }) {
     gradingCompleteRef.current = true;
-    setGradingProgress(100);
+    setGradingProgressFloor(100);
+    setGradingMessage('All set!');
     setError(null);
     setRecoveryNotice(null);
     setRestoredDraftNeedsFreshTyping(false);
@@ -799,6 +766,7 @@ export default function DailyQuestionPanel({
         streakMultiplier: result.streakMultiplier || 1,
         usedRepair: result.usedRepair || false
       });
+      screenRef.current = 'result';
       setScreen('result');
       isSubmittingRef.current = false;
     }, 500);
@@ -852,9 +820,10 @@ export default function DailyQuestionPanel({
         result.status === 'not_found' &&
         attempt < DAILY_QUESTION_RECOVERY_NOT_FOUND_RETRY_LIMIT;
       if (result.status === 'processing' || shouldRetryNotFound) {
+        screenRef.current = 'grading';
         setScreen('grading');
         setGradingMessage('Restoring your result...');
-        setGradingProgress((current) => Math.max(current, 95));
+        setGradingProgressFloor(95);
         if (attempt + 1 < DAILY_QUESTION_RECOVERY_MAX_ATTEMPTS) {
           scheduleRecoveryPoll({
             questionId,
@@ -890,9 +859,10 @@ export default function DailyQuestionPanel({
       if (!isMountedRef.current) return;
 
       if (attempt + 1 < DAILY_QUESTION_RECOVERY_MAX_ATTEMPTS) {
+        screenRef.current = 'grading';
         setScreen('grading');
         setGradingMessage('Restoring your result...');
-        setGradingProgress((current) => Math.max(current, 95));
+        setGradingProgressFloor(95);
         scheduleRecoveryPoll({
           questionId,
           clientRequestId,
@@ -1148,8 +1118,10 @@ export default function DailyQuestionPanel({
               pendingSubmission.clientRequestId;
             committedResponseRef.current = pendingSubmission.response || '';
             setResponse(pendingSubmission.response || '');
+            screenRef.current = 'grading';
             setScreen('grading');
-            setGradingProgress(95);
+            gradingCompleteRef.current = false;
+            setGradingProgressFloor(95);
             setGradingMessage('Restoring your result...');
             setGradingResult(null);
             isSubmittingRef.current = true;
@@ -1191,7 +1163,7 @@ export default function DailyQuestionPanel({
       abortController.abort();
     };
     // the page remounts the panel per mode (key), so mode is fixed per mount
-  }, [userId, mode, loadAttempt]);
+  }, [userId, mode, loadAttempt, setGradingProgressFloor]);
 
   useEffect(() => {
     if (!userId || screen !== 'loading' || error) return;
@@ -1804,17 +1776,9 @@ export default function DailyQuestionPanel({
 
     const typingCadenceSummary = getTypingCadenceSummary(timestamps);
 
-    gradingProgressRef.current = 0;
-    gradingTargetRef.current = 0;
-    if (gradingAnimationRef.current) {
-      clearInterval(gradingAnimationRef.current);
-      gradingAnimationRef.current = null;
-    }
-
+    resetGradingProgress();
+    screenRef.current = 'grading';
     setScreen('grading');
-    setGradingProgress(0);
-    setGradingMessage('Submitting...');
-    gradingCompleteRef.current = false;
 
     try {
       const result = await submitDailyQuestionResponseRef.current({
@@ -1831,6 +1795,7 @@ export default function DailyQuestionPanel({
       });
 
       if (result.error) {
+        stopGradingAnimation();
         setError(result.error);
         clearPendingSubmission();
         isSubmittingRef.current = false;
@@ -1862,14 +1827,16 @@ export default function DailyQuestionPanel({
         return;
       }
       if (err?.status && err.status < 500 && err.status !== 409) {
+        stopGradingAnimation();
         clearPendingSubmission();
         setError(err?.message || 'Failed to submit. Please try again.');
         isSubmittingRef.current = false;
         return;
       }
+      screenRef.current = 'grading';
       setScreen('grading');
       setGradingMessage('Restoring your result...');
-      setGradingProgress((current) => Math.max(current, 95));
+      setGradingProgressFloor(95);
       void recoverPendingSubmission({
         questionId,
         clientRequestId,

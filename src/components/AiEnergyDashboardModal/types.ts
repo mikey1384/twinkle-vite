@@ -1,3 +1,5 @@
+import type { BatteryHoldInfo } from '~/helpers/batteryHold';
+
 export type DashboardSection =
   | 'overview'
   | 'usage'
@@ -88,6 +90,7 @@ export interface AiUsagePolicy {
     eligible: boolean;
     requirements: CommunityFundRequirement[];
   };
+  batteryHold?: BatteryHoldInfo | null;
 }
 
 export interface SectionMeta {

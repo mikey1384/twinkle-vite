@@ -112,6 +112,42 @@ export interface OwnRecommendationNote {
   reason: string | null;
   isNotePrivate: boolean;
   privateReason?: string;
+  promotedCommentId?: number | null;
+  promotedCommentDeleted?: boolean;
+  noteAudience?: 'author_reply' | 'karma_justification' | null;
+}
+
+export type ComposerDestination = 'note' | 'reply' | 'private';
+
+export const PROMOTABLE_RECOMMENDATION_TYPES = new Set([
+  'comment',
+  'subject',
+  'video',
+  'url',
+  'build',
+  'picture',
+  'dailyReflection',
+  'aiStory',
+  'bounty',
+  'arenaChallenge',
+  'meetupQuestStep',
+  'spotlightMoment',
+  'pass',
+  'xpChange',
+  'sharedTopic'
+]);
+
+export const JEV_AUDIENCE_MIN_CHARS = 18;
+export const JEV_AUDIENCE_MIN_WORDS = 3;
+
+export function hasEnoughSignalForAudienceDetect(text: string): boolean {
+  const trimmed = String(text || '').trim();
+  if (trimmed.length < JEV_AUDIENCE_MIN_CHARS) return false;
+  return trimmed.split(/\s+/).filter(Boolean).length >= JEV_AUDIENCE_MIN_WORDS;
+}
+
+export function isPromotedRecommendation(row: any): boolean {
+  return Number(row?.promotedCommentId || 0) > 0 || row?.promotedCommentDeleted === true;
 }
 
 export interface OwnPrivateNoteState {
@@ -158,9 +194,18 @@ export function readOwnRecommendationNote(
   const note = data.recommendationNote;
   if (!note || typeof note !== 'object') return null;
   const isNotePrivate = note.isNotePrivate === true;
+  const promotedCommentId =
+    Number(note.promotedCommentId || 0) > 0 ? Number(note.promotedCommentId) : null;
+  const noteAudience =
+    note.noteAudience === 'author_reply' || note.noteAudience === 'karma_justification'
+      ? note.noteAudience
+      : null;
   return {
     reason: typeof note.reason === 'string' ? note.reason : null,
     isNotePrivate,
+    promotedCommentId,
+    ...(note.promotedCommentDeleted === true ? { promotedCommentDeleted: true } : {}),
+    ...(!isNotePrivate && noteAudience ? { noteAudience } : {}),
     ...(note.noteEditedAt ? { noteEditedAt: Number(note.noteEditedAt) } : {}),
     ...(isNotePrivate && note.privateNoteEditedAt ? { privateNoteEditedAt: Number(note.privateNoteEditedAt) } : {}),
     ...(isNotePrivate
@@ -181,11 +226,22 @@ export function applyOwnRecommendationNote<T extends { userId?: number }>(
   let changed = false;
   const next = recommendations.map((row: any) => {
     if (Number(row?.userId) !== viewer) return row;
-    const { privateReason: _old, noteEditedAt: _oldPublicEdit, privateNoteEditedAt: _oldPrivateEdit, ...rest } = row;
+    const {
+      privateReason: _old,
+      noteEditedAt: _oldPublicEdit,
+      privateNoteEditedAt: _oldPrivateEdit,
+      promotedCommentId: _oldPromotedId,
+      promotedCommentDeleted: _oldPromotedDeleted,
+      noteAudience: _oldAudience,
+      ...rest
+    } = row;
     const patched = {
       ...rest,
       reason: note.reason,
       isNotePrivate: note.isNotePrivate,
+      ...(note.promotedCommentId ? { promotedCommentId: note.promotedCommentId } : {}),
+      ...(note.promotedCommentDeleted ? { promotedCommentDeleted: true } : {}),
+      ...(!note.isNotePrivate && note.noteAudience ? { noteAudience: note.noteAudience } : {}),
       ...(note.noteEditedAt ? { noteEditedAt: note.noteEditedAt } : {}),
       ...(note.isNotePrivate && note.privateNoteEditedAt ? { privateNoteEditedAt: note.privateNoteEditedAt } : {}),
       ...(note.isNotePrivate ? { privateReason: note.privateReason ?? '' } : {})
@@ -195,7 +251,10 @@ export function applyOwnRecommendationNote<T extends { userId?: number }>(
       row.isNotePrivate !== patched.isNotePrivate ||
       row.noteEditedAt !== patched.noteEditedAt ||
       row.privateNoteEditedAt !== patched.privateNoteEditedAt ||
-      row.privateReason !== patched.privateReason
+      row.privateReason !== patched.privateReason ||
+      (row.promotedCommentId || undefined) !== patched.promotedCommentId ||
+      Boolean(row.promotedCommentDeleted) !== Boolean(patched.promotedCommentDeleted) ||
+      (row.noteAudience ?? undefined) !== patched.noteAudience
     ) {
       changed = true;
     }

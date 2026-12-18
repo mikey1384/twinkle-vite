@@ -10,6 +10,8 @@ import ButtonsContainer from './ButtonsContainer';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Card } from '~/types';
 import { isInterestOnlyTrade } from '../../../Trade/helpers/terms';
+import type { BatteryHoldInfo } from '~/helpers/batteryHold';
+import BatteryHoldNotice from '~/components/BatteryHoldNotice';
 
 export default function TransactionHandler({
   currentTransactionId,
@@ -24,7 +26,9 @@ export default function TransactionHandler({
   myId,
   partner,
   transactionDetails,
-  channelId
+  channelId,
+  batteryHold,
+  onBatteryHoldExpired
 }: {
   currentTransactionId: number;
   isAICardModalShown: boolean;
@@ -39,6 +43,8 @@ export default function TransactionHandler({
   partner: any;
   transactionDetails: any;
   channelId: number;
+  batteryHold?: BatteryHoldInfo | null;
+  onBatteryHoldExpired?: () => void;
 }) {
   const onUpdateCurrentTransactionId = useChatContext(
     (v) => v.actions.onUpdateCurrentTransactionId
@@ -161,6 +167,16 @@ export default function TransactionHandler({
           (transactionDetails?.offer?.builds?.length > 0 ||
             transactionDetails?.want?.builds?.length > 0) && (
             <AppOwnershipNotice />
+          )}
+        {!cancelReason &&
+          batteryHold &&
+          (Number(transactionDetails?.offer?.battery) > 0 ||
+            Number(transactionDetails?.want?.battery) > 0) && (
+            <BatteryHoldNotice
+              hold={batteryHold}
+              onExpired={onBatteryHoldExpired}
+              style={{ marginTop: '1rem', marginBottom: '0.8rem' }}
+            />
           )}
         {!cancelReason && (
           <ButtonsContainer

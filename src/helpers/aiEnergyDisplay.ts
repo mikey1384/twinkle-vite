@@ -1,3 +1,5 @@
+import type { BatteryHoldInfo } from './batteryHold';
+
 export interface AiEnergyDisplayPolicy {
   energyPercent?: number;
   energyRemaining?: number;
@@ -6,6 +8,8 @@ export interface AiEnergyDisplayPolicy {
   dayIndex?: number | string;
   // battery received from other members today (tradable battery)
   batteryReceivedUnits?: number;
+  // self-only active battery sharing hold (null when inactive or expired)
+  batteryHold?: BatteryHoldInfo | null;
 }
 
 const DAY_MS = 86_400_000;

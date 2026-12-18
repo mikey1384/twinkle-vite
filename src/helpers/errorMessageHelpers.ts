@@ -163,7 +163,8 @@ export function normalizeHttpRequestError(
       ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
       ...(data?.requiredVersion !== undefined
         ? { requiredVersion: data.requiredVersion }
-        : {})
+        : {}),
+      ...(data?.batteryHold ? { batteryHold: data.batteryHold } : {})
     };
   }
 

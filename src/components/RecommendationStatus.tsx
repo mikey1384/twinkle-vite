@@ -13,21 +13,30 @@ import ClampedText from '~/components/ClampedText';
 import {
   NOTE_COUNTER_THRESHOLD,
   NOTE_MAX_LENGTH,
+  PROMOTABLE_RECOMMENDATION_TYPES,
   applyOwnRecommendationNote,
   buildRecommendationNoteSave,
   clampNote,
   codePointLength,
+  hasEnoughSignalForAudienceDetect,
   isBotPostRecommendation,
   isMissingRecommendationError,
   isPrivateNoteConsentConflict,
+  isPromotedRecommendation,
   readConfirmedPrivateReason,
   readOwnPrivateNote,
   readRecommendationNoteEligibility,
   readResponsePrivateRevision,
   toRecommenderDisplayRow,
+  type ComposerDestination,
   type OwnRecommendationNote,
   type RecommendationNoteEligibility
 } from '~/helpers/recommendationNotes';
+import {
+  activeWritingGap,
+  writingProvenance,
+  type WritingActivity
+} from '~/helpers/hooks/useWritingProvenance';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import Icon from '~/components/Icon';
 import { getTactileActionClass, TactileActionButton } from '~/components/ContentActions';
@@ -53,6 +62,7 @@ const PRIVATE_SAVE_RACED =
 // The edit-only PUT found no live recommendation to edit.
 const NOTE_NOT_SAVED_RETRY =
   'Couldn’t save your note right now. Please try again in a moment.';
+const JEV_AUDIENCE_DEBOUNCE_MS = 700;
 const NOTE_POLL_DEADLINE_MS = 13_000;
 const validWeights: readonly number[] = [0, ...RECOMMENDATION_BOOST_MULTIPLIERS];
 
@@ -216,60 +226,83 @@ const noteHintCss = css`
   font-size: calc(12 * var(--px));
 `;
 
-// "Keep my full note private": one quiet line under the note box.
-const privateToggleCss = css`
-  align-self: flex-start;
+// Unified 3-way destination control: Note | Reply (or Comment) | 🔒 Private
+const destinationRowCss = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--px)) calc(10 * var(--px));
+`;
+
+const destinationTrackCss = css`
   display: inline-flex;
   align-items: center;
-  gap: calc(6 * var(--px));
-  padding: calc(3 * var(--px)) calc(8 * var(--px)) calc(3 * var(--px))
-    calc(6 * var(--px));
+  gap: 2px;
+  padding: 2px;
+  border-radius: calc(9 * var(--px));
+  border: 1px solid var(--tw-karma-border, #fde68a);
+  background: #fef3c7;
+  max-width: 100%;
+`;
+
+const destinationSegmentCss = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(5 * var(--px));
+  min-height: calc(28 * var(--px));
+  padding: 0 calc(10 * var(--px));
   border: 1px solid transparent;
-  border-radius: calc(8 * var(--px));
-  color: var(--tw-muted, #64748b);
+  border-radius: calc(7 * var(--px));
+  background: transparent;
+  color: #92400e;
+  font-family: var(--tw-font-ui);
   font-size: calc(12.5 * var(--px));
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
   transition:
-    background 0.15s var(--tw-ease),
-    border-color 0.15s var(--tw-ease),
-    color 0.15s var(--tw-ease);
-  input {
-    width: calc(14 * var(--px));
-    height: calc(14 * var(--px));
-    margin: 0;
-    accent-color: #b45309;
-    cursor: inherit;
-  }
+    background 0.16s var(--tw-ease),
+    border-color 0.16s var(--tw-ease),
+    color 0.16s var(--tw-ease),
+    box-shadow 0.16s var(--tw-ease);
   .tw-private-lock {
-    font-size: 0.92em;
-    opacity: 0.75;
+    font-size: 0.9em;
+    opacity: 0.8;
   }
   @media (hover: hover) and (pointer: fine) {
-    &:hover {
+    &:not(:disabled):not([aria-checked='true']):hover {
+      background: rgba(255, 255, 255, 0.55);
       color: var(--tw-karma-ink, #78350f);
     }
   }
-  &[data-on='true'] {
+  &[aria-checked='true'] {
     background: #ffffff;
-    border-color: var(--tw-karma-border, #fde68a);
+    border-color: #fcd34d;
     color: var(--tw-karma-ink, #78350f);
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(120, 53, 15, 0.08);
   }
-  &[data-disabled='true'] {
+  &:disabled {
     opacity: 0.6;
     cursor: default;
   }
-  &:focus-within {
-    border-color: var(--tw-karma-star, #f59e0b);
+  &:focus-visible {
+    outline: 2px solid var(--tw-karma-star, #f59e0b);
+    outline-offset: 1px;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    min-height: 34px;
+    padding: 0 10px;
   }
 `;
 
-const privateHintCss = css`
-  margin-top: calc(-2 * var(--px));
+const destinationHintCss = css`
   color: var(--tw-muted, #64748b);
   font-size: calc(12 * var(--px));
-  line-height: 1.4;
+  line-height: 1.35;
 `;
 
 // The recommender's own private note: what others see, then their note.
@@ -549,6 +582,58 @@ const earnedBadgeCss = css`
   font-weight: 700;
 `;
 
+const promotedPillCss = css`
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4 * var(--px));
+  padding: calc(2 * var(--px)) calc(8 * var(--px));
+  border-radius: 999px;
+  border: 1px solid var(--tw-karma-border, #fde68a);
+  background: #ffffff;
+  color: var(--tw-karma-ink, #78350f);
+  font-size: calc(12 * var(--px));
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.15s var(--tw-ease),
+    border-color 0.15s var(--tw-ease);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: var(--tw-karma-ink, #78350f);
+      text-decoration: none;
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-karma-star, #f59e0b);
+    outline-offset: 2px;
+  }
+`;
+
+const modalPromotedLinkCss = css`
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.45em;
+  color: #b45309;
+  font-size: 0.88em;
+  font-weight: 700;
+  text-decoration: none;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  }
+`;
+
+const detachedNoticeCss = css`
+  color: var(--tw-muted, #64748b);
+  font-size: calc(12 * var(--px));
+  line-height: 1.4;
+`;
+
 function recommendationWeight(
   { weight, recommendationBoostLvl, userId }: Pick<
     Recommendation, 'weight' | 'recommendationBoostLvl' | 'userId'
@@ -599,6 +684,8 @@ export interface RecommendationNoteSession {
   welcomeKarma: number;
   text: string;
   keepPrivate: boolean;
+  audienceMode?: 'note' | 'reply';
+  isManualAudience?: boolean;
   privateReason: string;
   polishOriginal?: string;
   reward: RecommendationNoteReward | null;
@@ -614,6 +701,7 @@ export default function RecommendationStatus({
   recommendations = [],
   friendPick,
   topPick,
+  previewCommentId,
   style,
   theme: _theme,
   className,
@@ -644,6 +732,7 @@ export default function RecommendationStatus({
     reason?: string;
     noteEditedAt?: number;
     note?: string;
+    promotedCommentId?: number | null;
     // Home gemPick carries the author's response to this note (2.7.68).
     authorThanked?: boolean;
     authorReply?: string | null;
@@ -656,9 +745,13 @@ export default function RecommendationStatus({
     username: string;
     reason?: string;
     noteEditedAt?: number;
+    promotedCommentId?: number | null;
     authorThanked?: boolean;
     authorReply?: string | null;
   };
+  // Preview comment ID currently displayed by HomeFeedCommentPreview so Home
+  // cards never duplicate a promoted recommendation note already shown below.
+  previewCommentId?: number | null;
   style?: React.CSSProperties;
   theme?: any;
   className?: string;
@@ -679,11 +772,15 @@ export default function RecommendationStatus({
   onDismissNote?: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
+  const userBanned = useKeyContext((v) => v.myState.banned);
   const karmaPoints = useKeyContext((v) => v.myState.karmaPoints);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const loadRecommendationNoteStatus = useAppContext(
     (v) => v.requestHelpers.loadRecommendationNoteStatus
+  );
+  const classifyRecommendationNoteAudience = useAppContext(
+    (v) => v.requestHelpers.classifyRecommendationNoteAudience
   );
   const editRecommendationNote = useAppContext(
     (v) => v.requestHelpers.editRecommendationNote
@@ -712,6 +809,28 @@ export default function RecommendationStatus({
     on: !!restored.current?.keepPrivate
   });
   const keepPrivate = privateDraft.key === editorKey && privateDraft.on;
+  const [audienceDraft, setAudienceDraft] = useState<{
+    key: string;
+    mode: 'note' | 'reply';
+  }>({
+    key: editorKey,
+    mode: restored.current?.audienceMode === 'reply' ? 'reply' : 'note'
+  });
+  const audienceMode: 'note' | 'reply' =
+    audienceDraft.key === editorKey ? audienceDraft.mode : 'note';
+  const [manualAudienceDraft, setManualAudienceDraft] = useState<{
+    key: string;
+    manual: boolean;
+  }>({
+    key: editorKey,
+    manual: Boolean(restored.current?.isManualAudience)
+  });
+  const isManualAudience =
+    manualAudienceDraft.key === editorKey && manualAudienceDraft.manual;
+  const isManualAudienceRef = useRef(isManualAudience);
+  isManualAudienceRef.current = isManualAudience;
+  const jevSeqRef = useRef(0);
+  const jevAbortRef = useRef<AbortController | null>(null);
   const [publicLineDraft, setPublicLineDraft] = useState<{
     key: string;
     text: string;
@@ -729,6 +848,7 @@ export default function RecommendationStatus({
     key: string;
     text: string;
     on: boolean;
+    mode: 'note' | 'reply';
     privateReason: string;
   } | null>(null);
   // set while the owner reviews a server revision before publishing it:
@@ -738,6 +858,7 @@ export default function RecommendationStatus({
   recommendationsRef.current = recommendations;
   const [savingNote, setSavingNote] = useState(false);
   const [noteError, setNoteError] = useState('');
+  const [detachedNotice, setDetachedNotice] = useState('');
   const [noteReward, setNoteReward] = useState<RecommendationNoteReward | null>(
     restored.current?.reward ?? null
   );
@@ -747,6 +868,8 @@ export default function RecommendationStatus({
   const saveInFlight = useRef(false);
   const noteRequest = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const writingActivityRef = useRef<WritingActivity>({ activeMs: 0, pastedChars: 0 });
+  const lastEditAtRef = useRef<number | null>(null);
   const notePolish = useRecommendationPolish({
     text: noteText,
     replace: setNoteText,
@@ -810,15 +933,22 @@ export default function RecommendationStatus({
       saveInFlight.current = false;
       setSavingNote(false);
       setNoteError('');
+      setDetachedNotice('');
       setNoteReward(null);
       setLiveEligibility({});
       setNoteDraft({ key: '', text: '' });
       setPrivateDraft({ key: '', on: false });
+      setAudienceDraft({ key: '', mode: 'note' });
+      setManualAudienceDraft({ key: '', manual: false });
+      jevSeqRef.current += 1;
+      jevAbortRef.current?.abort();
       setPublicLineDraft(null);
       setPublicLineError('');
       setSavingPublicLine(false);
       editorSeed.current = null;
       publishReview.current = '';
+      writingActivityRef.current = { activeMs: 0, pastedChars: 0 };
+      lastEditAtRef.current = null;
     }
     return () => {
       restored.current = undefined;
@@ -849,7 +979,15 @@ export default function RecommendationStatus({
     !displayRecommendations.some(
       (r) => Number(r.userId) === Number(friendPick.userId)
     );
-  const friendNote = friendPick?.reason?.trim() || friendPick?.note?.trim();
+  const friendNoteRaw = friendPick?.reason?.trim() || friendPick?.note?.trim();
+  const friendNoteSuppressed = Boolean(
+    friendPick?.promotedCommentId &&
+      Number(friendPick.promotedCommentId) > 0 &&
+      (previewCommentId === undefined ||
+        (previewCommentId !== null &&
+          Number(friendPick.promotedCommentId) === Number(previewCommentId)))
+  );
+  const friendNote = friendNoteSuppressed ? '' : friendNoteRaw;
   // The friend pick's author response: on the pick itself (Home gemPick), or
   // on the same recommender's row in recommendations[].
   const friendResponseRow =
@@ -861,10 +999,16 @@ export default function RecommendationStatus({
   const viewerIsAuthor =
     Number(uploaderId || 0) > 0 && Number(userId) === Number(uploaderId);
   const topPickNote = topPick?.reason?.trim();
+  const topPickPromotedPreviewMatch = Boolean(
+    topPick?.promotedCommentId &&
+      previewCommentId &&
+      Number(topPick.promotedCommentId) === Number(previewCommentId)
+  );
   const showTopPick = Boolean(
     !showFriendCue &&
       topPick?.username &&
       topPickNote &&
+      !topPickPromotedPreviewMatch &&
       Number(topPick.userId) !== Number(userId) &&
       !displayRecommendations.some(
         (r) => Number(r.userId) === Number(topPick?.userId)
@@ -872,10 +1016,19 @@ export default function RecommendationStatus({
   );
   // Friends first, then the heaviest boost, then the viewer's own note, then
   // the newest (orderedRecommendations is already newest-first).
+  // Promoted notes live in the comment thread (never duplicated here); also
+  // suppress flashing the viewer's own public note while judge/classifier is pending.
   const sortedNotes = useMemo(() => {
     const friendId = Number(friendPick?.userId || 0);
     return orderedRecommendations
-      .filter((r) => typeof r.reason === 'string' && r.reason.trim())
+      .filter((r) => {
+        if (isPromotedRecommendation(r)) return false;
+        const isMineRow = Number(r.userId) === Number(userId);
+        if (isMineRow && !ownNote.isPrivate && noteReward?.status === 'pending') {
+          return false;
+        }
+        return typeof r.reason === 'string' && Boolean(r.reason.trim());
+      })
       .map((recommendation, index) => ({
         recommendation,
         index,
@@ -890,7 +1043,14 @@ export default function RecommendationStatus({
           Number(b.isMine) - Number(a.isMine) ||
           a.index - b.index
       );
-  }, [friendPick?.userId, orderedRecommendations, uploaderId, userId]);
+  }, [
+    friendPick?.userId,
+    noteReward?.status,
+    orderedRecommendations,
+    ownNote.isPrivate,
+    uploaderId,
+    userId
+  ]);
   // Judging runs independently after the write has completed.
   const busy = savingNote || savingPublicLine;
   useEffect(() => {
@@ -927,7 +1087,7 @@ export default function RecommendationStatus({
           onSetUserState({ userId, newState: { karmaPoints: reward.karmaPoints } });
         }
         rememberEligibility(reward);
-        applyCanonicalNote(reward?.recommendationNote);
+        applyCanonicalNote(reward?.recommendationNote, reward?.promotedComment);
         if (reward && reward.status !== 'pending') {
           const result = recommendationResult(reward);
           if (result) trackEvent('recommendation_outcome', {action:'note',result});
@@ -968,6 +1128,17 @@ export default function RecommendationStatus({
 
   const isSelfRecommended =
     myRecommendation && recommendationWeight(myRecommendation, uploaderId) === 0;
+  const canPromoteTarget = Boolean(
+    !isSelfRecommended &&
+      PROMOTABLE_RECOMMENDATION_TYPES.has(contentType) &&
+      !userBanned?.all &&
+      !userBanned?.posting
+  );
+  const destination: ComposerDestination = keepPrivate
+    ? 'private'
+    : canPromoteTarget
+      ? audienceMode
+      : 'note';
   const hasSavedNote = Boolean(myRecommendation?.reason?.trim());
   // own posts, bot posts and ruled-out targets have no note reward
   const noNoteReward = Boolean(
@@ -1018,8 +1189,12 @@ export default function RecommendationStatus({
       : '';
   const seedPrivate = ownNote.isPrivate;
   const seedPrivateReason = ownNote.privateReason;
-  const draftRef = useRef({ text: noteText, on: keepPrivate });
-  draftRef.current = { text: noteText, on: keepPrivate };
+  const seedAudienceMode: 'note' | 'reply' =
+    !ownNote.isPrivate && Number(myRecommendation?.promotedCommentId || 0) > 0
+      ? 'reply'
+      : 'note';
+  const draftRef = useRef({ text: noteText, on: keepPrivate, mode: audienceMode });
+  draftRef.current = { text: noteText, on: keepPrivate, mode: audienceMode };
   useEffect(() => {
     const session = restored.current;
     restored.current = undefined;
@@ -1032,6 +1207,7 @@ export default function RecommendationStatus({
         key: editorKey,
         text: seedNoteText,
         on: seedPrivate,
+        mode: session.audienceMode === 'reply' ? 'reply' : seedAudienceMode,
         privateReason: session.privateReason
       };
       return;
@@ -1040,14 +1216,21 @@ export default function RecommendationStatus({
     const opened = !seed || seed.key !== editorKey;
     if (!opened) {
       // A background refresh (a socket refetch, Terra's takeaway) changed
-      // the row while the editor is open. Typed text and the private toggle
-      // are the owner's intent: keep them, and keep a revision under review.
+      // the row while the editor is open. Typed text and the destination
+      // toggle are the owner's intent: keep them, and keep a revision under review.
       if (publishReview.current === editorKey) return;
       const draft = draftRef.current;
-      if (draft.text !== seed.text || draft.on !== seed.on) return;
+      if (
+        draft.text !== seed.text ||
+        draft.on !== seed.on ||
+        draft.mode !== seed.mode
+      ) {
+        return;
+      }
       if (
         seed.text === seedNoteText &&
         seed.on === seedPrivate &&
+        seed.mode === seedAudienceMode &&
         seed.privateReason === seedPrivateReason
       ) {
         return;
@@ -1056,7 +1239,8 @@ export default function RecommendationStatus({
     seedEditor({
       text: seedNoteText,
       on: seedPrivate,
-      privateReason: seedPrivateReason
+      privateReason: seedPrivateReason,
+      mode: seedAudienceMode
     });
     if (!opened) return;
     setNoteError('');
@@ -1066,7 +1250,85 @@ export default function RecommendationStatus({
     return () => window.clearTimeout(focusTimer);
     // seedEditor and notePolish.reset only set state for this editorKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showNoteBar, seedNoteText, seedPrivate, seedPrivateReason, editorKey]);
+  }, [showNoteBar, seedNoteText, seedPrivate, seedPrivateReason, seedAudienceMode, editorKey]);
+
+  // Calm live JEV auto-detection as the member types (Note <-> Reply/Comment).
+  // Never runs for Private, non-promotable targets, short drafts (<18 chars or
+  // <3 words), or once the member manually clicks any destination segment.
+  useEffect(() => {
+    jevAbortRef.current?.abort();
+    jevAbortRef.current = null;
+    if (
+      !showNoteBar ||
+      !canPromoteTarget ||
+      keepPrivate ||
+      isManualAudience ||
+      savingNote ||
+      notePolish.pending ||
+      !contentId ||
+      !classifyRecommendationNoteAudience ||
+      !hasEnoughSignalForAudienceDetect(noteText)
+    ) {
+      return;
+    }
+    const trimmed = noteText.trim();
+    const seq = ++jevSeqRef.current;
+    const controller = new AbortController();
+    jevAbortRef.current = controller;
+    const timer = window.setTimeout(async () => {
+      if (
+        controller.signal.aborted ||
+        seq !== jevSeqRef.current ||
+        isManualAudienceRef.current
+      ) {
+        return;
+      }
+      try {
+        const res = await classifyRecommendationNoteAudience(
+          {
+            contentId,
+            contentType,
+            rootType,
+            text: trimmed,
+            isPrivateNote: false
+          },
+          controller.signal
+        );
+        if (
+          controller.signal.aborted ||
+          seq !== jevSeqRef.current ||
+          isManualAudienceRef.current
+        ) {
+          return;
+        }
+        if (res?.audience === 'note' || res?.audience === 'reply') {
+          setAudienceDraft({ key: editorKey, mode: res.audience });
+        }
+      } catch {
+        // Silent fail-soft: typing never lags or errors when JEV is busy.
+      }
+    }, JEV_AUDIENCE_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+      if (jevAbortRef.current === controller) {
+        jevAbortRef.current = null;
+      }
+    };
+  }, [
+    showNoteBar,
+    canPromoteTarget,
+    keepPrivate,
+    isManualAudience,
+    savingNote,
+    notePolish.pending,
+    contentId,
+    contentType,
+    rootType,
+    noteText,
+    editorKey,
+    classifyRecommendationNoteAudience
+  ]);
 
 
   useEffect(() => {
@@ -1076,6 +1338,8 @@ export default function RecommendationStatus({
       welcomeKarma: showNoteBar ? welcomeKarma : 0,
       text: showNoteBar ? noteText : '',
       keepPrivate: showNoteBar && keepPrivate,
+      audienceMode: showNoteBar ? audienceMode : 'note',
+      isManualAudience: showNoteBar && isManualAudience,
       privateReason: editorSeed.current?.privateReason || '',
       ...(showNoteBar && notePolish.original ? { polishOriginal: notePolish.original } : {}),
       reward: noteReward,
@@ -1087,7 +1351,8 @@ export default function RecommendationStatus({
       }
     });
   }, [
-    editorKey, showNoteBar, welcomeKarma, noteText, notePolish.original, keepPrivate, noteReward,
+    editorKey, showNoteBar, welcomeKarma, noteText, notePolish.original, keepPrivate,
+    audienceMode, isManualAudience, noteReward,
     isBotAuthor, noteRewardEligible, noteRewardSkipReason, liveEligibility,
     onSessionChange
   ]);
@@ -1156,6 +1421,11 @@ export default function RecommendationStatus({
   } else if (!canEarnNoteReward) {
     notePrompt = 'Edit your recommendation note';
   }
+  const myPromotedCommentId =
+    !ownNote.isPrivate && Number(myRecommendation?.promotedCommentId || 0) > 0
+      ? Number(myRecommendation.promotedCommentId)
+      : 0;
+  const promotedNoun = contentType === 'comment' ? 'reply' : 'comment';
   const ownLabel = contentType === 'comment' ? 'own comment' : 'own post';
   const count = displayRecommendations.length;
   const totalWeight = displayRecommendations.reduce(
@@ -1307,28 +1577,47 @@ export default function RecommendationStatus({
         </div>
       )}
 
-      {canEditNote && noteReward && !showNoteBar && (
+      {canEditNote && !showNoteBar && (noteReward || myPromotedCommentId > 0 || detachedNotice) && (
         <div className={noteBarCss}>
           <div className={noteFormCss}>
-            <span role="status" className={noteReward.status === 'awarded' ? earnedBadgeCss : notePromptCss}>
-              {isBotPost && noteReward.status !== 'pending'
-                ? 'Note saved.'
-                : noteFeedback(noteReward, karmaPoints)}
-            </span>
-            <TactileActionButton
-              variant="neutral"
-              size="compact"
-              disabled={noteReward.status === 'pending'}
-              onClick={() => {
-                if (hasSavedNote && !noNoteReward && !hasTerminalReward) {
-                  setNoteReward(null);
-                }
-                setEditingNote(true);
-              }}
-            >
-              Edit
-            </TactileActionButton>
+            {noteReward && (
+              <span role="status" className={noteReward.status === 'awarded' ? earnedBadgeCss : notePromptCss}>
+                {isBotPost && noteReward.status !== 'pending'
+                  ? 'Note saved.'
+                  : noteFeedback(noteReward, karmaPoints)}
+              </span>
+            )}
+            {myPromotedCommentId > 0 && noteReward?.status !== 'pending' && (
+              <Link
+                to={`/comments/${myPromotedCommentId}`}
+                className={promotedPillCss}
+                data-promoted-comment-link={myPromotedCommentId}
+                onClick={(event) => handleJumpToPromotedComment(event, myPromotedCommentId)}
+              >
+                Posted as your {promotedNoun} ↗
+              </Link>
+            )}
+            {noteReward && (
+              <TactileActionButton
+                variant="neutral"
+                size="compact"
+                disabled={noteReward.status === 'pending'}
+                onClick={() => {
+                  if (hasSavedNote && !noNoteReward && !hasTerminalReward) {
+                    setNoteReward(null);
+                  }
+                  setEditingNote(true);
+                }}
+              >
+                Edit
+              </TactileActionButton>
+            )}
           </div>
+          {detachedNotice && (
+            <div className={detachedNoticeCss} role="status">
+              {detachedNotice}
+            </div>
+          )}
         </div>
       )}
 
@@ -1350,41 +1639,92 @@ export default function RecommendationStatus({
               // points for typing, paste and polished text alike.
               aria-label="Recommendation note"
               placeholder={
-                keepPrivate
+                destination === 'private'
                   ? 'Write your honest take…'
-                  : 'Write why it stood out…'
+                  : destination === 'reply'
+                    ? contentType === 'comment'
+                      ? 'Write a reply to the author…'
+                      : 'Write a comment for the author…'
+                    : 'Write why it stood out…'
               }
               value={noteText}
               disabled={savingNote || notePolish.pending}
               onKeyDown={handleNoteKeyDown}
+              onPaste={(e) => {
+                if (!e.defaultPrevented) {
+                  writingActivityRef.current.pastedChars +=
+                    e.clipboardData.getData('text/plain').length;
+                }
+              }}
               onChange={(e) => {
-                setNoteText(clampNote(e.target.value));
+                const nextValue = clampNote(e.target.value);
+                if (!nextValue) {
+                  writingActivityRef.current = { activeMs: 0, pastedChars: 0 };
+                  lastEditAtRef.current = 0;
+                } else {
+                  const now = Date.now();
+                  writingActivityRef.current.activeMs += activeWritingGap(
+                    lastEditAtRef.current,
+                    now
+                  );
+                  lastEditAtRef.current = now;
+                }
+                setNoteText(nextValue);
                 if (noteError) setNoteError('');
-                notePolish.recordEdit(e.target.value);
+                notePolish.recordEdit(nextValue);
               }}
             />
-            <label
-              className={privateToggleCss}
-              data-on={keepPrivate}
-              data-disabled={savingNote}
-            >
-              <input
-                type="checkbox"
-                checked={keepPrivate}
-                disabled={savingNote}
-                onChange={(e) =>
-                  setPrivateDraft({ key: editorKey, on: e.target.checked })
-                }
-              />
-              <Icon icon="lock" className="tw-private-lock" />
-              <span>Keep my full note private</span>
-            </label>
-            {keepPrivate && (
-              <div className={privateHintCss}>
-                Other members see only a warm 1-line takeaway. Your full note
-                goes to the Karma judge, and Twinkle admins may review it.
+            <div className={destinationRowCss}>
+              <div
+                className={destinationTrackCss}
+                role="radiogroup"
+                aria-label="Recommendation note destination"
+                data-destination-control=""
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={destination === 'note'}
+                  className={destinationSegmentCss}
+                  disabled={savingNote}
+                  onClick={() => selectDestination('note')}
+                >
+                  Note
+                </button>
+                {canPromoteTarget && (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={destination === 'reply'}
+                    className={destinationSegmentCss}
+                    disabled={savingNote}
+                    onClick={() => selectDestination('reply')}
+                  >
+                    {contentType === 'comment' ? 'Reply' : 'Comment'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={destination === 'private'}
+                  className={destinationSegmentCss}
+                  disabled={savingNote}
+                  onClick={() => selectDestination('private')}
+                >
+                  <Icon icon="lock" className="tw-private-lock" />
+                  <span>Private</span>
+                </button>
               </div>
-            )}
+              <span className={destinationHintCss}>
+                {destination === 'private'
+                  ? 'Only you see this; others see a short summary'
+                  : destination === 'reply'
+                    ? contentType === 'comment'
+                      ? 'Also posts as your reply'
+                      : 'Also posts as your comment'
+                    : 'Stays on this recommendation'}
+              </span>
+            </div>
             <div className={noteActionsRowCss}>
               {noteLength > NOTE_COUNTER_THRESHOLD && (
                 <span
@@ -1476,7 +1816,15 @@ export default function RecommendationStatus({
                   <span className={weightPillCss} data-boosted={weight > 1} data-weight={weight}>
                     {weight}×{weight === 0 && ` · ${ownLabel}`}
                   </span>
-                  {user.reason?.trim() && (
+                  {Number(user.promotedCommentId || 0) > 0 ? (
+                    <Link
+                      to={`/comments/${user.promotedCommentId}`}
+                      className={modalPromotedLinkCss}
+                      onClick={() => setUserListModalShown(false)}
+                    >
+                      {contentType === 'comment' ? 'Replied ↗' : 'Commented ↗'}
+                    </Link>
+                  ) : !user.promotedCommentDeleted && user.reason?.trim() ? (
                     <span className={noteQuoteCss}>
                       <RecommendationNoteText text={user.reason} />
                       {user.noteEditedAt ? ' ' : null}
@@ -1487,7 +1835,7 @@ export default function RecommendationStatus({
                         isViewerAuthor={viewerIsAuthor}
                       />
                     </span>
-                  )}
+                  ) : null}
                 </>
               )
             };
@@ -1726,15 +2074,53 @@ export default function RecommendationStatus({
   }
 
   // The owner-only note from GET /content/recommend/note-status replaces the
-  // viewer's own row (Terra's takeaway snapping in, a manual edit winning).
-  function applyCanonicalNote(note?: OwnRecommendationNote | null) {
-    if (!note) return;
-    const next = applyOwnRecommendationNote(
-      recommendationsRef.current || [],
-      userId,
-      note
+  // viewer's own row (Terra's takeaway snapping in, a manual edit winning, or
+  // async comment promotion completing).
+  function applyCanonicalNote(
+    note?: OwnRecommendationNote | null,
+    promotedComment?: any
+  ) {
+    const next = note
+      ? applyOwnRecommendationNote(
+          recommendationsRef.current || [],
+          userId,
+          note
+        )
+      : null;
+    if (next || promotedComment?.comment?.id) {
+      publishSaveResponse({
+        ...(next ? { recommendations: next } : {}),
+        ...(promotedComment?.comment?.id ? { promotedComment } : {})
+      });
+    }
+  }
+
+  function handleJumpToPromotedComment(
+    event: React.MouseEvent<HTMLAnchorElement>,
+    commentId: number
+  ) {
+    if (typeof document === 'undefined') return;
+    const anchor = document.querySelector(
+      `[data-scroll-anchor-id="comment:${commentId}"]`
     );
-    if (next) publishSaveResponse({ recommendations: next });
+    if (anchor) {
+      event.preventDefault();
+      anchor.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function buildPublicWritingProvenance(finalText: string) {
+    const now = Date.now();
+    const activity: WritingActivity = {
+      activeMs:
+        writingActivityRef.current.activeMs +
+        activeWritingGap(lastEditAtRef.current, now),
+      pastedChars: writingActivityRef.current.pastedChars,
+      ...(notePolish.applied && notePolish.original
+        ? { originalContent: notePolish.original }
+        : {})
+    };
+    return writingProvenance(activity, finalText.length);
   }
 
   async function handleSaveNote(e: React.FormEvent) {
@@ -1758,6 +2144,7 @@ export default function RecommendationStatus({
     const isCurrent = () => request === noteRequest.current && !checkUserChange(userId);
     setSavingNote(true);
     setNoteError('');
+    setDetachedNotice('');
     const target = { contentId, contentType, rootType };
     // every write is bound to this viewer: another account's token never
     // carries this owner's note (see bindRequestToAccount)
@@ -1776,6 +2163,17 @@ export default function RecommendationStatus({
       wasPrivate: ownNote.isPrivate,
       savedPrivateReason
     });
+    const publicAudiencePayload = canPromoteTarget
+      ? {
+          requestedAudience: (audienceMode === 'reply'
+            ? 'author_reply'
+            : 'karma_justification') as 'author_reply' | 'karma_justification',
+          audienceSource: (isManualAudience ? 'manual' : 'auto') as 'manual' | 'auto'
+        }
+      : {};
+    const isUnchangedPublicToggle = Boolean(
+      seedNoteText && trimmed === seedNoteText.trim() && !notePolish.applied
+    );
     let privateStep: any = null;
     try {
       let response: any;
@@ -1784,7 +2182,11 @@ export default function RecommendationStatus({
         // instead of being re-created (which could spend another pick).
         response = await editRecommendationNote({
           ...boundTarget,
-          reason: save.reason
+          reason: save.reason,
+          ...(isUnchangedPublicToggle
+            ? {}
+            : { writingProvenance: buildPublicWritingProvenance(save.reason) }),
+          ...publicAudiencePayload
         });
       } else if (save.kind === 'private') {
         response = await editRecommendationNote({ ...boundTarget, ...save.body });
@@ -1800,7 +2202,12 @@ export default function RecommendationStatus({
           throw new Error(UNCONFIRMED_PRIVATE_SAVE);
         }
       } else if (save.kind === 'publish') {
-        response = await editRecommendationNote({ ...boundTarget, ...save.body });
+        response = await editRecommendationNote({
+          ...boundTarget,
+          ...save.body,
+          writingProvenance: buildPublicWritingProvenance(save.body.reason),
+          ...publicAudiencePayload
+        });
       } else {
         // Save the edit privately first. Only the server's copy of exactly
         // what the owner wrote is published in the same click; any other
@@ -1824,11 +2231,16 @@ export default function RecommendationStatus({
         response = await editRecommendationNote({
           ...boundTarget,
           isPrivateNote: false,
-          reason: canonical
+          reason: canonical,
+          writingProvenance: buildPublicWritingProvenance(canonical),
+          ...publicAudiencePayload
         });
       }
       if (!isCurrent()) return;
       publishReview.current = '';
+      if (typeof response?.detachedNotice === 'string' && response.detachedNotice) {
+        setDetachedNotice(response.detachedNotice);
+      }
       if (!onNoteSaved && typeof response?.karmaPoints === 'number') {
         onSetUserState({ userId, newState: { karmaPoints: response.karmaPoints } });
       }
@@ -1845,6 +2257,8 @@ export default function RecommendationStatus({
       publishSaveResponse(response);
       setEditingNote(false);
       notePolish.reset();
+      writingActivityRef.current = { activeMs: 0, pastedChars: 0 };
+      lastEditAtRef.current = null;
       onDismissNote?.();
     } catch (error: any) {
       // an account switch: the editor resets for the new viewer
@@ -1884,20 +2298,64 @@ export default function RecommendationStatus({
     }
   }
 
+  function selectDestination(next: ComposerDestination) {
+    if (savingNote) return;
+    isManualAudienceRef.current = true;
+    jevSeqRef.current += 1;
+    jevAbortRef.current?.abort();
+    jevAbortRef.current = null;
+    setManualAudienceDraft({ key: editorKey, manual: true });
+    if (next === 'private') {
+      setPrivateDraft({ key: editorKey, on: true });
+    } else {
+      setPrivateDraft({ key: editorKey, on: false });
+      setAudienceDraft({ key: editorKey, mode: next });
+    }
+  }
+
   // Puts the editor's draft, toggle and seed in step for this viewer and
   // target.
-  function seedEditor(next: { text: string; on: boolean; privateReason: string }) {
+  function seedEditor(next: {
+    text: string;
+    on: boolean;
+    privateReason: string;
+    mode?: 'note' | 'reply';
+    keepManual?: boolean;
+  }) {
+    const resolvedMode = next.mode || 'note';
     notePolish.reset();
-    editorSeed.current = { key: editorKey, ...next };
+    writingActivityRef.current = { activeMs: 0, pastedChars: 0 };
+    lastEditAtRef.current = null;
+    if (!next.keepManual) {
+      isManualAudienceRef.current = false;
+      setManualAudienceDraft({ key: editorKey, manual: false });
+    }
+    jevSeqRef.current += 1;
+    jevAbortRef.current?.abort();
+    jevAbortRef.current = null;
+    editorSeed.current = {
+      key: editorKey,
+      text: next.text,
+      on: next.on,
+      mode: resolvedMode,
+      privateReason: next.privateReason
+    };
     setNoteDraft({ key: editorKey, text: next.text });
     setPrivateDraft({ key: editorKey, on: next.on });
+    setAudienceDraft({ key: editorKey, mode: resolvedMode });
   }
 
   // The owner reviews a server revision with the private toggle off; their
   // next Save publishes exactly this revision (or 409s if it changed again).
   function beginRevisionReview(revision: string) {
     publishReview.current = editorKey;
-    seedEditor({ text: revision, on: false, privateReason: revision });
+    seedEditor({
+      text: revision,
+      on: false,
+      privateReason: revision,
+      mode: audienceMode,
+      keepManual: isManualAudience
+    });
   }
 
   // HTTP 409 private_note_confirmation_required: the saved private note
@@ -2007,6 +2465,8 @@ export default function RecommendationStatus({
     setEditingNote(false);
     setNoteError('');
     notePolish.reset();
+    writingActivityRef.current = { activeMs: 0, pastedChars: 0 };
+    lastEditAtRef.current = null;
     onDismissNote?.();
   }
 }

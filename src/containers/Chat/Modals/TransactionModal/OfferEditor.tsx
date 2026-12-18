@@ -94,6 +94,19 @@ const editorClass = css`
     font-size: 1.2rem;
     margin: 0.6rem 0 0;
   }
+  .battery-paused-note {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.8rem 1rem;
+    border-radius: 0.8rem;
+    border: 1px solid #d0dfef;
+    background: #f4f8fd;
+    color: #314b6b;
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin: 0;
+  }
   .add-label {
     margin: 1.7rem 0 0.7rem;
     font-size: 1.2rem;
@@ -176,6 +189,7 @@ export default function OfferEditor({
     giveableUnits?: number;
     expiresAt: number;
     unavailableMessage?: string;
+    selfBatteryHeld?: boolean;
   } | null;
   onChooseBattery?: () => void;
   onRemoveBattery?: () => void;
@@ -265,6 +279,11 @@ export default function OfferEditor({
                   onRemove={onRemoveBattery}
                 />
               </div>
+            ) : battery.selfBatteryHeld ? (
+              <p className="battery-paused-note">
+                <Icon icon="clock" />
+                <span>Battery sharing is paused on your account</span>
+              </p>
             ) : battery.unavailableMessage ? (
               <p className="coin-error">{battery.unavailableMessage}</p>
             ) : (

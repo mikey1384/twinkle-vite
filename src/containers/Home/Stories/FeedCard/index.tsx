@@ -859,6 +859,15 @@ function HomeFeedCard({
                     uploaderName={appliedContent.uploader?.username}
                     friendPick={friendPick}
                     topPick={topPick}
+                    previewCommentId={
+                      appliedContent.loaded && sizing.card.hasCommentPreview
+                        ? Number(
+                            getRenderableHomeFeedPreviewComments(
+                              appliedContent.comments
+                            )[0]?.id || 0
+                          ) || null
+                        : null
+                    }
                     recommendations={recommendations}
                     {...recommendAction.noteEligibility}
                     theme={appliedTheme}

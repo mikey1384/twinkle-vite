@@ -245,9 +245,12 @@ export function useRuntimePreviewSrc({
   return previewSrcOverride || src;
 }
 
+export { hasPersistedBuildPreviewContent } from '../../helpers/previewVersion';
+
 export function useWorkspacePreviewSrc({
   build,
   runtimeOnly,
+  enabled = true,
   previewRevision,
   viewMode,
   userId,
@@ -256,20 +259,22 @@ export function useWorkspacePreviewSrc({
 }: {
   build: Build;
   runtimeOnly: boolean;
+  enabled?: boolean;
   previewRevision?: string | null;
   viewMode: WorkspaceViewMode;
   userId: number | null;
   previewAuth: PreviewHostBridgeAuth;
 } & AccessFeedback) {
   return usePreviewAccess({
-    baseSrc: !runtimeOnly
-      ? appendPreviewQueryParam(
-          buildPreviewBaseSrc(build),
-          'previewRev',
-          previewRevision
-        )
-      : null,
-    resolveEnabled: viewMode === 'preview',
+    baseSrc:
+      !runtimeOnly && enabled
+        ? appendPreviewQueryParam(
+            buildPreviewBaseSrc(build),
+            'previewRev',
+            previewRevision
+          )
+        : null,
+    resolveEnabled: enabled && viewMode === 'preview',
     signed: true,
     userId,
     previewAuth,

@@ -11,6 +11,7 @@ export type VaultSource =
 // numeric recommendationId offers Thanks ♥ / Reply.
 export interface RecommendationResponseFields {
   recommendationId?: number | null;
+  promotedCommentId?: number | null;
   authorThanked?: boolean;
   authorThankedAt?: number | null;
   authorReply?: string | null;

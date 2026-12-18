@@ -32,6 +32,7 @@ export default function AuthorRecommendationResponse({
   recommenderId,
   target,
   onResponse,
+  onNavigate,
   variant
 }: {
   row: any;
@@ -40,6 +41,7 @@ export default function AuthorRecommendationResponse({
   // the recommended content (decides build-ownership eligibility)
   target?: { contentType?: string | null; contentId?: number | null };
   onResponse?: (response: RecommendationResponse) => void;
+  onNavigate?: () => void;
   variant?: 'row' | 'reveal';
 }) {
   const viewerId = useKeyContext((v) => v.myState.userId);
@@ -163,10 +165,12 @@ export default function AuthorRecommendationResponse({
     <AuthorResponseControls
       key={`${viewerId}:${recommendationId}`}
       recommendationId={recommendationId}
+      promotedCommentId={Number(row?.promotedCommentId || 0) || null}
       response={readRecommendationResponse(row)}
       onThank={handleThank}
       onReply={handleReply}
       onResponse={handleResponse}
+      onNavigate={onNavigate}
       variant={variant}
     />
   );

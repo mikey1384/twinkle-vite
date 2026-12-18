@@ -3,6 +3,8 @@ import BatteryMeter from './BatteryMeter';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Icon from '~/components/Icon';
 import AiEnergyRefillNotice from '~/components/AiEnergyRefillNotice';
+import BatteryHoldNotice from '~/components/BatteryHoldNotice';
+import { normalizeBatteryHold } from '~/helpers/batteryHold';
 import {
   getAiEnergyDisplay,
   type AiEnergyDisplayPolicy
@@ -61,9 +63,16 @@ export default function Overview({
 }: Props) {
   const energyBoltColor = '#f59e0b';
   const energyDisplay = getAiEnergyDisplay(energyPolicy);
+  const activeBatteryHold = normalizeBatteryHold(energyPolicy?.batteryHold);
 
   return (
     <div className={sectionStackCls}>
+      {activeBatteryHold && (
+        <BatteryHoldNotice
+          hold={activeBatteryHold}
+          onExpired={onRefreshBalance}
+        />
+      )}
       <section
         className={heroCardCls}
         style={{

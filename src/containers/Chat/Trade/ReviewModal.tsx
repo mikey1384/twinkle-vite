@@ -4,6 +4,11 @@ import Button from '~/components/Button';
 import { AppOwnershipNotice } from '~/components/Build/TradeBuilds';
 import Exchange from './Exchange';
 import { batteryExpiresAtForOffer } from '~/helpers/battery';
+import {
+  extractBatteryHoldFromError,
+  type BatteryHoldInfo
+} from '~/helpers/batteryHold';
+import BatteryHoldNotice from '~/components/BatteryHoldNotice';
 import { summarizeBundleWithBurnValue } from './helpers/burnValue';
 import { errorClass, noticeClass, footerActionsClass } from './styles';
 import type { TradeReview } from './types';
@@ -27,6 +32,8 @@ export default function ReviewModal({
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [batteryHoldError, setBatteryHoldError] =
+    useState<BatteryHoldInfo | null>(null);
   const { terms, mode } = review;
   const action =
     mode === 'accept'
@@ -162,7 +169,15 @@ export default function ReviewModal({
           (terms.give.builds.length > 0 || terms.receive.builds.length > 0) && (
             <AppOwnershipNotice />
           )}
-        {error && (
+        {batteryHoldError && (
+          <BatteryHoldNotice
+            hold={batteryHoldError}
+            compact
+            onExpired={() => setBatteryHoldError(null)}
+            style={{ marginTop: '1.2rem' }}
+          />
+        )}
+        {error && !batteryHoldError && (
           <p role="alert" className={errorClass}>
             {error}
           </p>
@@ -175,14 +190,20 @@ export default function ReviewModal({
     if (submitting) return;
     setSubmitting(true);
     setError('');
+    setBatteryHoldError(null);
     try {
       await onConfirm();
     } catch (error: any) {
-      setError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'This could not be completed. Please try again.'
-      );
+      const held = extractBatteryHoldFromError(error);
+      if (held) {
+        setBatteryHoldError(held);
+      } else {
+        setError(
+          error?.response?.data?.error ||
+            error?.message ||
+            'This could not be completed. Please try again.'
+        );
+      }
     } finally {
       setSubmitting(false);
     }

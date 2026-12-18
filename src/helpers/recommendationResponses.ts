@@ -10,11 +10,30 @@ import {
 // Shapes of the recommendation API responses the client relies on. Kept out
 // of requestHelpers so the adapters' mapping can be tested without axios.
 
+export interface PromotedCommentResponse {
+  comment: any;
+  target: {
+    commentId?: number | null;
+    replyId?: number | null;
+    contentId: number;
+    contentType: string;
+  };
+}
+
+export interface UpdatedPromotedCommentResponse {
+  id: number;
+  content: string;
+  editedAt: number | null;
+  isAiPolished: number;
+  originalContent?: string | null;
+}
+
 export type RecommendationNoteStatusResult = RecommendationNoteReward &
   RecommendationNoteEligibility & {
     karmaPoints?: number;
     // the viewer's canonical note (public line + private text when private)
     recommendationNote?: OwnRecommendationNote | null;
+    promotedComment?: PromotedCommentResponse;
   };
 
 // GET /content/recommendation-note-status: the reward decision, the
@@ -27,7 +46,10 @@ export function adaptRecommendationNoteStatus(
     ...(data?.noteReward || {}),
     ...readRecommendationNoteEligibility(data),
     karmaPoints: data?.karmaPoints,
-    ...(recommendationNote !== undefined ? { recommendationNote } : {})
+    ...(recommendationNote !== undefined ? { recommendationNote } : {}),
+    ...(data?.promotedComment?.comment?.id
+      ? { promotedComment: data.promotedComment as PromotedCommentResponse }
+      : {})
   };
 }
 
@@ -44,6 +66,21 @@ export function adaptRecommendResponse(data: any) {
     welcomeScout: data?.welcomeScout,
     noteReward: data?.noteReward as RecommendationNoteReward | undefined,
     karmaPoints: data?.karmaPoints,
+    ...(data?.promotedComment?.comment?.id
+      ? { promotedComment: data.promotedComment as PromotedCommentResponse }
+      : {}),
+    ...(data?.updatedPromotedComment?.id
+      ? {
+          updatedPromotedComment:
+            data.updatedPromotedComment as UpdatedPromotedCommentResponse
+        }
+      : {}),
+    ...(Number(data?.deletedPromotedCommentId) > 0
+      ? { deletedPromotedCommentId: Number(data.deletedPromotedCommentId) }
+      : {}),
+    ...(typeof data?.detachedNotice === 'string' && data.detachedNotice
+      ? { detachedNotice: data.detachedNotice }
+      : {}),
     ...readRecommendationNoteEligibility(data)
   };
 }

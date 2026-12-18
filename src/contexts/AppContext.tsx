@@ -252,7 +252,8 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
             Number(data?.retryAfterSeconds) ||
             Number(error.response.headers?.['retry-after']) ||
             undefined,
-          requiredVersion: data?.requiredVersion
+          requiredVersion: data?.requiredVersion,
+          ...(data?.batteryHold ? { batteryHold: data.batteryHold } : {})
         });
       }
 

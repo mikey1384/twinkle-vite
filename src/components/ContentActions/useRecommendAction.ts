@@ -81,6 +81,73 @@ export function useRecommendAction({
   const onRecommendContent = useContentContext(
     (v) => v.actions.onRecommendContent
   );
+  const onUploadComment = useContentContext(
+    (v) => v.actions.onUploadComment
+  );
+  const onUploadReply = useContentContext((v) => v.actions.onUploadReply);
+  const onEditComment = useContentContext((v) => v.actions.onEditComment);
+  const onDeleteContent = useContentContext((v) => v.actions.onDeleteContent);
+
+  const syncPromotedCommentState = useCallback(
+    (res: any) => {
+      const promoted = res?.promotedComment?.comment;
+      if (promoted?.id) {
+        if (contentType === 'comment') {
+          onUploadReply({
+            ...promoted,
+            contentId: Number(promoted.rootId || contentId),
+            contentType: String(promoted.rootType || contentType)
+          });
+        } else if (
+          contentType === 'subject' &&
+          promoted.rootType &&
+          promoted.rootType !== 'subject' &&
+          Number(promoted.rootId) > 0
+        ) {
+          onUploadComment({
+            ...promoted,
+            subjectId: contentId,
+            contentId: Number(promoted.rootId),
+            contentType: String(promoted.rootType)
+          });
+        } else {
+          onUploadComment({
+            ...promoted,
+            contentId,
+            contentType
+          });
+        }
+      }
+      const updated = res?.updatedPromotedComment;
+      if (updated?.id) {
+        onEditComment({
+          commentId: Number(updated.id),
+          data: {
+            content: updated.content,
+            editedAt: updated.editedAt,
+            isAiPolished: updated.isAiPolished,
+            ...(updated.originalContent !== undefined
+              ? { originalContent: updated.originalContent }
+              : {})
+          }
+        });
+      }
+      if (Number(res?.deletedPromotedCommentId) > 0) {
+        onDeleteContent({
+          contentType: 'comment',
+          contentId: Number(res.deletedPromotedCommentId)
+        });
+      }
+    },
+    [
+      contentId,
+      contentType,
+      onDeleteContent,
+      onEditComment,
+      onUploadComment,
+      onUploadReply
+    ]
+  );
 
   const { picks, picksV2 } = usePicksState(loadPicksStatus, {
     enabled: Boolean(userId)
@@ -251,6 +318,7 @@ export function useRecommendAction({
             maxRecommenderLevel: response.maxRecommenderLevel
           });
         }
+        syncPromotedCommentState(response);
         setResponseNoteEligibility(readRecommendationNoteEligibility(response));
         onUpdated?.(response);
         if (nextRecommended) {
@@ -342,6 +410,7 @@ export function useRecommendAction({
       onUpdated,
       recommendContent,
       rootType,
+      syncPromotedCommentState,
       uploaderId,
       userId
     ]
@@ -367,6 +436,7 @@ export function useRecommendAction({
           maxRecommenderLevel: res.maxRecommenderLevel
         });
       }
+      syncPromotedCommentState(res);
       setResponseNoteEligibility((prev) => ({
         ...prev,
         ...readRecommendationNoteEligibility(res)
@@ -384,6 +454,7 @@ export function useRecommendAction({
       onSetUserState,
       onUpdated,
       rootType,
+      syncPromotedCommentState,
       userId
     ]
   );
