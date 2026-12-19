@@ -15,6 +15,14 @@ const PROFILE_SECTIONS_PATH = path.resolve(
   process.cwd(),
   'src/containers/Profile/Body/Home/profileSections.ts'
 );
+const AUCTION_TAB_PATH = path.resolve(
+  process.cwd(),
+  'src/components/Satchel/ProjectSharesAuctionTab.tsx'
+);
+const SELECT_SHARES_MODAL_PATH = path.resolve(
+  process.cwd(),
+  'src/containers/Chat/Modals/TransactionModal/SelectProjectSharesModal.tsx'
+);
 
 test('Trade terms helper wires projectShares across emptyBundle, hasTradeAssets, summarizeBundle, normalizeBundle, and tradeTermsKey', () => {
   const src = fs.readFileSync(TERMS_PATH, 'utf8');
@@ -36,4 +44,19 @@ test('Profile sections register projectsPortfolio shelf', () => {
   const src = fs.readFileSync(PROFILE_SECTIONS_PATH, 'utf8');
   assert.match(src, /'projectsPortfolio'/);
   assert.match(src, /projectsPortfolio:\s*'Projects I Build & Back'/);
+});
+
+test('ProjectSharesAuctionTab removes dead-end Enable Project Shares copy and shows remaining player requirement in selector', () => {
+  const src = fs.readFileSync(AUCTION_TAB_PATH, 'utf8');
+  assert.doesNotMatch(src, /enable Project Shares/i);
+  assert.match(src, /Publish an app in Build Studio/);
+  assert.match(src, /Needs \$\{minPlayers\}\+ players/);
+  assert.match(src, /selectedHolding\.ineligibleReasons\.map/);
+});
+
+test('SelectProjectSharesModal removes dead-end Project Shares enabled copy for offer and want pickers', () => {
+  const src = fs.readFileSync(SELECT_SHARES_MODAL_PATH, 'utf8');
+  assert.doesNotMatch(src, /Project Shares enabled/i);
+  assert.match(src, /Publish an app in Build Studio or get shares from other creators/);
+  assert.match(src, /does not have any Project Shares open for trading right now/);
 });

@@ -1,0 +1,182 @@
+import type {
+  ProjectChannelCliAgent,
+  ProjectChannelCliDutySummary,
+  ProjectChannelSidebarSummary,
+  ProjectChannelState
+} from './types';
+
+export interface PopoverAnchorRect {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+  height: number;
+}
+
+export interface ClampedPopoverPosition {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+  placement: 'bottom' | 'top';
+}
+
+export function computeClampedPopoverPosition({
+  anchorRect,
+  viewportWidth,
+  viewportHeight,
+  preferredWidth = 360,
+  estimatedHeight = 420,
+  gap = 8,
+  margin = 12
+}: {
+  anchorRect: PopoverAnchorRect;
+  viewportWidth: number;
+  viewportHeight: number;
+  preferredWidth?: number;
+  estimatedHeight?: number;
+  gap?: number;
+  margin?: number;
+}): ClampedPopoverPosition {
+  const safeViewportW = Math.max(320, Number(viewportWidth || 0));
+  const safeViewportH = Math.max(320, Number(viewportHeight || 0));
+  const maxAllowedWidth = Math.max(220, safeViewportW - margin * 2);
+  const width = Math.min(preferredWidth, maxAllowedWidth);
+
+  const idealLeft = anchorRect.right - width;
+  const maxLeft = Math.max(margin, safeViewportW - width - margin);
+  const left = Math.round(Math.min(maxLeft, Math.max(margin, idealLeft)));
+
+  const spaceBelow = safeViewportH - anchorRect.bottom - gap - margin;
+  const spaceAbove = anchorRect.top - gap - margin;
+
+  if (spaceBelow >= Math.min(estimatedHeight, 260) || spaceBelow >= spaceAbove) {
+    const top = Math.round(Math.max(margin, anchorRect.bottom + gap));
+    const maxHeight = Math.round(
+      Math.max(180, Math.min(540, safeViewportH - top - margin))
+    );
+    return { top, left, width: Math.round(width), maxHeight, placement: 'bottom' };
+  }
+
+  const maxHeight = Math.round(Math.max(180, Math.min(540, spaceAbove)));
+  const clampedHeight = Math.min(estimatedHeight, maxHeight);
+  const top = Math.round(Math.max(margin, anchorRect.top - gap - clampedHeight));
+  return { top, left, width: Math.round(width), maxHeight, placement: 'top' };
+}
+
+export function getActiveOnlineDefaultCliAgent(
+  cliDuty?: ProjectChannelCliDutySummary | null
+): ProjectChannelCliAgent | null {
+  const defaultId = Number(cliDuty?.defaultCliAgentId || 0);
+  if (!Number.isSafeInteger(defaultId) || defaultId <= 0) return null;
+  const agents = cliDuty?.agents || [];
+  return (
+    agents.find(
+      (agent) =>
+        Number(agent.id) === defaultId &&
+        Boolean(agent.isEnabled) &&
+        Boolean(agent.isOnline)
+    ) || null
+  );
+}
+
+export function computeLumineCliActiveFromCliDuty(
+  cliDuty?: ProjectChannelCliDutySummary | null
+): boolean {
+  return Boolean(getActiveOnlineDefaultCliAgent(cliDuty));
+}
+
+export interface LumineSidebarBadgeState {
+  isFounder: boolean;
+  lumineCliActive: boolean;
+  label: 'Lumine CLI' | 'Studio AI';
+  showCodeIcon: boolean;
+  showChevron: boolean;
+  interaction: 'runner_selector' | 'cli_guide' | 'static';
+  tooltip: string | undefined;
+  activeAgentName: string | null;
+  cliDuty: ProjectChannelCliDutySummary | null;
+  buildId: number;
+  buildTitle: string;
+}
+
+export function resolveLumineSidebarBadgeState({
+  projectChannel,
+  projectChannelState,
+  viewerUserId
+}: {
+  projectChannel?: ProjectChannelSidebarSummary | null;
+  projectChannelState?: ProjectChannelState | null;
+  viewerUserId?: number | null;
+}): LumineSidebarBadgeState {
+  const normalizedViewerId = Number(viewerUserId || 0);
+  const isFounder = projectChannelState?.permissions
+    ? Boolean(projectChannelState.permissions.isFounder)
+    : Boolean(
+        normalizedViewerId > 0 &&
+          Number(projectChannel?.buildOwnerId || 0) === normalizedViewerId
+      );
+
+  const cliDuty = isFounder
+    ? projectChannelState?.cliDuty || projectChannel?.cliDuty || null
+    : null;
+  const activeOnlineDefaultAgent = isFounder
+    ? getActiveOnlineDefaultCliAgent(cliDuty)
+    : null;
+
+  const lumineCliActive =
+    isFounder && cliDuty
+      ? Boolean(activeOnlineDefaultAgent)
+      : typeof projectChannelState?.lumineCliActive === 'boolean'
+        ? projectChannelState.lumineCliActive
+        : typeof projectChannel?.lumineCliActive === 'boolean'
+          ? projectChannel.lumineCliActive
+          : false;
+
+  const buildId = Number(
+    projectChannelState?.build?.id || projectChannel?.buildId || 0
+  );
+  const buildTitle = String(
+    projectChannelState?.build?.title ||
+      projectChannel?.buildTitle ||
+      'this project'
+  );
+
+  if (isFounder) {
+    const activeAgentName = activeOnlineDefaultAgent?.agentName || null;
+    return {
+      isFounder: true,
+      lumineCliActive,
+      label: lumineCliActive ? 'Lumine CLI' : 'Studio AI',
+      showCodeIcon: lumineCliActive,
+      showChevron: true,
+      interaction: 'runner_selector',
+      tooltip: lumineCliActive
+        ? activeAgentName
+          ? `Powered by ${activeAgentName} (Lumine CLI) — click to switch runner`
+          : 'Powered by Lumine CLI — click to switch runner'
+        : 'Built-in Lumine — click to switch to a CLI duty agent',
+      activeAgentName,
+      cliDuty,
+      buildId,
+      buildTitle
+    };
+  }
+
+  return {
+    isFounder: false,
+    lumineCliActive,
+    label: lumineCliActive ? 'Lumine CLI' : 'Studio AI',
+    showCodeIcon: lumineCliActive,
+    showChevron: false,
+    interaction: lumineCliActive ? 'cli_guide' : 'static',
+    tooltip: lumineCliActive
+      ? 'Powered by Lumine CLI — click to learn how'
+      : undefined,
+    activeAgentName: null,
+    cliDuty: null,
+    buildId,
+    buildTitle
+  };
+}

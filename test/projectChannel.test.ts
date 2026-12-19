@@ -68,12 +68,16 @@ test('Unified ProjectChannel integrates into BOTH /chat (consolidated single-row
     'utf8'
   );
 
-  // /chat: Native DisplayedMessages + PinAwareMessageInput preserved, single consolidated header row (no stacked ProjectStrip in ChatContext!)
-  assert.match(chatContentSrc, /ProjectChannelChatProvider/);
+  const chatMainSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Chat/Main.tsx'),
+    'utf8'
+  );
+  // /chat: Native DisplayedMessages + PinAwareMessageInput preserved, single consolidated header row (no stacked ProjectStrip in ChatContext!), ProjectChannelChatProvider hoisted to Main so Body + RightMenu share live state
+  assert.match(chatMainSrc, /ProjectChannelChatProvider/);
   assert.match(chatContentSrc, /<DisplayedMessages/);
   assert.match(chatContentSrc, /<PinAwareMessageInput/);
   assert.match(
-    chatContentSrc,
+    chatMainSrc,
     /onUnlinked=\{\(\) => setLinkedProjectChannel\(null\)\}/
   );
   assert.match(channelHeaderSrc, /useProjectChannelChat/);
@@ -255,9 +259,13 @@ test('Gate 2 P0/P1/P2 invariants: /chat Approve navigation keys, top-layer CliGu
   assert.match(inPlaceSrc, /loadRuntimeBuild/);
   assert.match(inPlaceSrc, /hasCodeAccess/);
 
-  // P1 #8: ProjectChannelChatProvider stays mounted around headerAndMessages without remounting
-  assert.match(contentSrc, /matchingLinkedProjectChannel/);
-  assert.match(contentSrc, /<ProjectChannelChatProvider[\s\S]*initialState=\{matchingLinkedProjectChannel\}/);
+  const chatMainSrc2 = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Chat/Main.tsx'),
+    'utf8'
+  );
+  // P1 #8: ProjectChannelChatProvider stays mounted around Body + RightMenu without remounting
+  assert.match(chatMainSrc2, /matchingLinkedProjectChannel/);
+  assert.match(chatMainSrc2, /<ProjectChannelChatProvider[\s\S]*initialState=\{matchingLinkedProjectChannel\}/);
   assert.match(channelHeaderSrc, /if \(!banned\?\.chat\)/);
 
   // P1 #3, #4, #5, #7: Build Studio AppHelper slot, real version diffs, codeWorkspaceAvailable gate, mobile tabs & solo return path
@@ -359,7 +367,7 @@ test('Studio Channel Overhaul: distinct Chat Left Sidebar rows, pinned Lumine in
 
   // 2. Pinned Lumine in Right Members sidebar beneath owner (single Lumine persona, same-origin avatar)
   assert.match(rightMembersSrc, /ZeroPic\/lumineAvatar/);
-  assert.match(rightMembersSrc, /Studio AI/);
+  assert.match(rightMembersSrc, /resolveLumineSidebarBadgeState/);
   assert.match(rightMembersSrc, /LuminePinnedMemberRow/);
   assert.match(rightMembersSrc, /Number\(member\.id\) === Number\(creatorId\)/);
 

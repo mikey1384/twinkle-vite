@@ -30,7 +30,7 @@ import {
   type MarketFilter
 } from './auctionHouseMarket';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
-import MaterialRecipeInspector, { MaterialFacts } from './MaterialRecipeInspector';
+import MaterialRecipeInspector from './MaterialRecipeInspector';
 import MaterialRecipePopover, {
   type RecipePopoverItem
 } from './MaterialRecipePopover';
@@ -42,7 +42,10 @@ import type {
 } from './types';
 import ProjectSharesAuctionTab from './ProjectSharesAuctionTab';
 import MarketPriceChart from '~/components/Market/MarketPriceChart';
-import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
+import MarketPriceGuide, {
+  isOverAskPrice
+} from '~/components/Market/MarketPriceGuide';
+import { formatCompactCoins } from '~/components/Market/formatters';
 import type { MarketHistoryWindow } from '~/components/Market/types';
 import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
 
@@ -406,6 +409,7 @@ export default function AuctionHousePanel({
   const cardObj = useChatContext((v) => v.state.cardObj);
 
   const detailRef = useRef<HTMLDivElement>(null);
+  const marketDataRef = useRef<HTMLDivElement>(null);
   const bookSeqRef = useRef(0);
   const cardsReqSeqRef = useRef(0);
   const cardsLoadMoreInFlightRef = useRef(false);
@@ -450,7 +454,8 @@ export default function AuctionHousePanel({
     setQuotedBid(null);
   }, []);
 
-  // Sell side: Instant Sell into existing buy orders.
+  // Sell side: Instant Sell into existing buy orders, or List for sale.
+  const [sellMode, setSellMode] = useState<'now' | 'list'>('now');
   const [instantQty, setInstantQty] = useState<number>(1);
   const [instantSelling, setInstantSelling] = useState(false);
 
@@ -470,10 +475,9 @@ export default function AuctionHousePanel({
   const [cardQuality, setCardQuality] = useState<CardQualityFilter>('all');
   const [materialChartWindow, setMaterialChartWindow] =
     useState<MarketHistoryWindow>('30d');
-  const [materialChartOpen, setMaterialChartOpen] = useState(true);
   const [cardChartWindow, setCardChartWindow] =
     useState<MarketHistoryWindow>('30d');
-  const [cardChartOpen, setCardChartOpen] = useState(true);
+  const [cardChartOpen, setCardChartOpen] = useState(false);
 
   const refreshCommodities = useCallback(async (requireFresh = false) => {
     const seq = ++bookSeqRef.current;
@@ -596,6 +600,7 @@ export default function AuctionHousePanel({
     if (initialFocusSlug) {
       setPanelMode('buy');
       setBuyMode('now');
+      setSellMode('now');
       clearBidQuote();
       setSelectedSlug(initialFocusSlug);
       setSearch('');
@@ -828,6 +833,7 @@ export default function AuctionHousePanel({
   }, [maxInstantQty]);
   const canInstantSell =
     maxInstantQty > 0 && instantDepth.topUnitPrice != null;
+  const effectiveSellMode: 'now' | 'list' = canInstantSell ? sellMode : 'list';
 
   function applyCoins(coins: unknown) {
     if (typeof coins === 'number' && userId) {
@@ -1056,6 +1062,7 @@ export default function AuctionHousePanel({
     setNotice('');
     clearBidQuote();
     setBuyMode('now');
+    setSellMode('now');
     if (slug !== selectedCommodity?.itemSlug) {
       setSellNotice('');
     }
@@ -1542,383 +1549,395 @@ export default function AuctionHousePanel({
                     const depthLevels = showAllDepth
                       ? selectedCommodity.priceLevels
                       : selectedCommodity.priceLevels.slice(0, 3);
+                    const historyData = materialPriceHistory.data;
+                    const hasMaterialMedian =
+                      materialMedianPrice != null && materialMedianPrice > 0;
+                    const materialSeries = historyData?.series || [];
+                    const hasMaterialChart = materialSeries.length >= 2;
+                    const materialRangeText =
+                      historyData?.p25Price != null &&
+                      historyData?.p75Price != null &&
+                      historyData.p75Price > historyData.p25Price
+                        ? `${formatCompactCoins(
+                            historyData.p25Price
+                          )}–${formatCompactCoins(historyData.p75Price)}`
+                        : null;
+                    const askOverMedian = isOverAskPrice(
+                      selectedCommodity.lowestUnitPrice,
+                      materialMedianPrice
+                    );
+                    const dropSources = selectedCommodity.dropSources || [];
+                    const hasDisenchant =
+                      !!selectedCommodity.disenchantQty &&
+                      selectedCommodity.disenchantQty > 0;
+                    const showFooter =
+                      dropSources.length > 0 ||
+                      Boolean(selectedCommodity.sourceHint) ||
+                      hasDisenchant;
+
                     return (
                       <div className={panelStackCls}>
-                        <div className={selectedHeadCls}>
-                          <div
-                            className="sel-icon-box"
-                            style={{
-                              background: meta.bg,
-                              borderColor: meta.border
-                            }}
-                          >
-                            <img
-                              src={getSatchelIconUri(selectedCommodity.iconKey)}
-                              alt=""
-                              className="sel-icon"
-                            />
-                          </div>
-                          <div className="sel-meta">
-                            <h3>{selectedCommodity.name}</h3>
-                            <div className="sel-badges">
-                              <span
-                                className="rarity-badge"
-                                style={{
-                                  color: meta.color,
-                                  background: meta.badgeBg
-                                }}
-                              >
-                                {meta.label}
-                              </span>
-                              <span className="owned-pill">
-                                You own {addCommasToNumber(ownedQty)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <dl className={priceAnchorsCls} aria-label="Market prices">
-                          <div className="anchor">
-                            <dt>Lowest Ask</dt>
-                            <dd>
-                              {selectedCommodity.lowestUnitPrice != null
-                                ? addCommasToNumber(selectedCommodity.lowestUnitPrice)
-                                : '—'}
-                            </dd>
-                          </div>
-                          <div className="anchor bid">
-                            <dt>Top Offer</dt>
-                            <dd>
-                              {topBidPrice != null
-                                ? addCommasToNumber(topBidPrice)
-                                : '—'}
-                            </dd>
-                          </div>
-                          <div className="anchor">
-                            <dt>Last Sold</dt>
-                            <dd>
-                              {lastSoldPrice != null
-                                ? addCommasToNumber(lastSoldPrice)
-                                : '—'}
-                            </dd>
-                          </div>
-                        </dl>
-
+                        {/* Section 1: Compact Header + 1-Line Market Snapshot */}
                         <div
-                          className={marketHistoryStackCls}
-                          data-testid="ah-material-price-history"
+                          className={detailHeaderBlockCls}
+                          data-testid="ah-detail-header"
                         >
-                          <MarketPriceGuide
-                            data={materialPriceHistory.data}
-                            loading={materialPriceHistory.loading}
-                            subjectLabel={selectedCommodity.name}
-                            onUseMedian={(median) => {
-                              if (isSell) {
-                                setSellUnitPrice(String(median));
-                              } else {
-                                setBuyMode('bid');
-                                clearBidQuote();
-                                setBidUnitPrice(String(median));
-                              }
-                            }}
-                            onToggleChart={() =>
-                              setMaterialChartOpen((prev) => !prev)
-                            }
-                            chartExpanded={materialChartOpen}
-                            compact
-                          />
-                          {materialChartOpen ? (
-                            <MarketPriceChart
-                              series={materialPriceHistory.data?.series || []}
-                              window={materialChartWindow}
-                              onWindowChange={setMaterialChartWindow}
-                              loading={
-                                materialPriceHistory.loading &&
-                                !materialPriceHistory.data
-                              }
-                              title={`${selectedCommodity.name} price history`}
-                              compact
-                            />
-                          ) : null}
-                        </div>
-
-                        {selectedCommodity.sourceHint ? (
-                          <p className={sourceHintCls}>
-                            <Icon icon="lightbulb" />
-                            <span>
-                              <strong>How to earn:</strong>{' '}
-                              {selectedCommodity.sourceHint}
-                            </span>
-                          </p>
-                        ) : null}
-
-                        <FilterBar
-                          bordered
-                          className={cx(categoryFilterBarCls, modeSwitchCls)}
-                          style={{ marginBottom: 0, width: '100%' }}
-                        >
-                          <nav
-                            role="tab"
-                            tabIndex={0}
-                            aria-selected={!isSell}
-                            className={!isSell ? 'active' : ''}
-                            onClick={() => switchPanelMode('buy')}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                switchPanelMode('buy');
-                              }
-                            }}
-                          >
-                            <span>Buy</span>
-                            <span className="mode-sub">
-                              {selectedCommodity.totalAvailable > 0
-                                ? `${addCommasToNumber(
-                                    selectedCommodity.totalAvailable
-                                  )} listed`
-                                : 'none listed'}
-                            </span>
-                          </nav>
-                          <nav
-                            role="tab"
-                            tabIndex={ownedQty > 0 ? 0 : -1}
-                            aria-selected={isSell}
-                            aria-disabled={ownedQty <= 0}
-                            className={cx(
-                              isSell ? 'active' : '',
-                              ownedQty <= 0 && 'mode-disabled'
-                            )}
-                            onClick={() => switchPanelMode('sell')}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                switchPanelMode('sell');
-                              }
-                            }}
-                          >
-                            <span>Sell</span>
-                            <span className="mode-sub">
-                              {ownedQty > 0
-                                ? `You own ${addCommasToNumber(ownedQty)}`
-                                : 'none owned'}
-                            </span>
-                          </nav>
-                        </FilterBar>
-
-                        <div className={bookGridCls}>
-                        <div className={depthSectionCls}>
-                          <div className="depth-head">
-                            <span>Asks · sellers</span>
-                            {selectedCommodity.priceLevels.length > 3 ? (
-                              <button
-                                type="button"
-                                className="depth-toggle-btn"
-                                onClick={() => setShowAllDepth((v) => !v)}
-                              >
-                                {showAllDepth
-                                  ? 'Show fewer'
-                                  : `+${selectedCommodity.priceLevels.length - 3} more tier${
-                                      selectedCommodity.priceLevels.length - 3 === 1
-                                        ? ''
-                                        : 's'
-                                    }`}
-                              </button>
-                            ) : (
-                              <span>Cheapest fills first</span>
-                            )}
-                          </div>
-                          {depthLevels.length > 0 ? (
-                            <div className="depth-list">
-                              {depthLevels.map((lvl) => (
-                                <div key={lvl.unitPriceCoins} className="depth-row">
-                                  <span className="depth-price">
-                                    {addCommasToNumber(lvl.unitPriceCoins)} Coins / ea
-                                  </span>
-                                  <span className="depth-qty">
-                                    {addCommasToNumber(lvl.quantity)} available
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className={emptyBoxCls}>
-                              {selectedCommodity.myListedQuantity > 0 ? (
-                                <>
-                                  <p>
-                                    Only your own listings (
-                                    {selectedCommodity.myListedQuantity}×) are
-                                    active right now.
-                                  </p>
-                                  <Button
-                                    variant="outline"
-                                    color="darkerGray"
-                                    tone="flat"
-                                    uppercase={false}
-                                    size="sm"
-                                    className={themeOutlineBtnCls}
-                                    onClick={onOpenMyTrades}
-                                  >
-                                    Manage in My Trades &amp; Bids
-                                  </Button>
-                                </>
-                              ) : (
-                                <p>
-                                  No sellers have listed {selectedCommodity.name}{' '}
-                                  yet.
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                        <div className={depthSectionCls}>
-                          <div className="depth-head">
-                            <span>Buy orders · buyers</span>
-                            <span>Highest fills first</span>
-                          </div>
-                          {(selectedCommodity.buyOrderLevels || []).length > 0 ? (
-                            <div className="depth-list">
-                              {(selectedCommodity.buyOrderLevels || []).map(
-                                (lvl) => (
-                                  <div
-                                    key={lvl.unitPrice}
-                                    className="depth-row bid-row"
-                                  >
-                                    <span className="depth-price">
-                                      {addCommasToNumber(lvl.unitPrice)} Coins / ea
-                                      {lvl.hasMine && (
-                                        <span className="mine-tag">Yours</span>
-                                      )}
-                                    </span>
-                                    <span className="depth-qty">
-                                      {addCommasToNumber(lvl.quantity)} wanted
-                                    </span>
-                                  </div>
-                                )
-                              )}
-                            </div>
-                          ) : (
-                            <div className={emptyBoxCls}>
-                              <p>No buy orders yet.</p>
-                            </div>
-                          )}
-                        </div>
-                        </div>
-
-                        {isSell ? (
-                          <>
-                          {canInstantSell && (
-                            <section
-                              className={instantSellCardCls}
-                              aria-label={`Instant Sell ${selectedCommodity.name}`}
+                          <div className={selectedHeadCls}>
+                            <div
+                              className="sel-icon-box"
+                              style={{
+                                background: meta.bg,
+                                borderColor: meta.border
+                              }}
                             >
-                              <div className="is-head">
-                                <span className="is-title">
-                                  <Icon icon="bolt" />
-                                  <span>Sell instantly to buyers</span>
-                                </span>
-                                <span className="is-sub">
-                                  {addCommasToNumber(instantDepth.sellableTotal)}{' '}
-                                  wanted · best offer{' '}
-                                  {addCommasToNumber(instantDepth.topUnitPrice ?? 0)}{' '}
-                                  Coins · 0% fee
-                                </span>
-                              </div>
-                              <div className="is-row">
-                                <QuantityStepper
-                                  id="ah-instant-qty"
-                                  value={instantQty}
-                                  max={Math.max(1, maxInstantQty)}
-                                  disabled={instantSelling}
-                                  onChange={setInstantQty}
-                                  decreaseLabel="Decrease instant sell quantity"
-                                  increaseLabel="Increase instant sell quantity"
-                                  showMax
-                                />
-                                <button
-                                  type="button"
-                                  className={instantSellBtnCls}
-                                  disabled={
-                                    instantSelling ||
-                                    instantQuote.fillableQuantity !== instantQty ||
-                                    instantQuote.totalCoins <= 0
-                                  }
-                                  onClick={() => void handleInstantSell()}
-                                >
-                                  <Icon
-                                    icon={instantSelling ? 'spinner' : 'bolt'}
-                                    spin={instantSelling}
-                                  />
-                                  <span>
-                                    {instantSelling
-                                      ? 'Selling...'
-                                      : `Instant Sell (+${addCommasToNumber(
-                                          instantQuote.totalCoins
-                                        )} Coins)`}
-                                  </span>
-                                </button>
-                              </div>
-                              {instantQuote.minUnitPrice != null && (
-                                <p className="is-note">
-                                  Price-protected: never below{' '}
-                                  {addCommasToNumber(instantQuote.minUnitPrice)}{' '}
-                                  Coins each. Coins arrive right away.
-                                </p>
-                              )}
-                            </section>
-                          )}
-                          {canInstantSell && (
-                            <div className={orDividerCls} aria-hidden="true">
-                              <span>or post a sell listing</span>
+                              <img
+                                src={getSatchelIconUri(selectedCommodity.iconKey)}
+                                alt=""
+                                className="sel-icon"
+                              />
                             </div>
-                          )}
-                          <form
-                            onSubmit={handleCreateListing}
-                            className={panelStackCls}
-                            aria-label={`Sell ${selectedCommodity.name}`}
+                            <div className="sel-meta">
+                              <h3>{selectedCommodity.name}</h3>
+                              <div className="sel-badges">
+                                <span
+                                  className="rarity-badge"
+                                  style={{
+                                    color: meta.color,
+                                    background: meta.badgeBg
+                                  }}
+                                >
+                                  {meta.label}
+                                </span>
+                                <span className="owned-pill">
+                                  You own {addCommasToNumber(ownedQty)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div
+                            className={marketSnapshotStripCls}
+                            data-testid="ah-market-snapshot"
+                            aria-label="Market snapshot"
                           >
-                            <div className={marketRefBoxCls}>
-                              {sellReferencePrice != null ? (
-                                <>
-                                  <span>
-                                    Lowest active listing:{' '}
+                            <div className="snap-metrics">
+                              <span className="snap-item">
+                                <span className="snap-label">Lowest ask</span>{' '}
+                                <strong>
+                                  {selectedCommodity.lowestUnitPrice != null
+                                    ? addCommasToNumber(
+                                        selectedCommodity.lowestUnitPrice
+                                      )
+                                    : '—'}
+                                </strong>
+                              </span>
+                              <span className="snap-sep" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="snap-item">
+                                <span className="snap-label">Top offer</span>{' '}
+                                <strong
+                                  className={
+                                    topBidPrice != null ? 'snap-bid' : undefined
+                                  }
+                                >
+                                  {topBidPrice != null
+                                    ? addCommasToNumber(topBidPrice)
+                                    : '—'}
+                                </strong>
+                              </span>
+                              <span className="snap-sep" aria-hidden="true">
+                                ·
+                              </span>
+                              {hasMaterialMedian ? (
+                                <span className="snap-item">
+                                  <span className="snap-label">
+                                    Typical{' '}
+                                    {historyData?.effectiveWindow || '30d'}
+                                  </span>{' '}
+                                  <strong>
+                                    ~{addCommasToNumber(materialMedianPrice)}
+                                  </strong>
+                                </span>
+                              ) : (
+                                <span className="snap-item">
+                                  <span className="snap-label">Last sold</span>{' '}
+                                  <strong>
+                                    {lastSoldPrice != null
+                                      ? addCommasToNumber(lastSoldPrice)
+                                      : '—'}
+                                  </strong>
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className={marketJumpLinkCls}
+                              data-testid="ah-market-data-jump"
+                              onClick={() =>
+                                marketDataRef.current?.scrollIntoView({
+                                  behavior: 'smooth',
+                                  block: 'start'
+                                })
+                              }
+                            >
+                              Market data ↓
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Section 2: Buy / Sell Action Card (Above the Fold) */}
+                        <section
+                          className={actionCardCls}
+                          data-testid="ah-action-card"
+                          aria-label={`Trade ${selectedCommodity.name}`}
+                        >
+                          <FilterBar
+                            bordered
+                            className={cx(categoryFilterBarCls, modeSwitchCls)}
+                            style={{ marginBottom: 0, width: '100%' }}
+                          >
+                            <nav
+                              role="tab"
+                              tabIndex={0}
+                              aria-selected={!isSell}
+                              className={!isSell ? 'active' : ''}
+                              onClick={() => switchPanelMode('buy')}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  switchPanelMode('buy');
+                                }
+                              }}
+                            >
+                              <span>Buy</span>
+                              <span className="mode-sub">
+                                {selectedCommodity.totalAvailable > 0
+                                  ? `${addCommasToNumber(
+                                      selectedCommodity.totalAvailable
+                                    )} listed`
+                                  : 'none listed'}
+                              </span>
+                            </nav>
+                            <nav
+                              role="tab"
+                              tabIndex={ownedQty > 0 ? 0 : -1}
+                              aria-selected={isSell}
+                              aria-disabled={ownedQty <= 0}
+                              className={cx(
+                                isSell ? 'active' : '',
+                                ownedQty <= 0 && 'mode-disabled'
+                              )}
+                              onClick={() => switchPanelMode('sell')}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  switchPanelMode('sell');
+                                }
+                              }}
+                            >
+                              <span>Sell</span>
+                              <span className="mode-sub">
+                                {ownedQty > 0
+                                  ? `You own ${addCommasToNumber(ownedQty)}`
+                                  : 'none owned'}
+                              </span>
+                            </nav>
+                          </FilterBar>
+
+                          {isSell ? (
+                            <>
+                              {canInstantSell && (
+                                <div
+                                  className={buyModeToggleCls}
+                                  role="tablist"
+                                  aria-label="How to sell"
+                                >
+                                  <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={effectiveSellMode === 'now'}
+                                    className={
+                                      effectiveSellMode === 'now'
+                                        ? 'active'
+                                        : ''
+                                    }
+                                    onClick={() => setSellMode('now')}
+                                  >
+                                    Sell now
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={effectiveSellMode === 'list'}
+                                    className={
+                                      effectiveSellMode === 'list'
+                                        ? 'active'
+                                        : ''
+                                    }
+                                    onClick={() => setSellMode('list')}
+                                  >
+                                    List for sale
+                                  </button>
+                                </div>
+                              )}
+
+                              {effectiveSellMode === 'now' && canInstantSell ? (
+                                <div
+                                  className={actionFormStackCls}
+                                  aria-label={`Instant Sell ${selectedCommodity.name}`}
+                                >
+                                  <p className={quietHelperCls}>
+                                    {addCommasToNumber(
+                                      instantDepth.sellableTotal
+                                    )}{' '}
+                                    wanted · best offer{' '}
                                     <strong>
-                                      {addCommasToNumber(sellReferencePrice)} Coins
-                                      / ea
-                                    </strong>
-                                  </span>
-                                  <div className={quickQtyRowCls}>
-                                    <Button
-                                      variant={
-                                        parsedSellUnitPrice === sellReferencePrice
-                                          ? 'soft'
-                                          : 'outline'
+                                      {addCommasToNumber(
+                                        instantDepth.topUnitPrice ?? 0
+                                      )}{' '}
+                                      Coins
+                                    </strong>{' '}
+                                    · 0% fee
+                                  </p>
+                                  <div className={fieldGroupCls}>
+                                    <div className={fieldLabelRowCls}>
+                                      <label htmlFor="ah-instant-qty">
+                                        Quantity to sell now
+                                      </label>
+                                      <span className="label-hint">
+                                        up to {addCommasToNumber(maxInstantQty)}
+                                      </span>
+                                    </div>
+                                    <QuantityStepper
+                                      id="ah-instant-qty"
+                                      value={instantQty}
+                                      max={Math.max(1, maxInstantQty)}
+                                      disabled={instantSelling}
+                                      onChange={setInstantQty}
+                                      decreaseLabel="Decrease instant sell quantity"
+                                      increaseLabel="Increase instant sell quantity"
+                                      showMax
+                                    />
+                                  </div>
+
+                                  <div className={actionSummaryCls}>
+                                    <div className="sum-row total">
+                                      <span>You receive instantly</span>
+                                      <strong>
+                                        +
+                                        {addCommasToNumber(
+                                          instantQuote.totalCoins
+                                        )}{' '}
+                                        Coins
+                                      </strong>
+                                    </div>
+                                    {instantQuote.minUnitPrice != null && (
+                                      <p className="sum-caption">
+                                        Price-protected: never below{' '}
+                                        {addCommasToNumber(
+                                          instantQuote.minUnitPrice
+                                        )}{' '}
+                                        Coins each. Coins arrive right away.
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    className={instantSellBtnCls}
+                                    disabled={
+                                      instantSelling ||
+                                      instantQuote.fillableQuantity !==
+                                        instantQty ||
+                                      instantQuote.totalCoins <= 0
+                                    }
+                                    onClick={() => void handleInstantSell()}
+                                  >
+                                    <Icon
+                                      icon={
+                                        instantSelling ? 'spinner' : 'bolt'
                                       }
-                                      shape="pill"
-                                      size="sm"
-                                      color={
-                                        parsedSellUnitPrice === sellReferencePrice
-                                          ? accentButtonColorKey
-                                          : 'darkerGray'
-                                      }
-                                      tone="flat"
-                                      uppercase={false}
-                                      className={cx(
-                                        filterChipBtnCls,
-                                        parsedSellUnitPrice ===
-                                          sellReferencePrice && filterChipActiveCls
-                                      )}
-                                      disabled={listing}
-                                      onClick={() =>
-                                        setSellUnitPrice(String(sellReferencePrice))
-                                      }
-                                    >
-                                      Match lowest ({addCommasToNumber(sellReferencePrice)})
-                                    </Button>
-                                      {canUndercut && (
+                                      spin={instantSelling}
+                                    />
+                                    <span>
+                                      {instantSelling
+                                        ? 'Selling...'
+                                        : `Instant Sell (+${addCommasToNumber(
+                                            instantQuote.totalCoins
+                                          )} Coins)`}
+                                    </span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <form
+                                  onSubmit={handleCreateListing}
+                                  className={actionFormStackCls}
+                                  aria-label={`Sell ${selectedCommodity.name}`}
+                                >
+                                  {sellReferencePrice == null && (
+                                    <p className={quietHelperCls}>
+                                      <strong>Be the first seller</strong> — set
+                                      your price per item.
+                                    </p>
+                                  )}
+
+                                  <div className={twoColFieldsCls}>
+                                    <div className={fieldGroupCls}>
+                                      <label htmlFor="ah-sell-price">
+                                        Price per item
+                                      </label>
+                                      <div className={priceInputWrapCls}>
+                                        <input
+                                          id="ah-sell-price"
+                                          type="text"
+                                          inputMode="numeric"
+                                          pattern="[0-9]*"
+                                          autoComplete="off"
+                                          maxLength={8}
+                                          className={inputCls}
+                                          value={sellUnitPrice}
+                                          disabled={listing}
+                                          placeholder="e.g. 50"
+                                          onChange={(e) =>
+                                            setSellUnitPrice(
+                                              sanitizeDigits(e.target.value, 8)
+                                            )
+                                          }
+                                        />
+                                        <span
+                                          className="unit"
+                                          aria-hidden="true"
+                                        >
+                                          Coins
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <div className={fieldGroupCls}>
+                                      <label htmlFor="ah-sell-qty">
+                                        Quantity
+                                      </label>
+                                      <QuantityStepper
+                                        id="ah-sell-qty"
+                                        value={sellQty}
+                                        max={Math.max(1, maxSellableQty)}
+                                        disabled={listing}
+                                        onChange={setSellQty}
+                                        decreaseLabel="Decrease sell quantity"
+                                        increaseLabel="Increase sell quantity"
+                                        showMax
+                                      />
+                                    </div>
+                                  </div>
+
+                                  {(sellReferencePrice != null ||
+                                    hasMaterialMedian) && (
+                                    <div className={quickQtyRowCls}>
+                                      {sellReferencePrice != null && (
                                         <Button
                                           variant={
                                             parsedSellUnitPrice ===
-                                            sellReferencePrice - 1
+                                            sellReferencePrice
                                               ? 'soft'
                                               : 'outline'
                                           }
@@ -1926,35 +1945,38 @@ export default function AuctionHousePanel({
                                           size="sm"
                                           color={
                                             parsedSellUnitPrice ===
-                                            sellReferencePrice - 1
+                                            sellReferencePrice
                                               ? accentButtonColorKey
                                               : 'darkerGray'
                                           }
                                           tone="flat"
                                           uppercase={false}
                                           className={cx(
-                                            filterChipBtnCls,
+                                            compactChipBtnCls,
                                             parsedSellUnitPrice ===
-                                              sellReferencePrice - 1 &&
+                                              sellReferencePrice &&
                                               filterChipActiveCls
                                           )}
                                           disabled={listing}
                                           onClick={() =>
                                             setSellUnitPrice(
-                                              String(sellReferencePrice - 1)
+                                              String(sellReferencePrice)
                                             )
                                           }
                                         >
-                                          Undercut (
-                                          {addCommasToNumber(sellReferencePrice - 1)})
+                                          Match lowest (
+                                          {addCommasToNumber(
+                                            sellReferencePrice
+                                          )}
+                                          )
                                         </Button>
                                       )}
-                                      {materialMedianPrice != null &&
-                                        materialMedianPrice > 0 && (
+                                      {sellReferencePrice != null &&
+                                        canUndercut && (
                                           <Button
                                             variant={
                                               parsedSellUnitPrice ===
-                                              materialMedianPrice
+                                              sellReferencePrice - 1
                                                 ? 'soft'
                                                 : 'outline'
                                             }
@@ -1962,320 +1984,368 @@ export default function AuctionHousePanel({
                                             size="sm"
                                             color={
                                               parsedSellUnitPrice ===
-                                              materialMedianPrice
+                                              sellReferencePrice - 1
                                                 ? accentButtonColorKey
                                                 : 'darkerGray'
                                             }
                                             tone="flat"
                                             uppercase={false}
                                             className={cx(
-                                              filterChipBtnCls,
+                                              compactChipBtnCls,
                                               parsedSellUnitPrice ===
-                                                materialMedianPrice &&
+                                                sellReferencePrice - 1 &&
                                                 filterChipActiveCls
                                             )}
                                             disabled={listing}
                                             onClick={() =>
                                               setSellUnitPrice(
-                                                String(materialMedianPrice)
+                                                String(sellReferencePrice - 1)
                                               )
                                             }
                                           >
-                                            Use ~
+                                            Undercut (
                                             {addCommasToNumber(
-                                              materialMedianPrice
+                                              sellReferencePrice - 1
                                             )}
+                                            )
                                           </Button>
                                         )}
-                                    </div>
-                                  </>
-                                ) : (
-                                  <>
-                                    <span>
-                                      <strong>Be the first seller</strong> — nobody has
-                                      listed {selectedCommodity.name} yet, so you set
-                                      the price.
-                                    </span>
-                                    {materialMedianPrice != null &&
-                                      materialMedianPrice > 0 && (
-                                        <div className={quickQtyRowCls}>
-                                          <Button
-                                            variant={
-                                              parsedSellUnitPrice ===
-                                              materialMedianPrice
-                                                ? 'soft'
-                                                : 'outline'
-                                            }
-                                            shape="pill"
-                                            size="sm"
-                                            color={
-                                              parsedSellUnitPrice ===
-                                              materialMedianPrice
-                                                ? accentButtonColorKey
-                                                : 'darkerGray'
-                                            }
-                                            tone="flat"
-                                            uppercase={false}
-                                            className={cx(
-                                              filterChipBtnCls,
-                                              parsedSellUnitPrice ===
-                                                materialMedianPrice &&
-                                                filterChipActiveCls
-                                            )}
-                                            disabled={listing}
-                                            onClick={() =>
-                                              setSellUnitPrice(
-                                                String(materialMedianPrice)
-                                              )
-                                            }
-                                          >
-                                            Use ~
-                                            {addCommasToNumber(
-                                              materialMedianPrice
-                                            )}
-                                          </Button>
-                                        </div>
+                                      {hasMaterialMedian && (
+                                        <Button
+                                          variant={
+                                            parsedSellUnitPrice ===
+                                            materialMedianPrice
+                                              ? 'soft'
+                                              : 'outline'
+                                          }
+                                          shape="pill"
+                                          size="sm"
+                                          color={
+                                            parsedSellUnitPrice ===
+                                            materialMedianPrice
+                                              ? accentButtonColorKey
+                                              : 'darkerGray'
+                                          }
+                                          tone="flat"
+                                          uppercase={false}
+                                          className={cx(
+                                            compactChipBtnCls,
+                                            parsedSellUnitPrice ===
+                                              materialMedianPrice &&
+                                              filterChipActiveCls
+                                          )}
+                                          disabled={listing}
+                                          onClick={() =>
+                                            setSellUnitPrice(
+                                              String(materialMedianPrice)
+                                            )
+                                          }
+                                        >
+                                          Use ~
+                                          {addCommasToNumber(
+                                            materialMedianPrice
+                                          )}
+                                        </Button>
                                       )}
-                                  </>
-                                )}
-                            </div>
-
-                            <div className={twoColFieldsCls}>
-                              <div className={fieldGroupCls}>
-                                <label htmlFor="ah-sell-price">Price per item</label>
-                                <div className={priceInputWrapCls}>
-                                  <input
-                                    id="ah-sell-price"
-                                    type="text"
-                                    inputMode="numeric"
-                                    pattern="[0-9]*"
-                                    autoComplete="off"
-                                    maxLength={8}
-                                    className={inputCls}
-                                    value={sellUnitPrice}
-                                    disabled={listing}
-                                    placeholder="e.g. 50"
-                                    onChange={(e) =>
-                                      setSellUnitPrice(
-                                        sanitizeDigits(e.target.value, 8)
-                                      )
-                                    }
-                                  />
-                                  <span className="unit" aria-hidden="true">
-                                    Coins
-                                  </span>
-                                </div>
-                              </div>
-                              <div className={fieldGroupCls}>
-                                <label htmlFor="ah-sell-qty">Quantity</label>
-                                <QuantityStepper
-                                  id="ah-sell-qty"
-                                  value={sellQty}
-                                  max={Math.max(1, maxSellableQty)}
-                                  disabled={listing}
-                                  onChange={setSellQty}
-                                  decreaseLabel="Decrease sell quantity"
-                                  increaseLabel="Increase sell quantity"
-                                  showMax
-                                />
-                              </div>
-                            </div>
-
-                            {sellShortage && (
-                              <div className={warnInlineCls} role="status">
-                                <Icon icon="exclamation-triangle" /> You’d keep{' '}
-                                {sellShortage.keep} — {sellShortage.recipeName}{' '}
-                                needs {sellShortage.required}
-                              </div>
-                            )}
-
-                            <div className={payoutBoxCls}>
-                              <div className="payout-copy">
-                                <span>You receive when sold</span>
-                                {sellProceeds.feeCoins > 0 && (
-                                  <span className="payout-sub">
-                                    {addCommasToNumber(sellProceeds.grossCoins)} −{' '}
-                                    {feeRatePercent}% fee (
-                                    {addCommasToNumber(sellProceeds.feeCoins)})
-                                  </span>
-                                )}
-                              </div>
-                              <strong className="payout-total">
-                                <img src={getSatchelIconUri('coins')} alt="" />
-                                {addCommasToNumber(sellProceeds.netCoins)} Coins
-                              </strong>
-                            </div>
-
-                            <button
-                              type="submit"
-                              className={fullPrimaryBtnCls}
-                              disabled={
-                                listing ||
-                                sellQty < 1 ||
-                                sellQty > maxSellableQty ||
-                                parsedSellUnitPrice < 1
-                              }
-                            >
-                              <Icon icon={listing ? 'spinner' : 'tag'} spin={listing} />
-                              <span>
-                                {listing
-                                  ? 'Listing...'
-                                  : parsedSellUnitPrice >= 1
-                                    ? `List ${sellQty}× for ${addCommasToNumber(
-                                        parsedSellUnitPrice
-                                      )} Coins / ea`
-                                    : `List ${sellQty}×`}
-                              </span>
-                            </button>
-                            {sellNotice && (
-                              <div className={successBannerCls} role="status">
-                                <Icon icon="circle-check" />
-                                <span>{sellNotice}</span>
-                              </div>
-                            )}
-                            <p className={footNoteCls}>
-                              {bookData?.listingDurationHours ?? 48}-hour listing ·
-                              free to cancel anytime
-                            </p>
-
-                            <MaterialRecipeInspector
-                              focusSlug={selectedCommodity.itemSlug}
-                              focusName={selectedCommodity.name}
-                              recipes={recipes}
-                              ownedBySlug={ownedBySlug}
-                              deltaQty={-sellQty}
-                              mode="sell"
-                              headingNote="so you know what you’re selling"
-                            />
-                          </form>
-                          </>
-                        ) : (
-                          <>
-                            {sellNotice && (
-                              <div className={successBannerCls} role="status">
-                                <Icon icon="circle-check" />
-                                <span>{sellNotice}</span>
-                              </div>
-                            )}
-                            {maxBuyableFromBook > 0 && (
-                              <div
-                                className={buyModeToggleCls}
-                                role="tablist"
-                                aria-label="How to buy"
-                              >
-                                <button
-                                  type="button"
-                                  role="tab"
-                                  aria-selected={effectiveBuyMode === 'now'}
-                                  className={
-                                    effectiveBuyMode === 'now' ? 'active' : ''
-                                  }
-                                  onClick={() => {
-                                    setBuyMode('now');
-                                    clearBidQuote();
-                                  }}
-                                >
-                                  Buy now
-                                </button>
-                                <button
-                                  type="button"
-                                  role="tab"
-                                  aria-selected={effectiveBuyMode === 'bid'}
-                                  className={
-                                    effectiveBuyMode === 'bid' ? 'active' : ''
-                                  }
-                                  onClick={() => setBuyMode('bid')}
-                                >
-                                  Post buy order
-                                </button>
-                              </div>
-                            )}
-
-                            {askOffer && (
-                              <div className={askOfferCls} role="status">
-                                <div className="ao-copy">
-                                  <strong>Cheaper listing available</strong>
-                                  <span>
-                                    {addCommasToNumber(askOffer.quantity)}× {selectedCommodity.name} at{' '}
-                                    {addCommasToNumber(askOffer.unitPriceCoins)}{' '}
-                                    Coins each ·{' '}
-                                    {addCommasToNumber(askOffer.maxTotalCoins)}{' '}
-                                    Coins total. Buy now instead?
-                                  </span>
-                                </div>
-                                <div className="ao-actions">
-                                  <Button
-                                    variant="solid"
-                                    color={accentButtonColorKey}
-                                    tone="flat"
-                                    uppercase={false}
-                                    size="sm"
-                                    className={themeSolidBtnCls}
-                                    loading={buying}
-                                    disabled={buying}
-                                    onClick={() => void handleBuyAskOffer()}
-                                  >
-                                    Buy {addCommasToNumber(askOffer.quantity)}× {selectedCommodity.name} for{' '}
-                                    {addCommasToNumber(askOffer.maxTotalCoins)} Coins
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    color="darkerGray"
-                                    tone="flat"
-                                    uppercase={false}
-                                    size="sm"
-                                    disabled={buying}
-                                    onClick={clearBidQuote}
-                                  >
-                                    Not now
-                                  </Button>
-                                </div>
-                              </div>
-                            )}
-
-                            {effectiveBuyMode === 'bid' && (
-                              <form
-                                onSubmit={handlePostBuyOrder}
-                                className={panelStackCls}
-                                aria-label={`Post a buy order for ${selectedCommodity.name}`}
-                              >
-                                <div className={marketRefBoxCls}>
-                                  {maxBuyableFromBook <= 0 ? (
-                                    <span>
-                                      <strong>No sellers right now.</strong> Post
-                                      a buy order — anyone holding{' '}
-                                      {selectedCommodity.name} can fill it
-                                      instantly, straight into your Satchel.
-                                    </span>
-                                  ) : (
-                                    <span>
-                                      Name your price. Sellers can fill your
-                                      order anytime in the next 7 days.
-                                    </span>
+                                    </div>
                                   )}
+
+                                  {sellShortage && (
+                                    <div className={warnInlineCls} role="status">
+                                      <Icon icon="exclamation-triangle" /> You’d
+                                      keep {sellShortage.keep} —{' '}
+                                      {sellShortage.recipeName} needs{' '}
+                                      {sellShortage.required}
+                                    </div>
+                                  )}
+
+                                  <div className={actionSummaryCls}>
+                                    <div className="sum-row total">
+                                      <span>You receive when sold</span>
+                                      <strong>
+                                        {addCommasToNumber(
+                                          sellProceeds.netCoins
+                                        )}{' '}
+                                        Coins
+                                      </strong>
+                                    </div>
+                                    {sellProceeds.feeCoins > 0 && (
+                                      <div className="sum-row muted">
+                                        <span>
+                                          {addCommasToNumber(
+                                            sellProceeds.grossCoins
+                                          )}{' '}
+                                          − {feeRatePercent}% fee (
+                                          {addCommasToNumber(
+                                            sellProceeds.feeCoins
+                                          )}
+                                          )
+                                        </span>
+                                      </div>
+                                    )}
+                                    <p className="sum-caption">
+                                      {bookData?.listingDurationHours ?? 48}
+                                      -hour listing · free to cancel anytime
+                                    </p>
+                                  </div>
+
+                                  <button
+                                    type="submit"
+                                    className={fullPrimaryBtnCls}
+                                    disabled={
+                                      listing ||
+                                      sellQty < 1 ||
+                                      sellQty > maxSellableQty ||
+                                      parsedSellUnitPrice < 1
+                                    }
+                                  >
+                                    <Icon
+                                      icon={listing ? 'spinner' : 'tag'}
+                                      spin={listing}
+                                    />
+                                    <span>
+                                      {listing
+                                        ? 'Listing...'
+                                        : parsedSellUnitPrice >= 1
+                                          ? `List ${sellQty}× for ${addCommasToNumber(
+                                              parsedSellUnitPrice
+                                            )} Coins / ea`
+                                          : `List ${sellQty}×`}
+                                    </span>
+                                  </button>
+
+                                  {sellNotice && (
+                                    <div
+                                      className={successBannerCls}
+                                      role="status"
+                                    >
+                                      <Icon icon="circle-check" />
+                                      <span>{sellNotice}</span>
+                                    </div>
+                                  )}
+                                </form>
+                              )}
+
+                              <MaterialRecipeInspector
+                                focusSlug={selectedCommodity.itemSlug}
+                                focusName={selectedCommodity.name}
+                                recipes={recipes}
+                                ownedBySlug={ownedBySlug}
+                                deltaQty={
+                                  effectiveSellMode === 'now'
+                                    ? -instantQty
+                                    : -sellQty
+                                }
+                                mode="sell"
+                                headingNote="so you know what you’re selling"
+                              />
+                            </>
+                          ) : (
+                            <>
+                              {sellNotice && (
+                                <div className={successBannerCls} role="status">
+                                  <Icon icon="circle-check" />
+                                  <span>{sellNotice}</span>
+                                </div>
+                              )}
+                              {maxBuyableFromBook > 0 && (
+                                <div
+                                  className={buyModeToggleCls}
+                                  role="tablist"
+                                  aria-label="How to buy"
+                                >
+                                  <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={effectiveBuyMode === 'now'}
+                                    className={
+                                      effectiveBuyMode === 'now' ? 'active' : ''
+                                    }
+                                    onClick={() => {
+                                      setBuyMode('now');
+                                      clearBidQuote();
+                                    }}
+                                  >
+                                    Buy now
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={effectiveBuyMode === 'bid'}
+                                    className={
+                                      effectiveBuyMode === 'bid' ? 'active' : ''
+                                    }
+                                    onClick={() => setBuyMode('bid')}
+                                  >
+                                    Post buy order
+                                  </button>
+                                </div>
+                              )}
+
+                              {askOffer && (
+                                <div className={askOfferCls} role="status">
+                                  <div className="ao-copy">
+                                    <strong>Cheaper listing available</strong>
+                                    <span>
+                                      {addCommasToNumber(askOffer.quantity)}×{' '}
+                                      {selectedCommodity.name} at{' '}
+                                      {addCommasToNumber(
+                                        askOffer.unitPriceCoins
+                                      )}{' '}
+                                      Coins each ·{' '}
+                                      {addCommasToNumber(
+                                        askOffer.maxTotalCoins
+                                      )}{' '}
+                                      Coins total. Buy now instead?
+                                    </span>
+                                  </div>
+                                  <div className="ao-actions">
+                                    <Button
+                                      variant="solid"
+                                      color={accentButtonColorKey}
+                                      tone="flat"
+                                      uppercase={false}
+                                      size="sm"
+                                      className={themeSolidBtnCls}
+                                      loading={buying}
+                                      disabled={buying}
+                                      onClick={() => void handleBuyAskOffer()}
+                                    >
+                                      Buy {addCommasToNumber(askOffer.quantity)}
+                                      × {selectedCommodity.name} for{' '}
+                                      {addCommasToNumber(
+                                        askOffer.maxTotalCoins
+                                      )}{' '}
+                                      Coins
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      color="darkerGray"
+                                      tone="flat"
+                                      uppercase={false}
+                                      size="sm"
+                                      disabled={buying}
+                                      onClick={clearBidQuote}
+                                    >
+                                      Not now
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {effectiveBuyMode === 'bid' && (
+                                <form
+                                  onSubmit={handlePostBuyOrder}
+                                  className={actionFormStackCls}
+                                  aria-label={`Post a buy order for ${selectedCommodity.name}`}
+                                >
+                                  <p className={quietHelperCls}>
+                                    {maxBuyableFromBook <= 0 ? (
+                                      <>
+                                        <strong>No sellers right now.</strong>{' '}
+                                        Post a buy order — anyone holding{' '}
+                                        {selectedCommodity.name} can fill it
+                                        instantly.
+                                      </>
+                                    ) : (
+                                      'Name your price. Sellers can fill your order anytime in the next 7 days.'
+                                    )}
+                                  </p>
+
+                                  {askOverMedian && hasMaterialMedian && (
+                                    <div
+                                      className={overAskNoteCls}
+                                      role="note"
+                                      data-testid="ah-over-ask-hint"
+                                    >
+                                      <Icon icon="info-circle" />
+                                      <span>
+                                        Lowest ask is above typical sales (~
+                                        {addCommasToNumber(materialMedianPrice)}
+                                        ) — naming your own price lets sellers
+                                        meet you.
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  <div className={twoColFieldsCls}>
+                                    <div className={fieldGroupCls}>
+                                      <label htmlFor="ah-bid-price">
+                                        Your price per item
+                                      </label>
+                                      <div className={priceInputWrapCls}>
+                                        <input
+                                          id="ah-bid-price"
+                                          type="text"
+                                          inputMode="numeric"
+                                          pattern="[0-9]*"
+                                          autoComplete="off"
+                                          maxLength={8}
+                                          className={inputCls}
+                                          value={bidUnitPrice}
+                                          disabled={bidding || buying}
+                                          placeholder="e.g. 50"
+                                          onChange={(e) => {
+                                            setBidUnitPrice(
+                                              sanitizeDigits(e.target.value, 8)
+                                            );
+                                            clearBidQuote();
+                                          }}
+                                        />
+                                        <span
+                                          className="unit"
+                                          aria-hidden="true"
+                                        >
+                                          Coins
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <div className={fieldGroupCls}>
+                                      <label htmlFor="ah-bid-qty">
+                                        Quantity
+                                      </label>
+                                      <QuantityStepper
+                                        id="ah-bid-qty"
+                                        value={bidQty}
+                                        max={AH_MAX_BID_QTY}
+                                        disabled={bidding || buying}
+                                        onChange={(next) => {
+                                          setBidQty(next);
+                                          clearBidQuote();
+                                        }}
+                                        decreaseLabel="Decrease buy order quantity"
+                                        increaseLabel="Increase buy order quantity"
+                                      />
+                                    </div>
+                                  </div>
+
                                   {(topBidPrice != null ||
-                                    (materialMedianPrice != null &&
-                                      materialMedianPrice > 0)) && (
+                                    hasMaterialMedian) && (
                                     <div className={quickQtyRowCls}>
                                       {[
                                         ...(topBidPrice != null
                                           ? [
                                               {
                                                 price: topBidPrice,
-                                                label: `Match top offer (${addCommasToNumber(topBidPrice)})`
+                                                label: `Match top offer (${addCommasToNumber(
+                                                  topBidPrice
+                                                )})`
                                               },
                                               {
                                                 price: topBidPrice + 1,
-                                                label: `Outbid (${addCommasToNumber(topBidPrice + 1)})`
+                                                label: `Outbid (${addCommasToNumber(
+                                                  topBidPrice + 1
+                                                )})`
                                               }
                                             ]
                                           : []),
-                                        ...(materialMedianPrice != null &&
-                                        materialMedianPrice > 0
+                                        ...(hasMaterialMedian
                                           ? [
                                               {
                                                 price: materialMedianPrice,
-                                                label: `Use ~${addCommasToNumber(materialMedianPrice)}`
+                                                label: `Use ~${addCommasToNumber(
+                                                  materialMedianPrice
+                                                )}`
                                               }
                                             ]
                                           : [])
@@ -2285,7 +2355,9 @@ export default function AuctionHousePanel({
                                         return (
                                           <Button
                                             key={chip.label}
-                                            variant={active ? 'soft' : 'outline'}
+                                            variant={
+                                              active ? 'soft' : 'outline'
+                                            }
                                             shape="pill"
                                             size="sm"
                                             color={
@@ -2296,13 +2368,15 @@ export default function AuctionHousePanel({
                                             tone="flat"
                                             uppercase={false}
                                             className={cx(
-                                              filterChipBtnCls,
+                                              compactChipBtnCls,
                                               active && filterChipActiveCls
                                             )}
                                             disabled={bidding || buying}
                                             onClick={() => {
                                               clearBidQuote();
-                                              setBidUnitPrice(String(chip.price));
+                                              setBidUnitPrice(
+                                                String(chip.price)
+                                              );
                                             }}
                                           >
                                             {chip.label}
@@ -2311,272 +2385,590 @@ export default function AuctionHousePanel({
                                       })}
                                     </div>
                                   )}
-                                </div>
 
-                                <div className={twoColFieldsCls}>
-                                  <div className={fieldGroupCls}>
-                                    <label htmlFor="ah-bid-price">
-                                      Your price per item
-                                    </label>
-                                    <div className={priceInputWrapCls}>
-                                      <input
-                                        id="ah-bid-price"
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
-                                        autoComplete="off"
-                                        maxLength={8}
-                                        className={inputCls}
-                                        value={bidUnitPrice}
-                                        disabled={bidding || buying}
-                                        placeholder="e.g. 50"
-                                        onChange={(e) => {
-                                          setBidUnitPrice(
-                                            sanitizeDigits(e.target.value, 8)
-                                          );
-                                          clearBidQuote();
-                                        }}
-                                      />
-                                      <span className="unit" aria-hidden="true">
+                                  <div className={actionSummaryCls}>
+                                    <div className="sum-row total">
+                                      <span>Coins held for this order</span>
+                                      <strong>
+                                        {addCommasToNumber(
+                                          bidEscrow.totalCoins
+                                        )}{' '}
                                         Coins
+                                      </strong>
+                                    </div>
+                                    <div className="sum-row muted">
+                                      <span>Your balance</span>
+                                      <span>
+                                        {addCommasToNumber(twinkleCoins)} Coins
                                       </span>
                                     </div>
+                                    <p className="sum-caption">
+                                      0% fee · any unfilled Coins come back if
+                                      you cancel or it expires.
+                                    </p>
                                   </div>
-                                  <div className={fieldGroupCls}>
-                                    <label htmlFor="ah-bid-qty">Quantity</label>
-                                    <QuantityStepper
-                                      id="ah-bid-qty"
-                                      value={bidQty}
-                                      max={AH_MAX_BID_QTY}
-                                      disabled={bidding || buying}
-                                      onChange={(next) => {
-                                        setBidQty(next);
-                                        clearBidQuote();
-                                      }}
-                                      decreaseLabel="Decrease buy order quantity"
-                                      increaseLabel="Increase buy order quantity"
+
+                                  {bidEscrow.totalCoins > 0 &&
+                                    twinkleCoins < bidEscrow.totalCoins && (
+                                      <div className={warnInlineCls}>
+                                        You need{' '}
+                                        {addCommasToNumber(
+                                          bidEscrow.totalCoins - twinkleCoins
+                                        )}{' '}
+                                        more Coins for this buy order.
+                                      </div>
+                                    )}
+
+                                  <button
+                                    type="submit"
+                                    className={fullPrimaryBtnCls}
+                                    disabled={
+                                      bidBlocked ||
+                                      !!bidEscrow.problem ||
+                                      twinkleCoins < bidEscrow.totalCoins
+                                    }
+                                  >
+                                    <Icon
+                                      icon={bidding ? 'spinner' : 'handshake'}
+                                      spin={bidding}
                                     />
-                                  </div>
-                                </div>
-
-                                <div className={summaryBoxCls}>
-                                  <div className="sum-row total">
-                                    <span>Coins held for this order</span>
-                                    <strong>
-                                      {addCommasToNumber(bidEscrow.totalCoins)}{' '}
-                                      Coins
-                                    </strong>
-                                  </div>
-                                  <div className="sum-row muted">
-                                    <span>Your balance</span>
                                     <span>
-                                      {addCommasToNumber(twinkleCoins)} Coins
+                                      {bidding
+                                        ? 'Posting buy order...'
+                                        : bidEscrow.unitPrice >= 1
+                                          ? `Post buy order · ${addCommasToNumber(
+                                              bidEscrow.quantity
+                                            )}× at ${addCommasToNumber(
+                                              bidEscrow.unitPrice
+                                            )}`
+                                          : 'Post buy order'}
                                     </span>
-                                  </div>
-                                  <p className="slippage-note">
-                                    0% fee · any unfilled Coins come back if you
-                                    cancel or the order expires.
-                                  </p>
-                                </div>
+                                  </button>
+                                </form>
+                              )}
 
-                                {bidEscrow.totalCoins > 0 &&
-                                  twinkleCoins < bidEscrow.totalCoins && (
-                                    <div className={warnInlineCls}>
-                                      You need{' '}
-                                      {addCommasToNumber(
-                                        bidEscrow.totalCoins - twinkleCoins
-                                      )}{' '}
-                                      more Coins for this buy order.
-                                    </div>
-                                  )}
-
-                                <button
-                                  type="submit"
-                                  className={fullPrimaryBtnCls}
-                                  disabled={
-                                    bidBlocked ||
-                                    !!bidEscrow.problem ||
-                                    twinkleCoins < bidEscrow.totalCoins
-                                  }
-                                >
-                                  <Icon
-                                    icon={bidding ? 'spinner' : 'handshake'}
-                                    spin={bidding}
-                                  />
-                                  <span>
-                                    {bidding
-                                      ? 'Posting buy order...'
-                                      : bidEscrow.unitPrice >= 1
-                                        ? `Post buy order · ${addCommasToNumber(
-                                            bidEscrow.quantity
-                                          )}× at ${addCommasToNumber(
-                                            bidEscrow.unitPrice
-                                          )}`
-                                        : 'Post buy order'}
-                                  </span>
-                                </button>
-                              </form>
-                            )}
-
-                            {effectiveBuyMode === 'now' && maxBuyableFromBook > 0 && (
-                              <>
-                                <div className={fieldGroupCls}>
-                                  <label htmlFor="ah-buy-qty">
-                                    Quantity to buy (up to{' '}
-                                    {addCommasToNumber(maxBuyableFromBook)})
-                                  </label>
-                                  <QuantityStepper
-                                    id="ah-buy-qty"
-                                    value={buyQty}
-                                    max={maxBuyableFromBook}
-                                    disabled={buying}
-                                    onChange={setBuyQty}
-                                    decreaseLabel="Decrease buy quantity"
-                                    increaseLabel="Increase buy quantity"
-                                  />
-                                  <div className={quickQtyRowCls}>
-                                    {[1, 5, 10, maxBuyableFromBook]
-                                      .filter(
-                                        (n, idx, arr) =>
-                                          n <= maxBuyableFromBook &&
-                                          arr.indexOf(n) === idx
-                                      )
-                                      .map((n) => {
-                                        const isSelected = buyQty === n;
-                                        return (
-                                          <Button
-                                            key={n}
-                                            variant={isSelected ? 'soft' : 'outline'}
-                                            shape="pill"
-                                            size="sm"
-                                            color={
-                                              isSelected
-                                                ? accentButtonColorKey
-                                                : 'darkerGray'
-                                            }
-                                            tone="flat"
-                                            uppercase={false}
-                                            className={cx(
-                                              filterChipBtnCls,
-                                              isSelected && filterChipActiveCls
-                                            )}
-                                            disabled={buying}
-                                            onClick={() => setBuyQty(n)}
-                                          >
-                                            {n === maxBuyableFromBook && n > 10
-                                              ? `Max (${n})`
-                                              : `×${n}`}
-                                          </Button>
-                                        );
-                                      })}
-                                  </div>
-                                </div>
-
-                                {buyQuote.shortfall > 0 && (
-                                  <div className={warnInlineCls}>
-                                    Only {addCommasToNumber(buyQuote.filledQuantity)}{' '}
-                                    available in quoted tiers. Lower your quantity
-                                    to continue.
-                                  </div>
-                                )}
-
-                                <div className={summaryBoxCls}>
-                                  {buyQuote.tierBreakdown.length > 1 &&
-                                    buyQuote.tierBreakdown.map((tier) => (
+                              {effectiveBuyMode === 'now' &&
+                                maxBuyableFromBook > 0 && (
+                                  <div className={actionFormStackCls}>
+                                    {askOverMedian && hasMaterialMedian && (
                                       <div
-                                        key={tier.unitPriceCoins}
-                                        className="sum-row muted"
+                                        className={overAskNoteCls}
+                                        role="note"
+                                        data-testid="ah-over-ask-hint"
                                       >
+                                        <Icon icon="info-circle" />
                                         <span>
-                                          {tier.quantity}× @{' '}
-                                          {addCommasToNumber(tier.unitPriceCoins)}{' '}
-                                          Coins
+                                          Listed above typical sales (~
+                                          {addCommasToNumber(
+                                            materialMedianPrice
+                                          )}
+                                          ) —{' '}
+                                          <button
+                                            type="button"
+                                            className="inline-link"
+                                            onClick={() => setBuyMode('bid')}
+                                          >
+                                            post a buy order
+                                          </button>
                                         </span>
+                                      </div>
+                                    )}
+
+                                    <div className={fieldGroupCls}>
+                                      <div className={fieldLabelRowCls}>
+                                        <label htmlFor="ah-buy-qty">
+                                          Quantity
+                                        </label>
+                                        <span className="label-hint">
+                                          up to{' '}
+                                          {addCommasToNumber(
+                                            maxBuyableFromBook
+                                          )}{' '}
+                                          available
+                                        </span>
+                                      </div>
+                                      <div className={qtyControlsRowCls}>
+                                        <QuantityStepper
+                                          id="ah-buy-qty"
+                                          value={buyQty}
+                                          max={maxBuyableFromBook}
+                                          disabled={buying}
+                                          onChange={setBuyQty}
+                                          decreaseLabel="Decrease buy quantity"
+                                          increaseLabel="Increase buy quantity"
+                                        />
+                                        {maxBuyableFromBook > 1 && (
+                                          <div className={quickQtyRowCls}>
+                                            {[1, 5, 10, maxBuyableFromBook]
+                                              .filter(
+                                                (n, idx, arr) =>
+                                                  n <= maxBuyableFromBook &&
+                                                  arr.indexOf(n) === idx
+                                              )
+                                              .map((n) => {
+                                                const isSelected = buyQty === n;
+                                                const isMax =
+                                                  n === maxBuyableFromBook &&
+                                                  maxBuyableFromBook > 1;
+                                                return (
+                                                  <Button
+                                                    key={n}
+                                                    variant={
+                                                      isSelected
+                                                        ? 'soft'
+                                                        : 'outline'
+                                                    }
+                                                    shape="pill"
+                                                    size="sm"
+                                                    color={
+                                                      isSelected
+                                                        ? accentButtonColorKey
+                                                        : 'darkerGray'
+                                                    }
+                                                    tone="flat"
+                                                    uppercase={false}
+                                                    className={cx(
+                                                      compactChipBtnCls,
+                                                      isSelected &&
+                                                        filterChipActiveCls
+                                                    )}
+                                                    disabled={buying}
+                                                    onClick={() => setBuyQty(n)}
+                                                  >
+                                                    {isMax && n > 10
+                                                      ? `Max (${n})`
+                                                      : isMax &&
+                                                          n !== 5 &&
+                                                          n !== 10
+                                                        ? 'Max'
+                                                        : `×${n}`}
+                                                  </Button>
+                                                );
+                                              })}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {buyQuote.shortfall > 0 && (
+                                      <div className={warnInlineCls}>
+                                        Only{' '}
+                                        {addCommasToNumber(
+                                          buyQuote.filledQuantity
+                                        )}{' '}
+                                        available in quoted tiers. Lower your
+                                        quantity to continue.
+                                      </div>
+                                    )}
+
+                                    <div className={actionSummaryCls}>
+                                      {buyQuote.tierBreakdown.length > 1 &&
+                                        buyQuote.tierBreakdown.map((tier) => (
+                                          <div
+                                            key={tier.unitPriceCoins}
+                                            className="sum-row muted"
+                                          >
+                                            <span>
+                                              {tier.quantity}× @{' '}
+                                              {addCommasToNumber(
+                                                tier.unitPriceCoins
+                                              )}{' '}
+                                              Coins
+                                            </span>
+                                            <span>
+                                              {addCommasToNumber(
+                                                tier.subtotalCoins
+                                              )}{' '}
+                                              Coins
+                                            </span>
+                                          </div>
+                                        ))}
+                                      <div className="sum-row total">
+                                        <span>Total for {buyQty}</span>
+                                        <strong>
+                                          {addCommasToNumber(
+                                            buyQuote.totalCoins
+                                          )}{' '}
+                                          Coins
+                                        </strong>
+                                      </div>
+                                      <div className="sum-row muted">
+                                        <span>Your balance</span>
                                         <span>
-                                          {addCommasToNumber(tier.subtotalCoins)}{' '}
+                                          {addCommasToNumber(twinkleCoins)}{' '}
                                           Coins
                                         </span>
                                       </div>
-                                    ))}
-                                  <div className="sum-row total">
-                                    <span>Total for {buyQty}</span>
-                                    <strong>
-                                      {addCommasToNumber(buyQuote.totalCoins)} Coins
-                                    </strong>
-                                  </div>
-                                  <div className="sum-row muted">
-                                    <span>Your balance</span>
-                                    <span>
-                                      {addCommasToNumber(twinkleCoins)} Coins
-                                    </span>
-                                  </div>
-                                  <p className="slippage-note">
-                                    Price-protected: cancels if total exceeds{' '}
-                                    {addCommasToNumber(buyQuote.totalCoins)} Coins.
-                                  </p>
-                                </div>
+                                      <p className="sum-caption">
+                                        Price-protected: cancels if total
+                                        exceeds{' '}
+                                        {addCommasToNumber(buyQuote.totalCoins)}{' '}
+                                        Coins.
+                                      </p>
+                                    </div>
 
-                                {insufficientCoins && (
-                                  <div className={warnInlineCls}>
-                                    You need{' '}
-                                    {addCommasToNumber(
-                                      buyQuote.totalCoins - twinkleCoins
-                                    )}{' '}
-                                    more Coins to buy {buyQty}×.
+                                    {insufficientCoins && (
+                                      <div className={warnInlineCls}>
+                                        You need{' '}
+                                        {addCommasToNumber(
+                                          buyQuote.totalCoins - twinkleCoins
+                                        )}{' '}
+                                        more Coins to buy {buyQty}×.
+                                      </div>
+                                    )}
+
+                                    <button
+                                      type="button"
+                                      className={fullPrimaryBtnCls}
+                                      data-testid="ah-primary-buy-cta"
+                                      disabled={
+                                        buying ||
+                                        insufficientCoins ||
+                                        buyQuote.filledQuantity !== buyQty ||
+                                        buyQuote.totalCoins <= 0
+                                      }
+                                      onClick={() => void handleBuy()}
+                                    >
+                                      <Icon
+                                        icon={buying ? 'spinner' : 'coins'}
+                                        spin={buying}
+                                      />
+                                      <span>
+                                        {buying
+                                          ? 'Completing purchase...'
+                                          : `Buy ${buyQty}× for ${addCommasToNumber(
+                                              buyQuote.totalCoins
+                                            )} Coins`}
+                                      </span>
+                                    </button>
                                   </div>
                                 )}
 
-                                <button
-                                  type="button"
-                                  className={fullPrimaryBtnCls}
-                                  disabled={
-                                    buying ||
-                                    insufficientCoins ||
-                                    buyQuote.filledQuantity !== buyQty ||
-                                    buyQuote.totalCoins <= 0
-                                  }
-                                  onClick={() => void handleBuy()}
-                                >
-                                  <Icon
-                                    icon={buying ? 'spinner' : 'coins'}
-                                    spin={buying}
+                              <MaterialRecipeInspector
+                                focusSlug={selectedCommodity.itemSlug}
+                                focusName={selectedCommodity.name}
+                                recipes={recipes}
+                                ownedBySlug={ownedBySlug}
+                                deltaQty={maxBuyableFromBook > 0 ? buyQty : 0}
+                                mode="buy"
+                                headingNote={
+                                  maxBuyableFromBook > 0
+                                    ? `vs. your Satchel + ${buyQty} bought`
+                                    : 'vs. your Satchel'
+                                }
+                                maxBuyable={maxBuyableFromBook}
+                                buyBusy={buying}
+                                quoteCoinsForQty={quoteCoinsForQty}
+                                onBuyToComplete={(qty) => void handleBuy(qty)}
+                              />
+                            </>
+                          )}
+                        </section>
+
+                        {/* Section 3: Market Data Card (Price History + Live Orders) */}
+                        <section
+                          ref={marketDataRef}
+                          id="ah-market-data"
+                          className={marketDataCardCls}
+                          data-testid="ah-market-data-section"
+                          aria-label={`Market data for ${selectedCommodity.name}`}
+                        >
+                          <div
+                            className={marketDataBlockCls}
+                            data-testid="ah-material-price-history"
+                          >
+                            <div className={marketDataHeaderCls}>
+                              <span className="md-title">
+                                <Icon icon="chart-line" />
+                                <span>Price history</span>
+                              </span>
+                              <div
+                                className={historyWindowPillsCls}
+                                role="group"
+                                aria-label="Price history range"
+                              >
+                                {(['7d', '30d', '90d'] as MarketHistoryWindow[]).map(
+                                  (opt) => (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      aria-pressed={materialChartWindow === opt}
+                                      className={cx(
+                                        historyWindowPillCls,
+                                        materialChartWindow === opt &&
+                                          historyWindowPillActiveCls
+                                      )}
+                                      onClick={() =>
+                                        setMaterialChartWindow(opt)
+                                      }
+                                    >
+                                      {opt}
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            </div>
+
+                            {materialPriceHistory.loading && !historyData ? (
+                              <p className={quietMarketNoteCls}>
+                                Checking recent completed sales...
+                              </p>
+                            ) : hasMaterialMedian && historyData ? (
+                              <>
+                                <div className={historyStatsRowCls}>
+                                  <div className="hs-copy">
+                                    <span>
+                                      {historyData.lowSample
+                                        ? 'Limited sales:'
+                                        : 'Typical:'}{' '}
+                                      <strong>
+                                        ~{addCommasToNumber(materialMedianPrice)}{' '}
+                                        Coins
+                                      </strong>
+                                    </span>
+                                    {materialRangeText && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span>IQR {materialRangeText}</span>
+                                      </>
+                                    )}
+                                    <span aria-hidden="true">·</span>
+                                    <span>
+                                      {addCommasToNumber(historyData.saleCount)}{' '}
+                                      {historyData.saleCount === 1
+                                        ? 'sale'
+                                        : 'sales'}
+                                    </span>
+                                    {historyData.totalVolumeCoins > 0 && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span>
+                                          Vol{' '}
+                                          {formatCompactCoins(
+                                            historyData.totalVolumeCoins
+                                          )}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className={historyUseMedianBtnCls}
+                                    data-testid="ah-history-use-median"
+                                    onClick={() => {
+                                      if (isSell) {
+                                        setSellMode('list');
+                                        setSellUnitPrice(
+                                          String(materialMedianPrice)
+                                        );
+                                      } else {
+                                        setBuyMode('bid');
+                                        clearBidQuote();
+                                        setBidUnitPrice(
+                                          String(materialMedianPrice)
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    Use ~
+                                    {addCommasToNumber(materialMedianPrice)}
+                                  </button>
+                                </div>
+
+                                {hasMaterialChart ? (
+                                  <MarketPriceChart
+                                    series={materialSeries}
+                                    window={materialChartWindow}
+                                    onWindowChange={setMaterialChartWindow}
+                                    title={`${selectedCommodity.name} price history`}
+                                    compact
+                                    embedded
+                                    hideHeader
                                   />
-                                  <span>
-                                    {buying
-                                      ? 'Completing purchase...'
-                                      : `Buy ${buyQty}× for ${addCommasToNumber(
-                                          buyQuote.totalCoins
-                                        )} Coins`}
-                                  </span>
-                                </button>
+                                ) : (
+                                  <p className={quietMarketNoteCls}>
+                                    Only 1 day of completed sales in this window
+                                    — more trades needed for a trend line.
+                                  </p>
+                                )}
                               </>
+                            ) : (
+                              <p
+                                className={quietMarketNoteCls}
+                                data-testid="ah-market-history-empty"
+                              >
+                                No completed {selectedCommodity.name} sales in
+                                the last{' '}
+                                {historyData?.effectiveWindow ||
+                                  materialChartWindow}{' '}
+                                yet — prices are set directly by members.
+                              </p>
                             )}
+                          </div>
 
-                            <MaterialRecipeInspector
-                              focusSlug={selectedCommodity.itemSlug}
-                              focusName={selectedCommodity.name}
-                              recipes={recipes}
-                              ownedBySlug={ownedBySlug}
-                              deltaQty={maxBuyableFromBook > 0 ? buyQty : 0}
-                              mode="buy"
-                              headingNote={
-                                maxBuyableFromBook > 0
-                                  ? `vs. your Satchel + ${buyQty} bought`
-                                  : 'vs. your Satchel'
-                              }
-                              maxBuyable={maxBuyableFromBook}
-                              buyBusy={buying}
-                              quoteCoinsForQty={quoteCoinsForQty}
-                              onBuyToComplete={(qty) => void handleBuy(qty)}
-                            />
-                          </>
+                          <div
+                            className={marketDataDividerCls}
+                            aria-hidden="true"
+                          />
+
+                          <div
+                            className={bookGridCls}
+                            data-testid="ah-live-orders"
+                          >
+                            <div className={depthSectionCls}>
+                              <div className="depth-head">
+                                <span>Asks · sellers</span>
+                                {selectedCommodity.priceLevels.length > 3 ? (
+                                  <button
+                                    type="button"
+                                    className="depth-toggle-btn"
+                                    onClick={() => setShowAllDepth((v) => !v)}
+                                  >
+                                    {showAllDepth
+                                      ? 'Show fewer'
+                                      : `+${
+                                          selectedCommodity.priceLevels.length -
+                                          3
+                                        } more tier${
+                                          selectedCommodity.priceLevels.length -
+                                            3 ===
+                                          1
+                                            ? ''
+                                            : 's'
+                                        }`}
+                                  </button>
+                                ) : (
+                                  <span className="depth-sub">
+                                    Cheapest fills first
+                                  </span>
+                                )}
+                              </div>
+                              {depthLevels.length > 0 ? (
+                                <div className="depth-list">
+                                  {depthLevels.map((lvl) => (
+                                    <div
+                                      key={lvl.unitPriceCoins}
+                                      className="depth-row"
+                                    >
+                                      <span className="depth-price">
+                                        {addCommasToNumber(lvl.unitPriceCoins)}{' '}
+                                        Coins / ea
+                                      </span>
+                                      <span className="depth-qty">
+                                        {addCommasToNumber(lvl.quantity)}{' '}
+                                        available
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className={quietOrderEmptyCls}>
+                                  {selectedCommodity.myListedQuantity > 0 ? (
+                                    <>
+                                      <span>
+                                        Only your own listings (
+                                        {selectedCommodity.myListedQuantity}×)
+                                        are active.
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="manage-link"
+                                        onClick={onOpenMyTrades}
+                                      >
+                                        Manage in My Trades &amp; Bids
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <span>No sellers listed yet.</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className={depthSectionCls}>
+                              <div className="depth-head">
+                                <span>Buy orders · buyers</span>
+                                <span className="depth-sub">
+                                  Highest fills first
+                                </span>
+                              </div>
+                              {(selectedCommodity.buyOrderLevels || []).length >
+                              0 ? (
+                                <div className="depth-list">
+                                  {(selectedCommodity.buyOrderLevels || []).map(
+                                    (lvl) => (
+                                      <div
+                                        key={lvl.unitPrice}
+                                        className="depth-row bid-row"
+                                      >
+                                        <span className="depth-price">
+                                          {addCommasToNumber(lvl.unitPrice)}{' '}
+                                          Coins / ea
+                                          {lvl.hasMine && (
+                                            <span className="mine-tag">
+                                              Yours
+                                            </span>
+                                          )}
+                                        </span>
+                                        <span className="depth-qty">
+                                          {addCommasToNumber(lvl.quantity)}{' '}
+                                          wanted
+                                        </span>
+                                      </div>
+                                    )
+                                  )}
+                                </div>
+                              ) : (
+                                <div className={quietOrderEmptyCls}>
+                                  <span>No buy orders yet.</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </section>
+
+                        {/* Section 4: Merged Item Info Footer (Zero Duplication) */}
+                        {showFooter && (
+                          <footer
+                            className={itemInfoFooterCls}
+                            data-testid="ah-item-info-footer"
+                          >
+                            {dropSources.length > 0 ? (
+                              <div className="info-item">
+                                <span className="info-label">Found in:</span>
+                                <span className="info-val">
+                                  {dropSources.map((src, idx) => (
+                                    <React.Fragment
+                                      key={`${src.key}:${src.detail}`}
+                                    >
+                                      {idx > 0 ? ' · ' : ''}
+                                      <strong>{src.label}</strong> ·{' '}
+                                      {src.detail}
+                                    </React.Fragment>
+                                  ))}
+                                </span>
+                              </div>
+                            ) : selectedCommodity.sourceHint ? (
+                              <div className="info-item">
+                                <span className="info-label">How to earn:</span>
+                                <span className="info-val">
+                                  {selectedCommodity.sourceHint}
+                                </span>
+                              </div>
+                            ) : null}
+                            <div className="info-item">
+                              <span className="info-label">Disenchant:</span>
+                              <span className="info-val">
+                                {hasDisenchant
+                                  ? `${selectedCommodity.disenchantQty} ${
+                                      selectedCommodity.disenchantIntoName ||
+                                      'Ink Dust'
+                                    } each`
+                                  : 'Can’t be disenchanted'}
+                              </span>
+                            </div>
+                          </footer>
                         )}
-
-                        <MaterialFacts
-                          dropSources={selectedCommodity.dropSources}
-                          disenchantQty={selectedCommodity.disenchantQty}
-                          disenchantIntoName={selectedCommodity.disenchantIntoName}
-                        />
                       </div>
                     );
                   })()
@@ -2747,37 +3139,54 @@ export default function AuctionHousePanel({
             </div>
           </div>
 
-          <div
-            className={marketHistoryStackCls}
-            data-testid="ah-ai-cards-price-history"
-          >
-            <MarketPriceGuide
-              data={aiCardPriceHistory.data}
-              loading={aiCardPriceHistory.loading}
-              onToggleChart={() => setCardChartOpen((prev) => !prev)}
-              chartExpanded={cardChartOpen}
-              compact
-            />
-            {cardChartOpen ? (
-              <MarketPriceChart
-                series={aiCardPriceHistory.data?.series || []}
-                window={cardChartWindow}
-                onWindowChange={setCardChartWindow}
-                loading={aiCardPriceHistory.loading && !aiCardPriceHistory.data}
-                title={`${
-                  aiCardPriceHistory.data?.subject?.label || 'AI Cards'
-                } price history`}
-                subtitle={
-                  aiCardPriceHistory.data?.scope === 'quality_fallback'
-                    ? 'Showing all colors in this quality'
-                    : aiCardPriceHistory.data?.expandedWindow
-                      ? `Expanded to ${aiCardPriceHistory.data.effectiveWindow}`
+          {(() => {
+            const aiCardHasChart =
+              (aiCardPriceHistory.data?.series?.length ?? 0) >= 2;
+            const showAICardChart = cardChartOpen && aiCardHasChart;
+            return (
+              <div
+                className={marketHistoryStackCls}
+                data-testid="ah-ai-cards-price-history"
+              >
+                <MarketPriceGuide
+                  data={aiCardPriceHistory.data}
+                  loading={aiCardPriceHistory.loading}
+                  onToggleChart={
+                    aiCardHasChart
+                      ? () => setCardChartOpen((prev) => !prev)
                       : undefined
-                }
-                compact
-              />
-            ) : null}
-          </div>
+                  }
+                  chartExpanded={showAICardChart}
+                  window={!showAICardChart ? cardChartWindow : undefined}
+                  onWindowChange={
+                    !showAICardChart ? setCardChartWindow : undefined
+                  }
+                  compact
+                />
+                {showAICardChart ? (
+                  <MarketPriceChart
+                    series={aiCardPriceHistory.data?.series || []}
+                    window={cardChartWindow}
+                    onWindowChange={setCardChartWindow}
+                    loading={
+                      aiCardPriceHistory.loading && !aiCardPriceHistory.data
+                    }
+                    title={`${
+                      aiCardPriceHistory.data?.subject?.label || 'AI Cards'
+                    } price history`}
+                    subtitle={
+                      aiCardPriceHistory.data?.scope === 'quality_fallback'
+                        ? 'Showing all colors in this quality'
+                        : aiCardPriceHistory.data?.expandedWindow
+                          ? `Expanded to ${aiCardPriceHistory.data.effectiveWindow}`
+                          : undefined
+                    }
+                    compact
+                  />
+                ) : null}
+              </div>
+            );
+          })()}
 
           {cardsLoading ? (
             <div className={loadingWrapCls}>
@@ -3542,74 +3951,387 @@ const liveDotCls = css`
   box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
 `;
 
-const priceAnchorsCls = css`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #ffffff;
-  overflow: hidden;
-  .anchor {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 8px 12px;
-    min-width: 0;
-  }
-  .anchor + .anchor {
-    border-left: 1px solid #e2e8f0;
-  }
-  dt {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #64748b;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  @media (max-width: 600px) {
-    .anchor {
-      padding: 8px 8px;
-    }
-    dt {
-      font-size: 10.5px;
-      letter-spacing: 0.02em;
-    }
-  }
-  dd {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 800;
-    color: #0f172a;
-    font-variant-numeric: tabular-nums;
-  }
-  .anchor.bid dd {
-    color: #15803d;
-  }
+const detailHeaderBlockCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--tw-line, #e2e8f0);
 `;
 
-const sourceHintCls = css`
+const marketSnapshotStripCls = css`
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  font-size: 13px;
-  line-height: 1.45;
-  color: #334155;
-  svg {
-    margin-top: 2px;
-    color: #d97706;
-    flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+  .snap-metrics {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    min-width: 0;
+  }
+  .snap-item {
+    white-space: nowrap;
+  }
+  .snap-label {
+    color: #64748b;
+    font-weight: 500;
   }
   strong {
     color: #0f172a;
+    font-weight: 700;
+  }
+  strong.snap-bid {
+    color: #15803d;
+  }
+  .snap-sep {
+    color: #cbd5e1;
+    user-select: none;
+  }
+`;
+
+const marketJumpLinkCls = css`
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 6px;
+  color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+  &:hover {
+    background: var(--tw-accent-tint, var(--ah-accent-tint, #eaf3fe));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-accent, var(--ah-accent, #418ceb));
+    outline-offset: 1px;
+  }
+`;
+
+const actionCardCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+`;
+
+const actionFormStackCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+`;
+
+const quietHelperCls = css`
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+  strong {
+    color: #334155;
+    font-weight: 700;
+  }
+`;
+
+const fieldLabelRowCls = css`
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  .label-hint {
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
+const qtyControlsRowCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  input {
+    width: 60px;
+    min-width: 52px;
+    max-width: 72px;
+    min-height: 40px;
+    padding: 0.35rem 0.5rem;
+  }
+`;
+
+const compactChipBtnCls = css`
+  && {
+    min-height: 32px;
+    min-width: 36px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    gap: 4px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    background: var(--tw-surface, #ffffff);
+    border-color: var(--tw-line-strong, #cbd5e1);
+    color: var(--tw-body, #334155);
+  }
+  @media (max-width: 1024px) {
+    && {
+      min-height: 38px;
+      min-width: 40px;
+      padding: 0 11px;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &&:hover:not(:disabled) {
+      background: var(--tw-well, #f8fafc);
+      border-color: var(--tw-faint, #94a3b8);
+      color: var(--tw-ink, #0f172a);
+    }
+  }
+`;
+
+const actionSummaryCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--tw-line, #e2e8f0);
+  font-variant-numeric: tabular-nums;
+  .sum-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    color: #0f172a;
+  }
+  .sum-row.total {
+    font-size: 14.5px;
+    font-weight: 800;
+  }
+  .sum-row.muted {
+    font-size: 12.5px;
+    color: #64748b;
+  }
+  .sum-caption {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.35;
+  }
+`;
+
+const overAskNoteCls = css`
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  svg {
+    color: #d97706;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+  .inline-link {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    font-weight: 800;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+`;
+
+const marketDataCardCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  background: #fafbfd;
+  min-width: 0;
+  scroll-margin-top: 12px;
+`;
+
+const marketDataBlockCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+`;
+
+const marketDataHeaderCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  .md-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #0f172a;
+    svg {
+      color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+      font-size: 12px;
+    }
+  }
+`;
+
+const historyWindowPillsCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #eef2f6;
+  border: 1px solid var(--tw-line, #e2e8f0);
+`;
+
+const historyWindowPillCls = css`
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  &:hover {
+    color: #0f172a;
+  }
+`;
+
+const historyWindowPillActiveCls = css`
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+`;
+
+const historyStatsRowCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  .hs-copy {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    font-size: 12px;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+    strong {
+      color: #0f172a;
+      font-weight: 800;
+    }
+  }
+`;
+
+const historyUseMedianBtnCls = css`
+  border: 1px solid var(--tw-accent-border, var(--ah-accent-border, #bfdbfe));
+  background: var(--tw-accent-tint, var(--ah-accent-tint, #eaf3fe));
+  color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  &:hover {
+    background: var(--tw-accent, var(--ah-accent, #418ceb));
+    border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+    color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
+  }
+`;
+
+const quietMarketNoteCls = css`
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #64748b;
+`;
+
+const marketDataDividerCls = css`
+  height: 1px;
+  background: var(--tw-line, #e2e8f0);
+`;
+
+const quietOrderEmptyCls = css`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 2px;
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.4;
+  .manage-link {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+`;
+
+const itemInfoFooterCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--tw-line, #e2e8f0);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748b;
+  .info-item {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+  .info-label {
+    font-weight: 700;
+    color: #475569;
+    flex-shrink: 0;
+  }
+  .info-val {
+    color: #475569;
+    strong {
+      color: #0f172a;
+      font-weight: 700;
+    }
   }
 `;
 
@@ -3701,57 +4423,12 @@ const askOfferCls = css`
   }
 `;
 
-const instantSellCardCls = css`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid #bbf7d0;
-  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
-  .is-head {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .is-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 14px;
-    font-weight: 800;
-    color: #14532d;
-  }
-  .is-title svg {
-    color: #16a34a;
-  }
-  .is-sub {
-    font-size: 12px;
-    font-weight: 600;
-    color: #166534;
-    font-variant-numeric: tabular-nums;
-  }
-  .is-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-    @media (max-width: 520px) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .is-note {
-    margin: 0;
-    font-size: 12px;
-    color: #475569;
-  }
-`;
-
 const instantSellBtnCls = css`
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  width: 100%;
   min-height: 44px;
   padding: 0 14px;
   border-radius: var(--tw-radius-sm, 10px);
@@ -3792,33 +4469,17 @@ const instantSellBtnCls = css`
   }
 `;
 
-const orDividerCls = css`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #64748b;
-  &::before,
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: #e2e8f0;
-  }
-`;
-
 const commodityRowSelectedCls = css`
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+  border-color: var(--tw-accent, var(--ah-accent, #418ceb));
+  box-shadow: 0 0 0 2px var(--tw-accent-tint, var(--ah-accent-tint, rgba(37, 99, 235, 0.14)));
 `;
 
 const inspectorCardCls = css`
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 12px 14px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  background: var(--tw-surface, #ffffff);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: 10px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   min-width: 0;
   position: sticky;
   top: 0;
@@ -3831,7 +4492,7 @@ const inspectorCardCls = css`
 const panelStackCls = css`
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 12px;
 `;
 
 
@@ -3889,29 +4550,35 @@ const selectedHeadCls = css`
 const depthSectionCls = css`
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   .depth-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     font-size: 12px;
     font-weight: 700;
-    color: #475569;
+    color: #334155;
+  }
+  .depth-sub {
+    font-size: 11px;
+    font-weight: 500;
+    color: #64748b;
   }
   .depth-list {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
   }
   .depth-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 3px 10px;
+    padding: 5px 9px;
     border-radius: 7px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    font-size: 13px;
+    background: var(--tw-surface, #ffffff);
+    border: 1px solid var(--tw-line, #e2e8f0);
+    font-size: 12.5px;
     line-height: 1.3;
     font-variant-numeric: tabular-nums;
   }
@@ -3919,21 +4586,21 @@ const depthSectionCls = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    margin: -10px 0;
+    min-height: 28px;
+    margin: -4px 0;
     border: none;
     background: transparent;
-    color: #2563eb;
-    font-size: 13px;
+    color: var(--tw-accent-ink, var(--ah-accent-ink, #2563eb));
+    font-size: 12px;
     font-weight: 700;
-    padding: 0 10px;
-    border-radius: 8px;
+    padding: 0 6px;
+    border-radius: 6px;
     cursor: pointer;
     &:hover {
-      background: #eff6ff;
+      background: var(--tw-accent-tint, var(--ah-accent-tint, #eff6ff));
     }
     &:focus-visible {
-      outline: 2px solid #2563eb;
+      outline: 2px solid var(--tw-accent, var(--ah-accent, #2563eb));
       outline-offset: 2px;
     }
   }
@@ -3942,7 +4609,7 @@ const depthSectionCls = css`
     color: #0f172a;
   }
   .depth-qty {
-    color: #475569;
+    color: #64748b;
     font-weight: 600;
   }
 `;
@@ -4025,44 +4692,6 @@ const quickQtyRowCls = css`
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-`;
-
-
-
-const summaryBoxCls = css`
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  font-variant-numeric: tabular-nums;
-  .sum-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 13px;
-    color: #0f172a;
-  }
-  .sum-row.muted {
-    color: #475569;
-  }
-  .sum-row.total {
-    font-size: 15px;
-    font-weight: 800;
-  }
-  .sum-divider {
-    height: 1px;
-    background: #e2e8f0;
-    margin: 0.15rem 0;
-  }
-  .slippage-note {
-    margin: 0.15rem 0 0;
-    font-size: 12px;
-    color: #64748b;
-    line-height: 1.35;
-  }
 `;
 
 const warnInlineCls = css`
@@ -4345,21 +4974,6 @@ const modeSwitchCls = css`
   }
 `;
 
-const marketRefBoxCls = css`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #f8fafc;
-  font-size: 13px;
-  color: #475569;
-  strong {
-    color: #0f172a;
-  }
-`;
-
 const priceInputWrapCls = css`
   position: relative;
   input {
@@ -4385,50 +4999,6 @@ const stepMaxBtnCls = css`
     font-size: 13px;
     font-weight: 700;
   }
-`;
-
-const payoutBoxCls = css`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 12px;
-  border: 1px solid #fde68a;
-  border-radius: 12px;
-  background: #fffbeb;
-  .payout-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 13px;
-    color: #78350f;
-  }
-  .payout-sub {
-    font-size: 12px;
-    color: #92400e;
-  }
-  .payout-total {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 17px;
-    font-weight: 800;
-    color: #0f172a;
-    font-variant-numeric: tabular-nums;
-    img {
-      width: 18px;
-      height: 18px;
-      image-rendering: pixelated;
-    }
-  }
-`;
-
-const footNoteCls = css`
-  margin: 0;
-  text-align: center;
-  font-size: 12px;
-  color: #64748b;
 `;
 
 const marketHistoryStackCls = css`

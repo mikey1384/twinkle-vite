@@ -378,3 +378,121 @@ test('P1-2 & P2-4: Chat INIT_CHAT preserves TRADE_CHAT_TYPE on reconnect and use
   assert.match(hookSrc, /const isManualRefresh = reloadTick !== lastReloadTickRef\.current/);
   assert.match(hookSrc, /if \(keyChanged\) \{\s*setData\(null\);/);
 });
+
+test('Action-first Trade detail layout: Buy/Sell above Market Data, 1-line empty history without dashed box, merged info footer, and Use ~median + 7d|30d|90d intact', () => {
+  const ahPanelSrc = fs.readFileSync(
+    path.join(SRC_ROOT, 'components/Satchel/AuctionHousePanel.tsx'),
+    'utf8'
+  );
+  const chartSrc = fs.readFileSync(
+    path.join(SRC_ROOT, 'components/Market/MarketPriceChart.tsx'),
+    'utf8'
+  );
+  const sharesTabSrc = fs.readFileSync(
+    path.join(SRC_ROOT, 'components/Satchel/ProjectSharesAuctionTab.tsx'),
+    'utf8'
+  );
+  const aiCardModalSrc = fs.readFileSync(
+    path.join(SRC_ROOT, 'components/Modals/AICardModal/index.tsx'),
+    'utf8'
+  );
+  const bannerSrc = fs.readFileSync(
+    path.join(SRC_ROOT, 'containers/Explore/AICards/AICardsMarketBanner.tsx'),
+    'utf8'
+  );
+
+  // 1. Strict 4-section top-to-bottom ordering in Materials detail pane:
+  //    Header + 1-line snapshot -> Buy/Sell Action Card -> Market Data (Price History -> Live Orders) -> Merged Footer
+  const headerIdx = ahPanelSrc.indexOf('data-testid="ah-detail-header"');
+  const snapshotIdx = ahPanelSrc.indexOf('data-testid="ah-market-snapshot"');
+  const jumpIdx = ahPanelSrc.indexOf('data-testid="ah-market-data-jump"');
+  const actionIdx = ahPanelSrc.indexOf('data-testid="ah-action-card"');
+  const buyCtaIdx = ahPanelSrc.indexOf('data-testid="ah-primary-buy-cta"');
+  const marketDataIdx = ahPanelSrc.indexOf('data-testid="ah-market-data-section"');
+  const priceHistoryIdx = ahPanelSrc.indexOf('data-testid="ah-material-price-history"');
+  const liveOrdersIdx = ahPanelSrc.indexOf('data-testid="ah-live-orders"');
+  const footerIdx = ahPanelSrc.indexOf('data-testid="ah-item-info-footer"');
+
+  assert.ok(headerIdx > 0, 'Header section present');
+  assert.ok(snapshotIdx > headerIdx, '1-line snapshot follows header');
+  assert.ok(jumpIdx > snapshotIdx, 'Market data jump link inside snapshot');
+  assert.ok(actionIdx > jumpIdx, 'Buy/Sell Action Card follows snapshot');
+  assert.ok(buyCtaIdx > actionIdx, 'Primary Buy CTA inside Action Card');
+  assert.ok(
+    marketDataIdx > buyCtaIdx,
+    'Market Data renders cleanly BELOW Buy/Sell Action Card'
+  );
+  assert.ok(
+    priceHistoryIdx > marketDataIdx && liveOrdersIdx > priceHistoryIdx,
+    'Price History precedes Live Orders inside Market Data'
+  );
+  assert.ok(
+    footerIdx > liveOrdersIdx,
+    'Merged Item Info Footer sits at the bottom below Market Data'
+  );
+
+  // 2. Segmented Buy/Sell sub-modes + Use ~median + 7d|30d|90d preserved
+  assert.match(ahPanelSrc, />\s*Buy now\s*</);
+  assert.match(ahPanelSrc, />\s*Post buy order\s*</);
+  assert.match(ahPanelSrc, />\s*Sell now\s*</);
+  assert.match(ahPanelSrc, />\s*List for sale\s*</);
+  assert.match(ahPanelSrc, /label:\s*`Use ~\$\{addCommasToNumber\(\s*materialMedianPrice\s*\)\}`/);
+  assert.match(ahPanelSrc, /setSellUnitPrice\(\s*String\(materialMedianPrice\)\s*\)/);
+  assert.match(ahPanelSrc, /data-testid="ah-history-use-median"/);
+  assert.match(ahPanelSrc, /\['7d', '30d', '90d'\]/);
+
+  // 3. No duplicate "How to earn" strip above the form and no giant dashed chart placeholder
+  assert.doesNotMatch(ahPanelSrc, /const sourceHintCls/);
+  assert.doesNotMatch(ahPanelSrc, /<MaterialFacts/);
+  assert.doesNotMatch(chartSrc, /border:\s*1px\s+dashed/);
+  assert.match(
+    ahPanelSrc,
+    /dropSources\.length > 0 \? \([\s\S]*Found in:[\s\S]*\) : selectedCommodity\.sourceHint \? \([\s\S]*How to earn:/
+  );
+
+  // 4. Empty MarketPriceGuide collapses to a compact 1-line note with 7d|30d|90d pills and no chart toggle button
+  const emptyMaterialData: MarketPriceHistoryPayload = {
+    assetType: 'material',
+    scope: 'material',
+    requestedWindow: '30d',
+    effectiveWindow: '30d',
+    expandedWindow: false,
+    lowSample: true,
+    subject: { label: 'Bent Quotation Mark', itemSlug: 'bent_quotation_mark' },
+    medianPrice: null,
+    latestPrice: null,
+    p25Price: null,
+    p75Price: null,
+    minPrice: null,
+    maxPrice: null,
+    saleCount: 0,
+    totalQty: 0,
+    totalVolumeCoins: 0,
+    deltaPct: null,
+    series: [],
+    recentSales: [],
+    generatedAt: BASE_DAY
+  };
+  const emptyGuideHtml = renderToStaticMarkup(
+    React.createElement(MarketPriceGuide, {
+      data: emptyMaterialData,
+      onToggleChart: () => {},
+      window: '30d',
+      onWindowChange: () => {}
+    })
+  );
+  assert.match(
+    emptyGuideHtml,
+    /No completed Bent Quotation Mark sales in the last 30d yet — prices are set directly by members\./
+  );
+  assert.doesNotMatch(emptyGuideHtml, /market-price-guide-toggle-chart/);
+  assert.match(emptyGuideHtml, />7d</);
+  assert.match(emptyGuideHtml, />30d</);
+  assert.match(emptyGuideHtml, />90d</);
+
+  // 5. Sibling Trade views only render MarketPriceChart when >= 2 days of series exist
+  assert.match(sharesTabSrc, /const shareHasChart =[\s\S]*>= 2/);
+  assert.match(aiCardModalSrc, /const cardHasChart =[\s\S]*>= 2/);
+  assert.match(bannerSrc, /const hasClassChart =[\s\S]*>= 2/);
+  assert.match(ahPanelSrc, /const aiCardHasChart =[\s\S]*>= 2/);
+});

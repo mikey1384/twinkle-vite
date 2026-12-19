@@ -199,6 +199,7 @@ export interface ProjectChannelSidebarSummary {
   channelKind: ProjectChannelKind;
   lumineDutyMode: LumineDutyMode;
   buildOwnerId: number;
+  lumineCliActive?: boolean;
   cliDuty?: ProjectChannelCliDutySummary;
 }
 
@@ -225,6 +226,7 @@ export interface ProjectChannelState {
     legacyChatCutoffId: number | null;
     createdAt: number;
   } | null;
+  lumineCliActive?: boolean;
   cliDuty?: ProjectChannelCliDutySummary;
   channel: {
     id: number;

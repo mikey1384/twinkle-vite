@@ -76,6 +76,8 @@ export default function AICardsMarketBanner({
 
   const benchmarksQuery = useAICardBenchmarks({ enabled: !hasClassFilter });
 
+  const hasClassChart = (classHistory.data?.series?.length ?? 0) >= 2;
+
   if (hasClassFilter) {
     const subjectLabel =
       color && quality
@@ -85,6 +87,7 @@ export default function AICardsMarketBanner({
           : color
             ? `${capitalize(color)} Card`
             : 'AI Cards';
+    const showFilteredChart = chartExpanded && hasClassChart;
 
     return (
       <section
@@ -100,10 +103,14 @@ export default function AICardsMarketBanner({
               ? capitalize(quality)
               : subjectLabel
           }
-          onToggleChart={() => setChartExpanded((v) => !v)}
-          chartExpanded={chartExpanded}
+          onToggleChart={
+            hasClassChart ? () => setChartExpanded((v) => !v) : undefined
+          }
+          chartExpanded={showFilteredChart}
+          window={!showFilteredChart ? window : undefined}
+          onWindowChange={!showFilteredChart ? setWindow : undefined}
         />
-        {chartExpanded ? (
+        {showFilteredChart ? (
           <MarketPriceChart
             series={classHistory.data?.series || []}
             window={window}
@@ -221,16 +228,20 @@ export default function AICardsMarketBanner({
             data={classHistory.data}
             loading={classHistory.loading}
             subjectLabel={capitalize(selectedBenchmarkQuality)}
+            window={!hasClassChart ? window : undefined}
+            onWindowChange={!hasClassChart ? setWindow : undefined}
             compact
           />
-          <MarketPriceChart
-            series={classHistory.data?.series || []}
-            window={window}
-            onWindowChange={setWindow}
-            loading={classHistory.loading && !classHistory.data}
-            title={`${capitalize(selectedBenchmarkQuality)} AI Card trend`}
-            compact
-          />
+          {hasClassChart ? (
+            <MarketPriceChart
+              series={classHistory.data?.series || []}
+              window={window}
+              onWindowChange={setWindow}
+              loading={classHistory.loading && !classHistory.data}
+              title={`${capitalize(selectedBenchmarkQuality)} AI Card trend`}
+              compact
+            />
+          ) : null}
         </div>
       ) : null}
     </section>

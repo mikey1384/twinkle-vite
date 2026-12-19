@@ -551,8 +551,8 @@ export default function ProjectSharesAuctionTab({
           <Icon icon="chart-pie" size="2x" />
           <strong>No Project Share lots listed right now</strong>
           <p>
-            Creators with a live published app (5+ players) can enable Project
-            Shares and list up to 490 shares while keeping their locked 510+
+            Creators with a live published app ({data?.minDistinctPlayers ?? 5}+
+            players) can list up to 490 shares while keeping their locked 510+
             Founder Seat.
           </p>
         </div>
@@ -690,30 +690,43 @@ export default function ProjectSharesAuctionTab({
                 </div>
               </div>
               {expandedHistoryListingId === lot.id ? (
-                <div
-                  className={shareHistoryWrapCls}
-                  data-testid={`project-share-history-panel-${lot.id}`}
-                >
-                  <MarketPriceGuide
-                    data={expandedShareHistory.data}
-                    loading={expandedShareHistory.loading}
-                    subjectLabel={`${lot.title} share`}
-                    unitLabel="Coins/sh"
-                    askPrice={lot.unitPriceCoins}
-                    compact
-                  />
-                  <MarketPriceChart
-                    series={expandedShareHistory.data?.series || []}
-                    window={historyWindow}
-                    onWindowChange={setHistoryWindow}
-                    loading={
-                      expandedShareHistory.loading && !expandedShareHistory.data
-                    }
-                    title={`${lot.title} share price`}
-                    unitLabel="Coins/sh"
-                    compact
-                  />
-                </div>
+                (() => {
+                  const shareHasChart =
+                    (expandedShareHistory.data?.series?.length ?? 0) >= 2;
+                  return (
+                    <div
+                      className={shareHistoryWrapCls}
+                      data-testid={`project-share-history-panel-${lot.id}`}
+                    >
+                      <MarketPriceGuide
+                        data={expandedShareHistory.data}
+                        loading={expandedShareHistory.loading}
+                        subjectLabel={`${lot.title} share`}
+                        unitLabel="Coins/sh"
+                        askPrice={lot.unitPriceCoins}
+                        window={!shareHasChart ? historyWindow : undefined}
+                        onWindowChange={
+                          !shareHasChart ? setHistoryWindow : undefined
+                        }
+                        compact
+                      />
+                      {shareHasChart ? (
+                        <MarketPriceChart
+                          series={expandedShareHistory.data?.series || []}
+                          window={historyWindow}
+                          onWindowChange={setHistoryWindow}
+                          loading={
+                            expandedShareHistory.loading &&
+                            !expandedShareHistory.data
+                          }
+                          title={`${lot.title} share price`}
+                          unitLabel="Coins/sh"
+                          compact
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })()
               ) : null}
             </article>
           ))}
@@ -770,8 +783,9 @@ export default function ProjectSharesAuctionTab({
               <div className={emptyCardCls}>
                 <strong>You do not hold any Project Shares yet</strong>
                 <p>
-                  Enable Project Shares on a published app or buy shares from
-                  other creators first.
+                  Publish an app in Build Studio (
+                  {data?.minDistinctPlayers ?? 5}+ players) or buy shares from
+                  other creators to start trading.
                 </p>
               </div>
             ) : (
@@ -785,11 +799,19 @@ export default function ProjectSharesAuctionTab({
                       setSelectedBuildId(Number(e.target.value));
                     }}
                   >
-                    {holdings.map((h) => (
-                      <option key={h.buildId} value={h.buildId}>
-                        {h.title} ({h.availableShares} available of {h.shares})
-                      </option>
-                    ))}
+                    {holdings.map((h) => {
+                      const minPlayers = data?.minDistinctPlayers ?? 5;
+                      const optionNote = h.eligibleToList
+                        ? `${h.availableShares} available of ${h.shares}`
+                        : h.distinctPlayers < minPlayers
+                          ? `Needs ${minPlayers}+ players (${h.distinctPlayers}/${minPlayers})`
+                          : 'Not eligible yet';
+                      return (
+                        <option key={h.buildId} value={h.buildId}>
+                          {h.title} ({optionNote})
+                        </option>
+                      );
+                    })}
                   </select>
                 </label>
 

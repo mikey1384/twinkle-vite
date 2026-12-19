@@ -15,16 +15,32 @@ import {
   handleLumineAvatarError,
   LUMINE_AVATAR_URL
 } from '~/components/ZeroPic/lumineAvatar';
-import type { ProjectChannelSidebarSummary } from '~/components/Build/ProjectChannel/types';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import CliGuideModal from '~/components/Build/ProjectChannel/CliGuideModal';
+import RunnerSelectorPill from '~/components/Build/ProjectChannel/RunnerSelectorPill';
+import { resolveLumineSidebarBadgeState } from '~/components/Build/ProjectChannel/lumineSidebarBadgeHelpers';
+import type {
+  ProjectChannelCliAgent,
+  ProjectChannelSidebarSummary,
+  ProjectChannelState
+} from '~/components/Build/ProjectChannel/types';
 import { css } from '@emotion/css';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import { socket } from '~/constants/sockets/api';
+import { GENERAL_CHAT_ID } from '~/constants/defaultValues';
+import { shouldShowPinnedLumineMember } from '~/helpers/projectChannelMemberCount';
 
 const lumineMemberRowClass = css`
   display: flex;
   width: 100%;
   padding: 1rem;
   align-items: center;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0.85rem 0.75rem;
+    flex-wrap: wrap;
+    row-gap: 0.45rem;
+    column-gap: 0.8rem;
+  }
 `;
 
 const lumineMemberAvatarWrapClass = css`
@@ -70,9 +86,17 @@ const lumineOnlineDotClass = css`
 const lumineMemberLabelWrapClass = css`
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
+  flex-wrap: wrap;
+  row-gap: 0.35rem;
+  column-gap: 0.65rem;
   margin-left: 2rem;
+  flex: 1 1 auto;
   min-width: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    margin-left: 0;
+    column-gap: 0.45rem;
+    flex: 1 1 8.5rem;
+  }
 `;
 
 const lumineMemberNameClass = css`
@@ -87,18 +111,132 @@ const lumineMemberNameClass = css`
 const studioAiPillClass = css`
   display: inline-flex;
   align-items: center;
-  padding: 0.15rem 0.65rem;
+  gap: 0.38rem;
+  padding: 0.16rem 0.68rem;
   border-radius: 999px;
   background-color: #eef2ff;
   border: 1px solid #c7d2fe;
   color: #4338ca;
   font-size: 1.1rem;
   font-weight: 800;
+  line-height: 1.35;
   white-space: nowrap;
   flex-shrink: 0;
+  max-width: 100%;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1rem;
+    padding: 0.14rem 0.52rem;
+    gap: 0.28rem;
+  }
 `;
 
-export function LuminePinnedMemberRow() {
+const studioAiBtnClass = css`
+  ${studioAiPillClass};
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background-color: #e0e7ff;
+      border-color: #818cf8;
+    }
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
+  }
+  &:disabled {
+    opacity: 0.65;
+    cursor: default;
+  }
+`;
+
+const lumineCliBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.16rem 0.68rem;
+  border-radius: 999px;
+  background-color: var(--tw-accent-tint, #eaf3fe);
+  border: 1px solid var(--tw-accent-border, #bfdbfe);
+  color: var(--tw-accent-ink, #2563eb);
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
+  cursor: pointer;
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1rem;
+    padding: 0.14rem 0.52rem;
+    gap: 0.28rem;
+  }
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background-color: var(--tw-accent-tint-hover, #dbeafe);
+      border-color: var(--tw-accent, #418ceb);
+    }
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
+  }
+  &:disabled {
+    opacity: 0.65;
+    cursor: default;
+  }
+`;
+
+export function LuminePinnedMemberRow({
+  projectChannel,
+  projectChannelState,
+  viewerUserId = 0,
+  cliDutyBusy = false,
+  canAssignAgent = true,
+  onSetDefaultRunner,
+  onAssignCliAgent,
+  onUpdateCliAgent,
+  onRemoveCliAgent,
+  onOpenCliGuide
+}: {
+  projectChannel?: ProjectChannelSidebarSummary | null;
+  projectChannelState?: ProjectChannelState | null;
+  viewerUserId?: number;
+  cliDutyBusy?: boolean;
+  canAssignAgent?: boolean;
+  onSetDefaultRunner?: (defaultCliAgentId: number | null) => Promise<void> | void;
+  onAssignCliAgent?: (input: {
+    agentName: string;
+    providerLabel?: string;
+    dailyTaskLimit?: number | null;
+    setAsDefault?: boolean;
+  }) => Promise<ProjectChannelCliAgent | null | void> | void;
+  onUpdateCliAgent?: (input: {
+    agentId: number;
+    isEnabled?: boolean;
+    dailyTaskLimit?: number | null;
+  }) => Promise<void> | void;
+  onRemoveCliAgent?: (agentId: number) => Promise<void> | void;
+  onOpenCliGuide?: (agentLabel?: string | null) => void;
+} = {}) {
+  const [fallbackCliGuideOpen, setFallbackCliGuideOpen] = useState(false);
+  const badgeState = useMemo(
+    () =>
+      resolveLumineSidebarBadgeState({
+        projectChannel,
+        projectChannelState,
+        viewerUserId
+      }),
+    [projectChannel, projectChannelState, viewerUserId]
+  );
+
   return (
     <div
       className={lumineMemberRowClass}
@@ -123,7 +261,96 @@ export function LuminePinnedMemberRow() {
       </div>
       <div className={lumineMemberLabelWrapClass}>
         <span className={lumineMemberNameClass}>Lumine</span>
-        <span className={studioAiPillClass}>Studio AI</span>
+        {badgeState.interaction === 'runner_selector' && badgeState.buildId > 0 ? (
+          <RunnerSelectorPill
+            key={badgeState.buildId}
+            buildId={badgeState.buildId}
+            cliDuty={badgeState.cliDuty}
+            isFounder
+            canAssignAgent={canAssignAgent}
+            viewerUserId={viewerUserId}
+            busy={cliDutyBusy}
+            onSetDefaultRunner={onSetDefaultRunner}
+            onAssignAgent={onAssignCliAgent}
+            onUpdateAgent={onUpdateCliAgent}
+            onRemoveAgent={onRemoveCliAgent}
+            renderTrigger={({ open, toggle, busy }) => (
+              <button
+                type="button"
+                className={
+                  badgeState.lumineCliActive
+                    ? lumineCliBtnClass
+                    : studioAiBtnClass
+                }
+                aria-expanded={open}
+                aria-haspopup="dialog"
+                disabled={busy}
+                title={badgeState.tooltip}
+                onClick={toggle}
+                data-testid="chat-members-lumine-badge"
+                data-badge-mode={badgeState.lumineCliActive ? 'cli' : 'builtin'}
+                data-badge-role="owner"
+              >
+                {badgeState.showCodeIcon ? (
+                  <Icon
+                    icon="code"
+                    style={{ fontSize: '1.05rem', flexShrink: 0 }}
+                  />
+                ) : null}
+                <span>{badgeState.label}</span>
+                <Icon
+                  icon={open ? 'chevron-up' : 'chevron-down'}
+                  style={{
+                    fontSize: '0.88rem',
+                    opacity: 0.78,
+                    flexShrink: 0
+                  }}
+                />
+              </button>
+            )}
+          />
+        ) : badgeState.interaction === 'cli_guide' ? (
+          <>
+            <button
+              type="button"
+              className={lumineCliBtnClass}
+              title={badgeState.tooltip}
+              onClick={() => {
+                if (onOpenCliGuide) {
+                  onOpenCliGuide(null);
+                } else if (badgeState.buildId > 0) {
+                  setFallbackCliGuideOpen(true);
+                }
+              }}
+              data-testid="chat-members-lumine-badge"
+              data-badge-mode="cli"
+              data-badge-role="member"
+            >
+              <Icon
+                icon="code"
+                style={{ fontSize: '1.05rem', flexShrink: 0 }}
+              />
+              <span>{badgeState.label}</span>
+            </button>
+            {fallbackCliGuideOpen && badgeState.buildId > 0 ? (
+              <CliGuideModal
+                isOpen={fallbackCliGuideOpen}
+                buildId={badgeState.buildId}
+                projectTitle={badgeState.buildTitle}
+                onClose={() => setFallbackCliGuideOpen(false)}
+              />
+            ) : null}
+          </>
+        ) : (
+          <span
+            className={studioAiPillClass}
+            data-testid="chat-members-lumine-badge"
+            data-badge-mode="builtin"
+            data-badge-role="member"
+          >
+            {badgeState.label}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -134,6 +361,7 @@ export default function Members({
   creatorId,
   footer,
   isAIChat,
+  isTwoPeople: isTwoPeopleProp,
   isClass,
   loadMoreMembersShown,
   members,
@@ -146,6 +374,7 @@ export default function Members({
   // rendered under the member list (a crew chat's path checklist)
   footer?: React.ReactNode;
   isAIChat: boolean;
+  isTwoPeople?: boolean;
   isClass: boolean;
   loadMoreMembersShown: boolean;
   members: any[];
@@ -165,8 +394,19 @@ export default function Members({
   const contextProjectChannel = useChatContext(
     (v) => v.state.channelsObj[channelId]?.projectChannel || null
   );
+  const contextIsTwoPeople = useChatContext((v) =>
+    Boolean(v.state.channelsObj[channelId]?.twoPeople)
+  );
   const activeProjectChannel =
     projectChannelProp !== undefined ? projectChannelProp : contextProjectChannel;
+  const projectChannelChat = useProjectChannelChat();
+  const matchingProjectChannelState =
+    projectChannelChat?.state?.link &&
+    Number(projectChannelChat.state.link.channelId) === Number(channelId)
+      ? projectChannelChat.state
+      : null;
+  const isTwoPeople =
+    isTwoPeopleProp !== undefined ? isTwoPeopleProp : contextIsTwoPeople;
   const userId = useKeyContext((v) => v.myState.userId);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showRemoveButtons, setShowRemoveButtons] = useState(false);
@@ -225,7 +465,25 @@ export default function Members({
       membersOnCall.some((member) => Number(member?.id) === Number(creatorId)),
     [creatorId, membersOnCall]
   );
-  const showPinnedLumine = Boolean(activeProjectChannel?.buildId);
+  const showPinnedLumine = shouldShowPinnedLumineMember({
+    projectChannel: activeProjectChannel,
+    isTwoPeople,
+    isAIChat,
+    channelId,
+    generalChatId: GENERAL_CHAT_ID
+  });
+  const pinnedLumineRowProps = {
+    projectChannel: activeProjectChannel,
+    projectChannelState: matchingProjectChannelState,
+    viewerUserId: userId,
+    cliDutyBusy: Boolean(projectChannelChat?.cliDutyBusy),
+    canAssignAgent: Boolean(matchingProjectChannelState?.permissions?.canWrite),
+    onSetDefaultRunner: projectChannelChat?.onSetDefaultRunner,
+    onAssignCliAgent: projectChannelChat?.onAssignCliAgent,
+    onUpdateCliAgent: projectChannelChat?.onUpdateCliAgent,
+    onRemoveCliAgent: projectChannelChat?.onRemoveCliAgent,
+    onOpenCliGuide: projectChannelChat?.onOpenCliGuide
+  };
 
   return (
     <ErrorBoundary componentPath="Chat/RightMenu/ChatInfo/Members/index">
@@ -318,7 +576,7 @@ export default function Members({
                   />
                   {showPinnedLumine &&
                   Number(member.id) === Number(creatorId) ? (
-                    <LuminePinnedMemberRow />
+                    <LuminePinnedMemberRow {...pinnedLumineRowProps} />
                   ) : null}
                 </React.Fragment>
               ) : null
@@ -338,7 +596,7 @@ export default function Members({
           </div>
         )}
         {showPinnedLumine && !ownerInNotOnCall && !ownerInOnCall ? (
-          <LuminePinnedMemberRow />
+          <LuminePinnedMemberRow {...pinnedLumineRowProps} />
         ) : null}
         {membersNotOnCall.map((member) =>
           member.id ? (
@@ -351,7 +609,7 @@ export default function Members({
                 onRemoveMember={() => setMembersToRemove(member.id)}
               />
               {showPinnedLumine && Number(member.id) === Number(creatorId) ? (
-                <LuminePinnedMemberRow />
+                <LuminePinnedMemberRow {...pinnedLumineRowProps} />
               ) : null}
             </React.Fragment>
           ) : null

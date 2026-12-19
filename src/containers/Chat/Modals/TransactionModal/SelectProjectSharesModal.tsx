@@ -167,12 +167,13 @@ export default function SelectProjectSharesModal({
             <Icon icon="chart-pie" size="2x" />
             <strong>
               {type === 'offer'
-                ? 'You have no tradable Project Shares yet'
+                ? 'You have no Project Shares yet'
                 : `${partnerName} has no tradable Project Shares yet`}
             </strong>
             <p>
-              Only live published projects with Project Shares enabled can be
-              traded or gifted in Chat.
+              {type === 'offer'
+                ? 'Publish an app in Build Studio or get shares from other creators to trade or gift them in Chat.'
+                : `${partnerName} does not have any Project Shares open for trading right now.`}
             </p>
           </div>
         ) : (

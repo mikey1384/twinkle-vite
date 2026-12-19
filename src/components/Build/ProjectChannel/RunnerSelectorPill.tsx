@@ -1,10 +1,26 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
+import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
+import { useArtifactWorkspacePortalContainer } from '~/components/ArtifactWorkspace';
 import Icon from '~/components/Icon';
+import { Z_INDEX } from '~/constants/zIndex';
+import {
+  computeClampedPopoverPosition,
+  type ClampedPopoverPosition
+} from './lumineSidebarBadgeHelpers';
 import type {
   ProjectChannelCliAgent,
   ProjectChannelCliDutySummary
 } from './types';
+
+export { computeClampedPopoverPosition };
 
 const AGENT_PRESETS = ['Antigravity', 'Claude Code', 'Codex', 'Gemini CLI'];
 
@@ -74,13 +90,11 @@ const statusDotClass = css`
 `;
 
 const popoverClass = css`
-  position: absolute;
-  top: calc(100% + 0.65rem);
-  right: 0;
-  z-index: 80;
-  width: min(36rem, calc(100vw - 2.4rem));
+  position: fixed;
+  z-index: ${Z_INDEX.popover};
   max-height: min(74vh, 54rem);
   overflow-y: auto;
+  box-sizing: border-box;
   background: var(--tw-surface, var(--chat-panel-bg, #ffffff));
   border: 1px solid var(--tw-line, var(--ui-border, #cbd5e1));
   border-radius: 16px;
@@ -361,6 +375,13 @@ export function buildWatchCommand(buildId: number, agentName: string): string {
   return `lumine channel watch ${buildId} --agent ${posixSingleQuoted}`;
 }
 
+export interface RunnerSelectorTriggerRenderArgs {
+  open: boolean;
+  toggle: () => void;
+  busy: boolean;
+  activeDefaultAgent: ProjectChannelCliAgent | null;
+}
+
 export default function RunnerSelectorPill({
   buildId,
   cliDuty,
@@ -372,7 +393,8 @@ export default function RunnerSelectorPill({
   onAssignAgent,
   onUpdateAgent,
   onRemoveAgent,
-  initialOpen = false
+  initialOpen = false,
+  renderTrigger
 }: {
   buildId: number;
   cliDuty?: ProjectChannelCliDutySummary | null;
@@ -394,6 +416,7 @@ export default function RunnerSelectorPill({
   }) => Promise<void> | void;
   onRemoveAgent?: (agentId: number) => Promise<void> | void;
   initialOpen?: boolean;
+  renderTrigger?: (args: RunnerSelectorTriggerRenderArgs) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(initialOpen);
   const [showAssignForm, setShowAssignForm] = useState(false);
@@ -404,29 +427,93 @@ export default function RunnerSelectorPill({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
+  const [popoverPos, setPopoverPos] = useState<ClampedPopoverPosition | null>(
+    null
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const prevBuildIdRef = useRef(buildId);
+  const workspacePortalContainer = useArtifactWorkspacePortalContainer();
 
   useEffect(() => {
     setSetAsDefault(isFounder);
   }, [isFounder]);
 
   useEffect(() => {
+    if (prevBuildIdRef.current === buildId) return;
+    prevBuildIdRef.current = buildId;
+    setOpen(initialOpen);
+    setShowAssignForm(false);
+    setAgentName('');
+    setProviderLabel('');
+    setDailyLimitText('');
+    setFormError('');
+    setCopiedKey('');
+  }, [buildId, initialOpen]);
+
+  const toggleOpen = useCallback(() => {
+    setOpen((prev) => !prev);
+  }, []);
+
+  const updatePopoverPosition = useCallback(() => {
+    if (typeof window === 'undefined' || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const measuredHeight = popoverRef.current?.offsetHeight || 420;
+    const pos = computeClampedPopoverPosition({
+      anchorRect: {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        right: rect.right,
+        width: rect.width,
+        height: rect.height
+      },
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      preferredWidth: 360,
+      estimatedHeight: measuredHeight
+    });
+    setPopoverPos(pos);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPopoverPos(null);
+      return;
+    }
+    updatePopoverPosition();
+    const rafId =
+      typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+        ? window.requestAnimationFrame(updatePopoverPosition)
+        : 0;
+    window.addEventListener('resize', updatePopoverPosition);
+    window.addEventListener('scroll', updatePopoverPosition, true);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', updatePopoverPosition);
+      window.removeEventListener('scroll', updatePopoverPosition, true);
+    };
+  }, [open, showAssignForm, cliDuty?.agents?.length, updatePopoverPosition]);
+
+  useEffect(() => {
     if (!open) return;
-    function handleOutside(event: MouseEvent) {
+    function handleOutside(event: PointerEvent) {
+      const target = event.target as Node | null;
       if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        (containerRef.current && target && containerRef.current.contains(target)) ||
+        (popoverRef.current && target && popoverRef.current.contains(target))
       ) {
-        setOpen(false);
+        return;
       }
+      setOpen(false);
     }
     function handleEsc(event: KeyboardEvent) {
       if (event.key === 'Escape') setOpen(false);
     }
-    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('pointerdown', handleOutside);
     document.addEventListener('keydown', handleEsc);
     return () => {
-      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('pointerdown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [open]);
@@ -505,51 +592,33 @@ export default function RunnerSelectorPill({
     return null;
   }
 
-  return (
-    <div ref={containerRef} className={wrapClass}>
-      <button
-        type="button"
-        className={pillBtnClass}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        disabled={busy}
-        onClick={() => setOpen((prev) => !prev)}
-        title={
-          activeDefaultAgent
-            ? `Default runner: ${activeDefaultAgent.agentName} by @${activeDefaultAgent.ownerUsername} (${activeDefaultAgent.isOnline ? 'Online' : 'Offline'})`
-            : 'Default runner: Built-in Lumine'
-        }
-        data-testid="pc-runner-selector-pill"
-      >
-        <Icon
-          icon="sparkles"
-          style={{ color: 'var(--tw-accent, #2563eb)', flexShrink: 0 }}
-        />
-        <span className={pillLabelClass}>{pillText}</span>
-        {activeDefaultAgent ? (
-          <span
-            className={statusDotClass}
-            data-online={activeDefaultAgent.isOnline ? 'true' : 'false'}
-            aria-label={activeDefaultAgent.isOnline ? 'Online' : 'Offline'}
-          />
-        ) : null}
-        <Icon
-          icon={open ? 'chevron-up' : 'chevron-down'}
-          style={{
-            fontSize: '1rem',
-            color: 'var(--chat-muted-text, #64748b)',
-            flexShrink: 0
-          }}
-        />
-      </button>
+  const popoverPortalTarget =
+    workspacePortalContainer ||
+    (typeof document !== 'undefined' ? document.body : null);
 
-      {open ? (
-        <div
-          className={popoverClass}
-          role="dialog"
-          aria-label="Lumine Runner Selector"
-          data-testid="pc-runner-selector-popover"
-        >
+  const popoverContent = open ? (
+    <div
+      ref={popoverRef}
+      className={popoverClass}
+      style={
+        popoverPos
+          ? {
+              top: `${popoverPos.top}px`,
+              left: `${popoverPos.left}px`,
+              width: `${popoverPos.width}px`,
+              maxHeight: `${popoverPos.maxHeight}px`
+            }
+          : {
+              top: '12px',
+              left: '12px',
+              width: 'min(36rem, calc(100vw - 2.4rem))',
+              visibility: 'hidden'
+            }
+      }
+      role="dialog"
+      aria-label="Lumine Runner Selector"
+      data-testid="pc-runner-selector-popover"
+    >
           <div className={popoverHeaderClass}>
             <div>
               <div className={popoverTitleClass}>Lumine Runner</div>
@@ -901,7 +970,57 @@ export default function RunnerSelectorPill({
             )
           ) : null}
         </div>
-      ) : null}
+  ) : null;
+
+  return (
+    <div ref={containerRef} className={wrapClass}>
+      {renderTrigger ? (
+        renderTrigger({
+          open,
+          toggle: toggleOpen,
+          busy,
+          activeDefaultAgent
+        })
+      ) : (
+        <button
+          type="button"
+          className={pillBtnClass}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          disabled={busy}
+          onClick={toggleOpen}
+          title={
+            activeDefaultAgent
+              ? `Default runner: ${activeDefaultAgent.agentName} by @${activeDefaultAgent.ownerUsername} (${activeDefaultAgent.isOnline ? 'Online' : 'Offline'})`
+              : 'Default runner: Built-in Lumine'
+          }
+          data-testid="pc-runner-selector-pill"
+        >
+          <Icon
+            icon="sparkles"
+            style={{ color: 'var(--tw-accent, #2563eb)', flexShrink: 0 }}
+          />
+          <span className={pillLabelClass}>{pillText}</span>
+          {activeDefaultAgent ? (
+            <span
+              className={statusDotClass}
+              data-online={activeDefaultAgent.isOnline ? 'true' : 'false'}
+              aria-label={activeDefaultAgent.isOnline ? 'Online' : 'Offline'}
+            />
+          ) : null}
+          <Icon
+            icon={open ? 'chevron-up' : 'chevron-down'}
+            style={{
+              fontSize: '1rem',
+              color: 'var(--chat-muted-text, #64748b)',
+              flexShrink: 0
+            }}
+          />
+        </button>
+      )}
+      {popoverContent && popoverPortalTarget
+        ? createPortal(popoverContent, popoverPortalTarget)
+        : popoverContent}
     </div>
   );
 }

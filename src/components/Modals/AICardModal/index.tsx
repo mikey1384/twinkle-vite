@@ -891,46 +891,61 @@ export default function AICardModal({
             </div>
           </div>
           {!card.isBurned && cardIsLive && !isHiddenTotalMystery ? (
-            <div
-              className={css`
-                margin-top: 1.4rem;
-                display: flex;
-                flex-direction: column;
-                gap: 0.8rem;
-              `}
-              data-testid="ai-card-modal-price-history"
-            >
-              <MarketPriceGuide
-                data={classPriceHistory.data}
-                loading={classPriceHistory.loading}
-                burnXP={burnXP}
-                askPrice={null}
-                onToggleChart={() => setPriceHistoryOpen((prev) => !prev)}
-                chartExpanded={priceHistoryOpen}
-                compact
-              />
-              {priceHistoryOpen ? (
-                <MarketPriceChart
-                  series={classPriceHistory.data?.series || []}
-                  window={priceHistoryWindow}
-                  onWindowChange={setPriceHistoryWindow}
-                  loading={
-                    classPriceHistory.loading && !classPriceHistory.data
-                  }
-                  title={`${
-                    classPriceHistory.data?.subject?.label || 'AI Card'
-                  } price history`}
-                  subtitle={
-                    classPriceHistory.data?.scope === 'quality_fallback'
-                      ? 'Showing all colors in this quality'
-                      : classPriceHistory.data?.expandedWindow
-                        ? `Expanded to ${classPriceHistory.data.effectiveWindow}`
+            (() => {
+              const cardHasChart =
+                (classPriceHistory.data?.series?.length ?? 0) >= 2;
+              const showCardChart = priceHistoryOpen && cardHasChart;
+              return (
+                <div
+                  className={css`
+                    margin-top: 1.4rem;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 0.8rem;
+                  `}
+                  data-testid="ai-card-modal-price-history"
+                >
+                  <MarketPriceGuide
+                    data={classPriceHistory.data}
+                    loading={classPriceHistory.loading}
+                    burnXP={burnXP}
+                    askPrice={null}
+                    onToggleChart={
+                      cardHasChart
+                        ? () => setPriceHistoryOpen((prev) => !prev)
                         : undefined
-                  }
-                  compact
-                />
-              ) : null}
-            </div>
+                    }
+                    chartExpanded={showCardChart}
+                    window={!showCardChart ? priceHistoryWindow : undefined}
+                    onWindowChange={
+                      !showCardChart ? setPriceHistoryWindow : undefined
+                    }
+                    compact
+                  />
+                  {showCardChart ? (
+                    <MarketPriceChart
+                      series={classPriceHistory.data?.series || []}
+                      window={priceHistoryWindow}
+                      onWindowChange={setPriceHistoryWindow}
+                      loading={
+                        classPriceHistory.loading && !classPriceHistory.data
+                      }
+                      title={`${
+                        classPriceHistory.data?.subject?.label || 'AI Card'
+                      } price history`}
+                      subtitle={
+                        classPriceHistory.data?.scope === 'quality_fallback'
+                          ? 'Showing all colors in this quality'
+                          : classPriceHistory.data?.expandedWindow
+                            ? `Expanded to ${classPriceHistory.data.effectiveWindow}`
+                            : undefined
+                      }
+                      compact
+                    />
+                  ) : null}
+                </div>
+              );
+            })()
           ) : null}
           </>
         ) : cardNotFound ? (

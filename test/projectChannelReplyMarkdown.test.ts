@@ -300,14 +300,23 @@ test('Chat & Studio components wire canonical RichText Markdown, Reply actions, 
   assert.match(chatActionButtonsSrc, /replyTargetOverride/);
   assert.match(chatActionButtonsSrc, /isProjectChannelLumine/);
 
-  // /chat MessagesContainer/Content wraps composer inside ProjectChannelChatProvider
-  const providerOpenIdx = messagesContentSrc.indexOf('<ProjectChannelChatProvider');
-  const composerIdx = messagesContentSrc.indexOf('data-chat-composer');
-  const providerCloseIdx = messagesContentSrc.indexOf('</ProjectChannelChatProvider>');
-  assert.ok(
-    providerOpenIdx > 0 && providerOpenIdx < composerIdx && composerIdx < providerCloseIdx,
-    'ProjectChannelChatProvider must wrap both message list and composer'
+  // /chat Main wraps Body (message list + composer) and RightMenu inside ProjectChannelChatProvider
+  const chatMainSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Chat/Main.tsx'),
+    'utf8'
   );
+  const providerOpenIdx = chatMainSrc.indexOf('<ProjectChannelChatProvider');
+  const bodyIdx = chatMainSrc.indexOf('<Body');
+  const rightMenuIdx = chatMainSrc.indexOf('<RightMenu');
+  const providerCloseIdx = chatMainSrc.indexOf('</ProjectChannelChatProvider>');
+  assert.ok(
+    providerOpenIdx > 0 &&
+      providerOpenIdx < bodyIdx &&
+      bodyIdx < rightMenuIdx &&
+      rightMenuIdx < providerCloseIdx,
+    'ProjectChannelChatProvider must wrap Body (message list + composer) and RightMenu'
+  );
+  assert.match(messagesContentSrc, /data-chat-composer/);
 
   // Studio ProjectChannel renders StudioReplyBar, sends targetMessageId, and clears stale replyTarget on build/channel switch
   assert.match(studioChannelSrc, /<StudioReplyBar/);

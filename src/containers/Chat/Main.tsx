@@ -55,6 +55,8 @@ import { enterRoutedTopic } from './topicRoute';
 import { shareInFlight } from './inFlightRequests';
 import { getChatTopicProjectionIds } from '~/helpers/chatTopicProjection';
 import { SITE_NAME } from '~/constants/siteBrand';
+import { ProjectChannelChatProvider } from '~/components/Build/ProjectChannel/ChatContext';
+import type { ProjectChannelState } from '~/components/Build/ProjectChannel/types';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 
 const loadingPromises: Record<string, Promise<any> | undefined> = {};
@@ -119,6 +121,9 @@ export default function Main({
   const leaveChannel = useAppContext((v) => v.requestHelpers.leaveChannel);
   const loadChatChannel = useAppContext(
     (v) => v.requestHelpers.loadChatChannel
+  );
+  const loadProjectChannelByChatId = useAppContext(
+    (v) => v.requestHelpers.loadProjectChannelByChatId
   );
   const loadSubchannel = useAppContext((v) => v.requestHelpers.loadSubchannel);
   const loadChatSubject = useAppContext(
@@ -396,6 +401,7 @@ export default function Main({
     theme: string;
     subchannelIds: number[];
     twoPeople: boolean;
+    isClass?: boolean;
     selectedTab?: string;
     selectedTopicId?: number;
     featuredTopicId?: number;
@@ -403,6 +409,49 @@ export default function Main({
     () => channelsObj[selectedChannelId] || {},
     [channelsObj, selectedChannelId]
   );
+  const currentChannelIdForProject = Number(currentChannel?.id || 0);
+  const canHaveProjectChannel =
+    !chatType &&
+    currentChannelIdForProject > 0 &&
+    currentChannelIdForProject !== GENERAL_CHAT_ID &&
+    !currentChannel?.twoPeople &&
+    !currentChannel?.isClass &&
+    !selectedSubchannelId;
+  const [linkedProjectChannel, setLinkedProjectChannel] =
+    useState<ProjectChannelState | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLinkedProjectChannel(null);
+    if (!canHaveProjectChannel || !loadProjectChannelByChatId) {
+      return;
+    }
+    loadProjectChannelByChatId({ channelId: currentChannelIdForProject })
+      .then((data: any) => {
+        if (cancelled) return;
+        if (data && data.link && data.build) {
+          setLinkedProjectChannel(data as ProjectChannelState);
+        } else {
+          setLinkedProjectChannel(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedProjectChannel(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    canHaveProjectChannel,
+    currentChannelIdForProject,
+    loadProjectChannelByChatId
+  ]);
+
+  const matchingLinkedProjectChannel =
+    linkedProjectChannel?.link &&
+    Number(linkedProjectChannel.link.channelId) === currentChannelIdForProject
+      ? linkedProjectChannel
+      : null;
   const chatReadyForCurrentUser =
     !!userId && loaded && loadedForUserId === userId;
   const prevSubchannelPath = useRef(subchannelPath);
@@ -1223,13 +1272,17 @@ export default function Main({
                   : 0
               }
             >
-              <div
-                data-chat-workspace
-                data-trade-full-pane={
-                  chatType === TRADE_CHAT_TYPE ? 'true' : undefined
-                }
-                className={chatWorkspaceClass}
+              <ProjectChannelChatProvider
+                initialState={matchingLinkedProjectChannel}
+                onUnlinked={() => setLinkedProjectChannel(null)}
               >
+                <div
+                  data-chat-workspace
+                  data-trade-full-pane={
+                    chatType === TRADE_CHAT_TYPE ? 'true' : undefined
+                  }
+                  className={chatWorkspaceClass}
+                >
                 {createNewChatModalShown && (
                   <CreateNewChat
                     channelId={selectedChannelId}
@@ -1289,7 +1342,8 @@ export default function Main({
                     onScrollToBottom={handleScrollToBottom}
                   />
                 )}
-              </div>
+                </div>
+              </ProjectChannelChatProvider>
             </ChatPinsProvider>
           ) : (
             <div

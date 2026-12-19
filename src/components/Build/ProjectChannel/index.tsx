@@ -322,14 +322,23 @@ export default function ProjectChannel({
     function handleChannelUpdated(payload: {
       channelId?: number;
       lumineDutyMode?: LumineDutyMode;
+      lumineCliActive?: boolean;
     }) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
-      if (payload?.lumineDutyMode) {
+      if (
+        payload?.lumineDutyMode ||
+        typeof payload?.lumineCliActive === 'boolean'
+      ) {
         setState((prev) =>
           prev && prev.link
             ? {
                 ...prev,
-                link: { ...prev.link, lumineDutyMode: payload.lumineDutyMode! }
+                ...(typeof payload?.lumineCliActive === 'boolean'
+                  ? { lumineCliActive: payload.lumineCliActive }
+                  : {}),
+                link: payload?.lumineDutyMode
+                  ? { ...prev.link, lumineDutyMode: payload.lumineDutyMode }
+                  : prev.link
               }
             : prev
         );
@@ -340,6 +349,7 @@ export default function ProjectChannel({
       channelId?: number;
       cliDuty?: ProjectChannelCliDutySummary;
       lumineDutyMode?: LumineDutyMode;
+      lumineCliActive?: boolean;
     }) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
       if (!payload?.cliDuty) return;
@@ -348,6 +358,9 @@ export default function ProjectChannel({
           ? {
               ...prev,
               cliDuty: payload.cliDuty,
+              ...(typeof payload.lumineCliActive === 'boolean'
+                ? { lumineCliActive: payload.lumineCliActive }
+                : {}),
               link: prev.link
                 ? {
                     ...prev.link,

@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +13,7 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import InPlacePreviewModal from './InPlacePreviewModal';
 import { errorBannerClass } from './styles';
+import { computeLumineCliActiveFromCliDuty } from './lumineSidebarBadgeHelpers';
 import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
 import { buildWatchLumineCodeRouteTarget } from './watchLumineCodeHelpers';
 import type {
@@ -180,14 +182,24 @@ export function ProjectChannelChatProvider({
     artifactVersionId?: number | null;
   }>({ open: false, tab: 'preview', paths: [] });
 
+  const prevInitialChannelIdRef = useRef<number>(
+    Number(initialState?.link?.channelId || 0)
+  );
+
   useEffect(() => {
+    const nextChannelId = Number(initialState?.link?.channelId || 0);
+    const prevChannelId = prevInitialChannelIdRef.current;
+    prevInitialChannelIdRef.current = nextChannelId;
     setState(initialState);
     setMessagesById(
       new Map((initialState?.messages || []).map((m) => [m.id, m]))
     );
     setActionError('');
-    if (!initialState?.link) {
+    if (!initialState?.link || (prevChannelId > 0 && prevChannelId !== nextChannelId)) {
       setInPlacePreview((prev) => (prev.open ? { ...prev, open: false } : prev));
+      setCliGuideState((prev) =>
+        prev.open ? { open: false, agentLabel: null } : prev
+      );
     }
   }, [initialState]);
 
@@ -197,6 +209,10 @@ export function ProjectChannelChatProvider({
   const syncSidebarCliDuty = useCallback(
     (nextState: ProjectChannelState | null) => {
       if (!nextState?.link || !nextState?.build) return;
+      const resolvedLumineCliActive =
+        nextState.permissions?.isFounder && nextState.cliDuty
+          ? computeLumineCliActiveFromCliDuty(nextState.cliDuty)
+          : Boolean(nextState.lumineCliActive);
       onUpdateChannelProjectMetadata({
         channelId: nextState.link.channelId,
         projectChannel: {
@@ -206,6 +222,7 @@ export function ProjectChannelChatProvider({
           channelKind: nextState.link.channelKind,
           lumineDutyMode: nextState.link.lumineDutyMode,
           buildOwnerId: nextState.build.ownerId,
+          lumineCliActive: resolvedLumineCliActive,
           ...(nextState.permissions?.isFounder && nextState.cliDuty
             ? { cliDuty: nextState.cliDuty }
             : {})
@@ -242,14 +259,23 @@ export function ProjectChannelChatProvider({
     function handleChannelUpdated(payload: {
       channelId?: number;
       lumineDutyMode?: LumineDutyMode;
+      lumineCliActive?: boolean;
     }) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
-      if (payload?.lumineDutyMode) {
+      if (
+        payload?.lumineDutyMode ||
+        typeof payload?.lumineCliActive === 'boolean'
+      ) {
         setState((prev) =>
           prev?.link
             ? {
                 ...prev,
-                link: { ...prev.link, lumineDutyMode: payload.lumineDutyMode! }
+                ...(typeof payload?.lumineCliActive === 'boolean'
+                  ? { lumineCliActive: payload.lumineCliActive }
+                  : {}),
+                link: payload?.lumineDutyMode
+                  ? { ...prev.link, lumineDutyMode: payload.lumineDutyMode }
+                  : prev.link
               }
             : prev
         );
@@ -296,14 +322,20 @@ export function ProjectChannelChatProvider({
       channelId?: number;
       cliDuty?: ProjectChannelCliDutySummary;
       lumineDutyMode?: LumineDutyMode;
+      lumineCliActive?: boolean;
     }) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
       if (!payload?.cliDuty) return;
+      const nextLumineCliActive =
+        typeof payload.lumineCliActive === 'boolean'
+          ? payload.lumineCliActive
+          : computeLumineCliActiveFromCliDuty(payload.cliDuty);
       setState((prev) =>
         prev && prev.permissions?.isFounder
           ? {
               ...prev,
               cliDuty: payload.cliDuty,
+              lumineCliActive: nextLumineCliActive,
               link: prev.link
                 ? {
                     ...prev.link,
@@ -479,11 +511,16 @@ export function ProjectChannelChatProvider({
       defaultCliAgentId: res.defaultCliAgentId ?? null,
       agents: res.agents
     };
+    const nextLumineCliActive =
+      typeof res.lumineCliActive === 'boolean'
+        ? res.lumineCliActive
+        : computeLumineCliActiveFromCliDuty(nextCliDuty);
     setState((prev) =>
       prev
         ? {
             ...prev,
             cliDuty: nextCliDuty,
+            lumineCliActive: nextLumineCliActive,
             link: prev.link
               ? {
                   ...prev.link,

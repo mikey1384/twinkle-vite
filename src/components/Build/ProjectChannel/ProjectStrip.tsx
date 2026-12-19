@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
+import { getProjectChannelDisplayedMemberCount } from '~/helpers/projectChannelMemberCount';
 import RunnerSelectorPill from './RunnerSelectorPill';
 import type {
   LumineDutyMode,
@@ -131,6 +132,12 @@ export default function ProjectStrip({
 
   const isConsolidatedChatHeader =
     surface === 'chat' && Boolean(chatHeaderExtras);
+  const displayedMemberCount = state.channel
+    ? getProjectChannelDisplayedMemberCount(
+        state.channel.memberCount,
+        state.link
+      )
+    : 0;
 
   if (isConsolidatedChatHeader && chatHeaderExtras?.isSearchActive) {
     return (
@@ -174,9 +181,9 @@ export default function ProjectStrip({
               {state.channel ? (
                 <span
                   className={projectStripStudioMemberCountClass}
-                  title={`${state.channel.memberCount} ${state.channel.memberCount === 1 ? 'member' : 'members'}`}
+                  title={`${displayedMemberCount} ${displayedMemberCount === 1 ? 'member' : 'members'}`}
                 >
-                  &middot; {state.channel.memberCount}
+                  &middot; {displayedMemberCount}
                 </span>
               ) : null}
             </div>
@@ -206,8 +213,8 @@ export default function ProjectStrip({
                 {state.channel ? (
                   <span>
                     {' '}
-                    &middot; {state.channel.memberCount}{' '}
-                    {state.channel.memberCount === 1 ? 'member' : 'members'}
+                    &middot; {displayedMemberCount}{' '}
+                    {displayedMemberCount === 1 ? 'member' : 'members'}
                   </span>
                 ) : null}
               </div>
@@ -218,6 +225,7 @@ export default function ProjectStrip({
         <div className={projectStripActionsClass}>
           {state.link && state.permissions.isFounder ? (
             <RunnerSelectorPill
+              key={state.build.id}
               buildId={state.build.id}
               cliDuty={state.cliDuty}
               isFounder={state.permissions.isFounder}

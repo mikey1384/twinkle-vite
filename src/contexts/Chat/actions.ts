@@ -599,15 +599,18 @@ export default function ChatActions(dispatch: Dispatch) {
     },
     onUpdateChannelProjectMetadata({
       channelId,
-      projectChannel
+      projectChannel,
+      lumineCliActive
     }: {
       channelId: number;
-      projectChannel: Record<string, any> | null;
+      projectChannel?: Record<string, any> | null;
+      lumineCliActive?: boolean;
     }) {
       return dispatch({
         type: 'UPDATE_CHANNEL_PROJECT_METADATA',
         channelId,
-        projectChannel
+        projectChannel,
+        lumineCliActive
       });
     },
     onDeleteMessage({

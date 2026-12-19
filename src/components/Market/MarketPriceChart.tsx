@@ -13,6 +13,8 @@ export interface MarketPriceChartProps {
   subtitle?: string;
   unitLabel?: string;
   compact?: boolean;
+  embedded?: boolean;
+  hideHeader?: boolean;
   className?: string;
 }
 
@@ -52,6 +54,8 @@ export default function MarketPriceChart({
   subtitle,
   unitLabel = 'Coins',
   compact = false,
+  embedded = false,
+  hideHeader = false,
   className
 }: MarketPriceChartProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -205,43 +209,50 @@ export default function MarketPriceChart({
 
   return (
     <div
-      className={cx(chartCardCls, compact && compactChartCardCls, className)}
+      className={cx(
+        chartCardCls,
+        compact && compactChartCardCls,
+        embedded && embeddedChartCardCls,
+        className
+      )}
       data-testid="market-price-chart"
     >
-      <div className={chartHeaderCls}>
-        <div className={chartTitleWrapCls}>
-          <span className={chartTitleCls}>
-            <Icon icon="chart-line" />
-            <span>{title}</span>
-          </span>
-          {subtitle ? <span className={chartSubtitleCls}>{subtitle}</span> : null}
-        </div>
-        {onWindowChange ? (
-          <div
-            className={windowPillsCls}
-            role="group"
-            aria-label="Chart time range"
-          >
-            {WINDOW_OPTIONS.map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                aria-pressed={window === opt}
-                className={cx(
-                  windowPillCls,
-                  window === opt && windowPillActiveCls
-                )}
-                onClick={() => {
-                  setActiveIndex(null);
-                  onWindowChange(opt);
-                }}
-              >
-                {opt}
-              </button>
-            ))}
+      {!hideHeader ? (
+        <div className={chartHeaderCls}>
+          <div className={chartTitleWrapCls}>
+            <span className={chartTitleCls}>
+              <Icon icon="chart-line" />
+              <span>{title}</span>
+            </span>
+            {subtitle ? <span className={chartSubtitleCls}>{subtitle}</span> : null}
           </div>
-        ) : null}
-      </div>
+          {onWindowChange ? (
+            <div
+              className={windowPillsCls}
+              role="group"
+              aria-label="Chart time range"
+            >
+              {WINDOW_OPTIONS.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={window === opt}
+                  className={cx(
+                    windowPillCls,
+                    window === opt && windowPillActiveCls
+                  )}
+                  onClick={() => {
+                    setActiveIndex(null);
+                    onWindowChange(opt);
+                  }}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {loading ? (
         <div className={chartEmptyCls} data-testid="market-price-chart-loading">
@@ -462,6 +473,13 @@ const compactChartCardCls = css`
   gap: 6px;
 `;
 
+const embeddedChartCardCls = css`
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+`;
+
 const chartHeaderCls = css`
   display: flex;
   align-items: center;
@@ -578,14 +596,17 @@ const chartSvgCls = css`
 const chartEmptyCls = css`
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 20px 12px;
-  border-radius: 8px;
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 2px;
   color: #64748b;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  svg {
+    font-size: 11px;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
 `;

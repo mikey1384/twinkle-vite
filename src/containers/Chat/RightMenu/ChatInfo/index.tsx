@@ -24,6 +24,7 @@ import MicrophoneAccessModal from '~/components/Modals/MicrophoneAccessModal';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import RichText from '~/components/Texts/RichText';
 import { isPresenceHidden } from '~/helpers/hiddenPresence';
+import { getChatInfoMemberSummary } from '~/helpers/projectChannelMemberCount';
 import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
 
 const madeCallLabel = 'made a call';
@@ -202,39 +203,34 @@ function ChatInfo({
     currentChannel?.id
   ]);
 
-  const showMembersLabel = useMemo(() => {
-    return (
-      ((onlineChannelMembers.length > 1 && !currentChannel.twoPeople) ||
-        (onlineChannelMembers.length === 1 &&
-          !!allMemberIds?.length &&
-          allMemberIds?.length > 1 &&
-          !currentChannel.twoPeople &&
-          currentChannel.id !== GENERAL_CHAT_ID)) &&
-      true
-    );
-  }, [
-    onlineChannelMembers.length,
-    currentChannel.twoPeople,
-    allMemberIds?.length,
-    currentChannel.id
-  ]);
+  const isAIChat = useMemo(
+    () => isZeroChat || isCielChat,
+    [isZeroChat, isCielChat]
+  );
 
-  const membersText = useMemo(() => {
-    if (!showMembersLabel) return '';
-    if (onlineChannelMembers.length > 1) {
-      const totalPart =
-        currentChannel.id !== GENERAL_CHAT_ID && allMemberIds?.length
-          ? `/${allMemberIds.length}`
-          : '';
-      return `${onlineChannelMembers.length}${totalPart} ${onlineLabel}`;
-    }
-    return `${allMemberIds?.length || 0} members`;
-  }, [
-    showMembersLabel,
-    onlineChannelMembers.length,
-    currentChannel.id,
-    allMemberIds?.length
-  ]);
+  const memberSummary = useMemo(
+    () =>
+      getChatInfoMemberSummary({
+        channelId: currentChannel?.id,
+        generalChatId: GENERAL_CHAT_ID,
+        isTwoPeople: Boolean(currentChannel?.twoPeople),
+        isAIChat,
+        humanOnlineCount: onlineChannelMembers.length,
+        humanTotalCount: allMemberIds?.length || 0,
+        projectChannel: currentChannel?.projectChannel || null,
+        onlineLabel
+      }),
+    [
+      currentChannel?.id,
+      currentChannel?.twoPeople,
+      currentChannel?.projectChannel,
+      isAIChat,
+      onlineChannelMembers.length,
+      allMemberIds?.length
+    ]
+  );
+
+  const { showMembersLabel, membersText } = memberSummary;
 
   const recentOfflineUsers = useChatContext((v) => v.state.recentOfflineUsers);
   const generalRecentOffline = useMemo(() => {
@@ -402,11 +398,6 @@ function ChatInfo({
     initiateCall
   ]);
 
-  const isAIChat = useMemo(
-    () => isZeroChat || isCielChat,
-    [isZeroChat, isCielChat]
-  );
-
   return (
     <ErrorBoundary componentPath="Chat/RightMenu/ChatInfo">
       <div
@@ -473,7 +464,7 @@ function ChatInfo({
               <div
                 className={css`
                   color: ${
-                    onlineChannelMembers.length === 1
+                    memberSummary.isMutedOnlineState
                       ? Color.darkGray()
                       : displayedThemeColor === 'gold'
                         ? Color.green()
@@ -541,6 +532,7 @@ function ChatInfo({
           channelId={selectedChannelId}
           creatorId={currentChannel.creatorId}
           isAIChat={isZeroChat || isCielChat}
+          isTwoPeople={Boolean(currentChannel?.twoPeople)}
           isClass={isClass && !currentChannel?.settings?.meetupCrewId}
           footer={
             Number(currentChannel?.settings?.meetupCrewId) > 0 ? (

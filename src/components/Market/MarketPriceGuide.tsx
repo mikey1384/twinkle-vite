@@ -2,7 +2,9 @@ import React from 'react';
 import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { formatCoins, formatCompactCoins } from './formatters';
-import type { MarketPriceHistoryPayload } from './types';
+import type { MarketHistoryWindow, MarketPriceHistoryPayload } from './types';
+
+const WINDOW_OPTIONS: MarketHistoryWindow[] = ['7d', '30d', '90d'];
 
 export interface MarketPriceGuideProps {
   data: MarketPriceHistoryPayload | null;
@@ -15,6 +17,8 @@ export interface MarketPriceGuideProps {
   useButtonLabel?: string;
   onToggleChart?: () => void;
   chartExpanded?: boolean;
+  window?: MarketHistoryWindow;
+  onWindowChange?: (next: MarketHistoryWindow) => void;
   compact?: boolean;
   className?: string;
 }
@@ -42,6 +46,8 @@ export default function MarketPriceGuide({
   useButtonLabel,
   onToggleChart,
   chartExpanded = false,
+  window,
+  onWindowChange,
   compact = false,
   className
 }: MarketPriceGuideProps) {
@@ -61,6 +67,7 @@ export default function MarketPriceGuide({
   const label = subjectLabel || data.subject?.label || 'Market';
   const median = data.medianPrice;
   const hasMedian = typeof median === 'number' && median > 0;
+  const hasChartSeries = Array.isArray(data.series) && data.series.length >= 2;
   const overAsk = isOverAskPrice(askPrice, median);
   const showBurnFloor =
     data.lowSample && burnXP !== undefined && burnXP !== null && burnXP !== '';
@@ -85,6 +92,62 @@ export default function MarketPriceGuide({
         ? `${data.effectiveWindow} window`
         : data.effectiveWindow;
 
+  const showWindowPills = Boolean(window && onWindowChange);
+
+  if (!hasMedian) {
+    return (
+      <div
+        className={cx(
+          guideBoxCls,
+          emptyGuideCls,
+          compact && compactGuideCls,
+          className
+        )}
+        data-testid="market-price-guide"
+      >
+        <div className={emptyGuideRowCls}>
+          <span className={emptyGuideTextCls}>
+            No completed {label} sales in the last {data.effectiveWindow} yet —
+            prices are set directly by members.
+            {showBurnFloor ? (
+              <>
+                {' '}
+                · Burn value:{' '}
+                <strong>
+                  {typeof burnXP === 'number'
+                    ? `${formatCoins(burnXP)} XP`
+                    : `${burnXP} XP`}
+                </strong>
+              </>
+            ) : null}
+          </span>
+          {showWindowPills && window && onWindowChange ? (
+            <div
+              className={guideWindowPillsCls}
+              role="group"
+              aria-label="Market history time range"
+            >
+              {WINDOW_OPTIONS.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={window === opt}
+                  className={cx(
+                    guideWindowPillCls,
+                    window === opt && guideWindowPillActiveCls
+                  )}
+                  onClick={() => onWindowChange(opt)}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cx(guideBoxCls, compact && compactGuideCls, className)}
@@ -97,44 +160,31 @@ export default function MarketPriceGuide({
               icon="coins"
               style={{ color: '#d97706', fontSize: '12px', flexShrink: 0 }}
             />
-            {hasMedian ? (
-              <span>
-                {data.lowSample ? (
-                  <>
-                    Limited {label} sales:{' '}
-                    <strong>
-                      ~{formatCoins(median)} {unitLabel}
-                    </strong>
-                  </>
-                ) : (
-                  <>
-                    Typical {label} sale:{' '}
-                    <strong>
-                      ~{formatCoins(median)} {unitLabel}
-                    </strong>
-                  </>
-                )}
-              </span>
-            ) : (
-              <span>
-                No completed {label} sales in the last {data.effectiveWindow}{' '}
-                yet
-              </span>
-            )}
+            <span>
+              {data.lowSample ? (
+                <>
+                  Limited {label} sales:{' '}
+                  <strong>
+                    ~{formatCoins(median)} {unitLabel}
+                  </strong>
+                </>
+              ) : (
+                <>
+                  Typical {label} sale:{' '}
+                  <strong>
+                    ~{formatCoins(median)} {unitLabel}
+                  </strong>
+                </>
+              )}
+            </span>
           </div>
 
           <div className={guideSubCls}>
-            {hasMedian ? (
-              <>
-                {rangeText ? <span>{rangeText}</span> : null}
-                {rangeText ? <span aria-hidden="true">·</span> : null}
-                <span>{salesLabel}</span>
-                <span aria-hidden="true">·</span>
-                <span>{fallbackNote}</span>
-              </>
-            ) : (
-              <span>Prices are set directly by members when trading starts.</span>
-            )}
+            {rangeText ? <span>{rangeText}</span> : null}
+            {rangeText ? <span aria-hidden="true">·</span> : null}
+            <span>{salesLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{fallbackNote}</span>
             {showBurnFloor ? (
               <>
                 <span aria-hidden="true">·</span>
@@ -152,7 +202,7 @@ export default function MarketPriceGuide({
         </div>
 
         <div className={guideActionsCls}>
-          {hasMedian && onUseMedian ? (
+          {onUseMedian ? (
             <button
               type="button"
               className={useChipBtnCls}
@@ -162,7 +212,7 @@ export default function MarketPriceGuide({
               {useButtonLabel || `Use ~${formatCoins(median)}`}
             </button>
           ) : null}
-          {onToggleChart ? (
+          {onToggleChart && (hasChartSeries || chartExpanded) ? (
             <button
               type="button"
               className={chartToggleBtnCls}
@@ -173,6 +223,28 @@ export default function MarketPriceGuide({
               <Icon icon="chart-line" />
               <span>{chartExpanded ? 'Hide chart' : 'Price trend'}</span>
             </button>
+          ) : null}
+          {showWindowPills && window && onWindowChange ? (
+            <div
+              className={guideWindowPillsCls}
+              role="group"
+              aria-label="Market history time range"
+            >
+              {WINDOW_OPTIONS.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={window === opt}
+                  className={cx(
+                    guideWindowPillCls,
+                    window === opt && guideWindowPillActiveCls
+                  )}
+                  onClick={() => onWindowChange(opt)}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
           ) : null}
         </div>
       </div>
@@ -209,6 +281,64 @@ const guideBoxCls = css`
 const compactGuideCls = css`
   padding: 8px 11px;
   gap: 5px;
+`;
+
+const emptyGuideCls = css`
+  padding: 7px 11px;
+  background: #fafbfd;
+`;
+
+const emptyGuideRowCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+`;
+
+const emptyGuideTextCls = css`
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1.4;
+  flex: 1 1 200px;
+  strong {
+    color: #334155;
+    font-weight: 700;
+  }
+`;
+
+const guideWindowPillsCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: #f1f5f9;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  flex-shrink: 0;
+`;
+
+const guideWindowPillCls = css`
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+  line-height: 1.25;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  &:hover {
+    color: #0f172a;
+  }
+`;
+
+const guideWindowPillActiveCls = css`
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-accent-ink, #1d4ed8);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 `;
 
 const guideMainRowCls = css`

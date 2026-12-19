@@ -637,13 +637,23 @@ export default function useChatSocket({
     function handleProjectChannelUpdated(payload: {
       channelId?: number;
       projectChannel?: Record<string, any> | null;
+      lumineCliActive?: boolean;
     }) {
       const targetChannelId = Number(payload?.channelId || 0);
-      if (!targetChannelId || payload?.projectChannel === undefined) return;
-      onUpdateChannelProjectMetadata({
-        channelId: targetChannelId,
-        projectChannel: payload.projectChannel || null
-      });
+      if (!targetChannelId) return;
+      if (payload?.projectChannel !== undefined) {
+        onUpdateChannelProjectMetadata({
+          channelId: targetChannelId,
+          projectChannel: payload.projectChannel || null
+        });
+        return;
+      }
+      if (typeof payload?.lumineCliActive === 'boolean') {
+        onUpdateChannelProjectMetadata({
+          channelId: targetChannelId,
+          lumineCliActive: payload.lumineCliActive
+        });
+      }
     }
 
     function handleProjectChannelUnlinked(payload: { channelId?: number }) {

@@ -8,9 +8,15 @@ import {
   reconcileLiveRunsWithMessages
 } from '../src/components/Build/ProjectChannel/lumineStreamState';
 import { buildWatchCommand } from '../src/components/Build/ProjectChannel/RunnerSelectorPill';
+import {
+  computeClampedPopoverPosition,
+  computeLumineCliActiveFromCliDuty,
+  resolveLumineSidebarBadgeState
+} from '../src/components/Build/ProjectChannel/lumineSidebarBadgeHelpers';
 import type {
   ProjectChannelCliDutySummary,
-  ProjectChannelMessage
+  ProjectChannelMessage,
+  ProjectChannelSidebarSummary
 } from '../src/components/Build/ProjectChannel/types';
 
 const viteRoot = path.resolve(
@@ -278,4 +284,254 @@ test('Frontend enforces single Lumine persona in Members, owner-only RunnerSelec
     ]
   };
   assert.equal(sampleDuty.agents[0].agentName, 'Antigravity');
+});
+
+test('Lumine sidebar badge resolves states and role-based actions without leaking owner roster to non-owners', () => {
+  const onlineAgent = {
+    id: 7,
+    buildId: 42,
+    ownerUserId: 10,
+    ownerUsername: 'mikey',
+    agentName: 'Claude Code',
+    providerLabel: 'Anthropic',
+    isEnabled: true,
+    isOnline: true,
+    activeWatcherCount: 1
+  };
+  const offlineAgent = {
+    ...onlineAgent,
+    isOnline: false,
+    activeWatcherCount: 0
+  };
+  const pausedAgent = {
+    ...onlineAgent,
+    isEnabled: false
+  };
+
+  assert.equal(
+    computeLumineCliActiveFromCliDuty({ defaultCliAgentId: 7, agents: [onlineAgent] }),
+    true
+  );
+  assert.equal(
+    computeLumineCliActiveFromCliDuty({ defaultCliAgentId: 7, agents: [offlineAgent] }),
+    false
+  );
+  assert.equal(
+    computeLumineCliActiveFromCliDuty({ defaultCliAgentId: 7, agents: [pausedAgent] }),
+    false
+  );
+  assert.equal(
+    computeLumineCliActiveFromCliDuty({ defaultCliAgentId: null, agents: [onlineAgent] }),
+    false
+  );
+
+  // 1. Owner + active online CLI duty agent -> </> Lumine CLI, opens shared RunnerSelectorPill popover
+  const ownerCliSummary: ProjectChannelSidebarSummary = {
+    buildId: 42,
+    buildTitle: 'Alzebra Studio',
+    buildThumbnailUrl: null,
+    channelKind: 'linked_group',
+    lumineDutyMode: 'manual_cli',
+    buildOwnerId: 10,
+    lumineCliActive: true,
+    cliDuty: {
+      defaultCliAgentId: 7,
+      agents: [onlineAgent]
+    }
+  };
+  const ownerCli = resolveLumineSidebarBadgeState({
+    projectChannel: ownerCliSummary,
+    viewerUserId: 10
+  });
+  assert.equal(ownerCli.isFounder, true);
+  assert.equal(ownerCli.lumineCliActive, true);
+  assert.equal(ownerCli.label, 'Lumine CLI');
+  assert.equal(ownerCli.showCodeIcon, true);
+  assert.equal(ownerCli.showChevron, true);
+  assert.equal(ownerCli.interaction, 'runner_selector');
+  assert.equal(
+    ownerCli.tooltip,
+    'Powered by Claude Code (Lumine CLI) — click to switch runner'
+  );
+  assert.equal(ownerCli.cliDuty?.defaultCliAgentId, 7);
+
+  // 2. Owner + Built-in Lumine (or offline CLI agent) -> Studio AI, STILL clickable to switch runner!
+  const ownerOffline = resolveLumineSidebarBadgeState({
+    projectChannel: {
+      ...ownerCliSummary,
+      lumineCliActive: false,
+      cliDuty: { defaultCliAgentId: 7, agents: [offlineAgent] }
+    },
+    viewerUserId: 10
+  });
+  assert.equal(ownerOffline.isFounder, true);
+  assert.equal(ownerOffline.lumineCliActive, false);
+  assert.equal(ownerOffline.label, 'Studio AI');
+  assert.equal(ownerOffline.showCodeIcon, false);
+  assert.equal(ownerOffline.showChevron, true);
+  assert.equal(ownerOffline.interaction, 'runner_selector');
+  assert.equal(
+    ownerOffline.tooltip,
+    'Built-in Lumine — click to switch to a CLI duty agent'
+  );
+
+  // 3. Non-owner + active online CLI duty agent -> </> Lumine CLI, opens CliGuideModal, ZERO roster leak
+  const memberCli = resolveLumineSidebarBadgeState({
+    projectChannel: {
+      buildId: 42,
+      buildTitle: 'Alzebra Studio',
+      buildThumbnailUrl: null,
+      channelKind: 'linked_group',
+      lumineDutyMode: 'manual_cli',
+      buildOwnerId: 10,
+      lumineCliActive: true
+    },
+    viewerUserId: 99
+  });
+  assert.equal(memberCli.isFounder, false);
+  assert.equal(memberCli.lumineCliActive, true);
+  assert.equal(memberCli.label, 'Lumine CLI');
+  assert.equal(memberCli.showCodeIcon, true);
+  assert.equal(memberCli.showChevron, false);
+  assert.equal(memberCli.interaction, 'cli_guide');
+  assert.equal(memberCli.tooltip, 'Powered by Lumine CLI — click to learn how');
+  assert.equal(memberCli.cliDuty, null);
+  assert.equal(memberCli.activeAgentName, null);
+
+  // 4. Non-owner + Built-in Lumine -> non-interactive Studio AI pill
+  const memberBuiltin = resolveLumineSidebarBadgeState({
+    projectChannel: {
+      buildId: 42,
+      buildTitle: 'Alzebra Studio',
+      buildThumbnailUrl: null,
+      channelKind: 'linked_group',
+      lumineDutyMode: 'owner_only',
+      buildOwnerId: 10,
+      lumineCliActive: false
+    },
+    viewerUserId: 99
+  });
+  assert.equal(memberBuiltin.isFounder, false);
+  assert.equal(memberBuiltin.lumineCliActive, false);
+  assert.equal(memberBuiltin.label, 'Studio AI');
+  assert.equal(memberBuiltin.showCodeIcon, false);
+  assert.equal(memberBuiltin.showChevron, false);
+  assert.equal(memberBuiltin.interaction, 'static');
+  assert.equal(memberBuiltin.tooltip, undefined);
+  assert.equal(memberBuiltin.cliDuty, null);
+});
+
+test('RunnerSelectorPill popover clamping prevents right-edge clipping on desktop sidebar and horizontal overflow on mobile', () => {
+  // Desktop 1280x900 right sidebar badge near right edge
+  const desktopPos = computeClampedPopoverPosition({
+    anchorRect: {
+      top: 190,
+      bottom: 214,
+      left: 1140,
+      right: 1265,
+      width: 125,
+      height: 24
+    },
+    viewportWidth: 1280,
+    viewportHeight: 900
+  });
+  assert.ok(desktopPos.left >= 12);
+  assert.ok(
+    desktopPos.left + desktopPos.width <= 1280 - 12,
+    `Desktop popover right edge ${desktopPos.left + desktopPos.width} must stay inside 1268`
+  );
+  assert.equal(desktopPos.placement, 'bottom');
+
+  // Mobile 390x844 right sidebar badge near right edge
+  const mobilePos = computeClampedPopoverPosition({
+    anchorRect: {
+      top: 160,
+      bottom: 184,
+      left: 270,
+      right: 382,
+      width: 112,
+      height: 24
+    },
+    viewportWidth: 390,
+    viewportHeight: 844
+  });
+  assert.ok(mobilePos.left >= 12);
+  assert.ok(
+    mobilePos.left + mobilePos.width <= 390 - 12,
+    `Mobile popover right edge ${mobilePos.left + mobilePos.width} must stay inside 378`
+  );
+
+  // Anchor near bottom flips upward cleanly without leaving viewport
+  const bottomPos = computeClampedPopoverPosition({
+    anchorRect: {
+      top: 810,
+      bottom: 834,
+      left: 1100,
+      right: 1240,
+      width: 140,
+      height: 24
+    },
+    viewportWidth: 1280,
+    viewportHeight: 900
+  });
+  assert.equal(bottomPos.placement, 'top');
+  assert.ok(bottomPos.top >= 12);
+});
+
+test('Members reuses shared RunnerSelectorPill (portal-positioned), opens CliGuideModal for non-owners, and syncs live lumineCliActive', () => {
+  const membersSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Chat/RightMenu/ChatInfo/Members/index.tsx'),
+    'utf8'
+  );
+  assert.ok(membersSrc.includes('<RunnerSelectorPill'));
+  assert.ok(membersSrc.includes('resolveLumineSidebarBadgeState'));
+  assert.ok(membersSrc.includes('chat-members-lumine-badge'));
+  assert.ok(membersSrc.includes('onOpenCliGuide'));
+  assert.ok(membersSrc.includes('var(--tw-accent-tint'));
+
+  const runnerPillSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/RunnerSelectorPill.tsx'),
+    'utf8'
+  );
+  assert.ok(runnerPillSrc.includes('createPortal('));
+  assert.ok(runnerPillSrc.includes('computeClampedPopoverPosition'));
+  assert.ok(runnerPillSrc.includes('position: fixed'));
+  assert.ok(
+    runnerPillSrc.includes("addEventListener('pointerdown', handleOutside)"),
+    'RunnerSelectorPill must use pointerdown for reliable iOS Safari outside-tap dismissal'
+  );
+  const toggleOpenIdx = runnerPillSrc.indexOf('const toggleOpen = useCallback(');
+  const nonFounderReturnIdx = runnerPillSrc.indexOf('if (!isFounder) {\n    return null;\n  }');
+  assert.ok(
+    toggleOpenIdx > 0 && nonFounderReturnIdx > 0 && toggleOpenIdx < nonFounderReturnIdx,
+    'RunnerSelectorPill must declare toggleOpen hook before conditional early return (Rules of Hooks)'
+  );
+  assert.ok(
+    runnerPillSrc.includes('if (prevBuildIdRef.current === buildId) return;'),
+    'RunnerSelectorPill must reset open/form state when buildId changes'
+  );
+
+  const chatContextSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/ChatContext.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    chatContextSrc.includes('setCliGuideState((prev) =>'),
+    'ChatContext must reset cliGuideState when unlinked or switching channels'
+  );
+
+  const chatSocketSrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/containers/App/Header/hooks/useAPISocket/useChatSocket.ts'
+    ),
+    'utf8'
+  );
+  assert.ok(chatSocketSrc.includes('lumineCliActive'));
+
+  const chatReducerSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/contexts/Chat/reducer.ts'),
+    'utf8'
+  );
+  assert.ok(chatReducerSrc.includes('action.lumineCliActive'));
 });

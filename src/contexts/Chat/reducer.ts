@@ -2717,13 +2717,25 @@ export default function ChatReducer(
     case 'UPDATE_CHANNEL_PROJECT_METADATA': {
       const channelId = Number(action.channelId || 0);
       if (!channelId || !state.channelsObj[channelId]) return state;
+      const existingProjectChannel =
+        state.channelsObj[channelId].projectChannel || null;
+      const nextProjectChannel =
+        action.projectChannel !== undefined
+          ? action.projectChannel || null
+          : existingProjectChannel &&
+              typeof action.lumineCliActive === 'boolean'
+            ? {
+                ...existingProjectChannel,
+                lumineCliActive: action.lumineCliActive
+              }
+            : existingProjectChannel;
       return {
         ...state,
         channelsObj: {
           ...state.channelsObj,
           [channelId]: {
             ...state.channelsObj[channelId],
-            projectChannel: action.projectChannel || null
+            projectChannel: nextProjectChannel
           }
         }
       };
