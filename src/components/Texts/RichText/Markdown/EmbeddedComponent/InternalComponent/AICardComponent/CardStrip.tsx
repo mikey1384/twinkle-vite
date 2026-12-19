@@ -17,13 +17,15 @@ export default function CardStrip({
       className={`${cardStripClass} compact-ai-card-multi__preview`}
       onClick={handleClick}
     >
-      {cardIds.map((cardId, index) => (
-        <PreviewCard
-          key={`${cardId}-${index}`}
-          cardId={cardId}
-          onSelect={onSelect}
-        />
-      ))}
+      <div className="compact-ai-card-multi__track">
+        {cardIds.map((cardId, index) => (
+          <PreviewCard
+            key={`${cardId}-${index}`}
+            cardId={cardId}
+            onSelect={onSelect}
+          />
+        ))}
+      </div>
     </div>
   );
 
@@ -63,9 +65,8 @@ const cardStripClass = css`
   --card-thumb-width: max(8rem, 72px);
   --card-thumb-height: max(12rem, 108px);
   --card-thumb-font-size: max(1.3rem, 13px);
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
+  --card-strip-gap: 1rem;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   padding: max(0.4rem, 4px) max(0.4rem, 4px) 0.7rem;
@@ -75,6 +76,14 @@ const cardStripClass = css`
   scroll-padding-inline: max(0.4rem, 4px);
   scrollbar-width: thin;
   scrollbar-color: ${Color.borderGray()} transparent;
+
+  .compact-ai-card-multi__track {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--card-strip-gap, 1rem);
+    width: max-content;
+    margin: 0 auto;
+  }
 
   .compact-ai-card-multi__card {
     appearance: none;

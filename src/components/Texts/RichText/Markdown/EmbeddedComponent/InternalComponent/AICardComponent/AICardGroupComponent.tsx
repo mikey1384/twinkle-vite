@@ -58,7 +58,7 @@ const aiCardGroupClass = css`
     --card-thumb-width: max(9rem, 84px);
     --card-thumb-height: max(13.5rem, 126px);
     --card-thumb-font-size: max(1.3rem, 13px);
-    gap: 1.1rem;
+    --card-strip-gap: 1.1rem;
   }
 
   &.ai-card-group--preview {
@@ -67,7 +67,7 @@ const aiCardGroupClass = css`
     .compact-ai-card-multi__preview {
       --card-thumb-width: max(8rem, 72px);
       --card-thumb-height: max(12rem, 108px);
-      gap: 0.9rem;
+      --card-strip-gap: 0.9rem;
     }
   }
 
@@ -77,7 +77,7 @@ const aiCardGroupClass = css`
       --card-thumb-width: max(7.8rem, 74px);
       --card-thumb-height: max(11.7rem, 111px);
       --card-thumb-font-size: max(1.25rem, 12.5px);
-      gap: 0.85rem;
+      --card-strip-gap: 0.85rem;
     }
   }
 `;

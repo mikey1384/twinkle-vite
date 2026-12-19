@@ -238,7 +238,9 @@ for (const engine of ['chromium', 'webkit']) {
                   slot: rect(slot),
                   panel: rect(panel),
                   secret: secret && rect(secret),
-                  cards: [...rail.children].map(rect),
+                  cards: [
+                    ...rail.querySelectorAll('.compact-ai-card-multi__card')
+                  ].map(rect),
                   scrollWidth: rail.scrollWidth,
                   clientWidth: rail.clientWidth,
                   pageOverflow:
@@ -330,7 +332,7 @@ for (const engine of ['chromium', 'webkit']) {
         });
         await last.focus();
         const reachedEnd = await last.evaluate((button) => {
-          const rail = button.parentElement;
+          const rail = button.closest('.compact-ai-card-multi__preview');
           return (
             rail.scrollLeft > 0 &&
             button.getBoundingClientRect().right <=

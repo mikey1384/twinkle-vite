@@ -398,3 +398,37 @@ test('CardStrip uses duplicate-safe keys and CardThumb guards null loadedCard ag
     /rich-text-embedded-component--fluid/
   );
 });
+
+test('CardStrip centers sparse rows via an overflow-safe inner max-content track without justify-content: center on the scroller', () => {
+  const cardStripSource = readFileSync(
+    new URL(
+      '../src/components/Texts/RichText/Markdown/EmbeddedComponent/InternalComponent/AICardComponent/CardStrip.tsx',
+      import.meta.url
+    ),
+    'utf8'
+  );
+  const aiCardGroupSource = readFileSync(
+    new URL(
+      '../src/components/Texts/RichText/Markdown/EmbeddedComponent/InternalComponent/AICardComponent/AICardGroupComponent.tsx',
+      import.meta.url
+    ),
+    'utf8'
+  );
+
+  // Outer scroller must own overflow-x: auto and never use justify-content: center
+  // (which clips leftmost cards off-screen when overflowing horizontally).
+  assert.match(cardStripSource, /overflow-x:\s*auto;/);
+  assert.doesNotMatch(cardStripSource, /justify-content:\s*center/);
+
+  // Inner flex track centers when narrower than the scroller and collapses cleanly when overflowing.
+  assert.match(cardStripSource, /className="compact-ai-card-multi__track"/);
+  assert.match(
+    cardStripSource,
+    /\.compact-ai-card-multi__track\s*\{[\s\S]*?display:\s*flex;[\s\S]*?align-items:\s*flex-start;[\s\S]*?gap:\s*var\(--card-strip-gap,\s*1rem\);[\s\S]*?width:\s*max-content;[\s\S]*?margin:\s*0 auto;[\s\S]*?\}/
+  );
+
+  // AICardGroupComponent gap overrides flow into the inner track via --card-strip-gap.
+  assert.match(aiCardGroupSource, /--card-strip-gap:\s*1\.1rem;/);
+  assert.match(aiCardGroupSource, /--card-strip-gap:\s*0\.9rem;/);
+  assert.match(aiCardGroupSource, /--card-strip-gap:\s*0\.85rem;/);
+});
