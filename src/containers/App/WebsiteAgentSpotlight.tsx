@@ -19,7 +19,17 @@ import {
   readWebsiteAgentPage
 } from '~/helpers/websiteAgentPage';
 import AssistantFace from '~/components/AssistantFace';
-import { openAssistantDock, setAssistantDockMinimized } from './AssistantDock/dockState';
+import {
+  ASSISTANT_DOCK_NARROW_MAX_WIDTH,
+  getAssistantDockLayoutRevision,
+  minimizeAssistantDockForTour,
+  notifyAssistantDockLayoutChanged,
+  nudgeAssistantDockAwayFrom,
+  openAssistantDock,
+  restoreAssistantDockAfterTour,
+  subscribeAssistantDockLayout,
+  type DockRectLike
+} from './AssistantDock/dockState';
 import { releaseScrollAnchorTopPin } from '~/helpers/scrollAnchorRestorationCoordinator';
 import {
   TWINKLE_GUIDE_TARGET_LABELS,
@@ -188,9 +198,10 @@ export function showElementSpotlight({
 // Reusable platform-wide live UI spotlight (`spotlight_ui`): smoothly scrolls
 // a validated `data-twinkle-guide` anchor into view, draws a crisp animated
 // spotlight ring + friendly callout bubble that never blocks clicks, and
-// dismisses naturally on tap, click-away, or after ~10s. On phones (or when
-// the floating dock overlaps the anchor), automatically minimizes the dock
-// into its 1-tap Peek Pill so the kid has an unobstructed view and tap target.
+// dismisses naturally on tap, click-away, or after ~10s. On desktop (> 767px),
+// the floating dock stays open side-by-side and nudges away if it overlaps the
+// anchor; on phones (<= 767px), it auto-minimizes to its 1-tap Peek Pill and
+// restores when the tour/spotlight ends.
 export function showGuideSpotlight({
   target,
   element,
@@ -215,7 +226,6 @@ export function showGuideSpotlight({
         'Something is on top of that control (an open menu, drawer, or modal).'
     });
   }
-  minimizeDockIfCovering(element);
   return spotlightElement({
     ref: '',
     guideTarget: target,
@@ -228,23 +238,103 @@ export function showGuideSpotlight({
   });
 }
 
-// On phones, or when the floating dock overlaps the anchor, the dock shrinks
-// to its 1-tap Peek Pill so the member has a clear view and tap target.
-function minimizeDockIfCovering(element: Element) {
-  if (typeof window !== 'undefined' && window.innerWidth <= 640) {
-    setAssistantDockMinimized(true);
+const SCROLL_SETTLE_MAX_WAIT_MS = 450;
+
+let pendingScrollSettle: { owner: Spotlight | null; cancel: () => void } | null =
+  null;
+
+function cancelPendingScrollSettle(onlyOwner?: Spotlight | null) {
+  if (!pendingScrollSettle) return;
+  if (onlyOwner !== undefined && pendingScrollSettle.owner !== onlyOwner) {
     return;
   }
-  const dock = document.querySelector('[data-assistant-dock="true"]');
-  if (!dock) return;
-  const targetRect = element.getBoundingClientRect();
-  const dockRect = dock.getBoundingClientRect();
-  const overlaps =
-    targetRect.left < dockRect.right &&
-    targetRect.right > dockRect.left &&
-    targetRect.top < dockRect.bottom &&
-    targetRect.bottom > dockRect.top;
-  if (overlaps) setAssistantDockMinimized(true);
+  const { cancel } = pendingScrollSettle;
+  pendingScrollSettle = null;
+  cancel();
+}
+
+// Re-measures an element after scrollIntoView settles (2 stable frames or
+// timeout) so pre-scroll coordinates never trigger unnecessary dock jumps.
+// Returns a cancel handle that clears any queued animation frame immediately.
+function afterElementScrollSettles(
+  element: Element,
+  isCancelled: () => boolean,
+  onSettled: (rect: DOMRect) => void
+): () => void {
+  let cancelled = false;
+  let rafId: number | null = null;
+  const cancel = () => {
+    cancelled = true;
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  };
+  if (typeof requestAnimationFrame !== 'function') {
+    if (!isCancelled() && element.isConnected) {
+      onSettled(element.getBoundingClientRect());
+    }
+    return cancel;
+  }
+  let prev = element.getBoundingClientRect();
+  let stableFrames = 0;
+  const startedAt = Date.now();
+
+  function step() {
+    rafId = null;
+    if (cancelled || isCancelled() || !element.isConnected) return;
+    const next = element.getBoundingClientRect();
+    if (
+      Math.abs(next.top - prev.top) < 1 &&
+      Math.abs(next.left - prev.left) < 1
+    ) {
+      stableFrames += 1;
+    } else {
+      stableFrames = 0;
+      prev = next;
+    }
+    if (
+      stableFrames >= 2 ||
+      Date.now() - startedAt >= SCROLL_SETTLE_MAX_WAIT_MS
+    ) {
+      onSettled(next);
+      return;
+    }
+    rafId = requestAnimationFrame(step);
+  }
+  rafId = requestAnimationFrame(step);
+  return cancel;
+}
+
+// On narrow viewports (<= 767px), auto-minimize the dock to its 1-tap Peek
+// Pill (restored when the tour/spotlight ends). On desktop (> 767px), keep the
+// dock open side-by-side and nudge it to a clear edge if it overlaps the
+// target after scrolling settles.
+function avoidDockCoveringTarget(
+  element: Element,
+  owner: Spotlight | null,
+  isCancelled: () => boolean = () => false
+) {
+  cancelPendingScrollSettle();
+  if (typeof window === 'undefined') return;
+  if (window.innerWidth <= ASSISTANT_DOCK_NARROW_MAX_WIDTH) {
+    minimizeAssistantDockForTour();
+    return;
+  }
+  let completed = false;
+  const cancel = afterElementScrollSettles(element, isCancelled, (settledRect) => {
+    completed = true;
+    if (pendingScrollSettle?.owner === owner) pendingScrollSettle = null;
+    if (window.innerWidth <= ASSISTANT_DOCK_NARROW_MAX_WIDTH) {
+      minimizeAssistantDockForTour();
+      return;
+    }
+    nudgeAssistantDockAwayFrom(settledRect);
+    notifyAssistantDockLayoutChanged();
+  });
+  if (!completed) {
+    pendingScrollSettle = { owner, cancel };
+  }
 }
 
 // The tour on screen, or still starting (waiting for Step 1's anchor). One at
@@ -295,11 +385,13 @@ function endGuideTour(
 }
 
 function closeGuideTour(tour: GuideTour) {
+  cancelPendingScrollSettle();
   tour.closed = true;
   // Cancels a step still waiting for its anchor.
   tour.moveToken += 1;
   if (activeTour === tour) activeTour = null;
   if (current?.tour === tour) setCurrent(null);
+  restoreAssistantDockAfterTour();
 }
 
 async function waitForGuideTarget(
@@ -366,7 +458,6 @@ function showTourStep(tour: GuideTour, element: Element | null) {
   if (element) {
     releaseScrollAnchorTopPin();
     element.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    minimizeDockIfCovering(element);
   }
   const spotlight: Spotlight = {
     ref: '',
@@ -382,6 +473,13 @@ function showTourStep(tour: GuideTour, element: Element | null) {
     }
   };
   setCurrent(spotlight);
+  if (element) {
+    avoidDockCoveringTarget(
+      element,
+      spotlight,
+      () => current !== spotlight || tour.closed
+    );
+  }
 }
 
 /**
@@ -496,6 +594,7 @@ async function settleTourStep(
 }
 
 function beginTourMove(tour: GuideTour) {
+  cancelPendingScrollSettle();
   const token = ++tour.moveToken;
   if (current?.tour === tour) setCurrent({ ...current, tourMoving: true });
   return token;
@@ -601,13 +700,16 @@ function spotlightElement({
       autoDismissMs,
       dismissOnOutsideClick,
       finish(action) {
+        cancelPendingScrollSettle(spotlight);
         if (current === spotlight) setCurrent(null);
+        if (action !== 'replaced') restoreAssistantDockAfterTour();
         if (settled) return;
         settled = true;
         resolve({ shown: true, userAction: action });
       }
     };
     setCurrent(spotlight);
+    avoidDockCoveringTarget(element, spotlight, () => current !== spotlight);
     if (!waitForUser) {
       settled = true;
       resolve({ shown: true });
@@ -628,31 +730,77 @@ const appear = keyframes`
 const GUTTER = 16;
 const CARD_WIDTH = 320;
 const SPOTLIGHT_PAD = 6;
+const DOCK_CARD_GAP = 12;
+const DOCK_OVERLAP_PENALTY = 100_000;
+const DOCK_PROXIMITY_PENALTY = 1_000;
 
-// Where the caption card goes: next to the element (below, above, right or
-// left, in that order of preference), kept on screen (including above any
-// bottom-pinned mobile nav bar), off the element itself, and wherever it hides
-// the fewest other buttons and links.
-function cardSpots({
-  rect,
-  cardHeight
+export function getVisibleAssistantDockRect(): DockRectLike | null {
+  if (typeof document === 'undefined') return null;
+  const dock = document.querySelector('[data-assistant-dock="true"]');
+  if (!dock) return null;
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const style = window.getComputedStyle(dock);
+    if (style.display === 'none' || style.visibility === 'hidden') return null;
+  }
+  const rect = dock.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 ? rect : null;
+}
+
+function boxOverlapsRect(
+  box: { left: number; top: number; width: number; height: number },
+  rect: DockRectLike,
+  pad = 0
+) {
+  return (
+    box.left < rect.right + pad &&
+    box.left + box.width > rect.left - pad &&
+    box.top < rect.bottom + pad &&
+    box.top + box.height > rect.top - pad
+  );
+}
+
+function boxIntersectionArea(
+  box: { left: number; top: number; width: number; height: number },
+  rect: DockRectLike
+) {
+  const overlapX = Math.max(
+    0,
+    Math.min(box.left + box.width, rect.right) - Math.max(box.left, rect.left)
+  );
+  const overlapY = Math.max(
+    0,
+    Math.min(box.top + box.height, rect.bottom) - Math.max(box.top, rect.top)
+  );
+  return overlapX * overlapY;
+}
+
+function getCardBounds({
+  cardHeight,
+  viewportWidth,
+  viewportHeight,
+  bottomGutter
 }: {
-  rect: DOMRect;
   cardHeight: number;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  bottomGutter?: number;
 }) {
-  const gap = SPOTLIGHT_PAD + 12;
-  const width = Math.min(CARD_WIDTH, window.innerWidth - GUTTER * 2);
+  const vw =
+    viewportWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 1280);
+  const vh =
+    viewportHeight ?? (typeof window !== 'undefined' ? window.innerHeight : 800);
+  const width = Math.min(CARD_WIDTH, Math.max(120, vw - GUTTER * 2));
   // Measure the real app shell header when pinned to the bottom (<= 767px
   // mobile nav + safe-area inset) so the callout never overlaps nav tabs.
-  let bottomGutter = GUTTER;
-  if (typeof document !== 'undefined') {
+  let resolvedBottomGutter = bottomGutter ?? GUTTER;
+  if (bottomGutter === undefined && typeof document !== 'undefined') {
     const header = document.querySelector(APP_SHELL_HEADER_SELECTOR);
     if (header) {
       const headerRect = header.getBoundingClientRect();
-      if (headerRect.height > 0 && headerRect.top > window.innerHeight / 2) {
-        bottomGutter = Math.max(
+      if (headerRect.height > 0 && headerRect.top > vh / 2) {
+        resolvedBottomGutter = Math.max(
           GUTTER,
-          Math.ceil(window.innerHeight - headerRect.top) + 12
+          Math.ceil(vh - headerRect.top) + 12
         );
       }
     }
@@ -660,59 +808,294 @@ function cardSpots({
   const clampTop = (top: number) =>
     Math.min(
       Math.max(GUTTER, top),
-      Math.max(GUTTER, window.innerHeight - cardHeight - bottomGutter)
+      Math.max(GUTTER, vh - cardHeight - resolvedBottomGutter)
     );
   const clampLeft = (left: number) =>
-    Math.min(
-      Math.max(GUTTER, left),
-      Math.max(GUTTER, window.innerWidth - width - GUTTER)
-    );
-  const centredLeft = rect.left + rect.width / 2 - width / 2;
-  const middleTop = rect.top + rect.height / 2 - cardHeight / 2;
-  return {
-    width,
-    spots: [
-      { top: rect.bottom + gap, left: centredLeft },
-      { top: rect.top - gap - cardHeight, left: centredLeft },
-      { top: middleTop, left: rect.right + gap },
-      { top: middleTop, left: rect.left - gap - width }
-    ].map(({ top, left }) => ({ top: clampTop(top), left: clampLeft(left) }))
-  };
+    Math.min(Math.max(GUTTER, left), Math.max(GUTTER, vw - width - GUTTER));
+  return { width, clampTop, clampLeft };
 }
 
-// Which spot, chosen once per spotlight: off the element itself and hiding
-// the fewest other buttons and links, so the card never sits on the thing it
-// tells the user to tap next. (Counting controls reads the whole page, so it
-// never runs per frame while the page scrolls.)
-function chooseCardSpot({
+function horizontalSpotClearOfDock({
+  preferredLeft,
+  top,
+  width,
+  cardHeight,
+  dockRect,
+  clampLeft
+}: {
+  preferredLeft: number;
+  top: number;
+  width: number;
+  cardHeight: number;
+  dockRect: DockRectLike | null;
+  clampLeft: (left: number) => number;
+}) {
+  const baseLeft = clampLeft(preferredLeft);
+  if (
+    !dockRect ||
+    !boxOverlapsRect(
+      { left: baseLeft, top, width, height: cardHeight },
+      dockRect,
+      DOCK_CARD_GAP
+    )
+  ) {
+    return baseLeft;
+  }
+  const candidates = [
+    clampLeft(dockRect.left - width - DOCK_CARD_GAP),
+    clampLeft(dockRect.right + DOCK_CARD_GAP)
+  ];
+  let bestLeft = baseLeft;
+  let bestScore = Infinity;
+  for (const left of candidates) {
+    const area = boxIntersectionArea(
+      { left, top, width, height: cardHeight },
+      dockRect
+    );
+    const score = area * 1000 + Math.abs(left - baseLeft);
+    if (score < bestScore) {
+      bestScore = score;
+      bestLeft = left;
+    }
+  }
+  return bestLeft;
+}
+
+// Clamps a fallback spot away from the visible floating dock so the tour
+// popover (`Step X of Y` / `Next →`) never lands underneath AssistantDock.
+function clampSpotAwayFromDock({
+  spot,
+  rect,
+  width,
+  cardHeight,
+  dockRect,
+  clampLeft,
+  clampTop
+}: {
+  spot: { top: number; left: number };
+  rect: DockRectLike;
+  width: number;
+  cardHeight: number;
+  dockRect: DockRectLike;
+  clampLeft: (left: number) => number;
+  clampTop: (top: number) => number;
+}) {
+  if (!boxOverlapsRect({ ...spot, width, height: cardHeight }, dockRect, 0)) {
+    return spot;
+  }
+  const candidates = [
+    { top: spot.top, left: clampLeft(dockRect.left - width - DOCK_CARD_GAP) },
+    { top: spot.top, left: clampLeft(dockRect.right + DOCK_CARD_GAP) },
+    { top: clampTop(dockRect.bottom + DOCK_CARD_GAP), left: spot.left },
+    {
+      top: clampTop(dockRect.top - cardHeight - DOCK_CARD_GAP),
+      left: spot.left
+    }
+  ];
+  let best = spot;
+  let bestRank = Infinity;
+  for (const candidate of candidates) {
+    const box = { ...candidate, width, height: cardHeight };
+    const dockArea = boxIntersectionArea(box, dockRect);
+    const targetArea = boxIntersectionArea(box, {
+      left: rect.left - SPOTLIGHT_PAD,
+      top: rect.top - SPOTLIGHT_PAD,
+      right: rect.right + SPOTLIGHT_PAD,
+      bottom: rect.bottom + SPOTLIGHT_PAD,
+      width: rect.width + SPOTLIGHT_PAD * 2,
+      height: rect.height + SPOTLIGHT_PAD * 2
+    });
+    const distance =
+      Math.abs(candidate.left - spot.left) + Math.abs(candidate.top - spot.top);
+    const rank =
+      (dockArea > 0 ? 1_000_000_000 + dockArea * 1_000 : 0) +
+      (targetArea > 0 ? 1_000_000 + targetArea : 0) +
+      distance;
+    if (rank < bestRank) {
+      bestRank = rank;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+// Where the caption card goes: next to the element (below, above, right or
+// left, plus dock-cleared below/above variants), kept on screen (including
+// above any bottom-pinned mobile nav bar), off the element itself, off the
+// floating AssistantDock, and wherever it hides the fewest other buttons and
+// links.
+export function cardSpots({
   rect,
   cardHeight,
-  target
+  dockRect,
+  viewportWidth,
+  viewportHeight,
+  bottomGutter
 }: {
-  rect: DOMRect;
+  rect: DockRectLike;
   cardHeight: number;
-  target: Element;
+  dockRect?: DockRectLike | null;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  bottomGutter?: number;
 }) {
-  const { width, spots } = cardSpots({ rect, cardHeight });
+  const gap = SPOTLIGHT_PAD + 12;
+  const resolvedDock =
+    dockRect !== undefined ? dockRect : getVisibleAssistantDockRect();
+  const { width, clampTop, clampLeft } = getCardBounds({
+    cardHeight,
+    viewportWidth,
+    viewportHeight,
+    bottomGutter
+  });
+  const centredLeft = rect.left + rect.width / 2 - width / 2;
+  const middleTop = rect.top + rect.height / 2 - cardHeight / 2;
+  const belowTop = clampTop(rect.bottom + gap);
+  const aboveTop = clampTop(rect.top - gap - cardHeight);
+  const spots = [
+    { top: belowTop, left: clampLeft(centredLeft) },
+    { top: aboveTop, left: clampLeft(centredLeft) },
+    { top: clampTop(middleTop), left: clampLeft(rect.right + gap) },
+    { top: clampTop(middleTop), left: clampLeft(rect.left - gap - width) },
+    {
+      top: belowTop,
+      left: horizontalSpotClearOfDock({
+        preferredLeft: centredLeft,
+        top: belowTop,
+        width,
+        cardHeight,
+        dockRect: resolvedDock,
+        clampLeft
+      })
+    },
+    {
+      top: aboveTop,
+      left: horizontalSpotClearOfDock({
+        preferredLeft: centredLeft,
+        top: aboveTop,
+        width,
+        cardHeight,
+        dockRect: resolvedDock,
+        clampLeft
+      })
+    }
+  ];
+  return { width, spots, clampTop, clampLeft, dockRect: resolvedDock };
+}
+
+// Which spot, chosen once per spotlight (and recomputed after any dock nudge):
+// off the element itself, clear of the visible floating AssistantDock, and
+// hiding the fewest other buttons and links, so the card never sits on the
+// thing it tells the user to tap next or underneath AssistantDock. (Counting
+// controls reads the whole page, so it never runs per frame while scrolling.)
+export function chooseCardSpot({
+  rect,
+  cardHeight,
+  target,
+  dockRect,
+  viewportWidth,
+  viewportHeight,
+  bottomGutter
+}: {
+  rect: DockRectLike;
+  cardHeight: number;
+  target: Element | null;
+  dockRect?: DockRectLike | null;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  bottomGutter?: number;
+}) {
+  const { width, spots, dockRect: resolvedDock } = cardSpots({
+    rect,
+    cardHeight,
+    dockRect,
+    viewportWidth,
+    viewportHeight,
+    bottomGutter
+  });
   const covers = (box: { top: number; left: number }) =>
-    box.left < rect.right + SPOTLIGHT_PAD &&
-    box.left + width > rect.left - SPOTLIGHT_PAD &&
-    box.top < rect.bottom + SPOTLIGHT_PAD &&
-    box.top + cardHeight > rect.top - SPOTLIGHT_PAD;
-  let best = 0;
+    boxOverlapsRect({ ...box, width, height: cardHeight }, rect, SPOTLIGHT_PAD);
+  const scoreSpot = (box: { top: number; left: number }) => {
+    const fullBox = { ...box, width, height: cardHeight };
+    const controls =
+      target && typeof document !== 'undefined'
+        ? countControlsUnder(fullBox, target)
+        : 0;
+    if (!resolvedDock) return controls;
+    const dockOverlap = boxIntersectionArea(fullBox, resolvedDock);
+    if (dockOverlap > 0) return controls + DOCK_OVERLAP_PENALTY + dockOverlap;
+    if (boxOverlapsRect(fullBox, resolvedDock, DOCK_CARD_GAP - 4)) {
+      return controls + DOCK_PROXIMITY_PENALTY;
+    }
+    return controls;
+  };
+  let best = -1;
   let bestScore = Infinity;
   spots.forEach((box, index) => {
     if (covers(box)) return;
-    const score = countControlsUnder(
-      { ...box, width, height: cardHeight },
-      target
-    );
+    const score = scoreSpot(box);
     if (score < bestScore) {
       best = index;
       bestScore = score;
     }
   });
-  return best;
+  if (best !== -1) return best;
+  // Fallback when every directional spot covers the target (e.g. a very large
+  // anchor): still strongly prefer spots away from AssistantDock.
+  let fallback = 0;
+  let fallbackScore = Infinity;
+  spots.forEach((box, index) => {
+    const score = scoreSpot(box);
+    if (score < fallbackScore) {
+      fallback = index;
+      fallbackScore = score;
+    }
+  });
+  return fallback;
+}
+
+export function resolveCardSpot({
+  rect,
+  cardHeight,
+  spotIndex,
+  dockRect,
+  viewportWidth,
+  viewportHeight,
+  bottomGutter
+}: {
+  rect: DockRectLike;
+  cardHeight: number;
+  spotIndex: number;
+  dockRect?: DockRectLike | null;
+  viewportWidth?: number;
+  viewportHeight?: number;
+  bottomGutter?: number;
+}) {
+  const {
+    width,
+    spots,
+    clampLeft,
+    clampTop,
+    dockRect: resolvedDock
+  } = cardSpots({
+    rect,
+    cardHeight,
+    dockRect,
+    viewportWidth,
+    viewportHeight,
+    bottomGutter
+  });
+  const chosen = spots[spotIndex] || spots[0];
+  if (!resolvedDock) return chosen;
+  return clampSpotAwayFromDock({
+    spot: chosen,
+    rect,
+    width,
+    cardHeight,
+    dockRect: resolvedDock,
+    clampLeft,
+    clampTop
+  });
 }
 
 export default function WebsiteAgentSpotlight() {
@@ -730,17 +1113,11 @@ export function noteWebsiteAgentWorking(assistant: 'Zero' | 'Ciel' | null) {
   if (assistant) openAssistantDock(assistant);
 }
 
-// A spotlight or permission prompt of theirs is on screen (blocking prompts
-// hide the dock; non-blocking guide spotlights let the dock stay beside them
-// or shrink to its 1-tap Peek Pill).
+// A blocking permission or purchase prompt of theirs is on screen (hides the
+// dock in text mode / compacts it in voice mode). Non-blocking spotlights and
+// guided tours keep Zero/Ciel's floating chat window visible & undimmed beside
+// them on desktop (or tucked into the 1-tap Peek Pill on phones).
 export function useWebsiteAgentOverlayActive() {
-  const spotlight = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => current
-  );
   const prompt = useSyncExternalStore(
     (listener) => {
       promptListeners.add(listener);
@@ -748,7 +1125,7 @@ export function useWebsiteAgentOverlayActive() {
     },
     () => currentPrompt
   );
-  return (!!spotlight && !spotlight.guideTarget) || !!prompt;
+  return Boolean(prompt);
 }
 
 export function useGuideSpotlightState() {
@@ -1114,6 +1491,11 @@ function SpotlightLayer() {
         watch(found);
         if (isTour && !spotlight!.tourMoving) {
           found.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          avoidDockCoveringTarget(
+            found,
+            spotlight!,
+            () => current !== spotlight || Boolean(spotlight?.tour?.closed)
+          );
         }
       }
       const next = spotlight!.element!.getBoundingClientRect();
@@ -1170,6 +1552,7 @@ function SpotlightLayer() {
           );
     return () => {
       cancelAnimationFrame(frame);
+      cancelPendingScrollSettle(spotlight);
       clearTimeout(timer);
       window.clearTimeout(outsideTimer);
       if (outsideAttached) {
@@ -1179,26 +1562,30 @@ function SpotlightLayer() {
     };
   }, [spotlight]);
 
+  const dockLayoutRevision = useSyncExternalStore(
+    subscribeAssistantDockLayout,
+    getAssistantDockLayoutRevision
+  );
   const rectRef = useRef<DOMRect | null>(null);
   rectRef.current = rect;
   const hasRect = Boolean(rect);
-  const spotIndex = useMemo(
-    () =>
-      spotlight?.element && hasRect && rectRef.current
-        ? chooseCardSpot({
-            rect: rectRef.current,
-            cardHeight,
-            target: spotlight.element
-          })
-        : 0,
-    // Chosen when a spotlight appears (or its card resizes), not per frame.
-    [spotlight, cardHeight, hasRect]
-  );
+  const spotIndex = useMemo(() => {
+    const visibleDockRect =
+      dockLayoutRevision >= 0 ? getVisibleAssistantDockRect() : null;
+    return spotlight?.element && hasRect && rectRef.current
+      ? chooseCardSpot({
+          rect: rectRef.current,
+          cardHeight,
+          target: spotlight.element,
+          dockRect: visibleDockRect
+        })
+      : 0;
+  }, [spotlight, cardHeight, hasRect, dockLayoutRevision]);
 
   if (!spotlight || (!rect && !tour)) return null;
   const pad = SPOTLIGHT_PAD;
   const cardSpot = rect
-    ? cardSpots({ rect, cardHeight }).spots[spotIndex]
+    ? resolveCardSpot({ rect, cardHeight, spotIndex })
     : null;
   const accent =
     spotlight.assistant === 'Ciel' ? Color.pink() : Color.logoBlue();
@@ -1352,14 +1739,15 @@ function SpotlightLayer() {
   );
 }
 
-// Guide spotlights sit above every modal in the stack (Twinkle Trade's Forge,
-// Satchel and Auction House included: modals top out at Z_INDEX.modalMax)
-// yet below the floating Zero/Ciel dock, so the dock stays tappable. The
-// ring never takes clicks; only the caption card does.
+// Spotlights and guided tours sit above every modal in the stack (Twinkle
+// Trade's Forge, Satchel and Auction House included: modals top out at
+// Z_INDEX.modalMax) yet cleanly below the floating Zero/Ciel dock, so the dock
+// stays undimmed and tappable beside both guided tours and highlight
+// walkthroughs. The ring never takes clicks; only the caption card does.
 const GUIDE_RING_Z_INDEX = 2147482990;
 const GUIDE_CARD_Z_INDEX = 2147482991;
-const AGENT_RING_Z_INDEX = 2147483000;
-const AGENT_CARD_Z_INDEX = 2147483001;
+const AGENT_RING_Z_INDEX = 2147482990;
+const AGENT_CARD_Z_INDEX = 2147482991;
 
 // "Step 2 of 4" with progress dots, and a quiet close button.
 function TourCardHeader({

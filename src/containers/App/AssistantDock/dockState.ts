@@ -5,6 +5,25 @@ import {
 import { resetConceptLabStore } from '~/helpers/conceptLabStore';
 import { CHAT_ID_BASE_NUMBER } from '~/constants/defaultValues';
 
+// Narrow viewport threshold aligned with `mobileMaxWidth` (767px in constants/css.ts).
+export const ASSISTANT_DOCK_NARROW_MAX_WIDTH = 767;
+
+export interface DockRectLike {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+export interface DockViewportLike {
+  width: number;
+  height: number;
+  left?: number;
+  top?: number;
+}
+
 // Whether Zero or Ciel's floating chat window is up. Their acting on the
 // page (taking the user somewhere, opening something, pointing) brings it up,
 // so the user can keep talking to them on that screen; the user's close puts
@@ -13,6 +32,11 @@ let dockAssistant: 'Zero' | 'Ciel' | null = null;
 let dockTopicId = 0;
 let accountEpoch = 0;
 let dockMinimized = false;
+let autoMinimizedByTour = false;
+let dockDragging = false;
+let dockLayoutRevision = 0;
+const positionListeners = new Set<(next: { x: number; y: number }) => void>();
+const layoutListeners = new Set<() => void>();
 
 export interface AssistantDockWandSession {
   kind: 'request' | 'card';
@@ -42,10 +66,191 @@ export function updateAssistantDockWandChannel(channelId: number) {
 export function getAssistantDockMinimized() {
   return dockMinimized;
 }
+export function getAssistantDockAutoMinimizedByTour() {
+  return autoMinimizedByTour;
+}
 export function setAssistantDockMinimized(next: boolean) {
+  autoMinimizedByTour = false;
   if (dockMinimized === next) return;
   dockMinimized = next;
   listeners.forEach((listener) => listener());
+}
+export function getAssistantDockDragging() {
+  return dockDragging;
+}
+export function setAssistantDockDragging(next: boolean) {
+  dockDragging = next;
+}
+// Narrow viewports auto-minimize the dock to its 1-tap Peek Pill during a
+// tour/spotlight, tracked separately so ending the tour restores it without
+// ever overriding a manual user minimize.
+export function minimizeAssistantDockForTour() {
+  if (!dockAssistant || dockMinimized) return false;
+  autoMinimizedByTour = true;
+  dockMinimized = true;
+  listeners.forEach((listener) => listener());
+  return true;
+}
+export function restoreAssistantDockAfterTour() {
+  if (!autoMinimizedByTour) return false;
+  autoMinimizedByTour = false;
+  if (!dockMinimized) return false;
+  dockMinimized = false;
+  listeners.forEach((listener) => listener());
+  return true;
+}
+export function subscribeAssistantDockPosition(
+  listener: (next: { x: number; y: number }) => void
+) {
+  positionListeners.add(listener);
+  return () => {
+    positionListeners.delete(listener);
+  };
+}
+export function subscribeAssistantDockLayout(listener: () => void) {
+  layoutListeners.add(listener);
+  return () => {
+    layoutListeners.delete(listener);
+  };
+}
+export function getAssistantDockLayoutRevision() {
+  return dockLayoutRevision;
+}
+export function notifyAssistantDockLayoutChanged() {
+  dockLayoutRevision += 1;
+  layoutListeners.forEach((listener) => listener());
+}
+
+const DOCK_NUDGE_MARGIN = 12;
+const DOCK_TARGET_CLEARANCE = 6;
+
+function rectsOverlap(a: DockRectLike, b: DockRectLike, pad = 0) {
+  return (
+    a.left < b.right + pad &&
+    a.right > b.left - pad &&
+    a.top < b.bottom + pad &&
+    a.bottom > b.top - pad
+  );
+}
+
+function rectIntersectionArea(a: DockRectLike, b: DockRectLike) {
+  const overlapX = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+  const overlapY = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  return overlapX * overlapY;
+}
+
+export function computeNudgedDockPosition({
+  targetRect,
+  dockRect,
+  viewport,
+  margin = DOCK_NUDGE_MARGIN
+}: {
+  targetRect: DockRectLike;
+  dockRect: DockRectLike;
+  viewport: DockViewportLike;
+  margin?: number;
+}): { x: number; y: number } | null {
+  if (!rectsOverlap(dockRect, targetRect, DOCK_TARGET_CLEARANCE)) return null;
+  const vLeft = viewport.left || 0;
+  const vTop = viewport.top || 0;
+  const maxX = vLeft + Math.max(0, viewport.width - dockRect.width);
+  const maxY = vTop + Math.max(0, viewport.height - dockRect.height);
+  const minX = Math.min(vLeft + margin, maxX);
+  const clampedMaxX = Math.max(minX, maxX - margin);
+  const minY = Math.min(vTop + margin, maxY);
+  const clampedMaxY = Math.max(minY, maxY - margin);
+  const clampX = (x: number) => Math.min(Math.max(minX, x), clampedMaxX);
+  const clampY = (y: number) => Math.min(Math.max(minY, y), clampedMaxY);
+
+  const leftEdgeX = clampX(vLeft + margin);
+  const rightEdgeX = clampX(vLeft + viewport.width - dockRect.width - margin);
+  const currentX = clampX(dockRect.left);
+  const currentY = clampY(dockRect.top);
+  const targetCenterX = targetRect.left + targetRect.width / 2;
+  const viewportCenterX = vLeft + viewport.width / 2;
+  const [preferredX, otherX] =
+    targetCenterX >= viewportCenterX
+      ? [leftEdgeX, rightEdgeX]
+      : [rightEdgeX, leftEdgeX];
+
+  const belowY = clampY(targetRect.bottom + margin);
+  const aboveY = clampY(targetRect.top - dockRect.height - margin);
+  const candidates: Array<{ x: number; y: number }> = [
+    { x: preferredX, y: currentY },
+    { x: otherX, y: currentY },
+    { x: currentX, y: belowY },
+    { x: currentX, y: aboveY },
+    { x: preferredX, y: belowY },
+    { x: preferredX, y: aboveY }
+  ];
+
+  const toBox = (pos: { x: number; y: number }): DockRectLike => ({
+    left: pos.x,
+    top: pos.y,
+    right: pos.x + dockRect.width,
+    bottom: pos.y + dockRect.height,
+    width: dockRect.width,
+    height: dockRect.height
+  });
+
+  for (const pad of [DOCK_TARGET_CLEARANCE, 0]) {
+    for (const candidate of candidates) {
+      if (!rectsOverlap(toBox(candidate), targetRect, pad)) {
+        return candidate;
+      }
+    }
+  }
+
+  let best = candidates[0];
+  let bestArea = Infinity;
+  for (const candidate of candidates) {
+    const area = rectIntersectionArea(toBox(candidate), targetRect);
+    if (area < bestArea) {
+      bestArea = area;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+// On desktop viewports (> 767px), slide the open floating dock to a clear
+// edge when a tour or spotlight target overlaps it, keeping Zero/Ciel visible
+// side-by-side instead of minimizing the window.
+export function nudgeAssistantDockAwayFrom(targetRect: DockRectLike): boolean {
+  if (
+    dockDragging ||
+    typeof window === 'undefined' ||
+    typeof document === 'undefined' ||
+    window.innerWidth <= ASSISTANT_DOCK_NARROW_MAX_WIDTH
+  ) {
+    return false;
+  }
+  const dock = document.querySelector('[data-assistant-dock="true"]');
+  if (!dock) return false;
+  if (typeof window.getComputedStyle === 'function') {
+    const style = window.getComputedStyle(dock);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+  }
+  const dockRect = dock.getBoundingClientRect();
+  if (!(dockRect.width > 0 && dockRect.height > 0)) return false;
+  const visible = window.visualViewport;
+  const viewport: DockViewportLike = {
+    width: visible?.width || window.innerWidth,
+    height: visible?.height || window.innerHeight,
+    left: visible?.offsetLeft || 0,
+    top: visible?.offsetTop || 0
+  };
+  const next = computeNudgedDockPosition({ targetRect, dockRect, viewport });
+  if (!next) return false;
+  if (
+    Math.abs(next.x - dockRect.left) < 1 &&
+    Math.abs(next.y - dockRect.top) < 1
+  ) {
+    return false;
+  }
+  view = { ...view, position: next };
+  positionListeners.forEach((listener) => listener(next));
+  return true;
 }
 export function getAssistantAccountEpoch() {
   return accountEpoch;
@@ -155,6 +360,7 @@ export function openAssistantDock(
   const hadStaleWand = !!wandSession && (changed || context !== undefined);
   if (hadStaleWand) wandSession = null;
   dockMinimized = false;
+  autoMinimizedByTour = false;
   dockAssistant = assistant;
   // a new context must reach an already-open dock too
   if (changed || topicChanged || context !== undefined || wasMinimized || hadStaleWand)
@@ -191,6 +397,7 @@ export function openAssistantDockForWand({
   askContext = null;
   askedFromItem = true;
   dockMinimized = false;
+  autoMinimizedByTour = false;
   dockAssistant = assistant;
   wandSession = {
     kind,
@@ -210,6 +417,8 @@ export function closeAssistantDock() {
   askedFromItem = false;
   wandSession = null;
   dockMinimized = false;
+  autoMinimizedByTour = false;
+  dockDragging = false;
   set(null);
 }
 
@@ -289,6 +498,8 @@ export function resetAssistantDock() {
   askedFromItem = false;
   wandSession = null;
   dockMinimized = false;
+  autoMinimizedByTour = false;
+  dockDragging = false;
   view = {};
   dockTopicId = 0;
   dockAssistant = null;

@@ -8,6 +8,7 @@ import {
   getYouTubeVideoId,
   isYouTubeVideoUrl
 } from './youtubeUrlHelpers';
+import { processInternalLink as processInternalLinkCore } from './internalLinkHelpers';
 
 export {
   stripTextColorMarkers,
@@ -1016,11 +1017,7 @@ export function processedURL(url: string): string {
 }
 
 export function processInternalLink(url = '') {
-  const regex =
-    /^(https?:\/\/(?:www\.)?|www\.)(twin-kle\.com|twinkle\.network|localhost:3000)/;
-  const isInternalLink = regex.test(url);
-  const replacedLink = url.replace(regex, '');
-  return { isInternalLink, replacedLink };
+  return processInternalLinkCore(url);
 }
 
 export function queryStringForArray({

@@ -33,9 +33,20 @@ export default function CardThumb({
   );
   const onUpdateAICard = useChatContext((v) => v.actions.onUpdateAICard);
   const [loading, setLoading] = useState(false);
+  const [cardNotFound, setCardNotFound] = useState(false);
 
   useEffect(() => {
-    if (!card?.quality && !cardState?.quality) {
+    setCardNotFound(false);
+    setLoading(false);
+  }, [cardId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (card?.quality || cardState?.quality) {
+      setLoading(false);
+      return;
+    }
+    if (!cardNotFound) {
       initCard();
     }
     async function initCard() {
@@ -43,18 +54,28 @@ export default function CardThumb({
       setLoading(true);
       try {
         const { card: loadedCard } = await loadAICard(cardId);
-        onUpdateAICard({
-          cardId,
-          newState: loadedCard
-        });
+        if (cancelled) return;
+        if (loadedCard) {
+          onUpdateAICard({
+            cardId,
+            newState: loadedCard
+          });
+        } else {
+          setCardNotFound(true);
+        }
       } catch (error) {
         console.error(error);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card, cardId, cardState?.word]);
+  }, [card?.quality, cardId, cardNotFound, cardState?.quality]);
 
   const finalCard = useMemo(
     () => ({

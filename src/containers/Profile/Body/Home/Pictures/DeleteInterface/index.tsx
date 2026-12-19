@@ -1,4 +1,4 @@
-import { pictureGrid } from '../grid';
+import { getPictureGridClass } from '../grid';
 import React from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Picture from './Picture';
@@ -12,11 +12,11 @@ export default function DeleteInterface({
 }) {
   return (
     <ErrorBoundary componentPath="Profile/Body/Home/Pictures/DeleteInterface/index">
-      <div className={pictureGrid}>
-        {remainingPictures.length === 0 ? (
-          <div style={{ fontSize: '2rem' }}>No Pictures</div>
-        ) : (
-          remainingPictures.map((picture) => (
+      {remainingPictures.length === 0 ? (
+        <div style={{ fontSize: '2rem', textAlign: 'center' }}>No Pictures</div>
+      ) : (
+        <div className={getPictureGridClass(remainingPictures.length)}>
+          {remainingPictures.map((picture) => (
             <Picture
               key={picture.id}
               onDelete={(pictureId) =>
@@ -26,9 +26,9 @@ export default function DeleteInterface({
               }
               picture={picture}
             />
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </ErrorBoundary>
   );
 }

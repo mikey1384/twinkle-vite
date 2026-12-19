@@ -17,8 +17,12 @@ export default function CardStrip({
       className={`${cardStripClass} compact-ai-card-multi__preview`}
       onClick={handleClick}
     >
-      {cardIds.map((cardId) => (
-        <PreviewCard key={cardId} cardId={cardId} onSelect={onSelect} />
+      {cardIds.map((cardId, index) => (
+        <PreviewCard
+          key={`${cardId}-${index}`}
+          cardId={cardId}
+          onSelect={onSelect}
+        />
       ))}
     </div>
   );

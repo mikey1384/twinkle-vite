@@ -57,6 +57,7 @@ import {
   subscribeAssistantReplies
 } from './conversationStore';
 import {
+  ASSISTANT_DOCK_NARROW_MAX_WIDTH,
   clearAssistantAskContext,
   clearAssistantDockWand,
   consumeAssistantAskContext,
@@ -70,8 +71,11 @@ import {
   getAssistantDockWand,
   getAssistantAccountEpoch,
   getAssistantDraft,
+  notifyAssistantDockLayoutChanged,
+  setAssistantDockDragging,
   setAssistantDockMinimized,
   setAssistantDraft,
+  subscribeAssistantDockPosition,
   updateAssistantDockWandChannel,
   getAssistantWindowView,
   setAssistantWindowView,
@@ -201,17 +205,18 @@ export function DockWindow({
   const [phone] = useState(() => isMobile(navigator));
   const isNarrow = useNarrowViewport();
   const guideSpotlight = useGuideSpotlightState();
-  const { position, viewport, windowRef, handleStart } = useDraggableWindow(
-    getAssistantWindowView().position || {
-      x: Math.max(
-        8,
-        window.innerWidth -
-          Math.min(WINDOW_WIDTH * uiScale(), window.innerWidth - 16) -
-          8
-      ),
-      y: phone ? 8 : 70 * uiScale()
-    }
-  );
+  const { position, setPosition, dragging, viewport, windowRef, handleStart } =
+    useDraggableWindow(
+      getAssistantWindowView().position || {
+        x: Math.max(
+          8,
+          window.innerWidth -
+            Math.min(WINDOW_WIDTH * uiScale(), window.innerWidth - 16) -
+            8
+        ),
+        y: phone ? 8 : 70 * uiScale()
+      }
+    );
   const [expanded, setExpanded] = useState(
     getAssistantWindowView().expanded ?? !phone
   );
@@ -297,9 +302,37 @@ export function DockWindow({
     const node = scrollRef.current;
     if (node && followBottom.current) node.scrollTop = node.scrollHeight;
   }, [transcript, reply?.text, reply?.thoughts]);
+  const draggingRef = useRef(dragging);
+  draggingRef.current = dragging;
   useEffect(() => {
     setAssistantWindowView({ position, expanded });
   }, [position, expanded]);
+  useEffect(() => {
+    setAssistantDockDragging(dragging);
+    return () => {
+      setAssistantDockDragging(false);
+    };
+  }, [dragging]);
+  useEffect(() => {
+    return subscribeAssistantDockPosition((nextPosition) => {
+      if (draggingRef.current) return;
+      setPosition(nextPosition);
+    });
+  }, [setPosition]);
+  useLayoutEffect(() => {
+    if (!dragging) notifyAssistantDockLayoutChanged();
+  }, [
+    dragging,
+    position.x,
+    position.y,
+    minimized,
+    hidden,
+    showExpanded,
+    isNarrow
+  ]);
+  useEffect(() => {
+    return () => notifyAssistantDockLayoutChanged();
+  }, []);
   // The member switched to Temporary somewhere else (the Home box, the
   // header): this box follows, as a fresh temporary conversation keeping
   // what they pressed Ask on. A live voice call stays until it ends.
@@ -399,15 +432,14 @@ export function DockWindow({
   if (minimized && !hidden) {
     const accent = assistant === 'Ciel' ? '#F3677B' : '#418CEB';
     const peekAtTop = guideSpotlight.active && guideSpotlight.targetNearBottom;
-    const pillSubtitle = guideSpotlight.active && guideSpotlight.targetLabel
-      ? `Tap ${guideSpotlight.targetLabel}`
-      : voice.phase === 'voice'
-        ? voice.speaking
-          ? 'Speaking'
-          : 'Listening'
-        : replying
-          ? 'Working on it…'
-          : 'Tap to open';
+    const pillSubtitle = formatAssistantPeekSubtitle({
+      voicePhase: voice.phase,
+      voiceSpeaking: voice.speaking,
+      replyText: reply?.text,
+      replying,
+      guideSpotlightActive: guideSpotlight.active,
+      guideTargetLabel: guideSpotlight.targetLabel
+    });
     return (
       <button
         {...{ [WEBSITE_AGENT_UI_ATTRIBUTE]: '' }}
@@ -1215,10 +1247,13 @@ export function DockWindow({
 
 function useNarrowViewport() {
   const [narrow, setNarrow] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth <= 640
+    () =>
+      typeof window !== 'undefined' &&
+      window.innerWidth <= ASSISTANT_DOCK_NARROW_MAX_WIDTH
   );
   useEffect(() => {
-    const update = () => setNarrow(window.innerWidth <= 640);
+    const update = () =>
+      setNarrow(window.innerWidth <= ASSISTANT_DOCK_NARROW_MAX_WIDTH);
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, []);
@@ -1401,6 +1436,33 @@ function DockWandCardHost({
       }}
     />
   );
+}
+
+export function formatAssistantPeekSubtitle({
+  voicePhase,
+  voiceSpeaking,
+  replyText,
+  replying,
+  guideSpotlightActive,
+  guideTargetLabel
+}: {
+  voicePhase?: string;
+  voiceSpeaking?: boolean;
+  replyText?: string;
+  replying?: boolean;
+  guideSpotlightActive?: boolean;
+  guideTargetLabel?: string;
+}) {
+  if (voicePhase === 'voice') {
+    return voiceSpeaking ? 'Speaking' : 'Listening';
+  }
+  const preview = replyText ? plainPreview(replyText) : '';
+  if (preview) return preview;
+  if (replying) return 'Working on it…';
+  if (guideSpotlightActive && guideTargetLabel) {
+    return `Tap ${guideTargetLabel}`;
+  }
+  return 'Tap to open';
 }
 
 function plainPreview(text: string) {

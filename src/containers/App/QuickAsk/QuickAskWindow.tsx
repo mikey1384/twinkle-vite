@@ -29,6 +29,7 @@ import {
   type AskSuggestion
 } from './askSuggestions';
 import {
+  ASSISTANT_DOCK_NARROW_MAX_WIDTH,
   getAssistantWindowView,
   openAssistantDock,
   setAssistantWindowView,
@@ -150,14 +151,18 @@ export default function QuickAskWindow({
   const [switchError, setSwitchError] = useState('');
   const [text, setText] = useState('');
   const [minimized, setMinimized] = useState(false);
+  const autoMinimizedByTourRef = useRef(false);
   const [isNarrow, setIsNarrow] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth <= 640
+    () =>
+      typeof window !== 'undefined' &&
+      window.innerWidth <= ASSISTANT_DOCK_NARROW_MAX_WIDTH
   );
   const guideSpotlight = useGuideSpotlightState();
   const [sessionError, setSessionError] = useState('');
 
   useEffect(() => {
-    const update = () => setIsNarrow(window.innerWidth <= 640);
+    const update = () =>
+      setIsNarrow(window.innerWidth <= ASSISTANT_DOCK_NARROW_MAX_WIDTH);
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, []);
@@ -192,6 +197,7 @@ export default function QuickAskWindow({
     inputRef.current?.focus();
     const timer = window.setTimeout(() => inputRef.current?.focus(), 50);
     const stopFocus = subscribeQuickAskFocus(() => {
+      autoMinimizedByTourRef.current = false;
       setMinimized(false);
       window.setTimeout(() => inputRef.current?.focus(), 30);
     });
@@ -231,6 +237,7 @@ export default function QuickAskWindow({
   useEffect(() => {
     if (handledRequestRef.current === request.nonce) return;
     handledRequestRef.current = request.nonce;
+    autoMinimizedByTourRef.current = false;
     setMinimized(false);
     if (request.context) setContext(request.context);
     if (request.question.trim()) {
@@ -243,8 +250,20 @@ export default function QuickAskWindow({
   }, [request.nonce]);
 
   useEffect(() => {
-    if (guideSpotlight.active && window.innerWidth <= 640) {
-      setMinimized(true);
+    if (
+      guideSpotlight.active &&
+      window.innerWidth <= ASSISTANT_DOCK_NARROW_MAX_WIDTH
+    ) {
+      setMinimized((currentlyMinimized) => {
+        if (!currentlyMinimized) {
+          autoMinimizedByTourRef.current = true;
+          return true;
+        }
+        return currentlyMinimized;
+      });
+    } else if (!guideSpotlight.active && autoMinimizedByTourRef.current) {
+      autoMinimizedByTourRef.current = false;
+      setMinimized(false);
     }
   }, [guideSpotlight.active]);
 
@@ -262,7 +281,10 @@ export default function QuickAskWindow({
         type="button"
         data-assistant-peek-pill="quick-ask"
         aria-label={`Open Quick Ask ${agent}`}
-        onClick={() => setMinimized(false)}
+        onClick={() => {
+          autoMinimizedByTourRef.current = false;
+          setMinimized(false);
+        }}
         className={css`
           position: fixed;
           z-index: 2147482999;
@@ -463,7 +485,10 @@ export default function QuickAskWindow({
           data-no-drag=""
           aria-label={`Minimize Quick Ask ${agent}`}
           title="Minimize"
-          onClick={() => setMinimized(true)}
+          onClick={() => {
+            autoMinimizedByTourRef.current = false;
+            setMinimized(true);
+          }}
           className={css`
             width: 36px;
             flex-shrink: 0;

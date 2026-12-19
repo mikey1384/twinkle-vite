@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import {
   getAiEnergyDisplay,
@@ -31,6 +31,8 @@ interface AiUsagePolicy extends AiEnergyDisplayPolicy {
 
 export function useDraggableWindow(initialPosition: { x: number; y: number }) {
   const [position, setPosition] = useState(initialPosition);
+  const [dragging, setDragging] = useState(false);
+  const draggingRef = useRef(false);
   const [viewport, setViewport] = useState(() => ({
     width: window.visualViewport?.width || window.innerWidth,
     height: window.visualViewport?.height || window.innerHeight,
@@ -62,6 +64,18 @@ export function useDraggableWindow(initialPosition: { x: number; y: number }) {
       )
     };
   }
+  const clampRef = useRef(clamp);
+  clampRef.current = clamp;
+
+  const setClampedPosition = useCallback((next: { x: number; y: number }) => {
+    if (draggingRef.current) return;
+    setPosition((current) => {
+      const clamped = clampRef.current(next);
+      return clamped.x === current.x && clamped.y === current.y
+        ? current
+        : clamped;
+    });
+  }, []);
 
   // The handle (.draggable-area; the chat window's whole top bar) moves the
   // window, the same for a mouse and a finger. A press
@@ -94,17 +108,21 @@ export function useDraggableWindow(initialPosition: { x: number; y: number }) {
     } catch {
       /* The pointer may already be gone; the drag then just doesn't start. */
     }
-    let dragging = false;
+    let isDragging = false;
     function handleMove(event: PointerEvent) {
       if (event.pointerId !== pointerId) return;
       if (
-        !dragging &&
+        !isDragging &&
         Math.hypot(event.clientX - start.x, event.clientY - start.y) <
           DRAG_THRESHOLD_PX
       ) {
         return;
       }
-      dragging = true;
+      if (!isDragging) {
+        isDragging = true;
+        draggingRef.current = true;
+        setDragging(true);
+      }
       event.preventDefault();
       setPosition(
         clamp({
@@ -115,7 +133,7 @@ export function useDraggableWindow(initialPosition: { x: number; y: number }) {
     }
     function handleEnd(event: PointerEvent) {
       if (event.pointerId !== pointerId) return;
-      if (dragging) swallowNextClick();
+      if (isDragging) swallowNextClick();
       stopDragging.current?.();
     }
     handle.addEventListener('pointermove', handleMove, { passive: false });
@@ -133,6 +151,10 @@ export function useDraggableWindow(initialPosition: { x: number; y: number }) {
         }
       } catch {
         /* Already released. */
+      }
+      if (isDragging) {
+        draggingRef.current = false;
+        setDragging(false);
       }
       stopDragging.current = null;
     };
@@ -162,7 +184,14 @@ export function useDraggableWindow(initialPosition: { x: number; y: number }) {
     };
   }, []);
 
-  return { position, viewport, windowRef, handleStart };
+  return {
+    position,
+    setPosition: setClampedPosition,
+    dragging,
+    viewport,
+    windowRef,
+    handleStart
+  };
 }
 
 export function EnergyBattery({

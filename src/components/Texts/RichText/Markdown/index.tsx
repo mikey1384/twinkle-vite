@@ -10,7 +10,13 @@ import rehypeKatex from 'rehype-katex';
 import parse from 'html-react-parser';
 import parseStyle from 'style-to-object';
 import EmbeddedComponent from './EmbeddedComponent';
+import AICardGroupComponent from './EmbeddedComponent/InternalComponent/AICardComponent/AICardGroupComponent';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import {
+  AI_CARD_GROUP_ATTR,
+  parseAICardGroupIds
+} from '~/helpers/aiCardEmbedHelpers';
+import rehypeGroupAICards from './helpers/rehypeGroupAICards';
 import PdfAttachmentLink from '~/components/PdfAttachment/Link';
 import { getPdfAttachmentName } from '~/helpers/pdfAttachment';
 import { measureOwnerLayout } from '~/helpers/ownerTrace';
@@ -47,6 +53,16 @@ import type {
 } from '../embedPreviewMode';
 
 const SECTION_LABEL_CLASS = 'rich-text-section-label';
+const aiCardGroupEmbedWrapperClass = css`
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0.65rem 0;
+`;
 
 function Markdown({
   contentId,
@@ -126,23 +142,35 @@ function Markdown({
         textForMarkdown = protectCurrencyLiteralsOutsideMath(preprocessedText);
       }
 
-      const markupString = measureOwnerLayout('markdown-parse', () => isAIMessage
-        ? unified()
+      const shouldGroupAICards = !isProfileComponent && contentType !== 'user';
+      const markupString = measureOwnerLayout('markdown-parse', () => {
+        if (isAIMessage) {
+          const processor = unified()
             .use(remarkParse)
             .use(remarkGfm)
             .use(remarkMath)
-            .use(remarkRehype)
+            .use(remarkRehype);
+          if (shouldGroupAICards) {
+            processor.use(rehypeGroupAICards);
+          }
+          return processor
             .use(rehypeKatex)
             .use(rehypeStringify)
             .processSync(textForMarkdown)
-            .toString()
-        : unified()
-            .use(remarkParse)
-            .use(remarkGfm)
-            .use(remarkRehype)
-            .use(rehypeStringify)
-            .processSync(preprocessedText)
-            .toString());
+            .toString();
+        }
+        const processor = unified()
+          .use(remarkParse)
+          .use(remarkGfm)
+          .use(remarkRehype);
+        if (shouldGroupAICards) {
+          processor.use(rehypeGroupAICards);
+        }
+        return processor
+          .use(rehypeStringify)
+          .processSync(preprocessedText)
+          .toString();
+      });
 
       const finalString = isAIMessage
         ? restoreCurrencyPlaceholders(markupString)
@@ -304,6 +332,29 @@ function Markdown({
                       {convertToJSX(domNode.children || [])}
                     </span>
                   );
+                }
+                case 'div': {
+                  const cardGroupAttr = domNode.attribs?.[AI_CARD_GROUP_ATTR];
+                  if (cardGroupAttr) {
+                    if (isInvisible) return <Fragment />;
+                    const cardIds = parseAICardGroupIds(cardGroupAttr);
+                    if (cardIds.length < 2) return <Fragment />;
+                    return (
+                      <div
+                        className={`rich-text-embedded-component${
+                          isPreview
+                            ? ' rich-text-embedded-component--preview'
+                            : ''
+                        } rich-text-embedded-component--fluid ${aiCardGroupEmbedWrapperClass}`}
+                      >
+                        <AICardGroupComponent
+                          cardIds={cardIds}
+                          isPreview={isPreview}
+                        />
+                      </div>
+                    );
+                  }
+                  break;
                 }
                 case 'img': {
                   // Measure the prose only. A second card here would mount
@@ -607,6 +658,25 @@ function Markdown({
         }
         const commonProps: { [key: string]: any } = attribs;
         const key = `${TagName || node.type}-${index}`;
+        if (TagName === 'div' && attribs?.[AI_CARD_GROUP_ATTR]) {
+          if (isInvisible) return null;
+          const cardIds = parseAICardGroupIds(attribs[AI_CARD_GROUP_ATTR]);
+          if (cardIds.length < 2) return null;
+          return (
+            <ErrorBoundary
+              componentPath={`${componentPath}/convertToJSX/aiCardGroup`}
+              key={key}
+            >
+              <div
+                className={`rich-text-embedded-component${
+                  isPreview ? ' rich-text-embedded-component--preview' : ''
+                } rich-text-embedded-component--fluid ${aiCardGroupEmbedWrapperClass}`}
+              >
+                <AICardGroupComponent cardIds={cardIds} isPreview={isPreview} />
+              </div>
+            </ErrorBoundary>
+          );
+        }
         switch (TagName) {
           case 'a': {
             let href = unescapeEqualSignAndDash(attribs?.href || '');

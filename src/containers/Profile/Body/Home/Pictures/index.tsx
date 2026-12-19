@@ -7,7 +7,7 @@ import Icon from '~/components/Icon';
 import DeleteInterface from './DeleteInterface';
 import AddPictureModal from './AddPictureModal';
 import { useAppContext, useKeyContext } from '~/contexts';
-import { pictureGrid } from './grid';
+import { getPictureGridClass } from './grid';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import ReorderInterface from './ReorderInterface';
 import NoPictures from './NoPictures';
@@ -208,6 +208,8 @@ export default function Pictures({
     return null;
   }
 
+  const displayedPictures = expanded ? pictures : pictures.slice(0, 8);
+
   return (
     <ErrorBoundary componentPath="Profile/Body/Home/Pictures/index">
       {pictures && pictures.length > 0 ? (
@@ -242,18 +244,16 @@ export default function Pictures({
               />
             ) : (
               <>
-                <div className={pictureGrid}>
-                  {(expanded ? pictures : pictures.slice(0, 8)).map(
-                    (picture) => (
-                      <Frame
-                        key={picture.id}
-                        picture={picture}
-                        counts={counts?.[picture.id]}
-                        userIsUploader={profileId === userId}
-                        onUpdatePictureCaption={handleUpdatePictureCaption}
-                      />
-                    )
-                  )}
+                <div className={getPictureGridClass(displayedPictures.length)}>
+                  {displayedPictures.map((picture) => (
+                    <Frame
+                      key={picture.id}
+                      picture={picture}
+                      counts={counts?.[picture.id]}
+                      userIsUploader={profileId === userId}
+                      onUpdatePictureCaption={handleUpdatePictureCaption}
+                    />
+                  ))}
                 </div>
                 {pictures.length > 8 && (
                   <Button

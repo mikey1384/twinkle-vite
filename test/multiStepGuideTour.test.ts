@@ -531,11 +531,15 @@ test('WebsiteAgentSpotlight renders tours above modals and keeps single-step spo
   );
   const guideRing = Number(/GUIDE_RING_Z_INDEX = (\d+)/.exec(source)![1]);
   const guideCard = Number(/GUIDE_CARD_Z_INDEX = (\d+)/.exec(source)![1]);
+  const agentRing = Number(/AGENT_RING_Z_INDEX = (\d+)/.exec(source)![1]);
+  const agentCard = Number(/AGENT_CARD_Z_INDEX = (\d+)/.exec(source)![1]);
   const dock = Number(
     /assistantDock:\s*([\d_]+)/.exec(zIndexSource)![1].replace(/_/g, '')
   );
   assert.ok(guideRing > modalMax && guideCard > modalMax, 'tour sits above every modal');
   assert.ok(guideCard < dock, 'the Zero/Ciel dock stays tappable above the tour');
+  assert.ok(agentRing > modalMax && agentCard > modalMax, 'agent spotlight sits above every modal');
+  assert.ok(agentCard < dock, 'the Zero/Ciel dock stays undimmed and tappable above agent spotlights');
   // The dimming ring never takes clicks, so SatchelModal stays usable.
   assert.match(source, /pointer-events: none;/);
   // Tours never end on outside taps or a timer; Esc is captured so the modal

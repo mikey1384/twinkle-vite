@@ -5,6 +5,10 @@ import {
   parseAppDomainEmbedLink,
   parseLumineAppHostLink
 } from './lumineAppEmbedLinks';
+import { processInternalLink } from './internalLinkHelpers';
+
+export const AI_CARD_GROUP_ATTR = 'data-ai-card-group';
+export const MAX_AI_CARD_GROUP_SIZE = 50;
 
 export type InternalEmbedPreviewKind =
   | 'achievement'
@@ -82,6 +86,90 @@ export function getRichEmbedPreviewLayout({
 
 export function isAICardEmbedSrc(src: string) {
   return getInternalEmbedPreviewInfo(src)?.kind === 'aiCard';
+}
+
+export function extractSingleAICardId(src: string): number | null {
+  if (typeof src !== 'string') return null;
+  const cleanedSrc = unescapeMarkdownUrlChars(src)
+    .replace(/<u>|<\/u>/g, '__')
+    .trim();
+  if (!cleanedSrc) return null;
+
+  const { isInternalLink, replacedLink } = processInternalLink(cleanedSrc);
+  if (!isInternalLink || !replacedLink || replacedLink.startsWith('//')) {
+    return null;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(
+      replacedLink.startsWith('/') ? replacedLink : `/${replacedLink}`,
+      'https://twinkle.local'
+    );
+  } catch {
+    return null;
+  }
+
+  const segments = url.pathname.split('/').filter(Boolean);
+  const isAICardsRoute =
+    (segments.length === 1 && segments[0] === 'ai-cards') ||
+    (segments.length === 2 &&
+      segments[0] === 'chat' &&
+      segments[1] === 'ai-cards');
+  if (!isAICardsRoute) return null;
+
+  for (const [key, value] of url.searchParams.entries()) {
+    if (key.startsWith('search[') && value.trim()) {
+      return null;
+    }
+  }
+
+  const rawCardId = url.searchParams.get('cardId')?.trim();
+  if (!rawCardId || !/^[1-9]\d*$/.test(rawCardId)) return null;
+
+  const cardId = Number(rawCardId);
+  return Number.isSafeInteger(cardId) && cardId > 0 ? cardId : null;
+}
+
+export function parseAICardGroupIds(value: unknown): number[] {
+  if (typeof value !== 'string') return [];
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+
+  const ids: number[] = [];
+  for (const part of trimmed.split(',')) {
+    if (ids.length >= MAX_AI_CARD_GROUP_SIZE) break;
+    const token = part.trim();
+    if (!/^[1-9]\d*$/.test(token)) continue;
+    const id = Number(token);
+    if (Number.isSafeInteger(id) && id > 0) {
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+function unescapeMarkdownUrlChars(text: string): string {
+  if (
+    !(
+      text.includes('\\=') ||
+      text.includes('%5C=') ||
+      text.includes('\\-') ||
+      text.includes('\\_') ||
+      text.includes('%5C-') ||
+      text.includes('%5C_') ||
+      text.includes('%5F')
+    )
+  ) {
+    return text;
+  }
+
+  return text
+    .replace(/%5C/gi, '\\')
+    .replace(/\\=/g, '=')
+    .replace(/\\-/g, '-')
+    .replace(/\\_/g, '_')
+    .replace(/%5F/gi, '_');
 }
 
 export function getAICardCollectionEmbedPreviewTitle(src: string) {

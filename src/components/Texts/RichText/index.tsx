@@ -1080,7 +1080,7 @@ function RichText({
             display: flex;
             align-items: center;
             gap: calc(8 * var(--px));
-            margin-top: 0.45rem;
+            margin-top: 0.55rem;
             justify-content: ${
               isOverflown &&
               !isPreview &&
@@ -1101,7 +1101,12 @@ function RichText({
               type="button"
               aria-expanded={isExpanded}
               className={cx(
-                getTactileActionClass({ variant: 'subtle' }),
+                isStatusMsg
+                  ? getTactileActionClass({ variant: 'subtle' })
+                  : getTactileActionClass({
+                      variant: 'accentTint',
+                      size: 'compact'
+                    }),
                 css`
                   && {
                     ${isStatusMsg

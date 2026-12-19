@@ -1,4 +1,4 @@
-import { pictureGrid } from '../grid';
+import { getPictureGridClass } from '../grid';
 import React, { useMemo } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Picture from './Picture';
@@ -27,21 +27,26 @@ export default function ReorderInterface({
     return objectify(pictures);
   }, [pictures]);
 
+  const orderedPictures = reorderedPictureIds
+    .map((pictureId) => {
+      const picture = pictureObj[pictureId];
+      if (!picture) {
+        console.error(`Picture with id ${pictureId} not found`);
+        return null;
+      }
+      return { pictureId, picture };
+    })
+    .filter(
+      (entry): entry is { pictureId: number | string; picture: Picture } =>
+        Boolean(entry)
+    );
+
   return (
     <ErrorBoundary componentPath="Profile/Body/Home/Pictures/ReorderInterface/index">
-      <div className={pictureGrid}>
-        {reorderedPictureIds.map((pictureId) => {
-          const picture = pictureObj[pictureId];
-
-          if (!picture) {
-            console.error(`Picture with id ${pictureId} not found`);
-            return null;
-          }
-
-          return (
-            <Picture key={pictureId} picture={picture} onMove={handleMove} />
-          );
-        })}
+      <div className={getPictureGridClass(orderedPictures.length)}>
+        {orderedPictures.map(({ pictureId, picture }) => (
+          <Picture key={pictureId} picture={picture} onMove={handleMove} />
+        ))}
       </div>
     </ErrorBoundary>
   );
