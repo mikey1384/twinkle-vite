@@ -1,7 +1,16 @@
 import React from 'react';
+import { css } from '@emotion/css';
+import { getTactileActionClass } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import RichText from '~/components/Texts/RichText';
+import { mobileMaxWidth } from '~/constants/css';
 import LumineLiveActivityCard from './LumineLiveActivityCard';
+import {
+  shouldShowBuildingActionRow,
+  shouldShowBuildingCancelButton,
+  shouldShowWatchLumineCodeButton,
+  WATCH_LUMINE_CODE_LABEL
+} from './watchLumineCodeHelpers';
 import type {
   ProjectChannelLiveRunState,
   ProjectChannelMessage,
@@ -20,6 +29,24 @@ import {
   voteRowClass
 } from './styles';
 
+const watchLumineCodeBtnClass = getTactileActionClass({
+  variant: 'accentTint',
+  size: 'compact',
+  className: css`
+    && {
+      --tw-action-h: calc(33 * var(--px));
+      padding: 0 calc(12 * var(--px));
+      font-size: calc(13 * var(--px));
+      font-weight: 700;
+      @media (max-width: ${mobileMaxWidth}) {
+        --tw-action-h: calc(32 * var(--px));
+        padding: 0 calc(10.5 * var(--px));
+        font-size: calc(12.5 * var(--px));
+      }
+    }
+  `
+});
+
 export default function ProjectChannelLumineBody({
   surface = 'chat',
   messageId,
@@ -33,6 +60,7 @@ export default function ProjectChannelLumineBody({
   onDismissProposal,
   onFallbackCliTask,
   onCancelCliTask,
+  onWatchLumineCode,
   onTryOptionB,
   onHandToCli,
   onInspectPreview,
@@ -51,6 +79,7 @@ export default function ProjectChannelLumineBody({
   onDismissProposal?: (messageId: number) => void;
   onFallbackCliTask?: (taskId: number) => void;
   onCancelCliTask?: (taskId: number) => void;
+  onWatchLumineCode?: () => void;
   onTryOptionB?: (sourceMessageId: number) => void;
   onHandToCli?: (message: ProjectChannelMessage) => void;
   onInspectPreview?: (artifactVersionId: number) => void;
@@ -63,6 +92,28 @@ export default function ProjectChannelLumineBody({
     meta?.kind === 'lumine_proposal' &&
     (meta.proposalStatus === 'proposed' || meta.proposalStatus === 'failed');
   const isBuilding = meta?.proposalStatus === 'building';
+  const cliTaskId = Number(meta?.cliMeta?.taskId || 0);
+  const showWatchLumineCode = shouldShowWatchLumineCodeButton({
+    isBuilding,
+    isFounder,
+    isViaLumineCli,
+    hasHandler: Boolean(onWatchLumineCode)
+  });
+  const showBuildingCancel = shouldShowBuildingCancelButton({
+    isBuilding,
+    isFounder,
+    isViaLumineCli,
+    hasDismissHandler: Boolean(onDismissProposal),
+    cliTaskId
+  });
+  const showBuildingActions = shouldShowBuildingActionRow({
+    isBuilding,
+    isFounder,
+    isViaLumineCli,
+    hasWatchHandler: Boolean(onWatchLumineCode),
+    hasDismissHandler: Boolean(onDismissProposal),
+    cliTaskId
+  });
   const hasPreview = Boolean(meta?.artifactVersionId);
   const diff = meta?.diffSummary;
   const votes = projectMessage?.votes || {
@@ -93,50 +144,53 @@ export default function ProjectChannelLumineBody({
             surface={surface}
             messageId={messageId}
           />
-          {isFounder &&
-          (onDismissProposal ||
-            (isViaLumineCli && Number(meta?.cliMeta?.taskId || 0) > 0)) ? (
+          {showBuildingActions ? (
             <div className={voteRowClass}>
-              {isViaLumineCli &&
-              Number(meta?.cliMeta?.taskId || 0) > 0 &&
-              onFallbackCliTask ? (
+              {showWatchLumineCode && onWatchLumineCode ? (
+                <button
+                  type="button"
+                  className={watchLumineCodeBtnClass}
+                  onClick={onWatchLumineCode}
+                  data-testid={`watch-lumine-code-btn-${messageId}`}
+                >
+                  <Icon icon="code" />
+                  {WATCH_LUMINE_CODE_LABEL}
+                </button>
+              ) : null}
+              {isViaLumineCli && cliTaskId > 0 && onFallbackCliTask ? (
                 <button
                   type="button"
                   className={approvePrimaryBtnClass}
-                  disabled={
-                    actionBusyId === `fallback-${meta!.cliMeta!.taskId}`
-                  }
-                  onClick={() =>
-                    onFallbackCliTask(Number(meta!.cliMeta!.taskId))
-                  }
+                  disabled={actionBusyId === `fallback-${cliTaskId}`}
+                  onClick={() => onFallbackCliTask(cliTaskId)}
                   data-testid={`fallback-builtin-lumine-btn-${messageId}`}
                 >
                   <Icon icon="sparkles" />
-                  {actionBusyId === `fallback-${meta!.cliMeta!.taskId}`
+                  {actionBusyId === `fallback-${cliTaskId}`
                     ? 'Switching...'
                     : 'Run with Built-In Lumine instead'}
                 </button>
               ) : null}
-              <button
-                type="button"
-                className={secondaryActionBtnClass}
-                disabled={
-                  actionBusyId === `dismiss-${messageId}` ||
-                  (Number(meta?.cliMeta?.taskId || 0) > 0 &&
-                    actionBusyId === `cancel-cli-${meta!.cliMeta!.taskId}`)
-                }
-                onClick={() => {
-                  const cliTaskId = Number(meta?.cliMeta?.taskId || 0);
-                  if (isViaLumineCli && cliTaskId > 0 && onCancelCliTask) {
-                    onCancelCliTask(cliTaskId);
-                  } else {
-                    onDismissProposal?.(messageId);
+              {showBuildingCancel ? (
+                <button
+                  type="button"
+                  className={secondaryActionBtnClass}
+                  disabled={
+                    actionBusyId === `dismiss-${messageId}` ||
+                    (cliTaskId > 0 && actionBusyId === `cancel-cli-${cliTaskId}`)
                   }
-                }}
-                data-testid={`cancel-lumine-btn-${messageId}`}
-              >
-                Cancel
-              </button>
+                  onClick={() => {
+                    if (isViaLumineCli && cliTaskId > 0 && onCancelCliTask) {
+                      onCancelCliTask(cliTaskId);
+                    } else {
+                      onDismissProposal?.(messageId);
+                    }
+                  }}
+                  data-testid={`cancel-lumine-btn-${messageId}`}
+                >
+                  Cancel
+                </button>
+              ) : null}
             </div>
           ) : null}
         </>

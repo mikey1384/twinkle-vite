@@ -1,4 +1,4 @@
-import React, { RefObject, useEffect, useMemo, useState } from 'react';
+import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import {
@@ -25,6 +25,12 @@ import {
   DEFAULT_BUILD_CHAT_PANEL_WIDTH,
   MIN_BUILD_CHAT_PANEL_WIDTH
 } from './constants';
+import {
+  canApplyWorkspaceStageTab,
+  resolveInitialWorkspaceStageTab,
+  resolveNextInitialStageTabTransition,
+  type InitialStageTabIntent
+} from './helpers/initialStageTab';
 import type { MobilePanelTab, MobilePanelTabIntent } from './types';
 
 const panelShellClass = css`
@@ -69,6 +75,11 @@ interface WorkspaceProps {
   chatPanelProps: Omit<ChatPanelProps, 'className' | 'workshopScale'>;
   communicationPanelShown: boolean;
   isDesktopWorkspaceLayout: boolean;
+  initialStageTabIntent?: InitialStageTabIntent | null;
+  onConsumeInitialStageTabIntent?: (
+    key: string,
+    options?: { applied: boolean }
+  ) => void;
   mobilePanelTabIntent: MobilePanelTabIntent;
   onMobilePanelTabChange: (tab: MobilePanelTab) => void;
   onWorkspaceResizeKeyDown: (
@@ -90,6 +101,8 @@ export default function Workspace({
   buildWorkshopScale,
   chatPanelProps,
   communicationPanelShown,
+  initialStageTabIntent = null,
+  onConsumeInitialStageTabIntent,
   mobilePanelTabIntent,
   onMobilePanelTabChange,
   showMainProjectNavigation,
@@ -99,8 +112,28 @@ export default function Workspace({
   workspaceShellRef
 }: WorkspaceProps) {
   const navigate = useNavigate();
-  const [activeStageTab, setActiveStageTab] =
-    useState<WorkspaceViewMode>('preview');
+  const codeWorkspaceAvailable =
+    previewPanelProps.codeWorkspaceAvailable !== false;
+  const [activeStageTab, setActiveStageTab] = useState<WorkspaceViewMode>(() =>
+    resolveInitialWorkspaceStageTab({
+      requestedTab: initialStageTabIntent?.tab || null,
+      codeWorkspaceAvailable
+    })
+  );
+  const consumedInitialStageTabKeyRef = useRef<string | null>(
+    initialStageTabIntent &&
+      canApplyWorkspaceStageTab(
+        initialStageTabIntent.tab,
+        codeWorkspaceAvailable
+      )
+      ? initialStageTabIntent.key
+      : null
+  );
+  const notifiedConsumedInitialStageTabKeyRef = useRef<string | null>(null);
+  const onConsumeInitialStageTabIntentRef = useRef(
+    onConsumeInitialStageTabIntent
+  );
+  onConsumeInitialStageTabIntentRef.current = onConsumeInitialStageTabIntent;
   const [appHelperSlotEl, setAppHelperSlotEl] =
     useState<HTMLSpanElement | null>(null);
   const { waitingToSend: branchWaitingToSend } = useBranchSendToOwner(
@@ -114,8 +147,35 @@ export default function Workspace({
     setMobileSheetOpen(mobilePanelTabIntent.tab !== 'preview');
   }, [mobilePanelTabIntent.tab, mobilePanelTabIntent.version]);
 
-  const codeWorkspaceAvailable =
-    previewPanelProps.codeWorkspaceAvailable !== false;
+  useEffect(() => {
+    if (!initialStageTabIntent) return;
+    if (consumedInitialStageTabKeyRef.current === initialStageTabIntent.key) {
+      if (
+        notifiedConsumedInitialStageTabKeyRef.current !==
+        initialStageTabIntent.key
+      ) {
+        notifiedConsumedInitialStageTabKeyRef.current =
+          initialStageTabIntent.key;
+        onConsumeInitialStageTabIntentRef.current?.(
+          initialStageTabIntent.key,
+          { applied: true }
+        );
+      }
+      return;
+    }
+    const transition = resolveNextInitialStageTabTransition({
+      intent: initialStageTabIntent,
+      consumedKey: consumedInitialStageTabKeyRef.current,
+      codeWorkspaceAvailable
+    });
+    if (!transition.shouldApply || !transition.nextTab) return;
+    consumedInitialStageTabKeyRef.current = transition.nextConsumedKey;
+    notifiedConsumedInitialStageTabKeyRef.current = transition.nextConsumedKey;
+    setActiveStageTab(transition.nextTab);
+    onConsumeInitialStageTabIntentRef.current?.(initialStageTabIntent.key, {
+      applied: true
+    });
+  }, [codeWorkspaceAvailable, initialStageTabIntent]);
 
   const stageTabs = useMemo<ArtifactWorkspaceTab[]>(() => {
     const list: ArtifactWorkspaceTab[] = [
@@ -130,6 +190,16 @@ export default function Workspace({
   }, [codeWorkspaceAvailable]);
 
   function handleTabChange(nextTabId: ArtifactWorkspaceTabId) {
+    if (
+      initialStageTabIntent &&
+      consumedInitialStageTabKeyRef.current !== initialStageTabIntent.key
+    ) {
+      consumedInitialStageTabKeyRef.current = initialStageTabIntent.key;
+      notifiedConsumedInitialStageTabKeyRef.current = initialStageTabIntent.key;
+      onConsumeInitialStageTabIntentRef.current?.(initialStageTabIntent.key, {
+        applied: false
+      });
+    }
     const resolved = (
       nextTabId === 'code' ||
       nextTabId === 'changes' ||

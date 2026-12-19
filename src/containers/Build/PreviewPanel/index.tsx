@@ -588,6 +588,10 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         });
       },
       showCode(filePath?: string) {
+        if (!codeWorkspaceAvailable) return;
+        if (isShowingStreamingCode) {
+          streamingAutoFollowEnabledRef.current = true;
+        }
         setViewMode('code');
         if (filePath) {
           setActiveFilePath(normalizeProjectFilePath(filePath));

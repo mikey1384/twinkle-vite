@@ -63,6 +63,7 @@ export default function ProjectMessageRow({
   onDismissProposal,
   onFallbackCliTask,
   onCancelCliTask,
+  onWatchLumineCode,
   onTryOptionB,
   onHandToCli,
   onOpenCliGuide,
@@ -84,6 +85,7 @@ export default function ProjectMessageRow({
   onDismissProposal?: (messageId: number) => void;
   onFallbackCliTask?: (taskId: number) => void;
   onCancelCliTask?: (taskId: number) => void;
+  onWatchLumineCode?: () => void;
   onTryOptionB: (sourceMessageId: number) => void;
   onHandToCli: (message: ProjectChannelMessage) => void;
   onOpenCliGuide: (agentLabel?: string | null) => void;
@@ -175,6 +177,7 @@ export default function ProjectMessageRow({
             onDismissProposal={onDismissProposal}
             onFallbackCliTask={onFallbackCliTask}
             onCancelCliTask={onCancelCliTask}
+            onWatchLumineCode={onWatchLumineCode}
             onTryOptionB={onTryOptionB}
             onHandToCli={onHandToCli}
             onInspectPreview={onInspectPreview}

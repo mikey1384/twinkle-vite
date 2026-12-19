@@ -13,7 +13,14 @@ import type {
   ChatPanelProps
 } from './ChatPanel/types';
 import CollaborationPanel from './CollaborationPanel';
+import { NARROW_BREAKPOINT_PX } from '~/components/ArtifactWorkspace';
 import ProjectChannel from '~/components/Build/ProjectChannel';
+import {
+  normalizeInitialStageTab,
+  shouldCloseMobileSheetForInitialStageTab,
+  stripInitialStageTabFromRouteState
+} from './helpers/initialStageTab';
+import type { WorkspaceViewMode } from '../PreviewPanel/constants/workspaceView';
 import Icon from '~/components/Icon';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
@@ -299,6 +306,36 @@ export default function BuildEditor({
   const routeSayHiToLumine =
     new URLSearchParams(location.search).get('sayHi') === 'lumine';
   const routeOpenVersionsPanel = Boolean(routeState.openVersionsPanel);
+  const routeInitialStageTab = normalizeInitialStageTab(
+    routeState.initialStageTab
+  );
+  const initialStageTabIntentKey = routeInitialStageTab
+    ? `${location.key}:${build.id}:${routeInitialStageTab}`
+    : '';
+  const initialStageTabIntent = useMemo(
+    () =>
+      routeInitialStageTab
+        ? {
+            tab: routeInitialStageTab,
+            key: initialStageTabIntentKey
+          }
+        : null,
+    [initialStageTabIntentKey, routeInitialStageTab]
+  );
+  const consumedInitialStageTabKeyRef = useRef('');
+  const [isNarrowLayout, setIsNarrowLayout] = useState(
+    () =>
+      typeof window !== 'undefined' && window.innerWidth < NARROW_BREAKPOINT_PX
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    function syncNarrowLayout() {
+      setIsNarrowLayout(window.innerWidth < NARROW_BREAKPOINT_PX);
+    }
+    syncNarrowLayout();
+    window.addEventListener('resize', syncNarrowLayout);
+    return () => window.removeEventListener('resize', syncNarrowLayout);
+  }, []);
   useLayoutEffect(() => {
     const unlockAppShellScrollSurface = lockAppShellScrollSurface();
     resetAppShellScroll();
@@ -382,6 +419,7 @@ export default function BuildEditor({
         routeOpenPeoplePanel,
         routeSayHiToLumine,
         routeOpenVersionsPanel,
+        routeInitialStageTab,
         build
       }),
       version: 0
@@ -1331,6 +1369,7 @@ export default function BuildEditor({
         routeOpenPeoplePanel,
         routeSayHiToLumine,
         routeOpenVersionsPanel,
+        routeInitialStageTab,
         build: getLatestBuild()
       }),
       version: currentIntent.version + 1
@@ -2110,6 +2149,11 @@ export default function BuildEditor({
           previewPanelRef.current?.showChanges(paths[0]);
           setMobilePanelTab('preview');
         }}
+        onWatchProjectChannelLumineCode={
+          isNarrowLayout && canInspectCurrentBuildProject
+            ? handleWatchLumineCodeInStudio
+            : undefined
+        }
         onProjectChannelLinked={() => {
           setHasLinkedProjectChannel(true);
           setPreferSoloLumineView(false);
@@ -2150,6 +2194,10 @@ export default function BuildEditor({
             previewPanelRef.current?.showChanges(paths[0]);
             setMobilePanelTab('preview');
           },
+          onWatchLumineCode:
+            isNarrowLayout && canInspectCurrentBuildProject
+              ? handleWatchLumineCodeInStudio
+              : undefined,
           onOpenArchivedForum:
             Number((build as any)?.archivedForumThreadCount || 0) > 0
               ? () => setStudioArchivedForumModalOpen(true)
@@ -2469,6 +2517,8 @@ export default function BuildEditor({
         chatPanelProps={chatPanelProps}
         communicationPanelShown={communicationPanelShown}
         isDesktopWorkspaceLayout={isDesktopWorkspaceLayout}
+        initialStageTabIntent={initialStageTabIntent}
+        onConsumeInitialStageTabIntent={handleConsumeInitialStageTabIntent}
         mobilePanelTabIntent={mobilePanelTabIntent}
         onMobilePanelTabChange={setMobilePanelTab}
         onWorkspaceResizeKeyDown={handleWorkspaceResizeKeyDown}
@@ -2632,6 +2682,37 @@ export default function BuildEditor({
     </div>
   );
 
+  function handleWatchLumineCodeInStudio() {
+    previewPanelRef.current?.showCode();
+    setMobilePanelTab('preview');
+  }
+
+  function handleConsumeInitialStageTabIntent(
+    consumedKey: string,
+    options?: { applied: boolean }
+  ) {
+    if (consumedInitialStageTabKeyRef.current === consumedKey) return;
+    consumedInitialStageTabKeyRef.current = consumedKey;
+    if (
+      options?.applied &&
+      shouldCloseMobileSheetForInitialStageTab(routeInitialStageTab)
+    ) {
+      setMobilePanelTab('preview');
+    }
+    if (routeState.initialStageTab === undefined) return;
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash
+      },
+      {
+        replace: true,
+        state: stripInitialStageTabFromRouteState(routeState)
+      }
+    );
+  }
+
   // "Play it now" on a finished roadmap milestone: show the live preview
   // (the Preview tab on phones) and focus it so keys go to the game.
   function handlePlayRoadmapPreview() {
@@ -2694,11 +2775,13 @@ function getRouteMobilePanelTab({
   routeOpenPeoplePanel,
   routeOpenVersionsPanel,
   routeSayHiToLumine = false,
+  routeInitialStageTab = null,
   build
 }: {
   routeOpenPeoplePanel: boolean;
   routeOpenVersionsPanel: boolean;
   routeSayHiToLumine?: boolean;
+  routeInitialStageTab?: WorkspaceViewMode | null;
   build: {
     projectFiles?: Array<{ path: string; content?: string }> | null;
     code?: string | null;
@@ -2707,6 +2790,9 @@ function getRouteMobilePanelTab({
   if (routeSayHiToLumine) return 'lumine';
   if (routeOpenPeoplePanel) return 'people';
   if (routeOpenVersionsPanel) return 'versions';
+  if (shouldCloseMobileSheetForInitialStageTab(routeInitialStageTab)) {
+    return 'preview';
+  }
   return getDefaultMobilePanelTab(build);
 }
 

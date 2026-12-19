@@ -1219,6 +1219,7 @@ function MessageBody({
                   onDismissProposal={projectChannelChat?.onDismissProposal}
                   onFallbackCliTask={projectChannelChat?.onFallbackCliTask}
                   onCancelCliTask={projectChannelChat?.onCancelCliTask}
+                  onWatchLumineCode={projectChannelChat?.onWatchLumineCode}
                   onTryOptionB={projectChannelChat?.onTryOptionB}
                   onHandToCli={projectChannelChat?.onHandToCli}
                   onInspectPreview={projectChannelChat?.onInspectPreview}

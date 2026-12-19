@@ -140,6 +140,7 @@ export default function CollaborationPanel({
   onProjectChannelArtifactVersionUpdated,
   onInspectProjectChannelPreview,
   onInspectProjectChannelDiff,
+  onWatchProjectChannelLumineCode,
   onProjectChannelLinked,
   hideProjectChannel = false,
   archivedForumModalOnly = false,
@@ -1155,6 +1156,7 @@ export default function CollaborationPanel({
             onArtifactVersionUpdated: onProjectChannelArtifactVersionUpdated,
             onInspectPreviewVersion: onInspectProjectChannelPreview,
             onInspectDiff: onInspectProjectChannelDiff,
+            onWatchLumineCode: onWatchProjectChannelLumineCode,
             onOpenArchivedForum:
               archivedForumThreadCount > 0
                 ? () => setArchivedForumModalShown(true)

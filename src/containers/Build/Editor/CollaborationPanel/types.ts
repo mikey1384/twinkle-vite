@@ -192,6 +192,7 @@ export interface CollaborationPanelProps {
   onProjectChannelArtifactVersionUpdated?: (artifactVersionId: number) => void;
   onInspectProjectChannelPreview?: (artifactVersionId: number) => void;
   onInspectProjectChannelDiff?: (messageId: number, paths: string[]) => void;
+  onWatchProjectChannelLumineCode?: () => void;
   onProjectChannelLinked?: () => void;
   hideProjectChannel?: boolean;
   archivedForumModalOnly?: boolean;

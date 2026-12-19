@@ -13,6 +13,7 @@ import CliGuideModal from './CliGuideModal';
 import InPlacePreviewModal from './InPlacePreviewModal';
 import { errorBannerClass } from './styles';
 import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
+import { buildWatchLumineCodeRouteTarget } from './watchLumineCodeHelpers';
 import type {
   AskLumineTargetOptions,
   LumineDutyMode,
@@ -53,6 +54,7 @@ export interface ProjectChannelChatContextValue {
   onRemoveCliAgent: (agentId: number) => Promise<void>;
   onOpenPlay: () => void;
   onOpenStudio: () => void;
+  onWatchLumineCode: () => void;
   onOpenInPlacePreview: (
     tab?: 'preview' | 'code' | 'changes',
     paths?: string[],
@@ -409,6 +411,13 @@ export function ProjectChannelChatProvider({
     []
   );
 
+  const handleWatchLumineCode = useCallback(() => {
+    if (!activeBuildId) return;
+    setInPlacePreview((prev) => (prev.open ? { ...prev, open: false } : prev));
+    const target = buildWatchLumineCodeRouteTarget(activeBuildId);
+    navigate(target.pathname, { state: target.state });
+  }, [activeBuildId, navigate]);
+
   const orderedMessages = useMemo(
     () => Array.from(messagesById.values()).sort((a, b) => a.id - b.id),
     [messagesById]
@@ -615,6 +624,7 @@ export function ProjectChannelChatProvider({
       onRemoveCliAgent: handleRemoveCliAgent,
       onOpenPlay: () => navigate(`/app/${buildId}`),
       onOpenStudio: () => navigate(`/build/${buildId}`),
+      onWatchLumineCode: handleWatchLumineCode,
       onOpenInPlacePreview: handleOpenInPlacePreview,
       onUnlink: state.permissions.canManageLink ? handleUnlink : undefined,
       onAskLumine: async (
@@ -824,6 +834,7 @@ export function ProjectChannelChatProvider({
     handleUnlink,
     handleUpdateCliAgent,
     handleUpsertMessage,
+    handleWatchLumineCode,
     hasActiveLumineRun,
     liveRunsByMessageId,
     messagesById,
@@ -893,6 +904,7 @@ export function ProjectChannelChatProvider({
               setInPlacePreview((prev) => ({ ...prev, open: false }));
               navigate(`/build/${state.build.id}`);
             }}
+            onWatchLumineCode={contextValue.onWatchLumineCode}
             onOpenPlay={() => {
               setInPlacePreview((prev) => ({ ...prev, open: false }));
               navigate(`/app/${state.build.id}`);

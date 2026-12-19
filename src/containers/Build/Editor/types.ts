@@ -26,6 +26,7 @@ export interface PendingBranchThumbnailCapture {
 export interface BuildEditorRouteState {
   commentFeedback?: BuildCommentFeedbackHandoff;
   forumThreadId?: number;
+  initialStageTab?: 'preview' | 'code' | 'changes' | 'manual';
   openForkHistory?: boolean;
   openCollaborationSettings?: boolean;
   openPeoplePanel?: boolean;

@@ -1221,6 +1221,7 @@ export default function ProjectChannel({
               onDismissProposal={handleDismissProposal}
               onFallbackCliTask={handleFallbackCliTask}
               onCancelCliTask={handleCancelCliTask}
+              onWatchLumineCode={studioBridge?.onWatchLumineCode}
               onTryOptionB={handleTryOptionB}
               onHandToCli={() =>
                 setCliGuideState({ open: true, agentLabel: null })

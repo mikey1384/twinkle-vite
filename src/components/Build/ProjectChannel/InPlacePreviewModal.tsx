@@ -144,6 +144,7 @@ export default function InPlacePreviewModal({
   onPortalContainerChange,
   onClose,
   onOpenFullStudio,
+  onWatchLumineCode,
   onOpenPlay,
   onAskLumine,
   onApproveProposal,
@@ -169,6 +170,7 @@ export default function InPlacePreviewModal({
   onPortalContainerChange?: (el: HTMLDivElement | null) => void;
   onClose: () => void;
   onOpenFullStudio: () => void;
+  onWatchLumineCode?: () => void;
   onOpenPlay: () => void;
   onAskLumine?: (messageId: number, target?: AskLumineTargetOptions) => void;
   onApproveProposal: (messageId: number) => void;
@@ -596,6 +598,7 @@ export default function InPlacePreviewModal({
                 onDismissProposal={onDismissProposal}
                 onFallbackCliTask={onFallbackCliTask}
                 onCancelCliTask={onCancelCliTask}
+                onWatchLumineCode={onWatchLumineCode}
                 onTryOptionB={onTryOptionB}
                 onHandToCli={onHandToCli}
                 onOpenCliGuide={onOpenCliGuide}

@@ -269,6 +269,7 @@ export interface ProjectChannelStudioBridge {
   activeRunState?: 'idle' | 'running' | 'paused';
   onInspectPreviewVersion?: (artifactVersionId: number) => void;
   onInspectDiff?: (messageId: number, paths: string[]) => void;
+  onWatchLumineCode?: () => void;
   onArtifactVersionUpdated?: (artifactVersionId: number) => void;
   onOpenFilesTab?: () => void;
   onOpenArchivedForum?: () => void;
