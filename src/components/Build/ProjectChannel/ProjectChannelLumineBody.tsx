@@ -157,7 +157,10 @@ export default function ProjectChannelLumineBody({
                   {WATCH_LUMINE_CODE_LABEL}
                 </button>
               ) : null}
-              {isViaLumineCli && cliTaskId > 0 && onFallbackCliTask ? (
+              {isFounder &&
+              isViaLumineCli &&
+              cliTaskId > 0 &&
+              onFallbackCliTask ? (
                 <button
                   type="button"
                   className={approvePrimaryBtnClass}

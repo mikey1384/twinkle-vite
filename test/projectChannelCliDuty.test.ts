@@ -145,34 +145,71 @@ test('CLI task live-stream events reuse project_channel_lumine_stream cleanly fr
   assert.equal(state.has(messageId), false);
 });
 
-test('Frontend wires RunnerSelectorPill, AskLumineSplitButton, Members external agents, CLI fallback button, and all requestHelpers', () => {
+test('Frontend enforces single Lumine persona in Members, owner-only RunnerSelectorPill, clickable via Lumine CLI badge for all viewers, and same-origin Lumine avatar', () => {
   const stripSrc = fs.readFileSync(
     path.join(viteRoot, 'src/components/Build/ProjectChannel/ProjectStrip.tsx'),
     'utf8'
   );
   assert.ok(stripSrc.includes('<RunnerSelectorPill'));
+  assert.ok(
+    stripSrc.includes('state.link && state.permissions.isFounder'),
+    'ProjectStrip must render RunnerSelectorPill ONLY for the project owner (isFounder)'
+  );
 
   const rowSrc = fs.readFileSync(
     path.join(viteRoot, 'src/components/Build/ProjectChannel/ProjectMessageRow.tsx'),
     'utf8'
   );
+  const bodySrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/components/Build/ProjectChannel/ProjectChannelLumineBody.tsx'
+    ),
+    'utf8'
+  );
   assert.ok(rowSrc.includes('<AskLumineSplitButton'));
-  assert.ok(rowSrc.includes('Run with Built-In Lumine instead'));
+  assert.ok(bodySrc.includes('Run with Built-In Lumine instead'));
+  assert.ok(
+    bodySrc.includes('isFounder &&') && bodySrc.includes('onFallbackCliTask'),
+    'CLI fallback button must remain founder-only'
+  );
   assert.ok(rowSrc.includes('via Lumine CLI'));
+  assert.ok(rowSrc.includes('onClick={() => onOpenCliGuide(agentLabel)}'));
 
   const messageBodySrc = fs.readFileSync(
     path.join(viteRoot, 'src/containers/Chat/Message/MessageBody/index.tsx'),
     'utf8'
   );
   assert.ok(messageBodySrc.includes('<AskLumineSplitButton'));
+  assert.ok(messageBodySrc.includes('via Lumine CLI'));
+  assert.ok(
+    messageBodySrc.includes('projectChannelChat.onOpenCliGuide(cliAgentLabel)'),
+    'MessageBody via Lumine CLI badge must stay clickable for all viewers to open CliGuideModal'
+  );
 
   const membersSrc = fs.readFileSync(
     path.join(viteRoot, 'src/containers/Chat/RightMenu/ChatInfo/Members/index.tsx'),
     'utf8'
   );
-  assert.ok(membersSrc.includes('AssignedCliAgentsRows'));
-  assert.ok(membersSrc.includes('chat-members-cli-agent-'));
-  assert.ok(membersSrc.includes('Default'));
+  assert.ok(membersSrc.includes('chat-members-lumine-row'));
+  assert.ok(membersSrc.includes('LUMINE_AVATAR_URL'));
+  assert.ok(membersSrc.includes('handleLumineAvatarError'));
+  assert.ok(
+    !membersSrc.includes('AssignedCliAgentsRows'),
+    'Members sidebar must NOT render separate external CLI agent rows — duty agent assumes Lumine role'
+  );
+  assert.ok(
+    !membersSrc.includes('chat-members-cli-agent-'),
+    'Members sidebar must NOT include chat-members-cli-agent-* rows'
+  );
+
+  const avatarStat = fs.statSync(
+    path.join(viteRoot, 'public/img/lumine-avatar.jpg')
+  );
+  assert.ok(
+    avatarStat.size > 5_000 && avatarStat.size < 150_000,
+    `Same-origin public/img/lumine-avatar.jpg must exist and be lightweight (got ${avatarStat.size} bytes)`
+  );
 
   const requestHelperIndex = fs.readFileSync(
     path.join(viteRoot, 'src/contexts/requestHelpers/index.ts'),
@@ -197,6 +234,28 @@ test('Frontend wires RunnerSelectorPill, AskLumineSplitButton, Members external 
   assert.ok(
     runnerPillSrc.includes('setSetAsDefault(isFounder)'),
     'RunnerSelectorPill must sync setAsDefault when isFounder changes'
+  );
+  assert.ok(
+    runnerPillSrc.includes('if (!isFounder) {\n    return null;\n  }'),
+    'RunnerSelectorPill must defensively return null when !isFounder'
+  );
+
+  const chatContextSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/ChatContext.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    chatContextSrc.includes('prev && prev.permissions?.isFounder'),
+    'ChatContext must ignore cli_agents_updated events for non-founders'
+  );
+
+  const projectChannelIndexSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/index.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    projectChannelIndexSrc.includes('prev && prev.permissions?.isFounder'),
+    'ProjectChannel must ignore cli_agents_updated events for non-founders'
   );
 
   // Type shape sanity check for cliDuty

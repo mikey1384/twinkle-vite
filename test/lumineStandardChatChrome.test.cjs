@@ -273,7 +273,10 @@ test('Studio ProjectMessageRow uses subtle top-right hover Reply icon button (no
       react: React,
       '~/components/Icon': ({ icon }) => React.createElement('i', { 'data-icon': icon }),
       '~/components/ProfilePic': () => null,
-      '~/components/ZeroPic/lumine-full.png': '/lumine.png',
+      '~/components/ZeroPic/lumineAvatar': {
+        LUMINE_AVATAR_URL: '/img/lumine-avatar.jpg',
+        handleLumineAvatarError: () => {}
+      },
       './AskLumineSplitButton': () => null,
       './ProjectChannelLumineBody': LumineBodyStub,
       './lumineReplyHelpers': lumineReplyHelpers,

@@ -132,9 +132,9 @@ test('Official Lumine portrait + warm Twinkle Creative Club visual polish + cont
   assert.match(stylesSrc, /box-shadow: 0 2px 0 #166534;/);
   assert.match(stylesSrc, /text-overflow: ellipsis;/);
 
-  // Official Lumine portrait (Star Lantern Golem) used in both message rows and CLI guide modal
-  assert.match(rowSrc, /ZeroPic\/lumine-full\.png/);
-  assert.match(modalSrc, /ZeroPic\/lumine-full\.png/);
+  // Official Lumine portrait (Star Lantern Golem) served same-origin via canonical lumineAvatar helper
+  assert.match(rowSrc, /ZeroPic\/lumineAvatar/);
+  assert.match(modalSrc, /ZeroPic\/lumineAvatar/);
   // Kid-first AI prompt hero + collapsed developer terminal disclosure
   assert.match(modalSrc, /Copy prompt for your AI/);
   assert.match(modalSrc, /Copied! Paste into your AI/);
@@ -357,8 +357,8 @@ test('Studio Channel Overhaul: distinct Chat Left Sidebar rows, pinned Lumine in
   assert.match(leftChannelSrc, /lumineSender\s*\?\s*'Lumine'/);
   assert.doesNotMatch(leftChannelSrc, /linear-gradient/);
 
-  // 2. Pinned Lumine in Right Members sidebar beneath owner
-  assert.match(rightMembersSrc, /ZeroPic\/lumine-full\.png/);
+  // 2. Pinned Lumine in Right Members sidebar beneath owner (single Lumine persona, same-origin avatar)
+  assert.match(rightMembersSrc, /ZeroPic\/lumineAvatar/);
   assert.match(rightMembersSrc, /Studio AI/);
   assert.match(rightMembersSrc, /LuminePinnedMemberRow/);
   assert.match(rightMembersSrc, /Number\(member\.id\) === Number\(creatorId\)/);
@@ -389,7 +389,7 @@ test('Studio Channel Overhaul: distinct Chat Left Sidebar rows, pinned Lumine in
   assert.doesNotMatch(chatPanelSrc, /linear-gradient/);
 
   // 6. Warm flat Opt-In Card + non-overflowing select + single canonical Archive count
-  assert.match(indexSrc, /ZeroPic\/lumine-full\.png/);
+  assert.match(indexSrc, /ZeroPic\/lumineAvatar/);
   assert.match(indexSrc, /Start Team Channel/);
   assert.match(indexSrc, /Link Existing Group/);
   assert.ok(

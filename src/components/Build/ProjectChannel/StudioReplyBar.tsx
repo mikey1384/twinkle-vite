@@ -1,6 +1,9 @@
 import React from 'react';
 import Icon from '~/components/Icon';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
 import {
   formatCompactReplyPreviewText,
   getLumineReplyBarCue,
@@ -51,8 +54,11 @@ export default function StudioReplyBar({
           {isLumine ? (
             <span className={quotedReplyAvatarClass}>
               <img
-                src={luminePortrait}
+                src={LUMINE_AVATAR_URL}
                 alt="Lumine"
+                loading="eager"
+                decoding="async"
+                onError={handleLumineAvatarError}
                 className={lumineAvatarImgClass}
               />
             </span>

@@ -501,6 +501,10 @@ export default function RunnerSelectorPill({
     ? `${activeDefaultAgent.agentName} (${activeDefaultAgent.ownerUsername})`
     : 'Built-in Lumine';
 
+  if (!isFounder) {
+    return null;
+  }
+
   return (
     <div ref={containerRef} className={wrapClass}>
       <button

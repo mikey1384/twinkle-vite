@@ -11,7 +11,10 @@ import moment from 'moment';
 import ProfilePic from '~/components/ProfilePic';
 import Icon from '~/components/Icon';
 import UsernameText from '~/components/Texts/UsernameText';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { fetchURLFromText } from '~/helpers/stringHelpers';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -1087,8 +1090,11 @@ function MessageBody({
             {isProjectChannelLumine ? (
               <div className={lumineChatAvatarClass}>
                 <img
-                  src={luminePortrait}
+                  src={LUMINE_AVATAR_URL}
                   alt="Lumine"
+                  loading="eager"
+                  decoding="async"
+                  onError={handleLumineAvatarError}
                   className={lumineAvatarImgClass}
                 />
               </div>

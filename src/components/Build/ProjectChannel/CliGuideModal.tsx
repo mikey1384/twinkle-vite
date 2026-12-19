@@ -4,7 +4,10 @@ import { useArtifactWorkspacePortalContainer } from '~/components/ArtifactWorksp
 import Icon from '~/components/Icon';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
 
 // Note: Twinkle's root font-size in src/styles.css is 10px (1rem = 10px).
 const bodyClass = css`
@@ -359,8 +362,11 @@ export function CliGuideContent({
       <div className={welcomeBannerClass}>
         <div className={bannerPortraitWrapClass}>
           <img
-            src={luminePortrait}
+            src={LUMINE_AVATAR_URL}
             alt="Lumine"
+            loading="eager"
+            decoding="async"
+            onError={handleLumineAvatarError}
             className={bannerPortraitImgClass}
           />
         </div>

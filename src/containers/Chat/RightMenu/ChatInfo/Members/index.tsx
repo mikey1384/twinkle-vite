@@ -11,11 +11,11 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import Icon from '~/components/Icon';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
-import type {
-  ProjectChannelCliAgent,
-  ProjectChannelSidebarSummary
-} from '~/components/Build/ProjectChannel/types';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
+import type { ProjectChannelSidebarSummary } from '~/components/Build/ProjectChannel/types';
 import { css } from '@emotion/css';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import { socket } from '~/constants/sockets/api';
@@ -98,169 +98,34 @@ const studioAiPillClass = css`
   flex-shrink: 0;
 `;
 
-const cliAgentAvatarCircleClass = css`
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--chat-side-bg, #f1f5f9);
-  border: 1px solid var(--tw-line, var(--ui-border, #cbd5e1));
-  color: var(--chat-muted-text, #475569);
-  font-size: 1.5rem;
-`;
-
-const cliAgentStatusDotClass = css`
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 1.1rem;
-  height: 1.1rem;
-  border-radius: 50%;
-  background-color: #cbd5e1;
-  border: 2px solid #ffffff;
-  &[data-online='true'] {
-    background-color: #22c55e;
-  }
-`;
-
-const cliAgentTextColClass = css`
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  margin-left: 2rem;
-  min-width: 0;
-  flex: 1 1 auto;
-`;
-
-const cliAgentTitleRowClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-width: 0;
-`;
-
-const cliAgentOwnerSubClass = css`
-  font-size: 1.18rem;
-  color: var(--chat-muted-text, #64748b);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-`;
-
-const cliDefaultBadgeClass = css`
-  display: inline-flex;
-  align-items: center;
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  background-color: rgba(37, 99, 235, 0.1);
-  border: 1px solid rgba(37, 99, 235, 0.25);
-  color: var(--tw-accent, #1d4ed8);
-  font-size: 1.05rem;
-  font-weight: 800;
-  white-space: nowrap;
-  flex-shrink: 0;
-`;
-
-export function AssignedCliAgentsRows({
-  agents,
-  defaultCliAgentId
-}: {
-  agents: ProjectChannelCliAgent[];
-  defaultCliAgentId?: number | null;
-}) {
-  const enabledAgents = agents.filter((a) => a.isEnabled);
-  if (enabledAgents.length === 0) return null;
+export function LuminePinnedMemberRow() {
   return (
-    <>
-      {enabledAgents.map((agent) => {
-        const isDefault =
-          defaultCliAgentId != null && Number(defaultCliAgentId) === agent.id;
-        return (
-          <div
-            key={`cli-agent-${agent.id}`}
-            className={lumineMemberRowClass}
-            data-testid={`chat-members-cli-agent-${agent.id}`}
-          >
-            <div className={lumineMemberAvatarWrapClass}>
-              <div className={cliAgentAvatarCircleClass} aria-hidden="true">
-                <Icon icon="code" />
-              </div>
-              <span
-                className={cliAgentStatusDotClass}
-                data-online={agent.isOnline ? 'true' : 'false'}
-                aria-label={agent.isOnline ? 'Online' : 'Offline'}
-                title={agent.isOnline ? 'Online' : 'Offline'}
-              />
-            </div>
-            <div className={cliAgentTextColClass}>
-              <div className={cliAgentTitleRowClass}>
-                <span
-                  className={lumineMemberNameClass}
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  {agent.agentName}
-                </span>
-                {isDefault ? (
-                  <span className={cliDefaultBadgeClass}>Default</span>
-                ) : null}
-              </div>
-              <span className={cliAgentOwnerSubClass}>
-                by {agent.ownerUsername} &middot;{' '}
-                {agent.isOnline ? 'Online' : 'Offline'}
-              </span>
-            </div>
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-export function LuminePinnedMemberRow({
-  cliAgents,
-  defaultCliAgentId
-}: {
-  cliAgents?: ProjectChannelCliAgent[];
-  defaultCliAgentId?: number | null;
-} = {}) {
-  return (
-    <>
-      <div
-        className={lumineMemberRowClass}
-        data-testid="chat-members-lumine-row"
-      >
-        <div className={lumineMemberAvatarWrapClass}>
-          <div className={lumineMemberAvatarCircleClass}>
-            <img
-              src={luminePortrait}
-              alt="Lumine"
-              className={lumineMemberAvatarImgClass}
-            />
-          </div>
-          <span
-            className={lumineOnlineDotClass}
-            aria-label="Online"
-            title="Online"
+    <div
+      className={lumineMemberRowClass}
+      data-testid="chat-members-lumine-row"
+    >
+      <div className={lumineMemberAvatarWrapClass}>
+        <div className={lumineMemberAvatarCircleClass}>
+          <img
+            src={LUMINE_AVATAR_URL}
+            alt="Lumine"
+            loading="eager"
+            decoding="async"
+            onError={handleLumineAvatarError}
+            className={lumineMemberAvatarImgClass}
           />
         </div>
-        <div className={lumineMemberLabelWrapClass}>
-          <span className={lumineMemberNameClass}>Lumine</span>
-          <span className={studioAiPillClass}>Studio AI</span>
-        </div>
-      </div>
-      {cliAgents && cliAgents.length > 0 ? (
-        <AssignedCliAgentsRows
-          agents={cliAgents}
-          defaultCliAgentId={defaultCliAgentId}
+        <span
+          className={lumineOnlineDotClass}
+          aria-label="Online"
+          title="Online"
         />
-      ) : null}
-    </>
+      </div>
+      <div className={lumineMemberLabelWrapClass}>
+        <span className={lumineMemberNameClass}>Lumine</span>
+        <span className={studioAiPillClass}>Studio AI</span>
+      </div>
+    </div>
   );
 }
 
@@ -361,9 +226,6 @@ export default function Members({
     [creatorId, membersOnCall]
   );
   const showPinnedLumine = Boolean(activeProjectChannel?.buildId);
-  const pinnedCliAgents = activeProjectChannel?.cliDuty?.agents || [];
-  const pinnedDefaultCliAgentId =
-    activeProjectChannel?.cliDuty?.defaultCliAgentId ?? null;
 
   return (
     <ErrorBoundary componentPath="Chat/RightMenu/ChatInfo/Members/index">
@@ -456,10 +318,7 @@ export default function Members({
                   />
                   {showPinnedLumine &&
                   Number(member.id) === Number(creatorId) ? (
-                    <LuminePinnedMemberRow
-                      cliAgents={pinnedCliAgents}
-                      defaultCliAgentId={pinnedDefaultCliAgentId}
-                    />
+                    <LuminePinnedMemberRow />
                   ) : null}
                 </React.Fragment>
               ) : null
@@ -479,10 +338,7 @@ export default function Members({
           </div>
         )}
         {showPinnedLumine && !ownerInNotOnCall && !ownerInOnCall ? (
-          <LuminePinnedMemberRow
-            cliAgents={pinnedCliAgents}
-            defaultCliAgentId={pinnedDefaultCliAgentId}
-          />
+          <LuminePinnedMemberRow />
         ) : null}
         {membersNotOnCall.map((member) =>
           member.id ? (
@@ -495,10 +351,7 @@ export default function Members({
                 onRemoveMember={() => setMembersToRemove(member.id)}
               />
               {showPinnedLumine && Number(member.id) === Number(creatorId) ? (
-                <LuminePinnedMemberRow
-                  cliAgents={pinnedCliAgents}
-                  defaultCliAgentId={pinnedDefaultCliAgentId}
-                />
+                <LuminePinnedMemberRow />
               ) : null}
             </React.Fragment>
           ) : null

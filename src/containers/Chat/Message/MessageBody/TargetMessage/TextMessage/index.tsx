@@ -1,7 +1,10 @@
 import React, { useContext, useMemo } from 'react';
 import UsernameText from '~/components/Texts/UsernameText';
 import RichText from '~/components/Texts/RichText';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 import { isLumineReplyTarget } from '~/components/Build/ProjectChannel/lumineReplyHelpers';
 import {
@@ -118,8 +121,11 @@ export default function TextMessage({
             <>
               <span className={quotedReplyAvatarClass}>
                 <img
-                  src={luminePortrait}
+                  src={LUMINE_AVATAR_URL}
                   alt="Lumine"
+                  loading="eager"
+                  decoding="async"
+                  onError={handleLumineAvatarError}
                   className={lumineAvatarImgClass}
                 />
               </span>

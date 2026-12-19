@@ -216,7 +216,7 @@ export default function ProjectStrip({
         )}
 
         <div className={projectStripActionsClass}>
-          {state.link ? (
+          {state.link && state.permissions.isFounder ? (
             <RunnerSelectorPill
               buildId={state.build.id}
               cliDuty={state.cliDuty}

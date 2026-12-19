@@ -1,7 +1,10 @@
 import React from 'react';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
 import AskLumineSplitButton from './AskLumineSplitButton';
 import ProjectChannelLumineBody from './ProjectChannelLumineBody';
 import { formatCompactReplyPreviewText } from './lumineReplyHelpers';
@@ -119,8 +122,11 @@ export default function ProjectMessageRow({
           className={isChatSurface ? lumineChatAvatarClass : lumineAvatarClass}
         >
           <img
-            src={luminePortrait}
+            src={LUMINE_AVATAR_URL}
             alt="Lumine"
+            loading="eager"
+            decoding="async"
+            onError={handleLumineAvatarError}
             className={lumineAvatarImgClass}
           />
         </div>
@@ -247,8 +253,11 @@ export default function ProjectMessageRow({
               {message.targetMessage.isLumineSender ? (
                 <span className={quotedReplyAvatarClass}>
                   <img
-                    src={luminePortrait}
+                    src={LUMINE_AVATAR_URL}
                     alt="Lumine"
+                    loading="eager"
+                    decoding="async"
+                    onError={handleLumineAvatarError}
                     className={lumineAvatarImgClass}
                   />
                 </span>

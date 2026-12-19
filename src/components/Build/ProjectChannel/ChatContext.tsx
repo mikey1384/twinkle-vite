@@ -206,7 +206,9 @@ export function ProjectChannelChatProvider({
           channelKind: nextState.link.channelKind,
           lumineDutyMode: nextState.link.lumineDutyMode,
           buildOwnerId: nextState.build.ownerId,
-          cliDuty: nextState.cliDuty || { defaultCliAgentId: null, agents: [] }
+          ...(nextState.permissions?.isFounder && nextState.cliDuty
+            ? { cliDuty: nextState.cliDuty }
+            : {})
         }
       });
     },
@@ -298,7 +300,7 @@ export function ProjectChannelChatProvider({
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
       if (!payload?.cliDuty) return;
       setState((prev) =>
-        prev
+        prev && prev.permissions?.isFounder
           ? {
               ...prev,
               cliDuty: payload.cliDuty,

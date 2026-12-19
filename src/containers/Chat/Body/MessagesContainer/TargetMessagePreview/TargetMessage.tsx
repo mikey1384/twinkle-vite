@@ -1,6 +1,9 @@
 import React, { useContext, useMemo } from 'react';
 import Icon from '~/components/Icon';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 import {
   formatCompactReplyPreviewText,
@@ -121,8 +124,11 @@ export default function TargetMessage({
               >
                 <span className={quotedReplyAvatarClass}>
                   <img
-                    src={luminePortrait}
+                    src={LUMINE_AVATAR_URL}
                     alt="Lumine"
+                    loading="eager"
+                    decoding="async"
+                    onError={handleLumineAvatarError}
                     className={lumineAvatarImgClass}
                   />
                 </span>

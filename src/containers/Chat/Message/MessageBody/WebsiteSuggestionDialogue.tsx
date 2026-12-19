@@ -4,7 +4,10 @@ import { MessageStyle } from '~/containers/Chat/Styles';
 import { chatAuthorClass, chatTextClass } from '~/containers/Chat/typography';
 import { useAppContext, useKeyContext } from '~/contexts';
 import Icon from '~/components/Icon';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { refreshSuggestion } from './websiteSuggestionBatch';
@@ -149,7 +152,7 @@ export default function WebsiteSuggestionDialogue({
             const name = username || 'You';
             const avatar = mine
               ? profilePicUrl && cloudFrontURL + profilePicUrl
-              : luminePortrait;
+              : LUMINE_AVATAR_URL;
             const date = new Date(entry.createdAt * 1000);
             const quote = !previous
               ? author
@@ -159,7 +162,15 @@ export default function WebsiteSuggestionDialogue({
             return (
               <article key={entry.sequence} className={MessageStyle.container}>
                 <div className={MessageStyle.profilePic}>
-                  {avatar ? <img alt="" src={avatar} /> : name.slice(0, 1)}
+                  {avatar ? (
+                    <img
+                      alt=""
+                      src={avatar}
+                      onError={mine ? undefined : handleLumineAvatarError}
+                    />
+                  ) : (
+                    name.slice(0, 1)
+                  )}
                 </div>
                 <div className={MessageStyle.content}>
                   <div className={MessageStyle.authorRow}>

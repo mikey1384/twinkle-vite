@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
-import luminePortrait from '~/components/ZeroPic/lumine-full.png';
+import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
 import { socket } from '~/constants/sockets/api';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
@@ -341,7 +344,7 @@ export default function ProjectChannel({
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
       if (!payload?.cliDuty) return;
       setState((prev) =>
-        prev
+        prev && prev.permissions?.isFounder
           ? {
               ...prev,
               cliDuty: payload.cliDuty,
@@ -1066,8 +1069,11 @@ export default function ProjectChannel({
           <div className={activationHeaderClass}>
             <div className={activationAvatarClass}>
               <img
-                src={luminePortrait}
+                src={LUMINE_AVATAR_URL}
                 alt="Lumine"
+                loading="eager"
+                decoding="async"
+                onError={handleLumineAvatarError}
                 className={lumineAvatarImgClass}
               />
             </div>
@@ -1205,7 +1211,7 @@ export default function ProjectChannel({
               surface={surface}
               message={msg}
               liveRun={liveRunsByMessageId.get(msg.id) || msg.liveRun}
-              cliDuty={state.cliDuty}
+              cliDuty={state.permissions.isFounder ? state.cliDuty : null}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
               activeRunState={
@@ -1251,7 +1257,7 @@ export default function ProjectChannel({
             <StudioReplyBar
               replyTarget={replyTarget}
               isFounder={state.permissions.isFounder}
-              cliDuty={state.cliDuty}
+              cliDuty={state.permissions.isFounder ? state.cliDuty : null}
               onClear={() => setReplyTarget(null)}
             />
           ) : null}

@@ -588,7 +588,7 @@ export default function InPlacePreviewModal({
                 surface="studio"
                 message={msg}
                 liveRun={liveRunsByMessageId?.get(msg.id) || msg.liveRun}
-                cliDuty={state.cliDuty}
+                cliDuty={state.permissions.isFounder ? state.cliDuty : null}
                 ownerUsername={state.build.ownerUsername}
                 isFounder={state.permissions.isFounder}
                 activeRunState={activeRunState}
@@ -633,7 +633,7 @@ export default function InPlacePreviewModal({
                 <StudioReplyBar
                   replyTarget={replyTarget}
                   isFounder={state.permissions.isFounder}
-                  cliDuty={state.cliDuty}
+                  cliDuty={state.permissions.isFounder ? state.cliDuty : null}
                   onClear={() => setReplyTarget(null)}
                 />
               ) : null}
