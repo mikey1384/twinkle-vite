@@ -14,6 +14,10 @@ import CliGuideModal from './CliGuideModal';
 import InPlacePreviewModal from './InPlacePreviewModal';
 import { errorBannerClass } from './styles';
 import { computeLumineCliActiveFromCliDuty } from './lumineSidebarBadgeHelpers';
+import {
+  applyProjectChannelUpdatedEvent,
+  type ProjectChannelUpdatedSocketPayload
+} from './publishStateHelpers';
 import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
 import { buildWatchLumineCodeRouteTarget } from './watchLumineCodeHelpers';
 import type {
@@ -256,30 +260,9 @@ export function ProjectChannelChatProvider({
       );
     }
 
-    function handleChannelUpdated(payload: {
-      channelId?: number;
-      lumineDutyMode?: LumineDutyMode;
-      lumineCliActive?: boolean;
-    }) {
+    function handleChannelUpdated(payload: ProjectChannelUpdatedSocketPayload) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
-      if (
-        payload?.lumineDutyMode ||
-        typeof payload?.lumineCliActive === 'boolean'
-      ) {
-        setState((prev) =>
-          prev?.link
-            ? {
-                ...prev,
-                ...(typeof payload?.lumineCliActive === 'boolean'
-                  ? { lumineCliActive: payload.lumineCliActive }
-                  : {}),
-                link: payload?.lumineDutyMode
-                  ? { ...prev.link, lumineDutyMode: payload.lumineDutyMode }
-                  : prev.link
-              }
-            : prev
-        );
-      }
+      setState((prev) => applyProjectChannelUpdatedEvent(prev, payload));
     }
 
     function handleNewMessageReceived(payload: {

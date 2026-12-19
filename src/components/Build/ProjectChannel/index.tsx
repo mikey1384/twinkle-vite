@@ -11,6 +11,10 @@ import CliGuideModal from './CliGuideModal';
 import ProjectMessageRow from './ProjectMessageRow';
 import ProjectStrip from './ProjectStrip';
 import StudioReplyBar from './StudioReplyBar';
+import {
+  applyProjectChannelUpdatedEvent,
+  type ProjectChannelUpdatedSocketPayload
+} from './publishStateHelpers';
 import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
 import {
   activationAvatarClass,
@@ -319,30 +323,9 @@ export default function ProjectChannel({
       });
     }
 
-    function handleChannelUpdated(payload: {
-      channelId?: number;
-      lumineDutyMode?: LumineDutyMode;
-      lumineCliActive?: boolean;
-    }) {
+    function handleChannelUpdated(payload: ProjectChannelUpdatedSocketPayload) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
-      if (
-        payload?.lumineDutyMode ||
-        typeof payload?.lumineCliActive === 'boolean'
-      ) {
-        setState((prev) =>
-          prev && prev.link
-            ? {
-                ...prev,
-                ...(typeof payload?.lumineCliActive === 'boolean'
-                  ? { lumineCliActive: payload.lumineCliActive }
-                  : {}),
-                link: payload?.lumineDutyMode
-                  ? { ...prev.link, lumineDutyMode: payload.lumineDutyMode }
-                  : prev.link
-              }
-            : prev
-        );
-      }
+      setState((prev) => applyProjectChannelUpdatedEvent(prev, payload));
     }
 
     function handleCliAgentsUpdated(payload: {
@@ -1225,6 +1208,9 @@ export default function ProjectChannel({
               message={msg}
               liveRun={liveRunsByMessageId.get(msg.id) || msg.liveRun}
               cliDuty={state.permissions.isFounder ? state.cliDuty : null}
+              buildId={state.build.id}
+              buildIsPublic={state.build.isPublic}
+              publishedArtifactVersionId={state.build.publishedArtifactVersionId}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
               activeRunState={

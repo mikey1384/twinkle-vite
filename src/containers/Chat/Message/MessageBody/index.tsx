@@ -1214,6 +1214,11 @@ function MessageBody({
                       Number(messageId)
                     ) || projectChannelMsg?.liveRun
                   }
+                  buildId={projectChannelChat?.state?.build?.id}
+                  buildIsPublic={projectChannelChat?.state?.build?.isPublic}
+                  publishedArtifactVersionId={
+                    projectChannelChat?.state?.build?.publishedArtifactVersionId
+                  }
                   ownerUsername={
                     projectChannelChat?.state?.build?.ownerUsername || ''
                   }

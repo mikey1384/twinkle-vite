@@ -986,6 +986,57 @@ export const previewActionBtnClass = css`
   }
 `;
 
+export const publishedBadgeClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.56rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid #6ee7b7;
+  background: #ecfdf5;
+  color: #047857;
+  font-weight: 800;
+  font-size: 1.25rem;
+  white-space: nowrap;
+  line-height: 1.2;
+`;
+
+export const openLiveBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.68rem 1.25rem;
+  border-radius: ${RADIUS_BUTTON};
+  border: 1px solid #047857;
+  background: #059669;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1.3rem;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #047857;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+  &:visited,
+  &:focus {
+    color: #ffffff;
+    text-decoration: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #047857;
+      color: #ffffff;
+      text-decoration: none;
+    }
+  }
+  &:active {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 #047857;
+  }
+`;
+
 export const diffChipBtnClass = css`
   display: inline-flex;
   align-items: center;

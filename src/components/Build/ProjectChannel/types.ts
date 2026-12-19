@@ -146,6 +146,7 @@ export interface ProjectChannelMessage {
   targetMessageId?: number | null;
   targetMessage?: ProjectChannelTargetMessage | null;
   meta: {
+    buildId?: number | null;
     kind: ProjectChannelMessageKind;
     origin: ProjectChannelMessageOrigin;
     proposalStatus: ProjectProposalStatus;
@@ -153,6 +154,8 @@ export interface ProjectChannelMessage {
     approvedAt: number | null;
     sourceMessageId: number | null;
     artifactVersionId: number | null;
+    isPublishedVersion?: boolean;
+    liveUrl?: string | null;
     branchBuildId: number | null;
     runRequestId: string | null;
     diffSummary: ProjectChannelDiffSummary | null;

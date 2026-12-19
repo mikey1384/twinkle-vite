@@ -5,6 +5,7 @@ import Icon from '~/components/Icon';
 import RichText from '~/components/Texts/RichText';
 import { mobileMaxWidth } from '~/constants/css';
 import LumineLiveActivityCard from './LumineLiveActivityCard';
+import { resolvePublishedMessageState } from './publishStateHelpers';
 import {
   shouldShowBuildingActionRow,
   shouldShowBuildingCancelButton,
@@ -22,7 +23,9 @@ import {
   diffChipBtnClass,
   lumineActionRowClass,
   lumineCardClass,
+  openLiveBtnClass,
   previewActionBtnClass,
+  publishedBadgeClass,
   secondaryActionBtnClass,
   statusChipClass,
   votePillClass,
@@ -53,6 +56,9 @@ export default function ProjectChannelLumineBody({
   content,
   projectMessage,
   liveRun,
+  buildId,
+  buildIsPublic,
+  publishedArtifactVersionId,
   ownerUsername = '',
   isFounder = false,
   actionBusyId = '',
@@ -72,6 +78,9 @@ export default function ProjectChannelLumineBody({
   content: string;
   projectMessage?: ProjectChannelMessage | null;
   liveRun?: ProjectChannelLiveRunState | null;
+  buildId?: number;
+  buildIsPublic?: boolean;
+  publishedArtifactVersionId?: number;
   ownerUsername?: string;
   isFounder?: boolean;
   actionBusyId?: string;
@@ -115,6 +124,12 @@ export default function ProjectChannelLumineBody({
     cliTaskId
   });
   const hasPreview = Boolean(meta?.artifactVersionId);
+  const publishedState = resolvePublishedMessageState({
+    meta,
+    buildId,
+    buildIsPublic,
+    publishedArtifactVersionId
+  });
   const diff = meta?.diffSummary;
   const votes = projectMessage?.votes || {
     upvote_idea: 0,
@@ -267,6 +282,28 @@ export default function ProjectChannelLumineBody({
 
       {hasPreview || (diff && diff.filesChanged > 0) ? (
         <div className={voteRowClass}>
+          {publishedState.isPublishedVersion &&
+          publishedState.publishedVersionId ? (
+            <span
+              className={publishedBadgeClass}
+              data-testid={`published-badge-${messageId}`}
+            >
+              <Icon icon="check-circle" />
+              Published &middot; v{publishedState.publishedVersionId}
+            </span>
+          ) : null}
+          {publishedState.isPublishedVersion && publishedState.liveUrl ? (
+            <a
+              href={publishedState.liveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={openLiveBtnClass}
+              data-testid={`open-live-btn-${messageId}`}
+            >
+              <Icon icon="external-link-alt" />
+              Open Live
+            </a>
+          ) : null}
           {hasPreview && meta?.artifactVersionId && onInspectPreview ? (
             <button
               type="button"

@@ -57,6 +57,9 @@ export default function ProjectMessageRow({
   message,
   liveRun,
   cliDuty,
+  buildId,
+  buildIsPublic,
+  publishedArtifactVersionId,
   ownerUsername,
   isFounder,
   activeRunState = 'idle',
@@ -79,6 +82,9 @@ export default function ProjectMessageRow({
   message: ProjectChannelMessage;
   liveRun?: ProjectChannelLiveRunState | null;
   cliDuty?: ProjectChannelCliDutySummary | null;
+  buildId?: number;
+  buildIsPublic?: boolean;
+  publishedArtifactVersionId?: number;
   ownerUsername: string;
   isFounder: boolean;
   activeRunState?: 'idle' | 'running' | 'paused';
@@ -176,6 +182,9 @@ export default function ProjectMessageRow({
             content={message.content}
             projectMessage={message}
             liveRun={liveRun}
+            buildId={buildId}
+            buildIsPublic={buildIsPublic}
+            publishedArtifactVersionId={publishedArtifactVersionId}
             ownerUsername={ownerUsername}
             isFounder={isFounder}
             actionBusyId={actionBusyId}
