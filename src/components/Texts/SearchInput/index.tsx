@@ -1,6 +1,6 @@
 import React, { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { Color } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import Input from '../Input';
 import Icon from '~/components/Icon';
 import DropdownList from './DropdownList';
@@ -124,6 +124,11 @@ export default function SearchInput({
         svg,
         input {
           font-size: ${inputFontSize || '1.45rem'};
+        }
+        @media (max-width: ${mobileMaxWidth}) {
+          input {
+            font-size: calc(16 * var(--px));
+          }
         }
       `} ${className || ''}`}
       ref={SearchInputRef}

@@ -409,6 +409,11 @@ ul {
   #App.ios {
     overflow-y: visible;
   }
+  #App[data-chat-route='true'] {
+    overflow-y: hidden;
+    overflow-x: auto;
+    overscroll-behavior-y: none;
+  }
   .header.chat {
     top: 0 !important;
   }

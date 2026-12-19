@@ -142,6 +142,7 @@ import { useRootTheme } from '~/theme/RootThemeProvider';
 import useOrientationReflow from './hooks/useOrientationReflow';
 import useAppShellHeaderOffset from './hooks/useAppShellHeaderOffset';
 import useMobileKeyboardInset from './hooks/useMobileKeyboardInset';
+import useChatMobileKeyboardRestore from './hooks/useChatMobileKeyboardRestore';
 import useAccountAssistantSync from './hooks/useAccountAssistantSync';
 import usePhoneLandscape from '~/helpers/hooks/usePhoneLandscape';
 import { useOwnerTraceRoute } from '~/helpers/hooks/useOwnerTrace';
@@ -1139,6 +1140,7 @@ export default function App() {
     routeKey: location.pathname
   });
   useMobileKeyboardInset({ enabled: !usingChat });
+  useChatMobileKeyboardRestore({ enabled: usingChat });
 
   useEffect(() => {
     if (usingBuildAppRuntime) {
@@ -1757,6 +1759,7 @@ export default function App() {
         {awaitingCanonicalSession ? <SessionRecovery /> : null}
         <div
           id="App"
+          data-chat-route={usingChat ? 'true' : undefined}
           className={`${userIsUsingIOS && !usingChat ? 'ios ' : ''}${css`
             margin-top: ${suppressHeader ? '0' : APP_SHELL_HEADER_OFFSET_STYLE};
             height: 100%;
