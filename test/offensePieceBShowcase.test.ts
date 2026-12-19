@@ -25,6 +25,7 @@ test('Showcase query parsing supports default, stage5, and badge entry modes', (
   );
   assert.equal(stage5.mode, 'stage5');
   assert.equal(stage5.utmSource, 'youtube');
+  assert.equal(stage5.utmMedium, 'referral');
   assert.equal(stage5.utmCampaign, 'lumine_launch');
 
   const badge = parseShowcaseEntry('?ref=badge&from=Alzebra');

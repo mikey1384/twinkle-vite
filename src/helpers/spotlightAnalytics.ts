@@ -1,5 +1,24 @@
 import { countBand } from './analyticsEvents';
 
+const PAGEHIDE_RECENT_HIDE_GRACE_MS = 2000;
+
+export function shouldEmitSpotlightLeave({
+  isRecentlyActive,
+  isVisible,
+  isPageHide = false,
+  hiddenForMs = 0
+}: {
+  isRecentlyActive: boolean;
+  isVisible: boolean;
+  isPageHide?: boolean;
+  hiddenForMs?: number;
+}) {
+  if (!isRecentlyActive) return false;
+  if (!isPageHide) return isVisible;
+  if (!isVisible && hiddenForMs > PAGEHIDE_RECENT_HIDE_GRACE_MS) return false;
+  return true;
+}
+
 export function spotlightVisit() {
   let exposed = false;
   let summarized = false;

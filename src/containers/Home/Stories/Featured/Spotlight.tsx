@@ -1,4 +1,11 @@
-import { spotlightVisit } from '~/helpers/spotlightAnalytics';
+import {
+  shouldEmitSpotlightLeave,
+  spotlightVisit
+} from '~/helpers/spotlightAnalytics';
+import {
+  isAnalyticsTabVisible,
+  isAnalyticsUserRecentlyActive
+} from '~/helpers/analyticsActivity';
 import { readSpotlightCache, type SpotlightCache } from './spotlightCache';
 import { countBand } from '~/helpers/analyticsEvents';
 import { observeForeground } from '~/helpers/analyticsExposure';
@@ -1165,14 +1172,41 @@ function SpotlightCarousel({
     });
   }, [visit, items.length]);
   useEffect(() => {
-    function leave() {
-      const summary = visit.finish('leave');
-      if (summary) trackEvent('spotlight_browse', summary);
+    let hiddenAt: number | null =
+      typeof document !== 'undefined' && document.visibilityState === 'hidden'
+        ? Date.now()
+        : null;
+    function onVisibilityChange() {
+      hiddenAt =
+        document.visibilityState === 'hidden' ? Date.now() : null;
     }
-    window.addEventListener('pagehide', leave);
+    function leave(isPageHide = false) {
+      const summary = visit.finish('leave');
+      if (!summary) return;
+      const isVisible = isAnalyticsTabVisible();
+      const hiddenForMs =
+        !isVisible && hiddenAt !== null ? Date.now() - hiddenAt : 0;
+      if (
+        !shouldEmitSpotlightLeave({
+          isRecentlyActive: isAnalyticsUserRecentlyActive(),
+          isVisible,
+          isPageHide,
+          hiddenForMs
+        })
+      ) {
+        return;
+      }
+      trackEvent('spotlight_browse', summary);
+    }
+    function onPageHide() {
+      leave(true);
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
-      window.removeEventListener('pagehide', leave);
-      leave();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+      leave(false);
     };
   }, [visit]);
 

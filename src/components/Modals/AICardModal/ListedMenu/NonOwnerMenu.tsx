@@ -9,10 +9,12 @@ import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
+import { isOverAskPrice } from '~/components/Market/MarketPriceGuide';
 
 export default function NonOwnerMenu({
   cardId,
   className,
+  medianPrice,
   myId,
   myOffer,
   onSetWithdrawOfferModalShown,
@@ -22,6 +24,7 @@ export default function NonOwnerMenu({
 }: {
   cardId: number;
   className?: string;
+  medianPrice?: number | null;
   myId: number;
   myOffer?: any;
   onSetWithdrawOfferModalShown: (v: boolean) => void;
@@ -38,6 +41,7 @@ export default function NonOwnerMenu({
   const [confirmModalShown, setConfirmModalShown] = useState(false);
   const notEnoughTwinkleCoins = twinkleCoins < price;
   const disabled = notEnoughTwinkleCoins || !!myOffer || !!banned?.aiCards;
+  const showOverAskHint = isOverAskPrice(price, medianPrice);
   return (
     <div
       style={{
@@ -127,6 +131,27 @@ export default function NonOwnerMenu({
           />
         )}
       </div>
+      {showOverAskHint ? (
+        <div
+          role="note"
+          data-testid="listed-menu-over-ask-hint"
+          className={css`
+            margin-top: 1.2rem;
+            padding: 0.7rem 1rem;
+            border-radius: 8px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 1.2rem;
+            font-weight: 600;
+            line-height: 1.4;
+            text-align: center;
+            max-width: 24rem;
+          `}
+        >
+          Listed above typical sales — you can also make an offer
+        </div>
+      ) : null}
       {confirmModalShown && (
         <ConfirmModal
           modalOverModal

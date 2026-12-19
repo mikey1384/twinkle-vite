@@ -43,6 +43,7 @@ import {
   GENERAL_CHAT_ID,
   GENERAL_CHAT_PATH_ID,
   AI_CARD_CHAT_TYPE,
+  TRADE_CHAT_TYPE,
   VOCAB_CHAT_TYPE,
   ZERO_TWINKLE_ID,
   CIEL_TWINKLE_ID
@@ -528,7 +529,9 @@ export default function Main({
 
   const isUsingCollect = useMemo(() => {
     return (
-      currentPathId === VOCAB_CHAT_TYPE || currentPathId === AI_CARD_CHAT_TYPE
+      currentPathId === VOCAB_CHAT_TYPE ||
+      currentPathId === AI_CARD_CHAT_TYPE ||
+      currentPathId === TRADE_CHAT_TYPE
     );
   }, [currentPathId]);
 
@@ -549,6 +552,8 @@ export default function Main({
       onUpdateLatestPathId(null);
       if (currentPathId === VOCAB_CHAT_TYPE) {
         handleEnterVocabulary();
+      } else if (currentPathId === TRADE_CHAT_TYPE) {
+        handleEnterTrade();
       } else {
         handleEnterAICardChat();
       }
@@ -635,6 +640,13 @@ export default function Main({
       currentPathId !== AI_CARD_CHAT_TYPE
     ) {
       navigate(`/chat/${AI_CARD_CHAT_TYPE}`, { replace: true });
+    } else if (
+      chatType === TRADE_CHAT_TYPE &&
+      !prevPathId.current &&
+      !!currentPathId &&
+      currentPathId !== TRADE_CHAT_TYPE
+    ) {
+      navigate(`/chat/${TRADE_CHAT_TYPE}`, { replace: true });
     }
   }, [chatType, currentPathId, navigate]);
 
@@ -646,6 +658,9 @@ export default function Main({
       } else if (chatType === AI_CARD_CHAT_TYPE) {
         prevPathId.current = AI_CARD_CHAT_TYPE;
         navigate(`/chat/${AI_CARD_CHAT_TYPE}`, { replace: true });
+      } else if (chatType === TRADE_CHAT_TYPE) {
+        prevPathId.current = TRADE_CHAT_TYPE;
+        navigate(`/chat/${TRADE_CHAT_TYPE}`, { replace: true });
       } else if (
         chatReadyForCurrentUser &&
         !isNaN(currentChannel.pathId as number)
@@ -752,6 +767,12 @@ export default function Main({
         }
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatType]);
+
+  const handleEnterTrade = useCallback(() => {
+    if (chatType === TRADE_CHAT_TYPE) return;
+    onUpdateChatType(TRADE_CHAT_TYPE);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatType]);
 
@@ -1204,6 +1225,9 @@ export default function Main({
             >
               <div
                 data-chat-workspace
+                data-trade-full-pane={
+                  chatType === TRADE_CHAT_TYPE ? 'true' : undefined
+                }
                 className={chatWorkspaceClass}
               >
                 {createNewChatModalShown && (
@@ -1252,17 +1276,19 @@ export default function Main({
                   MessagesRef={MessagesRef}
                   onSetAICardModalCardId={setAICardModalCardId}
                 />
-                <RightMenu
-                  channelOnCall={channelOnCall}
-                  channelName={currentChannelName}
-                  currentChannel={currentChannel}
-                  currentOnlineUsers={currentOnlineUsers}
-                  displayedThemeColor={displayedThemeColor}
-                  isZeroChat={partner?.id === ZERO_TWINKLE_ID}
-                  isCielChat={partner?.id === CIEL_TWINKLE_ID}
-                  selectedChannelId={selectedChannelId}
-                  onScrollToBottom={handleScrollToBottom}
-                />
+                {chatType !== TRADE_CHAT_TYPE && (
+                  <RightMenu
+                    channelOnCall={channelOnCall}
+                    channelName={currentChannelName}
+                    currentChannel={currentChannel}
+                    currentOnlineUsers={currentOnlineUsers}
+                    displayedThemeColor={displayedThemeColor}
+                    isZeroChat={partner?.id === ZERO_TWINKLE_ID}
+                    isCielChat={partner?.id === CIEL_TWINKLE_ID}
+                    selectedChannelId={selectedChannelId}
+                    onScrollToBottom={handleScrollToBottom}
+                  />
+                )}
               </div>
             </ChatPinsProvider>
           ) : (

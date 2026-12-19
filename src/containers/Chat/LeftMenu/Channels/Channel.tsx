@@ -5,7 +5,8 @@ import { addCommasToNumber, stringIsEmpty } from '~/helpers/stringHelpers';
 import { useAppContext, useKeyContext, useChatContext } from '~/contexts';
 import {
   VOCAB_CHAT_TYPE,
-  AI_CARD_CHAT_TYPE
+  AI_CARD_CHAT_TYPE,
+  TRADE_CHAT_TYPE
 } from '~/constants/defaultValues';
 import ChatReactionEmoji from '~/components/ChatReactionEmoji';
 import { getChatReaction } from '~/constants/chatReactions';
@@ -186,7 +187,9 @@ export default function Channel({
       currentPathId === VOCAB_CHAT_TYPE ||
       chatType === VOCAB_CHAT_TYPE ||
       currentPathId === AI_CARD_CHAT_TYPE ||
-      chatType === AI_CARD_CHAT_TYPE
+      chatType === AI_CARD_CHAT_TYPE ||
+      currentPathId === TRADE_CHAT_TYPE ||
+      chatType === TRADE_CHAT_TYPE
     ) {
       return false;
     }

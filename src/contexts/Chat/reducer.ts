@@ -14,6 +14,7 @@ import {
   defaultChatSubject,
   VOCAB_CHAT_TYPE,
   AI_CARD_CHAT_TYPE,
+  TRADE_CHAT_TYPE,
   BOOKMARK_VIEWS,
   BookmarkView,
   GENERAL_CHAT_ID,
@@ -4219,7 +4220,10 @@ export default function ChatReducer(
         favoriteStateOwnerId: action.userId,
         quickAccessOwnerId: action.userId,
         chatType:
-          isSameLoadedUser && (!state.chatType || !action.data.chatType)
+          isSameLoadedUser &&
+          (state.chatType === TRADE_CHAT_TYPE ||
+            !state.chatType ||
+            !action.data.chatType)
             ? state.chatType
             : action.data.chatType,
         classChannelIds: action.data.classChannelIds,

@@ -275,6 +275,53 @@ export default function inventoryRequestHelpers({
         return handleError(error);
       }
     },
+    async loadMarketPriceHistory({
+      assetType,
+      window,
+      quality,
+      color,
+      level,
+      cardId,
+      itemSlug,
+      buildId
+    }: {
+      assetType: 'ai_card' | 'material' | 'project_share';
+      window?: '7d' | '30d' | '90d';
+      quality?: string | null;
+      color?: string | null;
+      level?: number | null;
+      cardId?: number | null;
+      itemSlug?: string | null;
+      buildId?: number | null;
+    }) {
+      try {
+        const params: Record<string, string | number> = { assetType };
+        if (window) params.window = window;
+        if (quality) params.quality = quality;
+        if (color) params.color = color;
+        if (level != null) params.level = level;
+        if (cardId != null) params.cardId = cardId;
+        if (itemSlug) params.itemSlug = itemSlug;
+        if (buildId != null) params.buildId = buildId;
+        const { data } = await request.get(
+          `${URL}/inventory/ah/price-history`,
+          { params }
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadAICardBenchmarks() {
+      try {
+        const { data } = await request.get(
+          `${URL}/inventory/ah/ai-card-benchmarks`
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadAuctionHouseProjectShares() {
       try {
         const { data } = await request.get(

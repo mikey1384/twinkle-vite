@@ -52,6 +52,7 @@ import { getSectionFromPathname } from '~/helpers';
 import {
   AI_CARD_CHAT_TYPE,
   GENERAL_CHAT_PATH_ID,
+  TRADE_CHAT_TYPE,
   VOCAB_CHAT_TYPE
 } from '~/constants/defaultValues';
 import { truncateText, abbreviateNumber } from '~/helpers/stringHelpers';
@@ -1304,7 +1305,9 @@ export default function MainNavs({
         ? `/${VOCAB_CHAT_TYPE}`
         : chatType === AI_CARD_CHAT_TYPE
           ? `/${AI_CARD_CHAT_TYPE}`
-          : normalizedLastChatPath ||
+          : chatType === TRADE_CHAT_TYPE
+            ? `/${TRADE_CHAT_TYPE}`
+            : normalizedLastChatPath ||
             (userLoaded ? `/${GENERAL_CHAT_PATH_ID}` : '');
     return preferredChatPath ? `/chat${preferredChatPath}` : '/chat';
   }, [chatType, lastChatPath, userLoaded]);

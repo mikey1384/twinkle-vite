@@ -5,7 +5,6 @@ import FeedsContainer from './FeedsContainer';
 import MonsterDen from './MonsterDen';
 import VocabularyWidget from './VocabularyWidget';
 import WordMasterBreakModal from './WordMasterBreakModal';
-import SatchelModal from '~/components/Satchel/SatchelModal';
 import WordModal from './WordModal';
 import DiscoveryMoment, {
   DISCOVERY_MIN_WORKING_MS,
@@ -25,6 +24,7 @@ import {
 import {
   VOCAB_CHAT_TYPE,
   AI_CARD_CHAT_TYPE,
+  TRADE_CHAT_TYPE,
   CHAT_ID_BASE_NUMBER,
   GENERAL_CHAT_ID,
   GENERAL_CHAT_PATH_ID,
@@ -110,7 +110,6 @@ export default function Vocabulary({
   const [wordMasterBreakLoading, setWordMasterBreakLoading] = useState(false);
   const [wordMasterBreakModalShown, setWordMasterBreakModalShown] =
     useState(false);
-  const [satchelModalShown, setSatchelModalShown] = useState(false);
   const [strikeAnimationKey, setStrikeAnimationKey] = useState(0);
   const [discovery, setDiscovery] = useState<WordDiscovery | null>(null);
   // The discovered word opened from its discovery moment ("Spin Bonus &
@@ -396,21 +395,22 @@ export default function Vocabulary({
           <nav className={denShown ? 'active' : ''} onClick={() => setDenShown(true)}>
             Den
           </nav>
-          <nav data-twinkle-guide="ai-cards-entry" onClick={handleFilterClick}>
-            AI Cards
-          </nav>
           <nav
             role="button"
             tabIndex={0}
-            onClick={() => setSatchelModalShown(true)}
+            data-testid="chat-trade-nav"
+            onClick={handleOpenTrade}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                setSatchelModalShown(true);
+                handleOpenTrade();
               }
             }}
           >
             Trade
+          </nav>
+          <nav data-twinkle-guide="ai-cards-entry" onClick={handleFilterClick}>
+            AI Cards
           </nav>
         </FilterBar>
       </div>
@@ -545,20 +545,16 @@ export default function Vocabulary({
           onStartOmokWithUser={handleStartOmokWithUser}
         />
       )}
-      {satchelModalShown && (
-        <SatchelModal
-          isOpen={satchelModalShown}
-          initialTab="auction"
-          initialAuctionCategory="materials"
-          onClose={() => setSatchelModalShown(false)}
-        />
-      )}
     </div>
   );
 
   function handleFilterClick() {
     onSetCollectType(AI_CARD_CHAT_TYPE);
     navigate(`/chat/${AI_CARD_CHAT_TYPE}`);
+  }
+
+  function handleOpenTrade() {
+    navigate(`/chat/${TRADE_CHAT_TYPE}?category=materials`);
   }
 
   function handleOpenDailyQuestion() {

@@ -13,6 +13,10 @@ import RichText from '~/components/Texts/RichText';
 import { mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
+import {
+  isAnalyticsForegroundActive,
+  subscribeToAnalyticsForegroundResume
+} from '~/helpers/analyticsActivity';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { resolveNewspaperNotificationTarget } from '~/helpers/newspaperLinks';
@@ -948,28 +952,37 @@ export default function Newspaper() {
   // Fire typed GA4 `newspaper_read` once per loaded edition + page.
   useEffect(() => {
     if (!edition || !activePage) return;
-    const key = `${edition.dayIndex}:${edition.revisionNumber}:${activePage.key}`;
+    const trackedEdition = edition;
+    const trackedPage = activePage;
+    const key = `${trackedEdition.dayIndex}:${trackedEdition.revisionNumber}:${trackedPage.key}`;
     if (lastTrackedReadRef.current === key) return;
-    lastTrackedReadRef.current = key;
-    const rawSurface = (location.state as any)?.newspaperEntrySurface;
-    const entrySurface = [
-      'discover_hero',
-      'explore_tab',
-      'spotlight',
-      'notification',
-      'embed',
-      'legacy_app_redirect',
-      'direct'
-    ].includes(rawSurface)
-      ? rawSurface
-      : 'direct';
-    trackEvent('newspaper_read', {
-      day_index: edition.dayIndex,
-      is_today: isTodayEdition,
-      revision_number: edition.revisionNumber,
-      page_key: normalizeTelemetryPageKey(activePage.key),
-      entry_surface: entrySurface
-    });
+    function trackIfForeground() {
+      if (lastTrackedReadRef.current === key || !isAnalyticsForegroundActive()) {
+        return;
+      }
+      lastTrackedReadRef.current = key;
+      const rawSurface = (location.state as any)?.newspaperEntrySurface;
+      const entrySurface = [
+        'discover_hero',
+        'explore_tab',
+        'spotlight',
+        'notification',
+        'embed',
+        'legacy_app_redirect',
+        'direct'
+      ].includes(rawSurface)
+        ? rawSurface
+        : 'direct';
+      trackEvent('newspaper_read', {
+        day_index: trackedEdition.dayIndex,
+        is_today: isTodayEdition,
+        revision_number: trackedEdition.revisionNumber,
+        page_key: normalizeTelemetryPageKey(trackedPage.key),
+        entry_surface: entrySurface
+      });
+    }
+    trackIfForeground();
+    return subscribeToAnalyticsForegroundResume(trackIfForeground);
   }, [activePage, edition, isTodayEdition, location.state]);
 
   const viewer = useMemo(() => ({ userId, username }), [userId, username]);

@@ -10,6 +10,7 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 export default function ListedMenu({
   burnXP,
   cardId,
+  medianPrice,
   myId,
   myOffer,
   onSetWithdrawOfferModalShown,
@@ -19,6 +20,7 @@ export default function ListedMenu({
 }: {
   burnXP: number | string;
   cardId: number;
+  medianPrice?: number | null;
   myId: number;
   myOffer: any;
   onSetWithdrawOfferModalShown: (v: boolean) => void;
@@ -142,6 +144,7 @@ export default function ListedMenu({
           myId={myId}
           myOffer={myOffer}
           cardId={cardId}
+          medianPrice={medianPrice}
           price={askPrice}
           onSetOfferModalShown={onSetOfferModalShown}
           onSetWithdrawOfferModalShown={onSetWithdrawOfferModalShown}

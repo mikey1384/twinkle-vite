@@ -19,6 +19,7 @@ export type BuildLumineModel =
   | 'auto'
   | 'gpt-6-luna'
   | 'claude-haiku-5-5'
+  | 'gemini-helium'
   | 'gpt-6.1-terra'
   | 'gemini-4-neon'
   | 'gpt-6.2-sol'

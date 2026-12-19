@@ -1,3 +1,24 @@
+import {
+  readCampaign,
+  campaignFields,
+  type Campaign
+} from './analyticsCampaign';
+
+export { readCampaign, campaignFields };
+
+export function withSanitizedUtms(
+  pageLocation: string,
+  campaign: Pick<Campaign, 'utm_source' | 'utm_medium' | 'utm_campaign'>
+): string {
+  if (!pageLocation || !campaign.utm_source) return pageLocation;
+  const params = new URLSearchParams();
+  params.set('utm_source', campaign.utm_source);
+  if (campaign.utm_medium) params.set('utm_medium', campaign.utm_medium);
+  if (campaign.utm_campaign) params.set('utm_campaign', campaign.utm_campaign);
+  const query = params.toString();
+  return query ? `${pageLocation}?${query}` : pageLocation;
+}
+
 const detailGroups = new Map([
   ['subjects', 'subject'],
   ['videos', 'video'],
@@ -62,7 +83,11 @@ const tabs = [
 
 // Only literal registry values cross the measurement boundary. The navigation
 // key is private to the page-view controller and may distinguish individual IDs.
-export function analyticsRoute(input: string, origin: string) {
+export function analyticsRoute(
+  input: string,
+  origin: string,
+  options?: { preserveUtms?: boolean }
+) {
   let url: URL;
   try {
     url = new URL(input, origin);
@@ -130,12 +155,17 @@ export function analyticsRoute(input: string, origin: string) {
     ['tab', 'view', 'page', 'id', 'q']
       .map((k) => encodeURIComponent(url.searchParams.get(k) || ''))
       .join('&');
+  const baseLocation = local ? origin + page : '';
+  const pageLocation =
+    baseLocation && !quiet && options?.preserveUtms
+      ? withSanitizedUtms(baseLocation, readCampaign(url.searchParams))
+      : baseLocation;
   return {
     key,
     quiet,
     page_path: page,
     content_group: group,
-    page_location: local ? origin + page : ''
+    page_location: pageLocation
   };
 }
 

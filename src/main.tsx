@@ -286,6 +286,7 @@ declare global {
     twinkleAnalyticsIdentityReady: boolean;
     twinkleConfigureAnalytics: () => void;
     twinkleAnalyticsConfigured?: boolean;
+    twinklePendingAnalyticsConfig?: boolean;
     twinkleAnalyticsMemberVerified?: boolean;
     twinkleNoteHumanInteraction?: () => void;
     twinkleOnAnalyticsConfigured?: () => void;

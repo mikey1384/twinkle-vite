@@ -34,7 +34,7 @@ const DEFAULT_LUMINE_MODEL_BY_MODE: Record<BuildLumineMode, BuildLumineModel> =
   {
     auto: 'auto',
     superlight: 'gpt-6-luna',
-    light: 'gpt-6.1-terra',
+    light: 'gemini-helium',
     medium: 'gemini-4-neon',
     heavy: 'claude-opus-5-5',
     superheavy: 'gpt-6.3-astra'
@@ -99,10 +99,19 @@ const FALLBACK_LUMINE_MODEL_OPTIONS: BuildLumineModelOption[] = [
     supportedReasoningEfforts: ['medium']
   },
   {
+    model: 'gemini-helium',
+    mode: 'light',
+    label: 'Gemini Helium',
+    description: 'Light mode: fast, efficient coding for everyday builds.',
+    defaultReasoningEffort: 'medium',
+    supportedReasoningEfforts: ['medium']
+  },
+  {
+    // Light's second choice (Advanced); Gemini Helium is the default.
     model: 'gpt-6.1-terra',
     mode: 'light',
     label: 'GPT-6.1 Terra',
-    description: 'Light mode: quick, efficient reasoning for everyday builds.',
+    description: 'Light mode, second choice: GPT-6.1 Terra.',
     defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: ['medium']
   },
@@ -168,6 +177,7 @@ function isCurrentLumineModel(value: unknown): value is BuildLumineModel {
     value === 'auto' ||
     value === 'gpt-6-luna' ||
     value === 'claude-haiku-5-5' ||
+    value === 'gemini-helium' ||
     value === 'gpt-6.1-terra' ||
     value === 'gemini-4-neon' ||
     value === 'gpt-6.2-sol' ||
@@ -329,7 +339,9 @@ export function resolveLumineMode({
   if (currentModel === 'gpt-6-luna' || currentModel === 'claude-haiku-5-5') {
     return 'superlight';
   }
-  if (currentModel === 'gpt-6.1-terra') return 'light';
+  if (currentModel === 'gemini-helium' || currentModel === 'gpt-6.1-terra') {
+    return 'light';
+  }
   if (
     currentModel === 'gemini-4-neon' ||
     currentModel === 'claude-sonnet-5-5' ||

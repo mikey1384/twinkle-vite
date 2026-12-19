@@ -4,6 +4,7 @@ import AICardModal from '~/components/Modals/AICardModal';
 import CardSearchPanel from './CardSearchPanel';
 import DefaultView from './DefaultView';
 import SearchView from './SearchView';
+import AICardsMarketBanner from './AICardsMarketBanner';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import SelectAICardModal from './SelectAICardModal';
@@ -262,6 +263,14 @@ export default function AICards() {
             ) : null}
           </div>
         </div>
+
+        {/* Market Price Guide + Trend directly above card listings */}
+        {!filters?.isTotalMystery ? (
+          <AICardsMarketBanner
+            quality={filters?.quality || null}
+            color={filters?.color || null}
+          />
+        ) : null}
 
         {isFilterSet ? (
           <SearchView

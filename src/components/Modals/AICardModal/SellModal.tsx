@@ -4,24 +4,32 @@ import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
 import Input from '~/components/Texts/Input';
 import Icon from '~/components/Icon';
+import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
+import type { MarketPriceHistoryPayload } from '~/components/Market/types';
+import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
+import { isTotalMysteryQuality } from '~/components/AICard/totalMysteryGlow';
 import { useAppContext, useChatContext } from '~/contexts';
 import { borderRadius, Color } from '~/constants/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 
 export default function SellModal({
+  burnXP,
   card,
   displayOfferPrice,
   minimumOfferPrice,
   offers,
   offersLoaded,
-  onHide
+  onHide,
+  priceGuideData
 }: {
+  burnXP?: number | string | null;
   card: any;
   displayOfferPrice: number;
   minimumOfferPrice: number;
   offers: any[];
   offersLoaded: boolean;
   onHide: () => void;
+  priceGuideData?: MarketPriceHistoryPayload | null;
 }) {
   const [posting, setPosting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -32,6 +40,24 @@ export default function SellModal({
     if (!offers || !offers.length) return [];
     return offers[0].users;
   }, [offers]);
+  const hiddenQuality =
+    isTotalMysteryQuality(card?.quality) ||
+    (Boolean(card?.isTotalMystery) && Boolean(card?.isMystery));
+  const shouldFetchGuide =
+    !priceGuideData &&
+    Boolean(!hiddenQuality && (card?.quality || card?.level));
+  const fetchedGuide = useMarketPriceHistory(
+    shouldFetchGuide
+      ? {
+          assetType: 'ai_card',
+          quality: card?.quality || null,
+          level: card?.level ?? null,
+          window: '30d'
+        }
+      : null,
+    { enabled: shouldFetchGuide }
+  );
+  const activeGuideData = priceGuideData || fetchedGuide.data;
 
   return (
     <Modal
@@ -47,13 +73,30 @@ export default function SellModal({
         <main>
           <div
             style={{
-              height: '30rem',
+              minHeight: '30rem',
+              padding: '2rem 1.6rem',
+              width: '100%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              flexDirection: 'column'
+              flexDirection: 'column',
+              gap: '1.2rem'
             }}
           >
+            {!hiddenQuality && (activeGuideData || fetchedGuide.loading) ? (
+              <div style={{ width: '100%', maxWidth: '44rem' }}>
+                <MarketPriceGuide
+                  data={activeGuideData}
+                  loading={fetchedGuide.loading && !activeGuideData}
+                  burnXP={burnXP}
+                  onUseMedian={(median) => {
+                    setErrorMessage('');
+                    const nextVal = Math.max(median, minimumOfferPrice + 1);
+                    setAmount(Math.min(nextVal, 999_999_999));
+                  }}
+                />
+              </div>
+            ) : null}
             <div
               style={{
                 fontSize: '1.7rem',
@@ -79,8 +122,7 @@ export default function SellModal({
                 fontSize: '1.7rem',
                 padding: '0.5rem',
                 borderRadius,
-                lineHeight: 1.5,
-                marginTop: '1rem'
+                lineHeight: 1.5
               }}
             />
             {errorMessage && (
@@ -103,7 +145,7 @@ export default function SellModal({
               style={{
                 borderRadius: 9,
                 fontSize: '1.4rem',
-                marginTop: '2rem'
+                marginTop: '0.8rem'
               }}
             >
               List for Sale
@@ -111,9 +153,11 @@ export default function SellModal({
             {offerers.length > 0 && (
               <div
                 style={{
-                  width: '50%',
+                  width: '100%',
+                  maxWidth: '40rem',
+                  textAlign: 'center',
                   fontSize: '1.4rem',
-                  marginTop: '2rem',
+                  marginTop: '0.8rem',
                   color: Color.darkerGray()
                 }}
               >

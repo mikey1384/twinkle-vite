@@ -1,4 +1,8 @@
 import type { SatchelRarity } from './itemArt';
+import type {
+  AICardQuality,
+  AICardQualityBenchmark
+} from '~/components/Market/types';
 
 export interface RecipeUsageSummary {
   recipeSlug: string;
@@ -309,6 +313,7 @@ export interface ProjectShareTopMover {
   openListings: number;
   sharesForSale: number;
   bestBidCoins: number | null;
+  sparkline?: number[];
 }
 
 export interface ProjectSharesMarketSummary {
@@ -338,6 +343,7 @@ export interface AICardsMarketSummary {
   coinVolume24h: number;
   biggestSale24h: AICardMarketHighlight | null;
   hotListings: AICardMarketHighlight[];
+  qualityBenchmarks?: Record<AICardQuality, AICardQualityBenchmark>;
 }
 
 export interface MaterialTrendingItem {
@@ -352,6 +358,7 @@ export interface MaterialTrendingItem {
   totalQty: number;
   trades24h: number;
   coinVolume24h: number;
+  sparkline?: number[];
 }
 
 export interface MaterialsMarketSummary {

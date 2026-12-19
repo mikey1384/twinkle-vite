@@ -40,6 +40,10 @@ import CraftedBadge, { useCardCraftBadge } from './CraftedBadge';
 import ListedMenu from './ListedMenu';
 import AICardDetails from '~/components/AICardDetails';
 import ShareButton from '~/components/Buttons/ShareButton';
+import MarketPriceChart from '~/components/Market/MarketPriceChart';
+import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
+import type { MarketHistoryWindow } from '~/components/Market/types';
+import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
 import { waitForSocketAuthReady } from '~/helpers/socketAuthReady';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 
@@ -233,6 +237,9 @@ export default function AICardModal({
   const [activeTab, setActiveTab] = useState('myMenu');
   const [offerModalShown, setOfferModalShown] = useState(false);
   const [sellModalShown, setSellModalShown] = useState(false);
+  const [priceHistoryOpen, setPriceHistoryOpen] = useState(false);
+  const [priceHistoryWindow, setPriceHistoryWindow] =
+    useState<MarketHistoryWindow>('30d');
   const [imageGenerationError, setImageGenerationError] = useState('');
   const [pendingImageRequestCardIds, setPendingImageRequestCardIds] = useState<
     Set<number>
@@ -282,6 +289,27 @@ export default function AICardModal({
   const cardIsLive = useMemo(() => {
     return Number(card?.isLive) === 1;
   }, [card?.isLive]);
+  const isHiddenTotalMystery = useMemo(
+    () =>
+      isTotalMysteryQuality(card?.quality) ||
+      (Boolean(card?.isTotalMystery) && Boolean(card?.isMystery)),
+    [card?.quality, card?.isTotalMystery, card?.isMystery]
+  );
+  const classPriceHistory = useMarketPriceHistory(
+    card?.id && !card.isBurned && cardIsLive && !isHiddenTotalMystery
+      ? {
+          assetType: 'ai_card',
+          quality: card.quality || null,
+          level: card.level ?? null,
+          window: priceHistoryWindow
+        }
+      : null,
+    {
+      enabled: Boolean(
+        card?.id && !card.isBurned && cardIsLive && !isHiddenTotalMystery
+      )
+    }
+  );
 
   const generatingImage = useMemo(() => {
     return (
@@ -559,6 +587,7 @@ export default function AICardModal({
         `}
       >
         {card ? (
+          <>
           <div
             className={css`
               display: grid;
@@ -821,6 +850,9 @@ export default function AICardModal({
                             key={card.id}
                             burnXP={burnXP}
                             cardId={card.id}
+                            medianPrice={
+                              classPriceHistory.data?.medianPrice ?? null
+                            }
                             myId={userId}
                             myOffer={card.myOffer}
                             userIsOwner={userIsOwner}
@@ -858,6 +890,49 @@ export default function AICardModal({
               )}
             </div>
           </div>
+          {!card.isBurned && cardIsLive && !isHiddenTotalMystery ? (
+            <div
+              className={css`
+                margin-top: 1.4rem;
+                display: flex;
+                flex-direction: column;
+                gap: 0.8rem;
+              `}
+              data-testid="ai-card-modal-price-history"
+            >
+              <MarketPriceGuide
+                data={classPriceHistory.data}
+                loading={classPriceHistory.loading}
+                burnXP={burnXP}
+                askPrice={null}
+                onToggleChart={() => setPriceHistoryOpen((prev) => !prev)}
+                chartExpanded={priceHistoryOpen}
+                compact
+              />
+              {priceHistoryOpen ? (
+                <MarketPriceChart
+                  series={classPriceHistory.data?.series || []}
+                  window={priceHistoryWindow}
+                  onWindowChange={setPriceHistoryWindow}
+                  loading={
+                    classPriceHistory.loading && !classPriceHistory.data
+                  }
+                  title={`${
+                    classPriceHistory.data?.subject?.label || 'AI Card'
+                  } price history`}
+                  subtitle={
+                    classPriceHistory.data?.scope === 'quality_fallback'
+                      ? 'Showing all colors in this quality'
+                      : classPriceHistory.data?.expandedWindow
+                        ? `Expanded to ${classPriceHistory.data.effectiveWindow}`
+                        : undefined
+                  }
+                  compact
+                />
+              ) : null}
+            </div>
+          ) : null}
+          </>
         ) : cardNotFound ? (
           <div>
             <h3>This card does not exist</h3>
@@ -869,9 +944,12 @@ export default function AICardModal({
       {offerModalShown && (
         <OfferModal
           cardId={card.id}
+          card={card}
+          burnXP={burnXP}
           askPrice={card.askPrice}
           myId={userId}
           twinkleCoins={twinkleCoins}
+          priceGuideData={classPriceHistory.data}
           onSetOffers={setOffers}
           onHide={() => setOfferModalShown(false)}
         />
@@ -879,6 +957,8 @@ export default function AICardModal({
       {sellModalShown && (
         <SellModal
           card={card}
+          burnXP={burnXP}
+          priceGuideData={classPriceHistory.data}
           displayOfferPrice={visibleSellOfferPrice}
           minimumOfferPrice={highestActiveOfferPrice}
           offers={visibleOfferGroups}

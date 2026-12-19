@@ -41,6 +41,10 @@ import type {
   SatchelItem
 } from './types';
 import ProjectSharesAuctionTab from './ProjectSharesAuctionTab';
+import MarketPriceChart from '~/components/Market/MarketPriceChart';
+import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
+import type { MarketHistoryWindow } from '~/components/Market/types';
+import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
 
 export type AuctionCategory = 'materials' | 'ai_cards' | 'project_shares';
 type RarityFilter = MarketFilter;
@@ -464,6 +468,12 @@ export default function AuctionHousePanel({
   const [debouncedCardSearch, setDebouncedCardSearch] = useState('');
   const [cardColor, setCardColor] = useState<CardColorFilter>('all');
   const [cardQuality, setCardQuality] = useState<CardQualityFilter>('all');
+  const [materialChartWindow, setMaterialChartWindow] =
+    useState<MarketHistoryWindow>('30d');
+  const [materialChartOpen, setMaterialChartOpen] = useState(true);
+  const [cardChartWindow, setCardChartWindow] =
+    useState<MarketHistoryWindow>('30d');
+  const [cardChartOpen, setCardChartOpen] = useState(true);
 
   const refreshCommodities = useCallback(async (requireFresh = false) => {
     const seq = ++bookSeqRef.current;
@@ -645,6 +655,28 @@ export default function AuctionHousePanel({
 
   const selectionSlug = selectedCommodity?.itemSlug;
   useLayoutEffect(clearBidQuote, [clearBidQuote, userId, category, selectionSlug]);
+  const materialPriceHistory = useMarketPriceHistory(
+    category === 'materials' && selectionSlug
+      ? {
+          assetType: 'material',
+          itemSlug: selectionSlug,
+          window: materialChartWindow
+        }
+      : null,
+    { enabled: category === 'materials' && Boolean(selectionSlug) }
+  );
+  const aiCardPriceHistory = useMarketPriceHistory(
+    category === 'ai_cards'
+      ? {
+          assetType: 'ai_card',
+          quality: cardQuality !== 'all' ? cardQuality : null,
+          color: cardColor !== 'all' ? cardColor : null,
+          window: cardChartWindow
+        }
+      : null,
+    { enabled: category === 'ai_cards' }
+  );
+  const materialMedianPrice = materialPriceHistory.data?.medianPrice ?? null;
   const askOffer = quotedBid?.itemSlug === selectionSlug
     ? quotedBid
     : null;
@@ -1572,6 +1604,44 @@ export default function AuctionHousePanel({
                           </div>
                         </dl>
 
+                        <div
+                          className={marketHistoryStackCls}
+                          data-testid="ah-material-price-history"
+                        >
+                          <MarketPriceGuide
+                            data={materialPriceHistory.data}
+                            loading={materialPriceHistory.loading}
+                            subjectLabel={selectedCommodity.name}
+                            onUseMedian={(median) => {
+                              if (isSell) {
+                                setSellUnitPrice(String(median));
+                              } else {
+                                setBuyMode('bid');
+                                clearBidQuote();
+                                setBidUnitPrice(String(median));
+                              }
+                            }}
+                            onToggleChart={() =>
+                              setMaterialChartOpen((prev) => !prev)
+                            }
+                            chartExpanded={materialChartOpen}
+                            compact
+                          />
+                          {materialChartOpen ? (
+                            <MarketPriceChart
+                              series={materialPriceHistory.data?.series || []}
+                              window={materialChartWindow}
+                              onWindowChange={setMaterialChartWindow}
+                              loading={
+                                materialPriceHistory.loading &&
+                                !materialPriceHistory.data
+                              }
+                              title={`${selectedCommodity.name} price history`}
+                              compact
+                            />
+                          ) : null}
+                        </div>
+
                         {selectedCommodity.sourceHint ? (
                           <p className={sourceHintCls}>
                             <Icon icon="lightbulb" />
@@ -1844,50 +1914,130 @@ export default function AuctionHousePanel({
                                     >
                                       Match lowest ({addCommasToNumber(sellReferencePrice)})
                                     </Button>
-                                    {canUndercut && (
-                                      <Button
-                                        variant={
-                                          parsedSellUnitPrice ===
-                                          sellReferencePrice - 1
-                                            ? 'soft'
-                                            : 'outline'
-                                        }
-                                        shape="pill"
-                                        size="sm"
-                                        color={
-                                          parsedSellUnitPrice ===
-                                          sellReferencePrice - 1
-                                            ? accentButtonColorKey
-                                            : 'darkerGray'
-                                        }
-                                        tone="flat"
-                                        uppercase={false}
-                                        className={cx(
-                                          filterChipBtnCls,
-                                          parsedSellUnitPrice ===
-                                            sellReferencePrice - 1 &&
-                                            filterChipActiveCls
+                                      {canUndercut && (
+                                        <Button
+                                          variant={
+                                            parsedSellUnitPrice ===
+                                            sellReferencePrice - 1
+                                              ? 'soft'
+                                              : 'outline'
+                                          }
+                                          shape="pill"
+                                          size="sm"
+                                          color={
+                                            parsedSellUnitPrice ===
+                                            sellReferencePrice - 1
+                                              ? accentButtonColorKey
+                                              : 'darkerGray'
+                                          }
+                                          tone="flat"
+                                          uppercase={false}
+                                          className={cx(
+                                            filterChipBtnCls,
+                                            parsedSellUnitPrice ===
+                                              sellReferencePrice - 1 &&
+                                              filterChipActiveCls
+                                          )}
+                                          disabled={listing}
+                                          onClick={() =>
+                                            setSellUnitPrice(
+                                              String(sellReferencePrice - 1)
+                                            )
+                                          }
+                                        >
+                                          Undercut (
+                                          {addCommasToNumber(sellReferencePrice - 1)})
+                                        </Button>
+                                      )}
+                                      {materialMedianPrice != null &&
+                                        materialMedianPrice > 0 && (
+                                          <Button
+                                            variant={
+                                              parsedSellUnitPrice ===
+                                              materialMedianPrice
+                                                ? 'soft'
+                                                : 'outline'
+                                            }
+                                            shape="pill"
+                                            size="sm"
+                                            color={
+                                              parsedSellUnitPrice ===
+                                              materialMedianPrice
+                                                ? accentButtonColorKey
+                                                : 'darkerGray'
+                                            }
+                                            tone="flat"
+                                            uppercase={false}
+                                            className={cx(
+                                              filterChipBtnCls,
+                                              parsedSellUnitPrice ===
+                                                materialMedianPrice &&
+                                                filterChipActiveCls
+                                            )}
+                                            disabled={listing}
+                                            onClick={() =>
+                                              setSellUnitPrice(
+                                                String(materialMedianPrice)
+                                              )
+                                            }
+                                          >
+                                            Use ~
+                                            {addCommasToNumber(
+                                              materialMedianPrice
+                                            )}
+                                          </Button>
                                         )}
-                                        disabled={listing}
-                                        onClick={() =>
-                                          setSellUnitPrice(
-                                            String(sellReferencePrice - 1)
-                                          )
-                                        }
-                                      >
-                                        Undercut (
-                                        {addCommasToNumber(sellReferencePrice - 1)})
-                                      </Button>
-                                    )}
-                                  </div>
-                                </>
-                              ) : (
-                                <span>
-                                  <strong>Be the first seller</strong> — nobody has
-                                  listed {selectedCommodity.name} yet, so you set
-                                  the price.
-                                </span>
-                              )}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span>
+                                      <strong>Be the first seller</strong> — nobody has
+                                      listed {selectedCommodity.name} yet, so you set
+                                      the price.
+                                    </span>
+                                    {materialMedianPrice != null &&
+                                      materialMedianPrice > 0 && (
+                                        <div className={quickQtyRowCls}>
+                                          <Button
+                                            variant={
+                                              parsedSellUnitPrice ===
+                                              materialMedianPrice
+                                                ? 'soft'
+                                                : 'outline'
+                                            }
+                                            shape="pill"
+                                            size="sm"
+                                            color={
+                                              parsedSellUnitPrice ===
+                                              materialMedianPrice
+                                                ? accentButtonColorKey
+                                                : 'darkerGray'
+                                            }
+                                            tone="flat"
+                                            uppercase={false}
+                                            className={cx(
+                                              filterChipBtnCls,
+                                              parsedSellUnitPrice ===
+                                                materialMedianPrice &&
+                                                filterChipActiveCls
+                                            )}
+                                            disabled={listing}
+                                            onClick={() =>
+                                              setSellUnitPrice(
+                                                String(materialMedianPrice)
+                                              )
+                                            }
+                                          >
+                                            Use ~
+                                            {addCommasToNumber(
+                                              materialMedianPrice
+                                            )}
+                                          </Button>
+                                        </div>
+                                      )}
+                                  </>
+                                )}
                             </div>
 
                             <div className={twoColFieldsCls}>
@@ -2103,17 +2253,32 @@ export default function AuctionHousePanel({
                                       order anytime in the next 7 days.
                                     </span>
                                   )}
-                                  {topBidPrice != null && (
+                                  {(topBidPrice != null ||
+                                    (materialMedianPrice != null &&
+                                      materialMedianPrice > 0)) && (
                                     <div className={quickQtyRowCls}>
                                       {[
-                                        {
-                                          price: topBidPrice,
-                                          label: `Match top offer (${addCommasToNumber(topBidPrice)})`
-                                        },
-                                        {
-                                          price: topBidPrice + 1,
-                                          label: `Outbid (${addCommasToNumber(topBidPrice + 1)})`
-                                        }
+                                        ...(topBidPrice != null
+                                          ? [
+                                              {
+                                                price: topBidPrice,
+                                                label: `Match top offer (${addCommasToNumber(topBidPrice)})`
+                                              },
+                                              {
+                                                price: topBidPrice + 1,
+                                                label: `Outbid (${addCommasToNumber(topBidPrice + 1)})`
+                                              }
+                                            ]
+                                          : []),
+                                        ...(materialMedianPrice != null &&
+                                        materialMedianPrice > 0
+                                          ? [
+                                              {
+                                                price: materialMedianPrice,
+                                                label: `Use ~${addCommasToNumber(materialMedianPrice)}`
+                                              }
+                                            ]
+                                          : [])
                                       ].map((chip) => {
                                         const active =
                                           parsedBidUnitPrice === chip.price;
@@ -2580,6 +2745,38 @@ export default function AuctionHousePanel({
                   )}
               </div>
             </div>
+          </div>
+
+          <div
+            className={marketHistoryStackCls}
+            data-testid="ah-ai-cards-price-history"
+          >
+            <MarketPriceGuide
+              data={aiCardPriceHistory.data}
+              loading={aiCardPriceHistory.loading}
+              onToggleChart={() => setCardChartOpen((prev) => !prev)}
+              chartExpanded={cardChartOpen}
+              compact
+            />
+            {cardChartOpen ? (
+              <MarketPriceChart
+                series={aiCardPriceHistory.data?.series || []}
+                window={cardChartWindow}
+                onWindowChange={setCardChartWindow}
+                loading={aiCardPriceHistory.loading && !aiCardPriceHistory.data}
+                title={`${
+                  aiCardPriceHistory.data?.subject?.label || 'AI Cards'
+                } price history`}
+                subtitle={
+                  aiCardPriceHistory.data?.scope === 'quality_fallback'
+                    ? 'Showing all colors in this quality'
+                    : aiCardPriceHistory.data?.expandedWindow
+                      ? `Expanded to ${aiCardPriceHistory.data.effectiveWindow}`
+                      : undefined
+                }
+                compact
+              />
+            ) : null}
           </div>
 
           {cardsLoading ? (
@@ -4232,4 +4429,12 @@ const footNoteCls = css`
   text-align: center;
   font-size: 12px;
   color: #64748b;
+`;
+
+const marketHistoryStackCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
 `;

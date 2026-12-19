@@ -95,25 +95,81 @@ const analyticsBundle = buildSync({
 
 function createAnalyticsRecorder(
   hostname = 'www.twin-kle.com',
-  { configured = true }: { configured?: boolean } = {}
+  {
+    configured = true,
+    initialNow = 1_700_000_000_000,
+    visibilityState = 'visible'
+  }: {
+    configured?: boolean;
+    initialNow?: number;
+    visibilityState?: string;
+  } = {}
 ) {
   const calls: any[][] = [];
   const origin = `https://${hostname}`;
-  const context = vm.createContext({
-    URL, URLSearchParams,
-    document: { referrer: '', title: 'Unrelated content title | Twinkle *' },
-    window: {
-      location: { hostname, origin },
-      twinkleAnalyticsEnabled: true,
-      twinkleAnalyticsIdentityReady: true,
-      twinkleAnalyticsConfigured: configured,
-      twinkleConfigureAnalytics() {},
-      twinkleAnalyticsUrl: (input: string) => `${origin}${new URL(input, origin).pathname}`,
-      gtag: (...args: any[]) => calls.push(JSON.parse(JSON.stringify(args)))
+  const store = new Map<string, string>();
+  const winListeners = new Map<string, Set<(event: any) => void>>();
+  let now = initialNow;
+  class FakeDate extends Date {
+    static override now() {
+      return now;
     }
+  }
+  const docObject: Record<string, any> = {
+    referrer: '',
+    title: 'Unrelated content title | Twinkle *',
+    visibilityState,
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  const winObject: Record<string, any> = {
+    location: { hostname, origin },
+    sessionStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      }
+    },
+    addEventListener(type: string, listener: (event: any) => void) {
+      if (!winListeners.has(type)) winListeners.set(type, new Set());
+      winListeners.get(type)!.add(listener);
+    },
+    removeEventListener(type: string, listener: (event: any) => void) {
+      winListeners.get(type)?.delete(listener);
+    },
+    twinkleAnalyticsEnabled: true,
+    twinkleAnalyticsIdentityReady: true,
+    twinkleAnalyticsConfigured: configured,
+    twinkleConfigureAnalytics() {},
+    twinkleAnalyticsUrl: (input: string) => `${origin}${new URL(input, origin).pathname}`,
+    gtag: (...args: any[]) => calls.push(JSON.parse(JSON.stringify(args)))
+  };
+  const context = vm.createContext({
+    URL,
+    URLSearchParams,
+    Date: FakeDate,
+    document: docObject,
+    window: winObject
   });
   vm.runInContext(analyticsBundle, context);
-  return { calls, analytics: context.analytics, window: context.window };
+  return {
+    calls,
+    analytics: context.analytics,
+    window: context.window,
+    document: docObject,
+    store,
+    advanceMs(ms: number) {
+      now += ms;
+    },
+    triggerTrustedInteraction(type = 'pointerdown') {
+      for (const listener of [...(winListeners.get(type) || [])]) {
+        listener({ type, isTrusted: true });
+      }
+    }
+  };
 }
 
 test('page views and subsequent events share the readable title', () => {
@@ -256,19 +312,24 @@ test('mount-time custom events wait for the initial landing page_view before flu
     ['config', 'page_view', 'live_now_shown', 'spotlight_shown']
   );
 
-  // Case 2: GA configures before App tracks the initial landing page_view.
+  // Case 2: pre-landing trackEvent must not register twinkleOnAnalyticsConfigured
+  // before App tracks the initial landing page_view.
   const earlyConfig = createAnalyticsRecorder('www.twin-kle.com', {
     configured: false
   });
   earlyConfig.window.location.href = 'https://www.twin-kle.com/magazine/1';
   earlyConfig.analytics.trackEvent('magazine_read', { issue_number: 1 });
-  earlyConfig.window.twinkleAnalyticsConfigured = true;
-  earlyConfig.window.twinkleOnAnalyticsConfigured();
+  assert.equal(
+    earlyConfig.window.twinkleOnAnalyticsConfigured,
+    undefined,
+    'pre-landing custom event must not prematurely register twinkleOnAnalyticsConfigured'
+  );
   assert.equal(
     earlyConfig.calls.length,
     0,
-    'resolving GA config before landing page_view does not leak custom events early'
+    'pre-landing custom event waits for landing page_view'
   );
+  earlyConfig.window.twinkleAnalyticsConfigured = true;
   earlyConfig.analytics.trackPageView({ path: '/magazine/1' });
   assert.deepEqual(
     earlyConfig.calls.map((call) => (call[0] === 'event' ? call[1] : call[0])),
@@ -291,5 +352,108 @@ test('mount-time custom events wait for the initial landing page_view before flu
   assert.deepEqual(
     deferred.calls.map((call) => (call[0] === 'event' ? call[1] : call[0])),
     ['config', 'page_view', 'live_now_shown']
+  );
+});
+
+test('trackEvent emits a fresh canonical page_view without stale campaign after 28+ min idle rollover', () => {
+  const rec = createAnalyticsRecorder();
+  rec.document.referrer = 'https://search.naver.com/search.naver?query=twinkle';
+  rec.window.location.href =
+    'https://www.twin-kle.com/?utm_source=newsletter&utm_medium=email&utm_campaign=lumine_launch';
+  rec.analytics.trackPageView({ path: rec.window.location.href });
+
+  assert.equal(rec.calls.length, 2);
+  assert.equal(rec.calls[1][1], 'page_view');
+  assert.equal(
+    rec.calls[1][2].page_location,
+    'https://www.twin-kle.com/?utm_source=newsletter&utm_medium=email&utm_campaign=lumine_launch'
+  );
+  assert.equal(rec.calls[1][2].campaign_source, 'newsletter');
+  assert.equal(rec.calls[1][2].campaign_medium, 'email');
+  assert.ok(rec.store.get('ga-campaign'), 'landing campaign stored in sessionStorage');
+
+  // Advance 29 minutes (past GA_SESSION_ROLLOVER_MS = 28 min) while idle/hidden.
+  rec.advanceMs(29 * 60 * 1000);
+  rec.analytics.trackEvent('build_view', { build_id: 77 });
+  assert.equal(
+    rec.calls.length,
+    2,
+    'idle tab past rollover window must not emit a ghost event'
+  );
+
+  // Hidden tab even with a stale timestamp must also stay silent.
+  rec.document.visibilityState = 'hidden';
+  rec.analytics.trackEvent('build_view', { build_id: 77 });
+  assert.equal(rec.calls.length, 2);
+
+  // Now the user returns to the visible tab and interacts, triggering an event.
+  rec.document.visibilityState = 'visible';
+  rec.triggerTrustedInteraction('pointerdown');
+  rec.analytics.trackEvent('daily_reflection_submit', { grade: 'A' });
+
+  const afterRollover = rec.calls.slice(2);
+  assert.deepEqual(
+    afterRollover.map((call) => (call[0] === 'event' ? call[1] : call[0])),
+    ['config', 'page_view', 'daily_reflection_submit']
+  );
+
+  const rolloverConfig = afterRollover[0][2];
+  assert.equal(rolloverConfig.campaign_source, null);
+  assert.equal(rolloverConfig.campaign_medium, null);
+  assert.equal(rolloverConfig.campaign_name, null);
+  assert.equal(rolloverConfig.entry_source, null);
+  assert.equal(rolloverConfig.lang, null);
+
+  const rolloverPageView = afterRollover[1][2];
+  assert.equal(rolloverPageView.page_location, 'https://www.twin-kle.com/');
+  assert.equal(rolloverPageView.page_referrer, '');
+  assert.equal(rolloverPageView.campaign_source, undefined);
+  assert.equal(rolloverPageView.campaign_medium, undefined);
+  assert.equal(rolloverPageView.campaign_name, undefined);
+
+  const resumedEvent = afterRollover[2][2];
+  assert.equal(resumedEvent.page_location, 'https://www.twin-kle.com/');
+  assert.equal(resumedEvent.campaign_source, undefined);
+  assert.equal(resumedEvent.campaign_medium, undefined);
+  assert.equal(resumedEvent.campaign_name, undefined);
+  assert.equal(
+    rec.store.get('ga-campaign'),
+    undefined,
+    'stale ga-campaign is cleared on session rollover'
+  );
+});
+
+test('passive/background trackEvent callers and App 401 session failure are properly guarded', () => {
+  const passiveCallers = [
+    '../src/containers/VideoPage/PostVideoDiscoveryCard.tsx',
+    '../src/helpers/hooks/useSocialWalkups.ts',
+    '../src/containers/Build/Runtime/KeepAliveHost.tsx',
+    '../src/components/ContentPanel/Body/MainContent/ContentDisplay/BuildContent.tsx',
+    '../src/containers/Newspaper/index.tsx',
+    '../src/containers/ParentDashboard/index.tsx',
+    '../src/components/ErrorBoundary.tsx'
+  ];
+  for (const relPath of passiveCallers) {
+    const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
+    assert.match(
+      src,
+      /isAnalyticsForegroundActive/,
+      `${relPath} must gate passive/async telemetry with isAnalyticsForegroundActive`
+    );
+  }
+  const spotlightSrc = readFileSync(
+    new URL('../src/containers/Home/Stories/Featured/Spotlight.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(spotlightSrc, /isAnalyticsUserRecentlyActive/);
+  assert.match(spotlightSrc, /shouldEmitSpotlightLeave/);
+
+  const appSrc = readFileSync(
+    new URL('../src/containers/App/index.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(
+    appSrc,
+    /if\s*\(\s*error\?\.status\s*===\s*401\s*&&\s*!analyticsUserConfirmed\s*\)\s*\{\s*clearAnalyticsUser\(\);/
   );
 });

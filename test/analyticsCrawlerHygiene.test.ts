@@ -45,6 +45,7 @@ function visit({
   const timers: Array<() => void> = [];
   const windowObject: Record<string, any> = {
     dataLayer,
+    twinkleOnAnalyticsConfigured: () => {},
     innerWidth: 1280,
     innerHeight: 720,
     outerWidth: 1280,

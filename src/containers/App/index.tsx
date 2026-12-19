@@ -2732,6 +2732,9 @@ export default function App() {
       }
       return !sessionChanged();
     } catch (error: any) {
+      if (error?.status === 401 && !analyticsUserConfirmed) {
+        clearAnalyticsUser();
+      }
       if (sessionChanged()) return false;
       // The global request boundary has already retired a canonically rejected
       // credential and opened sign-in recovery. Never retry that old session.

@@ -5,7 +5,11 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import LocalContext from '../Context';
 import { mobileMaxWidth } from '~/constants/css';
 import { css, cx } from '@emotion/css';
-import { VOCAB_CHAT_TYPE, AI_CARD_CHAT_TYPE } from '~/constants/defaultValues';
+import {
+  VOCAB_CHAT_TYPE,
+  AI_CARD_CHAT_TYPE,
+  TRADE_CHAT_TYPE
+} from '~/constants/defaultValues';
 import { User } from '~/types';
 import { chatPanelClass } from '../containers';
 
@@ -42,9 +46,13 @@ export default function Body({
     state: { chatType, loadingVocabulary, loadingAICardChat }
   } = useContext(LocalContext);
   const isUsingCollectSection = useMemo(
-    () => chatType === VOCAB_CHAT_TYPE || chatType === AI_CARD_CHAT_TYPE,
+    () =>
+      chatType === VOCAB_CHAT_TYPE ||
+      chatType === AI_CARD_CHAT_TYPE ||
+      chatType === TRADE_CHAT_TYPE,
     [chatType]
   );
+  const isTradeSection = chatType === TRADE_CHAT_TYPE;
 
   return (
     <ErrorBoundary componentPath="Chat/Body/index">
@@ -52,7 +60,7 @@ export default function Body({
         data-chat-panel="conversation"
         className={cx(chatPanelClass, css`
           height: 100%;
-          width: ${isUsingCollectSection ? '62vw' : '66vw'};
+          width: ${isTradeSection ? '82vw' : isUsingCollectSection ? '62vw' : '66vw'};
           padding: 0;
           position: relative;
           @media (min-width: 768px) {

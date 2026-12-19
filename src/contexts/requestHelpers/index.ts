@@ -83,6 +83,8 @@ registerMethods('inventory', [
   'loadTradeMaterials',
   'loadAuctionHouseCommodities',
   'loadTradeMarketSummary',
+  'loadMarketPriceHistory',
+  'loadAICardBenchmarks',
   'listAuctionHouseItem',
   'buyAuctionHouseCommodity',
   'cancelAuctionHouseListing',

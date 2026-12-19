@@ -8,6 +8,12 @@ import Modal from '~/components/Modal';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
+import MarketPriceChart from '~/components/Market/MarketPriceChart';
+import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
+import MarketSparkline from '~/components/Market/MarketSparkline';
+import type { MarketHistoryWindow } from '~/components/Market/types';
+import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
+import type { TradeMarketSummaryPayload } from './types';
 
 export interface ProjectShareAuctionListing {
   id: number;
@@ -109,8 +115,19 @@ export default function ProjectSharesAuctionTab({
   const instantSellAuctionHouseProjectShares = useAppContext(
     (v) => v.requestHelpers.instantSellAuctionHouseProjectShares
   );
+  const loadTradeMarketSummary = useAppContext(
+    (v) => v.requestHelpers.loadTradeMarketSummary
+  );
 
   const [data, setData] = useState<ProjectSharesAuctionPayload | null>(null);
+  const [sparklinesByBuildId, setSparklinesByBuildId] = useState<
+    Record<number, number[]>
+  >({});
+  const [expandedHistoryListingId, setExpandedHistoryListingId] = useState<
+    number | null
+  >(null);
+  const [historyWindow, setHistoryWindow] =
+    useState<MarketHistoryWindow>('30d');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
@@ -175,8 +192,42 @@ export default function ProjectSharesAuctionTab({
 
   useEffect(() => {
     void refreshMarket();
+    let cancelled = false;
+    loadTradeMarketSummary()
+      .then((summary: TradeMarketSummaryPayload) => {
+        if (cancelled) return;
+        const map: Record<number, number[]> = {};
+        for (const mover of summary?.projectShares?.topMovers || []) {
+          if (mover.sparkline && mover.sparkline.length >= 2) {
+            map[mover.buildId] = mover.sparkline;
+          }
+        }
+        setSparklinesByBuildId(map);
+      })
+      .catch(() => {
+        // Optional 7d sparklines degrade cleanly
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const expandedHistoryLot = (data?.listings || []).find(
+    (l) => l.id === expandedHistoryListingId
+  );
+  const expandedHistoryBuildId = expandedHistoryLot?.buildId ?? null;
+
+  const expandedShareHistory = useMarketPriceHistory(
+    expandedHistoryBuildId
+      ? {
+          assetType: 'project_share',
+          buildId: expandedHistoryBuildId,
+          window: historyWindow
+        }
+      : null,
+    { enabled: Boolean(expandedHistoryBuildId) }
+  );
 
   async function handleBuyNow(lot: ProjectShareAuctionListing) {
     if (busyKey) return;
@@ -525,10 +576,18 @@ export default function ProjectSharesAuctionTab({
                 <div className="lot-main">
                   <div className="lot-head">
                     <h4 className="lot-title">{lot.title}</h4>
-                    <span className="lot-price">
-                      <Icon icon="coins" />{' '}
-                      {addCommasToNumber(lot.totalPriceCoins)} Coins
-                    </span>
+                    <div className={lotPriceRightCls}>
+                      <MarketSparkline
+                        points={sparklinesByBuildId[lot.buildId]}
+                        width={54}
+                        height={18}
+                        ariaLabel={`${lot.title} 7-day share price trend`}
+                      />
+                      <span className="lot-price">
+                        <Icon icon="coins" />{' '}
+                        {addCommasToNumber(lot.totalPriceCoins)} Coins
+                      </span>
+                    </div>
                   </div>
                   <div className="lot-sub">
                     <strong>{lot.sharesRemaining} shares</strong> (
@@ -606,12 +665,56 @@ export default function ProjectSharesAuctionTab({
                   )}
                 </div>
                 <div className="lot-link-group">
+                  <button
+                    type="button"
+                    className={historyToggleBtnCls}
+                    aria-expanded={expandedHistoryListingId === lot.id}
+                    data-testid={`project-share-history-toggle-${lot.id}`}
+                    onClick={() =>
+                      setExpandedHistoryListingId((prev) =>
+                        prev === lot.id ? null : lot.id
+                      )
+                    }
+                  >
+                    <Icon icon="chart-line" />
+                    <span>
+                      {expandedHistoryListingId === lot.id
+                        ? 'Hide history'
+                        : 'Price history'}
+                    </span>
+                  </button>
                   <Link className="play-link" to={`/app/${lot.buildId}`}>
                     <Icon icon="play" />
                     <span>Play</span>
                   </Link>
                 </div>
               </div>
+              {expandedHistoryListingId === lot.id ? (
+                <div
+                  className={shareHistoryWrapCls}
+                  data-testid={`project-share-history-panel-${lot.id}`}
+                >
+                  <MarketPriceGuide
+                    data={expandedShareHistory.data}
+                    loading={expandedShareHistory.loading}
+                    subjectLabel={`${lot.title} share`}
+                    unitLabel="Coins/sh"
+                    askPrice={lot.unitPriceCoins}
+                    compact
+                  />
+                  <MarketPriceChart
+                    series={expandedShareHistory.data?.series || []}
+                    window={historyWindow}
+                    onWindowChange={setHistoryWindow}
+                    loading={
+                      expandedShareHistory.loading && !expandedShareHistory.data
+                    }
+                    title={`${lot.title} share price`}
+                    unitLabel="Coins/sh"
+                    compact
+                  />
+                </div>
+              ) : null}
             </article>
           ))}
         </div>
@@ -1410,4 +1513,40 @@ const modalFormCls = css`
     gap: 0.8rem;
     padding-top: 0.6rem;
   }
+`;
+
+const lotPriceRightCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+`;
+
+const historyToggleBtnCls = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--tw-line, #e2e8f0);
+  background: var(--tw-surface, #ffffff);
+  color: #334155;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, color 0.14s ease;
+  &:hover {
+    border-color: var(--tw-accent-border, #bfdbfe);
+    color: var(--tw-accent-ink, #1d4ed8);
+  }
+`;
+
+const shareHistoryWrapCls = css`
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #eef2f6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 `;

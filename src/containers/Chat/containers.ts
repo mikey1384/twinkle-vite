@@ -37,6 +37,9 @@ export const chatWorkspaceClass = css`
     gap: 0;
     padding: 0;
     touch-action: pan-x pan-y;
+    &[data-trade-full-pane='true'] {
+      width: 135vw;
+    }
   }
 `;
 

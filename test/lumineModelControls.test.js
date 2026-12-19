@@ -134,6 +134,8 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
       ['gpt-6-luna', 'superlight', 'medium'],
       // Super Light's second choice; choosing the mode still picks Luna.
       ['claude-haiku-5-5', 'superlight', 'medium'],
+      ['gemini-helium', 'light', 'medium'],
+      // Light's second choice; choosing the mode still picks Gemini Helium.
       ['gpt-6.1-terra', 'light', 'medium'],
       ['gemini-4-neon', 'medium', 'medium'],
       ['claude-sonnet-5-5', 'medium', 'medium'],
@@ -145,7 +147,7 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
   );
   for (const [mode, model, reasoningEffort] of [
     ['superlight', 'gpt-6-luna', 'medium'],
-    ['light', 'gpt-6.1-terra', 'medium'],
+    ['light', 'gemini-helium', 'medium'],
     ['medium', 'gemini-4-neon', 'medium'],
     ['heavy', 'claude-opus-5-5', 'medium'],
     ['superheavy', 'gpt-6.3-astra', 'medium']
@@ -161,6 +163,54 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
     mode: 'auto',
     source: 'default'
   });
+});
+
+test('Light prefers Gemini Helium while honoring saved Terra picks and older catalogs', async () => {
+  const {
+    getAdvancedLumineModelOptions,
+    getLumineSelectionForMode,
+    getSelectableLumineModelOptions,
+    resolveLumineModelSelectionFromPolicy
+  } = await import('../src/containers/Build/Editor/helpers/lumineModelSelection.ts');
+  const mode = 'light';
+  const [helium, terra] = getAdvancedLumineModelOptions({
+    mode,
+    modelOptions: getSelectableLumineModelOptions(null)
+  });
+  assert.equal(helium.model, 'gemini-helium');
+  assert.equal(helium.label, 'Gemini Helium');
+  assert.equal(
+    helium.description,
+    'Light mode: fast, efficient coding for everyday builds.'
+  );
+  assert.equal(terra.model, 'gpt-6.1-terra');
+  assert.equal(terra.label, 'GPT-6.1 Terra');
+  assert.equal(terra.description, 'Light mode, second choice: GPT-6.1 Terra.');
+  const policy = {
+    lumineModelOptions: [terra, { ...helium, mode: undefined }]
+  };
+  const modelOptions = getSelectableLumineModelOptions(policy);
+  assert.equal(
+    getLumineSelectionForMode({ mode, modelOptions }).model,
+    helium.model
+  );
+  assert.equal(
+    getLumineSelectionForMode({ mode, modelOptions: [terra] }).model,
+    terra.model
+  );
+  for (const { model } of [helium, terra]) {
+    assert.deepEqual(
+      resolveLumineModelSelectionFromPolicy({
+        ...policy,
+        lumineModelPreference: {
+          model,
+          source: 'stored',
+          reasoningEffort: 'high'
+        }
+      }),
+      { model, mode, source: 'stored', reasoningEffort: 'medium' }
+    );
+  }
 });
 
 test('Super Heavy prefers Astra while honoring saved Fable picks and older catalogs', async () => {
@@ -295,6 +345,7 @@ test('an older API catalog of retired models and Super Heavy falls back to the c
       'auto',
       'superlight',
       'superlight',
+      'light',
       'light',
       'medium',
       'medium',

@@ -27,6 +27,7 @@ import {
 import {
   VOCAB_CHAT_TYPE,
   AI_CARD_CHAT_TYPE,
+  TRADE_CHAT_TYPE,
   DEFAULT_PROFILE_THEME
 } from '~/constants/defaultValues';
 
@@ -141,6 +142,8 @@ export default function Header({
         }`;
       } else if (chatType === AI_CARD_CHAT_TYPE) {
         document.title = `${`AI Cards | ${SITE_NAME}`}${newNotiNum > 0 ? ' *' : ''}`;
+      } else if (chatType === TRADE_CHAT_TYPE) {
+        document.title = `${`Trade | ${SITE_NAME}`}${newNotiNum > 0 ? ' *' : ''}`;
       } else {
         document.title = `${`Chat | ${SITE_NAME}`}${newNotiNum > 0 ? ' *' : ''}`;
       }

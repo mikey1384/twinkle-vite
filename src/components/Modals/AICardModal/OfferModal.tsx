@@ -4,6 +4,10 @@ import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
 import Input from '~/components/Texts/Input';
 import Icon from '~/components/Icon';
+import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
+import type { MarketPriceHistoryPayload } from '~/components/Market/types';
+import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
+import { isTotalMysteryQuality } from '~/components/AICard/totalMysteryGlow';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { borderRadius, Color } from '~/constants/css';
 import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
@@ -11,17 +15,28 @@ import { useDirectMessageResponseUpdater } from '~/helpers/hooks/useCollaboratio
 
 export default function OfferModal({
   askPrice,
+  burnXP,
+  card,
   cardId,
   onHide,
   myId,
   onSetOffers,
+  priceGuideData,
   twinkleCoins
 }: {
   askPrice: number;
+  burnXP?: number | string | null;
+  card?: {
+    quality?: string | null;
+    level?: number | null;
+    isMystery?: number | boolean;
+    isTotalMystery?: number | boolean;
+  } | null;
   cardId: number;
   onHide: () => void;
   myId: number;
   onSetOffers: (arg: any) => void;
+  priceGuideData?: MarketPriceHistoryPayload | null;
   twinkleCoins: number;
 }) {
   const [posting, setPosting] = useState(false);
@@ -35,6 +50,24 @@ export default function OfferModal({
   const updateDirectMessageResponse = useDirectMessageResponseUpdater();
   const banned = useKeyContext((v) => v.myState.banned);
   const askPriceIsLargerThanOne = askPrice > 1;
+  const hiddenQuality =
+    isTotalMysteryQuality(card?.quality) ||
+    (Boolean(card?.isTotalMystery) && Boolean(card?.isMystery));
+  const shouldFetchGuide =
+    !priceGuideData &&
+    Boolean(!hiddenQuality && (card?.quality || card?.level));
+  const fetchedGuide = useMarketPriceHistory(
+    shouldFetchGuide
+      ? {
+          assetType: 'ai_card',
+          quality: card?.quality || null,
+          level: card?.level ?? null,
+          window: '30d'
+        }
+      : null,
+    { enabled: shouldFetchGuide }
+  );
+  const activeGuideData = priceGuideData || fetchedGuide.data;
 
   return (
     <Modal
@@ -51,13 +84,27 @@ export default function OfferModal({
         <main>
           <div
             style={{
-              height: '30rem',
+              minHeight: '30rem',
+              padding: '2rem 1.6rem',
+              width: '100%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              flexDirection: 'column'
+              flexDirection: 'column',
+              gap: '1.2rem'
             }}
           >
+            {!hiddenQuality && (activeGuideData || fetchedGuide.loading) ? (
+              <div style={{ width: '100%', maxWidth: '46rem' }}>
+                <MarketPriceGuide
+                  data={activeGuideData}
+                  loading={fetchedGuide.loading && !activeGuideData}
+                  burnXP={burnXP}
+                  askPrice={askPrice > 0 ? askPrice : null}
+                  onUseMedian={(median) => handleAmountChange(String(median))}
+                />
+              </div>
+            ) : null}
             <div
               style={{
                 fontSize: '1.7rem',
@@ -75,11 +122,11 @@ export default function OfferModal({
               placeholder="Amount"
               value={amount}
               style={{
+                maxWidth: '25rem',
                 fontSize: '1.7rem',
                 padding: '0.5rem',
                 borderRadius,
-                lineHeight: 1.5,
-                marginTop: '1rem'
+                lineHeight: 1.5
               }}
             />
             <Button
@@ -91,7 +138,7 @@ export default function OfferModal({
               style={{
                 borderRadius: 9,
                 fontSize: '1.4rem',
-                marginTop: '2rem'
+                marginTop: '0.8rem'
               }}
             >
               Make Offer

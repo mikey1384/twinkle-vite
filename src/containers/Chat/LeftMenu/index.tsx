@@ -18,6 +18,7 @@ import { useChatContext, useKeyContext } from '~/contexts';
 import {
   AI_CARD_CHAT_TYPE,
   GENERAL_CHAT_ID,
+  TRADE_CHAT_TYPE,
   VOCAB_CHAT_TYPE
 } from '~/constants/defaultValues';
 import { matchPath, useNavigate, useLocation } from 'react-router-dom';
@@ -73,6 +74,16 @@ export default function LeftMenu({
       matchPath(
         {
           path: `/chat/${AI_CARD_CHAT_TYPE}`
+        },
+        location.pathname
+      ),
+    [location.pathname]
+  );
+  const tradeMatch = useMemo(
+    () =>
+      matchPath(
+        {
+          path: `/chat/${TRADE_CHAT_TYPE}`
         },
         location.pathname
       ),
@@ -192,8 +203,9 @@ export default function LeftMenu({
           <Collect
             aiCardSelected={chatType === AI_CARD_CHAT_TYPE || loadingAICardChat}
             vocabSelected={chatType === VOCAB_CHAT_TYPE || loadingVocabulary}
+            tradeSelected={chatType === TRADE_CHAT_TYPE}
             onClick={() => {
-              if (vocabMatch || aiCardMatch) return null;
+              if (vocabMatch || aiCardMatch || tradeMatch) return null;
               navigate(`/chat/${collectType || VOCAB_CHAT_TYPE}`);
             }}
           />

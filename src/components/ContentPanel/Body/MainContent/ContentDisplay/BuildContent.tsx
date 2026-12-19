@@ -36,6 +36,7 @@ import {
   getBuildViewAnalyticsParams
 } from '~/helpers/buildViewAnalytics';
 import { trackEvent } from '~/helpers/analytics';
+import { isAnalyticsForegroundActive } from '~/helpers/analyticsActivity';
 
 type BuildCollaborationMode = 'private' | 'open_source';
 type BuildContributionAccess = 'anyone' | 'invite_only';
@@ -108,8 +109,10 @@ export default function BuildContent({
   > | null>(null);
   if (!buildViewControllerRef.current) {
     buildViewControllerRef.current = createBuildViewOnceController(
-      (buildView) =>
-        trackEvent('build_view', getBuildViewAnalyticsParams(buildView))
+      (buildView) => {
+        if (!isAnalyticsForegroundActive()) return;
+        trackEvent('build_view', getBuildViewAnalyticsParams(buildView));
+      }
     );
   }
   const buildViewController = buildViewControllerRef.current;
@@ -644,9 +647,11 @@ export default function BuildContent({
   function handleEmbeddedAppLoaded() {
     setIframeReady(true);
     postRuntimeVisibility(previewInView);
-    buildViewController.track(embeddedAppPath, {
-      buildId
-    });
+    if (isAnalyticsForegroundActive()) {
+      buildViewController.track(embeddedAppPath, {
+        buildId
+      });
+    }
   }
 
   function handleOpenApp() {

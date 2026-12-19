@@ -16,6 +16,7 @@ import {
 } from '~/helpers/lazyChunkErrors';
 import reportDomMutationEvent from '~/helpers/reportDomMutationEvent';
 import { trackEvent } from '~/helpers/analytics';
+import { isAnalyticsForegroundActive } from '~/helpers/analyticsActivity';
 import { getStoredItem } from '~/helpers/userDataHelpers';
 import { Color } from '~/constants/css';
 import {
@@ -391,6 +392,7 @@ async function reportError({
 function trackBoundaryException(
   kind: 'dom_mutation' | 'stale_bundle' | 'render'
 ) {
+  if (!isAnalyticsForegroundActive()) return;
   trackEvent('exception', {
     fatal: true,
     error_kind: kind

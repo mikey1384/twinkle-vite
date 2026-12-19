@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppContext } from '~/contexts';
 import { useToast } from '~/contexts/Toast';
 import { trackEvent } from '~/helpers/analytics';
+import { isAnalyticsForegroundActive } from '~/helpers/analyticsActivity';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import {
   CHALLENGE_MODE,
@@ -189,9 +190,11 @@ export function useWalkUp() {
         void walkAwayFromMember({ buildId, walkupId: outcome.walkup.id });
       if (!isLiveJoin()) return;
       const joined = socialWalkupStore.deliverWatchJoin(buildId, watchJoin.seat, outcome);
-      trackEvent('social_walkup', {
-        app_id: buildId, intent, entry_surface: source, outcome: joined ? 'drop-in' : 'unavailable'
-      });
+      if (isAnalyticsForegroundActive()) {
+        trackEvent('social_walkup', {
+          app_id: buildId, intent, entry_surface: source, outcome: joined ? 'drop-in' : 'unavailable'
+        });
+      }
       if (!joined) showToast({
         message: outcome?.status === 'retry'
           ? "Couldn't check the room. Tap Join to try again."
@@ -213,12 +216,14 @@ export function useWalkUp() {
       if (challengeHealthDetail) {
         reportChallengeError(challengeHealthDetail, notice.kind);
       }
-      trackEvent('social_walkup', {
-        app_id: buildId,
-        intent,
-        outcome: notice.kind,
-        entry_surface: source
-      });
+      if (isAnalyticsForegroundActive()) {
+        trackEvent('social_walkup', {
+          app_id: buildId,
+          intent,
+          outcome: notice.kind,
+          entry_surface: source
+        });
+      }
       showToast({
         message: notice.message,
         duration: 8000,
@@ -298,12 +303,14 @@ export function useWalkUp() {
         void cancelSocialMatch({ buildId, matchKey: outcome.matchKey });
         return;
       }
-      trackEvent('social_walkup', {
-        app_id: buildId,
-        intent,
-        outcome: 'drop-in',
-        entry_surface: source
-      });
+      if (isAnalyticsForegroundActive()) {
+        trackEvent('social_walkup', {
+          app_id: buildId,
+          intent,
+          outcome: 'drop-in',
+          entry_surface: source
+        });
+      }
       // Already in this app: the running frame joins the room through
       // onMatchReady, no reload.
       socialWalkupStore.deliver({
@@ -318,12 +325,14 @@ export function useWalkUp() {
       });
       return;
     }
-    trackEvent('social_walkup', {
-      app_id: buildId,
-      intent,
-      outcome: result.outcome,
-      entry_surface: source
-    });
+    if (isAnalyticsForegroundActive()) {
+      trackEvent('social_walkup', {
+        app_id: buildId,
+        intent,
+        outcome: result.outcome,
+        entry_surface: source
+      });
+    }
     if (result.kind === 'toast') {
       // A challenge from the Watch bar the host can't take now (busy or
       // gone; a 'later' cooldown is not a failure).
@@ -431,12 +440,14 @@ export function useWalkUp() {
         dropIn: true,
         roomKey: outcome.roomKey
       });
-      trackEvent('social_walkup', {
-        app_id: buildId,
-        intent,
-        outcome: 'drop-in',
-        entry_surface: source
-      });
+      if (isAnalyticsForegroundActive()) {
+        trackEvent('social_walkup', {
+          app_id: buildId,
+          intent,
+          outcome: 'drop-in',
+          entry_surface: source
+        });
+      }
       navigate(`/app/${buildId}`, {
         state: { buildLaunchTarget: dropInLaunchTarget(buildId, outcome) }
       });
@@ -540,12 +551,14 @@ export function useWalkUp() {
         hasVisit || source === 'card' ? visit : null
       );
     }
-    trackEvent('social_walkup', {
-      app_id: buildId,
-      intent,
-      outcome: visit.status,
-      entry_surface: source
-    });
+    if (isAnalyticsForegroundActive()) {
+      trackEvent('social_walkup', {
+        app_id: buildId,
+        intent,
+        outcome: visit.status,
+        entry_surface: source
+      });
+    }
     // Bounded 1v1 challenge: stay on Home (or the current page) with the
     // global floating pill until the host accepts, so unanswered or declined
     // challenges never rip the user away or land on a stale kept-alive screen.

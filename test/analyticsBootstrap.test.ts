@@ -18,6 +18,7 @@ assert.ok(analyticsScriptMatch, 'analytics bootstrap script is present');
 const analyticsScript = injectAnalyticsRoutes(analyticsScriptMatch[1]);
 
 function runAnalyticsBootstrap({
+  appReady = true,
   cachedUserId = 0,
   embedded = false,
   hostname = 'www.twin-kle.com',
@@ -28,6 +29,7 @@ function runAnalyticsBootstrap({
   navigatorObject = { webdriver: false, userAgent: 'Mozilla/5.0 Chrome/140' },
   optedOut = false
 }: {
+  appReady?: boolean;
   cachedUserId?: number;
   embedded?: boolean;
   hostname?: string;
@@ -56,6 +58,7 @@ function runAnalyticsBootstrap({
   };
   const windowObject: Record<string, any> = {
     dataLayer,
+    ...(appReady ? { twinkleOnAnalyticsConfigured: () => {} } : {}),
     addEventListener(type: string, listener: (event: unknown) => void) {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type)!.add(listener);
@@ -313,7 +316,14 @@ test('URLs sent to GA never carry secrets from links', () => {
     ['/app/123/song-title', '/app/play'],
     ['/unknown/other-secret?q=search-text', '/other'],
     ['/cli?code=ABCD-1234', '/other'],
-    ['/ai-cards?owner=private-name&utm_source=kakao#top', '/explore/ai-cards']
+    [
+      '/ai-cards?owner=private-name&utm_source=kakao#top',
+      '/explore/ai-cards?utm_source=kakao&utm_medium=social'
+    ],
+    [
+      '/showcase?utm_source=youtube&utm_medium=stage5&utm_campaign=lumine_launch&utm_content=secret',
+      '/showcase?utm_source=youtube&utm_medium=referral&utm_campaign=lumine_launch'
+    ]
   ]) assert.equal(analyticsUrl(input), origin + expected);
   assert.equal(analyticsUrl('https://family.example/private'), '');
   assert.equal(runAnalyticsBootstrap({pathname:'/verify/email/private'}).analyticsEnabled, false);
@@ -354,6 +364,7 @@ test('Issue 01 email arms survive the guest gate and an untagged page turn', () 
     ['tw01_active_c', false]
   ] as const) {
     const run = runAnalyticsBootstrap({
+      appReady: false,
       pathname: '/magazine/1',
       search:
         (korean ? '?lang=ko&' : '?') +
@@ -364,8 +375,9 @@ test('Issue 01 email arms survive the guest gate and an untagged page turn', () 
     const win = run.windowObject;
     const store = new Map<string, string>();
     win.sessionStorage = {
-      getItem: (key: string) => store.get(key),
-      setItem: (key: string, value: string) => store.set(key, value)
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key)
     };
     const tracker = vm.runInNewContext(code + '\ntracker', {
       window: win,
@@ -403,7 +415,81 @@ test('Issue 01 email arms survive the guest gate and an untagged page turn', () 
     assert.equal(rows[2][2].page_number, 2);
     assert.equal(rows[3][2].issue_number, 1);
     assert.equal(rows[3][2].page_number, undefined);
+    const expectedLandingLocation =
+      arm === 'tw01_active_c'
+        ? 'https://www.twin-kle.com/magazine?utm_source=newsletter&utm_medium=email'
+        : `https://www.twin-kle.com/magazine?utm_source=newsletter&utm_medium=email&utm_campaign=${arm}`;
+    assert.equal(rows[0][2].page_location, expectedLandingLocation);
     assert.ok(!JSON.stringify(rows).includes('private-marker'));
     assert.ok(![...store.values()].join('').includes('private-marker'));
   }
+});
+
+test('early anonymous human interaction before React mount defers gtag config until initial page_view is ready', () => {
+  const code = buildSync({
+    entryPoints: [
+      fileURLToPath(new URL('../src/helpers/analytics.ts', import.meta.url))
+    ],
+    define: { 'import.meta.env.PROD': 'true' },
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: 'tracker'
+  }).outputFiles[0].text;
+
+  const run = runAnalyticsBootstrap({
+    appReady: false,
+    pathname: '/showcase',
+    search: '?utm_source=kakao&utm_medium=share&utm_campaign=lumine_launch&token=secret'
+  });
+  const win = run.windowObject;
+  const store = new Map<string, string>();
+  win.sessionStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+    removeItem: (key: string) => store.delete(key)
+  };
+
+  // Visitor scrolls/clicks before React mounts App and registers twinkleOnAnalyticsConfigured.
+  run.dispatch('wheel');
+  assert.equal(run.configCount(), 0, 'gtag config must not fire before App is ready');
+  assert.equal(run.appendedScripts.length, 0, 'gtag.js must not load before App is ready');
+  assert.equal(win.twinklePendingAnalyticsConfig, true);
+  assert.equal(win.twinkleAnalyticsConfigured, false);
+
+  // Now React mounts and App's useLayoutEffect runs trackPageView.
+  const tracker = vm.runInNewContext(code + '\ntracker', {
+    window: win,
+    document: run.documentObject,
+    URL,
+    URLSearchParams
+  });
+  tracker.trackPageView({
+    path: '/showcase?utm_source=kakao&utm_medium=share&utm_campaign=lumine_launch&token=secret'
+  });
+
+  assert.equal(win.twinklePendingAnalyticsConfig, false);
+  assert.equal(win.twinkleAnalyticsConfigured, true);
+  assert.equal(run.appendedScripts.length, 1);
+
+  const commands = run.dataLayer.map((entry: any) =>
+    entry[0] === 'event' ? entry[1] : entry[0]
+  );
+  assert.deepEqual(commands, ['set', 'js', 'config', 'config', 'page_view']);
+
+  const initialConfig = run.dataLayer[2] as any;
+  assert.equal(
+    initialConfig[2].page_location,
+    'https://www.twin-kle.com/showcase?utm_source=kakao&utm_medium=referral&utm_campaign=lumine_launch'
+  );
+  assert.equal(initialConfig[2].campaign_source, 'kakao');
+  assert.equal(initialConfig[2].campaign_medium, 'referral');
+  assert.equal(initialConfig[2].campaign_name, 'lumine_launch');
+
+  const pageView = run.dataLayer[4] as any;
+  assert.equal(
+    pageView[2].page_location,
+    'https://www.twin-kle.com/showcase?utm_source=kakao&utm_medium=referral&utm_campaign=lumine_launch'
+  );
+  assert.ok(!JSON.stringify(run.dataLayer).includes('secret'));
 });

@@ -5,7 +5,10 @@ import ActivitiesContainer from './ActivitiesContainer';
 import Loading from '~/components/Loading';
 import { Link, useNavigate } from 'react-router-dom';
 import { Color, mobileMaxWidth } from '~/constants/css';
-import { VOCAB_CHAT_TYPE } from '~/constants/defaultValues';
+import {
+  TRADE_CHAT_TYPE,
+  VOCAB_CHAT_TYPE
+} from '~/constants/defaultValues';
 import {
   useAppContext,
   useChatContext,
@@ -16,7 +19,6 @@ import { css } from '@emotion/css';
 import StatusInterface from './StatusInterface';
 import AiEnergyCard from '~/components/AiEnergyCard';
 import AiEnergyDashboardModal from '~/components/AiEnergyDashboardModal';
-import SatchelModal from '~/components/Satchel/SatchelModal';
 import type { AiEnergyDisplayPolicy } from '~/helpers/aiEnergyDisplay';
 import { trackEvent } from '~/helpers/analytics';
 
@@ -85,7 +87,6 @@ export default function AICards({
   );
   const [aiUsagePolicyLoading, setAiUsagePolicyLoading] = useState(false);
   const [energyDashboardShown, setEnergyDashboardShown] = useState(false);
-  const [satchelModalShown, setSatchelModalShown] = useState(false);
   const navigate = useNavigate();
   const energyDepleted = useMemo(() => {
     return (
@@ -141,21 +142,22 @@ export default function AICards({
           }}
         >
           <nav onClick={handleFilterClick}>Word Master</nav>
-          <nav className="active" data-twinkle-guide="ai-cards-entry">
-            AI Cards
-          </nav>
           <nav
             role="button"
             tabIndex={0}
-            onClick={() => setSatchelModalShown(true)}
+            data-testid="chat-trade-nav"
+            onClick={handleOpenTrade}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                setSatchelModalShown(true);
+                handleOpenTrade();
               }
             }}
           >
             Trade
+          </nav>
+          <nav className="active" data-twinkle-guide="ai-cards-entry">
+            AI Cards
           </nav>
         </FilterBar>
       </div>
@@ -226,14 +228,6 @@ export default function AICards({
           onHide={() => setEnergyDashboardShown(false)}
         />
       )}
-      {satchelModalShown && (
-        <SatchelModal
-          isOpen={satchelModalShown}
-          initialTab="auction"
-          initialAuctionCategory="ai_cards"
-          onClose={() => setSatchelModalShown(false)}
-        />
-      )}
     </div>
   );
 
@@ -244,6 +238,10 @@ export default function AICards({
   function handleFilterClick() {
     onSetCollectType(VOCAB_CHAT_TYPE);
     navigate(`/chat/${VOCAB_CHAT_TYPE}`);
+  }
+
+  function handleOpenTrade() {
+    navigate(`/chat/${TRADE_CHAT_TYPE}?category=ai_cards`);
   }
 
   async function loadAiUsagePolicy({

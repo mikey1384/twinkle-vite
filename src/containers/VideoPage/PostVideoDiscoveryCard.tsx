@@ -12,6 +12,10 @@ import {
 import { useAppContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import {
+  isAnalyticsForegroundActive,
+  subscribeToAnalyticsForegroundResume
+} from '~/helpers/analyticsActivity';
+import {
   selectPostVideoDiscoveryBuilds,
   type PostVideoDiscoveryBuild,
   type PostVideoDiscoveryTrigger
@@ -593,12 +597,22 @@ export default function PostVideoDiscoveryCard({
     if (loading) return;
     const revealKey = `${userId}:${completedVideoId}:${trigger}`;
     if (trackedRevealKeyRef.current === revealKey) return;
-    trackedRevealKeyRef.current = revealKey;
-    trackEvent('post_video_discovery_shown', {
-      video_id: completedVideoId,
-      trigger,
-      build_count: builds.length
-    });
+    function trackIfForeground() {
+      if (
+        trackedRevealKeyRef.current === revealKey ||
+        !isAnalyticsForegroundActive()
+      ) {
+        return;
+      }
+      trackedRevealKeyRef.current = revealKey;
+      trackEvent('post_video_discovery_shown', {
+        video_id: completedVideoId,
+        trigger,
+        build_count: builds.length
+      });
+    }
+    trackIfForeground();
+    return subscribeToAnalyticsForegroundResume(trackIfForeground);
   }, [builds.length, completedVideoId, loading, trigger, userId]);
 
   const hasBuilds = builds.length > 0;

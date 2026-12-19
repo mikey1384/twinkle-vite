@@ -1,7 +1,12 @@
 import React from 'react';
 import AICards from './AICards';
 import Vocabulary from './Vocabulary';
-import { AI_CARD_CHAT_TYPE, VOCAB_CHAT_TYPE } from '~/constants/defaultValues';
+import Trade from './Trade';
+import {
+  AI_CARD_CHAT_TYPE,
+  TRADE_CHAT_TYPE,
+  VOCAB_CHAT_TYPE
+} from '~/constants/defaultValues';
 import useUserActivity from '~/helpers/hooks/useUserActivity';
 
 export default function Collect({
@@ -23,6 +28,10 @@ export default function Collect({
         : null,
     { priority: 0 }
   );
+
+  if (chatType === TRADE_CHAT_TYPE) {
+    return <Trade />;
+  }
 
   return chatType === VOCAB_CHAT_TYPE ? (
     <Vocabulary

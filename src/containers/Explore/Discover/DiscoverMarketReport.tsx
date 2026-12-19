@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
+import MarketSparkline from '~/components/Market/MarketSparkline';
+import type { AICardQuality } from '~/components/Market/types';
 import { mobileMaxWidth } from '~/constants/css';
 import { getSatchelIconUri } from '~/components/Satchel/itemArt';
 import type {
@@ -170,6 +172,14 @@ export default function DiscoverMarketReport({
   const { pulse24h, projectShares, aiCards, materials, recentTape } = summary;
   const tapeIsListingsOnly =
     recentTape.length > 0 && recentTape.every((row) => row.kind === 'listing');
+  const featuredQualityBenchmarks = (
+    ['rare', 'elite', 'legendary'] as AICardQuality[]
+  )
+    .map((q) => aiCards.qualityBenchmarks?.[q])
+    .filter(
+      (b): b is NonNullable<typeof b> =>
+        Boolean(b && typeof b.medianPrice === 'number' && b.medianPrice > 0)
+    );
 
   return (
     <section
@@ -295,6 +305,19 @@ export default function DiscoverMarketReport({
                       </span>
                     </div>
                     <div className={tickerRightClass}>
+                      <MarketSparkline
+                        points={mover.sparkline}
+                        width={46}
+                        height={18}
+                        tone={
+                          delta?.tone === 'up'
+                            ? 'up'
+                            : delta?.tone === 'down'
+                              ? 'down'
+                              : undefined
+                        }
+                        ariaLabel={`${mover.title} 7-day trend`}
+                      />
                       <span className={tickerPriceClass}>
                         {addCommasToNumber(mover.priceCoins)}
                       </span>
@@ -367,6 +390,31 @@ export default function DiscoverMarketReport({
               {aiCards.trades24h === 1 ? 'sale' : 'sales'}
             </span>
           </div>
+
+          {featuredQualityBenchmarks.length > 0 ? (
+            <div
+              className={benchmarkStripClass}
+              data-testid="market-report-ai-benchmarks"
+              aria-label="Typical AI Card sold prices by quality"
+            >
+              {featuredQualityBenchmarks.map((b) => (
+                <span key={b.quality} className={benchmarkPillClass}>
+                  <span className="bm-label">
+                    {formatQualityLabel(b.quality)}
+                  </span>
+                  <strong className="bm-val">
+                    ~{formatCompactCoins(b.medianPrice || 0)}
+                  </strong>
+                  <MarketSparkline
+                    points={b.sparkline}
+                    width={30}
+                    height={12}
+                    ariaLabel={`${formatQualityLabel(b.quality)} 7-day trend`}
+                  />
+                </span>
+              ))}
+            </div>
+          ) : null}
 
           {aiCards.biggestSale24h || aiCards.hotListings.length > 0 ? (
             <div className={rowListClass}>
@@ -483,6 +531,19 @@ export default function DiscoverMarketReport({
                       </div>
                     </div>
                     <div className={tickerRightClass}>
+                      <MarketSparkline
+                        points={item.sparkline}
+                        width={46}
+                        height={18}
+                        tone={
+                          delta?.tone === 'up'
+                            ? 'up'
+                            : delta?.tone === 'down'
+                              ? 'down'
+                              : undefined
+                        }
+                        ariaLabel={`${item.name} 7-day trend`}
+                      />
                       <span className={tickerPriceClass}>
                         {price != null ? addCommasToNumber(price) : '—'}
                       </span>
@@ -1096,4 +1157,32 @@ const skeletonBoxClass = css`
   height: 142px;
   border-radius: 11px;
   background: #f1f5f9;
+`;
+
+const benchmarkStripClass = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+`;
+
+const benchmarkPillClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--tw-surface, #ffffff);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  font-size: 11.5px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  .bm-label {
+    color: #64748b;
+    font-weight: 600;
+  }
+  .bm-val {
+    color: #0f172a;
+    font-weight: 800;
+  }
 `;

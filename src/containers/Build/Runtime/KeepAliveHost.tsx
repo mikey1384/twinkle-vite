@@ -29,6 +29,10 @@ import {
 } from '~/constants/appShell';
 import { trackEvent } from '~/helpers/analytics';
 import {
+  isAnalyticsForegroundActive,
+  subscribeToAnalyticsForegroundResume
+} from '~/helpers/analyticsActivity';
+import {
   getBuildRuntimeSourceFromSearch,
   type BuildRuntimeSource
 } from '~/helpers/buildRuntimeSource';
@@ -651,16 +655,23 @@ export default function BuildRuntimeKeepAliveHost() {
       session: activeSession
     });
     if (!buildView || !activeSession) return;
-
-    trackEvent('build_view', getBuildViewAnalyticsParams(buildView));
+    const trackedBuildView = buildView;
     const trackedSessionKey = activeSession.key;
-    setSessions((current) =>
-      current.map((session) =>
-        session.key === trackedSessionKey
-          ? { ...session, buildViewTracked: true }
-          : session
-      )
-    );
+    let tracked = false;
+    function trackIfForeground() {
+      if (tracked || !isAnalyticsForegroundActive()) return;
+      tracked = true;
+      trackEvent('build_view', getBuildViewAnalyticsParams(trackedBuildView));
+      setSessions((current) =>
+        current.map((session) =>
+          session.key === trackedSessionKey
+            ? { ...session, buildViewTracked: true }
+            : session
+        )
+      );
+    }
+    trackIfForeground();
+    return subscribeToAnalyticsForegroundResume(trackIfForeground);
   }, [activeBuildId, activeSession, isRuntimeRoute]);
 
   function handleRuntimePreviewBootStatusChange(

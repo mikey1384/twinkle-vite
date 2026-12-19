@@ -11,6 +11,7 @@ import { v1 as uuidv1 } from 'uuid';
 import {
   GENERAL_CHAT_PATH_ID,
   AI_CARD_CHAT_TYPE,
+  TRADE_CHAT_TYPE,
   VOCAB_CHAT_TYPE,
   CIEL_TWINKLE_ID,
   ZERO_TWINKLE_ID,
@@ -602,7 +603,8 @@ export default function MessagesContainer({
       !selectedChannelIdAndPathIdNotSynced &&
       !creatingNewDMChannel &&
       currentPathId !== VOCAB_CHAT_TYPE &&
-      currentPathId !== AI_CARD_CHAT_TYPE
+      currentPathId !== AI_CARD_CHAT_TYPE &&
+      currentPathId !== TRADE_CHAT_TYPE
     ) {
       if (selectedTab === 'all') {
         return !currentChannel?.loaded;
@@ -613,7 +615,8 @@ export default function MessagesContainer({
       creatingNewDMChannel ||
       selectedChannelIdAndPathIdNotSynced ||
       currentPathId === VOCAB_CHAT_TYPE ||
-      currentPathId === AI_CARD_CHAT_TYPE
+      currentPathId === AI_CARD_CHAT_TYPE ||
+      currentPathId === TRADE_CHAT_TYPE
     ) {
       return true;
     }

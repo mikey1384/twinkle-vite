@@ -171,10 +171,16 @@
           // Storage can be blocked; the navigator checks above still ran.
         }
         /* INLINE_ANALYTICS_ROUTES */
-        function route(input) {
-          return routeRegistry.analyticsRoute(input, window.location.origin);
+        function route(input, options) {
+          return routeRegistry.analyticsRoute(
+            input,
+            window.location.origin,
+            options
+          );
         }
-        window.twinkleAnalyticsUrl = function (input) { return route(input).page_location; };
+        window.twinkleAnalyticsUrl = function (input) {
+          return route(input, { preserveUtms: true }).page_location;
+        };
         window.twinkleAnalyticsEnabled =
           isProductionWebsiteHost &&
           !isCaptureBrowser &&
@@ -182,6 +188,7 @@
           !isSameOriginEmbeddedBuildApp &&
           !isAutomatedBrowser;
         window.twinkleAnalyticsIdentityReady = true;
+        window.twinklePendingAnalyticsConfig = false;
         window.twinkleConfigureAnalytics = function () {};
         window.twinkleNoteHumanInteraction = function () {};
         if (!window.twinkleAnalyticsEnabled) return;
@@ -274,6 +281,7 @@
         }
         var analyticsConfigured = false;
         window.twinkleAnalyticsConfigured = false;
+        window.twinklePendingAnalyticsConfig = false;
         window.twinkleConfigureAnalytics = function () {
           if (analyticsConfigured) return;
           if (!humanSeen && window.twinkleAnalyticsMemberVerified === true) {
@@ -281,27 +289,54 @@
             stopListening();
           }
           if (!humanSeen || !window.twinkleAnalyticsIdentityReady) return;
+          // Wait for App to register twinkleOnAnalyticsConfigured before
+          // configuring gtag so Enhanced Measurement (scroll, click,
+          // user_engagement) can never fire ahead of the initial page_view.
+          if (typeof window.twinkleOnAnalyticsConfigured !== 'function') {
+            window.twinklePendingAnalyticsConfig = true;
+            return;
+          }
+          window.twinklePendingAnalyticsConfig = false;
           analyticsConfigured = true;
           window.twinkleAnalyticsConfigured = true;
           // Only now does the browser talk to Google: queued gtag commands in
           // dataLayer are read by gtag.js once it loads.
           loadGoogleTag();
-          gtag('config', 'G-S5ZDMC9JF8', {
-            // Without this gtag would attach the raw address bar to every
-            // hit; the app then sets the cleaned URL on each page view.
-            page_location: window.twinkleAnalyticsUrl(window.location.href),
-            page_path: route(window.location.href).page_path,
-            content_group: route(window.location.href).content_group,
-            page_title: route(window.location.href).content_group,
-            page_referrer: routeRegistry.analyticsReferrer(document.referrer, window.location.origin),
-            send_page_view: false,
-            allow_google_signals: false,
-            allow_ad_personalization_signals: false
+          var landingRoute = route(window.location.href, {
+            preserveUtms: true
           });
-          // The app sends its waiting page views and events now.
-          if (typeof window.twinkleOnAnalyticsConfigured === 'function') {
-            window.twinkleOnAnalyticsConfigured();
+          var landingCampaign = {};
+          try {
+            landingCampaign = routeRegistry.campaignFields(
+              routeRegistry.readCampaign(
+                new URL(window.location.href, window.location.origin)
+                  .searchParams
+              )
+            );
+          } catch (_error) {
+            // Keep config resilient if URL parsing fails.
           }
+          gtag(
+            'config',
+            'G-S5ZDMC9JF8',
+            Object.assign({}, landingCampaign, {
+              // Without this gtag would attach the raw address bar to every
+              // hit; the app then sets the cleaned URL on each page view.
+              page_location: landingRoute.page_location,
+              page_path: landingRoute.page_path,
+              content_group: landingRoute.content_group,
+              page_title: landingRoute.content_group,
+              page_referrer: routeRegistry.analyticsReferrer(
+                document.referrer,
+                window.location.origin
+              ),
+              send_page_view: false,
+              allow_google_signals: false,
+              allow_ad_personalization_signals: false
+            })
+          );
+          // The app sends its waiting page views and events now.
+          window.twinkleOnAnalyticsConfigured();
         };
         gtag('set', 'linker', { domains: ['twin-kle.com', 'twinkle.network', 'lumine.network'] });
         if (window.twinkleAnalyticsIdentityReady) {

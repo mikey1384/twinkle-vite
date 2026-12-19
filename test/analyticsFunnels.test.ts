@@ -8,8 +8,15 @@ import {
   validateEvent,
   recommendationResult
 } from '../src/helpers/analyticsEvents';
-import { spotlightVisit } from '../src/helpers/spotlightAnalytics';
-import { readCampaign } from '../src/helpers/analyticsCampaign';
+import {
+  shouldEmitSpotlightLeave,
+  spotlightVisit
+} from '../src/helpers/spotlightAnalytics';
+import {
+  campaignFields,
+  normalizeUtmMedium,
+  readCampaign
+} from '../src/helpers/analyticsCampaign';
 
 test('checkout accepts one complete catalog item and reconstructs every nested field', () => {
   const offer = passOffer('founding_50', 19);
@@ -172,5 +179,141 @@ test('no analytics event schema declares a reserved GA4 attribution key and soci
       outcome: 'drop-in',
       entry_surface: 'live_now'
     }
+  );
+});
+
+test('analyticsCampaign normalizes non-standard mediums to GA4 standards and eliminates partial-drop', () => {
+  assert.equal(normalizeUtmMedium('share'), 'referral');
+  assert.equal(normalizeUtmMedium('stage5'), 'referral');
+  assert.equal(normalizeUtmMedium('paid'), 'cpc');
+  for (const standard of [
+    'referral',
+    'organic',
+    'social',
+    'email',
+    'cpc',
+    'display',
+    'affiliate',
+    'sms',
+    'audio',
+    'video',
+    'push',
+    'paid_social',
+    'paid_video'
+  ]) {
+    assert.equal(normalizeUtmMedium(standard), standard);
+  }
+
+  assert.deepEqual(
+    readCampaign(
+      new URLSearchParams(
+        'utm_source=youtube&utm_medium=stage5&utm_campaign=lumine_launch'
+      )
+    ),
+    {
+      utm_source: 'youtube',
+      utm_medium: 'referral',
+      utm_campaign: 'lumine_launch'
+    }
+  );
+  assert.deepEqual(
+    readCampaign(new URLSearchParams('utm_source=kakao_share&utm_medium=share')),
+    {
+      utm_source: 'kakao_share',
+      utm_medium: 'referral'
+    }
+  );
+  // Missing or dropped medium must never produce <source> / (not set).
+  assert.deepEqual(
+    readCampaign(new URLSearchParams('utm_source=kakao&utm_medium=unknown')),
+    {
+      utm_source: 'kakao',
+      utm_medium: 'social'
+    }
+  );
+  assert.deepEqual(
+    readCampaign(new URLSearchParams('utm_source=newsletter')),
+    {
+      utm_source: 'newsletter',
+      utm_medium: 'email'
+    }
+  );
+  assert.deepEqual(readCampaign(new URLSearchParams('utm_source=naver')), {
+    utm_source: 'naver',
+    utm_medium: 'referral'
+  });
+  assert.deepEqual(
+    campaignFields({ utm_source: 'youtube' }),
+    {
+      campaign_source: 'youtube',
+      campaign_medium: 'social'
+    }
+  );
+  // Unrecognized utm_source drops dangling medium/campaign while keeping lang/ref.
+  assert.deepEqual(
+    readCampaign(
+      new URLSearchParams(
+        'utm_source=unknown_blog&utm_medium=social&utm_campaign=lumine_launch&lang=ko&ref=badge'
+      )
+    ),
+    {
+      lang: 'ko',
+      entry_source: 'badge'
+    }
+  );
+});
+
+test('Spotlight leave telemetry skips idle and hidden tabs on pagehide and unmount', () => {
+  assert.equal(
+    shouldEmitSpotlightLeave({
+      isRecentlyActive: true,
+      isVisible: true,
+      isPageHide: false
+    }),
+    true
+  );
+  assert.equal(
+    shouldEmitSpotlightLeave({
+      isRecentlyActive: true,
+      isVisible: false,
+      isPageHide: true,
+      hiddenForMs: 50
+    }),
+    true
+  );
+  assert.equal(
+    shouldEmitSpotlightLeave({
+      isRecentlyActive: false,
+      isVisible: true,
+      isPageHide: true,
+      hiddenForMs: 0
+    }),
+    false
+  );
+  assert.equal(
+    shouldEmitSpotlightLeave({
+      isRecentlyActive: false,
+      isVisible: false,
+      isPageHide: true,
+      hiddenForMs: 60_000
+    }),
+    false
+  );
+  assert.equal(
+    shouldEmitSpotlightLeave({
+      isRecentlyActive: true,
+      isVisible: false,
+      isPageHide: true,
+      hiddenForMs: 5000
+    }),
+    false
+  );
+  assert.equal(
+    shouldEmitSpotlightLeave({
+      isRecentlyActive: true,
+      isVisible: false,
+      isPageHide: false
+    }),
+    false
   );
 });

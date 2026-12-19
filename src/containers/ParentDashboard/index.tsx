@@ -1,4 +1,5 @@
 import { trackEvent } from '~/helpers/analytics';
+import { isAnalyticsForegroundActive } from '~/helpers/analyticsActivity';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
@@ -518,7 +519,7 @@ export default function ParentDashboard({
           return;
         }
         setAuthenticated(true);
-        if (!measuredDashboard.current) {
+        if (!measuredDashboard.current && isAnalyticsForegroundActive()) {
           measuredDashboard.current = true;
           trackEvent('onboarding_step', {flow:'parent_dashboard',step:'loaded'});
         }
