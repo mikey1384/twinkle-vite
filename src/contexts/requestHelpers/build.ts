@@ -735,6 +735,30 @@ export default function buildRequestHelpers({
         return handleError(error);
       }
     },
+    // Dedicated Creator App Analytics page (/build/:buildId/analytics).
+    async loadBuildAnalytics({
+      buildId,
+      days = 30,
+      surface = 'all',
+      host
+    }: {
+      buildId: number;
+      days?: 7 | 30 | 90;
+      surface?: 'all' | 'custom_domain' | 'lumine_subdomain' | 'twinkle';
+      host?: string | null;
+    }) {
+      try {
+        const params: Record<string, string | number> = { days, surface };
+        if (host) params.host = host;
+        const { data } = await request.get(`${URL}/build/${buildId}/analytics`, {
+          ...auth(),
+          params
+        });
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // The owner's players page and the app's account setting (Twinkle
     // accounts, the app's own, or both)
     async loadAppPlayers({ buildId, before }: { buildId: number; before?: number; }) {

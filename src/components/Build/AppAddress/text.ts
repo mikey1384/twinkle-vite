@@ -102,6 +102,7 @@ export const ADDRESS_TEXT = {
     copy: 'Copy',
     copied: 'Copied!',
     share: 'Share',
+    viewAnalytics: 'View Analytics →',
     getOwn: 'Get your own .com',
     // intro: the one moment that teaches "you rent a domain"
     introTitle: 'Your own web address',
@@ -563,6 +564,7 @@ export const ADDRESS_TEXT = {
     copy: '복사',
     copied: '복사했어요!',
     share: '공유',
+    viewAnalytics: '분석 보기 →',
     getOwn: '나만의 .com 주소 갖기',
     introTitle: '나만의 웹 주소',
     introFree: (free: string) => `내 앱은 이미 무료 주소가 있어요: ${free}`,

@@ -76,7 +76,7 @@ const sectionTitles = new Map([
 // content IDs, usernames, tokens and arbitrary URL slugs are not page names.
 // Pages may still set richer browser-tab titles once their content loads.
 export function getBasePageTitle(pathname: string): string {
-  const [section = '', subsection = ''] = pathname
+  const [section = '', subsection = '', leaf = ''] = pathname
     .split(/[?#]/, 1)[0]
     .split('/')
     .filter(Boolean)
@@ -84,6 +84,10 @@ export function getBasePageTitle(pathname: string): string {
 
   if (section === 'achievements' && subsection === 'bridge-builder') {
     return `Bridge Builder | ${SITE_NAME}`;
+  }
+
+  if (section === 'build' && /^\d+$/.test(subsection) && leaf === 'analytics') {
+    return `App Analytics | ${SITE_NAME}`;
   }
 
   const title =

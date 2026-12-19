@@ -9,6 +9,7 @@ import { buildListTabRoutes } from './List/helpers/url';
 const BuildEditorRoute = lazyWithRetry(() => import('./EditorRoute'));
 const CliGuideRoute = lazyWithRetry(() => import('./CliGuideRoute'));
 const DomainCheckoutRoute = lazyWithRetry(() => import('./DomainCheckoutRoute'));
+const BuildAnalyticsRoute = lazyWithRetry(() => import('./Analytics'));
 const BuildList = lazyWithRetry(() => import('./List'));
 const New = lazyWithRetry(() => import('./New'));
 
@@ -36,6 +37,10 @@ export default function Build() {
             {/* the own-web-address checkout, its own page (before the
                 branch route, which would read "domain" as a branch) */}
             <Route path="/:buildId/domain" element={<DomainCheckoutRoute />} />
+            <Route
+              path="/:buildId/analytics"
+              element={<BuildAnalyticsRoute />}
+            />
             <Route
               path="/:buildId/:branchNumber"
               element={<BuildEditorRoute />}

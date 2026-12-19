@@ -193,6 +193,15 @@ export function BuildReachModal({
     navigate('/achievements/bridge-builder');
   }
 
+  async function handleOpenAnalytics() {
+    if (hasUnsavedChanges && onSaveChanges) {
+      const saved = await onSaveChanges().catch(() => false);
+      if (!mountedRef.current || !saved) return;
+    }
+    onClose();
+    navigate(`/build/${buildId}/analytics`);
+  }
+
   return (
     <Modal
       modalKey="BuildReach"
@@ -212,6 +221,7 @@ export function BuildReachModal({
         onClose={onClose}
         onOpenDomain={handleOpenDomain}
         onOpenBridgeBuilder={handleOpenBridgeBuilder}
+        onOpenAnalytics={handleOpenAnalytics}
       />
     </Modal>
   );
@@ -224,7 +234,8 @@ export function BuildReachDashboard({
   onRetry,
   onClose,
   onOpenDomain,
-  onOpenBridgeBuilder
+  onOpenBridgeBuilder,
+  onOpenAnalytics
 }: {
   appTitle: string;
   data: BuildReachPayload | null;
@@ -233,6 +244,7 @@ export function BuildReachDashboard({
   onClose?: () => void;
   onOpenDomain?: () => Promise<string>;
   onOpenBridgeBuilder?: () => void;
+  onOpenAnalytics?: () => void;
 }) {
   const [period, setPeriod] = useState<Period>('week');
 
@@ -243,16 +255,28 @@ export function BuildReachDashboard({
           <h2>Visits</h2>
           {appTitle ? <p className={subtitleClass}>{appTitle}</p> : null}
         </div>
-        {onClose ? (
-          <button
-            type="button"
-            className={closeIconClass}
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <Icon icon="xmark" />
-          </button>
-        ) : null}
+        <div className={headerActionsClass}>
+          {onOpenAnalytics ? (
+            <button
+              type="button"
+              className={fullAnalyticsButtonClass}
+              onClick={onOpenAnalytics}
+            >
+              <span>Full Analytics</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {onClose ? (
+            <button
+              type="button"
+              className={closeIconClass}
+              onClick={onClose}
+              aria-label="Close"
+            >
+              <Icon icon="xmark" />
+            </button>
+          ) : null}
+        </div>
       </header>
 
       {error ? (
@@ -811,6 +835,38 @@ const subtitleClass = css`
   color: ${MUTED};
   font-size: 1.4rem;
   font-weight: 600;
+`;
+
+const headerActionsClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-shrink: 0;
+`;
+
+const fullAnalyticsButtonClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid ${BORDER};
+  background: #fff;
+  color: ${BLUE};
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  &:hover {
+    background: #eef5ff;
+    border-color: #bfd7fb;
+  }
+  &:focus-visible {
+    outline: 2px solid ${BLUE};
+    outline-offset: 2px;
+  }
 `;
 
 const closeIconClass = css`

@@ -8,6 +8,7 @@ import {
   LITE_HOST_MILESTONE_SHIFT,
   sanitizeReferrerOrigin,
   sanitizeTelemetryMessage,
+  sanitizeTelemetryPathname,
   sanitizeTelemetrySource
 } from '../src/liteHost/telemetry';
 import { USER_ACTIVITY_INPUT_EVENT } from '../src/helpers/userActivity';
@@ -69,6 +70,28 @@ test('telemetry sanitizers strip paths/queries/tokens/emails before leaving brow
   assert.ok(!msg.includes('secret1234567890'));
   assert.ok(!msg.includes('kid@example.com'));
   assert.equal(sanitizeTelemetrySource('https://b2.run.lumine.app/v3/main.js?foo=1', 88), 'main.js:88');
+  assert.equal(sanitizeTelemetryPathname('/level-2/boss/?secret=1#top'), '/level-2/boss');
+  assert.equal(
+    sanitizeTelemetryPathname('/room/550e8400-e29b-41d4-a716-446655440000/play'),
+    '/room/:id/play'
+  );
+  assert.equal(
+    sanitizeTelemetryPathname('/session/deadbeef0123456789abcdef'),
+    '/session/:id'
+  );
+  assert.equal(
+    sanitizeTelemetryPathname('/users/kid%40example.com/play%3Fsecret=1%23hash'),
+    '/users/:email/play'
+  );
+  const emojiBoundary = `/${'g'.repeat(62)}🚀extra`;
+  const cappedEmoji = sanitizeTelemetryPathname(emojiBoundary);
+  assert.equal(Array.from(cappedEmoji).length, 64);
+  assert.ok(cappedEmoji.endsWith('🚀'));
+  assert.equal(cappedEmoji, cappedEmoji.toWellFormed());
+  assert.equal(sanitizeTelemetryPathname('/hello/\uD83Dworld'), '/hello/world');
+  assert.ok(
+    sanitizeTelemetryPathname('/' + 'a'.repeat(120)).length <= 64
+  );
 });
 
 test('LiteHost telemetry lifecycle: memory-only visitToken, zero-preflight text/plain pulses, SDK activity/health/errors, and pagehide end', async () => {
@@ -138,6 +161,7 @@ test('LiteHost telemetry lifecycle: memory-only visitToken, zero-preflight text/
   assert.equal(startBody.versionId, 9);
   assert.equal(startBody.referrer, 'https://m.search.naver.com'); // query stripped!
   assert.equal(startBody.utmSource, 'Kakao_Share');
+  assert.equal(startBody.pathname, '/level-2/boss');
   assert.equal(startBody.pathDepth, 2);
   assert.equal(startBody.webdriver, false);
 

@@ -96,7 +96,7 @@ export function analyticsRoute(
   }
   const local = url.origin === origin;
   const path = url.pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  const [, section, detail] = path.split('/');
+  const [, section, detail, third] = path.split('/');
   let page = '/other';
   let group = 'other';
   const quiet =
@@ -108,7 +108,9 @@ export function analyticsRoute(
     section === 'explore' ? detail || url.searchParams.get('tab') : section;
   if (local && !quiet) {
     if (path === '/') [page, group] = ['/', 'home'];
-    else if (detail && detailGroups.has(section)) {
+    else if (section === 'build' && detail && third === 'analytics') {
+      [page, group] = ['/build/analytics', 'build'];
+    } else if (detail && detailGroups.has(section)) {
       group = detailGroups.get(section)!;
       page =
         section === 'app'

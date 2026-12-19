@@ -130,6 +130,82 @@ export function sanitizeTelemetrySource(filename: unknown, lineNumber?: unknown)
   return `${base}${suffix}`.slice(0, 120);
 }
 
+const TELEMETRY_PATH_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TELEMETRY_PATH_LONG_HEX_RE = /[0-9a-f]{16,}/i;
+const TELEMETRY_PATH_EMAIL_RE = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
+const TELEMETRY_PATH_OPAQUE_TOKEN_RE = /^[A-Za-z0-9._~-]{24,}$/;
+export const MAX_TELEMETRY_PATH_LENGTH = 64;
+
+function stripLoneSurrogates(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < input.length ? input.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += input[i] + input[i + 1];
+        i += 1;
+      }
+    } else if (code < 0xdc00 || code > 0xdfff) {
+      out += input[i];
+    }
+  }
+  return out;
+}
+
+export function sanitizeTelemetryPathname(rawPathname: unknown): string {
+  let text = stripLoneSurrogates(
+    String(rawPathname || '').replace(/[\u0000-\u001f\u007f]+/g, '')
+  ).trim();
+  if (!text) return '/';
+  text = text.split('?')[0].split('#')[0].trim();
+  if (!text) return '/';
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    // Keep undecoded string if malformed percent-encoding.
+  }
+  text = stripLoneSurrogates(text.replace(/[\u0000-\u001f\u007f]+/g, ''))
+    .split('?')[0]
+    .split('#')[0]
+    .trim();
+  if (!text) return '/';
+  if (!text.startsWith('/')) text = `/${text}`;
+  text = text.replace(/\/{2,}/g, '/');
+  if (text.length > 1 && text.endsWith('/')) {
+    text = text.replace(/\/+$/, '') || '/';
+  }
+  if (text === '/') return '/';
+
+  const segments = text.split('/').filter(Boolean).map((segment) => {
+    const cleanSeg = segment.replace(/\s+/g, '-');
+    if (TELEMETRY_PATH_EMAIL_RE.test(cleanSeg)) return ':email';
+    if (TELEMETRY_PATH_UUID_RE.test(cleanSeg)) return ':id';
+    if (TELEMETRY_PATH_LONG_HEX_RE.test(cleanSeg)) {
+      return cleanSeg.replace(/[0-9a-f]{16,}/gi, ':id');
+    }
+    if (
+      TELEMETRY_PATH_OPAQUE_TOKEN_RE.test(cleanSeg) &&
+      /[a-zA-Z]/.test(cleanSeg) &&
+      /\d/.test(cleanSeg)
+    ) {
+      return ':id';
+    }
+    return cleanSeg;
+  });
+
+  let normalized = `/${segments.join('/')}`;
+  const codePoints = Array.from(normalized);
+  if (codePoints.length > MAX_TELEMETRY_PATH_LENGTH) {
+    normalized = codePoints.slice(0, MAX_TELEMETRY_PATH_LENGTH).join('');
+    if (normalized.length > 1 && normalized.endsWith('/')) {
+      normalized = normalized.slice(0, -1) || '/';
+    }
+  }
+  return normalized || '/';
+}
+
 export interface LiteHostTelemetryDeps {
   fetchImpl?: typeof fetch;
   sendBeaconImpl?: (url: string, data?: BodyInit | null) => boolean;
@@ -444,11 +520,10 @@ export function createLiteHostTelemetry({
     } catch {
       utmSource = '';
     }
+    const pathname = sanitizeTelemetryPathname(win.location.pathname || '/');
     const pathDepth = Math.min(
       10,
-      String(win.location.pathname || '')
-        .split('/')
-        .filter(Boolean).length
+      pathname.split('/').filter(Boolean).length
     );
     const webdriver = Boolean(nav?.webdriver);
     // Campaign candidates (`?r=`); the API picks and returns the accepted one.
@@ -469,6 +544,7 @@ export function createLiteHostTelemetry({
             versionId: config.versionId,
             referrer,
             utmSource: utmSource.slice(0, 64),
+            pathname,
             pathDepth,
             webdriver,
             ...(shareCandidates.shareCode

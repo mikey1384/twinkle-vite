@@ -140,6 +140,7 @@ export function AddressMenuView({
   copied,
   onCopy,
   onShare,
+  onOpenAnalytics,
   onGetOwn,
   onRename,
   chipLabel,
@@ -175,6 +176,7 @@ export function AddressMenuView({
   copied: boolean;
   onCopy: () => void;
   onShare: () => void;
+  onOpenAnalytics?: () => void;
   onGetOwn: () => void;
   // owner only: change the free lumine.app address
   onRename?: () => void;
@@ -336,6 +338,18 @@ export function AddressMenuView({
       onClick: onShare
     }
   );
+  if (onOpenAnalytics) {
+    items.push({
+      label: (
+        <>
+          <Icon icon="chart-line" />
+          <span>{t.viewAnalytics}</span>
+        </>
+      ),
+      style: { color: '#2563eb', fontWeight: 700 },
+      onClick: onOpenAnalytics
+    });
+  }
   if (onRename) {
     items.push({
       label: (

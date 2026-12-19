@@ -209,6 +209,30 @@ export default function AppAddress({
     else navigate(domainCheckoutPath(targetBuildId, search));
   }
 
+  async function openAnalytics() {
+    if (leaving) return;
+    setLeaveError('');
+    if (hasUnsavedChanges && onSaveChanges) {
+      const attempt = (leaveAttemptRef.current += 1);
+      const from = { buildId, pathname: location.pathname };
+      const stillHere = () =>
+        hereRef.current.mounted &&
+        hereRef.current.buildId === from.buildId &&
+        hereRef.current.pathname === from.pathname &&
+        window.location.pathname === from.pathname &&
+        leaveAttemptRef.current === attempt;
+      setLeaving(true);
+      const saved = await onSaveChanges().catch(() => false);
+      if (hereRef.current.mounted && leaveAttemptRef.current === attempt) setLeaving(false);
+      if (!stillHere()) return;
+      if (!saved) {
+        setLeaveError(t.saveBeforeLeaving);
+        return;
+      }
+    }
+    navigate(`/build/${buildId}/analytics`);
+  }
+
   // the header notice's "See progress" opens the order screen on the checkout page
   const openCheckoutRef = useRef(openCheckout);
   openCheckoutRef.current = openCheckout;
@@ -496,6 +520,7 @@ export default function AppAddress({
           if (navigator.share) void navigator.share({ title: appTitle, url: shownUrl }).catch(() => {});
           else void navigator.clipboard?.writeText(shownUrl).catch(() => {});
         }}
+        onOpenAnalytics={isOwner ? () => void openAnalytics() : undefined}
         onGetOwn={() => void openCheckout()}
         onRename={
           isOwner
