@@ -57,6 +57,7 @@ import {
 import WandCard from '~/components/SponsoredHelp/WandCard';
 import { parseMessageSettings } from './messageSettings';
 import AskedAboutChip from './AskedAboutChip';
+import WorldOriginBanner from './WorldOriginBanner';
 import AlertActions from './AlertActions';
 import { normalizeAICardOfferMessagePayload } from '~/helpers/aiCardOfferNotice';
 import type { MessageBodyProps } from './types';
@@ -1185,6 +1186,12 @@ function MessageBody({
               </div>
             )}
             <AskedAboutChip settings={message?.settings} />
+            <WorldOriginBanner
+              settings={message?.settings}
+              senderUserId={userId}
+              senderUsername={appliedUsername}
+              myId={myId}
+            />
             <SponsoredHelpStartChip
               settings={message?.settings}
               isAIChat={isAIChat}

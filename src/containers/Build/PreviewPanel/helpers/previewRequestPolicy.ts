@@ -163,6 +163,10 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'world:send',
   'world:update-presence',
   'world:edit',
+  'world:general-chat:send',
+  'world:send-dm',
+  'world:start-trade',
+  'world:open-surface',
   'netcode:connect',
   'netcode:disconnect'
 ]);
@@ -203,6 +207,7 @@ const BACKGROUND_ALLOWED_PREVIEW_REQUEST_TYPES = new Set([
   'chat:unsubscribe',
   'presence:site:get',
   'presence:site:unsubscribe',
+  'world:general-chat:unsubscribe',
   'app:exit-instance',
   'app:instance-escape',
   // Structured-return handlers enforcing their own !previewHostVisible refusal

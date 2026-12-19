@@ -57,6 +57,12 @@ import type {
 import type { BuildLiveSafetyStopRequest } from './types/previewHostBridgeTypes';
 import VersionHistoryModal from './VersionHistoryModal';
 import useHostConfirmations from './hooks/useHostConfirmations';
+import WorldTradeModalHost, {
+  type WorldTradeModalRequest,
+  type WorldTradeModalResult
+} from './WorldTradeModalHost';
+import { isOfficialTwinkleWorldBuild } from '~/helpers/sitePresenceFeed';
+import { ADMIN_USER_ID } from '~/constants/defaultValues';
 import {
   EMPTY_PREVIEW_RUNTIME_UPLOAD_ASSETS,
   PREVIEW_HIDDEN_SUSPEND_DELAY_MS,
@@ -1452,6 +1458,39 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
     });
     const onAppTextEntryRef = useRef(handleAppTextEntry);
     onAppTextEntryRef.current = handleAppTextEntry;
+    const isOfficialWorldHost =
+      !isInstance &&
+      isOfficialTwinkleWorldBuild(build, { adminUserId: ADMIN_USER_ID });
+    const [activeWorldTrade, setActiveWorldTrade] = useState<{
+      request: WorldTradeModalRequest;
+      resolve: (result: WorldTradeModalResult) => void;
+    } | null>(null);
+    const activeWorldTradeRef = useRef(activeWorldTrade);
+    activeWorldTradeRef.current = activeWorldTrade;
+    const requestWorldTrade = useCallback(
+      (request: WorldTradeModalRequest) =>
+        new Promise<WorldTradeModalResult>((resolve) => {
+          if (activeWorldTradeRef.current) {
+            activeWorldTradeRef.current.resolve({ status: 'cancelled' });
+          }
+          setActiveWorldTrade({ request, resolve });
+        }),
+      []
+    );
+    const requestWorldTradeRef = useRef<
+      ((request: WorldTradeModalRequest) => Promise<WorldTradeModalResult>) | null
+    >(null);
+    requestWorldTradeRef.current = isOfficialWorldHost
+      ? requestWorldTrade
+      : null;
+    useEffect(() => {
+      return () => {
+        if (activeWorldTradeRef.current) {
+          activeWorldTradeRef.current.resolve({ status: 'cancelled' });
+          activeWorldTradeRef.current = null;
+        }
+      };
+    }, []);
 
     useHostBridge({
       runtimeOnly,
@@ -1509,7 +1548,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       onEscapeInstanceRef,
       onBuildLiveSafetyHostSessionsChange: setActiveBuildLiveSafetyHostSessions,
       requestBuildLiveSafetyStopRef,
-      onAppTextEntryRef
+      onAppTextEntryRef,
+      requestWorldTradeRef
     });
 
     useEffect(() => {
@@ -2214,6 +2254,17 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         {projectFileConfirmModal}
         {restoreVersionConfirmModal}
         {hostConfirmationModals}
+        {isOfficialWorldHost && activeWorldTrade ? (
+          <WorldTradeModalHost
+            request={activeWorldTrade.request}
+            onResolve={(result) => {
+              const current = activeWorldTradeRef.current;
+              activeWorldTradeRef.current = null;
+              setActiveWorldTrade(null);
+              current?.resolve(result);
+            }}
+          />
+        ) : null}
         {activeInstance ? (
           <BuildInstanceOverlay
             parentTitle={String(build.title || '')}

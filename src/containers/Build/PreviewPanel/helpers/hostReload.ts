@@ -41,7 +41,10 @@ const HOST_FEATURES = new Set([
   'land-terrain',
   'land-selection-and-rules',
   'land-visitor-rules',
-  'site-presence'
+  'site-presence',
+  'general-chat',
+  'world-social',
+  'world-surface-nav'
 ]);
 export function hostSupportsFeature(feature: unknown) {
   return typeof feature === 'string' && HOST_FEATURES.has(feature);

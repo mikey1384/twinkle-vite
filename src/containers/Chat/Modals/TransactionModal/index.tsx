@@ -40,6 +40,7 @@ import type {
 import { errorClass, footerActionsClass } from '../../Trade/styles';
 import { useNavigate } from 'react-router-dom';
 import { socket } from '~/constants/sockets/api';
+import { CHAT_ID_BASE_NUMBER } from '~/constants/defaultValues';
 import { notifyBuildOwnershipChanged } from '~/helpers/buildOwnershipEvents';
 import {
   clearPendingTransactionRequest,
@@ -57,7 +58,9 @@ export default function TransactionModal({
   onHide,
   onSetAICardModalCardId,
   onSetGroupObjs,
-  partner
+  partner,
+  stayOnPage = false,
+  onCompleted
 }: {
   initialBuild?: TradeBuild;
   initialOption?: string;
@@ -69,6 +72,12 @@ export default function TransactionModal({
   onSetAICardModalCardId: (v: any) => any;
   onSetGroupObjs: (v: any) => any;
   partner: { username: string; id: number };
+  stayOnPage?: boolean;
+  onCompleted?: (result: {
+    channelId: number;
+    pathId: number;
+    isNewChannel: boolean;
+  }) => void;
 }) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(!!channelId);
@@ -547,7 +556,18 @@ export default function TransactionModal({
               onSetAICardModalCardId={onSetAICardModalCardId}
               onSetGroupObjs={onSetGroupObjs}
               onSetPendingTransaction={setPendingTransaction}
-              onAcceptTrade={onHide}
+              onAcceptTrade={() => {
+                if (stayOnPage) {
+                  onCompleted?.({
+                    channelId,
+                    pathId: channelId
+                      ? Number(channelId) + Number(CHAT_ID_BASE_NUMBER)
+                      : 0,
+                    isNewChannel: false
+                  });
+                }
+                onHide();
+              }}
               onCounterPropose={handleCounterPropose}
               partner={partner}
               transactionDetails={pendingTransaction}
@@ -911,6 +931,15 @@ export default function TransactionModal({
       notifyBuildOwnershipChanged(give.builds.map((app) => app.id));
     const { isNewChannel, newChannelId, pathId } = result;
     if (isNewChannel) socket.emit('join_chat_group', newChannelId);
+    if (stayOnPage) {
+      onCompleted?.({
+        channelId: Number(isNewChannel ? newChannelId : channelId || 0),
+        pathId: Number(pathId || 0),
+        isNewChannel: Boolean(isNewChannel)
+      });
+      onHide();
+      return;
+    }
     if (isNewChannel || initialBuild) navigate(`/chat/${pathId}`);
     onHide();
   }

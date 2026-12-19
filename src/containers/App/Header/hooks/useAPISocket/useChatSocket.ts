@@ -39,6 +39,7 @@ import {
 } from '~/helpers/socialTogetherCard';
 import { buildCanonicalChatMessagePageState } from '~/contexts/Chat/messagePageState';
 import { sitePresenceStore } from '~/helpers/sitePresenceFeed';
+import { generalChatFeedStore } from '~/helpers/generalChatFeed';
 import type {
   CanonicalChatChannelUnreadState,
   CanonicalChatReactionUpdate,
@@ -172,6 +173,12 @@ export default function useChatSocket({
   useEffect(() => {
     sitePresenceStore.setChatStatus(chatStatus);
   }, [chatStatus]);
+  const generalChannel = channelsObj?.[GENERAL_CHAT_ID];
+  useEffect(() => {
+    if (generalChannel) {
+      generalChatFeedStore.setChannelMetadata(generalChannel);
+    }
+  }, [generalChannel]);
   pageVisibleRef.current = pageVisible;
   quickAccessModeRef.current = quickAccessMode;
   quickAccessPartnersRef.current = quickAccessPartners;
@@ -512,7 +519,7 @@ export default function useChatSocket({
       handleChatNotificationSettingsUpdated
     );
     socket.on('chat_message_deleted', handleChatMessageDeleted);
-    socket.on('chat_message_edited', onEditMessage);
+    socket.on('chat_message_edited', handleChatMessageEdited);
     socket.on('build_reward_review_updated', handleBuildRewardReviewUpdated);
     socket.on('build_review_request_updated', handleBuildReviewRequestUpdated);
     socket.on('social_together_updated', handleSocialTogetherUpdated);
@@ -572,7 +579,7 @@ export default function useChatSocket({
         handleChatNotificationSettingsUpdated
       );
       socket.off('chat_message_deleted', handleChatMessageDeleted);
-      socket.off('chat_message_edited', onEditMessage);
+      socket.off('chat_message_edited', handleChatMessageEdited);
       socket.off('build_reward_review_updated', handleBuildRewardReviewUpdated);
       socket.off(
         'build_review_request_updated',
@@ -717,10 +724,35 @@ export default function useChatSocket({
       });
     }
 
+    function handleChatMessageEdited(payload: any) {
+      onEditMessage(payload);
+      if (Number(payload?.channelId || 0) === GENERAL_CHAT_ID) {
+        generalChatFeedStore.emitEvent({
+          type: 'edit',
+          subchannelId: Number(payload?.subchannelId || 0),
+          messageId: Number(payload?.messageId || 0),
+          content:
+            typeof payload?.editedMessage === 'string'
+              ? payload.editedMessage
+              : '',
+          ...(payload?.settings !== undefined
+            ? { settings: payload.settings }
+            : {})
+        });
+      }
+    }
+
     function handleChatMessageDeleted(payload: any) {
       markUnreadActivity();
       onDeleteMessage(payload);
       const deletedChannelId = Number(payload?.channelId || 0);
+      if (deletedChannelId === GENERAL_CHAT_ID) {
+        generalChatFeedStore.emitEvent({
+          type: 'delete',
+          subchannelId: Number(payload?.subchannelId || 0),
+          messageId: Number(payload?.messageId || 0)
+        });
+      }
       if (deletedChannelId > 0) {
         queueChannelUnreadStateResync({
           channelId: deletedChannelId,
@@ -940,6 +972,14 @@ export default function useChatSocket({
         shouldTrackUnreadActivity,
         deferChannelListProjection: channelSummaryIsNeeded
       });
+      if (Number(channelId) === GENERAL_CHAT_ID) {
+        generalChatFeedStore.emitEvent({
+          type: 'reaction',
+          subchannelId: Number(subchannelId || 0),
+          messageId: Number(update.messageId || 0),
+          reactions: Array.isArray(update.reactions) ? update.reactions : []
+        });
+      }
       if (requiresSidebarResync) {
         // Legacy events carry no ordered unread projection. If the addition is
         // visible, commit and reconcile its canonical read watermark before a
@@ -1335,6 +1375,17 @@ export default function useChatSocket({
           isMyMessage
         });
       }
+      if (Number(channelId) === GENERAL_CHAT_ID && message) {
+        generalChatFeedStore.emitEvent({
+          type: 'message',
+          subchannelId: 0,
+          rawMessage: {
+            ...message,
+            channelId: GENERAL_CHAT_ID,
+            subchannelId: 0
+          }
+        });
+      }
       if (user.id === userId && user.newXp) {
         onUpdateMyXpRef.current();
       }
@@ -1370,6 +1421,13 @@ export default function useChatSocket({
       if (shouldSkipRealtimeMessage(message)) return;
       // A newer revision of a shared-moment notice may have arrived first.
       message = withNewestSocialTogetherCard(message);
+      if (Number(message?.channelId) === GENERAL_CHAT_ID) {
+        generalChatFeedStore.emitEvent({
+          type: 'message',
+          subchannelId: Number(message.subchannelId || 0),
+          rawMessage: message
+        });
+      }
       const currentPageVisible = pageVisibleRef.current;
       const currentSubchannelId = subchannelIdRef.current;
       const messageIsForCurrentChannel =

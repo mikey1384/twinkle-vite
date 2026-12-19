@@ -20,7 +20,12 @@ import {
   wasHostUpdateRequired
 } from '../helpers/hostReload';
 import { USER_ACTIVITY_INPUT_EVENT } from '~/helpers/userActivity';
-import { ADMIN_USER_ID, cloudFrontURL } from '~/constants/defaultValues';
+import {
+  ADMIN_USER_ID,
+  CHAT_ID_BASE_NUMBER,
+  cloudFrontURL,
+  GENERAL_CHAT_ID
+} from '~/constants/defaultValues';
 import { PRESENCE_HIDDEN_USER_IDS } from '~/helpers/hiddenPresence';
 import { getBlockListSnapshot, subscribeBlockList } from '~/helpers/blockList';
 import {
@@ -30,6 +35,28 @@ import {
   sitePresenceSignature,
   sitePresenceStore
 } from '~/helpers/sitePresenceFeed';
+import {
+  buildGeneralChatTabs,
+  buildWorldOrigin,
+  generalChatFeedStore,
+  getMessageWorldOrigin,
+  isValidGeneralChatSubchannelId,
+  isVisibleGeneralChatMessage,
+  normalizeGeneralChatMessage,
+  normalizeGeneralChatMessages,
+  normalizeGeneralChatReactions,
+  sanitizeWorldLandmarkId,
+  sanitizeWorldLandmarkLabel,
+  subscribeGeneralChatFeed,
+  WORLD_ORIGIN_BUILD_ID,
+  type GeneralChatFeedEvent,
+  type GeneralChatMetadata
+} from '~/helpers/generalChatFeed';
+import {
+  getChatMessageLengthError,
+  relayChatMessage
+} from '~/helpers/chatMessageSend';
+import { resolveWorldSurfacePath } from '../helpers/worldSurfaceNavigation';
 import { noteAnalyticsUserActivity } from '~/helpers/analyticsActivity';
 import { resolveImageRequestSettings } from '~/helpers/aiImageModels';
 import { useEffect, useRef } from 'react';
@@ -336,6 +363,7 @@ export function useHostBridge({
   onAppTextEntryRef,
   guestPrivateDbRef,
   guestLeaderboardsReadOnly = false,
+  requestWorldTradeRef,
   authHostRef
 }: UsePreviewHostBridgeArgs) {
   const onOpenSigninModal = useAppContext((v) => v.user.actions.onOpenSigninModal);
@@ -344,6 +372,36 @@ export function useHostBridge({
   const describeAppPlayers = useAppContext((v) => v.requestHelpers.describeAppPlayers);
   const describeAppPlayersRef = useRef(describeAppPlayers);
   describeAppPlayersRef.current = describeAppPlayers;
+  const loadChatChannel = useAppContext((v) => v.requestHelpers.loadChatChannel);
+  const loadChatChannelRef = useRef(loadChatChannel);
+  loadChatChannelRef.current = loadChatChannel;
+  const loadSubchannel = useAppContext((v) => v.requestHelpers.loadSubchannel);
+  const loadSubchannelRef = useRef(loadSubchannel);
+  loadSubchannelRef.current = loadSubchannel;
+  const loadMoreChatMessages = useAppContext(
+    (v) => v.requestHelpers.loadMoreChatMessages
+  );
+  const loadMoreChatMessagesRef = useRef(loadMoreChatMessages);
+  loadMoreChatMessagesRef.current = loadMoreChatMessages;
+  const saveChatMessage = useAppContext((v) => v.requestHelpers.saveChatMessage);
+  const saveChatMessageRef = useRef(saveChatMessage);
+  saveChatMessageRef.current = saveChatMessage;
+  const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
+  const loadDMChannelRef = useRef(loadDMChannel);
+  loadDMChannelRef.current = loadDMChannel;
+  const startNewDMChannel = useAppContext(
+    (v) => v.requestHelpers.startNewDMChannel
+  );
+  const startNewDMChannelRef = useRef(startNewDMChannel);
+  startNewDMChannelRef.current = startNewDMChannel;
+  const isAdmin = useKeyContext((v) => Boolean(v.myState?.isAdmin));
+  const isAdminRef = useRef(isAdmin);
+  isAdminRef.current = isAdmin;
+  const isChatBanned = useKeyContext(
+    (v) => Boolean(v.myState?.banned?.chat || v.myState?.banned?.all)
+  );
+  const isChatBannedRef = useRef(isChatBanned);
+  isChatBannedRef.current = isChatBanned;
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const onSetUserStateRef = useRef(onSetUserState);
   onSetUserStateRef.current = onSetUserState;
@@ -777,6 +835,181 @@ export function useHostBridge({
     }
 
     onSitePresenceVisibleRef.current = scheduleSitePresencePush;
+
+    const generalChatSubscribers = new Set<Window>();
+    let generalChatUnsubFeed: (() => void) | null = null;
+    let generalChatMetadataLoadPromise: Promise<GeneralChatMetadata | null> | null =
+      null;
+
+    function getViewerBlockedIds(): ReadonlySet<number> | undefined {
+      const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+      if (!viewerUserId) return undefined;
+      const blockSnapshot = getBlockListSnapshot();
+      return blockSnapshot.ownerId === viewerUserId
+        ? blockSnapshot.blockedIds
+        : undefined;
+    }
+
+    function buildCurrentGeneralChatTabs(
+      metadata: GeneralChatMetadata | null | undefined
+    ) {
+      const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+      return buildGeneralChatTabs({
+        subchannelIds: metadata?.subchannelIds || [],
+        subchannelObj: metadata?.subchannelObj || {},
+        isLoggedIn: viewerUserId > 0,
+        isChatBanned: isChatBannedRef.current,
+        isAdmin: isAdminRef.current
+      });
+    }
+
+    async function ensureGeneralChatMetadataLoaded() {
+      const existing = generalChatFeedStore.getChannelMetadata();
+      if (existing && existing.subchannelIds.length > 0) {
+        return existing;
+      }
+      const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+      if (!viewerUserId || typeof loadChatChannelRef.current !== 'function') {
+        return existing;
+      }
+      if (!generalChatMetadataLoadPromise) {
+        generalChatMetadataLoadPromise = loadChatChannelRef
+          .current({
+            channelId: GENERAL_CHAT_ID,
+            skipUpdateChannelId: true,
+            hydrateMessages: false
+          })
+          .then((data: any) => {
+            if (data?.channel) {
+              generalChatFeedStore.setChannelMetadata(data.channel);
+            }
+            return generalChatFeedStore.getChannelMetadata();
+          })
+          .catch(() => generalChatFeedStore.getChannelMetadata())
+          .finally(() => {
+            generalChatMetadataLoadPromise = null;
+          });
+      }
+      return generalChatMetadataLoadPromise;
+    }
+
+    function teardownGeneralChatFeed() {
+      if (generalChatUnsubFeed) {
+        generalChatUnsubFeed();
+        generalChatUnsubFeed = null;
+      }
+    }
+
+    function unsubscribeGeneralChatWindow(targetWindow: Window | null) {
+      if (targetWindow) {
+        generalChatSubscribers.delete(targetWindow);
+      }
+      if (generalChatSubscribers.size === 0) {
+        teardownGeneralChatFeed();
+      }
+    }
+
+    function postGeneralChatEventToSubscribers(event: Record<string, any>) {
+      if (
+        generalChatSubscribers.size === 0 ||
+        !previewHostVisibleRef.current
+      ) {
+        return;
+      }
+      for (const targetWindow of Array.from(generalChatSubscribers)) {
+        if (targetWindow.closed) {
+          generalChatSubscribers.delete(targetWindow);
+          continue;
+        }
+        const bridge = getMessageTargetBridgeForWindow(targetWindow);
+        if (!bridge.previewNonce) continue;
+        targetWindow.postMessage(
+          {
+            source: 'twinkle-parent',
+            type: 'world:general-chat:event',
+            previewNonce: bridge.previewNonce,
+            event
+          },
+          bridge.targetOrigin
+        );
+      }
+      if (generalChatSubscribers.size === 0) {
+        teardownGeneralChatFeed();
+      }
+    }
+
+    function handleGeneralChatFeedEvent(feedEvent: GeneralChatFeedEvent) {
+      if (
+        generalChatSubscribers.size === 0 ||
+        !previewHostVisibleRef.current
+      ) {
+        return;
+      }
+      const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+      if (feedEvent.type === 'tabs') {
+        postGeneralChatEventToSubscribers({
+          type: 'tabs',
+          tabs: buildCurrentGeneralChatTabs(feedEvent.metadata)
+        });
+        return;
+      }
+      if (feedEvent.type === 'message') {
+        const normalized = normalizeGeneralChatMessage(feedEvent.rawMessage, {
+          myId: viewerUserId,
+          isAdmin: isAdminRef.current,
+          blockedIds: getViewerBlockedIds(),
+          assetOrigin: cloudFrontURL
+        });
+        if (!normalized.id || !isVisibleGeneralChatMessage(normalized)) {
+          return;
+        }
+        postGeneralChatEventToSubscribers({
+          type: 'message',
+          subchannelId: normalized.scope,
+          message: normalized
+        });
+        return;
+      }
+      if (feedEvent.type === 'edit') {
+        postGeneralChatEventToSubscribers({
+          type: 'edit',
+          subchannelId: feedEvent.subchannelId,
+          messageId: feedEvent.messageId,
+          content: feedEvent.content,
+          ...(feedEvent.settings !== undefined
+            ? { worldOrigin: getMessageWorldOrigin(feedEvent.settings) }
+            : {})
+        });
+        return;
+      }
+      if (feedEvent.type === 'delete') {
+        postGeneralChatEventToSubscribers({
+          type: 'delete',
+          subchannelId: feedEvent.subchannelId,
+          messageId: feedEvent.messageId
+        });
+        return;
+      }
+      if (feedEvent.type === 'reaction') {
+        postGeneralChatEventToSubscribers({
+          type: 'reaction',
+          subchannelId: feedEvent.subchannelId,
+          messageId: feedEvent.messageId,
+          reactions: normalizeGeneralChatReactions(
+            feedEvent.reactions,
+            viewerUserId
+          )
+        });
+      }
+    }
+
+    function ensureGeneralChatFeedAttached() {
+      if (!generalChatUnsubFeed) {
+        generalChatUnsubFeed = subscribeGeneralChatFeed(
+          handleGeneralChatFeedEvent
+        );
+      }
+    }
     let appMcpRuntime: {
       connectionId: string;
       sourceWindow: Window;
@@ -2611,6 +2844,7 @@ export function useHostBridge({
       leaveWorldSessionsForWindow(sourceWindow);
       if (sourceWindow) {
         unsubscribeSitePresenceWindow(sourceWindow);
+        unsubscribeGeneralChatWindow(sourceWindow);
         retireBuildLiveSafetyGrantsForWindow(sourceWindow);
         retireBuildLiveHostSessionsForWindow(sourceWindow);
       }
@@ -6103,6 +6337,554 @@ export function useHostBridge({
             break;
           }
 
+          case 'world:general-chat:subscribe': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              }) ||
+              isInstanceRef.current
+            ) {
+              throw createPreviewBridgeError(
+                'General Chat is only available to official Twinkle World builds.',
+                'general_chat_unavailable'
+              );
+            }
+            generalChatSubscribers.add(sourceWindow);
+            ensureGeneralChatFeedAttached();
+            const metadata = await ensureGeneralChatMetadataLoaded();
+            response = {
+              subscribed: true,
+              channelId: GENERAL_CHAT_ID,
+              tabs: buildCurrentGeneralChatTabs(metadata)
+            };
+            break;
+          }
+
+          case 'world:general-chat:unsubscribe': {
+            unsubscribeGeneralChatWindow(sourceWindow);
+            response = { subscribed: false };
+            break;
+          }
+
+          case 'world:general-chat:history': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              }) ||
+              isInstanceRef.current
+            ) {
+              throw createPreviewBridgeError(
+                'General Chat is only available to official Twinkle World builds.',
+                'general_chat_unavailable'
+              );
+            }
+            const rawSubchannelId =
+              payload?.subchannelId === undefined || payload?.subchannelId === null
+                ? 0
+                : Number(payload.subchannelId);
+            if (!Number.isSafeInteger(rawSubchannelId) || rawSubchannelId < 0) {
+              throw createPreviewBridgeError(
+                'Invalid General Chat subchannel.',
+                'INVALID_SUBCHANNEL'
+              );
+            }
+            const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+            if (!viewerUserId) {
+              response = {
+                subchannelId: rawSubchannelId,
+                messages: [],
+                hasMore: false
+              };
+              break;
+            }
+            const metadata = await ensureGeneralChatMetadataLoaded();
+            if (!isValidGeneralChatSubchannelId(rawSubchannelId, metadata)) {
+              throw createPreviewBridgeError(
+                'Unknown General Chat subchannel.',
+                'INVALID_SUBCHANNEL'
+              );
+            }
+            const beforeId =
+              payload?.beforeId !== undefined && payload?.beforeId !== null
+                ? Number(payload.beforeId)
+                : 0;
+            if (beforeId !== 0 && (!Number.isSafeInteger(beforeId) || beforeId < 0)) {
+              throw createPreviewBridgeError(
+                'Invalid beforeId.',
+                'INVALID_BEFORE_ID'
+              );
+            }
+            let rawMessages: Record<string, any>[] = [];
+            let hasMore = false;
+            if (beforeId > 0) {
+              if (typeof loadMoreChatMessagesRef.current !== 'function') {
+                throw createPreviewBridgeError(
+                  'General Chat is unavailable on this host.',
+                  'general_chat_unavailable'
+                );
+              }
+              const moreData = await loadMoreChatMessagesRef.current({
+                userId: viewerUserId,
+                messageId: beforeId,
+                channelId: GENERAL_CHAT_ID,
+                ...(rawSubchannelId > 0 ? { subchannelId: rawSubchannelId } : {})
+              });
+              const ids = Array.isArray(moreData?.messageIds)
+                ? [...moreData.messageIds]
+                : [];
+              if (ids.length === 21) {
+                ids.pop();
+                hasMore = true;
+              }
+              const msgObj = moreData?.messagesObj || {};
+              rawMessages = ids
+                .map((id: number) => msgObj[id])
+                .filter(Boolean);
+            } else if (rawSubchannelId === 0) {
+              if (typeof loadChatChannelRef.current !== 'function') {
+                throw createPreviewBridgeError(
+                  'General Chat is unavailable on this host.',
+                  'general_chat_unavailable'
+                );
+              }
+              const channelData = await loadChatChannelRef.current({
+                channelId: GENERAL_CHAT_ID,
+                skipUpdateChannelId: true,
+                hydrateMessages: true,
+                compactGeneralTopics: true
+              });
+              if (channelData?.channel) {
+                generalChatFeedStore.setChannelMetadata(channelData.channel);
+              }
+              const list = Array.isArray(channelData?.messages)
+                ? [...channelData.messages]
+                : [];
+              if (list.length === 21) {
+                list.pop();
+                hasMore = true;
+              }
+              rawMessages = list;
+            } else {
+              if (typeof loadSubchannelRef.current !== 'function') {
+                throw createPreviewBridgeError(
+                  'General Chat is unavailable on this host.',
+                  'general_chat_unavailable'
+                );
+              }
+              const subData = await loadSubchannelRef.current({
+                channelId: GENERAL_CHAT_ID,
+                subchannelId: rawSubchannelId,
+                hydrateMessages: true
+              });
+              const ids = Array.isArray(subData?.messageIds)
+                ? [...subData.messageIds]
+                : [];
+              hasMore = Boolean(subData?.loadMoreButtonShown);
+              if (ids.length === 21) {
+                ids.pop();
+                hasMore = true;
+              }
+              const msgObj = subData?.messagesObj || {};
+              rawMessages =
+                ids.length > 0
+                  ? ids.map((id: number) => msgObj[id]).filter(Boolean)
+                  : Object.values<Record<string, any>>(msgObj).sort(
+                      (a, b) => Number(b?.id || 0) - Number(a?.id || 0)
+                    );
+            }
+            const messages = normalizeGeneralChatMessages(rawMessages, {
+              myId: viewerUserId,
+              isAdmin: isAdminRef.current,
+              blockedIds: getViewerBlockedIds(),
+              assetOrigin: cloudFrontURL
+            });
+            response = {
+              subchannelId: rawSubchannelId,
+              messages,
+              hasMore
+            };
+            break;
+          }
+
+          case 'world:general-chat:send': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              }) ||
+              isInstanceRef.current
+            ) {
+              throw createPreviewBridgeError(
+                'General Chat is only available to official Twinkle World builds.',
+                'general_chat_unavailable'
+              );
+            }
+            const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+            if (!viewerUserId) {
+              triggerGuestRestriction(previewAuth);
+              throw createPreviewBridgeError(
+                'Sign in to send General Chat messages.',
+                'auth_required'
+              );
+            }
+            if (isChatBannedRef.current) {
+              throw createPreviewBridgeError(
+                'You are currently restricted from sending chat messages.',
+                'chat_banned'
+              );
+            }
+            const rawSubchannelId =
+              payload?.subchannelId === undefined || payload?.subchannelId === null
+                ? 0
+                : Number(payload.subchannelId);
+            if (!Number.isSafeInteger(rawSubchannelId) || rawSubchannelId < 0) {
+              throw createPreviewBridgeError(
+                'Invalid General Chat subchannel.',
+                'INVALID_SUBCHANNEL'
+              );
+            }
+            const metadata = await ensureGeneralChatMetadataLoaded();
+            if (!isValidGeneralChatSubchannelId(rawSubchannelId, metadata)) {
+              throw createPreviewBridgeError(
+                'Unknown General Chat subchannel.',
+                'INVALID_SUBCHANNEL'
+              );
+            }
+            if (
+              rawSubchannelId > 0 &&
+              metadata?.subchannelObj?.[rawSubchannelId]?.isRestricted &&
+              !isAdminRef.current
+            ) {
+              throw createPreviewBridgeError(
+                'This channel is read-only for members.',
+                'SUBCHANNEL_RESTRICTED'
+              );
+            }
+            const content =
+              typeof payload?.content === 'string'
+                ? payload.content.trim()
+                : '';
+            if (!content) {
+              throw createPreviewBridgeError(
+                'Message content cannot be empty.',
+                'EMPTY_MESSAGE'
+              );
+            }
+            const lengthError = getChatMessageLengthError(content);
+            if (lengthError) {
+              throw createPreviewBridgeError(lengthError, 'MESSAGE_TOO_LONG');
+            }
+            const rawTargetId =
+              payload?.targetMessageId !== undefined &&
+              payload?.targetMessageId !== null
+                ? Number(payload.targetMessageId)
+                : 0;
+            if (
+              rawTargetId !== 0 &&
+              (!Number.isSafeInteger(rawTargetId) || rawTargetId < 0)
+            ) {
+              throw createPreviewBridgeError(
+                'Invalid targetMessageId.',
+                'INVALID_TARGET_MESSAGE'
+              );
+            }
+            if (typeof saveChatMessageRef.current !== 'function') {
+              throw createPreviewBridgeError(
+                'General Chat is unavailable on this host.',
+                'general_chat_unavailable'
+              );
+            }
+            const worldOrigin = buildWorldOrigin({
+              buildId: WORLD_ORIGIN_BUILD_ID,
+              landmarkId: payload?.landmarkId,
+              landmarkLabel: payload?.landmarkLabel
+            });
+            const saved = await saveChatMessageRef.current({
+              message: {
+                userId: viewerUserId,
+                content,
+                channelId: GENERAL_CHAT_ID,
+                ...(rawSubchannelId > 0
+                  ? { subchannelId: rawSubchannelId }
+                  : {}),
+                settings: { worldOrigin }
+              },
+              ...(rawTargetId > 0 ? { targetMessageId: rawTargetId } : {})
+            });
+            const messageId = Number(saved?.messageId || 0);
+            if (messageId > 0) {
+              relayChatMessage({
+                socket,
+                messageId,
+                channelId: GENERAL_CHAT_ID
+              });
+            }
+            response = {
+              messageId,
+              timeStamp: Number(saved?.timeStamp || Math.floor(Date.now() / 1000))
+            };
+            break;
+          }
+
+          case 'world:send-dm': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              }) ||
+              isInstanceRef.current
+            ) {
+              throw createPreviewBridgeError(
+                'Direct messaging from 3D World is only available to official Twinkle World builds.',
+                'world_social_unavailable'
+              );
+            }
+            const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+            if (!viewerUserId) {
+              triggerGuestRestriction(previewAuth);
+              throw createPreviewBridgeError(
+                'Sign in to send direct messages.',
+                'auth_required'
+              );
+            }
+            if (isChatBannedRef.current) {
+              throw createPreviewBridgeError(
+                'You are currently restricted from sending chat messages.',
+                'chat_banned'
+              );
+            }
+            const memberId = Number(payload?.memberId || 0);
+            if (
+              !Number.isSafeInteger(memberId) ||
+              memberId <= 0 ||
+              memberId === viewerUserId
+            ) {
+              throw createPreviewBridgeError(
+                'Invalid recipient memberId.',
+                'INVALID_RECIPIENT'
+              );
+            }
+            const content =
+              typeof payload?.content === 'string'
+                ? payload.content.trim()
+                : '';
+            if (!content) {
+              throw createPreviewBridgeError(
+                'Message content cannot be empty.',
+                'EMPTY_MESSAGE'
+              );
+            }
+            const lengthError = getChatMessageLengthError(content);
+            if (lengthError) {
+              throw createPreviewBridgeError(lengthError, 'MESSAGE_TOO_LONG');
+            }
+            if (
+              typeof loadDMChannelRef.current !== 'function' ||
+              typeof saveChatMessageRef.current !== 'function' ||
+              typeof startNewDMChannelRef.current !== 'function'
+            ) {
+              throw createPreviewBridgeError(
+                'Direct messaging is unavailable on this host.',
+                'world_social_unavailable'
+              );
+            }
+            const worldOrigin = buildWorldOrigin({
+              buildId: WORLD_ORIGIN_BUILD_ID,
+              landmarkId: payload?.landmarkId,
+              landmarkLabel: payload?.landmarkLabel
+            });
+
+            const sendIntoExistingDm = async (
+              existingChannelId: number,
+              existingPathId: number
+            ) => {
+              const saved = await saveChatMessageRef.current({
+                message: {
+                  userId: viewerUserId,
+                  content,
+                  channelId: existingChannelId,
+                  settings: { worldOrigin }
+                }
+              });
+              const messageId = Number(saved?.messageId || 0);
+              if (messageId > 0) {
+                relayChatMessage({
+                  socket,
+                  messageId,
+                  channelId: existingChannelId
+                });
+              }
+              return {
+                ok: true,
+                channelId: existingChannelId,
+                pathId:
+                  existingPathId ||
+                  existingChannelId + Number(CHAT_ID_BASE_NUMBER),
+                messageId,
+                timeStamp: Number(
+                  saved?.timeStamp || Math.floor(Date.now() / 1000)
+                )
+              };
+            };
+
+            const dmCheck = await loadDMChannelRef.current({
+              recipient: { id: memberId }
+            });
+            const existingChannelId = Number(dmCheck?.channelId || 0);
+            if (existingChannelId > 0) {
+              response = await sendIntoExistingDm(
+                existingChannelId,
+                Number(dmCheck?.pathId || 0)
+              );
+              break;
+            }
+            const created = await startNewDMChannelRef.current({
+              content,
+              userId: viewerUserId,
+              recipientId: memberId,
+              settings: { worldOrigin }
+            });
+            if (created?.alreadyExists) {
+              const retryCheck = await loadDMChannelRef.current({
+                recipient: { id: memberId }
+              });
+              const retryChannelId = Number(retryCheck?.channelId || 0);
+              if (retryChannelId > 0) {
+                response = await sendIntoExistingDm(
+                  retryChannelId,
+                  Number(retryCheck?.pathId || 0)
+                );
+                break;
+              }
+              throw createPreviewBridgeError(
+                'Could not resolve existing DM channel.',
+                'DM_CHANNEL_CONFLICT'
+              );
+            }
+            const newChannelId = Number(
+              created?.channel?.id || created?.message?.channelId || 0
+            );
+            const newPathId = Number(
+              created?.pathId ||
+                (newChannelId
+                  ? newChannelId + Number(CHAT_ID_BASE_NUMBER)
+                  : 0)
+            );
+            if (newChannelId > 0) {
+              socket.emit('join_chat_group', newChannelId);
+              socket.emit('send_bi_chat_invitation', {
+                userId: memberId,
+                members: created?.channel?.members || [],
+                pathId: newPathId,
+                message: created?.message
+              });
+            }
+            response = {
+              ok: true,
+              channelId: newChannelId,
+              pathId: newPathId,
+              messageId: Number(created?.message?.id || 0),
+              timeStamp: Number(
+                created?.message?.timeStamp || Math.floor(Date.now() / 1000)
+              )
+            };
+            break;
+          }
+
+          case 'world:start-trade': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              }) ||
+              isInstanceRef.current
+            ) {
+              throw createPreviewBridgeError(
+                'Trading from 3D World is only available to official Twinkle World builds.',
+                'world_social_unavailable'
+              );
+            }
+            const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+            if (!viewerUserId) {
+              triggerGuestRestriction(previewAuth);
+              throw createPreviewBridgeError(
+                'Sign in to trade with members.',
+                'auth_required'
+              );
+            }
+            const memberId = Number(payload?.memberId || 0);
+            if (
+              !Number.isSafeInteger(memberId) ||
+              memberId <= 0 ||
+              memberId === viewerUserId
+            ) {
+              throw createPreviewBridgeError(
+                'Invalid trade partner memberId.',
+                'INVALID_RECIPIENT'
+              );
+            }
+            const partnerUsername =
+              typeof payload?.username === 'string'
+                ? payload.username.trim()
+                : '';
+            if (!partnerUsername) {
+              throw createPreviewBridgeError(
+                'Trade partner username is required.',
+                'INVALID_RECIPIENT'
+              );
+            }
+            if (
+              typeof loadDMChannelRef.current !== 'function' ||
+              typeof requestWorldTradeRef?.current !== 'function'
+            ) {
+              throw createPreviewBridgeError(
+                'Trading is unavailable on this host.',
+                'world_trade_unavailable'
+              );
+            }
+            const dmCheck = await loadDMChannelRef.current({
+              recipient: { id: memberId }
+            });
+            response = await requestWorldTradeRef.current({
+              memberId,
+              username: partnerUsername,
+              channelId: Number(dmCheck?.channelId || 0),
+              pathId: Number(dmCheck?.pathId || 0),
+              landmarkId: sanitizeWorldLandmarkId(payload?.landmarkId),
+              landmarkLabel: sanitizeWorldLandmarkLabel(payload?.landmarkLabel)
+            });
+            break;
+          }
+
+          case 'world:open-surface': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              }) ||
+              isInstanceRef.current
+            ) {
+              throw createPreviewBridgeError(
+                'Surface navigation is only available to official Twinkle World builds.',
+                'world_surface_nav_unavailable'
+              );
+            }
+            const resolved = resolveWorldSurfacePath(
+              payload?.surface,
+              payload?.params
+            );
+            if (!resolved.ok) {
+              throw createPreviewBridgeError(resolved.message, resolved.code);
+            }
+            pendingHostNavigationUrl = new URL(
+              resolved.path,
+              window.location.origin
+            ).href;
+            response = {
+              ok: true,
+              surface: resolved.surface,
+              path: resolved.path,
+              url: pendingHostNavigationUrl
+            };
+            break;
+          }
+
           case 'world:update-presence': {
             const ownedSessionId = assertOwnedWorldSession(
               payload?.sessionId,
@@ -7884,6 +8666,8 @@ export function useHostBridge({
       chatSubscriptions.clear();
       sitePresenceSubscribers.clear();
       teardownSitePresenceFeed();
+      generalChatSubscribers.clear();
+      teardownGeneralChatFeed();
       if (onSitePresenceVisibleRef.current === scheduleSitePresencePush) {
         onSitePresenceVisibleRef.current = null;
       }
@@ -7958,6 +8742,7 @@ export function useHostBridge({
     requestBuildLiveSafetyStopRef,
     requestCardCraftSelectionRef,
     aiCardSummonHostRef,
+    requestWorldTradeRef,
     enterInstanceHostRef,
     onExitInstanceRef,
     onEscapeInstanceRef,
