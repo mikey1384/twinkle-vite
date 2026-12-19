@@ -40,6 +40,7 @@ test('EXPLORE_TABS matches locked order and getExploreSubpage resolves /newspape
       'Discover',
       'Newspaper',
       'AI Cards',
+      'Trade',
       'Subjects',
       'Videos',
       'Links',

@@ -18,15 +18,13 @@ import {
 import LocalContext from '../Context';
 import { css } from '@emotion/css';
 import { useInView } from 'react-intersection-observer';
-import { useAppContext, useChatContext } from '~/contexts';
+import { useAppContext } from '~/contexts';
 import { useContentState, useLazyLoad } from '~/helpers/hooks';
 import { MessageHeights } from '~/constants/state';
 import { loadChatMessageInBatch } from './messageLoadBatch';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
-import { buildChatReplyTargetFromProjectMessage } from '~/components/Build/ProjectChannel/lumineReplyHelpers';
-import ProjectMessageRow from '~/components/Build/ProjectChannel/ProjectMessageRow';
-import { chatMessageWrapperClass } from '~/components/Build/ProjectChannel/styles';
+import { isLumineProjectChannelMeta } from '~/components/Build/ProjectChannel/lumineReplyHelpers';
 
 function Message({
   channelId,
@@ -99,6 +97,7 @@ function Message({
     rootType?: string | null;
     userId?: number;
     isNotification?: boolean;
+    isLumineSender?: boolean;
     timeStamp?: number;
     settings?: {
       hasError?: boolean;
@@ -229,12 +228,15 @@ function Message({
     return rootType === 'modification' && !!rootId;
   }, [rootId, rootType]);
 
-  const onSetReplyTarget = useChatContext((v) => v.actions.onSetReplyTarget);
   const projectChannelChat = useProjectChannelChat();
   const projectChannelMsg =
     projectChannelChat && message?.id
       ? projectChannelChat.messagesById.get(Number(message.id)) || null
       : null;
+  const isProjectChannelLumine = Boolean(
+    message?.isLumineSender ||
+      isLumineProjectChannelMeta(projectChannelMsg?.meta)
+  );
 
   const isAIMessage = useMemo(() => {
     return (
@@ -340,60 +342,11 @@ function Message({
           >
             {!message?.isLoaded && !message?.isNotification ? (
               <LoadingPlaceholder />
-            ) : projectChannelMsg?.meta && projectChannelChat ? (
-              <div className={chatMessageWrapperClass}>
-                <ProjectMessageRow
-                  surface="chat"
-                  message={projectChannelMsg}
-                  liveRun={
-                    projectChannelChat.liveRunsByMessageId.get(
-                      projectChannelMsg.id
-                    ) || projectChannelMsg.liveRun
-                  }
-                  cliDuty={projectChannelChat.state.cliDuty}
-                  ownerUsername={projectChannelChat.state.build.ownerUsername}
-                  isFounder={projectChannelChat.state.permissions.isFounder}
-                  activeRunState={
-                    projectChannelChat.hasActiveLumineRun ? 'running' : 'idle'
-                  }
-                  actionBusyId={projectChannelChat.actionBusyId}
-                  onAskLumine={
-                    projectChannelChat.state.permissions.isFounder
-                      ? projectChannelChat.onAskLumine
-                      : undefined
-                  }
-                  onApproveProposal={projectChannelChat.onApproveProposal}
-                  onDismissProposal={projectChannelChat.onDismissProposal}
-                  onFallbackCliTask={projectChannelChat.onFallbackCliTask}
-                  onCancelCliTask={projectChannelChat.onCancelCliTask}
-                  onTryOptionB={projectChannelChat.onTryOptionB}
-                  onHandToCli={projectChannelChat.onHandToCli}
-                  onOpenCliGuide={projectChannelChat.onOpenCliGuide}
-                  onInspectPreview={projectChannelChat.onInspectPreview}
-                  onInspectDiff={projectChannelChat.onInspectDiff}
-                  onToggleVote={projectChannelChat.onToggleVote}
-                  onReply={
-                    !isBanned && !isRestricted
-                      ? (targetProjectMsg) => {
-                          const target = buildChatReplyTargetFromProjectMessage(
-                            targetProjectMsg,
-                            message
-                          );
-                          onSetReplyTarget({
-                            channelId,
-                            subchannelId: (message as { subchannelId?: number })
-                              ?.subchannelId,
-                            target
-                          });
-                          onReplyClick(target);
-                        }
-                      : undefined
-                  }
-                />
-              </div>
             ) : contentShown || isOneOfVisibleMessages ? (
               <MessageBody
-                groupWithPrevious={groupWithPrevious && !isAIMessage}
+                groupWithPrevious={
+                  groupWithPrevious && !isAIMessage && !isProjectChannelLumine
+                }
                 channelId={channelId}
                 isChessCountdownActive={isChessCountdownActive}
                 isOmokCountdownActive={isOmokCountdownActive}

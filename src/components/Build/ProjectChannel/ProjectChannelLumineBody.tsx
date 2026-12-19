@@ -1,0 +1,272 @@
+import React from 'react';
+import Icon from '~/components/Icon';
+import RichText from '~/components/Texts/RichText';
+import LumineLiveActivityCard from './LumineLiveActivityCard';
+import type {
+  ProjectChannelLiveRunState,
+  ProjectChannelMessage,
+  ProjectChannelVoteKind
+} from './types';
+import {
+  approvePrimaryBtnClass,
+  chatBodyTextOverrideClass,
+  diffChipBtnClass,
+  lumineActionRowClass,
+  lumineCardClass,
+  previewActionBtnClass,
+  secondaryActionBtnClass,
+  statusChipClass,
+  votePillClass,
+  voteRowClass
+} from './styles';
+
+export default function ProjectChannelLumineBody({
+  surface = 'chat',
+  messageId,
+  content,
+  projectMessage,
+  liveRun,
+  ownerUsername = '',
+  isFounder = false,
+  actionBusyId = '',
+  onApproveProposal,
+  onDismissProposal,
+  onFallbackCliTask,
+  onCancelCliTask,
+  onTryOptionB,
+  onHandToCli,
+  onInspectPreview,
+  onInspectDiff,
+  onToggleVote
+}: {
+  surface?: 'chat' | 'studio';
+  messageId: number;
+  content: string;
+  projectMessage?: ProjectChannelMessage | null;
+  liveRun?: ProjectChannelLiveRunState | null;
+  ownerUsername?: string;
+  isFounder?: boolean;
+  actionBusyId?: string;
+  onApproveProposal?: (messageId: number) => void;
+  onDismissProposal?: (messageId: number) => void;
+  onFallbackCliTask?: (taskId: number) => void;
+  onCancelCliTask?: (taskId: number) => void;
+  onTryOptionB?: (sourceMessageId: number) => void;
+  onHandToCli?: (message: ProjectChannelMessage) => void;
+  onInspectPreview?: (artifactVersionId: number) => void;
+  onInspectDiff?: (messageId: number, paths: string[]) => void;
+  onToggleVote?: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
+}) {
+  const meta = projectMessage?.meta || null;
+  const isViaLumineCli = meta?.origin === 'lumine_cli';
+  const isPendingProposal =
+    meta?.kind === 'lumine_proposal' &&
+    (meta.proposalStatus === 'proposed' || meta.proposalStatus === 'failed');
+  const isBuilding = meta?.proposalStatus === 'building';
+  const hasPreview = Boolean(meta?.artifactVersionId);
+  const diff = meta?.diffSummary;
+  const votes = projectMessage?.votes || {
+    upvote_idea: 0,
+    playtest_fixed: 0,
+    playtest_bug: 0,
+    viewerVotes: [] as ProjectChannelVoteKind[]
+  };
+  const fixedActive = votes.viewerVotes.includes('playtest_fixed');
+  const bugActive = votes.viewerVotes.includes('playtest_bug');
+  const isChatSurface = surface === 'chat';
+  const displayedContent = (projectMessage?.content || content || '').trimEnd();
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.55rem',
+        minWidth: 0
+      }}
+      data-testid={`pc-lumine-body-${messageId}`}
+    >
+      {isBuilding ? (
+        <>
+          <LumineLiveActivityCard
+            liveRun={liveRun || projectMessage?.liveRun}
+            surface={surface}
+            messageId={messageId}
+          />
+          {isFounder &&
+          (onDismissProposal ||
+            (isViaLumineCli && Number(meta?.cliMeta?.taskId || 0) > 0)) ? (
+            <div className={voteRowClass}>
+              {isViaLumineCli &&
+              Number(meta?.cliMeta?.taskId || 0) > 0 &&
+              onFallbackCliTask ? (
+                <button
+                  type="button"
+                  className={approvePrimaryBtnClass}
+                  disabled={
+                    actionBusyId === `fallback-${meta!.cliMeta!.taskId}`
+                  }
+                  onClick={() =>
+                    onFallbackCliTask(Number(meta!.cliMeta!.taskId))
+                  }
+                  data-testid={`fallback-builtin-lumine-btn-${messageId}`}
+                >
+                  <Icon icon="sparkles" />
+                  {actionBusyId === `fallback-${meta!.cliMeta!.taskId}`
+                    ? 'Switching...'
+                    : 'Run with Built-In Lumine instead'}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className={secondaryActionBtnClass}
+                disabled={
+                  actionBusyId === `dismiss-${messageId}` ||
+                  (Number(meta?.cliMeta?.taskId || 0) > 0 &&
+                    actionBusyId === `cancel-cli-${meta!.cliMeta!.taskId}`)
+                }
+                onClick={() => {
+                  const cliTaskId = Number(meta?.cliMeta?.taskId || 0);
+                  if (isViaLumineCli && cliTaskId > 0 && onCancelCliTask) {
+                    onCancelCliTask(cliTaskId);
+                  } else {
+                    onDismissProposal?.(messageId);
+                  }
+                }}
+                data-testid={`cancel-lumine-btn-${messageId}`}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <div
+          className={`${lumineCardClass}${isChatSurface ? ` ${chatBodyTextOverrideClass}` : ''}`}
+          data-testid={`pc-lumine-markdown-${messageId}`}
+        >
+          <RichText
+            isAIMessage
+            hideDictation
+            contentType="chat"
+            contentId={messageId}
+            section="main"
+            readMoreHeightFixed
+            maxLines={5000}
+          >
+            {displayedContent}
+          </RichText>
+        </div>
+      )}
+
+      {isPendingProposal ? (
+        isFounder && onApproveProposal ? (
+          <div className={lumineActionRowClass}>
+            <button
+              type="button"
+              className={approvePrimaryBtnClass}
+              disabled={actionBusyId === `approve-${messageId}`}
+              onClick={() => onApproveProposal(messageId)}
+              data-testid={`approve-build-btn-${messageId}`}
+            >
+              <Icon icon="sparkles" />
+              {actionBusyId === `approve-${messageId}`
+                ? 'Starting Preview...'
+                : meta?.proposalStatus === 'failed'
+                  ? 'Retry Preview Build'
+                  : 'Approve & Build Preview'}
+            </button>
+            {onTryOptionB ? (
+              <button
+                type="button"
+                className={secondaryActionBtnClass}
+                disabled={actionBusyId === `optb-${messageId}`}
+                onClick={() =>
+                  onTryOptionB(meta?.sourceMessageId || messageId)
+                }
+              >
+                Try Option B
+              </button>
+            ) : null}
+            {onHandToCli && projectMessage ? (
+              <button
+                type="button"
+                className={secondaryActionBtnClass}
+                onClick={() => onHandToCli(projectMessage)}
+              >
+                <Icon icon="code" />
+                Run in CLI
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <div>
+            <span className={statusChipClass}>
+              Waiting for {ownerUsername || 'founder'} to approve
+            </span>
+          </div>
+        )
+      ) : null}
+
+      {hasPreview || (diff && diff.filesChanged > 0) ? (
+        <div className={voteRowClass}>
+          {hasPreview && meta?.artifactVersionId && onInspectPreview ? (
+            <button
+              type="button"
+              className={previewActionBtnClass}
+              onClick={() => onInspectPreview(meta.artifactVersionId!)}
+              data-testid={`try-preview-btn-${messageId}`}
+            >
+              <Icon icon="play" />
+              Try Preview &middot; v{meta.artifactVersionId}
+            </button>
+          ) : null}
+          {diff && diff.filesChanged > 0 && onInspectDiff ? (
+            <button
+              type="button"
+              className={diffChipBtnClass}
+              onClick={() => onInspectDiff(messageId, diff.paths)}
+              data-testid={`files-changed-btn-${messageId}`}
+              title={
+                diff.paths?.length
+                  ? `Inspect code changes: ${diff.paths.join(', ')} (+${diff.addedLines} -${diff.removedLines})`
+                  : `Inspect code changes (+${diff.addedLines} -${diff.removedLines})`
+              }
+            >
+              <Icon icon="code" />
+              {diff.filesChanged}{' '}
+              {diff.filesChanged === 1 ? 'file' : 'files'} changed
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {hasPreview && onToggleVote ? (
+        <div className={voteRowClass}>
+          <button
+            type="button"
+            className={votePillClass}
+            data-active={fixedActive ? 'true' : 'false'}
+            disabled={actionBusyId === `vote-${messageId}-playtest_fixed`}
+            onClick={() => onToggleVote(messageId, 'playtest_fixed')}
+          >
+            <span aria-hidden="true">👍</span>
+            Works great
+            {votes.playtest_fixed > 0 ? ` · ${votes.playtest_fixed}` : ''}
+          </button>
+          <button
+            type="button"
+            className={votePillClass}
+            data-active={bugActive ? 'true' : 'false'}
+            disabled={actionBusyId === `vote-${messageId}-playtest_bug`}
+            onClick={() => onToggleVote(messageId, 'playtest_bug')}
+          >
+            <span aria-hidden="true">🐛</span>
+            Spot a bug
+            {votes.playtest_bug > 0 ? ` · ${votes.playtest_bug}` : ''}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

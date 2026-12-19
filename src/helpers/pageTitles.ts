@@ -66,6 +66,7 @@ const sectionTitles = new Map([
   ['sponsor', 'Sponsor'],
   ['subjects', 'Subjects'],
   ['teachers', 'Class Codes'],
+  ['trade', 'Twinkle Trade'],
   ['users', 'Users'],
   ['verify', 'Email Verification'],
   ['videos', 'Videos']

@@ -265,6 +265,16 @@ export default function inventoryRequestHelpers({
         return handleError(error);
       }
     },
+    async loadTradeMarketSummary() {
+      try {
+        const { data } = await request.get(
+          `${URL}/inventory/ah/market-summary`
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadAuctionHouseProjectShares() {
       try {
         const { data } = await request.get(

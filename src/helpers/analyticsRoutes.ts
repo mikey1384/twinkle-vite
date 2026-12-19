@@ -55,6 +55,7 @@ const tabs = [
   'links',
   'subjects',
   'ai-cards',
+  'trade',
   'reflections',
   'search'
 ];

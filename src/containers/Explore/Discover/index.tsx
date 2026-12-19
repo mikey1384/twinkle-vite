@@ -30,6 +30,7 @@ import Loading from '~/components/Loading';
 import VideoThumb from '~/components/VideoThumb';
 import SubjectCardGrid from '../Subjects/SubjectCardGrid';
 import DiscoverNewspaperHero from './DiscoverNewspaperHero';
+import DiscoverMarketReport from './DiscoverMarketReport';
 
 const MIN_SHELF_ITEMS = 4;
 
@@ -554,6 +555,9 @@ function DiscoverShelves() {
   const loadPublicBuilds = useAppContext(
     (v) => v.requestHelpers.loadPublicBuilds
   );
+  const loadTradeMarketSummary = useAppContext(
+    (v) => v.requestHelpers.loadTradeMarketSummary
+  );
   const loadFeeds = useAppContext((v) => v.requestHelpers.loadFeeds);
   const discoverState = useExploreContext(
     (v) => v.state.discover as DiscoverState | undefined
@@ -577,6 +581,8 @@ function DiscoverShelves() {
   const {
     newspaper,
     newspaperStatus,
+    tradeMarketSummary,
+    tradeMarketSummaryStatus,
     featuredCards: freshCards,
     buyNowCards,
     subjects,
@@ -599,6 +605,7 @@ function DiscoverShelves() {
     const isCancelled = () => cancelled;
     const helpers: DiscoverHelpers = {
       getNewspaperCurrent,
+      loadTradeMarketSummary,
       loadAICards,
       loadDiscoverAICards,
       loadFilteredAICards,
@@ -712,6 +719,12 @@ function DiscoverShelves() {
         <DiscoverNewspaperHero
           newspaper={newspaper}
           status={newspaperStatus}
+        />
+
+        {/* 1b. Twinkle Trade · Market Report */}
+        <DiscoverMarketReport
+          summary={tradeMarketSummary}
+          status={tradeMarketSummaryStatus}
         />
 
         {/* 2. Prime 2-Column Showcase Band: AI Cards (Featured | For Sale) + Lumine Apps */}

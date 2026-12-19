@@ -21,6 +21,8 @@ interface Props {
   filePath: string;
   isAIChat: boolean;
   isAIMessage: boolean;
+  isProjectChannelLumine?: boolean;
+  replyTargetOverride?: any;
   isBanned: boolean;
   isCielMessage?: boolean;
   isCurrentlyStreaming: boolean;
@@ -66,6 +68,8 @@ export default function ActionButtons({
   filePath,
   isAIChat,
   isAIMessage,
+  isProjectChannelLumine = false,
+  replyTargetOverride,
   isBanned,
   isCielMessage,
   isCurrentlyStreaming,
@@ -121,13 +125,15 @@ export default function ActionButtons({
           </>
         ),
         onClick: () => {
-          const target = rewardAmount
-            ? targetMessage
-            : {
-                ...message,
-                thumbUrl: thumbUrl || recentThumbUrl,
-                timeStamp
-              };
+          const target = replyTargetOverride
+            ? replyTargetOverride
+            : rewardAmount
+              ? targetMessage
+              : {
+                  ...message,
+                  thumbUrl: thumbUrl || recentThumbUrl,
+                  timeStamp
+                };
           onSetReplyTarget({
             channelId: currentChannelId,
             subchannelId,
@@ -146,7 +152,8 @@ export default function ActionButtons({
       !isInteractiveCard &&
       userCanRewardThis &&
       !rewardAmount &&
-      !isAIMessage
+      !isAIMessage &&
+      !isProjectChannelLumine
     ) {
       result.push({
         id: 'reward',
@@ -282,6 +289,8 @@ export default function ActionButtons({
     filePath,
     isAIChat,
     isAIMessage,
+    isProjectChannelLumine,
+    replyTargetOverride,
     isBanned,
     isCielMessage,
     isDeleteOnlyBuildSuggestion,

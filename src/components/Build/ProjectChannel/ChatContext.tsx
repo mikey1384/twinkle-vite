@@ -319,17 +319,38 @@ export function ProjectChannelChatProvider({
       onUnlinked();
     }
 
+    function handleChatMessageDeleted(payload: {
+      channelId?: number;
+      messageId?: number;
+    }) {
+      const deletedId = Number(payload?.messageId || 0);
+      if (
+        Number(payload?.channelId) !== Number(activeChannelId) ||
+        deletedId <= 0
+      ) {
+        return;
+      }
+      setMessagesById((prev) => {
+        if (!prev.has(deletedId)) return prev;
+        const next = new Map(prev);
+        next.delete(deletedId);
+        return next;
+      });
+    }
+
     socket.on('project_channel_message_updated', handleMessageUpdated);
     socket.on('project_channel_updated', handleChannelUpdated);
     socket.on('project_channel_cli_agents_updated', handleCliAgentsUpdated);
     socket.on('project_channel_unlinked', handleChannelUnlinked);
     socket.on('new_message_received', handleNewMessageReceived);
+    socket.on('chat_message_deleted', handleChatMessageDeleted);
     return () => {
       socket.off('project_channel_message_updated', handleMessageUpdated);
       socket.off('project_channel_updated', handleChannelUpdated);
       socket.off('project_channel_cli_agents_updated', handleCliAgentsUpdated);
       socket.off('project_channel_unlinked', handleChannelUnlinked);
       socket.off('new_message_received', handleNewMessageReceived);
+      socket.off('chat_message_deleted', handleChatMessageDeleted);
     };
   }, [activeChannelId, onUnlinked]);
 

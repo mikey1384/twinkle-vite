@@ -5,7 +5,8 @@ import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
-import { chatPinPreview } from '~/helpers/chatPins';
+import { chatPinAuthorLabel, chatPinPreview } from '~/helpers/chatPins';
+import { builderAiTagClass } from '~/components/Build/ProjectChannel/styles';
 import {
   chatTopicModalClass,
   chatTopicActionsClass,
@@ -95,7 +96,15 @@ export default function PinsDialog() {
                   font-size: calc(14 * var(--px));
                 `}
               >
-                <strong>{pin.username}</strong>
+                <strong>{chatPinAuthorLabel(pin)}</strong>
+                {pin.isLumineSender && (
+                  <span
+                    className={builderAiTagClass}
+                    style={{ fontSize: '1.05rem', padding: '0.1rem 0.6rem' }}
+                  >
+                    Builder AI
+                  </span>
+                )}
                 <time
                   dateTime={new Date(pin.timeStamp * 1000).toISOString()}
                   className={css`

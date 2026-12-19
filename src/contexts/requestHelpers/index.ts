@@ -82,6 +82,7 @@ registerMethods('inventory', [
   'useBattleConsumable',
   'loadTradeMaterials',
   'loadAuctionHouseCommodities',
+  'loadTradeMarketSummary',
   'listAuctionHouseItem',
   'buyAuctionHouseCommodity',
   'cancelAuctionHouseListing',

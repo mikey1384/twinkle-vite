@@ -1714,6 +1714,7 @@ export default function App() {
                   path="/ai-cards"
                   element={<Explore category="ai-cards" />}
                 />
+                <Route path="/trade" element={<Explore category="trade" />} />
                 <Route path="/videos" element={<Explore category="videos" />} />
                 <Route path="/links" element={<Explore category="links" />} />
                 <Route

@@ -233,6 +233,13 @@ test('Chat & Studio components wire canonical RichText Markdown, Reply actions, 
     path.join(viteRoot, 'src/components/Build/ProjectChannel/ProjectMessageRow.tsx'),
     'utf8'
   );
+  const lumineBodySrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/components/Build/ProjectChannel/ProjectChannelLumineBody.tsx'
+    ),
+    'utf8'
+  );
   const targetPreviewSrc = fs.readFileSync(
     path.join(
       viteRoot,
@@ -247,8 +254,15 @@ test('Chat & Studio components wire canonical RichText Markdown, Reply actions, 
     ),
     'utf8'
   );
-  const chatMessageIdxSrc = fs.readFileSync(
-    path.join(viteRoot, 'src/containers/Chat/Message/index.tsx'),
+  const chatMessageBodySrc = fs.readFileSync(
+    path.join(viteRoot, 'src/containers/Chat/Message/MessageBody/index.tsx'),
+    'utf8'
+  );
+  const chatActionButtonsSrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/containers/Chat/Message/MessageBody/ActionButtons.tsx'
+    ),
     'utf8'
   );
   const messagesContentSrc = fs.readFileSync(
@@ -267,10 +281,11 @@ test('Chat & Studio components wire canonical RichText Markdown, Reply actions, 
     'utf8'
   );
 
-  // ProjectMessageRow uses canonical RichText with isAIMessage + Reply button
-  assert.match(projectMessageRowSrc, /import RichText from '~\/components\/Texts\/RichText'/);
-  assert.match(projectMessageRowSrc, /<RichText[\s\S]*isAIMessage/);
+  // ProjectChannelLumineBody uses canonical RichText with isAIMessage; Studio ProjectMessageRow has top-right Reply icon
+  assert.match(lumineBodySrc, /import RichText from '~\/components\/Texts\/RichText'/);
+  assert.match(lumineBodySrc, /<RichText[\s\S]*isAIMessage/);
   assert.match(projectMessageRowSrc, /reply-lumine-btn-/);
+  assert.match(projectMessageRowSrc, /pc-studio-reply-btn/);
 
   // /chat TargetMessagePreview and quoted bubble check isLumineReplyTarget and show Lumine cue
   assert.match(targetPreviewSrc, /isLumineReplyTarget/);
@@ -279,9 +294,11 @@ test('Chat & Studio components wire canonical RichText Markdown, Reply actions, 
   assert.match(quotedBubbleSrc, /isLumineReplyTarget/);
   assert.match(quotedBubbleSrc, /quoted-lumine-sender-/);
 
-  // /chat Message wires onReply on ProjectMessageRow
-  assert.match(chatMessageIdxSrc, /buildChatReplyTargetFromProjectMessage/);
-  assert.match(chatMessageIdxSrc, /onReply=/);
+  // /chat MessageBody + ActionButtons wire standard top-right Reply with Lumine identity
+  assert.match(chatMessageBodySrc, /<ProjectChannelLumineBody/);
+  assert.match(chatMessageBodySrc, /buildChatReplyTargetFromProjectMessage/);
+  assert.match(chatActionButtonsSrc, /replyTargetOverride/);
+  assert.match(chatActionButtonsSrc, /isProjectChannelLumine/);
 
   // /chat MessagesContainer/Content wraps composer inside ProjectChannelChatProvider
   const providerOpenIdx = messagesContentSrc.indexOf('<ProjectChannelChatProvider');

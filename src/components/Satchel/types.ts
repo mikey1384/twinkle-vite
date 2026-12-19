@@ -286,3 +286,99 @@ export interface MyAuctionHousePayload {
   coins?: number;
   hasMoreExpiredBuyOrders?: boolean;
 }
+
+export type TradeMarketCategory = 'project_shares' | 'ai_cards' | 'materials';
+
+export interface MarketPulse24h {
+  activeListings: number;
+  trades24h: number;
+  coinVolume24h: number;
+  activeBids: number;
+}
+
+export interface ProjectShareTopMover {
+  buildId: number;
+  title: string;
+  founderUsername: string;
+  thumbnailUrl: string | null;
+  priceCoins: number;
+  priceSource: 'last_trade' | 'ask' | 'bid';
+  deltaPct: number | null;
+  trades24h: number;
+  coinVolume24h: number;
+  openListings: number;
+  sharesForSale: number;
+  bestBidCoins: number | null;
+}
+
+export interface ProjectSharesMarketSummary {
+  activeMarkets: number;
+  activeListings: number;
+  activeBids: number;
+  activeOrders: number;
+  trades24h: number;
+  coinVolume24h: number;
+  topMovers: ProjectShareTopMover[];
+}
+
+export interface AICardMarketHighlight {
+  cardId: number;
+  label: string;
+  quality: string | null;
+  level: number;
+  priceCoins: number;
+  createdAt?: number;
+}
+
+export interface AICardsMarketSummary {
+  activeListings: number;
+  activeBids: number;
+  floorPrice: number | null;
+  trades24h: number;
+  coinVolume24h: number;
+  biggestSale24h: AICardMarketHighlight | null;
+  hotListings: AICardMarketHighlight[];
+}
+
+export interface MaterialTrendingItem {
+  itemSlug: string;
+  name: string;
+  rarity: string;
+  iconKey: string;
+  floorPrice: number | null;
+  lastTradePrice: number | null;
+  deltaPct: number | null;
+  activeListings: number;
+  totalQty: number;
+  trades24h: number;
+  coinVolume24h: number;
+}
+
+export interface MaterialsMarketSummary {
+  activeListings: number;
+  activeBids: number;
+  floorPrice: number | null;
+  trades24h: number;
+  coinVolume24h: number;
+  trendingItems: MaterialTrendingItem[];
+}
+
+export interface MarketTapeItem {
+  kind: 'trade' | 'listing';
+  category: TradeMarketCategory;
+  label: string;
+  sublabel: string;
+  priceCoins: number;
+  deltaPct: number | null;
+  createdAt: number;
+  targetId?: number | string;
+}
+
+export interface TradeMarketSummaryPayload {
+  generatedAt: number;
+  pulse24h: MarketPulse24h;
+  projectShares: ProjectSharesMarketSummary;
+  aiCards: AICardsMarketSummary;
+  materials: MaterialsMarketSummary;
+  recentTape: MarketTapeItem[];
+}

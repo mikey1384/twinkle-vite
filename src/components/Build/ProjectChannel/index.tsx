@@ -368,17 +368,41 @@ export default function ProjectChannel({
       }
     }
 
+    function handleChatMessageDeleted(payload: {
+      channelId?: number;
+      messageId?: number;
+    }) {
+      const deletedId = Number(payload?.messageId || 0);
+      if (
+        Number(payload?.channelId) !== Number(activeChannelId) ||
+        deletedId <= 0
+      ) {
+        return;
+      }
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              messages: prev.messages.filter((m) => m.id !== deletedId)
+            }
+          : prev
+      );
+      setReplyTarget((prev) => (prev?.id === deletedId ? null : prev));
+    }
+
     socket.on('project_channel_message_updated', handleMessageUpdated);
     socket.on('new_message_received', handleNewNativeChatMessage);
     socket.on('project_channel_updated', handleChannelUpdated);
     socket.on('project_channel_cli_agents_updated', handleCliAgentsUpdated);
     socket.on('project_channel_unlinked', handleChannelUnlinked);
+    socket.on('chat_message_deleted', handleChatMessageDeleted);
     return () => {
       socket.off('project_channel_message_updated', handleMessageUpdated);
       socket.off('new_message_received', handleNewNativeChatMessage);
       socket.off('project_channel_updated', handleChannelUpdated);
       socket.off('project_channel_cli_agents_updated', handleCliAgentsUpdated);
       socket.off('project_channel_unlinked', handleChannelUnlinked);
+      socket.off('chat_message_deleted', handleChatMessageDeleted);
     };
   }, [onUnlinked, refreshState, state?.link?.channelId, surface]);
 

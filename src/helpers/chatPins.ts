@@ -11,6 +11,7 @@ export interface ChatPin {
   topicId: number;
   subchannelId: number;
   fileName?: string;
+  isLumineSender?: boolean;
 }
 
 export interface ChatPinScope {
@@ -34,6 +35,12 @@ export interface ChatPinHistory {
   messages: any[];
   hasOlder: boolean;
   hasNewer: boolean;
+}
+
+export function chatPinAuthorLabel(
+  pin: Pick<ChatPin, 'username' | 'isLumineSender'>
+) {
+  return pin.isLumineSender ? 'Lumine' : pin.username;
 }
 
 export function chatPinPreview(pin: Pick<ChatPin, 'content' | 'fileName'>) {

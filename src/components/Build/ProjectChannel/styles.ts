@@ -451,6 +451,12 @@ export const messageRowClass = css`
   align-items: flex-start;
   gap: 1rem;
   min-width: 0;
+  position: relative;
+  &:hover .pc-studio-reply-btn,
+  &:focus-within .pc-studio-reply-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
 `;
 
 export const lumineIndentedRowClass = css`
@@ -458,9 +464,15 @@ export const lumineIndentedRowClass = css`
   align-items: flex-start;
   gap: 1rem;
   min-width: 0;
+  position: relative;
   padding-left: 1.2rem;
   @container (max-width: 520px) {
     padding-left: 0.5rem;
+  }
+  &:hover .pc-studio-reply-btn,
+  &:focus-within .pc-studio-reply-btn {
+    opacity: 1;
+    pointer-events: auto;
   }
 `;
 
@@ -502,8 +514,8 @@ export const lumineAvatarClass = css`
 `;
 
 export const lumineChatAvatarClass = css`
-  width: 36px;
-  height: 36px;
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: 999px;
   flex-shrink: 0;
   overflow: hidden;
@@ -530,6 +542,7 @@ export const messageContentColClass = css`
   gap: 0.55rem;
   min-width: 0;
   flex: 1 1 auto;
+  position: relative;
 `;
 
 export const messageHeaderClass = css`
@@ -541,6 +554,10 @@ export const messageHeaderClass = css`
   @container (max-width: 520px) {
     row-gap: 0.3rem;
   }
+`;
+
+export const messageHeaderWithReplyClass = css`
+  padding-right: 3.4rem;
 `;
 
 export const authorNameClass = css`
@@ -663,28 +680,46 @@ export const lumineCardClass = css`
   }
 `;
 
-export const replyActionBtnClass = css`
+export const studioTopRightReplyBtnClass = css`
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  min-height: 30px;
-  padding: 0.32rem 0.82rem;
-  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
   border: 1px solid var(--tw-line, var(--ui-border, #cbd5e1));
   background: var(--tw-surface, var(--chat-panel-bg, #ffffff));
-  color: var(--chat-muted-text, #475569);
-  font-size: 1.2rem;
-  font-weight: 700;
+  color: var(--chat-muted-text, #64748b);
+  font-size: 1.25rem;
   cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
   @media (hover: hover) and (pointer: fine) {
     &:hover {
       background: var(--chat-side-bg, #f1f5f9);
       border-color: var(--tw-accent, #2563eb);
       color: var(--tw-accent, #1d4ed8);
     }
+  }
+  &:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+    outline: 2px solid var(--tw-accent, #2563eb);
+    outline-offset: 1px;
+  }
+  @media (max-width: 1024px), (pointer: coarse), (hover: none), (pointer: none) {
+    opacity: 1;
+    pointer-events: auto;
   }
 `;
 

@@ -9,7 +9,9 @@ import React, {
 } from 'react';
 import moment from 'moment';
 import ProfilePic from '~/components/ProfilePic';
+import Icon from '~/components/Icon';
 import UsernameText from '~/components/Texts/UsernameText';
+import luminePortrait from '~/components/ZeroPic/lumine-full.png';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { fetchURLFromText } from '~/helpers/stringHelpers';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -78,6 +80,19 @@ import {
 import InteractiveCardFrame from './InteractiveCardFrame';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 import AskLumineSplitButton from '~/components/Build/ProjectChannel/AskLumineSplitButton';
+import ProjectChannelLumineBody from '~/components/Build/ProjectChannel/ProjectChannelLumineBody';
+import {
+  buildChatReplyTargetFromProjectMessage,
+  isLumineProjectChannelMeta
+} from '~/components/Build/ProjectChannel/lumineReplyHelpers';
+import {
+  builderAiTagClass,
+  lumineAvatarImgClass,
+  lumineChatAvatarClass,
+  viaCliBadgeClass,
+  votePillClass,
+  voteRowClass
+} from '~/components/Build/ProjectChannel/styles';
 
 function MessageBody({
   channelId,
@@ -186,6 +201,19 @@ function MessageBody({
   const [blockedMessageRevealed, setBlockedMessageRevealed] = useState(false);
   const blockList = useBlockedUsers();
   const projectChannelChat = useProjectChannelChat();
+  const projectChannelMsg =
+    projectChannelChat && Number(messageId || 0) > 0
+      ? projectChannelChat.messagesById.get(Number(messageId)) || null
+      : null;
+  const projectChannelMeta = projectChannelMsg?.meta || null;
+  const isProjectChannelLumine = Boolean(
+    message?.isLumineSender || isLumineProjectChannelMeta(projectChannelMeta)
+  );
+  const isLumineBuilding =
+    isProjectChannelLumine &&
+    projectChannelMeta?.proposalStatus === 'building';
+  const isViaLumineCli = projectChannelMeta?.origin === 'lumine_cli';
+  const cliAgentLabel = projectChannelMeta?.cliMeta?.agentLabel || null;
   // In a direct chat you blocked, nothing can be sent either way, so the
   // message offers no reaction or reply (Report stays).
   const directChatBlocked =
@@ -243,16 +271,18 @@ function MessageBody({
     message,
     actorUserId: myId
   });
-  const canReply = canReplyToChatMessage(capabilityMessage);
+  const canReply = canReplyToChatMessage(capabilityMessage) && !isLumineBuilding;
   const canReact = canReactToChatMessage(capabilityMessage);
   // Any member's message except your own; server-issued cards and notices
   // are not member speech and take no report. A sponsored help button is the
   // exception: its words are the sender's own request, so it is reportable.
+  // Project Channel Lumine messages store the founder's userId on msg_chats,
+  // so allow the founder to report Lumine AI messages too.
   const canReport =
     !!messageId &&
     !!myId &&
     Number(userId) > 0 &&
-    Number(userId) !== Number(myId) &&
+    (Number(userId) !== Number(myId) || isProjectChannelLumine) &&
     (genericActionsAllowed ||
       message?.rootType === SPONSORED_HELP_ROOT_TYPE ||
       message?.rootType === SPONSORED_HELP_GROUP_ROOT_TYPE);
@@ -305,6 +335,9 @@ function MessageBody({
   ]);
 
   const userCanEditThis = useMemo(() => {
+    if (isProjectChannelLumine) {
+      return false;
+    }
     return (
       !rewardAmount &&
       !invitePath &&
@@ -323,6 +356,7 @@ function MessageBody({
     invitePath,
     isAIMessage,
     isDrawOffer,
+    isProjectChannelLumine,
     level,
     rewardAmount,
     uploaderLevel,
@@ -331,11 +365,20 @@ function MessageBody({
 
   const userCanRewardThis = useMemo(
     () =>
+      !isProjectChannelLumine &&
       genericActionsAllowed &&
       canReward &&
       level > uploaderLevel &&
       myId !== userId,
-    [canReward, genericActionsAllowed, level, myId, uploaderLevel, userId]
+    [
+      canReward,
+      genericActionsAllowed,
+      isProjectChannelLumine,
+      level,
+      myId,
+      uploaderLevel,
+      userId
+    ]
   );
 
   const [uploadStatus = {}] = useMemo(
@@ -544,7 +587,7 @@ function MessageBody({
     () => moment.unix(timeStamp).format('HH:mm'),
     [timeStamp]
   );
-  const isGrouped = groupWithPrevious && !isEditing;
+  const isGrouped = groupWithPrevious && !isEditing && !isProjectChannelLumine;
 
   const isCurrentlyStreaming = useMemo(
     () =>
@@ -715,6 +758,7 @@ function MessageBody({
     !isBanned &&
     !isRestricted &&
     !isAIMessage &&
+    !isProjectChannelLumine &&
     !isAIChat &&
     currentChannel.id === channelId &&
     !currentChannel.isHidden &&
@@ -737,6 +781,28 @@ function MessageBody({
     content.trim() &&
     getChatMessageKind(capabilityMessage) === 'message';
 
+  const lumineReplyTarget = useMemo(() => {
+    if (!isProjectChannelLumine) return null;
+    if (projectChannelMsg) {
+      return buildChatReplyTargetFromProjectMessage(projectChannelMsg, message);
+    }
+    return {
+      ...message,
+      username: 'Lumine',
+      profilePicUrl: null,
+      isLumineSender: true,
+      thumbUrl: thumbUrl || recentThumbUrl,
+      timeStamp
+    };
+  }, [
+    isProjectChannelLumine,
+    message,
+    projectChannelMsg,
+    recentThumbUrl,
+    thumbUrl,
+    timeStamp
+  ]);
+
   const actionButtons = (
     <ActionButtons
       currentChannelId={currentChannel.id}
@@ -745,6 +811,8 @@ function MessageBody({
       filePath={filePath}
       isAIChat={isAIChat}
       isAIMessage={isAIMessage}
+      isProjectChannelLumine={isProjectChannelLumine}
+      replyTargetOverride={lumineReplyTarget}
       isBanned={isBanned}
       isCielMessage={isCielMessage}
       isCurrentlyStreaming={!!isCurrentlyStreaming}
@@ -814,6 +882,7 @@ function MessageBody({
   // you can open per message. Direct chats keep their history visible.
   const hiddenAsBlocked =
     !blockedMessageRevealed &&
+    !isProjectChannelLumine &&
     !currentChannel?.twoPeople &&
     !isNotification &&
     !message.isNotification &&
@@ -958,10 +1027,13 @@ function MessageBody({
     <ErrorBoundary componentPath="Chat/Message/MessageBody">
       <div
         role="article"
-        aria-label={`Message from ${appliedUsername}`}
+        aria-label={`Message from ${isProjectChannelLumine ? 'Lumine' : appliedUsername}`}
         tabIndex={isMenuButtonsAllowed ? 0 : undefined}
         data-chat-message
         data-message-grouped={isGrouped}
+        data-testid={
+          isProjectChannelLumine ? `pc-lumine-msg-${messageId}` : undefined
+        }
         className={css`
           width: 100%;
           display: block;
@@ -1011,7 +1083,15 @@ function MessageBody({
           }
         >
           <div className={MessageStyle.profilePic}>
-            {isGrouped ? (
+            {isProjectChannelLumine ? (
+              <div className={lumineChatAvatarClass}>
+                <img
+                  src={luminePortrait}
+                  alt="Lumine"
+                  className={lumineAvatarImgClass}
+                />
+              </div>
+            ) : isGrouped ? (
               <span
                 title={displayedTimeStamp}
                 aria-label={displayedTimeStamp}
@@ -1035,17 +1115,70 @@ function MessageBody({
               <div
                 className={MessageStyle.authorRow}
                 data-message-actions={isMenuButtonsAllowed}
+                style={
+                  isProjectChannelLumine ||
+                  (projectChannelMeta?.kind === 'cli_prompt' && isViaLumineCli)
+                    ? { alignItems: 'center', rowGap: '0.35rem' }
+                    : undefined
+                }
               >
-                <UsernameText
-                  className={chatAuthorClass}
-                  color="#334155"
-                  textStyle={{ fontWeight: 600 }}
-                  user={{
-                    ...user,
-                    id: userId,
-                    username: appliedUsername
-                  }}
-                />
+                {isProjectChannelLumine ? (
+                  <>
+                    <span
+                      className={chatAuthorClass}
+                      style={{ fontWeight: 700, color: '#0f172a' }}
+                    >
+                      Lumine
+                    </span>
+                    <span className={builderAiTagClass}>Builder AI</span>
+                    {isViaLumineCli && projectChannelChat ? (
+                      <button
+                        type="button"
+                        className={viaCliBadgeClass}
+                        onClick={() =>
+                          projectChannelChat.onOpenCliGuide(cliAgentLabel)
+                        }
+                        title={
+                          cliAgentLabel
+                            ? `Built with ${cliAgentLabel} via Lumine CLI — click to learn how to use your own AI subscription`
+                            : 'Built via Lumine CLI — click to learn how to use your own AI subscription'
+                        }
+                        data-testid={`via-lumine-cli-badge-${messageId}`}
+                      >
+                        <Icon icon="code" />
+                        via Lumine CLI
+                        {cliAgentLabel ? ` · ${cliAgentLabel}` : ''}
+                      </button>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <UsernameText
+                      className={chatAuthorClass}
+                      color="#334155"
+                      textStyle={{ fontWeight: 600 }}
+                      user={{
+                        ...user,
+                        id: userId,
+                        username: appliedUsername
+                      }}
+                    />
+                    {projectChannelMeta?.kind === 'cli_prompt' &&
+                    isViaLumineCli &&
+                    projectChannelChat ? (
+                      <button
+                        type="button"
+                        className={viaCliBadgeClass}
+                        onClick={() =>
+                          projectChannelChat.onOpenCliGuide(cliAgentLabel)
+                        }
+                      >
+                        <Icon icon="code" />
+                        via Lumine CLI
+                      </button>
+                    ) : null}
+                  </>
+                )}
                 <span className={MessageStyle.timeStamp}>
                   {displayedTimeStamp}
                 </span>
@@ -1056,7 +1189,38 @@ function MessageBody({
               settings={message?.settings}
               isAIChat={isAIChat}
             />
-            {wandCard ? (
+            {isProjectChannelLumine ? (
+              <>
+                <ProjectChannelLumineBody
+                  surface="chat"
+                  messageId={Number(messageId)}
+                  content={content || ''}
+                  projectMessage={projectChannelMsg}
+                  liveRun={
+                    projectChannelChat?.liveRunsByMessageId.get(
+                      Number(messageId)
+                    ) || projectChannelMsg?.liveRun
+                  }
+                  ownerUsername={
+                    projectChannelChat?.state?.build?.ownerUsername || ''
+                  }
+                  isFounder={Boolean(
+                    projectChannelChat?.state?.permissions?.isFounder
+                  )}
+                  actionBusyId={projectChannelChat?.actionBusyId || ''}
+                  onApproveProposal={projectChannelChat?.onApproveProposal}
+                  onDismissProposal={projectChannelChat?.onDismissProposal}
+                  onFallbackCliTask={projectChannelChat?.onFallbackCliTask}
+                  onCancelCliTask={projectChannelChat?.onCancelCliTask}
+                  onTryOptionB={projectChannelChat?.onTryOptionB}
+                  onHandToCli={projectChannelChat?.onHandToCli}
+                  onInspectPreview={projectChannelChat?.onInspectPreview}
+                  onInspectDiff={projectChannelChat?.onInspectDiff}
+                  onToggleVote={projectChannelChat?.onToggleVote}
+                />
+                {cardReactions}
+              </>
+            ) : wandCard ? (
               <>
                 <WandCard
                   card={wandCard.view}
@@ -1142,24 +1306,60 @@ function MessageBody({
               />
             )}
             <AlertActions settings={message?.settings} />
-            {projectChannelChat?.state?.permissions?.isFounder &&
+            {projectChannelChat &&
             !isNotification &&
             !isAIMessage &&
-            !message?.isLumineSender &&
+            !isProjectChannelLumine &&
             !isInteractiveCard &&
             !isEditing &&
             !message?.isDeleted &&
             Number(messageId) > 0 &&
-            Boolean(String(content || '').trim()) ? (
-              <div style={{ marginTop: '0.55rem' }}>
-                <AskLumineSplitButton
-                  messageId={Number(messageId)}
-                  cliDuty={projectChannelChat.state.cliDuty}
-                  busy={projectChannelChat.actionBusyId === `ask-${messageId}`}
-                  disabled={projectChannelChat.hasActiveLumineRun}
-                  testIdPrefix="chat-ask-lumine-btn"
-                  onAskLumine={projectChannelChat.onAskLumine}
-                />
+            ((projectChannelChat.state?.permissions?.isFounder &&
+              Boolean(String(content || '').trim())) ||
+              projectChannelMeta?.kind === 'member_idea' ||
+              (projectChannelMsg?.votes?.upvote_idea || 0) > 0) ? (
+              <div className={voteRowClass} style={{ marginTop: '0.55rem' }}>
+                {projectChannelChat.state?.permissions?.isFounder &&
+                Boolean(String(content || '').trim()) ? (
+                  <AskLumineSplitButton
+                    messageId={Number(messageId)}
+                    cliDuty={projectChannelChat.state.cliDuty}
+                    busy={projectChannelChat.actionBusyId === `ask-${messageId}`}
+                    disabled={projectChannelChat.hasActiveLumineRun}
+                    testIdPrefix="chat-ask-lumine-btn"
+                    onAskLumine={projectChannelChat.onAskLumine}
+                  />
+                ) : null}
+                {projectChannelMeta?.kind === 'member_idea' ||
+                (projectChannelMsg?.votes?.upvote_idea || 0) > 0 ? (
+                  <button
+                    type="button"
+                    className={votePillClass}
+                    data-active={
+                      projectChannelMsg?.votes?.viewerVotes?.includes(
+                        'upvote_idea'
+                      )
+                        ? 'true'
+                        : 'false'
+                    }
+                    disabled={
+                      projectChannelChat.actionBusyId ===
+                      `vote-${messageId}-upvote_idea`
+                    }
+                    onClick={() =>
+                      projectChannelChat.onToggleVote(
+                        Number(messageId),
+                        'upvote_idea'
+                      )
+                    }
+                  >
+                    <span aria-hidden="true">✨</span>
+                    Upvote idea
+                    {(projectChannelMsg?.votes?.upvote_idea || 0) > 0
+                      ? ` · ${projectChannelMsg!.votes.upvote_idea}`
+                      : ''}
+                  </button>
+                ) : null}
               </div>
             ) : null}
             {actionButtons}
@@ -1167,7 +1367,11 @@ function MessageBody({
           {reportModalShown && canReport && (
             <ReportMessageModal
               messageId={messageId}
-              reportedUser={{ id: userId, username: appliedUsername }}
+              reportedUser={
+                isProjectChannelLumine
+                  ? { id: 0, username: 'Lumine' }
+                  : { id: userId, username: appliedUsername }
+              }
               onHide={() => setReportModalShown(false)}
             />
           )}

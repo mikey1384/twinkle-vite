@@ -10,10 +10,13 @@ const FRESH_WINDOW_SECONDS = 90 * 86_400;
 
 export type DiscoverReflectionsStatus = 'loading' | 'ready' | 'error';
 export type DiscoverNewspaperStatus = 'loading' | 'ready' | 'unavailable';
+export type DiscoverTradeMarketStatus = 'loading' | 'ready' | 'unavailable';
 
 export interface DiscoverShelves {
   newspaper: any | null;
   newspaperStatus: DiscoverNewspaperStatus;
+  tradeMarketSummary: any | null;
+  tradeMarketSummaryStatus: DiscoverTradeMarketStatus;
   spotlightCard: any | null;
   featuredCards: any[];
   buyNowCards: any[];
@@ -37,6 +40,8 @@ export interface DiscoverState extends DiscoverShelves {
 export const emptyDiscoverShelves: DiscoverShelves = {
   newspaper: null,
   newspaperStatus: 'loading',
+  tradeMarketSummary: null,
+  tradeMarketSummaryStatus: 'loading',
   spotlightCard: null,
   featuredCards: [],
   buyNowCards: [],
@@ -57,6 +62,7 @@ export const initialDiscoverState: DiscoverState = {
 
 export interface DiscoverHelpers {
   getNewspaperCurrent?: () => Promise<any>;
+  loadTradeMarketSummary?: () => Promise<any>;
   loadAICards: () => Promise<any>;
   loadDiscoverAICards?: (args: { limit?: number }) => Promise<any>;
   loadFilteredAICards: (args: any) => Promise<any>;
@@ -171,6 +177,29 @@ export async function loadDiscoverShelves(
     }
   }
 
+  async function tradeMarketSummary() {
+    if (!helpers.loadTradeMarketSummary) {
+      emit({
+        tradeMarketSummary: null,
+        tradeMarketSummaryStatus: 'unavailable'
+      });
+      return;
+    }
+    try {
+      const summary = await helpers.loadTradeMarketSummary();
+      const hasValidSummary = Boolean(summary && summary.pulse24h);
+      emit({
+        tradeMarketSummary: hasValidSummary ? summary : null,
+        tradeMarketSummaryStatus: hasValidSummary ? 'ready' : 'unavailable'
+      });
+    } catch {
+      emit({
+        tradeMarketSummary: null,
+        tradeMarketSummaryStatus: 'unavailable'
+      });
+    }
+  }
+
   async function featuredCards() {
     const ranked = await helpers
       .loadDiscoverAICards?.({ limit: 12 })
@@ -268,6 +297,7 @@ export async function loadDiscoverShelves(
 
   await Promise.allSettled([
     newspaper().catch(() => {}).finally(markPrimarySettled),
+    tradeMarketSummary().catch(() => {}).finally(markPrimarySettled),
     featuredCards().catch(() => {}).finally(markPrimarySettled),
     buyNowCards().catch(() => {}).finally(markPrimarySettled),
     subjects().catch(() => {}).finally(markPrimarySettled),
@@ -340,6 +370,8 @@ export function pickDiscoverShelves(state: DiscoverShelves): DiscoverShelves {
   return {
     newspaper: state.newspaper,
     newspaperStatus: state.newspaperStatus,
+    tradeMarketSummary: state.tradeMarketSummary,
+    tradeMarketSummaryStatus: state.tradeMarketSummaryStatus,
     spotlightCard: state.spotlightCard,
     featuredCards: state.featuredCards,
     buyNowCards: state.buyNowCards,

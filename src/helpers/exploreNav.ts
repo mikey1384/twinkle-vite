@@ -18,6 +18,12 @@ export const EXPLORE_TABS = [
     icon: 'sparkles'
   },
   {
+    key: 'trade',
+    path: '/trade',
+    label: 'Trade',
+    icon: 'exchange-alt'
+  },
+  {
     key: 'subjects',
     path: '/subjects',
     label: 'Subjects',

@@ -3,9 +3,15 @@
 const credentialPattern =
   /(?:^|[^A-Za-z0-9])(sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{35}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|AKIA[A-Z0-9]{16}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)|\b[Bb][Ee][Aa][Rr][Ee][Rr][ \t]+([A-Za-z0-9._~+/-]{20,})/g;
 const keyAssignment =
-  /\b(?:[a-z0-9_]*(?:api[_-]?key|access[_-]?token|client[_-]?secret|secret[_-]?key|secret[_-]?access[_-]?key|jwt[_-]?secret|auth[_-]?token|twinkle[_-]?token|database[_-]?url)|appid)["']?\s*[:=]\s*["']?(sk-[A-Za-z0-9_-]{5,}|(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|rediss):\/\/[^\s"']{12,}|[A-Za-z0-9._~+/-]{16,})/gi;
+  /(?:api[_-]?key|access[_-]?token|client[_-]?secret|secret[_-]?key|secret[_-]?access[_-]?key|jwt[_-]?secret|auth[_-]?token|twinkle[_-]?token|database[_-]?url|\bappid)["']?\s*[:=]\s*["']?(sk-[A-Za-z0-9_-]{5,}|(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|rediss):\/\/[^\s"']{12,}|[A-Za-z0-9._~+/-]{16,})/gi;
 const placeholder =
   /^(?:sk-)?(?:YOUR[_-]|REPLACE[_-]|INSERT[_-]|EXAMPLE[_-]|PLACEHOLDER|[A-Z][A-Z0-9_]*_(?:API_KEY|SECRET|TOKEN)$)/i;
+const literalHint =
+  /sk-|AIza|gh[pousr]_|github_pat_|xox[baprs]-|AKIA|eyJ|PRIVATE KEY|bearer|api[_-]?key|access[_-]?token|client[_-]?secret|secret[_-]?key|secret[_-]?access[_-]?key|jwt[_-]?secret|auth[_-]?token|twinkle[_-]?token|database[_-]?url|\bappid/i;
+const hexOrPercentEscape = /\\(?:x|u00)[0-9a-f]{2}|%[0-9a-f]{2}/i;
+const escapedQuote = /\\["']/;
+const adjacentStringConcat = /["']\s*\+\s*["']/;
+const escapeHint = /\\(?:x|u00)[0-9a-f]{2}|%[0-9a-f]{2}|["']\s*\+\s*\\?["']/i;
 
 function isExample(token: string) {
   if (token.startsWith('-----BEGIN ')) return false;
@@ -31,7 +37,12 @@ interface Span {
   end: number;
 }
 function normalize(text: string, restore?: Array<(spans: Span[]) => void>) {
-  function replace(pattern: RegExp, decode: (match: string) => string) {
+  function replace(
+    present: RegExp,
+    pattern: RegExp,
+    decode: (match: string) => string
+  ) {
+    if (!present.test(text)) return;
     const edits: Array<{ at: number; removed: number }> = [];
     let removed = 0;
     text = text.replace(pattern, (match, index: number) => {
@@ -56,23 +67,23 @@ function normalize(text: string, restore?: Array<(spans: Span[]) => void>) {
       });
     }
   }
-  replace(/\\(?:x|u00)[0-9a-f]{2}|%[0-9a-f]{2}/gi, (m) =>
+  replace(hexOrPercentEscape, /\\(?:x|u00)[0-9a-f]{2}|%[0-9a-f]{2}/gi, (m) =>
     String.fromCharCode(parseInt(m.slice(-2), 16))
   );
-  replace(/\\["']/g, (m) => m[1]);
-  replace(/["']\s*\+\s*["']/g, () => '');
+  replace(escapedQuote, /\\["']/g, (m) => m[1]);
+  replace(adjacentStringConcat, /["']\s*\+\s*["']/g, () => '');
   return text;
 }
 
 function secretSpans(text: string) {
-  if (
-    !text ||
-    !/sk-|AIza|gh[pousr]_|github_pat_|xox[baprs]-|AKIA|eyJ|PRIVATE KEY|bearer|api[_-]?key|access[_-]?token|client[_-]?secret|secret[_-]?key|secret[_-]?access[_-]?key|jwt[_-]?secret|auth[_-]?token|twinkle[_-]?token|database[_-]?url|appid|\\[xu]|%[\da-f]{2}|["']\s*\+/i.test(
-      text
-    )
-  )
-    return [];
-  const normalized = normalize(text);
+  if (!text) return [];
+  const hasLiteral = literalHint.test(text);
+  const hasEscape = escapeHint.test(text);
+  if (!hasLiteral && !hasEscape) return [];
+  const normalized =
+    hasEscape || escapedQuote.test(text) ? normalize(text) : text;
+  if (normalized !== text && !literalHint.test(normalized)) return [];
+  if (!hasLiteral && normalized === text) return [];
   const spans: Array<{ start: number; end: number }> = [];
   for (const pattern of [credentialPattern, keyAssignment]) {
     for (const match of normalized.matchAll(pattern)) {

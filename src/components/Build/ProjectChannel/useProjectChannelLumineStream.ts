@@ -36,11 +36,13 @@ export function useProjectChannelLumineStream({
   const terminalMessageIdsRef = useRef<Set<number>>(
     collectTerminalProjectChannelMessageIds(messages)
   );
+  const deletedMessageIdsRef = useRef<Set<number>>(new Set());
   terminalMessageIdsRef.current =
     collectTerminalProjectChannelMessageIds(messages);
 
   // Clear stale state when switching channels
   useEffect(() => {
+    deletedMessageIdsRef.current = new Set();
     setLiveRunsByMessageId(() =>
       reconcileLiveRunsWithMessages(new Map(), messages)
     );
@@ -49,26 +51,63 @@ export function useProjectChannelLumineStream({
 
   // Seed from hydrated message.liveRun and prune entries once messages leave 'building'
   useEffect(() => {
-    setLiveRunsByMessageId((prev) =>
-      reconcileLiveRunsWithMessages(prev, messages)
-    );
+    setLiveRunsByMessageId((prev) => {
+      const reconciled = reconcileLiveRunsWithMessages(prev, messages);
+      if (deletedMessageIdsRef.current.size === 0) return reconciled;
+      let pruned = false;
+      const next = new Map(reconciled);
+      for (const deletedId of deletedMessageIdsRef.current) {
+        if (next.delete(deletedId)) {
+          pruned = true;
+        }
+      }
+      return pruned ? next : reconciled;
+    });
   }, [messages]);
 
   useEffect(() => {
     if (!channelId || !socketClient) return;
     function handleStreamEvent(payload: ProjectChannelLumineStreamEvent) {
+      const terminalIds =
+        deletedMessageIdsRef.current.size > 0
+          ? new Set<number>([
+              ...terminalMessageIdsRef.current,
+              ...deletedMessageIdsRef.current
+            ])
+          : terminalMessageIdsRef.current;
       setLiveRunsByMessageId((prev) =>
         applyProjectChannelLumineStreamEvent(
           prev,
           payload,
           channelId,
-          terminalMessageIdsRef.current
+          terminalIds
         )
       );
     }
+    function handleChatMessageDeleted(payload: {
+      channelId?: number;
+      messageId?: number;
+    }) {
+      const deletedId = Number(payload?.messageId || 0);
+      if (
+        Number(payload?.channelId) !== Number(channelId) ||
+        deletedId <= 0
+      ) {
+        return;
+      }
+      deletedMessageIdsRef.current.add(deletedId);
+      setLiveRunsByMessageId((prev) => {
+        if (!prev.has(deletedId)) return prev;
+        const next = new Map(prev);
+        next.delete(deletedId);
+        return next;
+      });
+    }
     socketClient.on(PROJECT_CHANNEL_LUMINE_STREAM_EVENT, handleStreamEvent);
+    socketClient.on('chat_message_deleted', handleChatMessageDeleted);
     return () => {
       socketClient.off(PROJECT_CHANNEL_LUMINE_STREAM_EVENT, handleStreamEvent);
+      socketClient.off('chat_message_deleted', handleChatMessageDeleted);
     };
   }, [channelId, socketClient]);
 

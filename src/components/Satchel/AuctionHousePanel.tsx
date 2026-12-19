@@ -1201,7 +1201,7 @@ export default function AuctionHousePanel({
       <div className={subNavRowCls}>
         <FilterBar
           bordered
-          className={categoryFilterBarCls}
+          className={cx(categoryFilterBarCls, marketCategoryBarMobileCls)}
           style={{
             marginBottom: 0,
             flex: '1 1 300px',
@@ -1222,8 +1222,9 @@ export default function AuctionHousePanel({
               }
             }}
           >
-            <Icon icon="cubes" style={{ marginRight: '0.55rem' }} />
-            <span>Materials &amp; Catalysts</span>
+            <Icon icon="cubes" className="cat-tab-icon" />
+            <span className="cat-label-long">Materials &amp; Catalysts</span>
+            <span className="cat-label-short">Materials</span>
           </nav>
           <nav
             role="tab"
@@ -1238,7 +1239,7 @@ export default function AuctionHousePanel({
               }
             }}
           >
-            <Icon icon="cards-blank" style={{ marginRight: '0.55rem' }} />
+            <Icon icon="cards-blank" className="cat-tab-icon" />
             <span>AI Cards</span>
           </nav>
           <nav
@@ -1254,7 +1255,7 @@ export default function AuctionHousePanel({
               }
             }}
           >
-            <Icon icon="chart-pie" style={{ marginRight: '0.55rem' }} />
+            <Icon icon="chart-pie" className="cat-tab-icon" />
             <span>Project Shares</span>
           </nav>
         </FilterBar>
@@ -1554,7 +1555,7 @@ export default function AuctionHousePanel({
                             </dd>
                           </div>
                           <div className="anchor bid">
-                            <dt>Top Buy Offer</dt>
+                            <dt>Top Offer</dt>
                             <dd>
                               {topBidPrice != null
                                 ? addCommasToNumber(topBidPrice)
@@ -2753,6 +2754,10 @@ const categoryFilterBarCls = css`
 
   && > .nav-section > nav {
     flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     white-space: nowrap;
     min-height: 36px;
     padding: 6px 14px;
@@ -2766,6 +2771,9 @@ const categoryFilterBarCls = css`
       background-color 140ms ease,
       color 140ms ease,
       box-shadow 140ms ease;
+    .cat-label-short {
+      display: none;
+    }
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -2812,6 +2820,42 @@ const categoryFilterBarCls = css`
       min-height: 44px;
       padding: 8px 10px;
       font-size: 13px;
+    }
+  }
+`;
+
+const marketCategoryBarMobileCls = css`
+  @media (max-width: 600px) {
+    && {
+      padding: 4px;
+    }
+    && > .nav-section {
+      display: flex;
+      width: 100%;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 0;
+      padding-inline: 0;
+      overflow-x: visible;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    && > .nav-section > nav {
+      flex: 1 1 auto;
+      min-height: 40px;
+      padding: 6px 6px;
+      font-size: 12.5px;
+      gap: 5px;
+      min-width: 0;
+      .cat-tab-icon {
+        font-size: 11.5px;
+      }
+      .cat-label-long {
+        display: none;
+      }
+      .cat-label-short {
+        display: inline;
+      }
     }
   }
 `;
@@ -3328,6 +3372,15 @@ const priceAnchorsCls = css`
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  @media (max-width: 600px) {
+    .anchor {
+      padding: 8px 8px;
+    }
+    dt {
+      font-size: 10.5px;
+      letter-spacing: 0.02em;
+    }
   }
   dd {
     margin: 0;

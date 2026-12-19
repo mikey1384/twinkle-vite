@@ -73,6 +73,7 @@ const content = oneOf(
   'card',
   'newspaper',
   'magazine',
+  'trade',
   'none'
 );
 const method = oneOf('password', 'google', 'class_code', 'lumine_app');
@@ -427,6 +428,7 @@ export const analyticsEventSchemas = {
   discover_select: {
     shelf: oneOf(
       'newspaper_hero',
+      'trade_market_report',
       'subjects',
       'videos',
       'links',
@@ -442,7 +444,11 @@ export const analyticsEventSchemas = {
       'all',
       'read_today',
       'past_issues',
-      'magazine'
+      'magazine',
+      'project_shares',
+      'ai_cards',
+      'materials',
+      'tape'
     ),
     content_type: content
   },
@@ -451,6 +457,7 @@ export const analyticsEventSchemas = {
       'discover',
       'newspaper',
       'ai_cards',
+      'trade',
       'subjects',
       'videos',
       'links',
@@ -461,6 +468,7 @@ export const analyticsEventSchemas = {
       'top_nav',
       'see_all',
       'hero',
+      'market_report',
       'redirect',
       'direct'
     )
