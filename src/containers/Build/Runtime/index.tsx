@@ -600,8 +600,6 @@ const headerVisitsClass = css`
   opacity: 0.72;
   white-space: nowrap;
   flex-shrink: 0;
-  max-width: 100%;
-  overflow: hidden;
   /* Subordinate to the title once it becomes the second line of the stack.
      Deliberately under the 1rem floor — Mikey waived it for this chip. */
   @media (max-width: ${mobileMaxWidth}) {
@@ -611,15 +609,16 @@ const headerVisitsClass = css`
 
 // The owner's visit count is a quiet button into the Visits dashboard: same
 // type as the plain count, with a small chart icon and a comfortable hit area.
+// Never shrink below its content: title and address absorb horizontal squeeze
+// first so visit digits are never crushed and the chart icon stays inside the pill.
 const headerVisitsButtonClass = css`
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-width: 0;
-  max-width: 100%;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 2px 6px;
-  margin-left: -6px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -627,6 +626,10 @@ const headerVisitsButtonClass = css`
   cursor: pointer;
   border-radius: 8px;
   transition: background-color 0.15s var(--tw-ease, ease);
+  @media (max-width: 1100px) {
+    /* Align the eye icon flush under the stacked title above it. */
+    margin-left: -6px;
+  }
   &::after {
     content: '';
     position: absolute;
@@ -662,23 +665,27 @@ const headerVisitsUnitClass = css`
   }
 `;
 
-// Dropping the unit word can't rescue the zero state, whose whole label is one
-// phrase ("No visits yet"), nor a count so long it outgrows the column on its
-// own. Ellipsise rather than shearing a glyph in half.
+// Never ellipsize or clip numeric visit digits (e.g. turning "2,145" into "2").
+// Title and address absorb horizontal squeeze first, and the unit word hides
+// on narrow viewports so the full count stays intact.
 const headerVisitsValueClass = css`
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
 `;
 
-// Visits and the app's own address share one quiet row: inline after the
-// byline on wide screens, cleanly separated with hairline rhythm above 520px.
+// Visits and the app's own address share line two on <= 1100px stacked headers.
+// Above 1100px, display: contents flattens them into direct flex siblings of the
+// title so title + address share horizontal squeeze without ever shrinking a
+// wrapper narrower than the non-shrinking visits pill.
 const headerSubRowClass = css`
   display: inline-flex;
   align-items: center;
   gap: 1rem;
   min-width: 0;
   max-width: 100%;
+  @media (min-width: 1101px) {
+    display: contents;
+  }
 `;
 
 // The app's official address (Mikey 11-28): a bought domain when it is live,
@@ -690,12 +697,19 @@ const headerAddressClass = css`
   align-items: center;
   gap: 0.35rem;
   min-width: 0;
+  overflow: hidden;
   font-size: 1.1rem;
   line-height: 1.15;
   color: inherit;
   opacity: 0.72;
   text-decoration: none;
   white-space: nowrap;
+  > svg {
+    flex-shrink: 0;
+  }
+  @media (min-width: 1101px) {
+    margin-left: 0.5rem;
+  }
   &:hover,
   &:focus-visible {
     opacity: 1;
