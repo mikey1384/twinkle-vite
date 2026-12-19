@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Modal from '~/components/Modal';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -45,7 +45,13 @@ const emptySection: SectionState = { items: [], nextCursor: null, loading: false
 // full loot while today's battles last; a beaten one can be rematched for
 // practice (no loot, no daily battle; the server enforces it). Counts and
 // battles left come from the server; nothing here is guessed.
-export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
+export default function MonsterDen({
+  style,
+  initialSection = null
+}: {
+  style?: React.CSSProperties;
+  initialSection?: Section | null;
+}) {
   useUserPlace({ kind: 'monster-den', state: 'active' }, { priority: 5 });
   const loadWordBattleDen = useAppContext((v) => v.requestHelpers.loadWordBattleDen);
   const loadWordBattle = useAppContext((v) => v.requestHelpers.loadWordBattle);
@@ -77,6 +83,10 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
   const [notice, setNotice] = useState<string>('');
   const [meaningWord, setMeaningWord] = useState<string | null>(null);
   const [rankingsShown, setRankingsShown] = useState(false);
+  const escapedSectionRef = useRef<HTMLDivElement | null>(null);
+  const waitingSectionRef = useRef<HTMLDivElement | null>(null);
+  const beatenSectionRef = useRef<HTMLDivElement | null>(null);
+  const scrolledSectionRef = useRef<Section | null>(null);
 
   const loadSection = useCallback(
     async (section: Section, cursor?: number | null) => {
@@ -121,6 +131,26 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  const initialSectionLoaded = initialSection
+    ? Boolean(sections[initialSection]?.loaded)
+    : false;
+
+  useEffect(() => {
+    if (!initialSection || !initialSectionLoaded) return;
+    if (scrolledSectionRef.current === initialSection) return;
+    const targetRef =
+      initialSection === 'escaped'
+        ? escapedSectionRef
+        : initialSection === 'waiting'
+          ? waitingSectionRef
+          : beatenSectionRef;
+    scrolledSectionRef.current = initialSection;
+    targetRef.current?.scrollIntoView?.({
+      behavior: 'smooth',
+      block: 'start'
+    });
+  }, [initialSection, initialSectionLoaded]);
 
   const realApi: BattleApi = useMemo(
     () => ({
@@ -313,50 +343,56 @@ export default function MonsterDen({ style }: { style?: React.CSSProperties }) {
           <div className={emptyCls}>The Den door is stuck. Try again in a moment.</div>
         )}
 
-        <DenSection
-          title="ESCAPED"
-          hint={
-            header?.rehuntAvailable === false
-              ? 'They ran away. Tap one to study its meaning.'
-              : header?.escapedReady
-                ? `${header.escapedReady.toLocaleString()} back for a re-hunt: catch one for full loot.`
-                : 'They ran away. A day later each one is back for a re-hunt with full loot.'
-          }
-          state={sections.escaped}
-          empty="No escapes. A monster that beats you hides here until you re-hunt it."
-          escaped
-          resting={outOfBattles}
-          onTap={handleEscapedTap}
-          onOpenLog={(item) => setLogItem(item)}
-          onMore={() => loadSection('escaped', sections.escaped.nextCursor)}
-        />
-        <DenSection
-          title="WAITING"
-          hint={
-            outOfBattles
-              ? `Back tomorrow: battles reset at ${resetTimeLabel(header?.resetAt)}.`
-              : 'Tap one to battle it for full loot.'
-          }
-          state={sections.waiting}
-          empty={
-            header && !header.denAvailable
-              ? 'The Den opens soon.'
-              : 'No monsters waiting. Tap Capture on any locked word to keep it here for later.'
-          }
-          resting={outOfBattles}
-          onTap={handleWaitingTap}
-          onMore={() => loadSection('waiting', sections.waiting.nextCursor)}
-        />
-        <DenSection
-          title="BEATEN"
-          hint="Tap one for a rematch: practice only, no loot."
-          state={sections.beaten}
-          empty="Nothing beaten yet. Win a word battle and its monster moves in here."
-          beaten
-          onTap={handleBeatenTap}
-          onOpenLog={(item) => setLogItem(item)}
-          onMore={() => loadSection('beaten', sections.beaten.nextCursor)}
-        />
+        <div ref={escapedSectionRef}>
+          <DenSection
+            title="ESCAPED"
+            hint={
+              header?.rehuntAvailable === false
+                ? 'They ran away. Tap one to study its meaning.'
+                : header?.escapedReady
+                  ? `${header.escapedReady.toLocaleString()} back for a re-hunt: catch one for full loot.`
+                  : 'They ran away. A day later each one is back for a re-hunt with full loot.'
+            }
+            state={sections.escaped}
+            empty="No escapes. A monster that beats you hides here until you re-hunt it."
+            escaped
+            resting={outOfBattles}
+            onTap={handleEscapedTap}
+            onOpenLog={(item) => setLogItem(item)}
+            onMore={() => loadSection('escaped', sections.escaped.nextCursor)}
+          />
+        </div>
+        <div ref={waitingSectionRef}>
+          <DenSection
+            title="WAITING"
+            hint={
+              outOfBattles
+                ? `Back tomorrow: battles reset at ${resetTimeLabel(header?.resetAt)}.`
+                : 'Tap one to battle it for full loot.'
+            }
+            state={sections.waiting}
+            empty={
+              header && !header.denAvailable
+                ? 'The Den opens soon.'
+                : 'No monsters waiting. Tap Capture on any locked word to keep it here for later.'
+            }
+            resting={outOfBattles}
+            onTap={handleWaitingTap}
+            onMore={() => loadSection('waiting', sections.waiting.nextCursor)}
+          />
+        </div>
+        <div ref={beatenSectionRef}>
+          <DenSection
+            title="BEATEN"
+            hint="Tap one for a rematch: practice only, no loot."
+            state={sections.beaten}
+            empty="Nothing beaten yet. Win a word battle and its monster moves in here."
+            beaten
+            onTap={handleBeatenTap}
+            onOpenLog={(item) => setLogItem(item)}
+            onMore={() => loadSection('beaten', sections.beaten.nextCursor)}
+          />
+        </div>
       </div>
 
       {logItem && (

@@ -2062,6 +2062,12 @@ export default function ChatActions(dispatch: Dispatch) {
         shown
       });
     },
+    onSetPendingOmokModalChannelId(channelId: number | null) {
+      return dispatch({
+        type: 'SET_PENDING_OMOK_MODAL_CHANNEL_ID',
+        channelId
+      });
+    },
     onSetChessPuzzleModalShown(shown: boolean) {
       return dispatch({
         type: 'SET_CHESS_PUZZLE_MODAL_SHOWN',

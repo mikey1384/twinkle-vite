@@ -11,7 +11,8 @@ import DiscoveryMoment, {
   WordDiscovery
 } from './DiscoveryMoment';
 import FilterBar from '~/components/FilterBar';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { WORLD_WORD_MASTER_WORD_PATTERN } from '~/containers/Build/PreviewPanel/helpers/worldSurfaceNavigation';
 import { Color } from '~/constants/css';
 import {
   useAppContext,
@@ -45,6 +46,22 @@ export default function Vocabulary({
   loadingVocabulary: boolean;
 }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const searchTab = (searchParams.get('tab') || '').trim().toLowerCase();
+  const rawSearchSection = (searchParams.get('section') || '')
+    .trim()
+    .toLowerCase();
+  const focusedDenSection: 'escaped' | 'waiting' | 'beaten' | null =
+    rawSearchSection === 'escaped' ||
+    rawSearchSection === 'waiting' ||
+    rawSearchSection === 'beaten'
+      ? rawSearchSection
+      : null;
+  const rawSearchWord = (searchParams.get('word') || '').trim();
+  const sanitizedSearchWord = WORLD_WORD_MASTER_WORD_PATTERN.test(rawSearchWord)
+    ? rawSearchWord
+    : '';
+  const lastAppliedSearchWordRef = useRef('');
   const [searchedWord, setSearchedWord] = useState<any>(null);
   const [kbInset, setKbInset] = useState(0);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
@@ -198,7 +215,25 @@ export default function Vocabulary({
   const widgetHeight = '10rem';
   const inputAreaHeight = '6.5rem';
   // The Monster Den tab sits next to the feed (Mikey 11-23).
-  const [denShown, setDenShown] = useState(false);
+  const [denShown, setDenShown] = useState(() => searchTab === 'den');
+
+  useEffect(() => {
+    if (searchTab === 'den') {
+      setDenShown(true);
+    }
+  }, [searchTab]);
+
+  useEffect(() => {
+    if (!sanitizedSearchWord) return;
+    if (lastAppliedSearchWordRef.current === sanitizedSearchWord) return;
+    lastAppliedSearchWordRef.current = sanitizedSearchWord;
+    setDenShown(false);
+    onEnterComment({
+      contentType: VOCAB_CHAT_TYPE,
+      text: sanitizedSearchWord
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sanitizedSearchWord]);
   const containerHeight = `calc(100% - ${widgetHeight} - ${inputAreaHeight} - ${kbInset}px)`;
 
   // A phrase nobody has registered is collected, not discovered, unless it
@@ -414,7 +449,12 @@ export default function Vocabulary({
           </nav>
         </FilterBar>
       </div>
-      {denShown && <MonsterDen style={{ width: '100%', height: containerHeight }} />}
+      {denShown && (
+        <MonsterDen
+          style={{ width: '100%', height: containerHeight }}
+          initialSection={focusedDenSection}
+        />
+      )}
       {loadingVocabulary ? (
         <div style={{ height: containerHeight, display: denShown ? 'none' : undefined }}>
           <Loading style={{ height: '50%' }} text="Loading Word Master..." />

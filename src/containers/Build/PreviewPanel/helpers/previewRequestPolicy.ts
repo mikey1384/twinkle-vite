@@ -208,6 +208,7 @@ const BACKGROUND_ALLOWED_PREVIEW_REQUEST_TYPES = new Set([
   'presence:site:get',
   'presence:site:unsubscribe',
   'world:general-chat:unsubscribe',
+  'world:board-games:unsubscribe',
   'app:exit-instance',
   'app:instance-escape',
   // Structured-return handlers enforcing their own !previewHostVisible refusal

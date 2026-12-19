@@ -40,6 +40,10 @@ import {
 import { buildCanonicalChatMessagePageState } from '~/contexts/Chat/messagePageState';
 import { sitePresenceStore } from '~/helpers/sitePresenceFeed';
 import { generalChatFeedStore } from '~/helpers/generalChatFeed';
+import {
+  activeBoardGamesStore,
+  isBoardGameChatMessage
+} from '~/helpers/activeBoardGamesFeed';
 import type {
   CanonicalChatChannelUnreadState,
   CanonicalChatReactionUpdate,
@@ -549,6 +553,7 @@ export default function useChatSocket({
     socket.on('topic_settings_changed', onChangeTopicSettings);
 
     return function cleanUp() {
+      activeBoardGamesStore.clear();
       chessShortcutRefreshIdRef.current += 1;
       unreadResyncGenerationRef.current += 1;
       clearScheduledChatQuickAccessRefresh();
@@ -1473,6 +1478,9 @@ export default function useChatSocket({
       }
       if (isChessGameMessage(message)) {
         void refreshUnansweredChessShortcut();
+      }
+      if (isBoardGameChatMessage(message)) {
+        activeBoardGamesStore.notifyChanged();
       }
       if (!isMyMessage && document.hidden) {
         notifyMessageReceivedWhileAway({

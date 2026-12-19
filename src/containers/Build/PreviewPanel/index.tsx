@@ -219,6 +219,11 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       () => undefined
     );
     navigateHostContentRef.current = (url: string) => {
+      try {
+        document.exitPointerLock?.();
+      } catch {
+        // Ignore environments without pointer lock
+      }
       const destination = new URL(url);
       navigate(
         `${destination.pathname}${destination.search}${destination.hash}`
@@ -1470,6 +1475,11 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
     const requestWorldTrade = useCallback(
       (request: WorldTradeModalRequest) =>
         new Promise<WorldTradeModalResult>((resolve) => {
+          try {
+            document.exitPointerLock?.();
+          } catch {
+            // Ignore environments without pointer lock
+          }
           if (activeWorldTradeRef.current) {
             activeWorldTradeRef.current.resolve({ status: 'cancelled' });
           }

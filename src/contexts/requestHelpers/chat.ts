@@ -2665,6 +2665,17 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
+    async loadActiveBoardGames() {
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/active-board-games`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadChatQuickAccess() {
       try {
         const { data } = await request.get(

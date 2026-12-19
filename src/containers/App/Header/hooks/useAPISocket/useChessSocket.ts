@@ -5,6 +5,7 @@ import {
   chatRealtimeChannelNeedsCanonicalSummary
 } from '~/helpers/chatUnreadProjection';
 import useChatLastReadReconciler from '~/helpers/hooks/useChatLastReadReconciler';
+import { activeBoardGamesStore } from '~/helpers/activeBoardGamesFeed';
 
 export default function useChessSocket({
   selectedChannelId
@@ -70,6 +71,7 @@ export default function useChessSocket({
       channelId: number;
       gameType?: 'chess' | 'omok';
     }) {
+      activeBoardGamesStore.notifyChanged();
       if (channelId !== selectedChannelIdRef.current) return;
       if (gameType === 'omok') {
         onSetOmokModalShown(false);
@@ -163,6 +165,7 @@ export default function useChessSocket({
       channelId: number;
       message: any;
     }) {
+      activeBoardGamesStore.notifyChanged();
       if (!canApplyPersistedChessActivityImmediately(channelId)) return;
       onUpdateRecentChessMessage({ channelId, message });
       onSetChessGameState({

@@ -149,6 +149,12 @@ export default function MessagesContainer({
   const onSetPendingChessModalChannelId = useChatContext(
     (v) => v.actions.onSetPendingChessModalChannelId
   );
+  const pendingOmokModalChannelId = useChatContext(
+    (v) => v.state.pendingOmokModalChannelId
+  );
+  const onSetPendingOmokModalChannelId = useChatContext(
+    (v) => v.actions.onSetPendingOmokModalChannelId
+  );
   const onApplyCanonicalChatSidebarState = useChatContext(
     (v) => v.actions.onApplyCanonicalChatSidebarState
   );
@@ -1158,6 +1164,36 @@ export default function MessagesContainer({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [banned?.chess, boardCountdownObj, currentChannel?.id]);
+
+  useEffect(() => {
+    if (pendingOmokModalChannelId == null) return;
+    if (Number(pendingOmokModalChannelId) !== Number(selectedChannelId)) {
+      onSetPendingOmokModalChannelId(null);
+      return;
+    }
+    if (banned?.chess) {
+      onSetPendingOmokModalChannelId(null);
+      return;
+    }
+    if (currentChannel?.id == null || !currentChannel?.twoPeople || !partner) {
+      return;
+    }
+
+    const currentCountdown = boardCountdownObj[selectedChannelId]?.omok;
+    onSetPendingOmokModalChannelId(null);
+    if (currentCountdown === 0) return;
+    onSetReplyTarget({ channelId: selectedChannelId, target: null });
+    onSetOmokModalShown(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    banned?.chess,
+    boardCountdownObj,
+    currentChannel?.id,
+    currentChannel?.twoPeople,
+    partner?.id,
+    pendingOmokModalChannelId,
+    selectedChannelId
+  ]);
 
   const handleWordleModalShown = useCallback(() => {
     const channelId = currentChannel?.id;

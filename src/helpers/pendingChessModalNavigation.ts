@@ -15,3 +15,21 @@ export function navigateToChatWithPendingChessModal({
   onSetPendingChessModalChannelId(channelId);
   navigate(chatPath);
 }
+
+export function navigateToChatWithPendingOmokModal({
+  channelId,
+  chatPath,
+  navigate,
+  onSetPendingOmokModalChannelId,
+  onUpdateSelectedChannelId
+}: {
+  channelId: number;
+  chatPath: string;
+  navigate: (path: string) => void;
+  onSetPendingOmokModalChannelId: (channelId: number | null) => void;
+  onUpdateSelectedChannelId: (channelId: number) => void;
+}) {
+  onUpdateSelectedChannelId(channelId);
+  onSetPendingOmokModalChannelId(channelId);
+  navigate(chatPath);
+}

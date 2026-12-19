@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import FullTextReveal from '~/components/Texts/FullTextReveal';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -25,6 +25,7 @@ import { useChatPins } from '../../../Pins/context';
 import PinsButton from '../../../Pins/PinsButton';
 import BlockUserModal from '~/components/ChatSafety/BlockUserModal';
 import useBlockedUsers, { canBlockUser } from '~/helpers/hooks/useBlockedUsers';
+import { resolveActiveWorldBoardGameLink } from '../helpers/activeBoardGameLink';
 const WebsiteSuggestionDutyModal = lazyWithRetry(
   () => import('../../../Modals/WebsiteSuggestionDutyModal')
 );
@@ -133,6 +134,16 @@ export default function ChannelHeader({
     blockList.status === 'loaded' &&
     canBlockUser(blockList, partnerId, userId);
   const partnerBlocked = partnerBlockable && blockList.blockedIds.has(partnerId);
+  const activeWorldTableLink = useMemo(
+    () =>
+      partnerBlocked
+        ? null
+        : resolveActiveWorldBoardGameLink({
+            currentChannel,
+            partner
+          }),
+    [currentChannel, partner, partnerBlocked]
+  );
   // A mute also silences the in-page desktop notifications this browser raises
   // from the chat socket, which need no push subscription. That status lives
   // outside React (browser permission + localStorage), so it is re-read when
@@ -703,6 +714,48 @@ export default function ChannelHeader({
               }
             `}
           >
+            {activeWorldTableLink && (
+              <Link
+                to={activeWorldTableLink.to}
+                title={
+                  activeWorldTableLink.game === 'omok'
+                    ? 'Sit together at the Cozy Hearth Inn Omok table in 3D World'
+                    : 'Sit together at the Cozy Hearth Inn Chess table in 3D World'
+                }
+                className={css`
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 0.4rem;
+                  margin-right: 0.8rem;
+                  padding: 0.45rem 0.9rem;
+                  border-radius: 9999px;
+                  border: 1px solid rgba(217, 119, 6, 0.35);
+                  background: rgba(254, 243, 199, 0.9);
+                  color: #92400e;
+                  font-size: 1.2rem;
+                  font-weight: 700;
+                  line-height: 1.2;
+                  white-space: nowrap;
+                  text-decoration: none;
+                  transition: background 0.15s ease, border-color 0.15s ease,
+                    transform 0.15s ease;
+                  &:hover {
+                    background: rgba(253, 230, 138, 0.98);
+                    border-color: rgba(217, 119, 6, 0.6);
+                    color: #78350f;
+                    text-decoration: none;
+                  }
+                  @media (max-width: ${mobileMaxWidth}) {
+                    margin-right: 0.5rem;
+                    padding: 0.35rem 0.7rem;
+                    font-size: 1.1rem;
+                  }
+                `}
+              >
+                <span aria-hidden="true">🪑</span>
+                <span>Sit at 3D Table</span>
+              </Link>
+            )}
             {!!currentChannel.id && <PinsButton />}
             {menuButtonShown && (
               <DropdownButton

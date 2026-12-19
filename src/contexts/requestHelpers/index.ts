@@ -1034,6 +1034,7 @@ registerMethods('chat', [
   'loadMoreRecentTopicMessages',
   'loadChatSubject',
   'loadDMChannel',
+  'loadActiveBoardGames',
   'loadChatQuickAccess',
   'loadMoreChannels',
   'loadMoreChatMessages',

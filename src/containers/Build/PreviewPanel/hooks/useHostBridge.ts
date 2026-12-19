@@ -56,7 +56,19 @@ import {
   getChatMessageLengthError,
   relayChatMessage
 } from '~/helpers/chatMessageSend';
-import { resolveWorldSurfacePath } from '../helpers/worldSurfaceNavigation';
+import {
+  resolveWorldSurfaceAction
+} from '../helpers/worldSurfaceNavigation';
+import {
+  activeBoardGamesStore,
+  BOARD_GAMES_REFRESH_DEBOUNCE_MS,
+  viewerBoardGamesSignature
+} from '~/helpers/activeBoardGamesFeed';
+import {
+  dispatchWorldModalRequest,
+  hasWorldModalRequestListener,
+  type WorldModalRequest
+} from '~/helpers/worldModalBridge';
 import { noteAnalyticsUserActivity } from '~/helpers/analyticsActivity';
 import { resolveImageRequestSettings } from '~/helpers/aiImageModels';
 import { useEffect, useRef } from 'react';
@@ -389,6 +401,11 @@ export function useHostBridge({
   const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
   const loadDMChannelRef = useRef(loadDMChannel);
   loadDMChannelRef.current = loadDMChannel;
+  const loadActiveBoardGames = useAppContext(
+    (v) => v.requestHelpers.loadActiveBoardGames
+  );
+  const loadActiveBoardGamesRef = useRef(loadActiveBoardGames);
+  loadActiveBoardGamesRef.current = loadActiveBoardGames;
   const startNewDMChannel = useAppContext(
     (v) => v.requestHelpers.startNewDMChannel
   );
@@ -417,9 +434,11 @@ export function useHostBridge({
   const previewHostVisibleRef = useRef(previewHostVisible);
   previewHostVisibleRef.current = previewHostVisible;
   const onSitePresenceVisibleRef = useRef<(() => void) | null>(null);
+  const onBoardGamesVisibleRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (previewHostVisible) {
       onSitePresenceVisibleRef.current?.();
+      onBoardGamesVisibleRef.current?.();
     }
   }, [previewHostVisible]);
   const instanceOverlayActiveRef = useRef(instanceOverlayActive);
@@ -1010,6 +1029,176 @@ export function useHostBridge({
         );
       }
     }
+
+    const boardGamesSubscribers = new Set<Window>();
+    let boardGamesUnsubData: (() => void) | null = null;
+    let boardGamesUnsubRefresh: (() => void) | null = null;
+    let boardGamesUnsubBlocks: (() => void) | null = null;
+    let boardGamesRefreshTimer: number | null = null;
+    let boardGamesRefreshInFlight = false;
+    let boardGamesRefreshQueued = false;
+    let boardGamesLastSignature = '';
+    let boardGamesDisposed = false;
+
+    function releasePointerLockSafely() {
+      try {
+        document.exitPointerLock?.();
+      } catch {
+        // Ignore environments without pointer lock
+      }
+    }
+
+    function readCurrentBoardGames() {
+      const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+      if (!viewerUserId) {
+        return [];
+      }
+      return activeBoardGamesStore.getMatches({
+        viewerUserId,
+        blockedUserIds: getViewerBlockedIds(),
+        assetOrigin: cloudFrontURL,
+        chatIdBaseNumber: Number(CHAT_ID_BASE_NUMBER)
+      });
+    }
+
+    function teardownBoardGamesFeed() {
+      if (boardGamesRefreshTimer !== null) {
+        window.clearTimeout(boardGamesRefreshTimer);
+        boardGamesRefreshTimer = null;
+      }
+      if (boardGamesUnsubData) {
+        boardGamesUnsubData();
+        boardGamesUnsubData = null;
+      }
+      if (boardGamesUnsubRefresh) {
+        boardGamesUnsubRefresh();
+        boardGamesUnsubRefresh = null;
+      }
+      if (boardGamesUnsubBlocks) {
+        boardGamesUnsubBlocks();
+        boardGamesUnsubBlocks = null;
+      }
+      boardGamesRefreshQueued = false;
+      boardGamesLastSignature = '';
+    }
+
+    function unsubscribeBoardGamesWindow(targetWindow: Window | null) {
+      if (targetWindow) {
+        boardGamesSubscribers.delete(targetWindow);
+      }
+      if (boardGamesSubscribers.size === 0) {
+        teardownBoardGamesFeed();
+      }
+    }
+
+    function pushBoardGamesToSubscribers(force = false) {
+      if (
+        boardGamesSubscribers.size === 0 ||
+        !previewHostVisibleRef.current
+      ) {
+        return;
+      }
+      const matches = readCurrentBoardGames();
+      const signature = viewerBoardGamesSignature(matches);
+      if (!force && signature === boardGamesLastSignature) {
+        return;
+      }
+      boardGamesLastSignature = signature;
+      for (const targetWindow of Array.from(boardGamesSubscribers)) {
+        if (targetWindow.closed) {
+          boardGamesSubscribers.delete(targetWindow);
+          continue;
+        }
+        const bridge = getMessageTargetBridgeForWindow(targetWindow);
+        if (!bridge.previewNonce) continue;
+        targetWindow.postMessage(
+          {
+            source: 'twinkle-parent',
+            type: 'world:board-games:push',
+            previewNonce: bridge.previewNonce,
+            matches
+          },
+          bridge.targetOrigin
+        );
+      }
+      if (boardGamesSubscribers.size === 0) {
+        teardownBoardGamesFeed();
+      }
+    }
+
+    async function refreshBoardGamesFromServer() {
+      if (boardGamesDisposed) return [];
+      const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+      if (
+        !viewerUserId ||
+        typeof loadActiveBoardGamesRef.current !== 'function'
+      ) {
+        if (!viewerUserId) {
+          activeBoardGamesStore.clear();
+        }
+        return [];
+      }
+      if (boardGamesRefreshInFlight) {
+        boardGamesRefreshQueued = true;
+        return readCurrentBoardGames();
+      }
+      boardGamesRefreshInFlight = true;
+      try {
+        const data = await loadActiveBoardGamesRef.current();
+        if (boardGamesDisposed) return [];
+        if (Number(previewAuth.userIdRef.current || 0) !== viewerUserId) {
+          return [];
+        }
+        activeBoardGamesStore.setMatches(viewerUserId, data);
+      } catch {
+        // Preserve last known state on transient network errors
+      } finally {
+        boardGamesRefreshInFlight = false;
+        if (
+          boardGamesRefreshQueued &&
+          !boardGamesDisposed &&
+          boardGamesSubscribers.size > 0
+        ) {
+          boardGamesRefreshQueued = false;
+          scheduleBoardGamesRefresh();
+        }
+      }
+      return readCurrentBoardGames();
+    }
+
+    function scheduleBoardGamesRefresh() {
+      if (boardGamesDisposed || boardGamesSubscribers.size === 0) return;
+      if (boardGamesRefreshTimer !== null) return;
+      boardGamesRefreshTimer = window.setTimeout(() => {
+        boardGamesRefreshTimer = null;
+        void refreshBoardGamesFromServer();
+      }, BOARD_GAMES_REFRESH_DEBOUNCE_MS);
+    }
+
+    function ensureBoardGamesFeedAttached() {
+      if (!boardGamesUnsubData) {
+        boardGamesUnsubData = activeBoardGamesStore.subscribe(() => {
+          pushBoardGamesToSubscribers(false);
+        });
+      }
+      if (!boardGamesUnsubRefresh) {
+        boardGamesUnsubRefresh = activeBoardGamesStore.subscribeRefresh(
+          scheduleBoardGamesRefresh
+        );
+      }
+      if (!boardGamesUnsubBlocks) {
+        boardGamesUnsubBlocks = subscribeBlockList(() => {
+          pushBoardGamesToSubscribers(false);
+        });
+      }
+    }
+
+    const handleBoardGamesVisible = () => {
+      if (boardGamesSubscribers.size === 0) return;
+      pushBoardGamesToSubscribers(false);
+      scheduleBoardGamesRefresh();
+    };
+    onBoardGamesVisibleRef.current = handleBoardGamesVisible;
     let appMcpRuntime: {
       connectionId: string;
       sourceWindow: Window;
@@ -3211,6 +3400,7 @@ export function useHostBridge({
       try {
         let response: any = {};
         let pendingHostNavigationUrl = '';
+        let pendingWorldModalRequest: WorldModalRequest | null = null;
         let pendingHostReload = false;
         const captureScratchStore = captureScratchRef.current;
 
@@ -6865,13 +7055,160 @@ export function useHostBridge({
                 'world_surface_nav_unavailable'
               );
             }
-            const resolved = resolveWorldSurfacePath(
+            const resolved = resolveWorldSurfaceAction(
               payload?.surface,
               payload?.params
             );
             if (!resolved.ok) {
               throw createPreviewBridgeError(resolved.message, resolved.code);
             }
+            if (resolved.kind === 'modal') {
+              if (!hasWorldModalRequestListener()) {
+                throw createPreviewBridgeError(
+                  'This surface modal is unavailable on this host.',
+                  'world_surface_nav_unavailable'
+                );
+              }
+              const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+              if (!viewerUserId) {
+                triggerGuestRestriction(previewAuth);
+                throw createPreviewBridgeError(
+                  `Sign in to play ${
+                    resolved.modal === 'wordle' ? 'Wordle' : 'Chess Puzzles'
+                  }.`,
+                  'auth_required'
+                );
+              }
+              releasePointerLockSafely();
+              pendingWorldModalRequest = { type: resolved.modal };
+              response = {
+                ok: true,
+                surface: resolved.surface,
+                mode: 'modal',
+                modal: resolved.modal
+              };
+              break;
+            }
+            if (resolved.kind === 'board-game') {
+              if (!hasWorldModalRequestListener()) {
+                throw createPreviewBridgeError(
+                  'Board games are unavailable on this host.',
+                  'world_surface_nav_unavailable'
+                );
+              }
+              const viewerUserId = Number(previewAuth.userIdRef.current || 0);
+              if (!viewerUserId) {
+                triggerGuestRestriction(previewAuth);
+                throw createPreviewBridgeError(
+                  `Sign in to play ${
+                    resolved.game === 'omok' ? 'Omok' : 'Chess'
+                  }.`,
+                  'auth_required'
+                );
+              }
+              if (resolved.channelId && resolved.channelId > 0) {
+                const resolvedPathId =
+                  resolved.pathId ||
+                  resolved.channelId + Number(CHAT_ID_BASE_NUMBER);
+                const resolvedPath = `/chat/${resolvedPathId}`;
+                releasePointerLockSafely();
+                pendingWorldModalRequest = {
+                  type: 'open-board-game',
+                  game: resolved.game,
+                  channelId: resolved.channelId,
+                  pathId: resolvedPathId
+                };
+                response = {
+                  ok: true,
+                  surface: resolved.surface,
+                  path: resolvedPath,
+                  channelId: resolved.channelId,
+                  pathId: resolvedPathId
+                };
+                break;
+              }
+              if (resolved.partnerId && resolved.partnerId > 0) {
+                if (resolved.partnerId === viewerUserId) {
+                  throw createPreviewBridgeError(
+                    'Invalid board game opponent.',
+                    'INVALID_RECIPIENT'
+                  );
+                }
+                if (typeof loadDMChannelRef.current !== 'function') {
+                  throw createPreviewBridgeError(
+                    'Board games are unavailable on this host.',
+                    'world_surface_nav_unavailable'
+                  );
+                }
+                const dmCheck = await loadDMChannelRef.current({
+                  recipient: { id: resolved.partnerId }
+                });
+                const existingChannelId = Number(dmCheck?.channelId || 0);
+                if (existingChannelId > 0) {
+                  const resolvedPathId =
+                    Number(dmCheck?.pathId || 0) ||
+                    existingChannelId + Number(CHAT_ID_BASE_NUMBER);
+                  const resolvedPath = `/chat/${resolvedPathId}`;
+                  releasePointerLockSafely();
+                  pendingWorldModalRequest = {
+                    type: 'open-board-game',
+                    game: resolved.game,
+                    channelId: existingChannelId,
+                    pathId: resolvedPathId
+                  };
+                  response = {
+                    ok: true,
+                    surface: resolved.surface,
+                    path: resolvedPath,
+                    channelId: existingChannelId,
+                    pathId: resolvedPathId
+                  };
+                  break;
+                }
+                if (resolved.partnerUsername) {
+                  releasePointerLockSafely();
+                  pendingWorldModalRequest = {
+                    type: 'open-board-game',
+                    game: resolved.game,
+                    channelId: 0,
+                    pathId: 0,
+                    partnerId: resolved.partnerId,
+                    partnerUsername: resolved.partnerUsername
+                  };
+                  response = {
+                    ok: true,
+                    surface: resolved.surface,
+                    path: '/chat/new',
+                    channelId: 0,
+                    partnerId: resolved.partnerId
+                  };
+                  break;
+                }
+              }
+              releasePointerLockSafely();
+              if (resolved.game === 'chess') {
+                pendingWorldModalRequest = { type: 'chess-puzzles' };
+                response = {
+                  ok: true,
+                  surface: resolved.surface,
+                  mode: 'modal',
+                  modal: 'chess-puzzles'
+                };
+              } else {
+                pendingHostNavigationUrl = new URL(
+                  '/chat',
+                  window.location.origin
+                ).href;
+                response = {
+                  ok: true,
+                  surface: resolved.surface,
+                  path: '/chat',
+                  url: pendingHostNavigationUrl
+                };
+              }
+              break;
+            }
+            releasePointerLockSafely();
             pendingHostNavigationUrl = new URL(
               resolved.path,
               window.location.origin
@@ -6882,6 +7219,35 @@ export function useHostBridge({
               path: resolved.path,
               url: pendingHostNavigationUrl
             };
+            break;
+          }
+
+          case 'world:board-games:subscribe': {
+            if (
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              }) ||
+              isInstanceRef.current
+            ) {
+              throw createPreviewBridgeError(
+                'Active board games feed is only available to official Twinkle World builds.',
+                'world_board_games_unavailable'
+              );
+            }
+            boardGamesSubscribers.add(sourceWindow);
+            ensureBoardGamesFeedAttached();
+            const matches = await refreshBoardGamesFromServer();
+            boardGamesLastSignature = viewerBoardGamesSignature(matches);
+            response = {
+              subscribed: true,
+              matches
+            };
+            break;
+          }
+
+          case 'world:board-games:unsubscribe': {
+            unsubscribeBoardGamesWindow(sourceWindow);
+            response = { subscribed: false };
             break;
           }
 
@@ -8615,6 +8981,12 @@ export function useHostBridge({
           },
           previewMessageTargetOrigin
         );
+        if (pendingWorldModalRequest) {
+          const modalRequestToDispatch = pendingWorldModalRequest;
+          window.setTimeout(() => {
+            dispatchWorldModalRequest(modalRequestToDispatch);
+          }, 0);
+        }
         if (pendingHostNavigationUrl) {
           window.setTimeout(() => {
             navigateHostContentRef.current(pendingHostNavigationUrl);
@@ -8743,8 +9115,14 @@ export function useHostBridge({
       teardownSitePresenceFeed();
       generalChatSubscribers.clear();
       teardownGeneralChatFeed();
+      boardGamesDisposed = true;
+      boardGamesSubscribers.clear();
+      teardownBoardGamesFeed();
       if (onSitePresenceVisibleRef.current === scheduleSitePresencePush) {
         onSitePresenceVisibleRef.current = null;
+      }
+      if (onBoardGamesVisibleRef.current === handleBoardGamesVisible) {
+        onBoardGamesVisibleRef.current = null;
       }
       for (const target of activeAiImageStatusTargets.values()) {
         if (target.completionFallbackTimer) {

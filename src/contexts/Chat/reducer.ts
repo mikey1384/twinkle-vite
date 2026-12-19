@@ -6829,6 +6829,11 @@ export default function ChatReducer(
         ...state,
         omokModalShown: action.shown
       };
+    case 'SET_PENDING_OMOK_MODAL_CHANNEL_ID':
+      return {
+        ...state,
+        pendingOmokModalChannelId: action.channelId
+      };
     case 'SET_CREATING_NEW_DM_CHANNEL':
       return {
         ...state,

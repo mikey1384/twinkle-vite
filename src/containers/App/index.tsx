@@ -44,6 +44,8 @@ import {
   APP_SHELL_KEYBOARD_INSET_STYLE
 } from '~/constants/appShell';
 import {
+  CHAT_ID_BASE_NUMBER,
+  GENERAL_CHAT_ID,
   localStorageKeys,
   ZERO_TWINKLE_ID,
   CIEL_TWINKLE_ID,
@@ -83,7 +85,11 @@ import { getConfirmedAnalyticsUserId } from '~/helpers/analyticsIdentity';
 import { linkMagazineMember, observeMagazineRoute } from '~/helpers/twinkleWorld';
 import { startPausingOffscreenAnimations } from '~/helpers/pauseOffscreenAnimations';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
-import { navigateToChatWithPendingChessModal } from '~/helpers/pendingChessModalNavigation';
+import {
+  navigateToChatWithPendingChessModal,
+  navigateToChatWithPendingOmokModal
+} from '~/helpers/pendingChessModalNavigation';
+import { subscribeWorldModalRequests } from '~/helpers/worldModalBridge';
 import {
   adoptRejectedAuthSessionStorageEvent,
   getStoredItem,
@@ -268,6 +274,9 @@ const ChessOptionsModal = lazyWithRetry(
 );
 const ChessPuzzleModal = lazyWithRetry(
   () => import('~/containers/Home/ChessPuzzleModal')
+);
+const WordleModal = lazyWithRetry(
+  () => import('~/containers/Chat/Modals/WordleModal')
 );
 const loadLinkPage = () => import('~/containers/LinkPage');
 const LinkPage = lazyWithRetry(loadLinkPage);
@@ -591,6 +600,10 @@ export default function App() {
   const onSetPendingChessModalChannelId = useChatContext(
     (v) => v.actions.onSetPendingChessModalChannelId
   );
+  const onSetPendingOmokModalChannelId = useChatContext(
+    (v) => v.actions.onSetPendingOmokModalChannelId
+  );
+  const [worldWordleModalShown, setWorldWordleModalShown] = useState(false);
   const onReceiveMessage = useChatContext((v) => v.actions.onReceiveMessage);
   const onResetChat = useChatContext((v) => v.actions.onResetChat);
   const onSetChessTarget = useChatContext((v) => v.actions.onSetChessTarget);
@@ -766,6 +779,119 @@ export default function App() {
     () => getSectionFromPathname(location?.pathname)?.section === 'chat',
     [location?.pathname]
   );
+  const worldModalNavigateRef = useRef(navigate);
+  worldModalNavigateRef.current = navigate;
+  const worldModalViewerRef = useRef({
+    userId,
+    username,
+    profilePicUrl
+  });
+  worldModalViewerRef.current = {
+    userId,
+    username,
+    profilePicUrl
+  };
+
+  useEffect(() => {
+    if (!userId || usingChat) {
+      setWorldWordleModalShown(false);
+    }
+  }, [userId, usingChat]);
+
+  useEffect(() => {
+    return subscribeWorldModalRequests((request) => {
+      const viewer = worldModalViewerRef.current;
+      if (request.type === 'chess-puzzles') {
+        if (!viewer.userId) {
+          onOpenSigninModal();
+          return true;
+        }
+        onSetChessPuzzleModalShown(true);
+        return true;
+      }
+      if (request.type === 'wordle') {
+        if (!viewer.userId) {
+          onOpenSigninModal();
+          return true;
+        }
+        setWorldWordleModalShown(true);
+        return true;
+      }
+      if (request.type === 'open-board-game') {
+        if (!viewer.userId) {
+          onOpenSigninModal();
+          return true;
+        }
+        const channelId = Number(request.channelId || 0);
+        if (channelId > 0) {
+          const resolvedPathId =
+            Number(request.pathId || 0) ||
+            channelId + Number(CHAT_ID_BASE_NUMBER);
+          const chatPath = `/chat/${resolvedPathId}`;
+          if (request.game === 'omok') {
+            navigateToChatWithPendingOmokModal({
+              channelId,
+              chatPath,
+              navigate: worldModalNavigateRef.current,
+              onSetPendingOmokModalChannelId,
+              onUpdateSelectedChannelId
+            });
+          } else {
+            navigateToChatWithPendingChessModal({
+              channelId,
+              chatPath,
+              navigate: worldModalNavigateRef.current,
+              onSetPendingChessModalChannelId,
+              onUpdateSelectedChannelId
+            });
+          }
+          return true;
+        }
+        const partnerId = Number(request.partnerId || 0);
+        const partnerUsername = (request.partnerUsername || '').trim();
+        if (partnerId > 0 && partnerUsername) {
+          onOpenNewChatTab({
+            user: {
+              username: viewer.username,
+              id: viewer.userId,
+              profilePicUrl: viewer.profilePicUrl
+            },
+            recipient: {
+              id: partnerId,
+              username: partnerUsername
+            }
+          });
+          if (request.game === 'omok') {
+            navigateToChatWithPendingOmokModal({
+              channelId: 0,
+              chatPath: '/chat/new',
+              navigate: worldModalNavigateRef.current,
+              onSetPendingOmokModalChannelId,
+              onUpdateSelectedChannelId
+            });
+          } else {
+            navigateToChatWithPendingChessModal({
+              channelId: 0,
+              chatPath: '/chat/new',
+              navigate: worldModalNavigateRef.current,
+              onSetPendingChessModalChannelId,
+              onUpdateSelectedChannelId
+            });
+          }
+          return true;
+        }
+        if (request.game === 'chess') {
+          onSetChessPuzzleModalShown(true);
+        } else {
+          worldModalNavigateRef.current('/chat');
+        }
+        return true;
+      }
+      return false;
+    });
+    // Context actions have stable identities.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const usingBuildAppRuntime = useMemo(
     // Match the deep-link splat too (e.g. /app/884/432-some-slug) so the keep-
     // alive host actually mounts for shared book links, not just /app/:buildId.
@@ -1953,6 +2079,26 @@ export default function App() {
             />
           </Suspense>
         )}
+        {worldWordleModalShown &&
+          !!userId &&
+          !sessionAccessBlocked &&
+          !location.pathname.startsWith('/chat') && (
+            <Suspense fallback={null}>
+              <WordleModal
+                channelId={GENERAL_CHAT_ID}
+                channelName={
+                  channelsObj[GENERAL_CHAT_ID]?.channelName || 'General'
+                }
+                attemptState={channelsObj[GENERAL_CHAT_ID]?.wordleAttemptState}
+                guesses={channelsObj[GENERAL_CHAT_ID]?.wordleGuesses || []}
+                solution={channelsObj[GENERAL_CHAT_ID]?.wordleSolution || ''}
+                wordLevel={channelsObj[GENERAL_CHAT_ID]?.wordleWordLevel || 1}
+                wordleStats={channelsObj[GENERAL_CHAT_ID]?.wordleStats}
+                onHide={() => setWorldWordleModalShown(false)}
+                theme={myState.profileTheme || DEFAULT_PROFILE_THEME}
+              />
+            </Suspense>
+          )}
         {dailyRewardModalShown && !sessionAccessBlocked && (
           <Suspense
             fallback={
