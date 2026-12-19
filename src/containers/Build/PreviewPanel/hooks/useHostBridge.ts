@@ -7673,6 +7673,7 @@ export function useHostBridge({
           case 'rewards:archived-problem':
           case 'rewards:leaderboard':
           case 'rewards:challenge-board':
+          case 'rewards:waitlist':
           case 'rewards:interpret-answer':
           case 'rewards:practice-check':
           case 'rewards:practice-board':
@@ -7747,12 +7748,86 @@ export function useHostBridge({
                         ? { id: payload?.id }
                         : {};
             const appMcpControlled = appMcpControlsThisTab();
-            // A signed-out visitor of the published app: rewards need an
-            // account, not a published app. They get the empty preview with
-            // signedIn: false (no server call that can only refuse them), and
-            // trying to earn one asks them to sign in.
+            if (type === 'rewards:waitlist') {
+              if (!runtimeOnly || appMcpControlled) {
+                throw createPreviewBridgeError(
+                  'Waitlist signups are available in the published app.',
+                  'waitlist_preview_unavailable'
+                );
+              }
+              const publicRewards = requestRefs.requestBuildPublicRewardsRef?.current;
+              if (!publicRewards) {
+                throw createPreviewBridgeError(
+                  'Early access signups are temporarily unavailable.',
+                  'waitlist_unavailable'
+                );
+              }
+              response = await publicRewards({
+                buildId: activeBuild.id,
+                operation: 'waitlist',
+                payload: {
+                  email: payload?.email,
+                  role: payload?.role,
+                  adultOrParentConfirmed: payload?.adultOrParentConfirmed === true,
+                  locale: payload?.locale,
+                  source: payload?.source
+                }
+              });
+              break;
+            }
+            // A signed-out visitor (or unlinked app-only account without a
+            // Twinkle reward grant) on a published app: route allowlisted
+            // guest-play operations to /public-rewards/* so apps declaring
+            // 0-XP guestPlay showcase rules work with zero login and server-side
+            // answer checking. Apps without guestPlay fall back cleanly to the
+            // empty preview stub below.
             const guestOnPublishedApp =
               runtimeOnly && !appMcpControlled && isGuestViewerActive(previewAuth);
+            const publicRewardsFn =
+              runtimeOnly && !appMcpControlled && (guestOnPublishedApp || !runtimeGrant)
+                ? requestRefs.requestBuildPublicRewardsRef?.current
+                : null;
+            const isPublicRewardOp =
+              type === 'rewards:status' ||
+              type === 'rewards:start' ||
+              type === 'rewards:claim' ||
+              type === 'rewards:challenge-board';
+            if (publicRewardsFn && isPublicRewardOp) {
+              const publicPayload =
+                type === 'rewards:start'
+                  ? {
+                      ruleId: payload?.ruleId,
+                      ...(payload?.setKey !== undefined
+                        ? { setKey: payload.setKey }
+                        : {})
+                    }
+                  : type === 'rewards:claim'
+                    ? {
+                        challengeId: payload?.challengeId,
+                        answers: payload?.answers
+                      }
+                    : {};
+              try {
+                response = await publicRewardsFn({
+                  buildId: activeBuild.id,
+                  operation: type.slice('rewards:'.length),
+                  payload: publicPayload
+                });
+                break;
+              } catch (publicError: any) {
+                if (
+                  type === 'rewards:start' ||
+                  type === 'rewards:claim'
+                ) {
+                  if (guestOnPublishedApp && publicError?.code === 'guest_restricted') {
+                    triggerGuestRestriction(previewAuth);
+                  }
+                  throw publicError;
+                }
+                // For status/challenge-board on apps without guestPlay, fall
+                // through cleanly to the standard empty preview response.
+              }
+            }
             if (guestOnPublishedApp && !['rewards:status', 'rewards:receipt', 'rewards:leaderboard', 'rewards:challenge-board', 'rewards:timeline'].includes(type)) {
               triggerGuestRestriction(previewAuth);
             }

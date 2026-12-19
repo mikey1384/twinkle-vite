@@ -2,6 +2,7 @@ import type { AsyncRequestRef } from './previewBridgeAuth';
 
 export interface PreviewHostBridgeRequestRefs {
   requestBuildRewardsRef: AsyncRequestRef;
+  requestBuildPublicRewardsRef?: AsyncRequestRef;
   requestBuildRewardPreviewRef: AsyncRequestRef;
   requestBuildCoinsRef: AsyncRequestRef;
   requestBuildCoinPreviewRef: AsyncRequestRef;

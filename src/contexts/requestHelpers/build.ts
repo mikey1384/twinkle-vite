@@ -1605,6 +1605,44 @@ export default function buildRequestHelpers({
         );
       }
     },
+    // Zero-login guest play for published apps declaring guestPlay: true rules
+    // (0 XP / 0 Coins disjoint showcase) plus privacy-safe challenge board and
+    // waitlist capture. Never sends auth headers or touches reward ledgers.
+    async requestBuildPublicRewards({
+      buildId,
+      operation,
+      payload
+    }: {
+      buildId: number;
+      operation: string;
+      payload: unknown;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/public-rewards/${operation}`,
+          payload,
+          getBuildRequestConfig({ maxRetries: 0, totalTimeoutMs: 12_000 })
+        );
+        return data;
+      } catch (error) {
+        const message = axios.isAxiosError(error)
+          ? error.response?.data?.error || error.message
+          : 'Could not complete the guest puzzle request.';
+        const err = new Error(message) as Error & {
+          code?: string;
+          status?: number;
+        };
+        if (axios.isAxiosError(error)) {
+          if (typeof error.response?.data?.code === 'string') {
+            err.code = error.response.data.code;
+          }
+          if (typeof error.response?.status === 'number') {
+            err.status = error.response.status;
+          }
+        }
+        throw err;
+      }
+    },
     async requestBuildRewards({
       buildId,
       operation,

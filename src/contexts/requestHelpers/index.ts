@@ -204,6 +204,7 @@ registerMethods('build', [
   'requestBuildRewardProposalRewardPreview',
   'requestBuildRewardProposalCoinPreview',
   'requestBuildRewards',
+  'requestBuildPublicRewards',
   'requestBuildRewardPreview',
   'requestBuildCoins',
   'requestBuildCoinPreview',

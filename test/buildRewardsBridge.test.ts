@@ -662,3 +662,63 @@ test('the reward request helper gives a cold Concept Lab the SDK’s 240s deadli
     /op === 'concept-lab'\s*\?\s*\{ totalTimeoutMs: CONCEPT_LAB_REQUEST_TIMEOUT_MS \}/
   );
 });
+
+test('published guests route allowlisted guestPlay operations to public-rewards without opening sign-in modal', async () => {
+  const publicCalls: any[] = [];
+  const auth: any = { userIdRef: { current: null }, guest: true };
+  const invoke = (type: string, payload: any = {}, publicImpl?: any) =>
+    execute(
+      type,
+      payload,
+      true,
+      null,
+      false,
+      { id: 2460, rewardRuntimeGrant: null },
+      async () => 'unused-token',
+      auth,
+      {
+        requestBuildPublicRewardsRef: {
+          current: async (req: any) => {
+            publicCalls.push(req);
+            if (publicImpl) return publicImpl(req);
+            return { mode: 'guest', signedIn: false, ok: true };
+          }
+        },
+        requestBuildRewardsRef: {
+          current: async () => {
+            throw new Error('paid rewards API must never be called for guests');
+          }
+        }
+      },
+      { current: () => {} }
+    );
+
+  const st = await invoke('rewards:status');
+  assert.equal(st.mode, 'guest');
+  assert.equal(auth.restrictions, undefined);
+
+  await invoke('rewards:start', { ruleId: 'guest-showcase', setKey: 'gs-01' });
+  await invoke('rewards:claim', { challengeId: 'guest.tok', answers: [16] });
+  await invoke('rewards:waitlist', {
+    email: 'parent@example.com',
+    role: 'parent',
+    adultOrParentConfirmed: true
+  });
+  assert.equal(auth.restrictions, undefined);
+  assert.deepEqual(
+    publicCalls.map((c) => c.operation),
+    ['status', 'start', 'claim', 'waitlist']
+  );
+
+  // Attempting a paid XP rule triggers guest restriction cleanly
+  await assert.rejects(
+    invoke('rewards:start', { ruleId: 'e1-daily', setKey: 'e1-01' }, async () => {
+      throw Object.assign(new Error('Sign in required'), {
+        code: 'guest_restricted',
+        status: 403
+      });
+    }),
+    (err: any) => err.code === 'guest_restricted'
+  );
+  assert.equal(auth.restrictions, 1);
+});

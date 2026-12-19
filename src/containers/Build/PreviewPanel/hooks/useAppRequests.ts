@@ -29,6 +29,11 @@ export default function useAppRequests({
   );
   const requestBuildRewardsRef = useRef(requestBuildRewards);
   requestBuildRewardsRef.current = requestBuildRewards;
+  const requestBuildPublicRewards = useAppContext(
+    (v) => v.requestHelpers.requestBuildPublicRewards
+  );
+  const requestBuildPublicRewardsRef = useRef(requestBuildPublicRewards);
+  requestBuildPublicRewardsRef.current = requestBuildPublicRewards;
   const requestBuildRewardPreview = useAppContext(
     (v) => v.requestHelpers.requestBuildRewardPreview
   );
@@ -681,6 +686,7 @@ export default function useAppRequests({
 
   const previewRequestRefs = useRef<PreviewHostBridgeRequestRefs>({
     requestBuildRewardsRef,
+    requestBuildPublicRewardsRef,
     requestBuildRewardPreviewRef,
     requestBuildCoinsRef,
     requestBuildCoinPreviewRef,
