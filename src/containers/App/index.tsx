@@ -164,6 +164,7 @@ const Prompts = lazyWithRetry(() => import('~/containers/Prompts'));
 const BuildRuntimeKeepAliveHost = lazyWithRetry(
   () => import('~/containers/Build/Runtime/KeepAliveHost')
 );
+import BuildRuntimeKeepAliveRoute from './BuildRuntimeKeepAliveRoute';
 import GlobalSocialChallengeBar from './GlobalSocialChallengeBar';
 const BuildThumbnailCaptureHost = lazyWithRetry(
   () => import('~/containers/Build/ThumbnailCaptureHost')
@@ -364,29 +365,6 @@ function SessionRecovery({
       </div>
     </section>
   );
-}
-
-function BuildRuntimeKeepAliveRoute() {
-  const location = useLocation();
-  // Stripe's return and the wand's app-address links open the Build page's
-  // checkout (helpers/appAddressLinks.ts).
-  const appAddressIntent = appAddressIntentPath(location.pathname, location.search, location.hash);
-  if (appAddressIntent) return <Navigate to={appAddressIntent} replace />;
-  const newspaperRedirect = newspaperRedirectPath(
-    location.pathname,
-    location.search,
-    location.state
-  );
-  if (newspaperRedirect) {
-    return (
-      <Navigate
-        to={newspaperRedirect.to}
-        state={newspaperRedirect.state}
-        replace
-      />
-    );
-  }
-  return <BuildRuntimeLoading />;
 }
 
 function routeMatches(path: string, pathname: string) {
@@ -947,6 +925,9 @@ export default function App() {
   }, [usingLuminePreviewCapture, sessionInterruption]);
   const [runtimeKeepAliveHostEnabled, setRuntimeKeepAliveHostEnabled] =
     useState(usingBuildAppRuntime);
+  const buildRuntimeKeepAliveHostActive =
+    !sessionAccessBlocked &&
+    (usingBuildAppRuntime || runtimeKeepAliveHostEnabled);
   const [showcaseAuthorized, setShowcaseAuthorized] = useState(false);
   const [luminePassAuthorized, setLuminePassAuthorized] = useState(false);
   const [parentDashboardAuthorized, setParentDashboardAuthorized] =
@@ -1877,7 +1858,14 @@ export default function App() {
                 />
                 <Route
                   path="/app/:buildId/*"
-                  element={<BuildRuntimeKeepAliveRoute />}
+                  element={
+                    <BuildRuntimeKeepAliveRoute
+                      keepAliveHostActive={
+                        buildRuntimeKeepAliveHostActive && usingBuildAppRuntime
+                      }
+                      loadingFallback={<BuildRuntimeLoading />}
+                    />
+                  }
                 />
                 <Route path="/cli" element={<CliDeviceAuth />} />
                 <Route path="/mcp/authorize" element={<LumineMcpAuthorize />} />
@@ -2052,8 +2040,7 @@ export default function App() {
         {!sessionAccessBlocked && (
           <GlobalSocialChallengeBar />
         )}
-        {!sessionAccessBlocked &&
-        (usingBuildAppRuntime || runtimeKeepAliveHostEnabled) ? (
+        {buildRuntimeKeepAliveHostActive ? (
           <Suspense
             fallback={usingBuildAppRuntime ? <BuildRuntimeLoading /> : null}
           >
