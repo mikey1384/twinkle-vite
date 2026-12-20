@@ -105,6 +105,7 @@ export function guideTourPrimaryLabel(state: GuideTourState) {
 const GUIDE_TOUR_ROUTE_PARAMS = [
   'panel',
   'mine',
+  'saved',
   'mode',
   'tool',
   'play',

@@ -456,10 +456,11 @@ export default function AICard({
     api
   ]);
 
-  const bind = useGesture({
-    onMove:
-      !isEdition2 && !deviceIsMobile && !reducedMotion
-        ? ({ xy: [px, py], event }) => {
+  // useGesture invokes every handler key it sees, including undefined ones.
+  const bind = useGesture(
+    !isEdition2 && !deviceIsMobile && !reducedMotion
+      ? {
+          onMove: ({ xy: [px, py], event }) => {
             if (
               !canHover() ||
               ('pointerType' in event && isTouchOrPenPointer(event.pointerType)) ||
@@ -483,11 +484,8 @@ export default function AICard({
                 scale: 1
               });
             }
-          }
-        : undefined,
-    onHover:
-      !isEdition2 && !deviceIsMobile && !reducedMotion
-        ? ({ hovering }) => {
+          },
+          onHover: ({ hovering }) => {
             if (
               shouldIgnoreCompatibilityMouseEvent(
                 touchGestureRef.current,
@@ -498,8 +496,9 @@ export default function AICard({
             }
             return !hovering && api.start({ rotateX: 0, rotateY: 0, scale: 1 });
           }
-        : undefined
-  });
+        }
+      : {}
+  );
 
   const cardStyle = useMemo(
     () =>

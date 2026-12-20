@@ -13,6 +13,7 @@ export default function ListedMenu({
   medianPrice,
   myId,
   myOffer,
+  onRefreshListing,
   onSetWithdrawOfferModalShown,
   onSetOfferModalShown,
   userIsOwner,
@@ -23,6 +24,7 @@ export default function ListedMenu({
   medianPrice?: number | null;
   myId: number;
   myOffer: any;
+  onRefreshListing: (message: string) => void;
   onSetWithdrawOfferModalShown: (v: boolean) => void;
   onSetOfferModalShown: (v: boolean) => void;
   userIsOwner: boolean;
@@ -143,6 +145,7 @@ export default function ListedMenu({
         <NonOwnerMenu
           myId={myId}
           myOffer={myOffer}
+          onRefreshListing={onRefreshListing}
           cardId={cardId}
           medianPrice={medianPrice}
           price={askPrice}

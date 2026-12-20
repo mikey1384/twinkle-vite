@@ -35,6 +35,7 @@ const read = (path: string) => readFileSync(join(here, '../src', path), 'utf8');
 
 const NEW_TARGETS = {
   'ai-cards-my-cards': 'My cards',
+  'ai-cards-saved': 'Saved',
   'satchel-entry': 'Satchel & Forge',
   'forge-recipes': 'The Forge',
   'satchel-materials': 'Satchel',
@@ -64,7 +65,7 @@ const DISTILL_TOUR = [
   }
 ];
 
-test('the five AI Cards / Satchel / Forge / Auction House targets are allowlisted with exact labels', () => {
+test('the AI Cards / Satchel / Forge / Auction House targets are allowlisted with exact labels', () => {
   for (const [id, label] of Object.entries(NEW_TARGETS)) {
     assert.equal(isTwinkleGuideTarget(id), true, id);
     assert.equal(
@@ -75,7 +76,7 @@ test('the five AI Cards / Satchel / Forge / Auction House targets are allowliste
   assert.equal(isTwinkleGuideTarget('forge-recipes"] , body'), false);
 });
 
-test('/ai-cards accepts only panel=forge|satchel|auction-house and mine=1', () => {
+test('/ai-cards allows the private Saved view separately from mine and trade panels', () => {
   assert.equal(sanitizeSafeTwinkleRoute('/ai-cards'), '/ai-cards');
   for (const panel of ['forge', 'satchel', 'auction-house']) {
     assert.equal(
@@ -84,6 +85,9 @@ test('/ai-cards accepts only panel=forge|satchel|auction-house and mine=1', () =
     );
   }
   assert.equal(sanitizeSafeTwinkleRoute('/ai-cards?mine=1'), '/ai-cards?mine=1');
+  assert.equal(sanitizeSafeTwinkleRoute('/ai-cards?saved=1'), '/ai-cards?saved=1');
+  assert.equal(isSameGuideTourRoute('/ai-cards?saved=1', '/ai-cards'), false);
+  assert.equal(safeGuideTourResultPath('/ai-cards?saved=1&cardId=42'), '/ai-cards?saved=1');
   // Rebuilt in one stable order (mirrors twinkle-api).
   assert.equal(
     sanitizeSafeTwinkleRoute('/ai-cards?panel=forge&mine=1'),
@@ -94,6 +98,10 @@ test('/ai-cards accepts only panel=forge|satchel|auction-house and mine=1', () =
     '/ai-cards?panel=Forge',
     '/ai-cards?panel=',
     '/ai-cards?mine=0',
+    '/ai-cards?saved=0',
+    '/ai-cards?saved=1&saved=1',
+    '/ai-cards?saved=1&panel=forge',
+    '/ai-cards?saved=1&mine=1',
     '/ai-cards?mine=true',
     '/ai-cards?panel=forge&panel=satchel',
     '/ai-cards?mine=1&mine=1',
@@ -138,6 +146,10 @@ const SCREEN_CONTEXT_CORPUS = [
   '/ai-cards?panel=satchel',
   '/ai-cards?panel=auction-house',
   '/ai-cards?mine=1',
+  '/ai-cards?saved=1',
+  '/ai-cards?saved=1&mine=1',
+  '/ai-cards?saved=1&panel=satchel',
+  '/ai-cards?saved=1&cardId=42',
   '/ai-cards?panel=forge&mine=1',
   '/ai-cards/?panel=forge',
   '/ai-cards/?search[owner]=kid123',
@@ -504,13 +516,14 @@ test('a missing tour target is reported cleanly (no throw, null element)', () =>
 });
 
 test('data-twinkle-guide anchors sit on the real AI Cards and Twinkle Trade controls', () => {
-  const satchel = read('components/Satchel/SatchelModal.tsx');
+  const satchel = read('components/Satchel/TwinkleTradeWorkspace.tsx');
   assert.match(satchel, /data-twinkle-guide="auction-house-tab"/);
   assert.match(satchel, /data-twinkle-guide="satchel-entry"/);
   assert.match(satchel, /satchelSub === 'forge' \? 'forge-recipes' : undefined/);
   assert.match(satchel, /satchelSub === 'bag' \? 'satchel-materials' : undefined/);
   const searchPanel = read('containers/Explore/AICards/CardSearchPanel/index.tsx');
   assert.match(searchPanel, /data-twinkle-guide="ai-cards-my-cards"/);
+  assert.match(searchPanel, /data-twinkle-guide="ai-cards-saved"/);
   const aiCards = read('containers/Explore/AICards/index.tsx');
   assert.match(aiCards, /'satchel-entry'/);
   assert.match(aiCards, /<SatchelModal[\s\S]*initialTab=\{satchelPanel\}/);

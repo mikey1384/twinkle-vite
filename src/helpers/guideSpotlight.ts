@@ -22,6 +22,7 @@ export const TWINKLE_GUIDE_TARGET_IDS = [
   'ai-cards-entry',
   // AI Cards, Satchel, The Forge & Auction House (multi-step tours)
   'ai-cards-my-cards',
+  'ai-cards-saved',
   'satchel-entry',
   'forge-recipes',
   'satchel-materials',
@@ -49,6 +50,7 @@ export const TWINKLE_GUIDE_TARGET_LABELS: Record<TwinkleGuideTargetId, string> =
   'wordle-button': 'Wordle',
   'ai-cards-entry': 'AI Cards',
   'ai-cards-my-cards': 'My cards',
+  'ai-cards-saved': 'Saved',
   'satchel-entry': 'Satchel & Forge',
   'forge-recipes': 'The Forge',
   'satchel-materials': 'Satchel',
@@ -141,6 +143,9 @@ export function sanitizeSafeTwinkleRoute(rawPath: unknown): string | null {
   if (entries.length === 0) return pathname;
 
   if (pathname === '/ai-cards') {
+    if (entries.length === 1 && parsed.searchParams.get('saved') === '1') {
+      return '/ai-cards?saved=1';
+    }
     // Tour deep-links only: ?panel=forge|satchel|auction-house and ?mine=1
     // (each at most once), rebuilt in a stable order.
     const out = new URLSearchParams();
@@ -265,6 +270,7 @@ export function friendlyTwinklePageName(rawPath: string): string {
   if (path === '/ai-cards?panel=satchel') return 'Satchel';
   if (path === '/ai-cards?panel=auction-house') return 'Auction House';
   if (path === '/ai-cards?mine=1') return 'My AI Cards';
+  if (path === '/ai-cards?saved=1') return 'Saved AI Cards';
   if (path === '/ai-cards' || path.startsWith('/ai-cards?')) return 'AI Cards';
   if (path === '/missions' || path.startsWith('/missions/')) return 'Missions';
   if (path === '/earn') return 'Earn';

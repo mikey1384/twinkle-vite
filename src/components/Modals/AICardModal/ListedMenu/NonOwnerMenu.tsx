@@ -17,6 +17,7 @@ export default function NonOwnerMenu({
   medianPrice,
   myId,
   myOffer,
+  onRefreshListing,
   onSetWithdrawOfferModalShown,
   onSetOfferModalShown,
   price,
@@ -27,6 +28,7 @@ export default function NonOwnerMenu({
   medianPrice?: number | null;
   myId: number;
   myOffer?: any;
+  onRefreshListing: (message: string) => void;
   onSetWithdrawOfferModalShown: (v: boolean) => void;
   onSetOfferModalShown: (v: boolean) => void;
   price: number;
@@ -38,9 +40,14 @@ export default function NonOwnerMenu({
   const onUpdateAICard = useChatContext((v) => v.actions.onUpdateAICard);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const banned = useKeyContext((v) => v.myState.banned);
-  const [confirmModalShown, setConfirmModalShown] = useState(false);
+  const [quote, setQuote] = useState<{
+    cardId: number;
+    userId: number;
+    price: number;
+  } | null>(null);
   const notEnoughTwinkleCoins = twinkleCoins < price;
-  const disabled = notEnoughTwinkleCoins || !!myOffer || !!banned?.aiCards;
+  const disabled = !myId || !Number.isSafeInteger(price) || price <= 0 ||
+    !Number.isFinite(twinkleCoins) || notEnoughTwinkleCoins || !!myOffer || !!banned?.aiCards;
   const showOverAskHint = isOverAskPrice(price, medianPrice);
   return (
     <div
@@ -66,7 +73,7 @@ export default function NonOwnerMenu({
             }
           `}
           disabled={disabled}
-          onClick={() => setConfirmModalShown(true)}
+          onClick={() => setQuote({ cardId, userId: myId, price })}
           color="oceanBlue"
         >
           {!disabled && (
@@ -152,17 +159,20 @@ export default function NonOwnerMenu({
           Listed above typical sales — you can also make an offer
         </div>
       ) : null}
-      {confirmModalShown && (
+      {quote && quote.cardId === cardId && quote.userId === myId && (
         <ConfirmModal
           modalOverModal
-          onHide={() => setConfirmModalShown(false)}
+          disabled={disabled || price !== quote.price}
+          onHide={() => setQuote(null)}
           descriptionFontSize="1.7rem"
           title={`Buy Card #${cardId}`}
-          description={
+          description={price !== quote.price ? (
+            'The price changed. Cancel to review the new price.'
+          ) : (
             <span>
-              Buy this card for <b>{addCommasToNumber(price)}</b> coins?
+              Buy this card for <b>{addCommasToNumber(quote.price)}</b> coins?
             </span>
-          }
+          )}
           onConfirm={handleConfirmBuy}
         />
       )}
@@ -170,14 +180,29 @@ export default function NonOwnerMenu({
   );
 
   async function handleConfirmBuy() {
-    const result = await buyAICard(cardId);
-    void applyCanonicalCoinsAndReconcile({
-      coins: result.coins,
-      loadCoins,
-      onSetUserState,
-      userId: myId
-    });
-    onUpdateAICard({ cardId, newState: result.card });
-    setConfirmModalShown(false);
+    if (
+      disabled || !quote || quote.userId !== myId ||
+      quote.cardId !== cardId || quote.price !== price
+    ) return;
+    try {
+      const result = await buyAICard(cardId, quote.price, myId);
+      void applyCanonicalCoinsAndReconcile({
+        coins: result.coins,
+        loadCoins,
+        onSetUserState,
+        userId: myId
+      });
+      onUpdateAICard({ cardId, newState: result.card });
+    } catch (error: any) {
+      onRefreshListing(
+        error?.code === 'PRICE_CHANGED'
+          ? 'The price changed. Review the new price before buying.'
+          : error?.code === 'NOT_FOR_SALE'
+            ? 'This card is no longer for sale.'
+            : 'Couldn’t confirm the purchase. Check the updated card.'
+      );
+    } finally {
+      setQuote(null);
+    }
   }
 }

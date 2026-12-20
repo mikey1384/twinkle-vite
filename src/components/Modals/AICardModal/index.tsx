@@ -27,6 +27,7 @@ import { getAICardDisplayWord } from '~/helpers/aiCardDisplay';
 import {
   getConfirmedAICardImageTerminalState,
   getConfirmedAICardImageState,
+  getViewerAICardOffer,
   normalizeAICardId
 } from '~/helpers/aiCardCanonicalUpdates';
 import { css } from '@emotion/css';
@@ -39,6 +40,9 @@ import { DistilledCardPanel } from './DistilledYieldReveal';
 import CraftedBadge, { useCardCraftBadge } from './CraftedBadge';
 import ListedMenu from './ListedMenu';
 import AICardDetails from '~/components/AICardDetails';
+import SaveCardControl from './SaveCardControl';
+import { savedAICardsPath } from '~/contexts/Explore/savedAICards';
+import { aiCardsQueryWithout } from '~/helpers/guideTour';
 import ShareButton from '~/components/Buttons/ShareButton';
 import MarketPriceChart from '~/components/Market/MarketPriceChart';
 import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
@@ -167,10 +171,12 @@ const THREE_COLUMN_MIN_WIDTH = '66rem';
 export default function AICardModal({
   cardId,
   modalOverModal: _modalOverModal,
+  onNavigate,
   onHide
 }: {
   cardId: number;
   modalOverModal?: boolean;
+  onNavigate?: (path: string) => void;
   onHide: () => any;
 }) {
   const location = useLocation();
@@ -228,11 +234,21 @@ export default function AICardModal({
     (v) => v.actions.onUpdateTodayStats
   );
   const card = useChatContext((v) => v.state.cardObj[cardId]);
+  const myOffer = getViewerAICardOffer(card?.myOffer, userId);
+  const cardRef = useRef(card);
+  cardRef.current = card;
   const badge = qualityBadges[card?.quality ?? 'common'] ?? qualityBadges.common;
   const craftBadge = useCardCraftBadge(cardId);
-  const [cardNotFound, setCardNotFound] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [withdrawOfferModalShown, setWithdrawOfferModalShown] = useState(false);
+  const [readVersion, setReadVersion] = useState(0);
+  const detailKey = `${userId || 0}:${cardId}:${readVersion}`;
+  const [detail, setDetail] = useState<{
+    key: string;
+    status: 'ready' | 'missing' | 'error';
+  } | null>(null);
+  const status = detail?.key === detailKey ? detail.status : 'loading';
+  const loading = status === 'loading';
+  const [purchaseNotice, setPurchaseNotice] = useState('');
+  const [withdrawOfferId, setWithdrawOfferId] = useState<number | null>(null);
   const [usermenuShown, setUsermenuShown] = useState(false);
   const [activeTab, setActiveTab] = useState('myMenu');
   const [offerModalShown, setOfferModalShown] = useState(false);
@@ -420,17 +436,51 @@ export default function AICardModal({
   }, [card?.level, card?.quality]);
 
   useEffect(() => {
-    init();
+    setPurchaseNotice('');
+    setWithdrawOfferId(null);
+    setOfferModalShown(false);
+    setSellModalShown(false);
+    setPrevCardId(null);
+    setNextCardId(null);
+  }, [cardId, userId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void init();
+    return () => {
+      cancelled = true;
+    };
+
     async function init() {
-      setLoading(true);
-      const { card, prevCardId, nextCardId } = await loadAICard(cardId);
-      setPrevCardId(prevCardId);
-      setNextCardId(nextCardId);
-      if (card) {
+      const prior = cardRef.current;
+      try {
+        const { card, prevCardId, nextCardId } = await loadAICard(cardId, userId);
+        if (cancelled) return;
+        if (!card) {
+          setDetail({ key: detailKey, status: 'missing' });
+          return;
+        }
+        if (Number(card.id) !== Number(cardId)) throw new Error('Unexpected card');
+        // A sale or listing event during the read may already have advanced
+        // the market. Read again instead of writing an older quote over it.
+        const current = cardRef.current;
+        if (prior && current && (
+          prior.ownerId !== current.ownerId ||
+          prior.isListed !== current.isListed ||
+          prior.askPrice !== current.askPrice ||
+          prior.isBurned !== current.isBurned ||
+          prior.myOffer?.id !== current.myOffer?.id
+        )) {
+          setReadVersion((version) => version + 1);
+          return;
+        }
+        setPrevCardId(prevCardId);
+        setNextCardId(nextCardId);
         onUpdateAICard({
           cardId: card.id,
-          newState: card
+          newState: { ...card, myOffer: getViewerAICardOffer(card.myOffer, userId) }
         });
+        setDetail({ key: detailKey, status: 'ready' });
         if (
           Number(card.ownerId) === Number(userId) &&
           Number(card.isLive) === 1 &&
@@ -438,13 +488,12 @@ export default function AICardModal({
         ) {
           queueCanonicalImageStateReconciliation(card.id);
         }
-      } else {
-        setCardNotFound(true);
+      } catch {
+        if (!cancelled) setDetail({ key: detailKey, status: 'error' });
       }
-      setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardId, userId]);
+  }, [cardId, userId, detailKey]);
 
   useEffect(() => {
     reloadCardOffers({ showLoading: true, updateActiveTab: true });
@@ -540,6 +589,15 @@ export default function AICardModal({
     [progressStage, callingOpenAITime]
   );
 
+  const detailError = status === 'error' && (
+    <div role="alert" style={{ textAlign: 'center', fontSize: '1.5rem' }}>
+      <p>Couldn’t load the latest card details.</p>
+      <Button size="sm" onClick={() => setReadVersion((version) => version + 1)}>
+        Try again
+      </Button>
+    </div>
+  );
+
   return (
     <Modal
       modalKey="AICardModal"
@@ -586,7 +644,9 @@ export default function AICardModal({
           container-name: ai-card-modal;
         `}
       >
-        {card ? (
+        {status === 'missing' ? (
+          <h3>This card is unavailable</h3>
+        ) : card ? (
           <>
           <div
             className={css`
@@ -725,7 +785,8 @@ export default function AICardModal({
                 <CraftedBadge
                   badge={craftBadge}
                   isBurned={!!card.isBurned}
-                  onNavigate={onHide}
+                  replace={!!onNavigate}
+                  onNavigate={onNavigate ? undefined : onHide}
                 />
               ) : null}
             </div>
@@ -745,7 +806,16 @@ export default function AICardModal({
                 }
               `}
             >
-              {showMenuTabs ? (
+              {!card.isBurned && cardIsLive && (
+                <SaveCardControl
+                  card={card}
+                  onViewSaved={() => handleNavigate(savedAICardsPath)}
+                />
+              )}
+              {purchaseNotice && (
+                <p role="status" style={{ fontSize: '1.4rem' }}>{purchaseNotice}</p>
+              )}
+              {showMenuTabs && status === 'ready' ? (
                 <FilterBar bordered>
                   <nav
                     className={activeTab === 'myMenu' ? 'active' : ''}
@@ -767,7 +837,9 @@ export default function AICardModal({
                   </nav>
                 </FilterBar>
               ) : null}
-              {activeTab === 'offers' ? (
+              {detailError || (loading ? (
+                <Loading />
+              ) : activeTab === 'offers' ? (
                 <Offers
                   cardId={cardId}
                   getOffersForCard={getOffersForCard}
@@ -848,13 +920,14 @@ export default function AICardModal({
                         (card.isListed ? (
                           <ListedMenu
                             key={card.id}
+                            onRefreshListing={handleRefreshListing}
                             burnXP={burnXP}
                             cardId={card.id}
                             medianPrice={
                               classPriceHistory.data?.medianPrice ?? null
                             }
                             myId={userId}
-                            myOffer={card.myOffer}
+                            myOffer={myOffer}
                             userIsOwner={userIsOwner}
                             askPrice={card.askPrice}
                             onSetWithdrawOfferModalShown={
@@ -874,7 +947,7 @@ export default function AICardModal({
                             distillationYield={card.distillationYield}
                             userIsOwner={userIsOwner}
                             myId={userId}
-                            myOffer={card.myOffer}
+                            myOffer={myOffer}
                             onSetSellModalShown={setSellModalShown}
                             owner={card.owner}
                             onUserMenuShownChange={setUsermenuShown}
@@ -887,7 +960,7 @@ export default function AICardModal({
                     </>
                   )}
                 </div>
-              )}
+              ))}
             </div>
           </div>
           {!card.isBurned && cardIsLive && !isHiddenTotalMystery ? (
@@ -948,15 +1021,11 @@ export default function AICardModal({
             })()
           ) : null}
           </>
-        ) : cardNotFound ? (
-          <div>
-            <h3>This card does not exist</h3>
-          </div>
         ) : (
-          <Loading />
+          detailError || <Loading />
         )}
       </div>
-      {offerModalShown && (
+      {status === 'ready' && offerModalShown && (
         <OfferModal
           cardId={card.id}
           card={card}
@@ -969,7 +1038,7 @@ export default function AICardModal({
           onHide={() => setOfferModalShown(false)}
         />
       )}
-      {sellModalShown && (
+      {status === 'ready' && sellModalShown && (
         <SellModal
           card={card}
           burnXP={burnXP}
@@ -981,7 +1050,7 @@ export default function AICardModal({
           onHide={() => setSellModalShown(false)}
         />
       )}
-      {withdrawOfferModalShown && (
+      {withdrawOfferId && withdrawOfferId === myOffer?.id && (
         <ConfirmModal
           modalOverModal
           onHide={() => setWithdrawOfferModalShown(false)}
@@ -1005,10 +1074,7 @@ export default function AICardModal({
                   variant="ghost"
                   size="sm"
                   icon="comments"
-                  onClick={() => {
-                    onHide();
-                    navigate(`/ai-card-summons/${cardId}`);
-                  }}
+                  onClick={() => handleNavigate(`/ai-card-summons/${cardId}`)}
                 >
                   Summon post
                 </Button>
@@ -1022,7 +1088,9 @@ export default function AICardModal({
                 <Link
                   className={cardPagerLinkClass}
                   style={{ opacity: loading ? 0.5 : 1 }}
-                  to={`./?cardId=${prevCardId}`}
+                  to={aiCardsQueryWithout(location.search, 'cardId', { cardId: String(prevCardId) })}
+                  replace
+                  state={location.state}
                 >
                   <Icon icon="chevron-left" />
                   <span>Prev</span>
@@ -1035,7 +1103,9 @@ export default function AICardModal({
                 <Link
                   className={cardPagerLinkClass}
                   style={{ opacity: loading ? 0.5 : 1 }}
-                  to={`./?cardId=${nextCardId}`}
+                  to={aiCardsQueryWithout(location.search, 'cardId', { cardId: String(nextCardId) })}
+                  replace
+                  state={location.state}
                 >
                   <span>Next</span>
                   <Icon icon="chevron-right" />
@@ -1052,6 +1122,20 @@ export default function AICardModal({
       />
     </Modal>
   );
+
+  function handleRefreshListing(message: string) {
+    if (cardIdRef.current !== cardId || userIdRef.current !== userId) return;
+    setPurchaseNotice(message);
+    setReadVersion((version) => version + 1);
+  }
+
+  function handleNavigate(path: string) {
+    // A routed modal closes by navigating. Never race that history step
+    // against the destination. Local modals still dismiss their own state.
+    if (onNavigate) return onNavigate(path);
+    onHide();
+    navigate(path);
+  }
 
   // Hidden state is server-owned (ai_card_offer_hides). Wait for the write to
   // confirm, then reflect it in local view state; no optimistic toggling.
@@ -1125,11 +1209,18 @@ export default function AICardModal({
     onUpdateMostRecentAICardOfferTimeStamp(mostRecentOfferTimeStamp || 0);
   }
 
+  function setWithdrawOfferModalShown(shown: boolean) {
+    setWithdrawOfferId(shown ? myOffer?.id : null);
+  }
+
   async function handleWithdrawOffer() {
+    if (!withdrawOfferId || withdrawOfferId !== myOffer?.id) return;
     const result = await deleteAICardOffer({
-      offerId: card.myOffer.id,
+      offerId: withdrawOfferId,
+      userId,
       cardId: card.id
     });
+    if (userIdRef.current !== userId || cardIdRef.current !== cardId) return;
     onWithdrawOutgoingOffer(result.offer.id);
     setOffers((prevOffers) => {
       return prevOffers.reduce((acc, offer) => {

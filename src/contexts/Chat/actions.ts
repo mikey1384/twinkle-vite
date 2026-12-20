@@ -3,7 +3,7 @@ import type { UserActivity } from '~/helpers/userActivity';
 import type { PublicPresencePlace } from '~/helpers/userPlace';
 import type { SharedMediaCacheEntry } from '~/helpers/chatSharedMedia';
 import type { MemberPage, MemberPageRequest } from './memberPage';
-import { Dispatch } from '~/types';
+import { Card, Dispatch } from '~/types';
 import { getConfirmedAICardListingState } from '~/helpers/aiCardCanonicalUpdates';
 import type {
   CanonicalChatChannelUnreadState,
@@ -2445,6 +2445,15 @@ export default function ChatActions(dispatch: Dispatch) {
         channelId,
         subchannelId
       });
+    },
+    onHydrateSavedAICards({
+      cards,
+      previous
+    }: {
+      cards: Card[];
+      previous: Record<number, Card>;
+    }) {
+      return dispatch({ type: 'HYDRATE_AI_CARDS', cards, previous });
     },
     onUpdateAICard({
       cardId,

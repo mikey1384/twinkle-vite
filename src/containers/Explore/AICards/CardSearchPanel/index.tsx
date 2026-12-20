@@ -16,6 +16,7 @@ import Modal from '~/components/Modal';
 import SwitchButton from '~/components/Buttons/SwitchButton';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { capitalize } from '~/helpers/stringHelpers';
+import { isSavedAICardsView, savedAICardsPath } from '~/contexts/Explore/savedAICards';
 
 const QUALITY_OPTIONS = [
   { key: '', label: 'Any quality', color: '#475569' },
@@ -402,6 +403,7 @@ export default function CardSearchPanel({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const saved = isSavedAICardsView(location.search);
   const userId = useKeyContext((v) => v.myState.userId);
   const username = useKeyContext((v) => v.myState.username);
   const searchAICardStyles = useAppContext(
@@ -596,6 +598,7 @@ export default function CardSearchPanel({
   }
 
   function handleMyCardsClick() {
+    if (saved) return navigate('/ai-cards?mine=1');
     updateSearchParams((p) => {
       if (filters.owner === username) {
         p.delete('search[owner]');
@@ -797,6 +800,56 @@ export default function CardSearchPanel({
     );
   }
 
+  const quickFilters = (
+    <>
+      {userId ? (
+        <button
+          type="button"
+          className={`${chipBaseClass} ${!saved && filters.owner === username ? chipActiveClass : ''}`}
+          aria-pressed={!saved && filters.owner === username}
+          data-twinkle-guide="ai-cards-my-cards"
+          onClick={handleMyCardsClick}
+        >
+          My cards
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className={`${chipBaseClass} ${!saved && filters.isBuyNow ? chipActiveClass : ''}`}
+        onClick={saved ? () => navigate('/ai-cards?search[isBuyNow]=true') : onBuyNowSwitchClick}
+      >
+        For sale
+      </button>
+      {userId || saved ? (
+        <button
+          type="button"
+          className={`${chipBaseClass} ${saved ? chipActiveClass : ''}`}
+          aria-pressed={saved}
+          data-twinkle-guide="ai-cards-saved"
+          onClick={() => {
+            if (saved) {
+              if (location.state?.fromMarket) navigate(-1);
+              else navigate('/ai-cards');
+            } else {
+              navigate(savedAICardsPath, { state: { fromMarket: true } });
+            }
+          }}
+        >
+          <Icon icon={saved ? 'bookmark' : ['far', 'bookmark']} />
+          Saved
+        </button>
+      ) : null}
+    </>
+  );
+
+  if (saved) {
+    return (
+      <div className={stripWrapClass}>
+        <div className={chipRowWrapClass}>{quickFilters}</div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={panelRef}
@@ -883,29 +936,7 @@ export default function CardSearchPanel({
 
       {/* Row 2: Compact 34px filter chips */}
       <div ref={chipRowRef} className={chipRowWrapClass}>
-        {userId ? (
-          <button
-            type="button"
-            className={`${chipBaseClass} ${
-              filters.owner === username ? chipActiveClass : ''
-            }`}
-            aria-pressed={filters.owner === username}
-            data-twinkle-guide="ai-cards-my-cards"
-            onClick={handleMyCardsClick}
-          >
-            My cards
-          </button>
-        ) : null}
-
-        <button
-          type="button"
-          className={`${chipBaseClass} ${
-            filters.isBuyNow ? chipActiveClass : ''
-          }`}
-          onClick={onBuyNowSwitchClick}
-        >
-          For sale
-        </button>
+        {quickFilters}
 
         {filters.isBuyNow ? (
           <div className={inlinePriceWrapClass}>

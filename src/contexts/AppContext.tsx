@@ -293,7 +293,7 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
   return (
     <ManagementContextProvider>
       <ProfileContextProvider>
-        <ExploreContextProvider>
+        <ExploreContextProvider viewerId={Number(userState.myState.userId || 0)}>
           <ViewContextProvider>
             <NotiContextProvider>
               <MissionContextProvider>

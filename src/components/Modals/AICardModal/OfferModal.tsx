@@ -166,7 +166,7 @@ export default function OfferModal({
   async function handlePostOffer() {
     setPosting(true);
     try {
-      const result = await postAICardOffer({ cardId, price: amount });
+      const result = await postAICardOffer({ cardId, price: amount, userId: myId });
       updateDirectMessageResponse({ directMessage: result.directMessage });
       const confirmedOffer = result.offer;
       const confirmedOfferer = {

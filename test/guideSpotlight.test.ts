@@ -16,7 +16,7 @@ import {
 } from '../src/helpers/sponsoredHelp';
 
 test('guide target allowlist accepts only canonical anchor IDs and rejects selectors/XSS', () => {
-  assert.equal(TWINKLE_GUIDE_TARGET_IDS.length, 20);
+  assert.equal(TWINKLE_GUIDE_TARGET_IDS.length, 21);
   for (const id of [
     'arena-train-card',
     'arena-battles-card',
@@ -29,6 +29,7 @@ test('guide target allowlist accepts only canonical anchor IDs and rejects selec
     'wand-button',
     'wordle-button',
     'ai-cards-entry',
+    'ai-cards-saved',
     'lumine-build-entry',
     'daily-reflection-entry',
     'missions-entry',

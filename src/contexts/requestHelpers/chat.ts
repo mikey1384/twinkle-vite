@@ -425,17 +425,25 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    async buyAICard(cardId: number) {
+    async buyAICard(cardId: number, maxPrice: number, userId: number) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      if (!Number.isSafeInteger(maxPrice) || maxPrice <= 0) {
+        throw new Error('Missing confirmed purchase price');
+      }
       try {
-        const { data } = await request.put(
-          `${URL}/ai-card/buy`,
-          { cardId },
-          auth()
-        );
+        const { data } = await request.request({
+          ...binding.config,
+          method: 'put',
+          url: `${URL}/ai-card/buy`,
+          data: { cardId, maxPrice },
+          meta: { maxRetries: 0 }
+        });
+        binding.assertStillBound();
         trackEvent('ai_card_buy', { card_id: Number(cardId) });
         trackCoinSpend('ai_card');
         return data;
       } catch (error) {
+        binding.assertStillBound();
         return handleError(error);
       }
     },
@@ -1837,40 +1845,50 @@ export default function chatRequestHelpers({
     },
     async postAICardOffer({
       cardId,
-      price
+      price,
+      userId
     }: {
       cardId: number;
       price: number;
+      userId: number;
     }) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
       try {
         const { data } = await request.post(
           `${URL}/chat/aiCard/offer`,
           { cardId, price },
-          auth()
+          binding.config
         );
+        binding.assertStillBound();
         trackEvent('ai_card_offer', {
           card_id: Number(cardId),
           price: Number(price)
         });
         return data;
       } catch (error) {
+        binding.assertStillBound();
         return handleError(error);
       }
     },
     async deleteAICardOffer({
       cardId,
-      offerId
+      offerId,
+      userId
     }: {
       cardId: number;
       offerId: number;
+      userId: number;
     }) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
       try {
         const { data } = await request.delete(
           `${URL}/chat/aiCard/offer?offerId=${offerId}&cardId=${cardId}`,
-          auth()
+          binding.config
         );
+        binding.assertStillBound();
         return data;
       } catch (error) {
+        binding.assertStillBound();
         return handleError(error);
       }
     },
@@ -2995,16 +3013,54 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    async loadAICard(cardId: number) {
+    async loadSavedAICards(userId: number, before?: string) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      try {
+        const { data } = await request.request({
+          ...binding.config,
+          method: 'get',
+          url: `${URL}/chat/aiCard/saved`,
+          params: before ? { before } : undefined,
+          meta: { collapseKey: null, totalTimeoutMs: 15000 }
+        });
+        binding.assertStillBound();
+        return data;
+      } catch (error) {
+        binding.assertStillBound();
+        return handleError(error);
+      }
+    },
+    async requestAICardSave(userId: number, cardId: number, saved?: boolean) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      try {
+        const { data } = await request.request({
+          ...binding.config,
+          method: saved === undefined ? 'get' : saved ? 'put' : 'delete',
+          url: `${URL}/chat/aiCard/saved/${cardId}`,
+          meta: { collapseKey: null, totalTimeoutMs: 15000, maxRetries: 0 }
+        });
+        binding.assertStillBound();
+        return data;
+      } catch (error) {
+        binding.assertStillBound();
+        return handleError(error);
+      }
+    },
+    async loadAICard(cardId: number, userId?: number) {
+      const binding = bindRequestToAccount(auth, userId);
       try {
         const {
           data: { card, prevCardId, nextCardId }
-        } = await request.get(
-          `${URL}/chat/aiCard/card?cardId=${cardId}`,
-          auth()
-        );
+        } = await request.request({
+          ...binding.config,
+          method: 'get',
+          url: `${URL}/chat/aiCard/card?cardId=${cardId}`,
+          ...(userId ? { meta: { collapseKey: null, totalTimeoutMs: 15000 } } : {})
+        });
+        binding.assertStillBound();
         return { card, prevCardId, nextCardId };
       } catch (error) {
+        binding.assertStillBound();
         return handleError(error);
       }
     },

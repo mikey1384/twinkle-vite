@@ -1,8 +1,14 @@
-import React, { useReducer, ReactNode, useMemo } from 'react';
+import React, {
+  useReducer,
+  ReactNode,
+  useMemo,
+  useSyncExternalStore
+} from 'react';
 import { createContext } from '../selectableContext';
 import ExploreActions from './actions';
 import ExploreReducer from './reducer';
 import { initialDiscoverState } from './discoverSnapshot';
+import { createSavedAICards } from './savedAICards';
 
 export const ExploreContext = createContext({});
 export const initialExploreState = {
@@ -83,7 +89,15 @@ export const initialExploreState = {
   prevUserId: null
 };
 
-export function ExploreContextProvider({ children }: { children: ReactNode }) {
+export function ExploreContextProvider({
+  children,
+  viewerId = 0
+}: {
+  children: ReactNode;
+  viewerId?: number;
+}) {
+  const saved = useMemo(() => createSavedAICards(viewerId), [viewerId]);
+  const savedCards = useSyncExternalStore(saved.subscribe, saved.getSnapshot);
   const [exploreState, exploreDispatch] = useReducer(
     ExploreReducer,
     initialExploreState
@@ -93,8 +107,13 @@ export function ExploreContextProvider({ children }: { children: ReactNode }) {
     [exploreDispatch]
   );
   const contextValue = useMemo(
-    () => ({ state: exploreState, actions: memoizedActions }),
-    [exploreState, memoizedActions]
+    () => ({
+      state: exploreState,
+      actions: memoizedActions,
+      saved,
+      savedCards
+    }),
+    [exploreState, memoizedActions, saved, savedCards]
   );
   return (
     <ExploreContext.Provider value={contextValue}>

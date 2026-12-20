@@ -60,6 +60,10 @@ import {
 } from './aiGenerationState';
 import { updateAICardOfferNoticeStatusMap } from '~/helpers/aiCardOfferNotice';
 import { keepLoadedAICardFeeds } from '~/helpers/aiCardFeedPage';
+import {
+  clearAICardOffersOnLogout,
+  getViewerAICardOffer
+} from '~/helpers/aiCardCanonicalUpdates';
 import { applyCanonicalChatMessagePage } from './messagePageState';
 import { applyCanonicalTextStreamUpdate } from '~/helpers/canonicalTextStream';
 import {
@@ -5122,11 +5126,21 @@ export default function ChatReducer(
       };
     }
     case 'POST_AI_CARD_FEED': {
+      const viewerId = state.loadedForUserId ?? state.activeChatBootstrap?.userId;
+      const incoming = action.card;
+      // A different bidder's broadcast cannot become my offer or erase mine.
+      const card = action.feed?.type === 'offer' && incoming
+        ? {
+            ...incoming,
+            myOffer: getViewerAICardOffer(incoming.myOffer, viewerId) ||
+              getViewerAICardOffer(state.cardObj[incoming.id]?.myOffer, viewerId)
+          }
+        : incoming;
       return {
         ...state,
         cardObj: {
           ...state.cardObj,
-          [action.card?.id]: action.card
+          [action.card?.id]: card
         },
         aiCardFeedObj: {
           ...state.aiCardFeedObj,
@@ -5148,6 +5162,22 @@ export default function ChatReducer(
             )
           : state.myCardIds
       };
+    }
+    case 'HYDRATE_AI_CARDS': {
+      // The page already contains the canonical card data. Seed all rows
+      // together without undoing a newer listing, sale or burn event.
+      const cardObj = { ...state.cardObj };
+      const viewerId = state.loadedForUserId ?? state.activeChatBootstrap?.userId;
+      for (const card of action.cards) {
+        const current = cardObj[card.id];
+        if (current !== action.previous[card.id] || current?.isBurning) continue;
+        cardObj[card.id] = {
+          ...current,
+          ...card,
+          myOffer: getViewerAICardOffer(card.myOffer, viewerId)
+        };
+      }
+      return { ...state, cardObj };
     }
     case 'UPDATE_AI_CARD': {
       const existingCard = state.cardObj[action.cardId];
@@ -6382,7 +6412,7 @@ export default function ChatReducer(
         vocabFeedIds: state.vocabFeedIds,
         vocabFeedObj: state.vocabFeedObj,
         chatStatus: newChatStatus,
-        cardObj: state.cardObj,
+        cardObj: clearAICardOffersOnLogout(state.cardObj),
         thinkHard: state.thinkHard
       };
     }

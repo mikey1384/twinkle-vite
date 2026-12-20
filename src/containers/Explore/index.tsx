@@ -4,6 +4,7 @@ import {
   readCardFilters
 } from './AICards/searchFilterUtils';
 import { parseTradeSearchParams } from './Trade/queryParams';
+import { isSavedAICardsView } from '~/contexts/Explore/savedAICards';
 import type { ExploreCategory } from '~/helpers/exploreNav';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { css } from '@emotion/css';
@@ -55,9 +56,11 @@ export default function Explore({ category }: { category: ExploreCategory }) {
   const viewerId = Number(userId || 0);
   const searching = showGlobalContentSearch && !stringIsEmpty(searchText);
   const filters = useMemo(() => readCardFilters(search), [search]);
+  const saved = category === 'ai-cards' && isSavedAICardsView(search);
   const filtered = Object.keys(filters).length > 0;
   const view = useMemo(() => {
     if (searching) return 'search:' + searchText;
+    if (saved) return 'saved';
     if (category === 'ai-cards') return JSON.stringify(filters);
     if (category === 'trade')
       return JSON.stringify(parseTradeSearchParams(search));
@@ -70,7 +73,7 @@ export default function Explore({ category }: { category: ExploreCategory }) {
       ]);
     }
     return 'browse';
-  }, [category, filters, pathname, search, searchText, searching]);
+  }, [category, filters, pathname, saved, search, searchText, searching]);
   const itemsReady = useExploreContext((v) => {
     if (searching) {
       const page = v.state.search.pages?.[category];
@@ -84,6 +87,9 @@ export default function Explore({ category }: { category: ExploreCategory }) {
       case 'reflections':
         return v.state.reflectionPage?.viewerId === viewerId;
       case 'ai-cards':
+        if (saved) {
+          return !viewerId || (v.saved.userId === viewerId && v.savedCards.cards !== null);
+        }
         return filtered
           ? v.state.aiCards.filteredLoaded &&
               !aiCardSearchFiltersDiffer(v.state.aiCards.prevFilters, filters)

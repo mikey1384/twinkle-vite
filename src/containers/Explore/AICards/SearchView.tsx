@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
 import Loading from '~/components/Loading';
-import AICard from '~/components/AICard';
+import CardGrid from './CardGrid';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import { Link } from 'react-router-dom';
 import { useAppContext, useKeyContext, useExploreContext } from '~/contexts';
@@ -13,34 +11,17 @@ import {
   findAICardFilterMismatches
 } from './searchFilterUtils';
 
-const aiCardGridClass = css`
-  width: 100%;
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 16px;
-  @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-`;
-
 export default function SearchView({
-  cardObj,
   filters,
   navigate,
   onSetNumCards,
   onSetTotalBv,
   search
 }: {
-  cardObj: any;
   filters: any;
   navigate: (url: string) => any;
   onSetNumCards: (numCards: number) => any;
-  onSetTotalBv: (arg: {
-    totalBv: number;
-    numHiddenBvCards: number;
-  }) => any;
+  onSetTotalBv: (arg: { totalBv: number; numHiddenBvCards: number }) => any;
   search: string;
 }) {
   const [loading, setLoading] = useState(false);
@@ -145,31 +126,12 @@ export default function SearchView({
   return (
     <div style={{ width: '100%' }}>
       {filteredCards?.length ? (
-        <div className={aiCardGridClass} data-testid="ai-cards-grid">
-          {filteredCards.map((card: any) => (
-            <div
-              key={card.id}
-              data-scroll-anchor-id={`explore-ai-cards:filtered:${card.id}`}
-              data-scroll-anchor-secondary-id={String(card.id)}
-              data-scroll-anchor-content-key={`ai-card:${card.id}`}
-              style={{ width: '100%', minWidth: 0 }}
-            >
-              <AICard
-                card={cardObj[card.id] ? cardObj[card.id] : card}
-                fluid
-                onClick={() => {
-                  const searchParams = new URLSearchParams(search);
-                  searchParams.set('cardId', String(card.id));
-                  const decodedURL = decodeURIComponent(
-                    searchParams.toString()
-                  );
-                  navigate(`./?${decodedURL}`);
-                }}
-                detailShown
-              />
-            </div>
-          ))}
-        </div>
+        <CardGrid
+          cards={filteredCards}
+          view="filtered"
+          navigate={navigate}
+          search={search}
+        />
       ) : (
         <div
           style={{

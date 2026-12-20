@@ -1054,6 +1054,8 @@ registerMethods('chat', [
   'loadMyListedAICards',
   'loadMyAICardCollections',
   'loadAICard',
+  'loadSavedAICards',
+  'requestAICardSave',
   'loadAICardDefinition',
   'loadPendingTransaction',
   'loadSponsoredHelpConfig',

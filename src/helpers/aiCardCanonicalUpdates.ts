@@ -25,6 +25,25 @@ export function normalizeAICardId(value: unknown) {
   return Number.isSafeInteger(cardId) && cardId > 0 ? cardId : null;
 }
 
+// Detail reads carry userId. Real-time offers can carry the bidder in user.
+// A broadcast may carry the sender's offer even when another member sees it.
+export function getViewerAICardOffer(offer: any, viewerId: number | null) {
+  if (!viewerId || !offer) return null;
+  const bidder = Number(offer.userId ?? offer.user?.id);
+  if (bidder !== viewerId || (offer.user?.id && Number(offer.user.id) !== viewerId)) {
+    return null;
+  }
+  return offer;
+}
+
+export function clearAICardOffersOnLogout(cards: Record<number, any>) {
+  const next = { ...cards };
+  for (const [id, card] of Object.entries(cards)) {
+    if (card?.myOffer) next[Number(id)] = { ...card, myOffer: null };
+  }
+  return next;
+}
+
 export function getConfirmedAICardBurnState(card: unknown) {
   return pickAICardFields(card, [
     ...AI_CARD_DISCLOSURE_FIELDS,

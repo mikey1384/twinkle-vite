@@ -174,6 +174,7 @@ export default function OfferListItem({
         setAccepting(true);
         await deleteAICardOffer({
           offerId: offer.id,
+          userId,
           cardId
         });
       } catch (error) {

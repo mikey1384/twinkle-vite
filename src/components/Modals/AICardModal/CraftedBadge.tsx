@@ -57,10 +57,12 @@ export function craftedAssetPlace(badge: CardCraftBadge) {
 export default function CraftedBadge({
   badge,
   isBurned,
+  replace,
   onNavigate
 }: {
   badge: CardCraftBadge;
   isBurned: boolean;
+  replace?: boolean;
   onNavigate?: () => void;
 }) {
   return (
@@ -72,7 +74,7 @@ export default function CraftedBadge({
         {badge.buildId && badge.appTitle ? (
           <>
             {' in '}
-            <Link to={`/app/${badge.buildId}`} onClick={onNavigate}>
+            <Link to={`/app/${badge.buildId}`} replace={replace} onClick={onNavigate}>
               {badge.appTitle}
             </Link>
           </>

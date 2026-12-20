@@ -4,6 +4,11 @@ import AICardModal from '~/components/Modals/AICardModal';
 import CardSearchPanel from './CardSearchPanel';
 import DefaultView from './DefaultView';
 import SearchView from './SearchView';
+import SavedView from './SavedView';
+import {
+  isSavedAICardsView,
+  savedAICardsPath
+} from '~/contexts/Explore/savedAICards';
 import AICardsMarketBanner from './AICardsMarketBanner';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -13,15 +18,16 @@ import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { returnBurnValueLabel } from '~/helpers/aiCardBurnValue';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
+import { useAppContext, useKeyContext, useExploreContext } from '~/contexts';
 import {
-  useAppContext,
-  useKeyContext,
-  useChatContext,
-  useExploreContext
-} from '~/contexts';
-import { aiCardSearchFiltersDiffer, readCardFilters } from './searchFilterUtils';
+  aiCardSearchFiltersDiffer,
+  readCardFilters
+} from './searchFilterUtils';
 import SatchelModal from '~/components/Satchel/SatchelModal';
-import { aiCardsQueryWithout, parseAICardsTourQuery } from '~/helpers/guideTour';
+import {
+  aiCardsQueryWithout,
+  parseAICardsTourQuery
+} from '~/helpers/guideTour';
 
 const countActionBarClass = css`
   width: 100%;
@@ -60,10 +66,12 @@ export default function AICards() {
   const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
   const username = useKeyContext((v) => v.myState.username);
-  const { search } = useLocation();
+  const { search, state } = useLocation();
+  const saved = isSavedAICardsView(search);
   const [selectAICardModalShown, setSelectAICardModalShown] = useState(false);
   const [loading, setLoading] = useState(false);
-  const aiCardModalCardId = Number(new URLSearchParams(search).get('cardId')) || null;
+  const aiCardModalCardId =
+    Number(new URLSearchParams(search).get('cardId')) || null;
   const [dropdownShown, setDropdownShown] = useState(false);
   const filters = useMemo(() => readCardFilters(search), [search]);
   const [priceRange, setPriceRange] = useState(() => {
@@ -96,7 +104,6 @@ export default function AICards() {
   const prevAICardFilters = useExploreContext(
     (v) => v.state.aiCards.prevFilters
   );
-  const cardObj = useChatContext((v) => v.state.cardObj);
   // Deep-links (Zero/Ciel tours, shared links): ?panel=forge|satchel|
   // auction-house opens Twinkle Trade on that tab; ?mine=1 shows My cards.
   const { panel: satchelPanel, mine: mineRequested } = useMemo(
@@ -106,15 +113,15 @@ export default function AICards() {
 
   useEffect(() => {
     // Signed out (or still signing in): leave ?mine=1 alone and show every card.
-    if (!mineRequested || !username) return;
+    if (saved || !mineRequested || !username) return;
     navigate(
       aiCardsQueryWithout(search, ['mine'], { 'search[owner]': username }),
       { replace: true }
     );
-  }, [mineRequested, navigate, search, username]);
+  }, [mineRequested, navigate, saved, search, username]);
 
   useEffect(() => {
-    if (!loaded) init();
+    if (!saved && !loaded) init();
     async function init() {
       setLoading(true);
       const { cards, loadMoreShown, numCards } = await loadAICards();
@@ -122,7 +129,7 @@ export default function AICards() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+  }, [loaded, saved]);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(search);
@@ -158,9 +165,12 @@ export default function AICards() {
   }, [filters?.owner, username]);
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-  }, [search]);
+  useEffect(
+    () => () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    },
+    [search]
+  );
 
   return (
     <ErrorBoundary componentPath="Explore/AICards">
@@ -175,92 +185,97 @@ export default function AICards() {
           onCardNumberSearch={handleCardNumberSearch}
         />
 
-        {/* Row 4: Count flush-left, action flush-right, locked to CSS Grid edges */}
-        <div
-          className={countActionBarClass}
-          data-testid="ai-cards-count-action-row"
-        >
-          <div className={countMetaClass}>
-            {displayedNumCards > 0 && !searchResultsStale ? (
-              <span>
-                {addCommasToNumber(displayedNumCards)} card
-                {displayedNumCards === 1 ? '' : 's'}
-                {isFilterSet ? ' found' : ''}
-              </span>
-            ) : null}
-            {displayedNumCards > 0 &&
-            !searchResultsStale &&
-            !!totalBvLabel &&
-            isFilterSet ? (
-              <span>
-                · Total BV{' '}
-                <b style={{ color: Color.orange() }}>{totalBvLabel} XP</b>
-              </span>
-            ) : null}
-          </div>
-
-          <div className={countActionsClass}>
-            {userId ? (
-              <span
-                className={launcherAnchorClass}
-                data-twinkle-guide={satchelPanel ? undefined : 'satchel-entry'}
-              >
-                <Button
-                  color="forge"
-                  variant="soft"
-                  shape="rounded"
-                  size="sm"
-                  onClick={handleOpenSatchelPanel}
-                >
-                  <Icon icon="hammer" />
-                  <span>Satchel &amp; Forge</span>
-                </Button>
-              </span>
-            ) : null}
-            {isFilterSet && userId && isSell && !filters.isBuyNow ? (
-              <Button
-                color="theme"
-                variant="solid"
-                shape="rounded"
-                size="sm"
-                onClick={() => setSelectAICardModalShown(true)}
-              >
-                <Icon icon="money-bill-trend-up" />
-                <span>Sell</span>
-              </Button>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Market Price Guide + Trend directly above card listings */}
-        {!filters?.isTotalMystery ? (
-          <AICardsMarketBanner
-            quality={filters?.quality || null}
-            color={filters?.color || null}
-          />
-        ) : null}
-
-        {isFilterSet ? (
-          <SearchView
-            cardObj={cardObj}
-            filters={filters}
-            navigate={navigate}
-            onSetNumCards={onSetNumFilteredCards}
-            onSetTotalBv={onSetFilteredCardsTotalBv}
-            search={search}
-          />
+        {saved ? (
+          <SavedView key={userId || 0} />
         ) : (
-          <DefaultView
-            cards={cards}
-            loading={loading}
-            navigate={navigate}
-            cardObj={cardObj}
-            loadAICards={loadAICards}
-            search={search}
-          />
-        )}
+          <>
+            {/* Row 4: Count flush-left, action flush-right, locked to CSS Grid edges */}
+            <div
+              className={countActionBarClass}
+              data-testid="ai-cards-count-action-row"
+            >
+              <div className={countMetaClass}>
+                {displayedNumCards > 0 && !searchResultsStale ? (
+                  <span>
+                    {addCommasToNumber(displayedNumCards)} card
+                    {displayedNumCards === 1 ? '' : 's'}
+                    {isFilterSet ? ' found' : ''}
+                  </span>
+                ) : null}
+                {displayedNumCards > 0 &&
+                !searchResultsStale &&
+                !!totalBvLabel &&
+                isFilterSet ? (
+                  <span>
+                    · Total BV{' '}
+                    <b style={{ color: Color.orange() }}>{totalBvLabel} XP</b>
+                  </span>
+                ) : null}
+              </div>
 
-        {selectAICardModalShown && (
+              <div className={countActionsClass}>
+                {userId ? (
+                  <span
+                    className={launcherAnchorClass}
+                    data-twinkle-guide={
+                      satchelPanel ? undefined : 'satchel-entry'
+                    }
+                  >
+                    <Button
+                      color="forge"
+                      variant="soft"
+                      shape="rounded"
+                      size="sm"
+                      onClick={handleOpenSatchelPanel}
+                    >
+                      <Icon icon="hammer" />
+                      <span>Satchel &amp; Forge</span>
+                    </Button>
+                  </span>
+                ) : null}
+                {isFilterSet && userId && isSell && !filters.isBuyNow ? (
+                  <Button
+                    color="theme"
+                    variant="solid"
+                    shape="rounded"
+                    size="sm"
+                    onClick={() => setSelectAICardModalShown(true)}
+                  >
+                    <Icon icon="money-bill-trend-up" />
+                    <span>Sell</span>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Market Price Guide + Trend directly above card listings */}
+            {!filters?.isTotalMystery ? (
+              <AICardsMarketBanner
+                quality={filters?.quality || null}
+                color={filters?.color || null}
+              />
+            ) : null}
+
+            {isFilterSet ? (
+              <SearchView
+                filters={filters}
+                navigate={navigate}
+                onSetNumCards={onSetNumFilteredCards}
+                onSetTotalBv={onSetFilteredCardsTotalBv}
+                search={search}
+              />
+            ) : (
+              <DefaultView
+                cards={cards}
+                loading={loading}
+                navigate={navigate}
+                loadAICards={loadAICards}
+                search={search}
+              />
+            )}
+          </>
+        )}
+        {!saved && selectAICardModalShown && (
           <SelectAICardModal
             filters={filters}
             isBuy={!isSell}
@@ -284,17 +299,26 @@ export default function AICards() {
         {aiCardModalCardId && (
           <AICardModal
             cardId={aiCardModalCardId}
-            onHide={() => {
-              const searchParams = new URLSearchParams(search);
-              searchParams.delete('cardId');
-              const decodedURL = decodeURIComponent(searchParams.toString());
-              navigate(`../ai-cards${decodedURL ? `/?${decodedURL}` : ''}`);
+            onHide={handleCloseCard}
+            onNavigate={(path) => {
+              if (saved && path === savedAICardsPath) return handleCloseCard();
+              navigate(path, {
+                replace: true,
+                state: path === savedAICardsPath
+                  ? { fromMarket: !!state?.fromCardGrid }
+                  : undefined
+              });
             }}
           />
         )}
       </div>
     </ErrorBoundary>
   );
+
+  function handleCloseCard() {
+    if (state?.fromCardGrid) return navigate(-1);
+    navigate(aiCardsQueryWithout(search, 'cardId'), { replace: true });
+  }
 
   function handleOpenSatchelPanel() {
     // Already showing a panel: swap it in place rather than stacking another
@@ -311,10 +335,12 @@ export default function AICards() {
   }
 
   function handleCardNumberSearch(cardNumber: string | number) {
-    const searchParams = new URLSearchParams(search);
-    searchParams.set('cardId', String(cardNumber));
-    const decodedURL = decodeURIComponent(searchParams.toString());
-    navigate(`../ai-cards${decodedURL ? `/?${decodedURL}` : ''}`);
+    navigate(
+      aiCardsQueryWithout(search, 'cardId', { cardId: String(cardNumber) }),
+      {
+        state: { fromCardGrid: true }
+      }
+    );
   }
 
   function handleBuyNowSwitchClick() {
