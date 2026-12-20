@@ -120,7 +120,7 @@ import {
   isForegroundOnlyPreviewRequestType,
   isMutatingPreviewRequestType
 } from '../helpers/previewRequestPolicy';
-import { runBuildRuntimeCoinRequest } from '../helpers/buildRuntimeCoins';
+import { reserveCoinBox, runBuildRuntimeCoinRequest } from '../helpers/buildRuntimeCoins';
 import {
   createLandGrantKeeper,
   attachWorldAckDetails,
@@ -375,6 +375,8 @@ export function useHostBridge({
   onAppTextEntryRef,
   guestPrivateDbRef,
   guestLeaderboardsReadOnly = false,
+  openLandTradeRef,
+  openWorldInboxRef,
   requestWorldTradeRef,
   authHostRef
 }: UsePreviewHostBridgeArgs) {
@@ -6877,6 +6879,8 @@ export function useHostBridge({
             break;
           }
 
+          case 'world:land-offers':
+          case 'world:open-dms':
           case 'world:send-dm': {
             if (
               !isOfficialTwinkleWorldBuild(activeBuild, {
@@ -6897,46 +6901,19 @@ export function useHostBridge({
                 'auth_required'
               );
             }
-            if (isChatBannedRef.current) {
-              throw createPreviewBridgeError(
-                'You are currently restricted from sending chat messages.',
-                'chat_banned'
-              );
-            }
-            const memberId = Number(payload?.memberId || 0);
-            if (
-              !Number.isSafeInteger(memberId) ||
-              memberId <= 0 ||
-              memberId === viewerUserId
-            ) {
-              throw createPreviewBridgeError(
-                'Invalid recipient memberId.',
-                'INVALID_RECIPIENT'
-              );
-            }
-            const content =
-              typeof payload?.content === 'string'
-                ? payload.content.trim()
-                : '';
-            if (!content) {
-              throw createPreviewBridgeError(
-                'Message content cannot be empty.',
-                'EMPTY_MESSAGE'
-              );
-            }
-            const lengthError = getChatMessageLengthError(content);
-            if (lengthError) {
-              throw createPreviewBridgeError(lengthError, 'MESSAGE_TOO_LONG');
-            }
-            if (
-              typeof loadDMChannelRef.current !== 'function' ||
-              typeof saveChatMessageRef.current !== 'function' ||
-              typeof startNewDMChannelRef.current !== 'function'
-            ) {
-              throw createPreviewBridgeError(
-                'Direct messaging is unavailable on this host.',
-                'world_social_unavailable'
-              );
+            if (type === 'world:land-offers') {
+              if (!runtimeOnly || !activeBuild.rewardRuntimeGrant || !openLandTradeRef?.current || appMcpControlsThisTab()) {
+                throw createPreviewBridgeError('Open the published game on Twinkle to make offers.', 'land_trade_unavailable');
+              }
+              const keys = payload?.keys;
+              if (!Array.isArray(keys) || !keys.length || keys.length > 100 || keys.some((k:unknown) => typeof k !== 'string' || k.length > 128)) {
+                throw createPreviewBridgeError('Select 1 to 100 plots.', 'invalid_land_selection');
+              }
+              const release = reserveCoinBox(String(activeBuild.id));
+              releasePointerLockSafely();
+              openLandTradeRef.current({ viewerId:viewerUserId, keys, release });
+              response = { opened:true };
+              break;
             }
             const worldOrigin = buildWorldOrigin({
               buildId: WORLD_ORIGIN_BUILD_ID,
@@ -6944,100 +6921,160 @@ export function useHostBridge({
               landmarkLabel: payload?.landmarkLabel
             });
 
-            const sendIntoExistingDm = async (
-              existingChannelId: number,
-              existingPathId: number
-            ) => {
-              const saved = await saveChatMessageRef.current({
-                message: {
-                  userId: viewerUserId,
-                  content,
-                  channelId: existingChannelId,
-                  settings: { worldOrigin }
+            const assertViewer = () => {
+              if (Number(previewAuth.userIdRef.current) !== viewerUserId || isChatBannedRef.current)
+                throw createPreviewBridgeError('Messaging unavailable.', 'world_social_unavailable');
+            };
+            const send = async (recipientId: number, text: string) => {
+              assertViewer();
+              if (isChatBannedRef.current) {
+                throw createPreviewBridgeError(
+                  'You are currently restricted from sending chat messages.',
+                  'chat_banned'
+                );
+              }
+              const memberId = Number(recipientId);
+              if (
+                !Number.isSafeInteger(memberId) ||
+                memberId <= 0 ||
+                memberId === viewerUserId
+              ) {
+                throw createPreviewBridgeError(
+                  'Invalid recipient memberId.',
+                  'INVALID_RECIPIENT'
+                );
+              }
+              const content =
+                typeof text === 'string'
+                  ? text.trim()
+                  : '';
+              if (!content) {
+                throw createPreviewBridgeError(
+                  'Message content cannot be empty.',
+                  'EMPTY_MESSAGE'
+                );
+              }
+              const lengthError = getChatMessageLengthError(content);
+              if (lengthError) {
+                throw createPreviewBridgeError(lengthError, 'MESSAGE_TOO_LONG');
+              }
+              if (
+                typeof loadDMChannelRef.current !== 'function' ||
+                typeof saveChatMessageRef.current !== 'function' ||
+                typeof startNewDMChannelRef.current !== 'function'
+              ) {
+                throw createPreviewBridgeError(
+                  'Direct messaging is unavailable on this host.',
+                  'world_social_unavailable'
+                );
+              }
+              const sendIntoExistingDm = async (
+                existingChannelId: number,
+                existingPathId: number
+              ) => {
+                assertViewer();
+                const saved = await saveChatMessageRef.current!({
+                  message: {
+                    userId: viewerUserId,
+                    content,
+                    channelId: existingChannelId,
+                    settings: { worldOrigin }
+                  }
+                });
+                const messageId = Number(saved?.messageId || 0);
+                if (!messageId) throw new Error('Message was not saved.');
+                if (messageId > 0) {
+                  relayChatMessage({
+                    socket,
+                    messageId,
+                    channelId: existingChannelId
+                  });
                 }
-              });
-              const messageId = Number(saved?.messageId || 0);
-              if (messageId > 0) {
-                relayChatMessage({
-                  socket,
+                return {
+                  ok: true,
+                  channelId: existingChannelId,
+                  pathId:
+                    existingPathId ||
+                    existingChannelId + Number(CHAT_ID_BASE_NUMBER),
                   messageId,
-                  channelId: existingChannelId
+                  timeStamp: Number(
+                    saved?.timeStamp || Math.floor(Date.now() / 1000)
+                  )
+                };
+              };
+              const dmCheck = await loadDMChannelRef.current({
+                recipient: { id: memberId }
+              });
+              const existingChannelId = Number(dmCheck?.channelId || 0);
+              if (existingChannelId > 0) {
+                return sendIntoExistingDm(
+                  existingChannelId,
+                  Number(dmCheck?.pathId || 0)
+                );
+              }
+              assertViewer();
+              const created = await startNewDMChannelRef.current!({
+                content,
+                userId: viewerUserId,
+                recipientId: memberId,
+                settings: { worldOrigin }
+              });
+              if (created?.alreadyExists) {
+                const retryCheck = await loadDMChannelRef.current({
+                  recipient: { id: memberId }
+                });
+                const retryChannelId = Number(retryCheck?.channelId || 0);
+                if (retryChannelId > 0) {
+                  return sendIntoExistingDm(
+                    retryChannelId,
+                    Number(retryCheck?.pathId || 0)
+                  );
+                }
+                throw createPreviewBridgeError(
+                  'Could not resolve existing DM channel.',
+                  'DM_CHANNEL_CONFLICT'
+                );
+              }
+              const newChannelId = Number(
+                created?.channel?.id || created?.message?.channelId || 0
+              );
+              const newPathId = Number(
+                created?.pathId ||
+                  (newChannelId
+                    ? newChannelId + Number(CHAT_ID_BASE_NUMBER)
+                    : 0)
+              );
+              if (!newChannelId || !created?.message?.id) throw new Error('Message was not saved.');
+              if (newChannelId > 0) {
+                socket.emit('join_chat_group', newChannelId);
+                socket.emit('send_bi_chat_invitation', {
+                  userId: memberId,
+                  members: created?.channel?.members || [],
+                  pathId: newPathId,
+                  message: created?.message
                 });
               }
               return {
                 ok: true,
-                channelId: existingChannelId,
-                pathId:
-                  existingPathId ||
-                  existingChannelId + Number(CHAT_ID_BASE_NUMBER),
-                messageId,
+                channelId: newChannelId,
+                pathId: newPathId,
+                messageId: Number(created?.message?.id || 0),
                 timeStamp: Number(
-                  saved?.timeStamp || Math.floor(Date.now() / 1000)
+                  created?.message?.timeStamp || Math.floor(Date.now() / 1000)
                 )
               };
             };
-
-            const dmCheck = await loadDMChannelRef.current({
-              recipient: { id: memberId }
-            });
-            const existingChannelId = Number(dmCheck?.channelId || 0);
-            if (existingChannelId > 0) {
-              response = await sendIntoExistingDm(
-                existingChannelId,
-                Number(dmCheck?.pathId || 0)
+            if (type === 'world:open-dms') {
+              if (!openWorldInboxRef?.current) throw createPreviewBridgeError(
+                'Open DMs on Twinkle.', 'world_social_unavailable'
               );
-              break;
+              releasePointerLockSafely();
+              openWorldInboxRef.current({ viewerId: viewerUserId, send });
+              // The frame gets no partner, history, draft or send events.
+              response = { opened: true };
+            } else {
+              response = await send(payload?.memberId, payload?.content);
             }
-            const created = await startNewDMChannelRef.current({
-              content,
-              userId: viewerUserId,
-              recipientId: memberId,
-              settings: { worldOrigin }
-            });
-            if (created?.alreadyExists) {
-              const retryCheck = await loadDMChannelRef.current({
-                recipient: { id: memberId }
-              });
-              const retryChannelId = Number(retryCheck?.channelId || 0);
-              if (retryChannelId > 0) {
-                response = await sendIntoExistingDm(
-                  retryChannelId,
-                  Number(retryCheck?.pathId || 0)
-                );
-                break;
-              }
-              throw createPreviewBridgeError(
-                'Could not resolve existing DM channel.',
-                'DM_CHANNEL_CONFLICT'
-              );
-            }
-            const newChannelId = Number(
-              created?.channel?.id || created?.message?.channelId || 0
-            );
-            const newPathId = Number(
-              created?.pathId ||
-                (newChannelId
-                  ? newChannelId + Number(CHAT_ID_BASE_NUMBER)
-                  : 0)
-            );
-            if (newChannelId > 0) {
-              socket.emit('join_chat_group', newChannelId);
-              socket.emit('send_bi_chat_invitation', {
-                userId: memberId,
-                members: created?.channel?.members || [],
-                pathId: newPathId,
-                message: created?.message
-              });
-            }
-            response = {
-              ok: true,
-              channelId: newChannelId,
-              pathId: newPathId,
-              messageId: Number(created?.message?.id || 0),
-              timeStamp: Number(
-                created?.message?.timeStamp || Math.floor(Date.now() / 1000)
-              )
-            };
             break;
           }
 
@@ -9257,6 +9294,8 @@ export function useHostBridge({
     requestBuildLiveSafetyStopRef,
     requestCardCraftSelectionRef,
     aiCardSummonHostRef,
+    openLandTradeRef,
+    openWorldInboxRef,
     requestWorldTradeRef,
     enterInstanceHostRef,
     onExitInstanceRef,

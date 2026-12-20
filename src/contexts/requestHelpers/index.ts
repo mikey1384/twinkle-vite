@@ -923,6 +923,7 @@ registerMethods('mission', [
 ]);
 
 registerMethods('chat', [
+  'requestLandTrade',
   'loadWebsiteSuggestionDuty',
   'saveWebsiteSuggestionDuty',
   'loadWebsiteSuggestionThread',

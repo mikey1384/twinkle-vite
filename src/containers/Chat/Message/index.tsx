@@ -1,3 +1,4 @@
+import LandTrade from '~/components/LandTrade';
 import React, {
   memo,
   useContext,
@@ -280,6 +281,14 @@ function Message({
 
   if (loadFailed) {
     renderedContent = null;
+  } else if (rootType === 'landTrade' && rootId && (message.isNotification || isNotification) && currentChannel?.twoPeople) {
+    renderedContent = (
+      <div ref={ComponentRef}>
+        <div ref={PanelRef}>
+          <LandTrade key={message.id} messageId={message.id} channelId={channelId} />
+        </div>
+      </div>
+    );
   } else if (socialTogetherCard) {
     renderedContent = (
       <ErrorBoundary componentPath="Chat/Message/index">

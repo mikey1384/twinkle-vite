@@ -54,7 +54,7 @@ const boxHistory = new Map<string, { opened: number[]; cancelledAt: number }>();
 export function resetCoinBoxLimitsForTest() {
   boxHistory.clear();
 }
-function takeBoxSlot(deps: BuildRuntimeCoinDeps) {
+function takeBoxSlot(deps: Pick<BuildRuntimeCoinDeps,'appKey'|'now'>) {
   const now = (deps.now || Date.now)();
   const history = boxHistory.get(deps.appKey) || { opened: [], cancelledAt: -Infinity };
   history.opened = history.opened.filter((at) => now - at < 60_000);
@@ -72,19 +72,29 @@ function takeBoxSlot(deps: BuildRuntimeCoinDeps) {
 
 let confirmationOpen = false;
 // One box at a time: an app cannot stack purchase boxes on top of each other.
+export function reserveCoinBox(appKey: string, now?: () => number) {
+  if (confirmationOpen)
+    throw coinRequestError('Another Coins confirmation is already open.', 'build_coin_confirmation_open');
+  const history = takeBoxSlot({appKey, now});
+  confirmationOpen = true;
+  let released = false;
+  return (confirmed: boolean) => {
+    if (released) return;
+    released = true;
+    if (!confirmed) history.cancelledAt = (now || Date.now)();
+    confirmationOpen = false;
+  };
+}
 async function askOnce(deps: BuildRuntimeCoinDeps, request: CoinConfirmRequest) {
   if (!deps.confirm)
     throw coinRequestError('Coins confirmation is unavailable.', 'build_coin_confirmation_unavailable');
-  if (confirmationOpen)
-    throw coinRequestError('Another Coins confirmation is already open.', 'build_coin_confirmation_open');
-  const history = takeBoxSlot(deps);
-  confirmationOpen = true;
+  const release = reserveCoinBox(deps.appKey, deps.now);
+  let confirmed = false;
   try {
-    const confirmed = await deps.confirm(request);
-    if (!confirmed) history.cancelledAt = (deps.now || Date.now)();
+    confirmed = await deps.confirm(request);
     return confirmed;
   } finally {
-    confirmationOpen = false;
+    release(confirmed);
   }
 }
 const cancelled = () => coinRequestError('The player did not confirm.', 'build_coin_cancelled');

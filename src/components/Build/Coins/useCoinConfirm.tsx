@@ -415,13 +415,7 @@ export default function useCoinConfirm({
   const builderList = text && 'builderList' in text ? text.builderList : null;
   const batchSummary = text && 'batchSummary' in text ? text.batchSummary : null;
   const previewNotice = text && 'previewNotice' in text ? text.previewNotice : null;
-  const isFreeConfirm =
-    session?.request.kind === 'charge'
-      ? session.request.coins <= 0
-      : session?.request.kind === 'purchase-batch'
-        ? session.request.totalCoins <= 0
-        : false;
-  const actionWord = isFreeConfirm ? 'Get it' : 'Buy';
+  const actionWord = text?.confirmLabel ?? 'Confirm';
   const coinConfirmModal =
     session && text ? (
       <Modal

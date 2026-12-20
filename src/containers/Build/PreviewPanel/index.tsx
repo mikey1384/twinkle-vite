@@ -1,3 +1,5 @@
+import { LandOfferEditor } from '~/components/LandTrade';
+import WorldInbox from '~/components/WorldInbox';
 import React, {
   useCallback,
   useDeferredValue,
@@ -54,7 +56,7 @@ import type {
   PreviewFrameRetiredHandler,
   PreviewPanelProps
 } from './types';
-import type { BuildLiveSafetyStopRequest } from './types/previewHostBridgeTypes';
+import type { BuildLiveSafetyStopRequest, LandTradeRequest, WorldInboxRequest } from './types/previewHostBridgeTypes';
 import VersionHistoryModal from './VersionHistoryModal';
 import useHostConfirmations from './hooks/useHostConfirmations';
 import WorldTradeModalHost, {
@@ -1460,6 +1462,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
 
     const handleAppTextEntry = useAppFrameKeyboard({
       activePreviewFrame,
+      runtimeFrameFocusReady,
       previewFrameMetaRef,
       previewFrameSources,
       primaryIframeRef,
@@ -1470,6 +1473,20 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
     const isOfficialWorldHost =
       !isInstance &&
       isOfficialTwinkleWorldBuild(build, { adminUserId: ADMIN_USER_ID });
+    const [landTrade, setLandTrade] = useState<LandTradeRequest | null>(null);
+    const openLandTradeRef = useRef<((request: LandTradeRequest) => void) | null>(null);
+    const [inbox, setInbox] = useState<WorldInboxRequest | null>(null);
+    const openWorldInboxRef = useRef<((request: WorldInboxRequest) => void) | null>(null);
+    const canOpenInbox = isOfficialWorldHost && effectivePreviewHostVisible && !!resolvedUserId;
+    openWorldInboxRef.current = canOpenInbox && !landTrade ? setInbox : null;
+    openLandTradeRef.current = canOpenInbox && !inbox && !landTrade ? setLandTrade : null;
+    useEffect(() => {
+      if (!canOpenInbox || landTrade?.viewerId !== Number(resolvedUserId)) setLandTrade(null);
+    }, [canOpenInbox, resolvedUserId, landTrade]);
+    useEffect(() => () => landTrade?.release(false), [landTrade]);
+    useEffect(() => {
+      if (!canOpenInbox || inbox?.viewerId !== Number(resolvedUserId)) setInbox(null);
+    }, [canOpenInbox, resolvedUserId, inbox]);
     const [activeWorldTrade, setActiveWorldTrade] = useState<{
       request: WorldTradeModalRequest;
       resolve: (result: WorldTradeModalResult) => void;
@@ -1563,6 +1580,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       onBuildLiveSafetyHostSessionsChange: setActiveBuildLiveSafetyHostSessions,
       requestBuildLiveSafetyStopRef,
       onAppTextEntryRef,
+      openLandTradeRef,
+      openWorldInboxRef,
       requestWorldTradeRef
     });
 
@@ -2268,6 +2287,15 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
         {projectFileConfirmModal}
         {restoreVersionConfirmModal}
         {hostConfirmationModals}
+        {canOpenInbox && landTrade && landTrade.viewerId === Number(resolvedUserId) && (
+          <LandOfferEditor {...landTrade} onClose={(sent) => {
+            landTrade.release(sent);
+            setLandTrade(null);
+          }} />
+        )}
+        {canOpenInbox && inbox && inbox.viewerId === Number(resolvedUserId) && (
+          <WorldInbox {...inbox} onClose={() => setInbox(null)} />
+        )}
         {isOfficialWorldHost && activeWorldTrade ? (
           <WorldTradeModalHost
             request={activeWorldTrade.request}

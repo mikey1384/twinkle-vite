@@ -192,6 +192,28 @@ export default function chatRequestHelpers({
   }
 
   return {
+    async requestLandTrade(
+      userId: number,
+      action: string,
+      payload: Record<string, unknown>
+    ) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      try {
+        const { data } = await request.post(
+          `${URL}/build/world/land-trades/${action}`,
+          payload,
+          binding.config
+        );
+        binding.assertStillBound();
+        return data;
+      } catch (error: any) {
+        binding.assertStillBound();
+        throw new Error(
+          error.response?.data?.error ||
+            'Could not confirm this trade. Check again before retrying.'
+        );
+      }
+    },
     async loadWebsiteSuggestionDuty(userId: number): Promise<SuggestionDuty> {
       const binding = bindRequestToRequiredAccount(auth, userId);
       const { data } = await request.get(

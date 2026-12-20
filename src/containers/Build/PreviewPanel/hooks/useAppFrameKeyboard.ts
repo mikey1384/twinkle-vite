@@ -1,12 +1,14 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { PreviewFrameMeta } from '../types';
 import { getBuildPreviewMessageTargetOrigin } from '~/helpers/buildPreviewOriginHelpers';
+import { BUILD_RUNTIME_KEEPALIVE_LAYER_ATTR } from '~/constants/appShell';
 import {
   APP_FRAME_KEYBOARD_RESTORE_DELAYS_MS,
   CLOSED_APP_FRAME_KEYBOARD,
   appFrameKeyboardStatesEqual,
   calculateAppFrameKeyboard,
   getDriftedScrollPositions,
+  watchRuntimeViewport,
   type AppFrameKeyboardState,
   type SavedScrollPosition
 } from '../helpers/appFrameKeyboard';
@@ -44,12 +46,14 @@ interface KeyboardSession {
  */
 export default function useAppFrameKeyboard({
   activePreviewFrame,
+  runtimeFrameFocusReady,
   previewFrameMetaRef,
   previewFrameSources,
   primaryIframeRef,
   secondaryIframeRef
 }: {
   activePreviewFrame: PreviewFrameKey;
+  runtimeFrameFocusReady: boolean;
   previewFrameMetaRef: RefObject<{
     primary: PreviewFrameMeta;
     secondary: PreviewFrameMeta;
@@ -74,6 +78,23 @@ export default function useAppFrameKeyboard({
   const stableHandlerRef = useRef((editing: boolean, sourceWindow: Window) =>
     handlerRef.current(editing, sourceWindow)
   );
+
+  // The fixed app layer can resume with a pan even when the keyboard
+  // session ended before suspension. Never take over an embedded feed.
+  useEffect(() => {
+    if (!runtimeFrameFocusReady || window !== window.top) return;
+    const frame =
+      activePreviewFrame === 'primary'
+        ? primaryIframeRef.current
+        : secondaryIframeRef.current;
+    if (!frame?.closest(`[${BUILD_RUNTIME_KEEPALIVE_LAYER_ATTR}="true"]`)) return;
+    return watchRuntimeViewport(window);
+  }, [
+    runtimeFrameFocusReady,
+    activePreviewFrame,
+    primaryIframeRef,
+    secondaryIframeRef
+  ]);
 
   useEffect(() => {
     // The frame that had the keyboard was replaced or put away: its keyboard
@@ -145,6 +166,8 @@ export default function useAppFrameKeyboard({
     };
     visualViewport?.addEventListener('resize', scheduleMeasure);
     visualViewport?.addEventListener('scroll', scheduleMeasure);
+    outermost.addEventListener('pageshow', scheduleMeasure);
+    outermost.document.addEventListener('visibilitychange', scheduleMeasure);
     for (const hostWindow of hostWindows) {
       hostWindow.addEventListener('resize', scheduleMeasure);
       // Capture: a scrolling feed or container moves the frame too.
@@ -163,6 +186,8 @@ export default function useAppFrameKeyboard({
     session.detach = () => {
       visualViewport?.removeEventListener('resize', scheduleMeasure);
       visualViewport?.removeEventListener('scroll', scheduleMeasure);
+      outermost.removeEventListener('pageshow', scheduleMeasure);
+      outermost.document.removeEventListener('visibilitychange', scheduleMeasure);
       for (const hostWindow of hostWindows) {
         hostWindow.removeEventListener('resize', scheduleMeasure);
         hostWindow.removeEventListener('scroll', scheduleMeasure, true);

@@ -26,6 +26,7 @@ function loadModule(rel: string) {
 const {
   buildGeneralChatTabs,
   buildWorldOrigin,
+  worldMessageDestination,
   createGeneralChatFeedStore,
   getMessageWorldOrigin,
   isValidGeneralChatSubchannelId,
@@ -404,4 +405,29 @@ test('a world frame arriving before text or temp-ID confirmation matches only it
       original
     );
   }
+});
+
+test('Visit uses the message room across Firestar and Atlas, including older messages', () => {
+  const { parseBuildRuntimeDeepLinkSearch } = loadModule(
+    'src/containers/Build/Runtime/helpers/deepLinkQuery.ts'
+  );
+  function destination(landmarkId?: string, landmarkLabel?: string) {
+    const worldOrigin = buildWorldOrigin({ buildId: 363, landmarkId, landmarkLabel });
+    const visit = worldMessageDestination(getMessageWorldOrigin({ worldOrigin }));
+    const url = new URL(visit.href, 'https://example.test');
+    assert.equal(url.pathname, '/app/363');
+    return { ...visit, target: parseBuildRuntimeDeepLinkSearch(url.search).target };
+  }
+  const main = destination('firestar.main', "Firestar's World");
+  assert.equal(main.title, "Visit Firestar's World");
+  assert.deepEqual(main.target, { world: 'firestar', worldKey: 'main' });
+  const cave = destination('firestar.cave-world', 'Cave World');
+  assert.equal(cave.title, "Visit Cave World in Firestar's World");
+  assert.deepEqual(cave.target, { world: 'firestar', worldKey: 'cave-world' });
+  assert.deepEqual(destination('commons.home', 'Home').target, {
+    world: 'twinkle', joinLandmark: 'commons.home'
+  });
+  assert.deepEqual(destination().target, {
+    world: 'twinkle', joinLandmark: 'commons.star-arch-plaza'
+  });
 });

@@ -1,23 +1,17 @@
+import { useChatContext } from '~/contexts';
+import { useWorldJoin } from '~/components/useWorldJoin';
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import { getWorldFrame } from '~/contexts/Chat/worldFrame';
 import ImagePreview from './FileAttachment/ImagePreview';
-import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
-import { useChatContext } from '~/contexts';
-import { useToast } from '~/contexts/Toast';
 import {
   getMessageWorldOrigin,
-  WORLD_ORIGIN_BUILD_ID,
-  type WorldOriginMeta
+  worldMessageDestination,
+  WORLD_ORIGIN_BUILD_ID
 } from '~/helpers/generalChatFeed';
-import { PRESENCE_HIDDEN_USER_IDS } from '~/helpers/hiddenPresence';
-import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
-import { useWalkUp } from '~/helpers/hooks/useSocialWalkups';
-import { readLiveNowEntry } from '~/helpers/liveNow';
-import { primaryJoinAction } from '~/helpers/socialWalkups';
 
 const bannerClass = css`
   display: inline-flex;
@@ -99,11 +93,13 @@ interface Props {
 export default function WorldOriginBanner({ settings, ...props }: Props) {
   const origin = getMessageWorldOrigin(settings);
   if (origin?.buildId !== WORLD_ORIGIN_BUILD_ID) return null;
+  const destination = worldMessageDestination(origin);
   return (
     <>
-      <WorldOriginActions origin={origin} {...props} />
+      <WorldOriginActions destination={destination} {...props} />
       {!!props.messageId && (
         <WorldPreview
+          world={destination.world}
           settings={settings}
           messageId={props.messageId}
           subchannelId={props.subchannelId || 0}
@@ -114,10 +110,12 @@ export default function WorldOriginBanner({ settings, ...props }: Props) {
 }
 
 function WorldPreview({
+  world,
   settings,
   messageId,
   subchannelId
 }: {
+  world: string;
   settings: unknown;
   messageId: number;
   subchannelId: number;
@@ -138,9 +136,9 @@ function WorldPreview({
       }}
     >
       <ImagePreview
-        fileName="Twinkle World.jpg"
+        fileName={`${world}.jpg`}
         src={frame.url}
-        alt="Twinkle World when this message was sent"
+        alt={`${world} when this message was sent`}
         onSetImageWorks={(works) => {
           if (!works) setBroken(frame.url);
         }}
@@ -150,102 +148,32 @@ function WorldPreview({
 }
 
 function WorldOriginActions({
-  origin,
+  destination,
   senderUserId = 0,
   myId = 0
-}: Omit<Props, 'settings'> & { origin: WorldOriginMeta }) {
-  const [joining, setJoining] = useState(false);
-  const walkUp = useWalkUp();
-  const showToast = useToast();
-  const { blockedIds } = useBlockedUsers();
-  const entry = useChatContext((v) => v.state.chatStatus?.[senderUserId]);
-  const live =
-    myId && senderUserId
-      ? readLiveNowEntry(String(senderUserId), entry, {
-          myId,
-          hiddenUserIds: PRESENCE_HIDDEN_USER_IDS,
-          blockedUserIds: blockedIds
-        })
-      : null;
-  const host =
-    live &&
-    live.activity.id === origin.buildId &&
-    live.member.id === Number(senderUserId) &&
-    primaryJoinAction(live.member.joinable)?.verb === 'join'
-      ? live.member
-      : null;
-  // The message records a place, not ongoing presence. joinUser would force
-  // Twinkle World even when the sender is now in a Firestar room.
-  // Atlas deep links require a landmark. Use the app's default plaza for
-  // older messages without a recorded landmark.
-  const params = new URLSearchParams({
-    world: 'twinkle',
-    joinLandmark: origin.landmarkId || 'commons.star-arch-plaza'
-  });
-  const place = origin.landmarkLabel || 'Twinkle World';
-  const visitTitle =
-    origin.landmarkId && origin.landmarkLabel
-      ? `Visit ${place} in 3D Twinkle World`
-      : 'Visit 3D Twinkle World';
-  const joinTitle = host
-    ? `Join @${host.username} now in Twinkle Explorers${host.joinable?.label ? ' · ' + host.joinable.label : ''}`
-    : undefined;
-
+}: Omit<Props, 'settings'> & {
+  destination: ReturnType<typeof worldMessageDestination>;
+}) {
+  const join = useWorldJoin(myId, senderUserId);
+  const { href, title: visitTitle, badge, place, world } = destination;
   return (
     <div className={bannerClass} data-testid="world-origin-banner">
       <Link
-        to={`/app/${origin.buildId}?${params}`}
+        to={href}
         title={visitTitle}
         aria-label={visitTitle}
         onClick={(event) => event.stopPropagation()}
       >
         <Icon icon="globe" />
-        3D
-        <span className="place">· {place}</span>
-        {!host && (
+        {place === world ? world : badge}
+        {place !== world && <span className="place">· {place}</span>}
+        {!join && (
           <span className="action">
             Visit <Icon icon="arrow-right" />
           </span>
         )}
       </Link>
-      {host && (
-        <Button
-          color="success"
-          size="sm"
-          shape="pill"
-          tone="flat"
-          style={{ flexShrink: 0 }}
-          title={joinTitle}
-          aria-label={joinTitle}
-          disabled={joining}
-          onClick={async (event) => {
-            event.stopPropagation();
-            setJoining(true);
-            try {
-              await walkUp({
-                buildId: origin.buildId,
-                host,
-                intent: 'play',
-                verb: 'join',
-                source: 'card',
-                appTitle: live?.activity.title || 'Twinkle Explorers'
-              });
-            } catch {
-              showToast({
-                message: "Couldn't join. Try again.",
-                duration: 4000
-              });
-            } finally {
-              setJoining(false);
-            }
-          }}
-        >
-          {joining ? 'Joining…' : 'Join now'}
-          {!joining && host.joinable?.label && (
-            <span className="room"> · {host.joinable.label}</span>
-          )}
-        </Button>
-      )}
+      {join}
     </div>
   );
 }

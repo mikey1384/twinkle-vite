@@ -25,6 +25,12 @@ export interface CoinBatchSummaryGroup {
 }
 export type CoinConfirmRequest =
   | {
+      kind: 'land-offers';
+      balance: number;
+      totalCoins: number;
+      items: { label: string; coins: number }[];
+    }
+  | {
       kind: 'charge';
       appTitle: string;
       title: string;
@@ -159,6 +165,22 @@ function formatGroupLabel(title: string, count: number) {
 }
 
 export function coinConfirmText(request: CoinConfirmRequest) {
+  if (request.kind === 'land-offers') {
+    const count = request.items.length;
+    return {
+      title: count === 1 ? 'Send this offer?' : `Send ${n(count)} separate offers?`,
+      lines: ['Each owner can sell or keep each plot separately. You pay only when a plot sells.'],
+      appNote: null,
+      batchSummary: {
+        items: request.items.map(item => ({ label: item.label, amount: n(item.coins) + ' Coins' })),
+        totalLabel: 'Total offered',
+        totalValue: n(request.totalCoins) + ' Coins',
+        balanceLine: `You have ${n(request.balance)} Coins.`,
+        destinationLine: 'Each price goes to that plot’s owner. If they don’t answer in 30 days, you can buy at that price for 14 days unless they keep it.'
+      },
+      confirmLabel: count === 1 ? 'Send offer' : 'Send offers'
+    };
+  }
   if (request.kind === 'purchase-batch') {
     const plotWord = request.itemCount === 1 ? 'land plot' : 'land plots';
     const isPaid = request.totalCoins > 0;

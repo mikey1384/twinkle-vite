@@ -24,6 +24,32 @@ export interface WorldOriginMeta {
   landmarkLabel?: string;
 }
 
+// The static Visit link follows the room shown in the image. Live Join
+// independently follows the sender's current presence.
+export function worldMessageDestination(origin: WorldOriginMeta) {
+  const room = /^firestar\.([a-z0-9-]+)$/.exec(origin.landmarkId || '')?.[1];
+  const params = new URLSearchParams(
+    room
+      ? { world: 'firestar', worldKey: room }
+      : {
+          world: 'twinkle',
+          joinLandmark: origin.landmarkId || 'commons.star-arch-plaza'
+        }
+  );
+  const world = room ? "Firestar's World" : '3D Twinkle World';
+  const place = origin.landmarkLabel || (room ? world : 'Twinkle World');
+  return {
+    href: `/app/${origin.buildId}?${params}`,
+    world,
+    place,
+    badge: room ? 'Firestar' : '3D',
+    title:
+      origin.landmarkId && origin.landmarkLabel && place !== world
+        ? `Visit ${place} in ${world}`
+        : `Visit ${world}`
+  };
+}
+
 export interface WorldChatTab {
   id: number;
   key: string;

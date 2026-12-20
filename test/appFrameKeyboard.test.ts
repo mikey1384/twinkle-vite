@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   calculateAppFrameKeyboard,
-  getDriftedScrollPositions
+  getDriftedScrollPositions,
+  watchRuntimeViewport
 } from '../src/containers/Build/PreviewPanel/helpers/appFrameKeyboard';
 
 // A phone page 800 px tall with the app frame filling y 60..800.
@@ -116,4 +117,91 @@ test('restores only the positions the keyboard moved', () => {
     drifted.map((position) => position.target),
     ['window']
   );
+});
+
+function runtimePhone() {
+  const frames = new Map<number, FrameRequestCallback>();
+  const scrolls: number[][] = [];
+  const viewport = Object.assign(new EventTarget(), {
+    height: 688, scale: 1, offsetTop: 0
+  });
+  const doc = Object.assign(new EventTarget(), {
+    documentElement: { clientHeight: 688 }, hidden: false
+  });
+  let next = 0;
+  const host = Object.assign(new EventTarget(), {
+    document: doc,
+    visualViewport: viewport,
+    navigator: { maxTouchPoints: 5 },
+    scrollX: 0,
+    scrollY: 12,
+    requestAnimationFrame(cb: FrameRequestCallback) {
+      frames.set(++next, cb);
+      return next;
+    },
+    cancelAnimationFrame(id: number) { frames.delete(id); },
+    scrollTo(x: number, y: number) {
+      scrolls.push([x, y]);
+      viewport.dispatchEvent(new Event('scroll'));
+    }
+  });
+  const flush = () => {
+    for (const [id, cb] of [...frames]) {
+      frames.delete(id);
+      cb(0);
+    }
+  };
+  const stop = watchRuntimeViewport(host as unknown as Window);
+  return { host, viewport, doc, frames, scrolls, flush, stop };
+}
+
+test('fixed game recovers late pan after the input blurred, without resetting host scroll', () => {
+  const h = runtimePhone();
+  h.viewport.offsetTop = 176;
+  h.viewport.height = 392;
+  h.flush();
+  assert.equal(h.scrolls.length, 0);
+  h.viewport.height = 688;
+  h.viewport.dispatchEvent(new Event('resize'));
+  h.viewport.dispatchEvent(new Event('scroll'));
+  assert.equal(h.frames.size, 1);
+  h.flush();
+  h.flush();
+  assert.deepEqual(h.scrolls, [[0, 12]]);
+  assert.equal(h.frames.size, 0);
+  h.stop?.();
+});
+
+test('resuming a game catches stale pan without a resize and detaches on exit', () => {
+  const h = runtimePhone();
+  h.flush();
+  h.doc.hidden = true;
+  h.viewport.offsetTop = 176;
+  h.doc.dispatchEvent(new Event('visibilitychange'));
+  h.flush();
+  assert.equal(h.scrolls.length, 0);
+  h.doc.hidden = false;
+  h.doc.dispatchEvent(new Event('visibilitychange'));
+  h.host.dispatchEvent(new Event('pageshow'));
+  h.flush();
+  assert.equal(h.scrolls.length, 1);
+  h.stop?.();
+  h.host.dispatchEvent(new Event('pageshow'));
+  h.viewport.dispatchEvent(new Event('resize'));
+  assert.equal(h.frames.size, 0);
+});
+
+test('normal play, pinch zoom and browser toolbar movement leave the game alone', () => {
+  const h = runtimePhone();
+  h.flush();
+  h.viewport.scale = 1.5;
+  h.viewport.offsetTop = 50;
+  h.host.dispatchEvent(new Event('resize'));
+  h.flush();
+  h.viewport.scale = 1;
+  h.viewport.height = 638;
+  h.viewport.dispatchEvent(new Event('resize'));
+  h.flush();
+  assert.equal(h.scrolls.length, 0);
+  h.stop?.();
 });

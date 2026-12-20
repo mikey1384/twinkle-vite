@@ -202,6 +202,8 @@ export interface UsePreviewHostBridgeArgs {
   guestLeaderboardsReadOnly?: boolean;
   // Official Twinkle World 1:1 trade modal host (PreviewPanel on twin-kle.com).
   // Unset on LiteHost, where world:start-trade refuses cleanly.
+  openLandTradeRef?: RefObject<((request: LandTradeRequest) => void) | null>;
+  openWorldInboxRef?: RefObject<((request: WorldInboxRequest) => void) | null>;
   requestWorldTradeRef?: RefObject<
     ((request: WorldTradeModalRequest) => Promise<WorldTradeModalResult>) | null
   >;
@@ -235,4 +237,15 @@ export interface GuestPrivateDb {
     value: unknown;
     operationId?: unknown;
   }): unknown;
+}
+
+export interface WorldInboxRequest {
+  viewerId: number;
+  send: (recipientId: number, content: string) => Promise<{channelId: number; messageId: number}>;
+}
+
+export interface LandTradeRequest {
+  viewerId:number;
+  keys:string[];
+  release:(confirmed:boolean)=>void;
 }
