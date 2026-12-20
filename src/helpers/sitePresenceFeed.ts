@@ -10,7 +10,14 @@ export const OFFICIAL_TWINKLE_WORLD_BUILD_IDS: ReadonlySet<number> = new Set([
 
 export const SITE_PRESENCE_PUSH_THROTTLE_MS = 1000;
 
+const WORLD_MODELS = {
+  Pip: 'twinkle-bot-kid',
+  Nova: 'twinkle-bot-teen',
+  Atlas: 'twinkle-bot-adult'
+} as const;
+
 export interface SitePresenceMember {
+  modelId?: (typeof WORLD_MODELS)[keyof typeof WORLD_MODELS];
   memberId: number;
   username: string;
   profilePicUrl: string | null;
@@ -63,8 +70,14 @@ export function buildSitePresenceList({
       typeof activity?.title === 'string' && activity.title.trim()
         ? activity.title.trim()
         : null;
+    const avatar: unknown = entry.worldAvatar;
+    const modelId =
+      avatar === 'Atlas' || avatar === 'Nova' || avatar === 'Pip'
+        ? WORLD_MODELS[avatar]
+        : undefined;
     members.push({
       memberId,
+      ...(modelId && { modelId }),
       username,
       profilePicUrl: toBuildProfilePicUrl({
         src: entry.profilePicUrl,
