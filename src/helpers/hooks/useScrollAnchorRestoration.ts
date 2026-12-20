@@ -444,6 +444,11 @@ export function useScrollAnchorRestoration({
     function flushScrollSave() {
       if (frame) window.cancelAnimationFrame(frame);
       frame = 0;
+      // React can reuse this container and replace its children before the
+      // previous view's layout cleanup. Its new, shorter contents may have
+      // already clamped scrollTop. Keep the outgoing view's last real save.
+      const owner = container.dataset.scrollAnchorGroupKey;
+      if (owner && owner !== anchorKey) return;
       taintIfScrollLeftAppliedPosition('teardown-check');
       if (
         !scrollAnchorSavesAreSuppressed() &&

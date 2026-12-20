@@ -93,8 +93,9 @@ export default function Explore({ category }: { category: ExploreCategory }) {
     }
   });
 
+  const anchorKey = `explore:${viewerId}:${category}:${view}`;
   useScrollAnchorRestoration({
-    anchorKey: `explore:${viewerId}:${category}:${view}`,
+    anchorKey,
     containerRef: contentRef,
     initialScroll: { type: 'top' },
     itemsReady
@@ -106,6 +107,7 @@ export default function Explore({ category }: { category: ExploreCategory }) {
         <div
           ref={contentRef}
           className={canvasClass}
+          data-scroll-anchor-group-key={anchorKey}
           data-testid="explore-single-canvas"
         >
           <Categories filter={category} />

@@ -38,6 +38,8 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     '~/components/ContentListItem': 'export default ({contentObj}) => contentObj.title;',
     '~/components/Link': 'export default ({children}) => children;',
     '~/helpers/analyticsEvents': 'export const countBand = () => "one";',
+    '~/helpers/analytics': 'export const trackEvent = () => {};',
+    '~/helpers/featureHealthBeacon': 'export const reportFeatureHealth = () => {};',
     '~/components/WritingProvenanceBadge': 'export default () => null;',
     '~/components/ErrorBoundary': 'export default ({children}) => children;',
     '~/components/AICard': 'export default ({card}) => card.word + " offer:" + (card.myOffer || 0);',
@@ -48,7 +50,14 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     '~/components/Texts/UsernameText': 'export default () => null;',
     '~/components/Modals/AICardModal': 'export default () => null;',
     '~/constants/defaultValues': 'export const cloudFrontURL = "";',
-    '~/constants/css': 'export const Color = {}, mobileMaxWidth = "767px";',
+    '~/constants/css': 'export const Color = {}, mobileMaxWidth = "767px", tabletMaxWidth = "1024px";',
+    '~/components/FilterBar': 'import React from "react"; export default ({children}) => <div className="nav-section">{children}</div>;',
+    '~/helpers/scrollAnchorDiagnostics': 'export const recordScrollDiagnostic = () => {}, isScrollDiagnosticsLoggingEnabled = () => false, shouldRecordScrollDiagnostics = () => false;',
+    './Search': 'export default () => null;',
+    './DisplayedContent': `
+      import React from 'react';
+      import Discover from './src/containers/Explore/Discover';
+      export default ({category}) => category === 'discover' ? <Discover /> : <div>Loading Trade</div>;`,
     '~/helpers/stringHelpers': 'export const stringIsEmpty = text => !text, capitalize = String, addCommasToNumber = String, getFileInfoFromFileName = () => ({});',
     '~/helpers/timeStampHelpers': 'export const timeSince = String;'
   };
@@ -57,7 +66,10 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
       import React from 'react';
       import {createRoot} from 'react-dom/client';
       import {flushSync} from 'react-dom';
-      import {MemoryRouter} from 'react-router-dom';
+      import {MemoryRouter, Routes, Route, useNavigate} from 'react-router-dom';
+      import Explore from './src/containers/Explore';
+      import {markAppScrollOwnershipTaken, scrollAnchorSavesAreSuppressed} from '~/helpers/scrollAnchorRestorationCoordinator';
+      import {getSavedScrollAnchor} from '~/helpers/hooks/useScrollAnchorRestoration';
       import Discover from './src/containers/Explore/Discover';
       const root = createRoot(document.body.appendChild(document.createElement('main')));
       const pending = new Map();
@@ -88,6 +100,23 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
         return document.body.innerText;
       };
       window.leaveDiscover = () => flushSync(() => root.render(null));
+      function ExploreTabs() {
+        window.go = useNavigate();
+        return <div id="App" style={{height: 540, overflowY: 'auto'}}>
+          <Routes>
+            <Route path="/explore" element={<Explore category="discover" />} />
+            <Route path="/trade" element={<Explore category="trade" />} />
+          </Routes>
+        </div>;
+      }
+      window.openTabs = () => {
+        markAppScrollOwnershipTaken();
+        window.readyToScroll = () => !scrollAnchorSavesAreSuppressed();
+        window.savedTop = () => getSavedScrollAnchor(
+          document.querySelector('[data-testid="explore-single-canvas"]').dataset.scrollAnchorGroupKey
+        )?.scrollTop;
+        flushSync(() => root.render(<MemoryRouter key="tabs" initialEntries={['/explore']}><ExploreTabs /></MemoryRouter>));
+      };
       window.switchViewer = id => {
         window.viewer = id;
         flushSync(() => root.render(<MemoryRouter><Discover /></MemoryRouter>));
@@ -96,7 +125,7 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     `, resolveDir: process.cwd(), loader: 'tsx' },
     bundle: true, write: false, define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.PROD': 'false' },
     plugins: [{ name: 'shelf-fixture', setup(builder) {
-      builder.onResolve({ filter: /^~\// }, ({ path }) => {
+      builder.onResolve({ filter: /^(?:~\/|\.\/(?:Search|DisplayedContent)$)/ }, ({ path }) => {
         if (Object.hasOwn(stubs, path)) return { path, namespace: 'fixture' };
       });
       builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: stubs[path], resolveDir: process.cwd(), loader: 'tsx' }));
@@ -152,6 +181,24 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     await switchTo(1);
     assert.equal(await page.getByRole('button', { name: 'For Sale' }).getAttribute('aria-pressed'), 'true');
     assert.equal(await apps.evaluate(el => el.scrollLeft), offset);
+    // Reuse Explore across routes. The incoming short Trade shell clamps
+    // scrollTop before React runs the old Discover layout cleanup.
+    await page.evaluate(() => window.openTabs());
+    assert.deepEqual(errors, []);
+    for (const back of [false, true]) {
+      const top = back ? 385 : 460;
+      await page.waitForFunction(() => window.readyToScroll());
+      await page.locator('#App').evaluate((el, value) => { el.scrollTop = value; }, top);
+      await page.waitForFunction(value => window.savedTop() === value, top);
+      await page.getByTestId('explore-tab-trade').click();
+      await page.getByText('Loading Trade').waitFor();
+      assert.equal(await page.locator('#App').evaluate(el => el.scrollTop), 0);
+      if (back) await page.evaluate(() => window.go(-1));
+      else await page.getByTestId('explore-tab-discover').click();
+      await page.waitForFunction(value => document.querySelector('#App').scrollTop === value, top);
+      assert.equal(await apps.evaluate(el => el.scrollLeft), offset);
+      assert.equal(await page.getByRole('button', { name: 'For Sale' }).getAttribute('aria-pressed'), 'true');
+    }
     assert.equal(await switchTo(2), 'loading');
     const hidden = [
       { ...card, isMystery: true }, { ...card, isMysteryCard: true },

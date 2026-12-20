@@ -1,4 +1,4 @@
-import { getExploreSubpage, isExploreCategoryPath } from '~/helpers/exploreNav';
+import { getExploreSubpage } from '~/helpers/exploreNav';
 import React, { memo, useMemo, useState } from 'react';
 import Icon from '~/components/Icon';
 import { Link, useLocation } from 'react-router-dom';
@@ -510,6 +510,22 @@ function Nav({
     );
     if (targetsCurrentLocation) {
       resetAppShellScroll();
+      // A deliberate refresh belongs only to the current list. Other
+      // Explore tabs keep their loaded pages and scroll anchors.
+      switch (getExploreSubpage(pathname)?.key) {
+        case 'ai-cards':
+          onClearAICardsLoaded();
+          break;
+        case 'links':
+          onClearLinksLoaded();
+          break;
+        case 'subjects':
+          onSetSubjectsLoaded(false);
+          break;
+        case 'videos':
+          onClearVideosLoaded();
+          break;
+      }
     }
     if (onNavigationStart(to)) {
       event.preventDefault();
@@ -528,12 +544,6 @@ function Nav({
     }
     if (to === '/groups' && to === pathname) {
       onResetGroups();
-    }
-    if (isExploreCategoryPath(to) && isExploreCategoryPath(pathname)) {
-      onClearAICardsLoaded();
-      onClearLinksLoaded();
-      onSetSubjectsLoaded(false);
-      onClearVideosLoaded();
     }
   }
 
