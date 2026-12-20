@@ -1,4 +1,9 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react';
 import { css, cx } from '@emotion/css';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Icon from '~/components/Icon';
@@ -16,13 +21,24 @@ import {
 } from '~/helpers/branchSubmitToOwnerHelpers';
 import { timeSince } from '~/helpers/timeStampHelpers';
 
-// The contributor's side of handing work over: one button that puts the change
-// in front of the project owner as a chat message they can act on, instead of a
-// forum entry nobody is told about.
-export default function BranchSubmitToOwnerPanel({
+interface Team { channelName: string; channelId: number; bindingId: number }
+
+export default function BranchSubmitToOwnerPanel(
+  props: React.ComponentProps<typeof SubmissionForm>
+) {
+  const { rootBuildId, branchBuildId, hasWorkToSend, ownerUserId } = props;
+  if (!rootBuildId || !branchBuildId || !hasWorkToSend) return null;
+  return (
+    <SubmissionForm
+      key={`${rootBuildId}:${branchBuildId}:${ownerUserId}`}
+      {...props}
+    />
+  );
+}
+
+function SubmissionForm({
   rootBuildId,
   branchBuildId,
-  hasWorkToSend,
   revisionHash,
   ownerUserId,
   ownerProfilePicUrl,
@@ -47,23 +63,52 @@ export default function BranchSubmitToOwnerPanel({
   const notifyBuildOwnerOfContribution = useAppContext(
     (v) => v.requestHelpers.notifyBuildOwnerOfContribution
   );
-  const [note, setNote] = useState('');
+  const loadTarget = useAppContext(
+    (v) => v.requestHelpers.loadContributionSubmissionTarget
+  );
+  const [team, setTeam] = useState<Team | null | undefined>();
+  const [audience, setAudience] = useState('private');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const request = useRef<{ key: string; id: string } | null>(null);
+  const note = drafts[audience] || '';
+  const shareTeam = audience !== 'private' ? team : null;
+
+  useEffect(() => {
+    let active = true;
+    loadTarget({ buildId: rootBuildId, contributionBuildId: branchBuildId })
+      .then((result: { team: Team | null }) => {
+        if (!active) return;
+        const target: Team | null = result?.team || null;
+        setTeam(target);
+        if (target) setAudience(String(target.bindingId));
+      })
+      .catch(() => {
+        // The existing private option remains available if team discovery fails.
+        if (active) setTeam(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadTarget, rootBuildId, branchBuildId]);
+  const [receipt, setReceipt] = useState<{
+    id: number;
+    destination: string;
+  } | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   // "Sent" describes one particular set of changes, so it cannot outlive them:
   // the receipt is keyed on the work's own identity (branch + revision hash),
   // which is exactly what changes when there is something new to send. Shared
   // with the header's send button so both say the same thing.
-  const receiptSentAt = useSyncExternalStore(subscribeBranchSubmitReceipts, () =>
-    getBranchSubmitReceipt({ branchBuildId, revisionHash })
+  const receiptSentAt = useSyncExternalStore(
+    subscribeBranchSubmitReceipts,
+    () => getBranchSubmitReceipt({ branchBuildId, revisionHash })
   );
   const sentAt = receiptSentAt || submittedAt;
 
   useEffect(() => {
     setError('');
   }, [revisionHash, branchBuildId]);
-
-  if (!rootBuildId || !branchBuildId || !hasWorkToSend) return null;
 
   const ownerCopy = getBranchSubmitOwnerCopy({
     ownerUsername,
@@ -80,18 +125,51 @@ export default function BranchSubmitToOwnerPanel({
         <div className={copyClass}>
           <strong>Ready to send this update?</strong>
           <span>
-            Send {ownerCopy.ownerName} a message with what changed. They can
-            review it, merge it, or replace Main from chat.
+            {team === undefined
+              ? 'Finding where you can share…'
+              : shareTeam
+                ? `Everyone in this chat can read your note. ${ownerCopy.ownerName} can review your changes.`
+                : `Only ${ownerCopy.ownerName} will get your note and changes.`}
           </span>
         </div>
       </div>
-      <Textarea
-        className={noteClass}
-        minRows={2}
-        placeholder="Tell them what you changed (optional)"
-        value={note}
-        onChange={(event: any) => setNote(event.target.value)}
-      />
+      {team && (
+        <div
+          className={audienceClass}
+          role="group"
+          aria-label="Who can read your note?"
+        >
+          <button
+            type="button"
+            disabled={sending}
+            aria-pressed={!!shareTeam}
+            onClick={() => setAudience(String(team.bindingId))}
+          >
+            Team Chat · {team.channelName || 'Project team'}
+          </button>
+          <button
+            type="button"
+            disabled={sending}
+            aria-pressed={!shareTeam}
+            onClick={() => setAudience('private')}
+          >
+            Private · {ownerCopy.ownerName}
+          </button>
+        </div>
+      )}
+      {team !== undefined && (
+        <Textarea
+          key={audience}
+          className={noteClass}
+          minRows={2}
+          placeholder="Tell them what you changed (optional)"
+          value={note}
+          onChange={(event: any) => {
+            if (!sending)
+              setDrafts({ ...drafts, [audience]: event.target.value });
+          }}
+        />
+      )}
       {error ? (
         <div className={errorClass} role="alert">
           {error}
@@ -105,7 +183,8 @@ export default function BranchSubmitToOwnerPanel({
               ownerName: ownerCopy.ownerName,
               sentAgo: timeSince(sentAt)
             })}
-            . It is in their chat, ready to review.
+            .{' '}
+            {receipt?.id === sentAt ? receipt.destination : 'Ready for review.'}
           </span>
         </div>
       ) : null}
@@ -137,10 +216,10 @@ export default function BranchSubmitToOwnerPanel({
             size="md"
             shiny={!sentAt}
             loading={sending}
-            disabled={sending}
+            disabled={sending || team === undefined}
             onClick={handleSend}
           >
-            {ownerCopy.actionLabel}
+            {shareTeam ? 'Share in Team Chat' : ownerCopy.actionLabel}
           </GameCTAButton>
         </div>
       </div>
@@ -148,14 +227,26 @@ export default function BranchSubmitToOwnerPanel({
   );
 
   async function handleSend() {
-    if (sending) return;
+    if (sending || team === undefined) return;
     setSending(true);
     setError('');
     try {
+      const key = JSON.stringify([revisionHash, audience, note.trim()]);
+      if (request.current?.key !== key)
+        request.current = { key, id: crypto.randomUUID() };
       const result = await notifyBuildOwnerOfContribution({
         buildId: rootBuildId,
         contributionBuildId: branchBuildId,
-        note: note.trim()
+        note: note.trim(),
+        clientRequestId: request.current.id,
+        ...(shareTeam
+          ? {
+              team: {
+                channelId: shareTeam.channelId,
+                bindingId: shareTeam.bindingId
+              }
+            }
+          : {})
       });
       const canonicalMessageId = Number(result?.message?.id || 0);
       const canonicalSentAt = Math.floor(
@@ -165,12 +256,22 @@ export default function BranchSubmitToOwnerPanel({
         setError('Failed to send your changes.');
         return;
       }
+      setReceipt({
+        id: canonicalSentAt,
+        destination:
+          result.delivery === 'team'
+            ? `Shared in ${result.channel?.channelName || 'Team Chat'}.`
+            : result.delivery === 'private'
+              ? 'Sent privately.'
+              : 'Ready for review.'
+      });
       recordBranchSubmitReceipt({
         branchBuildId,
         revisionHash,
         sentAt: canonicalSentAt
       });
-      setNote('');
+      request.current = null;
+      setDrafts({ ...drafts, [audience]: '' });
     } catch (err: any) {
       setError(
         err?.response?.data?.error ||
@@ -309,4 +410,25 @@ const buttonAvatarClass = css`
   height: 2.5rem;
   transform: translateY(-50%);
   pointer-events: none;
+`;
+
+const audienceClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  button {
+    padding: 0.6rem 0.8rem;
+    background: white;
+    border-radius: 0.8rem;
+    border: 2px solid #dbeafe;
+    color: #334155;
+    overflow-wrap: anywhere;
+    font-weight: 800;
+    cursor: pointer;
+    &[aria-pressed='true'] {
+      color: #1d4ed8;
+      border-color: #418ceb;
+      background: #eff6ff;
+    }
+  }
 `;

@@ -1,3 +1,4 @@
+import { readTeamSuggestion } from './TeamBranchSuggestion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
@@ -284,6 +285,9 @@ export default function ProjectChannel({
         isNotification?: boolean;
         targetMessageId?: number | null;
         targetMessage?: ProjectChannelMessage['targetMessage'];
+        rootType?: string;
+        settings?: unknown;
+        branchSuggestion?: ProjectChannelMessage['branchSuggestion'];
         projectChannelMeta?: ProjectChannelMessage['meta'];
       };
     }) {
@@ -304,7 +308,8 @@ export default function ProjectChannel({
             ? Number(msg.targetMessageId)
             : null,
         targetMessage: msg.targetMessage || null,
-        meta: msg.projectChannelMeta || null,
+        branchSuggestion: readTeamSuggestion(msg),
+          meta: msg.projectChannelMeta || null,
         votes: {
           upvote_idea: 0,
           playtest_fixed: 0,

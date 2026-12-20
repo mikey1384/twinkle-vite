@@ -1,3 +1,4 @@
+import { readTeamSuggestion } from './TeamBranchSuggestion';
 import React, {
   createContext,
   useCallback,
@@ -289,6 +290,7 @@ export function ProjectChannelChatProvider({
               ? Number(msg.targetMessageId)
               : null,
           targetMessage: msg.targetMessage || null,
+          branchSuggestion: readTeamSuggestion(msg),
           meta: msg.projectChannelMeta || null,
           votes: {
             upvote_idea: 0,

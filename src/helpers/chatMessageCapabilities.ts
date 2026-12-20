@@ -3,6 +3,7 @@ const SERVER_ISSUED_CHAT_CARD_ROOT_TYPES: ReadonlySet<string> = new Set([
   'modification',
   'buildContributionInvite',
   'buildCollaborationRequest',
+  'buildTeamBranchSuggestion',
   'buildContributionSubmission',
   'buildThumbnailSuggestion',
   'buildTitleSuggestion',
@@ -38,6 +39,7 @@ const SERVER_ISSUED_CHAT_CARD_ROOT_TYPES: ReadonlySet<string> = new Set([
 
 const SENDER_DELETABLE_BUILD_SUGGESTION_ROOT_TYPES: ReadonlySet<string> =
   new Set([
+    'buildTeamBranchSuggestion',
     'buildContributionSubmission',
     'buildThumbnailSuggestion',
     'buildTitleSuggestion'
@@ -104,6 +106,7 @@ export function canUseGenericChatMessageActions(
 const REPLYABLE_BUILD_CARD_ROOT_TYPES: ReadonlySet<string> = new Set([
   'buildContributionInvite',
   'buildCollaborationRequest',
+  'buildTeamBranchSuggestion',
   'buildContributionSubmission',
   'buildThumbnailSuggestion',
   'buildTitleSuggestion',

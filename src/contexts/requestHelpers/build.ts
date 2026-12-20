@@ -5223,19 +5223,41 @@ export default function buildRequestHelpers({
       }
     },
 
+    async loadContributionSubmissionTarget({
+      buildId,
+      contributionBuildId
+    }: {
+      buildId: number;
+      contributionBuildId: number;
+    }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/contributions/${contributionBuildId}/submission-target`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async notifyBuildOwnerOfContribution({
       buildId,
       contributionBuildId,
-      note
+      note,
+      team,
+      clientRequestId
     }: {
       buildId: number;
       contributionBuildId: number;
       note: string;
+      team?: { channelId: number; bindingId: number };
+      clientRequestId?: string;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/contributions/${contributionBuildId}/notify-owner`,
-          { note },
+          { note, team, clientRequestId },
           auth()
         );
         return data;
@@ -9579,18 +9601,21 @@ export default function buildRequestHelpers({
       messageId,
       runRequestId,
       targetRunner,
-      targetAgentId
+      targetAgentId,
+      branchReview
     }: {
       buildId: number;
       messageId: number;
       runRequestId?: string;
       targetRunner?: 'builtin' | 'cli';
+      branchReview?: boolean;
       targetAgentId?: number | null;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/project-channel/messages/${messageId}/ask-lumine`,
           {
+            ...(branchReview ? { branchReview } : {}),
             ...(runRequestId ? { runRequestId } : {}),
             ...(targetRunner ? { targetRunner } : {}),
             ...(targetAgentId ? { targetAgentId } : {})

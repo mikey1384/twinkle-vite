@@ -1,3 +1,4 @@
+import TeamBranchSuggestion from './TeamBranchSuggestion';
 import React from 'react';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
@@ -292,7 +293,15 @@ export default function ProjectMessageRow({
         >
           {message.content}
         </div>
-        {(isFounder &&
+        {message.branchSuggestion ? (
+          <TeamBranchSuggestion
+            key={message.id}
+            suggestion={message.branchSuggestion}
+            messageId={message.id}
+            isFounder={isFounder}
+            busy={activeRunState === 'running'}
+          />
+        ) : (isFounder &&
           onAskLumine &&
           !message.isNotification &&
           Boolean(message.content?.trim())) ||

@@ -1,3 +1,4 @@
+import TeamBranchSuggestion, {readTeamSuggestion} from '~/components/Build/ProjectChannel/TeamBranchSuggestion';
 import React, {
   memo,
   useCallback,
@@ -209,6 +210,7 @@ function MessageBody({
     projectChannelChat && Number(messageId || 0) > 0
       ? projectChannelChat.messagesById.get(Number(messageId)) || null
       : null;
+  const teamSuggestion = projectChannelMsg?.branchSuggestion || readTeamSuggestion(message || {});
   const projectChannelMeta = projectChannelMsg?.meta || null;
   const isProjectChannelLumine = Boolean(
     message?.isLumineSender || isLumineProjectChannelMeta(projectChannelMeta)
@@ -1325,7 +1327,18 @@ function MessageBody({
               />
             )}
             <AlertActions settings={message?.settings} />
+            {teamSuggestion && !isEditing && !message?.isDeleted && (
+              <TeamBranchSuggestion
+                key={messageId}
+                suggestion={teamSuggestion}
+                messageId={Number(messageId)}
+                isFounder={!!projectChannelChat?.state.permissions.isFounder}
+                busy={!!projectChannelChat?.hasActiveLumineRun}
+              />
+            )}
             {projectChannelChat &&
+            !teamSuggestion &&
+            message?.rootType !== 'buildTeamBranchSuggestion' &&
             !isNotification &&
             !isAIMessage &&
             !isProjectChannelLumine &&

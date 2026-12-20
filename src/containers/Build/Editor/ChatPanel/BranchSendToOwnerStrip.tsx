@@ -79,7 +79,7 @@ export default function BranchSendToOwnerStrip({ build }: { build: any }) {
               icon="paper-plane"
               onClick={() => setModalShown(true)}
             >
-              Send to {ownerName}
+              Share update
             </GameCTAButton>
           </div>
         </div>
@@ -89,7 +89,7 @@ export default function BranchSendToOwnerStrip({ build }: { build: any }) {
           modalKey="BranchSendToOwnerModal"
           isOpen
           onClose={() => setModalShown(false)}
-          title={`Send your update to ${ownerName}`}
+          title="Share your update"
           size="md"
           footer={
             <Button

@@ -351,6 +351,7 @@ registerMethods('build', [
   'loadBuildContributionLumineFix',
   'sponsorBuildContributionLumineFix',
   'applyBuildContributionLumineFix',
+  'loadContributionSubmissionTarget',
   'notifyBuildOwnerOfContribution',
   'suggestBuildThumbnailToOwner',
   'adoptBuildThumbnailSuggestion',

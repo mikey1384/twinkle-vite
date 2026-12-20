@@ -39,6 +39,7 @@ test('notification rows and server-issued workflow cards disable generic chat ac
     'modification',
     'buildContributionInvite',
     'buildCollaborationRequest',
+    'buildTeamBranchSuggestion',
     'buildContributionSubmission',
     'buildThumbnailSuggestion',
     'buildProjectLimitRequest',
@@ -68,6 +69,7 @@ test('notification rows and server-issued workflow cards disable generic chat ac
 
 test('only a Build suggestion sender receives the delete-only capability', () => {
   for (const rootType of [
+    'buildTeamBranchSuggestion',
     'buildContributionSubmission',
     'buildThumbnailSuggestion'
   ]) {

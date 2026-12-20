@@ -101,6 +101,10 @@ export default function BuildCardTarget({
       />
     );
   }
+  if (rootType === 'buildTeamBranchSuggestion') {
+    // Keep quotes lightweight. Review stays on the original suggestion.
+    return <strong>Suggested changes</strong>;
+  }
   if (rootType === 'buildContributionSubmission') {
     return (
       <BuildContributionSubmission

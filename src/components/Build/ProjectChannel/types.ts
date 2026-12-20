@@ -135,6 +135,13 @@ export interface ProjectChannelTargetMessage {
 }
 
 export interface ProjectChannelMessage {
+  branchSuggestion?: {
+    rootBuildId: number;
+    branchBuildId: number;
+    ownerUserId: number;
+    contributorUserId: number;
+    status: 'open' | 'closed' | 'declined';
+  } | null;
   id: number;
   channelId: number;
   userId: number;
