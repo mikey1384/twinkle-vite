@@ -65,6 +65,7 @@ function MyClasses({ userId }: { userId?: number }) {
   const liveClasses = (state?.classes || []).filter(
     (classroom) => classroom.code.state === 'live'
   );
+  const canCreateStudentAccounts = state?.canCreateStudentAccounts === true;
 
   return (
     <ErrorBoundary componentPath="Classrooms/index">
@@ -151,9 +152,10 @@ function MyClasses({ userId }: { userId?: number }) {
             )}
             <section className={panelClass}>
               <p className={leadClass}>
-                Make a class and show its code. Students scan it or type it and
-                join with a username, a password and their first name. No email
-                needed.
+                {canCreateStudentAccounts
+                  ? 'Make a class, then share its code or choose “Create student account” for one student.'
+                  : 'Make a class and show its code. Students scan it or type it and join with a username, a password and their first name.'}{' '}
+                No email needed.
               </p>
               <CreateClassForm
                 suggestions={state.classNameSuggestions}
@@ -170,9 +172,7 @@ function MyClasses({ userId }: { userId?: number }) {
               <ClassCard
                 key={classroom.id}
                 classroom={classroom}
-                canCreateStudentAccounts={
-                  state.canCreateStudentAccounts === true
-                }
+                canCreateStudentAccounts={canCreateStudentAccounts}
                 open={openId === classroom.id}
                 onToggle={() =>
                   setOpenId((id) => (id === classroom.id ? null : classroom.id))
