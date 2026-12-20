@@ -98,6 +98,9 @@ export default function SettingsModal({
   const [editedChannelName, setEditedChannelName] = useState(
     customChannelNames[channelId] || channelName || ''
   );
+  const isPublicGroupPilot = useChatContext(
+    (v) => v.state.channelsObj[channelId]?.projectChannel?.publicGroupPilot
+  );
   const [editedIsPublic, setEditedIsPublic] = useState(isPublic);
   const [editedDescription, setEditedDescription] = useState(description || '');
   const [editedIsClosed, setEditedIsClosed] = useState(isClosed);
@@ -271,12 +274,17 @@ export default function SettingsModal({
               <div className="setting">
                 <label><input type="checkbox" role="switch" checked={Boolean(editedIsPublic)} disabled={isSubmitting}
                   onChange={event => setEditedIsPublic(event.target.checked)} />Public group</label>
+                {isPublicGroupPilot && <p className="field-hint">
+                  {editedIsPublic
+                    ? 'Anyone can join from Groups and read earlier Team Chat messages.'
+                    : 'Only invited members can join. Current members keep their chat history.'}
+                </p>}
               </div>
               <div className="setting">
                 <label><input type="checkbox" role="switch" checked={!editedIsClosed || editedIsPublic}
                   disabled={isSubmitting || editedIsPublic}
                   onChange={event => setEditedIsClosed(!event.target.checked)} />Anyone can invite members</label>
-                {editedIsPublic && <p className="field-hint">Public groups always allow new members to join.</p>}
+                {editedIsPublic && !isPublicGroupPilot && <p className="field-hint">Public groups always allow new members to join.</p>}
               </div>
               <div className="setting">
                 <label><input type="checkbox" role="switch" checked={Boolean(editedOnlyOwnerCanPost)} disabled={isSubmitting}

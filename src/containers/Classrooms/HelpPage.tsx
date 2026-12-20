@@ -43,7 +43,7 @@ const STEPS: { title: string; text: string }[] = [
 ];
 
 // The short teacher help page (/teachers/classes): six steps with the class
-// card pictured. The offer card, both hints, My classes and Zero/Ciel's
+// card pictured. Both hints, My classes and Zero/Ciel's
 // answer link here.
 export default function ClassHelpPage() {
   const [searchParams] = useSearchParams();

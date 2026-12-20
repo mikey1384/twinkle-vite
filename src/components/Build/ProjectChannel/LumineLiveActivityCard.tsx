@@ -20,6 +20,7 @@ function resolvePhaseIndex(phase?: string | null): number {
   const normalized = String(phase || '')
     .trim()
     .toLowerCase();
+  if (normalized === 'queued') return -1;
   if (normalized === 'saving' || normalized === 'finalizing') return 3;
   if (normalized === 'checking' || normalized === 'validating') return 2;
   if (normalized === 'working' || normalized === 'implementing') return 1;

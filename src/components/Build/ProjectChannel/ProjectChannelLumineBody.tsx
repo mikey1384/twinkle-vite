@@ -1,6 +1,7 @@
 import React from 'react';
 import { css } from '@emotion/css';
 import { getTactileActionClass } from '~/components/ContentActions';
+import ProjectChannelScreenshot from './ProjectChannelScreenshot';
 import Icon from '~/components/Icon';
 import RichText from '~/components/Texts/RichText';
 import { mobileMaxWidth } from '~/constants/css';
@@ -147,7 +148,7 @@ export default function ProjectChannelLumineBody({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.55rem',
+        gap: isBuilding ? '1rem' : '0.55rem',
         minWidth: 0
       }}
       data-testid={`pc-lumine-body-${messageId}`}
@@ -159,6 +160,7 @@ export default function ProjectChannelLumineBody({
             surface={surface}
             messageId={messageId}
           />
+          {meta?.cliMeta?.draftOnly && <div>Replies and draft changes only</div>}
           {showBuildingActions ? (
             <div className={voteRowClass}>
               {showWatchLumineCode && onWatchLumineCode ? (
@@ -280,6 +282,14 @@ export default function ProjectChannelLumineBody({
         )
       ) : null}
 
+      {isFounder && diff?.hasScreenshot && buildId && meta?.artifactVersionId ? (
+        <ProjectChannelScreenshot
+          key={`${buildId}-${messageId}-${meta.artifactVersionId}`}
+          buildId={buildId}
+          messageId={messageId}
+          artifactVersionId={meta.artifactVersionId}
+        />
+      ) : null}
       {hasPreview || (diff && diff.filesChanged > 0) ? (
         <div className={voteRowClass}>
           {publishedState.isPublishedVersion &&
@@ -289,7 +299,7 @@ export default function ProjectChannelLumineBody({
               data-testid={`published-badge-${messageId}`}
             >
               <Icon icon="check-circle" />
-              Published &middot; v{publishedState.publishedVersionId}
+              Published
             </span>
           ) : null}
           {publishedState.isPublishedVersion && publishedState.liveUrl ? (
@@ -312,7 +322,7 @@ export default function ProjectChannelLumineBody({
               data-testid={`try-preview-btn-${messageId}`}
             >
               <Icon icon="play" />
-              Try Preview &middot; v{meta.artifactVersionId}
+              Try Preview
             </button>
           ) : null}
           {diff && diff.filesChanged > 0 && onInspectDiff ? (

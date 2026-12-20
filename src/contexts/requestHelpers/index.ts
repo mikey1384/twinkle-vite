@@ -105,6 +105,7 @@ registerMethods('inventory', [
 
 registerMethods('build', [
   'loadProjectChannel',
+  'loadProjectChannelScreenshot',
   'loadProjectChannelByChatId',
   'activateStudioProjectChannel',
   'linkBuildProjectChannel',
@@ -1159,8 +1160,6 @@ registerMethods('user', [
   'removeClassroom',
   'markNotMyStudent',
   'issueClassroomReset',
-  'loadClassOffer',
-  'answerClassOffer',
   'claimClassHint',
   'recordClassroomEvent',
   'peekClassJoin',

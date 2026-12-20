@@ -10,7 +10,6 @@ import Featured from './Featured';
 import RewardDigestCard from './RewardDigestCard';
 import PublicGroupCard from './PublicGroupCard';
 import HomeFeedRefreshBar from './HomeFeedRefreshBar';
-import ClassOfferCard from '~/containers/Classrooms/OfferCard';
 import ContentPanel from '~/components/ContentPanel';
 import HomeFeedCard from './FeedCard';
 import Icon from '~/components/Icon';
@@ -719,9 +718,6 @@ export default function Stories() {
           ) : null}
           {loaded && !loadingPosts && feeds?.length > 0 ? (
             <>
-              {/* the one-time class-code offer for teachers with no class
-                  yet; renders nothing for everyone else */}
-              <ClassOfferCard surface="home" />
               <HomeFeedRefreshBar
                 updatedAt={feedUpdatedAt}
                 refreshing={refreshingFeed}
@@ -983,12 +979,7 @@ export default function Stories() {
                             totalCount={feeds?.length || 0}
                           />
                         )}
-                        {feed.homeCardKind === 'auto' &&
-                        Number(feed.autoDigestCount) > 1 ? (
-                          <div className={autoDigestNoteClass}>
-                            +{Number(feed.autoDigestCount) - 1} more like this today
-                          </div>
-                        ) : null}
+                        {renderDigestNote(feed)}
                       </div>
                     </React.Fragment>
                   ) : null;
@@ -2029,6 +2020,33 @@ const contextLinkClass = css`
     align-self: flex-end;
   }
 `;
+
+function renderDigestNote(feed: {
+  appUpdateCount?: number;
+  feedActivityType?: string;
+  homeCardKind?: string;
+  autoDigestCount?: number;
+  timeStamp?: number;
+}) {
+  const count = Number(feed.appUpdateCount);
+  if (count > 0) {
+    const when = feed.feedActivityType === 'buildUpdate'
+      ? 'on ' + new Date(Number(feed.timeStamp) * 1000).toLocaleDateString('en-US', {
+          month: 'short', day: 'numeric', timeZone: 'Asia/Seoul'
+        })
+      : 'on launch day';
+    return (
+      <div className={autoDigestNoteClass}>
+        {count} {count === 1 ? 'update' : 'updates'} {when}
+      </div>
+    );
+  }
+  return feed.homeCardKind === 'auto' && Number(feed.autoDigestCount) > 1 ? (
+    <div className={autoDigestNoteClass}>
+      +{Number(feed.autoDigestCount) - 1} more like this today
+    </div>
+  ) : null;
+}
 
 const autoDigestNoteClass = css`
   padding: 0.6rem 0.4rem 0;

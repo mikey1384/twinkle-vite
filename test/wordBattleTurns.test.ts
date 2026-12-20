@@ -350,3 +350,11 @@ test('computePromptRevealDelayMs preserves prompt-first pause on Q0/telegraph an
     0
   );
 });
+
+test('held card feedback keeps the original attack effect and reports real prevention', () => {
+  const context = { word: 'wave', focus: 0 };
+  const line = eventLine({kind:'attack',damage:6,crit:true,focusBonus:0,endure:false,heldDamage:1},context);
+  assert.match(line!,/critical/i);
+  assert.match(line!,/\+1 damage/);
+  assert.match(eventLine({kind:'hit',halfHearts:1,softened:false,heldGuard:true},context)!,/half a heart/);
+});

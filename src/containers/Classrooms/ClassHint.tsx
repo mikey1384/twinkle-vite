@@ -3,11 +3,7 @@ import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
-import {
-  CLASS_HELP_PATH,
-  discoveryShownThisVisit,
-  markDiscoveryShown
-} from './shared';
+import { CLASS_HELP_PATH } from './shared';
 
 // The server answers "show" once per mailbox. Stepping back and forward in
 // the same form must not make the line vanish, so this page load remembers.
@@ -23,8 +19,7 @@ const HINT_TEXT = {
 //      carries several accounts (the emailed code proved who owns it);
 //   b: on the reset-password page (reached only from the emailed link).
 // The server shows it once per mailbox and never names other accounts. It
-// never shows in a visit that showed the offer card. It changes nothing
-// about the form it sits in.
+// changes nothing about the form it sits in.
 export default function ClassHint({
   kind,
   email,
@@ -47,11 +42,10 @@ export default function ClassHint({
   );
 
   useEffect(() => {
-    if (!proof || shown || discoveryShownThisVisit() === 'card') return;
+    if (!proof || shown) return;
     let cancelled = false;
     claimClassHint({ kind, email, resetToken }).then((show: boolean) => {
       if (cancelled || !show) return;
-      markDiscoveryShown('hint');
       shownThisPage.add(`${kind}:${proof}`);
       setShown(true);
     });

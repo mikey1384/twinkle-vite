@@ -436,13 +436,18 @@ export const messageListClass = css`
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 1.4rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.3rem;
+  overflow-anchor: none;
   background: var(--chat-panel-bg, #ffffff);
+  & > div {
+    display: flex;
+    flex-direction: column;
+    gap: 1.3rem;
+  }
   @container (max-width: 520px) {
-    padding: 1rem 1rem;
-    gap: 1.05rem;
+    padding: 1rem;
+    & > div {
+      gap: 1.05rem;
+    }
   }
 `;
 
@@ -855,7 +860,15 @@ export const studioReplyBarCloseBtnClass = css`
   }
 `;
 
+export const projectActionTouchTarget = css`
+  @media (max-width: 520px), (pointer: coarse) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+`;
+
 export const askLumineBtnClass = css`
+  ${projectActionTouchTarget};
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -935,6 +948,7 @@ export const approvePrimaryBtnClass = css`
 `;
 
 export const secondaryActionBtnClass = css`
+  ${projectActionTouchTarget};
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -9409,6 +9409,24 @@ export default function buildRequestHelpers({
       }
     },
 
+    async loadProjectChannelScreenshot({
+      buildId,
+      messageId,
+      artifactVersionId,
+      signal
+    }: {
+      buildId: number;
+      messageId: number;
+      artifactVersionId: number;
+      signal: AbortSignal;
+    }): Promise<Blob | null> {
+      const { data } = await request.get(
+        `${URL}/build/${buildId}/project-channel/messages/${messageId}/preview/${artifactVersionId}`,
+        { ...auth(), responseType: 'blob', signal }
+      );
+      return data instanceof Blob && data.type === 'image/jpeg' ? data : null;
+    },
+
     async loadProjectChannel({
       buildId,
       limit,
@@ -9420,6 +9438,7 @@ export default function buildRequestHelpers({
     }) {
       try {
         const params = new URLSearchParams();
+        if (!beforeMessageId) params.set('includeActive', '1');
         if (limit) params.set('limit', String(limit));
         if (beforeMessageId) {
           params.set('beforeMessageId', String(beforeMessageId));
@@ -9446,6 +9465,7 @@ export default function buildRequestHelpers({
     }) {
       try {
         const params = new URLSearchParams();
+        if (!beforeMessageId) params.set('includeActive', '1');
         if (limit) params.set('limit', String(limit));
         if (beforeMessageId) {
           params.set('beforeMessageId', String(beforeMessageId));
@@ -9611,12 +9631,14 @@ export default function buildRequestHelpers({
       runRequestId,
       targetRunner,
       targetAgentId,
+      queueDraft,
       branchReview
     }: {
       buildId: number;
       messageId: number;
       runRequestId?: string;
       targetRunner?: 'builtin' | 'cli';
+      queueDraft?: boolean;
       branchReview?: boolean;
       targetAgentId?: number | null;
     }) {
@@ -9624,6 +9646,7 @@ export default function buildRequestHelpers({
         const { data } = await request.post(
           `${URL}/build/${buildId}/project-channel/messages/${messageId}/ask-lumine`,
           {
+            ...(queueDraft ? { queueDraft } : {}),
             ...(branchReview ? { branchReview } : {}),
             ...(runRequestId ? { runRequestId } : {}),
             ...(targetRunner ? { targetRunner } : {}),

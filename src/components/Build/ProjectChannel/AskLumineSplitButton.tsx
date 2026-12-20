@@ -2,7 +2,7 @@ import { agentConnectionLabel, agentQueueHint } from './agentSetup';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
-import { askLumineBtnClass } from './styles';
+import { askLumineBtnClass, projectActionTouchTarget } from './styles';
 import type {
   AskLumineTargetOptions,
   ProjectChannelCliDutySummary
@@ -22,6 +22,7 @@ const splitMainBtnClass = css`
 `;
 
 const splitChevronBtnClass = css`
+  ${projectActionTouchTarget};
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -115,6 +116,7 @@ const defaultTagClass = css`
 export default function AskLumineSplitButton({
   messageId,
   cliDuty,
+  askQueue,
   busy = false,
   disabled = false,
   testIdPrefix = 'ask-lumine-btn',
@@ -122,6 +124,7 @@ export default function AskLumineSplitButton({
 }: {
   messageId: number;
   cliDuty?: ProjectChannelCliDutySummary | null;
+  askQueue?: import('./askQueue').AskQueue;
   busy?: boolean;
   disabled?: boolean;
   testIdPrefix?: string;
@@ -158,23 +161,34 @@ export default function AskLumineSplitButton({
     [defaultAgentId, enabledAgents]
   );
 
+  const queueAgent = askQueue?.agent;
+  const alreadyRequested = askQueue?.sourceIds.has(messageId);
   const hasSplit = enabledAgents.length > 0;
   const mainTitle = activeDefaultAgent
     ? `Ask ${activeDefaultAgent.agentName} (@${activeDefaultAgent.ownerUsername}) · ${agentConnectionLabel(activeDefaultAgent)}`
     : 'Ask Built-in Lumine';
 
-  if (!hasSplit) {
+  if (!hasSplit || queueAgent) {
     return (
       <button
         type="button"
         className={askLumineBtnClass}
-        disabled={busy || disabled}
-        onClick={() => onAskLumine(messageId)}
-        title={mainTitle}
+        disabled={busy || (queueAgent ? alreadyRequested : disabled)}
+        onClick={() =>
+          onAskLumine(
+            messageId,
+            queueAgent
+              ? { targetRunner: 'cli', targetAgentId: queueAgent.id, queueDraft: true }
+              : undefined
+          )
+        }
+        title={queueAgent ? 'Replies and draft changes only. Review before publishing.' : mainTitle}
         data-testid={`${testIdPrefix}-${messageId}`}
       >
         <Icon icon="sparkles" />
-        {busy ? 'Asking Lumine...' : 'Ask Lumine'}
+        {queueAgent
+          ? busy ? 'Queuing...' : alreadyRequested ? 'Already requested' : `Queue for ${queueAgent.agentName}`
+          : busy ? 'Asking Lumine...' : 'Ask Lumine'}
       </button>
     );
   }

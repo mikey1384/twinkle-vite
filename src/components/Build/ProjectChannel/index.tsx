@@ -1,3 +1,4 @@
+import { mergeReply, queueMessages, resolveAskQueue } from './askQueue';
 import { useAgentPresence } from './useAgentPresence';
 import { readTeamSuggestion } from './TeamBranchSuggestion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { socket } from '~/constants/sockets/api';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import ProjectMessageRow from './ProjectMessageRow';
+import ProjectMessageList from './ProjectMessageList';
 import ProjectStrip from './ProjectStrip';
 import StudioReplyBar from './StudioReplyBar';
 import {
@@ -34,7 +36,6 @@ import {
   composerWrapClass,
   errorBannerClass,
   lumineAvatarImgClass,
-  messageListClass,
   projectChannelRootClass,
   sendBtnClass,
   studioComposerOuterClass
@@ -58,20 +59,27 @@ export function mergeCanonicalMessage(
 ): ProjectChannelMessage[] {
   const idx = messages.findIndex((m) => m.id === incoming.id);
   if (idx >= 0) {
-    const existing = messages[idx];
     const next = [...messages];
-    next[idx] = {
-      ...incoming,
-      votes: {
-        ...incoming.votes,
-        viewerVotes: preserveLocalViewerVotes
-          ? existing.votes.viewerVotes
-          : incoming.votes.viewerVotes
-      }
-    };
+    next[idx] = mergeReply(messages[idx], incoming, preserveLocalViewerVotes);
     return next;
   }
   return [...messages, incoming].sort((a, b) => a.id - b.id);
+}
+
+function mergeChannelReply(
+  state: ProjectChannelState,
+  incoming: ProjectChannelMessage,
+  preserveLocalViewerVotes: boolean
+) {
+  const key =
+    state.activeReplies?.some((reply) => reply.id === incoming.id) &&
+    !state.messages.some((row) => row.id === incoming.id)
+      ? 'activeReplies'
+      : 'messages';
+  return {
+    ...state,
+    [key]: mergeCanonicalMessage(state[key] || [], incoming, preserveLocalViewerVotes)
+  };
 }
 
 export default function ProjectChannel({
@@ -167,11 +175,8 @@ export default function ProjectChannel({
     open: boolean;
     agentLabel?: string | null;
   }>({ open: false, agentLabel: null });
-  const listRef = useRef<HTMLDivElement | null>(null);
   const studioBridgeRef = useRef(studioBridge);
   studioBridgeRef.current = studioBridge;
-  const autoScrolledChannelIdRef = useRef<number>(0);
-  const stickToBottomRef = useRef<boolean>(true);
 
   const refreshState = useCallback(async () => {
     if (!buildId && !channelId) return;
@@ -258,10 +263,7 @@ export default function ProjectChannel({
       const incoming = payload.message;
       setState((prev) =>
         prev
-          ? {
-              ...prev,
-              messages: mergeCanonicalMessage(prev.messages, incoming, true)
-            }
+          ? mergeChannelReply(prev, incoming, true)
           : prev
       );
       if (
@@ -323,10 +325,7 @@ export default function ProjectChannel({
         if (!prev) return prev;
         // Skip if already present with full metadata
         if (prev.messages.some((m) => m.id === normalized.id)) return prev;
-        return {
-          ...prev,
-          messages: mergeCanonicalMessage(prev.messages, normalized, true)
-        };
+        return mergeChannelReply(prev, normalized, true);
       });
     }
 
@@ -389,7 +388,8 @@ export default function ProjectChannel({
         prev
           ? {
               ...prev,
-              messages: prev.messages.filter((m) => m.id !== deletedId)
+              messages: prev.messages.filter((m) => m.id !== deletedId),
+              activeReplies: prev.activeReplies?.filter((m) => m.id !== deletedId)
             }
           : prev
       );
@@ -412,40 +412,13 @@ export default function ProjectChannel({
     };
   }, [onUnlinked, refreshState, state?.link?.channelId, surface]);
 
+  const allMessages = React.useMemo(() => queueMessages(state), [state]);
   const liveRunsByMessageId = useProjectChannelLumineStream({
     channelId: state?.link?.channelId || 0,
-    messages: state?.messages || []
+    messages: allMessages
   });
-  const hasActiveChannelRun =
-    Boolean(
-      state?.messages.some((m) => m.meta?.proposalStatus === 'building')
-    ) || liveRunsByMessageId.size > 0;
-
-  // Opus Gate 1 P1: Auto-scroll the Studio message list to the latest message
-  // on initial load and when new messages arrive while near the bottom, without
-  // yanking the user back down when reading earlier history.
-  const activeChannelIdForScroll = state?.link?.channelId || 0;
-  const messageCountForScroll = state?.messages.length || 0;
-  useEffect(() => {
-    const el = listRef.current;
-    if (!el || !activeChannelIdForScroll || messageCountForScroll === 0) {
-      return;
-    }
-    const isInitialForChannel =
-      autoScrolledChannelIdRef.current !== activeChannelIdForScroll;
-    if (isInitialForChannel || stickToBottomRef.current) {
-      el.scrollTop = el.scrollHeight;
-      autoScrolledChannelIdRef.current = activeChannelIdForScroll;
-      stickToBottomRef.current = true;
-    }
-  }, [activeChannelIdForScroll, messageCountForScroll]);
-
-  function handleMessageListScroll() {
-    const el = listRef.current;
-    if (!el) return;
-    stickToBottomRef.current =
-      el.scrollHeight - el.scrollTop - el.clientHeight < 96;
-  }
+  const askQueue = resolveAskQueue(allMessages, liveRunsByMessageId, state?.cliDuty);
+  const hasActiveChannelRun = askQueue.count > 0;
 
   useEffect(() => {
     if (state) {
@@ -642,13 +615,13 @@ export default function ProjectChannel({
       if (res?.message) {
         setState((prev) => {
           if (!prev) return prev;
-          let nextMsgs = mergeCanonicalMessage(prev.messages, res.message, false);
+          let next = mergeChannelReply(prev, res.message, false);
           const autoReplyMsg =
             res.proposalMessage || res.lumineAutoPrompt?.message || null;
           if (autoReplyMsg) {
-            nextMsgs = mergeCanonicalMessage(nextMsgs, autoReplyMsg, false);
+            next = mergeChannelReply(next, autoReplyMsg, false);
           }
-          return { ...prev, messages: nextMsgs };
+          return next;
         });
       }
       if (
@@ -679,16 +652,14 @@ export default function ProjectChannel({
       const res = await askLumineOnProjectChannelMessage({
         buildId: state.build.id,
         messageId,
+        ...(target?.queueDraft ? { queueDraft: true } : {}),
         ...(target?.targetRunner ? { targetRunner: target.targetRunner } : {}),
         ...(target?.targetAgentId ? { targetAgentId: target.targetAgentId } : {})
       });
       if (res?.message) {
         setState((prev) =>
           prev
-            ? {
-                ...prev,
-                messages: mergeCanonicalMessage(prev.messages, res.message, false)
-              }
+            ? mergeChannelReply(prev, res.message, false)
             : prev
         );
       }
@@ -829,10 +800,7 @@ export default function ProjectChannel({
       if (res?.message) {
         setState((prev) =>
           prev
-            ? {
-                ...prev,
-                messages: mergeCanonicalMessage(prev.messages, res.message, false)
-              }
+            ? mergeChannelReply(prev, res.message, false)
             : prev
         );
       }
@@ -859,10 +827,7 @@ export default function ProjectChannel({
       if (res?.message) {
         setState((prev) =>
           prev
-            ? {
-                ...prev,
-                messages: mergeCanonicalMessage(prev.messages, res.message, false)
-              }
+            ? mergeChannelReply(prev, res.message, false)
             : prev
         );
       }
@@ -889,10 +854,7 @@ export default function ProjectChannel({
       if (res?.message) {
         setState((prev) =>
           prev
-            ? {
-                ...prev,
-                messages: mergeCanonicalMessage(prev.messages, res.message, false)
-              }
+            ? mergeChannelReply(prev, res.message, false)
             : prev
         );
       }
@@ -919,10 +881,7 @@ export default function ProjectChannel({
       if (res?.message) {
         setState((prev) =>
           prev
-            ? {
-                ...prev,
-                messages: mergeCanonicalMessage(prev.messages, res.message, false)
-              }
+            ? mergeChannelReply(prev, res.message, false)
             : prev
         );
       }
@@ -951,10 +910,7 @@ export default function ProjectChannel({
       if (createdMsg) {
         setState((prev) =>
           prev
-            ? {
-                ...prev,
-                messages: mergeCanonicalMessage(prev.messages, createdMsg, false)
-              }
+            ? mergeChannelReply(prev, createdMsg, false)
             : prev
         );
       }
@@ -985,10 +941,7 @@ export default function ProjectChannel({
       if (res?.message) {
         setState((prev) =>
           prev
-            ? {
-                ...prev,
-                messages: mergeCanonicalMessage(prev.messages, res.message, false)
-              }
+            ? mergeChannelReply(prev, res.message, false)
             : prev
         );
       }
@@ -1189,11 +1142,9 @@ export default function ProjectChannel({
       {studioBridge?.studioTopNoticeSlot || null}
       {error ? <div className={errorBannerClass}>{error}</div> : null}
 
-      <div
-        ref={listRef}
-        className={messageListClass}
-        data-testid="project-channel-message-list"
-        onScroll={handleMessageListScroll}
+      <ProjectMessageList
+        channelId={state.link?.channelId || 0}
+        testId="project-channel-message-list"
       >
         {state.messages.length === 0 ? (
           <div
@@ -1220,6 +1171,7 @@ export default function ProjectChannel({
               publishedArtifactVersionId={state.build.publishedArtifactVersionId}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
+              askQueue={askQueue}
               activeRunState={
                 hasActiveChannelRun
                   ? 'running'
@@ -1255,7 +1207,7 @@ export default function ProjectChannel({
             />
           ))
         )}
-      </div>
+      </ProjectMessageList>
 
       {state.permissions.canWrite ? (
         <div className={studioComposerOuterClass}>

@@ -4,7 +4,7 @@ import { observeInvitation } from './classVisibility';
 
 export default function useClassVisibility<T extends Element>(
   active: boolean,
-  detail: 'home' | 'videos' | 'teacher_home' | 'classes',
+  detail: 'teacher_home' | 'classes',
   classroomId?: number
 ) {
   const record = useAppContext((v) => v.requestHelpers.recordClassroomEvent);

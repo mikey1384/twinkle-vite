@@ -1,3 +1,4 @@
+import type { AskQueue } from './askQueue';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import {
@@ -15,6 +16,7 @@ import type {
 } from '~/containers/Build/PreviewPanel/types';
 import { useAppContext } from '~/contexts';
 import ProjectMessageRow from './ProjectMessageRow';
+import ProjectMessageList from './ProjectMessageList';
 import StudioReplyBar from './StudioReplyBar';
 import type {
   AskLumineTargetOptions,
@@ -26,7 +28,6 @@ import type {
 import {
   composerInputClass,
   composerWrapClass,
-  messageListClass,
   openStudioBtnClass,
   playBtnClass,
   sendBtnClass,
@@ -134,11 +135,11 @@ export default function InPlacePreviewModal({
   isOpen,
   initialTab = 'preview',
   focusPaths = [],
-  versionLabel,
   artifactVersionId,
   state,
   messages,
   liveRunsByMessageId,
+  askQueue,
   activeRunState = 'idle',
   actionBusyId,
   onPortalContainerChange,
@@ -165,6 +166,7 @@ export default function InPlacePreviewModal({
   state: ProjectChannelState;
   messages: ProjectChannelMessage[];
   liveRunsByMessageId?: Map<number, ProjectChannelLiveRunState>;
+  askQueue?: AskQueue;
   activeRunState?: 'idle' | 'running' | 'paused';
   actionBusyId: string;
   onPortalContainerChange?: (el: HTMLDivElement | null) => void;
@@ -244,7 +246,7 @@ export default function InPlacePreviewModal({
       if (hasWorkspacePermissions && loadBuild) {
         try {
           workspaceData = await loadBuild(state.build.id, {
-            fromWriter: false
+            fromWriter: true
           });
         } catch {
           workspaceData = null;
@@ -284,11 +286,9 @@ export default function InPlacePreviewModal({
           primaryArtifactId: b.primaryArtifactId
             ? Number(b.primaryArtifactId)
             : null,
-          currentArtifactVersionId:
-            artifactVersionId ||
-            (b.currentArtifactVersionId
-              ? Number(b.currentArtifactVersionId)
-              : null),
+          currentArtifactVersionId: b.currentArtifactVersionId
+            ? Number(b.currentArtifactVersionId)
+            : null,
           publishedArtifactVersionId: b.publishedArtifactVersionId
             ? Number(b.publishedArtifactVersionId)
             : null,
@@ -415,7 +415,7 @@ export default function InPlacePreviewModal({
           ? versionsRes.versions
           : [];
         const currentVerId = Number(
-          artifactVersionId || snapshot!.build.currentArtifactVersionId || 0
+          snapshot!.build.currentArtifactVersionId || 0
         );
         const currentIdx = currentVerId
           ? versions.findIndex((v: any) => Number(v?.id) === currentVerId)
@@ -450,7 +450,6 @@ export default function InPlacePreviewModal({
     };
   }, [
     activeTab,
-    artifactVersionId,
     isOpen,
     listBuildArtifacts,
     listBuildArtifactVersions,
@@ -538,10 +537,11 @@ export default function InPlacePreviewModal({
       onClose={onClose}
       title={state.build.title}
       badge={
-        versionLabel ||
-        (state.build.latestVersionNumber > 0
-          ? `v${state.build.latestVersionNumber}`
-          : 'Preview')
+        loading || !snapshot
+          ? 'Preview'
+          : snapshot.hasCodeAccess
+            ? 'Current draft'
+            : 'Published'
       }
       tabs={tabs}
       activeTabId={effectiveActiveTab}
@@ -581,7 +581,10 @@ export default function InPlacePreviewModal({
               {state.channel?.channelName || state.build.title}
             </span>
           </div>
-          <div className={messageListClass}>
+          <ProjectMessageList
+            channelId={state.link?.channelId || 0}
+            testId="preview-project-message-list"
+          >
             {messages.map((msg) => (
               <ProjectMessageRow
                 key={msg.id}
@@ -591,6 +594,7 @@ export default function InPlacePreviewModal({
                 cliDuty={state.permissions.isFounder ? state.cliDuty : null}
                 ownerUsername={state.build.ownerUsername}
                 isFounder={state.permissions.isFounder}
+                askQueue={askQueue}
                 activeRunState={activeRunState}
                 actionBusyId={actionBusyId}
                 onAskLumine={onAskLumine}
@@ -626,7 +630,7 @@ export default function InPlacePreviewModal({
                 }
               />
             ))}
-          </div>
+          </ProjectMessageList>
           {state.permissions.canWrite && onSendMessage ? (
             <div className={studioComposerOuterClass}>
               {replyTarget ? (
@@ -766,12 +770,7 @@ export default function InPlacePreviewModal({
                       currentCode={activeFile?.content || ''}
                       filePath={activeFile?.path || '/index.html'}
                       previousLabel="Previous version"
-                      currentLabel={
-                        versionLabel ||
-                        (state.build.latestVersionNumber > 0
-                          ? `v${state.build.latestVersionNumber}`
-                          : 'Current')
-                      }
+                      currentLabel="Current draft"
                     />
                   </div>
                 </div>

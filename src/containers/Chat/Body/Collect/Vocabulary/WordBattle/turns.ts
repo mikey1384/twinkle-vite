@@ -38,6 +38,7 @@ export type BattleEvent =
       crit: boolean;
       endure: boolean;
       focusBonus: number;
+      heldDamage?: number;
       overdrive?: boolean;
       momentumBonus?: number;
       staggered?: boolean;
@@ -52,6 +53,7 @@ export type BattleEvent =
       kind: 'hit';
       halfHearts: number;
       softened: boolean;
+      heldGuard?: boolean;
       blocked?: boolean;
       telegraphed?: boolean;
       moveName?: string;
@@ -144,6 +146,10 @@ export function eventLine(
   event: BattleEvent,
   { word, attacker, focus }: { word: string; attacker?: string; focus: number }
 ): string | null {
+  if (event.kind === 'attack' && event.heldDamage) {
+    const line = eventLine({ ...event, heldDamage: undefined }, { word, attacker, focus });
+    return `${line} Held card: +${event.heldDamage} damage!`;
+  }
   const W = word.toUpperCase();
   const A = (attacker || word).toUpperCase();
   switch (event.kind) {
@@ -172,6 +178,7 @@ export function eventLine(
       if (event.swift) return 'Lightning dodge! Momentum surges!';
       return focus >= FOCUS_CAP ? 'You saw it coming. Focus is full!' : 'You saw it coming. Focus +1.';
     case 'hit':
+      if (event.heldGuard) return `${A} hits! Your held card saves half a heart.`;
       if (event.blocked) return `Your card took the edge off. Only half the hit gets through.`;
       if (event.telegraphed && event.moveName) {
         return `${W} unleashes ${event.moveName}! Heavy hit!`;

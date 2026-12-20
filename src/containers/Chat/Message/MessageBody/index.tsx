@@ -1235,7 +1235,11 @@ function MessageBody({
                   actionBusyId={projectChannelChat?.actionBusyId || ''}
                   onApproveProposal={projectChannelChat?.onApproveProposal}
                   onDismissProposal={projectChannelChat?.onDismissProposal}
-                  onFallbackCliTask={projectChannelChat?.onFallbackCliTask}
+                  onFallbackCliTask={
+                    projectChannelChat && projectChannelChat.askQueue.count === 1
+                      ? projectChannelChat.onFallbackCliTask
+                      : undefined
+                  }
                   onCancelCliTask={projectChannelChat?.onCancelCliTask}
                   onWatchLumineCode={projectChannelChat?.onWatchLumineCode}
                   onTryOptionB={projectChannelChat?.onTryOptionB}
@@ -1362,6 +1366,7 @@ function MessageBody({
                     messageId={Number(messageId)}
                     cliDuty={projectChannelChat.state.cliDuty}
                     busy={projectChannelChat.actionBusyId === `ask-${messageId}`}
+                    askQueue={projectChannelChat.askQueue}
                     disabled={projectChannelChat.hasActiveLumineRun}
                     testIdPrefix="chat-ask-lumine-btn"
                     onAskLumine={projectChannelChat.onAskLumine}

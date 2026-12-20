@@ -26,11 +26,13 @@ const viteRoot = path.resolve(
 
 test('Codex setup uses managed automatic pickup for one verified assignment', () => {
   const setup = buildAgentSetup(2460, 51, 'Codex')!;
-  assert.equal(setup.watch, 'npx --yes @stage5/lumine@latest channel watch 2460 --agent-id 51 --codex');
+  assert.equal(setup.watch, 'npx --yes @stage5/lumine@latest channel watch 2460 --agent-id 51 --codex --notify-codex');
   assert.ok(setup.prompt.includes(setup.watch));
   assert.ok(setup.prompt.includes('channel agents 2460 --json'));
   assert.ok(setup.prompt.includes('isOnline=true'));
-  assert.ok(setup.prompt.includes('0.4.28'));
+  assert.ok(setup.prompt.includes('0.4.31'));
+  assert.match(setup.prompt, /CODEX_THREAD_ID/);
+  assert.match(setup.prompt, /use a Codex turn/);
   assert.doesNotMatch(setup.prompt, /--exec|--all/);
   assert.equal(buildAgentSetup(0, 51), null);
   assert.equal(buildAgentSetup(2460, Number.NaN), null);
@@ -44,7 +46,7 @@ test('other agents keep their provider and support explicit manual listening', (
     assert.ok(setup.prompt.includes('--exec'));
     assert.ok(setup.prompt.includes('manual listening'));
     assert.ok(!setup.prompt.includes(name));
-    assert.doesNotMatch(setup.prompt, /--codex|--all/);
+    assert.doesNotMatch(setup.prompt, /--codex|--all|--notify-codex|CODEX_THREAD_ID/);
   }
 });
 

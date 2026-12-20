@@ -35,6 +35,7 @@ export type ProjectChannelVoteKind =
   | 'playtest_bug';
 
 export interface ProjectChannelDiffSummary {
+  hasScreenshot?: boolean;
   filesChanged: number;
   addedLines: number;
   removedLines: number;
@@ -121,6 +122,7 @@ export interface ProjectChannelCliDutySummary {
 }
 
 export interface AskLumineTargetOptions {
+  queueDraft?: boolean;
   targetRunner?: 'builtin' | 'cli';
   targetAgentId?: number | null;
 }
@@ -175,6 +177,7 @@ export interface ProjectChannelMessage {
       ownerUserId?: number | null;
       ownerUsername?: string | null;
       taskStatus?: string | null;
+      draftOnly?: boolean;
       isAgentOnline?: boolean | null;
       failureReason?: string | null;
     } | null;
@@ -203,6 +206,7 @@ export interface ProjectChannelCredit {
 }
 
 export interface ProjectChannelSidebarSummary {
+  publicGroupPilot?: boolean;
   buildId: number;
   buildTitle: string;
   buildThumbnailUrl: string | null;
@@ -258,6 +262,7 @@ export interface ProjectChannelState {
     canUseCliMirror: boolean;
   };
   messages: ProjectChannelMessage[];
+  activeReplies?: ProjectChannelMessage[];
   credits: ProjectChannelCredit[];
   eligibleGroups: Array<{
     channelId: number;

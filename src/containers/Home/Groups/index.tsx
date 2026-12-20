@@ -1,7 +1,7 @@
 import Button from '~/components/Button';
 import { useNavigate } from 'react-router-dom';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import GroupItem from './GroupItem';
+import GroupItem, { type GroupProject } from './GroupItem';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import Loading from '~/components/Loading';
@@ -15,6 +15,7 @@ import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 interface GroupsProps {
+  project?: GroupProject;
   id: number;
   creatorId: number;
   description: string;
@@ -117,9 +118,10 @@ export default function Groups() {
         : searchedGroups.length > 0)
   });
 
+  const visibleGroups = stringIsEmpty(searchText) ? groups : searchedGroups;
   const filteredGroups = useMemo(
     () =>
-      groups
+      visibleGroups
         .filter((group: GroupsProps | null): group is GroupsProps =>
           Boolean(group)
         )
@@ -134,7 +136,8 @@ export default function Groups() {
               groupId={group.id}
               allMemberIds={group.allMemberIds}
               groupName={group.channelName}
-              description={group.description || 'No description'}
+              project={group.project}
+              description={group.description || (group.project ? '' : 'No description')}
               thumbPath={group.thumbPath}
               isOwner={group.creatorId === userId}
               isMember={group.allMemberIds.includes(userId)}
@@ -144,37 +147,7 @@ export default function Groups() {
             />
           </div>
         )),
-    [groups, userId]
-  );
-
-  const filteredSearchedGroups = useMemo(
-    () =>
-      searchedGroups
-        .filter((group: GroupsProps | null): group is GroupsProps =>
-          Boolean(group)
-        )
-        .map((group: GroupsProps) => (
-          <div
-            key={group.id}
-            data-scroll-anchor-id={`home-group:${group.id}`}
-            data-scroll-anchor-secondary-id={String(group.id)}
-            data-scroll-anchor-content-key={`group:${group.id}`}
-          >
-            <GroupItem
-              groupId={group.id}
-              allMemberIds={group.allMemberIds}
-              groupName={group.channelName}
-              description={group.description || 'No description'}
-              thumbPath={group.thumbPath}
-              isOwner={group.creatorId === userId}
-              isMember={group.allMemberIds.includes(userId)}
-              members={group.members}
-              pathId={group.pathId}
-              ownerId={group.creatorId}
-            />
-          </div>
-        )),
-    [searchedGroups, userId]
+    [visibleGroups, userId]
   );
 
   const showNoResultsMessage = useMemo(
@@ -242,8 +215,7 @@ export default function Groups() {
           <Loading text={`${searching ? 'Searching' : 'Loading'} Groups...`} />
         ) : (
           <>
-            {stringIsEmpty(searchText) && filteredGroups}
-            {!stringIsEmpty(searchText) && filteredSearchedGroups}
+            {filteredGroups}
             {showNoResultsMessage && (
               <div
                 style={{

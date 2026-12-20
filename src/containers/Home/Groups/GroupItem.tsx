@@ -11,13 +11,21 @@ import {
 import { socket } from '~/constants/sockets/api';
 import { useNavigate } from 'react-router-dom';
 import { Color, mobileMaxWidth } from '~/constants/css';
+import { builderAiTagClass } from '~/components/Build/ProjectChannel/styles';
 import Icon from '~/components/Icon';
 import UsernameText from '~/components/Texts/UsernameText';
 import { getColorFromName } from '~/helpers/stringHelpers';
 import TactileActionButton from '~/components/ContentActions/TactileActionButton';
 import { emitAcceptedChatGroupMembership } from '~/helpers/chatGroupMembership';
 
+export interface GroupProject {
+  buildId: number;
+  title: string;
+  thumbnailUrl: string | null;
+}
+
 export default function GroupItem({
+  project,
   groupId,
   groupName,
   allMemberIds,
@@ -29,6 +37,7 @@ export default function GroupItem({
   members,
   ownerId
 }: {
+  project?: GroupProject;
   groupId: number;
   groupName: string;
   allMemberIds: number[];
@@ -59,6 +68,9 @@ export default function GroupItem({
     return members.find((member) => member.id === ownerId) || null;
   }, [members, ownerId]);
 
+  const imageUrl =
+    project?.thumbnailUrl ||
+    (thumbPath ? `${cloudFrontURL}/thumbs/${thumbPath}/thumb.png` : null);
   const bgColor = getColorFromName(groupName);
 
   return (
@@ -87,19 +99,20 @@ export default function GroupItem({
             height: 7rem;
             margin-right: 1rem;
             @media (max-width: ${mobileMaxWidth}) {
+              grid-row: ${project ? '1 / 4' : '1 / 5'};
               width: 5.6rem;
               height: 5.6rem;
               margin-right: 0.4rem;
             }
           `}
         >
-          {thumbPath ? (
+          {imageUrl ? (
             <img
               loading="lazy"
-              src={`${cloudFrontURL}/thumbs/${thumbPath}/thumb.png`}
+              src={imageUrl}
               alt="Group"
               className={css`
-                border-radius: 50%;
+                border-radius: ${project?.thumbnailUrl ? '18%' : '50%'};
                 width: 100%;
                 height: 100%;
                 object-fit: cover;
@@ -136,6 +149,9 @@ export default function GroupItem({
             className={css`
               display: flex;
               align-items: center;
+              flex-wrap: wrap;
+              row-gap: 0.5rem;
+              overflow-wrap: anywhere;
             `}
           >
             <h2
@@ -147,6 +163,11 @@ export default function GroupItem({
             >
               {groupName}
             </h2>
+            {project && (
+              <span className={builderAiTagClass} style={{ marginLeft: '0.6rem' }}>
+                Lumine Project
+              </span>
+            )}
             {isOwner && (
               <span
                 className={css`
@@ -226,6 +247,9 @@ export default function GroupItem({
             word-break: break-word;
           `}
         >
+          {project && !groupName.toLowerCase().includes(project.title.toLowerCase()) && (
+            <strong style={{ display: 'block' }}>{project.title}</strong>
+          )}
           {description}
         </p>
         <div
@@ -235,6 +259,9 @@ export default function GroupItem({
             margin-top: 1.2rem;
             display: flex;
             justify-content: center;
+            @media (max-width: ${mobileMaxWidth}) {
+              grid-column: ${project ? '1 / -1' : '2 / 3'};
+            }
           `}
         >
           <TactileActionButton

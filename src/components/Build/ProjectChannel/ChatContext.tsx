@@ -34,7 +34,10 @@ import type {
   ProjectChannelVoteKind
 } from './types';
 
+import { mergeReply, queueMessages, resolveAskQueue } from './askQueue';
+
 export interface ProjectChannelChatContextValue {
+  askQueue: ReturnType<typeof resolveAskQueue>;
   state: ProjectChannelState;
   viewerUserId: number;
   messagesById: Map<number, ProjectChannelMessage>;
@@ -96,17 +99,7 @@ function mergeMessagePreservingLocalVotes(
   preserveLocalViewerVotes: boolean
 ) {
   const next = new Map(prevMap);
-  const existing = next.get(incoming.id);
-  next.set(incoming.id, {
-    ...incoming,
-    votes: {
-      ...incoming.votes,
-      viewerVotes:
-        preserveLocalViewerVotes && existing
-          ? existing.votes.viewerVotes
-          : incoming.votes.viewerVotes
-    }
-  });
+  next.set(incoming.id, mergeReply(next.get(incoming.id), incoming, preserveLocalViewerVotes));
   return next;
 }
 
@@ -171,7 +164,7 @@ export function ProjectChannelChatProvider({
   useAgentPresence(state, setState);
   const [messagesById, setMessagesById] = useState<
     Map<number, ProjectChannelMessage>
-  >(() => new Map((initialState?.messages || []).map((m) => [m.id, m])));
+  >(() => new Map(queueMessages(initialState).map((m) => [m.id, m])));
   const [dutySaving, setDutySaving] = useState(false);
   const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
@@ -200,7 +193,7 @@ export function ProjectChannelChatProvider({
     prevInitialChannelIdRef.current = nextChannelId;
     setState(initialState);
     setMessagesById(
-      new Map((initialState?.messages || []).map((m) => [m.id, m]))
+      new Map(queueMessages(initialState).map((m) => [m.id, m]))
     );
     setActionError('');
     if (!initialState?.link || (prevChannelId > 0 && prevChannelId !== nextChannelId)) {
@@ -450,12 +443,11 @@ export function ProjectChannelChatProvider({
     messages: orderedMessages
   });
 
-  const hasActiveLumineRun = useMemo(
-    () =>
-      orderedMessages.some((m) => m.meta?.proposalStatus === 'building') ||
-      liveRunsByMessageId.size > 0,
-    [liveRunsByMessageId.size, orderedMessages]
+  const askQueue = useMemo(
+    () => resolveAskQueue(orderedMessages, liveRunsByMessageId, state?.cliDuty),
+    [liveRunsByMessageId, orderedMessages, state?.cliDuty]
   );
+  const hasActiveLumineRun = askQueue.count > 0;
 
   const handleSendInPlaceMessage = useCallback(
     async (text: string, targetMessageId?: number | null) => {
@@ -637,6 +629,7 @@ export function ProjectChannelChatProvider({
       messagesById,
       liveRunsByMessageId,
       hasActiveLumineRun,
+      askQueue,
       actionBusyId,
       actionError,
       onClearActionError: () => setActionError(''),
@@ -664,6 +657,7 @@ export function ProjectChannelChatProvider({
           const res = await askLumineOnProjectChannelMessage({
             buildId,
             messageId,
+            ...(target?.queueDraft ? { queueDraft: true } : {}),
             ...(target?.targetRunner
               ? { targetRunner: target.targetRunner }
               : {}),
@@ -816,7 +810,7 @@ export function ProjectChannelChatProvider({
         handleOpenInPlacePreview(
           'preview',
           [],
-          artifactVersionId ? `v${artifactVersionId}` : undefined,
+          undefined,
           artifactVersionId || null
         ),
       onInspectDiff: (_messageId: number, paths: string[]) =>
@@ -863,6 +857,7 @@ export function ProjectChannelChatProvider({
     handleUpsertMessage,
     handleWatchLumineCode,
     hasActiveLumineRun,
+    askQueue,
     liveRunsByMessageId,
     messagesById,
     navigate,
@@ -923,8 +918,13 @@ export function ProjectChannelChatProvider({
             versionLabel={inPlacePreview.versionLabel}
             artifactVersionId={inPlacePreview.artifactVersionId}
             state={state}
-            messages={orderedMessages}
+            messages={orderedMessages.filter(
+              (m) =>
+                !state.activeReplies?.some((reply) => reply.id === m.id) ||
+                state.messages.some((row) => row.id === m.id)
+            )}
             liveRunsByMessageId={liveRunsByMessageId}
+            askQueue={askQueue}
             activeRunState={hasActiveLumineRun ? 'running' : 'idle'}
             actionBusyId={actionBusyId}
             onPortalContainerChange={setInPlacePortalContainer}

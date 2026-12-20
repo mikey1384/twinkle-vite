@@ -3617,30 +3617,6 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    // the one-time offer card for teachers; a failed check is "don't show"
-    async loadClassOffer(surface: 'home' | 'videos') {
-      try {
-        const { data } = await request.get(
-          `${URL}/user/classrooms/offer?surface=${surface}`,
-          auth()
-        );
-        return { show: data?.show === true };
-      } catch {
-        return { show: false };
-      }
-    },
-    async answerClassOffer(how: 'dismiss' | 'try' | 'how') {
-      try {
-        const { data } = await request.post(
-          `${URL}/user/classrooms/offer`,
-          { how },
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
-    },
     // one quiet line for a mailbox that already carries several accounts;
     // the emailed code's ticket (a) or the reset link (b) proves the mailbox
     async claimClassHint({

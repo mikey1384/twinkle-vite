@@ -1,3 +1,4 @@
+import type { AskQueue } from './askQueue';
 import TeamBranchSuggestion from './TeamBranchSuggestion';
 import React from 'react';
 import Icon from '~/components/Icon';
@@ -63,6 +64,7 @@ export default function ProjectMessageRow({
   publishedArtifactVersionId,
   ownerUsername,
   isFounder,
+  askQueue,
   activeRunState = 'idle',
   actionBusyId,
   onAskLumine,
@@ -88,6 +90,7 @@ export default function ProjectMessageRow({
   publishedArtifactVersionId?: number;
   ownerUsername: string;
   isFounder: boolean;
+  askQueue?: AskQueue;
   activeRunState?: 'idle' | 'running' | 'paused';
   actionBusyId: string;
   onAskLumine?: (messageId: number, target?: AskLumineTargetOptions) => void;
@@ -191,7 +194,7 @@ export default function ProjectMessageRow({
             actionBusyId={actionBusyId}
             onApproveProposal={onApproveProposal}
             onDismissProposal={onDismissProposal}
-            onFallbackCliTask={onFallbackCliTask}
+            onFallbackCliTask={askQueue && askQueue.count !== 1 ? undefined : onFallbackCliTask}
             onCancelCliTask={onCancelCliTask}
             onWatchLumineCode={onWatchLumineCode}
             onTryOptionB={onTryOptionB}
@@ -316,6 +319,7 @@ export default function ProjectMessageRow({
                 messageId={message.id}
                 cliDuty={cliDuty}
                 busy={actionBusyId === `ask-${message.id}`}
+                askQueue={askQueue}
                 disabled={activeRunState === 'running'}
                 testIdPrefix="ask-lumine-btn"
                 onAskLumine={onAskLumine}

@@ -111,24 +111,6 @@ export function classLine(branchName: string, className: string) {
   return [branchName, className].filter(Boolean).join(' · ');
 }
 
-// The offer card and the hints never share a visit (PLAN.md 5a): whichever
-// shows first marks this tab.
-const DISCOVERY_SESSION_KEY = 'twinkle-class-discovery';
-export function discoveryShownThisVisit() {
-  try {
-    return sessionStorage.getItem(DISCOVERY_SESSION_KEY);
-  } catch {
-    return null;
-  }
-}
-export function markDiscoveryShown(piece: 'card' | 'hint') {
-  try {
-    sessionStorage.setItem(DISCOVERY_SESSION_KEY, piece);
-  } catch {
-    // private windows: the server still shows each piece once
-  }
-}
-
 export const pageClass = css`
   width: 100%;
   max-width: 76rem;
