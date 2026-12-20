@@ -9,7 +9,12 @@ import React, {
 import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
 import { useArtifactWorkspacePortalContainer } from '~/components/ArtifactWorkspace';
-import { agentConnectionLabel, buildAgentSetup } from './agentSetup';
+import {
+  agentConnectionLabel,
+  agentQueueHint,
+  buildAgentSetup,
+  CODEX_PRESET
+} from './agentSetup';
 import Button from '~/components/Button';
 import Input from '~/components/Texts/Input';
 import SwitchButton from '~/components/Buttons/SwitchButton';
@@ -30,7 +35,7 @@ const CUSTOM_NAME = 'Use a custom name';
 const AGENT_PRESETS = [
   'Antigravity',
   'Claude Code',
-  'Codex',
+  CODEX_PRESET,
   'Gemini CLI',
   CUSTOM_NAME
 ];
@@ -718,7 +723,9 @@ export default function RunnerSelectorPill({
             {agents.map((agent) => {
               const isMine = Number(agent.ownerUserId) === Number(viewerUserId);
               const canPauseOrRemove = isMine || isFounder;
-              const setup = isMine ? buildAgentSetup(buildId, agent.id) : null;
+              const setup = isMine
+                ? buildAgentSetup(buildId, agent.id, agent.agentName)
+                : null;
               return (
                 <div
                   key={`manage-${agent.id}`}
@@ -798,10 +805,15 @@ export default function RunnerSelectorPill({
                         {!agent.isEnabled
                           ? 'Tap Resume to connect again.'
                           : agent.isOnline
-                            ? 'Your agent picks up requests automatically.'
-                            : agent.activeWatcherCount > 0
-                              ? 'Ask your AI to check for requests. It won’t answer on its own.'
-                              : 'Paste the prompt into your coding AI on your computer. It will help you sign in and check for requests.'}
+                            ? 'Automatic pickup is connected for your requests.'
+                            : agentQueueHint(agent)}
+                        {agent.isEnabled && !agent.isOnline && (
+                          <div>
+                            {setup.codex
+                              ? 'Paste into Codex on your computer and keep it running. It can pick up your queued requests, reply and edit drafts using your plan. It publishes only when you ask directly.'
+                              : 'Paste the prompt into your coding AI on your computer to set up automatic pickup if supported.'}
+                          </div>
+                        )}
                       </div>
                       {agent.isEnabled ? (
                         <button
@@ -838,8 +850,9 @@ export default function RunnerSelectorPill({
                           Advanced
                         </summary>
                         <p>
-                          Terminal command to listen for requests. Claim them
-                          manually.
+                          {setup.codex
+                            ? 'Start automatic pickup in a new, empty folder. Press Ctrl+C to stop.'
+                            : 'Listen for requests in a terminal. Claim them manually.'}
                         </p>
                         <div className={cmdSnippetClass}>
                           <code>{setup.watch}</code>

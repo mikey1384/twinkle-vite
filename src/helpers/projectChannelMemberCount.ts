@@ -1,5 +1,5 @@
 // Shared member-count helpers for Project Channels where Lumine [Studio AI] is
-// pinned as an always-online synthetic member row (not stored in
+// pinned as a synthetic member row (not stored in
 // msg_channel_members / allMemberIds).
 // Kept free of React/context imports so node/tsx tests can import it directly.
 
@@ -67,6 +67,7 @@ export interface ChatInfoMemberSummaryInput {
   humanOnlineCount: number;
   humanTotalCount: number;
   projectChannel?: PinnedLumineChannelRef | null;
+  lumineOnline?: boolean;
   onlineLabel?: string;
 }
 
@@ -87,6 +88,7 @@ export function getChatInfoMemberSummary({
   humanOnlineCount,
   humanTotalCount,
   projectChannel,
+  lumineOnline = true,
   onlineLabel = 'Online'
 }: ChatInfoMemberSummaryInput): ChatInfoMemberSummary {
   const isGeneralChat = channelId === generalChatId;
@@ -102,7 +104,7 @@ export function getChatInfoMemberSummary({
   });
 
   const lumineCount = includesPinnedLumine ? 1 : 0;
-  const onlineCount = safeHumanOnline + lumineCount;
+  const onlineCount = safeHumanOnline + (lumineOnline ? lumineCount : 0);
   // Only add Lumine to totalCount once the channel's human roster is populated
   // (> 0), so we never show a bogus "2/1 Online" while allMemberIds is loading.
   const totalCount =

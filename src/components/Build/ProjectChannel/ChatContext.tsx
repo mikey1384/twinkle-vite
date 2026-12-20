@@ -1,3 +1,4 @@
+import { useAgentPresence } from './useAgentPresence';
 import { readTeamSuggestion } from './TeamBranchSuggestion';
 import React, {
   createContext,
@@ -166,6 +167,7 @@ export function ProjectChannelChatProvider({
   );
 
   const [state, setState] = useState<ProjectChannelState | null>(initialState);
+  useAgentPresence(state, setState);
   const [messagesById, setMessagesById] = useState<
     Map<number, ProjectChannelMessage>
   >(() => new Map((initialState?.messages || []).map((m) => [m.id, m])));

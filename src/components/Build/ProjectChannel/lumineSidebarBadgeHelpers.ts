@@ -90,6 +90,7 @@ export function computeLumineCliActiveFromCliDuty(
 
 export interface LumineSidebarBadgeState {
   isFounder: boolean;
+  isOnline: boolean;
   lumineCliActive: boolean;
   label: 'Lumine CLI' | 'Studio AI' | 'Listening' | 'Offline';
   showCodeIcon: boolean;
@@ -151,6 +152,7 @@ export function resolveLumineSidebarBadgeState({
     );
     return {
       isFounder: true,
+      isOnline: !pending,
       lumineCliActive,
       label: lumineCliActive ? 'Lumine CLI' : pending ? (pending.activeWatcherCount > 0 ? 'Listening' : 'Offline') : 'Studio AI',
       showCodeIcon: lumineCliActive,
@@ -172,6 +174,7 @@ export function resolveLumineSidebarBadgeState({
 
   return {
     isFounder: false,
+    isOnline: true,
     lumineCliActive,
     label: lumineCliActive ? 'Lumine CLI' : 'Studio AI',
     showCodeIcon: lumineCliActive,

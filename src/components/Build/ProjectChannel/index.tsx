@@ -1,3 +1,4 @@
+import { useAgentPresence } from './useAgentPresence';
 import { readTeamSuggestion } from './TeamBranchSuggestion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -147,6 +148,7 @@ export default function ProjectChannel({
   );
 
   const [state, setState] = useState<ProjectChannelState | null>(initialState);
+  useAgentPresence(state, setState);
   const [loading, setLoading] = useState(!initialState);
   const [error, setError] = useState('');
   const [composerText, setComposerText] = useState('');

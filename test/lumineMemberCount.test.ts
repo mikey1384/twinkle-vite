@@ -12,6 +12,20 @@ import {
 const GENERAL_CHAT_ID = 2;
 const viteRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
+test('unavailable helper remains on the roster without inflating Online', () => {
+  const summary = getChatInfoMemberSummary({
+    channelId: 901,
+    generalChatId: GENERAL_CHAT_ID,
+    isTwoPeople: false,
+    humanOnlineCount: 3,
+    humanTotalCount: 29,
+    projectChannel: { buildId: 42 },
+    lumineOnline: false
+  });
+  assert.equal(summary.includesPinnedLumine, true);
+  assert.equal(summary.membersText, '3/30 Online');
+});
+
 test('project channel small group counts pinned Lumine in both online and total counts', () => {
   // Alzebra Studio screenshot case: mikey (online) + OverClassified (online/busy) + Lumine (Studio AI)
   const allOnline = getChatInfoMemberSummary({

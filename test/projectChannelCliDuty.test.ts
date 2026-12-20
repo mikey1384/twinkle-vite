@@ -7,7 +7,7 @@ import {
   applyProjectChannelLumineStreamEvent,
   reconcileLiveRunsWithMessages
 } from '../src/components/Build/ProjectChannel/lumineStreamState';
-import { agentConnectionLabel, buildAgentSetup } from '../src/components/Build/ProjectChannel/agentSetup';
+import { agentConnectionLabel, agentQueueHint, buildAgentSetup } from '../src/components/Build/ProjectChannel/agentSetup';
 import {
   computeClampedPopoverPosition,
   computeLumineCliActiveFromCliDuty,
@@ -24,15 +24,28 @@ const viteRoot = path.resolve(
   '..'
 );
 
-test('setup prompt targets a single assignment and its terminal fallback, with no automatic handler', () => {
-  const setup = buildAgentSetup(2460, 51)!;
-  assert.equal(setup.watch, 'lumine channel watch 2460 --agent-id 51');
+test('Codex setup uses managed automatic pickup for one verified assignment', () => {
+  const setup = buildAgentSetup(2460, 51, 'Codex')!;
+  assert.equal(setup.watch, 'npx --yes @stage5/lumine@latest channel watch 2460 --agent-id 51 --codex');
   assert.ok(setup.prompt.includes(setup.watch));
-  assert.ok(setup.prompt.includes('lumine channel agents 2460 --json'));
+  assert.ok(setup.prompt.includes('channel agents 2460 --json'));
+  assert.ok(setup.prompt.includes('isOnline=true'));
+  assert.ok(setup.prompt.includes('0.4.28'));
   assert.doesNotMatch(setup.prompt, /--exec|--all/);
   assert.equal(buildAgentSetup(0, 51), null);
   assert.equal(buildAgentSetup(2460, Number.NaN), null);
   assert.equal(buildAgentSetup(2460, '5; id' as unknown as number), null);
+});
+
+test('other agents keep their provider and support explicit manual listening', () => {
+  for (const name of ['Antigravity', 'Claude Code', 'Gemini CLI', 'Codex; touch x']) {
+    const setup = buildAgentSetup(2460, 51, name)!;
+    assert.equal(setup.watch, 'npx --yes @stage5/lumine@latest channel watch 2460 --agent-id 51');
+    assert.ok(setup.prompt.includes('--exec'));
+    assert.ok(setup.prompt.includes('manual listening'));
+    assert.ok(!setup.prompt.includes(name));
+    assert.doesNotMatch(setup.prompt, /--codex|--all/);
+  }
 });
 
 test('the terminal fallback never interpolates a custom AI name as an ID', () => {
@@ -351,6 +364,7 @@ test('Lumine sidebar badge resolves states and role-based actions without leakin
   });
   assert.equal(ownerCli.isFounder, true);
   assert.equal(ownerCli.lumineCliActive, true);
+  assert.equal(ownerCli.isOnline, true);
   assert.equal(ownerCli.label, 'Lumine CLI');
   assert.equal(ownerCli.showCodeIcon, true);
   assert.equal(ownerCli.showChevron, true);
@@ -362,6 +376,8 @@ test('Lumine sidebar badge resolves states and role-based actions without leakin
   assert.equal(ownerCli.cliDuty?.defaultCliAgentId, 7);
 
   const listener = { ...offlineAgent, activeWatcherCount: 1 };
+  assert.match(agentQueueHint(listener), /manual pickup/);
+  assert.match(agentQueueHint(offlineAgent), /until your AI connects/);
   assert.equal(agentConnectionLabel(listener), 'Listening only');
   assert.equal(agentConnectionLabel(pausedAgent), 'Paused');
   assert.equal(agentConnectionLabel(onlineAgent), 'Auto-pickup connected');
@@ -372,6 +388,7 @@ test('Lumine sidebar badge resolves states and role-based actions without leakin
     },
     viewerUserId: 10
   });
+  assert.equal(listening.isOnline, false);
   assert.equal(listening.label, 'Listening');
   assert.equal(listening.lumineCliActive, false);
 
@@ -386,6 +403,7 @@ test('Lumine sidebar badge resolves states and role-based actions without leakin
   });
   assert.equal(ownerOffline.isFounder, true);
   assert.equal(ownerOffline.lumineCliActive, false);
+  assert.equal(ownerOffline.isOnline, false);
   assert.equal(ownerOffline.label, 'Offline');
   assert.equal(ownerOffline.showCodeIcon, false);
   assert.equal(ownerOffline.showChevron, true);
@@ -433,6 +451,7 @@ test('Lumine sidebar badge resolves states and role-based actions without leakin
   });
   assert.equal(memberBuiltin.isFounder, false);
   assert.equal(memberBuiltin.lumineCliActive, false);
+  assert.equal(memberBuiltin.isOnline, true);
   assert.equal(memberBuiltin.label, 'Studio AI');
   assert.equal(memberBuiltin.showCodeIcon, false);
   assert.equal(memberBuiltin.showChevron, false);

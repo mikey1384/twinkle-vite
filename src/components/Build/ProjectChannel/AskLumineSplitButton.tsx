@@ -1,4 +1,4 @@
-import { agentConnectionLabel } from './agentSetup';
+import { agentConnectionLabel, agentQueueHint } from './agentSetup';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
@@ -196,7 +196,7 @@ export default function AskLumineSplitButton({
         type="button"
         className={splitChevronBtnClass}
         disabled={busy || disabled}
-        aria-label="Choose runner for this message"
+        aria-label="Choose who handles this message"
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         onClick={() => setMenuOpen((prev) => !prev)}
@@ -212,6 +212,12 @@ export default function AskLumineSplitButton({
           data-testid={`${testIdPrefix}-menu-${messageId}`}
         >
           <div className={menuHeaderClass}>Run this message with</div>
+          {activeDefaultAgent && !activeDefaultAgent.isOnline && (
+            <div style={{ padding: '0.3rem 0.65rem', fontSize: '1.15rem' }}>
+              {agentQueueHint(activeDefaultAgent)} Choose Built-in Lumine to
+              start now.
+            </div>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -268,14 +274,10 @@ export default function AskLumineSplitButton({
                   className={dotClass}
                   data-online={agent.isOnline ? 'true' : 'false'}
                 />
-                <span
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  {agent.agentName} ({agent.ownerUsername}) · {agentConnectionLabel(agent)}
+                <span style={{ overflowWrap: 'anywhere' }}>
+                  {agent.agentName} ({agent.ownerUsername})
+                  <br />
+                  {agentConnectionLabel(agent)}
                 </span>
               </span>
               {defaultAgentId === agent.id ? (

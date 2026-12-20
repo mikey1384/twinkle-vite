@@ -21,8 +21,7 @@ import RunnerSelectorPill from '~/components/Build/ProjectChannel/RunnerSelector
 import { resolveLumineSidebarBadgeState } from '~/components/Build/ProjectChannel/lumineSidebarBadgeHelpers';
 import type {
   ProjectChannelCliAgent,
-  ProjectChannelSidebarSummary,
-  ProjectChannelState
+  ProjectChannelSidebarSummary
 } from '~/components/Build/ProjectChannel/types';
 import { css } from '@emotion/css';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
@@ -79,7 +78,10 @@ const lumineOnlineDotClass = css`
   width: 1.15rem;
   height: 1.15rem;
   border-radius: 50%;
-  background-color: #22c55e;
+  background-color: #cbd5e1;
+  &[data-online='true'] {
+    background-color: #22c55e;
+  }
   border: 2px solid #ffffff;
 `;
 
@@ -194,9 +196,42 @@ const lumineCliBtnClass = css`
   }
 `;
 
+export function usePinnedLumineRowProps(
+  channelId: number,
+  projectChannel: ProjectChannelSidebarSummary | null,
+  viewerUserId: number
+) {
+  const projectChannelChat = useProjectChannelChat();
+  const projectChannelState =
+    projectChannelChat?.state?.link &&
+    Number(projectChannelChat.state.link.channelId) === Number(channelId)
+      ? projectChannelChat.state
+      : null;
+  const badgeState = useMemo(
+    () =>
+      resolveLumineSidebarBadgeState({
+        projectChannel,
+        projectChannelState,
+        viewerUserId
+      }),
+    [projectChannel, projectChannelState, viewerUserId]
+  );
+
+  return {
+    badgeState,
+    viewerUserId,
+    cliDutyBusy: Boolean(projectChannelChat?.cliDutyBusy),
+    canAssignAgent: Boolean(projectChannelState?.permissions?.canWrite),
+    onSetDefaultRunner: projectChannelChat?.onSetDefaultRunner,
+    onAssignCliAgent: projectChannelChat?.onAssignCliAgent,
+    onUpdateCliAgent: projectChannelChat?.onUpdateCliAgent,
+    onRemoveCliAgent: projectChannelChat?.onRemoveCliAgent,
+    onOpenCliGuide: projectChannelChat?.onOpenCliGuide
+  };
+}
+
 export function LuminePinnedMemberRow({
-  projectChannel,
-  projectChannelState,
+  badgeState,
   viewerUserId = 0,
   cliDutyBusy = false,
   canAssignAgent = true,
@@ -206,8 +241,7 @@ export function LuminePinnedMemberRow({
   onRemoveCliAgent,
   onOpenCliGuide
 }: {
-  projectChannel?: ProjectChannelSidebarSummary | null;
-  projectChannelState?: ProjectChannelState | null;
+  badgeState: ReturnType<typeof resolveLumineSidebarBadgeState>;
   viewerUserId?: number;
   cliDutyBusy?: boolean;
   canAssignAgent?: boolean;
@@ -225,18 +259,9 @@ export function LuminePinnedMemberRow({
   }) => Promise<void> | void;
   onRemoveCliAgent?: (agentId: number) => Promise<void> | void;
   onOpenCliGuide?: (agentLabel?: string | null) => void;
-} = {}) {
+}) {
+  const presence = badgeState.isOnline ? 'Online' : badgeState.label;
   const [fallbackCliGuideOpen, setFallbackCliGuideOpen] = useState(false);
-  const badgeState = useMemo(
-    () =>
-      resolveLumineSidebarBadgeState({
-        projectChannel,
-        projectChannelState,
-        viewerUserId
-      }),
-    [projectChannel, projectChannelState, viewerUserId]
-  );
-
   return (
     <div
       className={lumineMemberRowClass}
@@ -255,8 +280,10 @@ export function LuminePinnedMemberRow({
         </div>
         <span
           className={lumineOnlineDotClass}
-          aria-label="Online"
-          title="Online"
+          data-online={badgeState.isOnline}
+          role="img"
+          aria-label={presence}
+          title={presence}
         />
       </div>
       <div className={lumineMemberLabelWrapClass}>
@@ -366,6 +393,7 @@ export default function Members({
   loadMoreMembersShown,
   members,
   onlineMemberObj,
+  pinnedLumineRowProps,
   projectChannel: projectChannelProp,
   theme
 }: {
@@ -379,6 +407,7 @@ export default function Members({
   loadMoreMembersShown: boolean;
   members: any[];
   onlineMemberObj: any;
+  pinnedLumineRowProps: ReturnType<typeof usePinnedLumineRowProps>;
   projectChannel?: ProjectChannelSidebarSummary | null;
   theme: string;
 }) {
@@ -399,12 +428,6 @@ export default function Members({
   );
   const activeProjectChannel =
     projectChannelProp !== undefined ? projectChannelProp : contextProjectChannel;
-  const projectChannelChat = useProjectChannelChat();
-  const matchingProjectChannelState =
-    projectChannelChat?.state?.link &&
-    Number(projectChannelChat.state.link.channelId) === Number(channelId)
-      ? projectChannelChat.state
-      : null;
   const isTwoPeople =
     isTwoPeopleProp !== undefined ? isTwoPeopleProp : contextIsTwoPeople;
   const userId = useKeyContext((v) => v.myState.userId);
@@ -472,19 +495,6 @@ export default function Members({
     channelId,
     generalChatId: GENERAL_CHAT_ID
   });
-  const pinnedLumineRowProps = {
-    projectChannel: activeProjectChannel,
-    projectChannelState: matchingProjectChannelState,
-    viewerUserId: userId,
-    cliDutyBusy: Boolean(projectChannelChat?.cliDutyBusy),
-    canAssignAgent: Boolean(matchingProjectChannelState?.permissions?.canWrite),
-    onSetDefaultRunner: projectChannelChat?.onSetDefaultRunner,
-    onAssignCliAgent: projectChannelChat?.onAssignCliAgent,
-    onUpdateCliAgent: projectChannelChat?.onUpdateCliAgent,
-    onRemoveCliAgent: projectChannelChat?.onRemoveCliAgent,
-    onOpenCliGuide: projectChannelChat?.onOpenCliGuide
-  };
-
   return (
     <ErrorBoundary componentPath="Chat/RightMenu/ChatInfo/Members/index">
       <div

@@ -1,6 +1,6 @@
 import CrewTrackerPanel from '../../CrewChat/CrewTrackerPanel';
 import React, { memo, useCallback, useContext, useMemo, useState } from 'react';
-import Members from './Members';
+import Members, { usePinnedLumineRowProps } from './Members';
 import ChannelDetails from './ChannelDetails';
 import AIChatMenu from './AIChatMenu';
 import { css } from '@emotion/css';
@@ -208,6 +208,12 @@ function ChatInfo({
     [isZeroChat, isCielChat]
   );
 
+  const pinnedLumineRowProps = usePinnedLumineRowProps(
+    selectedChannelId,
+    currentChannel?.projectChannel || null,
+    myId
+  );
+  const lumineOnline = pinnedLumineRowProps.badgeState.isOnline;
   const memberSummary = useMemo(
     () =>
       getChatInfoMemberSummary({
@@ -218,6 +224,7 @@ function ChatInfo({
         humanOnlineCount: onlineChannelMembers.length,
         humanTotalCount: allMemberIds?.length || 0,
         projectChannel: currentChannel?.projectChannel || null,
+        lumineOnline,
         onlineLabel
       }),
     [
@@ -225,6 +232,7 @@ function ChatInfo({
       currentChannel?.twoPeople,
       currentChannel?.projectChannel,
       isAIChat,
+      lumineOnline,
       onlineChannelMembers.length,
       allMemberIds?.length
     ]
@@ -540,6 +548,7 @@ function ChatInfo({
             ) : null
           }
           members={displayedChannelMembers}
+          pinnedLumineRowProps={pinnedLumineRowProps}
           projectChannel={currentChannel?.projectChannel || null}
           theme={displayedThemeColor}
           loadMoreMembersShown={currentChannel?.loadMoreMembersShown}
