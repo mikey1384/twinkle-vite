@@ -1,3 +1,4 @@
+import { useCanAskTeamLumine } from '~/components/Build/ProjectChannel/teamChatLumineAccess';
 import React, {
   useCallback,
   useContext,
@@ -254,6 +255,10 @@ export default function MessageInput({
     () => isZeroChannel || isCielChannel,
     [isZeroChannel, isCielChannel]
   );
+  // Team Chat spends Energy on Ask Lumine only. Ordinary messages must
+  // retain the group composer and never wait for a balance or recharge.
+  const canAskTeamLumine = useCanAskTeamLumine(selectedChannelId);
+  const showEnergy = isAIChannel || canAskTeamLumine;
   const openWand = useCommentOpenWand({ disabled: isAIChannel });
   const aiInputDisabled = useMemo(
     () => AI_FEATURES_DISABLED && isAIChannel,
@@ -351,6 +356,7 @@ export default function MessageInput({
   const aiUsagePolicyCardRef = useRef<HTMLDivElement | null>(null);
   const aiUsagePolicyHeightRef = useRef(0);
   const isAIChannelRef = useRef(false);
+  const showEnergyRef = useRef(showEnergy);
   const isMountedRef = useRef(true);
   const [wandModalOrigin, setWandModalOrigin] = useState<{
     channelId: number;
@@ -368,6 +374,7 @@ export default function MessageInput({
 
   aiUsagePolicyRef.current = aiUsagePolicy;
   isAIChannelRef.current = isAIChannel;
+  showEnergyRef.current = showEnergy;
   aiMessageSaveErrorContextRef.current = {
     selectedChannelId,
     selectedTab,
@@ -434,7 +441,7 @@ export default function MessageInput({
   }, [selectedChannelId, subchannelId, innerRef]);
 
   useEffect(() => {
-    if (!isAIChannel || !myId) {
+    if (!showEnergy || !myId) {
       setAiUsagePolicy(null);
       setAiUsagePolicyLoadFailed(false);
       setAiUsagePolicyLoading(false);
@@ -446,13 +453,13 @@ export default function MessageInput({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAIChannel, myId, selectedChannelId]);
+  }, [showEnergy, myId, selectedChannelId]);
 
   useEffect(() => {
-    if (!isAIChannel || !globalAiUsagePolicy) return;
+    if (!showEnergy || !globalAiUsagePolicy) return;
     applyConfirmedAiUsagePolicy(globalAiUsagePolicy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [globalAiUsagePolicy, isAIChannel]);
+  }, [globalAiUsagePolicy, showEnergy]);
 
   useEffect(() => {
     let animationFrame: number | null = null;
@@ -500,6 +507,7 @@ export default function MessageInput({
     aiUsagePolicyLoadFailed,
     aiUsagePolicyLoading,
     aiUsageResetLoading,
+    showEnergy,
     isAIChannel
   ]);
 
@@ -1291,7 +1299,7 @@ export default function MessageInput({
   }: {
     isCancelled?: () => boolean;
   } = {}) {
-    if (!isAIChannel || !myId) return null;
+    if (!showEnergy || !myId) return null;
     if (!isCancelled()) {
       setAiUsagePolicyLoading(true);
     }
@@ -1371,14 +1379,14 @@ export default function MessageInput({
   }
 
   function renderAiUsagePolicy() {
-    if (!isAIChannel) return null;
+    if (!showEnergy) return null;
     if (!aiUsagePolicy) {
       if (!aiUsagePolicyLoadFailed) return null;
       return (
         <div ref={aiUsagePolicyCardRef} className={aiUsagePolicyRetryCls}>
           <div className={aiUsagePolicyRetryTextCls}>
             <b>AI Energy did not load.</b>
-            <span>Try again before sending a message.</span>
+            {isAIChannel && <span>Try again before sending a message.</span>}
           </div>
           <Button
             variant="soft"
@@ -1459,7 +1467,7 @@ export default function MessageInput({
         }
       });
     }
-    if (!isAIChannelRef.current) return;
+    if (!showEnergyRef.current) return;
     setAiUsagePolicy((policy) => ({
       ...nextPolicy,
       ...(policy?.communityFundResetEligibility &&
@@ -1644,7 +1652,7 @@ export default function MessageInput({
   function reportAiUsagePolicyHeight() {
     const policyCard = aiUsagePolicyCardRef.current;
     let height = 0;
-    if (isAIChannel && policyCard) {
+    if (showEnergy && policyCard) {
       const { marginBottom, marginTop } = window.getComputedStyle(policyCard);
       height = Math.ceil(
         policyCard.getBoundingClientRect().height +

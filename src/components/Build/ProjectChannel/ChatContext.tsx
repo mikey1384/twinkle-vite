@@ -1,3 +1,4 @@
+import { TeamChatLumineChannel, teamChatLumineChannel } from './teamChatLumineAccess';
 import { useAgentPresence } from './useAgentPresence';
 import { readTeamSuggestion } from './TeamBranchSuggestion';
 import React, {
@@ -872,7 +873,11 @@ export function ProjectChannelChatProvider({
 
   return (
     <ProjectChannelChatContext.Provider value={contextValue}>
-      {children}
+      <TeamChatLumineChannel.Provider
+        value={teamChatLumineChannel(state, viewerUserId)}
+      >
+        {children}
+      </TeamChatLumineChannel.Provider>
       {actionError ? (
         <div
           role="alert"

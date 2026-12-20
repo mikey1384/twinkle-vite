@@ -1,3 +1,4 @@
+import { useCanAskTeamLumine } from '~/components/Build/ProjectChannel/teamChatLumineAccess';
 import TeamBranchSuggestion, {readTeamSuggestion} from '~/components/Build/ProjectChannel/TeamBranchSuggestion';
 import React, {
   memo,
@@ -206,6 +207,7 @@ function MessageBody({
   const [blockedMessageRevealed, setBlockedMessageRevealed] = useState(false);
   const blockList = useBlockedUsers();
   const projectChannelChat = useProjectChannelChat();
+  const canAskTeamLumine = useCanAskTeamLumine(channelId);
   const projectChannelMsg =
     projectChannelChat && Number(messageId || 0) > 0
       ? projectChannelChat.messagesById.get(Number(messageId)) || null
@@ -1335,7 +1337,7 @@ function MessageBody({
                 key={messageId}
                 suggestion={teamSuggestion}
                 messageId={Number(messageId)}
-                isFounder={!!projectChannelChat?.state.permissions.isFounder}
+                isFounder={canAskTeamLumine}
                 busy={!!projectChannelChat?.hasActiveLumineRun}
               />
             )}
@@ -1349,12 +1351,12 @@ function MessageBody({
             !isEditing &&
             !message?.isDeleted &&
             Number(messageId) > 0 &&
-            ((projectChannelChat.state?.permissions?.isFounder &&
+            ((canAskTeamLumine &&
               Boolean(String(content || '').trim())) ||
               projectChannelMeta?.kind === 'member_idea' ||
               (projectChannelMsg?.votes?.upvote_idea || 0) > 0) ? (
               <div className={voteRowClass} style={{ marginTop: '0.55rem' }}>
-                {projectChannelChat.state?.permissions?.isFounder &&
+                {canAskTeamLumine &&
                 Boolean(String(content || '').trim()) ? (
                   <AskLumineSplitButton
                     messageId={Number(messageId)}
