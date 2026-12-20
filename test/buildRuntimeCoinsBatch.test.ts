@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runBuildRuntimeCoinRequest } from '../src/containers/Build/PreviewPanel/helpers/buildRuntimeCoins';
+import {
+  coinRequestError,
+  runBuildRuntimeCoinRequest
+} from '../src/containers/Build/PreviewPanel/helpers/buildRuntimeCoins';
 import { coinConfirmText } from '../src/components/Build/Coins/coinConfirmText';
 import { isMutatingPreviewRequestType } from '../src/containers/Build/PreviewPanel/helpers/previewRequestPolicy';
 
@@ -24,10 +27,33 @@ const batchQuote = {
   ]
 };
 
+const plotItems = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    priceId: 'plot',
+    key: `mc-world:${i}:0`
+  }));
+const fullBatch = { items: plotItems(100), requestId: 'batch-100-1' };
+const fullQuote = {
+  ...batchQuote,
+  appTitle: 'Twinkle Explorers',
+  balance: 1_000_000,
+  itemCount: 100,
+  totalCoins: 1_000_000,
+  priceCoins: 1_000_000,
+  summaryGroups: [
+    { priceId: 'plot', title: 'Extra land plot', count: 100, unitCoins: 10_000, subtotalCoins: 1_000_000 }
+  ]
+};
+
 let batchAppCounter = 0;
 const nextApp = () => `batch-app-${++batchAppCounter}`;
 
-function makeDeps(overrides: { answer?: boolean; quote?: any; purchaseResult?: any } = {}) {
+function makeDeps(overrides: {
+  answer?: boolean;
+  quote?: any;
+  quoteError?: Error;
+  purchaseResult?: any;
+} = {}) {
   const calls: Array<[string, any]> = [];
   const asked: any[] = [];
   return {
@@ -43,7 +69,10 @@ function makeDeps(overrides: { answer?: boolean; quote?: any; purchaseResult?: a
       },
       request: async (operation: string, body: any) => {
         calls.push([operation, body]);
-        if (operation === 'quote-batch') return overrides.quote ?? batchQuote;
+        if (operation === 'quote-batch') {
+          if (overrides.quoteError) throw overrides.quoteError;
+          return overrides.quote ?? batchQuote;
+        }
         return overrides.purchaseResult ?? {
           mode: 'live',
           receipts: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
@@ -103,53 +132,92 @@ test('coins:purchase-batch opens one consolidated modal and commits once with ca
   assert.match(text.batchSummary.destinationLine, /The Coins are removed, so nobody gets them\./);
 });
 
-test('coins:purchase-batch cancellation sends no commit and rejects build_coin_cancelled', async () => {
-  const { calls, asked, deps } = makeDeps({ answer: false });
+test('coins:balance returns the server batch limit and remaining budget unchanged', async () => {
+  const { deps, asked } = makeDeps();
+  const balance = {
+    mode: 'live',
+    batchMaxItems: 100,
+    spendBudget: { userDailyCoins: 1_000_000 },
+    spentToday: 10_000
+  };
+  const result = await runBuildRuntimeCoinRequest('coins:balance', { batchMaxItems: 500 }, {
+    ...deps,
+    request: async (operation, body) => {
+      assert.equal(operation, 'balance');
+      assert.deepEqual(body, {});
+      return balance;
+    }
+  });
+  assert.deepEqual(result, balance);
+  assert.equal(asked.length, 0);
+});
+
+test('coins:purchase-batch confirms 100 plots once and returns every receipt on retry', async () => {
+  const purchaseResult = {
+    mode: 'live',
+    receipts: fullBatch.items.map(({ key }, i) => ({ id: i + 1, key })),
+    totalCoins: fullQuote.totalCoins,
+    balances: { coins: 0 }
+  };
+  const { calls, asked, deps } = makeDeps({ quote: fullQuote, purchaseResult });
+  const result = await runBuildRuntimeCoinRequest('coins:purchase-batch', fullBatch, deps);
+  assert.deepEqual(result, purchaseResult);
+  assert.equal(asked.length, 1);
+  const text = coinConfirmText(asked[0]);
+  assert.equal(text.title, 'Buy 100 land plots?');
+  assert.equal(text.confirmLabel, 'Buy for 1,000,000 Coins');
+  assert.ok('batchSummary' in text && text.batchSummary);
+  assert.equal(text.batchSummary.balanceLine, 'Your balance: 1,000,000 Coins (after: 0 Coins)');
+  assert.deepEqual(calls, [
+    ['quote-batch', fullBatch],
+    ['purchase-batch', {
+      ...fullBatch,
+      expected: { coins: 1_000_000, destination: 'removed', recipientId: null, builders: [] }
+    }]
+  ]);
+
+  // If a reply is lost, the original request ID recovers all 100 receipts.
+  const retry = makeDeps({ quote: { alreadyCharged: true, ...purchaseResult } });
+  const replay = await runBuildRuntimeCoinRequest('coins:purchase-batch', fullBatch, retry.deps);
+  assert.deepEqual(replay, { ...purchaseResult, replayed: true });
+  assert.equal(retry.asked.length, 0);
+  assert.deepEqual(retry.calls, [['quote-batch', fullBatch]]);
+});
+
+test('coins:purchase-batch cancellation sends no commit for 100 plots', async () => {
+  const { calls, asked, deps } = makeDeps({ answer: false, quote: fullQuote });
   await assert.rejects(
-    runBuildRuntimeCoinRequest(
-      'coins:purchase-batch',
-      { items: [{ priceId: 'land-plot', key: 'mc-world:1:1' }] },
-      deps
-    ),
+    runBuildRuntimeCoinRequest('coins:purchase-batch', fullBatch, deps),
     (err: any) => err.code === 'build_coin_cancelled'
   );
   assert.equal(asked.length, 1);
   assert.deepEqual(calls.map(([op]) => op), ['quote-batch']);
 });
 
-test('coins:purchase-batch idempotent replay returns receipts without reopening modal', async () => {
-  const { calls, asked, deps } = makeDeps({
-    quote: {
-      mode: 'live',
-      alreadyCharged: true,
-      receipts: [{ id: 10 }, { id: 11 }],
-      totalCoins: 20000
-    }
-  });
-  const result = await runBuildRuntimeCoinRequest(
-    'coins:purchase-batch',
-    {
-      items: [
-        { priceId: 'land-plot', key: 'mc-world:1:1' },
-        { priceId: 'land-plot', key: 'mc-world:1:2' }
-      ],
-      requestId: 'retry-batch-1'
-    },
-    deps
-  );
-  assert.equal(result.receipts.length, 2);
-  assert.equal(asked.length, 0);
-  assert.deepEqual(calls.map(([op]) => op), ['quote-batch']);
-  assert.equal(calls[0][1].requestId, 'retry-batch-1');
+test('coins:purchase-batch defers plot limits to the server without splitting a rejected order', async () => {
+  for (const limit of [16, 100]) {
+    const quoteError = coinRequestError(
+      `Choose between 1 and ${limit} land plots.`,
+      'build_coin_batch_invalid'
+    );
+    const { calls, asked, deps } = makeDeps({ quoteError });
+    const order = { items: plotItems(limit + 1), requestId: 'over-limit' };
+    await assert.rejects(
+      runBuildRuntimeCoinRequest('coins:purchase-batch', order, deps),
+      (error) => error === quoteError
+    );
+    assert.deepEqual(calls, [['quote-batch', order]]);
+    assert.equal(asked.length, 0);
+  }
 });
 
-test('coins:purchase-batch rejects empty or >16 items locally and insufficient balance without opening modal', async () => {
+test('coins:purchase-batch rejects empty or oversized frames locally and insufficient balance without opening modal', async () => {
   const { calls, asked, deps } = makeDeps();
   await assert.rejects(
     runBuildRuntimeCoinRequest('coins:purchase-batch', { items: [] }, deps),
     (err: any) => err.code === 'build_coin_batch_invalid'
   );
-  const tooMany = Array.from({ length: 17 }, (_, i) => ({ priceId: 'land-plot', key: `mc-world:${i}:0` }));
+  const tooMany = plotItems(129);
   await assert.rejects(
     runBuildRuntimeCoinRequest('coins:purchase-batch', { items: tooMany }, deps),
     (err: any) => err.code === 'build_coin_batch_invalid'

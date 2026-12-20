@@ -101,6 +101,9 @@ const cancelled = () => coinRequestError('The player did not confirm.', 'build_c
 // The server's client requestId rule. Server-written ids (sales, takeovers)
 // are "offer:<id>", which this can never match (review M1).
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
+// Bound the work done here for an untrusted frame. The app's actual limit
+// comes from coins.getBalance().batchMaxItems and is enforced by the API.
+const COIN_BATCH_TRANSPORT_MAX_ITEMS = 128;
 const pick = (payload: any, keys: string[]) =>
   Object.fromEntries(keys.filter((key) => payload?.[key] !== undefined).map((key) => [key, payload[key]]));
 
@@ -181,8 +184,11 @@ export async function runBuildRuntimeCoinRequest(
   }
   if (type === 'coins:purchase-batch') {
     const rawItems = Array.isArray(payload?.items) ? payload.items : [];
-    if (rawItems.length < 1 || rawItems.length > 16) {
-      throw coinRequestError('Choose between 1 and 16 land plots.', 'build_coin_batch_invalid');
+    if (!rawItems.length || rawItems.length > COIN_BATCH_TRANSPORT_MAX_ITEMS) {
+      throw coinRequestError(
+        rawItems.length ? 'Choose fewer land plots.' : 'Choose at least one land plot.',
+        'build_coin_batch_invalid'
+      );
     }
     const items = rawItems.map((item: any) => ({
       priceId: item?.priceId,
