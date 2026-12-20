@@ -15,8 +15,7 @@ import FamilyCard from './FamilyCard';
 import LocalContext from './Context';
 import Achievements from './Achievements';
 import { container, Left, Center, Right } from './Styles';
-
-const TeacherHome = React.lazy(() => import('./TeacherHome'));
+import TeacherHome from './TeacherHome';
 
 function Home({
   onFileUpload,
@@ -61,9 +60,7 @@ function Home({
               {section === 'store' && <Store />}
               {section === 'story' &&
                 (userId === MIKEY_USER_ID ? (
-                  <React.Suspense fallback={<div role="status">Loading Home…</div>}>
-                    <TeacherHome>{community}</TeacherHome>
-                  </React.Suspense>
+                  <TeacherHome>{community}</TeacherHome>
                 ) : community)}
             </div>
           </div>
