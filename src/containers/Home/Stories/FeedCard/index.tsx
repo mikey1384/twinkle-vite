@@ -1821,7 +1821,8 @@ const cardClass = css`
     max-height: none;
     contain-intrinsic-size: auto;
   }
-  &:has(.home-feed-card__target-preview--size-picture) {
+  &:has(.home-feed-card__target-preview--size-picture),
+  &:has(.home-feed-card__target-preview.home-feed-card__target-preview--type-spotlightMoment) {
     min-height: 0;
   }
   &.${SHOWCASE_CARD_CLASS} .home-feed-card__body {

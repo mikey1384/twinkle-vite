@@ -443,6 +443,7 @@ registerMethods('build', [
   'createBuildChatRoom',
   'postBuildChatRoomAction',
   'listBuildChatMessages',
+  'uploadWorldChatFrame',
   'sendBuildChatMessage',
   'deleteBuildRuntimeChatMessage',
   'getPrivateDbItem',

@@ -6,6 +6,10 @@ import {
   tabletMaxWidth
 } from '~/constants/css';
 
+// These compact cards draw their own frame and grow with their text. Keep
+// the sizing estimate for skeletons only, then let useCardWindow measure.
+const framedTarget = ':is(.home-feed-card__target-preview--type-domainLaunch, .home-feed-card__target-preview--type-spotlightMoment)';
+
 export const panelPreviewStyles = `
   /* Targets use their compact natural height and may grow for wrapped names
      or a listing. Keep the surrounding body flexible so nothing is clipped. */
@@ -29,9 +33,7 @@ export const panelPreviewStyles = `
   &.home-feed-card__body:has(
       > .home-feed-card__panel-preview--size-domain-launch
     ),
-  &.home-feed-card__body:has(
-      > .home-feed-card__target-preview--type-domainLaunch
-    ) {
+  &.home-feed-card__body:has(> .home-feed-card__target-preview${framedTarget}) {
     flex-basis: auto;
     height: auto;
   }
@@ -42,7 +44,7 @@ export const panelPreviewStyles = `
     overflow: visible;
   }
   .home-feed-card__panel-preview--size-domain-launch.home-feed-card__panel-preview,
-  .home-feed-card__target-preview--type-domainLaunch.home-feed-card__target-preview {
+  .home-feed-card__target-preview${framedTarget} {
     height: auto;
     min-height: 0;
     min-width: 0;
@@ -50,7 +52,7 @@ export const panelPreviewStyles = `
     overflow: hidden;
   }
   .home-feed-card__target-preview--type-bounty,
-  .home-feed-card__target-preview--type-domainLaunch {
+  ${framedTarget} {
     padding: 0;
   }
   .home-feed-card__panel-preview,
@@ -78,9 +80,9 @@ export const panelPreviewStyles = `
     border: 0;
     background: transparent;
   }
-  /* The Arena paper and domain launch compact card bring their own border and background. */
+  /* The Arena paper also draws its own frame but uses a fixed slot. */
   .home-feed-card__target-preview--type-arenaChallenge.home-feed-card__target-preview,
-  .home-feed-card__target-preview--type-domainLaunch.home-feed-card__target-preview {
+  .home-feed-card__target-preview${framedTarget} {
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -333,7 +335,7 @@ export const panelPreviewStyles = `
     &.home-feed-card__body--tablet-media-attachment
       .home-feed-card__target-preview--size-fallback,
     &.home-feed-card__body--tablet-media-attachment
-      .home-feed-card__target-preview--size-standard {
+      .home-feed-card__target-preview--size-standard:where(:not(${framedTarget})) {
       height: max(12rem, 120px);
     }
     &.home-feed-card__body--tablet-media-attachment
