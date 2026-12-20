@@ -25,6 +25,11 @@ import {
 // Optional: the usual sign-up is untouched.
 export default function Classrooms() {
   const userId = useKeyContext((v) => v.myState.userId);
+  // A different signed-in user must never inherit an open roster or sign-in card.
+  return <MyClasses key={userId} userId={userId} />;
+}
+
+function MyClasses({ userId }: { userId?: number }) {
   const sessionLoaded = useAppContext((v) => v.user.state.loaded);
   const onOpenSigninModal = useAppContext(
     (v) => v.user.actions.onOpenSigninModal
@@ -38,6 +43,7 @@ export default function Classrooms() {
     seatCap: number;
     codeDays: number;
     classNameSuggestions: string[];
+    canCreateStudentAccounts?: boolean;
     asks?: ClassAsk[];
   } | null>(null);
   // opened from Ciel's message or the notification (?ask=<id>)
@@ -164,6 +170,9 @@ export default function Classrooms() {
               <ClassCard
                 key={classroom.id}
                 classroom={classroom}
+                canCreateStudentAccounts={
+                  state.canCreateStudentAccounts === true
+                }
                 open={openId === classroom.id}
                 onToggle={() =>
                   setOpenId((id) => (id === classroom.id ? null : classroom.id))

@@ -1,6 +1,7 @@
 import useClassVisibility from './useClassVisibility';
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ClassroomPrint, CopyLinkButton } from './ClassroomShare';
+import StudentCards from './StudentCards';
 import { css } from '@emotion/css';
 import { QRCodeSVG } from 'qrcode.react';
 import Button from '~/components/Button';
@@ -26,11 +27,13 @@ const ROSTER_REFRESH_MS = 10_000;
 // Everything shown comes from the server's answer to each action.
 export default function ClassCard({
   classroom: initial,
+  canCreateStudentAccounts,
   open,
   onToggle,
   onRemoved
 }: {
   classroom: Classroom;
+  canCreateStudentAccounts: boolean;
   open: boolean;
   onToggle: () => void;
   onRemoved: () => void;
@@ -55,10 +58,11 @@ export default function ClassCard({
   const [classroom, setClassroom] = useState<Classroom>(initial);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
+  // A response started before a mutation cannot resurrect a spent card.
+  const revision = useRef(0);
   const [confirming, setConfirming] = useState<
     | { kind: 'remove'; student: RosterStudent }
-    | { kind: 'new' }
+    | { kind: 'new' | 'off' }
     | { kind: 'class' }
     | null
   >(null);
@@ -69,6 +73,7 @@ export default function ClassCard({
     expiresAt: number;
   } | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [studentDialogOpen, setStudentDialogOpen] = useState(false);
   const shownRef = useRef(false);
   const { code } = classroom;
   const qrRef = useClassVisibility<SVGSVGElement>(
@@ -92,8 +97,11 @@ export default function ClassCard({
     async function read() {
       try {
         if (!document.hidden) {
+          const version = revision.current;
           const data = await loadClassroom(initial.id);
-          if (!stopped && data?.classroom) setClassroom(data.classroom);
+          if (!stopped && version === revision.current && data?.classroom) {
+            setClassroom(data.classroom);
+          }
         }
       } catch {
         // the next read tries again
@@ -114,14 +122,6 @@ export default function ClassCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, codeUp]);
 
-  useEffect(() => {
-    if (!printing) return;
-    const done = () => setPrinting(false);
-    window.addEventListener('afterprint', done);
-    window.print();
-    return () => window.removeEventListener('afterprint', done);
-  }, [printing]);
-
   const roster = classroom.roster || [];
   const subtitle = classLine(classroom.branchName, classroom.className);
 
@@ -137,9 +137,16 @@ export default function ClassCard({
       {open && (
         <div className={bodyClass}>
           {codeUp ? (
-            <div className={codeRowClass}>
+            <div
+              className={codeRowClass}
+              style={studentDialogOpen ? { visibility: 'hidden' } : undefined}
+            >
               <div className={qrBoxClass}>
-                <QRCodeSVG ref={qrRef} value={code.qrUrl || code.url || ''} size={184} />
+                <QRCodeSVG
+                  ref={qrRef}
+                  value={code.qrUrl || code.url || ''}
+                  size={184}
+                />
               </div>
               <div className={codeFactsClass}>
                 <div>
@@ -155,10 +162,24 @@ export default function ClassCard({
                   {formatDay(code.expiresAt)}
                 </div>
                 <div className={buttonRowClass}>
-                  <Button variant="soft" color="logoBlue" onClick={handleCopy}>
-                    {copied ? 'Copied' : 'Copy link'}
-                  </Button>
-                  <Button variant="soft" color="logoBlue" onClick={handlePrint}>
+                  <CopyLinkButton
+                    key={code.url}
+                    url={code.url || ''}
+                    onCopied={() => recordShare('copy')}
+                    onError={() =>
+                      setError(
+                        'Copying isn’t allowed here. Select the link and copy it.'
+                      )
+                    }
+                  />
+                  <Button
+                    variant="soft"
+                    color="logoBlue"
+                    onClick={() => {
+                      recordShare('print');
+                      setPrinting(true);
+                    }}
+                  >
                     Print
                   </Button>
                   <Button
@@ -175,7 +196,11 @@ export default function ClassCard({
                     color="darkerGray"
                     loading={busy === 'off'}
                     disabled={!!busy}
-                    onClick={() => handleCode('off')}
+                    onClick={() =>
+                      classroom.studentCards?.length
+                        ? setConfirming({ kind: 'off' })
+                        : handleCode('off')
+                    }
                   >
                     Turn off
                   </Button>
@@ -227,23 +252,50 @@ export default function ClassCard({
               this code.
             </QuestNote>
           )}
-          {confirming?.kind === 'new' && (
+          {(confirming?.kind === 'new' || confirming?.kind === 'off') && (
             <Confirm
-              text="Make a new code? The QR code, board code and link you have now stop working."
-              action="New code"
-              busy={busy === 'new'}
-              onConfirm={() => handleCode('new')}
+              text={
+                confirming.kind === 'off'
+                  ? 'Turn off the class code? All pending student cards will stop working.'
+                  : classroom.studentCards?.length
+                    ? 'Make a new code? The current class code, link and all pending student cards will stop working.'
+                    : 'Make a new code? The QR code, board code and link you have now stop working.'
+              }
+              action={confirming.kind === 'new' ? 'New code' : 'Turn off'}
+              busy={busy === confirming.kind}
+              onConfirm={() => handleCode(confirming.kind)}
               onCancel={() => setConfirming(null)}
             />
           )}
           {error && <QuestNote tone="warning">{error}</QuestNote>}
 
           <div className={rosterTitleClass}>
-            {roster.length
-              ? `${roster.length} joined`
-              : 'Nobody has joined yet. Students who scan the code show up here.'}
+            <span>
+              {roster.length
+                ? `${roster.length} joined`
+                : canCreateStudentAccounts
+                  ? 'Nobody has joined yet.'
+                  : 'Nobody has joined yet. Students who scan the code show up here.'}
+              {!!classroom.studentCards?.length && (
+                <span>
+                  {' '}
+                  · {classroom.studentCards.length} waiting for first sign-in
+                </span>
+              )}
+            </span>
+            {canCreateStudentAccounts && codeUp && (
+              <StudentCards
+                classroom={classroom}
+                disabled={!!busy || !classroom.studentCards}
+                onOpenChange={setStudentDialogOpen}
+                onUpdated={(studentCards) => {
+                  revision.current++;
+                  setClassroom((current) => ({ ...current, studentCards }));
+                }}
+              />
+            )}
           </div>
-          {reset && (
+          {reset && !studentDialogOpen && (
             <div className={resetBoxClass}>
               <div>
                 Reset code for <b>{reset.username}</b>
@@ -330,23 +382,18 @@ export default function ClassCard({
           </div>
         </div>
       )}
-      {printing &&
-        codeUp &&
-        createPortal(
-          <div className={`class-code-print ${printClass}`}>
-            {/* on paper, only the wall page */}
-            <style>{PRINT_ONLY_THIS}</style>
-            <h1>Join {myUsername}’s class on Twinkle</h1>
-            {subtitle && <h2>{subtitle}</h2>}
-            <QRCodeSVG value={code.qrUrl || code.url || ''} size={420} />
-            <p>
-              Point your camera at the code, or type this on the sign-up screen:
-            </p>
-            <div className="code">{code.shortCode}</div>
-            <p className="link">{code.url}</p>
-          </div>,
-          document.body
-        )}
+      {printing && codeUp && (
+        <ClassroomPrint onDone={() => setPrinting(false)}>
+          <h1>Join {myUsername}’s class on Twinkle</h1>
+          {subtitle && <h2>{subtitle}</h2>}
+          <QRCodeSVG value={code.qrUrl || code.url || ''} size={420} />
+          <p>
+            Point your camera at the code, or type this on the sign-up screen:
+          </p>
+          <div className="code">{code.shortCode}</div>
+          <p className="link">{code.url}</p>
+        </ClassroomPrint>
+      )}
     </section>
   );
 
@@ -355,7 +402,10 @@ export default function ClassCard({
     setError('');
     try {
       const data = await action();
-      if (data?.classroom) setClassroom(data.classroom);
+      if (data?.classroom) {
+        revision.current++;
+        setClassroom(data.classroom);
+      }
       setConfirming(null);
       return data;
     } catch (err) {
@@ -398,28 +448,12 @@ export default function ClassCard({
     if (data?.success) onRemoved();
   }
 
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(code.url || '');
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-      recordClassroomEvent({
-        kind: 'code_shown',
-        detail: 'copy',
-        classroomId: classroom.id
-      });
-    } catch {
-      setError('Copying isn’t allowed here. Select the link and copy it.');
-    }
-  }
-
-  function handlePrint() {
+  function recordShare(detail: 'copy' | 'print') {
     recordClassroomEvent({
       kind: 'code_shown',
-      detail: 'print',
+      detail,
       classroomId: classroom.id
     });
-    setPrinting(true);
   }
 }
 
@@ -565,6 +599,11 @@ const codeOffClass = css`
   gap: 1rem;
 `;
 const rosterTitleClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
   margin-top: 0.6rem;
   padding-top: 1.2rem;
   border-top: 1px solid var(--ui-border);
@@ -632,43 +671,4 @@ const removeLinkClass = css`
   color: ${Color.darkGray()};
   text-decoration: underline;
   cursor: pointer;
-`;
-// the wall page: only this shows on paper
-const PRINT_ONLY_THIS =
-  '@media print { body > *:not(.class-code-print) { display: none !important; } }';
-const printClass = css`
-  display: none;
-  @media print {
-    display: flex;
-    min-height: 90vh;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1.4rem;
-    background: #fff;
-    color: #000;
-    text-align: center;
-    h1 {
-      margin: 0;
-      font-size: 3.4rem;
-    }
-    h2 {
-      margin: 0;
-      font-size: 2.4rem;
-      font-weight: 500;
-    }
-    p {
-      margin: 0;
-      font-size: 1.8rem;
-    }
-    .code {
-      font-family: 'Roboto Mono', ui-monospace, Menlo, monospace;
-      font-size: 6rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-    }
-    .link {
-      font-size: 1.6rem;
-    }
-  }
 `;

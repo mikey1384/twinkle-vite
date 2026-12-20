@@ -1155,6 +1155,7 @@ registerMethods('user', [
   'loadMyClassrooms',
   'createClassroom',
   'loadClassroom',
+  'manageStudentCard',
   'changeClassroomCode',
   'removeClassroom',
   'markNotMyStudent',

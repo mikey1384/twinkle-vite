@@ -17,6 +17,8 @@ import {
 } from '~/helpers/featureHealthBeacon';
 import { clientVersion } from '~/constants/defaultValues';
 import { RequestHelpers } from '~/types';
+import { isStudentCardKey } from '~/helpers/studentCardKey';
+import type { StudentCardAction } from '~/containers/Classrooms/shared';
 import { queryStringForArray } from '~/helpers/stringHelpers';
 import {
   getTwinkleDeviceId,
@@ -3530,6 +3532,27 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    async manageStudentCard(classroomId: number, command: StudentCardAction) {
+      const url = `${URL}/user/classrooms/${classroomId}/student-cards`;
+      try {
+        const { data } =
+          command.action === 'create'
+            ? await request.post(url, { firstName: command.firstName }, auth())
+            : command.action === 'reissue'
+              ? await request.post(
+                  `${url}/${command.cardId}/reissue`,
+                  { version: command.version },
+                  auth()
+                )
+              : await request.delete(`${url}/${command.cardId}`, {
+                  ...auth(),
+                  data: { version: command.version }
+                });
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // extend: keep it 7 more days; off: stop it; new: a fresh code
     async changeClassroomCode({
       classroomId,
@@ -3652,12 +3675,21 @@ export default function userRequestHelpers({
       method: string;
     }) {
       try {
-        const { data } = await request.get(
-          `${URL}/user/classrooms/join?key=${encodeURIComponent(
-            joinKey
-          )}&m=${encodeURIComponent(method)}`,
-          token?.() ? auth() : undefined
-        );
+        const url = `${URL}/user/classrooms/join`;
+        const config = token?.() ? auth() : undefined;
+        // One-use student keys must never be in query strings or access logs.
+        const { data } = isStudentCardKey(joinKey)
+          ? await request.post(
+              `${url}/preview`,
+              { key: joinKey, m: method },
+              config
+            )
+          : await request.get(
+              `${url}?key=${encodeURIComponent(joinKey)}&m=${encodeURIComponent(
+                method
+              )}`,
+              config
+            );
         return data;
       } catch (error) {
         return handleError(error);
@@ -3669,14 +3701,23 @@ export default function userRequestHelpers({
       method,
       username,
       firstname,
-      password
+      password,
+      isCurrent
     }: {
       joinKey: string;
       method: string;
       username: string;
       firstname: string;
       password: string;
+      isCurrent: () => boolean;
     }) {
+      const fromCard = isStudentCardKey(joinKey);
+      if (!isCurrent()) return null;
+      if (fromCard && token?.()) {
+        throw new Error(
+          'Someone is signed in. Sign out and scan the card again.'
+        );
+      }
       let data;
       try {
         ({ data } = await request.post(
@@ -3690,6 +3731,13 @@ export default function userRequestHelpers({
         ));
       } catch (error) {
         return handleError(error);
+      }
+      // Another scan or sign-in on this shared device supersedes the form.
+      if (!isCurrent()) return null;
+      if (fromCard && token?.()) {
+        throw new Error(
+          'Your account is ready. Sign out, then log in with your username and password.'
+        );
       }
       persistReturnedSessionToken(data.token);
       return data;

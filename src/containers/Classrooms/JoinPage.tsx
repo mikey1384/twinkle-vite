@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams
@@ -17,10 +18,11 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
-import { stringIsEmpty } from '~/helpers/stringHelpers';
+import { isValidPassword, stringIsEmpty } from '~/helpers/stringHelpers';
 import { QuestNote } from '~/containers/BridgeBuilderQuest/StepCard';
 import Username from '~/containers/Signin/SignUpForm/MainForm/Username';
 import Password from '~/containers/Signin/SignUpForm/MainForm/Password';
+import { parseStudentCardKey } from '~/helpers/studentCardKey';
 import {
   classLine,
   clearClassAsk,
@@ -45,7 +47,21 @@ const STEP_TITLES: Record<Step, string> = {
 // filled in, and a username, a password and a first name make the account.
 // No sign-up question and no email (it can be added later in Settings).
 export default function ClassJoinPage() {
-  const { token = '' } = useParams();
+  const { token: param = '' } = useParams();
+  const { hash } = useLocation();
+  const cardKey = parseStudentCardKey(param, hash);
+  const token = cardKey ?? param;
+  // A second scan on a shared device must discard the previous child's form.
+  return <JoinForm key={token} token={token} studentCard={cardKey !== null} />;
+}
+
+function JoinForm({
+  token,
+  studentCard
+}: {
+  token: string;
+  studentCard: boolean;
+}) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
@@ -63,15 +79,20 @@ export default function ClassJoinPage() {
   const recordClassroomEvent = useAppContext(
     (v) => v.requestHelpers.recordClassroomEvent
   );
+  // Keep successful sign-up from flashing a shared-device warning.
+  const joinedRef = useRef(false);
   // how the code got here: a teacher's one-account pass ("Ask my teacher"),
   // its QR (the link carries ?s=qr), a typed board code, or the plain link
-  const method = isAskPass(token)
-    ? 'ask'
-    : looksLikeBoardCode(token)
-      ? 'code'
-      : searchParams.get('s') === 'qr'
-        ? 'qr'
-        : 'link';
+  const signedInOnCard = studentCard && !!userId && !joinedRef.current;
+  const method = studentCard
+    ? 'link'
+    : isAskPass(token)
+      ? 'ask'
+      : looksLikeBoardCode(token)
+        ? 'code'
+        : searchParams.get('s') === 'qr'
+          ? 'qr'
+          : 'link';
   const [join, setJoin] = useState<ClassJoinView | null | undefined>(undefined);
   const [loadError, setLoadError] = useState('');
   const [step, setStep] = useState<Step>('username');
@@ -82,17 +103,44 @@ export default function ClassJoinPage() {
   const [firstname, setFirstname] = useState('');
   const [signingUp, setSigningUp] = useState(false);
   const [error, setError] = useState('');
-  // the page was opened signed out: after the sign-up it must not flip to
-  // the "already signed in" screen
-  const joinedRef = useRef(false);
   const startedRef = useRef(false);
+  const active = useRef(false);
+
+  // A previous child's slow sign-up must not sign in the next child.
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   useEffect(() => {
+    if (signedInOnCard) {
+      setPassword('');
+      setReenteredPassword('');
+      setJoin(undefined);
+      return;
+    }
     if (!sessionLoaded) return;
+    if (!token) {
+      setJoin(null);
+      return;
+    }
     let cancelled = false;
     peekClassJoin({ joinKey: token, method })
       .then((data: any) => {
-        if (!cancelled) setJoin(data?.join || null);
+        if (cancelled) return;
+        const next: ClassJoinView | null = data?.join || null;
+        if (studentCard && next?.state === 'open') {
+          if (!next.studentCard) {
+            setJoin(null);
+            return;
+          }
+          setFirstname(next.studentCard.firstName);
+          setUsername(next.studentCard.username);
+          setStep('password');
+        }
+        setJoin(next);
       })
       .catch((err: any) => {
         if (cancelled) return;
@@ -103,10 +151,11 @@ export default function ClassJoinPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, sessionLoaded]);
+  }, [token, sessionLoaded, studentCard, signedInOnCard]);
 
   useEffect(() => {
-    if (!username || startedRef.current) return;
+    // A prefilled name alone is a preview, not a signup attempt.
+    if (!(studentCard ? password : username) || startedRef.current) return;
     startedRef.current = true;
     recordClassroomEvent({
       kind: 'signup_started',
@@ -114,25 +163,37 @@ export default function ClassJoinPage() {
       joinKey: token
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [username]);
+  }, [username, password, studentCard]);
 
   const nextDisabled =
     (step === 'username' && !isUsernameAvailable) ||
     (step === 'password' &&
-      (stringIsEmpty(password) || password !== reenteredPassword)) ||
+      (!isValidPassword(password) || password !== reenteredPassword)) ||
     (step === 'name' && stringIsEmpty(firstname));
-  const isLastStep = step === 'name';
+  const isLastStep = step === (studentCard ? 'password' : 'name');
 
   return (
     <ErrorBoundary componentPath="Classrooms/JoinPage">
       <main className={mainClass}>
-        {join === undefined ? (
+        {signedInOnCard ? (
+          <>
+            <QuestNote tone="info">
+              You’re signed in as <b>{myUsername}</b>. Open this card on the
+              student’s own device, or sign out and scan it again.
+            </QuestNote>
+            <Link to="/" className={homeLinkClass}>
+              Go to {SITE_NAME}
+            </Link>
+          </>
+        ) : join === undefined ? (
           <Loading />
         ) : !join ? (
           <>
             <QuestNote tone="warning">
               {loadError ||
-                'That class code isn’t right. Check it with your teacher and try again.'}
+                (studentCard
+                  ? 'This sign-in card didn’t open. Check the link with your teacher.'
+                  : 'That class code isn’t right. Check it with your teacher and try again.')}
             </QuestNote>
             <Link to="/" className={homeLinkClass}>
               Go to {SITE_NAME}
@@ -142,7 +203,9 @@ export default function ClassJoinPage() {
           // a link or QR code that has ended: nothing about the class is sent
           <>
             <QuestNote tone="info">
-              This class code has ended. Ask your teacher for a new one.
+              {studentCard
+                ? 'This card no longer works. If you already set a password, log in. Otherwise, ask your teacher for a new card.'
+                : 'This class code has ended. Ask your teacher for a new one.'}
             </QuestNote>
             <Link to="/" className={homeLinkClass}>
               Go to {SITE_NAME}
@@ -178,7 +241,15 @@ export default function ClassJoinPage() {
                   : 'This class code has ended. Ask your teacher to show a new one.'}
               </QuestNote>
             ) : (
-              <div className={formClass}>
+              <div
+                className={formClass}
+                data-student-card={studentCard || undefined}
+              >
+                {studentCard && step === 'password' && (
+                  <div>
+                    Hi {firstname}! Your username is <b>@{username}</b>.
+                  </div>
+                )}
                 <div className={stepTitleClass}>{STEP_TITLES[step]}</div>
                 {step === 'username' && (
                   <Username
@@ -190,6 +261,7 @@ export default function ClassJoinPage() {
                 )}
                 {step === 'password' && (
                   <Password
+                    forStudentCard={studentCard}
                     password={password}
                     reenteredPassword={reenteredPassword}
                     onSetPassword={setPassword}
@@ -214,7 +286,7 @@ export default function ClassJoinPage() {
                 )}
                 {error && <QuestNote tone="warning">{error}</QuestNote>}
                 <div className={navRowClass}>
-                  {step !== 'username' ? (
+                  {step !== 'username' && !studentCard ? (
                     <Button
                       variant="ghost"
                       color="darkerGray"
@@ -223,12 +295,15 @@ export default function ClassJoinPage() {
                     >
                       Back
                     </Button>
-                  ) : (
+                  ) : studentCard ? null : (
                     <span />
                   )}
                   <GameCTAButton
                     variant={isLastStep ? 'success' : 'logoBlue'}
-                    size="lg"
+                    size={studentCard ? 'xl' : 'lg'}
+                    style={
+                      studentCard ? { width: '100%', minHeight: 44 } : undefined
+                    }
                     loading={signingUp}
                     disabled={nextDisabled}
                     onClick={handleNext}
@@ -265,7 +340,12 @@ export default function ClassJoinPage() {
   }
 
   async function handleSignup() {
-    if (signingUp) return;
+    if (signingUp || signedInOnCard || nextDisabled) return;
+    const isCurrent = () =>
+      active.current &&
+      (!studentCard ||
+        parseStudentCardKey('student', window.location.hash) === token);
+    if (!isCurrent()) return;
     setSigningUp(true);
     try {
       const data = await signupWithClassCode({
@@ -273,8 +353,10 @@ export default function ClassJoinPage() {
         method,
         username,
         firstname: firstname.trim(),
-        password
+        password,
+        isCurrent
       });
+      if (!data || !isCurrent()) return;
       joinedRef.current = true;
       // a teacher's pass is spent with this account
       if (method === 'ask') clearClassAsk();
@@ -282,15 +364,24 @@ export default function ClassJoinPage() {
       onSetUserState({ userId: data.id, newState: data });
       setAnalyticsUser(data);
       trackEvent('sign_up', { method: 'class_code', user_type: 'student' });
-      navigate('/');
+      navigate('/', { replace: studentCard });
     } catch (err) {
+      if (!isCurrent()) return;
       const message = getErrorMessage(
         err,
         'That didn’t work. Please try again.'
       );
+      const status = (err as { status?: number })?.status;
+      if (studentCard && status === 410) {
+        setPassword('');
+        setReenteredPassword('');
+        setLoadError(message);
+        setJoin(null);
+        return;
+      }
       setError(message);
       // a taken username sends them back to pick another
-      if (/username/i.test(message)) {
+      if (studentCard ? status === 409 : /username/i.test(message)) {
         setIsUsernameAvailable(false);
         setStep('username');
       }
@@ -332,6 +423,12 @@ const formClass = css`
   gap: 1.4rem;
   label {
     font-weight: bold;
+  }
+  &[data-student-card] {
+    font-size: max(1.5rem, 14px);
+    label {
+      font-size: inherit;
+    }
   }
   input {
     margin-top: 0.5rem;

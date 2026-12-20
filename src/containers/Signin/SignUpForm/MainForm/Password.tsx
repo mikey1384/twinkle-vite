@@ -4,11 +4,13 @@ import { isValidPassword, stringIsEmpty } from '~/helpers/stringHelpers';
 import { Color } from '~/constants/css';
 
 export default function Password({
+  forStudentCard = false,
   password,
   reenteredPassword,
   onSetPassword,
   onSetReenteredPassword
 }: {
+  forStudentCard?: boolean;
   password: string;
   reenteredPassword: string;
   onSetPassword: (password: string) => void;
@@ -70,6 +72,7 @@ export default function Password({
               setErrorMessage('');
               onSetPassword(text.trim());
             }}
+            autoComplete={forStudentCard ? 'new-password' : undefined}
             type="password"
           />
           {showReenterField && (
@@ -86,6 +89,7 @@ export default function Password({
                 hasError={!!errorMessage}
                 placeholder="Reenter password..."
                 onChange={(text) => onSetReenteredPassword(text.trim())}
+                autoComplete={forStudentCard ? 'new-password' : undefined}
                 type="password"
               />
             </div>
@@ -98,12 +102,21 @@ export default function Password({
                 fontWeight: 'bold'
               }}
             >
-              Passwords match! You can move on to the next step.
+              {forStudentCard
+                ? 'Passwords match!'
+                : 'Passwords match! You can move on to the next step.'}
             </p>
           )}
           {!errorMessage && !isPasswordMatch && (
-            <p style={{ marginTop: '1rem', fontSize: '1.3rem' }}>
-              You MUST remember your password. Write it down somewhere!
+            <p
+              style={{
+                marginTop: '1rem',
+                fontSize: forStudentCard ? 'inherit' : '1.3rem'
+              }}
+            >
+              {forStudentCard
+                ? 'Choose a password you can remember and keep it private.'
+                : 'You MUST remember your password. Write it down somewhere!'}
             </p>
           )}
           {errorMessage && (

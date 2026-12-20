@@ -34,7 +34,20 @@ export interface Classroom {
   members: number;
   code: ClassCode;
   roster?: RosterStudent[];
+  studentCards?: PendingStudentCard[];
 }
+
+export interface PendingStudentCard {
+  id: number;
+  version: number;
+  firstName: string;
+  username: string;
+  expiresAt: number;
+}
+
+export type StudentCardAction =
+  | { action: 'create'; firstName: string }
+  | { action: 'reissue' | 'revoke'; cardId: number; version: number };
 
 export interface ClassJoinView {
   classroomId: number;
@@ -43,6 +56,7 @@ export interface ClassJoinView {
   branchName: string;
   className: string;
   state: 'open' | 'full' | 'closed';
+  studentCard?: Pick<PendingStudentCard, 'username' | 'firstName'>;
 }
 
 export interface ClassAsk {
