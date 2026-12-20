@@ -1,4 +1,3 @@
-import { MIKEY_USER_ID } from '~/constants/defaultValues';
 import React, { useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -294,7 +293,7 @@ export default function HomeMenuItems({
           onClick={handleStoryClick}
         >
           <a
-            href={userId === MIKEY_USER_ID ? '/?home=community' : '/'}
+            href="/"
             onClick={(e) => e.preventDefault()}
           >
             <div className="homemenu__item">
@@ -440,11 +439,6 @@ export default function HomeMenuItems({
   );
 
   function handleStoryClick() {
-    if (userId === MIKEY_USER_ID && location.search !== '?home=community') {
-      navigate('/?home=community');
-      onClose?.();
-      return;
-    }
     if (location.pathname === '/') {
       resetAppShellScroll();
       onClose?.();

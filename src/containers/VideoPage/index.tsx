@@ -1,4 +1,3 @@
-import { MIKEY_USER_ID } from '~/constants/defaultValues';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import InvalidPage from '~/components/InvalidPage';
 import Comments from '~/components/Comments';
@@ -25,7 +24,6 @@ import {
   type PostVideoDiscoveryState
 } from './postVideoDiscoveryState';
 import {
-  Link as RouterLink,
   Routes,
   Route,
   useLocation,
@@ -533,23 +531,6 @@ export default function VideoPage() {
               min-width: 0;
             `}
           >
-            {userId === MIKEY_USER_ID && (
-              <RouterLink
-                to="/?home=teacher"
-                className={css`
-                  display: inline-flex;
-                  align-items: center;
-                  padding: 0.6rem 1rem;
-                  margin-bottom: 0.7rem;
-                  background: #edf5ff;
-                  color: #2164ac;
-                  font-weight: 700;
-                  border-radius: 0.8rem;
-                `}
-              >
-                ← Teacher Home
-              </RouterLink>
-            )}
             <Routes>
               <Route
                 path="/*"

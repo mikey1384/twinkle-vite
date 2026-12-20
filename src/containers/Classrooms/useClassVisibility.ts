@@ -4,8 +4,7 @@ import { observeInvitation } from './classVisibility';
 
 export default function useClassVisibility<T extends Element>(
   active: boolean,
-  detail: 'teacher_home' | 'classes',
-  classroomId?: number
+  classroomId: number
 ) {
   const record = useAppContext((v) => v.requestHelpers.recordClassroomEvent);
   const userId = useKeyContext((v) => v.myState.userId);
@@ -17,13 +16,13 @@ export default function useClassVisibility<T extends Element>(
       node,
       () => {
         void record({
-          kind: classroomId ? 'qr_visible' : 'offer_visible',
-          detail,
+          kind: 'qr_visible',
+          detail: 'classes',
           classroomId
         });
       },
-      !!classroomId
+      true
     );
-  }, [record, active, detail, classroomId, userId]);
+  }, [record, active, classroomId, userId]);
   return ref;
 }

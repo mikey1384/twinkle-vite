@@ -9,13 +9,10 @@ import Earn from './Earn';
 import Groups from './Groups';
 import Store from './Store';
 import Stories from './Stories';
-import { useKeyContext } from '~/contexts';
-import { MIKEY_USER_ID } from '~/constants/defaultValues';
 import FamilyCard from './FamilyCard';
 import LocalContext from './Context';
 import Achievements from './Achievements';
 import { container, Left, Center, Right } from './Styles';
-import TeacherHome from './TeacherHome';
 
 function Home({
   onFileUpload,
@@ -24,13 +21,6 @@ function Home({
   onFileUpload?: (file: any) => void;
   section: string;
 }) {
-  const userId = useKeyContext((v) => v.myState.userId);
-  const community = (
-    <>
-      <FamilyCard />
-      <Stories />
-    </>
-  );
   const [alertModalShown, setAlertModalShown] = useState(false);
 
   return (
@@ -58,10 +48,12 @@ function Home({
               {section === 'earn' && <Earn />}
               {section === 'achievement' && <Achievements />}
               {section === 'store' && <Store />}
-              {section === 'story' &&
-                (userId === MIKEY_USER_ID ? (
-                  <TeacherHome>{community}</TeacherHome>
-                ) : community)}
+              {section === 'story' && (
+                <>
+                  <FamilyCard />
+                  <Stories />
+                </>
+              )}
             </div>
           </div>
           <Notification trackScrollPosition className={Right} location="home" />

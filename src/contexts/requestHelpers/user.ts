@@ -3494,32 +3494,12 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    async loadTeacherHome() {
-      try {
-        const { data } = await request.get(`${URL}/user/teacher-home`, auth());
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
-    },
-    async saveTeacherHomePreference(homePreference: 'teacher' | 'community') {
-      try {
-        const { data } = await request.put(
-          `${URL}/user/teacher-home/preference`,
-          { homePreference },
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
-    },
     // ---- classroom sign-up (class codes): API routes/classrooms.ts ----
     // The teacher's classes, each with its one code (QR, board code, link).
-    async loadMyClassrooms(askId?: number, from?: 'teacher_home') {
+    async loadMyClassrooms(askId?: number) {
       try {
         const { data } = await request.get(
-          `${URL}/user/classrooms${askId ? `?ask=${askId}` : from ? '?from=teacher_home' : ''}`,
+          `${URL}/user/classrooms${askId ? `?ask=${askId}` : ''}`,
           auth()
         );
         return data;

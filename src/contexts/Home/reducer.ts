@@ -131,7 +131,6 @@ export default function HomeReducer(
         ...initialEarnHomeState,
         topMenuSection: 'start',
         spotlightCache: null,
-        teacherHomeCache: null,
         category: 'uploads',
         currentFeaturedIndex: 0,
         displayOrder: 'desc',
@@ -228,8 +227,6 @@ export default function HomeReducer(
         ...state,
         previewGroups: action.groups
       };
-    case 'SET_TEACHER_HOME_CACHE':
-      return { ...state, teacherHomeCache: action.cache };
     case 'SET_SPOTLIGHT_CACHE':
       return {
         ...state,

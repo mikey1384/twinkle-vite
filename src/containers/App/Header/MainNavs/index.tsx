@@ -244,14 +244,7 @@ export default function MainNavs({
   const contentNav = useViewContext((v) => v.state.contentNav);
   const missionNav = useViewContext((v) => v.state.missionNav);
   const profileNav = useViewContext((v) => v.state.profileNav);
-  const homeSection = useViewContext((v) => v.state.homeNav);
-  const lastHomeMode = useHomeContext((v) =>
-    userId && v.state.teacherHomeCache?.viewerId === userId
-      ? v.state.teacherHomeCache?.visits[0]?.mode
-      : undefined
-  );
-  const homeNav =
-    homeSection === '/' && lastHomeMode ? '/?home=' + lastHomeMode : homeSection;
+  const homeNav = useViewContext((v) => v.state.homeNav);
   const pageTitle = useViewContext((v) => v.state.pageTitle);
   const openBuildTab = useViewContext((v) => v.state.openBuildTab);
   const buildAppToClose = useViewContext((v) => v.state.buildAppToClose);

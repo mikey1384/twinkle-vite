@@ -73,7 +73,6 @@ export default function ClassCard({
   const { code } = classroom;
   const qrRef = useClassVisibility<SVGSVGElement>(
     open && code.state === 'live' && !!code.qrUrl && !printing,
-    'classes',
     classroom.id
   );
   const codeUp = code.state === 'live' || code.state === 'full';
