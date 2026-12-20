@@ -1,3 +1,5 @@
+import { MIKEY_USER_ID } from '~/constants/defaultValues';
+import { useLocation } from 'react-router-dom';
 import React, { useEffect, useMemo, useState } from 'react';
 import Carousel from '~/components/Carousel';
 import Button from '~/components/Button';
@@ -65,6 +67,7 @@ export default function Content({
     (v) => v.actions.onSetVideoQuestions
   );
   const level = useKeyContext((v) => v.myState.level);
+  const { state } = useLocation();
   const userId = useKeyContext((v) => v.myState.userId);
   useEffect(() => {
     setCurrentSlide(0);
@@ -114,6 +117,10 @@ export default function Content({
               onCinemaModeChange={onCinemaModeChange}
               rewardLevel={rewardLevel}
               byUser={!!byUser}
+              startFromBeginning={
+                userId === MIKEY_USER_ID &&
+                state?.restartTeacherVideoId === videoId
+              }
               key={videoId}
               videoId={videoId}
               videoCode={content}

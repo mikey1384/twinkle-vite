@@ -69,6 +69,7 @@ function XPVideoPlayer({
   onPause,
   onCinemaModeChange,
   rememberTheaterMode,
+  startFromBeginning = false,
   onVideoEnd,
   style = {},
   uploader,
@@ -92,6 +93,7 @@ function XPVideoPlayer({
   // watch pages remember the theater tier across navigation; casual embeds
   // (chat, comments, feed) keep it to their own mount
   rememberTheaterMode?: boolean;
+  startFromBeginning?: boolean;
   onVideoEnd?: () => void;
   style?: React.CSSProperties;
   uploader?: any;
@@ -281,7 +283,12 @@ function XPVideoPlayer({
         const { currentTime, userViewDuration } = await loadVideoCurrentTime(
           videoId
         );
-        if (typeof currentTime === 'number') {
+        if (startFromBeginning) {
+          // An explicit replay overrides the initial seek only. The saved
+          // position is updated through normal playback, never by opening a link.
+          setStartingPosition(0);
+          setCurrentInitialTime(0);
+        } else if (typeof currentTime === 'number') {
           setStartingPosition(currentTime);
           setCurrentInitialTime(currentTime);
           if (currentTime > 0) {

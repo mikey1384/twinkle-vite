@@ -1147,6 +1147,8 @@ registerMethods('user', [
   'saveHighlights',
   'manageHighlightsLink',
   'loadUserProjectPortfolio',
+  'loadTeacherHome',
+  'saveTeacherHomePreference',
   'loadMyClassrooms',
   'createClassroom',
   'loadClassroom',

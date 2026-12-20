@@ -9,10 +9,14 @@ import Earn from './Earn';
 import Groups from './Groups';
 import Store from './Store';
 import Stories from './Stories';
+import { useKeyContext } from '~/contexts';
+import { MIKEY_USER_ID } from '~/constants/defaultValues';
 import FamilyCard from './FamilyCard';
 import LocalContext from './Context';
 import Achievements from './Achievements';
 import { container, Left, Center, Right } from './Styles';
+
+const TeacherHome = React.lazy(() => import('./TeacherHome'));
 
 function Home({
   onFileUpload,
@@ -21,6 +25,13 @@ function Home({
   onFileUpload?: (file: any) => void;
   section: string;
 }) {
+  const userId = useKeyContext((v) => v.myState.userId);
+  const community = (
+    <>
+      <FamilyCard />
+      <Stories />
+    </>
+  );
   const [alertModalShown, setAlertModalShown] = useState(false);
 
   return (
@@ -48,8 +59,12 @@ function Home({
               {section === 'earn' && <Earn />}
               {section === 'achievement' && <Achievements />}
               {section === 'store' && <Store />}
-              {section === 'story' && <FamilyCard />}
-              {section === 'story' && <Stories />}
+              {section === 'story' &&
+                (userId === MIKEY_USER_ID ? (
+                  <React.Suspense fallback={<div role="status">Loading Home…</div>}>
+                    <TeacherHome>{community}</TeacherHome>
+                  </React.Suspense>
+                ) : community)}
             </div>
           </div>
           <Notification trackScrollPosition className={Right} location="home" />
