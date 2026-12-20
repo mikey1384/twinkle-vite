@@ -49,9 +49,8 @@ export const initialExploreState = {
       links: [],
       videos: []
     },
-    loadMoreButton: false,
-    searchText: '',
-    prevSearchText: ''
+    pages: {},
+    searchText: ''
   },
   videos: {
     addPlaylistModalShown: false,

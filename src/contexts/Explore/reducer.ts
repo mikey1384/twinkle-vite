@@ -8,6 +8,12 @@ export default function ExploreReducer(
   }
 ) {
   switch (action.type) {
+    case 'SAVE_EXPLORE_TRACK': {
+      const offsets = state.tracks?.viewerId === action.viewerId ? state.tracks.offsets : {};
+      return { ...state, tracks: { viewerId: action.viewerId, offsets: { ...offsets, [action.key]: action.left } } };
+    }
+    case 'SAVE_REFLECTION_PAGE':
+      return { ...state, reflectionPage: action.page };
     case 'PATCH_DISCOVER': {
       // A reset carries the whole initial snapshot (see discoverSnapshot.ts);
       // a patch for another viewer never merges into this one's shelves.
@@ -652,8 +658,10 @@ export default function ExploreReducer(
             ...state.search.resultObj,
             [action.filter]: action.results
           },
-          prevSearchText: action.searchText,
-          loadMoreButton: action.loadMoreButton
+          pages: {
+            ...state.search.pages,
+            [action.filter]: { viewerId: action.viewerId, text: action.searchText, loadMoreButton: action.loadMoreButton }
+          }
         }
       };
     case 'LOAD_MORE_SEARCH_RESULTS':
@@ -667,7 +675,10 @@ export default function ExploreReducer(
               action.results
             )
           },
-          loadMoreButton: action.loadMoreButton
+          pages: {
+            ...state.search.pages,
+            [action.filter]: { ...state.search.pages[action.filter], loadMoreButton: action.loadMoreButton }
+          }
         }
       };
     case 'OPEN_PLAYLIST_MODAL':

@@ -9,6 +9,8 @@ import { useNavigate } from 'react-router-dom';
 import Toast from '~/components/Toast';
 import AchievementToast from '~/components/AchievementToast';
 import CompletionToast from '~/components/CompletionToast';
+import KarmaGainToast from '~/components/KarmaGainToast';
+import type { KarmaGainPage } from '~/helpers/karmaGains';
 import LumineFinishedToast from '~/components/LumineFinishedToast';
 import { useAppContext } from '~/contexts';
 
@@ -62,7 +64,15 @@ interface LumineToastOptions {
   onClick?: () => void;
 }
 
+interface KarmaToastOptions {
+  kind: 'karma';
+  ownerUserId: number;
+  page: KarmaGainPage;
+  linkTo: string;
+}
+
 type ToastOptions =
+  | KarmaToastOptions
   | MessageToastOptions
   | AchievementToastOptions
   | CompletionToastOptions
@@ -86,7 +96,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setQueue((items) =>
       items.filter(
         (item) =>
-          (item.kind !== 'completion' && item.kind !== 'lumine') ||
+          !('ownerUserId' in item) ||
           item.ownerUserId === Number(userId)
       )
     );
@@ -101,7 +111,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const current =
     queue.find(
       (toast) =>
-        (toast.kind !== 'completion' && toast.kind !== 'lumine') ||
+        !('ownerUserId' in toast) ||
         toast.ownerUserId === Number(userId)
     ) || null;
   const closeCurrent = useCallback(() => {
@@ -110,6 +120,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   function renderCurrent() {
     if (!current) return null;
+    if (current.kind === 'karma') {
+      return (
+        <KarmaGainToast
+          key={current.id}
+          page={current.page}
+          onClose={closeCurrent}
+          onClick={() => navigate(current.linkTo)}
+        />
+      );
+    }
     const onTap = current.kind !== 'achievement' ? current.onClick : undefined;
     // A tap acts on the toast, so it closes first: a retry that succeeds must
     // not leave "try again" over the app, and repeated taps never stack toasts.

@@ -9,6 +9,10 @@ import React, {
 import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
 import { useArtifactWorkspacePortalContainer } from '~/components/ArtifactWorkspace';
+import { agentConnectionLabel, buildAgentSetup } from './agentSetup';
+import Button from '~/components/Button';
+import Input from '~/components/Texts/Input';
+import SwitchButton from '~/components/Buttons/SwitchButton';
 import Icon from '~/components/Icon';
 import { Z_INDEX } from '~/constants/zIndex';
 import {
@@ -22,7 +26,14 @@ import type {
 
 export { computeClampedPopoverPosition };
 
-const AGENT_PRESETS = ['Antigravity', 'Claude Code', 'Codex', 'Gemini CLI'];
+const CUSTOM_NAME = 'Use a custom name';
+const AGENT_PRESETS = [
+  'Antigravity',
+  'Claude Code',
+  'Codex',
+  'Gemini CLI',
+  CUSTOM_NAME
+];
 
 const wrapClass = css`
   position: relative;
@@ -282,28 +293,6 @@ const cmdSnippetClass = css`
   }
 `;
 
-const assignToggleBtnClass = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  width: 100%;
-  padding: 0.78rem 1rem;
-  border-radius: 12px;
-  border: 1px dashed var(--tw-line, #94a3b8);
-  background: var(--tw-surface, #ffffff);
-  color: var(--tw-accent, #1d4ed8);
-  font-size: 1.26rem;
-  font-weight: 700;
-  cursor: pointer;
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      border-color: var(--tw-accent, #2563eb);
-      background: rgba(37, 99, 235, 0.04);
-    }
-  }
-`;
-
 const formBoxClass = css`
   display: flex;
   flex-direction: column;
@@ -314,39 +303,25 @@ const formBoxClass = css`
   background: var(--chat-side-bg, #f8fafc);
 `;
 
-const fieldInputClass = css`
-  width: 100%;
-  padding: 0.65rem 0.85rem;
-  border-radius: 10px;
-  border: 1px solid var(--tw-line, var(--ui-border, #cbd5e1));
-  background: var(--tw-surface, #ffffff);
-  color: var(--chat-text, #0f172a);
-  font-size: 1.28rem;
-  outline: none;
-  &:focus {
-    border-color: var(--tw-accent, #2563eb);
+const fieldClass = css`
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
   }
 `;
 
 const presetRowClass = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-`;
-
-const presetChipClass = css`
-  padding: 0.28rem 0.68rem;
-  border-radius: 999px;
-  border: 1px solid var(--tw-line, #cbd5e1);
-  background: var(--tw-surface, #ffffff);
-  color: var(--chat-text, #334155);
-  font-size: 1.12rem;
-  font-weight: 700;
-  cursor: pointer;
-  &[data-active='true'] {
-    border-color: var(--tw-accent, #2563eb);
-    background: rgba(37, 99, 235, 0.08);
-    color: var(--tw-accent, #1d4ed8);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  button:last-child {
+    grid-column: 1 / -1;
   }
 `;
 
@@ -368,12 +343,6 @@ const primarySubmitBtnClass = css`
     cursor: not-allowed;
   }
 `;
-
-export function buildWatchCommand(buildId: number, agentName: string): string {
-  const raw = String(agentName || 'Antigravity');
-  const posixSingleQuoted = `'${raw.replace(/'/g, `'\\''`)}'`;
-  return `lumine channel watch ${buildId} --agent ${posixSingleQuoted}`;
-}
 
 export interface RunnerSelectorTriggerRenderArgs {
   open: boolean;
@@ -402,7 +371,9 @@ export default function RunnerSelectorPill({
   canAssignAgent: boolean;
   viewerUserId: number;
   busy?: boolean;
-  onSetDefaultRunner?: (defaultCliAgentId: number | null) => Promise<void> | void;
+  onSetDefaultRunner?: (
+    defaultCliAgentId: number | null
+  ) => Promise<void> | void;
   onAssignAgent?: (input: {
     agentName: string;
     providerLabel?: string;
@@ -420,12 +391,17 @@ export default function RunnerSelectorPill({
 }) {
   const [open, setOpen] = useState(initialOpen);
   const [showAssignForm, setShowAssignForm] = useState(false);
-  const [agentName, setAgentName] = useState('');
+  const [choice, setChoice] = useState('');
+  const [customName, setCustomName] = useState('');
+  const agentName = choice === CUSTOM_NAME ? customName : choice;
+  const advancedRef = useRef<HTMLDetailsElement>(null);
+  const assigningRef = useRef(false);
   const [providerLabel, setProviderLabel] = useState('');
   const [dailyLimitText, setDailyLimitText] = useState('');
   const [setAsDefault, setSetAsDefault] = useState(isFounder);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [manualCopy, setManualCopy] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
   const [popoverPos, setPopoverPos] = useState<ClampedPopoverPosition | null>(
     null
@@ -437,18 +413,20 @@ export default function RunnerSelectorPill({
 
   useEffect(() => {
     setSetAsDefault(isFounder);
-  }, [isFounder]);
+  }, [isFounder, buildId]);
 
   useEffect(() => {
     if (prevBuildIdRef.current === buildId) return;
     prevBuildIdRef.current = buildId;
     setOpen(initialOpen);
     setShowAssignForm(false);
-    setAgentName('');
+    setChoice('');
+    setCustomName('');
     setProviderLabel('');
     setDailyLimitText('');
     setFormError('');
     setCopiedKey('');
+    setManualCopy('');
   }, [buildId, initialOpen]);
 
   const toggleOpen = useCallback(() => {
@@ -483,12 +461,19 @@ export default function RunnerSelectorPill({
     }
     updatePopoverPosition();
     const rafId =
-      typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function'
         ? window.requestAnimationFrame(updatePopoverPosition)
         : 0;
+    const observer =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(updatePopoverPosition)
+        : null;
+    if (popoverRef.current) observer?.observe(popoverRef.current);
     window.addEventListener('resize', updatePopoverPosition);
     window.addEventListener('scroll', updatePopoverPosition, true);
     return () => {
+      observer?.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', updatePopoverPosition);
       window.removeEventListener('scroll', updatePopoverPosition, true);
@@ -500,7 +485,9 @@ export default function RunnerSelectorPill({
     function handleOutside(event: PointerEvent) {
       const target = event.target as Node | null;
       if (
-        (containerRef.current && target && containerRef.current.contains(target)) ||
+        (containerRef.current &&
+          target &&
+          containerRef.current.contains(target)) ||
         (popoverRef.current && target && popoverRef.current.contains(target))
       ) {
         return;
@@ -531,14 +518,14 @@ export default function RunnerSelectorPill({
 
   async function handleCopy(text: string, key: string) {
     try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
+      await navigator.clipboard.writeText(text);
+      setManualCopy('');
       setCopiedKey(key);
       window.setTimeout(() => {
         setCopiedKey((prev) => (prev === key ? '' : prev));
       }, 1800);
     } catch {
+      setManualCopy(key);
       setCopiedKey('');
     }
   }
@@ -546,20 +533,18 @@ export default function RunnerSelectorPill({
   async function handleAssignSubmit(event: React.FormEvent) {
     event.preventDefault();
     const trimmedName = agentName.trim();
-    if (!trimmedName) {
-      setFormError('Give your CLI agent a short name (e.g. Antigravity).');
-      return;
-    }
+    if (!trimmedName || busy || assigningRef.current || !onAssignAgent) return;
     let parsedLimit: number | null = null;
     if (dailyLimitText.trim()) {
       const n = Number(dailyLimitText.trim());
-      if (!Number.isInteger(n) || n < 1 || n > 500) {
+      if (!/^\d+$/.test(dailyLimitText.trim()) || n < 1 || n > 500) {
+        if (advancedRef.current) advancedRef.current.open = true;
         setFormError('Daily limit must be a whole number between 1 and 500.');
         return;
       }
       parsedLimit = n;
     }
-    if (!onAssignAgent) return;
+    assigningRef.current = true;
     setSubmitting(true);
     setFormError('');
     try {
@@ -569,17 +554,18 @@ export default function RunnerSelectorPill({
         dailyTaskLimit: parsedLimit,
         setAsDefault: isFounder ? setAsDefault : false
       });
-      setAgentName('');
+      setChoice('');
+      setCustomName('');
+      setSetAsDefault(isFounder);
       setProviderLabel('');
       setDailyLimitText('');
       setShowAssignForm(false);
     } catch (err: any) {
       setFormError(
-        err?.response?.data?.error ||
-          err?.message ||
-          'Could not assign CLI agent.'
+        err?.response?.data?.error || err?.message || 'Could not add this AI.'
       );
     } finally {
+      assigningRef.current = false;
       setSubmitting(false);
     }
   }
@@ -616,211 +602,252 @@ export default function RunnerSelectorPill({
             }
       }
       role="dialog"
-      aria-label="Lumine Runner Selector"
+      aria-label="Choose who helps you build"
       data-testid="pc-runner-selector-popover"
     >
-          <div className={popoverHeaderClass}>
-            <div>
-              <div className={popoverTitleClass}>Lumine Runner</div>
-              <div className={popoverSubClass}>
-                {isFounder
-                  ? 'Choose which agent handles Ask Lumine by default.'
-                  : 'See who runs Ask Lumine here, or offer your own CLI agent.'}
+      <div className={popoverHeaderClass}>
+        <div>
+          <div className={popoverTitleClass}>Who helps you build?</div>
+          <div className={popoverSubClass}>
+            {isFounder
+              ? 'Pick who gets your Ask Lumine requests.'
+              : 'See who runs Ask Lumine here, or offer your own CLI agent.'}
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div className={sectionLabelClass}>Default helper</div>
+        <div className={runnerListClass}>
+          <button
+            type="button"
+            className={runnerRowClass}
+            data-selected={defaultAgentId === null ? 'true' : 'false'}
+            data-readonly={!isFounder ? 'true' : 'false'}
+            disabled={busy || !isFounder}
+            onClick={() => {
+              if (isFounder && defaultAgentId !== null) {
+                void onSetDefaultRunner?.(null);
+              }
+            }}
+            data-testid="pc-runner-option-builtin"
+          >
+            <div className={runnerMainColClass}>
+              <div className={runnerTitleLineClass}>
+                <Icon
+                  icon="sparkles"
+                  style={{ color: 'var(--tw-accent, #2563eb)' }}
+                />
+                <span>Built-in Lumine</span>
+                {defaultAgentId === null ? (
+                  <span className={defaultPillClass}>Default</span>
+                ) : null}
+              </div>
+              <div className={runnerMetaLineClass}>
+                <span className={statusDotClass} data-online="true" />
+                <span>Always online · Twinkle Studio AI</span>
               </div>
             </div>
-          </div>
+            {defaultAgentId === null ? (
+              <Icon
+                icon="check"
+                style={{ color: 'var(--tw-accent, #2563eb)' }}
+              />
+            ) : null}
+          </button>
 
-          <div>
-            <div className={sectionLabelClass}>Default Runner</div>
-            <div className={runnerListClass}>
+          {enabledAgents.map((agent) => {
+            const isSelected = defaultAgentId === agent.id;
+            return (
               <button
+                key={agent.id}
                 type="button"
                 className={runnerRowClass}
-                data-selected={defaultAgentId === null ? 'true' : 'false'}
+                data-selected={isSelected ? 'true' : 'false'}
                 data-readonly={!isFounder ? 'true' : 'false'}
                 disabled={busy || !isFounder}
                 onClick={() => {
-                  if (isFounder && defaultAgentId !== null) {
-                    void onSetDefaultRunner?.(null);
+                  if (isFounder && !isSelected) {
+                    void onSetDefaultRunner?.(agent.id);
                   }
                 }}
-                data-testid="pc-runner-option-builtin"
+                data-testid={`pc-runner-option-agent-${agent.id}`}
               >
                 <div className={runnerMainColClass}>
                   <div className={runnerTitleLineClass}>
                     <Icon
-                      icon="sparkles"
-                      style={{ color: 'var(--tw-accent, #2563eb)' }}
+                      icon="code"
+                      style={{ color: 'var(--chat-muted-text, #475569)' }}
                     />
-                    <span>Built-in Lumine</span>
-                    {defaultAgentId === null ? (
+                    <span className={pillLabelClass}>{agent.agentName}</span>
+                    {isSelected ? (
                       <span className={defaultPillClass}>Default</span>
                     ) : null}
                   </div>
                   <div className={runnerMetaLineClass}>
-                    <span className={statusDotClass} data-online="true" />
-                    <span>Always online · Twinkle Studio AI</span>
+                    <span
+                      className={statusDotClass}
+                      data-online={agent.isOnline ? 'true' : 'false'}
+                    />
+                    <span>{agentConnectionLabel(agent)}</span>
+                    <span>&middot; @{agent.ownerUsername}</span>
+                    {agent.dailyTaskLimit ? (
+                      <span>
+                        &middot; {agent.tasksUsedToday || 0}/
+                        {agent.dailyTaskLimit} today
+                      </span>
+                    ) : null}
                   </div>
                 </div>
-                {defaultAgentId === null ? (
+                {isSelected ? (
                   <Icon
                     icon="check"
                     style={{ color: 'var(--tw-accent, #2563eb)' }}
                   />
                 ) : null}
               </button>
+            );
+          })}
+        </div>
+      </div>
 
-              {enabledAgents.map((agent) => {
-                const isSelected = defaultAgentId === agent.id;
-                return (
-                  <button
-                    key={agent.id}
-                    type="button"
-                    className={runnerRowClass}
-                    data-selected={isSelected ? 'true' : 'false'}
-                    data-readonly={!isFounder ? 'true' : 'false'}
-                    disabled={busy || !isFounder}
-                    onClick={() => {
-                      if (isFounder && !isSelected) {
-                        void onSetDefaultRunner?.(agent.id);
-                      }
-                    }}
-                    data-testid={`pc-runner-option-agent-${agent.id}`}
-                  >
+      {agents.length > 0 ? (
+        <div>
+          <div className={sectionLabelClass}>Project agents</div>
+          <div className={runnerListClass}>
+            {agents.map((agent) => {
+              const isMine = Number(agent.ownerUserId) === Number(viewerUserId);
+              const canPauseOrRemove = isMine || isFounder;
+              const setup = isMine ? buildAgentSetup(buildId, agent.id) : null;
+              return (
+                <div
+                  key={`manage-${agent.id}`}
+                  className={agentCardClass}
+                  data-testid={`pc-assigned-agent-${agent.id}`}
+                >
+                  <div className={agentActionBarClass}>
                     <div className={runnerMainColClass}>
                       <div className={runnerTitleLineClass}>
-                        <Icon
-                          icon="code"
-                          style={{ color: 'var(--chat-muted-text, #475569)' }}
+                        <span
+                          className={statusDotClass}
+                          data-online={
+                            agent.isEnabled && agent.isOnline ? 'true' : 'false'
+                          }
                         />
-                        <span className={pillLabelClass}>
-                          {agent.agentName}
-                        </span>
-                        {isSelected ? (
-                          <span className={defaultPillClass}>Default</span>
+                        <span>{agent.agentName}</span>
+                        {!agent.isEnabled ? (
+                          <span
+                            style={{
+                              fontSize: '1.08rem',
+                              color: '#94a3b8',
+                              fontWeight: 700
+                            }}
+                          >
+                            (Paused)
+                          </span>
                         ) : null}
                       </div>
                       <div className={runnerMetaLineClass}>
-                        <span
-                          className={statusDotClass}
-                          data-online={agent.isOnline ? 'true' : 'false'}
-                        />
-                        <span>{agent.isOnline ? 'Online' : 'Offline'}</span>
-                        <span>&middot; @{agent.ownerUsername}</span>
+                        <span>by @{agent.ownerUsername}</span>
+                        {agent.providerLabel ? (
+                          <span>&middot; {agent.providerLabel}</span>
+                        ) : null}
                         {agent.dailyTaskLimit ? (
                           <span>
                             &middot; {agent.tasksUsedToday || 0}/
-                            {agent.dailyTaskLimit} today
+                            {agent.dailyTaskLimit} daily
                           </span>
                         ) : null}
                       </div>
                     </div>
-                    {isSelected ? (
-                      <Icon
-                        icon="check"
-                        style={{ color: 'var(--tw-accent, #2563eb)' }}
-                      />
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {agents.length > 0 ? (
-            <div>
-              <div className={sectionLabelClass}>Assigned External Agents</div>
-              <div className={runnerListClass}>
-                {agents.map((agent) => {
-                  const isMine =
-                    Number(agent.ownerUserId) === Number(viewerUserId);
-                  const canPauseOrRemove = isMine || isFounder;
-                  const watchCmd = buildWatchCommand(buildId, agent.agentName);
-                  return (
-                    <div
-                      key={`manage-${agent.id}`}
-                      className={agentCardClass}
-                      data-testid={`pc-assigned-agent-${agent.id}`}
-                    >
-                      <div className={agentActionBarClass}>
-                        <div className={runnerMainColClass}>
-                          <div className={runnerTitleLineClass}>
-                            <span
-                              className={statusDotClass}
-                              data-online={
-                                agent.isEnabled && agent.isOnline
-                                  ? 'true'
-                                  : 'false'
-                              }
-                            />
-                            <span>{agent.agentName}</span>
-                            {!agent.isEnabled ? (
-                              <span
-                                style={{
-                                  fontSize: '1.08rem',
-                                  color: '#94a3b8',
-                                  fontWeight: 700
-                                }}
-                              >
-                                (Paused)
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className={runnerMetaLineClass}>
-                            <span>by @{agent.ownerUsername}</span>
-                            {agent.providerLabel ? (
-                              <span>&middot; {agent.providerLabel}</span>
-                            ) : null}
-                            {agent.dailyTaskLimit ? (
-                              <span>
-                                &middot; {agent.tasksUsedToday || 0}/
-                                {agent.dailyTaskLimit} daily
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                        {canPauseOrRemove ? (
-                          <div style={{ display: 'flex', gap: '0.4rem' }}>
-                            {(isMine || agent.isEnabled) && onUpdateAgent ? (
-                              <button
-                                type="button"
-                                className={smallBtnClass}
-                                disabled={busy}
-                                onClick={() =>
-                                  void onUpdateAgent({
-                                    agentId: agent.id,
-                                    isEnabled: !agent.isEnabled
-                                  })
-                                }
-                              >
-                                {agent.isEnabled ? 'Pause' : 'Resume'}
-                              </button>
-                            ) : null}
-                            {onRemoveAgent ? (
-                              <button
-                                type="button"
-                                className={dangerSmallBtnClass}
-                                disabled={busy}
-                                onClick={() => void onRemoveAgent(agent.id)}
-                                data-testid={`pc-unassign-agent-${agent.id}`}
-                              >
-                                Unassign
-                              </button>
-                            ) : null}
-                          </div>
+                    {canPauseOrRemove ? (
+                      <div style={{ display: 'flex', gap: '0.4rem' }}>
+                        {(isMine || agent.isEnabled) && onUpdateAgent ? (
+                          <button
+                            type="button"
+                            className={smallBtnClass}
+                            disabled={busy}
+                            onClick={() =>
+                              void onUpdateAgent({
+                                agentId: agent.id,
+                                isEnabled: !agent.isEnabled
+                              })
+                            }
+                          >
+                            {agent.isEnabled ? 'Pause' : 'Resume'}
+                          </button>
+                        ) : null}
+                        {onRemoveAgent ? (
+                          <button
+                            type="button"
+                            className={dangerSmallBtnClass}
+                            disabled={busy}
+                            onClick={() => void onRemoveAgent(agent.id)}
+                            data-testid={`pc-unassign-agent-${agent.id}`}
+                          >
+                            Unassign
+                          </button>
                         ) : null}
                       </div>
+                    ) : null}
+                  </div>
 
-                      {isMine ? (
+                  {setup ? (
+                    <>
+                      <div className={popoverSubClass}>
+                        {!agent.isEnabled
+                          ? 'Tap Resume to connect again.'
+                          : agent.isOnline
+                            ? 'Your agent picks up requests automatically.'
+                            : agent.activeWatcherCount > 0
+                              ? 'Ask your AI to check for requests. It won’t answer on its own.'
+                              : 'Paste the prompt into your coding AI on your computer. It will help you sign in and check for requests.'}
+                      </div>
+                      {agent.isEnabled ? (
+                        <button
+                          type="button"
+                          className={primarySubmitBtnClass}
+                          style={{ width: '100%', minHeight: '4.2rem' }}
+                          onClick={() =>
+                            void handleCopy(setup.prompt, `prompt-${agent.id}`)
+                          }
+                          data-testid={`pc-copy-setup-prompt-${agent.id}`}
+                        >
+                          <span aria-live="polite">
+                            {copiedKey === `prompt-${agent.id}`
+                              ? 'Copied! Paste into your AI'
+                              : 'Copy setup prompt'}
+                          </span>
+                        </button>
+                      ) : null}
+                      {agent.isEnabled &&
+                      manualCopy === `prompt-${agent.id}` ? (
+                        <label className={popoverSubClass}>
+                          Select and copy the prompt here.
+                          <textarea
+                            readOnly
+                            rows={5}
+                            style={{ width: '100%' }}
+                            onFocus={(event) => event.currentTarget.select()}
+                            value={setup.prompt}
+                          />
+                        </label>
+                      ) : null}
+                      <details className={popoverSubClass}>
+                        <summary style={{ cursor: 'pointer' }}>
+                          Advanced
+                        </summary>
+                        <p>
+                          Terminal command to listen for requests. Claim them
+                          manually.
+                        </p>
                         <div className={cmdSnippetClass}>
-                          <code style={{ whiteSpace: 'nowrap' }}>
-                            {watchCmd}
-                          </code>
+                          <code>{setup.watch}</code>
                           <button
                             type="button"
                             className={smallBtnClass}
                             onClick={() =>
-                              void handleCopy(watchCmd, `cmd-${agent.id}`)
+                              void handleCopy(setup.watch, `cmd-${agent.id}`)
                             }
                             data-testid={`pc-copy-watch-cmd-${agent.id}`}
                           >
@@ -829,147 +856,179 @@ export default function RunnerSelectorPill({
                               : 'Copy'}
                           </button>
                         </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
+                        {manualCopy === `cmd-${agent.id}` ? (
+                          <span role="status">
+                            Select and copy the command above.
+                          </span>
+                        ) : null}
+                      </details>
+                    </>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
-          {canAssignAgent && onAssignAgent ? (
-            showAssignForm ? (
-              <form
-                className={formBoxClass}
-                onSubmit={handleAssignSubmit}
-                data-testid="pc-assign-agent-form"
-              >
-                <div
-                  style={{
-                    fontSize: '1.28rem',
-                    fontWeight: 800,
-                    color: 'var(--chat-text, #0f172a)'
+      {canAssignAgent && onAssignAgent ? (
+        showAssignForm ? (
+          <form
+            className={formBoxClass}
+            onSubmit={handleAssignSubmit}
+            data-testid="pc-assign-agent-form"
+          >
+            <div
+              style={{
+                fontSize: '1.28rem',
+                fontWeight: 800,
+                color: 'var(--chat-text, #0f172a)'
+              }}
+            >
+              Which AI do you use on your computer?
+            </div>
+            <div
+              className={presetRowClass}
+              role="group"
+              aria-label="Choose an AI"
+            >
+              {AGENT_PRESETS.map((preset) => (
+                <Button
+                  key={preset}
+                  type="button"
+                  size="sm"
+                  color="logoBlue"
+                  variant={choice === preset ? 'solid' : 'outline'}
+                  aria-pressed={choice === preset}
+                  disabled={submitting}
+                  style={{ paddingInline: '.35rem' }}
+                  onClick={() => {
+                    setChoice(preset);
+                    setFormError('');
                   }}
                 >
-                  Assign your CLI agent to this project
-                </div>
-                <div className={presetRowClass}>
-                  {AGENT_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={presetChipClass}
-                      data-active={agentName === preset ? 'true' : 'false'}
-                      onClick={() => setAgentName(preset)}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="text"
-                  className={fieldInputClass}
-                  value={agentName}
-                  onChange={(e) => setAgentName(e.target.value)}
-                  placeholder="Agent name (e.g. Antigravity, Claude Code)"
+                  {preset}
+                </Button>
+              ))}
+            </div>
+            {choice === CUSTOM_NAME && (
+              <label className={fieldClass}>
+                AI name
+                <Input
+                  autoFocus
+                  value={customName}
+                  onChange={(value) => {
+                    setCustomName(value);
+                    setFormError('');
+                  }}
+                  disabled={submitting}
                   maxLength={64}
                   data-testid="pc-assign-agent-name-input"
                 />
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 12rem',
-                    gap: '0.6rem'
+              </label>
+            )}
+            {isFounder && (
+              <SwitchButton
+                small
+                checked={setAsDefault}
+                disabled={submitting}
+                label="Use this AI by default for Ask Lumine"
+                labelStyle={{ fontSize: '1.2rem', fontWeight: 600 }}
+                onChange={() => setSetAsDefault((current) => !current)}
+              />
+            )}
+            <details ref={advancedRef}>
+              <summary style={{ cursor: 'pointer', fontSize: '1.25rem' }}>
+                Advanced
+              </summary>
+              <label className={fieldClass}>
+                Provider (optional)
+                <Input
+                  value={providerLabel}
+                  disabled={submitting}
+                  maxLength={64}
+                  onChange={(value) => {
+                    setProviderLabel(value);
+                    setFormError('');
                   }}
-                >
-                  <input
-                    type="text"
-                    className={fieldInputClass}
-                    value={providerLabel}
-                    onChange={(e) => setProviderLabel(e.target.value)}
-                    placeholder="Provider label (optional)"
-                    maxLength={64}
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    className={fieldInputClass}
-                    value={dailyLimitText}
-                    onChange={(e) => setDailyLimitText(e.target.value)}
-                    placeholder="Daily cap"
-                  />
-                </div>
-                {isFounder ? (
-                  <label
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.55rem',
-                      fontSize: '1.22rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={setAsDefault}
-                      onChange={(e) => setSetAsDefault(e.target.checked)}
-                    />
-                    <span>Set as project default runner</span>
-                  </label>
-                ) : null}
-                {formError ? (
-                  <div
-                    style={{
-                      fontSize: '1.18rem',
-                      color: '#b91c1c',
-                      fontWeight: 600
-                    }}
-                  >
-                    {formError}
-                  </div>
-                ) : null}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    gap: '0.55rem'
+                />
+              </label>
+              <label className={fieldClass}>
+                Daily request limit (optional)
+                <Input
+                  inputMode="numeric"
+                  placeholder="1–500"
+                  value={dailyLimitText}
+                  disabled={submitting}
+                  onChange={(value) => {
+                    setDailyLimitText(value);
+                    setFormError('');
                   }}
-                >
-                  <button
-                    type="button"
-                    className={smallBtnClass}
-                    onClick={() => {
-                      setShowAssignForm(false);
-                      setFormError('');
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className={primarySubmitBtnClass}
-                    disabled={submitting}
-                    data-testid="pc-assign-agent-submit-btn"
-                  >
-                    {submitting ? 'Assigning...' : 'Assign Agent'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <button
-                type="button"
-                className={assignToggleBtnClass}
-                onClick={() => setShowAssignForm(true)}
-                data-testid="pc-assign-my-cli-agent-btn"
+                />
+              </label>
+            </details>
+            {formError && (
+              <div
+                role="alert"
+                style={{
+                  color: '#b91c1c',
+                  fontWeight: 600,
+                  fontSize: '1.18rem'
+                }}
               >
-                <Icon icon="plus" />
-                <span>Assign my CLI agent</span>
-              </button>
-            )
-          ) : null}
-        </div>
+                {formError}
+              </div>
+            )}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '0.55rem',
+                flexWrap: 'wrap'
+              }}
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={submitting}
+                onClick={() => {
+                  setShowAssignForm(false);
+                  setFormError('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                color="logoBlue"
+                disabled={!agentName.trim() || submitting || busy}
+                buttonRef={(node) => {
+                  if (node) node.dataset.testid = 'pc-assign-agent-submit-btn';
+                }}
+              >
+                {submitting ? 'Adding…' : 'Add and show setup'}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            color="logoBlue"
+            icon="plus"
+            stretch
+            onClick={() => setShowAssignForm(true)}
+            buttonRef={(node) => {
+              if (node) node.dataset.testid = 'pc-assign-my-cli-agent-btn';
+            }}
+          >
+            Connect my AI
+          </Button>
+        )
+      ) : null}
+    </div>
   ) : null;
 
   return (
@@ -991,7 +1050,7 @@ export default function RunnerSelectorPill({
           onClick={toggleOpen}
           title={
             activeDefaultAgent
-              ? `Default runner: ${activeDefaultAgent.agentName} by @${activeDefaultAgent.ownerUsername} (${activeDefaultAgent.isOnline ? 'Online' : 'Offline'})`
+              ? `Default runner: ${activeDefaultAgent.agentName} by @${activeDefaultAgent.ownerUsername} (${agentConnectionLabel(activeDefaultAgent)})`
               : 'Default runner: Built-in Lumine'
           }
           data-testid="pc-runner-selector-pill"
@@ -1005,7 +1064,7 @@ export default function RunnerSelectorPill({
             <span
               className={statusDotClass}
               data-online={activeDefaultAgent.isOnline ? 'true' : 'false'}
-              aria-label={activeDefaultAgent.isOnline ? 'Online' : 'Offline'}
+              aria-label={agentConnectionLabel(activeDefaultAgent)}
             />
           ) : null}
           <Icon

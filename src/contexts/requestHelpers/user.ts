@@ -2137,6 +2137,17 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    async loadKarmaGains(afterId?: number) {
+      try {
+        const { data } = await request.get(`${URL}/user/karma/gains`, {
+          ...auth(),
+          params: { afterId }
+        });
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadKarmaPoints() {
       try {
         const { data } = await request.get(`${URL}/user/karma`, auth());

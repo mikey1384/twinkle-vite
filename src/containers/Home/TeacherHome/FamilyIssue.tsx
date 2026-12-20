@@ -1,50 +1,67 @@
 import React, { useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
-import { mobileMaxWidth } from '~/constants/css';
+import { useKeyContext } from '~/contexts';
+import Button from '~/components/Button';
+import Textarea from '~/components/Texts/Textarea';
+import { quietLinkClass } from '~/containers/Classrooms/shared';
+import TeacherCard, { actions } from './TeacherCard';
 
 const familyPath = '/magazine/1?lang=ko';
 const parentLink = 'https://www.twin-kle.com' + familyPath;
 const greeting =
   '안녕하세요! 아이와 함께 보실 수 있는 트윈클 월드 1호 한국어 가족판을 보내드려요. 4쪽에 소개된 게임을 함께 해 보고, 아이가 어떤 부분을 바꿔 보고 싶은지 물어보세요. 😊';
 
+// Retain edits across in-app navigation only. The note stays in this tab.
+const drafts = new Map<number, string>();
 export default function FamilyIssue() {
+  const userId = useKeyContext((v) => v.myState.userId);
+  return userId ? <FamilyIssueCard key={userId} userId={userId} /> : null;
+}
+function FamilyIssueCard({ userId }: { userId: number }) {
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState(greeting + '\n' + parentLink);
+  const [note, setNote] = useState(
+    () => drafts.get(userId) ?? greeting + '\n' + parentLink
+  );
   const [status, setStatus] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const preview = (
-    <a href={familyPath} target="_blank" rel="noopener noreferrer">
-      Preview issue ↗
+    <a
+      className={quietLinkClass}
+      href={familyPath}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Preview issue 1 · 한국어 가족판 ↗
     </a>
   );
   return (
-    <section className={card}>
-      <a href={familyPath} target="_blank" rel="noopener noreferrer">
-        <img
-          alt="Preview Twinkle World, Korean family edition"
-          src="/magazine-assets/1/ko/01-640.webp"
-        />
-      </a>
-      <div>
-        <h2>Twinkle World for parents</h2>
-        <span>Issue 1 · 한국어 가족판</span>
-        <p>
-          Share a game families can try together. The Korean message is ready to
-          paste into your usual parent chat.
-        </p>
-        <div className={actions}>
-          <button
-            onClick={() => {
-              setStatus('');
-              setOpen(true);
-            }}
-          >
-            Get parent message
-          </button>
-          {preview}
-        </div>
-      </div>
+    <>
+      <TeacherCard
+        title="Twinkle World for parents"
+        description="Share a game families can try together. The Korean message is ready to paste into your usual parent chat."
+        artwork={
+          <a href={familyPath} target="_blank" rel="noopener noreferrer">
+            <img
+              alt="Preview Twinkle World, Korean family edition"
+              src="/magazine-assets/1/ko/01-640.webp"
+            />
+          </a>
+        }
+      >
+        <Button
+          color="logoBlue"
+          aria-haspopup="dialog"
+          icon="copy"
+          onClick={() => {
+            setStatus('');
+            setOpen(true);
+          }}
+        >
+          Get parent message
+        </Button>
+        {preview}
+      </TeacherCard>
       {open && (
         <Modal
           isOpen
@@ -56,35 +73,41 @@ export default function FamilyIssue() {
           <div className={message}>
             <div className={actions}>
               {preview}
-              <a href="/magazine/1" target="_blank" rel="noopener noreferrer">
+              <a
+                className={quietLinkClass}
+                href="/magazine/1"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 English edition ↗
               </a>
             </div>
             <label htmlFor="parent-note">Message for parents</label>
-            <textarea
-              ref={field}
+            <Textarea
+              innerRef={field}
               id="parent-note"
               lang="ko"
               value={note}
-              rows={6}
+              minRows={6}
               onChange={(e) => {
+                drafts.set(userId, e.target.value);
                 setNote(e.target.value);
                 setStatus('');
               }}
             />
             <p>Edit the message here. You choose where to send it.</p>
             <div className={actions}>
-              <button disabled={!note.trim()} onClick={copy}>
+              <Button color="logoBlue" disabled={!note.trim()} onClick={copy}>
                 {note.includes(parentLink)
                   ? 'Copy message & link'
                   : 'Copy message'}
-              </button>
+              </Button>
             </div>
             <div role="status">{status}</div>
           </div>
         </Modal>
       )}
-    </section>
+    </>
   );
 
   async function copy() {
@@ -100,74 +123,6 @@ export default function FamilyIssue() {
   }
 }
 
-const card = css`
-  display: flex;
-  gap: 1.8rem;
-  align-items: center;
-  background: white;
-  border: 1px solid #d7e3ef;
-  border-radius: 1.4rem;
-  padding: 1.8rem;
-  img {
-    display: block;
-    width: 10.6rem;
-    border-radius: 0.6rem;
-    box-shadow: 0 2px 8px #14345924;
-  }
-  h2 {
-    font-size: 2rem;
-    letter-spacing: -0.035em;
-    margin: 0 0 0.4rem;
-  }
-  span {
-    font-size: 1.35rem;
-    color: #556980;
-  }
-  p {
-    font-size: 1.45rem;
-    margin: 0.75rem 0 1.2rem;
-    line-height: 1.45;
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 1.25rem;
-    gap: 1.1rem;
-    align-items: flex-start;
-    h2 {
-      font-size: 1.7rem;
-    }
-    img {
-      width: 7.4rem;
-    }
-  }
-`;
-const actions = css`
-  display: flex;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-  align-items: center;
-  button,
-  a {
-    font-weight: 750;
-    border: 1px solid #c7d8ed;
-    border-radius: 0.9rem;
-    padding: 1rem 1.25rem;
-    color: #1761ad;
-    font-size: 1.4rem;
-    cursor: pointer;
-  }
-  button {
-    background: #2573ce;
-    color: white;
-    border-color: #2573ce;
-  }
-  button:disabled {
-    opacity: 0.6;
-  }
-  button:hover,
-  a:hover {
-    filter: brightness(0.94);
-  }
-`;
 const message = css`
   padding: 1.6rem;
   display: grid;
@@ -176,18 +131,6 @@ const message = css`
   color: #273953;
   label {
     font-weight: 750;
-  }
-  textarea {
-    display: block;
-    resize: vertical;
-    border: 1px solid #c5d6ea;
-    background: white;
-    color: #243651;
-    border-radius: 1rem;
-    padding: 1rem;
-    width: 100%;
-    font-size: 16px;
-    line-height: 1.55;
   }
   p {
     font-size: 1.4rem;

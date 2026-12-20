@@ -15,7 +15,7 @@ const EXPLORE_CONTEXT_STUB = `
   import reduce from './src/contexts/Explore/reducer';
   import makeActions from './src/contexts/Explore/actions';
   import { initialDiscoverState } from './src/contexts/Explore/discoverSnapshot';
-  let state = { discover: initialDiscoverState };
+  let state = { discover: initialDiscoverState, search: { resultObj: {}, pages: {} } };
   const listeners = new Set();
   const actions = makeActions(action => {
     state = reduce(state, action);
@@ -33,6 +33,12 @@ const EXPLORE_CONTEXT_STUB = `
 test('Discover drops all prior shelves synchronously and filters ranked, sale and fallback cards', async () => {
   const stubs = {
     '~/contexts': EXPLORE_CONTEXT_STUB,
+    '~/containers/Home/Stories/FeedCard': 'export default ({feed}) => feed.title;',
+    '~/components/Buttons/LoadMoreButton': 'import React from "react"; export default ({onClick}) => <button onClick={onClick}>More</button>;',
+    '~/components/ContentListItem': 'export default ({contentObj}) => contentObj.title;',
+    '~/components/Link': 'export default ({children}) => children;',
+    '~/helpers/analyticsEvents': 'export const countBand = () => "one";',
+    '~/components/WritingProvenanceBadge': 'export default () => null;',
     '~/components/ErrorBoundary': 'export default ({children}) => children;',
     '~/components/AICard': 'export default ({card}) => card.word + " offer:" + (card.myOffer || 0);',
     '~/components/VideoThumb': 'export default ({video}) => video.title;',
@@ -42,8 +48,8 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     '~/components/Texts/UsernameText': 'export default () => null;',
     '~/components/Modals/AICardModal': 'export default () => null;',
     '~/constants/defaultValues': 'export const cloudFrontURL = "";',
-    '~/constants/css': 'export const mobileMaxWidth = "767px";',
-    '~/helpers/stringHelpers': 'export const capitalize = String, addCommasToNumber = String;',
+    '~/constants/css': 'export const Color = {}, mobileMaxWidth = "767px";',
+    '~/helpers/stringHelpers': 'export const stringIsEmpty = text => !text, capitalize = String, addCommasToNumber = String, getFileInfoFromFileName = () => ({});',
     '~/helpers/timeStampHelpers': 'export const timeSince = String;'
   };
   const bundle = await build({
@@ -64,6 +70,24 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
         contentId: 84, feedUploader: { id: 12, username: 'learner' }, previewContent: { question: 'Reflection ' + window.viewer, description: 'I learned to draw.', streakAtTime: 5, uploader: { id: 12 } }
       }] } });
       window.resolveShelf = (viewer, name, data) => pending.get(viewer + name)(data);
+      import Reflections from './src/containers/Explore/Reflections';
+      import Results from './src/containers/Explore/Search/Results';
+      window.listCalls = [];
+      window.showList = (filter) => {
+        window.requests.loadFeeds = async ({lastCursor}) => {
+          window.listCalls.push(lastCursor || 'first');
+          return {feeds: [{feedId: lastCursor || 1, title: 'entry' + (lastCursor || 1)}],
+            loadMoreButton: true, nextCursor: (lastCursor || 1) + 1};
+        };
+        window.requests.searchContent = async ({filter, shownResults}) => {
+          window.listCalls.push(filter);
+          return {results: [{id: shownResults ? 2 : 1, title: filter + (shownResults ? 2 : 1)}],
+            loadMoreButton: filter !== 'video'};
+        };
+        flushSync(() => root.render(filter === 'reflections' ? <Reflections /> : <Results filter={filter} searchText="test"/>));
+        return document.body.innerText;
+      };
+      window.leaveDiscover = () => flushSync(() => root.render(null));
       window.switchViewer = id => {
         window.viewer = id;
         flushSync(() => root.render(<MemoryRouter><Discover /></MemoryRouter>));
@@ -82,6 +106,7 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     const page = await browser.newPage();
+    page.setDefaultTimeout(6000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
@@ -103,6 +128,7 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     await resolve(1, 'loadDiscoverVideos', { videos: named('first-video') });
     await page.getByRole('heading', { name: 'Trending Videos' }).waitFor();
     assert.equal(await page.getByText('Featured Videos').count(), 0);
+    assert.match(await page.locator('body').innerText(), /first-card/);
     await page.getByRole('button', { name: 'For Sale' }).click();
     const reflection = page.getByTestId('discover-shelf-reflections').locator('a[href="/daily-reflections/84"]');
     await reflection.waitFor();
@@ -115,9 +141,17 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
       assert.equal(await arrow.isVisible(), true);
     }
     const initial = await page.locator('body').innerText();
-    for (const label of ['first-card', 'first-sale', 'offer:99', 'first-subject', 'first-video', 'first-build']) {
+    for (const label of ['first-sale', 'offer:99', 'first-subject', 'first-video', 'first-build']) {
       assert.ok(initial.includes(label), label);
     }
+    await page.waitForFunction(() => window.exploreState().discover.fetchedAt > 0);
+    const apps = page.getByTestId('discover-shelf-apps').locator('> div:last-child');
+    const offset = await apps.evaluate(el => { el.scrollLeft = 280; return el.scrollLeft; });
+    assert.ok(offset > 0);
+    await page.evaluate(() => window.leaveDiscover());
+    await switchTo(1);
+    assert.equal(await page.getByRole('button', { name: 'For Sale' }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await apps.evaluate(el => el.scrollLeft), offset);
     assert.equal(await switchTo(2), 'loading');
     const hidden = [
       { ...card, isMystery: true }, { ...card, isMysteryCard: true },
@@ -128,7 +162,7 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     await resolve(2, 'loadAICards', { cards: hidden });
     await resolve(2, 'loadFilteredAICards', { cards: hidden });
     await subjects(2, named('second-subject'));
-    await page.getByRole('heading', { name: 'second-subject0', level: 2 }).waitFor();
+    await page.getByRole('heading', { name: 'second-subject0', level: 3 }).waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(), /first-|offer:99/);
     assert.equal(await switchTo(0), 'loading');
     await resolve(2, 'loadPublicBuilds', { builds: named('late-second-build') });
@@ -138,6 +172,21 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
     await page.getByTestId('explore-discover-view').waitFor({ state: 'attached' });
     assert.equal(await page.getByTestId('discover-spotlight').count(), 0);
     assert.doesNotMatch(await page.locator('body').innerText(), /first-|second-|offer:99/);
+    const list = filter => page.evaluate(filter => window.showList(filter), filter);
+    await list('reflections');
+    await page.getByText('More').click();
+    await page.getByText('entry2').waitFor();
+    await list('subjects');
+    await page.getByText('More').click();
+    await page.getByText('subject2').waitFor();
+    await list('videos');
+    await page.getByText('video1').waitFor();
+    assert.match(await list('subjects'), /subject2/);
+    assert.equal(await page.getByText('More').count(), 1);
+    assert.match(await list('reflections'), /entry2/);
+    await page.getByText('More').click();
+    await page.getByText('entry3').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.listCalls), ['first', 2, 'subject', 'subject', 'video', 3]);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -147,6 +196,7 @@ test('Discover drops all prior shelves synchronously and filters ranked, sale an
 test('Back to Discover paints the cached shelves at once; a stale return refreshes silently behind a pill', async () => {
   const stubs = {
     '~/contexts': EXPLORE_CONTEXT_STUB,
+    '~/components/WritingProvenanceBadge': 'export default () => null;',
     '~/components/ErrorBoundary': 'export default ({children}) => children;',
     '~/components/AICard': 'export default ({card}) => card.word;',
     '~/components/VideoThumb': 'export default ({video}) => video.title;',
@@ -156,8 +206,8 @@ test('Back to Discover paints the cached shelves at once; a stale return refresh
     '~/components/Texts/UsernameText': 'export default () => null;',
     '~/components/Modals/AICardModal': 'export default () => null;',
     '~/constants/defaultValues': 'export const cloudFrontURL = "";',
-    '~/constants/css': 'export const mobileMaxWidth = "767px";',
-    '~/helpers/stringHelpers': 'export const capitalize = String, addCommasToNumber = String;',
+    '~/constants/css': 'export const Color = {}, mobileMaxWidth = "767px";',
+    '~/helpers/stringHelpers': 'export const capitalize = String, addCommasToNumber = String, getFileInfoFromFileName = () => ({});',
     '~/helpers/timeStampHelpers': 'export const timeSince = String;'
   };
   const bundle = await build({

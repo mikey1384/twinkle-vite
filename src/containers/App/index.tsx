@@ -14,6 +14,7 @@ import Header from './Header';
 import SocketManager, { CaptureSocketIdentity } from './SocketManager';
 import DailyPictureNotifications from './DailyPictureNotifications';
 import PostedLinkGuard from '~/components/PostedLinkGuard';
+import KarmaGainNotifications from './KarmaGainNotifications';
 import LumineRunNotifications from './LumineRunNotifications';
 import OnboardingNavTracker from './OnboardingNavTracker';
 import InvalidPage from '~/components/InvalidPage';
@@ -1719,6 +1720,9 @@ export default function App() {
         )}
         <DailyPictureNotifications />
         <LumineRunNotifications />
+        {!usingLuminePreviewCapture && !sessionAccessBlocked && (
+          <KarmaGainNotifications />
+        )}
         <PostedLinkGuard />
         <OnboardingNavTracker />
         {mobileMenuShown && !sessionAccessBlocked && (

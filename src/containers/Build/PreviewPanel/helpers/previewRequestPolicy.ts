@@ -164,6 +164,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'world:update-presence',
   'world:edit',
   'world:general-chat:send',
+  'world:general-chat:frame',
   'world:send-dm',
   'world:start-trade',
   'world:open-surface',

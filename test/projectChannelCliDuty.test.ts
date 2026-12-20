@@ -7,7 +7,7 @@ import {
   applyProjectChannelLumineStreamEvent,
   reconcileLiveRunsWithMessages
 } from '../src/components/Build/ProjectChannel/lumineStreamState';
-import { buildWatchCommand } from '../src/components/Build/ProjectChannel/RunnerSelectorPill';
+import { agentConnectionLabel, buildAgentSetup } from '../src/components/Build/ProjectChannel/agentSetup';
 import {
   computeClampedPopoverPosition,
   computeLumineCliActiveFromCliDuty,
@@ -24,15 +24,21 @@ const viteRoot = path.resolve(
   '..'
 );
 
-test('buildWatchCommand formats POSIX single-quoted watch command immune to shell expansion', () => {
-  assert.equal(
-    buildWatchCommand(42, 'Antigravity'),
-    "lumine channel watch 42 --agent 'Antigravity'"
-  );
-  assert.equal(
-    buildWatchCommand(42, "Claude's $(id) `whoami`"),
-    "lumine channel watch 42 --agent 'Claude'\\''s $(id) `whoami`'"
-  );
+test('setup prompt targets a single assignment and its terminal fallback, with no automatic handler', () => {
+  const setup = buildAgentSetup(2460, 51)!;
+  assert.equal(setup.watch, 'lumine channel watch 2460 --agent-id 51');
+  assert.ok(setup.prompt.includes(setup.watch));
+  assert.ok(setup.prompt.includes('lumine channel agents 2460 --json'));
+  assert.doesNotMatch(setup.prompt, /--exec|--all/);
+  assert.equal(buildAgentSetup(0, 51), null);
+  assert.equal(buildAgentSetup(2460, Number.NaN), null);
+  assert.equal(buildAgentSetup(2460, '5; id' as unknown as number), null);
+});
+
+test('the terminal fallback never interpolates a custom AI name as an ID', () => {
+  for (const name of ['Antigravity', "Claude's $(id) `whoami`", '51 --exec']) {
+    assert.equal(buildAgentSetup(42, name as unknown as number), null);
+  }
 });
 
 test('CLI task live-stream events reuse project_channel_lumine_stream cleanly from queued -> tool_step -> thinking -> reply_delta -> done', () => {
@@ -355,7 +361,21 @@ test('Lumine sidebar badge resolves states and role-based actions without leakin
   );
   assert.equal(ownerCli.cliDuty?.defaultCliAgentId, 7);
 
-  // 2. Owner + Built-in Lumine (or offline CLI agent) -> Studio AI, STILL clickable to switch runner!
+  const listener = { ...offlineAgent, activeWatcherCount: 1 };
+  assert.equal(agentConnectionLabel(listener), 'Listening only');
+  assert.equal(agentConnectionLabel(pausedAgent), 'Paused');
+  assert.equal(agentConnectionLabel(onlineAgent), 'Auto-pickup connected');
+  const listening = resolveLumineSidebarBadgeState({
+    projectChannel: {
+      ...ownerCliSummary,
+      cliDuty: { defaultCliAgentId: 7, agents: [listener] }
+    },
+    viewerUserId: 10
+  });
+  assert.equal(listening.label, 'Listening');
+  assert.equal(listening.lumineCliActive, false);
+
+  // Offline default still routes to that assignment, not built-in Lumine.
   const ownerOffline = resolveLumineSidebarBadgeState({
     projectChannel: {
       ...ownerCliSummary,
@@ -366,13 +386,13 @@ test('Lumine sidebar badge resolves states and role-based actions without leakin
   });
   assert.equal(ownerOffline.isFounder, true);
   assert.equal(ownerOffline.lumineCliActive, false);
-  assert.equal(ownerOffline.label, 'Studio AI');
+  assert.equal(ownerOffline.label, 'Offline');
   assert.equal(ownerOffline.showCodeIcon, false);
   assert.equal(ownerOffline.showChevron, true);
   assert.equal(ownerOffline.interaction, 'runner_selector');
   assert.equal(
     ownerOffline.tooltip,
-    'Built-in Lumine — click to switch to a CLI duty agent'
+    `${offlineAgent.agentName} · Offline — click to choose who helps`
   );
 
   // 3. Non-owner + active online CLI duty agent -> </> Lumine CLI, opens CliGuideModal, ZERO roster leak

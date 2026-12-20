@@ -1,3 +1,4 @@
+import { normalizeAICardMysteryFilters } from '../../../helpers/aiCardSearchFilters';
 import { TOTAL_MYSTERY_HIDDEN_WORD } from '../../../helpers/aiCardDisplay';
 
 // Shared logic for the Explore AI Cards filtered search: which filter fields
@@ -120,4 +121,16 @@ export function findAICardFilterMismatches(
     }
   }
   return mismatches;
+}
+
+
+// Read the routed view during render so Back never paints the unfiltered list first.
+export function readCardFilters(search: string) {
+  const params = new URLSearchParams(search);
+  const filters: Record<string, string | boolean> = {};
+  for (const key of SEARCH_FILTER_FIELDS) {
+    const value = params.get('search[' + key + ']');
+    if (value != null) filters[key] = key === 'isBuyNow' ? value === 'true' : value;
+  }
+  return normalizeAICardMysteryFilters(filters);
 }

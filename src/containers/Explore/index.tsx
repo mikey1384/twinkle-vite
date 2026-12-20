@@ -1,3 +1,9 @@
+import { useLocation } from 'react-router-dom';
+import {
+  aiCardSearchFiltersDiffer,
+  readCardFilters
+} from './AICards/searchFilterUtils';
+import { parseTradeSearchParams } from './Trade/queryParams';
 import type { ExploreCategory } from '~/helpers/exploreNav';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { css } from '@emotion/css';
@@ -43,23 +49,56 @@ export default function Explore({ category }: { category: ExploreCategory }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  const exploreAnchorKey = useMemo(
-    () =>
-      `explore:${category}:${
-        stringIsEmpty(searchText) ? 'browse' : `search:${searchText}`
-      }`,
-    [category, searchText]
-  );
-
-  useScrollAnchorRestoration({
-    anchorKey: exploreAnchorKey,
-    containerRef: contentRef,
-    initialScroll: { type: 'top' },
-    itemsReady: true
-  });
-
   const showGlobalContentSearch =
     category === 'subjects' || category === 'videos' || category === 'links';
+  const { search, pathname } = useLocation();
+  const viewerId = Number(userId || 0);
+  const searching = showGlobalContentSearch && !stringIsEmpty(searchText);
+  const filters = useMemo(() => readCardFilters(search), [search]);
+  const filtered = Object.keys(filters).length > 0;
+  const view = useMemo(() => {
+    if (searching) return 'search:' + searchText;
+    if (category === 'ai-cards') return JSON.stringify(filters);
+    if (category === 'trade')
+      return JSON.stringify(parseTradeSearchParams(search));
+    if (category === 'newspaper') {
+      const query = new URLSearchParams(search);
+      return JSON.stringify([
+        pathname,
+        query.get('page'),
+        query.get('revision')
+      ]);
+    }
+    return 'browse';
+  }, [category, filters, pathname, search, searchText, searching]);
+  const itemsReady = useExploreContext((v) => {
+    if (searching) {
+      const page = v.state.search.pages?.[category];
+      return page?.viewerId === viewerId && page.text === searchText;
+    }
+    switch (category) {
+      case 'discover':
+        return (
+          v.state.discover?.viewerId === viewerId && v.state.discover.loaded
+        );
+      case 'reflections':
+        return v.state.reflectionPage?.viewerId === viewerId;
+      case 'ai-cards':
+        return filtered
+          ? v.state.aiCards.filteredLoaded &&
+              !aiCardSearchFiltersDiffer(v.state.aiCards.prevFilters, filters)
+          : v.state.aiCards.loaded;
+      default:
+        return true;
+    }
+  });
+
+  useScrollAnchorRestoration({
+    anchorKey: `explore:${viewerId}:${category}:${view}`,
+    containerRef: contentRef,
+    initialScroll: { type: 'top' },
+    itemsReady
+  });
 
   return (
     <ErrorBoundary componentPath="Explore/index">

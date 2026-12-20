@@ -295,6 +295,7 @@ export interface User {
   level?: number;
   joinDate?: number;
   karmaPoints?: number;
+  karmaGainCursor?: number;
   lastChannelId?: number;
   managementLevel?: number;
   numPics?: number;

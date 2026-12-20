@@ -45,6 +45,7 @@ import {
   mergeCanonicalGroupMembers
 } from '~/helpers/chatGroupMembership';
 import { upsertBuildContributionSubmissionState } from '~/helpers/buildContributionSubmissionHelpers';
+import { receiveWorldFrame } from './worldFrame';
 import { applyCanonicalChatAttachmentThumbnail } from './attachmentThumbnailState';
 import {
   applyCanonicalChannelSettings,
@@ -3080,6 +3081,8 @@ export default function ChatReducer(
         }
       };
     }
+    case 'CHAT_WORLD_FRAME':
+      return receiveWorldFrame(state, action.update);
     case 'SET_CHAT_ATTACHMENT_THUMB_URL': {
       const channel = state.channelsObj[action.channelId];
       const nextChannel = applyCanonicalChatAttachmentThumbnail({

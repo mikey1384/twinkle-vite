@@ -1,3 +1,4 @@
+import type { DailyKind } from '~/helpers/homeDailyStacks';
 import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import {
   imageEngineRequestFields,
@@ -2417,6 +2418,30 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    async claimDailyFeedStack(kind: DailyKind, dayIndex: number, displayId: string) {
+      try {
+        const { data } = await request.post(
+          `${URL}/content/feeds/daily-stack/claim`,
+          { kind, dayIndex, displayId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadDailyFeedStack(kind: DailyKind, dayIndex: number, offset: number) {
+      try {
+        const observedAt = getLiveObservedAt();
+        const { data } = await request.get(
+          `${URL}/content/feeds/daily-stack`,
+          { ...auth(), params: { kind, dayIndex, offset } }
+        );
+        return { ...data, items: withFeedRowsObservedAt(data.items, observedAt) };
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadGemFeed({
       offset = 0,
       anchor,
@@ -2581,7 +2606,8 @@ export default function contentRequestHelpers({
         const {
           data: { count }
         } = await request.get(
-          `${URL}/content/newFeeds/count?lastInteraction=${lastInteraction}`
+          `${URL}/content/newFeeds/count?lastInteraction=${lastInteraction}`,
+          auth()
         );
         return Number(count || 0);
       } catch (error) {

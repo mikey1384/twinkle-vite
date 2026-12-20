@@ -163,6 +163,7 @@ test('hostReload and previewRequestPolicy register Wave A+B world features and R
 
   for (const mutatingType of [
     'world:general-chat:send',
+    'world:general-chat:frame',
     'world:send-dm',
     'world:start-trade',
     'world:open-surface'

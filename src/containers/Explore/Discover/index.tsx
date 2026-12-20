@@ -1,3 +1,4 @@
+import useExploreTrack from '../useExploreTrack';
 import { trackEvent } from '~/helpers/analytics';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import React, { useEffect, useRef, useState } from 'react';
@@ -385,6 +386,7 @@ const emptyTabStateClass = css`
 
 function ShowcaseColumnCard({
   title,
+  trackKey,
   headerControl,
   seeAllTo,
   testId,
@@ -393,6 +395,7 @@ function ShowcaseColumnCard({
   children
 }: {
   title: string;
+  trackKey?: string;
   headerControl?: React.ReactNode;
   seeAllTo: string;
   testId: string;
@@ -400,7 +403,7 @@ function ShowcaseColumnCard({
   onSeeAll?: () => void;
   children: React.ReactNode;
 }) {
-  const trackRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useExploreTrack(trackKey || testId);
 
   function scrollByOffset(direction: -1 | 1) {
     const el = trackRef.current;
@@ -419,7 +422,7 @@ function ShowcaseColumnCard({
   }
 
   return (
-    <section className={showcaseColumnCardClass} data-testid={testId}>
+    <section className={showcaseColumnCardClass} data-testid={testId} data-scroll-anchor-id={testId}>
       <div className={showcaseColumnHeaderClass}>
         <div className={showcaseHeaderLeftClass}>
           <h2 className={shelfTitleClass}>{title}</h2>
@@ -470,7 +473,7 @@ function HorizontalShelf({
   onSeeAll?: () => void;
   children: React.ReactNode;
 }) {
-  const trackRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useExploreTrack(testId);
 
   function scrollByOffset(direction: -1 | 1) {
     const el = trackRef.current;
@@ -489,7 +492,7 @@ function HorizontalShelf({
   }
 
   return (
-    <section className={shelfSectionClass} data-testid={testId}>
+    <section className={shelfSectionClass} data-testid={testId} data-scroll-anchor-id={testId}>
       <div className={shelfHeaderClass}>
         <h2 className={shelfTitleClass}>{title}</h2>
         <div className={shelfActionsClass}>
@@ -593,9 +596,7 @@ function DiscoverShelves() {
     loaded,
     pendingUpdate
   } = discover;
-  const [aiCardTab, setAiCardTab] = useState<'featured' | 'forSale'>(
-    'featured'
-  );
+  const aiCardTab = discover.aiCardTab || 'featured';
   const [activeCardId, setActiveCardId] = useState<number | null>(null);
 
   // On each visit: no snapshot yet loads it shelf by shelf; a stale one
@@ -621,11 +622,13 @@ function DiscoverShelves() {
       // fetchedAt stays 0 until every shelf has answered: a visit cut short
       // loads again next time instead of keeping a half-filled snapshot.
       const startedAt = Date.now();
-      onPatchDiscover({
-        viewerId,
-        reset: true,
-        patch: { ...initialDiscoverState }
-      });
+      if (current.viewerId !== viewerId) {
+        onPatchDiscover({
+          viewerId,
+          reset: true,
+          patch: { ...initialDiscoverState }
+        });
+      }
       void loadDiscoverShelves(helpers, {
         isCancelled,
         onShelf: (patch) => onPatchDiscover({ viewerId, patch })
@@ -739,6 +742,8 @@ function DiscoverShelves() {
           >
             {hasAICardsColumn ? (
               <ShowcaseColumnCard
+                key={aiCardTab}
+                trackKey={aiCardTab}
                 title="AI Cards"
                 seeAllTo={aiCardsSeeAllTo}
                 testId="discover-shelf-fresh-cards"
@@ -999,7 +1004,7 @@ function DiscoverShelves() {
       detail: next === 'forSale' ? 'ai_cards_for_sale' : 'ai_cards_featured'
     });
     trackEvent('discover_select', {shelf:'cards',action:'tab',tab: next === 'forSale' ? 'for_sale' : 'featured',content_type:'card'});
-    setAiCardTab(next);
+    onPatchDiscover({ viewerId, patch: { aiCardTab: next } });
   }
 
 }

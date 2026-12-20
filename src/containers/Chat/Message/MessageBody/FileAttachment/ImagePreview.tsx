@@ -7,11 +7,13 @@ import { css } from '@emotion/css';
 export default function ImagePreview({
   src,
   originalSrc,
+  alt,
   fileName,
   onSetImageWorks
 }: {
   src: string;
   originalSrc?: string;
+  alt?: string;
   fileName: string;
   onSetImageWorks: (works: boolean) => void;
 }) {
@@ -28,6 +30,15 @@ export default function ImagePreview({
         }}
       >
         <img
+          alt={alt ?? fileName}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              setImageModalShown(true);
+            }
+          }}
           loading="lazy"
           style={{
             maxWidth: '100%',

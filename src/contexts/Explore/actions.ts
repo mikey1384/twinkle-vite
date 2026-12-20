@@ -2,6 +2,12 @@ import { Dispatch } from '~/types';
 
 export default function ExploreActions(dispatch: Dispatch) {
   return {
+    onSaveExploreTrack(viewerId: number, key: string, left: number) {
+      dispatch({ type: 'SAVE_EXPLORE_TRACK', viewerId, key, left });
+    },
+    onSaveReflectionPage(page: { viewerId: number; feeds: any[]; loadMoreButton: boolean; nextCursor: unknown }) {
+      dispatch({ type: 'SAVE_REFLECTION_PAGE', page });
+    },
     // Discover: a new snapshot for this viewer (reset: true starts over).
     onPatchDiscover({
       viewerId,
@@ -429,11 +435,13 @@ export default function ExploreActions(dispatch: Dispatch) {
       });
     },
     onLoadSearchResults({
+      viewerId,
       filter,
       results,
       loadMoreButton,
       searchText
     }: {
+      viewerId: number;
       filter: string;
       results: object[];
       loadMoreButton: boolean;
@@ -441,6 +449,7 @@ export default function ExploreActions(dispatch: Dispatch) {
     }) {
       return dispatch({
         type: 'LOAD_SEARCH_RESULTS',
+        viewerId,
         filter,
         results,
         loadMoreButton,

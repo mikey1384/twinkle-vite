@@ -32,6 +32,7 @@ export const initialHomeState = {
   leaderboardsObj: {},
   grammarLoadingStatus: '',
   grammarGenerationProgress: null as null | { current: number; total: number },
+  teacherHomeCache: null,
   // Home's Spotlight carousel as last shown, so coming back to Home paints it
   // at once (keyed by viewer; Spotlight ignores another viewer's copy).
   spotlightCache: null as null | {

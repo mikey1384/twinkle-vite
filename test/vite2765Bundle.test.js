@@ -892,8 +892,8 @@ test('P2 Home: the Feed updated banner flushes too, an expired anchor replaces t
   assert.doesNotMatch(stories, /onClick=\{handleRefreshOutdatedFeed\}/);
   assert.match(stories, /if \(gemPage\.anchor !== null && gemPage\.anchor !== gemCursor\.anchor\) \{[\s\S]{0,400}onLoadFeeds\(page\);[\s\S]{0,200}return;\s*\}\s*onLoadMoreFeeds\(page\);/);
   assert.match(stories, /setLoadingNewFeeds\(false\);[\s\S]{0,200}setRefreshingFeed\(false\);\s*setRefreshOutcome\(null\);\s*\}, \[userId\]\);/);
-  assert.match(stories, /getTopHomeFeedIds\(feeds, expandedBountyStacks\)/);
-  assert.match(stories, /getTopHomeFeedIds\(nextFeeds, expandedBountyStacks\)/);
+  assert.match(stories, /getTopHomeFeedIds\(feeds\)/);
+  assert.match(stories, /getTopHomeFeedIds\(nextFeeds\)/);
 });
 
 test('P2 caught-up and outdated ids count only rendered cards', () => {
@@ -903,11 +903,14 @@ test('P2 caught-up and outdated ids count only rendered cards', () => {
     { feedId: 5, contentId: 0 }, { feedId: 6, contentType: 'rewardDigest', contentId: 6 },
     ...Array.from({ length: 12 }, (_, i) => ({ feedId: 10 + i, contentId: 10 + i }))
   ];
-  // bounty 3 and 4 are collapsed under the stack head 2
+  // An explicit filter supplies ordinary rows without daily stack markers.
+  assert.deepEqual(getTopHomeFeedIds(feeds), [1, 2, 3, 4, 10, 11, 12, 13, 14, 15]);
+  feeds[1].dailyStack = { kind: 'bounty', dayIndex: 1, count: 5 };
+  for (const row of feeds.slice(1, 4)) row.timeStamp = Date.UTC(2022,0,2)/1000;
   assert.deepEqual(getTopHomeFeedIds(feeds), [1, 2, 10, 11, 12, 13, 14, 15, 16, 17]);
-  assert.deepEqual(getTopHomeFeedIds(feeds, { 'bounty-7-2': true }), [1, 2, 3, 4, 10, 11, 12, 13, 14, 15]);
   // a change to a hidden row is not "fresh"; a change in the visible window is
   const changedHidden = feeds.map((f) => (f.feedId === 4 ? { ...f, feedId: 99, contentId: 99 } : f));
+  changedHidden[3].timeStamp = feeds[3].timeStamp;
   assert.equal(compareRefreshedHomeTop(getTopHomeFeedIds(feeds), getTopHomeFeedIds(changedHidden)).kind, 'caughtUp');
 });
 

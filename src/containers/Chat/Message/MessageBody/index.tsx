@@ -1195,9 +1195,12 @@ function MessageBody({
             )}
             <AskedAboutChip settings={message?.settings} />
             <WorldOriginBanner
+              messageId={
+                channelId === GENERAL_CHAT_ID ? Number(messageId) : undefined
+              }
+              subchannelId={Number(subchannelId || 0)}
               settings={message?.settings}
               senderUserId={userId}
-              senderUsername={appliedUsername}
               myId={myId}
             />
             <SponsoredHelpStartChip

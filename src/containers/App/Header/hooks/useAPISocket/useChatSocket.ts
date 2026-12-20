@@ -232,6 +232,7 @@ export default function useChatSocket({
     (v) => v.actions.onChangeOnlineStatus
   );
   const onDeleteMessage = useChatContext((v) => v.actions.onDeleteMessage);
+  const onChatWorldFrame = useChatContext((v) => v.actions.onChatWorldFrame);
   const onEditMessage = useChatContext((v) => v.actions.onEditMessage);
   const onUpdateMessageSettings = useChatContext(
     (v) => v.actions.onUpdateMessageSettings
@@ -524,6 +525,7 @@ export default function useChatSocket({
     );
     socket.on('chat_message_deleted', handleChatMessageDeleted);
     socket.on('chat_message_edited', handleChatMessageEdited);
+    socket.on('chat_world_frame', onChatWorldFrame);
     socket.on('build_reward_review_updated', handleBuildRewardReviewUpdated);
     socket.on('build_review_request_updated', handleBuildReviewRequestUpdated);
     socket.on('social_together_updated', handleSocialTogetherUpdated);
@@ -585,6 +587,7 @@ export default function useChatSocket({
       );
       socket.off('chat_message_deleted', handleChatMessageDeleted);
       socket.off('chat_message_edited', handleChatMessageEdited);
+    socket.off('chat_world_frame', onChatWorldFrame);
       socket.off('build_reward_review_updated', handleBuildRewardReviewUpdated);
       socket.off(
         'build_review_request_updated',

@@ -1,29 +1,76 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getBountyStacks } from '../src/helpers/homeBountyStacks';
+import {
+  appendStackItems,
+  dayForPost,
+  getDailyStacks,
+  groupStackItems
+} from '../src/helpers/homeDailyStacks';
 
-const bounty = (id: number, recommendations: number | string = 0) => ({
-  contentType: 'bounty', contentId: id, feedId: id, uploaderId: 5,
-  totalRecommendations: recommendations
+const timeStamp = Date.UTC(2026, 11, 20) / 1000;
+const dayIndex = dayForPost(timeStamp);
+const bounty = (id: number, buildId = 5) => ({
+  contentType: 'bounty',
+  contentId: id,
+  feedId: id,
+  uploaderId: 42,
+  timeStamp,
+  previewContent: { buildId }
+});
+const tag = (kind: string, count = 5) => ({ kind, count, dayIndex });
+
+test('unmarked filter results never trigger the old same-user pile', () => {
+  const { stacks, hidden } = getDailyStacks([bounty(1), bounty(2), bounty(3)]);
+  assert.equal(stacks.size, 0);
+  assert.equal(hidden.size, 0);
 });
 
-test('consecutive recommended bounties from one person remain individual items', () => {
-  const result = getBountyStacks([bounty(1, 1), bounty(2, '2'), bounty(3, 1)]);
-  assert.equal(result.stacks.size, 0);
-  assert.equal(result.hidden.size, 0);
-});
-
-test('a recommended story separates ordinary stacks without hiding either story', () => {
-  const result = getBountyStacks([
-    bounty(1), bounty(2), bounty(3, 1), bounty(4), bounty(5)
+test('an authoritative head spans apps and retained rows but leaves recommendations and comments visible', () => {
+  const { stacks, hidden } = getDailyStacks([
+    bounty(1),
+    { ...bounty(2), dailyStack: tag('bounty') },
+    { ...bounty(3), totalRecommendations: '1' },
+    { ...bounty(4), contentType: 'comment', rootType: 'bounty' },
+    bounty(5, 100),
+    { ...bounty(6), dailyStack: tag('bounty') },
+    { ...bounty(7), timeStamp: timeStamp - 1 }
   ]);
-  assert.deepEqual([...result.hidden.keys()], [1, 4]);
-  assert.deepEqual([...result.stacks.values()].map(s => s.size), [2, 2]);
-  assert.ok(!result.hidden.has(2));
+  assert.deepEqual([...stacks.keys()], [1]);
+  assert.deepEqual([...hidden], [5, 0, 4]);
+  assert.equal(dayForPost(timeStamp - 1), dayIndex - 1);
 });
 
-test('canonical removal of the last recommendation restores ordinary stacking', () => {
-  const result = getBountyStacks([bounty(1), bounty(2, '0')]);
-  assert.equal(result.stacks.get(0)?.size, 2);
-  assert.equal(result.hidden.get(1), 'bounty-5-1');
+test('separate learning stacks only at five posts, excluding listening and battles', () => {
+  const reading = {
+    ...bounty(1),
+    contentType: 'aiStory',
+    previewContent: { isListening: 0, difficulty: 4 }
+  };
+  const today = {
+    ...bounty(2),
+    contentType: 'arenaChallenge',
+    previewContent: { kind: 'today' }
+  };
+  const { stacks, hidden } = getDailyStacks([
+    { ...reading, dailyStack: tag('reading') },
+    { ...today, dailyStack: tag('today') },
+    { ...reading, previewContent: { isListening: 1 } },
+    { ...today, previewContent: { kind: 'battle' } },
+    { ...reading, previewContent: { isListening: 0, difficulty: 1 } },
+    { ...bounty(3), dailyStack: tag('bounty', 4) }
+  ]);
+  assert.deepEqual([...stacks.keys()], [0, 1]);
+  assert.deepEqual([...hidden], [4]);
+});
+
+test('overlapping expansion pages keep one post per feed ID and group apps', () => {
+  const rows = appendStackItems(
+    [bounty(1), bounty(2, 7)],
+    [bounty(2, 7), bounty(3), bounty(3)]
+  );
+  assert.deepEqual(
+    groupStackItems('bounty', rows).map((g) => g.map((row) => row.feedId)),
+    [[1, 3], [2]]
+  );
+  assert.deepEqual(groupStackItems('today', rows), [rows]);
 });

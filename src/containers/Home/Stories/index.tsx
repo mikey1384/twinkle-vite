@@ -48,7 +48,8 @@ import { isPublicGroupFeed } from '~/helpers/publicGroupFeed';
 import { getStoredItem } from '~/helpers/userDataHelpers';
 import { HOME_FEED_PERFORMANCE_FORCE_KEY } from '~/constants/defaultValues';
 import { resetAppShellScroll } from '~/helpers/appShellScroll';
-import { getBountyStacks } from '~/helpers/homeBountyStacks';
+import { getDailyStacks } from '~/helpers/homeDailyStacks';
+import DailyFeedStack from './DailyFeedStack';
 import type {
   HomeFeedPage,
   HomeFeedPaginationCursor,
@@ -431,66 +432,9 @@ export default function Stories() {
     `,
     []
   );
-  const [expandedBountyStacks, setExpandedBountyStacks] = useState<
-    Record<string, boolean>
-  >({});
-  const { stacks: bountyStacks, hidden: hiddenBountyFeeds } = useMemo(
-    () => getBountyStacks(feeds || []),
+  const { stacks, hidden } = useMemo(
+    () => getDailyStacks(feeds || []),
     [feeds]
-  );
-  /* The layers sit below the card's bottom edge instead of behind it, so no
-     z-index or stacking context is needed (cards rely on their own z-index
-     to keep menus above the next card). */
-  const bountyStackClass = useMemo(
-    () => css`
-      position: relative;
-      &.stacked {
-        margin-bottom: 1.6rem;
-        &::before,
-        &::after {
-          content: '';
-          position: absolute;
-          height: 0.7rem;
-          border: 1px solid var(--ui-border);
-          border-top: 0;
-          border-radius: 0 0 14px 14px;
-          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-          pointer-events: none;
-        }
-        &::before {
-          top: calc(100% - 1px);
-          left: 1.2rem;
-          right: 1.2rem;
-          background: #eef2f8;
-        }
-        &::after {
-          top: calc(100% + 0.7rem - 1px);
-          left: 2.4rem;
-          right: 2.4rem;
-          background: #e2e8f2;
-        }
-      }
-    `,
-    []
-  );
-  const bountyStackToggleClass = useMemo(
-    () => css`
-      display: block;
-      margin: 0.3rem auto 0;
-      padding: 0.5rem 1.4rem;
-      border: 1px solid var(--ui-border);
-      border-radius: 999px;
-      background: #fff;
-      color: inherit;
-      font: inherit;
-      font-size: 1.3rem;
-      font-weight: 600;
-      cursor: pointer;
-      &:hover {
-        background: rgba(0, 0, 0, 0.03);
-      }
-    `,
-    []
   );
   const feedItemCustomClass = useMemo(
     () => css`
@@ -847,8 +791,7 @@ export default function Stories() {
                       if (item.contentType === 'rewardDigest' && !item.previewContent) {
                         continue;
                       }
-                      const hiddenUnder = hiddenBountyFeeds.get(i);
-                      if (hiddenUnder && !expandedBountyStacks[hiddenUnder]) {
+                      if (hidden.has(i)) {
                         continue;
                       }
                       if (item.previouslySeen === true) {
@@ -866,14 +809,8 @@ export default function Stories() {
                       const panelKey = `${category}-${subFilter}-${feed.contentId}-${feed.contentType}-${feedId}-${index}`;
                       const contentKey = `${feed.contentType}-${feed.contentId}`;
                       const feedAnchorId = getHomeFeedAnchorId(feed, index);
-                      const stack = bountyStacks.get(index);
-                      const hiddenUnder = hiddenBountyFeeds.get(index);
-                      if (hiddenUnder && !expandedBountyStacks[hiddenUnder]) {
-                        return null;
-                      }
-                      const stackExpanded = stack
-                        ? !!expandedBountyStacks[stack.headKey]
-                        : false;
+                      if (hidden.has(index)) return null;
+                      const stack = stacks.get(index);
                       const caughtUpDivider =
                         index === firstPreviouslySeenIndex ? (
                           <div
@@ -888,6 +825,46 @@ export default function Stories() {
                             </span>
                           </div>
                         ) : null;
+                      if (stack) {
+                        return (
+                          <DailyFeedStack
+                            key={`${userId || 0}-${stack.kind}-${stack.dayIndex}`}
+                            stack={stack}
+                            viewerId={Number(userId || 0)}
+                            head={feed}
+                            divider={caughtUpDivider}
+                            renderItem={(item, itemIndex, count) => {
+                              const anchor = getHomeFeedAnchorId(item, index);
+                              const key = `${item.contentType}-${item.contentId}`;
+                              return (
+                                <div
+                                  key={item.feedId}
+                                  ref={observeCard}
+                                  data-home-feed-id={item.feedId}
+                                  className={`feed-item ${feedItemCustomClass}`}
+                                  data-feed-anchor-id={anchor}
+                                  data-feed-id={item.feedId}
+                                  data-content-key={key}
+                                  data-feed-index={index}
+                                  data-scroll-anchor-id={anchor}
+                                  data-scroll-anchor-secondary-id={item.feedId}
+                                  data-scroll-anchor-content-key={key}
+                                  data-scroll-anchor-group-key={homeFeedAnchorKey}
+                                >
+                                  <HomeFeedCard
+                                    markFeedSeen={markFeedSeen}
+                                    homeFeedAnchorKey={homeFeedAnchorKey}
+                                    feedAnchorId={anchor}
+                                    feed={item}
+                                    index={index + itemIndex}
+                                    totalCount={feeds.length + count - 1}
+                                  />
+                                </div>
+                              );
+                            }}
+                          />
+                        );
+                      }
                       // an app's "earning today" card: news, not a post
                       if (feed.contentType === 'rewardDigest') {
                         return feed.contentId && feed.previewContent ? (
@@ -995,22 +972,6 @@ export default function Stories() {
                             feedTimeStamp={feed.timeStamp}
                             zIndex={feeds.length - index}
                           />
-                        ) : stack ? (
-                          <div
-                            className={`${bountyStackClass}${
-                              stackExpanded ? '' : ' stacked'
-                            }`}
-                          >
-                            <HomeFeedCard
-                              markFeedSeen={markFeedSeen}
-                              contextHeader={cardContextHeader}
-                              homeFeedAnchorKey={homeFeedAnchorKey}
-                              feedAnchorId={feedAnchorId}
-                              feed={feed}
-                              index={index}
-                              totalCount={feeds?.length || 0}
-                            />
-                          </div>
                         ) : (
                           <HomeFeedCard
                             markFeedSeen={markFeedSeen}
@@ -1022,25 +983,6 @@ export default function Stories() {
                             totalCount={feeds?.length || 0}
                           />
                         )}
-                        {stack ? (
-                          <button
-                            type="button"
-                            className={bountyStackToggleClass}
-                            aria-expanded={stackExpanded}
-                            onClick={() =>
-                              setExpandedBountyStacks((prev) => ({
-                                ...prev,
-                                [stack.headKey]: !prev[stack.headKey]
-                              }))
-                            }
-                          >
-                            {stackExpanded
-                              ? 'Show fewer'
-                              : `+${stack.size - 1} more bount${
-                                  stack.size - 1 === 1 ? 'y' : 'ies'
-                                } earned`}
-                          </button>
-                        ) : null}
                         {feed.homeCardKind === 'auto' &&
                         Number(feed.autoDigestCount) > 1 ? (
                           <div className={autoDigestNoteClass}>
@@ -1864,8 +1806,8 @@ export default function Stories() {
   async function handleManualFeedRefresh() {
     if (refreshingFeed || loadingNewFeeds) return;
     const requestUserId = userId;
-    // the cards actually rendered (collapsed bounty rows excluded)
-    const previousTopIds = getTopHomeFeedIds(feeds, expandedBountyStacks);
+    // the cards actually rendered (duplicate daily rows excluded)
+    const previousTopIds = getTopHomeFeedIds(feeds);
     const previousNewestLastInteraction =
       categoryRef.current === 'uploads' && displayOrder === 'desc'
         ? getNewestFeedLastInteraction(feeds)
@@ -1880,7 +1822,7 @@ export default function Stories() {
       if (!nextFeeds || shouldIgnoreStoryRequest(requestUserId)) return;
       const outcome = compareRefreshedHomeTop(
         previousTopIds,
-        getTopHomeFeedIds(nextFeeds, expandedBountyStacks)
+        getTopHomeFeedIds(nextFeeds)
       );
       setRefreshOutcome(outcome);
       const hasNewTopPost =

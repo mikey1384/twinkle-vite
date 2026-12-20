@@ -1,3 +1,4 @@
+import { agentConnectionLabel } from './agentSetup';
 import type {
   ProjectChannelCliAgent,
   ProjectChannelCliDutySummary,
@@ -90,7 +91,7 @@ export function computeLumineCliActiveFromCliDuty(
 export interface LumineSidebarBadgeState {
   isFounder: boolean;
   lumineCliActive: boolean;
-  label: 'Lumine CLI' | 'Studio AI';
+  label: 'Lumine CLI' | 'Studio AI' | 'Listening' | 'Offline';
   showCodeIcon: boolean;
   showChevron: boolean;
   interaction: 'runner_selector' | 'cli_guide' | 'static';
@@ -145,10 +146,13 @@ export function resolveLumineSidebarBadgeState({
 
   if (isFounder) {
     const activeAgentName = activeOnlineDefaultAgent?.agentName || null;
+    const pending = !lumineCliActive && cliDuty?.agents.find(
+      (agent) => agent.id === cliDuty.defaultCliAgentId && agent.isEnabled
+    );
     return {
       isFounder: true,
       lumineCliActive,
-      label: lumineCliActive ? 'Lumine CLI' : 'Studio AI',
+      label: lumineCliActive ? 'Lumine CLI' : pending ? (pending.activeWatcherCount > 0 ? 'Listening' : 'Offline') : 'Studio AI',
       showCodeIcon: lumineCliActive,
       showChevron: true,
       interaction: 'runner_selector',
@@ -156,7 +160,9 @@ export function resolveLumineSidebarBadgeState({
         ? activeAgentName
           ? `Powered by ${activeAgentName} (Lumine CLI) — click to switch runner`
           : 'Powered by Lumine CLI — click to switch runner'
-        : 'Built-in Lumine — click to switch to a CLI duty agent',
+        : pending
+          ? `${pending.agentName} · ${agentConnectionLabel(pending)} — click to choose who helps`
+          : 'Built-in Lumine — click to choose who helps',
       activeAgentName,
       cliDuty,
       buildId,

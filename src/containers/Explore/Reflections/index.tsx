@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext, useKeyContext, useExploreContext } from '~/contexts';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import Button from '~/components/Button';
 import Loading from '~/components/Loading';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import HomeFeedCard from '~/containers/Home/Stories/FeedCard';
@@ -26,12 +27,22 @@ const emptyCardClass = css`
 
 export default function ExploreReflections() {
   const userId = useKeyContext((v) => v.myState.userId);
+  const viewerId = Number(userId || 0);
+  return <ReflectionPage key={viewerId} viewerId={viewerId} />;
+}
+
+function ReflectionPage({ viewerId }: { viewerId: number }) {
   const loadFeeds = useAppContext((v) => v.requestHelpers.loadFeeds);
-  const [feeds, setFeeds] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const save = useExploreContext((v) => v.actions.onSaveReflectionPage);
+  const page = useExploreContext((v) =>
+    v.state.reflectionPage?.viewerId === viewerId
+      ? v.state.reflectionPage
+      : null
+  );
+  const { feeds = [], loadMoreButton, nextCursor } = page || {};
+  const [loading, setLoading] = useState(!page);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loadMoreButton, setLoadMoreButton] = useState(false);
-  const [nextCursor, setNextCursor] = useState<any>(null);
+
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -43,7 +54,7 @@ export default function ExploreReflections() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (!loading) return;
     (async () => {
       try {
         const response = await loadFeeds({
@@ -53,9 +64,12 @@ export default function ExploreReflections() {
         });
         if (cancelled || !mountedRef.current) return;
         const payload = response?.data || response || {};
-        setFeeds(Array.isArray(payload.feeds) ? payload.feeds : []);
-        setLoadMoreButton(Boolean(payload.loadMoreButton));
-        setNextCursor(payload.nextCursor || null);
+        save({
+          viewerId,
+          feeds: Array.isArray(payload.feeds) ? payload.feeds : [],
+          loadMoreButton: Boolean(payload.loadMoreButton),
+          nextCursor: payload.nextCursor || null
+        });
       } catch (error) {
         console.error('Error loading reflections:', error);
       } finally {
@@ -68,7 +82,7 @@ export default function ExploreReflections() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [viewerId, loading]);
 
   async function handleLoadMore() {
     if (loadingMore || !loadMoreButton) return;
@@ -86,14 +100,15 @@ export default function ExploreReflections() {
       if (!mountedRef.current) return;
       const payload = response?.data || response || {};
       const incoming = Array.isArray(payload.feeds) ? payload.feeds : [];
-      setFeeds((prev) => {
-        const seen = new Set(prev.map((f) => Number(f.feedId)));
-        return prev.concat(
+      const seen = new Set(feeds.map((f: any) => Number(f.feedId)));
+      save({
+        viewerId,
+        feeds: feeds.concat(
           incoming.filter((f: any) => !seen.has(Number(f.feedId)))
-        );
+        ),
+        loadMoreButton: Boolean(payload.loadMoreButton),
+        nextCursor: payload.nextCursor || null
       });
-      setLoadMoreButton(Boolean(payload.loadMoreButton));
-      setNextCursor(payload.nextCursor || null);
     } finally {
       if (mountedRef.current) setLoadingMore(false);
     }
@@ -102,6 +117,15 @@ export default function ExploreReflections() {
   return (
     <ErrorBoundary componentPath="Explore/Reflections">
       <div className={containerClass} data-testid="explore-reflections-view">
+        {!loading && (
+          <Button
+            style={{ alignSelf: 'flex-end' }}
+            disabled={loadingMore}
+            onClick={() => setLoading(true)}
+          >
+            Refresh
+          </Button>
+        )}
         {loading ? (
           <Loading text="Loading Daily Reflections..." />
         ) : feeds.length === 0 ? (
@@ -110,7 +134,7 @@ export default function ExploreReflections() {
           </div>
         ) : (
           <>
-            {feeds.map((feed, index) => (
+            {feeds.map((feed: any, index: number) => (
               <HomeFeedCard
                 key={feed.feedId}
                 feed={feed}

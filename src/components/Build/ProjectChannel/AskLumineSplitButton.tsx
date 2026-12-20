@@ -1,3 +1,4 @@
+import { agentConnectionLabel } from './agentSetup';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
@@ -159,7 +160,7 @@ export default function AskLumineSplitButton({
 
   const hasSplit = enabledAgents.length > 0;
   const mainTitle = activeDefaultAgent
-    ? `Ask ${activeDefaultAgent.agentName} (@${activeDefaultAgent.ownerUsername})`
+    ? `Ask ${activeDefaultAgent.agentName} (@${activeDefaultAgent.ownerUsername}) · ${agentConnectionLabel(activeDefaultAgent)}`
     : 'Ask Built-in Lumine';
 
   if (!hasSplit) {
@@ -274,7 +275,7 @@ export default function AskLumineSplitButton({
                     whiteSpace: 'nowrap'
                   }}
                 >
-                  {agent.agentName} ({agent.ownerUsername})
+                  {agent.agentName} ({agent.ownerUsername}) · {agentConnectionLabel(agent)}
                 </span>
               </span>
               {defaultAgentId === agent.id ? (

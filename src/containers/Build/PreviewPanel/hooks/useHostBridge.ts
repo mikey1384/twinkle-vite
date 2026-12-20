@@ -72,7 +72,7 @@ import {
 import { noteAnalyticsUserActivity } from '~/helpers/analyticsActivity';
 import { resolveImageRequestSettings } from '~/helpers/aiImageModels';
 import { useEffect, useRef } from 'react';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import {
   readOwnJoinable,
   socialJoinableStore,
@@ -398,6 +398,13 @@ export function useHostBridge({
   const saveChatMessage = useAppContext((v) => v.requestHelpers.saveChatMessage);
   const saveChatMessageRef = useRef(saveChatMessage);
   saveChatMessageRef.current = saveChatMessage;
+  const uploadFrame = useAppContext((v) => v.requestHelpers.uploadWorldChatFrame);
+  const showFrame = useChatContext((v) => v.actions.onChatWorldFrame);
+  const frameActions = useRef({ uploadFrame, showFrame });
+  frameActions.current = { uploadFrame, showFrame };
+  const pendingFrames = useRef(
+    new Map<number, { viewer: number; nonce: string; subchannelId: number; expiry: number }>()
+  );
   const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
   const loadDMChannelRef = useRef(loadDMChannel);
   loadDMChannelRef.current = loadDMChannel;
@@ -6696,6 +6703,49 @@ export function useHostBridge({
             break;
           }
 
+          case 'world:general-chat:frame': {
+            // Only a confirmed send from this exact frame can attach a photo.
+            // Never derive the message ID from the latest message or feed.
+            const { messageId, image } = payload || {};
+            const pending = pendingFrames.current.get(messageId);
+            if (
+              !pending ||
+              !isOfficialTwinkleWorldBuild(activeBuild, { adminUserId: ADMIN_USER_ID }) ||
+              isInstanceRef.current ||
+              isChatBannedRef.current ||
+              pending.viewer !== Number(previewAuth.userIdRef.current) ||
+              pending.nonce !== previewMessageNonce ||
+              pending.expiry < Date.now() ||
+              typeof image !== 'string' ||
+              !image.startsWith('data:image/jpeg;base64,') ||
+              image.length > 23 + 128 * 1024
+            ) {
+              response = { attached: false };
+              break;
+            }
+            pendingFrames.current.delete(messageId);
+            response = { attached: false };
+            try {
+              const token = await ensureBuildApiToken(['chat:write'], previewAuth);
+              if (!token || pending.viewer !== Number(previewAuth.userIdRef.current) ||
+                  previewFrameMetaRef.current[sourceFrame]?.messageNonce !== pending.nonce) break;
+              const saved = await frameActions.current.uploadFrame(messageId, image, token);
+              if (saved?.messageId === messageId && saved.frame &&
+                  pending.viewer === Number(previewAuth.userIdRef.current)) {
+                frameActions.current.showFrame({
+                  messageId,
+                  channelId: GENERAL_CHAT_ID,
+                  subchannelId: pending.subchannelId,
+                  frame: saved.frame
+                });
+                response = { attached: true };
+              }
+            } catch {
+              // Text is already delivered. Do not retry or expose image data in errors.
+            }
+            break;
+          }
+
           case 'world:general-chat:send': {
             if (
               !isOfficialTwinkleWorldBuild(activeBuild, {
@@ -6802,6 +6852,18 @@ export function useHostBridge({
             });
             const messageId = Number(saved?.messageId || 0);
             if (messageId > 0) {
+              if (payload?.withFrame === true) {
+                const pending = pendingFrames.current;
+                for (const [key, entry] of pending) {
+                  if (entry.expiry < Date.now() || pending.size >= 16) pending.delete(key);
+                }
+                pending.set(messageId, {
+                  viewer: viewerUserId,
+                  nonce: previewMessageNonce,
+                  subchannelId: rawSubchannelId,
+                  expiry: Date.now() + 15000
+                });
+              }
               relayChatMessage({
                 socket,
                 messageId,

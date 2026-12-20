@@ -1,3 +1,4 @@
+import useClassVisibility from './useClassVisibility';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { css } from '@emotion/css';
@@ -70,6 +71,11 @@ export default function ClassCard({
   const [printing, setPrinting] = useState(false);
   const shownRef = useRef(false);
   const { code } = classroom;
+  const qrRef = useClassVisibility<SVGSVGElement>(
+    open && code.state === 'live' && !!code.qrUrl && !printing,
+    'classes',
+    classroom.id
+  );
   const codeUp = code.state === 'live' || code.state === 'full';
 
   useEffect(() => setClassroom(initial), [initial]);
@@ -134,7 +140,7 @@ export default function ClassCard({
           {codeUp ? (
             <div className={codeRowClass}>
               <div className={qrBoxClass}>
-                <QRCodeSVG value={code.qrUrl || code.url || ''} size={184} />
+                <QRCodeSVG ref={qrRef} value={code.qrUrl || code.url || ''} size={184} />
               </div>
               <div className={codeFactsClass}>
                 <div>

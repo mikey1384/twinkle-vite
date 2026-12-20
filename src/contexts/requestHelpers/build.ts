@@ -8007,6 +8007,15 @@ export default function buildRequestHelpers({
       }
     },
 
+    async uploadWorldChatFrame(messageId: number, image: string, token: string) {
+      const { data } = await request.post(
+        `${URL}/chat/${messageId}/world-frame`,
+        { image },
+        { ...getBuildApiConfig(token), timeout: 10000 }
+      );
+      return data;
+    },
+
     async sendBuildChatMessage({
       buildId,
       roomKey,

@@ -8,11 +8,7 @@ import React, {
 } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import InputPanel from './InputPanel';
-import {
-  CHAT_ID_BASE_NUMBER,
-  GENERAL_CHAT_ID,
-  GENERAL_CHAT_PATH_ID
-} from '~/constants/defaultValues';
+import { CHAT_ID_BASE_NUMBER } from '~/constants/defaultValues';
 import {
   useAppContext,
   useChatContext,
@@ -33,7 +29,7 @@ import { getDailyRewardPreviewStreak } from '~/helpers';
 import { navigateToChatWithPendingChessModal } from '~/helpers/pendingChessModalNavigation';
 import { useThemeTokens } from '~/theme/hooks/useThemeTokens';
 import { resolveColorValue } from '~/theme/resolveColor';
-import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
+import WordleButton, { useWordleLauncher } from '../WordleButton';
 import {
   getNavigationLocationKey,
   useNavigationFeedback
@@ -81,7 +77,6 @@ export default function TopMenu({
     pendingTarget: navPendingTarget,
     onNavigationStart
   } = useNavigationFeedback();
-  const wordleTimerIdRef = useRef<any>(null);
   const chessTimerIdRef = useRef<any>(null);
   const omokTimerIdRef = useRef<any>(null);
   const chatLoadedRef = useRef(false);
@@ -112,9 +107,6 @@ export default function TopMenu({
   const onSetOmokModalShown = useChatContext(
     (v) => v.actions.onSetOmokModalShown
   );
-  const onSetWordleModalShown = useChatContext(
-    (v) => v.actions.onSetWordleModalShown
-  );
   const onSetChessPuzzleModalShown = useHomeContext(
     (v) => v.actions.onSetChessPuzzleModalShown
   );
@@ -127,16 +119,7 @@ export default function TopMenu({
   const username = useKeyContext((v) => v.myState.username);
   const userId = useKeyContext((v) => v.myState.userId);
   const isMountedRef = useRef(true);
-  const [loadingWordle, setLoadingWordle] = useState(false);
-  // Wordle opens once the chat has loaded, which can take a few seconds:
-  // Zero and Ciel wait for it instead of taking the pause for a failure.
-  useAgentScreenState(
-    'wordleButton',
-    loadingWordle ? { opening: true } : null,
-    {
-      background: true
-    }
-  );
+  const wordle = useWordleLauncher();
   const { themeRoles } = useThemeTokens({
     intensity: 0.06
   });
@@ -178,9 +161,6 @@ export default function TopMenu({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      if (wordleTimerIdRef.current) {
-        clearTimeout(wordleTimerIdRef.current);
-      }
       if (chessTimerIdRef.current) {
         clearTimeout(chessTimerIdRef.current);
       }
@@ -360,18 +340,10 @@ export default function TopMenu({
               </GameCTAButton>
             </ErrorBoundary>
             <ErrorBoundary componentPath="Home/Stories/TopMenu/WordleButton">
-              <GameCTAButton
-                icon="puzzle-piece"
-                variant="gold"
-                size="md"
-                style={QUICK_ACTION_STYLE}
-                shiny={false}
-                data-twinkle-guide="wordle-button"
-                onClick={handleWordleButtonClick}
-              >
+              <WordleButton launcher={wordle} style={QUICK_ACTION_STYLE}>
                 W{allGoalsAchieved ? '' : 'ordle'}
                 {isAchieved('W') ? ' ✓' : ''}
-              </GameCTAButton>
+              </WordleButton>
             </ErrorBoundary>
             <ErrorBoundary componentPath="Home/Stories/TopMenu/DailyQuestionButton">
               <GameCTAButton
@@ -461,9 +433,7 @@ export default function TopMenu({
       onOpenSigninModal();
       return;
     }
-    clearTimeout(wordleTimerIdRef.current);
-    wordleTimerIdRef.current = null;
-    setLoadingWordle(false);
+    wordle.cancel();
     clearTimeout(chessTimerIdRef.current);
     chessTimerIdRef.current = null;
     setLoadingChess(false);
@@ -476,28 +446,6 @@ export default function TopMenu({
       return;
     }
     onDailyQuestionClick();
-  }
-
-  function handleWordleButtonClick({ isRetry = false } = {}) {
-    if (!userId) {
-      onOpenSigninModal();
-      return;
-    }
-    if (!isMountedRef.current) return;
-
-    if (!isRetry && loadingWordle) return;
-
-    if (chatLoadedRef.current) {
-      onUpdateSelectedChannelId(GENERAL_CHAT_ID);
-      onSetWordleModalShown(true);
-      navigate(`/chat/${GENERAL_CHAT_PATH_ID}`);
-    } else {
-      setLoadingWordle(true);
-      wordleTimerIdRef.current = setTimeout(
-        () => handleWordleButtonClick({ isRetry: true }),
-        500
-      );
-    }
   }
 
   function handleChessButtonClick(): any {

@@ -19,8 +19,7 @@ import {
   useChatContext,
   useExploreContext
 } from '~/contexts';
-import { aiCardSearchFiltersDiffer } from './searchFilterUtils';
-import { normalizeAICardMysteryFilters } from '~/helpers/aiCardSearchFilters';
+import { aiCardSearchFiltersDiffer, readCardFilters } from './searchFilterUtils';
 import SatchelModal from '~/components/Satchel/SatchelModal';
 import { aiCardsQueryWithout, parseAICardsTourQuery } from '~/helpers/guideTour';
 
@@ -64,11 +63,9 @@ export default function AICards() {
   const { search } = useLocation();
   const [selectAICardModalShown, setSelectAICardModalShown] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [aiCardModalCardId, setAICardModalCardId] = useState<number | null>(
-    null
-  );
+  const aiCardModalCardId = Number(new URLSearchParams(search).get('cardId')) || null;
   const [dropdownShown, setDropdownShown] = useState(false);
-  const [filters, setFilters] = useState<any>({});
+  const filters = useMemo(() => readCardFilters(search), [search]);
   const [priceRange, setPriceRange] = useState(() => {
     const searchParams = new URLSearchParams(search);
     return {
@@ -117,38 +114,6 @@ export default function AICards() {
   }, [mineRequested, navigate, search, username]);
 
   useEffect(() => {
-    const searchParams = new URLSearchParams(search.split('?')[1]);
-    const paramsObject = Object.fromEntries(searchParams);
-    const searchObj: { [key: string]: any } = {};
-    Object.entries(paramsObject).forEach(([key, value]) => {
-      const keys = key.split('[').map((k) => k.replace(/[[\]]/g, ''));
-      let obj: { [key: string]: any } = searchObj;
-      for (let i = 0; i < keys?.length || 0; i++) {
-        if (i === (keys?.length || 0) - 1) {
-          obj[keys[i]] = value;
-        } else {
-          obj[keys[i]] = obj[keys[i]] || {};
-          obj = obj[keys[i]];
-        }
-      }
-    });
-    if (searchObj.search) {
-      if (searchObj.search.isBuyNow) {
-        searchObj.search.isBuyNow =
-          searchObj.search.isBuyNow === 'true' ? true : false;
-      }
-      setFilters(normalizeAICardMysteryFilters(searchObj.search));
-    } else {
-      setFilters({});
-    }
-    if (searchObj.cardId) {
-      setAICardModalCardId(Number(searchObj.cardId));
-    } else {
-      setAICardModalCardId(null);
-    }
-  }, [search]);
-
-  useEffect(() => {
     if (!loaded) init();
     async function init() {
       setLoading(true);
@@ -193,6 +158,9 @@ export default function AICards() {
   }, [filters?.owner, username]);
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+  }, [search]);
 
   return (
     <ErrorBoundary componentPath="Explore/AICards">
@@ -321,7 +289,6 @@ export default function AICards() {
               searchParams.delete('cardId');
               const decodedURL = decodeURIComponent(searchParams.toString());
               navigate(`../ai-cards${decodedURL ? `/?${decodedURL}` : ''}`);
-              setAICardModalCardId(null);
             }}
           />
         )}

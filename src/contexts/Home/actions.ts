@@ -1,3 +1,4 @@
+import type { TeacherHomeCache } from '~/containers/Home/TeacherHome/model';
 import type { RecommendationNoteSession } from '~/components/RecommendationStatus';
 import { Dispatch } from '~/types';
 import type { HomeFeedPaginationCursor } from './types';
@@ -236,6 +237,9 @@ export default function HomeActions(dispatch: Dispatch) {
         type: 'UPDATE_GRAMMAR_GENERATION_PROGRESS',
         progress
       });
+    },
+    onSetTeacherHomeCache(cache: TeacherHomeCache | null) {
+      return dispatch({ type: 'SET_TEACHER_HOME_CACHE', cache });
     },
     onSetSpotlightCache(
       cache: {

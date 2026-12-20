@@ -28,6 +28,7 @@ export interface DiscoverShelves {
 }
 
 export interface DiscoverState extends DiscoverShelves {
+  aiCardTab?: 'featured' | 'forSale';
   viewerId: number | null;
   // the first shelves have answered (the page stops showing its loader)
   loaded: boolean;

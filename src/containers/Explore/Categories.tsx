@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import useExploreTrack from './useExploreTrack';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import FilterBar from '~/components/FilterBar';
@@ -120,7 +121,7 @@ export default function Categories({
 }) {
   const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
-  const barWrapRef = useRef<HTMLDivElement | null>(null);
+  const barWrapRef = useExploreTrack(`tabs:${filter}`, '.nav-section');
   const [hasRightOverflow, setHasRightOverflow] = useState(false);
 
   useEffect(() => {
@@ -155,7 +156,7 @@ export default function Categories({
       window.removeEventListener('resize', updateOverflow);
       ro?.disconnect();
     };
-  }, []);
+  }, [barWrapRef]);
 
   function handleSelectTab(tab: (typeof EXPLORE_TABS)[number]) {
     const token = tabTelemetryToken(tab.key);

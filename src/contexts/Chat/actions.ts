@@ -1,3 +1,4 @@
+import type { WorldFrameUpdate } from './worldFrame';
 import type { UserActivity } from '~/helpers/userActivity';
 import type { PublicPresencePlace } from '~/helpers/userPlace';
 import type { SharedMediaCacheEntry } from '~/helpers/chatSharedMedia';
@@ -674,6 +675,9 @@ export default function ChatActions(dispatch: Dispatch) {
           thumbUrl
         }
       });
+    },
+    onChatWorldFrame(update: WorldFrameUpdate) {
+      return dispatch({ type: 'CHAT_WORLD_FRAME', update });
     },
     onSetChatAttachmentThumbUrl({
       channelId,

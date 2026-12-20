@@ -116,6 +116,7 @@ interface ModalProps {
   allowOverflow?: boolean;
   bodyPadding?: string | number;
   bodyClassName?: string;
+  bodyRef?: React.Ref<HTMLDivElement>;
   'aria-label'?: string;
   'aria-labelledby'?: string;
   /** Used for error boundary reporting - identifies which modal threw an error */
@@ -211,6 +212,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
       allowOverflow = false,
       bodyPadding,
       bodyClassName = '',
+      bodyRef,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledby,
       modalKey,
@@ -704,6 +706,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
             )}
 
             <div
+              ref={bodyRef}
               className={cx(
                 css`
                   flex: 1;

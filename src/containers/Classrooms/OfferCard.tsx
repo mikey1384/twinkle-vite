@@ -1,3 +1,4 @@
+import useClassVisibility from './useClassVisibility';
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
@@ -29,30 +30,34 @@ export default function ClassOfferCard({
   const answerClassOffer = useAppContext(
     (v) => v.requestHelpers.answerClassOffer
   );
-  const [shown, setShown] = useState(false);
+  const [shownTo, setShownTo] = useState<number>();
   const [busy, setBusy] = useState('');
   // only teachers ever ask (the session says who is one; the server checks
   // again)
   const isTeacher = !!userId && !!canMakeClasses;
 
+  const shown = isTeacher && shownTo === userId;
+  const offerRef = useClassVisibility<HTMLElement>(shown, surface);
+
   useEffect(() => {
+    setShownTo(undefined);
     if (!isTeacher || discoveryShownThisVisit() === 'hint') return;
     let cancelled = false;
     loadClassOffer(surface).then(({ show }: { show: boolean }) => {
       if (cancelled || !show) return;
       markDiscoveryShown('card');
-      setShown(true);
+      setShownTo(userId);
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isTeacher, surface]);
+  }, [isTeacher, surface, userId]);
 
   if (!shown) return null;
 
   return (
-    <aside className={cardClass} aria-label="Class codes">
+    <aside ref={offerRef} className={cardClass} aria-label="Class codes">
       <div className={iconClass}>
         <Icon icon="qrcode" />
       </div>
@@ -99,7 +104,7 @@ export default function ClassOfferCard({
     setBusy(how);
     try {
       await answerClassOffer(how);
-      setShown(false);
+      setShownTo(undefined);
       if (to) navigate(to);
     } catch {
       // not saved: the card stays, and opening the page still works

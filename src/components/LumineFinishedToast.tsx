@@ -16,6 +16,7 @@ const enter = keyframes`
 // rests after a stop), with a button back to the project. Like the other
 // completion toasts, a background tab does not use up its time.
 export default function LumineFinishedToast({
+  children,
   title,
   message,
   success,
@@ -25,6 +26,7 @@ export default function LumineFinishedToast({
   onClick,
   onShown
 }: {
+  children?: React.ReactNode;
   title: string;
   message: string;
   success: boolean;
@@ -59,7 +61,7 @@ export default function LumineFinishedToast({
   }, [duration, onClose, onShown]);
 
   return (
-    <aside aria-label={title} className={cardCls} data-testid="lumine-finished-toast">
+    <aside aria-label={title} className={cardCls} data-expanded={children ? 'true' : undefined} data-testid="lumine-finished-toast">
       <div className={sceneCls}>
         {hidden ? null : (
           <LumineAtWork
@@ -85,6 +87,7 @@ export default function LumineFinishedToast({
           {actionLabel} <Icon icon="arrow-right" />
         </button>
       </div>
+      {children}
       <button
         type="button"
         className={closeCls}
@@ -119,6 +122,18 @@ const cardCls = css`
     bottom: calc(var(--mobile-nav-footprint) + 1rem);
     gap: 1rem;
     padding-right: 3.6rem;
+  }
+  &[data-expanded] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-right: 1.1rem;
+    max-height: calc(100vh - 6rem);
+    max-height: calc(100dvh - var(--mobile-nav-footprint, 0px) - 6rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    > div:nth-child(2) {
+      padding-right: 2.4rem;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     animation: none;

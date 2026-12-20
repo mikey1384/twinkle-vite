@@ -370,3 +370,38 @@ test('buildWorldOrigin and getMessageWorldOrigin sanitize landmark fields safely
   );
   assert.equal(getMessageWorldOrigin({ worldOrigin: { buildId: 0 } }), null);
 });
+
+const { getWorldFrame, receiveWorldFrame } = loadModule(
+  'src/contexts/Chat/worldFrame.ts'
+);
+
+test('a world frame arriving before text or temp-ID confirmation matches only its own General Chat message', () => {
+  const frame = {
+    url: 'https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/42/0123456789abcdef0123456789abcdef.jpg',
+    width: 640,
+    height: 360
+  };
+  const update = { frame, channelId: 2, subchannelId: 4, messageId: 42 };
+  const original = {};
+  assert.equal(receiveWorldFrame(original, { ...update, channelId: 99 }), original);
+  assert.equal(receiveWorldFrame(original, { ...update, messageId: 43 }), original);
+  const state = receiveWorldFrame(original, update);
+  assert.equal(receiveWorldFrame(state, update), state);
+  const settings = { worldOrigin: { buildId: 363 } };
+  assert.equal(getWorldFrame(settings, 42, 0, state.worldFrames[42]), null);
+  assert.deepEqual(getWorldFrame(settings, 42, 4, state.worldFrames[42]), frame);
+  const loaded = JSON.stringify({ worldOrigin: { ...settings.worldOrigin, frame } });
+  assert.deepEqual(getWorldFrame(loaded, 42, 4), frame);
+  assert.equal(getWorldFrame(loaded, 43, 4), null);
+  for (const invalid of [
+    { width: 641 },
+    { height: 0 },
+    { url: frame.url.replace('.net/', '.net.example.org/') },
+    { url: frame.url + '?other=1' }
+  ]) {
+    assert.equal(
+      receiveWorldFrame(original, { ...update, frame: { ...frame, ...invalid } }),
+      original
+    );
+  }
+});
