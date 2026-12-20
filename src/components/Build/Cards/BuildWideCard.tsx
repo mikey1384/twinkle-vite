@@ -1,6 +1,6 @@
 import { embedTitle, embedMeta } from '~/components/embedCardStyles';
 import BuildAttribution from '~/components/Build/BuildAttribution';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import EditBuildDetailsButton from '~/components/Build/EditBuildDetailsButton';
@@ -13,7 +13,7 @@ import type { PublicAppAddress } from '~/helpers/publicAppAddress';
 import PreviewFrame from '~/components/Build/PreviewFrame';
 import Icon from '~/components/Icon';
 import RankBadge from '~/components/RankBadge';
-import CollaborationRequestModal from '~/components/Modals/BuildCollaborationRequestModal';
+import { useBuildTeamJoin } from '~/components/Build/hooks/useBuildTeamJoin';
 import { BuildForkersTrigger } from '~/components/Modals/BuildForkersModal';
 import { BuildTeamMembersTrigger } from '~/components/Modals/BuildTeamMembersModal';
 import { useAppContext, useBuildContext, useKeyContext } from '~/contexts';
@@ -36,10 +36,7 @@ import {
   getBuildCardUpdatedAt,
   type BuildCardUpdatedAtSource
 } from '~/helpers/buildSummaryHelpers';
-import { useCollaborationDirectMessageUpdater } from '~/helpers/hooks/useCollaborationDirectMessageUpdater';
-import { useContributionInviteStatusUpdater } from '~/helpers/hooks/useContributionInviteStatusUpdater';
 import { useThemedCardVars } from '~/theme/hooks/useThemedCardVars';
-import { useEnsureBuildViewerCollaborationRequest } from '../hooks/useEnsureBuildViewerCollaborationRequest';
 import { useBuildCardData } from './useBuildCardData';
 import { formatRelativeTime } from '../ProjectListItem/helpers';
 import type {
@@ -653,21 +650,6 @@ export default function BuildWideCard({
   const generateBuildTags = useAppContext(
     (v) => v.requestHelpers.generateBuildTags
   );
-  const loadMyBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.loadMyBuildCollaborationRequest
-  );
-  const createBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.createBuildCollaborationRequest
-  );
-  const cancelBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.cancelBuildCollaborationRequest
-  );
-  const acceptBuildContributorInvite = useAppContext(
-    (v) => v.requestHelpers.acceptBuildContributorInvite
-  );
-  const declineBuildContributorInvite = useAppContext(
-    (v) => v.requestHelpers.declineBuildContributorInvite
-  );
   const onPatchBuildSummary = useBuildContext(
     (v) => v.actions.onPatchBuildSummary
   );
@@ -677,20 +659,8 @@ export default function BuildWideCard({
   const onUpsertBuildSummary = useBuildContext(
     (v) => v.actions.onUpsertBuildSummary
   );
-  const updateBuildContributionInviteStatus =
-    useContributionInviteStatusUpdater();
-  const updateBuildCollaborationDirectMessage =
-    useCollaborationDirectMessageUpdater();
   const [actionLoading, setActionLoading] = useState('');
   const [actionError, setActionError] = useState('');
-  const [collaborationRequestModalShown, setCollaborationRequestModalShown] =
-    useState(false);
-  const [collaborationRequestMessage, setCollaborationRequestMessage] =
-    useState('');
-  const [collaborationRequestLoading, setCollaborationRequestLoading] =
-    useState(false);
-  const [collaborationRequestError, setCollaborationRequestError] =
-    useState('');
   const buildOwnerThemeName = getBuildOwnerProfileTheme(build);
   const cardThemeName =
     buildOwnerThemeName || String(themeName || '').trim() || undefined;
@@ -726,27 +696,18 @@ export default function BuildWideCard({
   );
   const releaseStatus = normalizeBuildReleaseStatus(build?.releaseStatus);
   const relationshipLabels = build ? getBuildRelationshipLabels(build) : [];
-  const collaborationRequest = build?.viewerCollaborationRequest || null;
-  const collaborationStatus =
-    collaborationRequest?.status ||
-    (build?.hasActiveContributionInvite ? 'accepted' : '');
-  const listCollaborationActionLabel = !userId
-    ? 'Ask to join'
-    : collaborationStatus === 'pending'
-      ? 'Request sent'
-      : collaborationStatus === 'invited'
-        ? 'Join team'
-        : collaborationStatus === 'accepted'
-          ? 'Open workspace'
-          : 'Ask to join';
-  const listCollaborationActionIcon =
-    collaborationStatus === 'pending'
-      ? 'clock'
-      : collaborationStatus === 'accepted'
-        ? 'wrench'
-        : 'user-plus';
   const showListCollaborationAction =
     showCollaborationRequestAction && !ownerMode && Boolean(buildId);
+  const team = useBuildTeamJoin({
+    build,
+    enabled: showListCollaborationAction,
+    navigate
+  });
+  const {
+    status: collaborationStatus,
+    label: listCollaborationActionLabel,
+    icon: listCollaborationActionIcon
+  } = team;
   const showStandaloneForkAction =
     collaborationMode === 'open_source' &&
     buildIsPublic &&
@@ -818,20 +779,6 @@ export default function BuildWideCard({
     canTagBuild &&
     buildTags.length > 0 &&
     (Boolean(canEditPlaylists) || tagsOutdated);
-
-  useEffect(() => {
-    setCollaborationRequestMessage(String(collaborationRequest?.message || ''));
-  }, [collaborationRequest?.id, collaborationRequest?.message]);
-
-  useEnsureBuildViewerCollaborationRequest({
-    buildId,
-    enabled: showListCollaborationAction,
-    isOwner: ownerMode,
-    loaded: Boolean(build?.viewerCollaborationRequestLoaded),
-    loading: Boolean(build?.viewerCollaborationRequestLoading),
-    viewerStateUserId: build?.viewerStateUserId,
-    userId
-  });
 
   const buildCardStyle = useMemo(
     () =>
@@ -912,7 +859,11 @@ export default function BuildWideCard({
               </div>
             )}
             {description ? (
-              <p className={cx(descriptionClass, 'build-wide-card__description')}>{description}</p>
+              <p
+                className={cx(descriptionClass, 'build-wide-card__description')}
+              >
+                {description}
+              </p>
             ) : null}
           </div>
           <div className={badgeRowClass}>
@@ -1068,7 +1019,7 @@ export default function BuildWideCard({
               <button
                 type="button"
                 className={cx(actionButtonClass, 'purple')}
-                disabled={Boolean(actionLoading)}
+                disabled={Boolean(actionLoading) || team.busy}
                 onClick={handleForkActionClick}
               >
                 <Icon
@@ -1085,18 +1036,12 @@ export default function BuildWideCard({
                   actionButtonClass,
                   collaborationStatus === 'accepted' ? 'blue' : 'pink'
                 )}
-                disabled={Boolean(actionLoading)}
-                onClick={handleListCollaborationActionClick}
+                disabled={Boolean(actionLoading) || team.busy}
+                onClick={team.open}
               >
                 <Icon
-                  icon={
-                    actionLoading === 'collaborationRequest'
-                      ? 'spinner'
-                      : listCollaborationActionIcon
-                  }
-                  {...(actionLoading === 'collaborationRequest'
-                    ? { pulse: true }
-                    : {})}
+                  icon={team.busy ? 'spinner' : listCollaborationActionIcon}
+                  {...(team.busy ? { pulse: true } : {})}
                 />
                 <span>{listCollaborationActionLabel}</span>
               </button>
@@ -1105,7 +1050,7 @@ export default function BuildWideCard({
               <button
                 type="button"
                 className={cx(actionButtonClass, primaryActionClass)}
-                disabled={Boolean(actionLoading)}
+                disabled={Boolean(actionLoading) || team.busy}
                 onClick={handlePrimaryActionClick}
               >
                 <Icon icon={previewIcon} />
@@ -1116,7 +1061,7 @@ export default function BuildWideCard({
               <button
                 type="button"
                 className={cx(actionButtonClass, 'primary')}
-                disabled={Boolean(actionLoading)}
+                disabled={Boolean(actionLoading) || team.busy}
                 onClick={handleOpenAppClick}
               >
                 <Icon icon="external-link-alt" />
@@ -1186,9 +1131,7 @@ export default function BuildWideCard({
           />
         ) : null}
       </article>
-      {collaborationRequestModalShown
-        ? renderCollaborationRequestModal()
-        : null}
+      {team.modal}
     </>
   );
 
@@ -1330,223 +1273,6 @@ export default function BuildWideCard({
     }
   }
 
-  function handleListCollaborationActionClick(
-    event?: React.MouseEvent<HTMLButtonElement>
-  ) {
-    event?.preventDefault();
-    event?.stopPropagation();
-    if (!userId) {
-      onOpenSigninModal();
-      return;
-    }
-    if (collaborationStatus === 'accepted') {
-      handleOpenCollaborationWorkspace();
-      return;
-    }
-    if (collaborationStatus === 'invited') {
-      void handleAcceptContributorInvite();
-      return;
-    }
-    void handleOpenCollaborationRequestModal();
-  }
-
-  function handleOpenCollaborationWorkspace() {
-    navigate(`/build/${buildId}`, {
-      state: {
-        openVersionsPanel: true
-      }
-    });
-  }
-
-  async function handleOpenCollaborationRequestModal() {
-    if (actionLoading) return;
-    if (!userId) {
-      onOpenSigninModal();
-      return;
-    }
-    setActionLoading('collaborationRequest');
-    setActionError('');
-    setCollaborationRequestError('');
-    setCollaborationRequestModalShown(true);
-    const requestStartedAt = Date.now();
-    try {
-      const result = await loadMyBuildCollaborationRequest(buildId);
-      onPatchBuildSummary({
-        buildId,
-        patch: {
-          hasActiveContributionInvite: Boolean(
-            result?.hasActiveContributionInvite
-          ),
-          viewerCollaborationRequest: result?.request || null,
-          viewerCollaborationRequestLoaded: true,
-          viewerCollaborationRequestLoading: false,
-          ...getViewerCollaborationEventPatch(result, requestStartedAt),
-          viewerStateUserId: Number(userId)
-        }
-      });
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to load join request')
-      );
-    } finally {
-      setActionLoading('');
-    }
-  }
-
-  async function handleSubmitCollaborationRequest() {
-    if (collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    const requestStartedAt = Date.now();
-    try {
-      const result = await createBuildCollaborationRequest({
-        buildId,
-        message: collaborationRequestMessage
-      });
-      updateBuildCollaborationDirectMessage({
-        directMessage: result?.directMessage
-      });
-      onPatchBuildSummary({
-        buildId,
-        patch: {
-          hasActiveContributionInvite: Boolean(
-            result?.hasActiveContributionInvite
-          ),
-          viewerCollaborationRequest: result?.request || null,
-          viewerCollaborationRequestLoaded: true,
-          viewerCollaborationRequestLoading: false,
-          ...getViewerCollaborationEventPatch(result, requestStartedAt),
-          viewerStateUserId: Number(userId)
-        }
-      });
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to send join request')
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleCancelCollaborationRequest() {
-    if (!collaborationRequest?.id || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    const requestStartedAt = Date.now();
-    try {
-      const result = await cancelBuildCollaborationRequest({
-        buildId,
-        requestId: collaborationRequest.id
-      });
-      if (result?.success) {
-        onPatchBuildSummary({
-          buildId,
-          patch: {
-            hasActiveContributionInvite: Boolean(
-              result?.hasActiveContributionInvite
-            ),
-            viewerCollaborationRequest: result?.request ?? null,
-            viewerCollaborationRequestLoaded: true,
-            viewerCollaborationRequestLoading: false,
-            ...getViewerCollaborationEventPatch(result, requestStartedAt),
-            viewerStateUserId: Number(userId)
-          }
-        });
-        setCollaborationRequestMessage('');
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to cancel join request')
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleAcceptContributorInvite() {
-    const inviteId = Number(collaborationRequest?.inviteId || 0);
-    if (!inviteId || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    const requestStartedAt = Date.now();
-    try {
-      const result = await acceptBuildContributorInvite({
-        buildId,
-        inviteId
-      });
-      if (result?.success) {
-        updateBuildContributionInviteStatus({
-          invite: result.invite,
-          inviteId,
-          eventTimeMs: result.eventTimeMs,
-          status: 'accepted'
-        });
-        onPatchBuildSummary({
-          buildId,
-          patch: {
-            hasActiveContributionInvite: Boolean(
-              result?.hasActiveContributionInvite
-            ),
-            viewerCollaborationRequest: result?.request ?? null,
-            viewerCollaborationRequestLoaded: true,
-            viewerCollaborationRequestLoading: false,
-            ...getViewerCollaborationEventPatch(result, requestStartedAt),
-            viewerStateUserId: Number(userId)
-          }
-        });
-        handleOpenCollaborationWorkspace();
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to accept contributor invite')
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleDeclineContributorInvite() {
-    const inviteId = Number(collaborationRequest?.inviteId || 0);
-    if (!inviteId || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    const requestStartedAt = Date.now();
-    try {
-      const result = await declineBuildContributorInvite({
-        buildId,
-        inviteId
-      });
-      if (result?.success) {
-        updateBuildContributionInviteStatus({
-          invite: result.invite,
-          inviteId,
-          eventTimeMs: result.eventTimeMs,
-          status: 'declined'
-        });
-        onPatchBuildSummary({
-          buildId,
-          patch: {
-            hasActiveContributionInvite: Boolean(
-              result?.hasActiveContributionInvite
-            ),
-            viewerCollaborationRequest: result?.request ?? null,
-            viewerCollaborationRequestLoaded: true,
-            viewerCollaborationRequestLoading: false,
-            ...getViewerCollaborationEventPatch(result, requestStartedAt),
-            viewerStateUserId: Number(userId)
-          }
-        });
-        setCollaborationRequestMessage('');
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to decline contributor invite')
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
   function renderTagChip(tag: BuildTag) {
     if (!onTagClick) {
       return (
@@ -1653,35 +1379,10 @@ export default function BuildWideCard({
       </BuildForkersTrigger>
     );
   }
-
-  function renderCollaborationRequestModal() {
-    return (
-      <CollaborationRequestModal
-        buildId={buildId}
-        error={collaborationRequestError}
-        loading={collaborationRequestLoading}
-        message={collaborationRequestMessage}
-        modalKey={`BuildWideCardCollaborationRequestModal-${buildId}`}
-        request={collaborationRequest}
-        onAcceptInvite={handleAcceptContributorInvite}
-        onCancelRequest={handleCancelCollaborationRequest}
-        onClose={() => setCollaborationRequestModalShown(false)}
-        onDeclineInvite={handleDeclineContributorInvite}
-        onMessageChange={setCollaborationRequestMessage}
-        onOpenWorkspace={handleOpenCollaborationWorkspace}
-        onSubmitRequest={handleSubmitCollaborationRequest}
-      />
-    );
-  }
 }
 
 function isBuildAppTargetPath(targetPath: string, buildId: number) {
   if (!targetPath || !buildId) return false;
   const pathname = targetPath.split(/[?#]/)[0];
   return pathname === `/app/${buildId}`;
-}
-
-function getViewerCollaborationEventPatch(result: any, requestStartedAt = 0) {
-  const eventTimeMs = Number(result?.eventTimeMs || requestStartedAt || 0);
-  return eventTimeMs > 0 ? { viewerCollaborationEventTimeMs: eventTimeMs } : {};
 }

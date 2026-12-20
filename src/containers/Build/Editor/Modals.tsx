@@ -1,3 +1,4 @@
+import type { BuildContributionAccess } from '~/helpers/buildProjectHelpers';
 import React from 'react';
 import UploadModal from '~/components/Modals/UploadModal';
 import UploadFileModal from '~/components/Modals/UploadFileModal';
@@ -11,8 +12,9 @@ interface ModalsProps {
   build: {
     id: number;
     isPublic?: boolean;
+    publishedArtifactVersionId?: number | null;
     collaborationMode?: 'private' | 'contribution' | 'open_source';
-    contributionAccess?: 'anyone' | 'invite_only';
+    contributionAccess?: BuildContributionAccess;
   };
   buildChatDraftMessage: string;
   buildChatUploadFileObj: File | File[] | null;

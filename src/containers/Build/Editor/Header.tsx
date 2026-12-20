@@ -28,6 +28,7 @@ import {
   getBuildRelationshipLabels
 } from '~/helpers/buildRelationshipHelpers';
 import {
+  type BuildContributionAccess,
   normalizeBuildCollaborationMode,
   normalizeBuildReleaseStatus
 } from '~/helpers/buildProjectHelpers';
@@ -373,7 +374,7 @@ interface HeaderProps {
     thumbnailUrl?: string | null;
     sourceBuildId?: number | null;
     collaborationMode?: 'private' | 'contribution' | 'open_source';
-    contributionAccess?: 'anyone' | 'invite_only';
+    contributionAccess?: BuildContributionAccess;
     contributionBranchNumber?: number | null;
     contributionContributorId?: number | null;
     contributionStatus?: string | null;
@@ -877,9 +878,7 @@ export default function Header({
             <Icon
               icon={collaborationMode === 'private' ? 'users' : 'code-branch'}
             />
-            <span>
-              {getCollaborationButtonLabel(collaborationMode)}
-            </span>
+            <span>Team settings</span>
           </>
         ),
         onClick: onOpenCollaborationSettings
@@ -1451,11 +1450,6 @@ function normalizeContributionStatus(
     return value;
   }
   return 'none';
-}
-
-function getCollaborationButtonLabel(mode: 'private' | 'open_source') {
-  if (mode === 'open_source') return 'Open Source Settings';
-  return 'Work with People';
 }
 
 function getVisibilityBadgeStyle(isPublic: boolean): React.CSSProperties {

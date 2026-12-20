@@ -1,4 +1,5 @@
 import type {
+  BuildContributionAccess,
   BuildCollaborationMode,
   BuildReleaseStatus
 } from '~/helpers/buildProjectHelpers';
@@ -45,7 +46,7 @@ export interface BuildSummary {
   publishedAt: number | null;
   sourceBuildId: number | null;
   collaborationMode: BuildCollaborationMode | 'contribution';
-  contributionAccess?: 'anyone' | 'invite_only';
+  contributionAccess?: BuildContributionAccess;
   contributionRootBuildId: number | null;
   contributionBranchNumber: number | null;
   contributionStatus: string | null;
@@ -200,6 +201,7 @@ export function normalizeBuildSummary(
       build.collaborationMode ?? current?.collaborationMode
     ),
     contributionAccess:
+      build.contributionAccess === 'open_team' ||
       build.contributionAccess === 'anyone' ||
       build.contributionAccess === 'invite_only'
         ? build.contributionAccess

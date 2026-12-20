@@ -1,3 +1,4 @@
+import type { TeamJoinPolicy } from '~/helpers/buildProjectHelpers';
 import { assertNoBuildSecret } from '~/helpers/buildSecretScan';
 import { currentCampaign } from '~/helpers/analyticsCampaign';
 import {
@@ -4678,12 +4679,12 @@ export default function buildRequestHelpers({
     async updateBuildCollaboration({
       buildId,
       collaborationMode,
-      contributionAccess,
+      teamJoinPolicy,
       lumineFixReviewRequired
     }: {
       buildId: number;
-      collaborationMode: 'private' | 'contribution' | 'open_source';
-      contributionAccess: 'anyone' | 'invite_only';
+      collaborationMode?: 'private' | 'contribution' | 'open_source';
+      teamJoinPolicy?: TeamJoinPolicy;
       lumineFixReviewRequired?: boolean;
     }) {
       try {
@@ -4691,7 +4692,7 @@ export default function buildRequestHelpers({
           `${URL}/build/${buildId}/collaboration`,
           {
             collaborationMode,
-            contributionAccess,
+            teamJoinPolicy,
             ...(lumineFixReviewRequired === undefined
               ? {}
               : { lumineFixReviewRequired })
@@ -4888,15 +4889,15 @@ export default function buildRequestHelpers({
 
     async createBuildCollaborationRequest({
       buildId,
-      message
-    }: {
-      buildId: number;
-      message?: string;
-    }) {
+      ...intent
+    }: { buildId: number } & (
+      | { joinMode: 'invite_only'; expectedOwnerUserId: number; message: string }
+      | { joinMode: 'open_team'; expectedOwnerUserId: number }
+    )) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/collaboration-requests`,
-          { message },
+          intent,
           auth()
         );
         return data;

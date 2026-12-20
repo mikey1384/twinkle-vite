@@ -40,7 +40,6 @@ import { isBuildContributionOwnerReview } from '../helpers/branches';
 import type {
   BuildCollaborationMode,
   BuildCollaborationRequest,
-  BuildContributionAccess,
   BuildContributionFileDiff,
   BuildContributionStatus,
   BuildContributorInvite,
@@ -1002,10 +1001,7 @@ export default function CollaborationPanel({
         closeOnBackdropClick
         onClose={() => onCloseArchivedForumModal?.()}
         footer={
-          <Button
-            variant="ghost"
-            onClick={() => onCloseArchivedForumModal?.()}
-          >
+          <Button variant="ghost" onClick={() => onCloseArchivedForumModal?.()}>
             Close
           </Button>
         }
@@ -1303,9 +1299,7 @@ export default function CollaborationPanel({
     try {
       const result = await updateBuildCollaboration({
         buildId: build.id,
-        collaborationMode,
-        contributionAccess:
-          getContributionAccessForCollaborationMode(collaborationMode)
+        collaborationMode
       });
       if (result?.build) {
         onBuildPatch(result.build);
@@ -2519,12 +2513,6 @@ export default function CollaborationPanel({
       />
     );
   }
-}
-
-function getContributionAccessForCollaborationMode(
-  _mode: BuildCollaborationMode
-): BuildContributionAccess {
-  return 'invite_only';
 }
 
 function getBuildForumScopeKey({

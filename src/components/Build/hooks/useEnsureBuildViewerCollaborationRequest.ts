@@ -73,16 +73,7 @@ export function useEnsureBuildViewerCollaborationRequest({
       .then((result: any) => {
         onPatchBuildSummary({
           buildId,
-          patch: {
-            hasActiveContributionInvite: Boolean(
-              result?.hasActiveContributionInvite
-            ),
-            viewerCollaborationRequest: result?.request || null,
-            viewerCollaborationRequestLoaded: true,
-            viewerCollaborationRequestLoading: false,
-            viewerCollaborationEventTimeMs: requestStartedAt,
-            viewerStateUserId: viewerId
-          }
+          patch: viewerRequestPatch(result, viewerId, requestStartedAt)
         });
       })
       .catch(() => {
@@ -111,4 +102,24 @@ export function useEnsureBuildViewerCollaborationRequest({
     normalizedViewerStateUserId,
     viewerId
   ]);
+}
+
+export function viewerRequestPatch(
+  result: any,
+  viewerId: number,
+  requestStartedAt: number
+) {
+  return {
+    ...(result?.contributionAccess
+      ? { contributionAccess: result.contributionAccess }
+      : {}),
+    hasActiveContributionInvite: Boolean(result?.hasActiveContributionInvite),
+    viewerCollaborationRequest: result?.request || null,
+    viewerCollaborationRequestLoaded: true,
+    viewerCollaborationRequestLoading: false,
+    viewerCollaborationEventTimeMs: Number(
+      result?.eventTimeMs || requestStartedAt
+    ),
+    viewerStateUserId: viewerId
+  };
 }

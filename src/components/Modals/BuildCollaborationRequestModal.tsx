@@ -5,13 +5,7 @@ import Modal from '~/components/Modal';
 import Textarea from '~/components/Texts/Textarea';
 import { Color } from '~/constants/css';
 
-interface CollaborationRequest {
-  id: number;
-  inviteId?: number;
-  status: 'pending' | 'invited' | 'accepted' | 'rejected' | 'canceled';
-  message?: string;
-  ownerHidden?: number;
-}
+import type { BuildViewerCollaborationRequest as CollaborationRequest } from '~/helpers/buildSummaryHelpers';
 
 const footerClass = css`
   display: flex;
@@ -58,8 +52,11 @@ const errorClass = css`
 
 export default function CollaborationRequestModal({
   buildId,
+  canJoin,
+  accepted,
   error,
   loading,
+  unavailable,
   message,
   modalKey,
   request,
@@ -72,8 +69,11 @@ export default function CollaborationRequestModal({
   onSubmitRequest
 }: {
   buildId: number;
+  canJoin: boolean;
+  accepted: boolean;
   error: string;
   loading: boolean;
+  unavailable: boolean;
   message: string;
   modalKey?: string;
   request: CollaborationRequest | null;
@@ -85,16 +85,21 @@ export default function CollaborationRequestModal({
   onOpenWorkspace: () => void;
   onSubmitRequest: () => void;
 }) {
-  const pending = request?.status === 'pending';
-  const accepted = request?.status === 'accepted';
-  const invited = request?.status === 'invited';
+  const pending = !accepted && request?.status === 'pending';
+  const invited = !accepted && request?.status === 'invited';
   return (
     <Modal
       modalKey={modalKey || `BuildRuntimeCollaborationRequestModal-${buildId}`}
       isOpen
       onClose={loading ? () => {} : onClose}
       closeOnBackdropClick={false}
-      title="Ask to join"
+      title={
+        accepted
+          ? 'Team workspace'
+          : invited || canJoin
+            ? 'Join team'
+            : 'Ask to join'
+      }
       size="sm"
       footer={
         <div className={footerClass}>
@@ -106,18 +111,19 @@ export default function CollaborationRequestModal({
               color="darkerGray"
               variant="outline"
               loading={loading}
-              disabled={loading}
+              disabled={loading || unavailable}
               onClick={onCancelRequest}
             >
               Cancel request
             </Button>
-          ) : invited ? (
+          ) : null}
+          {invited ? (
             <>
               <Button
                 color="darkerGray"
                 variant="outline"
                 loading={loading}
-                disabled={loading}
+                disabled={loading || unavailable}
                 onClick={onDeclineInvite}
               >
                 Decline
@@ -125,7 +131,7 @@ export default function CollaborationRequestModal({
               <Button
                 color="logoBlue"
                 loading={loading}
-                disabled={loading}
+                disabled={loading || unavailable}
                 onClick={onAcceptInvite}
               >
                 Join team
@@ -135,26 +141,31 @@ export default function CollaborationRequestModal({
             <Button
               color="logoBlue"
               loading={loading}
-              disabled={loading}
+              disabled={loading || unavailable}
               onClick={onOpenWorkspace}
             >
               Open workspace
             </Button>
-          ) : (
+          ) : !pending || canJoin ? (
             <Button
               color="pink"
               loading={loading}
-              disabled={loading}
+              disabled={loading || unavailable}
               onClick={onSubmitRequest}
             >
-              Send join request
+              {canJoin ? 'Join team' : 'Send join request'}
             </Button>
-          )}
+          ) : null}
         </div>
       }
     >
       <div className={bodyClass}>
-        {pending ? (
+        {canJoin ? (
+          <div className={requestPromptClass}>
+            Join now to see the project code and work on your own branch. The
+            owner reviews your changes.
+          </div>
+        ) : pending ? (
           <div className={pendingStatusClass}>
             Your request has been sent. The owner can accept or decline it.
           </div>
@@ -171,18 +182,18 @@ export default function CollaborationRequestModal({
             Ask the owner if you can join the team.
           </div>
         )}
-        {!accepted && !invited ? (
+        {!canJoin && !accepted && !invited ? (
           <Textarea
             value={message}
             onChange={(event) => onMessageChange(event.target.value)}
-            disabled={pending || loading}
+            disabled={pending || loading || unavailable}
             maxLength={1000}
             minRows={4}
             maxRows={8}
             placeholder="Optional message"
           />
         ) : null}
-        {request?.ownerHidden ? (
+        {!canJoin && request?.ownerHidden ? (
           <div className={hiddenRequestClass}>
             This request is saved in the owner&apos;s hidden request list.
           </div>

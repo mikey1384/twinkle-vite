@@ -3,7 +3,10 @@ import { css } from '@emotion/css';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Icon from '~/components/Icon';
 import ContributorInvitePicker from '../ContributorInvitePicker';
-import { normalizeBuildCollaborationMode } from '~/helpers/buildProjectHelpers';
+import {
+  normalizeBuildCollaborationMode,
+  teamJoinPolicy
+} from '~/helpers/buildProjectHelpers';
 import type {
   BuildCollaborationRequest,
   BuildContributorInvite,
@@ -119,17 +122,15 @@ function CollaborationPromptCard({
 }) {
   const mode = normalizeBuildCollaborationMode(build.collaborationMode);
   const isPrivate = mode === 'private';
-  const isOpenSource = mode === 'open_source';
-  const title = isPrivate
-    ? 'This project is private.'
-    : isOpenSource
-      ? 'This project is open source.'
-      : 'This project uses invite-only teams.';
+  const title =
+    teamJoinPolicy(build.contributionAccess) === 'open_team'
+      ? build.isPublic
+        ? 'Anyone can join.'
+        : 'Anyone can join once published.'
+      : 'You approve new teammates.';
   const description = isPrivate
-    ? 'Invite team members to discuss and help in the team workspace.'
-    : isOpenSource
-      ? 'People can fork published copies, and invited team members can still help with this original project.'
-      : 'Invited team members can create project branches, discuss changes, and send them back for review.';
+    ? 'Teammates can create branches. Public forks are off.'
+    : 'Teammates can create branches. Anyone can fork the published version.';
   return (
     <div className={collaborationPromptClass}>
       <div className={collaborationPromptTitleClass}>
@@ -211,7 +212,9 @@ export default function OwnerTeamPanel({
                 ? 'Hidden join requests'
                 : 'Join requests'}
             </strong>
-            <span className={mutedTextClass}>{collaborationRequests.length}</span>
+            <span className={mutedTextClass}>
+              {collaborationRequests.length}
+            </span>
             {loadingCollaborationRequests ? (
               <span className={mutedTextClass}>Loading...</span>
             ) : null}
@@ -219,9 +222,7 @@ export default function OwnerTeamPanel({
               variant="neutral"
               size="sm"
               icon={showHiddenCollaborationRequests ? 'inbox' : 'eye-slash'}
-              disabled={
-                loadingCollaborationRequests || Boolean(actionLoading)
-              }
+              disabled={loadingCollaborationRequests || Boolean(actionLoading)}
               onClick={onToggleHiddenRequests}
             >
               {showHiddenCollaborationRequests ? 'Visible' : 'Hidden'}

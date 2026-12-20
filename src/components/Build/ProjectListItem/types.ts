@@ -1,4 +1,7 @@
-import type { BuildReleaseStatus } from '~/helpers/buildProjectHelpers';
+import type {
+  BuildContributionAccess,
+  BuildReleaseStatus
+} from '~/helpers/buildProjectHelpers';
 
 export interface BuildTone {
   background: string;
@@ -43,7 +46,7 @@ export interface BuildProjectListItemData {
   publishedAt?: number | null;
   sourceBuildId?: number | null;
   collaborationMode?: 'private' | 'contribution' | 'open_source';
-  contributionAccess?: 'anyone' | 'invite_only';
+  contributionAccess?: BuildContributionAccess;
   contributionRootBuildId?: number | null;
   contributionBranchNumber?: number | null;
   contributionStatus?: string | null;

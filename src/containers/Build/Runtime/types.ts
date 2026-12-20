@@ -1,3 +1,4 @@
+import type { BuildContributionAccess } from '~/helpers/buildProjectHelpers';
 import type { BuildCapabilitySnapshot } from '../types/capabilityTypes';
 
 export interface RuntimeBuild {
@@ -25,7 +26,7 @@ export interface RuntimeBuild {
   updatedAt?: number | null;
   releaseStatus?: RuntimeBuildReleaseStatus | null;
   collaborationMode?: 'private' | 'contribution' | 'open_source';
-  contributionAccess?: 'anyone' | 'invite_only';
+  contributionAccess?: BuildContributionAccess;
   contributionRootBuildId?: number | null;
   contributionStatus?: 'none' | 'draft' | 'merging' | 'merged' | null;
   isRewardReviewProposal?: boolean;

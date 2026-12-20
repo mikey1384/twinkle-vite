@@ -179,7 +179,7 @@ export default function Toolbar({
                   )
                 }
               >
-                <option value="private">Private Project</option>
+                <option value="private">No public forks</option>
                 <option value="open_source">Open source</option>
               </select>
             </label>

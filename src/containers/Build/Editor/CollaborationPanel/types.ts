@@ -1,3 +1,4 @@
+import type { BuildContributionAccess } from '~/helpers/buildProjectHelpers';
 import type { BranchMainUpdateNoticeControl } from '../BranchMainUpdateNotice';
 import type {
   BuildContributionLumineFix,
@@ -5,7 +6,6 @@ import type {
 } from '~/components/Build/ContributionLumineFix';
 
 export type BuildCollaborationMode = 'private' | 'open_source';
-export type BuildContributionAccess = 'anyone' | 'invite_only';
 export type BuildContributionStatus = 'none' | 'draft' | 'merging' | 'merged';
 
 export interface BuildContributionFileDiff {
@@ -25,6 +25,7 @@ export interface BuildProjectFile {
 }
 
 export interface BuildLike {
+  isPublic?: boolean;
   id: number;
   userId: number;
   title: string;

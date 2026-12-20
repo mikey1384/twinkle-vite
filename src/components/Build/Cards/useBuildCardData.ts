@@ -440,6 +440,7 @@ function getBuildCardInputFingerprint(buildInput: unknown) {
     build.favoriteActivityAt,
     build.favoriteStateUserId,
     build.collaborationMode,
+    build.contributionAccess,
     build.contributionStatus,
     build.sourceBuildId,
     build.rootBuildSourceBuildId,

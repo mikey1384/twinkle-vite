@@ -1,3 +1,4 @@
+import type { BuildContributionAccess } from '~/helpers/buildProjectHelpers';
 import type {
   BuildLumineChatVisibility,
   BuildLumineModelOption,
@@ -119,7 +120,7 @@ export interface Build {
   pendingCollaborationRequestCount?: number;
   sourceBuildId?: number | null;
   collaborationMode?: 'private' | 'contribution' | 'open_source';
-  contributionAccess?: 'anyone' | 'invite_only';
+  contributionAccess?: BuildContributionAccess;
   canOpenContributionWorkspace?: boolean;
   hasActiveContributionInvite?: boolean;
   lumineChatVisibility?: BuildLumineChatVisibility | 'public';

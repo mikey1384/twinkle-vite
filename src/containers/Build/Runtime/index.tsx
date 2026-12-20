@@ -1,3 +1,4 @@
+import { useBuildCardData } from '~/components/Build/Cards/useBuildCardData';
 import AppTransferModal from '~/components/Build/AppTransferModal';
 import { BuildReachModal } from '~/components/Build/Reach';
 import { DomainOwnerProgressBanner } from '~/components/Build/AppAddress';
@@ -45,8 +46,6 @@ import {
   useViewContext
 } from '~/contexts';
 import { useContentState } from '~/helpers/hooks';
-import { useCollaborationDirectMessageUpdater } from '~/helpers/hooks/useCollaborationDirectMessageUpdater';
-import { useContributionInviteStatusUpdater } from '~/helpers/hooks/useContributionInviteStatusUpdater';
 import {
   clearHomeFeedActionIntentState,
   focusHomeFeedCommentIntentTarget,
@@ -65,7 +64,7 @@ import { normalizeBuildRuntimeViewSource } from '../constants/runtimeViewSources
 import CommentsDrawer from './CommentsDrawer';
 import SocialWalkupOverlay from './SocialWalkupOverlay';
 import CommentLumineProvider from './CommentLumineProvider';
-import CollaborationRequestModal from '~/components/Modals/BuildCollaborationRequestModal';
+import { useBuildTeamJoin } from '~/components/Build/hooks/useBuildTeamJoin';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import LumineShareLinkModal from '~/components/Modals/LumineShareLinkModal';
 import RewardSettingsModal from '~/components/Build/Rewards/RewardSettingsModal';
@@ -73,11 +72,7 @@ import useRelease from '~/components/Build/hooks/useRelease';
 import BuildAppNotificationSettingsModal, {
   type BuildAppNotificationPreferences
 } from '~/components/Notification/MainFeeds/NotiItem/BuildAppNotificationSettingsModal';
-import type {
-  AiUsagePolicy,
-  BuildCollaborationRequest,
-  RuntimeBuild
-} from './types';
+import type { AiUsagePolicy, RuntimeBuild } from './types';
 import { buildRuntimeCommentsAreAvailable } from './helpers/runtimeComments';
 import { getBuildRuntimeEntrySource } from '~/helpers/buildReach';
 import {
@@ -918,6 +913,11 @@ const closeAppButtonClass = css`
 `;
 
 const runtimeActionButtonClass = css`
+  @media (max-width: ${mobileMaxWidth}) {
+    min-height: 36px;
+    min-width: 36px;
+    justify-content: center;
+  }
   border: 1px solid rgba(34, 197, 94, 0.36);
   background: rgba(34, 197, 94, 0.12);
   color: #166534;
@@ -1135,25 +1135,6 @@ export default function BuildRuntime({
   const onOpenSigninModal = useAppContext(
     (v) => v.user.actions.onOpenSigninModal
   );
-  const loadMyBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.loadMyBuildCollaborationRequest
-  );
-  const createBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.createBuildCollaborationRequest
-  );
-  const cancelBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.cancelBuildCollaborationRequest
-  );
-  const acceptBuildContributorInvite = useAppContext(
-    (v) => v.requestHelpers.acceptBuildContributorInvite
-  );
-  const declineBuildContributorInvite = useAppContext(
-    (v) => v.requestHelpers.declineBuildContributorInvite
-  );
-  const updateBuildContributionInviteStatus =
-    useContributionInviteStatusUpdater();
-  const updateBuildCollaborationDirectMessage =
-    useCollaborationDirectMessageUpdater();
   const getAiEnergyPolicy = useAppContext(
     (v) => v.requestHelpers.getAiEnergyPolicy
   );
@@ -1213,7 +1194,9 @@ export default function BuildRuntime({
   const todayStats = useNotiContext((v) => v.state.todayStats);
   const userId = useKeyContext((v) => v.myState.userId);
   const [memberAudioMuted, setMemberAudioMuted] = useBuildAudioMuted(userId);
-  const onSetBuildAppMuted = useViewContext((v) => v.actions.onSetBuildAppMuted);
+  const onSetBuildAppMuted = useViewContext(
+    (v) => v.actions.onSetBuildAppMuted
+  );
   const headerCollapsed = !!useAppContext(
     (v) => v.user.state.myState.buildHeaderCollapsed
   );
@@ -1228,18 +1211,6 @@ export default function BuildRuntime({
     useState<BuildRuntimeSource>('published');
   const [rewardsReviewOpen, setRewardsReviewOpen] = useState(false);
   const [forkingBuild, setForkingBuild] = useState(false);
-  const [openingCollaborationRequest, setOpeningCollaborationRequest] =
-    useState(false);
-  const [collaborationRequestModalShown, setCollaborationRequestModalShown] =
-    useState(false);
-  const [collaborationRequestMessage, setCollaborationRequestMessage] =
-    useState('');
-  const [collaborationRequest, setCollaborationRequest] =
-    useState<BuildCollaborationRequest | null>(null);
-  const [collaborationRequestLoading, setCollaborationRequestLoading] =
-    useState(false);
-  const [collaborationRequestError, setCollaborationRequestError] =
-    useState('');
   const [contributionForkError, setContributionForkError] = useState('');
   const [runtimeFavoriteError, setRuntimeFavoriteError] = useState('');
   // Compact the header actions on small screens. iPad portrait: icon-only
@@ -1572,22 +1543,15 @@ export default function BuildRuntime({
     build?.collaborationMode === 'open_source';
   const isBuildOwner =
     !!build && !!userId && Number(build.userId) === Number(userId);
-  const collaborationRequestActionLabel = 'Ask to join';
-  const collaborationStatus =
-    collaborationRequest?.status ||
-    (build?.hasActiveContributionInvite ? 'accepted' : '');
   const showCollaborationButton = !!build && !isBuildOwner;
-  const collaborationButtonLabel = !userId
-    ? 'Ask to join'
-    : collaborationStatus === 'pending'
-      ? 'Request sent'
-      : collaborationStatus === 'invited'
-        ? 'Join team'
-        : collaborationStatus === 'accepted'
-          ? compactActions
-            ? 'Workspace'
-            : 'Open workspace'
-          : collaborationRequestActionLabel;
+  const teamSummary = useBuildCardData(build);
+  const team = useBuildTeamJoin({
+    build: teamSummary,
+    enabled: showCollaborationButton && runtimeIsActive,
+    navigate,
+    compact: compactActions
+  });
+  const { status: collaborationStatus, label: collaborationButtonLabel } = team;
   const showStandaloneForkButton =
     !!build && !isBuildOwner && buildAcceptsStandaloneForks;
   const showWorkspaceButton = !!build && isBuildOwner;
@@ -1626,8 +1590,7 @@ export default function BuildRuntime({
     showCollaborationButton ||
     showStandaloneForkButton ||
     showRuntimeFavoriteButton;
-  const runtimeActionBusy =
-    forkingBuild || openingCollaborationRequest || collaborationRequestLoading;
+  const runtimeActionBusy = forkingBuild || team.busy;
   const runtimeCommentsCount = Math.max(
     0,
     Number(build?.numComments ?? runtimeComments.length ?? 0)
@@ -1950,60 +1913,8 @@ export default function BuildRuntime({
     );
   }
 
-  function handleOpenCollaborationWorkspace() {
-    if (!build?.id) return;
-    navigate(`/build/${build.id}`, {
-      state: {
-        openVersionsPanel: true
-      }
-    });
-  }
-
-  async function handleCollaborateClick() {
-    if (!build?.id || runtimeActionBusy) return;
-    if (!userId) {
-      onOpenSigninModal();
-      return;
-    }
-    if (collaborationStatus === 'accepted') {
-      handleOpenCollaborationWorkspace();
-      return;
-    }
-    if (collaborationStatus === 'invited') {
-      await handleAcceptContributorInvite();
-      return;
-    }
-    await handleOpenCollaborationRequestModal();
-  }
-
-  useEffect(() => {
-    if (!build?.id || !userId || isBuildOwner) {
-      setCollaborationRequest(null);
-      return;
-    }
-    let canceled = false;
-    loadMyBuildCollaborationRequest(build.id)
-      .then((result: any) => {
-        if (canceled) return;
-        const nextRequest = result?.request || null;
-        setCollaborationRequest(nextRequest);
-        setCollaborationRequestMessage(String(nextRequest?.message || ''));
-      })
-      .catch(() => {
-        if (!canceled) {
-          setCollaborationRequest(null);
-        }
-      });
-    return () => {
-      canceled = true;
-    };
-    // loadMyBuildCollaborationRequest is a stable context request helper.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [build?.id, isBuildOwner, userId]);
-
   useEffect(() => {
     if (runtimeIsActive) return;
-    setCollaborationRequestModalShown(false);
     setCommentsDrawerShown(false);
     setReachOpen(false);
   }, [runtimeIsActive]);
@@ -2028,175 +1939,6 @@ export default function BuildRuntime({
       );
     } finally {
       setForkingBuild(false);
-    }
-  }
-
-  async function handleOpenCollaborationRequestModal() {
-    if (!build?.id || openingCollaborationRequest) return;
-    setOpeningCollaborationRequest(true);
-    setContributionForkError('');
-    setCollaborationRequestError('');
-    setCollaborationRequestModalShown(true);
-    try {
-      const result = await loadMyBuildCollaborationRequest(build.id);
-      const nextRequest = result?.request || null;
-      setCollaborationRequest(nextRequest);
-      setCollaborationRequestMessage(String(nextRequest?.message || ''));
-    } catch (error: any) {
-      setCollaborationRequestError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Failed to load join request'
-      );
-    } finally {
-      setOpeningCollaborationRequest(false);
-    }
-  }
-
-  async function handleSubmitCollaborationRequest() {
-    if (!build?.id || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    try {
-      const result = await createBuildCollaborationRequest({
-        buildId: build.id,
-        message: collaborationRequestMessage
-      });
-      updateBuildCollaborationDirectMessage({
-        directMessage: result?.directMessage
-      });
-      setCollaborationRequest(result?.request ?? null);
-      setCollaborationRequestMessage(String(result?.request?.message || ''));
-      setBuild((current) =>
-        current
-          ? {
-              ...current,
-              hasActiveContributionInvite: Boolean(
-                result?.hasActiveContributionInvite
-              )
-            }
-          : current
-      );
-    } catch (error: any) {
-      setCollaborationRequestError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Failed to send join request'
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleCancelCollaborationRequest() {
-    if (
-      !build?.id ||
-      !collaborationRequest?.id ||
-      collaborationRequestLoading
-    ) {
-      return;
-    }
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    try {
-      const result = await cancelBuildCollaborationRequest({
-        buildId: build.id,
-        requestId: collaborationRequest.id
-      });
-      if (result?.success) {
-        setCollaborationRequest(result?.request ?? null);
-        setCollaborationRequestMessage(String(result?.request?.message || ''));
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Failed to cancel join request'
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleAcceptContributorInvite() {
-    const inviteId = Number(collaborationRequest?.inviteId || 0);
-    if (!build?.id || !inviteId || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    try {
-      const result = await acceptBuildContributorInvite({
-        buildId: build.id,
-        inviteId
-      });
-      if (result?.success) {
-        updateBuildContributionInviteStatus({
-          invite: result.invite,
-          inviteId,
-          eventTimeMs: result.eventTimeMs,
-          status: 'accepted'
-        });
-        setCollaborationRequest(result?.request ?? null);
-        setBuild((current) =>
-          current
-            ? {
-                ...current,
-                hasActiveContributionInvite: Boolean(
-                  result?.hasActiveContributionInvite
-                )
-              }
-            : current
-        );
-        handleOpenCollaborationWorkspace();
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Failed to accept contributor invite'
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleDeclineContributorInvite() {
-    const inviteId = Number(collaborationRequest?.inviteId || 0);
-    if (!build?.id || !inviteId || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    try {
-      const result = await declineBuildContributorInvite({
-        buildId: build.id,
-        inviteId
-      });
-      if (result?.success) {
-        updateBuildContributionInviteStatus({
-          invite: result.invite,
-          inviteId,
-          eventTimeMs: result.eventTimeMs,
-          status: 'declined'
-        });
-        setCollaborationRequest(result?.request ?? null);
-        setCollaborationRequestMessage(String(result?.request?.message || ''));
-        setBuild((current) =>
-          current
-            ? {
-                ...current,
-                hasActiveContributionInvite: Boolean(
-                  result?.hasActiveContributionInvite
-                )
-              }
-            : current
-        );
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Failed to decline contributor invite'
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
     }
   }
 
@@ -2379,7 +2121,8 @@ export default function BuildRuntime({
           if (!cancelled) applyRuntimeBuildPayload(data);
         })
         .catch(() => {
-          if (!cancelled) setError('App ownership changed. Reload to continue.');
+          if (!cancelled)
+            setError('App ownership changed. Reload to continue.');
         });
     }
     window.addEventListener(BUILD_OWNERSHIP_CHANGED, refresh);
@@ -2683,7 +2426,10 @@ export default function BuildRuntime({
                         count={build.viewCount}
                         unit="visits"
                       />
-                      <Icon icon="chart-line" className={headerVisitsChartIconClass} />
+                      <Icon
+                        icon="chart-line"
+                        className={headerVisitsChartIconClass}
+                      />
                     </button>
                   ) : (
                     <ViewCount
@@ -2759,8 +2505,12 @@ export default function BuildRuntime({
                     aria-label="Hide everything (full screen)"
                   >
                     <Icon icon="angles-up" />
-                    {(headerCollapsePending) && (
-                      <Icon icon="spinner" pulse style={{ marginLeft: '0.7rem' }} />
+                    {headerCollapsePending && (
+                      <Icon
+                        icon="spinner"
+                        pulse
+                        style={{ marginLeft: '0.7rem' }}
+                      />
                     )}
                   </button>
                 </div>
@@ -2904,7 +2654,7 @@ export default function BuildRuntime({
                               ? runtimeActionButtonClass
                               : runtimeActionPinkClass
                         }
-                        onClick={handleCollaborateClick}
+                        onClick={team.open}
                         disabled={runtimeActionBusy}
                         title={
                           isMobilePortrait && collaborationStatus === 'accepted'
@@ -2914,15 +2664,7 @@ export default function BuildRuntime({
                         aria-label={collaborationButtonLabel}
                       >
                         <Icon
-                          icon={
-                            runtimeActionBusy
-                              ? 'spinner'
-                              : collaborationStatus === 'pending'
-                                ? 'clock'
-                                : collaborationStatus === 'accepted'
-                                  ? 'wrench'
-                                  : 'user-plus'
-                          }
+                          icon={runtimeActionBusy ? 'spinner' : team.icon}
                           pulse={runtimeActionBusy}
                         />
                         {/* phone portrait: accepted "workspace" button goes
@@ -3006,7 +2748,9 @@ export default function BuildRuntime({
                     runtimeAudioMuted ? 'Unmute app sound' : 'Mute app sound'
                   }
                   aria-pressed={runtimeAudioMuted}
-                  title={runtimeAudioMuted ? 'Unmute app sound' : 'Mute app sound'}
+                  title={
+                    runtimeAudioMuted ? 'Unmute app sound' : 'Mute app sound'
+                  }
                   data-muted={runtimeAudioMuted ? 'true' : 'false'}
                   onClick={() => {
                     setMemberAudioMuted(!runtimeAudioMuted);
@@ -3092,22 +2836,7 @@ export default function BuildRuntime({
                 onHide={() => setCloseConfirmShown(false)}
               />
             ) : null}
-            {collaborationRequestModalShown ? (
-              <CollaborationRequestModal
-                buildId={build.id}
-                error={collaborationRequestError}
-                loading={collaborationRequestLoading}
-                message={collaborationRequestMessage}
-                request={collaborationRequest}
-                onAcceptInvite={handleAcceptContributorInvite}
-                onCancelRequest={handleCancelCollaborationRequest}
-                onClose={() => setCollaborationRequestModalShown(false)}
-                onDeclineInvite={handleDeclineContributorInvite}
-                onMessageChange={setCollaborationRequestMessage}
-                onOpenWorkspace={handleOpenCollaborationWorkspace}
-                onSubmitRequest={handleSubmitCollaborationRequest}
-              />
-            ) : null}
+            {team.modal}
             {reachOpen && isBuildOwner ? (
               <BuildReachModal
                 buildId={Number(build.id)}

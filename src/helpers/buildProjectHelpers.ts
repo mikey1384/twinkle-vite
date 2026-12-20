@@ -2,6 +2,13 @@ import type { User } from '~/types';
 
 export type BuildCollaborationMode = 'private' | 'open_source';
 
+export type TeamJoinPolicy = 'invite_only' | 'open_team';
+// 'anyone' predates owner opt-in. It never grants automatic membership.
+export type BuildContributionAccess = TeamJoinPolicy | 'anyone';
+export function teamJoinPolicy(value: unknown): TeamJoinPolicy {
+  return value === 'open_team' ? 'open_team' : 'invite_only';
+}
+
 export interface BuildReleaseStatus {
   state?: string;
   hasPublishedVersion?: boolean;
@@ -108,4 +115,59 @@ export function formatBuildReleaseStatusTitle(
   return changedFiles === 1
     ? '1 file has not been released yet.'
     : `${changedFiles.toLocaleString()} files have not been released yet.`;
+}
+
+export function getBuildTeamAction(
+  build: Partial<import('./buildSummaryHelpers').BuildSummary> | null,
+  viewerId: number,
+  compact = false
+) {
+  const viewerMatches = !!viewerId && build?.viewerStateUserId === viewerId;
+  const request = viewerMatches
+    ? (build?.viewerCollaborationRequest ?? null)
+    : null;
+  const status =
+    viewerMatches && build?.hasActiveContributionInvite
+      ? 'accepted'
+      : request?.status || '';
+  const canJoin =
+    !!build?.isPublic &&
+    !!build.userId &&
+    !build.contributionRootBuildId &&
+    teamJoinPolicy(build.contributionAccess) === 'open_team' &&
+    status !== 'invited' &&
+    status !== 'accepted';
+  if (status === 'accepted') {
+    return {
+      request,
+      status,
+      canJoin,
+      label: compact ? 'Workspace' : 'Open workspace',
+      icon: 'wrench'
+    };
+  }
+  if (status === 'pending' && !canJoin) {
+    return { request, status, canJoin, label: 'Request sent', icon: 'clock' };
+  }
+  return {
+    request,
+    status,
+    canJoin,
+    label: status === 'invited' || canJoin ? 'Join team' : 'Ask to join',
+    icon: 'user-plus'
+  };
+}
+
+export function confirmedTeamJoin(
+  result: {
+    success?: boolean;
+    request?: { status?: string } | null;
+    hasActiveContributionInvite?: boolean;
+  } | null
+) {
+  return (
+    result?.success === true &&
+    result.hasActiveContributionInvite === true &&
+    result.request?.status === 'accepted'
+  );
 }

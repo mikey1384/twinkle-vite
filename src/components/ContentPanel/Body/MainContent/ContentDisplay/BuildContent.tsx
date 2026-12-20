@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import FavoriteButton from '~/components/Build/FavoriteButton';
 import { useBuildCardData } from '~/components/Build/Cards';
-import { useEnsureBuildViewerCollaborationRequest } from '~/components/Build/hooks/useEnsureBuildViewerCollaborationRequest';
 import Button from '~/components/Button';
 import { ForkHistoryTrigger } from '~/components/Modals/BuildForkHistoryModal';
 import { BuildTeamMembersTrigger } from '~/components/Modals/BuildTeamMembersModal';
-import CollaborationRequestModal from '~/components/Modals/BuildCollaborationRequestModal';
+import { useBuildTeamJoin } from '~/components/Build/hooks/useBuildTeamJoin';
 import Icon from '~/components/Icon';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -24,12 +23,11 @@ import {
   getBuildRelationshipLabels
 } from '~/helpers/buildRelationshipHelpers';
 import {
+  type BuildContributionAccess,
   formatBuildCollaboratorCount,
   normalizeBuildCollaborationMode
 } from '~/helpers/buildProjectHelpers';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
-import { useCollaborationDirectMessageUpdater } from '~/helpers/hooks/useCollaborationDirectMessageUpdater';
-import { useContributionInviteStatusUpdater } from '~/helpers/hooks/useContributionInviteStatusUpdater';
 import { createIframeFocusController } from '~/helpers/iframeFocus';
 import {
   createBuildViewOnceController,
@@ -39,7 +37,6 @@ import { trackEvent } from '~/helpers/analytics';
 import { isAnalyticsForegroundActive } from '~/helpers/analyticsActivity';
 
 type BuildCollaborationMode = 'private' | 'open_source';
-type BuildContributionAccess = 'anyone' | 'invite_only';
 
 export default function BuildContent({
   build,
@@ -75,31 +72,9 @@ export default function BuildContent({
     (v) => v.user.actions.onOpenSigninModal
   );
   const forkBuild = useAppContext((v) => v.requestHelpers.forkBuild);
-  const loadMyBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.loadMyBuildCollaborationRequest
-  );
-  const createBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.createBuildCollaborationRequest
-  );
-  const cancelBuildCollaborationRequest = useAppContext(
-    (v) => v.requestHelpers.cancelBuildCollaborationRequest
-  );
-  const acceptBuildContributorInvite = useAppContext(
-    (v) => v.requestHelpers.acceptBuildContributorInvite
-  );
-  const declineBuildContributorInvite = useAppContext(
-    (v) => v.requestHelpers.declineBuildContributorInvite
-  );
-  const onPatchBuildSummary = useBuildContext(
-    (v) => v.actions.onPatchBuildSummary
-  );
   const onUpsertBuildSummary = useBuildContext(
     (v) => v.actions.onUpsertBuildSummary
   );
-  const updateBuildContributionInviteStatus =
-    useContributionInviteStatusUpdater();
-  const updateBuildCollaborationDirectMessage =
-    useCollaborationDirectMessageUpdater();
   const onSetMediaStarted = useContentContext(
     (v) => v.actions.onSetMediaStarted
   );
@@ -124,14 +99,6 @@ export default function BuildContent({
   const [iframeReady, setIframeReady] = useState(false);
   const [actionLoading, setActionLoading] = useState('');
   const [actionError, setActionError] = useState('');
-  const [collaborationRequestModalShown, setCollaborationRequestModalShown] =
-    useState(false);
-  const [collaborationRequestMessage, setCollaborationRequestMessage] =
-    useState('');
-  const [collaborationRequestLoading, setCollaborationRequestLoading] =
-    useState(false);
-  const [collaborationRequestError, setCollaborationRequestError] =
-    useState('');
   const buildId = Number(build?.id || contentId || 0);
   const buildSummary = useBuildCardData({
     ...build,
@@ -140,23 +107,6 @@ export default function BuildContent({
     id: buildId
   });
   const buildSource = buildSummary || build;
-  const collaborationRequest = buildSummary?.viewerCollaborationRequest || null;
-  const collaborationStatus = collaborationRequest?.status || '';
-  const collaborationRequestActionLabel = !userId
-    ? 'Ask to join'
-    : collaborationStatus === 'pending'
-      ? 'Request sent'
-      : collaborationStatus === 'invited'
-        ? 'Join team'
-        : collaborationStatus === 'accepted'
-          ? 'Open workspace'
-          : 'Ask to join';
-  const collaborationRequestActionIcon =
-    collaborationStatus === 'pending'
-      ? 'clock'
-      : collaborationStatus === 'accepted'
-        ? 'wrench'
-        : 'user-plus';
   const normalizedBuild = {
     ...buildSource,
     title: getBuildText(buildSource?.title),
@@ -175,6 +125,16 @@ export default function BuildContent({
   const showForkAction =
     !isOwner && buildIsPublic && collaborationMode === 'open_source';
   const showCollaborationRequestAction = !isOwner;
+  const team = useBuildTeamJoin({
+    build: buildSummary,
+    enabled: showCollaborationRequestAction,
+    navigate
+  });
+  const {
+    status: collaborationStatus,
+    label: collaborationRequestActionLabel,
+    icon: collaborationRequestActionIcon
+  } = team;
   const showBuildWorkspaceAction = isOwner;
   const showFavoriteAction = buildIsPublic && Boolean(buildId);
   const favorited = Boolean(buildSource?.isFavorited);
@@ -238,20 +198,6 @@ export default function BuildContent({
     };
   }, []);
 
-  useEffect(() => {
-    setCollaborationRequestMessage(String(collaborationRequest?.message || ''));
-  }, [collaborationRequest?.id, collaborationRequest?.message]);
-
-  useEnsureBuildViewerCollaborationRequest({
-    buildId,
-    enabled: showCollaborationRequestAction,
-    isOwner,
-    loaded: Boolean(buildSummary?.viewerCollaborationRequestLoaded),
-    loading: Boolean(buildSummary?.viewerCollaborationRequestLoading),
-    viewerStateUserId: buildSummary?.viewerStateUserId,
-    userId
-  });
-
   if (!buildId || !embeddedAppPath) {
     return (
       <div
@@ -280,9 +226,7 @@ export default function BuildContent({
         gap: 1rem;
       `}
     >
-      {collaborationRequestModalShown
-        ? renderCollaborationRequestModal()
-        : null}
+      {team.modal}
       <div
         className={css`
           display: flex;
@@ -388,7 +332,7 @@ export default function BuildContent({
               size="sm"
               uppercase={false}
               loading={actionLoading === 'fork'}
-              disabled={Boolean(actionLoading)}
+              disabled={Boolean(actionLoading) || team.busy}
               onClick={handleFork}
               style={{ whiteSpace: 'nowrap' }}
             >
@@ -398,16 +342,14 @@ export default function BuildContent({
           ) : null}
           {showCollaborationRequestAction ? (
             <Button
-              color={
-                collaborationStatus === 'accepted' ? 'logoBlue' : 'pink'
-              }
+              color={collaborationStatus === 'accepted' ? 'logoBlue' : 'pink'}
               variant="soft"
               shape="pill"
               size="sm"
               uppercase={false}
-              loading={actionLoading === 'collaborationRequest'}
-              disabled={Boolean(actionLoading)}
-              onClick={handleCollaborationActionClick}
+              loading={team.busy}
+              disabled={Boolean(actionLoading) || team.busy}
+              onClick={team.open}
               style={{ whiteSpace: 'nowrap' }}
             >
               <Icon icon={collaborationRequestActionIcon} />
@@ -421,7 +363,7 @@ export default function BuildContent({
               shape="pill"
               size="sm"
               uppercase={false}
-              disabled={Boolean(actionLoading)}
+              disabled={Boolean(actionLoading) || team.busy}
               onClick={handleOpenWorkspace}
               style={{ whiteSpace: 'nowrap' }}
             >
@@ -437,7 +379,7 @@ export default function BuildContent({
             shape="pill"
             size="sm"
             uppercase={false}
-            disabled={Boolean(actionLoading)}
+            disabled={Boolean(actionLoading) || team.busy}
             onClick={handleOpenApp}
             style={{ whiteSpace: 'nowrap' }}
           >
@@ -500,9 +442,11 @@ export default function BuildContent({
               justify-content: center;
               gap: 1rem;
               padding: 2rem;
-              background: ${hasThumbnail
-                ? `linear-gradient(180deg, rgba(8, 16, 32, 0.18) 0%, rgba(8, 16, 32, 0.28) 56%, rgba(8, 16, 32, 0.4) 100%), url("${thumbnailUrl}") center / cover no-repeat`
-                : 'radial-gradient(circle at top, #eef5ff 0%, #fafbff 58%, #fff 100%)'};
+              background: ${
+                hasThumbnail
+                  ? `linear-gradient(180deg, rgba(8, 16, 32, 0.18) 0%, rgba(8, 16, 32, 0.28) 56%, rgba(8, 16, 32, 0.4) 100%), url("${thumbnailUrl}") center / cover no-repeat`
+                  : 'radial-gradient(circle at top, #eef5ff 0%, #fafbff 58%, #fff 100%)'
+              };
               color: ${hasThumbnail ? '#fff' : Color.darkGray()};
               z-index: 1;
               text-align: center;
@@ -516,9 +460,11 @@ export default function BuildContent({
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                background: ${hasThumbnail
-                  ? 'rgba(255, 255, 255, 0.16)'
-                  : Color.logoBlue(0.12)};
+                background: ${
+                  hasThumbnail
+                    ? 'rgba(255, 255, 255, 0.16)'
+                    : Color.logoBlue(0.12)
+                };
                 color: ${hasThumbnail ? '#fff' : Color.logoBlue()};
                 font-size: 1.8rem;
                 backdrop-filter: ${hasThumbnail ? 'blur(8px)' : 'none'};
@@ -533,9 +479,9 @@ export default function BuildContent({
                 color: ${hasThumbnail ? '#fff' : Color.darkGray()};
                 max-width: 32rem;
                 line-height: 1.3;
-                text-shadow: ${hasThumbnail
-                  ? '0 2px 18px rgba(0, 0, 0, 0.35)'
-                  : 'none'};
+                text-shadow: ${
+                  hasThumbnail ? '0 2px 18px rgba(0, 0, 0, 0.35)' : 'none'
+                };
               `}
             >
               {displayTitle || 'Lumine App'}
@@ -546,16 +492,18 @@ export default function BuildContent({
                   max-width: 32rem;
                   font-size: 1.1rem;
                   line-height: 1.55;
-                  color: ${hasThumbnail
-                    ? 'rgba(255, 255, 255, 0.94)'
-                    : Color.darkGray(0.8)};
+                  color: ${
+                    hasThumbnail
+                      ? 'rgba(255, 255, 255, 0.94)'
+                      : Color.darkGray(0.8)
+                  };
                   display: -webkit-box;
                   -webkit-line-clamp: 3;
                   -webkit-box-orient: vertical;
                   overflow: hidden;
-                  text-shadow: ${hasThumbnail
-                    ? '0 2px 16px rgba(0, 0, 0, 0.28)'
-                    : 'none'};
+                  text-shadow: ${
+                    hasThumbnail ? '0 2px 16px rgba(0, 0, 0, 0.28)' : 'none'
+                  };
                 `}
               >
                 {buildDescription}
@@ -664,206 +612,6 @@ export default function BuildContent({
     navigate(`/build/${buildId}`);
   }
 
-  function handleOpenCollaborationWorkspace() {
-    if (!buildId) return;
-    navigate(`/build/${buildId}`, {
-      state: {
-        openVersionsPanel: true
-      }
-    });
-  }
-
-  function handleCollaborationActionClick() {
-    if (!userId) {
-      onOpenSigninModal();
-      return;
-    }
-    if (collaborationStatus === 'accepted') {
-      handleOpenCollaborationWorkspace();
-      return;
-    }
-    if (collaborationStatus === 'invited') {
-      void handleAcceptContributorInvite();
-      return;
-    }
-    void handleOpenCollaborationRequestModal();
-  }
-
-  async function handleOpenCollaborationRequestModal() {
-    if (!buildId || actionLoading) return;
-    if (!userId) {
-      onOpenSigninModal();
-      return;
-    }
-    setActionLoading('collaborationRequest');
-    setActionError('');
-    setCollaborationRequestError('');
-    setCollaborationRequestModalShown(true);
-    try {
-      const result = await loadMyBuildCollaborationRequest(buildId);
-      const nextRequest = result?.request || null;
-      onPatchBuildSummary({
-        buildId,
-        patch: {
-          viewerCollaborationRequest: nextRequest,
-          viewerCollaborationRequestLoaded: true,
-          viewerCollaborationRequestLoading: false,
-          viewerStateUserId: Number(userId)
-        }
-      });
-      setCollaborationRequestMessage(String(nextRequest?.message || ''));
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to load join request')
-      );
-    } finally {
-      setActionLoading('');
-    }
-  }
-
-  async function handleSubmitCollaborationRequest() {
-    if (!buildId || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    try {
-      const result = await createBuildCollaborationRequest({
-        buildId,
-        message: collaborationRequestMessage
-      });
-      updateBuildCollaborationDirectMessage({
-        directMessage: result?.directMessage
-      });
-      if (result?.request) {
-        onPatchBuildSummary({
-          buildId,
-          patch: {
-            viewerCollaborationRequest: result.request,
-            viewerCollaborationRequestLoaded: true,
-            viewerCollaborationRequestLoading: false,
-            viewerStateUserId: Number(userId)
-          }
-        });
-        setCollaborationRequestMessage(String(result.request.message || ''));
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to send join request')
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleCancelCollaborationRequest() {
-    if (!buildId || !collaborationRequest?.id || collaborationRequestLoading) {
-      return;
-    }
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    try {
-      const result = await cancelBuildCollaborationRequest({
-        buildId,
-        requestId: collaborationRequest.id
-      });
-      if (result?.success) {
-        onPatchBuildSummary({
-          buildId,
-          patch: {
-            viewerCollaborationRequest: null,
-            viewerCollaborationRequestLoaded: true,
-            viewerCollaborationRequestLoading: false,
-            viewerStateUserId: Number(userId)
-          }
-        });
-        setCollaborationRequestMessage('');
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to cancel join request')
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleAcceptContributorInvite() {
-    const inviteId = Number(collaborationRequest?.inviteId || 0);
-    if (!buildId || !inviteId || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    try {
-      const result = await acceptBuildContributorInvite({
-        buildId,
-        inviteId
-      });
-      if (result?.success) {
-        updateBuildContributionInviteStatus({
-          invite: result.invite,
-          inviteId,
-          eventTimeMs: result.eventTimeMs,
-          status: 'accepted'
-        });
-        onPatchBuildSummary({
-          buildId,
-          patch: {
-            hasActiveContributionInvite: true,
-            viewerCollaborationRequest: collaborationRequest
-              ? { ...collaborationRequest, status: 'accepted' }
-              : null,
-            viewerCollaborationRequestLoaded: true,
-            viewerCollaborationRequestLoading: false,
-            viewerStateUserId: Number(userId)
-          }
-        });
-        handleOpenCollaborationWorkspace();
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to accept contributor invite')
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
-  async function handleDeclineContributorInvite() {
-    const inviteId = Number(collaborationRequest?.inviteId || 0);
-    if (!buildId || !inviteId || collaborationRequestLoading) return;
-    setCollaborationRequestLoading(true);
-    setCollaborationRequestError('');
-    try {
-      const result = await declineBuildContributorInvite({
-        buildId,
-        inviteId
-      });
-      if (result?.success) {
-        updateBuildContributionInviteStatus({
-          invite: result.invite,
-          inviteId,
-          eventTimeMs: result.eventTimeMs,
-          status: 'declined'
-        });
-        onPatchBuildSummary({
-          buildId,
-          patch: {
-            hasActiveContributionInvite: false,
-            viewerCollaborationRequest: null,
-            viewerCollaborationRequestLoaded: true,
-            viewerCollaborationRequestLoading: false,
-            viewerStateUserId: Number(userId)
-          }
-        });
-        setCollaborationRequestMessage('');
-      }
-    } catch (error: any) {
-      setCollaborationRequestError(
-        getErrorMessage(error, 'Failed to decline contributor invite')
-      );
-    } finally {
-      setCollaborationRequestLoading(false);
-    }
-  }
-
   async function handleFork() {
     if (!buildId || actionLoading) return;
     if (!userId) {
@@ -905,26 +653,6 @@ export default function BuildContent({
         }
       },
       '*'
-    );
-  }
-
-  function renderCollaborationRequestModal() {
-    return (
-      <CollaborationRequestModal
-        buildId={buildId}
-        error={collaborationRequestError}
-        loading={collaborationRequestLoading}
-        message={collaborationRequestMessage}
-        modalKey="BuildCollaborationRequestModal"
-        request={collaborationRequest}
-        onAcceptInvite={handleAcceptContributorInvite}
-        onCancelRequest={handleCancelCollaborationRequest}
-        onClose={() => setCollaborationRequestModalShown(false)}
-        onDeclineInvite={handleDeclineContributorInvite}
-        onMessageChange={setCollaborationRequestMessage}
-        onOpenWorkspace={handleOpenCollaborationWorkspace}
-        onSubmitRequest={handleSubmitCollaborationRequest}
-      />
     );
   }
 }

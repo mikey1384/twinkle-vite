@@ -7,15 +7,20 @@ import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import ContributorInvitePicker from './ContributorInvitePicker';
-import { normalizeBuildCollaborationMode } from '~/helpers/buildProjectHelpers';
+import {
+  normalizeBuildCollaborationMode,
+  teamJoinPolicy,
+  type TeamJoinPolicy,
+  type BuildContributionAccess,
+  type BuildCollaborationMode
+} from '~/helpers/buildProjectHelpers';
 
-type BuildCollaborationMode = 'private' | 'open_source';
-type BuildContributionAccess = 'anyone' | 'invite_only';
 type BuildLumineChatVisibility = 'private' | 'collaborators';
 
 interface BuildLike {
   id: number;
   isPublic?: boolean;
+  publishedArtifactVersionId?: number | null;
   collaborationMode?: BuildCollaborationMode | 'contribution';
   contributionAccess?: BuildContributionAccess;
   lumineChatVisibility?: BuildLumineChatVisibility | 'public';
@@ -69,6 +74,7 @@ const optionGridClass = css`
 `;
 
 const optionButtonClass = css`
+  min-height: 44px;
   width: 100%;
   border: 1px solid var(--ui-border);
   border-radius: 8px;
@@ -160,34 +166,88 @@ const errorClass = css`
   font-size: 1.1rem;
 `;
 
-const modeOptions: Array<{
-  value: BuildCollaborationMode;
+interface Choice<T> {
+  value: T;
   icon: string;
   title: string;
   description: string;
-}> = [
+}
+
+function SettingsChoices<T extends string>({
+  title,
+  options,
+  value,
+  onChange,
+  disabled,
+  disabledValue
+}: {
+  title: string;
+  options: Choice<T>[];
+  disabled: boolean;
+  disabledValue?: T;
+  value: T;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div className={sectionClass}>
+      <div className={sectionTitleClass}>{title}</div>
+      <div className={optionGridClass}>
+        {options.map((option) => (
+          <button
+            key={option.value}
+            disabled={disabled || disabledValue === option.value}
+            type="button"
+            className={`${optionButtonClass}${value === option.value ? ' selected' : ''}`}
+            aria-pressed={value === option.value}
+            onClick={() => onChange(option.value)}
+          >
+            <span className={optionIconClass}>
+              <Icon icon={option.icon} />
+            </span>
+            <span className={optionContentClass}>
+              <span className={optionTitleClass}>{option.title}</span>
+              <span className={optionDescriptionClass}>
+                {option.description}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const teamOptions: Choice<TeamJoinPolicy>[] = [
+  {
+    value: 'invite_only',
+    icon: 'lock',
+    title: 'I approve',
+    description: 'Invite people or approve their requests.'
+  },
+  {
+    value: 'open_team',
+    icon: 'users',
+    title: 'Anyone can join',
+    description: 'Members can join a published project without asking.'
+  }
+];
+
+const modeOptions: Choice<BuildCollaborationMode>[] = [
   {
     value: 'private',
     icon: 'lock',
-    title: 'Private Project',
-    description:
-      'Only you and invited team members can access the team workspace.'
+    title: 'No public forks',
+    description: 'Players can’t use Fork to copy your published app.'
   },
   {
     value: 'open_source',
     icon: 'globe',
     title: 'Open source',
-    description:
-      'People can fork a published copy, while team members can still help here.'
+    description: 'Anyone can fork the published version.'
   }
 ];
 
-const lumineChatVisibilityOptions: Array<{
-  value: BuildLumineChatVisibility;
-  icon: string;
-  title: string;
-  description: string;
-}> = [
+const lumineChatVisibilityOptions: Choice<BuildLumineChatVisibility>[] = [
   {
     value: 'private',
     icon: 'lock',
@@ -224,6 +284,9 @@ export default function CollaborationSettingsModal({
     fallback: 'logoBlue'
   });
 
+  const savedJoinPolicy = teamJoinPolicy(build.contributionAccess);
+  const [joinPolicy, setJoinPolicy] = useState(savedJoinPolicy);
+  useEffect(() => setJoinPolicy(savedJoinPolicy), [build.id, savedJoinPolicy]);
   const [collaborationMode, setCollaborationMode] =
     useState<BuildCollaborationMode>(
       normalizeBuildCollaborationMode(build.collaborationMode)
@@ -262,7 +325,11 @@ export default function CollaborationSettingsModal({
     lumineChatVisibility !== persistedLumineChatVisibility;
   const persistedLumineFixReviewRequired =
     Number(build.lumineFixReviewRequired || 0) === 1;
+  const published =
+    !!build.isPublic && Number(build.publishedArtifactVersionId) > 0;
+  const cannotEnable = !published && savedJoinPolicy !== 'open_team';
   const settingsChanged =
+    joinPolicy !== savedJoinPolicy ||
     collaborationMode !== persistedCollaborationMode ||
     lumineChatVisibilityChanged ||
     lumineFixReviewRequired !== persistedLumineFixReviewRequired;
@@ -324,7 +391,11 @@ export default function CollaborationSettingsModal({
           <Button
             color="logoBlue"
             loading={savingSettings}
-            disabled={savingSettings || !settingsChanged}
+            disabled={
+              savingSettings ||
+              !settingsChanged ||
+              (cannotEnable && joinPolicy === 'open_team')
+            }
             onClick={handleSaveSettings}
           >
             Save
@@ -333,66 +404,42 @@ export default function CollaborationSettingsModal({
       }
     >
       <div className={bodyClass} style={collaborationThemeStyle}>
+        <SettingsChoices
+          disabled={savingSettings}
+          disabledValue={cannotEnable ? 'open_team' : undefined}
+          title="Who can join the team?"
+          options={teamOptions}
+          value={joinPolicy}
+          onChange={setJoinPolicy}
+        />
         <div className={introClass}>
-          Choose whether people can fork a published copy. Team members are
-          added by invite or accepted join requests.
+          {!published &&
+            'Publish your project to let people join without approval. '}
+          Teammates can see draft code and make branches. You decide what goes
+          into the main project.
+          {(joinPolicy === 'open_team' || savedJoinPolicy === 'open_team') &&
+            ' You can’t remove teammates once they join, even if you switch back to approval.'}
         </div>
-        <div className={sectionClass}>
-          <div className={sectionTitleClass}>Project mode</div>
-          <div className={optionGridClass}>
-            {modeOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`${optionButtonClass}${
-                  collaborationMode === option.value ? ' selected' : ''
-                }`}
-                onClick={() => handleModeChange(option.value)}
-              >
-                <span className={optionIconClass}>
-                  <Icon icon={option.icon} />
-                </span>
-                <span className={optionContentClass}>
-                  <span className={optionTitleClass}>{option.title}</span>
-                  <span className={optionDescriptionClass}>
-                    {option.description}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <SettingsChoices
+          disabled={savingSettings}
+          title="Public forks"
+          options={modeOptions}
+          value={collaborationMode}
+          onChange={setCollaborationMode}
+        />
         {openSourceNotPublished ? (
           <div className={mutedTextClass}>
             Publish this build when you are ready for people to see and fork it.
           </div>
         ) : null}
         {canShowLumineChatVisibilitySetting ? (
-          <div className={sectionClass}>
-            <div className={sectionTitleClass}>Share Lumine chat with</div>
-            <div className={optionGridClass}>
-              {lumineChatVisibilityOptions.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={`${optionButtonClass}${
-                    lumineChatVisibility === option.value ? ' selected' : ''
-                  }`}
-                  onClick={() => setLumineChatVisibility(option.value)}
-                >
-                  <span className={optionIconClass}>
-                    <Icon icon={option.icon} />
-                  </span>
-                  <span className={optionContentClass}>
-                    <span className={optionTitleClass}>{option.title}</span>
-                    <span className={optionDescriptionClass}>
-                      {option.description}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <SettingsChoices
+            disabled={savingSettings}
+            title="Share Lumine chat with"
+            options={lumineChatVisibilityOptions}
+            value={lumineChatVisibility}
+            onChange={setLumineChatVisibility}
+          />
         ) : null}
         <div className={sectionClass}>
           <div className={sectionTitleClass}>Lumine merge help</div>
@@ -401,6 +448,7 @@ export default function CollaborationSettingsModal({
             className={`${optionButtonClass}${
               lumineFixReviewRequired ? ' selected' : ''
             }`}
+            disabled={savingSettings}
             aria-pressed={lumineFixReviewRequired}
             onClick={() =>
               setLumineFixReviewRequired((reviewRequired) => !reviewRequired)
@@ -455,14 +503,31 @@ export default function CollaborationSettingsModal({
     setSettingsError('');
     let shouldClose = false;
     try {
-      const result = await updateBuildCollaboration({
-        buildId: build.id,
-        collaborationMode,
-        contributionAccess:
-          getContributionAccessForCollaborationMode(collaborationMode),
-        lumineFixReviewRequired
-      });
-      if (result?.build) {
+      const changes = {
+        ...(collaborationMode !== persistedCollaborationMode
+          ? { collaborationMode }
+          : {}),
+        ...(savedJoinPolicy !== joinPolicy
+          ? { teamJoinPolicy: joinPolicy }
+          : {}),
+        ...(lumineFixReviewRequired !== persistedLumineFixReviewRequired
+          ? { lumineFixReviewRequired }
+          : {})
+      };
+      if (Object.keys(changes).length) {
+        const result = await updateBuildCollaboration({
+          buildId: build.id,
+          ...changes
+        });
+        if (
+          !result?.build ||
+          (changes.teamJoinPolicy &&
+            result.build.contributionAccess !== changes.teamJoinPolicy)
+        ) {
+          throw new Error(
+            'Could not confirm the team settings. Please try again.'
+          );
+        }
         onBuildPatch(result.build);
       }
       if (lumineChatVisibilityChanged) {
@@ -487,10 +552,6 @@ export default function CollaborationSettingsModal({
     if (shouldClose) {
       onHide();
     }
-  }
-
-  function handleModeChange(nextMode: BuildCollaborationMode) {
-    setCollaborationMode(nextMode);
   }
 
   async function reloadContributors() {
@@ -542,10 +603,4 @@ function normalizeLumineChatVisibility(
   value: unknown
 ): BuildLumineChatVisibility {
   return value === 'collaborators' ? value : 'private';
-}
-
-function getContributionAccessForCollaborationMode(
-  _mode: BuildCollaborationMode
-): BuildContributionAccess {
-  return 'invite_only';
 }
