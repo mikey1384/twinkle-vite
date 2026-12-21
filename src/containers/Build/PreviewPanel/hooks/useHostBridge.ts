@@ -5662,6 +5662,29 @@ export function useHostBridge({
             break;
           }
 
+          case 'minecraft:write:christmas': {
+            if (
+              !runtimeOnly ||
+              !activeBuild.rewardRuntimeGrant ||
+              !previewAuth.userIdRef.current ||
+              appMcpControlsThisTab() ||
+              captureScratchStore
+            ) {
+              throw createPreviewBridgeError(
+                'Sign in and open the published Twinkle World to join the hunt.',
+                'christmas_published_app_required'
+              );
+            }
+            response = await requestRefs.getBuildMinecraftDataRef.current({
+              buildId: activeBuild.id,
+              resource: 'christmas',
+              body: payload || {},
+              token: await ensureBuildApiToken(['content:write'], previewAuth),
+              runtimeGrant: await landGrantKeeper(activeBuild.rewardRuntimeGrant)
+            });
+            break;
+          }
+
           case 'minecraft:worlds':
           case 'minecraft:players':
           case 'minecraft:zero':

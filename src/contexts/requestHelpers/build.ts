@@ -6942,6 +6942,7 @@ export default function buildRequestHelpers({
       resource,
       body,
       token,
+      runtimeGrant,
       publicRead = false
     }: {
       buildId: number;
@@ -6972,6 +6973,7 @@ export default function buildRequestHelpers({
         | (string & {});
       body?: Record<string, unknown>;
       token?: string;
+      runtimeGrant?: string | null;
       // a signed-out visitor's play-area read: the public route, no sign-in
       publicRead?: boolean;
     }) {
@@ -6991,6 +6993,9 @@ export default function buildRequestHelpers({
                 ...auth(),
                 headers: {
                   ...auth().headers,
+                  ...(runtimeGrant && resource === 'christmas'
+                    ? { 'x-build-reward-runtime': runtimeGrant }
+                    : {}),
                   ...(token ? { 'x-build-api-token': token } : {})
                 }
               }

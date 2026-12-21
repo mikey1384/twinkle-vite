@@ -40,6 +40,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'minecraft:design-update',
   'minecraft:design-delete',
   'minecraft:placement-build',
+  'minecraft:write:christmas',
   'minecraft:zero-stop',
   'minecraft:zero-undo',
   'minecraft:link-code',
