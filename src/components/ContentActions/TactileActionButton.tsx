@@ -11,6 +11,7 @@ export type TactileActionVariant =
   | 'karmaSolid'
   | 'wand'
   | 'danger'
+  | 'text'
   | 'subtle';
 
 export type TactileActionSize = 'default' | 'compact' | 'block';
@@ -254,6 +255,29 @@ const tactileVariantClasses: Record<TactileActionVariant, string> = {
           background: #fee2e2;
           border-color: #dc2626;
           color: #991b1b;
+        }
+      }
+    }
+  `,
+  text: css`
+    && {
+      --tw-action-lip: transparent;
+      max-width: 100%;
+      gap: 0.35em;
+      border: 0;
+      background: transparent;
+      color: var(--tw-accent-ink, #2563eb);
+      box-shadow: none;
+
+      svg {
+        font-size: 0.85em;
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        &:not(:disabled):hover {
+          background: transparent;
+          text-decoration: underline;
+          text-underline-offset: 0.15em;
         }
       }
     }

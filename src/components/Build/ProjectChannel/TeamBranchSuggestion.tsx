@@ -2,21 +2,11 @@ import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import { useAppContext, useKeyContext } from '~/contexts';
-import { parseMessageSettings } from '~/containers/Chat/Message/MessageBody/messageSettings';
 import type { ProjectChannelMessage } from './types';
 
 type Suggestion = NonNullable<ProjectChannelMessage['branchSuggestion']>;
 
-export function readTeamSuggestion(msg: {
-  rootType?: string;
-  settings?: unknown;
-  branchSuggestion?: Suggestion | null;
-}) {
-  if (msg.branchSuggestion) return msg.branchSuggestion;
-  if (msg.rootType !== 'buildTeamBranchSuggestion') return null;
-  return parseMessageSettings(msg.settings).buildTeamBranchSuggestion as
-    Suggestion | undefined;
-}
+export { readTeamSuggestion } from './channelMessages';
 
 export default function TeamBranchSuggestion({
   suggestion,

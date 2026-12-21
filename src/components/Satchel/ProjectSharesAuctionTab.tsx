@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import Button from '~/components/Button';
+import DropdownButton from '~/components/Buttons/DropdownButton';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import Modal from '~/components/Modal';
@@ -65,6 +66,7 @@ export interface ProjectShareHolding {
   roleLabel: string;
   distinctPlayers: number;
   eligibleToList: boolean;
+  eligibilityCheckFailed?: boolean;
   ineligibleReasons: string[];
   bestBidUnitPriceCoins?: number | null;
   bestBidShares?: number;
@@ -84,6 +86,78 @@ function formatRoleBadge(role: string) {
   if (role === 'founder') return 'Founder';
   if (role === 'team') return 'Team';
   return 'Backer';
+}
+
+function checkFailed(holding: ProjectShareHolding) {
+  // Older servers returned no reasons when the check itself failed.
+  return (
+    holding.eligibilityCheckFailed ||
+    (!holding.eligibleToList && !holding.ineligibleReasons.length)
+  );
+}
+
+function listingNote(holding: ProjectShareHolding) {
+  if (checkFailed(holding)) return 'Couldn’t check eligibility';
+  if (!holding.eligibleToList) return holding.ineligibleReasons[0];
+  if (!holding.availableShares) return 'No shares available to list';
+  return `${holding.availableShares} available · ${addCommasToNumber(holding.distinctPlayers)} players`;
+}
+
+function ProjectPicker({
+  holdings,
+  selected,
+  onSelect,
+  showBids = false
+}: {
+  holdings: ProjectShareHolding[];
+  selected?: ProjectShareHolding;
+  onSelect: (holding: ProjectShareHolding) => void;
+  showBids?: boolean;
+}) {
+  return (
+    <div className="field" role="group" aria-label="Project">
+      <span>Project</span>
+      <DropdownButton
+        stretch
+        icon=""
+        text={selected?.title || 'Choose a project'}
+        trailingIcon="chevron-down"
+        buttonStyle={{
+          justifyContent: 'space-between',
+          textAlign: 'left',
+          whiteSpace: 'normal',
+          overflowWrap: 'anywhere',
+          paddingBlock: '0.7rem'
+        }}
+        listStyle={{ width: 'calc(100vw - 32px)' }}
+        menuProps={holdings.map((holding) => {
+          const active = holding.buildId === selected?.buildId;
+          return {
+            label: (
+              <>
+                <span className={projectOptionCls}>
+                  {holding.title}
+                  <small>
+                    {showBids
+                      ? `Best bid · ${addCommasToNumber(holding.bestBidUnitPriceCoins || 0)} Coins per share`
+                      : listingNote(holding)}
+                  </small>
+                </span>
+                {active && <Icon icon="check" />}
+              </>
+            ),
+            style: active
+              ? {
+                  background: 'var(--tw-accent-soft, #eff6ff)',
+                  color: 'var(--tw-accent-ink, #1d4ed8)'
+                }
+              : undefined,
+            onClick: () => onSelect(holding)
+          };
+        })}
+      />
+    </div>
+  );
 }
 
 export default function ProjectSharesAuctionTab({
@@ -154,31 +228,25 @@ export default function ProjectSharesAuctionTab({
   const [sellBidSharesInput, setSellBidSharesInput] = useState('10');
   const [sellBidModalError, setSellBidModalError] = useState('');
 
-  const syncCoins = useCallback(
-    (coins?: number) => {
-      if (typeof coins === 'number' && Number.isFinite(coins)) {
-        onCoinsSynced?.(coins);
-        void applyCanonicalCoinsAndReconcile({
-          coins,
-          loadCoins,
-          onSetUserState,
-          userId
-        });
-      }
-    },
-    [loadCoins, onCoinsSynced, onSetUserState, userId]
-  );
+  function syncCoins(coins?: number) {
+    if (typeof coins === 'number' && Number.isFinite(coins)) {
+      onCoinsSynced?.(coins);
+      void applyCanonicalCoinsAndReconcile({
+        coins,
+        loadCoins,
+        onSetUserState,
+        userId
+      });
+    }
+  }
 
-  const refreshMarket = useCallback(async () => {
+  async function refreshMarket() {
     setLoading(true);
     setLoadError('');
     try {
       const payload: ProjectSharesAuctionPayload =
         await loadAuctionHouseProjectShares();
       setData(payload);
-      if (payload?.myHoldings?.length && !selectedBuildId) {
-        setSelectedBuildId(payload.myHoldings[0].buildId);
-      }
     } catch (error: any) {
       setLoadError(
         error?.response?.data?.error ||
@@ -188,7 +256,7 @@ export default function ProjectSharesAuctionTab({
     } finally {
       setLoading(false);
     }
-  }, [loadAuctionHouseProjectShares, selectedBuildId]);
+  }
 
   useEffect(() => {
     void refreshMarket();
@@ -300,7 +368,7 @@ export default function ProjectSharesAuctionTab({
 
   async function handleSubmitListing(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedHolding || busyKey) return;
+    if (!selectedHolding || !canList || loading || busyKey) return;
     const shares = Number(listSharesInput);
     const unitPriceCoins = Number(listPriceInput);
     if (
@@ -433,8 +501,13 @@ export default function ProjectSharesAuctionTab({
       h.bestBidUnitPriceCoins > 0 &&
       (h.bestBidShares || 0) > 0
   );
-  const selectedHolding =
-    holdings.find((h) => h.buildId === selectedBuildId) || holdings[0] || null;
+  // A retry can remove or reorder projects. Never switch a listing to
+  // another project without the seller's choice.
+  const selectedHolding = holdings.find((h) => h.buildId === selectedBuildId);
+  const canList =
+    selectedHolding?.eligibleToList &&
+    !checkFailed(selectedHolding) &&
+    selectedHolding.availableShares > 0;
   const listings = data?.listings || [];
   const myBids = data?.myBids || [];
 
@@ -488,6 +561,7 @@ export default function ProjectSharesAuctionTab({
             uppercase={false}
             onClick={() => {
               setListModalError('');
+              setSelectedBuildId(selectedHolding?.buildId || holdings[0]?.buildId || 0);
               setListModalOpen(true);
             }}
           >
@@ -790,57 +864,55 @@ export default function ProjectSharesAuctionTab({
               </div>
             ) : (
               <>
-                <label className="field">
-                  <span>Project</span>
-                  <select
-                    value={selectedHolding?.buildId || ''}
-                    onChange={(e) => {
-                      setListModalError('');
-                      setSelectedBuildId(Number(e.target.value));
-                    }}
-                  >
-                    {holdings.map((h) => {
-                      const minPlayers = data?.minDistinctPlayers ?? 5;
-                      const optionNote = h.eligibleToList
-                        ? `${h.availableShares} available of ${h.shares}`
-                        : h.distinctPlayers < minPlayers
-                          ? `Needs ${minPlayers}+ players (${h.distinctPlayers}/${minPlayers})`
-                          : 'Not eligible yet';
-                      return (
-                        <option key={h.buildId} value={h.buildId}>
-                          {h.title} ({optionNote})
-                        </option>
-                      );
-                    })}
-                  </select>
-                </label>
-
+                <ProjectPicker
+                  holdings={holdings}
+                  selected={selectedHolding}
+                  onSelect={(holding) => {
+                    setListModalError('');
+                    setSelectedBuildId(holding.buildId);
+                  }}
+                />
                 {selectedHolding && (
                   <>
                     <div className="holding-summary">
                       <div>
                         <strong>
-                          {selectedHolding.shares} shares owned (
+                          {addCommasToNumber(selectedHolding.shares)} shares owned (
                           {(selectedHolding.shares / 10).toFixed(1)}%)
                         </strong>
                         <span>
-                          {selectedHolding.isFounder
-                            ? `Founder Seat (${selectedHolding.founderFloorShares}+) locked · Up to ${selectedHolding.availableShares} shares available to list`
-                            : `${selectedHolding.escrowedShares} in escrow · ${selectedHolding.availableShares} available to list`}
+                          {[
+                            selectedHolding.isFounder &&
+                              `${selectedHolding.founderFloorShares} locked for the founder`,
+                            selectedHolding.escrowedShares > 0 &&
+                              `${selectedHolding.escrowedShares} in escrow`,
+                            canList &&
+                              `${selectedHolding.availableShares} available to list`
+                          ].filter(Boolean).join(' · ')}
                         </span>
                       </div>
                     </div>
 
-                    {!selectedHolding.eligibleToList ? (
+                    {checkFailed(selectedHolding) ? (
                       <div className="eligibility-notice" role="status">
-                        <strong>
-                          Not eligible for the Auction House yet
-                        </strong>
-                        <ul>
-                          {selectedHolding.ineligibleReasons.map((r, i) => (
-                            <li key={i}>{r}</li>
-                          ))}
-                        </ul>
+                        <strong>We couldn’t check this project.</strong>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          loading={loading}
+                          onClick={() => void refreshMarket()}
+                        >
+                          Try again
+                        </Button>
+                      </div>
+                    ) : !canList ? (
+                      <div className="eligibility-notice" role="status">
+                        {selectedHolding.ineligibleReasons.length
+                          ? selectedHolding.ineligibleReasons.map((reason) => (
+                              <div key={reason}>{reason}</div>
+                            ))
+                          : listingNote(selectedHolding)}
                       </div>
                     ) : (
                       <>
@@ -901,11 +973,7 @@ export default function ProjectSharesAuctionTab({
                     color="logoBlue"
                     uppercase={false}
                     loading={busyKey === 'list-submit'}
-                    disabled={
-                      !selectedHolding ||
-                      !selectedHolding.eligibleToList ||
-                      selectedHolding.availableShares <= 0
-                    }
+                    disabled={!canList || loading}
                   >
                     List Shares
                   </Button>
@@ -1009,36 +1077,23 @@ export default function ProjectSharesAuctionTab({
               </div>
             )}
             {sellableBidHoldings.length > 1 && (
-              <label className="field">
-                <span>Project</span>
-                <select
-                  value={sellBidHolding.buildId}
-                  onChange={(e) => {
-                    const next = sellableBidHoldings.find(
-                      (h) => h.buildId === Number(e.target.value)
-                    );
-                    if (next) {
-                      setSellBidModalError('');
-                      setSellBidHolding(next);
-                      setSellBidSharesInput(
-                        String(
-                          Math.min(
-                            next.availableShares,
-                            next.bestBidShares || next.availableShares
-                          )
-                        )
-                      );
-                    }
-                  }}
-                >
-                  {sellableBidHoldings.map((h) => (
-                    <option key={h.buildId} value={h.buildId}>
-                      {h.title} · Best bid{' '}
-                      {addCommasToNumber(h.bestBidUnitPriceCoins || 0)} Coins/sh
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <ProjectPicker
+                showBids
+                holdings={sellableBidHoldings}
+                selected={sellBidHolding}
+                onSelect={(next) => {
+                  setSellBidModalError('');
+                  setSellBidHolding(next);
+                  setSellBidSharesInput(
+                    String(
+                      Math.min(
+                        next.availableShares,
+                        next.bestBidShares || next.availableShares
+                      )
+                    )
+                  );
+                }}
+              />
             )}
             <div className="holding-summary">
               <div>
@@ -1458,6 +1513,18 @@ const bidsBoxCls = css`
   }
 `;
 
+const projectOptionCls = css`
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  small {
+    display: block;
+    font-size: max(1.2rem, 12px);
+    font-weight: 500;
+    color: var(--tw-ink-3, #475569);
+  }
+`;
+
 const modalFormCls = css`
   width: 100%;
   display: flex;
@@ -1468,13 +1535,12 @@ const modalFormCls = css`
     flex-direction: column;
     gap: 0.45rem;
     flex: 1;
-    span {
+    > span {
       font-size: 1.25rem;
       font-weight: 700;
       color: #1e293b;
     }
-    input,
-    select {
+    input {
       width: 100%;
       min-height: 4rem;
       padding: 0.6rem 1rem;
@@ -1517,10 +1583,6 @@ const modalFormCls = css`
     strong {
       display: block;
       margin-bottom: 0.4rem;
-    }
-    ul {
-      margin: 0;
-      padding-left: 1.8rem;
     }
   }
   .calc-note {

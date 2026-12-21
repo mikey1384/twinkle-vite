@@ -193,7 +193,7 @@ function resolveCardTone(
     return {
       ribbonBg: band.ribbonBg,
       ribbonInk: band.ribbonInk,
-      ribbonText: `${prefix} Spark Lv.${sparkLevel} · ${sparkTier.tierName}${forumTag}`
+      ribbonText: `${prefix} Spark Lv.${sparkLevel}${forumTag}`
     };
   }
 

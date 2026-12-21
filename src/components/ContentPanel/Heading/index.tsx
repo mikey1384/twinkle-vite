@@ -2,6 +2,7 @@ import PagePin from '~/components/PagePin';
 import React, { useMemo, memo } from 'react';
 import ProfilePic from '~/components/ProfilePic';
 import HeadingText from './Text';
+import NewspaperFeature from './NewspaperFeature';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Link } from 'react-router-dom';
 import { timeSince, formatDate } from '~/helpers/timeStampHelpers';
@@ -174,6 +175,13 @@ function Heading({
         </div>
         {isContentPage && <PagePin />}
       </header>
+      {(contentType === 'subject' || contentType === 'dailyReflection') &&
+        contentObj.newspaperFeature && (
+          <NewspaperFeature
+            compact={compactFeed}
+            feature={contentObj.newspaperFeature}
+          />
+        )}
     </ErrorBoundary>
   );
 }

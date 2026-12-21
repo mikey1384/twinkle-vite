@@ -124,16 +124,21 @@ export function CompactThumb({
 
 export default function CompactPreview({
   card,
-  onClick
+  onClick,
+  artOnly = false
 }: {
   card: Partial<Card>;
   onClick?: () => void;
+  artOnly?: boolean;
 }) {
   const cardColor = getCardColor(card);
   const qualityColor = getQualityColor(card);
   return (
     <AICardPreview
       card={card}
+      density={artOnly ? 'target' : 'preview'}
+      framed={!artOnly}
+      artOnly={artOnly}
       artwork={<CompactThumb card={card} />}
       onClick={onClick}
       style={

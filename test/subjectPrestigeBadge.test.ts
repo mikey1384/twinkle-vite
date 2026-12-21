@@ -5,6 +5,7 @@ import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import bundleHelpers from './helpers/bundleSource.cjs';
+import harness from './helpers/chatDialogHarness.cjs';
 
 const { bundleSource, srcDir } = bundleHelpers;
 const badgeModule = bundleSource('components/SubjectPrestigeBadge.tsx');
@@ -59,11 +60,36 @@ test('the badge keeps the tactile geometry: 1px perimeter, no stripes, no gradie
   assert.match(source, /prefers-reduced-motion: reduce/);
 });
 
-test('every subject surface uses the one badge', () => {
+test('Explore ribbons show Spark levels, forum status and crowns without spelling out colors', () => {
+  const Grid = harness.compile('src/containers/Explore/Subjects/SubjectCardGrid.tsx', {
+    react: React,
+    'react-router-dom': { useNavigate: () => () => {} },
+    '@emotion/css': { css: () => '' },
+    '~/constants/css': { mobileMaxWidth: '767px' },
+    '~/constants/defaultValues': {},
+    '~/components/Icon': () => null,
+    '~/components/SubjectPrestigeBadge': badgeModule,
+    '~/components/SubjectSparkForum/SparkForumCoverArt': {},
+    '~/components/WritingProvenanceBadge': () => null,
+    '~/components/Texts/UsernameText': () => null,
+    '~/helpers/timeStampHelpers': {},
+    '~/helpers/stringHelpers': {}
+  }).default;
+  const subjects = [0, 2, 10, 20, 35, 100].map((prestigeLevel, id) => ({ id, prestigeLevel }));
+  const html = renderToStaticMarkup(React.createElement(Grid, { subjects, anchorPrefix: 'discover-hot' }));
+  assert.deepEqual(html.match(/[^<>]*Spark Lv\.[^<>]*/g), [
+    '✦ Spark Lv.2',
+    '✦ Spark Lv.10 · Forum',
+    '✦ Spark Lv.20 · Forum',
+    '✦ Spark Lv.35',
+    '👑 ✦ Spark Lv.100'
+  ]);
+});
+
+test('feed cards, content, Spotlight and subject panels use the shared badge', () => {
   for (const file of [
     'containers/Home/Stories/FeedCard/Body/index.tsx',
     'components/ContentPanel/Body/MainContent/ContentDisplay/Content.tsx',
-    'containers/Explore/Subjects/SubjectCardGrid.tsx',
     'containers/Home/Stories/Featured/Spotlight.tsx',
     'components/Subjects/SubjectPanel.tsx'
   ]) {

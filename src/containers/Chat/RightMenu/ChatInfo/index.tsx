@@ -520,7 +520,8 @@ function ChatInfo({
                         }
                       `}
                       maxLines={5}
-                      readMoreColor={Color.darkGray()}
+                      showMoreButtonVariant="text"
+                      readMoreColor={Color.darkerGray()}
                       showMoreButtonStyle={{ fontSize: '1.2rem' }}
                       isShowMoreButtonCentered
                       theme={displayedThemeColor}

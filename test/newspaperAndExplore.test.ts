@@ -54,6 +54,18 @@ test('EXPLORE_TABS matches locked order and getExploreSubpage resolves /newspape
   assert.equal(getExploreSubpage('/explore'), undefined);
 });
 
+test('a newspaper credit keeps its exact printed story when the link is shared', () => {
+  const base = '/newspaper/1814?revision=2&page=front';
+  for (const story of ['subject:37611', 'daily-reflection:8786']) {
+    const path = `${base}&story=${encodeURIComponent(story)}`;
+    assert.equal(parseNewspaperPath(path)?.canonicalPath, path);
+  }
+  for (const story of ['comment:12', 'subject:0', 'subject:8#bad']) {
+    const path = `${base}&story=${encodeURIComponent(story)}`;
+    assert.equal(parseNewspaperPath(path)?.canonicalPath, base);
+  }
+});
+
 test('newspaperLinks handles /newspaper, /app/1929 redirects, and never touches /build/1929', () => {
   assert.equal(isNewspaperPath('/newspaper'), true);
   assert.equal(isNewspaperPath('/newspaper/142?revision=2&page=community'), true);
@@ -225,6 +237,14 @@ test('Newspaper helpers normalize editions, find viewer mentions, build share te
   assert.match(shareText, /@alice/);
   assert.match(shareText, /!\[\]\(https:\/\/www\.twin-kle\.com\/newspaper\/142\)/);
 
+  assert.equal(parseStoryTarget('/'), null);
+  assert.equal(parseStoryTarget('https://www.twin-kle.com/'), null);
+  assert.deepEqual(parseStoryTarget('/daily-reflections/8786'), {
+    mode: 'drawer',
+    contentType: 'dailyReflection',
+    contentId: 8786,
+    path: '/daily-reflections/8786'
+  });
   assert.deepEqual(parseStoryTarget('/subjects/1234'), {
     mode: 'drawer',
     contentType: 'subject',

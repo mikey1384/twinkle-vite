@@ -10,39 +10,11 @@ interface NewspaperPrefs {
   quotedComment: boolean;
 }
 
-const wrapClass = css`
-  position: relative;
-  display: inline-flex;
-`;
-
-const triggerBtnClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 9px;
-  border: 1px solid var(--tw-line, #e2e8f0);
-  background: var(--tw-surface, #ffffff);
-  color: #1e293b;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      background: var(--tw-accent-tint, #eff6ff);
-      border-color: var(--tw-accent-border, #bfdbfe);
-      color: var(--tw-accent-ink, #1d4ed8);
-    }
-  }
-`;
-
 const popoverClass = css`
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: min(310px, calc(100vw - 32px));
+  width: min(31rem, 100%);
   background: #ffffff;
   border: 1px solid #cbd5e1;
   border-radius: 12px;
@@ -80,7 +52,11 @@ const toggleBtnClass = css`
   }
 `;
 
-export default function AlertPreferencesBar() {
+export default function AlertPreferencesBar({
+  buttonClassName
+}: {
+  buttonClassName: string;
+}) {
   const userId = useKeyContext((v) => v.myState.userId);
   const getNewspaperNotificationPreferences = useAppContext(
     (v) => v.requestHelpers.getNewspaperNotificationPreferences
@@ -119,7 +95,9 @@ export default function AlertPreferencesBar() {
     return () => {
       cancelled = true;
     };
-  }, [userId, getNewspaperNotificationPreferences]);
+    // Preferences are scoped to the viewer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   useEffect(() => {
     if (!open) return;
@@ -195,10 +173,10 @@ export default function AlertPreferencesBar() {
   ];
 
   return (
-    <div ref={rootRef} className={wrapClass}>
+    <div ref={rootRef}>
       <button
         type="button"
-        className={triggerBtnClass}
+        className={buttonClassName}
         aria-expanded={open}
         data-testid="newspaper-alerts-btn"
         onClick={() => setOpen((v) => !v)}

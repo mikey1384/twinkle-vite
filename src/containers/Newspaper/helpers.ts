@@ -473,6 +473,8 @@ export function parseStoryTarget(rawUrl: string): ParsedStoryTarget {
   if (!path.startsWith('/') || path.startsWith('//')) return null;
 
   const cleanPathname = path.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+  // The original paper also uses "/" when no individual source is available.
+  if (!cleanPathname) return null;
   const subjectMatch = /^\/subjects\/(\d+)$/.exec(cleanPathname);
   if (subjectMatch) {
     return {

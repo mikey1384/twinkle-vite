@@ -13,7 +13,8 @@ export default function AICardPreview({
   brief = false,
   framed = true,
   style,
-  onClick
+  onClick,
+  artOnly = false
 }: {
   card: Partial<Card>;
   artwork: React.ReactNode;
@@ -24,12 +25,14 @@ export default function AICardPreview({
   framed?: boolean;
   style?: React.CSSProperties;
   onClick?: () => void;
+  // Galleries supply their own caption below the full-width artwork.
+  artOnly?: boolean;
 }) {
   // Callers can pass a partial card (a trade sends only { id } past its
   // first five cards). The artwork loads the full card into cardObj, so the
   // details and burn value read that live copy too instead of the stub.
   const liveCard = useChatContext((v) =>
-    card.id ? v.state.cardObj[card.id] : undefined
+    !artOnly && card.id ? v.state.cardObj[card.id] : undefined
   );
   const displayedCard = useMemo(
     () => (liveCard ? { ...card, ...liveCard } : card),
@@ -40,7 +43,7 @@ export default function AICardPreview({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       aria-label={onClick ? `View card #${card.id}` : undefined}
-      className={`${compactPreviewClass} compact-ai-card-preview${density === 'target' ? ' compact-ai-card-preview--target' : ''}${brief ? ' compact-ai-card-preview--brief' : ''}`}
+      className={`${compactPreviewClass} compact-ai-card-preview${density === 'target' ? ' compact-ai-card-preview--target' : ''}${brief ? ' compact-ai-card-preview--brief' : ''}${artOnly ? ' compact-ai-card-preview--art-only' : ''}`}
       style={{
         ...style,
         border: framed ? undefined : 0,
@@ -50,14 +53,18 @@ export default function AICardPreview({
       onKeyDown={onClick ? handleKeyDown : undefined}
     >
       <div className="compact-ai-card-preview__card-stage">{artwork}</div>
-      <AICardDetails
-        className="compact-ai-card-preview__details"
-        card={displayedCard}
-        density={density}
-        brief={brief}
-        showIdentity
-      />
-      <AICardMarketDetails card={displayedCard} />
+      {!artOnly && (
+        <>
+          <AICardDetails
+            className="compact-ai-card-preview__details"
+            card={displayedCard}
+            density={density}
+            brief={brief}
+            showIdentity
+          />
+          <AICardMarketDetails card={displayedCard} />
+        </>
+      )}
     </div>
   );
 
@@ -219,6 +226,28 @@ const compactPreviewClass = css`
       .compact-ai-card-preview__market {
         min-width: 7.5rem;
         padding-inline: 0.8rem 0;
+      }
+    }
+  }
+
+  &.compact-ai-card-preview--art-only {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    --ai-card-preview-art-width: 100%;
+    --ai-card-preview-art-height: 100%;
+
+    .compact-ai-card-preview__card-stage {
+      aspect-ratio: 2 / 3;
+      background: transparent;
+    }
+
+    .compact-ai-card-thumb--static {
+      cursor: inherit;
+      img {
+        height: 70%;
       }
     }
   }

@@ -706,11 +706,19 @@ export default function ContentPanel({
                   appliedRootType === 'spotlightMoment' &&
                   rootObj?.id && (
                     <div
-                      className={joinedTargetClass}
-                      style={{ zIndex: 1, cursor: 'pointer' }}
+                      style={{
+                        position: 'relative',
+                        zIndex: 1,
+                        marginTop: embedOverlap,
+                        cursor: 'pointer'
+                      }}
                       onClick={() => navigate(`/moments/${rootObj.id}`)}
                     >
-                      <SpotlightMomentCard content={rootObj as any} compact />
+                      <SpotlightMomentCard
+                        content={rootObj as any}
+                        compact
+                        joined
+                      />
                     </div>
                   )}
                 {contentType === 'comment' &&

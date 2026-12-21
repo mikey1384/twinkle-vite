@@ -80,18 +80,14 @@ export default function ItemPanel({
   const { accentTint, panelVars, themeStyles } = useHomePanelVars(0.08, {
     neutralSurface: true
   });
-  const requiredKarmaPoints = useMemo(() => {
-    if (!isLeveled) {
-      return karmaPointTable[itemKey];
-    }
-    return karmaPointTable[itemKey][currentLvl || 0];
-  }, [currentLvl, isLeveled, itemKey]);
-  const previouslyRequiredKarmaPoints = useMemo(() => {
-    if (!isLeveled || !currentLvl) {
-      return 0;
-    }
-    return karmaPointTable[itemKey][currentLvl - 1];
-  }, [currentLvl, isLeveled, itemKey]);
+  // Settings also uses this panel for items that have no KP requirement.
+  const table = Object.hasOwn(karmaPointTable, itemKey)
+    ? karmaPointTable[itemKey as keyof typeof karmaPointTable]
+    : undefined;
+  const requiredKarmaPoints =
+    typeof table === 'number' ? table : table?.[currentLvl || 0];
+  const previouslyRequiredKarmaPoints =
+    isLeveled && currentLvl && typeof table === 'object' ? table[currentLvl - 1] : 0;
   const displayedPreviouslyRequiredKarmaPoints = useMemo(() => {
     if (!previouslyRequiredKarmaPoints) return null;
     return addCommasToNumber(previouslyRequiredKarmaPoints || 0);

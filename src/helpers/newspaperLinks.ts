@@ -56,6 +56,12 @@ function normalizePageKey(raw: string | null): string | null {
   return VALID_PAGE_KEYS.has(key) ? key : null;
 }
 
+export function newspaperStoryKey(raw: string | null): string | null {
+  return raw && /^(subject|daily-reflection):[1-9]\d*$/.test(raw)
+    ? raw
+    : null;
+}
+
 export interface ParsedNewspaperPath {
   dayIndex: number | null;
   revision: number | null;
@@ -105,6 +111,8 @@ export function parseNewspaperPath(src: string): ParsedNewspaperPath | null {
   const outParams = new URLSearchParams();
   if (revision != null) outParams.set('revision', String(revision));
   if (page) outParams.set('page', page);
+  const story = newspaperStoryKey(params.get('story'));
+  if (story && !isLegacyApp1929) outParams.set('story', story);
   if (archive) outParams.set('archive', '1');
   if (focus) outParams.set('focus', focus);
   if (notificationId != null) {

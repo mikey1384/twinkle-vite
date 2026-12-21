@@ -5,10 +5,15 @@ import {
   KARMA_APP_STORAGE_MB,
   PROFILE_PICTURE_SLOTS,
   RECOMMENDATION_BOOST_MULTIPLIERS,
-  karmaPointTable,
   maxSizes,
   priceTable
 } from '~/constants/defaultValues';
+import {
+  karmaPointTable,
+  karmaUnlockKeys,
+  karmaUnlockTitles,
+  type KarmaUnlockKey
+} from '~/constants/karmaUnlocks.generated';
 import { SITE_NAME } from '~/constants/siteBrand';
 import { addCommasToNumber, translateMBToGB } from '~/helpers/stringHelpers';
 import { KARMA_ITEM_EMBLEMS } from './karmaItemEmblems';
@@ -23,10 +28,8 @@ interface Tier {
   detail?: string;
 }
 
-interface Unlock {
-  key: string;
+interface UnlockDetails {
   fragment?: string;
-  name: string;
   levels?: string;
   description: string;
   tiers: Tier[];
@@ -48,16 +51,12 @@ const maxStorageMb = Math.max(...KARMA_APP_STORAGE_MB);
 const maxStorage = maxStorageMb >= 1024 ? '1 GB' : `${maxStorageMb} MB`;
 const maxPics = PROFILE_PICTURE_SLOTS[PROFILE_PICTURE_SLOTS.length - 1];
 
-const UNLOCKS: Unlock[] = [
-  {
-    key: 'username',
-    name: 'Change your username',
+const details: Record<KarmaUnlockKey, UnlockDetails> = {
+  username: {
     description: `Change your username anytime for ${priceTable.username} ${SITE_NAME} Coins.`,
     tiers: [{ label: 'Unlock', kp: karmaPointTable.username }]
   },
-  {
-    key: 'rewardBoost',
-    name: 'Reward Boost',
+  rewardBoost: {
     levels: `Lv.1–${rewardKp.length}`,
     description:
       'Earn more XP and Coins per minute while watching XP Videos.',
@@ -66,9 +65,7 @@ const UNLOCKS: Unlock[] = [
       { label: `Lv.${rewardKp.length}`, kp: rewardKp[rewardKp.length - 1] }
     ]
   },
-  {
-    key: 'file',
-    name: 'File Upload Size & Lumine Build Storage',
+  file: {
     levels: `Lv.1–${fileKp.length}`,
     description: `Upload files up to ${maxUpload}, with up to ${maxStorage} of automatic storage per Lumine app.`,
     tiers: [
@@ -80,9 +77,7 @@ const UNLOCKS: Unlock[] = [
       }
     ]
   },
-  {
-    key: 'profilePicture',
-    name: 'More Profile Pictures',
+  profilePicture: {
     levels: `Lv.1–${picKp.length}`,
     description: `Post up to ${maxPics} pictures on your profile page.`,
     tiers: [
@@ -94,23 +89,17 @@ const UNLOCKS: Unlock[] = [
       }
     ]
   },
-  {
-    key: 'aiCard',
-    name: 'AI Card Summoner License',
+  aiCard: {
     description: 'Become one of the special members who can summon AI Cards.',
     tiers: [{ label: 'Unlock', kp: karmaPointTable.aiCard }]
   },
-  {
-    key: 'donate',
-    name: 'Donor License',
+  donate: {
     description:
       'Donate Coins so others can recharge AI Energy for Zero and Ciel.',
     tiers: [{ label: 'Unlock', kp: karmaPointTable.donate }]
   },
-  {
-    key: 'recommendationBoost',
+  recommendationBoost: {
     fragment: 'recommendation-boost',
-    name: 'Recommendation Boost',
     levels: `Lv.1–${recKp.length}`,
     description:
       'Your recommendations carry more weight, so the posts and comments you recommend reach more people.',
@@ -120,7 +109,13 @@ const UNLOCKS: Unlock[] = [
       detail: `${RECOMMENDATION_BOOST_MULTIPLIERS[index + 1]}× weight`
     }))
   }
-];
+};
+
+const UNLOCKS = karmaUnlockKeys.map((key) => ({
+  key,
+  name: karmaUnlockTitles[key],
+  ...details[key]
+}));
 
 const sectionClass = css`
   display: flex;

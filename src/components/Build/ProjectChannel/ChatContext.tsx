@@ -1,6 +1,10 @@
 import { TeamChatLumineChannel, teamChatLumineChannel } from './teamChatLumineAccess';
 import { useAgentPresence } from './useAgentPresence';
-import { readTeamSuggestion } from './TeamBranchSuggestion';
+import {
+  buildAskLumineRequest,
+  normalizeChannelMessage,
+  type NativeChatEvent
+} from './channelMessages';
 import React, {
   createContext,
   useCallback,
@@ -230,7 +234,8 @@ export function ProjectChannelChatProvider({
         }
       });
     },
-    [onUpdateChannelProjectMetadata]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    []
   );
 
   useEffect(() => {
@@ -262,39 +267,11 @@ export function ProjectChannelChatProvider({
       setState((prev) => applyProjectChannelUpdatedEvent(prev, payload));
     }
 
-    function handleNewMessageReceived(payload: {
-      channelId?: number;
-      message?: any;
-    }) {
-      const msg = payload?.message;
-      const incomingChannelId = Number(payload?.channelId || msg?.channelId || 0);
-      if (incomingChannelId !== Number(activeChannelId) || !msg?.id) return;
-      const msgId = Number(msg.id);
+    function handleNewMessageReceived(payload: NativeChatEvent) {
+      const normalized = normalizeChannelMessage(payload, Number(activeChannelId));
+      if (!normalized) return;
       setMessagesById((prev) => {
-        if (prev.has(msgId)) return prev;
-        const normalized: ProjectChannelMessage = {
-          id: msgId,
-          channelId: incomingChannelId,
-          userId: Number(msg.userId || 0),
-          username: String(msg.username || 'Member'),
-          profilePicUrl: msg.profilePicUrl || null,
-          content: String(msg.content || ''),
-          timeStamp: Number(msg.timeStamp || Math.floor(Date.now() / 1000)),
-          isNotification: Boolean(msg.isNotification),
-          targetMessageId:
-            msg.targetMessageId != null && Number(msg.targetMessageId) > 0
-              ? Number(msg.targetMessageId)
-              : null,
-          targetMessage: msg.targetMessage || null,
-          branchSuggestion: readTeamSuggestion(msg),
-          meta: msg.projectChannelMeta || null,
-          votes: {
-            upvote_idea: 0,
-            playtest_fixed: 0,
-            playtest_bug: 0,
-            viewerVotes: []
-          }
-        };
+        if (prev.has(normalized.id)) return prev;
         return mergeMessagePreservingLocalVotes(prev, normalized, true);
       });
     }
@@ -394,18 +371,19 @@ export function ProjectChannelChatProvider({
         setDutySaving(false);
       }
     },
-    [activeBuildId, dutySaving, updateProjectChannelDutyMode]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, dutySaving]
   );
 
   const handleUnlink = useCallback(async () => {
     if (!state?.permissions.canManageLink || !activeBuildId) return;
     await unlinkBuildProjectChannel({ buildId: activeBuildId });
     onUnlinked();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
   }, [
     activeBuildId,
     onUnlinked,
-    state?.permissions.canManageLink,
-    unlinkBuildProjectChannel
+    state?.permissions.canManageLink
   ]);
 
   const handleOpenInPlacePreview = useCallback(
@@ -476,7 +454,8 @@ export function ProjectChannelChatProvider({
         setActionError(String(res.lumineAutoPrompt.errorMessage));
       }
     },
-    [activeBuildId, postProjectChannelMessage]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId]
   );
 
   const handleUpsertMessage = useCallback((message: ProjectChannelMessage) => {
@@ -536,12 +515,8 @@ export function ProjectChannelChatProvider({
         setCliDutyBusy(false);
       }
     },
-    [
-      activeBuildId,
-      applyCliDutyResponse,
-      cliDutyBusy,
-      setBuildChannelDefaultRunner
-    ]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, applyCliDutyResponse, cliDutyBusy]
   );
 
   const handleAssignCliAgent = useCallback(
@@ -565,7 +540,8 @@ export function ProjectChannelChatProvider({
         setCliDutyBusy(false);
       }
     },
-    [activeBuildId, applyCliDutyResponse, assignBuildChannelCliAgent]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, applyCliDutyResponse]
   );
 
   const handleUpdateCliAgent = useCallback(
@@ -593,7 +569,8 @@ export function ProjectChannelChatProvider({
         setCliDutyBusy(false);
       }
     },
-    [activeBuildId, applyCliDutyResponse, cliDutyBusy, updateBuildChannelCliAgent]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, applyCliDutyResponse, cliDutyBusy]
   );
 
   const handleRemoveCliAgent = useCallback(
@@ -617,7 +594,8 @@ export function ProjectChannelChatProvider({
         setCliDutyBusy(false);
       }
     },
-    [activeBuildId, applyCliDutyResponse, cliDutyBusy, removeBuildChannelCliAgent]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, applyCliDutyResponse, cliDutyBusy]
   );
 
   const contextValue = useMemo<ProjectChannelChatContextValue | null>(() => {
@@ -654,17 +632,9 @@ export function ProjectChannelChatProvider({
         setActionBusyId(`ask-${messageId}`);
         setActionError('');
         try {
-          const res = await askLumineOnProjectChannelMessage({
-            buildId,
-            messageId,
-            ...(target?.queueDraft ? { queueDraft: true } : {}),
-            ...(target?.targetRunner
-              ? { targetRunner: target.targetRunner }
-              : {}),
-            ...(target?.targetAgentId
-              ? { targetAgentId: target.targetAgentId }
-              : {})
-          });
+          const res = await askLumineOnProjectChannelMessage(
+            buildAskLumineRequest(buildId, messageId, target)
+          );
           if (res?.message) {
             setMessagesById((prev) =>
               mergeMessagePreservingLocalVotes(prev, res.message, false)
@@ -836,17 +806,12 @@ export function ProjectChannelChatProvider({
         }
       }
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
   }, [
     actionBusyId,
     actionError,
-    approveProjectChannelProposal,
-    askLumineOnProjectChannelMessage,
-    cancelBuildChannelCliTask,
     cliDutyBusy,
-    createProjectChannelProposal,
-    dismissProjectChannelProposal,
     dutySaving,
-    fallbackBuildChannelCliTask,
     handleAssignCliAgent,
     handleDutyModeChange,
     handleOpenInPlacePreview,
@@ -862,7 +827,6 @@ export function ProjectChannelChatProvider({
     messagesById,
     navigate,
     state,
-    toggleProjectChannelVote,
     viewerUserId
   ]);
 

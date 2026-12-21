@@ -5,7 +5,9 @@ import Icon from '~/components/Icon';
 import MarketSparkline from '~/components/Market/MarketSparkline';
 import type { AICardQuality } from '~/components/Market/types';
 import { mobileMaxWidth } from '~/constants/css';
-import { getSatchelIconUri } from '~/components/Satchel/itemArt';
+import { qualityProps } from '~/constants/aiCardAppearance';
+import MarketCardArt, { MarketCardQuality } from './MarketCardArt';
+import MarketCollectibleRow from './MarketCollectibleRow';
 import type {
   MarketTapeItem,
   TradeMarketCategory,
@@ -51,10 +53,19 @@ function formatRelativeTime(unixSec: number): string {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
-function categoryBadgeLabel(category: TradeMarketCategory): string {
-  if (category === 'project_shares') return 'Shares';
-  if (category === 'ai_cards') return 'AI Card';
-  return 'Material';
+function PriceChange({ delta }: { delta: ReturnType<typeof formatDeltaBadge> }) {
+  if (!delta) return null;
+  return (
+    <span
+      className={cx(
+        deltaPillClass,
+        delta.tone === 'up' && deltaUpClass,
+        delta.tone === 'down' && deltaDownClass
+      )}
+    >
+      {delta.text}
+    </span>
+  );
 }
 
 function formatQualityLabel(quality: string | null): string {
@@ -172,6 +183,10 @@ export default function DiscoverMarketReport({
   const { pulse24h, projectShares, aiCards, materials, recentTape } = summary;
   const tapeIsListingsOnly =
     recentTape.length > 0 && recentTape.every((row) => row.kind === 'listing');
+  const highlights = [
+    ...(aiCards.biggestSale24h ? [aiCards.biggestSale24h] : []),
+    ...aiCards.hotListings
+  ].slice(0, 3);
   const featuredQualityBenchmarks = (
     ['rare', 'elite', 'legendary'] as AICardQuality[]
   )
@@ -375,7 +390,7 @@ export default function DiscoverMarketReport({
 
           <div className={cardStatStripClass}>
             <span>
-              Floor:{' '}
+              From{' '}
               <strong>
                 {aiCards.floorPrice != null
                   ? `${addCommasToNumber(aiCards.floorPrice)} Coins`
@@ -387,9 +402,45 @@ export default function DiscoverMarketReport({
             </span>
             <span>
               <strong>{addCommasToNumber(aiCards.trades24h)}</strong>{' '}
-              {aiCards.trades24h === 1 ? 'sale' : 'sales'}
+              {aiCards.trades24h === 1 ? 'sale' : 'sales'} in 24h
             </span>
           </div>
+
+          {highlights.length > 0 ? (
+            <div className={cardGalleryClass}>
+              {highlights.map((card, index) => {
+                const sold = index === 0 && Boolean(aiCards.biggestSale24h);
+                const price = addCommasToNumber(card.priceCoins);
+                return (
+                  <div key={`${card.cardId}-${sold}`} className={galleryItemClass}>
+                    <div className={saleLabelClass} data-sold={sold}>
+                      {sold ? (
+                        <>
+                          <Icon icon="trophy" /> Top sale
+                        </>
+                      ) : 'For sale'}
+                    </div>
+                    <MarketCardArt card={card} />
+                    <strong className={cardWordClass}>{card.label}</strong>
+                    <MarketCardQuality card={card} />
+                    <span
+                      className={cardPriceClass}
+                      role="img"
+                      aria-label={`${sold ? 'Sold for' : 'Asking'} ${price} Coins`}
+                    >
+                      <Icon icon="coins" />
+                      {price}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className={quietCardCopyClass}>
+              No AI Cards listed right now. Browse offers or list a card from
+              your collection.
+            </p>
+          )}
 
           {featuredQualityBenchmarks.length > 0 ? (
             <div
@@ -399,7 +450,12 @@ export default function DiscoverMarketReport({
             >
               {featuredQualityBenchmarks.map((b) => (
                 <span key={b.quality} className={benchmarkPillClass}>
-                  <span className="bm-label">
+                  <span
+                    className="bm-label"
+                    style={{
+                      color: `color-mix(in srgb, ${qualityProps[b.quality].color} 53%, #0f172a)`
+                    }}
+                  >
                     {formatQualityLabel(b.quality)}
                   </span>
                   <strong className="bm-val">
@@ -415,57 +471,6 @@ export default function DiscoverMarketReport({
               ))}
             </div>
           ) : null}
-
-          {aiCards.biggestSale24h || aiCards.hotListings.length > 0 ? (
-            <div className={rowListClass}>
-              {aiCards.biggestSale24h ? (
-                <div className={cx(tickerRowClass, highlightRowClass)}>
-                  <div className={tickerNameWrapClass}>
-                    <span className={tickerNameClass}>
-                      {aiCards.biggestSale24h.label}
-                    </span>
-                    <span className={tickerSubClass}>
-                      Top 24h sale ·{' '}
-                      {formatQualityLabel(aiCards.biggestSale24h.quality)} Lv.
-                      {aiCards.biggestSale24h.level}
-                    </span>
-                  </div>
-                  <div className={tickerRightClass}>
-                    <span className={tickerPriceClass}>
-                      {addCommasToNumber(aiCards.biggestSale24h.priceCoins)}
-                    </span>
-                    <span className={cx(deltaPillClass, accentBadgeClass)}>
-                      Sold
-                    </span>
-                  </div>
-                </div>
-              ) : null}
-
-              {aiCards.hotListings
-                .slice(0, aiCards.biggestSale24h ? 2 : 3)
-                .map((card) => (
-                  <div key={card.cardId} className={tickerRowClass}>
-                    <div className={tickerNameWrapClass}>
-                      <span className={tickerNameClass}>{card.label}</span>
-                      <span className={tickerSubClass}>
-                        {formatQualityLabel(card.quality)} · Lv.{card.level}
-                      </span>
-                    </div>
-                    <div className={tickerRightClass}>
-                      <span className={tickerPriceClass}>
-                        {addCommasToNumber(card.priceCoins)}
-                      </span>
-                      <span className={deltaPillClass}>Ask</span>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          ) : (
-            <p className={quietCardCopyClass}>
-              No AI Cards listed right now. Browse offers or list a card from
-              your collection.
-            </p>
-          )}
         </Link>
 
         {/* 3. Materials & Catalysts */}
@@ -478,9 +483,11 @@ export default function DiscoverMarketReport({
           <div className={cardHeadClass}>
             <div className={cardTitleRowClass}>
               <span className={cardIconWrapClass}>
-                <Icon icon="briefcase" />
+                <Icon icon="cubes" />
               </span>
-              <span className={cardTitleClass}>Materials &amp; Catalysts</span>
+              <span className={cx(cardTitleClass, materialTitleClass)}>
+                Materials &amp; Catalysts
+              </span>
             </div>
             <span className={cardMetaPillClass}>
               {addCommasToNumber(materials.activeListings)} listed
@@ -488,21 +495,16 @@ export default function DiscoverMarketReport({
             </span>
           </div>
 
-          <div className={cardStatStripClass}>
+          <div className={cx(cardStatStripClass, materialStatsClass)}>
+            {materials.floorPrice != null && (
+              <span>
+                From{' '}
+                <strong>{addCommasToNumber(materials.floorPrice)} Coins</strong>
+              </span>
+            )}
             <span>
-              Floor:{' '}
-              <strong>
-                {materials.floorPrice != null
-                  ? `${addCommasToNumber(materials.floorPrice)} Coins`
-                  : '—'}
-              </strong>
-            </span>
-            <span className="stat-dot" aria-hidden="true">
-              ·
-            </span>
-            <span>
-              <strong>{formatCompactCoins(materials.coinVolume24h)}</strong> 24h
-              vol
+              <strong>{addCommasToNumber(materials.coinVolume24h)} Coins</strong>{' '}
+              traded in 24h
             </span>
           </div>
 
@@ -512,80 +514,46 @@ export default function DiscoverMarketReport({
                 const delta = formatDeltaBadge(item.deltaPct);
                 const price = item.floorPrice ?? item.lastTradePrice;
                 return (
-                  <div key={item.itemSlug} className={tickerRowClass}>
-                    <div className={materialItemLeftClass}>
-                      <img
-                        src={getSatchelIconUri(item.iconKey)}
-                        alt=""
-                        className={materialMiniIconClass}
-                      />
-                      <div className={tickerNameWrapClass}>
-                        <span className={tickerNameClass}>{item.name}</span>
-                        <span className={tickerSubClass}>
-                          {item.totalQty > 0
-                            ? `${addCommasToNumber(item.totalQty)} avail`
-                            : `${item.trades24h} ${
-                                item.trades24h === 1 ? 'trade' : 'trades'
-                              }`}
-                        </span>
-                      </div>
-                    </div>
-                    <div className={tickerRightClass}>
+                  <div key={item.itemSlug} className={materialRowClass}>
+                    <MarketCollectibleRow
+                      item={item}
+                      price={price != null ? addCommasToNumber(price) : null}
+                      detail={
+                        item.totalQty > 0
+                          ? `${addCommasToNumber(item.totalQty)} available`
+                          : `${item.trades24h} ${item.trades24h === 1 ? 'sale' : 'sales'}`
+                      }
+                    >
                       <MarketSparkline
                         points={item.sparkline}
-                        width={46}
-                        height={18}
-                        tone={
-                          delta?.tone === 'up'
-                            ? 'up'
-                            : delta?.tone === 'down'
-                              ? 'down'
-                              : undefined
-                        }
+                        width={44}
+                        height={16}
+                        tone={delta?.tone === 'flat' ? undefined : delta?.tone}
                         ariaLabel={`${item.name} 7-day trend`}
                       />
-                      <span className={tickerPriceClass}>
-                        {price != null ? addCommasToNumber(price) : '—'}
-                      </span>
-                      {delta ? (
-                        <span
-                          className={cx(
-                            deltaPillClass,
-                            delta.tone === 'up' && deltaUpClass,
-                            delta.tone === 'down' && deltaDownClass
-                          )}
-                        >
-                          {delta.text}
-                        </span>
-                      ) : (
-                        <span className={deltaPillClass}>
-                          {item.floorPrice != null ? 'Floor' : 'Last'}
-                        </span>
-                      )}
-                    </div>
+                      <PriceChange delta={delta} />
+                    </MarketCollectibleRow>
                   </div>
                 );
               })}
             </div>
           ) : (
             <p className={quietCardCopyClass}>
-              Materials order book is quiet right now. List crafting drops or
-              place a buy order.
+              No materials for sale yet. List your crafting drops or make an
+              offer.
             </p>
           )}
         </Link>
       </div>
 
-      {/* Recent Market Tape */}
+      {/* Recent sales or current listings */}
       <div className={tapeSectionClass} data-testid="market-report-tape">
         <div className={tapeHeaderClass}>
           <span className={tapeHeadingClass}>
-            {tapeIsListingsOnly ? 'Active Order Book' : 'Recent Market Tape'}
+            {tapeIsListingsOnly ? 'For sale now' : 'Recent sales'}
           </span>
           <span className={tapeSubNoteClass}>
-            {tapeIsListingsOnly
-              ? 'Live asks across Twinkle Trade'
-              : 'Latest completed trades (24h)'}
+            {tapeIsListingsOnly ? 'Twinkle Trade' : 'Last 24 hours'}
           </span>
         </div>
 
@@ -600,36 +568,13 @@ export default function DiscoverMarketReport({
                   className={tapeRowClass}
                   onClick={() => handleTapeClick(row)}
                 >
-                  <div className={tapeRowLeftClass}>
-                    <span className={tapeCatPillClass}>
-                      {categoryBadgeLabel(row.category)}
-                    </span>
-                    <span className={tapeLabelClass}>{row.label}</span>
-                    <span className={tapeSublabelClass}>{row.sublabel}</span>
-                  </div>
-                  <div className={tapeRowRightClass}>
-                    <span className={tapePriceClass}>
-                      <Icon
-                        icon="coins"
-                        style={{ color: '#d97706', fontSize: '11px' }}
-                      />{' '}
-                      {addCommasToNumber(row.priceCoins)}
-                    </span>
-                    {delta ? (
-                      <span
-                        className={cx(
-                          deltaPillClass,
-                          delta.tone === 'up' && deltaUpClass,
-                          delta.tone === 'down' && deltaDownClass
-                        )}
-                      >
-                        {delta.text}
-                      </span>
-                    ) : null}
-                    <span className={tapeTimeClass}>
-                      {formatRelativeTime(row.createdAt)}
-                    </span>
-                  </div>
+                  <MarketCollectibleRow
+                    item={row}
+                    price={addCommasToNumber(row.priceCoins)}
+                    detail={formatRelativeTime(row.createdAt)}
+                  >
+                    <PriceChange delta={delta} />
+                  </MarketCollectibleRow>
                 </Link>
               );
             })}
@@ -900,24 +845,24 @@ const tickerRowClass = css`
   border: 1px solid #edf2f7;
 `;
 
-const highlightRowClass = css`
-  background: var(--tw-accent-tint, #eff6ff);
-  border-color: var(--tw-accent-border, #bfdbfe);
+const materialTitleClass = css`
+  white-space: normal;
+  overflow-wrap: anywhere;
 `;
 
-const materialItemLeftClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  flex: 1;
+const materialStatsClass = css`
+  column-gap: 10px;
+  font-size: 12px;
+  span + span {
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid var(--tw-line, #e2e8f0);
+  }
 `;
 
-const materialMiniIconClass = css`
-  width: 22px;
-  height: 22px;
-  image-rendering: pixelated;
-  flex-shrink: 0;
+const materialRowClass = css`
+  background: var(--tw-surface, #ffffff);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: 12px;
 `;
 
 const tickerNameWrapClass = css`
@@ -981,11 +926,6 @@ const deltaDownClass = css`
   color: #be123c;
 `;
 
-const accentBadgeClass = css`
-  background: var(--tw-surface, #ffffff);
-  color: var(--tw-accent-ink, #1d4ed8);
-`;
-
 const quietCardCopyClass = css`
   margin: 2px 0 0;
   font-size: 12.5px;
@@ -1011,34 +951,32 @@ const tapeHeaderClass = css`
 `;
 
 const tapeHeadingClass = css`
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #334155;
+  color: #0f172a;
 `;
 
 const tapeSubNoteClass = css`
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
 `;
 
 const tapeListClass = css`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
   min-width: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 `;
 
 const tapeRowClass = css`
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: 12px;
   background: #f8fafc;
-  border: 1px solid transparent;
+  border: 1px solid var(--tw-line, #e2e8f0);
   text-decoration: none;
   color: inherit;
   min-width: 0;
@@ -1049,76 +987,6 @@ const tapeRowClass = css`
       border-color: var(--tw-accent-border, #bfdbfe);
     }
   }
-  @media (max-width: ${mobileMaxWidth}) {
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    padding: 8px 10px;
-  }
-`;
-
-const tapeRowLeftClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1 1 200px;
-`;
-
-const tapeCatPillClass = css`
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--tw-surface, #ffffff);
-  border: 1px solid var(--tw-line, #e2e8f0);
-  color: #334155;
-  font-size: 11px;
-  font-weight: 800;
-  white-space: nowrap;
-  flex-shrink: 0;
-`;
-
-const tapeLabelClass = css`
-  font-size: 13px;
-  font-weight: 700;
-  color: #0f172a;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-const tapeSublabelClass = css`
-  font-size: 12px;
-  color: #64748b;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  @media (max-width: ${mobileMaxWidth}) {
-    display: none;
-  }
-`;
-
-const tapeRowRightClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-`;
-
-const tapePriceClass = css`
-  font-size: 13px;
-  font-weight: 800;
-  color: #0f172a;
-  white-space: nowrap;
-`;
-
-const tapeTimeClass = css`
-  font-size: 11.5px;
-  color: #64748b;
-  min-width: 48px;
-  text-align: right;
-  white-space: nowrap;
 `;
 
 const quietTapeClass = css`
@@ -1159,30 +1027,91 @@ const skeletonBoxClass = css`
   background: #f1f5f9;
 `;
 
-const benchmarkStripClass = css`
+const cardGalleryClass = css`
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  justify-items: center;
+  gap: 8px;
+  padding: 2px 0 4px;
+`;
+
+const galleryItemClass = css`
+  width: 100%;
+  min-width: 0;
+  max-width: 108px;
+  display: flex;
+  container-type: inline-size;
+  flex-direction: column;
+  text-align: center;
+  gap: 7px;
+`;
+
+const saleLabelClass = css`
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #475569;
+  &[data-sold='true'] {
+    color: #92400e;
+    svg {
+      color: #d97706;
+    }
+  }
+`;
+
+const cardWordClass = css`
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.15;
+  color: #0f172a;
+`;
+
+const cardPriceClass = css`
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
+  justify-content: center;
+  margin-top: auto;
+  gap: 4px;
+  color: #0f172a;
+  font-size: clamp(11px, 15cqi, 13px);
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+
+  svg {
+    color: #d97706;
+    font-size: 0.85em;
+  }
+`;
+
+const benchmarkStripClass = css`
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
 `;
 
 const benchmarkPillClass = css`
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--tw-surface, #ffffff);
-  border: 1px solid var(--tw-line, #e2e8f0);
+  justify-content: center;
+  gap: 2px;
   font-size: 11.5px;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
+
   .bm-label {
-    color: #64748b;
-    font-weight: 600;
+    text-align: center;
+    width: 100%;
+    font-weight: 800;
   }
   .bm-val {
-    color: #0f172a;
-    font-weight: 800;
+    color: #475569;
+    font-weight: 700;
   }
 `;

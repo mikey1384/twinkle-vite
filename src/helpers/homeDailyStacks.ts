@@ -1,3 +1,5 @@
+import { siteDayIndex } from './siteDay';
+
 export type DailyKind = 'today' | 'reading' | 'bounty';
 
 export interface DailyStack {
@@ -8,9 +10,7 @@ export interface DailyStack {
 
 export type StackFeed = Record<string, any>;
 
-const epoch = Date.UTC(2022, 0, 1);
-export const dayForPost = (seconds: number) =>
-  Math.floor((seconds * 1000 - epoch) / 86400000);
+export const dayForPost = (seconds: number) => siteDayIndex(seconds * 1000);
 
 function kindOf(feed: StackFeed): DailyKind | undefined {
   if (
@@ -31,8 +31,8 @@ function kindOf(feed: StackFeed): DailyKind | undefined {
     return 'reading';
 }
 
-// The server counts all visible posts before pagination. Only its marker can
-// start a stack. Older rows retained across a refresh can still duplicate it.
+// The server applies the minimum before pagination. Validate the marker's
+// shape here and use its day to match older rows retained across a refresh.
 export function getDailyStacks(feeds: StackFeed[]) {
   const stacks = new Map<number, DailyStack>();
   const hidden = new Set<number>();
@@ -44,8 +44,8 @@ export function getDailyStacks(feeds: StackFeed[]) {
       !feed.contentId ||
       !feed.feedId ||
       !Number.isSafeInteger(tag.count) ||
-      tag.count < 5 ||
-      !Number.isInteger(tag.dayIndex) ||
+      tag.count <= 0 ||
+      !Number.isSafeInteger(tag.dayIndex) ||
       !tag.kind ||
       tag.kind !== kindOf(feed)
     )

@@ -1,6 +1,10 @@
 import { mergeReply, queueMessages, resolveAskQueue } from './askQueue';
 import { useAgentPresence } from './useAgentPresence';
-import { readTeamSuggestion } from './TeamBranchSuggestion';
+import {
+  buildAskLumineRequest,
+  normalizeChannelMessage,
+  type NativeChatEvent
+} from './channelMessages';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
@@ -210,13 +214,8 @@ export default function ProjectChannel({
     } finally {
       setLoading(false);
     }
-  }, [
-    buildId,
-    channelId,
-    loadProjectChannel,
-    loadProjectChannelByChatId,
-    surface
-  ]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+  }, [buildId, channelId, surface]);
 
   const activeBuildIdForReset = state?.build?.id || buildId || 0;
   const activeChannelIdForReset = state?.link?.channelId || channelId || 0;
@@ -276,55 +275,13 @@ export default function ProjectChannel({
       }
     }
 
-    function handleNewNativeChatMessage(payload: {
-      channel?: { id?: number };
-      message?: {
-        id?: number;
-        channelId?: number;
-        userId?: number;
-        username?: string;
-        profilePicUrl?: string | null;
-        content?: string;
-        timeStamp?: number;
-        isNotification?: boolean;
-        targetMessageId?: number | null;
-        targetMessage?: ProjectChannelMessage['targetMessage'];
-        rootType?: string;
-        settings?: unknown;
-        branchSuggestion?: ProjectChannelMessage['branchSuggestion'];
-        projectChannelMeta?: ProjectChannelMessage['meta'];
-      };
-    }) {
-      const msg = payload?.message;
-      const msgChannelId = Number(msg?.channelId || payload?.channel?.id || 0);
-      if (!msg?.id || msgChannelId !== Number(activeChannelId)) return;
-      const normalized: ProjectChannelMessage = {
-        id: Number(msg.id),
-        channelId: msgChannelId,
-        userId: Number(msg.userId || 0),
-        username: String(msg.username || 'Member'),
-        profilePicUrl: msg.profilePicUrl || null,
-        content: String(msg.content || ''),
-        timeStamp: Number(msg.timeStamp || 0),
-        isNotification: Boolean(msg.isNotification),
-        targetMessageId:
-          msg.targetMessageId != null && Number(msg.targetMessageId) > 0
-            ? Number(msg.targetMessageId)
-            : null,
-        targetMessage: msg.targetMessage || null,
-        branchSuggestion: readTeamSuggestion(msg),
-          meta: msg.projectChannelMeta || null,
-        votes: {
-          upvote_idea: 0,
-          playtest_fixed: 0,
-          playtest_bug: 0,
-          viewerVotes: []
-        }
-      };
+    function handleNewNativeChatMessage(payload: NativeChatEvent) {
+      const normalized = normalizeChannelMessage(payload, Number(activeChannelId));
+      if (!normalized) return;
       setState((prev) => {
-        if (!prev) return prev;
-        // Skip if already present with full metadata
-        if (prev.messages.some((m) => m.id === normalized.id)) return prev;
+        // A native event carries no viewer votes or live state.
+        if (!prev || prev.messages.some((m) => m.id === normalized.id) ||
+            prev.activeReplies?.some((m) => m.id === normalized.id)) return prev;
         return mergeChannelReply(prev, normalized, true);
       });
     }
@@ -649,13 +606,9 @@ export default function ProjectChannel({
     setActionBusyId(`ask-${messageId}`);
     setError('');
     try {
-      const res = await askLumineOnProjectChannelMessage({
-        buildId: state.build.id,
-        messageId,
-        ...(target?.queueDraft ? { queueDraft: true } : {}),
-        ...(target?.targetRunner ? { targetRunner: target.targetRunner } : {}),
-        ...(target?.targetAgentId ? { targetAgentId: target.targetAgentId } : {})
-      });
+      const res = await askLumineOnProjectChannelMessage(
+        buildAskLumineRequest(state.build.id, messageId, target)
+      );
       if (res?.message) {
         setState((prev) =>
           prev

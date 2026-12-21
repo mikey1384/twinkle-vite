@@ -353,6 +353,7 @@ function RichText({
   mobileMaxLines,
   lineHeight,
   section = '',
+  showMoreButtonVariant = 'accentTint',
   showMoreButtonStyle,
   readMoreColor,
   theme
@@ -390,6 +391,7 @@ function RichText({
   lineHeight?: number;
   readMoreHeightFixed?: boolean;
   readMoreColor?: string;
+  showMoreButtonVariant?: 'accentTint' | 'text';
   showMoreButtonStyle?: React.CSSProperties;
   theme?: string;
   voice?: string;
@@ -1103,7 +1105,7 @@ function RichText({
                 isStatusMsg
                   ? getTactileActionClass({ variant: 'subtle' })
                   : getTactileActionClass({
-                      variant: 'accentTint',
+                      variant: showMoreButtonVariant,
                       size: 'compact'
                     }),
                 css`

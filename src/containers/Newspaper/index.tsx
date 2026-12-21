@@ -19,12 +19,23 @@ import {
 } from '~/helpers/analyticsActivity';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
-import { resolveNewspaperNotificationTarget } from '~/helpers/newspaperLinks';
+import {
+  newspaperStoryKey,
+  resolveNewspaperNotificationTarget
+} from '~/helpers/newspaperLinks';
 import AlertPreferencesBar from './AlertPreferencesBar';
 import ArchiveDrawer from './ArchiveDrawer';
 import DailyPollCard, { type NewspaperPollData } from './DailyPollCard';
 import EditionComments from './EditionComments';
 import StoryDrawer from './StoryDrawer';
+import {
+  NewspaperMasthead,
+  newsprintClass,
+  newsKickerClass,
+  newsHeadlineClass,
+  newsDeckClass,
+  newsQuoteClass
+} from './Newsprint';
 import {
   buildEditionShareText,
   CATEGORY_LABELS,
@@ -75,61 +86,45 @@ const runChipClass = css`
   }
 `;
 
-const paperSheetClass = css`
-  border-radius: 14px;
-  border: 1px solid var(--tw-line, #e2e8f0);
-  background: var(--tw-surface, #ffffff);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-  overflow: hidden;
-`;
-
 const mastheadClass = css`
-  padding: 20px 26px 18px;
-  border-bottom: 1px solid var(--tw-line, #e2e8f0);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 16px 16px 14px;
-  }
-`;
-
-const mastheadTopMetaClass = css`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #64748b;
-`;
-
-const mastheadTitleRowClass = css`
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-`;
-
-const brandTitleClass = css`
-  margin: 0;
-  font-size: 30px;
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  color: #0f172a;
-  line-height: 1.1;
-  @media (max-width: ${mobileMaxWidth}) {
-    font-size: 24px;
-  }
+  padding: 1.6rem var(--paper-gutter) 0;
 `;
 
 const toolbarClass = css`
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.3rem 1.4rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--paper-rule);
+  position: relative;
+  @media (max-width: ${mobileMaxWidth}) {
+    gap: 0 0.75rem;
+  }
+`;
+
+const utilityClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: max(36px, 3.6rem);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--paper-ink);
+  font-size: max(11.5px, 1.25rem);
+  font-weight: 650;
+  cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
 `;
 
 const toolBtnClass = css`
@@ -175,60 +170,50 @@ const primaryBtnClass = css`
 `;
 
 const editionHeadlineBlockClass = css`
-  padding: 20px 26px 18px;
-  border-bottom: 1px solid var(--tw-line, #e2e8f0);
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 16px;
+  text-align: center;
+  padding: clamp(2rem, 3cqi, 3.6rem) var(--paper-gutter);
+  max-width: 96rem;
+  margin-inline: auto;
+  & h2 {
+    margin: 0.8rem auto 1rem;
   }
-`;
-
-const editionHeadlineClass = css`
-  margin: 4px 0 8px;
-  font-size: 26px;
-  font-weight: 850;
-  letter-spacing: -0.025em;
-  line-height: 1.22;
-  color: #0f172a;
-  @media (max-width: ${mobileMaxWidth}) {
-    font-size: 21px;
+  & p {
+    max-width: 55ch;
+    margin: auto;
+    text-wrap: balance;
   }
-`;
-
-const editionDeckClass = css`
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.55;
-  color: #334155;
-  max-width: 78ch;
 `;
 
 const editorsNoteClass = css`
-  margin-top: 12px;
-  padding: 10px 14px;
-  border-radius: 9px;
-  border: 1px solid var(--tw-line, #e2e8f0);
-  background: #f8fafc;
-  font-size: 13.5px;
-  color: #334155;
-  line-height: 1.5;
+  border-top: 1px solid var(--paper-rule);
+  margin: 1.4rem auto 0;
+  padding-top: 1.2rem;
+  font: max(15px, 1.6rem) / 1.45 var(--paper-serif);
+  color: var(--paper-muted);
+  max-width: 67ch;
+  text-wrap: pretty;
+  text-align: left;
+  & strong {
+    font-style: italic;
+    color: var(--paper-ink);
+  }
 `;
 
 const mentionBannerClass = css`
-  margin: 14px 26px 0;
-  padding: 12px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--tw-accent-border, #bfdbfe);
-  background: var(--tw-accent-tint, #eff6ff);
-  color: var(--tw-accent-ink, #1d4ed8);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 13.5px;
+  justify-content: center;
+  margin: 0 var(--paper-gutter);
+  padding: 0.4rem 0;
+  gap: 1rem;
+  border-bottom: 1px solid var(--paper-rule);
+  font-size: max(11.5px, 1.25rem);
   font-weight: 600;
-  @media (max-width: ${mobileMaxWidth}) {
-    margin: 12px 16px 0;
+  color: var(--paper-muted);
+  & > button {
+    flex-shrink: 0;
+    color: var(--paper-red);
+    font-weight: 750;
   }
 `;
 
@@ -269,118 +254,173 @@ const revisionBarClass = css`
 
 const pageTabsWrapClass = css`
   position: relative;
-  border-bottom: 1px solid var(--tw-line, #e2e8f0);
-  background: var(--tw-surface, #ffffff);
+  margin: 0 var(--paper-gutter);
+  border-top: 1px solid var(--paper-ink);
+  border-bottom: 1px solid var(--paper-ink);
 `;
 
 const pageTabsScrollerClass = css`
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 26px;
+  gap: 0.5rem;
+  padding: 0.6rem 0;
   overflow-x: auto;
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
   }
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 10px 32px 10px 16px;
+  & > :first-child {
+    margin-inline-start: auto;
+  }
+  & > :last-child {
+    margin-inline-end: auto;
   }
 `;
 
-const pageTabBtnClass = css`
-  flex: 0 0 auto;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 9px;
-  border: 1px solid var(--tw-line, #e2e8f0);
-  background: var(--tw-surface, #ffffff);
-  color: #334155;
-  font-size: 13.5px;
-  font-weight: 700;
-  white-space: nowrap;
+const moreTabsClass = css`
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  min-width: 36px;
+  border: none;
+  color: var(--paper-muted);
+  background: var(--paper-bg);
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+`;
+
+const pageTabBtnClass = css`
+  flex: none;
+  min-height: max(36px, 3.6rem);
+  padding: 0 1.2rem;
+  border: none;
+  background: transparent;
+  color: var(--paper-muted);
+  font-size: max(10.5px, 1.1rem);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
   &[data-active='true'] {
-    background: var(--tw-accent, #418ceb);
-    border-color: var(--tw-accent-lip, #2b63a3);
-    color: var(--tw-accent-fg, #ffffff);
+    background: var(--paper-ink);
+    color: #fffdf7;
   }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not([data-active='true']) {
-      background: var(--tw-accent-tint, #eff6ff);
-      border-color: var(--tw-accent-border, #bfdbfe);
-      color: var(--tw-accent-ink, #1d4ed8);
-    }
+  &:hover:not([data-active='true']) {
+    color: var(--paper-red);
+  }
+  &:focus-visible {
+    outline-offset: -2px;
+    outline-color: var(--paper-red);
   }
 `;
 
 const pageContentClass = css`
-  padding: 22px 26px;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 16px;
-    gap: 16px;
-  }
+  margin: 0 var(--paper-gutter);
+  padding: 2.2rem 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
 `;
 
 const frontGridClass = css`
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.9fr);
-  gap: 22px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
   align-items: start;
+  gap: 2.4rem;
+  & > :only-child {
+    grid-column: 1 / -1;
+  }
+  & > aside {
+    padding-left: 2.4rem;
+    border-left: 1px solid var(--paper-rule);
+  }
+  & > aside > article + article {
+    border-top: 1px solid var(--paper-rule);
+    padding-top: 1.8rem;
+    margin-top: 1.8rem;
+  }
   @media (max-width: ${tabletMaxWidth}) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    & > aside {
+      padding: 1.8rem 0 0;
+      border-left: none;
+      border-top: 1px solid var(--paper-rule);
+    }
   }
 `;
 
 const storiesGridClass = css`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  & > article {
+    border-top: 1px solid var(--paper-rule);
+    padding: 2.2rem 2.2rem 2.2rem 0;
+  }
+  & > article:nth-child(even) {
+    border-left: 1px solid var(--paper-rule);
+    padding: 2.2rem 0 2.2rem 2.2rem;
+  }
   @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: 1fr;
-  }
-`;
-
-const storyCardClass = css`
-  border-radius: 12px;
-  border: 1px solid var(--tw-line, #e2e8f0);
-  background: var(--tw-surface, #ffffff);
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
-  &.story-yours {
-    border-color: var(--tw-accent-border, #93c5fd);
-    background: var(--tw-accent-tint, #eff6ff);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      border-color: var(--tw-accent-border, #bfdbfe);
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    grid-template-columns: minmax(0, 1fr);
+    & > article,
+    & > article:nth-child(even) {
+      border-left: none;
+      padding: 1.8rem 0;
     }
   }
 `;
 
-const kickerBadgeClass = css`
+const storyCardClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  &.story-yours {
+    background: var(--tw-accent-tint, #eff6ff);
+  }
+  & > h3 {
+    margin: 0;
+    font: bold 2.45rem/1.1 var(--paper-serif);
+    letter-spacing: -0.025em;
+    text-wrap: pretty;
+  }
+  &[data-lead='true'] > h3 {
+    font-size: clamp(25px, 4.5cqi, 4.4rem);
+    letter-spacing: -0.04em;
+  }
+`;
+
+const storySummaryClass = css`
+  --rich-text-line-height: 1.52;
+  font: max(16px, 1.65rem) / 1.52 var(--paper-serif);
+  color: var(--paper-ink);
+`;
+
+const sourceClass = css`
+  cursor: pointer;
+  &:hover > h2,
+  &:hover > h3 {
+    color: var(--paper-red);
+  }
+`;
+
+const sourceButtonClass = css`
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
   align-self: flex-start;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--tw-accent-tint, #eff6ff);
-  color: var(--tw-accent-ink, #1d4ed8);
-  border: 1px solid var(--tw-accent-border, #bfdbfe);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  gap: 0.6rem;
+  padding: 0;
+  min-height: max(36px, 3.6rem);
+  background: transparent;
+  color: var(--paper-red);
+  border: 0;
+  font-size: max(13px, 1.3rem);
+  font-weight: 750;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 `;
 
 const youPillClass = css`
@@ -397,31 +437,17 @@ const youPillClass = css`
 
 const storyArtworkStageClass = css`
   width: 100%;
-  border-radius: 10px;
-  border: 1px solid var(--tw-line, #e2e8f0);
-  background: #f8fafc;
+  border: 1px solid var(--paper-rule);
+  background: #fffdf7;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 `;
 
-const pullQuoteClass = css`
-  margin: 0;
-  padding: 10px 12px;
-  border-left: 3px solid var(--tw-accent, #418ceb);
-  background: #f8fafc;
-  border-radius: 0 8px 8px 0;
-  font-size: 13.5px;
-  color: #334155;
-  line-height: 1.48;
-`;
-
 const reactionBoxClass = css`
-  padding: 10px 12px;
-  border-radius: 9px;
-  background: #f8fafc;
-  border: 1px solid var(--tw-line, #e2e8f0);
+  padding: 1rem 0;
+  border-top: 1px solid var(--paper-rule);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -430,9 +456,8 @@ const reactionBoxClass = css`
 `;
 
 const pageFooterNavClass = css`
-  padding: 14px 26px;
-  border-top: 1px solid var(--tw-line, #e2e8f0);
-  background: #f8fafc;
+  padding: 1.4rem var(--paper-gutter);
+  border-top: 1px solid var(--paper-rule);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -517,6 +542,47 @@ function StoryArtwork({
   );
 }
 
+type OpenStory = (story: NormalizedNewspaperStory, el: HTMLElement) => void;
+
+// One target per story, both on the edition cover and inside the paper. Keep
+// the native button available for keyboard access and let readers tap the text.
+function storySource(
+  story: NormalizedNewspaperStory | null,
+  onOpenStory: OpenStory
+) {
+  const target = story && parseStoryTarget(story.url);
+  if (!story || !target) return null;
+  return {
+    onClick: (event: React.MouseEvent<HTMLElement>) => {
+      const el = event.target;
+      const selection = window.getSelection();
+      if (
+        event.defaultPrevented ||
+        !(el instanceof Element) ||
+        !event.currentTarget.contains(el) ||
+        el.closest(
+          'a,button,input,select,textarea,video,audio,[role="button"],[role="link"],[contenteditable]'
+        ) ||
+        (selection && !selection.isCollapsed &&
+          event.currentTarget.contains(selection.anchorNode))
+      ) {
+        return;
+      }
+      onOpenStory(story, event.currentTarget);
+    },
+    action: (
+      <button
+        type="button"
+        className={sourceButtonClass}
+        onClick={(event) => onOpenStory(story, event.currentTarget)}
+      >
+        {target.mode === 'drawer' ? 'Read original post' : 'Open on Twinkle'}
+        <Icon icon="arrow-right" />
+      </button>
+    )
+  };
+}
+
 function StoryCard({
   story,
   viewer,
@@ -526,29 +592,18 @@ function StoryCard({
   story: NormalizedNewspaperStory;
   viewer: { userId?: number | null; username?: string | null };
   isLead?: boolean;
-  onOpenStory: (
-    story: NormalizedNewspaperStory,
-    el: HTMLElement | null
-  ) => void;
+  onOpenStory: OpenStory;
 }) {
   const yours = isStoryByViewer(story, viewer);
-  const target = useMemo(() => parseStoryTarget(story.url), [story.url]);
+  const source = storySource(story, onOpenStory);
   const kicker = CATEGORY_LABELS[story.category] || 'Twinkle Story';
 
   return (
     <article
-      className={`${storyCardClass}${yours ? ' story-yours' : ''}`}
+      className={`${storyCardClass} ${yours ? 'story-yours' : ''} ${source ? sourceClass : ''}`}
       data-story-key={story.key}
-      style={
-        isLead
-          ? {
-              padding: '20px 22px',
-              borderColor: yours
-                ? 'var(--tw-accent-border, #93c5fd)'
-                : 'var(--tw-line, #e2e8f0)'
-            }
-          : undefined
-      }
+      data-lead={isLead}
+      onClick={source?.onClick}
     >
       <div
         style={{
@@ -559,7 +614,7 @@ function StoryCard({
           flexWrap: 'wrap'
         }}
       >
-        <span className={kickerBadgeClass}>
+        <span className={newsKickerClass}>
           {story.isRoundup ? 'Roundup' : kicker}
         </span>
         {story.occurredAt ? (
@@ -569,21 +624,7 @@ function StoryCard({
         ) : null}
       </div>
 
-      <h3
-        style={{
-          margin: 0,
-          fontSize: isLead ? '22px' : '16.5px',
-          fontWeight: 800,
-          lineHeight: 1.28,
-          color: '#0f172a',
-          cursor: target ? 'pointer' : 'default'
-        }}
-        onClick={(e) => {
-          if (target) onOpenStory(story, e.currentTarget);
-        }}
-      >
-        {story.headline}
-      </h3>
+      <h3>{story.headline}</h3>
 
       {story.authorUsername ? (
         <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569' }}>
@@ -592,23 +633,10 @@ function StoryCard({
         </div>
       ) : null}
 
-      <div
-        style={{ cursor: target ? 'pointer' : 'default' }}
-        onClick={(e) => {
-          if (target) onOpenStory(story, e.currentTarget);
-        }}
-      >
-        <StoryArtwork story={story} isLead={isLead} />
-      </div>
+      <StoryArtwork story={story} isLead={isLead} />
 
       {story.summary ? (
-        <div
-          style={{
-            fontSize: isLead ? '15px' : '14px',
-            lineHeight: 1.56,
-            color: '#1e293b'
-          }}
-        >
+        <div className={storySummaryClass}>
           <RichText contentType="newspaper" contentId={0}>
             {story.summary}
           </RichText>
@@ -616,7 +644,7 @@ function StoryCard({
       ) : null}
 
       {story.sourceQuote ? (
-        <blockquote className={pullQuoteClass}>
+        <blockquote className={newsQuoteClass}>
           “{story.sourceQuote}”
         </blockquote>
       ) : null}
@@ -651,21 +679,7 @@ function StoryCard({
         </div>
       ) : null}
 
-      {target ? (
-        <div style={{ marginTop: 'auto', paddingTop: '4px' }}>
-          <button
-            type="button"
-            className={toolBtnClass}
-            style={{ height: '32px', fontSize: '12.5px' }}
-            onClick={(e) => onOpenStory(story, e.currentTarget)}
-          >
-            <span>
-              {target.mode === 'drawer' ? 'Discuss story' : 'Open on Twinkle'}
-            </span>
-            <Icon icon="arrow-right" style={{ fontSize: '11px' }} />
-          </button>
-        </div>
-      ) : null}
+      {source?.action}
     </article>
   );
 }
@@ -702,6 +716,7 @@ export default function Newspaper() {
   const requestedPage = searchParams.get('page') || '';
   const requestedArchive = searchParams.get('archive') === '1';
   const requestedFocus = searchParams.get('focus') || '';
+  const requestedStory = newspaperStoryKey(searchParams.get('story'));
   const requestedNotificationId =
     searchParams.get('notificationId') &&
     /^\d+$/.test(searchParams.get('notificationId')!)
@@ -774,8 +789,9 @@ export default function Newspaper() {
       .catch(() => {
         // Non-fatal; keep current edition open.
       });
+    // Resolve only on changes to the notification or viewer, not helper identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    loadBuildAppNotificationLaunchTarget,
     location.pathname,
     location.search,
     location.state,
@@ -865,12 +881,9 @@ export default function Newspaper() {
         }
       }
     },
-    [
-      getNewspaperCurrent,
-      getNewspaperEdition,
-      requestedDayIndex,
-      requestedRevision
-    ]
+    // Only the requested edition and revision identify this loader.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [requestedDayIndex, requestedRevision]
   );
 
   useEffect(() => {
@@ -914,23 +927,34 @@ export default function Newspaper() {
     );
   }, [activePage, edition]);
 
-  // Scroll to featured story / quoted comment on notification focus deep-link.
+  // A post's credit points at the same story for every reader. Notification
+  // links without a story key still focus the signed-in reader's own mention.
   useEffect(() => {
-    if (!edition || !requestedFocus) return;
-    const selector =
-      requestedFocus === 'quoted'
+    if (!edition || (!requestedStory && !requestedFocus)) return;
+    // The full post can also be open inside this very edition's drawer.
+    if (requestedStory) setDrawerTarget(null);
+    const selector = requestedStory
+      ? `[data-story-key="${CSS.escape(requestedStory)}"]`
+      : requestedFocus === 'quoted'
         ? '.quoted-comment-yours'
         : '.story-yours';
     const el = document.querySelector(selector);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [activePage?.key, edition, requestedFocus]);
+  }, [activePage?.key, edition, location.key, requestedFocus, requestedStory]);
 
-  // Measure horizontal overflow on section tabs for mobile right-edge peek fade.
+  // Keep the active section visible on mobile and offer a tap alternative to swiping.
   useEffect(() => {
     const el = pageTabsRef.current;
     if (!el) return;
+    const selected = el.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (selected) {
+      const left = selected.offsetLeft - el.scrollLeft;
+      if (left < 0 || left + selected.offsetWidth > el.clientWidth - 36) {
+        el.scrollLeft += left;
+      }
+    }
     const update = () => {
       setPageTabsOverflow(el.scrollWidth - el.clientWidth - el.scrollLeft > 2);
     };
@@ -941,7 +965,7 @@ export default function Newspaper() {
       el.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };
-  }, [edition?.pages?.length]);
+  }, [activePage?.key, edition?.pages?.length]);
 
   const isTodayEdition = Boolean(
     edition &&
@@ -991,11 +1015,15 @@ export default function Newspaper() {
     [edition, viewer]
   );
 
+  const frontLead = edition?.pages.find((page) => page.key === 'front')?.lead;
+  const coverSource = storySource(frontLead ?? null, handleOpenStory);
+
   function selectPage(pageKey: string) {
     const next = new URLSearchParams(searchParams);
     if (pageKey === 'front') next.delete('page');
     else next.set('page', pageKey);
     next.delete('focus');
+    next.delete('story');
     setSearchParams(next, { replace: false });
     reportFeatureHealth({
       feature: 'explore_engagement',
@@ -1008,6 +1036,7 @@ export default function Newspaper() {
     if (!edition) return;
     const next = new URLSearchParams(searchParams);
     next.set('revision', String(revisionNumber));
+    next.delete('story');
     setSearchParams(next, { replace: false });
     reportFeatureHealth({
       feature: 'explore_engagement',
@@ -1154,98 +1183,73 @@ export default function Newspaper() {
   return (
     <ErrorBoundary componentPath="Newspaper">
       <div className={containerClass} data-testid="newspaper-view">
-        <div className={paperSheetClass}>
+        <div className={newsprintClass}>
           <header className={mastheadClass}>
-            <div className={mastheadTopMetaClass}>
-              <span>
-                {edition?.dateKey
-                  ? formatUtcDateKey(edition.dateKey)
-                  : 'Twinkle Newspaper'}
-                {requestedDayIndex != null ? ' · Archive Edition' : ''}
-              </span>
-              {edition?.coverageStartedAt && edition?.coverageEndedAt ? (
-                <span>
-                  Coverage:{' '}
-                  {formatCoverageWindow(
-                    edition.coverageStartedAt,
-                    edition.coverageEndedAt
-                  )}
-                </span>
-              ) : null}
-            </div>
-
-            <div className={mastheadTitleRowClass}>
-              <div>
-                <h1 className={brandTitleClass}>
-                  {edition?.masthead.brandTitle || 'Twinkle Newspaper'}
-                </h1>
-                <div
-                  style={{
-                    fontSize: '13.5px',
-                    color: '#475569',
-                    marginTop: '3px'
-                  }}
-                >
-                  {edition?.masthead.motto ||
-                    'Stories, creations, and conversations from across Twinkle'}
-                </div>
-              </div>
-
-              <div className={toolbarClass}>
-                {edition ? (
-                  <button
-                    type="button"
-                    className={toolBtnClass}
-                    onClick={handleJumpToComments}
-                  >
-                    <Icon icon="comments" style={{ color: 'var(--tw-accent-ink, #475569)' }} />
-                    <span>
-                      {liveCommentCount}{' '}
-                      {liveCommentCount === 1 ? 'response' : 'responses'}
-                    </span>
-                  </button>
-                ) : null}
+            <NewspaperMasthead
+              title={edition?.masthead.brandTitle}
+              motto={edition?.masthead.motto}
+              date={edition?.dateKey ? formatUtcDateKey(edition.dateKey) : undefined}
+              details={edition && (
+                <>
+                  {requestedDayIndex != null ? 'Archive · ' : ''}Edition #{edition.dayIndex} ·{' '}
+                  {edition.allStories.length} {edition.allStories.length === 1 ? 'story' : 'stories'}
+                </>
+              )}
+            />
+            <div className={toolbarClass}>
+              {edition ? (
                 <button
                   type="button"
-                  className={toolBtnClass}
-                  onClick={handleOpenArchive}
+                  className={utilityClass}
+                  onClick={handleJumpToComments}
                 >
-                  <Icon icon="history" style={{ color: 'var(--tw-accent-ink, #475569)' }} />
-                  <span>Archive</span>
+                  <Icon icon="comments" style={{ color: 'var(--tw-accent-ink, #475569)' }} />
+                  <span>
+                    {liveCommentCount}{' '}
+                    {liveCommentCount === 1 ? 'response' : 'responses'}
+                  </span>
                 </button>
-                {edition ? (
-                  <button
-                    type="button"
-                    className={toolBtnClass}
-                    onClick={handleShare}
-                  >
-                    <Icon icon="share" style={{ color: 'var(--tw-accent-ink, #475569)' }} />
-                    <span>{shareFeedback || 'Share'}</span>
-                  </button>
-                ) : null}
-                <AlertPreferencesBar />
-                {canRefresh && isTodayEdition ? (
-                  <button
-                    type="button"
-                    className={toolBtnClass}
-                    disabled={
-                      generatingBusy ||
-                      generationStatus === 'pending' ||
-                      generationStatus === 'generating'
-                    }
-                    onClick={() => handleGenerate(true)}
-                  >
-                    <Icon icon="redo" />
-                    <span>
-                      {generatingBusy ||
-                      generationStatus === 'pending' ||
-                      generationStatus === 'generating'
-                        ? 'Printing…'
-                        : 'Regenerate today’s edition'}
-                    </span>
-                  </button>
-                ) : null}
-              </div>
+              ) : null}
+              <button
+                type="button"
+                className={utilityClass}
+                onClick={handleOpenArchive}
+              >
+                <Icon icon="history" style={{ color: 'var(--tw-accent-ink, #475569)' }} />
+                <span>Archive</span>
+              </button>
+              {edition ? (
+                <button
+                  type="button"
+                  className={utilityClass}
+                  onClick={handleShare}
+                >
+                  <Icon icon="share" style={{ color: 'var(--tw-accent-ink, #475569)' }} />
+                  <span>{shareFeedback || 'Share'}</span>
+                </button>
+              ) : null}
+              <AlertPreferencesBar buttonClassName={utilityClass} />
+              {canRefresh && isTodayEdition ? (
+                <button
+                  type="button"
+                  className={utilityClass}
+                  disabled={
+                    generatingBusy ||
+                    generationStatus === 'pending' ||
+                    generationStatus === 'generating'
+                  }
+                  onClick={() => handleGenerate(true)}
+                >
+                  <Icon icon="redo" />
+                  <span>
+                    {generatingBusy ||
+                    generationStatus === 'pending' ||
+                    generationStatus === 'generating'
+                      ? 'Printing…'
+                      : 'Regenerate today’s edition'}
+                  </span>
+                </button>
+              ) : null}
             </div>
 
             {manualShareText ? (
@@ -1414,13 +1418,7 @@ export default function Newspaper() {
               </span>
               <button
                 type="button"
-                className={toolBtnClass}
-                style={{
-                  height: '30px',
-                  fontSize: '12.5px',
-                  borderColor: 'var(--tw-accent-border, #bfdbfe)',
-                  color: 'var(--tw-accent-ink, #1d4ed8)'
-                }}
+                className={utilityClass}
                 onClick={handleJumpToMention}
               >
                 Show me →
@@ -1432,27 +1430,21 @@ export default function Newspaper() {
             <>
               <div className={editionHeadlineBlockClass}>
                 <div
-                  style={{
-                    fontSize: '11.5px',
-                    fontWeight: 800,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    color: 'var(--tw-accent-ink, #1d4ed8)'
-                  }}
+                  className={coverSource ? sourceClass : undefined}
+                  onClick={coverSource?.onClick}
                 >
-                  {requestedDayIndex != null
-                    ? `Archive · Edition of ${formatUtcDateKey(edition.dateKey)}`
-                    : `Edition #${edition.dayIndex} · ${edition.allStories.length} stories`}
+                  <span className={newsKickerClass}>Front page</span>
+                  <h2 className={newsHeadlineClass}>
+                    {edition.masthead.headline}
+                  </h2>
+                  {edition.masthead.deck ? (
+                    <p className={newsDeckClass}>{edition.masthead.deck}</p>
+                  ) : null}
+                  {coverSource?.action}
                 </div>
-                <h2 className={editionHeadlineClass}>
-                  {edition.masthead.headline}
-                </h2>
-                {edition.masthead.deck ? (
-                  <p className={editionDeckClass}>{edition.masthead.deck}</p>
-                ) : null}
                 {edition.masthead.editorsNote ? (
                   <div className={editorsNoteClass}>
-                    <strong>Editor’s Note: </strong>
+                    <strong>Editor’s note</strong> ·{' '}
                     {edition.masthead.editorsNote}
                   </div>
                 ) : null}
@@ -1481,19 +1473,17 @@ export default function Newspaper() {
                     ))}
                   </div>
                   {pageTabsOverflow ? (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        pointerEvents: 'none',
-                        position: 'absolute',
-                        top: 0,
-                        right: 0,
-                        bottom: 0,
-                        width: '30px',
-                        background:
-                          'linear-gradient(to left, #ffffff 15%, rgba(255,255,255,0) 100%)'
+                    <button
+                      type="button"
+                      aria-label="Show more sections"
+                      className={moreTabsClass}
+                      onClick={() => {
+                        const el = pageTabsRef.current;
+                        if (el) el.scrollBy({ left: el.clientWidth * 0.7, behavior: 'smooth' });
                       }}
-                    />
+                    >
+                      <Icon icon="chevron-right" />
+                    </button>
                   ) : null}
                 </div>
               ) : null}
@@ -1503,26 +1493,18 @@ export default function Newspaper() {
                   {activePage.key === 'front' ? (
                     <>
                       <div className={frontGridClass}>
-                        <div>
-                          {activePage.lead ? (
-                            <StoryCard
-                              story={activePage.lead}
-                              viewer={viewer}
-                              isLead
-                              onOpenStory={handleOpenStory}
-                            />
-                          ) : null}
-                        </div>
+                        {activePage.lead ? (
+                          <StoryCard
+                            story={activePage.lead}
+                            viewer={viewer}
+                            isLead
+                            onOpenStory={handleOpenStory}
+                          />
+                        ) : null}
 
                         {activePage.announcements.length > 0 ||
                         activePage.stories.length > 0 ? (
-                          <div
-                            style={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '14px'
-                            }}
-                          >
+                          <aside>
                             {activePage.announcements.map((story) => (
                               <StoryCard
                                 key={story.key}
@@ -1539,7 +1521,7 @@ export default function Newspaper() {
                                 onOpenStory={handleOpenStory}
                               />
                             ))}
-                          </div>
+                          </aside>
                         ) : null}
                       </div>
 
@@ -1613,6 +1595,18 @@ export default function Newspaper() {
                     Next →
                   </button>
                 </div>
+              ) : null}
+              {edition.coverageStartedAt && edition.coverageEndedAt ? (
+                <footer
+                  style={{
+                    textAlign: 'center',
+                    padding: '1.2rem var(--paper-gutter)',
+                    fontSize: '1.15rem',
+                    color: 'var(--paper-muted)'
+                  }}
+                >
+                  Coverage · {formatCoverageWindow(edition.coverageStartedAt, edition.coverageEndedAt)}
+                </footer>
               ) : null}
             </>
           ) : (

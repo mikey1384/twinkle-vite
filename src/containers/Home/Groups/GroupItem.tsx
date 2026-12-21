@@ -3,6 +3,10 @@ import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import PublicGroupAvatar from '~/components/PublicGroupAvatar';
 import {
+  handleLumineAvatarError,
+  LUMINE_AVATAR_URL
+} from '~/components/ZeroPic/lumineAvatar';
+import {
   useKeyContext,
   useChatContext,
   useHomeContext
@@ -16,6 +20,7 @@ import UsernameText from '~/components/Texts/UsernameText';
 import TactileActionButton from '~/components/ContentActions/TactileActionButton';
 import { emitAcceptedChatGroupMembership } from '~/helpers/chatGroupMembership';
 import { useChatMembership } from '~/helpers/hooks/useChatMembership';
+import { hasPinnedLumineMember } from '~/helpers/projectChannelMemberCount';
 
 export interface GroupProject {
   buildId: number;
@@ -60,6 +65,7 @@ export default function GroupItem({
   const { acceptInvitation, membershipModal } = useChatMembership();
   const [joining, setJoining] = useState(false);
   const numTotalMembers = allMemberIds?.length;
+  const numRobots = Number(hasPinnedLumineMember(project));
 
   const owner = useMemo(() => {
     return members.find((member) => member.id === ownerId) || null;
@@ -201,8 +207,37 @@ export default function GroupItem({
             font-size: 1.3rem;
           `}
         >
-          Member{numTotalMembers === 1 ? '' : 's'}:{' '}
-          <strong>{numTotalMembers}</strong>
+          {numRobots > 0 ? (
+            <>
+              <strong>{numTotalMembers}</strong>{' '}
+              {numTotalMembers === 1 ? 'human' : 'humans'} ·{' '}
+              <span
+                title="Lumine"
+                className={css`
+                  color: #6d28d9;
+                  white-space: nowrap;
+                  img {
+                    width: 1.7rem;
+                    height: 1.7rem;
+                    border-radius: 50%;
+                    vertical-align: text-bottom;
+                  }
+                `}
+              >
+                <img
+                  alt=""
+                  src={LUMINE_AVATAR_URL}
+                  onError={handleLumineAvatarError}
+                />{' '}
+                <strong>{numRobots}</strong> robot
+              </span>
+            </>
+          ) : (
+            <>
+              Member{numTotalMembers === 1 ? '' : 's'}:{' '}
+              <strong>{numTotalMembers}</strong>
+            </>
+          )}
         </p>
         <p
           className={css`

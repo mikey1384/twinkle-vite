@@ -18,6 +18,7 @@ import {
   parseTradeSearchParams
 } from '../src/containers/Explore/Trade/queryParams';
 import { shouldSyncExternalTradeProps } from '../src/components/Satchel/tradeRouteSync';
+import { SATCHEL_ICONS } from '../src/components/Satchel/itemArt';
 import {
   loadDiscoverShelves,
   initialDiscoverState
@@ -256,7 +257,50 @@ test('DiscoverMarketReport renders live 3-market snapshot, delta badges, deep-li
   assert.match(activeHtml, /Phoenix/);
   assert.match(activeHtml, /Starlight Dust/);
   assert.match(activeHtml, /-5\.0%/);
-  assert.match(activeHtml, /Recent Market Tape/);
+  const aiPanel = activeHtml
+    .split('data-testid="market-card-ai-cards"')[1]
+    .split('</a>')[0];
+  assert.match(aiPanel, /Top sale[\s\S]*Phoenix[\s\S]*legendary[\s\S]*black/);
+  assert.match(aiPanel, /Sold for 1,200 Coins/);
+  assert.match(aiPanel, /For sale[\s\S]*Dragon[\s\S]*elite[\s\S]*magenta/);
+  assert.match(aiPanel, /Asking 250 Coins/);
+  assert.doesNotMatch(aiPanel, /Lv\.|Level |[0-9] XP/);
+  const materials = activeHtml
+    .split('data-testid="market-card-materials"')[1]
+    .split('</a>')[0];
+  assert.match(materials, /Starlight Dust[\s\S]*Rare[\s\S]*45 Coins/);
+  assert.match(activeHtml, /Recent sales/);
+
+  const listingHtml = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      { initialEntries: ['/explore'] },
+      React.createElement(DiscoverMarketReport, {
+        status: 'ready',
+        summary: {
+          ...activeSummary,
+          recentTape: [{
+            kind: 'listing',
+            category: 'materials',
+            material: {
+              itemSlug: 'curio_silent_k_lint',
+              iconKey: 'curio_lint',
+              rarity: 'poor',
+              quantity: 4
+            },
+            label: 'Silent-K Pocket Lint',
+            sublabel: '4 listed',
+            priceCoins: 125,
+            deltaPct: null,
+            createdAt: nowSec
+          }]
+        }
+      })
+    )
+  );
+  const listings = listingHtml.split('For sale now')[1];
+  assert.match(listings, /Silent-K Pocket Lint[\s\S]*125 Coins/);
+  assert.ok(listings.includes(`src="${SATCHEL_ICONS.curio_lint}"`));
 
   // Quiet market: zero fake stats, honest quiet fallback
   const quietSummary: TradeMarketSummaryPayload = {

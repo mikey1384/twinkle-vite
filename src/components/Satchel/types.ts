@@ -327,6 +327,8 @@ export interface ProjectSharesMarketSummary {
 }
 
 export interface AICardMarketHighlight {
+  imagePath?: string | null;
+  edition?: number;
   cardId: number;
   label: string;
   quality: string | null;
@@ -371,6 +373,11 @@ export interface MaterialsMarketSummary {
 }
 
 export interface MarketTapeItem {
+  aiCard?: AICardMarketHighlight;
+  material?: Pick<MaterialTrendingItem, 'itemSlug' | 'rarity'> & {
+    iconKey?: string;
+    quantity?: number;
+  };
   kind: 'trade' | 'listing';
   category: TradeMarketCategory;
   label: string;

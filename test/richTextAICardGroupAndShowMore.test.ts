@@ -348,9 +348,10 @@ test('RichText Show more uses accentTint compact by default while preserving isS
   );
 
   assert.match(richTextSource, /margin-top:\s*0\.55rem;/);
+  assert.match(richTextSource, /showMoreButtonVariant\s*=\s*'accentTint'/);
   assert.match(
     richTextSource,
-    /isStatusMsg\s*\?\s*getTactileActionClass\(\{\s*variant:\s*'subtle'\s*\}\)\s*:\s*getTactileActionClass\(\{\s*variant:\s*'accentTint',\s*size:\s*'compact'\s*\}\)/
+    /isStatusMsg\s*\?\s*getTactileActionClass\(\{\s*variant:\s*'subtle'\s*\}\)\s*:\s*getTactileActionClass\(\{\s*variant:\s*showMoreButtonVariant,\s*size:\s*'compact'\s*\}\)/
   );
   assert.match(
     richTextSource,

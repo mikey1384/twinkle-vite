@@ -6,6 +6,10 @@ import {
   getDailyStacks,
   groupStackItems
 } from '../src/helpers/homeDailyStacks';
+import {
+  getTopHomeFeedIds,
+  prependUniqueHomeFeeds
+} from '../src/helpers/homeFeedFreshness';
 
 const timeStamp = Date.UTC(2026, 11, 20) / 1000;
 const dayIndex = dayForPost(timeStamp);
@@ -40,7 +44,7 @@ test('an authoritative head spans apps and retained rows but leaves recommendati
   assert.equal(dayForPost(timeStamp - 1), dayIndex - 1);
 });
 
-test('separate learning stacks only at five posts, excluding listening and battles', () => {
+test('separate learning stacks exclude listening, battles and invalid markers', () => {
   const reading = {
     ...bounty(1),
     contentType: 'aiStory',
@@ -57,10 +61,28 @@ test('separate learning stacks only at five posts, excluding listening and battl
     { ...reading, previewContent: { isListening: 1 } },
     { ...today, previewContent: { kind: 'battle' } },
     { ...reading, previewContent: { isListening: 0, difficulty: 1 } },
-    { ...bounty(3), dailyStack: tag('bounty', 4) }
+    { ...bounty(3), dailyStack: tag('bounty', 0) },
+    { ...bounty(4), dailyStack: tag('reading') }
   ]);
   assert.deepEqual([...stacks.keys()], [0, 1]);
   assert.deepEqual([...hidden], [4]);
+});
+
+test('a refresh honors the server minimum and hides duplicates only within its UTC day', () => {
+  const feeds = prependUniqueHomeFeeds(
+    [{ ...bounty(8), dailyStack: tag('bounty', 4) }],
+    [
+      { ...bounty(7), dailyStack: tag('bounty') },
+      { ...bounty(6), timeStamp: timeStamp - 1, lastInteraction: timeStamp },
+      { ...bounty(5), timeStamp: String(timeStamp) },
+      { ...bounty(4), timeStamp: timeStamp + 86399 },
+      { ...bounty(3), timeStamp: timeStamp + 86400 }
+    ]
+  );
+  const { stacks, hidden } = getDailyStacks(feeds);
+  assert.deepEqual([...stacks.values()], [tag('bounty', 4)]);
+  assert.deepEqual([...hidden], [1, 3, 4]);
+  assert.deepEqual(getTopHomeFeedIds(feeds), [8, 6, 3]);
 });
 
 test('overlapping expansion pages keep one post per feed ID and group apps', () => {

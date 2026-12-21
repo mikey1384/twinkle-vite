@@ -49,7 +49,9 @@ function mount(granted) {
       },
       '@emotion/css': { css },
       '~/contexts': { useAppContext: (select) => select({ requestHelpers }) },
-      '~/helpers/homeDailyStacks': compile('src/helpers/homeDailyStacks.ts', {})
+      '~/helpers/homeDailyStacks': compile('src/helpers/homeDailyStacks.ts', {
+        './siteDay': compile('src/helpers/siteDay.ts', {})
+      })
     },
     {
       document: page,

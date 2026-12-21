@@ -200,7 +200,7 @@ const headerClass = css`
   gap: 1rem;
   min-width: 0;
   @media (max-width: ${mobileMaxWidth}) {
-    padding: calc(env(safe-area-inset-top, 0px) + 0.35rem) 0.95rem 0.35rem;
+    padding: calc(env(safe-area-inset-top, 0px) + 0.35rem) 4px 0.35rem;
     gap: 0.5rem;
   }
 `;
@@ -328,10 +328,58 @@ const headerCenterZoneClass = css`
   }
 `;
 
+// On phones, keep the painted control small inside a larger tap target.
+// Share uses the same sizing here as the direct buttons, even though its
+// dropdown trigger normally has its own minimum size and raised edge.
+const mobileToolbarControl = css`
+  width: auto;
+  height: 36px;
+  min-width: var(--toolbar-target, 28px);
+  padding: 0 4px;
+  border: solid transparent;
+  border-width: 7px calc((var(--toolbar-target, 28px) - 22px) / 2);
+  border-radius: 11px;
+  background: var(--tw-well-hover) padding-box;
+  color: var(--tw-body);
+  box-shadow: none;
+  font-size: 11px;
+  line-height: 1;
+  > svg {
+    font-size: inherit;
+    color: inherit;
+  }
+  &:not(:disabled):hover,
+  &:not(:disabled):active {
+    background: var(--tw-line) padding-box;
+    border-color: transparent;
+    color: var(--tw-ink);
+    box-shadow: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tw-focus-border);
+    outline-offset: -3px;
+    box-shadow: none;
+  }
+  &[aria-expanded='true'] {
+    background: var(--tw-accent-tint) padding-box;
+    color: var(--tw-accent-ink);
+  }
+  &[data-muted='true'] {
+    background: var(--tw-danger-tint) padding-box;
+    color: var(--tw-danger-ink);
+  }
+`;
+
 const headerToggleClusterClass = css`
   display: flex;
   gap: 0.4rem;
   flex-shrink: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    gap: 0;
+    && > button {
+      ${mobileToolbarControl};
+    }
+  }
 `;
 
 const headerToggleClass = css`
@@ -358,13 +406,6 @@ const headerToggleClass = css`
   }
   &:disabled {
     cursor: default;
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    font-size: 12px;
   }
 `;
 
@@ -748,6 +789,33 @@ const headerActionsRowClass = css`
   flex: 0 1 auto;
   min-width: 0;
   margin-left: auto;
+  @media (max-width: ${mobileMaxWidth}) {
+    position: relative;
+    gap: 0;
+    /* A fade alone disappears when the crop lands in a gap between icons. */
+    &::before,
+    &::after {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      width: 4px;
+      height: 4px;
+      border: solid var(--tw-muted);
+      border-width: 0 1.5px 1.5px 0;
+    }
+    &[data-overflow='start']::before,
+    &[data-overflow='both']::before {
+      content: '';
+      left: 1px;
+      transform: rotate(135deg);
+    }
+    &[data-overflow='end']::after,
+    &[data-overflow='both']::after {
+      content: '';
+      right: 29px; /* just inside the scroll area, before Close */
+      transform: rotate(-45deg);
+    }
+  }
 `;
 
 // Every action except Close lives here. When the row is too narrow (phones,
@@ -770,7 +838,16 @@ const headerActionsScrollClass = css`
     display: none;
   }
   @media (max-width: ${mobileMaxWidth}) {
-    gap: 0.5rem;
+    gap: 0;
+    padding: 0;
+    margin: 0;
+    && > button {
+      ${mobileToolbarControl};
+      &.active {
+        background: var(--tw-wand-bg) padding-box;
+        color: var(--tw-wand-icon);
+      }
+    }
   }
   /* buttons keep their natural width and scroll; they never squash or wrap */
   > * {
@@ -887,6 +964,28 @@ const notificationSettingsButtonClass = css`
   }
 `;
 
+const runtimeShareButtonClass = css`
+  @media (min-width: ${desktopMinWidth}) {
+    &&,
+    &&:not(:disabled):hover {
+      border-radius: 999px;
+      width: 2.65rem;
+      height: 2.65rem;
+      padding: 0;
+      font-size: 1.1rem;
+      background: rgba(65, 140, 235, 0.08);
+      border: 1px solid var(--ui-border);
+      color: #1d4ed8;
+    }
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    && {
+      --toolbar-target: 32px;
+      ${mobileToolbarControl};
+    }
+  }
+`;
+
 // "Close app" — the universal kill affordance (all devices). Red to signal it
 // tears the app down, matching its intent: the user chose to close it.
 const closeAppButtonClass = css`
@@ -911,12 +1010,17 @@ const closeAppButtonClass = css`
     border-color: rgba(190, 18, 60, 0.4);
     transform: translateY(-1px);
   }
+  @media (max-width: ${mobileMaxWidth}) {
+    && {
+      ${mobileToolbarControl};
+      color: var(--tw-danger-ink);
+    }
+  }
 `;
 
 const runtimeActionButtonClass = css`
   @media (max-width: ${mobileMaxWidth}) {
-    min-height: 36px;
-    min-width: 36px;
+    --toolbar-target: 36px;
     justify-content: center;
   }
   border: 1px solid rgba(34, 197, 94, 0.36);
@@ -2536,7 +2640,10 @@ export default function BuildRuntime({
               )}
             </div>
             {/* right: all actions on one line */}
-            <div className={headerActionsRowClass}>
+            <div
+              className={headerActionsRowClass}
+              data-overflow={headerActionsFade}
+            >
               <div
                 ref={headerActionsScrollRef}
                 className={headerActionsScrollClass}
@@ -2767,6 +2874,7 @@ export default function BuildRuntime({
                   />
                 </button>
                 <ShareButton
+                  className={runtimeShareButtonClass}
                   variant="compact"
                   buttonVariant="ghost"
                   icon="share"
@@ -2774,16 +2882,6 @@ export default function BuildRuntime({
                   iconSize="1x"
                   linkPath={`/app/${build.id}`}
                   siteAddress={build.publicAddress}
-                  buttonStyle={{
-                    borderRadius: '999px',
-                    width: '2.65rem',
-                    height: '2.65rem',
-                    padding: 0,
-                    fontSize: '1.1rem',
-                    background: 'rgba(65, 140, 235, 0.08)',
-                    border: '1px solid var(--ui-border)',
-                    color: '#1d4ed8'
-                  }}
                 />
                 <button
                   aria-label="Notification settings"
@@ -2806,6 +2904,8 @@ export default function BuildRuntime({
                 {runtimeCommentsAvailable ? (
                   <GameCTAButton
                     onClick={handleToggleCommentsDrawer}
+                    aria-label={runtimeCommentsButtonLabel}
+                    aria-expanded={commentsDrawerShown}
                     variant="neutral"
                     size="sm"
                     icon="comments"

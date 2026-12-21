@@ -1,4 +1,3 @@
-import { Color } from '~/constants/css';
 import { CHAT_MESSAGE_MAX_CHARS } from '~/constants/chatMessageLimits';
 
 // Build-time value from package.json (see vite.config.ts). The fallback only
@@ -387,37 +386,7 @@ export const statsPerUserTypes: {
   }
 };
 
-export const cardLevelHash: {
-  [key: number]: {
-    color: string;
-    label: string;
-  };
-} = {
-  1: {
-    color: 'logoBlue',
-    label: 'blue'
-  },
-  2: {
-    color: 'pink',
-    label: 'pink'
-  },
-  3: {
-    color: 'orange',
-    label: 'orange'
-  },
-  4: {
-    color: 'magenta',
-    label: 'magenta'
-  },
-  5: {
-    color: 'gold',
-    label: 'gold'
-  },
-  6: {
-    color: 'midnightBlack',
-    label: 'black'
-  }
-};
+export { cardLevelHash, qualityProps } from './aiCardAppearance';
 export const cardProps: {
   [key: string]: string[];
 } = {
@@ -434,54 +403,7 @@ export const karmaMultiplier = {
     teacher: 5
   }
 };
-export const karmaPointTable: any = {
-  aiCard: 10_000,
-  username: 50,
-  file: {
-    0: 500,
-    1: 1_000,
-    2: 2_000,
-    3: 10_000,
-    4: 25_000,
-    5: 50_000,
-    6: 100_000,
-    7: 250_000,
-    8: 500_000,
-    9: 1_000_000
-  },
-  profilePicture: {
-    0: 1_000,
-    1: 1_500,
-    2: 2_000,
-    3: 3_000,
-    4: 4_000,
-    5: 5_000,
-    6: 6_000,
-    7: 12_000,
-    8: 25_000,
-    9: 50_000,
-    10: 100_000,
-    11: 200_000
-  },
-  rewardBoost: {
-    0: 100,
-    1: 200,
-    2: 500,
-    3: 800,
-    4: 1_500,
-    5: 2_200,
-    6: 3_000,
-    7: 5_000,
-    8: 5_500,
-    9: 8_000
-  },
-  donate: 20_000,
-  recommendationBoost: {
-    0: 30_000,
-    1: 50_000,
-    2: 100_000
-  }
-};
+export { karmaPointTable } from './karmaUnlocks.generated';
 export const RECOMMENDATION_BOOST_MULTIPLIERS = [1, 2, 3, 5] as const;
 export const MAX_NUM_SUMMONS = 3;
 export const PROFILE_PICTURE_SLOTS = [1, 2, 3, 4, 5, 6, 7, 9, 12, 16, 20, 24];
@@ -503,33 +425,6 @@ export const priceTable = {
   thinkHard: 500,
   dailyQuestionTomorrowVibe: 1000,
   dailyQuestionCurrentFocus: 10000
-};
-export const qualityProps: {
-  [key: string]: {
-    color: string;
-    fontWeight: string;
-  };
-} = {
-  common: {
-    color: Color.vantaBlack(),
-    fontWeight: 'normal'
-  },
-  superior: {
-    color: Color.limeGreen(),
-    fontWeight: 'bold'
-  },
-  rare: {
-    color: Color.purple(),
-    fontWeight: 'bold'
-  },
-  elite: {
-    color: Color.redOrange(),
-    fontWeight: 'bold'
-  },
-  legendary: {
-    color: Color.darkGold(),
-    fontWeight: 'bold'
-  }
 };
 export const returnCardBurnXP = ({
   cardLevel,

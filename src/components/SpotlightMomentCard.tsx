@@ -2,7 +2,13 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import {
+  embedCard,
+  embedMeta,
+  embedTitle,
+  joinedEmbedCard
+} from '~/components/embedCardStyles';
+import { mobileMaxWidth } from '~/constants/css';
 import {
   cloudFrontURL,
   GENERAL_CHAT_ID,
@@ -14,9 +20,7 @@ import {
   useHomeContext,
   useKeyContext
 } from '~/contexts';
-import {
-  spotlightAvatarSrc
-} from '~/containers/Home/Stories/Featured/spotlightHighlights';
+import { spotlightAvatarSrc } from '~/containers/Home/Stories/Featured/spotlightHighlights';
 import {
   spotlightThumbShape,
   type SpotlightThumbShape
@@ -49,61 +53,51 @@ export interface SpotlightMomentCardContent {
 
 const CATEGORY_META: Record<
   string,
-  { icon: string; tone: 'arena' | 'grammarbles' | 'chess' | 'wordle' | 'milestone'; defaultBadge: string }
+  {
+    icon: string;
+    tone: 'arena' | 'grammarbles' | 'chess' | 'wordle' | 'milestone';
+    defaultBadge: string;
+  }
 > = {
   arena: { icon: 'trophy', tone: 'arena', defaultBadge: 'Arena' },
-  grammarbles: { icon: 'spell-check', tone: 'grammarbles', defaultBadge: 'Grammarbles' },
+  grammarbles: {
+    icon: 'spell-check',
+    tone: 'grammarbles',
+    defaultBadge: 'Grammarbles'
+  },
   chess: { icon: 'chess', tone: 'chess', defaultBadge: 'Chess' },
   wordle: { icon: 'font', tone: 'wordle', defaultBadge: 'Wordle' },
   milestone: { icon: 'trophy', tone: 'milestone', defaultBadge: 'Milestone' }
 };
 
 const cardClass = css`
-  position: relative;
-  box-sizing: border-box;
+  ${embedCard}
   width: 100%;
   min-width: 0;
-  border-radius: 1.3rem;
-  border: 1px solid #e2e8f0;
-  border-top: 4px solid #f59e0b;
-  background: #f8fafc;
-  padding: 1.6rem 1.8rem;
   display: flex;
   flex-direction: column;
   gap: 1.3rem;
+  &[data-compact='false'] {
+    padding: 1.6rem 1.8rem;
+    @media (max-width: ${mobileMaxWidth}) {
+      padding: 1.3rem 1.25rem;
+      gap: 1rem;
+    }
+  }
+  &[data-joined='true'] {
+    ${joinedEmbedCard}
+  }
   &[data-tone='arena'] {
     background: #fffdf7;
-    border-color: #fde68a;
-    border-top-color: #f59e0b;
   }
   &[data-tone='grammarbles'] {
     background: #f8f9ff;
-    border-color: #c7d2fe;
-    border-top-color: #4f46e5;
-  }
-  &[data-tone='chess'] {
-    background: #f8fafc;
-    border-color: #cbd5e1;
-    border-top-color: #334155;
   }
   &[data-tone='wordle'] {
     background: #f7fdf9;
-    border-color: #bbf7d0;
-    border-top-color: #16a34a;
   }
   &[data-tone='milestone'] {
     background: #fffbeb;
-    border-color: #fcd34d;
-    border-top-color: #d97706;
-  }
-  &[data-compact='true'] {
-    border-radius: 1rem;
-    padding: 1.15rem 1.3rem;
-    gap: 0.9rem;
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 1.3rem 1.25rem;
-    gap: 1rem;
   }
 `;
 
@@ -113,9 +107,11 @@ const bodyRowClass = css`
   gap: 1.6rem;
   min-width: 0;
   @media (max-width: ${mobileMaxWidth}) {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 1.15rem;
+    &[data-artwork='true'] {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 1.15rem;
+    }
   }
   [data-compact='true'] & {
     flex-direction: row;
@@ -132,9 +128,7 @@ const artworkFrameClass = css`
   flex-shrink: 0;
   border-radius: 1.1rem;
   overflow: hidden;
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  background: var(--tw-line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -239,6 +233,7 @@ const detailsColClass = css`
 `;
 
 const metaTopRowClass = css`
+  ${embedMeta}
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -258,7 +253,7 @@ const badgePillClass = css`
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1.2;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   &[data-tone='arena'],
   &[data-tone='milestone'] {
     color: #92400e;
@@ -286,24 +281,17 @@ const badgePillClass = css`
   }
 `;
 
-const achieverChipClass = css`
+const achieverClass = css`
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  padding: 0.18rem 0.7rem 0.18rem 0.28rem;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #334155;
-  font-size: 1.15rem;
+  color: var(--tw-body);
   font-weight: 700;
   text-decoration: none;
-  max-width: 100%;
-  &:hover {
-    border-color: #cbd5e1;
-    color: #0f172a;
-    text-decoration: none;
+  &[href]:hover {
+    color: var(--tw-accent-ink);
+    text-decoration: underline;
   }
 `;
 
@@ -311,8 +299,8 @@ const achieverAvatarClass = css`
   width: 2.1rem;
   height: 2.1rem;
   border-radius: 50%;
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--tw-line);
+  color: var(--tw-body);
   font-size: 1.05rem;
   font-weight: 800;
   display: inline-flex;
@@ -336,17 +324,10 @@ const achieverNameClass = css`
 `;
 
 const headlineClass = css`
+  ${embedTitle}
   margin: 0;
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.25;
-  color: #0f172a;
-  overflow-wrap: anywhere;
-  [data-compact='true'] & {
-    font-size: 1.5rem;
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    font-size: 1.7rem;
+  [data-compact='false'] & {
+    font-size: 2rem;
   }
 `;
 
@@ -372,7 +353,7 @@ const ctaRowClass = css`
   flex-wrap: wrap;
   gap: 0.9rem;
   padding-top: 1rem;
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  border-top: 1px solid var(--tw-line);
   @media (max-width: ${mobileMaxWidth}) {
     flex-direction: column;
     align-items: stretch;
@@ -383,7 +364,7 @@ const ctaRowClass = css`
 const ctaCaptionClass = css`
   font-size: 1.2rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--tw-muted);
   text-wrap: balance;
 `;
 
@@ -395,9 +376,9 @@ const ctaButtonClass = css`
   height: 3.6rem;
   padding: 0 1.45rem;
   border-radius: 0.95rem;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #0f172a;
+  border: 1px solid var(--tw-line-strong);
+  background: var(--tw-surface);
+  color: var(--tw-ink);
   font-family: inherit;
   font-size: 1.3rem;
   font-weight: 700;
@@ -409,19 +390,19 @@ const ctaButtonClass = css`
     border-color 0.14s ease,
     color 0.14s ease;
   &:hover {
-    background: ${Color.logoBlue(0.08)};
-    border-color: ${Color.logoBlue(0.45)};
-    color: ${Color.logoBlue()};
+    background: var(--tw-accent-tint);
+    border-color: var(--tw-accent-border);
+    color: var(--tw-accent-ink);
     text-decoration: none;
   }
   &[data-emphasis='challenge'] {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: #ffffff;
+    background: var(--tw-accent);
+    border-color: var(--tw-accent);
+    color: var(--tw-accent-fg);
     &:hover {
-      background: #1d4ed8;
-      border-color: #1d4ed8;
-      color: #ffffff;
+      background: var(--tw-accent-hover);
+      border-color: var(--tw-accent-hover);
+      color: var(--tw-accent-fg);
     }
   }
   @media (max-width: ${mobileMaxWidth}) {
@@ -433,11 +414,13 @@ const ctaButtonClass = css`
 export default function SpotlightMomentCard({
   content,
   detailed = false,
-  compact = false
+  compact = false,
+  joined = false
 }: {
   content: SpotlightMomentCardContent;
   detailed?: boolean;
   compact?: boolean;
+  joined?: boolean;
 }) {
   const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
@@ -474,20 +457,34 @@ export default function SpotlightMomentCard({
   const actionKind = content.actionKind || 'link';
   const isChallengeCta = Boolean(content.arenaChallengeId);
   const showCta = detailed && !compact && Boolean(actionLabel);
+  const achiever = (
+    <>
+      <span className={achieverAvatarClass} aria-hidden="true">
+        {showAvatarImg ? (
+          <img
+            src={avatarSrc}
+            alt=""
+            onError={() => setBrokenAvatar(avatarSrc)}
+          />
+        ) : (
+          username.charAt(0)
+        )}
+      </span>
+      <span className={achieverNameClass}>{username}</span>
+    </>
+  );
 
   return (
     <div
       className={cardClass}
       data-tone={meta.tone}
+      data-joined={joined}
       data-compact={compact ? 'true' : 'false'}
       data-testid="spotlight-moment-card"
     >
-      <div className={bodyRowClass}>
+      <div className={bodyRowClass} data-artwork={showArtwork}>
         {showArtwork ? (
-          <div
-            className={artworkFrameClass}
-            data-shape={thumbShape}
-          >
+          <div className={artworkFrameClass} data-shape={thumbShape}>
             <img
               src={thumbUrl}
               alt={title}
@@ -512,38 +509,14 @@ export default function SpotlightMomentCard({
             </span>
             {username ? (
               compact ? (
-                <span className={achieverChipClass}>
-                  <span className={achieverAvatarClass} aria-hidden="true">
-                    {showAvatarImg ? (
-                      <img
-                        src={avatarSrc}
-                        alt=""
-                        onError={() => setBrokenAvatar(avatarSrc)}
-                      />
-                    ) : (
-                      username.charAt(0)
-                    )}
-                  </span>
-                  <span className={achieverNameClass}>{username}</span>
-                </span>
+                <span className={achieverClass}>{achiever}</span>
               ) : (
                 <Link
                   to={`/users/${encodeURIComponent(username)}`}
-                  className={achieverChipClass}
+                  className={achieverClass}
                   onClick={(event) => event.stopPropagation()}
                 >
-                  <span className={achieverAvatarClass} aria-hidden="true">
-                    {showAvatarImg ? (
-                      <img
-                        src={avatarSrc}
-                        alt=""
-                        onError={() => setBrokenAvatar(avatarSrc)}
-                      />
-                    ) : (
-                      username.charAt(0)
-                    )}
-                  </span>
-                  <span className={achieverNameClass}>{username}</span>
+                  {achiever}
                 </Link>
               )
             ) : null}
