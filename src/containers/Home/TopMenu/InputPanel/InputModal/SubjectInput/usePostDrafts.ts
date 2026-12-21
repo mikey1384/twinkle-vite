@@ -86,8 +86,7 @@ const session = {
 // keeps the form from holding its own text.
 const POST_IN_FLIGHT_MAX_MS = 60_000;
 
-// Home's Post Something field fills the form with new text: that text is a
-// new draft, never a continuation of the newest saved one.
+// A failed upload returns as a separate draft, preserving other saved work.
 export function startNewPostDraft() {
   session.activeKey = '';
 }

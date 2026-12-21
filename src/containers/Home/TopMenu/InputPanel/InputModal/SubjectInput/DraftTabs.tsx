@@ -76,12 +76,7 @@ export default function DraftTabs({
           align-items: center;
           gap: 0.6rem;
           margin-bottom: 1.4rem;
-          /* clear of the "Draft saved" note in the top corner */
-          padding-right: 8rem;
           @media (max-width: ${mobileMaxWidth}) {
-            /* below the "Draft saved" note, "New post" first */
-            padding-right: 0;
-            margin-top: 2.2rem;
             > .new-post {
               order: -1;
             }

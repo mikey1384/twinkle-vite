@@ -13,7 +13,6 @@ import {
   useInputContext,
   useKeyContext
 } from '~/contexts';
-import { hasPendingPostLink } from '../postFormPrefill';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import {
   forgetPostDraft,
@@ -39,8 +38,8 @@ export default function InputModal({
   const inputModalType = useHomeContext((v) => v.state.inputModalType);
   // Subject | Link or Video. Both forms stay mounted (hidden when not
   // chosen) so drafts, typed text and uploads carry across tab switches.
-  // Each opening picks the tab: a link typed on Home (or a link draft with
-  // no subject) opens the link tab.
+  // Post Something opens on Subject. The options button can reopen a link
+  // draft directly when there is no subject in progress.
   const [tab, setTab] = useState<PostTab>('subject');
   const [openSeen, setOpenSeen] = useState(false);
   if (isOpen && !openSeen) {
@@ -169,8 +168,9 @@ export default function InputModal({
   );
 
   function pickInitialTab(): PostTab {
-    if (inputModalType === 'file') return 'subject';
-    if (hasPendingPostLink()) return 'link';
+    if (inputModalType === 'file' || inputModalType === 'subject') {
+      return 'subject';
+    }
     const linkDraft = !stringIsEmpty(content?.form?.url || '');
     const subjectDraft =
       !stringIsEmpty(subject?.details?.title || '') ||

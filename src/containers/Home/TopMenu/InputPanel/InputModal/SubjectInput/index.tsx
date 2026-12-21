@@ -513,6 +513,7 @@ function SubjectInput({
             }
           >
             <Input
+              autoFocus={inputModalType === 'subject'}
               aria-label={postSubjectPlaceholder}
               placeholder={postSubjectPlaceholder}
               readOnly={!!draftsBusy || submittingSubject}
@@ -521,9 +522,11 @@ function SubjectInput({
               onChange={handleTitleInputChange}
               onDrop={(e: React.DragEvent) => e.preventDefault()}
               onKeyUp={(event: any) => {
-                // a key let go while a draft is switching isn't an edit
+                // Enter can open this dialog and release on the focused title.
+                // A key release alone must not take over a loading draft.
                 if (draftsBusy) return;
-                handleSetTitle(addEmoji(event.target.value));
+                const nextTitle = addEmoji(event.target.value);
+                if (nextTitle !== titleRef.current) handleSetTitle(nextTitle);
               }}
               className={composerTitleCls}
               style={{
@@ -794,15 +797,14 @@ function SubjectInput({
           onHide={handleWandHide}
         />
       ) : null}
-      <div
+      <DraftSaveIndicator
+        savingState={savingState}
         className={css`
           position: absolute;
-          top: 2rem;
-          right: 5rem;
+          bottom: 0.6rem;
+          right: 3.4rem;
         `}
-      >
-        <DraftSaveIndicator savingState={savingState} />
-      </div>
+      />
     </ErrorBoundary>
   );
 
