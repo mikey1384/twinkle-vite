@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
+import { PLATINUM_THEME, PROFILE_THEME_XP } from '~/constants/profileThemes';
 import { KARMA_ITEM_EMBLEMS } from '~/containers/Home/Store/karmaItemEmblems';
 
 export interface ProfileUnlock {
@@ -23,7 +24,91 @@ export function UnlockEmblem({ item }: { item: ProfileUnlock }) {
   );
 }
 
-export default function SettingsUnlocks({ items }: { items: ProfileUnlock[] }) {
+export function UnlockAction({
+  item,
+  next = false,
+  visitor = false
+}: {
+  item: ProfileUnlock;
+  next?: boolean;
+  visitor?: boolean;
+}) {
+  if (item.key === PLATINUM_THEME) {
+    const xp = item.required ?? PROFILE_THEME_XP[PLATINUM_THEME];
+    return (
+      <div className={next ? 'next' : undefined}>
+        {next && <strong>Next unlock · {item.title}. </strong>}
+        {!item.unlocked && (
+          <>
+            Unlocks automatically at <strong>{xp.toLocaleString()} XP</strong>
+            .{' '}
+          </>
+        )}
+        {visitor ? (
+          <>
+            Members apply Platinum under <strong>Change theme</strong> on their
+            own profile.
+          </>
+        ) : (
+          <>
+            {item.unlocked ? 'Choose' : 'Then choose'}{' '}
+            <strong>Change theme</strong>, Platinum, then Apply theme on your
+            profile cover.
+          </>
+        )}
+      </div>
+    );
+  }
+  if (next) {
+    return (
+      <Link to="/settings" className="next">
+        Next unlock · {item.title} · {item.required?.toLocaleString()}{' '}
+        {item.currency} <span aria-hidden="true">→</span>
+      </Link>
+    );
+  }
+  return (
+    <>
+      {item.required !== null && (
+        <span>
+          {item.unlocked &&
+          [
+            'file',
+            'profilePicture',
+            'rewardBoost',
+            'recommendationBoost'
+          ].includes(item.key)
+            ? 'Next · '
+            : ''}
+          {item.required.toLocaleString()} {item.currency}
+        </span>
+      )}
+      {!item.unlocked && (
+        <Link
+          to="/settings"
+          aria-label={
+            visitor
+              ? `Open your Settings for ${item.title}`
+              : `Unlock in Settings for ${item.title}`
+          }
+        >
+          {visitor ? 'Open your Settings' : 'Unlock in Settings'}{' '}
+          <span aria-hidden="true">→</span>
+        </Link>
+      )}
+    </>
+  );
+}
+
+export default function SettingsUnlocks({
+  items,
+  visitor,
+  otherMember
+}: {
+  items: ProfileUnlock[];
+  visitor: boolean;
+  otherMember?: string;
+}) {
   return (
     <section
       className={css`
@@ -37,6 +122,7 @@ export default function SettingsUnlocks({ items }: { items: ProfileUnlock[] }) {
           margin: 0 0 14px;
         }
         h2 small {
+          overflow-wrap: anywhere;
           font-size: 1.25rem;
           color: #64748b;
           font-weight: 550;
@@ -46,6 +132,7 @@ export default function SettingsUnlocks({ items }: { items: ProfileUnlock[] }) {
       <h2>
         Settings &amp; Karma Unlocks{' '}
         <small>
+          {otherMember && <>{otherMember} · </>}
           {items.filter((item) => item.unlocked).length} of {items.length}{' '}
           unlocked
         </small>
@@ -122,23 +209,7 @@ export default function SettingsUnlocks({ items }: { items: ProfileUnlock[] }) {
             <p>{item.detail}</p>
             <footer>
               {item.unlocked && <b className="earned">✓ Unlocked</b>}
-              {item.required !== null && (
-                <span>
-                  {item.unlocked &&
-                  [
-                    'file',
-                    'profilePicture',
-                    'rewardBoost',
-                    'recommendationBoost'
-                  ].includes(item.key)
-                    ? 'Next · '
-                    : ''}
-                  {item.required.toLocaleString()} {item.currency}
-                </span>
-              )}
-              {!item.unlocked && (
-                <Link to="/settings">Unlock in Settings →</Link>
-              )}
+              <UnlockAction item={item} visitor={visitor} />
             </footer>
           </article>
         ))}

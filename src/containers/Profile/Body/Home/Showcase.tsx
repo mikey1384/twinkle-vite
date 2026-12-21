@@ -5,6 +5,7 @@ import Icon from '~/components/Icon';
 import { getAchievementBadge } from '~/components/AchievementItem/achievementBadges';
 import { getNotificationContentTypeLabel } from '~/components/Notification/notificationLabels';
 import {
+  UnlockAction,
   UnlockEmblem,
   type ProfileUnlock
 } from '../Achievements/SettingsUnlocks';
@@ -253,7 +254,7 @@ const achievementShelf = css`
     width: 15px;
     text-align: center;
   }
-  a.next {
+  .next {
     display: block;
     margin-top: 12px;
     padding: 9px 12px;
@@ -387,12 +388,7 @@ export function AchievementShelf({
           }))}
         />
       </div>
-      {owner && next && (
-        <Link to="/settings" className="next">
-          Next unlock · {next.title} · {next.required?.toLocaleString()}{' '}
-          {next.currency} →
-        </Link>
-      )}
+      {owner && next && <UnlockAction item={next} next />}
     </section>
   );
 }

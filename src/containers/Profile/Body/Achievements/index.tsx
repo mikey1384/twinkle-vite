@@ -305,7 +305,13 @@ export default function Achievements({
           width: 100%;
         `}
       >
-        {unlocks.length > 0 && <SettingsUnlocks items={unlocks} />}
+        {unlocks.length > 0 && (
+          <SettingsUnlocks
+            items={unlocks}
+            visitor={!isOwnProfile}
+            otherMember={isOwnProfile ? undefined : username}
+          />
+        )}
         {/* Summary Header */}
         <SurfaceCard
           mobileBleed
