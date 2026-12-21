@@ -9452,16 +9452,21 @@ export default function buildRequestHelpers({
 
     async loadProjectChannel({
       buildId,
+      subchannelId,
       limit,
       beforeMessageId
     }: {
       buildId: number;
+      subchannelId?: number;
       limit?: number;
       beforeMessageId?: number;
     }) {
       try {
         const params = new URLSearchParams();
         if (!beforeMessageId) params.set('includeActive', '1');
+        if (subchannelId && subchannelId > 0) {
+          params.set('subchannelId', String(subchannelId));
+        }
         if (limit) params.set('limit', String(limit));
         if (beforeMessageId) {
           params.set('beforeMessageId', String(beforeMessageId));
@@ -9479,16 +9484,21 @@ export default function buildRequestHelpers({
 
     async loadProjectChannelByChatId({
       channelId,
+      subchannelId,
       limit,
       beforeMessageId
     }: {
       channelId: number;
+      subchannelId?: number;
       limit?: number;
       beforeMessageId?: number;
     }) {
       try {
         const params = new URLSearchParams();
         if (!beforeMessageId) params.set('includeActive', '1');
+        if (subchannelId && subchannelId > 0) {
+          params.set('subchannelId', String(subchannelId));
+        }
         if (limit) params.set('limit', String(limit));
         if (beforeMessageId) {
           params.set('beforeMessageId', String(beforeMessageId));
@@ -9496,6 +9506,33 @@ export default function buildRequestHelpers({
         const query = params.toString();
         const { data } = await request.get(
           `${URL}/build/project-channel/by-channel/${channelId}${query ? `?${query}` : ''}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async createOrOpenBuildBranchSubchannel({
+      buildId,
+      branchBuildId,
+      branchTitle,
+      audienceMode
+    }: {
+      buildId: number;
+      branchBuildId?: number | null;
+      branchTitle?: string | null;
+      audienceMode?: 'team_all' | 'owner_and_founder';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/channel/branch-subchannels`,
+          {
+            ...(branchBuildId ? { branchBuildId } : {}),
+            ...(branchTitle ? { branchTitle } : {}),
+            ...(audienceMode ? { audienceMode } : {})
+          },
           auth()
         );
         return data;
@@ -9651,30 +9688,92 @@ export default function buildRequestHelpers({
     async askLumineOnProjectChannelMessage({
       buildId,
       messageId,
+      subchannelId,
       runRequestId,
       targetRunner,
       targetAgentId,
+      batteryOfferId,
       queueDraft,
       branchReview
     }: {
       buildId: number;
       messageId: number;
+      subchannelId?: number;
       runRequestId?: string;
       targetRunner?: 'builtin' | 'cli';
       queueDraft?: boolean;
       branchReview?: boolean;
       targetAgentId?: number | null;
+      batteryOfferId?: number | null;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/project-channel/messages/${messageId}/ask-lumine`,
           {
+            ...(subchannelId && subchannelId > 0 ? { subchannelId } : {}),
             ...(queueDraft ? { queueDraft } : {}),
             ...(branchReview ? { branchReview } : {}),
             ...(runRequestId ? { runRequestId } : {}),
             ...(targetRunner ? { targetRunner } : {}),
-            ...(targetAgentId ? { targetAgentId } : {})
+            ...(targetAgentId ? { targetAgentId } : {}),
+            ...(batteryOfferId && batteryOfferId > 0 ? { batteryOfferId } : {})
           },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async retryBuildChannelAskIntent({
+      buildId,
+      intentId,
+      targetRunner,
+      targetAgentId,
+      batteryOfferId,
+      queueDraft
+    }: {
+      buildId: number;
+      intentId: number;
+      targetRunner?: 'builtin' | 'cli' | null;
+      targetAgentId?: number | null;
+      batteryOfferId?: number | null;
+      queueDraft?: boolean;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/channel/ask-intents/${intentId}/retry`,
+          {
+            ...(targetRunner ? { targetRunner } : {}),
+            ...(targetAgentId ? { targetAgentId } : {}),
+            ...(batteryOfferId !== undefined ? { batteryOfferId } : {}),
+            ...(typeof queueDraft === 'boolean' ? { queueDraft } : {})
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async reconcileBuildChannelAskIntentByNonce({
+      buildId,
+      clientNonce,
+      subchannelId = 0
+    }: {
+      buildId: number;
+      clientNonce: string;
+      subchannelId?: number;
+    }) {
+      try {
+        const query =
+          subchannelId && subchannelId > 0
+            ? `?subchannelId=${encodeURIComponent(String(subchannelId))}`
+            : '';
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/channel/ask-intents/${encodeURIComponent(clientNonce)}${query}`,
           auth()
         );
         return data;
@@ -9687,6 +9786,62 @@ export default function buildRequestHelpers({
       try {
         const { data } = await request.get(
           `${URL}/build/${buildId}/channel/cli-agents`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async loadBuildChannelBatteryOffers({ buildId }: { buildId: number }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/channel/battery-offers`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async createBuildChannelBatteryOffer({
+      buildId,
+      capEnergyUnits,
+      percent
+    }: {
+      buildId: number;
+      capEnergyUnits?: number | null;
+      percent?: number | null;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/channel/battery-offers`,
+          {
+            ...(capEnergyUnits !== undefined && capEnergyUnits !== null
+              ? { capEnergyUnits }
+              : {}),
+            ...(percent !== undefined && percent !== null ? { percent } : {})
+          },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async revokeBuildChannelBatteryOffer({
+      buildId,
+      offerId
+    }: {
+      buildId: number;
+      offerId: number;
+    }) {
+      try {
+        const { data } = await request.delete(
+          `${URL}/build/${buildId}/channel/battery-offers/${offerId}`,
           auth()
         );
         return data;
@@ -9923,6 +10078,98 @@ export default function buildRequestHelpers({
         const { data } = await request.post(
           `${URL}/build/${buildId}/project-channel/credits`,
           { userId, role, sourceMessageId, artifactVersionId, note },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async loadBuildChannelShareholderAsks({ buildId }: { buildId: number }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/channel/shareholder-asks`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async setBuildShareholderAskSetting({
+      buildId,
+      allowShareholderAsk
+    }: {
+      buildId: number;
+      allowShareholderAsk: boolean;
+    }) {
+      try {
+        const { data } = await request.put(
+          `${URL}/build/${buildId}/channel/shareholder-ask-setting`,
+          { allowShareholderAsk },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async createBuildShareholderAsk({
+      buildId,
+      messageId
+    }: {
+      buildId: number;
+      messageId: number;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/channel/shareholder-asks`,
+          { messageId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async voteBuildShareholderAsk({
+      buildId,
+      requestId,
+      vote
+    }: {
+      buildId: number;
+      requestId: number;
+      vote: 'yes' | 'no';
+    }) {
+      try {
+        const { data } = await request.put(
+          `${URL}/build/${buildId}/channel/shareholder-asks/${requestId}/vote`,
+          { vote },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async decideBuildShareholderAsk({
+      buildId,
+      requestId,
+      decision
+    }: {
+      buildId: number;
+      requestId: number;
+      decision: 'approve' | 'dismiss';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/channel/shareholder-asks/${requestId}/decide`,
+          { decision },
           auth()
         );
         return data;

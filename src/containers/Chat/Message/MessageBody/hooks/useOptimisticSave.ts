@@ -114,11 +114,12 @@ export default function useOptimisticSave({
       profilePicUrl?: string;
       targetMessage?: any;
       crewAsk?: boolean;
+      lumineAskIntent?: Record<string, any> | null;
       settings?: Record<string, any>;
     }) {
       const isCielChat = partner?.id === CIEL_TWINKLE_ID;
       const isZeroChat = partner?.id === ZERO_TWINKLE_ID;
-      const { tempMessageId } = newMessage;
+      const { tempMessageId, lumineAskIntent } = newMessage;
       const post = {
         userId: newMessage.userId,
         content: newMessage.content,
@@ -157,13 +158,30 @@ export default function useOptimisticSave({
             (isCielChat &&
               (thinkHardState.ciel[subjectId] ?? thinkHardState.ciel.global)) ||
             (isZeroChat &&
-              (thinkHardState.zero[subjectId] ?? thinkHardState.zero.global))
+              (thinkHardState.zero[subjectId] ?? thinkHardState.zero.global)),
+          ...(lumineAskIntent ? { lumineAskIntent } : {})
         });
       } catch (error: any) {
         console.error('Failed to save optimistic chat message:', error);
         const isAIChat = isCielChat || isZeroChat;
         if (error?.aiUsagePolicy) {
           onAiUsagePolicyUpdate?.(error.aiUsagePolicy);
+        }
+        if (lumineAskIntent?.clientNonce) {
+          projectChannelChat?.notifyAskIntentSaveFailed?.({
+            clientNonce: String(lumineAskIntent.clientNonce),
+            content: newMessage.content,
+            channelId,
+            subchannelId: newMessage.subchannelId,
+            error
+          });
+          onRemoveTempMessage({
+            channelId,
+            subchannelId: newMessage.subchannelId,
+            topicId: newMessage.subjectId || 0,
+            tempMessageId
+          });
+          return;
         }
         // Not allowed to post in this topic (the rule changed, this tab was
         // behind, or a reply to the featured topic from the main chat): show
@@ -231,12 +249,16 @@ export default function useOptimisticSave({
         timeStamp,
         netCoins,
         aiUsagePolicy,
-        lumineAutoPrompt
+        lumineAutoPrompt,
+        askIntentReceipt
       } = savedMessage;
 
-      if (lumineAutoPrompt?.message && projectChannelChat?.onUpsertMessage) {
-        projectChannelChat.onUpsertMessage(lumineAutoPrompt.message);
+      const replyMessageFromServer =
+        askIntentReceipt?.message || lumineAutoPrompt?.message || null;
+      if (replyMessageFromServer && projectChannelChat?.onUpsertMessage) {
+        projectChannelChat.onUpsertMessage(replyMessageFromServer);
       } else if (
+        !askIntentReceipt &&
         lumineAutoPrompt?.triggered === false &&
         lumineAutoPrompt?.errorMessage &&
         projectChannelChat?.onShowActionError
@@ -244,6 +266,17 @@ export default function useOptimisticSave({
         projectChannelChat.onShowActionError(
           String(lumineAutoPrompt.errorMessage)
         );
+      }
+
+      const ackNonce = String(
+        lumineAskIntent?.clientNonce || askIntentReceipt?.clientNonce || ''
+      );
+      if (ackNonce || askIntentReceipt) {
+        projectChannelChat?.notifyAskIntentSaved?.({
+          clientNonce: ackNonce,
+          messageId: Number(messageId),
+          receipt: askIntentReceipt || null
+        });
       }
 
       if (!post.isNotification) {

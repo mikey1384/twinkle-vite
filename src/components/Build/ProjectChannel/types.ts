@@ -106,6 +106,9 @@ export interface ProjectChannelCliAgent {
   ownerProfilePicUrl?: string | null;
   agentName: string;
   providerLabel: string;
+  offerMode?: 'owner_self' | 'offered_to_founder' | 'branch_personal';
+  offeredState?: 'active' | 'paused' | 'withdrawn';
+  taskScope?: 'main_draft' | 'main_publish' | 'branch_draft';
   dailyTaskLimit?: number | null;
   tasksUsedToday?: number;
   isEnabled: boolean;
@@ -121,10 +124,214 @@ export interface ProjectChannelCliDutySummary {
   agents: ProjectChannelCliAgent[];
 }
 
+export type TeamBatteryOfferStatus =
+  | 'active'
+  | 'withdrawn'
+  | 'declined'
+  | 'exhausted'
+  | 'expired'
+  | 'revoked';
+
+export interface TeamBatteryOffer {
+  id: number;
+  rootBuildId: number;
+  channelId: number;
+  ownerUserId: number;
+  donorUserId: number;
+  donorUsername: string;
+  siteDayIndex: number;
+  resetAt: number;
+  capEnergyUnits: number;
+  donorBaseBatteryUnits: number;
+  heldEnergyUnits: number;
+  settledEnergyUnits: number;
+  remainingCapUnits: number;
+  availableEnergyUnits: number;
+  capPercent: number;
+  usedPercent: number;
+  availablePercent: number;
+  status: TeamBatteryOfferStatus;
+  hasInFlightHold: boolean;
+  createdAt: number;
+  updatedAt: number;
+  endedAt: number;
+}
+
+export interface TeamBatteryOfferReceipt {
+  id: number;
+  offerId: number;
+  rootBuildId: number;
+  channelId: number;
+  ownerUserId: number;
+  donorUserId: number;
+  donorUsername: string;
+  siteDayIndex: number;
+  sourceMessageId: number;
+  replyMessageId: number | null;
+  runRequestId: string;
+  heldEnergyUnits: number;
+  settledEnergyUnits: number;
+  releasedEnergyUnits: number;
+  settledPercent: number;
+  donorBaseBatteryUnits: number;
+  status: 'held' | 'settled' | 'released' | 'failed';
+  createdAt: number;
+  settledAt: number | null;
+}
+
+export interface TeamBatteryOffersViewerPayload {
+  role: 'founder' | 'donor' | 'none';
+  siteDayIndex: number;
+  resetAt: number;
+  canOffer: boolean;
+  myGiveableUnits?: number;
+  myBaseBatteryUnits?: number;
+  myOffer: TeamBatteryOffer | null;
+  offers: TeamBatteryOffer[];
+  recentReceipts: TeamBatteryOfferReceipt[];
+}
+
+export type ShareholderAskStatus =
+  | 'open'
+  | 'founder_approved'
+  | 'founder_dismissed'
+  | 'vote_passed'
+  | 'vote_rejected'
+  | 'vote_tied'
+  | 'cancelled_ineligible'
+  | 'cancelled_source_changed'
+  | 'cancelled_source_deleted'
+  | 'failed_energy'
+  | 'failed_dispatch';
+
+export type ShareholderAskVoteChoice = 'yes' | 'no';
+
+export interface ShareholderAskRequest {
+  id: number;
+  bindingId: number;
+  rootBuildId: number;
+  channelId: number;
+  subchannelId: number;
+  sourceMessageId: number;
+  sourceMessageHash: string;
+  requesterUserId: number;
+  requesterUsername: string;
+  founderUserId: number;
+  founderUsername: string;
+  status: ShareholderAskStatus;
+  outcomeReason: string | null;
+  deadlineAt: number;
+  resolvedAt: number | null;
+  resolvedByUserId: number | null;
+  runRequestId: string | null;
+  responseMessageId: number | null;
+  yesCount: number;
+  noCount: number;
+  viewerVote: ShareholderAskVoteChoice | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ShareholderAskChannelState {
+  allowShareholderAsk: boolean;
+  sharesEnabled: boolean;
+  windowSeconds: number;
+  viewerShares: number;
+  viewerIsShareholderTeammate: boolean;
+  viewerCanRequest: boolean;
+  requests: ShareholderAskRequest[];
+}
+
 export interface AskLumineTargetOptions {
   queueDraft?: boolean;
   targetRunner?: 'builtin' | 'cli';
   targetAgentId?: number | null;
+  batteryOfferId?: number | null;
+  subchannelId?: number;
+}
+
+export interface BuildBranchSubchannel {
+  id: number;
+  bindingId: number;
+  rootBuildId: number;
+  branchBuildId: number;
+  channelId: number;
+  subchannelId: number;
+  path: string;
+  label: string;
+  branchTitle: string;
+  branchNumber: number;
+  ownerUserId: number;
+  ownerUsername: string;
+  ownerProfilePicUrl: string | null;
+  status: 'active' | 'archived';
+  contributionStatus: string;
+  audienceMode: 'team_all' | 'owner_and_founder';
+  latestVersionNumber: number;
+  isEditable: boolean;
+  canAskLumine: boolean;
+  canSuggestToMain: boolean;
+  createdAt: number;
+  updatedAt: number;
+  archivedAt: number;
+}
+
+export interface ProjectChannelRoomPermissions {
+  subchannelId: number;
+  targetBuildId: number;
+  branchBuildId: number | null;
+  roomOwnerId: number;
+  roomLabel: string;
+  isBranchRoom: boolean;
+  isArchived: boolean;
+  canAskLumine: boolean;
+  canWrite: boolean;
+  canPreview: boolean;
+  canSuggestToMain: boolean;
+  canMergeToMain: boolean;
+  canUseCliRunner: boolean;
+}
+
+export interface TeamChatAskIntentEnvelope {
+  clientNonce: string;
+  armed: boolean;
+  targetRunner?: 'builtin' | 'cli' | null;
+  targetAgentId?: number | null;
+  queueDraft?: boolean;
+  batteryOfferId?: number | null;
+}
+
+export interface TeamChatAskIntentReceipt {
+  intentId: number;
+  clientNonce: string;
+  status:
+    | 'pending'
+    | 'dispatching'
+    | 'dispatched'
+    | 'completed'
+    | 'failed_dispatch'
+    | 'cancelled';
+  triggerKind:
+    | 'ask_lumine'
+    | 'owner_reply_to_lumine'
+    | 'owner_send_toggle'
+    | 'shareholder_vote';
+  channelId: number;
+  subchannelId: number;
+  buildId: number;
+  sourceMessageId: number | null;
+  replyMessageId: number | null;
+  runRequestId: string | null;
+  cliTaskId: number | null;
+  runnerKind: 'builtin' | 'cli';
+  targetAgentId: number | null;
+  queueDraft: boolean;
+  payerUserId: number;
+  failureCode: string | null;
+  failureMessage: string | null;
+  replayed?: boolean;
+  message?: ProjectChannelMessage | null;
+  dispatchStatus?: string | null;
 }
 
 export interface ProjectChannelTargetMessage {
@@ -146,6 +353,7 @@ export interface ProjectChannelMessage {
   } | null;
   id: number;
   channelId: number;
+  subchannelId?: number;
   userId: number;
   username: string;
   profilePicUrl: string | null;
@@ -178,6 +386,11 @@ export interface ProjectChannelMessage {
       ownerUsername?: string | null;
       taskStatus?: string | null;
       draftOnly?: boolean;
+      permittedOutput?: 'reply_only' | 'branch_draft' | 'main_draft' | 'main_publish';
+      shareholderAskRequestId?: number | null;
+      requesterUserId?: number | null;
+      requesterUsername?: string | null;
+      outcome?: string | null;
       isAgentOnline?: boolean | null;
       failureReason?: string | null;
     } | null;
@@ -216,6 +429,12 @@ export interface ProjectChannelSidebarSummary {
   buildOwnerId: number;
   lumineCliActive?: boolean;
   cliDuty?: ProjectChannelCliDutySummary;
+  batteryOffers?: TeamBatteryOffersViewerPayload;
+  shareholderAsk?: ShareholderAskChannelState;
+  branchSubchannels?: BuildBranchSubchannel[];
+  activeSubchannelId?: number;
+  activeBranch?: BuildBranchSubchannel | null;
+  roomPermissions?: ProjectChannelRoomPermissions;
 }
 
 export interface ProjectChannelState {
@@ -243,6 +462,12 @@ export interface ProjectChannelState {
   } | null;
   lumineCliActive?: boolean;
   cliDuty?: ProjectChannelCliDutySummary;
+  batteryOffers?: TeamBatteryOffersViewerPayload;
+  shareholderAsk?: ShareholderAskChannelState;
+  branchSubchannels?: BuildBranchSubchannel[];
+  activeSubchannelId?: number;
+  activeBranch?: BuildBranchSubchannel | null;
+  roomPermissions?: ProjectChannelRoomPermissions;
   channel: {
     id: number;
     pathId: number;

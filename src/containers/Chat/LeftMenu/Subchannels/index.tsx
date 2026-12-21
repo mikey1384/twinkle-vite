@@ -1,15 +1,44 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import Subchannel from './Subchannel';
 import { Link } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import { Color } from '~/constants/css';
-import { useAppContext, useChatContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { resolveColorValue } from '~/theme/resolveColor';
 import { chatSubnavRowClass } from '../../containers';
 import { contextGroupClass, contextRowClass } from '../styles';
+import {
+  getMainSubchannelLabel,
+  isTeamChatSubchannelChannel,
+  partitionSubchannelsForDisplay,
+  shouldReportSingleSubchannelError
+} from './subchannelDisplayHelpers';
+
+const archivedToggleBtnClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: calc(100% - 1.2rem);
+  margin: 0.45rem 0.6rem 0.2rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid ${Color.borderGray()};
+  border-radius: 8px;
+  background: ${Color.wellGray(0.45)};
+  color: ${Color.darkerGray()};
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: ${Color.highlightGray()};
+    }
+  }
+`;
 
 function SubChannels({
   currentChannel,
@@ -28,6 +57,8 @@ function SubChannels({
   subchannelObj: any;
   subchannelPath?: string;
 }) {
+  const viewerUserId = useKeyContext((v) => v.myState.userId);
+  const [archivedOpen, setArchivedOpen] = useState(false);
   const chatUnreadRole = useRoleColor('chatUnread', {
     fallback: 'logoBlue'
   });
@@ -43,7 +74,18 @@ function SubChannels({
         result.push(subchannel);
       }
     }
-    if (result.length === 1) {
+    const isTeamChat = isTeamChatSubchannelChannel({
+      selectedChannelId,
+      currentChannel,
+      subchannels: result
+    });
+    if (
+      shouldReportSingleSubchannelError({
+        selectedChannelId,
+        subchannelCount: result.length,
+        isTeamChat
+      })
+    ) {
       reportError({
         componentPath: 'LeftMenu/Subchannels',
         message: `Only one subchannel in channel ${selectedChannelId}.\n\nSubchannelIds: ${JSON.stringify(
@@ -53,7 +95,42 @@ function SubChannels({
     }
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedChannelId, subchannelIds, subchannelObj]);
+  }, [selectedChannelId, subchannelIds, subchannelObj, currentChannel?.projectChannel]);
+
+  const isTeamChat = useMemo(
+    () =>
+      isTeamChatSubchannelChannel({
+        selectedChannelId,
+        currentChannel,
+        subchannels
+      }),
+    [selectedChannelId, currentChannel, subchannels]
+  );
+
+  const mainLabel = useMemo(
+    () =>
+      getMainSubchannelLabel({
+        selectedChannelId,
+        isTeamChat
+      }),
+    [selectedChannelId, isTeamChat]
+  );
+
+  const { activeSubchannels, archivedBranchSubchannels } = useMemo(
+    () => partitionSubchannelsForDisplay(subchannels),
+    [subchannels]
+  );
+
+  const hasSelectedArchived = useMemo(
+    () =>
+      Boolean(
+        subchannelPath &&
+          archivedBranchSubchannels.some((s) => s.path === subchannelPath)
+      ),
+    [archivedBranchSubchannels, subchannelPath]
+  );
+  const showArchivedList = archivedOpen || hasSelectedArchived;
+
   const currentChannelNumUnreads = useMemo(() => {
     return currentChannel?.numUnreads || 0;
   }, [currentChannel?.numUnreads]);
@@ -75,7 +152,7 @@ function SubChannels({
   return (
     <ErrorBoundary componentPath="Chat/LeftMenu/Subchannels">
       <div
-        aria-label="Subchannels"
+        aria-label={isTeamChat ? 'Team Chat Rooms' : 'Subchannels'}
         tabIndex={0}
         className={cx(css`
           margin-top: 1rem;
@@ -96,14 +173,16 @@ function SubChannels({
           }
           a {
             flex-shrink: 0;
-            &:hover {
-              text-decoration: none;
+            @media (hover: hover) and (pointer: fine) {
+              &:hover {
+                text-decoration: none;
+              }
             }
           }
         `, contextGroupClass)}
       >
         <Link
-          title="Main (Wordle)"
+          title={mainLabel}
           className={cx(chatSubnavRowClass, contextRowClass, !subchannelPath && 'active')}
           aria-current={!subchannelPath ? 'page' : undefined}
           onClick={() =>
@@ -116,7 +195,7 @@ function SubChannels({
         >
             <Icon icon="home" />
               <span className="chat-context-label">
-                Main (Wordle)
+                {mainLabel}
               </span>
               {badgeShown && (
                 <div
@@ -138,7 +217,7 @@ function SubChannels({
                 />
               )}
         </Link>
-        {subchannels.map((subchannel) => {
+        {activeSubchannels.map((subchannel) => {
           return (
             <Subchannel
               key={subchannel.id}
@@ -147,10 +226,37 @@ function SubChannels({
               selectedChannelId={selectedChannelId}
               subchannel={subchannel}
               subchannelPath={subchannelPath}
+              viewerUserId={viewerUserId}
               onUpdateLastSubchannelPath={onUpdateLastSubchannelPath}
             />
           );
         })}
+        {archivedBranchSubchannels.length > 0 && (
+          <>
+            <button
+              type="button"
+              className={archivedToggleBtnClass}
+              aria-expanded={showArchivedList}
+              onClick={() => setArchivedOpen((prev) => !prev)}
+            >
+              <span>Archived ({archivedBranchSubchannels.length})</span>
+              <Icon icon={showArchivedList ? 'chevron-up' : 'chevron-down'} />
+            </button>
+            {showArchivedList &&
+              archivedBranchSubchannels.map((subchannel) => (
+                <Subchannel
+                  key={subchannel.id}
+                  chatUnreadColor={chatUnreadColor}
+                  currentPathId={currentPathId}
+                  selectedChannelId={selectedChannelId}
+                  subchannel={subchannel}
+                  subchannelPath={subchannelPath}
+                  viewerUserId={viewerUserId}
+                  onUpdateLastSubchannelPath={onUpdateLastSubchannelPath}
+                />
+              ))}
+          </>
+        )}
       </div>
     </ErrorBoundary>
   );

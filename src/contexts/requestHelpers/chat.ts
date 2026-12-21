@@ -4197,18 +4197,27 @@ export default function chatRequestHelpers({
       targetSubject,
       isCielChat,
       isZeroChat,
-      thinkHard
+      thinkHard,
+      lumineAskIntent
     }: {
-      message: string;
+      message: string | Record<string, any>;
       targetMessageId: number;
       targetSubject: string;
       isCielChat: boolean;
       isZeroChat: boolean;
       thinkHard: boolean;
+      lumineAskIntent?: Record<string, any> | null;
     }) {
       try {
         const {
-          data: { messageId, timeStamp, netCoins, aiUsagePolicy }
+          data: {
+            messageId,
+            timeStamp,
+            netCoins,
+            aiUsagePolicy,
+            lumineAutoPrompt,
+            askIntentReceipt
+          }
         } = await request.post(
           `${URL}/chat`,
           {
@@ -4223,11 +4232,19 @@ export default function chatRequestHelpers({
             targetSubject,
             isCielChat,
             isZeroChat,
-            thinkHard
+            thinkHard,
+            ...(lumineAskIntent ? { lumineAskIntent } : {})
           },
           auth()
         );
-        return { messageId, timeStamp, netCoins, aiUsagePolicy };
+        return {
+          messageId,
+          timeStamp,
+          netCoins,
+          aiUsagePolicy,
+          lumineAutoPrompt,
+          askIntentReceipt
+        };
       } catch (error) {
         return handleChatError(error);
       }

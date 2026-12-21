@@ -9,13 +9,17 @@ import {
 } from '~/components/ZeroPic/lumineAvatar';
 import AskLumineSplitButton from './AskLumineSplitButton';
 import ProjectChannelLumineBody from './ProjectChannelLumineBody';
+import ShareholderAskCard from './ShareholderAskCard';
 import { formatCompactReplyPreviewText } from './lumineReplyHelpers';
+import { findShareholderRequestForMessage } from './shareholderAskHelpers';
 import type {
   AskLumineTargetOptions,
   ProjectChannelCliDutySummary,
   ProjectChannelLiveRunState,
   ProjectChannelMessage,
-  ProjectChannelVoteKind
+  ProjectChannelVoteKind,
+  ShareholderAskChannelState,
+  ShareholderAskVoteChoice
 } from './types';
 import {
   authorNameClass,
@@ -79,7 +83,12 @@ export default function ProjectMessageRow({
   onInspectPreview,
   onInspectDiff,
   onToggleVote,
-  onReply
+  onReply,
+  viewerUserId = 0,
+  shareholderAsk,
+  onCreateShareholderAsk,
+  onVoteShareholderAsk,
+  onDecideShareholderAsk
 }: {
   surface?: 'chat' | 'studio';
   message: ProjectChannelMessage;
@@ -90,6 +99,8 @@ export default function ProjectMessageRow({
   publishedArtifactVersionId?: number;
   ownerUsername: string;
   isFounder: boolean;
+  viewerUserId?: number;
+  shareholderAsk?: ShareholderAskChannelState | null;
   askQueue?: AskQueue;
   activeRunState?: 'idle' | 'running' | 'paused';
   actionBusyId: string;
@@ -106,6 +117,15 @@ export default function ProjectMessageRow({
   onInspectDiff: (messageId: number, paths: string[]) => void;
   onToggleVote: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
   onReply?: (message: ProjectChannelMessage) => void;
+  onCreateShareholderAsk?: (messageId: number) => Promise<void> | void;
+  onVoteShareholderAsk?: (
+    requestId: number,
+    vote: ShareholderAskVoteChoice
+  ) => Promise<void> | void;
+  onDecideShareholderAsk?: (
+    requestId: number,
+    decision: 'approve' | 'dismiss'
+  ) => Promise<void> | void;
 }) {
   const meta = message.meta;
   const isLumineCard =
@@ -304,44 +324,67 @@ export default function ProjectMessageRow({
             isFounder={isFounder}
             busy={activeRunState === 'running'}
           />
-        ) : (isFounder &&
-          onAskLumine &&
-          !message.isNotification &&
-          Boolean(message.content?.trim())) ||
-        meta?.kind === 'member_idea' ||
-        message.votes.upvote_idea > 0 ? (
-          <div className={voteRowClass}>
-            {isFounder &&
-            onAskLumine &&
-            !message.isNotification &&
-            Boolean(message.content?.trim()) ? (
-              <AskLumineSplitButton
+        ) : (
+          <>
+            {(isFounder &&
+              onAskLumine &&
+              !message.isNotification &&
+              Boolean(message.content?.trim())) ||
+            meta?.kind === 'member_idea' ||
+            message.votes.upvote_idea > 0 ? (
+              <div className={voteRowClass}>
+                {isFounder &&
+                onAskLumine &&
+                !message.isNotification &&
+                Boolean(message.content?.trim()) ? (
+                  <AskLumineSplitButton
+                    messageId={message.id}
+                    cliDuty={cliDuty}
+                    busy={actionBusyId === `ask-${message.id}`}
+                    askQueue={askQueue}
+                    disabled={activeRunState === 'running'}
+                    testIdPrefix="ask-lumine-btn"
+                    onAskLumine={onAskLumine}
+                  />
+                ) : null}
+                {meta?.kind === 'member_idea' || message.votes.upvote_idea > 0 ? (
+                  <button
+                    type="button"
+                    className={votePillClass}
+                    data-active={upvoteActive ? 'true' : 'false'}
+                    disabled={actionBusyId === `vote-${message.id}-upvote_idea`}
+                    onClick={() => onToggleVote(message.id, 'upvote_idea')}
+                  >
+                    <span aria-hidden="true">✨</span>
+                    Upvote idea
+                    {message.votes.upvote_idea > 0
+                      ? ` · ${message.votes.upvote_idea}`
+                      : ''}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {!message.isNotification && shareholderAsk ? (
+              <ShareholderAskCard
                 messageId={message.id}
-                cliDuty={cliDuty}
-                busy={actionBusyId === `ask-${message.id}`}
-                askQueue={askQueue}
-                disabled={activeRunState === 'running'}
-                testIdPrefix="ask-lumine-btn"
-                onAskLumine={onAskLumine}
+                hasMessageContent={Boolean(message.content?.trim())}
+                activeSubchannelId={Number(message.subchannelId || 0)}
+                shareholderAsk={shareholderAsk}
+                request={findShareholderRequestForMessage(
+                  shareholderAsk,
+                  message.id
+                )}
+                viewerUserId={viewerUserId}
+                isFounder={isFounder}
+                ownerUsername={ownerUsername}
+                busyId={actionBusyId}
+                onCreateRequest={onCreateShareholderAsk}
+                onVote={onVoteShareholderAsk}
+                onDecide={onDecideShareholderAsk}
               />
             ) : null}
-            {meta?.kind === 'member_idea' || message.votes.upvote_idea > 0 ? (
-              <button
-                type="button"
-                className={votePillClass}
-                data-active={upvoteActive ? 'true' : 'false'}
-                disabled={actionBusyId === `vote-${message.id}-upvote_idea`}
-                onClick={() => onToggleVote(message.id, 'upvote_idea')}
-              >
-                <span aria-hidden="true">✨</span>
-                Upvote idea
-                {message.votes.upvote_idea > 0
-                  ? ` · ${message.votes.upvote_idea}`
-                  : ''}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+          </>
+        )}
       </div>
     </div>
   );

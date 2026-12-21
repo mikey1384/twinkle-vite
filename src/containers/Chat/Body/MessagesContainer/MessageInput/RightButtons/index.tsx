@@ -5,6 +5,9 @@ import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
 
 export default function RightButtons({
+  askLumineArmed = false,
+  askLumineDisabled = false,
+  askLumineToggleShown = false,
   buttonColor: _buttonColor,
   currentTransactionId,
   inputText,
@@ -24,11 +27,15 @@ export default function RightButtons({
   onSetTransactionModalShown,
   onSetUploadModalShown,
   onSelectVideoButtonClick,
+  onToggleAskLumine,
   onWandButtonClick,
   selectedChannelId,
   socketConnected,
   wandButtonShown = false
 }: {
+  askLumineArmed?: boolean;
+  askLumineDisabled?: boolean;
+  askLumineToggleShown?: boolean;
   buttonColor: string;
   currentTransactionId: number;
   inputText: string;
@@ -48,6 +55,7 @@ export default function RightButtons({
   onSetFileObj: (fileObj: any) => void;
   onSetTransactionModalShown: (shown: boolean) => void;
   onSetUploadModalShown: (shown: boolean) => void;
+  onToggleAskLumine?: () => void;
   onWandButtonClick?: () => void;
   selectedChannelId: number;
   socketConnected: boolean;
@@ -111,6 +119,9 @@ export default function RightButtons({
           during a reply without unmounting the dialog or discarding its draft. */}
       <div style={{ display: showStopButton ? 'none' : 'contents' }}>
         <DefaultButtons
+          askLumineArmed={askLumineArmed}
+          askLumineDisabled={askLumineDisabled}
+          askLumineToggleShown={askLumineToggleShown}
           currentTransactionId={currentTransactionId}
           inputText={inputText}
           isChatBanned={isChatBanned}
@@ -127,6 +138,7 @@ export default function RightButtons({
           onSetFileObj={onSetFileObj}
           onSetTransactionModalShown={onSetTransactionModalShown}
           onSetUploadModalShown={onSetUploadModalShown}
+          onToggleAskLumine={onToggleAskLumine}
           onWandButtonClick={onWandButtonClick}
           selectedChannelId={selectedChannelId}
           socketConnected={socketConnected}

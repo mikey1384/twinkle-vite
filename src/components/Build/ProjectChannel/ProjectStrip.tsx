@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import { getProjectChannelDisplayedMemberCount } from '~/helpers/projectChannelMemberCount';
 import RunnerSelectorPill from './RunnerSelectorPill';
+import ShareholderAskSettings from './ShareholderAskSettings';
 import type {
   LumineDutyMode,
   ProjectChannelCliAgent,
@@ -68,13 +69,17 @@ export default function ProjectStrip({
   onOpenArchivedForum,
   archivedForumThreadCount = 0,
   chatHeaderExtras,
-  studioTeamMenuItems
+  studioTeamMenuItems,
+  shareholderAskSettingBusy = false,
+  onToggleShareholderAskSetting
 }: {
   surface: 'chat' | 'studio';
   state: ProjectChannelState;
   viewerUserId?: number;
   cliDutyBusy?: boolean;
   dutySaving?: boolean;
+  shareholderAskSettingBusy?: boolean;
+  onToggleShareholderAskSetting?: (allowShareholderAsk: boolean) => Promise<void> | void;
   onDutyModeChange?: (mode: LumineDutyMode) => void;
   onSetDefaultRunner?: (defaultCliAgentId: number | null) => Promise<void> | void;
   onAssignCliAgent?: (input: {
@@ -100,6 +105,7 @@ export default function ProjectStrip({
   studioTeamMenuItems?: ConsolidatedChatMenuItem[];
 }) {
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -123,8 +129,13 @@ export default function ProjectStrip({
     };
   }, [overflowOpen]);
 
-  const versionLabel =
-    state.build.latestVersionNumber > 0
+  const activeBranch = state.activeBranch || null;
+  const isBranchRoom = Boolean(activeBranch);
+  const versionLabel = activeBranch
+    ? activeBranch.status === 'archived'
+      ? `Merged · v${activeBranch.latestVersionNumber || 1}`
+      : `Branch v${activeBranch.latestVersionNumber || 1}`
+    : state.build.latestVersionNumber > 0
       ? `v${state.build.latestVersionNumber}`
       : state.build.isPublic
         ? 'Live'
@@ -204,30 +215,45 @@ export default function ProjectStrip({
             <div className={projectStripMetaClass}>
               <div className={projectStripTitleRowClass}>
                 <span className={projectStripTitleClass}>
-                  {state.build.title}
+                  {activeBranch ? activeBranch.label : state.build.title}
                 </span>
                 <span className={versionPillClass}>{versionLabel}</span>
               </div>
               <div className={projectStripSubRowClass}>
-                <span>By {state.build.ownerUsername}</span>
-                {state.channel ? (
+                {activeBranch ? (
                   <span>
-                    {' '}
-                    &middot; {displayedMemberCount}{' '}
-                    {displayedMemberCount === 1 ? 'member' : 'members'}
+                    {Number(activeBranch.ownerUserId) === Number(viewerUserId)
+                      ? 'Your branch · Your Lumine'
+                      : `${activeBranch.ownerUsername || 'Teammate'}’s branch`}
+                    {activeBranch.status === 'archived' ? ' · Read-only' : ''}
                   </span>
-                ) : null}
+                ) : (
+                  <>
+                    <span>By {state.build.ownerUsername}</span>
+                    {state.channel ? (
+                      <span>
+                        {' '}
+                        &middot; {displayedMemberCount}{' '}
+                        {displayedMemberCount === 1 ? 'member' : 'members'}
+                      </span>
+                    ) : null}
+                  </>
+                )}
               </div>
             </div>
           </div>
         )}
 
         <div className={projectStripActionsClass}>
-          {state.link && state.permissions.isFounder ? (
+          {state.link && state.permissions.isFounder && !isBranchRoom ? (
             <RunnerSelectorPill
               key={state.build.id}
               buildId={state.build.id}
+              buildTitle={state.build.title}
+              ownerUserId={state.build.ownerId}
+              ownerUsername={state.build.ownerUsername}
               cliDuty={state.cliDuty}
+              batteryOffers={state.batteryOffers}
               isFounder={state.permissions.isFounder}
               canAssignAgent={state.permissions.canWrite}
               viewerUserId={viewerUserId}
@@ -238,22 +264,50 @@ export default function ProjectStrip({
               onRemoveAgent={onRemoveCliAgent}
             />
           ) : null}
+          {state.link &&
+          state.permissions.isFounder &&
+          !isBranchRoom &&
+          onToggleShareholderAskSetting ? (
+            <button
+              type="button"
+              className={subtleBtnClass}
+              aria-label="Project settings"
+              aria-expanded={settingsOpen}
+              data-testid="project-settings-toggle-btn"
+              onClick={() => setSettingsOpen((prev) => !prev)}
+            >
+              <Icon icon="cog" />
+              <span className={desktopOnlyActionClass}>Settings</span>
+            </button>
+          ) : null}
           {surface === 'chat' ? (
             <>
-              <button
-                type="button"
-                className={playBtnClass}
-                onClick={onOpenPlay}
-              >
-                <Icon icon="play" />
-                Play
-              </button>
+              {isBranchRoom && activeBranch?.canSuggestToMain ? (
+                <button
+                  type="button"
+                  className={playBtnClass}
+                  onClick={onOpenStudio}
+                  title="Review draft and suggest saved revision to Main"
+                >
+                  <Icon icon="code-branch" />
+                  Suggest to Main
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={playBtnClass}
+                  onClick={onOpenPlay}
+                >
+                  <Icon icon="play" />
+                  Play
+                </button>
+              )}
               <button
                 type="button"
                 className={`${openStudioBtnClass} ${desktopOnlyActionClass}`}
                 onClick={onOpenStudio}
               >
-                Open Studio &rarr;
+                {isBranchRoom ? 'Open Branch' : 'Open Studio'} &rarr;
               </button>
             </>
           ) : (
@@ -460,6 +514,22 @@ export default function ProjectStrip({
           </div>
         </div>
       </div>
+      {state.link &&
+      state.permissions.isFounder &&
+      !isBranchRoom &&
+      settingsOpen &&
+      onToggleShareholderAskSetting ? (
+        <ShareholderAskSettings
+          allowShareholderAsk={Boolean(
+            state.shareholderAsk?.allowShareholderAsk
+          )}
+          hasOpenRequest={Boolean(
+            state.shareholderAsk?.requests?.some((r) => r.status === 'open')
+          )}
+          busy={shareholderAskSettingBusy}
+          onToggle={onToggleShareholderAskSetting}
+        />
+      ) : null}
     </div>
   );
 }

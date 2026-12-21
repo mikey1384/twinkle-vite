@@ -408,13 +408,13 @@ export default function Main({
     [channelsObj, selectedChannelId]
   );
   const currentChannelIdForProject = Number(currentChannel?.id || 0);
+  const currentSubchannelIdForProject = Number(selectedSubchannelId || 0);
   const canHaveProjectChannel =
     !chatType &&
     currentChannelIdForProject > 0 &&
     currentChannelIdForProject !== GENERAL_CHAT_ID &&
     !currentChannel?.twoPeople &&
-    !currentChannel?.isClass &&
-    !selectedSubchannelId;
+    !currentChannel?.isClass;
   const [linkedProjectChannel, setLinkedProjectChannel] =
     useState<ProjectChannelState | null>(null);
 
@@ -424,7 +424,10 @@ export default function Main({
     if (!canHaveProjectChannel || !loadProjectChannelByChatId) {
       return;
     }
-    loadProjectChannelByChatId({ channelId: currentChannelIdForProject })
+    loadProjectChannelByChatId({
+      channelId: currentChannelIdForProject,
+      subchannelId: currentSubchannelIdForProject
+    })
       .then((data: any) => {
         if (cancelled) return;
         if (data && data.link && data.build) {
@@ -442,6 +445,7 @@ export default function Main({
   }, [
     canHaveProjectChannel,
     currentChannelIdForProject,
+    currentSubchannelIdForProject,
     loadProjectChannelByChatId
   ]);
 
@@ -1273,6 +1277,7 @@ export default function Main({
             >
               <ProjectChannelChatProvider
                 initialState={matchingLinkedProjectChannel}
+                activeSubchannelId={currentSubchannelIdForProject}
                 onUnlinked={() => setLinkedProjectChannel(null)}
               >
                 <div

@@ -4,7 +4,7 @@ import { getTactileActionClass } from '~/components/ContentActions';
 import ProjectChannelScreenshot from './ProjectChannelScreenshot';
 import Icon from '~/components/Icon';
 import RichText from '~/components/Texts/RichText';
-import { mobileMaxWidth } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import LumineLiveActivityCard from './LumineLiveActivityCard';
 import { resolvePublishedMessageState } from './publishStateHelpers';
 import {
@@ -232,6 +232,28 @@ export default function ProjectChannelLumineBody({
           </RichText>
         </div>
       )}
+
+      {!isBuilding &&
+      (meta?.cliMeta?.permittedOutput === 'reply_only' ||
+        Boolean(meta?.cliMeta?.shareholderAskRequestId)) ? (
+        <div
+          data-testid={`shareholder-reply-only-note-${messageId}`}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            fontSize: '1.18rem',
+            color: Color.darkGray(),
+            marginTop: '0.2rem'
+          }}
+        >
+          <Icon icon="lock" style={{ fontSize: '1.05rem' }} />
+          <span>
+            Only {ownerUsername || 'the founder'} can apply changes to the main
+            project or publish.
+          </span>
+        </div>
+      ) : null}
 
       {isPendingProposal ? (
         isFounder && onApproveProposal ? (

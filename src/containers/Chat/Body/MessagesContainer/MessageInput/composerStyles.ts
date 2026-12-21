@@ -271,3 +271,186 @@ export const composerChatWandButtonClass = css`
     }
   }
 `;
+
+export const composerAskLumineToggleClass = css`
+  &&&& {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    height: 4rem;
+    padding: 0 1.1rem;
+    border-radius: 999px;
+    border: 1px solid #dad9e9;
+    background: #ffffff;
+    color: #595078;
+    font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+      background-color 0.14s ease,
+      border-color 0.14s ease,
+      color 0.14s ease,
+      opacity 0.14s ease;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+    }
+
+    &[aria-checked='true'] {
+      background: #f0ebff;
+      border-color: #bba5f2;
+      color: #5d34b1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${Color.logoBlue()};
+      outline-offset: 2px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        background: #f5f3ff;
+        border-color: #c4b5fd;
+        color: #5d34b1;
+      }
+      &[aria-checked='true']:hover:not(:disabled) {
+        background: #e7ddff;
+      }
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    @media (max-width: ${mobileMaxWidth}) {
+      height: 36px;
+      min-height: 36px;
+      padding: 0 9px;
+      gap: 6px;
+      font-size: clamp(11.5px, 1.3rem, 13px);
+    }
+
+    @media (max-width: 345px) {
+      padding: 0 6px;
+      gap: 5px;
+      font-size: 11px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+`;
+
+export const composerAskLumineSwitchTrackClass = css`
+  display: inline-flex;
+  align-items: center;
+  width: 28px;
+  height: 16px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #bdc3d1;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease;
+
+  &[data-checked='true'] {
+    background: #7650d4;
+  }
+
+  &::after {
+    content: '';
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(40, 51, 78, 0.22);
+    transition: transform 0.14s ease;
+  }
+
+  &[data-checked='true']::after {
+    transform: translateX(12px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &::after {
+      transition: none;
+    }
+  }
+`;
+
+export const composerAskLumineBannerClass = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+  margin: 0 0 0.65rem;
+  padding: 0.65rem 0.95rem;
+  border-radius: 10px;
+  background: #f0ecff;
+  border: 1px solid #ddd6fe;
+  color: #5b3da8;
+  font-size: 1.25rem;
+  line-height: 1.35;
+
+  &[data-tone='warn'] {
+    background: #fff4eb;
+    border-color: #fed7aa;
+    color: #9a3412;
+  }
+
+  @media (max-width: ${mobileMaxWidth}) {
+    margin: 0 0 0.5rem;
+    padding: 0.55rem 0.8rem;
+    font-size: 1.2rem;
+  }
+`;
+
+export const composerAskLumineActionBtnClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 28px;
+  padding: 0.2rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #c4b5fd;
+  background: #ffffff;
+  color: #5b3da8;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:focus-visible {
+    outline: 2px solid ${Color.logoBlue()};
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: #f5f3ff;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+`;

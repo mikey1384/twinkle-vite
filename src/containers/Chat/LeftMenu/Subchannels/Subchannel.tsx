@@ -3,9 +3,27 @@ import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Link } from 'react-router-dom';
 import { canonicalUnreadBadgeIsShown } from '~/helpers/chatUnreadProjection';
-import { cx } from '@emotion/css';
+import { css, cx } from '@emotion/css';
+import { Color } from '~/constants/css';
 import { chatSubnavRowClass } from '../../containers';
 import { contextRowClass } from '../styles';
+import { formatBranchSubchannelSubtitle } from './subchannelDisplayHelpers';
+
+const branchLabelStackClass = css`
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.1rem;
+`;
+
+const branchSubtitleClass = css`
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: ${Color.gray()};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
 
 export default function Subchannel({
   chatUnreadColor,
@@ -13,6 +31,7 @@ export default function Subchannel({
   selectedChannelId,
   subchannel,
   subchannelPath = '',
+  viewerUserId = 0,
   onUpdateLastSubchannelPath
 }: {
   chatUnreadColor: string;
@@ -20,6 +39,7 @@ export default function Subchannel({
   selectedChannelId: number;
   subchannel: any;
   subchannelPath?: string;
+  viewerUserId?: number;
   onUpdateLastSubchannelPath: ({
     channelId,
     path
@@ -40,12 +60,30 @@ export default function Subchannel({
   const badgeShown =
     !subchannelSelected && canonicalUnreadBadgeIsShown(numUnreads);
 
+  const branchSubtitle = useMemo(
+    () =>
+      formatBranchSubchannelSubtitle({
+        branchMeta: subchannel?.branchSubchannel,
+        viewerUserId
+      }),
+    [subchannel?.branchSubchannel, viewerUserId]
+  );
+
+  const isArchivedBranch = subchannel?.branchSubchannel?.status === 'archived';
+  const resolvedIcon =
+    subchannel?.icon || (subchannel?.branchSubchannel ? 'code-branch' : 'comments');
+
   return (
     <ErrorBoundary componentPath="Chat/LeftMenu/Subchannels/Subchannel">
       <Link
         key={subchannel.id}
-        title={subchannel.label}
+        title={
+          branchSubtitle
+            ? `${subchannel.label} · ${branchSubtitle}`
+            : subchannel.label
+        }
         className={cx(chatSubnavRowClass, contextRowClass, subchannelSelected && 'active')}
+        style={isArchivedBranch ? { opacity: 0.78 } : undefined}
         aria-current={subchannelSelected ? 'page' : undefined}
         to={`/chat/${currentPathId}/${subchannel.path}`}
         onClick={() =>
@@ -55,9 +93,12 @@ export default function Subchannel({
           })
         }
       >
-          <Icon icon={subchannel.icon} />
-            <span className="chat-context-label">
-              {subchannel.label}
+          <Icon icon={resolvedIcon} />
+            <span className={cx('chat-context-label', branchSubtitle && branchLabelStackClass)}>
+              <span>{subchannel.label}</span>
+              {branchSubtitle ? (
+                <span className={branchSubtitleClass}>{branchSubtitle}</span>
+              ) : null}
             </span>
             {badgeShown && (
               <div

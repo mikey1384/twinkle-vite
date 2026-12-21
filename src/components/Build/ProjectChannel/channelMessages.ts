@@ -39,9 +39,11 @@ export function normalizeChannelMessage(
   }
 
   const targetId = Number(msg.targetMessageId ?? msg.targetMessage?.id);
+  const subchannelId = Math.max(0, Math.floor(Number(msg.subchannelId || 0)));
   return {
     id,
     channelId: activeChannelId,
+    ...(subchannelId > 0 ? { subchannelId } : { subchannelId: 0 }),
     userId: Number(msg.userId || 0),
     username: String(msg.username || 'Member'),
     profilePicUrl: msg.profilePicUrl || null,
@@ -68,11 +70,16 @@ export function buildAskLumineRequest(
   messageId: number,
   target?: AskLumineTargetOptions
 ) {
+  const isBranch = Boolean(target?.subchannelId && target.subchannelId > 0);
   return {
     buildId,
     messageId,
+    ...(isBranch ? { subchannelId: target!.subchannelId } : {}),
     ...(target?.queueDraft ? { queueDraft: true } : {}),
     ...(target?.targetRunner ? { targetRunner: target.targetRunner } : {}),
-    ...(target?.targetAgentId ? { targetAgentId: target.targetAgentId } : {})
+    ...(target?.targetAgentId ? { targetAgentId: target.targetAgentId } : {}),
+    ...(!isBranch && target?.batteryOfferId && target.batteryOfferId > 0
+      ? { batteryOfferId: target.batteryOfferId }
+      : {})
   };
 }

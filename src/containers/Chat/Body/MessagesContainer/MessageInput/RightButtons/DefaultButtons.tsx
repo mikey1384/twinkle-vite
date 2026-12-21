@@ -4,6 +4,9 @@ import Loading from '~/components/Loading';
 import { mb } from '~/constants/defaultValues';
 
 export default function DefaultButtons({
+  askLumineArmed = false,
+  askLumineDisabled = false,
+  askLumineToggleShown = false,
   currentTransactionId,
   isChatBanned,
   isAiUsageBlocked,
@@ -19,11 +22,15 @@ export default function DefaultButtons({
   onSetTransactionModalShown,
   onSetUploadModalShown,
   onSelectVideoButtonClick,
+  onToggleAskLumine,
   onWandButtonClick,
   selectedChannelId,
   socketConnected,
   wandButtonShown = false
 }: {
+  askLumineArmed?: boolean;
+  askLumineDisabled?: boolean;
+  askLumineToggleShown?: boolean;
   currentTransactionId: number;
   inputText: string;
   isChatBanned: boolean;
@@ -40,6 +47,7 @@ export default function DefaultButtons({
   onSetFileObj: (fileObj: any) => void;
   onSetTransactionModalShown: (shown: boolean) => void;
   onSetUploadModalShown: (shown: boolean) => void;
+  onToggleAskLumine?: () => void;
   onWandButtonClick?: () => void;
   selectedChannelId: number;
   socketConnected: boolean;
@@ -48,6 +56,9 @@ export default function DefaultButtons({
   return (
     <>
       <AddButtons
+        askLumineArmed={askLumineArmed}
+        askLumineDisabled={askLumineDisabled}
+        askLumineToggleShown={askLumineToggleShown}
         channelId={selectedChannelId}
         disabled={
           isRestrictedChannel ||
@@ -64,6 +75,7 @@ export default function DefaultButtons({
         onFilesSelect={handleFilesSelect}
         onSelectVideoButtonClick={onSelectVideoButtonClick}
         onSetTransactionModalShown={onSetTransactionModalShown}
+        onToggleAskLumine={onToggleAskLumine}
         onWandButtonClick={onWandButtonClick}
         isTwoPeopleChannel={isTwoPeopleChannel}
         wandButtonShown={wandButtonShown}

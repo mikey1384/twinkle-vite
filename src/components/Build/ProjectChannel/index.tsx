@@ -158,6 +158,18 @@ export default function ProjectChannel({
   const cancelBuildChannelCliTask = useAppContext(
     (v) => v.requestHelpers.cancelBuildChannelCliTask
   );
+  const setBuildShareholderAskSetting = useAppContext(
+    (v) => v.requestHelpers.setBuildShareholderAskSetting
+  );
+  const createBuildShareholderAsk = useAppContext(
+    (v) => v.requestHelpers.createBuildShareholderAsk
+  );
+  const voteBuildShareholderAsk = useAppContext(
+    (v) => v.requestHelpers.voteBuildShareholderAsk
+  );
+  const decideBuildShareholderAsk = useAppContext(
+    (v) => v.requestHelpers.decideBuildShareholderAsk
+  );
 
   const [state, setState] = useState<ProjectChannelState | null>(initialState);
   useAgentPresence(state, setState);
@@ -720,6 +732,130 @@ export default function ProjectChannel({
     }
   }
 
+  async function handleToggleShareholderAskSetting(
+    allowShareholderAsk: boolean
+  ) {
+    if (!state?.build.id) return;
+    setActionBusyId('sh-setting');
+    setError('');
+    try {
+      const res = await setBuildShareholderAskSetting({
+        buildId: state.build.id,
+        allowShareholderAsk
+      });
+      if (res?.shareholderAsk) {
+        setState((prev) =>
+          prev ? { ...prev, shareholderAsk: res.shareholderAsk } : prev
+        );
+      }
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not update shareholder request setting.'
+      );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
+  async function handleCreateShareholderAsk(messageId: number) {
+    if (!state?.build.id) return;
+    setActionBusyId(`sh-create-${messageId}`);
+    setError('');
+    try {
+      const res = await createBuildShareholderAsk({
+        buildId: state.build.id,
+        messageId
+      });
+      if (res?.shareholderAsk) {
+        setState((prev) =>
+          prev ? { ...prev, shareholderAsk: res.shareholderAsk } : prev
+        );
+      }
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not create shareholder request.'
+      );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
+  async function handleVoteShareholderAsk(
+    requestId: number,
+    vote: 'yes' | 'no'
+  ) {
+    if (!state?.build.id) return;
+    setActionBusyId(`sh-vote-${requestId}`);
+    setError('');
+    try {
+      const res = await voteBuildShareholderAsk({
+        buildId: state.build.id,
+        requestId,
+        vote
+      });
+      if (res?.shareholderAsk) {
+        setState((prev) =>
+          prev ? { ...prev, shareholderAsk: res.shareholderAsk } : prev
+        );
+      }
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not submit your vote.'
+      );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
+  async function handleDecideShareholderAsk(
+    requestId: number,
+    decision: 'approve' | 'dismiss'
+  ) {
+    if (!state?.build.id) return;
+    setActionBusyId(`sh-decide-${requestId}-${decision}`);
+    setError('');
+    try {
+      const res = await decideBuildShareholderAsk({
+        buildId: state.build.id,
+        requestId,
+        decision
+      });
+      if (res?.shareholderAsk) {
+        setState((prev) =>
+          prev ? { ...prev, shareholderAsk: res.shareholderAsk } : prev
+        );
+      }
+      if (res?.message) {
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                messages: prev.messages.some((m) => m.id === res.message.id)
+                  ? prev.messages.map((m) =>
+                      m.id === res.message.id ? res.message : m
+                    )
+                  : [...prev.messages, res.message]
+              }
+            : prev
+        );
+      }
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          'Could not resolve this shareholder request.'
+      );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
   async function handleRemoveCliAgent(agentId: number) {
     if (!state?.build.id || cliDutyBusy) return;
     setCliDutyBusy(true);
@@ -1090,6 +1226,12 @@ export default function ProjectChannel({
         onOpenArchivedForum={studioBridge?.onOpenArchivedForum}
         archivedForumThreadCount={archivedCount}
         studioTeamMenuItems={studioBridge?.studioTeamMenuItems}
+        shareholderAskSettingBusy={actionBusyId === 'sh-setting'}
+        onToggleShareholderAskSetting={
+          state.permissions.isFounder
+            ? handleToggleShareholderAskSetting
+            : undefined
+        }
       />
 
       {studioBridge?.studioTopNoticeSlot || null}
@@ -1124,6 +1266,11 @@ export default function ProjectChannel({
               publishedArtifactVersionId={state.build.publishedArtifactVersionId}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
+              viewerUserId={myUserId}
+              shareholderAsk={state.shareholderAsk}
+              onCreateShareholderAsk={handleCreateShareholderAsk}
+              onVoteShareholderAsk={handleVoteShareholderAsk}
+              onDecideShareholderAsk={handleDecideShareholderAsk}
               askQueue={askQueue}
               activeRunState={
                 hasActiveChannelRun

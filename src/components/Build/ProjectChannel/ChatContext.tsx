@@ -1,4 +1,9 @@
-import { TeamChatLumineChannel, teamChatLumineChannel } from './teamChatLumineAccess';
+import {
+  TeamChatLumineAccessContext,
+  TeamChatLumineChannel,
+  teamChatLumineAccess,
+  teamChatLumineChannel
+} from './teamChatLumineAccess';
 import { useAgentPresence } from './useAgentPresence';
 import {
   buildAskLumineRequest,
@@ -35,14 +40,34 @@ import type {
   ProjectChannelLiveRunState,
   ProjectChannelMessage,
   ProjectChannelState,
-  ProjectChannelVoteKind
+  ProjectChannelVoteKind,
+  ShareholderAskChannelState,
+  ShareholderAskVoteChoice,
+  TeamBatteryOffersViewerPayload,
+  TeamChatAskIntentReceipt
 } from './types';
+
+export interface TeamChatAskIntentOutcomeListener {
+  onSaved?: (payload: {
+    clientNonce: string;
+    messageId: number;
+    receipt: TeamChatAskIntentReceipt | null;
+  }) => void;
+  onSaveFailed?: (payload: {
+    clientNonce: string;
+    content: string;
+    channelId: number;
+    subchannelId?: number;
+    error?: any;
+  }) => void;
+}
 
 import { mergeReply, queueMessages, resolveAskQueue } from './askQueue';
 
 export interface ProjectChannelChatContextValue {
   askQueue: ReturnType<typeof resolveAskQueue>;
   state: ProjectChannelState;
+  activeSubchannelId: number;
   viewerUserId: number;
   messagesById: Map<number, ProjectChannelMessage>;
   liveRunsByMessageId: Map<number, ProjectChannelLiveRunState>;
@@ -52,6 +77,31 @@ export interface ProjectChannelChatContextValue {
   onClearActionError: () => void;
   onShowActionError: (message: string) => void;
   onUpsertMessage: (message: ProjectChannelMessage) => void;
+  registerAskIntentOutcomeListener: (
+    listener: TeamChatAskIntentOutcomeListener
+  ) => () => void;
+  notifyAskIntentSaved: (payload: {
+    clientNonce: string;
+    messageId: number;
+    receipt: TeamChatAskIntentReceipt | null;
+  }) => void;
+  notifyAskIntentSaveFailed: (payload: {
+    clientNonce: string;
+    content: string;
+    channelId: number;
+    subchannelId?: number;
+    error?: any;
+  }) => void;
+  onRetryAskIntent: (input: {
+    intentId: number;
+    targetRunner?: 'builtin' | 'cli' | null;
+    targetAgentId?: number | null;
+    queueDraft?: boolean;
+  }) => Promise<TeamChatAskIntentReceipt | null>;
+  onReconcileAskIntentByNonce: (input: {
+    clientNonce: string;
+    subchannelId?: number;
+  }) => Promise<{ found: boolean; receipt?: TeamChatAskIntentReceipt } | null>;
   dutySaving: boolean;
   cliDutyBusy: boolean;
   onDutyModeChange: (mode: LumineDutyMode) => void;
@@ -68,6 +118,22 @@ export interface ProjectChannelChatContextValue {
     dailyTaskLimit?: number | null;
   }) => Promise<void>;
   onRemoveCliAgent: (agentId: number) => Promise<void>;
+  onLoadBatteryOffers: () => Promise<TeamBatteryOffersViewerPayload | null>;
+  onCreateBatteryOffer: (input: {
+    capEnergyUnits: number;
+    percent: number;
+  }) => Promise<void>;
+  onRevokeBatteryOffer: (offerId: number) => Promise<void>;
+  onToggleShareholderAskSetting: (allowShareholderAsk: boolean) => Promise<void>;
+  onCreateShareholderAsk: (messageId: number) => Promise<void>;
+  onVoteShareholderAsk: (
+    requestId: number,
+    vote: ShareholderAskVoteChoice
+  ) => Promise<void>;
+  onDecideShareholderAsk: (
+    requestId: number,
+    decision: 'approve' | 'dismiss'
+  ) => Promise<void>;
   onOpenPlay: () => void;
   onOpenStudio: () => void;
   onWatchLumineCode: () => void;
@@ -109,13 +175,19 @@ function mergeMessagePreservingLocalVotes(
 
 export function ProjectChannelChatProvider({
   initialState,
+  activeSubchannelId = 0,
   onUnlinked,
   children
 }: {
   initialState: ProjectChannelState | null;
+  activeSubchannelId?: number;
   onUnlinked: () => void;
   children: React.ReactNode;
 }) {
+  const normalizedSubchannelId = Math.max(
+    0,
+    Math.floor(Number(activeSubchannelId || 0))
+  );
   const navigate = useNavigate();
   const viewerUserId = useKeyContext((v) => v.myState.userId);
   const onUpdateChannelProjectMetadata = useChatContext(
@@ -160,8 +232,76 @@ export function ProjectChannelChatProvider({
   const fallbackBuildChannelCliTask = useAppContext(
     (v) => v.requestHelpers.fallbackBuildChannelCliTask
   );
+  const loadBuildChannelShareholderAsks = useAppContext(
+    (v) => v.requestHelpers.loadBuildChannelShareholderAsks
+  );
+  const setBuildShareholderAskSetting = useAppContext(
+    (v) => v.requestHelpers.setBuildShareholderAskSetting
+  );
+  const createBuildShareholderAsk = useAppContext(
+    (v) => v.requestHelpers.createBuildShareholderAsk
+  );
+  const voteBuildShareholderAsk = useAppContext(
+    (v) => v.requestHelpers.voteBuildShareholderAsk
+  );
+  const decideBuildShareholderAsk = useAppContext(
+    (v) => v.requestHelpers.decideBuildShareholderAsk
+  );
   const cancelBuildChannelCliTask = useAppContext(
     (v) => v.requestHelpers.cancelBuildChannelCliTask
+  );
+  const retryBuildChannelAskIntent = useAppContext(
+    (v) => v.requestHelpers.retryBuildChannelAskIntent
+  );
+  const reconcileBuildChannelAskIntentByNonce = useAppContext(
+    (v) => v.requestHelpers.reconcileBuildChannelAskIntentByNonce
+  );
+  const loadBuildChannelBatteryOffers = useAppContext(
+    (v) => v.requestHelpers.loadBuildChannelBatteryOffers
+  );
+  const createBuildChannelBatteryOffer = useAppContext(
+    (v) => v.requestHelpers.createBuildChannelBatteryOffer
+  );
+  const revokeBuildChannelBatteryOffer = useAppContext(
+    (v) => v.requestHelpers.revokeBuildChannelBatteryOffer
+  );
+  const askIntentListenersRef = useRef<Set<TeamChatAskIntentOutcomeListener>>(
+    new Set()
+  );
+  const registerAskIntentOutcomeListener = useCallback(
+    (listener: TeamChatAskIntentOutcomeListener) => {
+      askIntentListenersRef.current.add(listener);
+      return () => {
+        askIntentListenersRef.current.delete(listener);
+      };
+    },
+    []
+  );
+  const notifyAskIntentSaved = useCallback(
+    (payload: {
+      clientNonce: string;
+      messageId: number;
+      receipt: TeamChatAskIntentReceipt | null;
+    }) => {
+      for (const listener of askIntentListenersRef.current) {
+        listener.onSaved?.(payload);
+      }
+    },
+    []
+  );
+  const notifyAskIntentSaveFailed = useCallback(
+    (payload: {
+      clientNonce: string;
+      content: string;
+      channelId: number;
+      subchannelId?: number;
+      error?: any;
+    }) => {
+      for (const listener of askIntentListenersRef.current) {
+        listener.onSaveFailed?.(payload);
+      }
+    },
+    []
   );
 
   const [state, setState] = useState<ProjectChannelState | null>(initialState);
@@ -249,12 +389,22 @@ export function ProjectChannelChatProvider({
 
     function handleMessageUpdated(payload: {
       channelId?: number;
+      subchannelId?: number;
       message?: ProjectChannelMessage;
     }) {
       if (
         Number(payload?.channelId) !== Number(activeChannelId) ||
         !payload?.message
       ) {
+        return;
+      }
+      const msgSubchannelId = Math.max(
+        0,
+        Math.floor(
+          Number(payload.subchannelId ?? payload.message.subchannelId ?? 0)
+        )
+      );
+      if (msgSubchannelId !== normalizedSubchannelId) {
         return;
       }
       setMessagesById((prev) =>
@@ -270,6 +420,9 @@ export function ProjectChannelChatProvider({
     function handleNewMessageReceived(payload: NativeChatEvent) {
       const normalized = normalizeChannelMessage(payload, Number(activeChannelId));
       if (!normalized) return;
+      if (Number(normalized.subchannelId || 0) !== normalizedSubchannelId) {
+        return;
+      }
       setMessagesById((prev) => {
         if (prev.has(normalized.id)) return prev;
         return mergeMessagePreservingLocalVotes(prev, normalized, true);
@@ -332,9 +485,53 @@ export function ProjectChannelChatProvider({
       });
     }
 
+    function handleBatteryOfferUpdated(payload: {
+      channelId?: number;
+      buildId?: number;
+    }) {
+      if (
+        Number(payload?.channelId) !== Number(activeChannelId) ||
+        normalizedSubchannelId > 0 ||
+        !activeBuildId
+      ) {
+        return;
+      }
+      void loadBuildChannelBatteryOffers({ buildId: activeBuildId })
+        .then((res: TeamBatteryOffersViewerPayload) => {
+          if (res && typeof res === 'object' && Array.isArray(res.offers)) {
+            setState((prev) => (prev ? { ...prev, batteryOffers: res } : prev));
+          }
+        })
+        .catch(() => null);
+    }
+
+    function handleShareholderAskUpdated(payload: {
+      channelId?: number;
+      buildId?: number;
+    }) {
+      if (
+        Number(payload?.channelId) !== Number(activeChannelId) ||
+        normalizedSubchannelId > 0 ||
+        !activeBuildId
+      ) {
+        return;
+      }
+      void loadBuildChannelShareholderAsks({ buildId: activeBuildId })
+        .then((res: ShareholderAskChannelState) => {
+          if (res && typeof res === 'object' && Array.isArray(res.requests)) {
+            setState((prev) =>
+              prev ? { ...prev, shareholderAsk: res } : prev
+            );
+          }
+        })
+        .catch(() => null);
+    }
+
     socket.on('project_channel_message_updated', handleMessageUpdated);
     socket.on('project_channel_updated', handleChannelUpdated);
     socket.on('project_channel_cli_agents_updated', handleCliAgentsUpdated);
+    socket.on('project_channel_battery_offer_updated', handleBatteryOfferUpdated);
+    socket.on('project_channel_shareholder_ask_updated', handleShareholderAskUpdated);
     socket.on('project_channel_unlinked', handleChannelUnlinked);
     socket.on('new_message_received', handleNewMessageReceived);
     socket.on('chat_message_deleted', handleChatMessageDeleted);
@@ -342,11 +539,20 @@ export function ProjectChannelChatProvider({
       socket.off('project_channel_message_updated', handleMessageUpdated);
       socket.off('project_channel_updated', handleChannelUpdated);
       socket.off('project_channel_cli_agents_updated', handleCliAgentsUpdated);
+      socket.off('project_channel_battery_offer_updated', handleBatteryOfferUpdated);
+      socket.off('project_channel_shareholder_ask_updated', handleShareholderAskUpdated);
       socket.off('project_channel_unlinked', handleChannelUnlinked);
       socket.off('new_message_received', handleNewMessageReceived);
       socket.off('chat_message_deleted', handleChatMessageDeleted);
     };
-  }, [activeChannelId, onUnlinked]);
+  }, [
+    activeBuildId,
+    activeChannelId,
+    loadBuildChannelBatteryOffers,
+    loadBuildChannelShareholderAsks,
+    normalizedSubchannelId,
+    onUnlinked
+  ]);
 
   const handleDutyModeChange = useCallback(
     async (nextMode: LumineDutyMode) => {
@@ -598,11 +804,196 @@ export function ProjectChannelChatProvider({
     [activeBuildId, applyCliDutyResponse, cliDutyBusy]
   );
 
+  const handleLoadBatteryOffers = useCallback(async () => {
+    if (!activeBuildId || normalizedSubchannelId > 0) return null;
+    try {
+      const res = (await loadBuildChannelBatteryOffers({
+        buildId: activeBuildId
+      })) as TeamBatteryOffersViewerPayload;
+      if (res && typeof res === 'object' && Array.isArray(res.offers)) {
+        setState((prev) => (prev ? { ...prev, batteryOffers: res } : prev));
+        return res;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+  }, [activeBuildId, normalizedSubchannelId]);
+
+  const handleCreateBatteryOffer = useCallback(
+    async ({ capEnergyUnits, percent }: { capEnergyUnits: number; percent: number }) => {
+      if (!activeBuildId || normalizedSubchannelId > 0) return;
+      setCliDutyBusy(true);
+      setActionError('');
+      try {
+        await createBuildChannelBatteryOffer({
+          buildId: activeBuildId,
+          capEnergyUnits,
+          percent
+        });
+        await handleLoadBatteryOffers();
+      } finally {
+        setCliDutyBusy(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, handleLoadBatteryOffers, normalizedSubchannelId]
+  );
+
+  const handleRevokeBatteryOffer = useCallback(
+    async (offerId: number) => {
+      if (!activeBuildId || normalizedSubchannelId > 0) return;
+      setCliDutyBusy(true);
+      setActionError('');
+      try {
+        await revokeBuildChannelBatteryOffer({
+          buildId: activeBuildId,
+          offerId
+        });
+        await handleLoadBatteryOffers();
+      } finally {
+        setCliDutyBusy(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, handleLoadBatteryOffers, normalizedSubchannelId]
+  );
+
+  const handleToggleShareholderAskSetting = useCallback(
+    async (allowShareholderAsk: boolean) => {
+      if (!activeBuildId || normalizedSubchannelId > 0) return;
+      setActionBusyId('sh-setting');
+      setActionError('');
+      try {
+        const res = await setBuildShareholderAskSetting({
+          buildId: activeBuildId,
+          allowShareholderAsk
+        });
+        if (res?.shareholderAsk) {
+          setState((prev) =>
+            prev ? { ...prev, shareholderAsk: res.shareholderAsk } : prev
+          );
+        }
+      } catch (err: any) {
+        setActionError(
+          err?.response?.data?.error ||
+            err?.message ||
+            'Could not update shareholder request setting.'
+        );
+      } finally {
+        setActionBusyId('');
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, normalizedSubchannelId]
+  );
+
+  const handleCreateShareholderAsk = useCallback(
+    async (messageId: number) => {
+      if (!activeBuildId || normalizedSubchannelId > 0) return;
+      setActionBusyId(`sh-create-${messageId}`);
+      setActionError('');
+      try {
+        const res = await createBuildShareholderAsk({
+          buildId: activeBuildId,
+          messageId
+        });
+        if (res?.shareholderAsk) {
+          setState((prev) =>
+            prev ? { ...prev, shareholderAsk: res.shareholderAsk } : prev
+          );
+        }
+      } catch (err: any) {
+        setActionError(
+          err?.response?.data?.error ||
+            err?.message ||
+            'Could not create shareholder request.'
+        );
+      } finally {
+        setActionBusyId('');
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, normalizedSubchannelId]
+  );
+
+  const handleVoteShareholderAsk = useCallback(
+    async (requestId: number, vote: ShareholderAskVoteChoice) => {
+      if (!activeBuildId || normalizedSubchannelId > 0) return;
+      setActionBusyId(`sh-vote-${requestId}`);
+      setActionError('');
+      try {
+        const res = await voteBuildShareholderAsk({
+          buildId: activeBuildId,
+          requestId,
+          vote
+        });
+        if (res?.shareholderAsk) {
+          setState((prev) =>
+            prev ? { ...prev, shareholderAsk: res.shareholderAsk } : prev
+          );
+        }
+      } catch (err: any) {
+        setActionError(
+          err?.response?.data?.error ||
+            err?.message ||
+            'Could not submit your vote.'
+        );
+      } finally {
+        setActionBusyId('');
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, normalizedSubchannelId]
+  );
+
+  const handleDecideShareholderAsk = useCallback(
+    async (requestId: number, decision: 'approve' | 'dismiss') => {
+      if (!activeBuildId || normalizedSubchannelId > 0) return;
+      setActionBusyId(`sh-decide-${requestId}-${decision}`);
+      setActionError('');
+      try {
+        const res = await decideBuildShareholderAsk({
+          buildId: activeBuildId,
+          requestId,
+          decision
+        });
+        if (res?.shareholderAsk) {
+          setState((prev) =>
+            prev ? { ...prev, shareholderAsk: res.shareholderAsk } : prev
+          );
+        }
+        if (res?.message) {
+          setMessagesById((prev) =>
+            mergeMessagePreservingLocalVotes(prev, res.message, false)
+          );
+        }
+      } catch (err: any) {
+        setActionError(
+          err?.response?.data?.error ||
+            err?.message ||
+            'Could not resolve this shareholder request.'
+        );
+      } finally {
+        setActionBusyId('');
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
+    [activeBuildId, normalizedSubchannelId]
+  );
+
   const contextValue = useMemo<ProjectChannelChatContextValue | null>(() => {
     if (!state?.link) return null;
     const buildId = state.build.id;
+    const activeTargetBuildId =
+      state.activeBranch &&
+      Number(state.activeBranch.subchannelId) === normalizedSubchannelId
+        ? Number(state.activeBranch.branchBuildId)
+        : buildId;
     return {
       state,
+      activeSubchannelId: normalizedSubchannelId,
       viewerUserId,
       messagesById,
       liveRunsByMessageId,
@@ -613,6 +1004,76 @@ export function ProjectChannelChatProvider({
       onClearActionError: () => setActionError(''),
       onShowActionError: (msg: string) => setActionError(msg),
       onUpsertMessage: handleUpsertMessage,
+      registerAskIntentOutcomeListener,
+      notifyAskIntentSaved,
+      notifyAskIntentSaveFailed,
+      onRetryAskIntent: async ({
+        intentId,
+        targetRunner,
+        targetAgentId,
+        queueDraft
+      }: {
+        intentId: number;
+        targetRunner?: 'builtin' | 'cli' | null;
+        targetAgentId?: number | null;
+        queueDraft?: boolean;
+      }) => {
+        setActionBusyId(`retry-intent-${intentId}`);
+        setActionError('');
+        try {
+          const res = await retryBuildChannelAskIntent({
+            buildId,
+            intentId,
+            targetRunner,
+            targetAgentId,
+            queueDraft
+          });
+          const replyMsg = res?.message || res?.askIntentReceipt?.message;
+          if (replyMsg) {
+            setMessagesById((prev) =>
+              mergeMessagePreservingLocalVotes(prev, replyMsg, false)
+            );
+          }
+          return (res?.askIntentReceipt as TeamChatAskIntentReceipt) || null;
+        } catch (err: any) {
+          setActionError(
+            err?.response?.data?.error ||
+              err?.message ||
+              'Could not retry Lumine right now.'
+          );
+          return null;
+        } finally {
+          setActionBusyId('');
+        }
+      },
+      onReconcileAskIntentByNonce: async ({
+        clientNonce,
+        subchannelId = 0
+      }: {
+        clientNonce: string;
+        subchannelId?: number;
+      }) => {
+        try {
+          const res = await reconcileBuildChannelAskIntentByNonce({
+            buildId,
+            clientNonce,
+            subchannelId
+          });
+          if (res?.receipt?.message) {
+            setMessagesById((prev) =>
+              mergeMessagePreservingLocalVotes(prev, res.receipt.message, false)
+            );
+          }
+          return res || null;
+        } catch (err: any) {
+          setActionError(
+            err?.response?.data?.error ||
+              err?.message ||
+              'Could not check message delivery right now.'
+          );
+          return null;
+        }
+      },
       dutySaving,
       cliDutyBusy,
       onDutyModeChange: handleDutyModeChange,
@@ -620,11 +1081,21 @@ export function ProjectChannelChatProvider({
       onAssignCliAgent: handleAssignCliAgent,
       onUpdateCliAgent: handleUpdateCliAgent,
       onRemoveCliAgent: handleRemoveCliAgent,
+      onLoadBatteryOffers: handleLoadBatteryOffers,
+      onCreateBatteryOffer: handleCreateBatteryOffer,
+      onRevokeBatteryOffer: handleRevokeBatteryOffer,
+      onToggleShareholderAskSetting: handleToggleShareholderAskSetting,
+      onCreateShareholderAsk: handleCreateShareholderAsk,
+      onVoteShareholderAsk: handleVoteShareholderAsk,
+      onDecideShareholderAsk: handleDecideShareholderAsk,
       onOpenPlay: () => navigate(`/app/${buildId}`),
-      onOpenStudio: () => navigate(`/build/${buildId}`),
+      onOpenStudio: () => navigate(`/build/${activeTargetBuildId}`),
       onWatchLumineCode: handleWatchLumineCode,
       onOpenInPlacePreview: handleOpenInPlacePreview,
-      onUnlink: state.permissions.canManageLink ? handleUnlink : undefined,
+      onUnlink:
+        normalizedSubchannelId === 0 && state.permissions.canManageLink
+          ? handleUnlink
+          : undefined,
       onAskLumine: async (
         messageId: number,
         target?: AskLumineTargetOptions
@@ -633,7 +1104,12 @@ export function ProjectChannelChatProvider({
         setActionError('');
         try {
           const res = await askLumineOnProjectChannelMessage(
-            buildAskLumineRequest(buildId, messageId, target)
+            buildAskLumineRequest(buildId, messageId, {
+              ...target,
+              ...(normalizedSubchannelId > 0
+                ? { subchannelId: normalizedSubchannelId }
+                : {})
+            })
           );
           if (res?.message) {
             setMessagesById((prev) =>
@@ -814,6 +1290,13 @@ export function ProjectChannelChatProvider({
     dutySaving,
     handleAssignCliAgent,
     handleDutyModeChange,
+    handleLoadBatteryOffers,
+    handleCreateBatteryOffer,
+    handleRevokeBatteryOffer,
+    handleToggleShareholderAskSetting,
+    handleCreateShareholderAsk,
+    handleVoteShareholderAsk,
+    handleDecideShareholderAsk,
     handleOpenInPlacePreview,
     handleRemoveCliAgent,
     handleSetDefaultRunner,
@@ -826,6 +1309,7 @@ export function ProjectChannelChatProvider({
     liveRunsByMessageId,
     messagesById,
     navigate,
+    normalizedSubchannelId,
     state,
     viewerUserId
   ]);
@@ -833,9 +1317,17 @@ export function ProjectChannelChatProvider({
   return (
     <ProjectChannelChatContext.Provider value={contextValue}>
       <TeamChatLumineChannel.Provider
-        value={teamChatLumineChannel(state, viewerUserId)}
+        value={
+          normalizedSubchannelId === 0
+            ? teamChatLumineChannel(state, viewerUserId)
+            : null
+        }
       >
-        {children}
+        <TeamChatLumineAccessContext.Provider
+          value={teamChatLumineAccess(state, viewerUserId, normalizedSubchannelId)}
+        >
+          {children}
+        </TeamChatLumineAccessContext.Provider>
       </TeamChatLumineChannel.Provider>
       {actionError ? (
         <div

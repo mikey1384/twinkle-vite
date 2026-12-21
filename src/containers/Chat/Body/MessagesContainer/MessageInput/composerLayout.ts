@@ -2,6 +2,7 @@ export type ComposerLayoutMode = 'inline' | 'stacked';
 
 export interface ComposerActionCountInput {
   aiInputDisabled: boolean;
+  hasAskLumineToggle?: boolean;
   hasWandButton?: boolean;
   hasWordleButton: boolean;
   isAIChannel: boolean;
@@ -20,6 +21,7 @@ export const STACKED_COMPOSER_ACTION_THRESHOLD = 3;
 // mobile cleanly stacks the action row under the full-width input box.
 export function getComposerActionCount({
   aiInputDisabled,
+  hasAskLumineToggle = false,
   hasWandButton = false,
   hasWordleButton,
   isAIChannel,
@@ -49,6 +51,9 @@ export function getComposerActionCount({
     rightCount += 1; // Upload
     if (!isAIChannel) {
       rightCount += 1; // Attach video
+      if (hasAskLumineToggle) {
+        rightCount += 1; // One-message Ask Lumine switch
+      }
       if (hasWandButton) {
         rightCount += 1; // Open Wand card
       }

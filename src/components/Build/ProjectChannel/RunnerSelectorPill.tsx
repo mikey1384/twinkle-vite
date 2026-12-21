@@ -24,9 +24,11 @@ import {
   computeClampedPopoverPosition,
   type ClampedPopoverPosition
 } from './lumineSidebarBadgeHelpers';
+import BatteryOfferSection from './BatteryOfferSection';
 import type {
   ProjectChannelCliAgent,
-  ProjectChannelCliDutySummary
+  ProjectChannelCliDutySummary,
+  TeamBatteryOffersViewerPayload
 } from './types';
 
 export { computeClampedPopoverPosition };
@@ -358,9 +360,20 @@ export interface RunnerSelectorTriggerRenderArgs {
 
 export default function RunnerSelectorPill({
   buildId,
+  buildTitle = 'this project',
+  ownerUserId = 0,
+  ownerUsername = 'owner',
+  activeSubchannelId = 0,
+  activeRoomLabel = 'Main',
   cliDuty,
+  batteryOffers,
   isFounder,
   canAssignAgent,
+  loadMyAgents,
+  onLoadBatteryOffers,
+  onCreateBatteryOffer,
+  onRevokeBatteryOffer,
+  onOpenCliGuide,
   viewerUserId,
   busy = false,
   onSetDefaultRunner,
@@ -371,9 +384,23 @@ export default function RunnerSelectorPill({
   renderTrigger
 }: {
   buildId: number;
+  buildTitle?: string;
+  ownerUserId?: number;
+  ownerUsername?: string;
+  activeSubchannelId?: number;
+  activeRoomLabel?: string;
   cliDuty?: ProjectChannelCliDutySummary | null;
+  batteryOffers?: TeamBatteryOffersViewerPayload | null;
   isFounder: boolean;
   canAssignAgent: boolean;
+  loadMyAgents?: (input: { buildId: number }) => Promise<ProjectChannelCliDutySummary>;
+  onLoadBatteryOffers?: () => Promise<TeamBatteryOffersViewerPayload | null> | void;
+  onCreateBatteryOffer?: (input: {
+    capEnergyUnits: number;
+    percent: number;
+  }) => Promise<void> | void;
+  onRevokeBatteryOffer?: (offerId: number) => Promise<void> | void;
+  onOpenCliGuide?: (agentLabel?: string | null) => void;
   viewerUserId: number;
   busy?: boolean;
   onSetDefaultRunner?: (
@@ -510,12 +537,64 @@ export default function RunnerSelectorPill({
     };
   }, [open]);
 
-  const agents = useMemo(() => cliDuty?.agents || [], [cliDuty?.agents]);
+  // Non-founders receive no project CLI roster in the channel bootstrap.
+  // Fetch only their own assignments on demand and discard stale responses.
+  const canOffer = Boolean(
+    canAssignAgent && loadMyAgents && onAssignAgent && viewerUserId > 0
+  );
+  const [mine, setMine] = useState<ProjectChannelCliAgent[]>([]);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    if (!open || busy || Number(activeSubchannelId || 0) > 0) return;
+    if (onLoadBatteryOffers) {
+      void onLoadBatteryOffers();
+    }
+    if (isFounder || !canOffer || !loadMyAgents) return;
+    const load = loadMyAgents;
+    let current = true;
+    let generation = 0;
+    async function refresh() {
+      const request = ++generation;
+      try {
+        const result = await load({ buildId });
+        if (!current || request !== generation) return;
+        if (!Array.isArray(result?.agents)) throw new Error();
+        setMine(result.agents.filter((a) => a.ownerUserId === viewerUserId));
+        setLoadError(false);
+      } catch {
+        if (!current || request !== generation) return;
+        setMine([]);
+        setLoadError(true);
+      }
+    }
+    void refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      current = false;
+      window.removeEventListener('focus', refresh);
+    };
+  }, [
+    buildId,
+    viewerUserId,
+    isFounder,
+    canOffer,
+    loadMyAgents,
+    onLoadBatteryOffers,
+    activeSubchannelId,
+    open,
+    busy
+  ]);
+
+  const agents = useMemo(
+    () => (isFounder ? cliDuty?.agents || [] : mine),
+    [isFounder, cliDuty?.agents, mine]
+  );
   const enabledAgents = useMemo(
     () => agents.filter((a) => a.isEnabled),
     [agents]
   );
-  const defaultAgentId = cliDuty?.defaultCliAgentId ?? null;
+  const defaultAgentId = isFounder ? cliDuty?.defaultCliAgentId ?? null : null;
   const activeDefaultAgent = useMemo(
     () => enabledAgents.find((a) => a.id === defaultAgentId) || null,
     [defaultAgentId, enabledAgents]
@@ -579,7 +658,7 @@ export default function RunnerSelectorPill({
     ? `${activeDefaultAgent.agentName} (${activeDefaultAgent.ownerUsername})`
     : 'Built-in Lumine';
 
-  if (!isFounder) {
+  if (!isFounder && !canOffer) {
     return null;
   }
 
@@ -612,120 +691,169 @@ export default function RunnerSelectorPill({
     >
       <div className={popoverHeaderClass}>
         <div>
-          <div className={popoverTitleClass}>Who helps you build?</div>
+          <div className={popoverTitleClass}>
+            {isFounder ? 'Who helps you build?' : 'Offer help to your team'}
+          </div>
           <div className={popoverSubClass}>
-            {isFounder
-              ? 'Pick who gets your Ask Lumine requests.'
-              : 'See who runs Ask Lumine here, or offer your own CLI agent.'}
+            {Number(activeSubchannelId || 0) > 0
+              ? `You’re viewing ${activeRoomLabel}. Offers apply to the project owner on Main only.`
+              : isFounder
+                ? 'Choose a default helper for Main. Pick a teammate battery offer separately per built-in Ask.'
+                : `Help @${ownerUsername} build ${buildTitle} on Main. Offered CLI helpers are draft-only and never publish.`}
           </div>
         </div>
       </div>
 
-      <div>
-        <div className={sectionLabelClass}>Default helper</div>
-        <div className={runnerListClass}>
-          <button
-            type="button"
-            className={runnerRowClass}
-            data-selected={defaultAgentId === null ? 'true' : 'false'}
-            data-readonly={!isFounder ? 'true' : 'false'}
-            disabled={busy || !isFounder}
-            onClick={() => {
-              if (isFounder && defaultAgentId !== null) {
-                void onSetDefaultRunner?.(null);
-              }
-            }}
-            data-testid="pc-runner-option-builtin"
-          >
-            <div className={runnerMainColClass}>
-              <div className={runnerTitleLineClass}>
-                <Icon
-                  icon="sparkles"
-                  style={{ color: 'var(--tw-accent, #2563eb)' }}
-                />
-                <span>Built-in Lumine</span>
-                {defaultAgentId === null ? (
-                  <span className={defaultPillClass}>Default</span>
-                ) : null}
-              </div>
-              <div className={runnerMetaLineClass}>
-                <span className={statusDotClass} data-online="true" />
-                <span>Always online · Twinkle Studio AI</span>
+      {Number(activeSubchannelId || 0) > 0 ? (
+        <div
+          className={popoverSubClass}
+          data-testid="pc-branch-offers-excluded-note"
+        >
+          Switch back to Main to offer or manage project CLI helpers and daily
+          AI Energy offers.
+        </div>
+      ) : (
+        <>
+          {!isFounder ? (
+            <BatteryOfferSection
+              isFounder={false}
+              viewerUserId={viewerUserId}
+              ownerUserId={ownerUserId}
+              ownerUsername={ownerUsername}
+              buildTitle={buildTitle}
+              activeSubchannelId={activeSubchannelId}
+              batteryOffers={batteryOffers}
+              busy={busy}
+              onCreateOffer={onCreateBatteryOffer}
+              onRevokeOffer={onRevokeBatteryOffer}
+            />
+          ) : null}
+
+          {!isFounder && onOpenCliGuide ? (
+            <button
+              type="button"
+              className={smallBtnClass}
+              onClick={() => {
+                setOpen(false);
+                onOpenCliGuide(null);
+              }}
+            >
+              How Lumine CLI works
+            </button>
+          ) : null}
+          {!isFounder && loadError ? (
+            <div role="alert">Could not load your agents. Reopen to try again.</div>
+          ) : null}
+
+          {isFounder ? (
+            <div>
+              <div className={sectionLabelClass}>Default helper</div>
+              <div className={runnerListClass}>
+                <button
+                  type="button"
+                  className={runnerRowClass}
+                  data-selected={defaultAgentId === null ? 'true' : 'false'}
+                  data-readonly={!isFounder ? 'true' : 'false'}
+                  disabled={busy || !isFounder}
+                  onClick={() => {
+                    if (isFounder && defaultAgentId !== null) {
+                      void onSetDefaultRunner?.(null);
+                    }
+                  }}
+                  data-testid="pc-runner-option-builtin"
+                >
+                  <div className={runnerMainColClass}>
+                    <div className={runnerTitleLineClass}>
+                      <Icon
+                        icon="sparkles"
+                        style={{ color: 'var(--tw-accent, #2563eb)' }}
+                      />
+                      <span>Built-in Lumine</span>
+                      {defaultAgentId === null ? (
+                        <span className={defaultPillClass}>Default</span>
+                      ) : null}
+                    </div>
+                    <div className={runnerMetaLineClass}>
+                      <span className={statusDotClass} data-online="true" />
+                      <span>Always online · Twinkle Studio AI</span>
+                    </div>
+                  </div>
+                  {defaultAgentId === null ? (
+                    <Icon
+                      icon="check"
+                      style={{ color: 'var(--tw-accent, #2563eb)' }}
+                    />
+                  ) : null}
+                </button>
+
+                {enabledAgents.map((agent) => {
+                  const isSelected = defaultAgentId === agent.id;
+                  return (
+                    <button
+                      key={agent.id}
+                      type="button"
+                      className={runnerRowClass}
+                      data-selected={isSelected ? 'true' : 'false'}
+                      data-readonly={!isFounder ? 'true' : 'false'}
+                      disabled={busy || !isFounder}
+                      onClick={() => {
+                        if (isFounder && !isSelected) {
+                          void onSetDefaultRunner?.(agent.id);
+                        }
+                      }}
+                      data-testid={`pc-runner-option-agent-${agent.id}`}
+                    >
+                      <div className={runnerMainColClass}>
+                        <div className={runnerTitleLineClass}>
+                          <Icon
+                            icon="code"
+                            style={{ color: 'var(--chat-muted-text, #475569)' }}
+                          />
+                          <span className={pillLabelClass}>{agent.agentName}</span>
+                          {isSelected ? (
+                            <span className={defaultPillClass}>Default</span>
+                          ) : null}
+                        </div>
+                        <div className={runnerMetaLineClass}>
+                          <span
+                            className={statusDotClass}
+                            data-online={agent.isOnline ? 'true' : 'false'}
+                          />
+                          <span>{agentConnectionLabel(agent)}</span>
+                          <span>&middot; @{agent.ownerUsername}</span>
+                          {agent.dailyTaskLimit ? (
+                            <span>
+                              &middot; {agent.tasksUsedToday || 0}/
+                              {agent.dailyTaskLimit} today
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      {isSelected ? (
+                        <Icon
+                          icon="check"
+                          style={{ color: 'var(--tw-accent, #2563eb)' }}
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            {defaultAgentId === null ? (
-              <Icon
-                icon="check"
-                style={{ color: 'var(--tw-accent, #2563eb)' }}
-              />
-            ) : null}
-          </button>
+          ) : null}
 
-          {enabledAgents.map((agent) => {
-            const isSelected = defaultAgentId === agent.id;
-            return (
-              <button
-                key={agent.id}
-                type="button"
-                className={runnerRowClass}
-                data-selected={isSelected ? 'true' : 'false'}
-                data-readonly={!isFounder ? 'true' : 'false'}
-                disabled={busy || !isFounder}
-                onClick={() => {
-                  if (isFounder && !isSelected) {
-                    void onSetDefaultRunner?.(agent.id);
-                  }
-                }}
-                data-testid={`pc-runner-option-agent-${agent.id}`}
-              >
-                <div className={runnerMainColClass}>
-                  <div className={runnerTitleLineClass}>
-                    <Icon
-                      icon="code"
-                      style={{ color: 'var(--chat-muted-text, #475569)' }}
-                    />
-                    <span className={pillLabelClass}>{agent.agentName}</span>
-                    {isSelected ? (
-                      <span className={defaultPillClass}>Default</span>
-                    ) : null}
-                  </div>
-                  <div className={runnerMetaLineClass}>
-                    <span
-                      className={statusDotClass}
-                      data-online={agent.isOnline ? 'true' : 'false'}
-                    />
-                    <span>{agentConnectionLabel(agent)}</span>
-                    <span>&middot; @{agent.ownerUsername}</span>
-                    {agent.dailyTaskLimit ? (
-                      <span>
-                        &middot; {agent.tasksUsedToday || 0}/
-                        {agent.dailyTaskLimit} today
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                {isSelected ? (
-                  <Icon
-                    icon="check"
-                    style={{ color: 'var(--tw-accent, #2563eb)' }}
-                  />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {agents.length > 0 ? (
-        <div>
-          <div className={sectionLabelClass}>Project agents</div>
-          <div className={runnerListClass}>
-            {agents.map((agent) => {
-              const isMine = Number(agent.ownerUserId) === Number(viewerUserId);
-              const canPauseOrRemove = isMine || isFounder;
-              const setup = isMine
-                ? buildAgentSetup(buildId, agent.id, agent.agentName)
-                : null;
+          {agents.length > 0 ? (
+            <div>
+              <div className={sectionLabelClass}>
+                {isFounder ? 'Project agents' : 'Your CLI agents'}
+              </div>
+              <div className={runnerListClass}>
+                {agents.map((agent) => {
+                  const isMine = Number(agent.ownerUserId) === Number(viewerUserId);
+                  const canPauseOrRemove = isMine || isFounder;
+                  const setup = isMine
+                    ? buildAgentSetup(buildId, agent.id, agent.agentName, isFounder)
+                    : null;
               return (
                 <div
                   key={`manage-${agent.id}`}
@@ -805,13 +933,15 @@ export default function RunnerSelectorPill({
                         {!agent.isEnabled
                           ? 'Tap Resume to connect again.'
                           : agent.isOnline
-                            ? 'Automatic pickup is connected for your requests.'
+                            ? 'Automatic pickup is connected.'
                             : agentQueueHint(agent)}
                         {agent.isEnabled && !agent.isOnline && (
                           <div>
                             {setup.codex
                               ? 'Paste into Codex on your computer and keep it running. It can pick up your queued requests, reply and edit drafts using your plan. It publishes only when you ask directly.'
-                              : 'Paste the prompt into your coding AI on your computer to set up automatic pickup if supported.'}
+                              : setup.offeredCodex
+                                ? 'Paste into Codex on your computer and keep it running. Draft-only offered-helper mode: it edits Main drafts when the project owner asks and never publishes.'
+                                : 'Paste the prompt into your coding AI on your computer to set up automatic pickup if supported.'}
                           </div>
                         )}
                       </div>
@@ -940,6 +1070,12 @@ export default function RunnerSelectorPill({
                 />
               </label>
             )}
+            {!isFounder && choice === CODEX_PRESET && (
+              <div className={popoverSubClass}>
+                Offered Codex runs in draft-only mode (--offered-helper). It can
+                edit Main drafts when the owner asks and never publishes.
+              </div>
+            )}
             {isFounder && (
               <SwitchButton
                 small
@@ -1037,10 +1173,26 @@ export default function RunnerSelectorPill({
               if (node) node.dataset.testid = 'pc-assign-my-cli-agent-btn';
             }}
           >
-            Connect my AI
+            {isFounder ? 'Connect my AI' : 'Offer my CLI agent'}
           </Button>
         )
       ) : null}
+
+      {isFounder ? (
+        <BatteryOfferSection
+          isFounder
+          viewerUserId={viewerUserId}
+          ownerUserId={ownerUserId}
+          ownerUsername={ownerUsername}
+          buildTitle={buildTitle}
+          activeSubchannelId={activeSubchannelId}
+          batteryOffers={batteryOffers}
+          busy={busy}
+          onRevokeOffer={onRevokeBatteryOffer}
+        />
+      ) : null}
+        </>
+      )}
     </div>
   ) : null;
 

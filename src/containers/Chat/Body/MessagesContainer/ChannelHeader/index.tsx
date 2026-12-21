@@ -566,6 +566,12 @@ export default function ChannelHeader({
           onOpenStudio={projectChannel.onOpenStudio}
           onOpenCliGuide={() => projectChannel.onOpenCliGuide(null)}
           onUnlink={projectChannel.onUnlink}
+          shareholderAskSettingBusy={projectChannel.actionBusyId === 'sh-setting'}
+          onToggleShareholderAskSetting={
+            projectChannel.state.permissions.isFounder
+              ? projectChannel.onToggleShareholderAskSetting
+              : undefined
+          }
           chatHeaderExtras={{
             nativeMenuItems: consolidatedProjectNativeMenuItems,
             isSearchActive,

@@ -172,17 +172,41 @@ export function resolveLumineSidebarBadgeState({
     };
   }
 
+  // A sidebar summary is not a membership grant. The full matching
+  // channel state is required before the teammate can offer their helper
+  // or daily AI Energy cap to the project owner on Main.
+  const canOffer = Boolean(
+    normalizedViewerId > 0 &&
+      projectChannelState?.link &&
+      Number(projectChannelState.build.id) ===
+        Number(projectChannelState.link.buildId) &&
+      !(
+        'projectKind' in projectChannelState.build &&
+        (projectChannelState.build as { projectKind?: string }).projectKind ===
+          'movie'
+      ) &&
+      projectChannelState.permissions.isCollaborator &&
+      projectChannelState.permissions.isChannelMember &&
+      projectChannelState.permissions.canWrite
+  );
+
   return {
     isFounder: false,
     isOnline: true,
     lumineCliActive,
     label: lumineCliActive ? 'Lumine CLI' : 'Studio AI',
     showCodeIcon: lumineCliActive,
-    showChevron: false,
-    interaction: lumineCliActive ? 'cli_guide' : 'static',
-    tooltip: lumineCliActive
-      ? 'Powered by Lumine CLI — click to learn how'
-      : undefined,
+    showChevron: canOffer,
+    interaction: canOffer
+      ? 'runner_selector'
+      : lumineCliActive
+        ? 'cli_guide'
+        : 'static',
+    tooltip: canOffer
+      ? 'Offer a CLI helper or daily AI Energy to the project owner'
+      : lumineCliActive
+        ? 'Powered by Lumine CLI — click to learn how'
+        : undefined,
     activeAgentName: null,
     cliDuty: null,
     buildId,

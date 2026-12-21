@@ -1,11 +1,13 @@
 import { agentConnectionLabel, agentQueueHint } from './agentSetup';
+import { buildBuiltInAskPayerChoices } from './studioAiOfferHelpers';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { askLumineBtnClass, projectActionTouchTarget } from './styles';
 import type {
   AskLumineTargetOptions,
-  ProjectChannelCliDutySummary
+  ProjectChannelCliDutySummary,
+  TeamBatteryOffersViewerPayload
 } from './types';
 
 const splitWrapClass = css`
@@ -116,6 +118,11 @@ const defaultTagClass = css`
 export default function AskLumineSplitButton({
   messageId,
   cliDuty,
+  batteryOffers,
+  isFounder = true,
+  activeSubchannelId = 0,
+  viewerUserId = 0,
+  ownerUserId = 0,
   askQueue,
   busy = false,
   disabled = false,
@@ -124,6 +131,11 @@ export default function AskLumineSplitButton({
 }: {
   messageId: number;
   cliDuty?: ProjectChannelCliDutySummary | null;
+  batteryOffers?: TeamBatteryOffersViewerPayload | null;
+  isFounder?: boolean;
+  activeSubchannelId?: number;
+  viewerUserId?: number;
+  ownerUserId?: number;
   askQueue?: import('./askQueue').AskQueue;
   busy?: boolean;
   disabled?: boolean;
@@ -161,9 +173,21 @@ export default function AskLumineSplitButton({
     [defaultAgentId, enabledAgents]
   );
 
+  const payerChoices = useMemo(
+    () =>
+      buildBuiltInAskPayerChoices({
+        batteryOffers,
+        isFounder,
+        activeSubchannelId,
+        viewerUserId,
+        ownerUserId
+      }),
+    [batteryOffers, isFounder, activeSubchannelId, viewerUserId, ownerUserId]
+  );
+
   const queueAgent = askQueue?.agent;
   const alreadyRequested = askQueue?.sourceIds.has(messageId);
-  const hasSplit = enabledAgents.length > 0;
+  const hasSplit = enabledAgents.length > 0 || payerChoices.length > 0;
   const mainTitle = activeDefaultAgent
     ? `Ask ${activeDefaultAgent.agentName} (@${activeDefaultAgent.ownerUsername}) · ${agentConnectionLabel(activeDefaultAgent)}`
     : 'Ask Built-in Lumine';
@@ -232,34 +256,94 @@ export default function AskLumineSplitButton({
               start now.
             </div>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            className={menuItemClass}
-            onClick={() => {
-              setMenuOpen(false);
-              onAskLumine(messageId, { targetRunner: 'builtin' });
-            }}
-            data-testid={`${testIdPrefix}-pick-builtin-${messageId}`}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.55rem',
-                minWidth: 0
+          {payerChoices.length > 0 ? (
+            <>
+              <div className={menuHeaderClass}>Built-in Lumine · Choose battery</div>
+              {payerChoices.map((choice) => (
+                <button
+                  key={choice.key}
+                  type="button"
+                  role="menuitem"
+                  className={menuItemClass}
+                  disabled={choice.disabled}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onAskLumine(messageId, {
+                      targetRunner: 'builtin',
+                      batteryOfferId: choice.batteryOfferId
+                    });
+                  }}
+                  data-testid={
+                    choice.batteryOfferId
+                      ? `${testIdPrefix}-pick-battery-${choice.batteryOfferId}-${messageId}`
+                      : `${testIdPrefix}-pick-builtin-${messageId}`
+                  }
+                >
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: '0.15rem',
+                      minWidth: 0
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.45rem'
+                      }}
+                    >
+                      <Icon
+                        icon="sparkles"
+                        style={{ color: 'var(--tw-accent, #2563eb)' }}
+                      />
+                      <span>{choice.label}</span>
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '1.08rem',
+                        color: 'var(--chat-muted-text, #64748b)',
+                        fontWeight: 500
+                      }}
+                    >
+                      {choice.subtitle}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              className={menuItemClass}
+              onClick={() => {
+                setMenuOpen(false);
+                onAskLumine(messageId, { targetRunner: 'builtin' });
               }}
+              data-testid={`${testIdPrefix}-pick-builtin-${messageId}`}
             >
-              <Icon
-                icon="sparkles"
-                style={{ color: 'var(--tw-accent, #2563eb)' }}
-              />
-              <span>Built-in Lumine</span>
-            </span>
-            {defaultAgentId === null ? (
-              <span className={defaultTagClass}>Default</span>
-            ) : null}
-          </button>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.55rem',
+                  minWidth: 0
+                }}
+              >
+                <Icon
+                  icon="sparkles"
+                  style={{ color: 'var(--tw-accent, #2563eb)' }}
+                />
+                <span>Built-in Lumine</span>
+              </span>
+              {defaultAgentId === null ? (
+                <span className={defaultTagClass}>Default</span>
+              ) : null}
+            </button>
+          )}
           {enabledAgents.map((agent) => (
             <button
               key={agent.id}

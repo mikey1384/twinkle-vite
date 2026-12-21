@@ -14,6 +14,8 @@ import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
 import MarketSparkline from '~/components/Market/MarketSparkline';
 import type { MarketHistoryWindow } from '~/components/Market/types';
 import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
+import { getAuctionHouseShareholderNotice } from '~/components/Build/ProjectChannel/shareholderAskHelpers';
+import { Color } from '~/constants/css';
 import type { TradeMarketSummaryPayload } from './types';
 
 export interface ProjectShareAuctionListing {
@@ -40,6 +42,7 @@ export interface ProjectShareAuctionListing {
   expiresAt: number;
   createdAt: number;
   isMine: boolean;
+  allowShareholderAsk?: boolean;
 }
 
 export interface ProjectShareAuctionBid {
@@ -688,6 +691,42 @@ export default function ProjectSharesAuctionTab({
                   </div>
                 </div>
               </div>
+
+              {(() => {
+                const noticeInfo = getAuctionHouseShareholderNotice(
+                  lot.allowShareholderAsk
+                );
+                return (
+                  <div
+                    data-testid={`project-share-ask-notice-${lot.id}`}
+                    style={{
+                      marginTop: '0.85rem',
+                      paddingTop: '0.75rem',
+                      borderTop: `1px solid ${Color.borderGray()}`,
+                      fontSize: '1.2rem',
+                      lineHeight: 1.45,
+                      color: Color.darkGray()
+                    }}
+                  >
+                    <strong
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        color: noticeInfo.enabled
+                          ? Color.logoBlue()
+                          : Color.darkerGray()
+                      }}
+                    >
+                      <Icon
+                        icon={noticeInfo.enabled ? 'sparkles' : 'lock'}
+                      />
+                      {noticeInfo.label}
+                    </strong>
+                    <p style={{ margin: '0.25rem 0 0' }}>{noticeInfo.detail}</p>
+                  </div>
+                );
+              })()}
 
               <div className="lot-actions">
                 <div className="lot-primary-group">

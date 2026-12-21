@@ -1561,7 +1561,8 @@ export default function MessagesContainer({
       target,
       topicId,
       selectedTab,
-      subchannelId
+      subchannelId,
+      lumineAskIntent
     }: {
       content: string;
       rewardAmount?: number;
@@ -1570,6 +1571,7 @@ export default function MessagesContainer({
       topicId?: number;
       selectedTab: string;
       subchannelId?: number;
+      lumineAskIntent?: Record<string, any> | null;
     }) => {
       setTextAreaHeight(0);
       if (chessTarget && !target && !appliedIsRespondingToSubject) {
@@ -1663,6 +1665,7 @@ export default function MessagesContainer({
         channelId: selectedChannelId,
         subjectId: isTopicMessage ? topicId || appliedTopicId : null,
         ...(crewAsk ? { crewAsk: true } : {}),
+        ...(lumineAskIntent ? { lumineAskIntent } : {}),
         ...(attachedLab
           ? {
               settings: {
@@ -1936,12 +1939,14 @@ export default function MessagesContainer({
       message,
       subchannelId,
       selectedTab,
-      topicId
+      topicId,
+      lumineAskIntent
     }: {
       message: string;
       subchannelId?: number;
       selectedTab?: string;
       topicId?: number;
+      lumineAskIntent?: Record<string, any> | null;
     }) => {
       if (loadMoreShownAtBottom) {
         await loadTopicMessagesAndUpdate();
@@ -1951,7 +1956,8 @@ export default function MessagesContainer({
         subchannelId,
         selectedTab: selectedTab || 'all',
         topicId,
-        target: replyTargetRef.current || replyTarget
+        target: replyTargetRef.current || replyTarget,
+        lumineAskIntent
       });
     },
     onHeightChange: (height: number) => {

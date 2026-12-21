@@ -204,6 +204,7 @@ export function usePinnedLumineRowProps(
   const projectChannelChat = useProjectChannelChat();
   const projectChannelState =
     projectChannelChat?.state?.link &&
+    projectChannelChat.viewerUserId === viewerUserId &&
     Number(projectChannelChat.state.link.channelId) === Number(channelId)
       ? projectChannelChat.state
       : null;
@@ -220,12 +221,27 @@ export function usePinnedLumineRowProps(
   return {
     badgeState,
     viewerUserId,
+    activeSubchannelId: Number(projectChannelChat?.activeSubchannelId || 0),
+    activeRoomLabel:
+      projectChannelState?.roomPermissions?.roomLabel ||
+      projectChannelState?.activeBranch?.label ||
+      'Main',
+    ownerUserId: Number(
+      projectChannelState?.build?.ownerId || projectChannel?.buildOwnerId || 0
+    ),
+    ownerUsername: String(
+      projectChannelState?.build?.ownerUsername || 'owner'
+    ),
+    batteryOffers: projectChannelState?.batteryOffers || null,
     cliDutyBusy: Boolean(projectChannelChat?.cliDutyBusy),
     canAssignAgent: Boolean(projectChannelState?.permissions?.canWrite),
     onSetDefaultRunner: projectChannelChat?.onSetDefaultRunner,
     onAssignCliAgent: projectChannelChat?.onAssignCliAgent,
     onUpdateCliAgent: projectChannelChat?.onUpdateCliAgent,
     onRemoveCliAgent: projectChannelChat?.onRemoveCliAgent,
+    onLoadBatteryOffers: projectChannelChat?.onLoadBatteryOffers,
+    onCreateBatteryOffer: projectChannelChat?.onCreateBatteryOffer,
+    onRevokeBatteryOffer: projectChannelChat?.onRevokeBatteryOffer,
     onOpenCliGuide: projectChannelChat?.onOpenCliGuide
   };
 }
@@ -233,16 +249,29 @@ export function usePinnedLumineRowProps(
 export function LuminePinnedMemberRow({
   badgeState,
   viewerUserId = 0,
+  activeSubchannelId = 0,
+  activeRoomLabel = 'Main',
+  ownerUserId = 0,
+  ownerUsername = 'owner',
+  batteryOffers = null,
   cliDutyBusy = false,
   canAssignAgent = true,
   onSetDefaultRunner,
   onAssignCliAgent,
   onUpdateCliAgent,
   onRemoveCliAgent,
+  onLoadBatteryOffers,
+  onCreateBatteryOffer,
+  onRevokeBatteryOffer,
   onOpenCliGuide
 }: {
   badgeState: ReturnType<typeof resolveLumineSidebarBadgeState>;
   viewerUserId?: number;
+  activeSubchannelId?: number;
+  activeRoomLabel?: string;
+  ownerUserId?: number;
+  ownerUsername?: string;
+  batteryOffers?: import('~/components/Build/ProjectChannel/types').TeamBatteryOffersViewerPayload | null;
   cliDutyBusy?: boolean;
   canAssignAgent?: boolean;
   onSetDefaultRunner?: (defaultCliAgentId: number | null) => Promise<void> | void;
@@ -258,8 +287,17 @@ export function LuminePinnedMemberRow({
     dailyTaskLimit?: number | null;
   }) => Promise<void> | void;
   onRemoveCliAgent?: (agentId: number) => Promise<void> | void;
+  onLoadBatteryOffers?: () => Promise<any> | void;
+  onCreateBatteryOffer?: (input: {
+    capEnergyUnits: number;
+    percent: number;
+  }) => Promise<void> | void;
+  onRevokeBatteryOffer?: (offerId: number) => Promise<void> | void;
   onOpenCliGuide?: (agentLabel?: string | null) => void;
 }) {
+  const loadMyAgents = useAppContext(
+    (v) => v.requestHelpers.loadBuildChannelCliAgents
+  );
   const presence = badgeState.isOnline ? 'Online' : badgeState.label;
   const [fallbackCliGuideOpen, setFallbackCliGuideOpen] = useState(false);
   return (
@@ -290,14 +328,25 @@ export function LuminePinnedMemberRow({
         <span className={lumineMemberNameClass}>Lumine</span>
         {badgeState.interaction === 'runner_selector' && badgeState.buildId > 0 ? (
           <RunnerSelectorPill
-            key={badgeState.buildId}
+            key={`${badgeState.buildId}:${viewerUserId}:${badgeState.isFounder}`}
             buildId={badgeState.buildId}
+            buildTitle={badgeState.buildTitle}
+            ownerUserId={ownerUserId}
+            ownerUsername={ownerUsername}
+            activeSubchannelId={activeSubchannelId}
+            activeRoomLabel={activeRoomLabel}
             cliDuty={badgeState.cliDuty}
-            isFounder
+            batteryOffers={batteryOffers}
+            isFounder={badgeState.isFounder}
+            loadMyAgents={badgeState.isFounder ? undefined : loadMyAgents}
+            onLoadBatteryOffers={onLoadBatteryOffers}
+            onCreateBatteryOffer={onCreateBatteryOffer}
+            onRevokeBatteryOffer={onRevokeBatteryOffer}
+            onOpenCliGuide={onOpenCliGuide}
             canAssignAgent={canAssignAgent}
             viewerUserId={viewerUserId}
             busy={cliDutyBusy}
-            onSetDefaultRunner={onSetDefaultRunner}
+            onSetDefaultRunner={badgeState.isFounder ? onSetDefaultRunner : undefined}
             onAssignAgent={onAssignCliAgent}
             onUpdateAgent={onUpdateCliAgent}
             onRemoveAgent={onRemoveCliAgent}
@@ -316,7 +365,7 @@ export function LuminePinnedMemberRow({
                 onClick={toggle}
                 data-testid="chat-members-lumine-badge"
                 data-badge-mode={badgeState.lumineCliActive ? 'cli' : 'builtin'}
-                data-badge-role="owner"
+                data-badge-role={badgeState.isFounder ? 'owner' : 'member'}
               >
                 {badgeState.showCodeIcon ? (
                   <Icon

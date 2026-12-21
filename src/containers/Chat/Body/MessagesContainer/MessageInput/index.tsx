@@ -1,4 +1,9 @@
-import { useCanAskTeamLumine } from '~/components/Build/ProjectChannel/teamChatLumineAccess';
+import {
+  useCanAskTeamLumine,
+  useTeamChatLumineAccess
+} from '~/components/Build/ProjectChannel/teamChatLumineAccess';
+import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import { v4 as uuidv4 } from 'uuid';
 import React, {
   useCallback,
   useContext,
@@ -62,7 +67,22 @@ import {
 import { dismissWebsiteAgentPrompts } from '~/containers/App/WebsiteAgentSpotlight';
 import { topicPostingAccess } from '../../../topicPosting';
 import { getComposerActionCount, getComposerLayout } from './composerLayout';
-import { composerRowClass } from './composerStyles';
+import {
+  composerAskLumineActionBtnClass,
+  composerAskLumineBannerClass,
+  composerRowClass
+} from './composerStyles';
+import {
+  applyAskSendPostFailure,
+  applyAskSendRetryResult,
+  applyAskSendServerAck,
+  beginArmedSendSubmit,
+  createInitialTeamChatAskSendState,
+  isReplyTargetLumineMessage,
+  resolveTeamChatArmedRunner,
+  toggleArmedState,
+  type TeamChatAskSendState
+} from './teamChatAskSendState';
 import {
   CommentWandModal,
   useCommentOpenWand
@@ -257,9 +277,134 @@ export default function MessageInput({
   );
   // Team Chat spends Energy on Ask Lumine only. Ordinary messages must
   // retain the group composer and never wait for a balance or recharge.
-  const canAskTeamLumine = useCanAskTeamLumine(selectedChannelId);
+  const canAskTeamLumine = useCanAskTeamLumine(selectedChannelId, subchannelId);
+  const teamChatLumineAccess = useTeamChatLumineAccess(
+    selectedChannelId,
+    subchannelId
+  );
+  const projectChannelChat = useProjectChannelChat();
+  const isArchivedBranchSubchannel = Boolean(
+    Number(subchannelId || 0) > 0 &&
+      projectChannelChat?.state?.roomPermissions?.isArchived &&
+      Number(projectChannelChat?.state?.roomPermissions?.subchannelId || 0) ===
+        Number(subchannelId || 0)
+  );
+  const effectiveIsRestrictedChannel =
+    isRestrictedChannel || isArchivedBranchSubchannel;
   const showEnergy = isAIChannel || canAskTeamLumine;
   const openWand = useCommentOpenWand({ disabled: isAIChannel });
+  const [askSendState, setAskSendState] = useState<TeamChatAskSendState>(() =>
+    createInitialTeamChatAskSendState()
+  );
+  const [askRunnerMenuOpen, setAskRunnerMenuOpen] = useState(false);
+  const [retryingAskIntent, setRetryingAskIntent] = useState(false);
+  const [checkingDelivery, setCheckingDelivery] = useState(false);
+  const askSendStateRef = useRef(askSendState);
+  askSendStateRef.current = askSendState;
+
+  const isDirectReplyToLumine = useMemo(
+    () =>
+      canAskTeamLumine &&
+      isReplyTargetLumineMessage(replyTarget, projectChannelChat?.messagesById),
+    [canAskTeamLumine, replyTarget, projectChannelChat?.messagesById]
+  );
+
+  // Reset armed toggle & transient Ask state on actor/room/access change
+  useEffect(() => {
+    setAskSendState(createInitialTeamChatAskSendState());
+    setAskRunnerMenuOpen(false);
+    setRetryingAskIntent(false);
+    setCheckingDelivery(false);
+  }, [myId, selectedChannelId, subchannelId, canAskTeamLumine]);
+
+  // Auto-disarm if replying directly to a Lumine message (direct reply already asks Lumine)
+  useEffect(() => {
+    if (isDirectReplyToLumine && askSendStateRef.current.armed) {
+      setAskSendState((prev) => (prev.armed ? { ...prev, armed: false } : prev));
+      setAskRunnerMenuOpen(false);
+    }
+  }, [isDirectReplyToLumine]);
+
+  // Consume armed toggle ONLY on confirmed server ack for matching clientNonce;
+  // restore draft & keep armed switch on definite post failure!
+  useEffect(() => {
+    if (!canAskTeamLumine || !projectChannelChat?.registerAskIntentOutcomeListener) {
+      return;
+    }
+    return projectChannelChat.registerAskIntentOutcomeListener({
+      onSaved: ({ clientNonce, messageId, receipt }) => {
+        setAskSendState((prev) => {
+          const { nextState } = applyAskSendServerAck({
+            state: prev,
+            clientNonce,
+            messageId,
+            receipt
+          });
+          return nextState;
+        });
+        setAskRunnerMenuOpen(false);
+      },
+      onSaveFailed: ({
+        clientNonce,
+        content,
+        channelId: failedChannelId,
+        subchannelId: failedSubchannelId,
+        error
+      }) => {
+        if (
+          Number(failedChannelId) !== Number(prevChannelId.current) ||
+          Number(failedSubchannelId || 0) !== Number(prevSubchannelId.current || 0)
+        ) {
+          return;
+        }
+        setAskSendState((prev) =>
+          applyAskSendPostFailure({
+            state: prev,
+            clientNonce,
+            errorMessage:
+              typeof error?.message === 'string' && error.message.trim()
+                ? error.message
+                : undefined
+          })
+        );
+        if (content && stringIsEmpty(textRef.current)) {
+          handleSetText(content);
+        }
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canAskTeamLumine, projectChannelChat]);
+
+  const askLumineToggleShown =
+    canAskTeamLumine && !isAIChannel && !isDirectReplyToLumine;
+  const askLumineRoomLabel = teamChatLumineAccess?.roomLabel || 'Main';
+  const resolvedArmedRunner = useMemo(
+    () =>
+      resolveTeamChatArmedRunner({
+        cliDuty: projectChannelChat?.state?.cliDuty,
+        askQueue: projectChannelChat?.askQueue,
+        selectedRunner: askSendState.selectedRunner,
+        roomLabel: askLumineRoomLabel
+      }),
+    [
+      projectChannelChat?.state?.cliDuty,
+      projectChannelChat?.askQueue,
+      askSendState.selectedRunner,
+      askLumineRoomLabel
+    ]
+  );
+  const enabledCliAgents = useMemo(
+    () =>
+      (projectChannelChat?.state?.cliDuty?.agents || []).filter(
+        (agent) => agent.isEnabled
+      ),
+    [projectChannelChat?.state?.cliDuty?.agents]
+  );
+  const isAskLumineBusy = Boolean(
+    canAskTeamLumine &&
+      projectChannelChat?.hasActiveLumineRun &&
+      !projectChannelChat?.askQueue?.agent
+  );
   const aiInputDisabled = useMemo(
     () => AI_FEATURES_DISABLED && isAIChannel,
     [AI_FEATURES_DISABLED, isAIChannel]
@@ -560,7 +705,7 @@ export default function MessageInput({
       if (aiInputDisabled) return { sent: false, reason: 'disabled' };
       if (stringIsEmpty(messageText)) return { sent: false, reason: 'empty' };
       const postingBlocked =
-        isRestrictedChannel ||
+        effectiveIsRestrictedChannel ||
         !!topicPostingNotice ||
         (isOwnerPostingOnly && selectedTab !== 'topic' && !isOwner);
       if (postingBlocked) {
@@ -688,6 +833,25 @@ export default function MessageInput({
       const sendChannelId = selectedChannelId;
       const sendSubchannelId = subchannelId;
       const submittedMessage = finalizeEmoji(messageText);
+      const isArmedTeamChatSubmit =
+        askLumineToggleShown &&
+        askSendStateRef.current.armed &&
+        !isDirectReplyToLumine;
+      let lumineAskIntentEnvelope: Record<string, any> | null = null;
+      if (isArmedTeamChatSubmit) {
+        const prepared = beginArmedSendSubmit({
+          state: askSendStateRef.current,
+          text: submittedMessage,
+          channelId: sendChannelId,
+          subchannelId: sendSubchannelId,
+          runner: resolvedArmedRunner,
+          makeNonce: () => uuidv4()
+        });
+        askSendStateRef.current = prepared.nextState;
+        setAskSendState(prepared.nextState);
+        setAskRunnerMenuOpen(false);
+        lumineAskIntentEnvelope = prepared.envelope;
+      }
       try {
         if (sendChannelId === 0) {
           handleSetText('');
@@ -696,7 +860,10 @@ export default function MessageInput({
           message: submittedMessage,
           subchannelId: sendSubchannelId,
           selectedTab,
-          topicId
+          topicId,
+          ...(lumineAskIntentEnvelope
+            ? { lumineAskIntent: lumineAskIntentEnvelope }
+            : {})
         });
         if (
           isMountedRef.current &&
@@ -716,8 +883,18 @@ export default function MessageInput({
         return { sent: true };
       } catch (error: any) {
         console.error(error);
+        if (lumineAskIntentEnvelope?.clientNonce) {
+          setAskSendState((prev) =>
+            applyAskSendPostFailure({
+              state: prev,
+              clientNonce: String(lumineAskIntentEnvelope!.clientNonce),
+              errorMessage:
+                typeof error?.message === 'string' ? error.message : undefined
+            })
+          );
+        }
         if (
-          sendChannelId === 0 &&
+          (sendChannelId === 0 || Boolean(lumineAskIntentEnvelope)) &&
           isMountedRef.current &&
           prevChannelId.current === sendChannelId &&
           prevSubchannelId.current === sendSubchannelId
@@ -937,6 +1114,7 @@ export default function MessageInput({
       getComposerLayout(
         getComposerActionCount({
           aiInputDisabled,
+          hasAskLumineToggle: askLumineToggleShown,
           hasWandButton: openWand.available,
           hasWordleButton,
           isAIChannel,
@@ -950,6 +1128,7 @@ export default function MessageInput({
       ),
     [
       aiInputDisabled,
+      askLumineToggleShown,
       openWand.available,
       hasWordleButton,
       isAIChannel,
@@ -961,6 +1140,72 @@ export default function MessageInput({
       legacyTopicObj?.id
     ]
   );
+
+  async function handleRetryFailedAskDispatch(override?: {
+    targetRunner?: 'builtin' | 'cli';
+    targetAgentId?: number | null;
+  }) {
+    const failed = askSendState.failedDispatch;
+    if (!failed || retryingAskIntent || !projectChannelChat?.onRetryAskIntent) {
+      return;
+    }
+    setRetryingAskIntent(true);
+    try {
+      const receipt = await projectChannelChat.onRetryAskIntent({
+        intentId: failed.intentId,
+        ...(override?.targetRunner ? { targetRunner: override.targetRunner } : {}),
+        ...(override?.targetAgentId !== undefined
+          ? { targetAgentId: override.targetAgentId }
+          : {})
+      });
+      if (receipt) {
+        setAskSendState((prev) => applyAskSendRetryResult({ state: prev, receipt }));
+      }
+    } finally {
+      setRetryingAskIntent(false);
+    }
+  }
+
+  async function handleCheckAskDelivery() {
+    const pending = askSendState.pendingSubmit;
+    if (
+      !pending ||
+      checkingDelivery ||
+      !projectChannelChat?.onReconcileAskIntentByNonce
+    ) {
+      return;
+    }
+    setCheckingDelivery(true);
+    try {
+      const res = await projectChannelChat.onReconcileAskIntentByNonce({
+        clientNonce: pending.clientNonce,
+        subchannelId
+      });
+      if (res?.found && res.receipt) {
+        setAskSendState((prev) => {
+          const { nextState } = applyAskSendServerAck({
+            state: prev,
+            clientNonce: pending.clientNonce,
+            messageId: res.receipt!.sourceMessageId || 0,
+            receipt: res.receipt!
+          });
+          return nextState;
+        });
+        if (textRef.current.trim() === pending.text) {
+          handleSetText('');
+          onSetTextAreaHeight(0);
+        }
+      } else {
+        setAskSendState((prev) => ({
+          ...prev,
+          postFailureNotice:
+            'That message was not saved yet. Your draft is still here — tap Send to try again.'
+        }));
+      }
+    } finally {
+      setCheckingDelivery(false);
+    }
+  }
 
   return (
     <div
@@ -1007,6 +1252,186 @@ export default function MessageInput({
         />
       ) : null}
       {renderAiUsagePolicy()}
+      {canAskTeamLumine && (askSendState.postFailureNotice ||
+        askSendState.failedDispatch ||
+        isDirectReplyToLumine ||
+        (askLumineToggleShown && askSendState.armed)) && (
+        <div
+          role="status"
+          data-testid="composer-ask-lumine-banner"
+          data-tone={
+            askSendState.postFailureNotice || askSendState.failedDispatch
+              ? 'warn'
+              : 'info'
+          }
+          className={composerAskLumineBannerClass}
+        >
+          <span style={{ flex: 1, minWidth: 0 }}>
+            {askSendState.postFailureNotice
+              ? askSendState.postFailureNotice
+              : askSendState.failedDispatch
+                ? askSendState.failedDispatch.failureMessage
+                : isDirectReplyToLumine
+                  ? `A direct reply already asks Lumine in ${askLumineRoomLabel}.`
+                  : resolvedArmedRunner.statusHint}
+          </span>
+          {askSendState.postFailureNotice && askSendState.pendingSubmit ? (
+            <button
+              type="button"
+              className={composerAskLumineActionBtnClass}
+              disabled={checkingDelivery}
+              onClick={handleCheckAskDelivery}
+              data-testid="composer-ask-check-delivery"
+            >
+              {checkingDelivery ? 'Checking...' : 'Check delivery'}
+            </button>
+          ) : null}
+          {askSendState.failedDispatch ? (
+            <>
+              <button
+                type="button"
+                className={composerAskLumineActionBtnClass}
+                disabled={retryingAskIntent}
+                onClick={() => handleRetryFailedAskDispatch()}
+                data-testid="composer-ask-retry-reply"
+              >
+                {retryingAskIntent ? 'Retrying...' : 'Retry reply'}
+              </button>
+              {(askSendState.failedDispatch.runnerKind === 'cli' ||
+                askSendState.failedDispatch.failureCode === 'runner_unavailable') && (
+                <button
+                  type="button"
+                  className={composerAskLumineActionBtnClass}
+                  disabled={retryingAskIntent}
+                  onClick={() =>
+                    handleRetryFailedAskDispatch({
+                      targetRunner: 'builtin',
+                      targetAgentId: null
+                    })
+                  }
+                  data-testid="composer-ask-retry-builtin"
+                >
+                  Use Built-in Lumine
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Dismiss Ask Lumine notice"
+                className={composerAskLumineActionBtnClass}
+                onClick={() =>
+                  setAskSendState((prev) => ({ ...prev, failedDispatch: null }))
+                }
+              >
+                &times;
+              </button>
+            </>
+          ) : null}
+          {!askSendState.postFailureNotice &&
+            !askSendState.failedDispatch &&
+            askLumineToggleShown &&
+            askSendState.armed &&
+            resolvedArmedRunner.canChooseRunner && (
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className={composerAskLumineActionBtnClass}
+                  aria-haspopup="menu"
+                  aria-expanded={askRunnerMenuOpen}
+                  onClick={() => setAskRunnerMenuOpen((prev) => !prev)}
+                  data-testid="composer-ask-runner-picker"
+                >
+                  <span>{resolvedArmedRunner.label}</span>
+                  <Icon icon="chevron-down" />
+                </button>
+                {askRunnerMenuOpen && (
+                  <div
+                    role="menu"
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      bottom: 'calc(100% + 6px)',
+                      zIndex: 80,
+                      minWidth: '21rem',
+                      padding: '0.45rem',
+                      borderRadius: '10px',
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      boxShadow: '0 10px 26px rgba(15, 23, 42, 0.16)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.25rem'
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={composerAskLumineActionBtnClass}
+                      style={{
+                        width: '100%',
+                        justifyContent: 'space-between',
+                        borderColor:
+                          resolvedArmedRunner.runnerKind === 'builtin'
+                            ? '#7650d4'
+                            : 'transparent'
+                      }}
+                      onClick={() => {
+                        setAskSendState((prev) => ({
+                          ...prev,
+                          selectedRunner: {
+                            runnerKind: 'builtin',
+                            targetAgentId: null
+                          }
+                        }));
+                        setAskRunnerMenuOpen(false);
+                      }}
+                    >
+                      <span>Built-in Lumine</span>
+                      {resolvedArmedRunner.runnerKind === 'builtin' && (
+                        <Icon icon="check" />
+                      )}
+                    </button>
+                    {enabledCliAgents.map((agent) => (
+                      <button
+                        key={agent.id}
+                        type="button"
+                        role="menuitem"
+                        className={composerAskLumineActionBtnClass}
+                        style={{
+                          width: '100%',
+                          justifyContent: 'space-between',
+                          borderColor:
+                            resolvedArmedRunner.runnerKind === 'cli' &&
+                            resolvedArmedRunner.targetAgentId === agent.id
+                              ? '#7650d4'
+                              : 'transparent'
+                        }}
+                        onClick={() => {
+                          setAskSendState((prev) => ({
+                            ...prev,
+                            selectedRunner: {
+                              runnerKind: 'cli',
+                              targetAgentId: agent.id
+                            }
+                          }));
+                          setAskRunnerMenuOpen(false);
+                        }}
+                      >
+                        <span>
+                          {agent.agentName}
+                          {agent.isOnline ? '' : ' (Offline)'}
+                        </span>
+                        {resolvedArmedRunner.runnerKind === 'cli' &&
+                          resolvedArmedRunner.targetAgentId === agent.id && (
+                            <Icon icon="check" />
+                          )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+        </div>
+      )}
       {attachedConceptLab && (
         <div
           className={css`
@@ -1104,7 +1529,7 @@ export default function MessageInput({
               hasWordleButton={hasWordleButton}
               nextDayTimeStamp={nextDayTimeStamp}
               isChessBanned={banned?.chess}
-              isRestrictedChannel={isRestrictedChannel}
+              isRestrictedChannel={effectiveIsRestrictedChannel}
               isTwoPeopleChannel={isTwoPeopleChannel}
               legacyTopicButtonShown={legacyTopicButtonShown}
               loading={loading}
@@ -1123,13 +1548,15 @@ export default function MessageInput({
             />
           )}
         <InputArea
-          forcedDisabled={aiInputDisabled}
+          forcedDisabled={aiInputDisabled || isArchivedBranchSubchannel}
           forcedPlaceholder={
-            aiInputDisabled
-              ? isCielChannel
-                ? 'Ciel is unavailable.'
-                : 'Zero is unavailable.'
-              : undefined
+            isArchivedBranchSubchannel
+              ? 'This branch was merged and is now read-only.'
+              : aiInputDisabled
+                ? isCielChannel
+                  ? 'Ciel is unavailable.'
+                  : 'Zero is unavailable.'
+                : undefined
           }
           idlePlaceholder={
             topicPostingCheckFailed
@@ -1139,7 +1566,7 @@ export default function MessageInput({
                 : undefined
           }
           isBanned={isBanned}
-          isRestrictedChannel={isRestrictedChannel}
+          isRestrictedChannel={effectiveIsRestrictedChannel}
           topicPostingNotice={topicPostingNotice}
           topicPostingChecking={topicPostingChecking}
           isOwnerPostingOnly={isOwnerPostingOnly}
@@ -1188,6 +1615,9 @@ export default function MessageInput({
         )}
         {!aiInputDisabled && isRightButtonsShown && (
           <RightButtons
+            askLumineArmed={askLumineToggleShown && askSendState.armed}
+            askLumineDisabled={isAskLumineBusy || checkingDelivery}
+            askLumineToggleShown={askLumineToggleShown}
             buttonColor={buttonColorKey}
             currentTransactionId={currentTransactionId}
             inputText={inputText}
@@ -1196,7 +1626,7 @@ export default function MessageInput({
             isLoading={loading}
             isAiUsageBlocked={aiUsageBlocked}
             isTwoPeopleChannel={!!isTwoPeopleChannel}
-            isRestrictedChannel={isRestrictedChannel}
+            isRestrictedChannel={effectiveIsRestrictedChannel}
             isTradeButtonShown={selectedTab === 'all'}
             isCielChannel={isCielChannel}
             isZeroChannel={isZeroChannel}
@@ -1213,6 +1643,11 @@ export default function MessageInput({
             onSetFileObj={setFileObj}
             onSetTransactionModalShown={onSetTransactionModalShown}
             onSetUploadModalShown={setUploadModalShown}
+            onToggleAskLumine={() =>
+              setAskSendState((prev) =>
+                toggleArmedState(prev, askLumineToggleShown && !isAskLumineBusy)
+              )
+            }
             onWandButtonClick={handleOpenWandModal}
             selectedChannelId={selectedChannelId}
             socketConnected={socketConnected}

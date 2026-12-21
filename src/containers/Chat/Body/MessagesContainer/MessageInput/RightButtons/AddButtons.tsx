@@ -5,6 +5,8 @@ import Icon from '~/components/Icon';
 import UploadButton from '~/components/Buttons/UploadButton';
 import { useAppContext } from '~/contexts';
 import {
+  composerAskLumineSwitchTrackClass,
+  composerAskLumineToggleClass,
   composerChatWandButtonClass,
   composerGlowButtonClass,
   composerGlowDotClass,
@@ -12,6 +14,9 @@ import {
 } from '../composerStyles';
 
 export default function AddButtons({
+  askLumineArmed = false,
+  askLumineDisabled = false,
+  askLumineToggleShown = false,
   channelId,
   currentTransactionId,
   disabled,
@@ -23,9 +28,13 @@ export default function AddButtons({
   onFilesSelect,
   onSelectVideoButtonClick,
   onSetTransactionModalShown,
+  onToggleAskLumine,
   onWandButtonClick,
   wandButtonShown = false
 }: {
+  askLumineArmed?: boolean;
+  askLumineDisabled?: boolean;
+  askLumineToggleShown?: boolean;
   channelId: number;
   currentTransactionId: number;
   disabled: boolean;
@@ -37,6 +46,7 @@ export default function AddButtons({
   onFilesSelect: (files: File[]) => void;
   onSelectVideoButtonClick: () => any;
   onSetTransactionModalShown: (v: boolean) => any;
+  onToggleAskLumine?: () => void;
   onWandButtonClick?: () => void;
   wandButtonShown?: boolean;
 }) {
@@ -64,6 +74,8 @@ export default function AddButtons({
 
   const showTradeButton =
     isTwoPeopleChannel && isTradeButtonShown && !isAIChannel;
+  const showAskLumineToggle =
+    !isAIChannel && askLumineToggleShown && Boolean(onToggleAskLumine);
   const showOpenWandButton =
     !isAIChannel && wandButtonShown && Boolean(onWandButtonClick);
 
@@ -105,6 +117,27 @@ export default function AddButtons({
           )}
         </>
       )}
+      {showAskLumineToggle && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={askLumineArmed}
+          aria-label="Ask Lumine on this message"
+          data-testid="composer-ask-lumine-switch"
+          title="Ask Lumine on this message"
+          disabled={disabled || askLumineDisabled}
+          onClick={onToggleAskLumine}
+          className={cx(composerAskLumineToggleClass, 'unselectable')}
+          style={{ marginLeft: showTradeButton ? '0.5rem' : 0 }}
+        >
+          <span
+            aria-hidden="true"
+            data-checked={askLumineArmed ? 'true' : 'false'}
+            className={composerAskLumineSwitchTrackClass}
+          />
+          <span>Ask Lumine</span>
+        </button>
+      )}
       {showOpenWandButton && (
         <button
           type="button"
@@ -118,7 +151,9 @@ export default function AddButtons({
           disabled={disabled}
           onClick={onWandButtonClick}
           className={cx(composerChatWandButtonClass, 'unselectable')}
-          style={{ marginLeft: showTradeButton ? '0.5rem' : 0 }}
+          style={{
+            marginLeft: showTradeButton || showAskLumineToggle ? '0.5rem' : 0
+          }}
         >
           <Icon icon="wand-magic-sparkles" />
           <span data-wand-label>Wand</span>
@@ -134,7 +169,10 @@ export default function AddButtons({
         buttonProps={{ variant: 'outline', tone: 'flat' }}
         mobilePadding={isTwoPeopleChannel ? '0.5rem' : undefined}
         style={{
-          marginLeft: showTradeButton || showOpenWandButton ? '0.5rem' : 0
+          marginLeft:
+            showTradeButton || showAskLumineToggle || showOpenWandButton
+              ? '0.5rem'
+              : 0
         }}
       />
       {!isAIChannel && (

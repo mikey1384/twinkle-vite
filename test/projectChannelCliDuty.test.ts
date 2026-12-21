@@ -263,8 +263,8 @@ test('Frontend enforces single Lumine persona in Members, owner-only RunnerSelec
     'RunnerSelectorPill must sync setAsDefault when isFounder changes'
   );
   assert.ok(
-    runnerPillSrc.includes('if (!isFounder) {\n    return null;\n  }'),
-    'RunnerSelectorPill must defensively return null when !isFounder'
+    runnerPillSrc.includes('if (!isFounder && !canOffer) {\n    return null;\n  }'),
+    'RunnerSelectorPill requires a founder or an explicitly enabled offer entry'
   );
 
   const chatContextSrc = fs.readFileSync(
@@ -542,7 +542,7 @@ test('Members reuses shared RunnerSelectorPill (portal-positioned), opens CliGui
     'RunnerSelectorPill must use pointerdown for reliable iOS Safari outside-tap dismissal'
   );
   const toggleOpenIdx = runnerPillSrc.indexOf('const toggleOpen = useCallback(');
-  const nonFounderReturnIdx = runnerPillSrc.indexOf('if (!isFounder) {\n    return null;\n  }');
+  const nonFounderReturnIdx = runnerPillSrc.indexOf('if (!isFounder && !canOffer) {\n    return null;\n  }');
   assert.ok(
     toggleOpenIdx > 0 && nonFounderReturnIdx > 0 && toggleOpenIdx < nonFounderReturnIdx,
     'RunnerSelectorPill must declare toggleOpen hook before conditional early return (Rules of Hooks)'

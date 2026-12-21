@@ -87,6 +87,8 @@ import InteractiveCardFrame from './InteractiveCardFrame';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 import AskLumineSplitButton from '~/components/Build/ProjectChannel/AskLumineSplitButton';
 import ProjectChannelLumineBody from '~/components/Build/ProjectChannel/ProjectChannelLumineBody';
+import ShareholderAskCard from '~/components/Build/ProjectChannel/ShareholderAskCard';
+import { findShareholderRequestForMessage } from '~/components/Build/ProjectChannel/shareholderAskHelpers';
 import {
   buildChatReplyTargetFromProjectMessage,
   isLumineProjectChannelMeta
@@ -207,7 +209,14 @@ function MessageBody({
   const [blockedMessageRevealed, setBlockedMessageRevealed] = useState(false);
   const blockList = useBlockedUsers();
   const projectChannelChat = useProjectChannelChat();
-  const canAskTeamLumine = useCanAskTeamLumine(channelId);
+  const messageSubchannelId = Number(
+    subchannelId ?? projectChannelChat?.activeSubchannelId ?? 0
+  );
+  const canAskTeamLumine = useCanAskTeamLumine(channelId, messageSubchannelId);
+  const canManageMainSuggestion = Boolean(
+    projectChannelChat?.state?.roomPermissions?.canMergeToMain ??
+      (messageSubchannelId === 0 && projectChannelChat?.state?.permissions?.isFounder)
+  );
   const projectChannelMsg =
     projectChannelChat && Number(messageId || 0) > 0
       ? projectChannelChat.messagesById.get(Number(messageId)) || null
@@ -1341,7 +1350,7 @@ function MessageBody({
                 key={messageId}
                 suggestion={teamSuggestion}
                 messageId={Number(messageId)}
-                isFounder={canAskTeamLumine}
+                isFounder={canManageMainSuggestion}
                 busy={!!projectChannelChat?.hasActiveLumineRun}
               />
             )}
@@ -1365,6 +1374,11 @@ function MessageBody({
                   <AskLumineSplitButton
                     messageId={Number(messageId)}
                     cliDuty={projectChannelChat.state.cliDuty}
+                    batteryOffers={projectChannelChat.state.batteryOffers}
+                    isFounder={Boolean(projectChannelChat.state.permissions?.isFounder)}
+                    activeSubchannelId={projectChannelChat.activeSubchannelId}
+                    viewerUserId={projectChannelChat.viewerUserId}
+                    ownerUserId={projectChannelChat.state.build.ownerId}
                     busy={projectChannelChat.actionBusyId === `ask-${messageId}`}
                     askQueue={projectChannelChat.askQueue}
                     disabled={projectChannelChat.hasActiveLumineRun}
@@ -1403,6 +1417,38 @@ function MessageBody({
                   </button>
                 ) : null}
               </div>
+            ) : null}
+            {projectChannelChat &&
+            projectChannelChat.activeSubchannelId === 0 &&
+            projectChannelChat.state.shareholderAsk &&
+            !teamSuggestion &&
+            message?.rootType !== 'buildTeamBranchSuggestion' &&
+            !isNotification &&
+            !isAIMessage &&
+            !isProjectChannelLumine &&
+            !isInteractiveCard &&
+            !isEditing &&
+            !message?.isDeleted &&
+            Number(messageId) > 0 ? (
+              <ShareholderAskCard
+                messageId={Number(messageId)}
+                hasMessageContent={Boolean(String(content || '').trim())}
+                activeSubchannelId={projectChannelChat.activeSubchannelId}
+                shareholderAsk={projectChannelChat.state.shareholderAsk}
+                request={findShareholderRequestForMessage(
+                  projectChannelChat.state.shareholderAsk,
+                  Number(messageId)
+                )}
+                viewerUserId={projectChannelChat.viewerUserId}
+                isFounder={Boolean(
+                  projectChannelChat.state.permissions?.isFounder
+                )}
+                ownerUsername={projectChannelChat.state.build.ownerUsername}
+                busyId={projectChannelChat.actionBusyId}
+                onCreateRequest={projectChannelChat.onCreateShareholderAsk}
+                onVote={projectChannelChat.onVoteShareholderAsk}
+                onDecide={projectChannelChat.onDecideShareholderAsk}
+              />
             ) : null}
             {actionButtons}
           </div>
