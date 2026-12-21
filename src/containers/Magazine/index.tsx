@@ -2,12 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { Brand, Download, Editions } from './Header';
-import { issueUrl, readPosition, type Issue, type Language } from './issue';
+import {
+  latestMagazineIssue as latest,
+  issueUrl,
+  readPosition,
+  type Issue,
+  type Language
+} from './issue';
 import './magazine.css';
 import Reader from './Reader';
 import { Preview } from './LaunchArt';
 
-const latest = 1;
 const stories = [
   [4, 'Alzebra', 'Cast a spell with bubbles', '거품을 맞대 마법을 걸어요'],
   [

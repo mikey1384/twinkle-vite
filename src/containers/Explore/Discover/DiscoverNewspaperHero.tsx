@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
+import { latestMagazineIssue } from '~/containers/Magazine/issue';
 import Icon from '~/components/Icon';
 import {
   NewspaperMasthead,
@@ -19,7 +20,154 @@ import type { DiscoverShelves } from '~/contexts/Explore/discoverSnapshot';
 import { trackEvent } from '~/helpers/analytics';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 
+const newsstandClass = css`
+  container: newsstand / inline-size;
+  width: 100%;
+  & > div {
+    display: grid;
+    gap: clamp(1.4rem, 2cqi, 2.4rem);
+    grid-template-columns: minmax(0, 1fr);
+    @container newsstand (min-width: 1000px) {
+      grid-template-columns: minmax(0, 1fr) 26%;
+    }
+  }
+`;
+
+const magazineClass = css`
+  position: relative;
+  display: grid;
+  grid-template-columns: min(40%, 17rem) minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: 0.5rem clamp(1.2rem, 4cqi, 3rem);
+  padding: clamp(1.2rem, 2cqi, 2rem);
+  background: #102344;
+  color: #fff;
+  border-radius: 5px;
+  box-shadow: 0 3px 12px rgba(12, 30, 57, 0.12);
+  & a {
+    color: inherit;
+    outline-offset: 3px;
+    &:focus-visible {
+      outline: 2px solid #ffda66;
+    }
+  }
+  & > a:first-child {
+    grid-row: 1 / 3;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1800 / 2546;
+    background: #193761;
+    box-shadow:
+      0 6px 14px #0006,
+      1px 1px 0 #ffffffa6;
+    border-radius: 2px;
+    img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: inherit;
+    }
+  }
+  & > h2 {
+    align-self: end;
+    margin: 0;
+    font-size: clamp(2rem, 5cqi, 3.2rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+  & > div {
+    align-self: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1.4rem;
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-height: 40px;
+      color: #e0e8fb;
+      font-size: max(13px, 1.3rem);
+      font-weight: 650;
+      outline-offset: 2px;
+      &:first-child {
+        color: #ffda66;
+        font-size: max(14px, 1.45rem);
+        font-weight: 800;
+      }
+    }
+  }
+  @container newsstand (min-width: 1000px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1.6rem 1.6rem 0.8rem;
+    & > a:first-child {
+      grid-row: auto;
+      max-width: 27rem;
+      justify-self: center;
+    }
+    & > h2:not([data-fallback]) {
+      position: absolute;
+      top: 0;
+      left: 0;
+      white-space: nowrap;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    & > div {
+      justify-content: space-between;
+      gap: 0 0.6rem;
+    }
+  }
+`;
+
+function MagazineFeature() {
+  const [failed, setFailed] = useState(false);
+  const read = `/magazine/${latestMagazineIssue}`;
+  const cover = `/magazine-assets/${latestMagazineIssue}/01-`;
+  const label = `Read Twinkle World Magazine, issue ${latestMagazineIssue}`;
+  const track = () => trackHeroAction('magazine', 'magazine', 'magazine');
+  return (
+    <section className={magazineClass} aria-label="Twinkle World Magazine">
+      <Link to={read} onClick={track} aria-label={label}>
+        {failed ? (
+          <Icon icon="book-open" size="2x" />
+        ) : (
+          <img
+            alt=""
+            width={1800}
+            height={2546}
+            src={cover + '640.webp'}
+            srcSet={`${cover}200.webp 200w, ${cover}640.webp 640w, ${cover}1200.webp 1200w`}
+            sizes="(max-width: 500px) 39vw, (max-width: 999px) 170px, min(26vw, 270px)"
+            onError={() => setFailed(true)}
+          />
+        )}
+      </Link>
+      <h2 data-fallback={failed || undefined}>Twinkle World</h2>
+      <div>
+        <Link to={read} onClick={track}>
+          Read Issue {latestMagazineIssue}
+          <Icon icon="arrow-right" />
+        </Link>
+        <Link to="/magazine" onClick={track}>
+          Magazine shelf
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 const paperClass = css`
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   width: 100%;
   padding: 1.6rem var(--paper-gutter) 1.2rem;
   & :focus-visible {
@@ -61,6 +209,7 @@ const leadClass = css`
 `;
 
 const loadingClass = css`
+  flex: 1;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -190,15 +339,25 @@ const actionsClass = css`
   }
 `;
 
-const entryState = { newspaperEntrySurface: 'discover_hero' };
-
-export default function DiscoverNewspaperHero({
-  newspaper,
-  status
-}: {
+interface HeroProps {
   newspaper: DiscoverShelves['newspaper'];
   status: DiscoverShelves['newspaperStatus'];
-}) {
+}
+
+const entryState = { newspaperEntrySurface: 'discover_hero' };
+
+export default function DiscoverNewspaperHero(props: HeroProps) {
+  return (
+    <div className={newsstandClass} data-testid="discover-newsstand">
+      <div>
+        <Paper {...props} />
+        <MagazineFeature />
+      </div>
+    </div>
+  );
+}
+
+function Paper({ newspaper, status }: HeroProps) {
   const edition = useMemo(
     () =>
       newspaper?.edition?.edition
@@ -249,8 +408,7 @@ export default function DiscoverNewspaperHero({
                   Today’s paper is waiting for the presses
                 </h3>
                 <p className={newsDeckClass}>
-                  Open the newsstand to start today’s edition or browse Twinkle
-                  World Magazine.
+                  Open the newsstand to start today’s edition.
                 </p>
               </div>
               <div className={insideClass}>
@@ -285,15 +443,6 @@ export default function DiscoverNewspaperHero({
                 <span>Past Issues</span>
               </Link>
             )}
-            <Link
-              to="/magazine"
-              onClick={() =>
-                trackHeroAction('magazine', 'magazine', 'magazine')
-              }
-            >
-              <Icon icon="book-open" />
-              <span>Twinkle World Magazine</span>
-            </Link>
           </div>
         </>
       )}

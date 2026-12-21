@@ -1,3 +1,5 @@
+export const latestMagazineIssue = 1;
+
 // Only advertise issues with a published cover and reader.
 export function isMagazineIssuePath(path: string) {
   return /^\/magazine\/1\/?(?:[?#]|$)/.test(path);
