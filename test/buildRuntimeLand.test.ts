@@ -415,3 +415,12 @@ test('construction requests carry only the selected plan, never a supplied actor
   assert.equal(isMutatingPreviewRequestType('land:undo-construction'), true);
   assert.deepEqual(planLandRequest('land:get-construction', plan, ctx).body, { region: plan.region, requestId: 'abc' });
 });
+
+test('piece edits carry only the compare values and ordinary edit fields', () => {
+  const body = { region: 'mountains1', cells: 'AgI=', format: 1, pieceBefore: [294, 550] };
+  const plan = planLandRequest('land:edit', {
+    ...body, actor: 77, creditable: true, pieceCommitted: true, grant: 'spoof'
+  }, { signedIn: true, publicApp: true });
+  assert.deepEqual(plan.body, body);
+  assert.equal(plan.scope, 'land:write');
+});

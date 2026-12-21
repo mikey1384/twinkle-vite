@@ -52,7 +52,7 @@ const LAND_OPERATIONS: Record<
     scope: 'land:write',
     // terrain: the world's terrain version this app generates (11-10); the
     // server refuses edits from a lower one than the approved declaration's.
-    fields: ['region', 'cells', 'format', 'cause', 'at', 'terrain'],
+    fields: ['region', 'cells', 'format', 'cause', 'at', 'terrain', 'pieceBefore'],
     publicGuest: true,
     guestDrops: ['at']
   },
