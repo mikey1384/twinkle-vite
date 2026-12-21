@@ -207,6 +207,7 @@ export interface ProjectChannelCredit {
 
 export interface ProjectChannelSidebarSummary {
   publicGroupPilot?: boolean;
+  teamMembership?: boolean;
   buildId: number;
   buildTitle: string;
   buildThumbnailUrl: string | null;

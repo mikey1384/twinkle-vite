@@ -1,4 +1,5 @@
 import { BUILD_OWNERSHIP_CHANGED } from '~/helpers/buildOwnershipEvents';
+import { leaveTeamChatCopy } from '~/helpers/teamMembership';
 import React, {
   useCallback,
   useEffect,
@@ -2451,15 +2452,15 @@ export default function BuildEditor({
           title="Leave team?"
           descriptionFontSize="1.6rem"
           confirmButtonColor="red"
-          confirmButtonLabel="Leave Team"
+          confirmButtonLabel="Leave team"
           disabled={teamLeave.leaving}
           onHide={teamLeave.closeLeaveConfirm}
           onConfirm={teamLeave.handleLeaveTeam}
           description={
             <div style={{ textAlign: 'center', lineHeight: 1.5 }}>
-              Your team branches will transfer to the Build owner, and
-              you&apos;ll lose access to this team&apos;s branches, forum, and
-              activity.
+              {teamLeave.teamMembership
+                ? leaveTeamChatCopy
+                : 'Your team branches will transfer to the Build owner, and you’ll lose access to this team’s branches, forum, and activity.'}
               {teamLeave.leaveError ? (
                 <div
                   style={{

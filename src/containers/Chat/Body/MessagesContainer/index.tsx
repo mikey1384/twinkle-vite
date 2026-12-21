@@ -1440,13 +1440,16 @@ export default function MessagesContainer({
     [selectedChannelId]
   );
 
-  const handleLeaveChannel = useCallback(async (canApply?: () => boolean) => {
+  const handleLeaveChannel = useCallback(async (
+    canApply?: () => boolean, teamBuildId?: number
+  ) => {
     if (!leavingRef.current) {
       try {
         setIsLeaving(true);
         leavingRef.current = true;
-        const leaveState = await leaveChannel(selectedChannelId);
+        const leaveState = await leaveChannel(selectedChannelId, teamBuildId);
         if (
+          !leaveState ||
           canApply?.() === false ||
           selectedChannelIdRef.current !== selectedChannelId ||
           userIdRef.current !== userId
@@ -1830,7 +1833,17 @@ export default function MessagesContainer({
     onInputFocus: () => ChatInputRef.current?.focus(),
     onSaveScrollPositionForAll: handleSaveScrollPositionForAll,
     onSetInviteUsersModalShown: setInviteUsersModalShown,
-    onSetLeaveConfirmModalShown: setLeaveConfirmModalShown,
+    onSetLeaveConfirmModalShown: (shown: boolean) => {
+      if (shown && currentChannel.projectChannel?.teamMembership) {
+        // The paired channel requires its own server-bound team confirmation.
+        if (
+          Number(currentChannel.id) === Number(selectedChannelId) &&
+          Number(currentChannel.creatorId) !== Number(userId)
+        ) void handleLeaveChannel(undefined, currentChannel.projectChannel.buildId);
+        return;
+      }
+      setLeaveConfirmModalShown(shown);
+    },
     onSetBuyTopicModalShown: setBuyTopicModalShown,
     onSetSettingsModalShown: setSettingsModalShown,
     onSetTopicSelectorModalShown,

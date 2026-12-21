@@ -1669,11 +1669,22 @@ export default function useInitSocket({
               if (!channelPathIdHashRef.current[latestPathId]) {
                 onUpdateChannelPathIdHash({ channelId, pathId: latestPathId });
               }
-              const response = await acceptInvitation(channelId);
+              const response = await acceptInvitation(channelId, bootstrapUserId);
               if (
                 activeBootstrapIdRef.current !== bootstrapId ||
                 userIdRef.current !== bootstrapUserId
               ) {
+                return;
+              }
+              if (!response) {
+                // Background restoration is never consent to join a team.
+                if (currentPathIdRef.current === rawCurrentPathId) {
+                  onUpdateSelectedChannelId(GENERAL_CHAT_ID);
+                  if (usingChatRef.current) {
+                    navigate(`/chat/${GENERAL_CHAT_PATH_ID}`, { replace: true });
+                  }
+                }
+                didCompleteChatSync = true;
                 return;
               }
               if (response.channel.id === channelId) {

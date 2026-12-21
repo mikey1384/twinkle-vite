@@ -4,6 +4,7 @@ import Button from '~/components/Button';
 import Modal from '~/components/Modal';
 import Textarea from '~/components/Texts/Textarea';
 import { Color } from '~/constants/css';
+import { joinTeamChatCopy } from '~/helpers/teamMembership';
 
 import type { BuildViewerCollaborationRequest as CollaborationRequest } from '~/helpers/buildSummaryHelpers';
 
@@ -53,6 +54,7 @@ const errorClass = css`
 export default function CollaborationRequestModal({
   buildId,
   canJoin,
+  teamMembership,
   accepted,
   error,
   loading,
@@ -70,6 +72,7 @@ export default function CollaborationRequestModal({
 }: {
   buildId: number;
   canJoin: boolean;
+  teamMembership: boolean;
   accepted: boolean;
   error: string;
   loading: boolean;
@@ -160,7 +163,9 @@ export default function CollaborationRequestModal({
       }
     >
       <div className={bodyClass}>
-        {canJoin ? (
+        {teamMembership && (canJoin || invited) ? (
+          <div className={requestPromptClass}>{joinTeamChatCopy}</div>
+        ) : canJoin ? (
           <div className={requestPromptClass}>
             Join now to see the project code and work on your own branch. The
             owner reviews your changes.

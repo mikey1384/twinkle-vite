@@ -2724,9 +2724,22 @@ export default function ChatReducer(
       if (!channelId || !state.channelsObj[channelId]) return state;
       const existingProjectChannel =
         state.channelsObj[channelId].projectChannel || null;
+      // Live runner updates carry partial metadata. Retain the channel's
+      // server-supplied team flags only while the same binding is active.
+      const sameProject =
+        existingProjectChannel &&
+        action.projectChannel?.buildId === existingProjectChannel.buildId &&
+        action.projectChannel?.buildOwnerId === existingProjectChannel.buildOwnerId &&
+        action.projectChannel?.channelKind === existingProjectChannel.channelKind;
       const nextProjectChannel =
         action.projectChannel !== undefined
-          ? action.projectChannel || null
+          ? sameProject
+            ? {
+                teamMembership: existingProjectChannel.teamMembership,
+                publicGroupPilot: existingProjectChannel.publicGroupPilot,
+                ...action.projectChannel
+              }
+            : action.projectChannel || null
           : existingProjectChannel &&
               typeof action.lumineCliActive === 'boolean'
             ? {

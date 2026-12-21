@@ -3,7 +3,6 @@ import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import PublicGroupAvatar from '~/components/PublicGroupAvatar';
 import {
-  useAppContext,
   useKeyContext,
   useChatContext,
   useHomeContext
@@ -16,6 +15,7 @@ import Icon from '~/components/Icon';
 import UsernameText from '~/components/Texts/UsernameText';
 import TactileActionButton from '~/components/ContentActions/TactileActionButton';
 import { emitAcceptedChatGroupMembership } from '~/helpers/chatGroupMembership';
+import { useChatMembership } from '~/helpers/hooks/useChatMembership';
 
 export interface GroupProject {
   buildId: number;
@@ -57,9 +57,7 @@ export default function GroupItem({
     (v) => v.actions.onSetGroupMemberState
   );
   const channelPathIdHash = useChatContext((v) => v.state.channelPathIdHash);
-  const acceptInvitation = useAppContext(
-    (v) => v.requestHelpers.acceptInvitation
-  );
+  const { acceptInvitation, membershipModal } = useChatMembership();
   const [joining, setJoining] = useState(false);
   const numTotalMembers = allMemberIds?.length;
 
@@ -69,6 +67,7 @@ export default function GroupItem({
 
   return (
     <ErrorBoundary componentPath="Home/Groups/GroupItem">
+      {membershipModal}
       <div
         className={css`
           display: grid;
@@ -251,7 +250,7 @@ export default function GroupItem({
               icon={isMember || isOwner ? 'right-from-bracket' : 'user-plus'}
             />
             <span style={{ marginLeft: '0.7rem' }}>
-              {isMember || isOwner ? 'Open chat' : 'Join group'}
+              {isMember || isOwner ? 'Open chat' : project ? 'Join team' : 'Join group'}
             </span>
           </TactileActionButton>
         </div>
@@ -269,7 +268,7 @@ export default function GroupItem({
         });
       }
       const response = await acceptInvitation(groupId);
-      if (response.channel.id === groupId) {
+      if (response?.channel?.id === groupId) {
         emitAcceptedChatGroupMembership({
           response,
           memberId: userId,

@@ -19,6 +19,7 @@ type BuildLumineChatVisibility = 'private' | 'collaborators';
 
 interface BuildLike {
   id: number;
+  projectChannelSummary?: { teamMembership?: boolean } | null;
   isPublic?: boolean;
   publishedArtifactVersionId?: number | null;
   collaborationMode?: BuildCollaborationMode | 'contribution';
@@ -417,6 +418,11 @@ export default function CollaborationSettingsModal({
             'Publish your project to let people join without approval. '}
           Teammates can see draft code and make branches. You decide what goes
           into the main project.
+          {build.projectChannelSummary?.teamMembership && (
+            joinPolicy === 'open_team'
+              ? ' Joining includes Team Chat and its earlier messages. You can list the chat in Groups from Chat settings.'
+              : ' Only approved teammates get Team Chat. This also stops new joins from Groups. Current teammates keep access.'
+          )}
           {(joinPolicy === 'open_team' || savedJoinPolicy === 'open_team') &&
             ' You can’t remove teammates once they join, even if you switch back to approval.'}
         </div>

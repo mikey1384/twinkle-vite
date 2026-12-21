@@ -24,6 +24,7 @@ import {
 import { recordChatBootstrapEvent } from '~/helpers/chatBootstrapDebug';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import useChatLastReadReconciler from '~/helpers/hooks/useChatLastReadReconciler';
+import { useChatMembership } from '~/helpers/hooks/useChatMembership';
 import { Color } from '~/constants/css';
 import { aiCardScrollHeight, vocabScrollHeight } from '~/constants/state';
 import { socket } from '~/constants/sockets/api';
@@ -95,9 +96,7 @@ export default function Main({
   const navigate = useNavigate();
   const userObj = useAppContext((v) => v.user.state.userObj);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
-  const acceptInvitation = useAppContext(
-    (v) => v.requestHelpers.acceptInvitation
-  );
+  const { acceptInvitation, leaveChannel, membershipModal } = useChatMembership();
   const changeChannelOwner = useAppContext(
     (v) => v.requestHelpers.changeChannelOwner
   );
@@ -118,7 +117,6 @@ export default function Main({
     (v) => v.requestHelpers.hideChatAttachment
   );
   const hideChat = useAppContext((v) => v.requestHelpers.hideChat);
-  const leaveChannel = useAppContext((v) => v.requestHelpers.leaveChannel);
   const loadChatChannel = useAppContext(
     (v) => v.requestHelpers.loadChatChannel
   );
@@ -1261,6 +1259,7 @@ export default function Main({
       }}
     >
       <ErrorBoundary componentPath="Chat/Main">
+        {membershipModal}
         {userId ? (
           chatReadyForCurrentUser ? (
             <ChatPinsProvider
@@ -1459,7 +1458,14 @@ export default function Main({
             onUpdateChannelPathIdHash({ channelId, pathId });
           }
           const response = await acceptInvitation(channelId);
-          if (isStale()) return;
+          if (isStale() || !isMounted.current) return;
+          if (!response) {
+            // A direct URL has already selected the unopened channel. Restore
+            // a usable chat without adding the declined link to history.
+            onUpdateSelectedChannelId(GENERAL_CHAT_ID);
+            navigate(`/chat/${GENERAL_CHAT_PATH_ID}`, { replace: true });
+            return;
+          }
 
           if (response.channel.id === channelId) {
             emitAcceptedChatGroupMembership({

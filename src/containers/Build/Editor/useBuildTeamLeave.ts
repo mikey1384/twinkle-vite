@@ -33,14 +33,17 @@ export function useBuildTeamLeave({
     Number(build.contributionContributorId || 0) === Number(userId || 0);
 
   const [canLeaveTeam, setCanLeaveTeam] = useState(false);
+  const [teamMembership, setTeamMembership] = useState(false);
   const [leaveConfirmShown, setLeaveConfirmShown] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState('');
 
   useEffect(() => {
     let canceled = false;
+    setLeaveConfirmShown(false);
+    setCanLeaveTeam(false);
+    setTeamMembership(false);
     if (!isOwnTeamBranch) {
-      setCanLeaveTeam(false);
       return;
     }
     (async () => {
@@ -49,7 +52,10 @@ export function useBuildTeamLeave({
           buildId: rootBuildId,
           userId: Number(userId || 0)
         });
-        if (!canceled) setCanLeaveTeam(Boolean(result?.active));
+        if (!canceled) {
+          setCanLeaveTeam(Boolean(result?.active));
+          setTeamMembership(result?.teamMembership === true);
+        }
       } catch {
         if (!canceled) setCanLeaveTeam(false);
       }
@@ -61,8 +67,9 @@ export function useBuildTeamLeave({
   }, [isOwnTeamBranch, rootBuildId, userId]);
 
   return {
-    canLeaveTeam,
-    leaveConfirmShown,
+    canLeaveTeam: isOwnTeamBranch && canLeaveTeam,
+    teamMembership,
+    leaveConfirmShown: isOwnTeamBranch && canLeaveTeam && leaveConfirmShown,
     leaving,
     leaveError,
     openLeaveConfirm,
@@ -81,11 +88,14 @@ export function useBuildTeamLeave({
   }
 
   async function handleLeaveTeam() {
-    if (leaving) return;
+    if (leaving || !isOwnTeamBranch || !canLeaveTeam) return;
     setLeaving(true);
     setLeaveError('');
     try {
-      const result = await leaveBuildTeam({ buildId: rootBuildId });
+      const result = await leaveBuildTeam({
+        buildId: rootBuildId,
+        expectedViewerId: Number(userId)
+      });
       if (result?.success) {
         const count = Number(result.transferredBranchCount || 0);
         const message =

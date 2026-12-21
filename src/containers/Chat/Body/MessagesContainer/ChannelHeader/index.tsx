@@ -401,11 +401,17 @@ export default function ChannelHeader({
       onClick: () => onSetSettingsModalShown(true)
     });
     pushSection(...channelItems);
+    const team = currentChannel.projectChannel?.teamMembership;
+    if (team && Number(currentChannel.creatorId) === Number(userId)) {
+      return result;
+    }
     pushSection({
       label: (
         <>
           <Icon icon="sign-out-alt" />
-          <span style={{ marginLeft: '1rem' }}>{leaveLabel}</span>
+          <span style={{ marginLeft: '1rem' }}>
+            {team ? 'Leave team' : leaveLabel}
+          </span>
         </>
       ),
       onClick: () => onSetLeaveConfirmModalShown(true)
@@ -415,6 +421,9 @@ export default function ChannelHeader({
   }, [
     showLumineTools,
     currentChannel.creatorId,
+    currentChannel.id,
+    currentChannel.projectChannel?.buildId,
+    currentChannel.projectChannel?.teamMembership,
     currentChannel.settings?.meetupCrewId,
     currentChannel.isClosed,
     currentChannel.isPublic,

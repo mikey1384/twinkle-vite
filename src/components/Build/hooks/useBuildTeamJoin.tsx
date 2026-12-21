@@ -48,6 +48,7 @@ export function useBuildTeamJoin({
   const updateInvite = useContributionInviteStatusUpdater();
   const updateDirectMessage = useCollaborationDirectMessageUpdater();
   const [shown, setShown] = useState(false);
+  const [teamMembership, setTeamMembership] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -66,6 +67,7 @@ export function useBuildTeamJoin({
   });
   useEffect(() => {
     setShown(false);
+    setTeamMembership(false);
     setBusy(false);
     setMessage('');
     setError('');
@@ -103,6 +105,7 @@ export function useBuildTeamJoin({
     }
     async function refresh() {
       const response = await load(buildId);
+      if (inFlight.current !== token) return;
       if (
         !response ||
         typeof response.hasActiveContributionInvite !== 'boolean' ||
@@ -110,6 +113,7 @@ export function useBuildTeamJoin({
       ) {
         throw new Error('Please reload the project and try again.');
       }
+      setTeamMembership(response.teamMembership === true);
       apply(response);
     }
     try {
@@ -121,6 +125,7 @@ export function useBuildTeamJoin({
         case 'join':
           result = await create({
             buildId,
+            expectedViewerId: viewerId,
             joinMode: 'open_team',
             expectedOwnerUserId: ownerId
           });
@@ -132,6 +137,7 @@ export function useBuildTeamJoin({
         case 'ask':
           result = await create({
             buildId,
+            expectedViewerId: viewerId,
             joinMode: 'invite_only',
             expectedOwnerUserId: ownerId,
             message
@@ -146,6 +152,7 @@ export function useBuildTeamJoin({
           if (!inviteId) throw new Error('Please check this invitation again.');
           result = await (intent === 'accept' ? accept : decline)({
             buildId,
+            expectedViewerId: viewerId,
             inviteId
           });
           break;
@@ -219,6 +226,7 @@ export function useBuildTeamJoin({
           message={status === 'pending' ? request?.message || '' : message}
           request={request}
           canJoin={canJoin}
+          teamMembership={teamMembership}
           accepted={status === 'accepted'}
           onAcceptInvite={() => void run('accept')}
           onCancelRequest={() => void run('cancel')}

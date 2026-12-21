@@ -273,11 +273,12 @@ export default function SettingsModal({
               <h3>How the group works</h3>
               <div className="setting">
                 <label><input type="checkbox" role="switch" checked={Boolean(editedIsPublic)} disabled={isSubmitting}
-                  onChange={event => setEditedIsPublic(event.target.checked)} />Public group</label>
+                  onChange={event => setEditedIsPublic(event.target.checked)} />
+                  {isPublicGroupPilot ? 'List in Groups' : 'Public group'}</label>
                 {isPublicGroupPilot && <p className="field-hint">
                   {editedIsPublic
-                    ? 'Anyone can join from Groups and read earlier Team Chat messages.'
-                    : 'Only invited members can join. Current members keep their chat history.'}
+                    ? 'When anyone can join the published project, people can also join the team from Groups. They’ll see earlier messages and project code.'
+                    : 'People can still join through the project. All teammates get Team Chat and its earlier messages.'}
                 </p>}
               </div>
               <div className="setting">

@@ -27,6 +27,7 @@ import {
   MAX_REWARD_RATE_LIMIT_COOLDOWN_MS
 } from '~/helpers/buildRewardRateLimitCooldown';
 import { normalizeBuildRuntimeAiDecisionError } from '~/helpers/errorMessageHelpers';
+import { bindRequestToAccount, bindRequestToRequiredAccount } from '~/helpers/authTokenIdentity';
 import { runRewardBankGeneration } from '~/helpers/buildRewardBankRecovery';
 import {
   xpSdkResultFromData,
@@ -4826,17 +4827,21 @@ export default function buildRequestHelpers({
 
     async acceptBuildContributorInvite({
       buildId,
-      inviteId
+      inviteId,
+      expectedViewerId
     }: {
       buildId: number;
       inviteId: number;
+      expectedViewerId?: number;
     }) {
+      const binding = bindRequestToAccount(auth, expectedViewerId);
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/contributor-invites/${inviteId}/accept`,
           {},
-          auth()
+          binding.config
         );
+        binding.assertStillBound();
         return data;
       } catch (error) {
         return handleBuildCanonicalActionError(error);
@@ -4845,30 +4850,39 @@ export default function buildRequestHelpers({
 
     async declineBuildContributorInvite({
       buildId,
-      inviteId
+      inviteId,
+      expectedViewerId
     }: {
       buildId: number;
       inviteId: number;
+      expectedViewerId?: number;
     }) {
+      const binding = bindRequestToAccount(auth, expectedViewerId);
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/contributor-invites/${inviteId}/decline`,
           {},
-          auth()
+          binding.config
         );
+        binding.assertStillBound();
         return data;
       } catch (error) {
         return handleBuildCanonicalActionError(error);
       }
     },
 
-    async leaveBuildTeam({ buildId }: { buildId: number }) {
+    async leaveBuildTeam({
+      buildId,
+      expectedViewerId
+    }: { buildId: number; expectedViewerId: number }) {
+      const binding = bindRequestToRequiredAccount(auth, expectedViewerId);
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/team-members/leave`,
           {},
-          auth()
+          binding.config
         );
+        binding.assertStillBound();
         return data;
       } catch (error) {
         return handleBuildCanonicalActionError(error);
@@ -4889,17 +4903,20 @@ export default function buildRequestHelpers({
 
     async createBuildCollaborationRequest({
       buildId,
+      expectedViewerId,
       ...intent
-    }: { buildId: number } & (
+    }: { buildId: number; expectedViewerId: number } & (
       | { joinMode: 'invite_only'; expectedOwnerUserId: number; message: string }
       | { joinMode: 'open_team'; expectedOwnerUserId: number }
     )) {
+      const binding = bindRequestToRequiredAccount(auth, expectedViewerId);
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/collaboration-requests`,
           intent,
-          auth()
+          binding.config
         );
+        binding.assertStillBound();
         return data;
       } catch (error) {
         return handleError(error);

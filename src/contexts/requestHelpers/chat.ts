@@ -26,6 +26,11 @@ import {
 import { recordChatBootstrapEvent } from '~/helpers/chatBootstrapDebug';
 import type { ChatPinScope } from '~/helpers/chatPins';
 import {
+  changeChatMembership,
+  type ConfirmTeam,
+  type TeamAction
+} from '~/helpers/teamMembership';
+import {
   bindRequestToAccount,
   bindRequestToRequiredAccount,
   isAccountChangedError
@@ -43,6 +48,40 @@ export default function chatRequestHelpers({
   handleError
 }: RequestHelpers) {
   let chatReadRequestSequence = 0;
+
+  async function changeMembership(
+    action: TeamAction,
+    channelId: number,
+    expectedUserId?: number,
+    confirm?: ConfirmTeam,
+    teamBuildId?: number
+  ) {
+    const { config, assertStillBound } = bindRequestToAccount(auth, expectedUserId);
+    try {
+      return await changeChatMembership({
+        action,
+        channelId,
+        viewerId: expectedUserId,
+        teamBuildId,
+        assertStillBound,
+        confirm,
+        async send(fields) {
+          const options = fields ? { ...config, meta: { maxRetries: 0 } } : config;
+          const response = action === 'join'
+            ? await request.post(
+                `${URL}/chat/invitation/accept`, { channelId, ...fields }, options
+              )
+            : await request.delete(`${URL}/chat/channel`, {
+                ...options, params: { channelId, teamBuildId, ...fields }
+              });
+          return response.data;
+        }
+      });
+    } catch (error) {
+      if (isAccountChangedError(error)) throw error;
+      return handleError(error);
+    }
+  }
 
   function wordleRequestOptions() {
     return {
@@ -323,17 +362,8 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    async acceptInvitation(channelId: number) {
-      try {
-        const { data } = await request.post(
-          `${URL}/chat/invitation/accept`,
-          { channelId },
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
+    async acceptInvitation(channelId: number, expectedUserId?: number, confirm?: ConfirmTeam) {
+      return changeMembership('join', channelId, expectedUserId, confirm);
     },
     async acceptTrade({
       channelId,
@@ -2034,16 +2064,10 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    async leaveChannel(channelId: number) {
-      try {
-        const { data } = await request.delete(
-          `${URL}/chat/channel?channelId=${channelId}`,
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
+    async leaveChannel(
+      channelId: number, expectedUserId?: number, confirm?: ConfirmTeam, teamBuildId?: number
+    ) {
+      return changeMembership('leave', channelId, expectedUserId, confirm, teamBuildId);
     },
     async removeMemberFromChannel({
       channelId,

@@ -404,8 +404,8 @@ export default function DisplayedMessages({
           pathId: invitationChannelPath
         });
       }
-      const response = await acceptInvitation(invitationChannelId);
-      if (response.channel.id === invitationChannelId) {
+      const response = await acceptInvitation(invitationChannelId, true);
+      if (response?.channel?.id === invitationChannelId) {
         emitAcceptedChatGroupMembership({
           response,
           memberId: userId,

@@ -8,6 +8,7 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { emitAcceptedChatGroupMembership } from '~/helpers/chatGroupMembership';
+import { useChatMembership } from '~/helpers/hooks/useChatMembership';
 
 export default function SelectedGroupItem({
   group,
@@ -34,9 +35,7 @@ export default function SelectedGroupItem({
 }) {
   const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
-  const acceptInvitation = useAppContext(
-    (v) => v.requestHelpers.acceptInvitation
-  );
+  const { acceptInvitation, membershipModal } = useChatMembership();
   const channelPathIdHash = useChatContext((v) => v.state.channelPathIdHash);
   const checkChatAccessible = useAppContext(
     (v) => v.requestHelpers.checkChatAccessible
@@ -88,8 +87,9 @@ export default function SelectedGroupItem({
       `}
       style={style}
       data-quote-own-click={isLink ? '' : undefined}
-      onClick={isLink ? handleClick : undefined}
+      onClick={isLink && !membershipModal ? handleClick : undefined}
     >
+      {membershipModal}
       <div
         className={css`
           width: 3rem;
@@ -237,8 +237,8 @@ export default function SelectedGroupItem({
               pathId: group.pathId
             });
           }
-          const response = await acceptInvitation(group.id);
-          if (response.channel.id === group.id) {
+          const response = await acceptInvitation(group.id, true);
+          if (response?.channel?.id === group.id) {
             emitAcceptedChatGroupMembership({
               response,
               memberId: userId,
@@ -259,10 +259,14 @@ export default function SelectedGroupItem({
           }, 2000);
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
       setIsShaking(true);
-      setErrorMessage('An error occurred');
+      setErrorMessage(
+        error?.status >= 400 && error.status < 500 && error.message
+          ? error.message
+          : 'An error occurred'
+      );
       setTimeout(() => {
         setIsShaking(false);
         setErrorMessage('');
