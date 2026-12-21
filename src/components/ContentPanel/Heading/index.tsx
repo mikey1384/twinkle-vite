@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, { useMemo, memo } from 'react';
 import ProfilePic from '~/components/ProfilePic';
 import HeadingText from './Text';
@@ -12,6 +13,7 @@ import { LiveDomainMilestonePill } from '~/components/DomainLaunchCard';
 function Heading({
   action,
   compactFeed,
+  isContentPage,
   feedActivityType,
   feedTimeStamp,
   feedUploader,
@@ -29,6 +31,7 @@ function Heading({
 }: {
   action: string;
   compactFeed?: boolean;
+  isContentPage?: boolean;
   feedActivityType?: string | null;
   feedTimeStamp?: number | string | null;
   feedUploader?: any;
@@ -169,6 +172,7 @@ function Heading({
             </small>
           ) : null}
         </div>
+        {isContentPage && <PagePin />}
       </header>
     </ErrorBoundary>
   );

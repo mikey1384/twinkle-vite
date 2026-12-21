@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
@@ -52,7 +53,7 @@ export default function ModeChooser({
   return (
     <div className={wrapCls}>
       <header className={headerCls}>
-        <h1>Arena</h1>
+        <h1>Arena<PagePin /></h1>
         <p>Train for it. Then battle the real thing.</p>
       </header>
       <button

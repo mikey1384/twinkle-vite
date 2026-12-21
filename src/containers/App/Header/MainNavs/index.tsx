@@ -1,15 +1,36 @@
 import { getExploreSubpage } from '~/helpers/exploreNav';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react';
 import Nav, { navTargetIsActive } from './Nav';
 import TabStrip, { type NavTabDescriptor, type TabMenuItem } from './TabStrip';
 import MobileSideMenuNav from './MobileSideMenuNav';
 import useBuildAppTabThumbnails from './useBuildAppTabThumbnails';
 import {
   getDynamicTabDismissalKey,
+  getOwnPageTab,
   getOwnPageTabDismissalKey,
   isDynamicTabTargetDismissed,
   resolveOwnPageTabVisit
 } from './ownPageTabs';
+import {
+  contentLabels,
+  findPageTab,
+  getBuildAppIdFromTabTarget,
+  getBuildTab,
+  getContentPage,
+  getContentTab,
+  getPagePinState,
+  getProfileTab,
+  iconForContentNav,
+  pinsDiffer
+} from './pageTabs';
+import { PagePinButton } from '~/components/PagePin';
+import { useToast } from '~/contexts/Toast';
 import Icon from '~/components/Icon';
 import AlertModal from '~/components/Modals/AlertModal';
 import useTabletOrientation from '~/helpers/hooks/useTabletOrientation';
@@ -23,6 +44,7 @@ import TabSwitcher, {
 import MobileLongPressNav from './MobileLongPressNav';
 import { css } from '@emotion/css';
 import {
+  discardNavDraft,
   getDefaultMinimizedNavTabKeys,
   getNavSessionMeta,
   getPrimaryNavTabOrder,
@@ -74,25 +96,31 @@ const exploreLabel = 'Explore';
 const missionsLabel = 'Missions';
 const buildLabel = 'Build';
 const chatLabel = 'Chat';
-const contentLabels: Record<string, string> = {
-  comments: 'Comment',
-  links: 'Link',
-  missions: 'Mission',
-  playlists: 'Playlist',
-  subjects: 'Subject',
-  videos: 'Video',
-  'ai-cards': 'AI Card',
-  'ai-card-summons': 'AI Card Summon',
-  'ai-stories': 'AI Story',
-  'daily-reflections': 'Daily Reflection',
-  'mission-passes': 'Mission Pass',
-  'achievement-unlocks': 'Achievement',
-  bounties: 'Bounty',
-  'daily-rewards': 'Daily Goal',
-  'shared-prompts': 'Shared Prompt',
-  moments: 'Spotlight Moment',
-  management: 'Management'
-};
+
+function LongPressMenuBackdrop({ onDismiss }: { onDismiss: () => void }) {
+  const pressedHere = useRef(false);
+  // A touch browser can retarget the opening gesture's click to this new
+  // overlay. Only dismiss on a fresh press, keeping the overlay in place
+  // through its click so the tap cannot activate the page underneath.
+  return (
+    <div
+      className={css`
+        position: fixed;
+        inset: 0;
+        z-index: 100000;
+      `}
+      onPointerDown={() => {
+        pressedHere.current = true;
+      }}
+      onPointerCancel={() => {
+        pressedHere.current = false;
+      }}
+      onClick={() => {
+        if (pressedHere.current) onDismiss();
+      }}
+    />
+  );
+}
 
 function readAuthToken() {
   try {
@@ -143,15 +171,6 @@ function tokenTransitionMatchesUser({
   );
 }
 
-function getBuildAppIdFromTabTarget(to: string) {
-  const pathname = String(to || '').split(/[?#]/)[0];
-  const match = matchPath({ path: '/app/:buildId/*', end: true }, pathname);
-  const rawBuildId = String(match?.params.buildId || '').trim();
-  if (!/^\d+$/.test(rawBuildId)) return null;
-  const buildId = Number(rawBuildId);
-  return Number.isSafeInteger(buildId) && buildId > 0 ? rawBuildId : null;
-}
-
 function buildTabIntentBelongsToUser({
   ownerUserId,
   userId
@@ -181,34 +200,6 @@ function isCustomTabVisibleForNavScope({
   return true;
 }
 
-function iconForContentNav(nav: string) {
-  return nav === 'management'
-    ? 'user-group-crown'
-    : nav === 'videos' || nav === 'playlists'
-      ? 'film'
-      : nav === 'ai-cards' || nav === 'ai-card-summons'
-        ? 'cards-blank'
-        : nav === 'ai-stories'
-          ? 'book-open'
-          : nav === 'links'
-            ? 'book'
-            : nav === 'subjects'
-              ? 'bolt'
-              : nav === 'missions'
-                ? 'clipboard-check'
-                : nav === 'achievement-unlocks' || nav === 'bounties'
-                  ? 'trophy'
-                  : nav === 'mission-passes'
-                    ? 'check-circle'
-                    : nav === 'daily-rewards'
-                      ? 'check-circle'
-                      : nav === 'daily-reflections' || nav === 'reflections'
-                        ? 'pencil-alt'
-                        : nav === 'shared-prompts'
-                          ? 'share'
-                          : 'comment-alt';
-}
-
 export default function MainNavs({
   isAIChat,
   loggedIn,
@@ -232,6 +223,7 @@ export default function MainNavs({
   onSetBalanceModalShown: () => void;
   totalRewardAmount: number;
 }) {
+  const showToast = useToast();
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const userId = useKeyContext((v) => v.myState.userId);
   const managementLevel = useKeyContext((v) => v.myState.managementLevel);
@@ -414,7 +406,12 @@ export default function MainNavs({
   // and per-key minimize intents. Module-backed via getNavSessionMeta so
   // it survives header remounts and logout/relogin within the page session
   // — see NavSessionMeta in navTabOrder.ts
-  const navMetaRef = useRef(getNavSessionMeta(userId));
+  const navSession = getNavSessionMeta(userId);
+  const navMetaRef = useRef(navSession);
+  const draft = useSyncExternalStore(
+    navSession.subscribeToDraft,
+    () => navSession.draft
+  );
   // JSON of the last server snapshot this instance adopted or reconciled.
   // A content guard (not a once-flag): if a PREVIOUS header instance's
   // in-flight save resolves after this instance already adopted, its
@@ -485,14 +482,16 @@ export default function MainNavs({
     if (navConfigUserIdRef.current === userId) return;
     navConfigUserIdRef.current = userId;
     navMetaRef.current.sessionGen += 1;
-    navMetaRef.current.draft = null;
+    discardNavDraft(navMetaRef.current);
     lastAdoptedNavTabsRef.current = null;
     setNavScope(userId);
+    setLongPressMenu(null);
+    setTabSwitcherShownFrom(null);
     // per-scope session meta is NOT cleared — it lives at module level so
     // each account's merge history survives both header remounts and
     // logout/relogin within the same page session
     navMetaRef.current = getNavSessionMeta(userId);
-    navMetaRef.current.draft = null;
+    discardNavDraft(navMetaRef.current);
     setLastActivePrimaryKey(navMetaRef.current.lastActivePrimaryKey);
     setRecentExtraTabKeys([...navMetaRef.current.recentExtraTabKeys]);
     navServerReadyRef.current = false;
@@ -552,7 +551,10 @@ export default function MainNavs({
           ? { ...removed, sessionCreated: false }
           : removed
     );
-    if (navMetaRef.current.customized) {
+    // Re-attaching the header must not publish an in-flight draft. Its queue
+    // still owns the pending save and will dispatch the accepted snapshot.
+    const saveInFlight = !!navMetaRef.current.draft && !hadPendingWrite;
+    if (navMetaRef.current.customized && !saveInFlight) {
       const editBase = getNavEditBase();
       // per-field merge: only fields the user actually edited this session
       // win over the server; everything else adopts the server value
@@ -703,7 +705,7 @@ export default function MainNavs({
     saveCustomNavTabs(adoptedCustomTabs, userId);
     saveNavTabOrder(nextOrder, userId);
     saveMinimizedNavTabKeys(nextMinimized, userId);
-    navMetaRef.current.draft = null;
+    if (!saveInFlight) navMetaRef.current.draft = null;
     if (hadPendingWrite) {
       // a held non-customizing write (menu discovery) must still land,
       // rebuilt on top of the adopted state (server value ORed in for the
@@ -753,6 +755,9 @@ export default function MainNavs({
       const pending = pendingNavWriteRef.current;
       pendingNavWriteRef.current = null;
       queueNavTabsWrite(pending);
+    } else if (navMetaRef.current.draft) {
+      // A first-ever save from a previous header is still queued.
+      return;
     } else if (navMetaRef.current.customized) {
       // a previous header instance customized tabs and this account has no
       // server state to merge against — flush the current snapshot so the
@@ -912,119 +917,38 @@ export default function MainNavs({
     [pathname]
   );
 
-  const contentPageMatch = useMemo(() => {
-    const summonPageMatch = matchPath(
-      { path: '/ai-card-summons/:id' },
-      pathname
-    );
-    const cardPageMatch = matchPath(
-      {
-        path: '/ai-cards/:id'
-      },
-      pathname
-    );
-    const storyPageMatch = matchPath(
-      {
-        path: '/ai-stories/:id'
-      },
-      pathname
-    );
-    const subjectPageMatch = matchPath(
-      {
-        path: '/subjects/:id'
-      },
-      pathname
-    );
-    const playlistsMatch = matchPath(
-      {
-        path: '/playlists/:id'
-      },
-      pathname
-    );
-    const videoPageMatch = matchPath(
-      {
-        path: '/videos/:id'
-      },
-      pathname
-    );
-    const videoQuestionPageMatch = matchPath(
-      {
-        path: '/videos/:id/questions'
-      },
-      pathname
-    );
-    const linkPageMatch = matchPath(
-      {
-        path: '/links/:id'
-      },
-      pathname
-    );
-    const commentPageMatch = matchPath(
-      {
-        path: '/comments/:id'
-      },
-      pathname
-    );
-    const dailyReflectionPageMatch = matchPath(
-      {
-        path: '/daily-reflections/:id'
-      },
-      pathname
-    );
-    const missionPassPageMatch = matchPath(
-      {
-        path: '/mission-passes/:id'
-      },
-      pathname
-    );
-    const achievementUnlockPageMatch = matchPath(
-      {
-        path: '/achievement-unlocks/:id'
-      },
-      pathname
-    );
-    const bountyPageMatch = matchPath({ path: '/bounties/:id' }, pathname);
-    const dailyRewardPageMatch = matchPath(
-      {
-        path: '/daily-rewards/:id'
-      },
-      pathname
-    );
-    const sharedPromptPageMatch = matchPath(
-      {
-        path: '/shared-prompts/:id'
-      },
-      pathname
-    );
-
-    return (
-      !!getExploreSubpage(pathname) ||
-      !!summonPageMatch ||
-      !!cardPageMatch ||
-      !!storyPageMatch ||
-      !!subjectPageMatch ||
-      !!playlistsMatch ||
-      !!videoPageMatch ||
-      !!videoQuestionPageMatch ||
-      !!linkPageMatch ||
-      !!commentPageMatch ||
-      !!dailyReflectionPageMatch ||
-      !!missionPassPageMatch ||
-      !!achievementUnlockPageMatch ||
-      !!matchPath({ path: '/pictures/:id' }, pathname) ||
-      !!bountyPageMatch ||
-      !!dailyRewardPageMatch ||
-      !!sharedPromptPageMatch ||
-      !!matchPath({ path: '/moments/:id' }, pathname)
-    );
-  }, [pathname]);
-
-  const profilePageMatch = matchPath(
-    {
-      path: '/users/:userId/*'
-    },
-    pathname
+  const contentPage = useMemo(
+    () => getContentPage(pathname, search, managementLevel),
+    [pathname, search, managementLevel]
   );
+  const profilePage = getProfileTab(pathname);
+  const buildPage =
+    openBuildTab &&
+    buildTabIntentBelongsToUser({
+      ownerUserId: openBuildTab.ownerUserId,
+      userId
+    }) &&
+    navTargetIsActive({
+      to: openBuildTab.to,
+      pathname,
+      search,
+      exactActive: openBuildTab.kind === 'app'
+    })
+      ? getBuildTab(openBuildTab)
+      : null;
+  // The desktop content slot can point to an older page. Derive the title
+  // action from the current visit, even after its tab was explicitly closed.
+  const currentPageTab =
+    (contentPage && getContentTab(contentPage, pageTitle)) ||
+    profilePage ||
+    getOwnPageTab(pathname) ||
+    buildPage;
+  const pagePin =
+    currentPageTab &&
+    navScope === userId &&
+    (!userId || serverNavTabs || (userLoaded && sessionStateArrived))
+      ? getPagePinState(currentPageTab.to, visibleCustomTabs, draft)
+      : null;
 
   // Opening a Lumine app or build workspace spawns a real (session, pinnable)
   // extra tab. App tabs are de-duped by build id; the active one moves to the
@@ -1043,22 +967,15 @@ export default function MainNavs({
       onSetOpenBuildTab(null);
       return;
     }
+    if (openBuildTab.dismissed) return;
     if (navScope !== userId) return;
     if (userId && !navServerReadyRef.current) return;
-    const openBuildAppId = getBuildAppIdFromTabTarget(openBuildTab.to);
-    const canonicalOpenTab = customTabs.find(
-      (tab) =>
-        tab.to === openBuildTab.to ||
-        (openBuildAppId &&
-          getBuildAppIdFromTabTarget(tab.to) === openBuildAppId)
-    );
+    const canonicalOpenTab = findPageTab(customTabs, openBuildTab.to);
     if (canonicalOpenTab && !canonicalOpenTab.pinned) {
       rememberExtraTabOpened(canonicalOpenTab.id);
     }
     handleCaptureTab({
-      to: openBuildTab.to,
-      icon: openBuildTab.kind === 'workspace' ? 'wrench' : 'rocket-launch',
-      label: openBuildTab.label,
+      ...getBuildTab(openBuildTab),
       pinned: false
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1170,11 +1087,6 @@ export default function MainNavs({
 
   useEffect(() => {
     const { section } = getSectionFromPathname(pathname);
-    const exploreSubpage = getExploreSubpage(pathname);
-    const currentLocation =
-      exploreSubpage?.key === 'newspaper' && /^\/newspaper\/\d+$/.test(pathname)
-        ? `${pathname}${search || ''}`
-        : exploreSubpage?.path || `${pathname}${search || ''}`;
     if (homeMatch) {
       onSetHomeNav('/');
     } else if (usersMatch) {
@@ -1202,51 +1114,34 @@ export default function MainNavs({
     // nav renders from this same state and must stay unaffected by desktop
     // tab customization. The desktop strip hides its duplicate at render
     // time instead (see the content descriptor in orderedTabs).
-    if (contentPageMatch) {
-      if (
-        !isDynamicTabTargetDismissed({
-          dismissedKey: dismissedDynamicContentTabRef.current,
-          userId,
-          target: currentLocation
-        })
-      ) {
-        if (contentNav !== section) {
-          onSetContentNav(section);
-        }
-        onSetContentPath(currentLocation.substring(1));
-      }
-    }
     if (section === 'missions') {
       const nextMissionNav = `${pathname}${search || ''}`;
       if (missionNav !== nextMissionNav) {
         onSetMissionNav(nextMissionNav);
       }
     }
-    if (section === 'management' && managementLevel > 0) {
+    if (contentPage) {
       if (
         !isDynamicTabTargetDismissed({
           dismissedKey: dismissedDynamicContentTabRef.current,
           userId,
-          target: currentLocation
+          target: contentPage.to
         })
       ) {
-        if (contentNav !== 'management') {
-          onSetContentNav('management');
+        if (contentNav !== contentPage.nav) {
+          onSetContentNav(contentPage.nav);
         }
-        onSetContentPath(currentLocation.substring(1));
+        onSetContentPath(contentPage.to.substring(1));
       }
     } else if (contentNav === 'management' && managementLevel <= 0) {
       onSetContentNav('');
       onSetContentPath('');
     }
-    if (
-      !contentPageMatch &&
-      !(section === 'management' && managementLevel > 0)
-    ) {
+    if (!contentPage) {
       dismissedDynamicContentTabRef.current = null;
     }
 
-    if (profilePageMatch) {
+    if (profilePage) {
       if (
         !isDynamicTabTargetDismissed({
           dismissedKey: dismissedDynamicProfileTabRef.current,
@@ -1267,14 +1162,7 @@ export default function MainNavs({
     [contentNav]
   );
 
-  const profileUsername = useMemo(() => {
-    let result = '';
-    if (profileNav) {
-      const splitProfileNav = profileNav.split('/users/')[1].split('/');
-      result = splitProfileNav[0];
-    }
-    return result;
-  }, [profileNav]);
+  const profileUsername = getProfileTab(profileNav)?.label || '';
 
   const hasVisibleChatUnreadBadge = useMemo(
     () =>
@@ -1308,7 +1196,7 @@ export default function MainNavs({
           : chatType === TRADE_CHAT_TYPE
             ? `/${TRADE_CHAT_TYPE}`
             : normalizedLastChatPath ||
-            (userLoaded ? `/${GENERAL_CHAT_PATH_ID}` : '');
+              (userLoaded ? `/${GENERAL_CHAT_PATH_ID}` : '');
     return preferredChatPath ? `/chat${preferredChatPath}` : '/chat';
   }, [chatType, lastChatPath, userLoaded]);
 
@@ -1385,7 +1273,8 @@ export default function MainNavs({
               exactActive: true,
               label:
                 getExploreSubpage(`/${desktopContentTab.path}`)?.label ||
-                contentLabels[desktopContentTab.nav] || null
+                contentLabels[desktopContentTab.nav] ||
+                null
             }
           : null,
       missions: {
@@ -1629,10 +1518,12 @@ export default function MainNavs({
     string | null
   >(null);
   useEffect(() => {
-    const activeKey = `${pathname}${search || ''}`;
-    const active = visibleCustomTabs.find((tab) => tab.to === activeKey);
+    const active = findPageTab(
+      visibleCustomTabs,
+      currentPageTab?.to || `${pathname}${search || ''}`
+    );
     if (active) setLastSelectedAddedTabId(active.id);
-  }, [pathname, search, visibleCustomTabs]);
+  }, [currentPageTab?.to, pathname, search, visibleCustomTabs]);
   const mostRecentAddedTab = useMemo(() => {
     if (!visibleCustomTabs.length) return null;
     const selected = lastSelectedAddedTabId
@@ -1728,50 +1619,22 @@ export default function MainNavs({
         pinned: false
       });
     }
-    // The content slot mirrors the surface the switcher was opened from. The
-    // desktop strip's slot (desktopContentTab) can retain an older uncovered
-    // page while the current page is captured; the mobile bar always tracks
-    // the current content page. Building from the wrong source would leave a
-    // dynamic tab visible in the desktop strip unmanageable here. The pin/
-    // add/close handlers already operate on desktopContentTab, matching this
-    // desktop item.
-    if (tabSwitcherShownFrom === 'desktop') {
-      if (
-        desktopContentTab &&
-        (desktopContentTab.nav !== 'management' || managementLevel > 0)
-      ) {
-        const to = `/${desktopContentTab.path}`;
-        // pageTitle belongs to the page being viewed; only use it when the
-        // dynamic tab actually points at the current page
-        const isCurrentPage = to === `${pathname}${search || ''}`;
-        dynamicItems.push({
-          key: 'content',
-          to,
-          icon: iconForContentNav(desktopContentTab.nav),
-          label: (
-            getExploreSubpage(to)?.label ||
-            (isCurrentPage && pageTitle) ||
-            contentLabels[desktopContentTab.nav] ||
-            'Page'
-          ).trim(),
-          pinned: false
-        });
-      }
-    } else if (mobileContentTabShown && contentPath) {
-      const to = `/${contentPath}`;
-      // pageTitle belongs to the page being viewed; only use it when the
-      // dynamic tab actually points at the current page
-      const isCurrentPage = to === `${pathname}${search || ''}`;
+    // The desktop slot can retain an older uncovered page. Use the same
+    // surface-specific destination for the label and its quick actions.
+    const source =
+      tabSwitcherShownFrom === 'desktop'
+        ? desktopContentTab
+        : mobileContentTabShown && contentPath
+          ? { nav: contentNav, path: contentPath }
+          : null;
+    if (source && (source.nav !== 'management' || managementLevel > 0)) {
+      const to = `/${source.path}`;
       dynamicItems.push({
         key: 'content',
-        to,
-        icon: contentIconType,
-        label: (
-          getExploreSubpage(to)?.label ||
-          (isCurrentPage && pageTitle) ||
-          contentLabels[contentNav] ||
-          'Page'
-        ).trim(),
+        ...getContentTab(
+          { nav: source.nav, to },
+          contentPage?.to === to ? pageTitle : ''
+        ),
         pinned: false
       });
     }
@@ -1797,12 +1660,10 @@ export default function MainNavs({
     profileUsername,
     contentPath,
     contentNav,
-    contentIconType,
     desktopContentTab,
     managementLevel,
     pageTitle,
-    pathname,
-    search,
+    contentPage?.to,
     tabSwitcherShownFrom
   ]);
 
@@ -1955,6 +1816,20 @@ export default function MainNavs({
           )}
         </div>
       )}
+      {pagePin && currentPageTab && (
+        <PagePinButton
+          pinned={pagePin.pinned}
+          pending={pagePin.pending}
+          onToggle={() => {
+            const tab = findPageTab(
+              getNavEditBase().customTabs,
+              currentPageTab.to
+            );
+            if (tab) handleToggleTabPinned(tab.id);
+            else handleCaptureTab({ ...currentPageTab, pinned: true });
+          }}
+        />
+      )}
       {pinLimitAlertShown && (
         <AlertModal
           title="Pin limit reached"
@@ -1978,14 +1853,7 @@ export default function MainNavs({
       )}
       {longPressMenu && (
         <>
-          <div
-            className={css`
-              position: fixed;
-              inset: 0;
-              z-index: 100000;
-            `}
-            onClick={() => setLongPressMenu(null)}
-          />
+          <LongPressMenuBackdrop onDismiss={() => setLongPressMenu(null)} />
           <div
             className={css`
               position: fixed;
@@ -2155,12 +2023,12 @@ export default function MainNavs({
                   icon: ['far', 'thumbtack'],
                   label: 'Pin this page',
                   className: 'pin',
-                  onClick: () => handleCaptureContentTab(true)
+                  onClick: () => handleCaptureContentTab(true, 'mobile')
                 },
                 {
                   icon: 'plus',
                   label: 'Add as tab',
-                  onClick: () => handleCaptureContentTab(false)
+                  onClick: () => handleCaptureContentTab(false, 'mobile')
                 },
                 {
                   icon: 'trash-alt',
@@ -2324,10 +2192,10 @@ export default function MainNavs({
           menuDiscovered: draft.menuDiscovered
         }
       : {
-          order: tabOrder,
-          customTabs,
-          minimized: minimizedTabKeys,
-          menuDiscovered: tabMenuDiscovered
+          order: tabOrderRef.current,
+          customTabs: customTabsRef.current,
+          minimized: minimizedTabKeysRef.current,
+          menuDiscovered: tabMenuDiscoveredRef.current
         };
   }
 
@@ -2490,18 +2358,12 @@ export default function MainNavs({
               enqueuedUserId
             })
           ) {
-            writeMeta.dirtyFields = {
-              order: false,
-              custom: false,
-              minimized: false
-            };
-            writeMeta.canonicalOrderEdited = false;
-            writeMeta.customized = false;
-            writeMeta.touchedIds.clear();
-            writeMeta.createdIds.clear();
-            writeMeta.removedTabs = [];
-            writeMeta.minimizedIntents = {};
-            writeMeta.draft = null;
+            if (pinsDiffer(customTabsRef.current, payload.pinnedTabs)) {
+              showToast({
+                message: 'Couldn’t save your pinned tabs. Try again.'
+              });
+            }
+            discardNavDraft(writeMeta);
             publishBuildAppNavTabIdsFromCustomTabs(customTabsRef.current);
             console.warn(
               'Nav tab sync failed; keeping the last accepted server state'
@@ -2521,6 +2383,17 @@ export default function MainNavs({
             enqueuedUserId
           })
         ) {
+          if (
+            seq === writeMeta.writeSeq &&
+            pinsDiffer(
+              sanitizeCustomNavTabs(data.navTabs.pinnedTabs),
+              payload.pinnedTabs
+            )
+          ) {
+            showToast({
+              message: 'Couldn’t save your pinned tabs. Try again.'
+            });
+          }
           handleReconcileNavTabs(data.navTabs, {
             localCustomTabs,
             settledLatest: seq === writeMeta.writeSeq
@@ -2802,39 +2675,29 @@ export default function MainNavs({
     label: string;
     pinned: boolean;
   }) {
+    if (navConfigUserIdRef.current !== userId) return;
     if (userId && !navServerReadyRef.current) return;
     if (!to) return;
     const base = getNavEditBase();
     const normalizedLabel = (label || 'Page').trim();
-    const buildAppId = getBuildAppIdFromTabTarget(to);
-    if (buildAppId) {
-      const existingBuildAppTab = base.customTabs.find(
-        (tab) => getBuildAppIdFromTabTarget(tab.to) === buildAppId
-      );
-      if (existingBuildAppTab) {
-        if (
-          existingBuildAppTab.to === to &&
-          existingBuildAppTab.icon === icon &&
-          existingBuildAppTab.label === normalizedLabel
-        ) {
-          return;
-        }
-        navMetaRef.current.touchedIds.add(existingBuildAppTab.id);
-        const nextCustomTabs = base.customTabs.map((tab) =>
-          tab.id === existingBuildAppTab.id
-            ? {
-                ...tab,
-                to,
-                icon,
-                label: normalizedLabel
-              }
-            : tab
-        );
-        persistNavState({ custom: nextCustomTabs });
+    const existingTab = findPageTab(base.customTabs, to);
+    if (existingTab) {
+      if (!getBuildAppIdFromTabTarget(to)) return;
+      if (
+        existingTab.to === to &&
+        existingTab.icon === icon &&
+        existingTab.label === normalizedLabel
+      )
         return;
-      }
+      navMetaRef.current.touchedIds.add(existingTab.id);
+      const nextCustomTabs = base.customTabs.map((tab) =>
+        tab.id === existingTab.id
+          ? { ...tab, to, icon, label: normalizedLabel }
+          : tab
+      );
+      persistNavState({ custom: nextCustomTabs });
+      return;
     }
-    if (base.customTabs.some((tab) => tab.to === to)) return;
     if (
       pinned &&
       base.customTabs.filter((tab) => tab.pinned).length >= MAX_PINNED_TABS
@@ -2873,41 +2736,40 @@ export default function MainNavs({
     });
   }
 
-  function handleCaptureContentTab(pinned: boolean) {
-    if (!desktopContentTab) return;
-    const to = `/${desktopContentTab.path}`;
-    // pageTitle belongs to the page being viewed; only use it when the
-    // dynamic tab actually points at the current page
-    const isCurrentPage = to === `${pathname}${search || ''}`;
-    const fallbackLabel = contentLabels[desktopContentTab.nav] || 'Page';
+  function handleCaptureContentTab(
+    pinned: boolean,
+    source: 'desktop' | 'mobile' | null = 'desktop'
+  ) {
+    const tab =
+      source === 'mobile'
+        ? { path: contentPath, nav: contentNav }
+        : desktopContentTab;
+    if (!tab?.path) return;
+    const to = `/${tab.path}`;
     handleCaptureTab({
-      to,
-      icon: iconForContentNav(desktopContentTab.nav),
-      label: (getExploreSubpage(to)?.label || (isCurrentPage && pageTitle) || fallbackLabel).trim(),
+      ...getContentTab(
+        { to, nav: tab.nav },
+        contentPage?.to === to ? pageTitle : ''
+      ),
       pinned
     });
   }
 
   function handleCaptureProfileTab(pinned: boolean) {
-    if (!profileNav) return;
-    handleCaptureTab({
-      to: profileNav,
-      icon: 'user',
-      label: profileUsername || 'Profile',
-      pinned
-    });
+    const profile = getProfileTab(profileNav);
+    if (profile) handleCaptureTab({ ...profile, pinned });
   }
 
   // The tab switcher's dynamic-section actions mirror the long-press popup on
   // the bottom-nav dynamic icons; `key` is 'profile' or 'content'.
   function handlePinDynamicSwitcherTab(key: string) {
     if (key === 'profile') handleCaptureProfileTab(true);
-    else handleCaptureContentTab(true);
+    else handleCaptureContentTab(true, tabSwitcherShownFrom);
   }
 
   function handleAddDynamicSwitcherTab(key: string) {
     if (key === 'profile') handleCaptureProfileTab(false);
-    else handleCaptureContentTab(false);
+    else handleCaptureContentTab(false, tabSwitcherShownFrom);
   }
 
   function handleDismissDynamicSwitcherTab(key: string) {
@@ -2937,11 +2799,16 @@ export default function MainNavs({
     onSetProfileNav('');
   }
 
-  function handleToggleTabPinned(id: string) {
+  function handleToggleTabPinned(id: string, fromFavorite = false) {
+    if (navConfigUserIdRef.current !== userId) return;
     if (userId && !navServerReadyRef.current) return;
     const base = getNavEditBase();
     const target = base.customTabs.find((tab) => tab.id === id);
     if (!target) return;
+    // A title tap and a quick action can both arrive before the save resolves.
+    // Don't turn a repeated Pin into an Unpin (or vice versa).
+    const accepted = customTabsRef.current.find((tab) => tab.id === id);
+    if (!fromFavorite && target.pinned !== Boolean(accepted?.pinned)) return;
     const nextPinned = !target.pinned;
     if (
       nextPinned &&
@@ -2999,7 +2866,13 @@ export default function MainNavs({
           (buildAppId &&
             getBuildAppIdFromTabTarget(openBuildTab.to) === buildAppId))
       ) {
-        onSetOpenBuildTab(null);
+        // Closing a workspace tab leaves the editor open. Retain its exact
+        // title and branch for an explicit pin, without spawning another tab.
+        onSetOpenBuildTab(
+          openBuildTab.kind === 'workspace' && buildPage
+            ? { ...openBuildTab, dismissed: true }
+            : null
+        );
       }
       if (buildAppId) {
         onSetBuildAppMuted(buildAppId, false);
@@ -3026,16 +2899,8 @@ export default function MainNavs({
   }
 
   function dismissDynamicReplacementForRemovedTab(removedTab: CustomNavTab) {
-    const exploreSubpage = getExploreSubpage(pathname);
-    const currentLocation =
-      exploreSubpage?.key === 'newspaper' && /^\/newspaper\/\d+$/.test(pathname)
-        ? `${pathname}${search || ''}`
-        : exploreSubpage?.path || `${pathname}${search || ''}`;
-    const { section } = getSectionFromPathname(pathname);
-    const isCurrentContentTarget =
-      removedTab.to === currentLocation &&
-      (contentPageMatch || (section === 'management' && managementLevel > 0));
-    if (isCurrentContentTarget) {
+    const currentLocation = contentPage?.to;
+    if (removedTab.to === currentLocation) {
       dismissedDynamicContentTabRef.current = getDynamicTabDismissalKey(
         userId,
         currentLocation
@@ -3047,7 +2912,7 @@ export default function MainNavs({
       );
     }
 
-    if (profilePageMatch && removedTab.to === pathname) {
+    if (profilePage && removedTab.to === pathname) {
       dismissedDynamicProfileTabRef.current = getDynamicTabDismissalKey(
         userId,
         pathname
@@ -3081,7 +2946,7 @@ export default function MainNavs({
       return true;
     }
     if (target) {
-      handleToggleTabPinned(target.id);
+      handleToggleTabPinned(target.id, true);
       return true;
     }
     handleCaptureTab({

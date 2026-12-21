@@ -50,3 +50,25 @@ export function getPublicGroupInitial(channelName: unknown) {
   const first = Array.from(String(channelName || '').trim())[0];
   return first ? first.toUpperCase() : '#';
 }
+
+// A linked build owns its complete image URL. An ordinary group supplies
+// only a thumbnail path. Keep their fallback order identical on both surfaces.
+export function publicGroupArtwork(
+  projectUrl: unknown,
+  thumbPath: unknown,
+  assetRoot: string,
+  failed: readonly string[] = []
+) {
+  if (typeof projectUrl === 'string' && projectUrl.trim()) {
+    const url = projectUrl.trim();
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password &&
+          !failed.includes(url)) return { url, isProject: true };
+    } catch {
+      // Older or malformed build metadata can still have a group avatar.
+    }
+  }
+  const url = getPublicGroupThumbUrl(thumbPath, assetRoot);
+  return url && !failed.includes(url) ? { url, isProject: false } : null;
+}

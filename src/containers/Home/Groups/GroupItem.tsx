@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { cloudFrontURL } from '~/constants/defaultValues';
+import PublicGroupAvatar from '~/components/PublicGroupAvatar';
 import {
   useAppContext,
   useKeyContext,
@@ -14,7 +14,6 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import { builderAiTagClass } from '~/components/Build/ProjectChannel/styles';
 import Icon from '~/components/Icon';
 import UsernameText from '~/components/Texts/UsernameText';
-import { getColorFromName } from '~/helpers/stringHelpers';
 import TactileActionButton from '~/components/ContentActions/TactileActionButton';
 import { emitAcceptedChatGroupMembership } from '~/helpers/chatGroupMembership';
 
@@ -68,11 +67,6 @@ export default function GroupItem({
     return members.find((member) => member.id === ownerId) || null;
   }, [members, ownerId]);
 
-  const imageUrl =
-    project?.thumbnailUrl ||
-    (thumbPath ? `${cloudFrontURL}/thumbs/${thumbPath}/thumb.png` : null);
-  const bgColor = getColorFromName(groupName);
-
   return (
     <ErrorBoundary componentPath="Home/Groups/GroupItem">
       <div
@@ -106,36 +100,11 @@ export default function GroupItem({
             }
           `}
         >
-          {imageUrl ? (
-            <img
-              loading="lazy"
-              src={imageUrl}
-              alt="Group"
-              className={css`
-                border-radius: ${project?.thumbnailUrl ? '18%' : '50%'};
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-              `}
-            />
-          ) : (
-            <div
-              className={css`
-                border-radius: 50%;
-                width: 100%;
-                height: 100%;
-                background-color: ${bgColor};
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 3rem;
-                font-weight: bold;
-                color: white;
-              `}
-            >
-              {groupName.charAt(0).toUpperCase()}
-            </div>
-          )}
+          <PublicGroupAvatar
+            name={groupName}
+            projectUrl={project?.thumbnailUrl}
+            thumbPath={thumbPath}
+          />
         </div>
         <div
           className={css`

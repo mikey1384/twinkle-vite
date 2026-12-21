@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, {
   useCallback,
   useEffect,
@@ -153,7 +154,7 @@ export default function AIStory({ onHide }: { onHide: () => void }) {
             <Icon icon="arrow-left" />
             <span>Train</span>
           </button>
-          <span className={titleCls}>AI Story</span>
+          <span className={titleCls}>AI Story<PagePin compact /></span>
           <span className={trainTagCls}>Train</span>
         </div>
         <div

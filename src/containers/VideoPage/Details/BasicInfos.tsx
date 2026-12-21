@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React from 'react';
 import FullTextReveal from '~/components/Texts/FullTextReveal';
 import UsernameText from '~/components/Texts/UsernameText';
@@ -27,11 +28,11 @@ export default function BasicInfos({
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
-      <div style={{ position: 'relative' }}>
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <div
           ref={innerRef}
           style={{
-            width: '100%',
+            minWidth: 0,
             whiteSpace: 'nowrap',
             textOverflow: 'ellipsis',
             overflow: 'hidden',
@@ -56,6 +57,7 @@ export default function BasicInfos({
             {title}
           </span>
         </div>
+        <PagePin />
         <FullTextReveal show={titleHovered} text={title} />
       </div>
       <div

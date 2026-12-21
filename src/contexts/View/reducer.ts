@@ -37,6 +37,7 @@ export interface ViewState {
     label: string;
     kind: 'app' | 'workspace';
     ownerUserId: number | string | null;
+    dismissed?: boolean;
   } | null;
   // one-shot request from the build runtime's "Close app" button to remove
   // that app's tab. MainNavs owns the tabs, so it consumes this and clears it

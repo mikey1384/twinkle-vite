@@ -331,6 +331,7 @@ export interface NavSessionMeta {
   removedTabs: { id: string; to: string; sessionCreated: boolean }[];
   minimizedIntents: Record<string, boolean>;
   draft: NavDraftState | null;
+  subscribeToDraft: (notify: () => void) => () => void;
   sessionGen: number;
   // the write chain + sequence live here (not in component refs) so a
   // slow in-flight save from a PREVIOUS header instance stays serialized
@@ -346,6 +347,10 @@ export function getNavSessionMeta(userId?: NavUserId): NavSessionMeta {
   const scope = scopeOf(userId);
   let meta = navSessionMetaByScope.get(scope);
   if (!meta) {
+    // The pending state follows this account's queue through header remounts.
+    // The draft is never a source of accepted pin state.
+    let draft: NavDraftState | null = null;
+    const draftListeners = new Set<() => void>();
     meta = {
       customized: false,
       dirtyFields: { order: false, custom: false, minimized: false },
@@ -356,7 +361,18 @@ export function getNavSessionMeta(userId?: NavUserId): NavSessionMeta {
       createdIds: new Set(),
       removedTabs: [],
       minimizedIntents: {},
-      draft: null,
+      get draft() {
+        return draft;
+      },
+      set draft(next) {
+        if (next === draft) return;
+        draft = next;
+        for (const notify of draftListeners) notify();
+      },
+      subscribeToDraft(notify) {
+        draftListeners.add(notify);
+        return () => draftListeners.delete(notify);
+      },
       sessionGen: 0,
       writeQueue: Promise.resolve(),
       writeSeq: 0
@@ -364,6 +380,20 @@ export function getNavSessionMeta(userId?: NavUserId): NavSessionMeta {
     navSessionMetaByScope.set(scope, meta);
   }
   return meta;
+}
+
+// A rejected or invalidated write can no longer be acknowledged. Discard
+// its merge intents too, so a later session can't replay a canceled edit.
+export function discardNavDraft(meta: NavSessionMeta) {
+  if (!meta.draft) return;
+  meta.dirtyFields = { order: false, custom: false, minimized: false };
+  meta.canonicalOrderEdited = false;
+  meta.customized = false;
+  meta.touchedIds.clear();
+  meta.createdIds.clear();
+  meta.removedTabs = [];
+  meta.minimizedIntents = {};
+  meta.draft = null;
 }
 
 export function noteNavAuthTokenChange({
@@ -384,7 +414,10 @@ export function noteNavAuthTokenChange({
     [previousScope, nextScope].filter((scope): scope is string => !!scope)
   );
   for (const scope of affectedScopes) {
-    getNavSessionMeta(scope).sessionGen += 1;
+    // The header can be unmounted when the session ends.
+    const meta = getNavSessionMeta(scope);
+    meta.sessionGen += 1;
+    discardNavDraft(meta);
   }
 }
 

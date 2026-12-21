@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, { useMemo, useRef } from 'react';
 import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import Playlist from '~/components/Playlist';
@@ -44,7 +45,12 @@ export default function Content() {
         }
       `}
     >
-      {title && <p style={{ fontSize: '3rem', fontWeight: 'bold' }}>{title}</p>}
+      {(title || loaded) && (
+        <p style={{ fontSize: '3rem', fontWeight: 'bold' }}>
+          {title}
+          <PagePin />
+        </p>
+      )}
       <WritingProvenanceBadge editedAt={editedAt} isAiPolished={isAiPolished} />
       <div style={{ marginTop: '1rem' }}>
         <Playlist playlistId={contentId} />

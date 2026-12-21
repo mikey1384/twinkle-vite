@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React from 'react';
 import { css, cx } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
@@ -44,6 +45,7 @@ export default function GameNav({
           ◀ Games
         </button>
       )}
+      {onGames && <PagePin compact />}
       <div ref={slot} className={slotCls} />
       {tabs.length > 0 && (
         <div className={tabsCls}>

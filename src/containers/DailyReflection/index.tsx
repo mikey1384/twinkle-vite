@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
@@ -114,9 +115,10 @@ export default function DailyReflectionPage() {
             <Icon icon="arrow-left" />
             <span>{view === 'choose' ? 'Home' : 'Daily Reflection'}</span>
           </button>
-          {view !== 'choose' && view !== 'pictures' && (
+          {view !== 'choose' && (
             <div className={modeTagCls}>
-              {view === 'classic' ? 'Classic' : 'Training'}
+              {view !== 'pictures' && (view === 'classic' ? 'Classic' : 'Training')}
+              <PagePin compact />
             </div>
           )}
         </div>

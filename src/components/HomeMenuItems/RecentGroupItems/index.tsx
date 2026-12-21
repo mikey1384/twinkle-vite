@@ -44,6 +44,7 @@ export default function RecentGroupItems() {
             key={group.id}
             groupName={group.channelName}
             thumbPath={group.thumbPath}
+            projectUrl={group.project?.thumbnailUrl}
           />
         ))}
       </div>

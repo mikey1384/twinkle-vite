@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, { Suspense } from 'react';
 import Notification from '~/components/Notification';
 import Loading from '~/components/Loading';
@@ -44,6 +45,10 @@ export default function ManagementRoutes({ className }: { className: string }) {
           }
         `}
       >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <strong>Management</strong>
+          <PagePin />
+        </div>
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="*" element={<Main />} />

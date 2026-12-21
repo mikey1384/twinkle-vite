@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, { useEffect, useRef, useState } from 'react';
 import { useMatch, useNavigate } from 'react-router-dom';
 import ProfilePic from '~/components/ProfilePic';
@@ -397,7 +398,8 @@ export default function Cover({
                 }
               >
                 {username}
-              </span>{' '}
+              </span>
+              <PagePin compact />{' '}
               <UserTitle
                 user={profile}
                 className={`unselectable ${css`

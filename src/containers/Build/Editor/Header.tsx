@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, { useEffect, useState } from 'react';
 import { BuildReachChip } from '~/components/Build/Reach';
 import AppAddress, {
@@ -1055,6 +1056,7 @@ export default function Header({
         <div className={headerTitleRowClass}>
           <div className={headerTitleMainClass}>
             <h2 className={headerTitleClass}>{displayTitle}</h2>
+            <PagePin compact />
             {relationshipLabels.map((label) =>
               label === 'fork' ? (
                 <ForkHistoryTrigger

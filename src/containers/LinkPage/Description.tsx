@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, { useMemo } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
 import UsernameText from '~/components/Texts/UsernameText';
@@ -147,6 +148,7 @@ export default function Description({
             `}
           >
             {title}
+            <PagePin />
           </h2>
           <div
             style={{

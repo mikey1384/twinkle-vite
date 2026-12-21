@@ -502,6 +502,7 @@ export default function ContentPanel({
                   {bodyShown && (
                     <>
                       <Heading
+                        isContentPage={isContentPage}
                         feedActivityType={feedActivityType}
                         feedTimeStamp={feedTimeStamp}
                         feedUploader={feedUploader}

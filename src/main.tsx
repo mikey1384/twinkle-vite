@@ -260,6 +260,7 @@ import { AppContextProvider } from './contexts';
 import { ToastProvider } from './contexts/Toast';
 import { RootThemeProvider } from './theme/RootThemeProvider';
 import App from './containers/App';
+import { PagePinProvider } from './components/PagePin';
 import { NavigationFeedbackProvider } from './containers/App/navigationFeedback';
 import { applyThemeVars, type ThemeName } from './theme';
 import { DEFAULT_PROFILE_THEME } from './constants/defaultValues';
@@ -609,9 +610,11 @@ library.add(
             <AppContextProvider>
               <RootThemeProvider>
                 <ToastProvider>
-                  <NavigationFeedbackProvider>
-                    <App />
-                  </NavigationFeedbackProvider>
+                  <PagePinProvider>
+                    <NavigationFeedbackProvider>
+                      <App />
+                    </NavigationFeedbackProvider>
+                  </PagePinProvider>
                 </ToastProvider>
               </RootThemeProvider>
             </AppContextProvider>

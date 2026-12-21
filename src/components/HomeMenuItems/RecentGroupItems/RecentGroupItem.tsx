@@ -1,21 +1,21 @@
 import React, { useMemo } from 'react';
 import { css } from '@emotion/css';
-import { cloudFrontURL } from '~/constants/defaultValues';
+import PublicGroupAvatar from '~/components/PublicGroupAvatar';
 import { useNavigate } from 'react-router-dom';
 import { Color, getThemeStyles } from '~/constants/css';
-import { getColorFromName } from '~/helpers/stringHelpers';
 import { useHomeContext } from '~/contexts/hooks';
 import { useKeyContext } from '~/contexts';
 
 export default function RecentGroupItem({
   groupName,
+  projectUrl,
   thumbPath
 }: {
   groupName: string;
-  thumbPath: string;
+  thumbPath: string | null;
+  projectUrl?: string | null;
 }) {
   const navigate = useNavigate();
-  const bgColor = useMemo(() => getColorFromName(groupName), [groupName]);
   const onResetGroups = useHomeContext((v) => v.actions.onResetGroups);
   const profileTheme = useKeyContext((v) => v.myState.profileTheme);
   const themeName = (profileTheme || 'logoBlue') as string;
@@ -80,45 +80,12 @@ export default function RecentGroupItem({
         navigate('/groups');
       }}
     >
-      <div
-        className={css`
-          width: 1.6rem;
-          height: 1.6rem;
-          border-radius: 50%;
-          margin-right: 0.8rem;
-          flex-shrink: 0;
-          background-color: ${thumbPath ? Color.lightGray() : bgColor};
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          overflow: hidden;
-          border: 1px solid rgba(148, 163, 184, 0.35);
-        `}
-      >
-        {thumbPath ? (
-          <img
-            src={`${cloudFrontURL}/thumbs/${thumbPath}/thumb.png`}
-            alt={groupName}
-            loading="lazy"
-            className={css`
-              width: 100%;
-              height: 100%;
-              object-fit: cover;
-            `}
-          />
-        ) : (
-          <div
-            className={css`
-              font-size: 1.1rem;
-              font-weight: bold;
-              color: white;
-              font-family: 'Roboto', sans-serif;
-            `}
-          >
-            {groupName.charAt(0).toUpperCase()}
-          </div>
-        )}
-      </div>
+      <PublicGroupAvatar
+        compact
+        name={groupName}
+        projectUrl={projectUrl}
+        thumbPath={thumbPath}
+      />
       <span
         className={css`
           font-size: 1.1rem;

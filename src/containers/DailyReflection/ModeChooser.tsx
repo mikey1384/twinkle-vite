@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
@@ -105,7 +106,7 @@ export default function ModeChooser({
   return (
     <div className={wrapCls}>
       <header className={headerCls}>
-        <h1>Daily Reflection</h1>
+        <h1>Daily Reflection<PagePin /></h1>
         <p>One Classic and one Training reflection, every day.</p>
       </header>
 

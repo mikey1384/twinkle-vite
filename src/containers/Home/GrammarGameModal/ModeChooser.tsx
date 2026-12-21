@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React from 'react';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
@@ -33,7 +34,9 @@ export default function ModeChooser({
 }) {
   return (
     <div className={wrapCls}>
-      <div className={titleCls}>Pick your Grammarbles game</div>
+      <div className={titleCls}>
+        Pick your Grammarbles game<PagePin />
+      </div>
       <div className={fitCls}>
         <div className={cardsCls}>
           {GAMES.map((game, index) => (

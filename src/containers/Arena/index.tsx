@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
@@ -63,6 +64,7 @@ export default function ArenaPage() {
             {view !== 'choose' && (
               <div className={modeTagCls}>
                 {view === 'today' ? sharedId ? 'Try this question' : 'Today’s Challenge' : view === 'train' ? 'Train' : 'Arena'}
+                <PagePin compact />
               </div>
             )}
           </div>

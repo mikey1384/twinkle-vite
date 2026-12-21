@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import useExploreTrack from './useExploreTrack';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -180,7 +181,10 @@ export default function Categories({
           filter === 'ai-cards' ? 'ai-cards-entry' : undefined
         }
       >
-        <h1 className={headingClass}>Explore</h1>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <h1 className={headingClass}>Explore</h1>
+          <PagePin />
+        </div>
         {filter === 'reflections' && userId ? (
           <Button color="theme" onClick={() => navigate('/daily-reflection')}>
             <Icon icon="sparkles" /> Write Today’s Reflection

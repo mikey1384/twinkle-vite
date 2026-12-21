@@ -1,5 +1,5 @@
 import React from 'react';
-import { ViewAction } from './reducer';
+import type { ViewAction, ViewState } from './reducer';
 import { RememberedCinemaLevel } from '~/constants/cinema';
 
 export default function ViewActions(dispatch: React.Dispatch<ViewAction>) {
@@ -101,14 +101,7 @@ export default function ViewActions(dispatch: React.Dispatch<ViewAction>) {
         buildAppIds
       });
     },
-    onSetOpenBuildTab(
-      openBuildTab: {
-        to: string;
-        label: string;
-        kind: 'app' | 'workspace';
-        ownerUserId: number | string | null;
-      } | null
-    ) {
+    onSetOpenBuildTab(openBuildTab: ViewState['openBuildTab']) {
       return dispatch({
         type: 'SET_OPEN_BUILD_TAB',
         openBuildTab

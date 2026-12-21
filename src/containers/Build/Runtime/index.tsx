@@ -1,3 +1,4 @@
+import PagePin from '~/components/PagePin';
 import { useBuildCardData } from '~/components/Build/Cards/useBuildCardData';
 import AppTransferModal from '~/components/Build/AppTransferModal';
 import { BuildReachModal } from '~/components/Build/Reach';
@@ -2397,6 +2398,7 @@ export default function BuildRuntime({
               }`}
             >
               <Icon className={headerAppIconClass} icon="laptop-code" />
+              {runtimeIsActive && !toolbarHidden && <PagePin compact />}
               <div
                 className={`${headerTitleStackClass} ${headerTitleStackTwoLineClass}`}
               >
