@@ -939,14 +939,14 @@ export class BossFight {
   }
 
   // ---- drawing
-  frame(g: CanvasRenderingContext2D, t: number) {
+  frame(g: CanvasRenderingContext2D, t: number, checkBackground?: () => void) {
     this.update(t);
     const [sx, sy] = this.fx.shakeOffset(t);
     g.save();
     g.translate(sx, sy);
     g.fillStyle = INK;
     g.fillRect(-40, -40, W + 80, H + 80);
-    this.drawArena(g, t);
+    this.drawArena(g, t, checkBackground);
     this.drawWarnings(g, t);
     this.drawBoss(g, t);
     this.drawBeams(g, t);
@@ -960,7 +960,7 @@ export class BossFight {
   }
 
   private vignette: HTMLCanvasElement | null = null;
-  private drawArena(g: CanvasRenderingContext2D, t: number) {
+  private drawArena(g: CanvasRenderingContext2D, t: number, checkBackground?: () => void) {
     const geo = arenaGeometry(this.info.arena);
     const img = this.arena;
     if (ready(img)) {
@@ -971,6 +971,7 @@ export class BossFight {
       const oy = H - dh;
       g.imageSmoothingEnabled = false;
       g.drawImage(lowRes(img, dw, dh), ox, oy, dw, dh);
+      checkBackground?.();
       this.geo = {
         floorY: r3(oy + dh * geo.floor),
         ledgeY: r3(oy + dh * geo.ledge),

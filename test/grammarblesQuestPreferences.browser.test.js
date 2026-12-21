@@ -803,6 +803,157 @@ test('WebKit draws the arena, boss and marble even when enlarged canvas transfer
   }
 });
 
+test('WebKit reports Quest background loss, recovery and distinct render failures without interrupting play', { timeout: 60000 }, async () => {
+  const script = await compile({ realBoss: true, realPractice: true });
+  const browser = await webkit.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 665 }, isMobile: true });
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    let pendingArt;
+    const painting = {
+      contentType: 'image/svg+xml',
+      // Deliberately dark but detailed. A brightness threshold alone would fail.
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="128"><rect width="320" height="128" fill="#151122"/><rect width="160" height="128" fill="#0a0e18"/></svg>'
+    };
+    await page.route('**/*', route => {
+      if (route.request().isNavigationRequest()) return route.fulfill({
+        contentType: 'text/html', body: '<div id="root"></div>'
+      });
+      const url = route.request().url();
+      if (url.includes('/img/levels/w1-mushroom-grove.')) {
+        pendingArt = route;
+        return;
+      }
+      if (url.includes('/img/levels/w1-village-morning.') || url.includes('/img/arenas/w7-fort.')) {
+        return route.fulfill(painting);
+      }
+      return route.abort();
+    });
+    await page.goto('http://localhost:3000/__grammar-render');
+    await page.evaluate(() => {
+      localStorage.setItem('grammarQuestMusic', '0');
+      localStorage.setItem('grammarQuestSound', '0');
+      localStorage.setItem('token', 'fixture-token');
+      window.reports = [];
+      window.reads = [];
+      window.hud = 0;
+      window.fetch = async (url, init) => {
+        window.reports.push({ url, method: init.method, headers: init.headers, body: JSON.parse(init.body) });
+        throw new Error('diagnostics offline');
+      };
+      const stage = canvas => canvas.width === 960 && canvas.height === 380 && canvas.isConnected;
+      const ctx = CanvasRenderingContext2D.prototype;
+      const { drawImage, getImageData, fillText } = ctx;
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (...args) {
+        if (stage(this) && window.mode === 'no-context') return null;
+        return getContext.apply(this, args);
+      };
+      ctx.fillText = function (...args) {
+        if (stage(this.canvas)) window.hud++;
+        return fillText.apply(this, args);
+      };
+      ctx.drawImage = function (image, ...args) {
+        if (stage(this.canvas) && args.length === 4 && args[2] > 800) {
+          if (window.mode === 'silent') return;
+          if (window.mode === 'throw') throw new Error('drawing failed');
+        }
+        return drawImage.call(this, image, ...args);
+      };
+      ctx.getImageData = function (...args) {
+        if (stage(this.canvas)) {
+          window.reads.push(args);
+          if (window.mode === 'tainted') throw new DOMException('unreadable', 'SecurityError');
+        }
+        return getImageData.apply(this, args);
+      };
+      window.openStage = (runId, mode, nodeId = 'w1s1') => {
+        window.mode = mode;
+        const boss = nodeId === 'w7f1';
+        window.fixtureRun = {
+          runId, nodeId, kind: boss ? 'fort' : 'stop', worldId: boss ? 7 : 1,
+          rules: boss ? { mode: 'boss', hits: 7, passPoints: 490, hp: 490, timeScale: 2 }
+            : { mode: 'practice', goal: 5 },
+          questions: [{
+            position: 0, format: 'blank', question: 'We ____ for an hour.',
+            choices: ['had been rowing', 'rows'], skillName: 'Past perfect continuous',
+            baseTimeMs: 13600, revealDelayMs: 1500, attack: 'strike'
+          }]
+        };
+        window.showFixture('practice');
+      };
+    });
+    await page.addScriptTag({ content: script });
+    await page.waitForFunction(() => !!window.showFixture);
+    const waitEvent = (runId, event) => page.waitForFunction(([id, name]) =>
+      window.reports.some(r => r.url.endsWith('/' + id + '/render') && r.body.event === name),
+    [runId, event]);
+    const events = runId => page.evaluate(id => window.reports
+      .filter(r => r.url.endsWith('/' + id + '/render')).map(r => r.body.event), runId);
+
+    await page.evaluate(() => window.openStage(41, 'silent', 'w7f1'));
+    await waitEvent(41, 'blank_suspected');
+    assert.deepEqual(await events(41), ['blank_suspected']);
+    assert.ok(await page.evaluate(() => window.hud > 0), 'the HUD continued to draw');
+    const reads = await page.evaluate(() => window.reads);
+    assert.equal(reads.length, 2);
+    assert.ok(reads.every(([, , w, h]) => w * h <= 960));
+    assert.notEqual(reads[0][1], reads[1][1]);
+    await page.evaluate(() => {
+      window.mode = 'healthy';
+      const canvas = document.querySelector('canvas');
+      for (let i = 0; i < 2; i++) {
+        canvas.dispatchEvent(new Event('contextlost'));
+        canvas.dispatchEvent(new Event('contextrestored'));
+      }
+    });
+    await waitEvent(41, 'recovered');
+    assert.deepEqual(await events(41), [
+      'blank_suspected', 'context_lost', 'context_restored', 'stage_ready', 'recovered'
+    ]);
+    await page.getByRole('button', { name: /had been rowing/ }).waitFor();
+
+    await page.evaluate(() => window.openStage(42, 'healthy'));
+    await waitEvent(42, 'stage_ready');
+    await page.evaluate(() => { window.mode = 'silent'; });
+    await waitEvent(42, 'blank_suspected');
+    assert.deepEqual(await events(42), ['stage_ready', 'blank_suspected']);
+    await page.evaluate(() => window.openStage(43, 'no-context'));
+    await waitEvent(43, 'context_unavailable');
+    await page.evaluate(() => window.openStage(44, 'throw'));
+    await waitEvent(44, 'frame_error');
+    await page.evaluate(() => { window.mode = 'healthy'; });
+    await waitEvent(44, 'recovered');
+    assert.deepEqual(await events(44), ['frame_error', 'stage_ready', 'recovered']);
+    await page.evaluate(() => window.openStage(45, 'tainted'));
+    await waitEvent(45, 'probe_unavailable');
+    await page.evaluate(() => window.openStage(46, 'healthy', 'w1s2'));
+    await waitEvent(46, 'art_error');
+    await page.evaluate(() => window.openStage(47, 'healthy', 'w1s3'));
+    await waitEvent(47, 'art_timeout');
+    assert.deepEqual(await events(47), ['art_timeout']);
+    await pendingArt.fulfill(painting);
+    await waitEvent(47, 'recovered');
+    assert.deepEqual(await events(45), ['probe_unavailable']);
+    assert.deepEqual(await events(46), ['art_error']);
+    for (const { url, method, headers, body } of await page.evaluate(() => window.reports)) {
+      assert.match(url, /\/content\/game\/quest\/run\/4[1-7]\/render$/);
+      assert.equal(method, 'POST');
+      assert.equal(headers.authorization, 'fixture-token');
+      assert.ok(headers['x-twinkle-client-version']);
+      assert.ok(!headers['x-twinkle-device-id']);
+      assert.deepEqual(Object.keys(body).sort(), ['art', 'elapsedMs', 'event']);
+      assert.equal(body.art, body.event === 'art_error' ? 'failed' : body.event === 'art_timeout' ? 'pending' : 'ready');
+      assert.ok(Number.isInteger(body.elapsedMs) && body.elapsedMs >= 0 && body.elapsedMs <= 86400000);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a boss explanation waits for Resume without spending the next grade clock in Chromium and WebKit', { timeout: 180000 }, async () => {
   const output = process.env.GRAMMARBLES_BOSS_ARTIFACTS || path.resolve(repo, '../work/grammar-quest-review-resume-20261028');
   mkdirSync(output, { recursive: true });

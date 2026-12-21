@@ -601,7 +601,7 @@ export default function MarbleRunScreen({
           the stage takes the size the card leaves (one screen, any device) */}
       <div className={bodyCls} ref={bodyRef}>
         <div className={stageFitCls} style={{ width: stageWidth }}>
-          <Stage engine={engine} />
+          <Stage engine={engine} runId={run.runId} />
         </div>
         <div className={cx(dockCls, splitReview && splitDockCls)} ref={dockRef}>
           <span className={cx(slotsCls, lessonOpen && hiddenCls)}>

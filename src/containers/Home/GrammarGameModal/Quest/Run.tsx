@@ -173,7 +173,7 @@ export default function Run({ run, onFinished, onQuit }: {
       </div>
       <div className={bodyCls} ref={bodyRef}>
         <div className={stageFitCls} style={{ width: stageWidth }} role="img" aria-label={`Ghost strength: ${run.questions.length - rightSoFar - forgivenSoFar} of ${run.questions.length}. ${answeredCount} questions answered.`}>
-          <Stage engine={engine} />
+          <Stage engine={engine} runId={run.runId} />
         </div>
         <div className={cx(dockCls, splitReview && splitDockCls)} ref={dockRef}>
         <div className={progressCls}>

@@ -356,7 +356,7 @@ export class PracticeRun implements RunView {
     this.cam += (Math.max(0, this.x - 260) - this.cam) * 0.1;
   }
 
-  frame(g: CanvasRenderingContext2D, t: number) {
+  frame(g: CanvasRenderingContext2D, t: number, checkBackground?: () => void) {
     this.update(t);
     const [sx, sy] = this.fx.shakeOffset(t);
     g.save();
@@ -365,6 +365,7 @@ export class PracticeRun implements RunView {
     g.fillRect(-40, -40, W + 80, H + 80);
     const cam = r3(this.cam);
     this.drawBackdrop(g, cam);
+    checkBackground?.();
     // sky levels have no ground at all
     if (this.mode !== 'fly') drawTerrain(g, this.level, cam, t);
     this.drawFlag(g, cam, t);
