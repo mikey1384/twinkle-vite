@@ -1,18 +1,17 @@
-import { embedCard } from '~/components/embedCardStyles';
+import { embedCard, embedMeta, embedTitle } from '~/components/embedCardStyles';
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
-import { Color } from '~/constants/css';
 import Icon from '~/components/Icon';
-import { SITE_NAME } from '~/constants/siteBrand';
+import { SITE_URL_LABEL } from '~/constants/siteBrand';
+import PublicGroupAvatar from '~/components/PublicGroupAvatar';
+import { formatPublicGroupMembers } from '~/helpers/publicGroupFeed';
+import { publicGroupLinkId, type PublicGroupPreview } from '~/helpers/publicGroupPreviews';
+import PublicGroupLink from './PublicGroupLink';
 
 interface DefaultEmbedPreviewConfig {
-  accent: string;
-  border: string;
   description: string;
   icon: string;
-  kicker: string;
-  softAccent: string;
   title: string;
 }
 
@@ -134,111 +133,121 @@ export default function DefaultComponent({
     [appliedLinkType, linkLabel, linkType, src]
   );
 
-  if (isPreview) {
+  if (!isPreview) {
+    return (
+      <div>
+        <Link to={src} style={{ fontWeight: 'bold' }}>
+          <u>{linkLabel}</u>
+        </Link>
+      </div>
+    );
+  }
+  const pathId = publicGroupLinkId(src);
+  return pathId ? (
+    <PublicGroupLink pathId={pathId}>{renderCard}</PublicGroupLink>
+  ) : renderCard();
+
+  function renderCard(group?: PublicGroupPreview) {
     return (
       <Link
         className={`${compactDefaultEmbedClass} compact-default-internal-embed`}
-        style={
-          {
-            '--default-embed-accent': previewConfig.accent,
-            '--default-embed-accent-border': previewConfig.border,
-            '--default-embed-accent-soft': previewConfig.softAccent
-          } as React.CSSProperties & {
-            '--default-embed-accent': string;
-            '--default-embed-accent-border': string;
-            '--default-embed-accent-soft': string;
-          }
-        }
         to={src}
         onClick={(event) => event.stopPropagation()}
       >
-        <span className="compact-default-internal-embed__icon">
-          <Icon icon={previewConfig.icon} />
+        {group ? (
+          <div aria-hidden="true" className="link-artwork">
+            <PublicGroupAvatar
+              name={group.channelName}
+              projectUrl={group.project?.thumbnailUrl}
+              thumbPath={group.thumbPath}
+            />
+          </div>
+        ) : (
+          <span aria-hidden="true" className="link-icon">
+            <Icon icon={previewConfig.icon} />
+          </span>
+        )}
+        <span className="link-copy">
+          <strong>{group?.channelName || previewConfig.title}</strong>
+          <span className={group ? 'link-meta group-meta' : 'link-meta'}>
+            {group
+              ? `${group.project ? 'Team Chat' : 'Public group'} · ${formatPublicGroupMembers(group.memberCount)}`
+              : previewConfig.description}
+          </span>
         </span>
-        <span className="compact-default-internal-embed__copy">
-          <span className="compact-default-internal-embed__label">
-            {previewConfig.kicker}
-          </span>
-          <strong>{previewConfig.title}</strong>
-          <span className="compact-default-internal-embed__description">
-            {previewConfig.description}
-          </span>
+        <span className="link-action">
+          {group && <span>{group.project ? 'Open chat' : 'Open group'}</span>}
+          <Icon aria-hidden="true" icon="arrow-right" />
         </span>
       </Link>
     );
   }
-
-  return (
-    <div>
-      <Link to={src} style={{ fontWeight: 'bold' }}>
-        <u>{linkLabel}</u>
-      </Link>
-    </div>
-  );
 }
 
 const compactDefaultEmbedClass = css`
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 4.9rem minmax(0, 1fr);
-  align-content: center;
-  align-items: center;
-  gap: 0.85rem;
-  width: 100%;
-  height: 100%;
-  min-height: 8.2rem;
   ${embedCard}
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: max(1rem, 10px);
+  container-type: inline-size;
+  width: 100%;
   text-decoration: none;
-  &:hover *,
-  &:focus-visible * {
+  &:hover, &:hover *, &:focus-visible * {
     text-decoration: none;
   }
-  .compact-default-internal-embed__icon {
-    display: inline-flex;
-    width: 4.4rem;
-    height: 4.4rem;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--default-embed-accent-border);
-    border-radius: 1rem;
-    background: var(--default-embed-accent-soft);
-    color: var(--default-embed-accent);
-    font-size: 2rem;
-    line-height: 1;
+  .link-artwork {
+    width: max(4.2rem, 42px);
+    height: max(4.2rem, 42px);
+    > div {
+      font-size: max(2rem, 20px);
+    }
   }
-  .compact-default-internal-embed__copy {
+  .link-icon {
+    display: inline-flex;
+    width: max(3rem, 30px);
+    justify-content: center;
+    color: var(--tw-accent, #387ac3);
+    font-size: max(1.9rem, 19px);
+  }
+  .link-action {
+    ${embedMeta}
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--tw-link, #2563a5);
+    white-space: nowrap;
+    @container (max-width: 355px) {
+      span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+  }
+  .link-copy {
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: 0.28rem;
+    gap: 0.3rem;
+    strong {
+      ${embedTitle}
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
   }
-  .compact-default-internal-embed__label {
-    align-self: flex-start;
-    color: var(--default-embed-accent);
-    font-size: 1rem;
-    font-weight: 900;
-    line-height: 1.1;
-  }
-  strong {
+  .link-meta {
+    ${embedMeta}
     overflow: hidden;
-    color: ${Color.black()};
-    font-size: 1.3rem;
-    font-weight: 900;
-    line-height: 1.15;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-  .compact-default-internal-embed__description {
-    overflow: hidden;
-    color: ${Color.darkGray()};
-    font-size: 1.1rem;
-    font-weight: 700;
-    line-height: 1.25;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    &.group-meta {
+      white-space: normal;
+    }
   }
 `;
 
@@ -262,24 +271,16 @@ function getDefaultEmbedPreviewConfig({
 
   if (linkType === 'chat' && linkSubType === 'vocabulary') {
     return {
-      accent: Color.green(),
-      border: Color.green(0.38),
       description: 'Practice saved words and grow your vocabulary.',
       icon: 'book',
-      kicker: 'Vocabulary',
-      softAccent: Color.green(0.1),
       title: linkLabel
     };
   }
 
   if (linkType === 'chat' && linkSubType === 'ai-cards') {
     return {
-      accent: Color.purple(),
-      border: Color.purple(0.34),
       description: 'Open the AI card collection from chat.',
       icon: 'sparkles',
-      kicker: 'AI Cards',
-      softAccent: Color.purple(0.1),
       title: linkLabel
     };
   }
@@ -287,52 +288,32 @@ function getDefaultEmbedPreviewConfig({
   switch (appliedLinkType) {
     case 'missions':
       return {
-        accent: Color.gold(),
-        border: Color.gold(0.48),
         description: 'Find guided missions, tasks, and rewards.',
         icon: 'clipboard-check',
-        kicker: 'Missions',
-        softAccent: Color.gold(0.13),
         title: linkLabel
       };
     case 'ai-cards':
       return {
-        accent: Color.purple(),
-        border: Color.purple(0.34),
         description: 'Browse cards, filters, and collection paths.',
         icon: 'sparkles',
-        kicker: 'AI Cards',
-        softAccent: Color.purple(0.1),
         title: linkLabel
       };
     case 'shared-prompts':
       return {
-        accent: Color.logoBlue(),
-        border: Color.logoBlue(0.36),
         description: 'Browse reusable prompts shared by the community.',
         icon: 'book-open',
-        kicker: 'Shared Prompts',
-        softAccent: Color.logoBlue(0.09),
         title: linkLabel
       };
     case 'achievement-unlocks':
       return {
-        accent: Color.goldOrange(),
-        border: Color.goldOrange(0.42),
         description: 'Open recent unlocks and achievement progress.',
         icon: 'trophy',
-        kicker: 'Achievements',
-        softAccent: Color.goldOrange(0.12),
         title: linkLabel
       };
     case 'achievements':
       return {
-        accent: Color.goldOrange(),
-        border: Color.goldOrange(0.42),
         description: 'Explore this achievement and how to earn it.',
         icon: 'certificate',
-        kicker: 'Achievements',
-        softAccent: Color.goldOrange(0.12),
         title: linkLabel
       };
     case 'app':
@@ -340,63 +321,39 @@ function getDefaultEmbedPreviewConfig({
     case 'build':
     case 'builds':
       return {
-        accent: Color.logoBlue(),
-        border: Color.logoBlue(0.36),
         description: 'Browse Lumine apps and interactive builds.',
         icon: 'rocket',
-        kicker: 'Lumine Apps',
-        softAccent: Color.logoBlue(0.09),
         title: linkLabel
       };
     case 'comments':
       return {
-        accent: Color.redOrange(),
-        border: Color.redOrange(0.36),
         description: 'Open comments and conversation threads.',
         icon: 'comment',
-        kicker: 'Comments',
-        softAccent: Color.redOrange(0.1),
         title: linkLabel
       };
     case 'ai-stories':
       return {
-        accent: Color.purple(),
-        border: Color.purple(0.34),
         description: 'Browse AI reading and listening stories.',
         icon: 'book-open',
-        kicker: 'AI Stories',
-        softAccent: Color.purple(0.1),
         title: linkLabel
       };
     case 'daily-reflections':
       return {
-        accent: Color.pink(),
-        border: Color.pink(0.32),
         description: 'Browse daily reflection prompts and responses.',
         icon: 'sparkles',
-        kicker: 'Daily Reflections',
-        softAccent: Color.pink(0.09),
         title: linkLabel
       };
     case 'users':
       return {
-        accent: Color.logoBlue(),
-        border: Color.logoBlue(0.34),
         description: 'Open this profile or profile collection.',
         icon: 'user',
-        kicker: 'Profile',
-        softAccent: Color.logoBlue(0.09),
         title: linkLabel
       };
     default:
       return {
-        accent: Color.logoBlue(),
-        border: Color.logoBlue(0.32),
-        description: `Open this ${SITE_NAME} link.`,
-        icon: 'globe',
-        kicker: getGenericKicker(linkType),
-        softAccent: Color.logoBlue(0.08),
-        title: linkLabel === 'Home' ? getGenericTitle(linkType) : linkLabel
+        description: SITE_URL_LABEL.replace(/^www\./, '') + src.split(/[?#]/, 1)[0],
+        icon: linkType === 'chat' ? 'comments' : 'link',
+        title: linkLabel
       };
   }
 }
@@ -410,33 +367,21 @@ function getExplorePreviewConfig({
 }): DefaultEmbedPreviewConfig {
   if (linkType === 'videos') {
     return {
-      accent: Color.logoBlue(),
-      border: Color.logoBlue(0.36),
       description: 'Browse shared videos and lessons.',
       icon: 'play',
-      kicker: 'Videos',
-      softAccent: Color.logoBlue(0.09),
       title: linkLabel
     };
   }
   if (linkType === 'links') {
     return {
-      accent: Color.orange(),
-      border: Color.orange(0.36),
       description: 'Browse shared webpages and resources.',
       icon: 'link',
-      kicker: 'Links',
-      softAccent: Color.orange(0.1),
       title: linkLabel
     };
   }
   return {
-    accent: Color.orange(),
-    border: Color.orange(0.36),
     description: 'Browse active subjects and discussions.',
     icon: 'comments',
-    kicker: 'Subjects',
-    softAccent: Color.orange(0.1),
     title: linkLabel
   };
 }
@@ -473,14 +418,9 @@ function getSearchParam(src: string, key: string) {
   }
 }
 
-function getGenericKicker(linkType: string) {
-  if (!linkType) return SITE_NAME;
-  return capitalize(linkType.replace(/-/g, ' '));
-}
-
 function getGenericTitle(linkType: string) {
   if (!linkType) return 'Home';
-  return `Open ${capitalize(linkType.replace(/-/g, ' '))}`;
+  return capitalize(linkType.split(/[?#]/, 1)[0].replace(/-/g, ' '));
 }
 
 function capitalize(str: string) {

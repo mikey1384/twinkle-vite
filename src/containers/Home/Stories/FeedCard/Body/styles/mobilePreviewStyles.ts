@@ -464,29 +464,6 @@ export const mobilePreviewStyles = `
         height: max(14rem, 140px);
         max-height: max(14rem, 140px);
       }
-      .home-feed-card__subject-embed-preview .compact-default-internal-embed {
-        grid-template-columns: clamp(5rem, 16cqw, 6.4rem) minmax(0, 1fr);
-        gap: 0.78rem;
-        padding: 1rem;
-      }
-      .home-feed-card__subject-embed-preview
-        .compact-default-internal-embed__icon {
-        width: clamp(4.7rem, 14cqw, 5.8rem);
-        height: clamp(4.7rem, 14cqw, 5.8rem);
-        font-size: max(2rem, 20px);
-      }
-      .home-feed-card__subject-embed-preview
-        .compact-default-internal-embed__label {
-        font-size: max(1.12rem, 11.2px);
-      }
-      .home-feed-card__subject-embed-preview
-        .compact-default-internal-embed strong {
-        font-size: max(1.72rem, 17.2px);
-      }
-      .home-feed-card__subject-embed-preview
-        .compact-default-internal-embed__description {
-        font-size: max(1.18rem, 11.8px);
-      }
       .home-feed-card__text-preview--with-media-attachment {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr);

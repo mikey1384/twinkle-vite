@@ -142,7 +142,7 @@ export default function InternalComponent({
         );
       }
       return (
-        <DefaultComponent linkType={linkType} src={src} isPreview={isPreview} />
+        <DefaultComponent linkType={linkType} src={src} />
       );
     }
     if (isMagazineIssuePath(src)) {
@@ -234,7 +234,7 @@ export default function InternalComponent({
       return <AchievementComponent src={src} isPreview={isPreview} />;
     }
     return (
-      <DefaultComponent linkType={linkType} src={src} isPreview={isPreview} />
+      <DefaultComponent linkType={linkType} src={src} isPreview />
     );
   }, [
     src,

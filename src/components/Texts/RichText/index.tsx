@@ -231,7 +231,6 @@ const RichTextCss = css`
       min-height: 0;
       max-height: 18rem;
     }
-    .compact-default-internal-embed__description,
     .compact-main-content-embed__attachment,
     .compact-ai-card-preview__summoned {
       display: none;

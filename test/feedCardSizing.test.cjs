@@ -3126,7 +3126,7 @@ test('uses domain-launch sizing bucket for domainLaunch cards and supports comme
   assert.equal(commentOnLaunchSizing.target?.size, 'standard');
 });
 
-test('Home sizes published magazine covers naturally and keeps other links in their original panel', () => {
+test('Home sizes published magazine covers naturally and gives generic links a short row', () => {
   function sizingFor(src) {
     return getFeedCardSizing({
       content: {
@@ -3138,7 +3138,13 @@ test('Home sizes published magazine covers naturally and keeps other links in th
     });
   }
   const fallback = sizingFor('/magazine/12');
-  assert.equal(fallback.main.size, 'subject-rich-embed');
+  assert.equal(fallback.main.size, 'subject-comment-embed');
+  for (const link of ['https://www.twin-kle.com/chat/157510311', '/arena/grammar-game']) {
+    const linkSizing = sizingFor(link);
+    assert.equal(linkSizing.card.bodyHeight, fallback.card.bodyHeight);
+    assert.equal(linkSizing.card.mobileBodyHeight, fallback.card.mobileBodyHeight);
+    assert.notEqual(linkSizing.card.bodyHeight, sizingFor('/app/88').card.bodyHeight);
+  }
   for (const src of [
     'https://www.twin-kle.com/magazine/1',
     '/magazine/1/?lang=ko&page=12#here'
