@@ -15,7 +15,7 @@ function environment(file = 'SelectNewOwnerModal.tsx', initial = {}) {
   const contexts = {
     useKeyContext: fn => fn({ myState: { userId, twinkleCoins: 1000 }, theme: { done: { color: 'blue' } } }),
     useAppContext: fn => fn({ requestHelpers: requests, user: { actions: { onSetUserState(value) { events.push(['user', value]); } } } }),
-    useChatContext: fn => fn({ state: { customChannelNames: props?.customNames || {}, channelsObj: {} }, actions: { onSetChannelState: value => events.push(['channel', value]), onEnableChatSubject: value => events.push(['topics', value]) } })
+    useChatContext: fn => fn({ state: { customChannelNames: props?.customNames || {}, channelsObj: props?.channelsObj || {} }, actions: { onSetChannelState: value => events.push(['channel', value]), onEnableChatSubject: value => events.push(['topics', value]) } })
   };
   const hook = compile(base + 'useChatDialogRequest.ts', { react: runtime.hooks }).default;
   const helpers = { isSupermod: level => level >= 5, returnImageFileFromUrl: () => ({ size: 100 }) };
@@ -241,6 +241,27 @@ test('owner searches and transfers ignore old channel/account/unmount completion
     assert.equal(data.canApply(), false); data.onTransferred(); env.transfers[0].resolve(); await settle();
     assert.equal(env.hides, 0); assert.equal(env.runtime.lateUpdates, 0);
     if (change !== 'unmount') assert.equal(button(env.render(), 'Confirm new owner').props.disabled, true);
+  }
+});
+
+test('opening a Studio saves the visible invite setting and leaves ordinary group preferences intact', () => {
+  for (const projectChannel of [
+    { channelKind: 'studio_private' },
+    { channelKind: 'studio_private', publicGroupPilot: true },
+    { channelKind: 'linked_group' },
+    undefined
+  ]) {
+    const env = environment('SettingsModal/index.tsx', {
+      isClosed: true,
+      channelsObj: { 7: { projectChannel } }
+    });
+    const switches = () => nodes(env.render(), node => node.props?.role === 'switch');
+    switches()[0].props.onChange({ target: { checked: true } });
+    assert.equal(switches()[1].props.checked, true);
+    assert.equal(switches()[1].props.disabled, true);
+    button(env.render(), 'Save channel settings').props.onClick();
+    assert.equal(env.saves[0].payload.editedIsPublic, true);
+    assert.equal(env.saves[0].payload.editedIsClosed, projectChannel?.channelKind !== 'studio_private');
   }
 });
 

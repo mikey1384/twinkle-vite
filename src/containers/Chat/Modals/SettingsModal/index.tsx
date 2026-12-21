@@ -98,9 +98,10 @@ export default function SettingsModal({
   const [editedChannelName, setEditedChannelName] = useState(
     customChannelNames[channelId] || channelName || ''
   );
-  const isPublicGroupPilot = useChatContext(
-    (v) => v.state.channelsObj[channelId]?.projectChannel?.publicGroupPilot
+  const projectChannel = useChatContext(
+    (v) => v.state.channelsObj[channelId]?.projectChannel
   );
+  const isPublicGroupPilot = projectChannel?.publicGroupPilot;
   const [editedIsPublic, setEditedIsPublic] = useState(isPublic);
   const [editedDescription, setEditedDescription] = useState(description || '');
   const [editedIsClosed, setEditedIsClosed] = useState(isClosed);
@@ -690,7 +691,10 @@ export default function SettingsModal({
         editedChannelName: !userIsChannelOwner && editedChannelName === channelName ? null : editedChannelName,
         editedDescription,
         editedIsPublic,
-        editedIsClosed,
+        editedIsClosed:
+          editedIsPublic && projectChannel?.channelKind === 'studio_private'
+            ? false
+            : editedIsClosed,
         editedOnlyOwnerCanPost,
         editedCanChangeSubject,
         editedTheme: selectedTheme,
