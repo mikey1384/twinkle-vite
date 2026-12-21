@@ -3,7 +3,13 @@ export interface KarmaGainPage {
   cursor: number;
   hasMore: boolean;
   karmaPoints: number;
-  gains: { id: number; amount: number; label: string; posterXp?: number }[];
+  gains: {
+    id: number;
+    amount: number;
+    label: string;
+    posterXp?: number;
+    posterUsername?: string;
+  }[];
   unlocks: {
     key: string;
     title: string;
@@ -45,6 +51,7 @@ export function describeGains(page: KarmaGainPage, afterId: number) {
   let total = 0;
   let xp = 0;
   let posterAwards = 0;
+  const authors = new Set<string>();
   let label = '';
   for (const gain of page.gains) {
     if (
@@ -66,23 +73,29 @@ export function describeGains(page: KarmaGainPage, afterId: number) {
     ) {
       xp += gain.posterXp;
       posterAwards++;
+      authors.add(gain.posterUsername?.trim() || '');
     }
   }
   if (!total) return null;
   const source = seen.size === 1 ? label : '';
-  const impact =
-    posterAwards === 1
-      ? 'The poster earned ' + xp.toLocaleString() + ' XP'
-      : posterAwards > 1
-        ? 'Poster rewards totaled ' + xp.toLocaleString() + ' XP'
-        : '';
+  const earned = xp.toLocaleString() + ' XP';
+  let impact = '';
+  if (posterAwards === 1) {
+    const [author] = authors;
+    impact = `${author || 'The author'} also earned ${earned} thanks to your recommendation.`;
+  } else if (posterAwards > 1) {
+    if (authors.has('')) {
+      impact = `Author rewards from your recommendations totaled ${earned}.`;
+    } else {
+      const recipient =
+        authors.size === 1 ? [...authors][0] : `${authors.size} authors`;
+      impact = `${recipient} also earned ${earned} in total thanks to your recommendations.`;
+    }
+  }
   return {
-    title: '+' + total.toLocaleString() + ' KP',
-    message: [
-      source,
-      impact,
-      page.karmaPoints.toLocaleString() + ' KP total'
-    ]
+    title: 'You earned ' + total.toLocaleString() + ' KP',
+    impact,
+    message: [source, page.karmaPoints.toLocaleString() + ' KP total']
       .filter(Boolean)
       .join(' · ')
   };

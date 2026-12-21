@@ -37,61 +37,83 @@ export default function KarmaGainToast({
   if (!notice) return null;
   return (
     <LumineFinishedToast
-      {...notice}
+      title={notice.title}
+      message={notice.message}
       success
       actionLabel="Karma Store"
       onClose={onClose}
       onClick={onClick}
     >
-      {page.unlocks.length > 0 && (
-        <section className={progressCls} aria-label="Your next Karma unlocks">
-          <h3>Next unlocks</h3>
-          {page.unlocks.map(
-            ({ key, title, nextLevel, required, thresholds }) => {
-              const ready = page.karmaPoints >= required;
-              const level =
-                key === 'profilePicture'
-                  ? ' · ' + nextLevel + ' slots'
-                  : thresholds.length > 1
-                    ? ' · Lv. ' + nextLevel
-                    : '';
-              return (
-                <div className="item" key={key}>
-                  <img src={KARMA_ITEM_EMBLEMS[key]} alt="" />
-                  <span>
-                    {title}
-                    {level}
-                  </span>
-                  <b data-ready={ready}>
-                    {ready
-                      ? 'Ready'
-                      : (required - page.karmaPoints).toLocaleString() +
-                        ' KP left'}
-                  </b>
-                  <div
-                    className="track"
-                    role="progressbar"
-                    aria-label={title + level}
-                    aria-valuenow={Math.min(page.karmaPoints, required)}
-                    aria-valuemax={required}
-                  >
-                    <div
-                      style={{
-                        width: ready
-                          ? '100%'
-                          : (page.karmaPoints / required) * 100 + '%'
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            }
+      {(notice.impact || page.unlocks.length > 0) && (
+        <>
+          {notice.impact && (
+            <p className={impactCls} role="status">
+              {notice.impact}
+            </p>
           )}
-        </section>
+          {page.unlocks.length > 0 && (
+            <section
+              className={progressCls}
+              aria-label="Your next Karma unlocks"
+            >
+              <h3>Next unlocks</h3>
+              {page.unlocks.map(
+                ({ key, title, nextLevel, required, thresholds }) => {
+                  const ready = page.karmaPoints >= required;
+                  const level =
+                    key === 'profilePicture'
+                      ? ' · ' + nextLevel + ' slots'
+                      : thresholds.length > 1
+                        ? ' · Lv. ' + nextLevel
+                        : '';
+                  return (
+                    <div className="item" key={key}>
+                      <img src={KARMA_ITEM_EMBLEMS[key]} alt="" />
+                      <span>
+                        {title}
+                        {level}
+                      </span>
+                      <b data-ready={ready}>
+                        {ready
+                          ? 'Ready'
+                          : (required - page.karmaPoints).toLocaleString() +
+                            ' KP left'}
+                      </b>
+                      <div
+                        className="track"
+                        role="progressbar"
+                        aria-label={title + level}
+                        aria-valuenow={Math.min(page.karmaPoints, required)}
+                        aria-valuemax={required}
+                      >
+                        <div
+                          style={{
+                            width: ready
+                              ? '100%'
+                              : (page.karmaPoints / required) * 100 + '%'
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                }
+              )}
+            </section>
+          )}
+        </>
       )}
     </LumineFinishedToast>
   );
 }
+
+const impactCls = css`
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.4;
+  color: #d8d0ea;
+  overflow-wrap: anywhere;
+`;
 
 const progressCls = css`
   grid-column: 1 / -1;
