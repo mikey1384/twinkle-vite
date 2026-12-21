@@ -11,6 +11,7 @@ import RightMenu from './RightMenu';
 import Body from './Body';
 import ChatPinsProvider from './Pins';
 import Loading from '~/components/Loading';
+import Button from '~/components/Button';
 import PleaseLogIn from './PleaseLogIn';
 import LocalContext from './Context';
 import LoadingBackground from './LoadingBackground';
@@ -29,7 +30,8 @@ import { Color } from '~/constants/css';
 import { aiCardScrollHeight, vocabScrollHeight } from '~/constants/state';
 import { socket } from '~/constants/sockets/api';
 import { emitLatestState } from '~/helpers/socketStateEmit';
-import { chatWorkspaceClass } from './containers';
+import { chatPanelClass, chatWorkspaceClass } from './containers';
+import { isChatUnavailable, unavailableChat } from '~/helpers/chatUnavailable';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   useAppContext,
@@ -367,6 +369,7 @@ export default function Main({
     null
   );
   const [creatingChat, setCreatingChat] = useState(false);
+  const [checkingPath, setCheckingPath] = useState<number>();
   const creatingChatRequest = useRef(false);
   const [createNewChatModalShown, setCreateNewChatModalShown] = useState(
     () => new URLSearchParams(search).get('createGroup') === '1'
@@ -408,6 +411,13 @@ export default function Main({
     [channelsObj, selectedChannelId]
   );
   const currentChannelIdForProject = Number(currentChannel?.id || 0);
+  const routedId =
+    Number(currentPathId) > 0 ? parseChannelPath(currentPathId) : 0;
+  const channelUnavailable = !!channelsObj[selectedChannelId]?.channelUnavailable;
+  const checkingAccess =
+    routedId > 0 &&
+    (routedId !== selectedChannelId || checkingPath === routedId);
+  const hideConversation = !chatType && (checkingAccess || channelUnavailable);
   const canHaveProjectChannel =
     !chatType &&
     currentChannelIdForProject > 0 &&
@@ -533,7 +543,8 @@ export default function Main({
     // visible scope may advance the canonical read watermark. Including
     // visibility in this effect also makes returning to the same group perform
     // the acknowledgement that a path/channel-only effect would skip.
-    if (!pageVisible || !chatReadyForCurrentUser || !selectedChannelId) return;
+    if (!pageVisible || !chatReadyForCurrentUser || !selectedChannelId || channelUnavailable)
+      return;
     const routedChannelId =
       currentPathId && !isNaN(Number(currentPathId))
         ? parseChannelPath(currentPathId)
@@ -556,6 +567,7 @@ export default function Main({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     chatReadyForCurrentUser,
+    channelUnavailable,
     currentPathId,
     pageVisible,
     selectedChannelId,
@@ -982,7 +994,7 @@ export default function Main({
   // without this the members who went offline during the disconnect would be
   // dropped from the online list without ever showing up as recently offline.
   useEffect(() => {
-    if (!chatReadyForCurrentUser || !selectedChannelId || !socketConnected) {
+    if (!chatReadyForCurrentUser || !selectedChannelId || !socketConnected || channelUnavailable) {
       return;
     }
     const requestUserId = Number(userId || 0);
@@ -1032,7 +1044,7 @@ export default function Main({
       canceled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatReadyForCurrentUser, selectedChannelId, socketConnected, userId]);
+  }, [chatReadyForCurrentUser, selectedChannelId, socketConnected, userId, channelUnavailable]);
 
   const handleCreateNewChannel = useCallback(
     async ({
@@ -1312,23 +1324,56 @@ export default function Main({
                   subchannelPath={subchannelPath}
                   onSetTopicSelectorModalShown={setTopicSelectorModalShown}
                 />
-                <Body
-                  key={selectedChannelId}
-                  displayedThemeColor={displayedThemeColor}
-                  channelName={currentChannelName}
-                  partner={partner}
-                  currentChannel={currentChannel}
-                  currentPathId={currentPathId}
-                  subchannelId={selectedSubchannelId}
-                  subchannelPath={subchannelPath}
-                  topicSelectorModalShown={topicSelectorModalShown}
-                  onScrollToBottom={handleScrollToBottom}
-                  onSetTopicSelectorModalShown={setTopicSelectorModalShown}
-                  isAICardModalShown={!!aiCardModalCardId}
-                  MessagesRef={MessagesRef}
-                  onSetAICardModalCardId={setAICardModalCardId}
-                />
-                {chatType !== TRADE_CHAT_TYPE && (
+                {hideConversation ? (
+                  <div
+                    data-chat-panel="conversation"
+                    className={chatPanelClass}
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '1rem'
+                    }}
+                  >
+                    {checkingAccess ? (
+                      <Loading text="Opening chat…" />
+                    ) : (
+                      <>
+                        <p role="status">This chat is unavailable.</p>
+                        <Button
+                          onClick={() => handleChannelEnter({
+                            pathId: currentPathId,
+                            subchannelPath,
+                            topicId,
+                            isChannelChange: true
+                          })}
+                        >
+                          Try again
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <Body
+                    key={selectedChannelId}
+                    displayedThemeColor={displayedThemeColor}
+                    channelName={currentChannelName}
+                    partner={partner}
+                    currentChannel={currentChannel}
+                    currentPathId={currentPathId}
+                    subchannelId={selectedSubchannelId}
+                    subchannelPath={subchannelPath}
+                    topicSelectorModalShown={topicSelectorModalShown}
+                    onScrollToBottom={handleScrollToBottom}
+                    onSetTopicSelectorModalShown={setTopicSelectorModalShown}
+                    isAICardModalShown={!!aiCardModalCardId}
+                    MessagesRef={MessagesRef}
+                    onSetAICardModalCardId={setAICardModalCardId}
+                  />
+                )}
+                {!hideConversation && chatType !== TRADE_CHAT_TYPE && (
                   <RightMenu
                     channelOnCall={channelOnCall}
                     channelName={currentChannelName}
@@ -1433,6 +1478,16 @@ export default function Main({
       );
     };
 
+    const requested = channelsObj[channelId];
+    let keepPath = !!(requested?.playerWorld || requested?.channelUnavailable);
+    if (keepPath && isChannelChange) setCheckingPath(channelId);
+    const unavailable = () => {
+      if (isStale() || !isMounted.current) return;
+      onSetChannelState(unavailableChat(channelId, pathId));
+      if (currentSelectedChannelIdRef.current !== channelId) {
+        onUpdateSelectedChannelId(channelId);
+      }
+    };
     // shareInFlight stores the entry before cleanup can run (an entry that
     // finishes without awaiting used to stay cached and block re-entering it).
     return shareInFlight(loadingPromises, requestKey, async () => {
@@ -1447,10 +1502,13 @@ export default function Main({
         !isChannelChange &&
         Boolean(channelsObj[channelId]?.loaded) &&
         currentSelectedChannelIdRef.current === channelId;
-      const { isAccessible, isPublic } = insideOpenChat
-        ? { isAccessible: true, isPublic: false }
-        : await checkChatAccessible(pathId);
+      const access = insideOpenChat
+        ? { isAccessible: true, isPublic: false, stayOnPath: false }
+        : await checkChatAccessible(pathId).catch(() => null);
       if (isStale()) return;
+      if (!access) return unavailable();
+      const { isAccessible, isPublic, stayOnPath } = access;
+      keepPath ||= !!stayOnPath;
 
       if (!isAccessible) {
         if (isPublic) {
@@ -1460,6 +1518,7 @@ export default function Main({
           const response = await acceptInvitation(channelId);
           if (isStale() || !isMounted.current) return;
           if (!response) {
+            if (keepPath) return unavailable();
             // A direct URL has already selected the unopened channel. Restore
             // a usable chat without adding the declined link to history.
             onUpdateSelectedChannelId(GENERAL_CHAT_ID);
@@ -1480,6 +1539,7 @@ export default function Main({
             });
           }
         } else {
+          if (keepPath) return unavailable();
           const existingChannel = channelsObj[channelId];
           const isAIDM =
             existingChannel?.twoPeople &&
@@ -1505,7 +1565,7 @@ export default function Main({
         onUpdateChannelPathIdHash({ channelId, pathId });
       }
 
-      if (channelsObj[channelId]?.loaded) {
+      if (channelsObj[channelId]?.loaded && !stayOnPath) {
         if (currentSelectedChannelIdRef.current !== channelId) {
           onUpdateSelectedChannelId(channelId);
         }
@@ -1591,6 +1651,9 @@ export default function Main({
         !isNaN(Number(currentPathIdRef.current)) &&
         data.channel.pathId !== Number(currentPathIdRef.current);
 
+      if (pathIdMismatch && keepPath && data.channel.id === GENERAL_CHAT_ID) {
+        return unavailable();
+      }
       if (pathIdMismatch || isUsingCollectRef.current) {
         return;
       }
@@ -1631,6 +1694,12 @@ export default function Main({
           { replace: true }
         );
       }
+    }).catch((error) => {
+      if (isStale() || !isMounted.current) return;
+      if (isChatUnavailable(error) || keepPath) return unavailable();
+      throw error;
+    }).finally(() => {
+      if (isMounted.current && !isStale()) setCheckingPath(undefined);
     });
   }
 

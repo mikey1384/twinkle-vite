@@ -1,0 +1,20 @@
+{
+  "messageId": 42,
+  "url": "https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/42/0123456789abcdef0123456789abcdef.jpg",
+  "invalid": [
+    "https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/43/0123456789abcdef0123456789abcdef.jpg",
+    "https://d3jvoamd2k4p0s.cloudfront.net.evil.test/thumbs/world-chat/42/0123456789abcdef0123456789abcdef.jpg",
+    "http://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/42/0123456789abcdef0123456789abcdef.jpg",
+    "https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/42/0123456789abcdef0123456789abcdef.jpg?x=1",
+    "https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/42/../42/0123456789abcdef0123456789abcdef.jpg",
+    "https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/42/0123456789abcdef0123456789abcdef.png",
+    "https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/42/0123456789ABCDEF0123456789ABCDEF.jpg"
+  ],
+  "dimensions": [
+    [1, 1, true],
+    [166, 360, true],
+    [640, 360, true],
+    [641, 1, false],
+    [10, 361, false]
+  ]
+}

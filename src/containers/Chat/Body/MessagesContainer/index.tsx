@@ -23,6 +23,7 @@ import { isMobile, parseChannelPath } from '~/helpers';
 import { trackEvent } from '~/helpers/analytics';
 import { getChatProjectionActivityRevision } from '~/helpers/chatUnreadActivity';
 import { getChatTopicProjectionIds } from '~/helpers/chatTopicProjection';
+import { isChatUnavailable, unavailableChat } from '~/helpers/chatUnavailable';
 import {
   clearAttachedConceptLab,
   getAttachedConceptLab
@@ -164,6 +165,7 @@ export default function MessagesContainer({
   const onUpdateSelectedChannelId = useChatContext(
     (v) => v.actions.onUpdateSelectedChannelId
   );
+  const onSetChannelState = useChatContext((v) => v.actions.onSetChannelState);
   const navigate = useNavigate();
   const {
     actions: {
@@ -917,6 +919,10 @@ export default function MessagesContainer({
         channelRequestConfirmed = true;
         const canonicalChannelId = Number(channelData.channel.id);
         if (canonicalChannelId !== selectedChannelId) {
+          if (currentChannel?.playerWorld && canonicalChannelId === GENERAL_CHAT_ID) {
+            onSetChannelState(unavailableChat(selectedChannelId, currentPathId));
+            return;
+          }
           if (
             canonicalChannelId !== GENERAL_CHAT_ID ||
             selectedChannelId === GENERAL_CHAT_ID
@@ -1029,6 +1035,10 @@ export default function MessagesContainer({
           // the user's canonical projection. A later subject/topic 403 or 404
           // is only a race inside this recovery chain and must retry the whole
           // selected projection rather than ejecting the user from the group.
+          if (isChatUnavailable(error) || currentChannel?.playerWorld) {
+            onSetChannelState(unavailableChat(selectedChannelId, currentPathId));
+            return;
+          }
           onUpdateSelectedChannelId(GENERAL_CHAT_ID);
           navigate(`/chat/${GENERAL_CHAT_PATH_ID}`, { replace: true });
           return;

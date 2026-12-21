@@ -43,6 +43,7 @@ const HOST_FEATURES = new Set([
   'land-visitor-rules',
   'site-presence',
   'general-chat',
+  'player-chat',
   'world-social',
   'world-surface-nav',
   'world-board-games'

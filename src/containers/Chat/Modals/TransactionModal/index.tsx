@@ -50,6 +50,7 @@ import { applyCanonicalCoinsAndReconcile } from '~/helpers/canonicalUserCoins';
 
 export default function TransactionModal({
   initialBuild,
+  initialOfferCardId,
   initialOption,
   currentTransactionId,
   channelId,
@@ -63,6 +64,7 @@ export default function TransactionModal({
   onCompleted
 }: {
   initialBuild?: TradeBuild;
+  initialOfferCardId?: number;
   initialOption?: string;
   currentTransactionId: number;
   channelId: number;
@@ -165,7 +167,10 @@ export default function TransactionModal({
   const [review, setReview] = useState<TradeReview | null>(null);
   const [selectedCardIdsObj, setSelectedCardIdsObj] = useState<
     Record<'offer' | 'want', number[]>
-  >({ offer: [], want: [] });
+  >(() => ({
+    offer: initialOfferCardId ? [initialOfferCardId] : [],
+    want: []
+  }));
   const [selectedGroupIdsObj, setSelectedGroupIdsObj] = useState<
     Record<'offer' | 'want', number[]>
   >({ offer: [], want: [] });
@@ -367,7 +372,7 @@ export default function TransactionModal({
   // counteroffer, or "Sell or trade" on an app) never turns into a gift by
   // itself; the Gift tab is still one press away there.
   const prefilledTrade =
-    !!counterTerms || (!!initialBuild && initialOption === 'want');
+    !!counterTerms || !!initialOfferCardId || (!!initialBuild && initialOption === 'want');
   // Trade tab with things to give and nothing asked back: send it as a gift
   // (Mikey 11-24, no switching to the Gift tab first). It becomes exactly the
   // gift the Gift tab sends: same terms, review and request (type 'send').
@@ -392,6 +397,9 @@ export default function TransactionModal({
   const unavailableCard = sides.some((side) =>
     selectedCardIdsObj[side].some(
       (id) =>
+        (side === 'offer' && id === initialOfferCardId &&
+          (!cardObj[id] || Number(cardObj[id].isLive) !== 1 ||
+           Number(cardObj[id].ownerId) !== myId)) ||
         cardObj[id]?.isBurned ||
         (cardObj[id]?.ownerId &&
           Number(cardObj[id].ownerId) !==

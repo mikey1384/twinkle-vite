@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import ChatSearchBox from './ChatSearchBox';
+import PlayerRooms from './PlayerRooms';
 import Channels from './Channels';
 import Collect from './Collect';
 import Tabs from './Tabs';
@@ -219,6 +220,7 @@ export default function LeftMenu({
                 width: '100%'
               }}
             />
+            {!!userId && <PlayerRooms key={userId} userId={userId} />}
             <Tabs style={{ marginBottom: 0 }} />
           </>
         }

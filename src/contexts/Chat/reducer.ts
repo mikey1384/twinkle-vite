@@ -1,4 +1,5 @@
 import { applyMemberPage } from './memberPage';
+import { unavailableChat } from '~/helpers/chatUnavailable';
 import { applyAIGeneratedDefinitions } from './aiGeneratedDefinitions';
 import { newestAsyncTaskCard } from '~/helpers/asyncTaskCard';
 import { applyUserActivityEvent } from '~/helpers/userActivity';
@@ -4161,6 +4162,13 @@ export default function ChatReducer(
           loaded: true
         };
       }
+      // A writer denial supersedes even a preserved reconnect projection.
+      if (action.data.channelUnavailable) {
+        newChannelsObj[action.data.currentChannelId] = unavailableChat(
+          action.data.currentChannelId,
+          action.data.currentPathId
+        ).newState;
+      }
       for (const channelId in newChannelsObj) {
         if (
           state.channelsObj[channelId]?.loaded &&
@@ -6811,7 +6819,9 @@ export default function ChatReducer(
         channelsObj: {
           ...state.channelsObj,
           [action.channelId]: {
-            ...state.channelsObj[action.channelId],
+            ...(action.newState.channelUnavailable
+              ? {}
+              : state.channelsObj[action.channelId]),
             ...action.newState
           }
         }

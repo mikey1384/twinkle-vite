@@ -7,6 +7,7 @@ export interface WorldTradeModalRequest {
   username: string;
   channelId: number;
   pathId: number;
+  initialOfferCardId?: number;
   landmarkId?: string;
   landmarkLabel?: string;
 }
@@ -39,6 +40,7 @@ export default function WorldTradeModalHost({
     <>
       <TransactionModal
         stayOnPage
+        initialOfferCardId={request.initialOfferCardId}
         partner={{ id: request.memberId, username: request.username }}
         channelId={request.channelId || 0}
         currentTransactionId={0}

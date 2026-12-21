@@ -3,7 +3,7 @@ import { useWorldJoin } from '~/components/useWorldJoin';
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
-import { getWorldFrame } from '~/contexts/Chat/worldFrame';
+import { getWorldFrame, type PlayerWorld } from '~/contexts/Chat/worldFrame';
 import ImagePreview from './FileAttachment/ImagePreview';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
@@ -17,6 +17,7 @@ const bannerClass = css`
   display: inline-flex;
   align-self: flex-start;
   align-items: center;
+  gap: 0.3rem;
   width: fit-content;
   max-width: 100%;
   min-width: 0;
@@ -42,9 +43,6 @@ const bannerClass = css`
     padding-left: 0.75rem;
     color: ${Color.logoBlue()};
   }
-  a:hover {
-    background: ${Color.logoBlue(0.08)};
-  }
   .place {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -59,7 +57,23 @@ const bannerClass = css`
     padding: 0.5rem 0.95rem;
     border-radius: inherit;
     background: ${Color.logoBlue()};
-    color: #fff;
+    color: ${Color.white()};
+  }
+  button.action {
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 2.6rem;
+    transition: background 0.15s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      background: ${Color.logoBlue(0.08)};
+    }
+    button.action:hover {
+      background: ${Color.darkOceanBlue()};
+    }
   }
   .room {
     display: inline-block;
@@ -85,6 +99,8 @@ const bannerClass = css`
 interface Props {
   settings: unknown;
   messageId?: number;
+  channelId: number;
+  playerWorld?: PlayerWorld;
   subchannelId?: number;
   senderUserId?: number;
   myId?: number;
@@ -102,6 +118,8 @@ export default function WorldOriginBanner({ settings, ...props }: Props) {
           world={destination.world}
           settings={settings}
           messageId={props.messageId}
+          channelId={props.channelId}
+          playerWorld={props.playerWorld}
           subchannelId={props.subchannelId || 0}
         />
       )}
@@ -113,15 +131,21 @@ function WorldPreview({
   world,
   settings,
   messageId,
+  channelId,
+  playerWorld,
   subchannelId
 }: {
   world: string;
   settings: unknown;
   messageId: number;
+  channelId: number;
+  playerWorld?: PlayerWorld;
   subchannelId: number;
 }) {
   const update = useChatContext((v) => v.state.worldFrames?.[messageId]);
-  const frame = getWorldFrame(settings, messageId, subchannelId, update);
+  const frame = getWorldFrame(
+    settings, messageId, subchannelId, update, channelId, playerWorld
+  );
   const [broken, setBroken] = useState('');
   if (!frame || broken === frame.url) return null;
   return (
@@ -149,6 +173,8 @@ function WorldPreview({
 
 function WorldOriginActions({
   destination,
+  channelId,
+  playerWorld,
   senderUserId = 0,
   myId = 0
 }: Omit<Props, 'settings'> & {
@@ -173,6 +199,21 @@ function WorldOriginActions({
           </span>
         )}
       </Link>
+      {playerWorld === 'firestar' && destination.region && (
+        <button
+          type="button"
+          className="action"
+          title={`Open ${place} in Firestar Atlas`}
+          onClick={(event) => {
+            event.stopPropagation();
+            window.dispatchEvent(new CustomEvent('twinkle:firestar-atlas-open', {
+              detail: { channelId, region: destination.region }
+            }));
+          }}
+        >
+          Map
+        </button>
+      )}
       {join}
     </div>
   );
