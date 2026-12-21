@@ -47,7 +47,7 @@ import { isPublicGroupFeed } from '~/helpers/publicGroupFeed';
 import { getStoredItem } from '~/helpers/userDataHelpers';
 import { HOME_FEED_PERFORMANCE_FORCE_KEY } from '~/constants/defaultValues';
 import { resetAppShellScroll } from '~/helpers/appShellScroll';
-import { getDailyStacks } from '~/helpers/homeDailyStacks';
+import { getDailyStacks, getHomeAppUpdateLabel } from '~/helpers/homeDailyStacks';
 import DailyFeedStack from './DailyFeedStack';
 import type {
   HomeFeedPage,
@@ -922,6 +922,7 @@ export default function Stories() {
                           </React.Fragment>
                         ) : null;
                       }
+                      const appUpdateLabel = getHomeAppUpdateLabel(feed);
                       const cardContextHeader =
                         feed.contentType === 'dailyReflection' &&
                         category !== 'dailyReflections' ? (
@@ -972,6 +973,7 @@ export default function Stories() {
                           <HomeFeedCard
                             markFeedSeen={markFeedSeen}
                             contextHeader={cardContextHeader}
+                            timeStampNote={appUpdateLabel}
                             homeFeedAnchorKey={homeFeedAnchorKey}
                             feedAnchorId={feedAnchorId}
                             feed={feed}
@@ -979,7 +981,7 @@ export default function Stories() {
                             totalCount={feeds?.length || 0}
                           />
                         )}
-                        {renderDigestNote(feed)}
+                        {!appUpdateLabel && renderDigestNote(feed)}
                       </div>
                     </React.Fragment>
                   ) : null;
@@ -2022,25 +2024,9 @@ const contextLinkClass = css`
 `;
 
 function renderDigestNote(feed: {
-  appUpdateCount?: number;
-  feedActivityType?: string;
   homeCardKind?: string;
   autoDigestCount?: number;
-  timeStamp?: number;
 }) {
-  const count = Number(feed.appUpdateCount);
-  if (count > 0) {
-    const when = feed.feedActivityType === 'buildUpdate'
-      ? 'on ' + new Date(Number(feed.timeStamp) * 1000).toLocaleDateString('en-US', {
-          month: 'short', day: 'numeric', timeZone: 'Asia/Seoul'
-        })
-      : 'on launch day';
-    return (
-      <div className={autoDigestNoteClass}>
-        {count} {count === 1 ? 'update' : 'updates'} {when}
-      </div>
-    );
-  }
   return feed.homeCardKind === 'auto' && Number(feed.autoDigestCount) > 1 ? (
     <div className={autoDigestNoteClass}>
       +{Number(feed.autoDigestCount) - 1} more like this today

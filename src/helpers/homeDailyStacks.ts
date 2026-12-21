@@ -12,6 +12,25 @@ export type StackFeed = Record<string, any>;
 
 export const dayForPost = (seconds: number) => siteDayIndex(seconds * 1000);
 
+// Release groups use the app's publication day in Korea, independent of
+// the UTC day used for completion stacks and the viewer's local time.
+const releaseDate = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'Asia/Seoul'
+});
+
+export function getHomeAppUpdateLabel(feed: StackFeed) {
+  if (feed.contentType !== 'build') return;
+  const count = Number(feed.appUpdateCount);
+  if (!Number.isSafeInteger(count) || count < 1) return;
+  const label = `${count} ${count === 1 ? 'update' : 'updates'}`;
+  if (!feed.feedActivityType) return `${label} on launch day`;
+  if (feed.feedActivityType !== 'buildUpdate') return;
+  const date = new Date(Number(feed.timeStamp) * 1000);
+  return date.getTime() > 0 ? `${label} on ${releaseDate.format(date)}` : label;
+}
+
 function kindOf(feed: StackFeed): DailyKind | undefined {
   if (
     feed?.contentType === 'bounty' &&

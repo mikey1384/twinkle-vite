@@ -138,6 +138,7 @@ export default memo(HomeFeedCard);
 
 function HomeFeedCard({
   contextHeader,
+  timeStampNote,
   feed,
   feedAnchorId,
   homeFeedAnchorKey,
@@ -148,6 +149,7 @@ function HomeFeedCard({
   theme
 }: {
   contextHeader?: React.ReactNode;
+  timeStampNote?: string;
   feed: any;
   feedAnchorId?: string;
   homeFeedAnchorKey?: string;
@@ -787,6 +789,7 @@ function HomeFeedCard({
                       compactFeed
                       feedActivityType={feed?.feedActivityType}
                       feedTimeStamp={feed?.timeStamp}
+                      timeStampNote={timeStampNote}
                       feedUploader={feed?.feedUploader}
                       showActualDate={false}
                       theme={appliedTheme}
@@ -1920,6 +1923,23 @@ const cardClass = css`
     display: inline-block;
     color: ${Color.gray()};
     font-size: 1.2rem;
+  }
+  .heading:has(.timestamp-note) {
+    height: auto;
+    min-height: var(--home-feed-card-heading-height);
+    @media (max-width: ${mobileMaxWidth}) {
+      min-height: var(--home-feed-card-mobile-heading-height);
+    }
+    .timestamp {
+      display: flex;
+      row-gap: 0.15rem;
+      line-height: 1.35;
+    }
+    .timestamp-note {
+      color: var(--tw-muted, #64748b);
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
   }
   .home-feed-card__heading-skeleton {
     min-height: var(--home-feed-card-heading-height);

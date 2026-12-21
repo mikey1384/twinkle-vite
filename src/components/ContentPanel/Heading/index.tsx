@@ -17,6 +17,7 @@ function Heading({
   isContentPage,
   feedActivityType,
   feedTimeStamp,
+  timeStampNote,
   feedUploader,
   theme,
   contentObj,
@@ -35,6 +36,7 @@ function Heading({
   isContentPage?: boolean;
   feedActivityType?: string | null;
   feedTimeStamp?: number | string | null;
+  timeStampNote?: string;
   feedUploader?: any;
   showActualDate?: boolean;
   theme: string;
@@ -139,7 +141,7 @@ function Heading({
               theme={theme}
             />
           </span>
-          {formattedTime || contentType === 'domainLaunch' ? (
+          {formattedTime || timeStampNote || contentType === 'domainLaunch' ? (
             <small
               className={`timestamp ${css`
                 cursor: pointer;
@@ -164,6 +166,12 @@ function Heading({
                   {formattedTime}
                 </Link>
               ) : null}
+              {timeStampNote && (
+                <span className="timestamp-note">
+                  {formattedTime && <span aria-hidden="true">· </span>}
+                  {timeStampNote}
+                </span>
+              )}
               {contentType === 'domainLaunch' ? (
                 <>
                   {formattedTime ? <span aria-hidden="true">·</span> : null}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import ContentPanel from '~/components/ContentPanel';
+import { APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE } from '~/constants/appShell';
 import { mobileMaxWidth } from '~/constants/css';
 
 const backdropClass = css`
@@ -12,6 +13,9 @@ const backdropClass = css`
   z-index: 950;
   display: flex;
   justify-content: flex-end;
+  @media (max-width: ${mobileMaxWidth}) {
+    bottom: ${APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE};
+  }
 `;
 
 const drawerClass = css`
