@@ -80,18 +80,18 @@ const statusPillClass = css`
   font-size: 1.12rem;
   font-weight: 700;
   background: ${Color.logoBlue(0.12)};
-  color: ${Color.logoBlue()};
+  color: ${Color.darkerOceanBlue()};
   &[data-tone='positive'] {
     background: ${Color.green(0.14)};
-    color: ${Color.darkGreen()};
+    color: var(--tw-success-lip, #166534);
   }
   &[data-tone='warning'] {
     background: ${Color.orange(0.15)};
-    color: ${Color.darkOrange()};
+    color: ${Color.darkAmber()};
   }
   &[data-tone='neutral'] {
     background: ${Color.borderGray(0.45)};
-    color: ${Color.darkGray()};
+    color: ${Color.darkerGray()};
   }
 `;
 
@@ -101,7 +101,7 @@ const timerClass = css`
   gap: 0.35rem;
   font-size: 1.15rem;
   font-weight: 700;
-  color: ${Color.darkGray()};
+  color: ${Color.darkerGray()};
   white-space: nowrap;
 `;
 
@@ -110,7 +110,7 @@ const tallyRowClass = css`
   align-items: center;
   gap: 0.85rem;
   font-size: 1.2rem;
-  color: ${Color.darkGray()};
+  color: ${Color.darkerGray()};
   font-variant-numeric: tabular-nums;
 `;
 
@@ -127,13 +127,22 @@ const barFillClass = css`
   height: 100%;
   background: ${Color.logoBlue()};
   transition: width 0.2s ease;
+  &[data-tone='positive'] {
+    background: var(--tw-success-hover, #15803d);
+  }
+  &[data-tone='warning'] {
+    background: ${Color.darkAmber()};
+  }
+  &[data-tone='neutral'] {
+    background: ${Color.darkGray()};
+  }
 `;
 
 const copyClass = css`
   margin: 0;
   font-size: 1.22rem;
   line-height: 1.5;
-  color: ${Color.darkGray()};
+  color: ${Color.darkerGray()};
 `;
 
 const energyLineClass = css`
@@ -151,7 +160,7 @@ const votedLineClass = css`
   gap: 0.45rem;
   font-size: 1.2rem;
   font-weight: 700;
-  color: ${Color.darkGreen()};
+  color: var(--tw-success-lip, #166534);
 `;
 
 const actionsRowClass = css`
@@ -197,8 +206,8 @@ const btnBaseClass = css`
     outline: 2px solid ${Color.logoBlue()};
     outline-offset: 2px;
   }
-  @media (max-width: ${mobileMaxWidth}) {
-    min-height: 42px;
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
   }
 `;
 
@@ -351,10 +360,10 @@ export default function ShareholderAskCard({
             style={{
               color:
                 outcome.tone === 'positive'
-                  ? Color.darkGreen()
+                  ? 'var(--tw-success-ink, #15803d)'
                   : outcome.tone === 'warning'
-                    ? Color.darkOrange()
-                    : Color.logoBlue()
+                    ? Color.darkAmber()
+                    : Color.darkerOceanBlue()
             }}
           />
           {outcome.title}
@@ -378,7 +387,11 @@ export default function ShareholderAskCard({
 
       <div className={tallyRowClass}>
         <div className={barTrackClass} aria-hidden="true">
-          <i className={barFillClass} style={{ width: `${yesPct}%` }} />
+          <i
+            className={barFillClass}
+            data-tone={outcome.tone}
+            style={{ width: `${yesPct}%` }}
+          />
         </div>
         <span>
           <strong>{request.yesCount} Yes</strong> &middot; {request.noCount} No

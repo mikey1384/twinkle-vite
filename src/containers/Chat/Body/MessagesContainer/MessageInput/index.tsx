@@ -70,7 +70,12 @@ import { getComposerActionCount, getComposerLayout } from './composerLayout';
 import {
   composerAskLumineActionBtnClass,
   composerAskLumineBannerClass,
-  composerRowClass
+  composerAskLumineBannerTextClass,
+  composerAskLumineDismissBtnClass,
+  composerAskRunnerMenuClass,
+  composerAskRunnerMenuItemClass,
+  composerRowClass,
+  composerRowContainerClass
 } from './composerStyles';
 import {
   applyAskSendPostFailure,
@@ -297,6 +302,7 @@ export default function MessageInput({
     createInitialTeamChatAskSendState()
   );
   const [askRunnerMenuOpen, setAskRunnerMenuOpen] = useState(false);
+  const askRunnerMenuRef = useRef<HTMLDivElement | null>(null);
   const [retryingAskIntent, setRetryingAskIntent] = useState(false);
   const [checkingDelivery, setCheckingDelivery] = useState(false);
   const askSendStateRef = useRef(askSendState);
@@ -324,6 +330,28 @@ export default function MessageInput({
       setAskRunnerMenuOpen(false);
     }
   }, [isDirectReplyToLumine]);
+
+  // Dismiss armed runner picker on outside tap/click or Escape
+  useEffect(() => {
+    if (!askRunnerMenuOpen) return;
+    function handleOutside(event: PointerEvent) {
+      if (
+        askRunnerMenuRef.current &&
+        !askRunnerMenuRef.current.contains(event.target as Node)
+      ) {
+        setAskRunnerMenuOpen(false);
+      }
+    }
+    function handleEsc(event: KeyboardEvent) {
+      if (event.key === 'Escape') setAskRunnerMenuOpen(false);
+    }
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [askRunnerMenuOpen]);
 
   // Consume armed toggle ONLY on confirmed server ack for matching clientNonce;
   // restore draft & keep armed switch on definite post failure!
@@ -1266,7 +1294,7 @@ export default function MessageInput({
           }
           className={composerAskLumineBannerClass}
         >
-          <span style={{ flex: 1, minWidth: 0 }}>
+          <span className={composerAskLumineBannerTextClass}>
             {askSendState.postFailureNotice
               ? askSendState.postFailureNotice
               : askSendState.failedDispatch
@@ -1317,7 +1345,7 @@ export default function MessageInput({
               <button
                 type="button"
                 aria-label="Dismiss Ask Lumine notice"
-                className={composerAskLumineActionBtnClass}
+                className={composerAskLumineDismissBtnClass}
                 onClick={() =>
                   setAskSendState((prev) => ({ ...prev, failedDispatch: null }))
                 }
@@ -1331,7 +1359,7 @@ export default function MessageInput({
             askLumineToggleShown &&
             askSendState.armed &&
             resolvedArmedRunner.canChooseRunner && (
-              <div style={{ position: 'relative' }}>
+              <div ref={askRunnerMenuRef} style={{ position: 'relative' }}>
                 <button
                   type="button"
                   className={composerAskLumineActionBtnClass}
@@ -1346,34 +1374,17 @@ export default function MessageInput({
                 {askRunnerMenuOpen && (
                   <div
                     role="menu"
-                    style={{
-                      position: 'absolute',
-                      right: 0,
-                      bottom: 'calc(100% + 6px)',
-                      zIndex: 80,
-                      minWidth: '21rem',
-                      padding: '0.45rem',
-                      borderRadius: '10px',
-                      border: '1px solid #cbd5e1',
-                      background: '#ffffff',
-                      boxShadow: '0 10px 26px rgba(15, 23, 42, 0.16)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.25rem'
-                    }}
+                    className={composerAskRunnerMenuClass}
                   >
                     <button
                       type="button"
                       role="menuitem"
-                      className={composerAskLumineActionBtnClass}
-                      style={{
-                        width: '100%',
-                        justifyContent: 'space-between',
-                        borderColor:
-                          resolvedArmedRunner.runnerKind === 'builtin'
-                            ? '#7650d4'
-                            : 'transparent'
-                      }}
+                      className={composerAskRunnerMenuItemClass}
+                      data-selected={
+                        resolvedArmedRunner.runnerKind === 'builtin'
+                          ? 'true'
+                          : 'false'
+                      }
                       onClick={() => {
                         setAskSendState((prev) => ({
                           ...prev,
@@ -1395,16 +1406,13 @@ export default function MessageInput({
                         key={agent.id}
                         type="button"
                         role="menuitem"
-                        className={composerAskLumineActionBtnClass}
-                        style={{
-                          width: '100%',
-                          justifyContent: 'space-between',
-                          borderColor:
-                            resolvedArmedRunner.runnerKind === 'cli' &&
-                            resolvedArmedRunner.targetAgentId === agent.id
-                              ? '#7650d4'
-                              : 'transparent'
-                        }}
+                        className={composerAskRunnerMenuItemClass}
+                        data-selected={
+                          resolvedArmedRunner.runnerKind === 'cli' &&
+                          resolvedArmedRunner.targetAgentId === agent.id
+                            ? 'true'
+                            : 'false'
+                        }
                         onClick={() => {
                           setAskSendState((prev) => ({
                             ...prev,
@@ -1481,8 +1489,10 @@ export default function MessageInput({
                 justify-content: center;
                 cursor: pointer;
                 flex: 0 0 auto;
-                &:hover {
-                  background: #dbeafe;
+                @media (hover: hover) and (pointer: fine) {
+                  &:hover {
+                    background: #dbeafe;
+                  }
                 }
               `}
             >
@@ -1516,11 +1526,12 @@ export default function MessageInput({
           </div>
         ) : null}
       </div>
-      <div
-        className={composerRowClass}
-        data-composer-layout={composerLayout}
-        data-has-send={showSendButton ? 'true' : 'false'}
-      >
+      <div className={composerRowContainerClass}>
+        <div
+          className={composerRowClass}
+          data-composer-layout={composerLayout}
+          data-has-send={showSendButton ? 'true' : 'false'}
+        >
         {!isAIChannel &&
           (isTwoPeopleChannel || hasWordleButton || legacyTopicButtonShown) && (
             <LeftButtons
@@ -1654,6 +1665,7 @@ export default function MessageInput({
             wandButtonShown={openWand.available}
           />
         )}
+        </div>
       </div>
       <CommentWandModal
         isOpen={openWand.modalOpen && openWand.available && !isAIChannel}

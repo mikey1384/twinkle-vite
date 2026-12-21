@@ -134,11 +134,19 @@ const studioAiPillClass = css`
 
 const studioAiBtnClass = css`
   ${studioAiPillClass};
+  position: relative;
   cursor: pointer;
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease,
     box-shadow 0.12s ease;
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -12px -4px;
+    }
+  }
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled) {
       background-color: #e0e7ff;
@@ -156,6 +164,7 @@ const studioAiBtnClass = css`
 `;
 
 const lumineCliBtnClass = css`
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -175,6 +184,13 @@ const lumineCliBtnClass = css`
     font-size: 1rem;
     padding: 0.14rem 0.52rem;
     gap: 0.28rem;
+  }
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -12px -4px;
+    }
   }
   transition:
     background-color 0.12s ease,
@@ -577,8 +593,10 @@ export default function Members({
                     background 0.2s,
                     color 0.2s;
 
-                  &:hover {
-                    background: ${Color.highlightGray()};
+                  @media (hover: hover) and (pointer: fine) {
+                    &:hover {
+                      background: ${Color.highlightGray()};
+                    }
                   }
                 `}
                 onClick={() => setShowRemoveButtons(false)}

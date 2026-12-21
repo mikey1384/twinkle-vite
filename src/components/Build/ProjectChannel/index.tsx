@@ -1261,9 +1261,13 @@ export default function ProjectChannel({
               message={msg}
               liveRun={liveRunsByMessageId.get(msg.id) || msg.liveRun}
               cliDuty={state.permissions.isFounder ? state.cliDuty : null}
+              batteryOffers={
+                state.permissions.isFounder ? state.batteryOffers : null
+              }
               buildId={state.build.id}
               buildIsPublic={state.build.isPublic}
               publishedArtifactVersionId={state.build.publishedArtifactVersionId}
+              ownerUserId={state.build.ownerId}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
               viewerUserId={myUserId}

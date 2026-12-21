@@ -19,7 +19,8 @@ import type {
   ProjectChannelMessage,
   ProjectChannelVoteKind,
   ShareholderAskChannelState,
-  ShareholderAskVoteChoice
+  ShareholderAskVoteChoice,
+  TeamBatteryOffersViewerPayload
 } from './types';
 import {
   authorNameClass,
@@ -63,9 +64,11 @@ export default function ProjectMessageRow({
   message,
   liveRun,
   cliDuty,
+  batteryOffers,
   buildId,
   buildIsPublic,
   publishedArtifactVersionId,
+  ownerUserId = 0,
   ownerUsername,
   isFounder,
   askQueue,
@@ -94,9 +97,11 @@ export default function ProjectMessageRow({
   message: ProjectChannelMessage;
   liveRun?: ProjectChannelLiveRunState | null;
   cliDuty?: ProjectChannelCliDutySummary | null;
+  batteryOffers?: TeamBatteryOffersViewerPayload | null;
   buildId?: number;
   buildIsPublic?: boolean;
   publishedArtifactVersionId?: number;
+  ownerUserId?: number;
   ownerUsername: string;
   isFounder: boolean;
   viewerUserId?: number;
@@ -340,6 +345,11 @@ export default function ProjectMessageRow({
                   <AskLumineSplitButton
                     messageId={message.id}
                     cliDuty={cliDuty}
+                    batteryOffers={batteryOffers}
+                    isFounder={isFounder}
+                    activeSubchannelId={Number(message.subchannelId || 0)}
+                    viewerUserId={viewerUserId}
+                    ownerUserId={ownerUserId}
                     busy={actionBusyId === `ask-${message.id}`}
                     askQueue={askQueue}
                     disabled={activeRunState === 'running'}

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import { Color } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { formatBatteryExpiry } from '~/helpers/battery';
 import {
   computeBatteryOfferUnitsFromPercent,
@@ -21,7 +21,7 @@ const sectionHeadingClass = css`
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: ${Color.darkGray()};
+  color: ${Color.darkerGray()};
 `;
 
 const walletCardClass = css`
@@ -58,6 +58,9 @@ const offerChoiceBtnClass = css`
     opacity: 0.55;
     cursor: not-allowed;
   }
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
+  }
 `;
 
 const presetRowClass = css`
@@ -76,9 +79,9 @@ const presetBtnClass = css`
   font-weight: 700;
   cursor: pointer;
   &[aria-pressed='true'] {
-    border-color: ${Color.green()};
+    border-color: var(--tw-success-hover, #15803d);
     background: ${Color.green(0.12)};
-    color: ${Color.darkGreen()};
+    color: var(--tw-success-lip, #166534);
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled) {
@@ -88,6 +91,18 @@ const presetBtnClass = css`
   &:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
+  }
+`;
+
+const rangeSliderClass = css`
+  width: 100%;
+  accent-color: var(--tw-success-hover, #15803d);
+  cursor: pointer;
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
   }
 `;
 
@@ -105,19 +120,22 @@ const primaryGreenBtnClass = css`
   padding: 0.65rem 1rem;
   border-radius: 8px;
   border: 0;
-  background: ${Color.green()};
+  background: var(--tw-success-hover, #15803d);
   color: #ffffff;
   font-size: 1.24rem;
   font-weight: 700;
   cursor: pointer;
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled) {
-      background: ${Color.darkGreen()};
+      background: var(--tw-success-lip, #166534);
     }
   }
   &:disabled {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
   }
 `;
 
@@ -140,6 +158,9 @@ const outlineBtnClass = css`
     opacity: 0.55;
     cursor: not-allowed;
   }
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
+  }
 `;
 
 const dangerOutlineBtnClass = css`
@@ -157,14 +178,14 @@ const receiptItemClass = css`
   padding: 0.6rem 0.75rem;
   border-radius: 8px;
   background: ${Color.green(0.08)};
-  color: ${Color.darkGreen()};
+  color: var(--tw-success-lip, #166534);
   font-size: 1.14rem;
   line-height: 1.4;
 `;
 
 const mutedNoteClass = css`
   font-size: 1.14rem;
-  color: ${Color.gray()};
+  color: ${Color.darkerGray()};
   line-height: 1.45;
 `;
 
@@ -174,7 +195,7 @@ const tagClass = css`
   padding: 0.2rem 0.55rem;
   border-radius: 8px;
   background: ${Color.highlightGray()};
-  color: ${Color.darkGray()};
+  color: ${Color.darkerGray()};
 `;
 
 const PRESET_PERCENTS = [5, 10, 20, 40];
@@ -368,7 +389,10 @@ export default function BatteryOfferSection({
                   }}
                 >
                   <strong
-                    style={{ fontSize: '1.5rem', color: Color.darkGreen() }}
+                    style={{
+                      fontSize: '1.5rem',
+                      color: 'var(--tw-success-lip, #166534)'
+                    }}
                   >
                     {offer.availablePercent}% left
                   </strong>
@@ -489,7 +513,12 @@ export default function BatteryOfferSection({
               gap: '0.5rem'
             }}
           >
-            <strong style={{ fontSize: '1.5rem', color: Color.darkGreen() }}>
+            <strong
+              style={{
+                fontSize: '1.5rem',
+                color: 'var(--tw-success-lip, #166534)'
+              }}
+            >
               {activeOrLatestOffer.availablePercent}% left
             </strong>
             <span className={mutedNoteClass}>
@@ -584,7 +613,7 @@ export default function BatteryOfferSection({
                 }}
               >
                 <span>Offer up to</span>
-                <strong style={{ color: Color.darkGreen() }}>
+                <strong style={{ color: 'var(--tw-success-lip, #166534)' }}>
                   {formatOfferEnergySummary({
                     units: effectiveCapUnits,
                     baseBatteryUnits: myBaseBatteryUnits
@@ -614,7 +643,7 @@ export default function BatteryOfferSection({
                 step={1}
                 value={effectivePercent}
                 onChange={(e) => setSelectedPercent(Number(e.target.value))}
-                style={{ width: '100%' }}
+                className={rangeSliderClass}
                 data-testid="pc-battery-range-slider"
               />
               <div className={mutedNoteClass}>
@@ -641,7 +670,13 @@ export default function BatteryOfferSection({
       ) : (
         <div className={walletCardClass} data-testid="pc-battery-review-step">
           <strong>Review your offer to @{ownerUsername}</strong>
-          <div style={{ fontSize: '1.35rem', color: Color.darkGreen(), fontWeight: 800 }}>
+          <div
+            style={{
+              fontSize: '1.35rem',
+              color: 'var(--tw-success-lip, #166534)',
+              fontWeight: 800
+            }}
+          >
             Up to{' '}
             {formatOfferEnergySummary({
               units: effectiveCapUnits,

@@ -1,6 +1,6 @@
 import { agentConnectionLabel, agentQueueHint } from './agentSetup';
 import { buildBuiltInAskPayerChoices } from './studioAiOfferHelpers';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { askLumineBtnClass, projectActionTouchTarget } from './styles';
@@ -29,8 +29,7 @@ const splitChevronBtnClass = css`
   align-items: center;
   justify-content: center;
   padding: 0 0.72rem;
-  border-top-right-radius: 999px;
-  border-bottom-right-radius: 999px;
+  border-radius: 0 10px 10px 0;
   border: 1px solid #c7d2fe;
   border-left: 1px solid #c7d2fe;
   background: #eef2ff;
@@ -54,8 +53,8 @@ const menuClass = css`
   top: calc(100% + 0.45rem);
   left: 0;
   z-index: 90;
-  min-width: 22rem;
-  max-width: min(28rem, calc(100vw - 2rem));
+  min-width: min(22rem, calc(100vw - 2.4rem));
+  max-width: min(28rem, calc(100vw - 2.4rem));
   padding: 0.55rem;
   border-radius: 12px;
   border: 1px solid var(--tw-line, var(--ui-border, #cbd5e1));
@@ -95,6 +94,15 @@ const menuItemClass = css`
       background: var(--chat-side-bg, #f1f5f9);
     }
   }
+  @media (pointer: coarse), (max-width: 520px) {
+    min-height: 44px;
+  }
+`;
+
+const menuItemSubtitleClass = css`
+  font-size: 1.08rem;
+  color: var(--chat-muted-text, #64748b);
+  font-weight: 500;
 `;
 
 const dotClass = css`
@@ -143,11 +151,56 @@ export default function AskLumineSplitButton({
   onAskLumine: (messageId: number, target?: AskLumineTargetOptions) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | undefined>(
+    undefined
+  );
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!menuOpen || typeof window === 'undefined' || !wrapRef.current) {
+      setMenuStyle(undefined);
+      return;
+    }
+    function updateMenuPosition() {
+      if (!wrapRef.current) return;
+      const wrapRect = wrapRef.current.getBoundingClientRect();
+      const viewportW = Math.max(320, window.innerWidth || 320);
+      const viewportH = Math.max(320, window.innerHeight || 320);
+      const margin = 12;
+      const measuredW = menuRef.current?.offsetWidth || Math.min(260, viewportW - margin * 2);
+      const measuredH = menuRef.current?.offsetHeight || 220;
+      const maxWidth = Math.max(180, Math.min(280, viewportW - margin * 2));
+      const effectiveW = Math.min(measuredW, maxWidth);
+
+      const minLeft = margin - wrapRect.left;
+      const maxLeft = viewportW - margin - effectiveW - wrapRect.left;
+      const clampedLeft = Math.round(Math.max(minLeft, Math.min(0, maxLeft)));
+
+      const spaceBelow = viewportH - wrapRect.bottom - 12;
+      const spaceAbove = wrapRect.top - 12;
+      const openAbove = spaceBelow < measuredH && spaceAbove > spaceBelow;
+
+      setMenuStyle({
+        left: `${clampedLeft}px`,
+        maxWidth: `${maxWidth}px`,
+        ...(openAbove
+          ? { top: 'auto', bottom: 'calc(100% + 0.45rem)' }
+          : { top: 'calc(100% + 0.45rem)', bottom: 'auto' })
+      });
+    }
+    updateMenuPosition();
+    window.addEventListener('resize', updateMenuPosition);
+    window.addEventListener('scroll', updateMenuPosition, true);
+    return () => {
+      window.removeEventListener('resize', updateMenuPosition);
+      window.removeEventListener('scroll', updateMenuPosition, true);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
-    function handleOutside(event: MouseEvent) {
+    function handleOutside(event: PointerEvent) {
       if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
         setMenuOpen(false);
       }
@@ -155,10 +208,10 @@ export default function AskLumineSplitButton({
     function handleEsc(event: KeyboardEvent) {
       if (event.key === 'Escape') setMenuOpen(false);
     }
-    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('pointerdown', handleOutside);
     document.addEventListener('keydown', handleEsc);
     return () => {
-      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('pointerdown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [menuOpen]);
@@ -245,7 +298,9 @@ export default function AskLumineSplitButton({
 
       {menuOpen ? (
         <div
+          ref={menuRef}
           className={menuClass}
+          style={menuStyle}
           role="menu"
           data-testid={`${testIdPrefix}-menu-${messageId}`}
         >
@@ -301,13 +356,7 @@ export default function AskLumineSplitButton({
                       />
                       <span>{choice.label}</span>
                     </span>
-                    <span
-                      style={{
-                        fontSize: '1.08rem',
-                        color: 'var(--chat-muted-text, #64748b)',
-                        fontWeight: 500
-                      }}
-                    >
+                    <span className={menuItemSubtitleClass}>
                       {choice.subtitle}
                     </span>
                   </span>
@@ -372,10 +421,22 @@ export default function AskLumineSplitButton({
                   className={dotClass}
                   data-online={agent.isOnline ? 'true' : 'false'}
                 />
-                <span style={{ overflowWrap: 'anywhere' }}>
-                  {agent.agentName} ({agent.ownerUsername})
-                  <br />
-                  {agentConnectionLabel(agent)}
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: '0.15rem',
+                    minWidth: 0,
+                    overflowWrap: 'anywhere'
+                  }}
+                >
+                  <span>
+                    {agent.agentName} ({agent.ownerUsername})
+                  </span>
+                  <span className={menuItemSubtitleClass}>
+                    {agentConnectionLabel(agent)}
+                  </span>
                 </span>
               </span>
               {defaultAgentId === agent.id ? (

@@ -30,6 +30,7 @@ import {
   projectStripThumbClass,
   projectStripTitleClass,
   projectStripTitleRowClass,
+  settingsLabelClass,
   subtleBtnClass,
   unifiedMenuWrapClass,
   versionPillClass
@@ -272,12 +273,13 @@ export default function ProjectStrip({
               type="button"
               className={subtleBtnClass}
               aria-label="Project settings"
+              title="Project settings"
               aria-expanded={settingsOpen}
               data-testid="project-settings-toggle-btn"
               onClick={() => setSettingsOpen((prev) => !prev)}
             >
               <Icon icon="cog" />
-              <span className={desktopOnlyActionClass}>Settings</span>
+              <span className={settingsLabelClass}>Settings</span>
             </button>
           ) : null}
           {surface === 'chat' ? (

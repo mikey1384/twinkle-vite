@@ -14,7 +14,7 @@ import type {
   Build as PreviewBuild,
   PreviewPanelHandle
 } from '~/containers/Build/PreviewPanel/types';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useKeyContext } from '~/contexts';
 import ProjectMessageRow from './ProjectMessageRow';
 import ProjectMessageList from './ProjectMessageList';
 import StudioReplyBar from './StudioReplyBar';
@@ -188,6 +188,7 @@ export default function InPlacePreviewModal({
     targetMessageId?: number | null
   ) => Promise<void>;
 }) {
+  const myUserId = useKeyContext((v) => v.myState.userId);
   const loadBuild = useAppContext((v) => v.requestHelpers.loadBuild);
   const loadRuntimeBuild = useAppContext(
     (v) => v.requestHelpers.loadRuntimeBuild
@@ -592,8 +593,13 @@ export default function InPlacePreviewModal({
                 message={msg}
                 liveRun={liveRunsByMessageId?.get(msg.id) || msg.liveRun}
                 cliDuty={state.permissions.isFounder ? state.cliDuty : null}
+                batteryOffers={
+                  state.permissions.isFounder ? state.batteryOffers : null
+                }
+                ownerUserId={state.build.ownerId}
                 ownerUsername={state.build.ownerUsername}
                 isFounder={state.permissions.isFounder}
+                viewerUserId={myUserId}
                 askQueue={askQueue}
                 activeRunState={activeRunState}
                 actionBusyId={actionBusyId}

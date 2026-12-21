@@ -184,6 +184,17 @@ export const desktopOnlyActionClass = css`
   }
 `;
 
+export const settingsLabelClass = css`
+  display: inline-flex;
+  align-items: center;
+  @container (max-width: 760px) {
+    display: none !important;
+  }
+  @media (max-width: 1100px) {
+    display: none !important;
+  }
+`;
+
 export const mobileOverflowWrapClass = css`
   display: none;
   position: relative;
@@ -408,9 +419,18 @@ export const subtleBtnClass = css`
       background: var(--chat-side-bg, #f8fafc);
     }
   }
+  &[aria-expanded='true'] {
+    background: var(--tw-accent-tint, #eaf3fe);
+    border-color: var(--tw-accent-border, #bfdbfe);
+    color: var(--tw-accent-ink, #1d4ed8);
+  }
   @container (max-width: 520px) {
     min-height: 34px;
     padding: 0.45rem 0.78rem;
+  }
+  @media (max-width: 767px), (pointer: coarse) {
+    min-height: 44px;
+    min-width: 44px;
   }
 `;
 
@@ -457,10 +477,15 @@ export const messageRowClass = css`
   gap: 1rem;
   min-width: 0;
   position: relative;
-  &:hover .pc-studio-reply-btn,
   &:focus-within .pc-studio-reply-btn {
     opacity: 1;
     pointer-events: auto;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover .pc-studio-reply-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 `;
 
@@ -474,10 +499,15 @@ export const lumineIndentedRowClass = css`
   @container (max-width: 520px) {
     padding-left: 0.5rem;
   }
-  &:hover .pc-studio-reply-btn,
   &:focus-within .pc-studio-reply-btn {
     opacity: 1;
     pointer-events: auto;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover .pc-studio-reply-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 `;
 
@@ -1096,6 +1126,7 @@ export const voteRowClass = css`
 `;
 
 export const votePillClass = css`
+  ${projectActionTouchTarget};
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;

@@ -249,4 +249,62 @@ test('BatteryOfferSection & Members badge use touch-safe hover, Twinkle Color to
   );
   assert.ok(membersSrc.includes("data-badge-role={badgeState.isFounder ? 'owner' : 'member'}"));
   assert.ok(membersSrc.includes('projectChannelChat.viewerUserId === viewerUserId'));
+
+  // ProjectMessageRow must forward batteryOffers, isFounder, viewerUserId, and ownerUserId
+  // into AskLumineSplitButton so founder battery payer choices work in real message rows
+  const rowSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/ProjectMessageRow.tsx'),
+    'utf8'
+  );
+  const splitIdx = rowSrc.indexOf('<AskLumineSplitButton');
+  assert.ok(splitIdx > 0, 'ProjectMessageRow must render AskLumineSplitButton');
+  const splitTag = rowSrc.slice(splitIdx, rowSrc.indexOf('/>', splitIdx) + 2);
+  for (const prop of [
+    'batteryOffers={batteryOffers}',
+    'isFounder={isFounder}',
+    'viewerUserId={viewerUserId}',
+    'ownerUserId={ownerUserId}',
+    'activeSubchannelId={Number(message.subchannelId || 0)}'
+  ]) {
+    assert.ok(splitTag.includes(prop), `ProjectMessageRow AskLumineSplitButton missing ${prop}`);
+  }
+
+  const projectChannelIdxSrc = fs.readFileSync(
+    path.join(viteRoot, 'src/components/Build/ProjectChannel/index.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    projectChannelIdxSrc.includes('state.batteryOffers') &&
+      projectChannelIdxSrc.includes('ownerUserId={state.build.ownerId}'),
+    'ProjectChannel must pass batteryOffers and ownerUserId into ProjectMessageRow'
+  );
+
+  // Guard against undefined Color.<method>() calls (P0-1 regression guard)
+  const cssSrc = fs.readFileSync(path.join(viteRoot, 'src/constants/css.ts'), 'utf8');
+  const colorBlock = cssSrc.slice(
+    cssSrc.indexOf('export const Color'),
+    cssSrc.indexOf('export function getStreakColor')
+  );
+  const definedColors = new Set(
+    [...colorBlock.matchAll(/^\s*([a-zA-Z0-9_]+)\s*:/gm)].map((m) => m[1])
+  );
+  for (const relPath of [
+    'src/components/Build/ProjectChannel/BatteryOfferSection.tsx',
+    'src/components/Build/ProjectChannel/ShareholderAskCard.tsx',
+    'src/components/Build/ProjectChannel/ShareholderAskSettings.tsx',
+    'src/components/Build/ProjectChannel/AskLumineSplitButton.tsx',
+    'src/components/Build/ProjectChannel/RunnerSelectorPill.tsx',
+    'src/components/Satchel/ProjectSharesAuctionTab.tsx',
+    'src/containers/Chat/LeftMenu/Subchannels/Subchannel.tsx',
+    'src/containers/Chat/LeftMenu/Subchannels/index.tsx',
+    'src/containers/Chat/Body/MessagesContainer/MessageInput/composerStyles.ts'
+  ]) {
+    const src = fs.readFileSync(path.join(viteRoot, relPath), 'utf8');
+    for (const match of src.matchAll(/Color\.([a-zA-Z0-9_]+)\s*\(/g)) {
+      assert.ok(
+        definedColors.has(match[1]),
+        `${relPath} calls undefined Color.${match[1]}()`
+      );
+    }
+  }
 });

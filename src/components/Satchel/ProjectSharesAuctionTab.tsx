@@ -698,32 +698,17 @@ export default function ProjectSharesAuctionTab({
                 );
                 return (
                   <div
+                    className="lot-shareholder-notice"
+                    data-enabled={noticeInfo.enabled ? 'true' : 'false'}
                     data-testid={`project-share-ask-notice-${lot.id}`}
-                    style={{
-                      marginTop: '0.85rem',
-                      paddingTop: '0.75rem',
-                      borderTop: `1px solid ${Color.borderGray()}`,
-                      fontSize: '1.2rem',
-                      lineHeight: 1.45,
-                      color: Color.darkGray()
-                    }}
                   >
-                    <strong
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.45rem',
-                        color: noticeInfo.enabled
-                          ? Color.logoBlue()
-                          : Color.darkerGray()
-                      }}
-                    >
+                    <strong>
                       <Icon
                         icon={noticeInfo.enabled ? 'sparkles' : 'lock'}
                       />
                       {noticeInfo.label}
                     </strong>
-                    <p style={{ margin: '0.25rem 0 0' }}>{noticeInfo.detail}</p>
+                    <p>{noticeInfo.detail}</p>
                   </div>
                 );
               })()}
@@ -1292,10 +1277,12 @@ const sellBestBidBtnCls = css`
   && {
     color: #15803d;
     border-color: #16a34a;
-    &:hover:not(:disabled) {
-      background: #f0fdf4;
-      border-color: #15803d;
-      color: #14532d;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        background: #f0fdf4;
+        border-color: #15803d;
+        color: #14532d;
+      }
     }
   }
 `;
@@ -1446,6 +1433,25 @@ const lotCardCls = css`
     gap: 0.55rem;
     margin-top: 0.2rem;
   }
+  .lot-shareholder-notice {
+    padding-top: 0.75rem;
+    border-top: 1px solid #f1f5f9;
+    font-size: 1.2rem;
+    line-height: 1.45;
+    color: ${Color.darkerGray()};
+    > strong {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      color: ${Color.darkerGray()};
+    }
+    &[data-enabled='true'] > strong {
+      color: ${Color.darkerOceanBlue()};
+    }
+    > p {
+      margin: 0.25rem 0 0;
+    }
+  }
   .lot-actions {
     display: flex;
     align-items: center;
@@ -1454,6 +1460,10 @@ const lotCardCls = css`
     flex-wrap: wrap;
     padding-top: 0.9rem;
     border-top: 1px solid #f1f5f9;
+  }
+  .lot-shareholder-notice + .lot-actions {
+    border-top: 0;
+    padding-top: 0.25rem;
   }
   .lot-primary-group {
     display: flex;
@@ -1473,8 +1483,10 @@ const lotCardCls = css`
     font-size: 1.25rem;
     font-weight: 700;
     text-decoration: none;
-    &:hover {
-      background: #f8fafc;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: #f8fafc;
+      }
     }
   }
   @media (max-width: 520px) {
@@ -1504,9 +1516,13 @@ const lotCardCls = css`
       width: 100%;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
+      button {
+        min-height: 44px;
+        justify-content: center;
+      }
     }
     .play-link {
-      min-height: 40px;
+      min-height: 44px;
       width: 100%;
       justify-content: center;
       grid-column: 1 / -1;
@@ -1659,9 +1675,14 @@ const historyToggleBtnCls = css`
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 0.14s ease, color 0.14s ease;
-  &:hover {
-    border-color: var(--tw-accent-border, #bfdbfe);
-    color: var(--tw-accent-ink, #1d4ed8);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: var(--tw-accent-border, #bfdbfe);
+      color: var(--tw-accent-ink, #1d4ed8);
+    }
+  }
+  @media (pointer: coarse) {
+    min-height: 44px;
   }
 `;
 

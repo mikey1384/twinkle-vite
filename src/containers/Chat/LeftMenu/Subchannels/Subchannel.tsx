@@ -14,15 +14,37 @@ const branchLabelStackClass = css`
   flex-direction: column;
   min-width: 0;
   gap: 0.1rem;
+  &&.chat-context-label {
+    display: flex;
+    flex-direction: column;
+  }
+`;
+
+const branchPrimaryLabelClass = css`
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 const branchSubtitleClass = css`
+  display: block;
+  min-width: 0;
   font-size: 1.05rem;
   font-weight: 500;
-  color: ${Color.gray()};
+  color: ${Color.darkerGray()};
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+`;
+
+const archivedBranchRowClass = css`
+  color: var(--tw-body, #334155);
+  font-weight: 500;
+  > svg {
+    color: ${Color.darkerGray()};
+  }
 `;
 
 export default function Subchannel({
@@ -82,8 +104,12 @@ export default function Subchannel({
             ? `${subchannel.label} · ${branchSubtitle}`
             : subchannel.label
         }
-        className={cx(chatSubnavRowClass, contextRowClass, subchannelSelected && 'active')}
-        style={isArchivedBranch ? { opacity: 0.78 } : undefined}
+        className={cx(
+          chatSubnavRowClass,
+          contextRowClass,
+          isArchivedBranch && archivedBranchRowClass,
+          subchannelSelected && 'active'
+        )}
         aria-current={subchannelSelected ? 'page' : undefined}
         to={`/chat/${currentPathId}/${subchannel.path}`}
         onClick={() =>
@@ -94,8 +120,13 @@ export default function Subchannel({
         }
       >
           <Icon icon={resolvedIcon} />
-            <span className={cx('chat-context-label', branchSubtitle && branchLabelStackClass)}>
-              <span>{subchannel.label}</span>
+            <span
+              className={cx('chat-context-label', branchSubtitle && branchLabelStackClass)}
+              data-stack={branchSubtitle ? 'true' : undefined}
+            >
+              <span className={branchSubtitle ? branchPrimaryLabelClass : undefined}>
+                {subchannel.label}
+              </span>
               {branchSubtitle ? (
                 <span className={branchSubtitleClass}>{branchSubtitle}</span>
               ) : null}

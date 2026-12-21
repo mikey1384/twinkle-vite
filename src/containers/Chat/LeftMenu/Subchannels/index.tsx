@@ -4,7 +4,7 @@ import Icon from '~/components/Icon';
 import Subchannel from './Subchannel';
 import { Link } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
-import { Color } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { resolveColorValue } from '~/theme/resolveColor';
@@ -33,10 +33,17 @@ const archivedToggleBtnClass = css`
   font-weight: 700;
   cursor: pointer;
   text-align: left;
+  &:disabled {
+    cursor: default;
+  }
   @media (hover: hover) and (pointer: fine) {
-    &:hover {
+    &:hover:not(:disabled) {
       background: ${Color.highlightGray()};
     }
+  }
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
+    padding: 0.65rem 0.75rem;
   }
 `;
 
@@ -237,10 +244,22 @@ function SubChannels({
               type="button"
               className={archivedToggleBtnClass}
               aria-expanded={showArchivedList}
-              onClick={() => setArchivedOpen((prev) => !prev)}
+              disabled={hasSelectedArchived}
+              title={
+                hasSelectedArchived
+                  ? 'Switch to an active room to collapse archived branches'
+                  : undefined
+              }
+              onClick={() => {
+                if (!hasSelectedArchived) {
+                  setArchivedOpen((prev) => !prev);
+                }
+              }}
             >
               <span>Archived ({archivedBranchSubchannels.length})</span>
-              <Icon icon={showArchivedList ? 'chevron-up' : 'chevron-down'} />
+              {!hasSelectedArchived ? (
+                <Icon icon={showArchivedList ? 'chevron-up' : 'chevron-down'} />
+              ) : null}
             </button>
             {showArchivedList &&
               archivedBranchSubchannels.map((subchannel) => (

@@ -517,6 +517,23 @@ test('RunnerSelectorPill popover clamping prevents right-edge clipping on deskto
   });
   assert.equal(bottomPos.placement, 'top');
   assert.ok(bottomPos.top >= 12);
+
+  // Mobile anchor with cramped space below (>=260px) but much more space above flips upward
+  const crampedMobilePos = computeClampedPopoverPosition({
+    anchorRect: {
+      top: 530,
+      bottom: 554,
+      left: 240,
+      right: 378,
+      width: 138,
+      height: 24
+    },
+    viewportWidth: 390,
+    viewportHeight: 844,
+    estimatedHeight: 420
+  });
+  assert.equal(crampedMobilePos.placement, 'top');
+  assert.ok(crampedMobilePos.top >= 12);
 });
 
 test('Members reuses shared RunnerSelectorPill (portal-positioned), opens CliGuideModal for non-owners, and syncs live lumineCliActive', () => {

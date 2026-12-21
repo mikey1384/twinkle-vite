@@ -51,8 +51,13 @@ export function computeClampedPopoverPosition({
 
   const spaceBelow = safeViewportH - anchorRect.bottom - gap - margin;
   const spaceAbove = anchorRect.top - gap - margin;
+  const crampedBelow =
+    estimatedHeight > spaceBelow && spaceAbove > spaceBelow * 1.5;
 
-  if (spaceBelow >= Math.min(estimatedHeight, 260) || spaceBelow >= spaceAbove) {
+  if (
+    !crampedBelow &&
+    (spaceBelow >= Math.min(estimatedHeight, 260) || spaceBelow >= spaceAbove)
+  ) {
     const top = Math.round(Math.max(margin, anchorRect.bottom + gap));
     const maxHeight = Math.round(
       Math.max(180, Math.min(540, safeViewportH - top - margin))

@@ -66,16 +66,13 @@ export const contextRowClass = css`
       text-overflow: ellipsis;
     }
   } }
-  @media (pointer: coarse) {
-    min-height: 44px;
-  }
   @media (max-width: ${mobileMaxWidth}) {
     min-height: 36px;
     gap: 0.5rem;
     padding: 0.5rem 0.4rem;
     font-size: max(12px, 1.2rem);
     line-height: 1.35;
-    .chat-context-label {
+    .chat-context-label:not([data-stack='true']) {
       font-size: inherit;
       line-height: inherit;
       display: block;
@@ -83,5 +80,8 @@ export const contextRowClass = css`
       overflow-wrap: normal;
       -webkit-line-clamp: unset;
     }
+  }
+  @media (pointer: coarse) {
+    min-height: 44px;
   }
 `;

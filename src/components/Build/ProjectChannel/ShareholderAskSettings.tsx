@@ -42,7 +42,7 @@ const switchBtnClass = css`
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: ${Color.darkGray()};
+  color: ${Color.darkerGray()};
   font-size: 1.25rem;
   font-weight: 700;
   cursor: pointer;
@@ -54,6 +54,9 @@ const switchBtnClass = css`
   &:focus-visible {
     outline: 2px solid ${Color.logoBlue()};
     outline-offset: 2px;
+  }
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
   }
 `;
 
@@ -87,7 +90,7 @@ const copyClass = css`
   margin: 0;
   font-size: 1.25rem;
   line-height: 1.5;
-  color: ${Color.darkGray()};
+  color: ${Color.darkerGray()};
 `;
 
 export default function ShareholderAskSettings({

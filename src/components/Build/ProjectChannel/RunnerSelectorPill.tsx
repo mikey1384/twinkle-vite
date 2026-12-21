@@ -85,6 +85,10 @@ const pillBtnClass = css`
     font-size: 1.12rem;
     gap: 0.32rem;
   }
+  @media (pointer: coarse) {
+    min-height: 44px;
+    height: auto;
+  }
 `;
 
 const pillLabelClass = css`
@@ -115,7 +119,7 @@ const popoverClass = css`
   box-sizing: border-box;
   background: var(--tw-surface, var(--chat-panel-bg, #ffffff));
   border: 1px solid var(--tw-line, var(--ui-border, #cbd5e1));
-  border-radius: 16px;
+  border-radius: var(--tw-radius-md, 12px);
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
   padding: 1.25rem;
   display: flex;
@@ -265,6 +269,10 @@ const smallBtnClass = css`
     &:hover:not(:disabled) {
       background: #f1f5f9;
     }
+  }
+  @media (pointer: coarse), (max-width: 767px) {
+    min-height: 44px;
+    padding: 0.55rem 0.9rem;
   }
 `;
 

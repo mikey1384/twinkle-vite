@@ -36,10 +36,109 @@ export const composerGlowButtonClass = css`
   }
 `;
 
+export const composerRowContainerClass = css`
+  container-type: inline-size;
+  container-name: composer-row;
+  width: 100%;
+`;
+
 export const composerRowClass = css`
   display: flex;
 
   @media (max-width: 900px) {
+    &[data-composer-layout='inline'] {
+      align-items: center;
+    }
+
+    &[data-composer-layout='stacked'] {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      column-gap: 6px;
+      row-gap: 6px;
+      align-items: end;
+    }
+
+    &[data-composer-layout='stacked'][data-has-send='true'] {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    &[data-composer-layout='stacked'] > [data-composer-area='input'] {
+      grid-row: 1;
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+
+    &[data-composer-layout='stacked'][data-has-send='true']
+      > [data-composer-area='input'] {
+      grid-column: 1 / 3;
+    }
+
+    &[data-composer-layout='stacked'] > [data-composer-area='input'] > div {
+      margin-right: 0 !important;
+    }
+
+    &[data-composer-layout='stacked']
+      > [data-composer-area='input']
+      > [role='alert'] {
+      right: 0;
+    }
+
+    &[data-composer-layout='stacked'] > [data-composer-area='send'] {
+      grid-row: 1;
+      grid-column: 3;
+      margin: 0 !important;
+      align-self: end;
+    }
+
+    &[data-composer-layout='stacked'] > [data-composer-area='send'] > button {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0 10px;
+      border-radius: 10px;
+      font-size: clamp(13px, 1.75rem, 17px);
+    }
+
+    &[data-composer-layout='stacked'] > [data-composer-area='left'] {
+      grid-row: 2;
+      grid-column: 1;
+      justify-self: start;
+      align-self: center;
+      margin: 0 !important;
+      gap: 8px;
+    }
+
+    &[data-composer-layout='stacked'] [data-composer-area='right'] {
+      grid-row: 2;
+      grid-column: 2 / -1;
+      justify-self: end;
+      align-self: center;
+      margin: 0 !important;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    &[data-composer-layout='stacked'] > [data-composer-area='left'] > button,
+    &[data-composer-layout='stacked'] [data-composer-area='right'] > button {
+      min-width: 36px;
+      min-height: 36px;
+      padding: 0 8px;
+      margin-left: 0 !important;
+      border-radius: 10px;
+      font-size: clamp(12px, 1.75rem, 16px);
+    }
+
+    &[data-composer-layout='stacked']
+      > [data-composer-area='left']
+      > button:not(.${composerGlowButtonClass}),
+    &[data-composer-layout='stacked']
+      [data-composer-area='right']
+      > button:not(.${composerGlowButtonClass}) {
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+  }
+
+  @container composer-row (max-width: 640px) {
     &[data-composer-layout='inline'] {
       align-items: center;
     }
@@ -185,10 +284,10 @@ export const composerChatWandButtonClass = css`
     gap: 0.5rem;
     height: 4rem;
     padding: 0 1.2rem;
-    border-radius: 999px;
+    border-radius: var(--tw-radius-sm, 10px);
     border: 1px solid rgba(217, 119, 6, 0.34);
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--tw-wand-bg, #fef3c7);
+    color: var(--tw-wand-ink, #92400e);
     font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
     font-size: 1.4rem;
     font-weight: 700;
@@ -214,7 +313,7 @@ export const composerChatWandButtonClass = css`
     }
 
     svg {
-      color: #d97706;
+      color: var(--tw-wand-icon, #d97706);
       font-size: 1.55rem;
       flex-shrink: 0;
     }
@@ -226,14 +325,14 @@ export const composerChatWandButtonClass = css`
 
     @media (hover: hover) and (pointer: fine) {
       &:hover:not(:disabled) {
-        background: #fde68a;
+        background: var(--tw-wand-bg-hover, #fde68a);
         border-color: rgba(180, 83, 9, 0.45);
         color: #78350f;
       }
     }
 
     &:active:not(:disabled) {
-      background: #fcd34d;
+      background: var(--tw-wand-bg-active, #fcd34d);
     }
 
     &:disabled {
@@ -246,7 +345,7 @@ export const composerChatWandButtonClass = css`
       height: 36px;
       min-height: 36px;
       padding: 0 11px;
-      border-radius: 999px;
+      border-radius: var(--tw-radius-sm, 10px);
       font-size: clamp(12px, 1.4rem, 14px);
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 
@@ -281,7 +380,7 @@ export const composerAskLumineToggleClass = css`
     gap: 0.65rem;
     height: 4rem;
     padding: 0 1.1rem;
-    border-radius: 999px;
+    border-radius: var(--tw-radius-sm, 10px);
     border: 1px solid #dad9e9;
     background: #ffffff;
     color: #595078;
@@ -423,9 +522,15 @@ export const composerAskLumineBannerClass = css`
   }
 `;
 
+export const composerAskLumineBannerTextClass = css`
+  flex: 1 1 16rem;
+  min-width: 0;
+`;
+
 export const composerAskLumineActionBtnClass = css`
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   min-height: 28px;
   padding: 0.2rem 0.75rem;
@@ -437,6 +542,7 @@ export const composerAskLumineActionBtnClass = css`
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  touch-action: manipulation;
 
   &:focus-visible {
     outline: 2px solid ${Color.logoBlue()};
@@ -452,5 +558,49 @@ export const composerAskLumineActionBtnClass = css`
   &:disabled {
     opacity: 0.55;
     cursor: default;
+  }
+
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 44px;
+    padding: 0.45rem 0.9rem;
+  }
+`;
+
+export const composerAskLumineDismissBtnClass = css`
+  ${composerAskLumineActionBtnClass};
+  min-width: 28px;
+  padding: 0.2rem 0.55rem;
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+`;
+
+export const composerAskRunnerMenuClass = css`
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 80;
+  min-width: 21rem;
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: 0.45rem;
+  border-radius: 10px;
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
+  background: var(--tw-surface, #ffffff);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+`;
+
+export const composerAskRunnerMenuItemClass = css`
+  ${composerAskLumineActionBtnClass};
+  width: 100%;
+  justify-content: space-between;
+  border-color: transparent;
+  &[data-selected='true'] {
+    border-color: #7650d4;
+    background: #f5f3ff;
   }
 `;
