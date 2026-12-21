@@ -11,6 +11,7 @@ import {
   clientVersion
 } from '~/constants/defaultValues';
 import { emitAdminTelemetry, parseChannelPath } from '~/helpers';
+import { isChatUnavailable, unavailableChat } from '~/helpers/chatUnavailable';
 import {
   clearSocketAuthReady,
   markSocketAuthReady,
@@ -239,6 +240,7 @@ export default function useInitSocket({
   const onUpdateSelectedChannelId = useChatContext(
     (v) => v.actions.onUpdateSelectedChannelId
   );
+  const onSetChannelState = useChatContext((v) => v.actions.onSetChannelState);
   const onUpdateChatType = useChatContext((v) => v.actions.onUpdateChatType);
   const onUpdateChannelPathIdHash = useChatContext(
     (v) => v.actions.onUpdateChannelPathIdHash
@@ -1656,20 +1658,43 @@ export default function useInitSocket({
         // Keep this bootstrap reconciliation for non-routed restore cases like plain /chat.
         if (needsPostBootstrapChannelReconciliation) {
           const channelId = parseChannelPath(latestPathId);
-          const { isAccessible, isPublic } =
-            await checkChatAccessible(latestPathId);
+          const keepUnavailablePath = () => {
+            if (currentPathIdRef.current === rawCurrentPathId) {
+              onSetChannelState(unavailableChat(channelId, latestPathId));
+              onUpdateSelectedChannelId(channelId);
+              onUpdateChatType(null);
+            }
+            didCompleteChatSync = true;
+          };
+          const access = await checkChatAccessible(latestPathId);
           if (
             activeBootstrapIdRef.current !== bootstrapId ||
             userIdRef.current !== bootstrapUserId
           ) {
             return;
           }
+          const { isAccessible, isPublic } = access;
+          const cached = channelsObjRef.current[channelId];
+          const stayOnPath =
+            access.stayOnPath || cached?.playerWorld || cached?.channelUnavailable;
           if (!isAccessible) {
+            if (stayOnPath && !isPublic) return keepUnavailablePath();
             if (isPublic) {
               if (!channelPathIdHashRef.current[latestPathId]) {
                 onUpdateChannelPathIdHash({ channelId, pathId: latestPathId });
               }
-              const response = await acceptInvitation(channelId, bootstrapUserId);
+              let response;
+              try {
+                response = await acceptInvitation(channelId, bootstrapUserId);
+              } catch (error: any) {
+                const status = Number(
+                  error?.status ?? error?.response?.status ?? 0
+                );
+                if (status === 403 || status === 404) {
+                  return keepUnavailablePath();
+                }
+                throw error;
+              }
               if (
                 activeBootstrapIdRef.current !== bootstrapId ||
                 userIdRef.current !== bootstrapUserId
@@ -1677,6 +1702,7 @@ export default function useInitSocket({
                 return;
               }
               if (!response) {
+                if (stayOnPath) return keepUnavailablePath();
                 // Background restoration is never consent to join a team.
                 if (currentPathIdRef.current === rawCurrentPathId) {
                   onUpdateSelectedChannelId(GENERAL_CHAT_ID);
@@ -1747,6 +1773,9 @@ export default function useInitSocket({
                     channel: channelsObjRef.current[channelId]
                   })
                 : []
+            }).catch((error: unknown) => {
+              if (isChatUnavailable(error)) return { channelUnavailable: true };
+              throw error;
             });
             if (
               activeBootstrapIdRef.current !== bootstrapId ||
@@ -1754,6 +1783,7 @@ export default function useInitSocket({
             ) {
               return;
             }
+            if (channelData?.channelUnavailable) return keepUnavailablePath();
             // A confirmed socket event can land after the writer captured this
             // channel response but before the HTTP response arrives. Applying
             // that older page would erase its newer message, edit, membership,
@@ -1774,6 +1804,8 @@ export default function useInitSocket({
             }
             const canonicalChannelId = Number(channelData.channel.id);
             if (canonicalChannelId !== channelId) {
+              if (stayOnPath && canonicalChannelId === GENERAL_CHAT_ID)
+                return keepUnavailablePath();
               if (
                 canonicalChannelId !== GENERAL_CHAT_ID ||
                 channelId === GENERAL_CHAT_ID

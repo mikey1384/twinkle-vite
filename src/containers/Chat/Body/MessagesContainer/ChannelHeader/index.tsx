@@ -5,6 +5,8 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import LegacyTopic from './LegacyTopic';
 import ChatFilter from './ChatFilter';
+import FirestarEntry from '../../../FirestarMarket/Entry';
+import { isPlayerWorld } from '~/contexts/Chat/worldFrame';
 import SearchInput from './ChatFilter/SearchInput';
 import ProjectStrip, {
   type ConsolidatedChatMenuItem
@@ -28,6 +30,9 @@ import useBlockedUsers, { canBlockUser } from '~/helpers/hooks/useBlockedUsers';
 import { resolveActiveWorldBoardGameLink } from '../helpers/activeBoardGameLink';
 const WebsiteSuggestionDutyModal = lazyWithRetry(
   () => import('../../../Modals/WebsiteSuggestionDutyModal')
+);
+const PlayerHistoryModal = lazyWithRetry(
+  () => import('../../../Modals/PlayerHistoryModal')
 );
 const deviceIsMobile = isMobile(navigator);
 const addToFavoritesLabel = 'Add to favorites';
@@ -109,6 +114,16 @@ export default function ChannelHeader({
   );
   const showToast = useToast();
   const [dutyOpen, setDutyOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const playerWorld =
+    userId && !banned?.chat && currentChannel.id === selectedChannelId &&
+    selectedChannelId !== GENERAL_CHAT_ID && currentChannel.isPublic &&
+    !currentChannel.twoPeople && isPlayerWorld(currentChannel.playerWorld)
+      ? currentChannel.playerWorld
+      : null;
+  useEffect(() => {
+    setHistoryOpen(false);
+  }, [userId, selectedChannelId, playerWorld]);
   const showLumineTools =
     userId === MIKEY_USER_ID &&
     selectedChannelId === 106 &&
@@ -365,6 +380,17 @@ export default function ChannelHeader({
       });
       return result;
     }
+    if (playerWorld) {
+      channelItems.push({
+        label: (
+          <>
+            <Icon icon="clock-rotate-left" />
+            <span style={{ marginLeft: '1rem' }}>Earlier messages</span>
+          </>
+        ),
+        onClick: () => setHistoryOpen(true)
+      });
+    }
     if (showLumineTools) {
       channelItems.push({
         label: (
@@ -420,6 +446,7 @@ export default function ChannelHeader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     showLumineTools,
+    playerWorld,
     currentChannel.creatorId,
     currentChannel.id,
     currentChannel.projectChannel?.buildId,
@@ -729,6 +756,10 @@ export default function ChannelHeader({
               }
             `}
           >
+            {playerWorld === 'firestar' && (
+                <FirestarEntry key={`${userId}:${selectedChannelId}`} userId={userId}
+                  channelId={selectedChannelId} />
+              )}
             {activeWorldTableLink && (
               <Link
                 to={activeWorldTableLink.to}
@@ -754,11 +785,13 @@ export default function ChannelHeader({
                   text-decoration: none;
                   transition: background 0.15s ease, border-color 0.15s ease,
                     transform 0.15s ease;
-                  &:hover {
-                    background: rgba(253, 230, 138, 0.98);
-                    border-color: rgba(217, 119, 6, 0.6);
-                    color: #78350f;
-                    text-decoration: none;
+                  @media (hover: hover) and (pointer: fine) {
+                    &:hover {
+                      background: rgba(253, 230, 138, 0.98);
+                      border-color: rgba(217, 119, 6, 0.6);
+                      color: #78350f;
+                      text-decoration: none;
+                    }
                   }
                   @media (max-width: ${mobileMaxWidth}) {
                     margin-right: 0.5rem;
@@ -825,6 +858,17 @@ export default function ChannelHeader({
           </div>
         )}
       </div>
+      {playerWorld && historyOpen && (
+        <React.Suspense fallback={null}>
+          <PlayerHistoryModal
+            key={`${userId}:${selectedChannelId}:${playerWorld}`}
+            userId={userId}
+            world={playerWorld}
+            channelId={selectedChannelId}
+            onClose={() => setHistoryOpen(false)}
+          />
+        </React.Suspense>
+      )}
       {showLumineTools && dutyOpen && (
         <React.Suspense fallback={null}>
           <WebsiteSuggestionDutyModal

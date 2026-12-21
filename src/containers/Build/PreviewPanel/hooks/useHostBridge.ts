@@ -1,3 +1,10 @@
+import {
+  matchesFrameReceipt,
+  rememberFrame,
+  requestPlayerRoom,
+  type PendingFrame,
+  type PlayerSubscription
+} from '../helpers/playerChat';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import { getAppInfoRelease } from '~/helpers/buildAppInfo';
 import {
@@ -404,9 +411,12 @@ export function useHostBridge({
   const showFrame = useChatContext((v) => v.actions.onChatWorldFrame);
   const frameActions = useRef({ uploadFrame, showFrame });
   frameActions.current = { uploadFrame, showFrame };
-  const pendingFrames = useRef(
-    new Map<number, { viewer: number; nonce: string; subchannelId: number; expiry: number }>()
-  );
+  const pendingFrames = useRef(new Map<number, PendingFrame>());
+  const requestPlayerChat = useAppContext((v) => v.requestHelpers.requestPlayerChat);
+  const loadPlayerRooms = useAppContext((v) => v.requestHelpers.loadPlayerRooms);
+  const acceptInvitation = useAppContext((v) => v.requestHelpers.acceptInvitation);
+  const playerActions = useRef({ requestPlayerChat, loadPlayerRooms, acceptInvitation });
+  playerActions.current = { requestPlayerChat, loadPlayerRooms, acceptInvitation };
   const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
   const loadDMChannelRef = useRef(loadDMChannel);
   loadDMChannelRef.current = loadDMChannel;
@@ -864,6 +874,33 @@ export function useHostBridge({
 
     onSitePresenceVisibleRef.current = scheduleSitePresencePush;
 
+    const playerSubscribers = new Map<Window, PlayerSubscription>();
+    // Socket events only invalidate the current page. Never forward an
+    // unfiltered event or its attachments into the build.
+    function refreshPlayerRoom(event?: any) {
+      if (!previewHostVisibleRef.current || isInstanceRef.current ||
+          previewAuth.buildRef.current?.id !== WORLD_ORIGIN_BUILD_ID) return;
+      const channelId = Number(event?.message?.channelId || event?.channelId || event);
+      for (const [target, room] of playerSubscribers) {
+        const bridge = getMessageTargetBridgeForWindow(target);
+        if (target.closed || bridge.previewNonce !== room.nonce ||
+            room.viewer !== Number(previewAuth.userIdRef.current)) {
+          playerSubscribers.delete(target);
+          continue;
+        }
+        if (event !== undefined && channelId !== room.channelId) continue;
+        target.postMessage({
+          source: 'twinkle-parent',
+          previewNonce: room.nonce,
+          type: 'world:player-chat:changed',
+          world: room.world
+        }, bridge.targetOrigin);
+      }
+    }
+    const playerEvents = [
+      'new_message_received', 'chat_message_deleted', 'chat_message_edited',
+      'chat_world_frame', 'removed_from_channel', 'left_chat_from_another_tab'
+    ];
     const generalChatSubscribers = new Set<Window>();
     let generalChatUnsubFeed: (() => void) | null = null;
     let generalChatMetadataLoadPromise: Promise<GeneralChatMetadata | null> | null =
@@ -3029,6 +3066,7 @@ export function useHostBridge({
 
     function handleSocketAuthReady() {
       void replayBuildRuntimeChatSubscriptions();
+      refreshPlayerRoom();
       if (activeAiImageStatusTargets.size > 0) {
         void ensureAiImageNotificationChannel();
       }
@@ -3043,6 +3081,7 @@ export function useHostBridge({
       if (sourceWindow) {
         unsubscribeSitePresenceWindow(sourceWindow);
         unsubscribeGeneralChatWindow(sourceWindow);
+        playerSubscribers.delete(sourceWindow);
         retireBuildLiveSafetyGrantsForWindow(sourceWindow);
         retireBuildLiveHostSessionsForWindow(sourceWindow);
       }
@@ -6728,6 +6767,35 @@ export function useHostBridge({
             break;
           }
 
+          case 'world:player-chat:join':
+          case 'world:player-chat:list':
+          case 'world:player-chat:send': {
+            const viewer = Number(previewAuth.userIdRef.current);
+            if (!viewer) triggerGuestRestriction(previewAuth);
+            response = await requestPlayerRoom({
+              type, payload, viewer, nonce: previewMessageNonce, socket,
+              actions: playerActions.current,
+              getToken: (scope) => ensureBuildApiToken([scope], previewAuth),
+              active: () => runtimeOnlyRef.current === true &&
+                previewHostVisibleRef.current && !appMcpControlsThisTab() &&
+                !isInstanceRef.current && !isChatBannedRef.current &&
+                previewAuth.buildRef.current?.id === WORLD_ORIGIN_BUILD_ID &&
+                viewer === Number(previewAuth.userIdRef.current) &&
+                previewFrameMetaRef.current[sourceFrame]?.messageNonce === previewMessageNonce,
+              watch: (room) => playerSubscribers.set(sourceWindow, room),
+              getBlocked: getViewerBlockedIds,
+              pending: pendingFrames.current
+            });
+            break;
+          }
+
+          case 'world:player-chat:unsubscribe': {
+            playerSubscribers.delete(sourceWindow);
+            response = { subscribed: false };
+            break;
+          }
+
+          case 'world:player-chat:frame':
           case 'world:general-chat:frame': {
             // Only a confirmed send from this exact frame can attach a photo.
             // Never derive the message ID from the latest message or feed.
@@ -6735,6 +6803,10 @@ export function useHostBridge({
             const pending = pendingFrames.current.get(messageId);
             if (
               !pending ||
+              (type === 'world:player-chat:frame') !== Boolean(pending.player) ||
+              (pending.player && (payload.world !== pending.player.world ||
+                activeBuildId !== WORLD_ORIGIN_BUILD_ID || !runtimeOnly ||
+                appMcpControlsThisTab())) ||
               !isOfficialTwinkleWorldBuild(activeBuild, { adminUserId: ADMIN_USER_ID }) ||
               isInstanceRef.current ||
               isChatBannedRef.current ||
@@ -6754,15 +6826,14 @@ export function useHostBridge({
               const token = await ensureBuildApiToken(['chat:write'], previewAuth);
               if (!token || pending.viewer !== Number(previewAuth.userIdRef.current) ||
                   previewFrameMetaRef.current[sourceFrame]?.messageNonce !== pending.nonce) break;
-              const saved = await frameActions.current.uploadFrame(messageId, image, token);
-              if (saved?.messageId === messageId && saved.frame &&
-                  pending.viewer === Number(previewAuth.userIdRef.current)) {
-                frameActions.current.showFrame({
-                  messageId,
-                  channelId: GENERAL_CHAT_ID,
-                  subchannelId: pending.subchannelId,
-                  frame: saved.frame
-                });
+              if (pending.expiry < Date.now()) break;
+              const saved = await frameActions.current.uploadFrame(
+                messageId, image, token, pending.player
+              );
+              if (matchesFrameReceipt(pending, saved, messageId) &&
+                  pending.viewer === Number(previewAuth.userIdRef.current) &&
+                  previewFrameMetaRef.current[sourceFrame]?.messageNonce === pending.nonce) {
+                frameActions.current.showFrame(saved);
                 response = { attached: true };
               }
             } catch {
@@ -6878,15 +6949,11 @@ export function useHostBridge({
             const messageId = Number(saved?.messageId || 0);
             if (messageId > 0) {
               if (payload?.withFrame === true) {
-                const pending = pendingFrames.current;
-                for (const [key, entry] of pending) {
-                  if (entry.expiry < Date.now() || pending.size >= 16) pending.delete(key);
-                }
-                pending.set(messageId, {
+                rememberFrame(pendingFrames.current, messageId, {
                   viewer: viewerUserId,
                   nonce: previewMessageNonce,
-                  subchannelId: rawSubchannelId,
-                  expiry: Date.now() + 15000
+                  channelId: GENERAL_CHAT_ID,
+                  subchannelId: rawSubchannelId
                 });
               }
               relayChatMessage({
@@ -9187,6 +9254,8 @@ export function useHostBridge({
       TWINKLE_SOCKET_AUTH_READY_EVENT,
       handleSocketAuthReady
     );
+    for (const event of playerEvents) socket.on(event, refreshPlayerRoom);
+    const unsubscribePlayerBlocks = subscribeBlockList(() => refreshPlayerRoom());
     socket.on('build_app_chat_event', handleBuildRuntimeChatEvent);
     socket.on('build_app_world_event', handleBuildRuntimeWorldEvent);
     socket.on('build_app_world_rtc_signal', handleBuildRuntimeWorldRtcSignal);
@@ -9212,6 +9281,9 @@ export function useHostBridge({
         TWINKLE_SOCKET_AUTH_READY_EVENT,
         handleSocketAuthReady
       );
+      for (const event of playerEvents) socket.off(event, refreshPlayerRoom);
+      unsubscribePlayerBlocks();
+      playerSubscribers.clear();
       socket.off('build_app_chat_event', handleBuildRuntimeChatEvent);
       socket.off('build_app_world_event', handleBuildRuntimeWorldEvent);
       socket.off('build_app_world_rtc_signal', handleBuildRuntimeWorldRtcSignal);

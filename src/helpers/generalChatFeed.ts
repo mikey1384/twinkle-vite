@@ -41,6 +41,7 @@ export function worldMessageDestination(origin: WorldOriginMeta) {
   return {
     href: `/app/${origin.buildId}?${params}`,
     world,
+    region: room,
     place,
     badge: room ? 'Firestar' : '3D',
     title:

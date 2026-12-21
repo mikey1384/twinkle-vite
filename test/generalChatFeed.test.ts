@@ -35,6 +35,67 @@ const {
   WORLD_ORIGIN_BUILD_ID
 } = loadModule('src/helpers/generalChatFeed.ts');
 
+const { playerHistoryPage } = loadModule('src/contexts/Chat/playerHistory.ts');
+
+test('earlier Player Chat pages use original identities and only show matching General frames', () => {
+  const frame = {
+    url: 'https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/12/' + 'a'.repeat(32) + '.jpg',
+    width: 320, height: 180
+  };
+  const room = { world: 'firestar', channelId: 71, isMember: true };
+  const general = {
+    key: 'general:2:12', kind: 'general', sourceId: '12', timeStamp: 50, userId: 9,
+    username: 'Blue', content: 'At the cave', landmarkId: 'firestar.cave-world', frame,
+    targetMessage: { content: 'private' }, settings: { unrelated: true }
+  };
+  const sourceId = '9007199254740997';
+  const runtime = { ...general, key: 'runtime:363:' + sourceId, kind: 'runtime', sourceId };
+  const messages = [
+    general, general, runtime, { ...general, sourceId: '13', key: 'general:2:13' },
+    { ...general, key: 'general:99:12' },
+    { ...general, userId: 8, sourceId: '14', key: 'general:2:14' },
+    { ...general, landmarkId: 'commons.star-arch-plaza', sourceId: '15', key: 'general:2:15' },
+    { ...general, landmarkId: 'firestar.unknown', sourceId: '16', key: 'general:2:16' },
+    { ...general, landmarkId: '', sourceId: '17', key: 'general:2:17' }
+  ];
+  const data = { room, messages, before: 'opaque-cursor' };
+  const page = playerHistoryPage(data, room.world, room.channelId, new Set([8]));
+  assert.equal(page.messages.length, 3);
+  assert.deepEqual(page.messages[0].frame, frame);
+  assert.equal(page.messages[0].landmarkLabel, 'Cave World');
+  assert.equal(page.messages[0].targetMessage, undefined);
+  assert.equal(page.messages[0].settings, undefined);
+  assert.equal(page.messages[1].sourceId, sourceId);
+  assert.equal(page.messages[1].frame, undefined);
+  assert.equal(page.messages[2].frame, undefined);
+  assert.deepEqual(playerHistoryPage(data, room.world, 71, new Set([8, 9])), {
+    messages: [], before: 'opaque-cursor'
+  });
+  assert.throws(() => playerHistoryPage(data, 'atlas', 71, new Set()));
+  assert.throws(() => playerHistoryPage(data, 'firestar', 72, new Set()));
+  assert.throws(() => playerHistoryPage(
+    { ...data, room: { ...room, isMember: false } }, 'firestar', 71, new Set()
+  ));
+});
+
+test('Atlas history preserves the registered Visit destination and rejects Firestar and runtime entries', () => {
+  const atlas = {
+    key: 'general:2:30', kind: 'general', sourceId: '30', timeStamp: 70, userId: 8,
+    username: 'Green', content: 'Meet here', landmarkId: 'commons.central-square'
+  };
+  const page = playerHistoryPage({
+    room: { world: 'atlas', channelId: 72, isMember: true }, before: null,
+    messages: [
+      atlas,
+      { ...atlas, sourceId: '31', key: 'general:2:31', landmarkId: 'firestar.main' },
+      { ...atlas, kind: 'runtime', key: 'runtime:363:30' }
+    ]
+  }, 'atlas', 72, new Set());
+  assert.equal(page.messages.length, 1);
+  assert.equal(worldMessageDestination({ ...page.messages[0], buildId: WORLD_ORIGIN_BUILD_ID }).href,
+    '/app/363?world=twinkle&joinLandmark=commons.central-square');
+});
+
 test('normalizeGeneralChatMessage handles normal text, replies, attachments, reactions, and worldOrigin', () => {
   const msg = normalizeGeneralChatMessage(
     {
@@ -430,4 +491,154 @@ test('Visit uses the message room across Firestar and Atlas, including older mes
   assert.deepEqual(destination().target, {
     world: 'twinkle', joinLandmark: 'commons.star-arch-plaza'
   });
+});
+
+test('shared API frame contract and player scope reject mismatched or private overlays', () => {
+  const { readFrame } = loadModule('src/contexts/Chat/worldFrame.ts');
+  const fixture = createRequire(import.meta.url)('./fixtures/worldFrame.json');
+  const { messageId, url } = fixture;
+  const frame = { url, width: 640, height: 360 };
+  for (const value of fixture.invalid) {
+    assert.equal(readFrame({ ...frame, url: value }, messageId), null);
+  }
+  for (const [width, height, allowed] of fixture.dimensions) {
+    assert.equal(Boolean(readFrame({ url, width, height }, messageId)), allowed);
+  }
+  for (const [playerWorld, landmarkId] of [
+    ['atlas', 'twinkle-keep'], ['firestar', 'firestar.main']
+  ]) {
+    const settings = { worldOrigin: { buildId: WORLD_ORIGIN_BUILD_ID, landmarkId } };
+    const update = { channelId: 71, messageId, playerWorld, landmarkId, frame };
+    const state = receiveWorldFrame({}, update);
+    const entry = state.worldFrames[messageId];
+    assert.deepEqual(getWorldFrame(settings, messageId, 0, entry, 71, playerWorld), frame);
+    for (const [id, sub, channel, world] of [
+      [43, 0, 71, playerWorld], [42, 1, 71, playerWorld], [42, 0, 72, playerWorld],
+      [42, 0, 71, undefined], [42, 0, 2, undefined]
+    ]) {
+      assert.equal(getWorldFrame(settings, id, sub, entry, channel, world), null);
+    }
+    const changed = { ...entry, landmarkId: landmarkId + 'x' };
+    assert.equal(getWorldFrame(settings, messageId, 0, changed, 71, playerWorld), null);
+    const loaded = { worldOrigin: { ...settings.worldOrigin, frame } };
+    assert.deepEqual(getWorldFrame(loaded, messageId, 0, undefined, 71, playerWorld), frame);
+    assert.equal(getWorldFrame(loaded, messageId, 0, undefined, 71), null);
+  }
+});
+
+test('game sends require the current viewer and a canonical receipt to arm an image', async () => {
+  const { requestPlayerRoom, matchesFrameReceipt } = loadModule(
+    'src/containers/Build/PreviewPanel/helpers/playerChat.ts'
+  );
+  const pending = new Map();
+  const relays: any[] = [];
+  const calls: any[] = [];
+  let active = true;
+  const options = {
+    type: 'world:player-chat:send',
+    viewer: 17, nonce: 'one', pending,
+    socket: { emit: (...args: any[]) => relays.push(args) },
+    actions: {
+      requestPlayerChat: async (input: any) => {
+        calls.push(input);
+        return {
+          channelId: 71, messageId: calls.length,
+          landmarkId: input.body.worldOrigin?.landmarkId, timeStamp: 812
+        };
+      }
+    },
+    active: () => active,
+    getToken: async () => 'scope'
+  };
+  const payload = {
+    world: 'firestar', clientMessageId: 'run_123456789', content: 'hello',
+    landmarkId: 'firestar.main', withFrame: true, channelId: 2
+  };
+  const sent = await requestPlayerRoom({ ...options, payload });
+  assert.equal(sent.messageId, 1);
+  assert.equal(calls[0].body.channelId, undefined);
+  assert.equal(relays[0][1].message.channelId, 71);
+  const receipt = pending.get(1);
+  const saved = {
+    channelId: 71, subchannelId: 0, playerWorld: 'firestar', messageId: 1,
+    landmarkId: 'firestar.main', frame: {}
+  };
+  assert.equal(matchesFrameReceipt(receipt, saved, 1), true);
+  for (const override of [
+    { playerWorld: 'atlas' }, { channelId: 2 }, { subchannelId: 1 },
+    { messageId: 2 }, { landmarkId: 'firestar.cave-world' }
+  ]) assert.equal(matchesFrameReceipt(receipt, { ...saved, ...override }, 1), false);
+  await requestPlayerRoom({ ...options, payload: { ...payload, landmarkId: undefined } });
+  assert.equal(pending.has(2), false);
+  await assert.rejects(requestPlayerRoom({ ...options, payload: { ...payload, world: 'classic' } }));
+  await assert.rejects(requestPlayerRoom({
+    ...options, payload, getToken: async () => { active = false; return 'old'; }
+  }));
+  assert.equal(calls.length, 2);
+});
+
+test('Player Chat reads original messages only for the authorized room, without relaying or arming frames', async () => {
+  const { requestPlayerRoom } = loadModule(
+    'src/containers/Build/PreviewPanel/helpers/playerChat.ts'
+  );
+  for (const world of ['firestar', 'atlas']) {
+    const calls: any[] = [];
+    const frame = {
+      url: 'https://d3jvoamd2k4p0s.cloudfront.net/thumbs/world-chat/29/' + 'b'.repeat(32) + '.jpg',
+      width: 640, height: 360
+    };
+    const original = {
+      key: 'general:2:29', kind: 'general', sourceId: '29', userId: 42,
+      username: 'Sky', content: 'original', timeStamp: 700,
+      landmarkId: world === 'firestar' ? 'firestar.main' : 'ship',
+      settings: { private: true }, replyTo: { content: 'unavailable' }, frame
+    };
+    const room = { isMember: true, channelId: 83, world };
+    const source: any = {
+      room, before: 'more_A2', messages: [
+        original,
+        { ...original, sourceId: '30', key: 'general:2:30', userId: 43 },
+        { ...original, sourceId: '31', key: 'general:2:31', landmarkId: world === 'atlas' ? 'firestar.main' : 'ship' },
+        { ...original, key: 'runtime:363:9007199254740993', kind: 'runtime', sourceId: '9007199254740993' }
+      ]
+    };
+    const pending = new Map();
+    const options = {
+      type: 'world:player-chat:list', viewer: 17, nonce: 'test', pending,
+      active: () => true, getBlocked: () => new Set([43]),
+      getToken: async (scope: string) => {
+        assert.equal(scope, 'chat:read');
+        return 'read-scope';
+      },
+      actions: {
+        requestPlayerChat: async (input: any) => { calls.push(input); return source; }
+      }
+    };
+    const payload = { world, history: true, beforeId: 123, channelId: 1 };
+    const page = await requestPlayerRoom({ ...options, payload });
+    assert.deepEqual(calls[0].body, { history: true });
+    assert.equal(page.history, true);
+    assert.equal(page.messages.length, world === 'atlas' ? 1 : 2);
+    const first = page.messages[0];
+    assert.equal(first.content, original.content);
+    assert.deepEqual(first.frame, frame);
+    for (const field of ['sourceId', 'id', 'key', 'settings', 'replyTo'])
+      assert.equal(field in first, false);
+    if (world === 'firestar') assert.equal(page.messages[1].frame, undefined);
+    const next = { ...payload, before: page.before };
+    source.messages = [];
+    const empty = await requestPlayerRoom({ ...options, payload: next });
+    assert.deepEqual(calls[1].body, { history: true, before: 'more_A2' });
+    assert.equal(empty.before, source.before);
+    assert.deepEqual(empty.messages, []);
+    assert.equal(pending.size, 0);
+    for (const before of [123, 'invalid!', 'x'.repeat(121)]) {
+      await assert.rejects(requestPlayerRoom({ ...options, payload: { ...payload, before } }));
+    }
+    assert.equal(calls.length, 2);
+    for (const override of [{ isMember: false }, { world: 'classic' }, { channelId: 2 }]) {
+      source.room = { ...room, ...override };
+      await assert.rejects(requestPlayerRoom({ ...options, payload }));
+    }
+  }
 });

@@ -1,3 +1,4 @@
+import type { PlayerFrameTarget, PlayerWorld } from '~/contexts/Chat/worldFrame';
 import type { TeamJoinPolicy } from '~/helpers/buildProjectHelpers';
 import { assertNoBuildSecret } from '~/helpers/buildSecretScan';
 import { currentCampaign } from '~/helpers/analyticsCampaign';
@@ -8030,10 +8031,34 @@ export default function buildRequestHelpers({
       }
     },
 
-    async uploadWorldChatFrame(messageId: number, image: string, token: string) {
+    async requestPlayerChat({
+      world,
+      action,
+      body,
+      token
+    }: {
+      world: PlayerWorld;
+      action: 'send' | 'list';
+      body: Record<string, unknown>;
+      token: string;
+    }) {
+      const { data } = await request.post(
+        `${URL}/chat/player-rooms/${world}/${action}`,
+        body,
+        getBuildApiConfig(token)
+      );
+      return data;
+    },
+
+    async uploadWorldChatFrame(
+      messageId: number,
+      image: string,
+      token: string,
+      player?: PlayerFrameTarget
+    ) {
       const { data } = await request.post(
         `${URL}/chat/${messageId}/world-frame`,
-        { image },
+        { image, player },
         { ...getBuildApiConfig(token), timeout: 10000 }
       );
       return data;

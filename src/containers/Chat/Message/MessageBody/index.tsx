@@ -1206,8 +1206,14 @@ function MessageBody({
             )}
             <AskedAboutChip settings={message?.settings} />
             <WorldOriginBanner
+              channelId={channelId}
+              playerWorld={currentChannel?.id === channelId ? currentChannel.playerWorld : undefined}
               messageId={
-                channelId === GENERAL_CHAT_ID ? Number(messageId) : undefined
+                channelId === GENERAL_CHAT_ID ||
+                (currentChannel?.id === channelId && currentChannel.playerWorld &&
+                  Number(message?.channelId) === channelId)
+                  ? Number(messageId)
+                  : undefined
               }
               subchannelId={Number(subchannelId || 0)}
               settings={message?.settings}

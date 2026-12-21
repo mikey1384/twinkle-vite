@@ -7,6 +7,7 @@ import {
 } from '~/helpers/vocabRouletteOdds';
 import type { SharedMediaPage, SharedMediaQuery, SharedAttachment } from '~/helpers/chatSharedMedia';
 import { getMemberPageQuery, resolveMemberPage } from '../Chat/memberPage';
+import type { PlayerWorld } from '../Chat/worldFrame';
 import URL from '~/constants/URL';
 import { trackCoinSpend, trackEvent } from '~/helpers/analytics';
 import { RequestHelpers } from '~/types';
@@ -362,6 +363,54 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
+    async requestFirestarMarket(
+      userId: number,
+      channelId: number,
+      operation: string,
+      payload: Record<string, unknown>
+    ) {
+      const { config, assertStillBound } = bindRequestToRequiredAccount(auth, userId);
+      try {
+        const { data } = await request.post(
+          `${URL}/chat/player-rooms/firestar/market`,
+          { channelId, operation, payload },
+          { ...config, meta: { maxRetries: 0 } }
+        );
+        assertStillBound();
+        return data;
+      } catch (error: any) {
+        assertStillBound();
+        const data = error?.response?.data;
+        const message = typeof data?.error === 'string' ? data.error : data?.message;
+        throw Object.assign(new Error(
+          typeof message === 'string' ? message : 'Could not open Firestar Atlas.'
+        ), { code: data?.code, details: data?.details, status: error?.response?.status });
+      }
+    },
+    async loadPlayerRooms(userId: number) {
+      const { config, assertStillBound } = bindRequestToRequiredAccount(auth, userId);
+      const { data } = await request.get(`${URL}/chat/player-rooms`, config);
+      assertStillBound();
+      return data;
+    },
+    async loadPlayerHistory(userId: number, world: PlayerWorld, before?: string) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/player-rooms/${world}/history`,
+          {
+            ...binding.config,
+            params: before ? { before } : {},
+            meta: { collapseKey: null, totalTimeoutMs: 15000, maxRetries: 0 }
+          }
+        );
+        binding.assertStillBound();
+        return data;
+      } catch (error) {
+        binding.assertStillBound();
+        return handleError(error);
+      }
+    },
     async acceptInvitation(channelId: number, expectedUserId?: number, confirm?: ConfirmTeam) {
       return changeMembership('join', channelId, expectedUserId, confirm);
     },
@@ -618,7 +667,7 @@ export default function chatRequestHelpers({
     async checkChatAccessible(pathId: number) {
       try {
         const {
-          data: { isAccessible, isPublic, channelId }
+          data: { isAccessible, isPublic, channelId, stayOnPath }
         } = await request.get(`${URL}/chat/check/accessible?pathId=${pathId}`, {
           ...auth(),
           timeout: 10000,
@@ -626,7 +675,7 @@ export default function chatRequestHelpers({
             collapseKey: null
           }
         });
-        return { isAccessible, isPublic, channelId };
+        return { isAccessible, isPublic, channelId, stayOnPath };
       } catch (error) {
         return handleError(error);
       }
