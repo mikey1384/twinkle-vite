@@ -203,18 +203,60 @@ export function flipped(sprite: Sprite) {
   return c;
 }
 
+// Only for finished, immutable frames. Enlarging detached canvases can
+// silently drop the art while the rest of the stage continues to paint.
+// Snapshot each frame once. Do this synchronously where possible, since
+// a spinning marble can show a new angle every single frame.
+const frameSources = new WeakMap<Sprite, Sprite | ImageBitmap>();
+export function frameSource(sprite: Sprite) {
+  const source = frameSources.get(sprite);
+  if (source) return source;
+  if (
+    typeof OffscreenCanvas !== 'undefined' &&
+    typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function'
+  ) {
+    try {
+      const copy = new OffscreenCanvas(sprite.width, sprite.height);
+      const g = copy.getContext('2d');
+      if (g) {
+        g.drawImage(sprite, 0, 0);
+        const bitmap = copy.transferToImageBitmap();
+        frameSources.set(sprite, bitmap);
+        return bitmap;
+      }
+    } catch {
+      // Some engines expose OffscreenCanvas without working 2D transfers.
+    }
+  }
+  frameSources.set(sprite, sprite);
+  if (typeof createImageBitmap === 'function') void snapshot(sprite);
+  return sprite;
+}
+
+async function snapshot(sprite: Sprite) {
+  try {
+    frameSources.set(sprite, await createImageBitmap(sprite));
+  } catch {
+    // Leave the original drawable in place without retrying on every frame.
+  }
+}
+
 // A painting at 1/U size: drawn back up with smoothing off it is pixel art.
 const lowCache = new Map<string, Sprite>();
 export function lowRes(img: HTMLImageElement, w: number, h: number) {
+  // The arena paintings ship at pixel-art resolution already.
+  if (img.naturalWidth === Math.round(w / U) && img.naturalHeight === Math.round(h / U)) {
+    return img;
+  }
   const key = `${img.src}|${Math.round(w)}|${Math.round(h)}`;
   const hit = lowCache.get(key);
-  if (hit) return hit;
+  if (hit) return frameSource(hit);
   const c = canvas(w / U, h / U);
   const p = c.getContext('2d')!;
   p.imageSmoothingQuality = 'high';
   p.drawImage(img, 0, 0, c.width, c.height);
   lowCache.set(key, c);
-  return c;
+  return frameSource(c);
 }
 
 const images = new Map<string, HTMLImageElement>();
@@ -244,7 +286,7 @@ export function drawSprite(
   if (white) img = whiteOf(img);
   g.imageSmoothingEnabled = false;
   if (alpha !== 1) g.globalAlpha = alpha;
-  g.drawImage(img, r3(x), r3(y), Math.round(s.width * scale), Math.round(s.height * scale));
+  g.drawImage(frameSource(img), r3(x), r3(y), Math.round(s.width * scale), Math.round(s.height * scale));
   if (alpha !== 1) g.globalAlpha = 1;
 }
 

@@ -734,6 +734,75 @@ test('unpaid review practice repeats from results and the map with clear rewards
   }
 });
 
+test('WebKit draws the arena, boss and marble even when enlarged canvas transfers silently fail', async () => {
+  const script = await compile({ realBoss: true });
+  const browser = await webkit.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 665 }, isMobile: true });
+    page.setDefaultTimeout(12000);
+    await page.route('**/*', route => {
+      if (route.request().isNavigationRequest()) return route.fulfill({
+        contentType: 'text/html', body: '<div id="root"></div>'
+      });
+      // A solid green painting makes the two character silhouettes measurable.
+      if (route.request().url().includes('/img/arenas/w7-fort.')) return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="128"><rect width="320" height="128" fill="#00ff00"/></svg>'
+      });
+      return route.abort();
+    });
+    await page.goto('http://localhost:3000/__grammar-boss-art');
+    await page.evaluate(() => {
+      localStorage.setItem('grammarQuestMusic', '0');
+      localStorage.setItem('grammarQuestSound', '0');
+      const ctx = CanvasRenderingContext2D.prototype;
+      const draw = ctx.drawImage;
+      ctx.drawImage = function (source, ...args) {
+        if (source instanceof HTMLCanvasElement && args.length === 4 &&
+            (args[2] > source.width || args[3] > source.height)) return;
+        return draw.call(this, source, ...args);
+      };
+    });
+    await page.addScriptTag({ content: script });
+    await page.waitForFunction(() => !!window.showFixture);
+    await page.evaluate(() => {
+      window.fixtureRun = {
+        runId: 123, nodeId: 'w7f1', kind: 'fort', worldId: 7,
+        rules: { mode: 'boss', hits: 7, passPoints: 490, hp: 490, timeScale: 2 },
+        questions: [{
+          position: 0, format: 'blank', question: 'We ____ for an hour.',
+          choices: ['had been rowing', 'rows'], skillName: 'Past perfect continuous',
+          baseTimeMs: 13600, revealDelayMs: 1500, attack: 'strike'
+        }],
+        answers: [], hp: 490
+      };
+      window.showFixture('practice');
+    });
+    await page.getByRole('button', { name: /had been rowing/ }).waitFor();
+    const pixels = await page.evaluate(() => {
+      const g = document.querySelector('canvas').getContext('2d');
+      const bright = (x, y, w, h) => {
+        const data = g.getImageData(x, y, w, h).data;
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] > 120 && data[i + 2] > 120) count++;
+        }
+        return count;
+      };
+      return {
+        arena: g.getImageData(480, 190, 1, 1).data[1],
+        boss: bright(680, 40, 275, 210),
+        marble: bright(85, 75, 130, 270)
+      };
+    });
+    assert.ok(pixels.arena > 220, 'painting');
+    assert.ok(pixels.boss > 1000, 'Bookwyrm');
+    assert.ok(pixels.marble > 500, 'player');
+  } finally {
+    await browser.close();
+  }
+});
+
 test('a boss explanation waits for Resume without spending the next grade clock in Chromium and WebKit', { timeout: 180000 }, async () => {
   const output = process.env.GRAMMARBLES_BOSS_ARTIFACTS || path.resolve(repo, '../work/grammar-quest-review-resume-20261028');
   mkdirSync(output, { recursive: true });

@@ -4,6 +4,7 @@ import {
   H,
   INK,
   r3,
+  frameSource,
   lowRes,
   loadImage,
   ready,
@@ -1084,7 +1085,7 @@ export class BossFight {
       (state === 'dying' && Math.floor(t / 70) % 2 === 0);
     g.globalAlpha *= pose.alpha ?? 1;
     g.drawImage(
-      flashing ? whiteOf(pose.frame) : pose.frame,
+      frameSource(flashing ? whiteOf(pose.frame) : pose.frame),
       Math.round(-w / 2),
       Math.round(-h),
       Math.round(w),
@@ -1189,8 +1190,8 @@ export class BossFight {
         s.angle = (s.angle || 0) + s.spin;
         g.translate(r3(s.x + sw / 2), r3(s.y + sh / 2));
         g.rotate(Math.round(s.angle / (Math.PI / 4)) * (Math.PI / 4));
-        g.drawImage(fr, -sw / 2, -sh / 2, sw, sh);
-      } else g.drawImage(fr, r3(s.x), r3(s.y), sw, sh);
+        g.drawImage(frameSource(fr), -sw / 2, -sh / 2, sw, sh);
+      } else g.drawImage(frameSource(fr), r3(s.x), r3(s.y), sw, sh);
       g.restore();
       if (
         s.hit &&
@@ -1268,7 +1269,7 @@ export class BossFight {
     g.imageSmoothingEnabled = false;
     const cx = this.mx + (struggling ? Math.sin(t / 70) * 1.5 : 0);
     g.drawImage(
-      sprite,
+      frameSource(sprite),
       r3(cx - w / 2),
       r3(this.my + MR - h),
       Math.round(w),

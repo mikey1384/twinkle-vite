@@ -1,4 +1,4 @@
-import { U, W, H, INK, r3, drawSprite, lowRes, loadImage, ready, pxEllipse, makeSprite, rect, disc } from '../pixel';
+import { U, W, H, INK, r3, drawSprite, frameSource, lowRes, loadImage, ready, pxEllipse, makeSprite, rect, disc } from '../pixel';
 import { Fx } from '../fx';
 import { MR, PX, MSCALE, LADDER, Grade, GRADE, marbleSprite, WINGS, CART, HELMET, bubbleRing, Face } from '../marble';
 import { practiceChime, perfectBonus, missSound, flagSound } from '../audio';
@@ -500,7 +500,7 @@ export class PracticeRun implements RunView {
     const w = (PX * MSCALE) / Math.sqrt(this.squash);
     const h = PX * MSCALE * this.squash;
     g.imageSmoothingEnabled = false;
-    g.drawImage(sprite, r3(sx - w / 2), r3(cy + MR - h), Math.round(w), Math.round(h));
+    g.drawImage(frameSource(sprite), r3(sx - w / 2), r3(cy + MR - h), Math.round(w), Math.round(h));
     if (this.mode === 'lowgrav') drawSprite(g, HELMET, sx - (HELMET.width * U) / 2, cy - (HELMET.height * U) / 2 + U);
     if (this.mode === 'swim') bubbleRing(g, sx, cy, t);
     g.restore();

@@ -1,4 +1,4 @@
-import { makeSprite, disc, rect, line, poly, eyesX, ring, pxEllipse, r3, U, INK, type Sprite } from '../../pixel';
+import { makeSprite, disc, rect, line, poly, eyesX, ring, pxEllipse, r3, U, INK, frameSource, type Sprite } from '../../pixel';
 import { registerBoss } from '../registry';
 import type { BossApi, Shot } from '../types';
 
@@ -331,7 +331,7 @@ registerBoss({
         const w = Math.max(U, r3(page.width * 3 * turn));
         g.globalAlpha = Math.sin(a) < 0 ? 0.55 : 1;
         g.imageSmoothingEnabled = false;
-        g.drawImage(page, r3(x - w / 2), r3(y), w, page.height * 3);
+        g.drawImage(frameSource(page), r3(x - w / 2), r3(y), w, page.height * 3);
       }
       g.globalAlpha = 1;
     }
