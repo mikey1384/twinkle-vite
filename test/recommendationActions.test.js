@@ -259,7 +259,7 @@ test('inline note submission renders the server decision and supports specific e
     [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }, 'Recommended! Mention something specific about this post to earn +100 KP.'],
     [{ status: 'rejected', rejectCode: 'too_short' }, 'Recommended! Mention something specific about this post to earn +100 KP.'],
     [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: false, reason: 'Review limit reached.' }, 'Review limit reached.'],
-    [{ status: 'pending' }, 'Checking note…'],
+    [{ status: 'pending' }, 'Checking for KP…'],
     [undefined, 'Note saved.']
   ]) {
     await t.test(reward?.canRetry === false ? 'retry cap' : reward?.rejectCode || reward?.status || 'legacy', async () => {

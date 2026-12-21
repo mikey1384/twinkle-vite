@@ -675,14 +675,30 @@ function recommendationWeight(
   return RECOMMENDATION_BOOST_MULTIPLIERS[level] ?? 1;
 }
 
-function noteFeedback(reward: RecommendationNoteReward, karmaPoints?: number) {
+type PostedAs = 'reply' | 'comment';
+const REVIEW_TIMEOUT = 'Your recommendation was saved. Review status is unavailable.';
+
+function noteFeedback(
+  reward: RecommendationNoteReward,
+  karmaPoints?: number,
+  postedAs?: PostedAs
+) {
   const awarded = reward.status === 'awarded';
+  const saved = postedAs === 'reply' ? 'Reply saved' : postedAs ? 'Comment saved' : 'Note saved';
   if (awarded || reward.rejectCode === 'cap_reached') {
-    const daily = typeof reward.dailyUsed === 'number' && typeof reward.dailyCap === 'number'
-      ? `${reward.dailyUsed}/${reward.dailyCap}` : '';
-    let label = awarded ? `✓ +${reward.points ?? 100} KP earned` : 'Note saved';
-    if (daily) label += ` · ${daily} ${awarded ? 'today' : 'daily note KP earned today'}`;
-    if (typeof karmaPoints !== 'number') return daily ? label : label + (awarded ? '!' : '.');
+    const { dailyUsed, dailyCap } = reward;
+    const hasDaily = typeof dailyUsed === 'number' && typeof dailyCap === 'number';
+    // cap_reached also covers review limits. The daily count only measures awards.
+    const reviewLimited = !awarded && postedAs && (!hasDaily || dailyUsed < dailyCap);
+    let label = awarded ? `✓ +${reward.points ?? 100} KP earned` : saved;
+    if (reviewLimited) {
+      label += '. KP review limit reached for now.';
+    } else if (hasDaily) {
+      label += ` · ${dailyUsed}/${dailyCap} ${awarded || postedAs ? 'today' : 'daily note KP earned today'}`;
+    } else if (typeof karmaPoints !== 'number') {
+      label += awarded ? '!' : '.';
+    }
+    if (typeof karmaPoints !== 'number') return label;
     return (
       <>
         {label}{' · '}
@@ -692,17 +708,33 @@ function noteFeedback(reward: RecommendationNoteReward, karmaPoints?: number) {
       </>
     );
   }
-  if (reward.status === 'pending') return 'Checking note…';
-  if (reward.canRetry === false) return reward.reason || 'Note saved.';
+  if (reward.status === 'pending') return `Checking ${postedAs || 'note'}…`;
+  if (reward.canRetry === false) {
+    return postedAs
+      ? 'This recommendation has reached its review limit.'
+      : reward.reason || 'Note saved.';
+  }
   switch (reward.rejectCode) {
     case 'post_not_worthy':
-      return 'Recommended! +100 KP applies when recommending thoughtful posts or creations.';
+      return postedAs
+        ? 'This recommendation didn’t qualify for KP.'
+        : 'Recommended! +100 KP applies when recommending thoughtful posts or creations.';
     case 'note_too_generic':
     case 'too_short':
-      return 'Recommended! Mention something specific about this post to earn +100 KP.';
-    default:
-      return reward.reason || 'Note saved.';
+      return postedAs
+        ? `No KP this time. You can edit your ${postedAs} to explain the connection.`
+        : 'Recommended! Mention something specific about this post to earn +100 KP.';
+    case 'superseded':
+      if (postedAs) return `Your ${postedAs} changed during review.`;
+      break;
+    case 'exploit':
+      if (postedAs) return 'Spam and requests for rewards don’t earn KP.';
+      break;
   }
+  if (!postedAs) return reward.reason || 'Note saved.';
+  return reward.canRetry || reward.reason === REVIEW_TIMEOUT
+    ? `${saved}. Review status is unavailable.`
+    : `${saved}.`;
 }
 
 // Scoped to one viewer and target. Keep the original private revision with
@@ -1157,7 +1189,7 @@ export default function RecommendationStatus({
         controller.abort();
         setNoteReward({
           status: 'skipped',
-          reason: 'Your note was saved. Review status is unavailable.'
+          reason: REVIEW_TIMEOUT
         });
       }
     }, NOTE_POLL_DEADLINE_MS);
@@ -1251,10 +1283,15 @@ export default function RecommendationStatus({
       : '';
   const seedPrivate = ownNote.isPrivate;
   const seedPrivateReason = ownNote.privateReason;
-  const seedAudienceMode: 'note' | 'reply' =
-    !ownNote.isPrivate && Number(myRecommendation?.promotedCommentId || 0) > 0
-      ? 'reply'
-      : 'note';
+  // The saved destination can differ from the editor selection after automatic
+  // routing, Keep as a note, or a blocked or detached promotion.
+  const myPromotedCommentId =
+    !ownNote.isPrivate && !myRecommendation?.promotedCommentDeleted
+      ? Number(myRecommendation?.promotedCommentId || 0)
+      : 0;
+  const promotedNoun = contentType === 'comment' ? 'reply' : 'comment';
+  const postedAs = myPromotedCommentId > 0 ? promotedNoun : undefined;
+  const seedAudienceMode: 'note' | 'reply' = postedAs ? 'reply' : 'note';
   const draftRef = useRef({
     text: noteText,
     on: keepPrivate,
@@ -1487,26 +1524,37 @@ export default function RecommendationStatus({
   const retryableDecision =
     (noteReward?.status === 'rejected' || noteReward?.status === 'skipped') &&
     (noteReward.rejectCode === 'note_too_generic' || noteReward.rejectCode === 'superseded');
+  const retryableSkip =
+    noteReward?.status === 'skipped' &&
+    (noteReward.rejectCode === undefined || noteReward.rejectCode === null) &&
+    noteReward.canRetry === true;
   const hasTerminalReward =
     noteReward?.status === 'awarded' ||
     noteReward?.rejectCode === 'post_not_worthy' ||
     (retryableDecision && noteReward.canRetry === false);
   const canEarnNoteReward =
     !noNoteReward &&
-    ((retryableDecision && noteReward.canRetry === true) || (!noteReward && !hasSavedNote));
-  let notePrompt = 'Say why you recommend this to earn +100 KP';
+    ((retryableDecision && noteReward.canRetry === true) ||
+      retryableSkip ||
+      (!noteReward && !hasSavedNote));
+  const composingAs = destination === 'reply' && !keepAsNote ? promotedNoun : 'note';
+  let notePrompt = composingAs === 'note'
+    ? 'Say why you recommend this to earn +100 KP'
+    : `Share your thoughts in a ${composingAs} to earn +100 KP`;
   if (savingNote) {
-    notePrompt = noNoteReward ? 'Saving note…' : 'Checking note…';
+    notePrompt = `${noNoteReward ? 'Saving' : 'Checking'} ${composingAs}…`;
+  } else if (composingAs !== 'note' && (noNoteReward || !canEarnNoteReward)) {
+    notePrompt = `${hasSavedNote ? 'Edit' : 'Write'} your ${composingAs}`;
   } else if (noNoteReward) {
     notePrompt = hasSavedNote ? 'Edit your recommendation note' : 'Add a note (optional)';
   } else if (!canEarnNoteReward) {
     notePrompt = 'Edit your recommendation note';
   }
-  const myPromotedCommentId =
-    !ownNote.isPrivate && Number(myRecommendation?.promotedCommentId || 0) > 0
-      ? Number(myRecommendation.promotedCommentId)
-      : 0;
-  const promotedNoun = contentType === 'comment' ? 'reply' : 'comment';
+  const pendingDestination =
+    noteReward?.status === 'pending' &&
+    canPromoteTarget &&
+    !ownNote.isPrivate &&
+    !postedAs;
   const ownLabel = contentType === 'comment' ? 'own comment' : 'own post';
   const count = displayRecommendations.length;
   const totalWeight = displayRecommendations.reduce(
@@ -1627,7 +1675,7 @@ export default function RecommendationStatus({
             className={noteToggleBtnCss}
             onClick={() => setEditingNote(true)}
           >
-            {hasSavedNote ? 'Edit note' : 'Add note'}
+            {postedAs ? 'Edit' : hasSavedNote ? 'Edit note' : 'Add note'}
           </TactileActionButton>
         )}
       </div>
@@ -1663,9 +1711,13 @@ export default function RecommendationStatus({
           <div className={noteFormCss}>
             {noteReward && (
               <span role="status" className={noteReward.status === 'awarded' ? earnedBadgeCss : notePromptCss}>
-                {isBotPost && noteReward.status !== 'pending'
-                  ? 'Note saved.'
-                  : noteFeedback(noteReward, karmaPoints)}
+                {pendingDestination
+                  ? 'Checking for KP…'
+                  : noteFeedback(
+                      isBotPost && noteReward.status !== 'pending' ? {} : noteReward,
+                      karmaPoints,
+                      postedAs
+                    )}
               </span>
             )}
             {myPromotedCommentId > 0 && noteReward?.status !== 'pending' && (
@@ -1718,7 +1770,7 @@ export default function RecommendationStatus({
               // no native maxLength: browsers count UTF-16 units, so 500
               // emoji would fill it. clampNote enforces the API's 1,000 code
               // points for typing, paste and polished text alike.
-              aria-label="Recommendation note"
+              aria-label={composingAs === 'note' ? 'Recommendation note' : `Your ${composingAs}`}
               placeholder={
                 destination === 'private'
                   ? 'Write your honest take…'
@@ -2408,7 +2460,7 @@ export default function RecommendationStatus({
       const message =
         typeof error?.message === 'string' && error.message.length < 140
           ? error.message
-          : 'Could not save your note. Please try again.';
+          : `Could not save your ${composingAs}. Please try again.`;
       setNoteError(message);
       if (noteReward?.status === 'pending') {
         // The save invalidated the previous poll. Restart it with a fresh deadline.

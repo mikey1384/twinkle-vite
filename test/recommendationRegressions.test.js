@@ -104,7 +104,7 @@ test('pending saves release the form and poll through the judge timeout', async 
     saving.resolve({ noteReward: { status: 'pending' } });
     await first;
     const feedback = () => find(render(), n => n.props.role === 'status').props.children;
-    assert.equal(feedback(), 'Checking note…');
+    assert.equal(feedback(), 'Checking for KP…');
     assert.equal(nodes(render(), node => node.type === 'form' || node.props.loading).length, 0);
     tick(1000);
     assert.equal(reads, 1);
@@ -119,15 +119,155 @@ test('pending saves release the form and poll through the judge timeout', async 
       assert.equal(feedback(), '✓ +100 KP earned!');
     } else {
       tick(11_999);
-      assert.equal(feedback(), 'Checking note…');
+      assert.equal(feedback(), 'Checking for KP…');
       tick(1);
-      assert.match(feedback(), /note was saved/i);
+      assert.equal(feedback(), 'Your recommendation was saved. Review status is unavailable.');
       reading.resolve({ status: 'pending' });
       await settle();
       assert.doesNotMatch(feedback(), /Checking/);
     }
     view.dispose();
   }
+});
+
+test('an automatic audience decision updates the pending message, posted link and retry together', async t => {
+  const tick = useTestClock(t);
+  const view = driver();
+  const text = 'That would help with the spring rain at our campsite.';
+  const posted = { reason: text, isNotePrivate: false, promotedCommentId: 93, noteAudience: 'author_reply' };
+  let recommendations = [{ id: 8, userId: 1, username: 'Me' }];
+  let checks = 0;
+  const Status = loadStatus(view, async payload => {
+    assert.equal(payload.audienceSource, 'auto');
+    return { recommendations: [{ ...recommendations[0], reason: text }], noteReward: { status: 'pending' } };
+  }, async () => ({
+    recommendationNote: posted,
+    ...(++checks === 1 ? { status: 'pending' } : {
+      status: 'rejected', rejectCode: 'note_too_generic', canRetry: true
+    })
+  }));
+  const render = () => view.render(() => Status({
+    contentType: 'comment', contentId: 51, uploaderId: 2, justRecommended: true, recommendations,
+    onNoteSaved: response => { recommendations = response.recommendations; }
+  }));
+  const message = () => find(render(), n => n.props.role === 'status').props.children;
+  byType(render(), 'textarea').props.onChange({ target: { value: text } });
+  await byType(render(), 'form').props.onSubmit({ preventDefault: noop });
+  assert.equal(message(), 'Checking for KP…');
+  assert.equal(nodes(render(), n => n.props['data-promoted-comment-link']).length, 0);
+  tick(1000);
+  await settle();
+  assert.equal(message(), 'Checking reply…');
+  tick(1000);
+  await settle();
+  assert.equal(message(), 'No KP this time. You can edit your reply to explain the connection.');
+  assert.equal(find(render(), n => n.props['data-promoted-comment-link'] === 93).props.to, '/comments/93');
+  view.dispose();
+
+  for (const [contentType, mine, expected] of [
+    ['comment', { id: 8, userId: 1, username: 'Me', reason: text, noteAudience: 'karma_justification' }, 'Checking for KP…'],
+    ['subject', { id: 8, userId: 1, username: 'Me', reason: text, noteAudience: 'author_reply' }, 'Checking for KP…'],
+    ['comment', { id: 8, userId: 1, username: 'Me', reason: text, promotedCommentId: 93, promotedCommentDeleted: true, noteAudience: 'author_reply' }, 'Checking for KP…'],
+    ['comment', { id: 8, userId: 1, username: 'Me', reason: '', isNotePrivate: true, privateReason: text, noteAudience: 'karma_justification' }, 'Checking note…'],
+    ['comment', { id: 8, userId: 1, username: 'Me', reason: text, promotedCommentId: 93, noteAudience: 'author_reply' }, 'Checking reply…'],
+    ['subject', { id: 8, userId: 1, username: 'Me', reason: text, promotedCommentId: 93, noteAudience: 'author_reply' }, 'Checking comment…']
+  ]) {
+    const pendingView = driver();
+    const PendingStatus = loadStatus(pendingView);
+    const tree = pendingView.render(() => PendingStatus({
+      contentType, contentId: 51, uploaderId: 2,
+      recommendations: [mine],
+      initialSession: { key: JSON.stringify([1, contentType, 51, '']), editing: false, reward: { status: 'pending' } }
+    }));
+    assert.equal(find(tree, n => n.props.role === 'status').props.children, expected);
+    assert.equal(nodes(tree, n => n.props['data-promoted-comment-link']).length, 0);
+    pendingView.dispose();
+  }
+});
+
+test('a reloaded public reply edits the linked destination and a private or detached note stays a note', async () => {
+  for (const [type, noun] of [['comment', 'reply'], ['subject', 'comment']]) {
+    const view = driver();
+    const save = deferred();
+    const text = 'That would help with the spring rain at our campsite.';
+    const mine = { id: 8, userId: 1, username: 'Me', reason: text, promotedCommentId: 93, noteAudience: 'author_reply' };
+    const Status = loadStatus(view, payload => {
+      assert.equal(payload.audienceSource, 'manual');
+      assert.equal(payload.requestedAudience, 'author_reply');
+      return save.promise;
+    }, async () => ({ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }));
+    let recommendations = [mine];
+    const render = () => view.render(() => Status({
+      contentType: type, contentId: 51, uploaderId: 2, recommendations,
+      onNoteSaved: response => { recommendations = response.recommendations; }
+    }));
+    const message = () => find(render(), n => n.props.role === 'status').props.children;
+    find(render(), n => n.props.children === 'Edit').props.onClick();
+    render();
+    await settle();
+    assert.equal(byType(render(), 'textarea').props.value, text);
+    assert.equal(byType(render(), 'textarea').props['aria-label'], 'Your ' + noun);
+    assert.match(message(), new RegExp('in a ' + noun));
+    const radio = find(render(), n => n.props.role === 'radio' && n.props['aria-checked']);
+    assert.equal(radio.props.children.toLowerCase(), noun);
+    radio.props.onClick();
+    byType(render(), 'textarea').props.onChange({ target: { value: text + ' It gets so muddy.' } });
+    const submission = byType(render(), 'form').props.onSubmit({ preventDefault: noop });
+    assert.equal(message(), 'Checking ' + noun + '…');
+    save.resolve({ recommendations, noteReward: { status: 'rejected', rejectCode: 'too_short' } });
+    await submission;
+    assert.match(message(), new RegExp('edit your ' + noun));
+    recommendations = [{ ...mine, promotedCommentId: null, promotedCommentDeleted: true }];
+    assert.match(message(), /Mention something specific/);
+    assert.equal(nodes(render(), n => n.props['data-promoted-comment-link']).length, 0);
+    recommendations = [{ ...mine, isNotePrivate: true, privateReason: 'Only me' }];
+    assert.match(message(), /Mention something specific/);
+    assert.equal(nodes(render(), n => n.props['data-promoted-comment-link']).length, 0);
+    view.dispose();
+  }
+});
+
+test('restored reply feedback preserves review limits, eligibility and confirmed KP', () => {
+  for (const [reward, expected] of [
+    [{status:'rejected', rejectCode:'note_too_generic', canRetry:false, reason:'Note saved.'}, 'This recommendation has reached its review limit.'],
+    [{status:'skipped', rejectCode:'cap_reached'}, 'Reply saved. KP review limit reached for now.'],
+    [{status:'skipped', rejectCode:'cap_reached', dailyUsed:0, dailyCap:30}, 'Reply saved. KP review limit reached for now.'],
+    [{status:'skipped', rejectCode:'cap_reached', dailyUsed:6, dailyCap:30}, 'Reply saved. KP review limit reached for now.'],
+    [{status:'skipped', rejectCode:'cap_reached', dailyUsed:30, dailyCap:30}, 'Reply saved · 30/30 today'],
+    [{status:'skipped', canRetry:true, reason:'Your note could not be reviewed.'}, 'Reply saved. Review status is unavailable.'],
+    [{status:'rejected', rejectCode:'post_not_worthy'}, 'This recommendation didn’t qualify for KP.'],
+    [{status:'awarded', points:100, dailyUsed:1, dailyCap:30}, '✓ +100 KP earned · 1/30 today']
+  ]) {
+    const view = driver();
+    const Status = loadStatus(view);
+    const tree = view.render(() => Status({
+      contentType: 'comment', contentId: 51, uploaderId: 2,
+      recommendations: [{ id: 8, userId: 1, username: 'Me', reason: 'That would help on our campsite.', promotedCommentId: 93 }],
+      initialSession: { key: JSON.stringify([1, 'comment', 51, '']), editing: false, reward }
+    }));
+    assert.equal(find(tree, n => n.props.role === 'status').props.children, expected);
+    assert.equal(find(tree, n => n.props['data-promoted-comment-link'] === 93).props.to, '/comments/93');
+    view.dispose();
+  }
+});
+
+test('a capped promoted comment keeps the confirmed balance separate from a review limit', () => {
+  const view = driver();
+  const Status = loadStatus(view, noop, noop, { userId: 1, karmaPoints: 1350 });
+  const tree = view.render(() => Status({
+    contentType: 'subject', contentId: 51, uploaderId: 2,
+    recommendations: [{ id: 8, userId: 1, username: 'Me', reason: 'That would help on our campsite.', promotedCommentId: 93 }],
+    initialSession: {
+      key: JSON.stringify([1, 'subject', 51, '']),
+      editing: false,
+      reward: { status: 'skipped', rejectCode: 'cap_reached', dailyUsed: 0, dailyCap: 30 }
+    }
+  }));
+  const feedback = find(tree, n => n.props.role === 'status');
+  assert.equal(renderToStaticMarkup(feedback).replace(/<[^>]*>/g, ''),
+    'Comment saved. KP review limit reached for now. · 1,350 KP');
+  assert.equal(byType(feedback, 'a').props.to, '/settings');
+  view.dispose();
 });
 
 test('a late pending save cannot overwrite the award shown for the next target', async () => {
@@ -159,7 +299,13 @@ test('reopening a saved note shows the reward only after confirming a remaining 
     [{ status: 'rejected', rejectCode: 'post_not_worthy' }, 'Save'],
     [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: false }, 'Save'],
     [{ status: 'rejected', rejectCode: 'note_too_generic', canRetry: true }, 'Save (+100 KP)'],
-    [{ status: 'skipped', rejectCode: 'superseded', canRetry: true }, 'Save (+100 KP)']
+    [{ status: 'skipped', rejectCode: 'superseded', canRetry: true }, 'Save (+100 KP)'],
+    [{ status: 'skipped', canRetry: true }, 'Save (+100 KP)'],
+    [{ status: 'skipped', rejectCode: null, canRetry: true }, 'Save (+100 KP)'],
+    [{ status: 'skipped', canRetry: false }, 'Save'],
+    [{ status: 'skipped' }, 'Save'],
+    [{ status: 'skipped', rejectCode: 'cap_reached', canRetry: true }, 'Save'],
+    [{ status: 'rejected', canRetry: true }, 'Save']
   ]) {
     const mine = { userId: 1, reason: '' };
     const props = { contentId: 5, contentType: 'pass', rootType: 'mission', uploaderId: 2, recommendations: [mine] };
