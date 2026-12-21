@@ -525,6 +525,17 @@ export const composerAskLumineBannerClass = css`
 export const composerAskLumineBannerTextClass = css`
   flex: 1 1 16rem;
   min-width: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    flex: 1 1 100%;
+  }
+`;
+
+export const composerAskLumineBannerActionsClass = css`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-left: auto;
 `;
 
 export const composerAskLumineActionBtnClass = css`

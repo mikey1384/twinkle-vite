@@ -1519,6 +1519,7 @@ const lotCardCls = css`
       button {
         min-height: 44px;
         justify-content: center;
+        font-size: 1.25rem;
       }
     }
     .play-link {

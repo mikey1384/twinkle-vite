@@ -331,6 +331,15 @@ const fieldClass = css`
   }
 `;
 
+const advancedSummaryClass = css`
+  cursor: pointer;
+  @media (pointer: coarse), (max-width: 767px) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+`;
+
 const presetRowClass = css`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -984,7 +993,7 @@ export default function RunnerSelectorPill({
                         </label>
                       ) : null}
                       <details className={popoverSubClass}>
-                        <summary style={{ cursor: 'pointer' }}>
+                        <summary className={advancedSummaryClass}>
                           Advanced
                         </summary>
                         <p>
@@ -1095,7 +1104,10 @@ export default function RunnerSelectorPill({
               />
             )}
             <details ref={advancedRef}>
-              <summary style={{ cursor: 'pointer', fontSize: '1.25rem' }}>
+              <summary
+                className={advancedSummaryClass}
+                style={{ fontSize: '1.25rem' }}
+              >
                 Advanced
               </summary>
               <label className={fieldClass}>

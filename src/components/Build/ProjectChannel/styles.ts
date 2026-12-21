@@ -1,4 +1,5 @@
 import { css } from '@emotion/css';
+import { Color } from '~/constants/css';
 
 // Note: Twinkle's root font-size in src/styles.css is 10px (1rem = 10px).
 const RADIUS_BUTTON = '12px';
@@ -422,7 +423,7 @@ export const subtleBtnClass = css`
   &[aria-expanded='true'] {
     background: var(--tw-accent-tint, #eaf3fe);
     border-color: var(--tw-accent-border, #bfdbfe);
-    color: var(--tw-accent-ink, #1d4ed8);
+    color: ${Color.darkerOceanBlue()};
   }
   @container (max-width: 520px) {
     min-height: 34px;

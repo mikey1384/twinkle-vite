@@ -53,6 +53,7 @@ const menuClass = css`
   top: calc(100% + 0.45rem);
   left: 0;
   z-index: 90;
+  width: max-content;
   min-width: min(22rem, calc(100vw - 2.4rem));
   max-width: min(28rem, calc(100vw - 2.4rem));
   padding: 0.55rem;

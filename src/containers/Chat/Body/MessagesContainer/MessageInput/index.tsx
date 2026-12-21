@@ -69,6 +69,7 @@ import { topicPostingAccess } from '../../../topicPosting';
 import { getComposerActionCount, getComposerLayout } from './composerLayout';
 import {
   composerAskLumineActionBtnClass,
+  composerAskLumineBannerActionsClass,
   composerAskLumineBannerClass,
   composerAskLumineBannerTextClass,
   composerAskLumineDismissBtnClass,
@@ -1315,7 +1316,7 @@ export default function MessageInput({
             </button>
           ) : null}
           {askSendState.failedDispatch ? (
-            <>
+            <div className={composerAskLumineBannerActionsClass}>
               <button
                 type="button"
                 className={composerAskLumineActionBtnClass}
@@ -1352,7 +1353,7 @@ export default function MessageInput({
               >
                 &times;
               </button>
-            </>
+            </div>
           ) : null}
           {!askSendState.postFailureNotice &&
             !askSendState.failedDispatch &&
