@@ -323,7 +323,7 @@ test('Chat & Studio components wire canonical RichText Markdown, Reply actions, 
   assert.match(studioChannelSrc, /targetMessageId/);
   assert.match(
     studioChannelSrc,
-    /useEffect\(\(\) => \{\s*setReplyTarget\(null\);\s*\}, \[activeBuildIdForReset, activeChannelIdForReset\]\)/
+    /useEffect\(\(\) => \{\s*setReplyTarget\(null\);[^}]*\}, \[activeBuildIdForReset, activeChannelIdForReset\]\)/
   );
   const inPlaceModalSrc = fs.readFileSync(
     path.join(viteRoot, 'src/components/Build/ProjectChannel/InPlacePreviewModal.tsx'),

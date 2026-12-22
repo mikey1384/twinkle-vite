@@ -220,7 +220,7 @@ test('ProjectChannelLumineBody, ChatContext, ProjectChannel, and Chat MessageBod
   );
   assert.match(bodySrc, /published-badge-/);
   assert.match(bodySrc, /open-live-btn-/);
-  assert.match(bodySrc, /Published &middot; v/);
+  assert.match(bodySrc, /published-badge-[\s\S]{0,120}Published/);
   assert.match(bodySrc, /Open Live/);
 
   const chatCtxSrc = fs.readFileSync(

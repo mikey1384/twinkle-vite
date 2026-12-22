@@ -88,7 +88,13 @@ test('Unified ProjectChannel integrates into BOTH /chat (consolidated single-row
   );
   assert.match(chatContextSrc, /<InPlacePreviewModal/);
   assert.match(chatMsgSrc, /useProjectChannelChat/);
-  assert.match(chatMsgSrc, /<ProjectMessageRow/);
+  assert.match(
+    fs.readFileSync(
+      path.join(viteRoot, 'src/containers/Chat/Message/MessageBody/index.tsx'),
+      'utf8'
+    ),
+    /<ProjectChannelLumineBody/
+  );
 
   // /build Studio: ArtifactWorkspaceShell (mode="page") + unified ProjectChannel as MAIN left pane
   assert.match(workspaceSrc, /ArtifactWorkspaceShell/);
@@ -149,10 +155,17 @@ test('Official Lumine portrait + warm Twinkle Creative Club visual polish + cont
   assert.match(modalSrc, /npx @stage5\/lumine save --mirror-prompt/);
   assert.match(rowSrc, /ProfilePic/);
   assert.match(rowSrc, /meta\?\.origin === 'lumine_cli'/);
-  assert.match(rowSrc, /Approve & Build Preview/);
-  assert.match(rowSrc, /Waiting for \{ownerUsername\} to approve/);
-  assert.match(rowSrc, /files'\} changed/);
-  assert.match(rowSrc, /Works great/);
+  const lumineBodySrc = fs.readFileSync(
+    path.join(
+      viteRoot,
+      'src/components/Build/ProjectChannel/ProjectChannelLumineBody.tsx'
+    ),
+    'utf8'
+  );
+  assert.match(lumineBodySrc, /Approve & Build Preview/);
+  assert.match(lumineBodySrc, /Waiting for \{ownerUsername \|\| 'founder'\} to approve/);
+  assert.match(lumineBodySrc, /files'\} changed/);
+  assert.match(lumineBodySrc, /Works great/);
   assert.ok(
     !rowSrc.includes('>Preview ready<'),
     'Redundant Preview ready chip should be dropped when Try Preview button is shown'
@@ -266,7 +279,7 @@ test('Gate 2 P0/P1/P2 invariants: /chat Approve navigation keys, top-layer CliGu
   // P1 #8: ProjectChannelChatProvider stays mounted around Body + RightMenu without remounting
   assert.match(chatMainSrc2, /matchingLinkedProjectChannel/);
   assert.match(chatMainSrc2, /<ProjectChannelChatProvider[\s\S]*initialState=\{matchingLinkedProjectChannel\}/);
-  assert.match(channelHeaderSrc, /if \(!banned\?\.chat\)/);
+  assert.match(channelHeaderSrc, /if \(!bannedChat\)/);
 
   // P1 #3, #4, #5, #7: Build Studio AppHelper slot, real version diffs, codeWorkspaceAvailable gate, mobile tabs & solo return path
   assert.match(previewPanelSrc, /\(runtimeOnly \|\| hideToolbar\) && appHelperToolbarSlot/);
@@ -381,13 +394,22 @@ test('Studio Channel Overhaul: distinct Chat Left Sidebar rows, pinned Lumine in
   assert.doesNotMatch(stylesSrc, /linear-gradient/);
 
   // 4. Real owner-triggered Ask Lumine on EVERY human message (/build & /chat) + real reply persistence
-  assert.match(rowSrc, /ask-lumine-btn-/);
-  assert.match(rowSrc, /Ask Lumine/);
-  assert.match(msgBodySrc, /chat-ask-lumine-btn-/);
+  assert.match(rowSrc, /testIdPrefix="ask-lumine-btn"/);
+  assert.match(rowSrc, /<AskLumineSplitButton/);
+  assert.match(msgBodySrc, /testIdPrefix="chat-ask-lumine-btn"/);
   assert.match(chatContextSrc, /askLumineOnProjectChannelMessage/);
   assert.match(indexSrc, /askLumineOnProjectChannelMessage/);
-  assert.match(indexSrc, /placeholder="Message your team\.\.\."/);
-  assert.match(rowSrc, /LumineLiveActivityCard/);
+  assert.match(indexSrc, /'Message your team\.\.\.'/);
+  assert.match(
+    fs.readFileSync(
+      path.join(
+        viteRoot,
+        'src/components/Build/ProjectChannel/ProjectChannelLumineBody.tsx'
+      ),
+      'utf8'
+    ),
+    /LumineLiveActivityCard/
+  );
   assert.match(editorSrc, /onArtifactVersionUpdated:/);
 
   // 5. Build Studio keeps Branches & Lumine Model/AI Energy accessible when Studio Channel is active
@@ -516,7 +538,11 @@ test('Gate 2 regression (P0-2, P0-3, P1-2, P1-3, P2-3): terminalState failure de
   assert.match(indexSrc, /useProjectChannelLumineStream/);
   assert.match(editorSrc, /handleProjectChannelArtifactVersionUpdated/);
   assert.doesNotMatch(chatContextSrc, /approvedProjectChannelBuild/);
-  assert.match(msgBodySrc, /!message\?\.isLumineSender/);
+  assert.match(
+    msgBodySrc,
+    /message\?\.isLumineSender \|\| isLumineProjectChannelMeta\(projectChannelMeta\)/
+  );
+  assert.match(msgBodySrc, /canReplyToChatMessage\(capabilityMessage\) && !isLumineBuilding/);
   assert.match(
     chatReducerSrc,
     /case 'UPSERT_PROJECT_CHANNEL_SUMMARY':\s*\{\s*if \(!canonicalApplyOwnerMatchesBoundUser\(state, action\.userId\)\)/
