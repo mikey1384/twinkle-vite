@@ -1,11 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Input from '~/components/Texts/Input';
 import EmailSection from './EmailSection';
 import Verifier from './Verifier';import { stringIsEmpty, isValidEmailAddress } from '~/helpers/stringHelpers';
-import { Color, borderRadius } from '~/constants/css';
 import { css } from '@emotion/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { useAppContext } from '~/contexts';
+import {
+  errorClass,
+  linkButtonClass,
+  successClass
+} from '../../stepStyles';
 import ClassHint from '~/containers/Classrooms/ClassHint';
 
 const firstNameLabel = 'First Name';
@@ -46,11 +49,6 @@ export default function UsernamePassword({
   onSetHasNameError: (value: boolean) => void;
   userType: string;
 }) {
-  const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
-  const linkColor = useMemo(
-    () => linkRole.getColor() || Color.logoBlue(),
-    [linkRole]
-  );
   const onCloseSigninModal = useAppContext(
     (v) => v.user.actions.onCloseSigninModal
   );
@@ -125,29 +123,15 @@ export default function UsernamePassword({
   return (
     <div>
       {userType === 'mentor' ? (
-        <section
-          style={{
-            padding: '1rem',
-            background: 'linear-gradient(45deg, #f8f9fa 0%, #e9eaec 100%)',
-            borderRadius,
-            boxShadow:
-              '0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24)',
-            fontFamily: '"Helvetica Neue", sans-serif',
-            lineHeight: 1.6
-          }}
-        >
+        <section>
           <p
-            style={{
-              marginBottom: '0.7rem',
-              fontSize: '1.8rem',
-              fontWeight: 'bold'
-            }}
+            className={sayClass}
           >
             Hi, my name is
           </p>
           <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem' }}>
             <div style={{ flex: 1 }}>
-              <label style={{ display: 'block', color: Color.darkerGray() }}>
+              <label>
                 First name
               </label>
               <Input
@@ -161,11 +145,11 @@ export default function UsernamePassword({
                 }}
               />
               {firstnameErrorMsg && (
-                <p style={{ color: 'red' }}>{firstnameErrorMsg}</p>
+                <p className={errorClass}>{firstnameErrorMsg}</p>
               )}
             </div>
             <div style={{ flex: 1 }}>
-              <label style={{ display: 'block', color: Color.darkerGray() }}>
+              <label>
                 Last name
               </label>
               <Input
@@ -179,22 +163,18 @@ export default function UsernamePassword({
                 }}
               />
               {lastnameErrorMsg && (
-                <p style={{ color: 'red' }}>{lastnameErrorMsg}</p>
+                <p className={errorClass}>{lastnameErrorMsg}</p>
               )}
             </div>
           </div>
           <p
-            style={{
-              marginBottom: '0.7rem',
-              fontSize: '1.8rem',
-              fontWeight: 'bold'
-            }}
+            className={sayClass}
           >
             {`and I'm a teacher at`}
           </p>
           <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem' }}>
             <div style={{ flex: 1 }}>
-              <label style={{ display: 'block', color: Color.darkerGray() }}>
+              <label>
                 Class name
               </label>
               <Input
@@ -205,7 +185,7 @@ export default function UsernamePassword({
               />
             </div>
             <div style={{ flex: 1 }}>
-              <label style={{ display: 'block', color: Color.darkerGray() }}>
+              <label>
                 Branch name
               </label>
               <Input
@@ -216,7 +196,7 @@ export default function UsernamePassword({
               />
             </div>
           </div>
-          <p style={{ fontSize: '1.8rem', fontWeight: 'bold' }}>
+          <p className={sayClass}>
             I would like to request a teacher account.
           </p>
         </section>
@@ -235,7 +215,7 @@ export default function UsernamePassword({
               }}
             />
             {firstnameErrorMsg && (
-              <p style={{ color: 'red' }}>{firstnameErrorMsg}</p>
+              <p className={errorClass}>{firstnameErrorMsg}</p>
             )}
           </section>
           <section style={{ marginTop: '1rem' }}>
@@ -252,37 +232,17 @@ export default function UsernamePassword({
               }}
             />
             {lastnameErrorMsg && (
-              <p style={{ color: 'red' }}>{lastnameErrorMsg}</p>
+              <p className={errorClass}>{lastnameErrorMsg}</p>
             )}
           </section>
         </div>
       )}
       {verifiedEmail ? (
         <div
-          style={{
-            textAlign: 'center',
-            fontFamily: '"Helvetica Neue", sans-serif',
-            lineHeight: '1.6',
-            marginTop: '3rem',
-            marginBottom: '3rem'
-          }}
+          style={{ marginTop: '2rem' }}
         >
-          <p
-            style={{
-              fontSize: '2rem',
-              fontWeight: 'bold',
-              color: Color.green()
-            }}
-          >
-            Email verified
-          </p>
-          <p
-            style={{
-              color: Color.green(),
-              fontSize: '1.7rem'
-            }}
-          >
-            {`You're all set to create your account!`}
+          <p className={successClass}>
+            Email verified. You're all set to create your account!
           </p>
           {/* one quiet line, once, for a mailbox that already signed up
               several accounts (Classrooms/ClassHint.tsx) */}
@@ -292,25 +252,18 @@ export default function UsernamePassword({
             onNavigate={onCloseSigninModal}
           />
           <div style={{ marginTop: '1.3rem' }}>
-            <span
+            <button
+              type="button"
+              className={linkButtonClass}
               onClick={() => {
                 onSetEmail('');
                 onSetVerifiedEmail('');
                 setEmailSent(false);
                 setDeliveryCheckToken(null);
               }}
-              style={{
-                width: 'fit-content',
-                cursor: 'pointer',
-                color: linkColor
-              }}
-              className={css`
-                font-size: 1.3rem;
-                &:hover {
-                  text-decoration: underline;
-                }
-              `}
-            >{`Use another email address`}</span>
+            >
+              Use another email address
+            </button>
           </div>
         </div>
       ) : emailSent ? (
@@ -339,3 +292,10 @@ export default function UsernamePassword({
     </div>
   );
 }
+
+const sayClass = css`
+  margin: 0 0 calc(10 * var(--px));
+  font-size: calc(17 * var(--px));
+  font-weight: 700;
+  color: var(--tw-ink, #0f172a);
+`;

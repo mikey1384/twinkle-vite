@@ -5,12 +5,14 @@ import { Color } from '~/constants/css';
 
 export default function Password({
   forStudentCard = false,
+  fullWidth = false,
   password,
   reenteredPassword,
   onSetPassword,
   onSetReenteredPassword
 }: {
   forStudentCard?: boolean;
+  fullWidth?: boolean;
   password: string;
   reenteredPassword: string;
   onSetPassword: (password: string) => void;
@@ -58,14 +60,18 @@ export default function Password({
   return (
     <div>
       <section style={{ display: 'flex', justifyContent: 'center' }}>
-        <div style={{ textAlign: 'center' }}>
+        <div
+          style={
+            fullWidth ? { width: '100%' } : { textAlign: 'center' }
+          }
+        >
           <div>
             <label>Password (5 characters or longer)</label>
           </div>
           <Input
             autoFocus
             value={password}
-            style={{ width: 'auto', marginTop: '0.5rem' }}
+            style={{ width: fullWidth ? '100%' : 'auto', marginTop: '0.5rem' }}
             hasError={!!errorMessage}
             placeholder="Password..."
             onChange={(text) => {
@@ -83,7 +89,7 @@ export default function Password({
               <Input
                 value={reenteredPassword}
                 style={{
-                  width: 'auto',
+                  width: fullWidth ? '100%' : 'auto',
                   marginTop: '0.5rem'
                 }}
                 hasError={!!errorMessage}

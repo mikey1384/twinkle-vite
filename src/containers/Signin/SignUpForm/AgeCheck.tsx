@@ -1,15 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
+import Button from '~/components/Button';
+import StepHeading from '../StepHeading';
 import {
   errorClass,
   fieldClass,
-  linkButtonClass,
   noteClass,
-  primaryButtonClass,
   selectClass,
-  stepClass,
-  titleClass
+  stepClass
 } from './stepStyles';
 
 const MONTHS = [
@@ -39,12 +37,9 @@ export interface BirthAnswer {
 // the age achievements (Mikey, 2026-12-22). The server checks it again.
 export default function AgeCheck({
   initial,
-  onBack,
   onContinue
 }: {
   initial?: BirthAnswer | null;
-  // only when there is a step before this one
-  onBack?: () => void;
   onContinue: (birth: BirthAnswer) => void;
 }) {
   const [year, setYear] = useState(initial ? String(initial.birthYear) : '');
@@ -69,26 +64,8 @@ export default function AgeCheck({
 
   return (
     <div className={stepClass}>
-      <div className={titleClass}>When were you born?</div>
-      <div
-        className={css`
-          display: flex;
-          gap: 1rem;
-          width: 100%;
-          max-width: 36rem;
-          margin-top: 0.4rem;
-          > div:first-child {
-            flex: 1.6;
-          }
-          > div {
-            flex: 1;
-            min-width: 0;
-          }
-          @media (max-width: ${mobileMaxWidth}) {
-            gap: 0.7rem;
-          }
-        `}
-      >
+      <StepHeading title="When were you born?" />
+      <div className={birthRowClass}>
         <div className={fieldClass}>
           <label htmlFor="signup-birth-month">Month</label>
           <select
@@ -146,23 +123,13 @@ export default function AgeCheck({
             : "That month doesn't have that many days. Please check the day."}
         </p>
       )}
-      <button
-        type="button"
-        disabled={!ready}
-        onClick={handleContinue}
-        className={primaryButtonClass}
-      >
+      <Button size="lg" stretch disabled={!ready} onClick={handleContinue}>
         Continue
-      </button>
+      </Button>
       <p className={noteClass}>
         Your birthday isn't shown on your profile. If you're 13 or older, we'll
         also send it for approval so you can earn an age achievement.
       </p>
-      {onBack && (
-        <button type="button" onClick={onBack} className={linkButtonClass}>
-          Back
-        </button>
-      )}
     </div>
   );
 
@@ -184,3 +151,14 @@ function localToday() {
     String(now.getDate()).padStart(2, '0')
   ].join('-');
 }
+
+const birthRowClass = css`
+  display: flex;
+  gap: calc(10 * var(--px));
+  > div {
+    flex: 1;
+  }
+  > div:first-child {
+    flex: 1.5;
+  }
+`;

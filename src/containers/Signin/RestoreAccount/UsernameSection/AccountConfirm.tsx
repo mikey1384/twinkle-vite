@@ -27,7 +27,7 @@ export default function AccountConfirm({
   if (isBanned) {
     stateKey = 'banned';
     content = (
-      <div style={{ padding: '2rem', fontWeight: 'bold' }} translate="no">
+      <div style={{ fontWeight: 'bold' }} translate="no">
         That user is banned
       </div>
     );
@@ -37,7 +37,7 @@ export default function AccountConfirm({
   } else if (notExist) {
     stateKey = 'notExist';
     content = (
-      <div style={{ padding: '1rem', fontWeight: 'bold' }} translate="no">
+      <div style={{ fontWeight: 'bold' }} translate="no">
         That user account does not exist
       </div>
     );
@@ -46,7 +46,6 @@ export default function AccountConfirm({
     content = (
       <div
         style={{
-          padding: '1rem',
           fontWeight: 'bold',
           color: Color.darkerGray()
         }}
@@ -54,7 +53,7 @@ export default function AccountConfirm({
       >
         Hello {matchingAccount.username}! Press{' '}
         <span
-          style={{ color: Color.blue(), cursor: 'pointer' }}
+          style={{ color: 'var(--tw-accent-ink)', cursor: 'pointer' }}
           onClick={onNextClick}
         >
           Next
@@ -67,7 +66,7 @@ export default function AccountConfirm({
   return (
     <ErrorBoundary
       componentPath="Signin/RestoreAccount/UsernameSection/AccountConfirm"
-      style={{ fontSize: '2rem', ...style }}
+      style={{ fontSize: '1.6rem', ...style }}
     >
       <div key={stateKey}>{content}</div>
     </ErrorBoundary>

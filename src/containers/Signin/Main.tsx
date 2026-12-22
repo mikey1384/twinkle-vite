@@ -1,19 +1,25 @@
 import React, { useState } from 'react';
 import Button from '~/components/Button';
-import Banner from '~/components/Banner';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import GoogleAuthButton from '~/components/GoogleAuthButton';
 import Icon from '~/components/Icon';
-import { borderRadius, Color } from '~/constants/css';
+import ModalFooter from '~/components/Modal/Footer';
+import { cx } from '@emotion/css';
+import ChoiceRow from './ChoiceRow';
+import GoogleResult from './GoogleResult';
+import StepHeading from './StepHeading';
+import {
+  choiceListClass,
+  errorClass,
+  pageClass,
+  stepClass
+} from './SignUpForm/stepStyles';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { useAppContext } from '~/contexts';
 import { SITE_NAME } from '~/constants/siteBrand';
 const createDevAccountLabel = 'Create dev account';
 const iForgotMyPasswordLabel = 'I forgot my password';
-const noIDontHaveAnAccountLabel = `No, I don't have an account`;
-const welcomeLabel = `Welcome to ${SITE_NAME}. Do you have a ${SITE_NAME} account?`;
-const yesIHaveAnAccountLabel = 'Yes, I have an account';
 
 export default function Main({
   onShowForgotPasswordForm,
@@ -57,127 +63,47 @@ export default function Main({
 
   return (
     <ErrorBoundary componentPath="Signin/Main">
-      <header>{sessionInterruption?.title || welcomeLabel}</header>
-      {sessionInterruption ? (
-        <Banner>{sessionInterruption.message}</Banner>
-      ) : null}
-      {errorMessage ? <Banner>{errorMessage}</Banner> : null}
-      <main
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          paddingBottom: '2rem',
-          minHeight: '25vh'
-        }}
-      >
-        <Button
-          color="logoBlue"
-          variant="soft"
-          tone="raised"
-          style={{ display: 'block', fontSize: '2.7rem', padding: '1rem' }}
-          onClick={onShowLoginForm}
+      <div className={cx(pageClass, stepClass)}>
+        <StepHeading
+          title={sessionInterruption?.title || `Welcome to ${SITE_NAME}`}
         >
-          {sessionInterruption ? 'Sign in again' : yesIHaveAnAccountLabel}
-        </Button>
-        <Button
-          color="pink"
-          variant="soft"
-          tone="raised"
-          style={{ marginTop: '1rem', fontSize: '2.5rem', padding: '1rem' }}
-          onClick={onShowSignUpForm}
-        >
-          {noIDontHaveAnAccountLabel}
-        </Button>
-        {googleCandidates.length > 0 && googleIdToken ? (
-          <div
-            style={{
-              marginTop: '1.6rem',
-              padding: '1.2rem 1.4rem',
-              borderRadius,
-              border: '1px solid var(--ui-border)',
-              background: 'var(--chat-surface-soft, #f8fafc)',
-              textAlign: 'center',
-              width: '100%',
-              maxWidth: '40rem'
+          {sessionInterruption
+            ? sessionInterruption.message
+            : 'Do you have an account?'}
+        </StepHeading>
+        {errorMessage ? (
+          <p role="alert" className={errorClass}>
+            {errorMessage}
+          </p>
+        ) : null}
+        <div className={choiceListClass}>
+          <ChoiceRow
+            icon="user"
+            title={sessionInterruption ? 'Sign in again' : 'Yes, log me in'}
+            description="With your username and password"
+            onClick={onShowLoginForm}
+          />
+          <ChoiceRow
+            icon="user-plus"
+            title="No, I'm new here"
+            description="Create an account"
+            onClick={onShowSignUpForm}
+          />
+        </div>
+        {(googleCandidates.length > 0 && googleIdToken) || googleNoAccount ? (
+          <GoogleResult
+            candidates={googleIdToken ? googleCandidates : []}
+            noAccountEmail={googleNoAccount?.email}
+            loading={loggingInWithGoogle}
+            onPick={(userId) => handleGoogleLogin(googleIdToken!, userId)}
+            onCreate={() => {
+              if (googleNoAccount && onShowSignupWithGoogleEmail) {
+                onShowSignupWithGoogleEmail(googleNoAccount);
+              } else {
+                onShowSignUpForm();
+              }
             }}
-          >
-            <div
-              style={{
-                fontWeight: 700,
-                fontSize: '1.5rem',
-                marginBottom: '0.8rem',
-                color: Color.darkerGray()
-              }}
-            >
-              Choose your Twinkle account
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '0.8rem',
-                justifyContent: 'center'
-              }}
-            >
-              {googleCandidates.map((candidate) => (
-                <Button
-                  key={candidate.id}
-                  variant="soft"
-                  tone="raised"
-                  color="logoBlue"
-                  loading={loggingInWithGoogle}
-                  onClick={() => handleGoogleLogin(googleIdToken, candidate.id)}
-                >
-                  {candidate.username}
-                </Button>
-              ))}
-            </div>
-          </div>
-        ) : googleNoAccount ? (
-          <div
-            style={{
-              marginTop: '1.6rem',
-              padding: '1.2rem 1.4rem',
-              borderRadius,
-              border: '1px solid #f2cc8f',
-              background: '#fff8eb',
-              color: '#7c4a03',
-              fontSize: '1.4rem',
-              lineHeight: 1.45,
-              textAlign: 'center',
-              width: '100%',
-              maxWidth: '42rem'
-            }}
-          >
-            <div>
-              No Twinkle account is linked to <b>{googleNoAccount.email}</b>{' '}
-              yet.
-            </div>
-            <div
-              style={{
-                marginTop: '0.9rem',
-                display: 'flex',
-                justifyContent: 'center'
-              }}
-            >
-              <Button
-                variant="soft"
-                tone="raised"
-                color="logoBlue"
-                onClick={() => {
-                  if (onShowSignupWithGoogleEmail) {
-                    onShowSignupWithGoogleEmail(googleNoAccount);
-                  } else {
-                    onShowSignUpForm();
-                  }
-                }}
-              >
-                Create an account with this Google email
-              </Button>
-            </div>
-          </div>
+          />
         ) : (
           <GoogleAuthButton
             mode="signin"
@@ -188,33 +114,21 @@ export default function Main({
         )}
         {import.meta.env.DEV ? (
           <Button
-            color="green"
+            color="success"
             variant="soft"
-            tone="raised"
             loading={creatingDevAccount}
-            style={{ marginTop: '1rem', fontSize: '2rem', padding: '1rem' }}
             onClick={handleCreateDevAccount}
           >
             <Icon icon="user-plus" />
-            <span style={{ marginLeft: '0.7rem' }}>
-              {createDevAccountLabel}
-            </span>
+            <span>{createDevAccountLabel}</span>
           </Button>
         ) : null}
-        <Button
-          color="purple"
-          variant="soft"
-          tone="raised"
-          style={{
-            marginTop: '1.5rem',
-            fontSize: '2rem',
-            padding: '1rem'
-          }}
-          onClick={onShowForgotPasswordForm}
-        >
+      </div>
+      <ModalFooter>
+        <Button variant="ghost" color="theme" onClick={onShowForgotPasswordForm}>
           {iForgotMyPasswordLabel}
         </Button>
-      </main>
+      </ModalFooter>
     </ErrorBoundary>
   );
 

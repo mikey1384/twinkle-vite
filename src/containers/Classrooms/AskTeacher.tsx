@@ -8,7 +8,7 @@ import ModalFooter from '~/components/Modal/Footer';
 import ProfilePic from '~/components/ProfilePic';
 import Input from '~/components/Texts/Input';
 import { useAppContext } from '~/contexts';
-import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
+import { Color, borderRadius } from '~/constants/css';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import {
   clearClassAsk,
@@ -16,6 +16,12 @@ import {
   storeClassAsk,
   type StoredClassAsk
 } from './shared';
+import {
+  bodyClass,
+  errorClass,
+  noteClass,
+  titleClass
+} from '~/containers/Signin/SignUpForm/stepStyles';
 
 interface Teacher {
   userId: number;
@@ -137,30 +143,30 @@ export default function AskTeacher({
       <div className={columnClass}>
         {answer.state === 'ready' ? (
           <>
-            <h2 className={headingClass}>{teacherName} said yes!</h2>
-            <p className={leadClass}>
+            <h2 className={titleClass}>{teacherName} said yes!</h2>
+            <p className={bodyClass}>
               Choose a username and a password, and you’re in.
             </p>
           </>
         ) : answer.state === 'waiting' ? (
           <>
             <Loading style={{ height: '6rem' }} />
-            <h2 className={headingClass}>{teacherName} has been asked</h2>
-            <p className={leadClass}>
+            <h2 className={titleClass}>{teacherName} has been asked</h2>
+            <p className={bodyClass}>
               When your teacher says yes, a Join button shows up here. You can
               close this and come back later.
             </p>
-            <p className={quietClass}>
+            <p className={noteClass}>
               In class right now? Your teacher can show you the class code
               instead.
             </p>
           </>
         ) : (
           <>
-            <h2 className={headingClass}>
+            <h2 className={titleClass}>
               Get the class code from your teacher
             </h2>
-            <p className={leadClass}>
+            <p className={bodyClass}>
               Ask {teacherName || 'your teacher'} to show the class code in
               class, then type it in.
             </p>
@@ -170,7 +176,7 @@ export default function AskTeacher({
           {answer.state === 'waiting' && (
             <Button
               variant="ghost"
-              color="darkerGray"
+              color="neutral"
               onClick={handleAskSomeoneElse}
             >
               Ask someone else
@@ -181,7 +187,7 @@ export default function AskTeacher({
               Join {teacherName}’s class
             </Button>
           ) : (
-            <Button color="logoBlue" variant="soft" onClick={onUseClassCode}>
+            <Button color="theme" variant="soft" onClick={onUseClassCode}>
               I have a class code
             </Button>
           )}
@@ -205,7 +211,7 @@ export default function AskTeacher({
           </b>
           <Button
             variant="ghost"
-            color="darkerGray"
+            color="neutral"
             size="sm"
             onClick={() => {
               setTeacher(null);
@@ -215,7 +221,7 @@ export default function AskTeacher({
             Change
           </Button>
         </div>
-        <label className={labelClass} htmlFor="ask-first-name">
+        <label htmlFor="ask-first-name">
           Your first name
         </label>
         <Input
@@ -229,7 +235,7 @@ export default function AskTeacher({
             setFirstName(text);
           }}
         />
-        <label className={labelClass} htmlFor="ask-note">
+        <label htmlFor="ask-note">
           A short note for your teacher (you can skip this)
         </label>
         <Input
@@ -242,13 +248,13 @@ export default function AskTeacher({
             if (event.key === 'Enter' && ready) handleSend();
           }}
         />
-        <p className={quietClass}>
+        <p className={noteClass}>
           {teacher.username} will see your first name and your note.
         </p>
         {error && <p className={errorClass}>{error}</p>}
         <Footer onBack={onBack}>
           <Button
-            color="logoBlue"
+            color="theme"
             loading={sending}
             disabled={!ready}
             onClick={handleSend}
@@ -262,7 +268,7 @@ export default function AskTeacher({
 
   return (
     <div className={columnClass}>
-      <h2 className={headingClass}>Who is your Twinkle teacher?</h2>
+      <h2 className={titleClass}>Who is your Twinkle teacher?</h2>
       <Input
         autoFocus
         value={searchText}
@@ -277,10 +283,11 @@ export default function AskTeacher({
           teachers.map((found) => (
             <Button
               key={found.userId}
-              variant="soft"
-              color="logoBlue"
+              variant="outline"
+              color="neutral"
+              tone="raised"
               stretch
-              uppercase={false}
+              style={{ height: 'auto', padding: 'calc(10 * var(--px))' }}
               onClick={() => setTeacher(found)}
             >
               <span className={rowClass}>
@@ -295,12 +302,12 @@ export default function AskTeacher({
             </Button>
           ))
         ) : teachers ? (
-          <p className={quietClass}>
+          <p className={noteClass}>
             No teacher found. Check the spelling, or get a class code from your
             teacher.
           </p>
         ) : (
-          <p className={quietClass}>
+          <p className={noteClass}>
             Type at least 2 letters. Only Twinkle teachers show up here.
           </p>
         )}
@@ -361,7 +368,7 @@ function Footer({
     <ModalFooter>
       <Button
         variant="ghost"
-        color="darkerGray"
+        color="neutral"
         style={{ marginRight: 'auto' }}
         onClick={onBack}
       >
@@ -374,47 +381,11 @@ function Footer({
 
 const columnClass = css`
   width: 100%;
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 1rem 0 0.5rem;
+  
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 1rem;
-`;
-const headingClass = css`
-  margin: 0;
-  font-size: 2.1rem;
-  font-weight: 700;
-  text-align: center;
-  color: ${Color.black()};
-  @media (max-width: ${mobileMaxWidth}) {
-    font-size: 1.9rem;
-  }
-`;
-const leadClass = css`
-  margin: 0;
-  font-size: 1.6rem;
-  line-height: 1.5;
-  text-align: center;
-  color: ${Color.darkerGray()};
-`;
-const quietClass = css`
-  margin: 0;
-  font-size: 1.4rem;
-  line-height: 1.5;
-  text-align: center;
-  color: ${Color.darkGray()};
-`;
-const labelClass = css`
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: ${Color.darkerGray()};
-`;
-const errorClass = css`
-  margin: 0;
-  font-size: 1.4rem;
-  text-align: center;
-  color: red;
 `;
 const resultsClass = css`
   min-height: 9rem;

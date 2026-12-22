@@ -8,10 +8,13 @@ const usernameAlreadyTakenLabel = 'That username is already taken';
 
 export default function Username({
   username,
+  fullWidth = false,
   isUsernameAvailable,
   onSetUsername,
   onSetIsUsernameAvailable
 }: {
+  // the sign-in window's look; the class join page centers a short field
+  fullWidth?: boolean;
   isUsernameAvailable: boolean;
   username: string;
   onSetUsername: (username: string) => void;
@@ -60,16 +63,16 @@ export default function Username({
         style={{
           display: 'flex',
           justifyContent: 'center',
-          textAlign: 'center'
+          textAlign: fullWidth ? 'left' : 'center'
         }}
       >
-        <div>
+        <div style={fullWidth ? { width: '100%' } : undefined}>
           <div>
             <label>Enter your username</label>
           </div>
           <Input
             value={username}
-            style={{ width: 'auto' }}
+            style={{ width: fullWidth ? '100%' : 'auto' }}
             autoFocus
             hasError={!!errorMessage}
             placeholder="Username..."
@@ -79,7 +82,13 @@ export default function Username({
             }}
           />
           {isUsernameAvailable && (
-            <div style={{ display: 'inline-block' }}>
+            <div
+              style={{
+                display: 'inline-block',
+                marginTop: fullWidth ? '0.8rem' : undefined,
+                marginLeft: fullWidth ? '-1rem' : undefined
+              }}
+            >
               <div
                 style={{
                   display: 'flex',

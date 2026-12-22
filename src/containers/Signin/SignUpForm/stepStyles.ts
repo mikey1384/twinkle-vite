@@ -1,129 +1,166 @@
 import { css } from '@emotion/css';
-import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
 
-// The sign-up steps (InvitePass, AgeCheck, UnderFourteen, GuardianConsent) share
-// one look: a centred column, a big title, short copy, one blue button.
+// The sign-in window's look (log in, sign up, account recovery), drawn from
+// the shared --tw-* tokens (styles/twinkleUiTokens.css) like the newer screens:
+// one left-aligned column, a bold heading, plain rows and fields.
+
+// Wraps every page of the window. Fields read their borders from --ui-border,
+// so an error border set by Input still wins.
+export const pageClass = css`
+  --ui-border: var(--tw-line-strong, #cbd5e1);
+  --ui-border-strong: var(--tw-accent, #418ceb);
+  width: 100%;
+  max-width: calc(440 * var(--px));
+  margin: 0 auto;
+  padding: calc(8 * var(--px)) 0;
+  font-family: var(--tw-font-ui);
+  color: var(--tw-body, #334155);
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: calc(8 * var(--px)); /* lines up with the title bar */
+  }
+  label {
+    display: block;
+    margin-bottom: calc(6 * var(--px));
+    font-size: calc(14 * var(--px));
+    font-weight: 700;
+    color: var(--tw-ink-2, #1e293b);
+  }
+  input:not([type='checkbox']):not([type='radio']) {
+    min-height: calc(46 * var(--px));
+    padding: calc(8 * var(--px)) calc(14 * var(--px));
+    font-size: calc(16 * var(--px));
+    border-radius: var(--tw-radius-md, 12px);
+    background: var(--tw-surface, #ffffff);
+    &::placeholder {
+      color: var(--tw-muted, #64748b);
+    }
+    &:focus {
+      box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
+    }
+  }
+`;
+
 export const stepClass = css`
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 1.2rem;
+  gap: calc(16 * var(--px));
+  width: 100%;
 `;
 
 export const titleClass = css`
-  font-size: 2.6rem;
-  font-weight: 700;
-  color: ${Color.darkerGray()};
+  margin: 0;
+  font-family: var(--tw-font-ui);
+  font-size: calc(24 * var(--px));
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--tw-ink, #0f172a);
+  overflow-wrap: anywhere;
   @media (max-width: ${mobileMaxWidth}) {
-    font-size: 2rem;
+    font-size: calc(21 * var(--px));
   }
 `;
 
 export const bodyClass = css`
-  max-width: 46rem;
   margin: 0;
-  font-size: 1.6rem;
-  line-height: 1.5;
-  color: ${Color.darkerGray()};
+  font-size: calc(15 * var(--px));
+  line-height: 1.55;
+  color: var(--tw-body, #334155);
+  overflow-wrap: anywhere;
 `;
 
 export const noteClass = css`
-  max-width: 46rem;
   margin: 0;
-  font-size: 1.4rem;
+  font-size: calc(13.5 * var(--px));
   line-height: 1.5;
-  color: ${Color.darkGray()};
+  color: var(--tw-muted, #64748b);
 `;
 
 export const errorClass = css`
-  max-width: 46rem;
   margin: 0;
-  font-size: 1.4rem;
-  color: #c0392b;
+  font-size: calc(14 * var(--px));
+  line-height: 1.5;
+  color: var(--tw-danger-ink, #b91c1c);
 `;
 
-export const primaryButtonClass = css`
-  margin-top: 0.8rem;
-  background-color: #0088ee;
-  color: #fff;
-  border: none;
-  padding: 12px 28px;
-  font-size: 1.9rem;
+export const successClass = css`
+  margin: 0;
+  font-size: calc(14 * var(--px));
   font-weight: 700;
-  border-radius: ${borderRadius};
-  cursor: pointer;
-  &:hover:not(:disabled),
-  &:focus-visible {
-    background-color: #0066bb;
-  }
-  &:focus-visible {
-    outline: 3px solid #99ccff;
-    outline-offset: 2px;
-  }
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
+  color: var(--tw-success-ink, #15803d);
 `;
 
 export const linkButtonClass = css`
+  align-self: flex-start;
+  padding: 0;
   background: none;
   border: none;
-  color: ${Color.darkGray()};
-  font-size: 1.3rem;
-  text-decoration: underline;
+  color: var(--tw-accent-ink, #2563eb);
+  font-size: calc(14 * var(--px));
+  font-weight: 600;
   cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+  }
   &:focus-visible {
-    outline: 3px solid #99ccff;
-    outline-offset: 2px;
+    outline: none;
     border-radius: 4px;
+    box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
   }
 `;
 
 export const fieldClass = css`
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
   width: 100%;
-  max-width: 36rem;
-  text-align: left;
-  label {
-    font-size: 1.4rem;
-    color: ${Color.darkerGray()};
+  min-width: 0;
+`;
+
+// two fields side by side
+export const fieldRowClass = css`
+  display: flex;
+  gap: calc(12 * var(--px));
+  > div {
+    flex: 1;
+    min-width: 0;
   }
 `;
 
 export const selectClass = css`
   width: 100%;
-  font-size: 1.7rem;
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
-  background: #fff;
-  color: ${Color.darkerGray()};
+  min-height: calc(46 * var(--px));
+  padding: calc(8 * var(--px)) calc(10 * var(--px));
+  font-size: calc(16 * var(--px));
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
+  border-radius: var(--tw-radius-md, 12px);
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-ink-2, #1e293b);
   cursor: pointer;
   &:focus-visible {
-    outline: 3px solid #99ccff;
-    outline-offset: 1px;
+    outline: none;
+    border-color: var(--tw-accent, #418ceb);
+    box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
   }
 `;
 
-// A choice button's two lines: what it is, and a short explanation.
-export const choiceTextClass = css`
+// a quiet divider with a word in it ("or", "Other ways to join")
+export const dividerClass = css`
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--px));
+  font-size: calc(13 * var(--px));
+  font-weight: 600;
+  color: var(--tw-muted, #64748b);
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--tw-line, #e2e8f0);
+  }
+`;
+
+export const choiceListClass = css`
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  margin-left: 1rem;
-  text-align: left;
-  line-height: 1.3;
-  b {
-    font-size: 1.5rem;
-  }
-  small {
-    font-size: 1.2rem;
-    font-weight: 400;
-    opacity: 0.85;
-  }
+  gap: calc(10 * var(--px));
 `;

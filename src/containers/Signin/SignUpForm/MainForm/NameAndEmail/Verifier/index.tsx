@@ -1,8 +1,6 @@
 import React from 'react';
-import { css } from '@emotion/css';
-import { Color, mobileMaxWidth } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import { bodyClass, linkButtonClass } from '../../../stepStyles';
 import VerificationInput from './VerificationInput';
 
 export default function Verifier({
@@ -24,42 +22,19 @@ export default function Verifier({
     familyName?: string;
   }) => void;
 }) {
-  const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
-  const linkColor = linkRole.getColor() || Color.logoBlue();
-
   return (
     <ErrorBoundary componentPath="Signin/SignUpForm/MainForm/NameAndEmail/Verifier">
-      <div
-        className={css`
-          width: 100%;
-          text-align: center;
-          font-size: 1.7rem;
-          font-weight: bold;
-          @media (max-width: ${mobileMaxWidth}) {
-            font-size: 1.5rem;
-          }
-        `}
-      >
-        <div style={{ marginTop: '3.5rem' }}>
-          <p>
-            An email with a 6-digit number was sent to{' '}
-            <span
-              onClick={handleEmailClick}
-              style={{ color: linkColor, cursor: 'pointer' }}
-              className={css`
-                &:hover {
-                  text-decoration: underline;
-                }
-              `}
-            >
-              {email}
-            </span>
-          </p>
-          <p style={{ marginTop: '0.5rem' }}>
-            Enter the number in the field below
-          </p>
-        </div>
-      </div>
+      <p className={bodyClass} style={{ marginTop: '2rem' }}>
+        We sent a 6-digit number to{' '}
+        <button
+          type="button"
+          onClick={handleEmailClick}
+          className={linkButtonClass}
+        >
+          {email}
+        </button>
+        . Type it below.
+      </p>
       <VerificationInput
         email={email}
         deliveryCheckToken={deliveryCheckToken}

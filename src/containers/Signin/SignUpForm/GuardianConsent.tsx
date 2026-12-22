@@ -1,6 +1,7 @@
 import { getReferralBuildId } from '~/helpers/appReferral';
 import React, { useEffect, useRef, useState } from 'react';
 import { css, cx, keyframes } from '@emotion/css';
+import Button from '~/components/Button';
 import Input from '~/components/Texts/Input';
 import Icon from '~/components/Icon';
 import {
@@ -22,7 +23,6 @@ import {
   fieldClass,
   linkButtonClass,
   noteClass,
-  primaryButtonClass,
   stepClass,
   titleClass
 } from './stepStyles';
@@ -124,7 +124,6 @@ export default function GuardianConsent({
   birthYear,
   birthMonth,
   birthDate,
-  changeLabel,
   initialFirstName,
   lang = 'en',
   variant = 'step',
@@ -141,10 +140,9 @@ export default function GuardianConsent({
   birthYear: number;
   birthMonth: number;
   birthDate?: string;
-  // the way back, when it isn't to the birth date
-  changeLabel?: string;
   initialFirstName?: string;
-  onChangeBirth: () => void;
+  // left out when the window's footer has the way back
+  onChangeBirth?: () => void;
   onApproved: (consent: {
     consentId: number;
     secret: string;
@@ -267,11 +265,10 @@ export default function GuardianConsent({
             {errorMessage}
           </p>
         )}
-        <button
-          type="button"
+        <PrimaryButton
+          variant={variant}
           disabled={!canSend}
           onClick={handleSend}
-          className={sc.primary}
         >
           {sending ? (
             <>
@@ -281,14 +278,12 @@ export default function GuardianConsent({
           ) : (
             t.send
           )}
-        </button>
-        <button
-          type="button"
-          onClick={onChangeBirth}
-          className={sc.link}
-        >
-          {changeLabel || t.wrongBirth}
-        </button>
+        </PrimaryButton>
+        {onChangeBirth && (
+          <button type="button" onClick={onChangeBirth} className={sc.link}>
+            {t.wrongBirth}
+          </button>
+        )}
       </div>
     );
   }
@@ -299,8 +294,9 @@ export default function GuardianConsent({
         <Icon
           icon="paper-plane"
           className={css`
+            align-self: flex-start;
             font-size: 3.4rem;
-            color: #0088ee;
+            color: var(--tw-accent, #418ceb);
             animation: ${float} 2.4s ease-in-out infinite;
             @media (prefers-reduced-motion: reduce) {
               animation: none;
@@ -348,20 +344,20 @@ export default function GuardianConsent({
         <Icon
           icon="check"
           className={css`
+            align-self: flex-start;
             font-size: 3.4rem;
             color: ${Color.green()};
           `}
         />
         <div className={sc.title}>{t.approvedTitle}</div>
         <p className={sc.body}>{approvedBody || t.approvedBody}</p>
-        <button
-          type="button"
+        <PrimaryButton
+          variant={variant}
           autoFocus
           onClick={handleContinue}
-          className={sc.primary}
         >
           {t.continue}
-        </button>
+        </PrimaryButton>
       </div>
     );
   }
@@ -377,14 +373,13 @@ export default function GuardianConsent({
       <div className={sc.title}>{title}</div>
       <p className={sc.body}>{body}</p>
       {phase !== 'used' && (
-        <button
-          type="button"
+        <PrimaryButton
+          variant={variant}
           autoFocus
           onClick={handleAskAgain}
-          className={sc.primary}
         >
           {t.askAgain}
-        </button>
+        </PrimaryButton>
       )}
     </div>
   );
@@ -452,11 +447,40 @@ export default function GuardianConsent({
   }
 }
 
+function PrimaryButton({
+  variant,
+  children,
+  ...props
+}: {
+  variant: 'step' | 'card';
+  disabled?: boolean;
+  autoFocus?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  if (variant === 'card') {
+    return (
+      <button type="button" className={CARD_STYLES.primary} {...props}>
+        {children}
+      </button>
+    );
+  }
+  return (
+    <Button
+      size="lg"
+      stretch
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
 const STEP_STYLES = {
   step: stepClass,
   title: titleClass,
   body: bodyClass,
-  primary: primaryButtonClass,
   link: linkButtonClass,
   note: noteClass,
   field: fieldClass,

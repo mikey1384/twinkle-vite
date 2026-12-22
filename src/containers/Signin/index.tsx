@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import Modal from '~/components/Modal';
-import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import LoginForm from './LoginForm';
 import SignUpForm from './SignUpForm';
 import RestoreAccount from './RestoreAccount';
@@ -13,7 +12,12 @@ import {
 } from '~/helpers/userDataHelpers';
 import { takeOpenToSignup } from '~/helpers/signupPasses';
 
-const createYourAccountLabel = 'Create your account';
+const TITLES: Record<string, string> = {
+  main: 'Log in or sign up',
+  login: 'Log in',
+  signUp: 'Create your account',
+  restore: 'Reset your password'
+};
 
 export default function Signin({ onHide }: { onHide: () => void }) {
   const sessionInterruption = useAppContext(
@@ -79,11 +83,8 @@ export default function Signin({ onHide }: { onHide: () => void }) {
         isOpen
         onClose={handleModalClose}
         closeOnBackdropClick={!username}
-        // Sign-up uses the standard Modal layout (title bar, body, footer);
-        // the other pages keep the legacy layout for now.
-        hasHeader={isSignUp}
-        title={isSignUp ? createYourAccountLabel : undefined}
-        bodyPadding={isSignUp ? undefined : 0}
+        title={TITLES[currentPage]}
+        style={{ maxWidth: 'calc(520 * var(--px))' }}
       >
         {isSignUp ? (
           <SignUpForm
@@ -119,7 +120,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
             onShowLoginForm={() => setCurrentPage('login')}
           />
         ) : (
-          <LegacyModalLayout>
+          <>
             {currentPage === 'main' && (
               <Main
                 onShowLoginForm={() => setCurrentPage('login')}
@@ -153,7 +154,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
                 onHide={handleRestoreClose}
               />
             )}
-          </LegacyModalLayout>
+          </>
         )}
       </Modal>
     </ErrorBoundary>

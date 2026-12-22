@@ -582,11 +582,11 @@ test('an interrupted session exposes no cached authenticated identity', () => {
   assert.match(signin, /sessionInterruption=\{[\s\S]*requiresCredentialReentry/);
   assert.match(
     loginForm,
-    /sessionInterruption\?\.title \|\| yourUsernameAndPasswordLabel/
+    /title=\{sessionInterruption\?\.title \|\| 'Welcome back'\}/
   );
   assert.match(
     loginForm,
-    /<Banner color="logoBlue">\{sessionInterruption\.message\}<\/Banner>/
+    /<StepHeading[^>]*>\s*\{sessionInterruption\?\.message\}\s*<\/StepHeading>/
   );
   assert.match(
     signin,

@@ -1,4 +1,7 @@
 import { clearAppReferral, getReferralBuildId } from '~/helpers/appReferral';
+import ChoiceRow from '../../ChoiceRow';
+import StepHeading from '../../StepHeading';
+import { dividerClass, errorClass, stepClass } from '../stepStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import Username from './Username';
 import Password from './Password';
@@ -18,7 +21,7 @@ import { useAppContext } from '~/contexts';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
-import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
+import { borderRadius } from '~/constants/css';
 import { clearGuardianConsent, clearSignupInvite } from '~/helpers/signupPasses';
 import {
   clearAmbassadorAttribution,
@@ -246,35 +249,15 @@ export default function MainForm({
   ]);
 
   return (
-    <div>
-      <div
-        className={css`
-          text-align: center;
-          font-family: 'Roboto', sans-serif;
-          font-size: ${
-            (displayedPage === 'name_and_email' ||
-              displayedPage === 'google_finish') &&
-            userType === 'mentor'
-              ? '2.2rem'
-              : '2.5rem'
-          };
-          margin-bottom: 20px;
-          color: #333333;
-          font-weight: 500;
-          @media (max-width: ${mobileMaxWidth}) {
-            font-size: 2rem;
-          }
-        `}
-      >
-        {displayedTitle}
-      </div>
+    <div className={stepClass}>
+      <StepHeading title={displayedTitle} />
       {displayedPage === 'choose_method' && (
         <div
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            padding: '0.5rem 0 1rem'
+            gap: 'calc(18 * var(--px))'
           }}
         >
           <GoogleAuthButton
@@ -285,44 +268,24 @@ export default function MainForm({
             onCredential={handleGoogleChooseSignup}
             onError={(msg) => setErrorMessage(msg)}
           />
-          <div
-            className={css`
-              width: 100%;
-              max-width: 34rem;
-              display: flex;
-              align-items: center;
-              gap: 1rem;
-              margin: 2rem 0 1.4rem;
-              color: ${Color.gray()};
-              font-size: 1.3rem;
-              &::before,
-              &::after {
-                content: '';
-                flex: 1;
-                height: 1px;
-                background: var(--ui-border);
-              }
-            `}
-          >
-            <span>or</span>
+          <div className={dividerClass} style={{ width: '100%' }}>
+            or
           </div>
-          <Button
-            variant="soft"
-            tone="raised"
-            color="logoBlue"
+          <ChoiceRow
+            icon="user"
+            title="Use a username & password"
+            description="You'll verify an email with a code"
             disabled={verifyingGoogle}
             onClick={() => {
               setErrorMessage('');
               onSetIsGoogleSignup(false);
               setDisplayedPage('username');
             }}
-          >
-            Sign up with username &amp; password
-          </Button>
+          />
         </div>
       )}
       {displayedPage === 'google_finish' && (
-        <div style={{ maxWidth: '48rem', margin: '0 auto' }}>
+        <div>
           <div
             style={{
               display: 'flex',
@@ -333,9 +296,9 @@ export default function MainForm({
               padding: '0.9rem 1.2rem',
               marginBottom: '1.8rem',
               borderRadius,
-              background: '#eefbf3',
-              border: '1px solid #a7e3be',
-              color: '#1b5e38',
+              background: 'var(--tw-success-tint)',
+              border: '1px solid var(--tw-success-border)',
+              color: 'var(--tw-success-ink)',
               fontSize: '1.35rem'
             }}
           >
@@ -361,6 +324,7 @@ export default function MainForm({
             </span>
           </div>
           <Username
+            fullWidth
             username={username}
             isUsernameAvailable={isUsernameAvailable}
             onSetIsUsernameAvailable={onSetIsUsernameAvailable}
@@ -383,7 +347,7 @@ export default function MainForm({
                 onChange={(text) => onSetFirstname(text)}
               />
               {googleFirstnameError && (
-                <p style={{ color: 'red', fontSize: '1.25rem' }}>
+                <p className={errorClass}>
                   {googleFirstnameError}
                 </p>
               )}
@@ -398,7 +362,7 @@ export default function MainForm({
                 onChange={(text) => onSetLastname(text.trim())}
               />
               {googleLastnameError && (
-                <p style={{ color: 'red', fontSize: '1.25rem' }}>
+                <p className={errorClass}>
                   {googleLastnameError}
                 </p>
               )}
@@ -437,6 +401,7 @@ export default function MainForm({
       )}
       {displayedPage === 'username' && (
         <Username
+            fullWidth
           username={username}
           isUsernameAvailable={isUsernameAvailable}
           onSetIsUsernameAvailable={onSetIsUsernameAvailable}
@@ -445,6 +410,7 @@ export default function MainForm({
       )}
       {displayedPage === 'password' && (
         <Password
+          fullWidth
           password={password}
           reenteredPassword={reenteredPassword}
           onSetPassword={onSetPassword}
@@ -501,7 +467,7 @@ export default function MainForm({
         </div>
       )}
       {errorMessage && (
-        <p style={{ color: 'red', textAlign: 'center', marginTop: '1rem' }}>
+        <p role="alert" className={errorClass}>
           {errorMessage}
         </p>
       )}
@@ -523,22 +489,20 @@ export default function MainForm({
       {/* the same Back and Next as before, in the window's footer */}
       <ModalFooter>
         <Button
-          variant="soft"
-          tone="raised"
-          color="redOrange"
+          variant="ghost"
           style={{ marginRight: 'auto' }}
           onClick={handlePrevious}
         >
           <Icon icon="chevron-left" />
-          <span style={{ marginLeft: '0.7rem' }}>Back</span>
+          <span>Back</span>
         </Button>
-        <Button variant="ghost" color="orange" onClick={onShowLoginForm}>
+        {displayedPage === 'choose_method' && (
+          <Button variant="ghost" color="theme" onClick={onShowLoginForm}>
           I already have an account
         </Button>
+        )}
         {displayedPage !== 'choose_method' && (
           <Button
-            variant="soft"
-            tone="raised"
             disabled={
               (displayedPage === 'google_finish' && isGoogleFinishIncomplete) ||
               (displayedPage === 'username' && !isUsernameAvailable) ||
@@ -548,10 +512,10 @@ export default function MainForm({
                 isEmailAndNamePageIncomplete)
             }
             loading={signingUp}
-            color={isOnFinalPage ? 'green' : 'logoBlue'}
+            color={isOnFinalPage ? 'success' : 'theme'}
             onClick={handleNext}
           >
-            <span style={{ marginRight: '0.7rem' }}>
+            <span>
               {isOnFinalPage ? createMyAccountLabel : 'Next'}
             </span>
             <Icon icon="chevron-right" />

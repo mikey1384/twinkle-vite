@@ -3,20 +3,23 @@ import Button from '~/components/Button';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import GoogleAuthButton from '~/components/GoogleAuthButton';
 import Input from '~/components/Texts/Input';
-import Banner from '~/components/Banner';
-import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
+import ModalFooter from '~/components/Modal/Footer';
+import GoogleResult from './GoogleResult';
+import StepHeading from './StepHeading';
+import {
+  errorClass,
+  linkButtonClass,
+  pageClass,
+  stepClass
+} from './SignUpForm/stepStyles';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { useAppContext } from '~/contexts';
 import type { SessionInterruption } from '~/helpers/sessionInterruption';
-import { css } from '@emotion/css';
-const enterYourUsernameLabel = 'Enter your username';
-const enterYourPasswordLabel = 'Enter your password';
+import { cx } from '@emotion/css';
 const iDontHaveAnAccountLabel = `I don't have an account`;
 const iForgotMyPasswordLabel = 'I forgot my password';
-const logMeInLabel = 'Log me in!';
-const yourUsernameAndPasswordLabel = `What's your username and password?`;
 
 export default function LoginForm({
   sessionInterruption,
@@ -58,38 +61,22 @@ export default function LoginForm({
 
   return (
     <ErrorBoundary componentPath="Signin/LoginForm">
-      <header>
-        {sessionInterruption?.title || yourUsernameAndPasswordLabel}
-      </header>
-      {sessionInterruption ? (
-        <Banner color="logoBlue">{sessionInterruption.message}</Banner>
-      ) : null}
-      {errorMessage && (
-        <Banner>
-          {typeof errorMessage === 'string'
-            ? errorMessage
-            : 'Server connection failed. Make sure your internet is connected'}
-        </Banner>
-      )}
-      <main
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          minHeight: '25vh'
-        }}
-      >
-        <div style={{ width: '100%' }}>
-          <div>
+      <div className={cx(pageClass, stepClass)}>
+        <StepHeading title={sessionInterruption?.title || 'Welcome back'}>
+          {sessionInterruption?.message}
+        </StepHeading>
+        <div>
+          <label htmlFor="login-username">Username</label>
             <Input
+              id="login-username"
+              autoFocus={!username}
+              autoComplete="username"
               name="username"
               value={username}
               onChange={(text) => {
                 setErrorMessage('');
                 onSetUsername(text);
               }}
-              placeholder={enterYourUsernameLabel}
               onKeyPress={(event: any) => {
                 if (
                   !stringIsEmpty(username) &&
@@ -101,15 +88,17 @@ export default function LoginForm({
               }}
             />
           </div>
-          <div style={{ marginTop: '1rem' }}>
+          <div>
+            <label htmlFor="login-password">Password</label>
             <Input
+              id="login-password"
+              autoFocus={!!username}
               name="password"
               value={password}
               onChange={(text) => {
                 setErrorMessage('');
                 setPassword(text);
               }}
-              placeholder={enterYourPasswordLabel}
               type="password"
               onKeyPress={(event: any) => {
                 if (
@@ -122,143 +111,57 @@ export default function LoginForm({
               }}
             />
           </div>
-          {googleCandidates.length > 0 && googleIdToken ? (
-            <div
-              style={{
-                marginTop: '1.6rem',
-                padding: '1.2rem 1.4rem',
-                borderRadius,
-                border: '1px solid var(--ui-border)',
-                background: 'var(--chat-surface-soft, #f8fafc)',
-                textAlign: 'center'
-              }}
-            >
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: '1.5rem',
-                  marginBottom: '0.8rem',
-                  color: Color.darkerGray()
-                }}
-              >
-                Choose your Twinkle account
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '0.8rem',
-                  justifyContent: 'center'
-                }}
-              >
-                {googleCandidates.map((candidate) => (
-                  <Button
-                    key={candidate.id}
-                    variant="soft"
-                    tone="raised"
-                    color="logoBlue"
-                    loading={loggingIn}
-                    onClick={() =>
-                      handleGoogleLogin(googleIdToken, candidate.id)
-                    }
-                  >
-                    {candidate.username}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ) : googleNoAccount ? (
-            <div
-              style={{
-                marginTop: '1.6rem',
-                padding: '1.2rem 1.4rem',
-                borderRadius,
-                border: '1px solid #f2cc8f',
-                background: '#fff8eb',
-                color: '#7c4a03',
-                fontSize: '1.4rem',
-                lineHeight: 1.45,
-                textAlign: 'center'
-              }}
-            >
-              <div>
-                No Twinkle account is linked to{' '}
-                <b>{googleNoAccount.email}</b> yet.
-              </div>
-              <div
-                style={{
-                  marginTop: '0.9rem',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  gap: '0.8rem',
-                  flexWrap: 'wrap'
-                }}
-              >
-                <Button
-                  variant="soft"
-                  tone="raised"
-                  color="logoBlue"
-                  onClick={() => {
-                    if (onShowSignupWithGoogleEmail) {
-                      onShowSignupWithGoogleEmail(googleNoAccount);
-                    } else {
-                      onShowSignupForm();
-                    }
-                  }}
-                >
-                  Create an account with this email
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <GoogleAuthButton
+        {errorMessage && (
+          <p role="alert" className={errorClass}>
+            {typeof errorMessage === 'string'
+              ? errorMessage
+              : 'Server connection failed. Make sure your internet is connected'}
+          </p>
+        )}
+        <Button
+          size="lg"
+          stretch
+          loading={loggingIn}
+          disabled={stringIsEmpty(username) || stringIsEmpty(password)}
+          onClick={onSubmit}
+        >
+          Log in
+        </Button>
+        <button
+          type="button"
+          onClick={onShowForgotPasswordForm}
+          className={linkButtonClass}
+        >
+          {iForgotMyPasswordLabel}
+        </button>
+          {(googleCandidates.length > 0 && googleIdToken) || googleNoAccount ? (
+          <GoogleResult
+            candidates={googleIdToken ? googleCandidates : []}
+            noAccountEmail={googleNoAccount?.email}
+            loading={loggingIn}
+            onPick={(userId) => handleGoogleLogin(googleIdToken!, userId)}
+            onCreate={() => {
+              if (googleNoAccount && onShowSignupWithGoogleEmail) {
+                onShowSignupWithGoogleEmail(googleNoAccount);
+              } else {
+                onShowSignupForm();
+              }
+            }}
+          />
+        ) : (
+          <GoogleAuthButton
               mode="signin"
               disabled={loggingIn}
               onCredential={(idToken) => handleGoogleLogin(idToken)}
               onError={(msg) => setErrorMessage(msg)}
             />
           )}
-        </div>
-      </main>
-      <footer>
-        <Button
-          className={css`
-            margin-right: 1.5rem;
-            @media (max-width: ${mobileMaxWidth}) {
-              max-width: 30%;
-              margin-right: 0;
-            }
-          `}
-          color="blue"
-          variant="ghost"
-          onClick={onShowForgotPasswordForm}
-        >
-          {iForgotMyPasswordLabel}
-        </Button>
-        <Button
-          className={css`
-            margin-right: 1.5rem;
-            @media (max-width: ${mobileMaxWidth}) {
-              margin-right: 1rem;
-              max-width: 30%;
-            }
-          `}
-          color="orange"
-          variant="ghost"
-          onClick={onShowSignupForm}
-        >
+      </div>
+      <ModalFooter>
+        <Button variant="ghost" color="theme" onClick={onShowSignupForm}>
           {iDontHaveAnAccountLabel}
         </Button>
-        <Button
-          color="blue"
-          style={{ fontSize: '2rem' }}
-          loading={loggingIn}
-          disabled={stringIsEmpty(username) || stringIsEmpty(password)}
-          onClick={onSubmit}
-        >
-          {sessionInterruption ? 'Sign in' : logMeInLabel}
-        </Button>
-      </footer>
+      </ModalFooter>
     </ErrorBoundary>
   );
 

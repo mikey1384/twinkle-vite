@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import { cx } from '@emotion/css';
+import ModalFooter from '~/components/Modal/Footer';
+import StepHeading from '../StepHeading';
+import { pageClass, stepClass } from '../SignUpForm/stepStyles';
 import EmailSection from './EmailSection';
 import UsernameSection from './UsernameSection';
 import Button from '~/components/Button';
@@ -50,17 +54,8 @@ export default function RestoreAccount({
 
   return (
     <ErrorBoundary componentPath="Signin/RestoreAccount/index">
-      <header>{headerTitle}</header>
-      <main
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          minHeight: '25vh',
-          paddingBottom: '2rem'
-        }}
-      >
+      <div className={cx(pageClass, stepClass)}>
+        <StepHeading icon="key" title={headerTitle} />
         {section === 'username' && (
           <UsernameSection
             matchingAccount={matchingAccount}
@@ -70,36 +65,31 @@ export default function RestoreAccount({
           />
         )}
         {section === 'email' && <EmailSection account={matchingAccount} />}
-      </main>
-      <footer>
+      </div>
+      <ModalFooter>
         {section === 'username' && (
           <Button
             variant="ghost"
-            color="orange"
-            style={{
-              fontSize: '1.5rem',
-              marginRight: '1rem'
-            }}
+            color="theme"
             onClick={onShowLoginForm}
           >
             I remember my password
           </Button>
         )}
         <Button
-          color="blue"
           disabled={disabled}
           onClick={handleNextClick}
-          style={{ fontSize: '2rem' }}
         >
           {section === 'username' ? (
-            <div>
-              Next <Icon icon="arrow-right" style={{ marginLeft: '0.7rem' }} />
-            </div>
+            <>
+              <span>Next</span>
+              <Icon icon="chevron-right" />
+            </>
           ) : (
             'Close'
           )}
         </Button>
-      </footer>
+      </ModalFooter>
     </ErrorBoundary>
   );
 

@@ -6,14 +6,14 @@ import SecretPassPhrase from './SecretPassPhrase';
 import InvitePass from './InvitePass';
 import AgeCheck, { type BirthAnswer } from './AgeCheck';
 import UnderFourteen from './UnderFourteen';
-import { choiceTextClass } from './stepStyles';
+import ChoiceRow from '../ChoiceRow';
+import { choiceListClass, dividerClass, pageClass } from './stepStyles';
 import GuardianConsent from './GuardianConsent';
 import ClassCodeEntry from '~/containers/Classrooms/ClassCodeEntry';
 import AskTeacher from '~/containers/Classrooms/AskTeacher';
 import { getClassAsk } from '~/containers/Classrooms/shared';
 import Icon from '~/components/Icon';
 import ModalFooter from '~/components/Modal/Footer';
-import { Color } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 import {
   clearSignupInvite,
@@ -192,10 +192,19 @@ export default function SignUpForm({
           (youngPath === 'parent' && guardianConsent))
       ? 'student'
       : '';
+  // the way back from the steps that share this window's footer
+  const stepBack =
+    isTeacher || (birthAnswered && youngPath)
+      ? handleLeaveQuestion
+      : birthAnswered
+        ? () => setBirthAnswered(false)
+        : invite && inviteAccepted
+          ? () => setInviteAccepted(false)
+          : null;
 
   return (
     <ErrorBoundary componentPath="Signin/SignupForm">
-      <div className={bodyClass}>
+      <div className={pageClass}>
         {otherWay === 'code' ? (
           <ClassCodeEntry onBack={() => setOtherWay('')} />
         ) : otherWay === 'ask' ? (
@@ -259,7 +268,6 @@ export default function SignUpForm({
           />
         ) : isTeacher || (birthAnswered && youngPath === 'student') ? (
           <SecretPassPhrase
-            onBack={handleLeaveQuestion}
             onSetPassphrase={setPassphrase}
             onSetIsPassphraseValid={onSetIsPassphraseValid}
             passphrase={passphrase}
@@ -276,7 +284,6 @@ export default function SignUpForm({
         ) : !birth || !birthAnswered ? (
           <AgeCheck
             initial={birth}
-            onBack={invite ? () => setInviteAccepted(false) : undefined}
             onContinue={(answer) => {
               setBirth(answer);
               setBirthAnswered(true);
@@ -290,8 +297,6 @@ export default function SignUpForm({
             birthMonth={birth.birthMonth}
             birthDate={birth.birthDate}
             initialFirstName={firstname}
-            changeLabel="Back"
-            onChangeBirth={() => setYoungPath('')}
             onApproved={({ consentId, secret, childFirstName }) => {
               if (!firstname.trim()) onSetFirstname(childFirstName);
               setGuardianConsent({ consentId, secret });
@@ -301,52 +306,30 @@ export default function SignUpForm({
           <UnderFourteen
             onStudent={() => setYoungPath('student')}
             onParent={() => setYoungPath('parent')}
-            onBack={() => setBirthAnswered(false)}
           />
         )}
         {onEntryScreen && (
           <section className={otherWaysClass}>
-            <div className={otherWaysLabelClass}>Other ways to join</div>
-            <div className={otherWaysRowClass}>
-              <Button
-                variant="soft"
-                color="logoBlue"
-                uppercase={false}
-                stretch
+            <div className={dividerClass}>Other ways to join</div>
+            <div className={choiceListClass}>
+              <ChoiceRow
+                icon="qrcode"
+                title="I have a class code"
+                description="Type it in to join"
                 onClick={() => setOtherWay('code')}
-              >
-                <Icon icon="qrcode" />
-                <span className={choiceTextClass}>
-                  <b>I have a class code</b>
-                  <small>From your teacher’s screen or board</small>
-                </span>
-              </Button>
-              <Button
-                variant="soft"
-                color="logoBlue"
-                uppercase={false}
-                stretch
+              />
+              <ChoiceRow
+                icon="chalkboard-teacher"
+                title="Ask my teacher"
+                description="Find them and ask to join"
                 onClick={() => setOtherWay('ask')}
-              >
-                <Icon icon="chalkboard-teacher" />
-                <span className={choiceTextClass}>
-                  <b>Ask my teacher</b>
-                  <small>Find your teacher and ask for an account</small>
-                </span>
-              </Button>
-              <Button
-                variant="soft"
-                color="logoBlue"
-                uppercase={false}
-                stretch
+              />
+              <ChoiceRow
+                icon="school"
+                title="I’m a teacher"
+                description="We'll review your request"
                 onClick={() => setIsTeacher(true)}
-              >
-                <Icon icon="school" />
-                <span className={choiceTextClass}>
-                  <b>I’m a teacher</b>
-                  <small>Answer our question and ask for approval</small>
-                </span>
-              </Button>
+              />
             </div>
           </section>
         )}
@@ -355,7 +338,17 @@ export default function SignUpForm({
           footer buttons (ModalFooter) */}
       {!otherWay && !userType && (
         <ModalFooter>
-          <Button variant="ghost" color="orange" onClick={onShowLoginForm}>
+          {stepBack && (
+            <Button
+              variant="ghost"
+              style={{ marginRight: 'auto' }}
+              onClick={stepBack}
+            >
+              <Icon icon="chevron-left" />
+              <span>Back</span>
+            </Button>
+          )}
+          <Button variant="ghost" color="theme" onClick={onShowLoginForm}>
             {iAlreadyHaveAnAccountLabel}
           </Button>
         </ModalFooter>
@@ -378,42 +371,9 @@ export default function SignUpForm({
   }
 }
 
-// the steps' own spacing rules, as before the layout change
-const bodyClass = css`
-  width: 100%;
-  min-height: 22vh;
+const otherWaysClass = css`
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 1.5rem 0.5rem 0.5rem;
-  section:first-of-type {
-    margin-top: 0;
-  }
-  input {
-    margin-top: 0.5rem;
-  }
-  label {
-    font-weight: bold;
-  }
-`;
-const otherWaysClass = css`
-  width: 100%;
-  max-width: 52rem;
-  margin: 3rem auto 0 !important;
-  padding-top: 1.6rem;
-  border-top: 1px solid var(--ui-border);
-`;
-const otherWaysLabelClass = css`
-  margin-bottom: 1rem;
-  text-align: center;
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: ${Color.darkGray()};
-`;
-const otherWaysRowClass = css`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.8rem;
-  max-width: 42rem;
-  margin: 0 auto;
+  gap: calc(14 * var(--px));
+  margin-top: calc(24 * var(--px));
 `;

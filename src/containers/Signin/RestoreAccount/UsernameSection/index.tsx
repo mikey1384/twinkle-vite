@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import AccountConfirm from './AccountConfirm';
 import SearchInput from '~/components/Texts/SearchInput';
-import { Color } from '~/constants/css';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { useSearch } from '~/helpers/hooks';
 import { useAppContext } from '~/contexts';
@@ -40,27 +39,10 @@ export default function UsernameSection({
 
   return (
     <ErrorBoundary componentPath="Signin/RestoreAccount/UsernameSection/index">
-      <p
-        style={{
-          fontSize: '2rem',
-          fontWeight: 'bold',
-          color: Color.black()
-        }}
-      >
-        What is your username?
-      </p>
-      <p
-        style={{
-          fontSize: '2.7rem',
-          fontWeight: 'bold',
-          marginTop: '2rem'
-        }}
-      >
-        {stringIsEmpty(searchText) ? 'My username is...' : ` "${searchText}"`}
-      </p>
+      <label>What is your username?</label>
       <SearchInput
         autoFocus
-        style={{ marginTop: '1rem', width: '70%' }}
+        style={{ width: '100%' }}
         placeholder="Type your username"
         onChange={(text) => {
           setIsBanned(false);

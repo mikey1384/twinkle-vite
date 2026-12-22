@@ -9,6 +9,7 @@ import {
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { isValidEmailAddress } from '~/helpers/stringHelpers';
 import { useAppContext } from '~/contexts';
+import { errorClass } from '../../stepStyles';
 import { SITE_NAME } from '~/constants/siteBrand';
 
 const emailIsNeededInCaseLabel =
@@ -96,10 +97,9 @@ export default function EmailSection({
           style={{ display: 'flex', width: '100%', justifyContent: 'center' }}
         >
           <Button
-            style={{ marginTop: '1.5rem' }}
+            style={{ marginTop: '1.2rem' }}
+            stretch
             variant="soft"
-            tone="raised"
-            color="logoBlue"
             loading={sendingEmail}
             onClick={() => handleConfirmEmail(email)}
           >
@@ -120,7 +120,11 @@ export default function EmailSection({
           onError={(msg) => setEmailErrorMsg(msg)}
         />
       )}
-      <p style={{ color: 'red' }}>{emailErrorMsg}</p>
+      {emailErrorMsg && (
+        <p role="alert" className={errorClass}>
+          {emailErrorMsg}
+        </p>
+      )}
     </section>
   );
 

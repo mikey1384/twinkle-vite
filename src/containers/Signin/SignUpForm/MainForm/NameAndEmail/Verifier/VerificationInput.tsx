@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import GoogleAuthButton from '~/components/GoogleAuthButton';
 import Input from '~/components/Texts/Input';
@@ -6,11 +6,13 @@ import {
   EmailBounceBanner,
   useEmailDeliveryStatus
 } from '~/components/EmailDeliveryNotice';
-import { Color, mobileMaxWidth } from '~/constants/css';
-import { css } from '@emotion/css';
+import {
+  errorClass,
+  linkButtonClass,
+  noteClass
+} from '../../../stepStyles';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { useAppContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function VerificationInput({
   onRetry,
@@ -31,11 +33,6 @@ export default function VerificationInput({
     familyName?: string;
   }) => void;
 }) {
-  const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
-  const linkColor = useMemo(
-    () => linkRole.getColor() || Color.logoBlue(),
-    [linkRole]
-  );
   const [verificationCode, setVerificationCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -55,8 +52,6 @@ export default function VerificationInput({
         marginTop: '1rem',
         display: 'flex',
         flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
         width: '100%'
       }}
     >
@@ -79,12 +74,8 @@ export default function VerificationInput({
         </div>
       )}
       <Input
-        className={css`
-          width: 50%;
-          @media (max-width: ${mobileMaxWidth}) {
-            width: 100%;
-          }
-        `}
+        inputMode="numeric"
+        autoComplete="one-time-code"
         disabled={verifying}
         type="text"
         maxLength={6}
@@ -93,32 +84,16 @@ export default function VerificationInput({
         value={verificationCode}
       />
       {errorMsg && (
-        <p
-          style={{
-            color: Color.red(),
-            fontWeight: 'bold',
-            fontSize: '1.3rem',
-            marginTop: '0.5rem',
-            marginBottom: '0.5rem'
-          }}
-        >
+        <p role="alert" className={errorClass} style={{ marginTop: '0.8rem' }}>
           {errorMsg}
         </p>
       )}
-      <p
-        onClick={onRetry}
-        style={{
-          marginTop: '0.5rem',
-          cursor: 'pointer',
-          color: linkColor
-        }}
-        className={css`
-          font-size: 1.3rem;
-          &:hover {
-            text-decoration: underline;
-          }
-        `}
-      >{`Didn't receive an email? Make sure your email is correct and that your inbox isn't full. Tap here and we'll resend the email.`}</p>
+      <p className={noteClass} style={{ marginTop: '1.2rem' }}>
+        No email? Check that the address is right and your inbox isn't full.{' '}
+        <button type="button" onClick={onRetry} className={linkButtonClass}>
+          Send it again
+        </button>
+      </p>
     </ErrorBoundary>
   );
 
