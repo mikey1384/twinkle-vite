@@ -35,13 +35,13 @@ const DEFAULT_LUMINE_MODEL_BY_MODE: Record<BuildLumineMode, BuildLumineModel> =
     auto: 'auto',
     superlight: 'gpt-6-luna',
     light: 'gemini-helium',
-    medium: 'gemini-4-neon',
+    medium: 'claude-sonnet-5-6',
     heavy: 'claude-opus-5-6',
     superheavy: 'gpt-6.3-astra'
   };
 
-// Retired models the server migrates (the former Super Heavy's Astra and
-// older Fables included; they stay on Heavy).
+// Retired models the server migrates (GPT-6 Astra and every Fable run on
+// Heavy's Opus 5.6).
 // A stored preference naming one resolves to its replacement here too, so the
 // picker never shows a mode that no longer exists.
 const RETIRED_LUMINE_MODEL_REPLACEMENTS: Partial<
@@ -60,6 +60,7 @@ const RETIRED_LUMINE_MODEL_REPLACEMENTS: Partial<
   'claude-opus-5': 'claude-opus-5-6',
   'claude-opus-4-8': 'claude-opus-5-6',
   'gpt-6-astra': 'claude-opus-5-6',
+  'claude-fable-5-2': 'claude-opus-5-6',
   'claude-fable-5-1': 'claude-opus-5-6',
   'claude-fable-5': 'claude-opus-5-6'
 };
@@ -118,19 +119,19 @@ const FALLBACK_LUMINE_MODEL_OPTIONS: BuildLumineModelOption[] = [
     supportedReasoningEfforts: ['medium']
   },
   {
-    model: 'gemini-4-neon',
+    model: 'claude-sonnet-5-6',
     mode: 'medium',
-    label: 'Gemini 4 Neon',
+    label: 'Claude Sonnet 5.6',
     description: 'The default for building features with several parts.',
     defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: ['medium']
   },
   {
-    // Medium's second choice (Advanced); Gemini 4 Neon is the default.
-    model: 'claude-sonnet-5-6',
+    // Medium's second choice (Advanced); Sonnet 5.6 is the default.
+    model: 'gemini-4-neon',
     mode: 'medium',
-    label: 'Claude Sonnet 5.6',
-    description: 'Medium mode, second choice: Claude Sonnet 5.6.',
+    label: 'Gemini 4 Neon',
+    description: 'Medium mode, second choice: Gemini 4 Neon.',
     defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: ['medium']
   },
@@ -158,14 +159,6 @@ const FALLBACK_LUMINE_MODEL_OPTIONS: BuildLumineModelOption[] = [
     description: 'Try this for tough builds or bugs that Heavy couldn’t fix.',
     defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: ['medium']
-  },
-  {
-    model: 'claude-fable-5-2',
-    mode: 'superheavy',
-    label: 'Claude Fable 5.2',
-    description: 'Another Super Heavy choice for tricky builds.',
-    defaultReasoningEffort: 'medium',
-    supportedReasoningEfforts: ['medium']
   }
 ];
 
@@ -185,8 +178,7 @@ function isCurrentLumineModel(value: unknown): value is BuildLumineModel {
     value === 'gpt-6.2-sol' ||
     value === 'claude-sonnet-5-6' ||
     value === 'claude-opus-5-6' ||
-    value === 'gpt-6.3-astra' ||
-    value === 'claude-fable-5-2'
+    value === 'gpt-6.3-astra'
   );
 }
 
@@ -351,7 +343,7 @@ export function resolveLumineMode({
   ) {
     return 'medium';
   }
-  if (currentModel === 'gpt-6.3-astra' || currentModel === 'claude-fable-5-2') {
+  if (currentModel === 'gpt-6.3-astra') {
     return 'superheavy';
   }
   return 'heavy';

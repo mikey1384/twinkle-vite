@@ -137,18 +137,17 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
       ['gemini-helium', 'light', 'medium'],
       // Light's second choice; choosing the mode still picks Gemini Helium.
       ['gpt-6.1-terra', 'light', 'medium'],
-      ['gemini-4-neon', 'medium', 'medium'],
       ['claude-sonnet-5-6', 'medium', 'medium'],
+      ['gemini-4-neon', 'medium', 'medium'],
       ['gpt-6.2-sol', 'medium', 'medium'],
       ['claude-opus-5-6', 'heavy', 'medium'],
-      ['gpt-6.3-astra', 'superheavy', 'medium'],
-      ['claude-fable-5-2', 'superheavy', 'medium']
+      ['gpt-6.3-astra', 'superheavy', 'medium']
     ]
   );
   for (const [mode, model, reasoningEffort] of [
     ['superlight', 'gpt-6-luna', 'medium'],
     ['light', 'gemini-helium', 'medium'],
-    ['medium', 'gemini-4-neon', 'medium'],
+    ['medium', 'claude-sonnet-5-6', 'medium'],
     ['heavy', 'claude-opus-5-6', 'medium'],
     ['superheavy', 'gpt-6.3-astra', 'medium']
   ]) {
@@ -213,38 +212,25 @@ test('Light prefers Gemini Helium while honoring saved Terra picks and older cat
   }
 });
 
-test('Super Heavy prefers Astra while honoring saved Fable picks and older catalogs', async () => {
+test('Super Heavy is Astra alone; a saved Fable 5.2 pick runs on Heavy, also with an older API catalog', async () => {
   const {
     getAdvancedLumineModelOptions,
-    getLumineSelectionForMode,
     getSelectableLumineModelOptions,
     resolveLumineModelSelectionFromPolicy
   } = await import('../src/containers/Build/Editor/helpers/lumineModelSelection.ts');
-  const mode = 'superheavy';
-  const [astra, fable] = getAdvancedLumineModelOptions({
-    mode,
-    modelOptions: getSelectableLumineModelOptions(null)
-  });
-  assert.equal(astra.label, 'GPT-6.3 Astra');
-  assert.equal(fable.label, 'Claude Fable 5.2');
-  const policy = {
-    lumineModelOptions: [fable, { ...astra, mode: undefined }]
-  };
-  const modelOptions = getSelectableLumineModelOptions(policy);
-  assert.equal(getLumineSelectionForMode({ mode, modelOptions }).model, astra.model);
-  assert.equal(
-    getLumineSelectionForMode({ mode, modelOptions: [fable] }).model,
-    fable.model
+  const current = getSelectableLumineModelOptions(null);
+  assert.deepEqual(
+    getAdvancedLumineModelOptions({ mode: 'superheavy', modelOptions: current }).map((o) => o.model),
+    ['gpt-6.3-astra']
   );
-  for (const { model } of [astra, fable]) {
-    assert.deepEqual(
-      resolveLumineModelSelectionFromPolicy({
-        ...policy,
-        lumineModelPreference: { model, source: 'stored', reasoningEffort: 'high' }
-      }),
-      { model, mode, source: 'stored', reasoningEffort: 'medium' }
-    );
-  }
+  const fable = { model: 'claude-fable-5-2', mode: 'superheavy', label: 'Claude Fable 5.2' };
+  assert.deepEqual(
+    resolveLumineModelSelectionFromPolicy({
+      lumineModelOptions: [...current, fable],
+      lumineModelPreference: { model: fable.model, source: 'stored', reasoningEffort: 'medium' }
+    }),
+    { model: 'claude-opus-5-6', mode: 'heavy', source: 'stored', reasoningEffort: 'medium' }
+  );
 });
 
 test('lumine migrates retired stored choices to their replacement at its own thinking level', async () => {
@@ -351,7 +337,6 @@ test('an older API catalog of retired models and Super Heavy falls back to the c
       'medium',
       'medium',
       'heavy',
-      'superheavy',
       'superheavy'
     ]
   );

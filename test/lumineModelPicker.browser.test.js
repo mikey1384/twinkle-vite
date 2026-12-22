@@ -267,11 +267,11 @@ test(
         assert.equal(await model.isVisible(), true);
         assert.deepEqual(await model.locator('option').evaluateAll(
           items => items.map(item => item.value)
-        ), ['gemini-4-neon', 'claude-sonnet-5-6', 'gpt-6.2-sol']);
-        assert.equal(await model.inputValue(), 'gemini-4-neon');
+        ), ['claude-sonnet-5-6', 'gemini-4-neon', 'gpt-6.2-sol']);
+        assert.equal(await model.inputValue(), 'claude-sonnet-5-6');
         await page.getByText('The default for building features with several parts.').waitFor();
         await model.selectOption('gpt-6.2-sol');
-        assert.equal(await model.inputValue(), 'gemini-4-neon');
+        assert.equal(await model.inputValue(), 'claude-sonnet-5-6');
         await page.evaluate(() => window.finishModelSave(true));
         await page.getByText('Try another approach to a tricky feature or bug.').waitFor();
         assert.equal(await model.inputValue(), 'gpt-6.2-sol');
@@ -390,18 +390,9 @@ test('Super Heavy defaults to Astra and saves Fable on desktop and mobile', asyn
       const model = picker.getByRole('combobox', { name: 'Model', exact: true });
       assert.equal(await model.inputValue(), 'gpt-6.3-astra');
       assert.deepEqual(await model.locator('option').allTextContents(), [
-        'GPT-6.3 Astra',
-        'Claude Fable 5.2'
+        'GPT-6.3 Astra'
       ]);
-      for (const id of ['gpt-6.3-astra', 'claude-fable-5-2']) {
-        if (id === 'claude-fable-5-2') {
-          await model.selectOption(id);
-          assert.equal(await model.inputValue(), 'gpt-6.3-astra');
-          await page.evaluate(() => window.finishModelSave(true));
-          await picker
-            .getByText('Another Super Heavy choice for tricky builds.')
-            .waitFor();
-        }
+      for (const id of ['gpt-6.3-astra']) {
         assert.equal(await model.inputValue(), id);
         assert.equal(
           await picker
