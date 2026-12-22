@@ -1,5 +1,5 @@
-// Sign-up passes (Mikey, 2026-09-27): what lets someone join without the
-// sign-up question, and the proof that their email was verified.
+// Sign-up passes (Mikey, 2026-09-27): who invited someone, a parent's or
+// guardian's approval, and the proof that their email was verified.
 //
 // - An invite pass: a guest who played a private room with a Twinkle user for
 //   10 minutes gets one over the socket ('build_app_world_invite_pass'); a
@@ -57,8 +57,8 @@ export function clearSignupInvite() {
   clearGuardianConsent();
 }
 
-// A parent's or guardian's consent (invited children under 14): the request
-// the child sent, kept beside the invite so closing the page and coming back
+// A parent's or guardian's consent (children under 14): the request the child
+// sent, kept with their invite or (joining without one) their direct key so closing the page and coming back
 // resumes the waiting screen. The secret only reads this request's status and
 // lets the sign-up use it once approved; it can't approve anything.
 export interface StoredGuardianConsent {
@@ -69,6 +69,8 @@ export interface StoredGuardianConsent {
   childFirstName: string;
   birthYear: number;
   birthMonth: number;
+  // YYYY-MM-DD, from the website's sign-up form
+  birthDate?: string;
 }
 
 const CONSENT_KEY = 'twinkle-signup-guardian-consent';
@@ -83,10 +85,33 @@ export function storeGuardianConsent(consent: StoredGuardianConsent) {
   }
 }
 
-/** The stored request for this invite, if any. */
+// Joining without an invite: a random key this browser makes stands where the
+// invite would, so an approval works only for the child who asked for it.
+const DIRECT_KEY_PREFIX = 'direct_';
+
+export function createDirectSignupKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return (
+    DIRECT_KEY_PREFIX +
+    Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  );
+}
+
+/** A request sent from this browser without an invite, if any. */
+export function getDirectGuardianConsent() {
+  const consent = readGuardianConsent();
+  return consent?.inviteToken?.startsWith(DIRECT_KEY_PREFIX) ? consent : null;
+}
+
+/** The stored request for this invite or direct key, if any. */
 export function getGuardianConsent(
   inviteToken: string
 ): StoredGuardianConsent | null {
+  const consent = readGuardianConsent();
+  return consent?.inviteToken === inviteToken ? consent : null;
+}
+
+function readGuardianConsent(): StoredGuardianConsent | null {
   let consent: StoredGuardianConsent | null = memoryConsent;
   try {
     const raw = localStorage.getItem(CONSENT_KEY);
@@ -94,8 +119,7 @@ export function getGuardianConsent(
   } catch {
     // fall back to this visit's copy
   }
-  if (!consent?.consentId || !consent.secret) return null;
-  return consent.inviteToken === inviteToken ? consent : null;
+  return consent?.consentId && consent.secret ? consent : null;
 }
 
 export function clearGuardianConsent() {
@@ -108,7 +132,7 @@ export function clearGuardianConsent() {
 }
 
 /**
- * Whether an invited child needs a guardian's consent: under 14, counted in
+ * Whether a child needs a guardian's consent: under 14, counted in
  * UTC months like the server, with the 14th-birthday month still counting as
  * under 14 (only the month is known).
  */

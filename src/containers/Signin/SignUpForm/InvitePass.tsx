@@ -3,22 +3,21 @@ import { css } from '@emotion/css';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 
-// Shown instead of the sign-up question when this browser holds an invite
-// pass (signupPasses.ts): who invited you, why you can skip the question, and
-// that the email still has to be verified.
+// Shown first when this browser holds an invite pass (signupPasses.ts): who
+// invited you, and that the email still has to be verified.
 export default function InvitePass({
   inviterName,
   source,
   minecraftName,
   onContinue,
-  onUseQuestion,
+  onSkipInvite,
   onLogIn
 }: {
   inviterName: string;
   source: 'guest' | 'minecraft';
   minecraftName?: string;
   onContinue: () => void;
-  onUseQuestion: () => void;
+  onSkipInvite: () => void;
   // already on Twinkle: log in, then link the Minecraft player instead
   onLogIn?: () => void;
 }) {
@@ -59,8 +58,8 @@ export default function InvitePass({
         {fromMinecraft
           ? `You were vouched for as a builder on our Minecraft server${
               minecraftName ? ` (as ${minecraftName})` : ''
-            }, so you can join ${SITE_NAME} without the sign-up question. Your new account links to that Minecraft account by itself.`
-          : `You played with ${inviterName} in a private room for 10 minutes, so you can join ${SITE_NAME} without the sign-up question.`}
+            }. Your new ${SITE_NAME} account links to that Minecraft account by itself.`
+          : `You played with ${inviterName} in a private room. Make a ${SITE_NAME} account and keep playing together.`}
       </p>
       <p
         className={css`
@@ -134,7 +133,7 @@ export default function InvitePass({
       )}
       <button
         type="button"
-        onClick={onUseQuestion}
+        onClick={onSkipInvite}
         className={css`
           background: none;
           border: none;
@@ -144,7 +143,7 @@ export default function InvitePass({
           cursor: pointer;
         `}
       >
-        Answer the sign-up question instead
+        Join without this invite
       </button>
     </div>
   );

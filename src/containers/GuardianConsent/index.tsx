@@ -19,7 +19,7 @@ type Status = 'pending' | 'approved' | 'declined' | 'expired' | 'used';
 interface ConsentView {
   status: Status;
   childFirstName: string;
-  inviteSource: 'guest' | 'minecraft' | 'app' | 'app-account';
+  inviteSource: 'guest' | 'minecraft' | 'app' | 'app-account' | 'direct';
   inviterName: string;
   minecraftName?: string;
   expiresAt: number;
@@ -35,6 +35,7 @@ const TEXT: Record<
     loading: string;
     title: (child: string) => string;
     intro: string;
+    joinedDirectly: string;
     invitedByGuest: (inviter: string) => string;
     invitedByMinecraft: (inviter: string, minecraftName?: string) => string;
     invitedByApp: (inviter: string) => string;
@@ -79,6 +80,7 @@ const TEXT: Record<
       'The first name your child gave, the username they choose, their birth month and their activity. We have no email address for them unless they choose to add one for password resets.',
     intro:
       'They said they are under 14 and gave your email as their parent or guardian. We need your approval before we make their account.',
+    joinedDirectly: 'They asked to join on our website, twin-kle.com.',
     invitedByGuest: (inviter) =>
       `${inviter}, a Twinkle member, invited them after they played together in a private room of one of our apps.`,
     invitedByMinecraft: (inviter, minecraftName) =>
@@ -131,6 +133,8 @@ const TEXT: Record<
       '자녀분이 입력한 이름, 정한 아이디, 태어난 달, 이용 기록입니다. 자녀분이 비밀번호 재설정용 이메일을 직접 추가하지 않는 한 이메일 주소는 받지 않습니다.',
     intro:
       '자녀분이 만 14세 미만이라고 답하고, 부모님 또는 법정대리인의 이메일로 이 주소를 입력했습니다. 계정을 만들기 전에 보호자님의 동의가 필요합니다.',
+    joinedDirectly:
+      '자녀분이 트윈클닷컴(twin-kle.com) 웹사이트에서 직접 가입을 신청했습니다.',
     invitedByGuest: (inviter) =>
       `Twinkle 회원 ${inviter} 님이 저희 앱의 비공개 방에서 자녀분과 함께 논 뒤 초대했습니다.`,
     invitedByMinecraft: (inviter, minecraftName) =>
@@ -420,7 +424,9 @@ export default function GuardianConsentPage() {
         </h1>
         <p>{t.intro}</p>
         <p>
-          {consent.inviteSource === 'minecraft'
+          {consent.inviteSource === 'direct'
+            ? t.joinedDirectly
+            : consent.inviteSource === 'minecraft'
             ? t.invitedByMinecraft(consent.inviterName, consent.minecraftName)
             : consent.inviteSource === 'app'
               ? t.invitedByApp(consent.inviterName)

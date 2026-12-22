@@ -44,7 +44,7 @@ const TEXT = {
   en: {
     askTitle: 'Ask a parent or guardian',
     askBody:
-      "Because you're under 14, a parent or guardian needs to say yes before we make your account. We'll email them what Twinkle is and who invited you.",
+      "Because you're under 14, a parent or guardian needs to say yes before we make your account. We'll email them what Twinkle is and how to approve.",
     firstName: 'Your first name',
     guardianEmail: "Your parent's or guardian's email",
     sending: 'Sending...',
@@ -116,13 +116,15 @@ const float = keyframes`
   50% { transform: translateY(-6px) rotate(4deg); }
 `;
 
-// An invited child under 14 asks a parent or guardian (Mikey, 2026-09-27).
-// The request is kept beside the invite (signupPasses.ts), so closing the
+// A child under 14 asks a parent or guardian (Mikey, 2026-09-27), with an
+// invite or a direct key. The request is kept in this browser (signupPasses.ts), so closing the
 // page and coming back lands on the waiting screen again.
 export default function GuardianConsent({
   inviteToken,
   birthYear,
   birthMonth,
+  birthDate,
+  changeLabel,
   initialFirstName,
   lang = 'en',
   variant = 'step',
@@ -138,6 +140,9 @@ export default function GuardianConsent({
   inviteToken: string;
   birthYear: number;
   birthMonth: number;
+  birthDate?: string;
+  // the way back, when it isn't to the birth date
+  changeLabel?: string;
   initialFirstName?: string;
   onChangeBirth: () => void;
   onApproved: (consent: {
@@ -282,7 +287,7 @@ export default function GuardianConsent({
           onClick={onChangeBirth}
           className={sc.link}
         >
-          {t.wrongBirth}
+          {changeLabel || t.wrongBirth}
         </button>
       </div>
     );
@@ -415,7 +420,8 @@ export default function GuardianConsent({
         guardianEmail: sentTo || email,
         childFirstName: name,
         birthYear,
-        birthMonth
+        birthMonth,
+        birthDate
       };
       storeGuardianConsent(next);
       setStored(next);

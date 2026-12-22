@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import {
-  bodyClass,
   errorClass,
   fieldClass,
   linkButtonClass,
@@ -28,42 +27,49 @@ const MONTHS = [
   'December'
 ];
 
-// After an invite's Continue: when were you born? Under 14 needs a parent's
-// or guardian's approval (Mikey, 2026-09-27); the server checks it again.
+export interface BirthAnswer {
+  birthYear: number;
+  birthMonth: number;
+  // YYYY-MM-DD (missing only when a request sent before 2026-12-22 resumes)
+  birthDate?: string;
+}
+
+// The first step of joining: when were you born? Under 14 joins as a Twinkle
+// student or with a parent's or guardian's approval; 13 and older also apply for
+// the age achievements (Mikey, 2026-12-22). The server checks it again.
 export default function AgeCheck({
-  initialYear,
-  initialMonth,
+  initial,
   onBack,
   onContinue
 }: {
-  initialYear?: number;
-  initialMonth?: number;
-  onBack: () => void;
-  onContinue: (birth: { birthYear: number; birthMonth: number }) => void;
+  initial?: BirthAnswer | null;
+  // only when there is a step before this one
+  onBack?: () => void;
+  onContinue: (birth: BirthAnswer) => void;
 }) {
-  const [year, setYear] = useState(initialYear ? String(initialYear) : '');
-  const [month, setMonth] = useState(initialMonth ? String(initialMonth) : '');
+  const [year, setYear] = useState(initial ? String(initial.birthYear) : '');
+  const [month, setMonth] = useState(initial ? String(initial.birthMonth) : '');
+  const [day, setDay] = useState(
+    initial?.birthDate ? String(Number(initial.birthDate.slice(8))) : ''
+  );
   const years = useMemo(() => {
     const thisYear = new Date().getUTCFullYear();
     return Array.from({ length: 100 }, (_, index) => thisYear - index);
   }, []);
-  const isFuture = useMemo(() => {
-    if (!year || !month) return false;
-    const now = new Date();
-    return (
-      Number(year) * 12 + Number(month) >
-      now.getUTCFullYear() * 12 + now.getUTCMonth() + 1
-    );
-  }, [year, month]);
-  const ready = !!year && !!month && !isFuture;
+  const daysInMonth = month
+    ? new Date(Date.UTC(Number(year) || 2000, Number(month), 0)).getUTCDate()
+    : 31;
+  const dayExists = !day || Number(day) <= daysInMonth;
+  const birthDate =
+    year && month && day && dayExists
+      ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+      : '';
+  const isFuture = !!birthDate && birthDate > localToday();
+  const ready = !!birthDate && !isFuture;
 
   return (
     <div className={stepClass}>
       <div className={titleClass}>When were you born?</div>
-      <p className={bodyClass}>
-        Everyone who joins by invitation answers this. If you're under 14,
-        we'll ask a parent or guardian to say yes first.
-      </p>
       <div
         className={css`
           display: flex;
@@ -71,8 +77,15 @@ export default function AgeCheck({
           width: 100%;
           max-width: 36rem;
           margin-top: 0.4rem;
+          > div:first-child {
+            flex: 1.6;
+          }
+          > div {
+            flex: 1;
+            min-width: 0;
+          }
           @media (max-width: ${mobileMaxWidth}) {
-            flex-direction: column;
+            gap: 0.7rem;
           }
         `}
       >
@@ -85,10 +98,26 @@ export default function AgeCheck({
             onChange={(event) => setMonth(event.target.value)}
             className={selectClass}
           >
-            <option value="">Choose a month</option>
+            <option value="">Month</option>
             {MONTHS.map((name, index) => (
               <option key={name} value={index + 1}>
                 {name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={fieldClass}>
+          <label htmlFor="signup-birth-day">Day</label>
+          <select
+            id="signup-birth-day"
+            value={day}
+            onChange={(event) => setDay(event.target.value)}
+            className={selectClass}
+          >
+            <option value="">Day</option>
+            {Array.from({ length: 31 }, (_, index) => (
+              <option key={index} value={index + 1}>
+                {index + 1}
               </option>
             ))}
           </select>
@@ -101,7 +130,7 @@ export default function AgeCheck({
             onChange={(event) => setYear(event.target.value)}
             className={selectClass}
           >
-            <option value="">Choose a year</option>
+            <option value="">Year</option>
             {years.map((value) => (
               <option key={value} value={value}>
                 {value}
@@ -110,9 +139,11 @@ export default function AgeCheck({
           </select>
         </div>
       </div>
-      {isFuture && (
+      {(isFuture || !dayExists) && (
         <p role="alert" className={errorClass}>
-          That month hasn't happened yet. Please check the year.
+          {isFuture
+            ? "That day hasn't happened yet. Please check the year."
+            : "That month doesn't have that many days. Please check the day."}
         </p>
       )}
       <button
@@ -124,16 +155,32 @@ export default function AgeCheck({
         Continue
       </button>
       <p className={noteClass}>
-        We only use this to know whether a parent or guardian needs to approve.
+        Your birthday isn't shown on your profile. If you're 13 or older, we'll
+        also send it for approval so you can earn an age achievement.
       </p>
-      <button type="button" onClick={onBack} className={linkButtonClass}>
-        Back
-      </button>
+      {onBack && (
+        <button type="button" onClick={onBack} className={linkButtonClass}>
+          Back
+        </button>
+      )}
     </div>
   );
 
   function handleContinue() {
     if (!ready) return;
-    onContinue({ birthYear: Number(year), birthMonth: Number(month) });
+    onContinue({
+      birthYear: Number(year),
+      birthMonth: Number(month),
+      birthDate
+    });
   }
+}
+
+function localToday() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0')
+  ].join('-');
 }

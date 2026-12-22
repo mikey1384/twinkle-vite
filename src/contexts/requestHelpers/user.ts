@@ -2950,6 +2950,7 @@ export default function userRequestHelpers({
       invite,
       birthYear,
       birthMonth,
+      birthDate,
       guardianConsent,
       referralBuildId,
       userType,
@@ -2970,6 +2971,7 @@ export default function userRequestHelpers({
       invite?: string;
       birthYear?: number;
       birthMonth?: number;
+      birthDate?: string;
       guardianConsent?: { consentId: number; secret: string };
       referralBuildId?: number;
       userType: string;
@@ -2998,16 +3000,16 @@ export default function userRequestHelpers({
                     : {})
                 }
               : {}),
-            // the emailed code's proof, and the invite pass (if any) that
-            // stands in for the sign-up question
+            // the emailed code's proof, and who invited them (if anyone)
             emailTicket: getEmailTicket(email),
             invite: invite || undefined,
-            // invited sign-ups: the age answer, and under 14 the guardian's
-            // approved consent
-            birthYear: invite ? birthYear : undefined,
-            birthMonth: invite ? birthMonth : undefined,
-            guardianConsentId: invite ? guardianConsent?.consentId : undefined,
-            guardianConsentSecret: invite ? guardianConsent?.secret : undefined,
+            // when they were born (13 and older: the day goes to Mikey for the
+            // age achievements), and under 14 the guardian's approved consent
+            birthYear,
+            birthMonth,
+            birthDate,
+            guardianConsentId: guardianConsent?.consentId,
+            guardianConsentSecret: guardianConsent?.secret,
             password,
             passphrase,
             userType,

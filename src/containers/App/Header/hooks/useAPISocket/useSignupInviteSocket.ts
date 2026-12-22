@@ -43,7 +43,7 @@ export default function useSignupInviteSocket() {
         source: 'guest'
       });
       showToast({
-        message: `${pass.inviterName || 'A friend'} invited you to ${SITE_NAME}! Tap here to join. No sign-up question needed.`,
+        message: `${pass.inviterName || 'A friend'} invited you to ${SITE_NAME}! Tap here to join.`,
         duration: 15000,
         onClick: () => onOpenSigninModal()
       });

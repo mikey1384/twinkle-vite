@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Button from '~/components/Button';
 import MainForm from './MainForm';
-import StudentOrTeacher from './StudentOrTeacher';
 import SecretPassPhrase from './SecretPassPhrase';
 import InvitePass from './InvitePass';
-import AgeCheck from './AgeCheck';
+import AgeCheck, { type BirthAnswer } from './AgeCheck';
+import UnderFourteen from './UnderFourteen';
+import { choiceTextClass } from './stepStyles';
 import GuardianConsent from './GuardianConsent';
 import ClassCodeEntry from '~/containers/Classrooms/ClassCodeEntry';
 import AskTeacher from '~/containers/Classrooms/AskTeacher';
@@ -16,6 +17,8 @@ import { Color, mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 import {
   clearSignupInvite,
+  createDirectSignupKey,
+  getDirectGuardianConsent,
   getGuardianConsent,
   getSignupInvite,
   needsGuardianConsent,
@@ -26,7 +29,12 @@ const iAlreadyHaveAnAccountLabel = 'I already have an account';
 // The sign-up page of the sign-in window, in the standard Modal layout: the
 // window's title bar and footer belong to the Modal (Signin/index.tsx gives
 // the title; footer buttons arrive through ModalFooter), and this renders
-// the body. Every step and its rules are as before.
+// the body.
+//
+// The steps (Mikey, 2026-12-22): anyone joins with their birth date and a
+// verified email or Google account. Under 14 also needs either the Twinkle
+// students' question or a parent's or guardian's approval by email. Teachers
+// always answer the question, then wait for approval as before.
 
 export default function SignUpForm({
   branchName,
@@ -95,24 +103,35 @@ export default function SignUpForm({
   onSetUsername: (username: string) => void;
   onShowLoginForm: () => void;
 }) {
-  const [userType, setUsertype] = useState('');
+  const [isTeacher, setIsTeacher] = useState(false);
   const [passphrase, setPassphrase] = useState('');
   const getInviteView = useAppContext((v) => v.requestHelpers.getSignupInvite);
-  // an invite pass in this browser stands in for the sign-up question
+  // an invite pass in this browser: who invited you
   const [invite, setInvite] = useState<SignupInvite | null>(null);
   const [inviteAccepted, setInviteAccepted] = useState(false);
-  // invited sign-ups: when you were born, and under 14 a parent's or
-  // guardian's approval (Mikey, 2026-09-27)
-  const [birth, setBirth] = useState<{
-    birthYear: number;
-    birthMonth: number;
-  } | null>(null);
+  // a parent was already asked from this browser: back to the waiting screen
+  const [resumed] = useState(() =>
+    getSignupInvite() ? null : getDirectGuardianConsent()
+  );
+  const [directKey] = useState(
+    () => resumed?.inviteToken || createDirectSignupKey()
+  );
+  const [birth, setBirth] = useState<BirthAnswer | null>(resumed);
+  const [birthAnswered, setBirthAnswered] = useState(!!resumed);
+  // under 14: the students' question, or a parent's or guardian's approval
+  const [youngPath, setYoungPath] = useState<'' | 'student' | 'parent'>(
+    resumed ? 'parent' : ''
+  );
+  const [serverSaysYoung, setServerSaysYoung] = useState(false);
   const [guardianConsent, setGuardianConsent] = useState<{
     consentId: number;
     secret: string;
   } | null>(null);
-  const needsConsent =
-    !!birth && needsGuardianConsent(birth.birthYear, birth.birthMonth);
+  const isYoung =
+    serverSaysYoung ||
+    (!!birth && needsGuardianConsent(birth.birthYear, birth.birthMonth));
+  const passphraseAnswered = isPassphraseValid && !!passphrase;
+  const activeInvite = inviteAccepted ? invite : null;
 
   useEffect(() => {
     const stored = getSignupInvite();
@@ -129,13 +148,16 @@ export default function SignUpForm({
           if (consent) {
             setBirth({
               birthYear: consent.birthYear,
-              birthMonth: consent.birthMonth
+              birthMonth: consent.birthMonth,
+              birthDate: consent.birthDate
             });
+            setBirthAnswered(true);
+            setYoungPath('parent');
             setInviteAccepted(true);
           }
         } else if (!unavailable) clearSignupInvite(); // used or expired
       } catch {
-        // the question still works
+        // joining without the invite still works
       }
     })();
     return () => {
@@ -158,8 +180,18 @@ export default function SignUpForm({
   const [otherWay, setOtherWay] = useState<'' | 'code' | 'ask'>(() =>
     getClassAsk() ? 'ask' : ''
   );
-  const onEntryScreen =
-    !otherWay && !userType && !isPassphraseValid && !inviteAccepted && !invite;
+  const onEntryScreen = !otherWay && !isTeacher && !birthAnswered && !invite;
+  // who the form is for, once every earlier step is answered
+  const userType = isTeacher
+    ? passphraseAnswered
+      ? 'mentor'
+      : ''
+    : birthAnswered &&
+        (!isYoung ||
+          (youngPath === 'student' && passphraseAnswered) ||
+          (youngPath === 'parent' && guardianConsent))
+      ? 'student'
+      : '';
 
   return (
     <ErrorBoundary componentPath="Signin/SignupForm">
@@ -200,54 +232,76 @@ export default function SignUpForm({
             onSetHasEmailError={onSetHasEmailError}
             onSetIsUsernameAvailable={onSetIsUsernameAvailable}
             onSetUsername={onSetUsername}
-            onBackToSelection={() => setUsertype('')}
+            onBackToSelection={handleBackFromForm}
+            onNeedsGuardian={() => {
+              setServerSaysYoung(true);
+              setYoungPath('');
+            }}
             onShowLoginForm={onShowLoginForm}
             passphrase={passphrase}
-            invite={inviteAccepted ? invite?.token : undefined}
-            birthYear={birth?.birthYear}
-            birthMonth={birth?.birthMonth}
-            guardianConsent={guardianConsent || undefined}
+            invite={
+              isTeacher
+                ? undefined
+                : activeInvite?.token ||
+                  (youngPath === 'parent' && guardianConsent
+                    ? directKey
+                    : undefined)
+            }
+            birthYear={isTeacher ? undefined : birth?.birthYear}
+            birthMonth={isTeacher ? undefined : birth?.birthMonth}
+            birthDate={isTeacher ? undefined : birth?.birthDate}
+            guardianConsent={
+              isYoung && youngPath === 'parent' && guardianConsent
+                ? guardianConsent
+                : undefined
+            }
             userType={userType}
           />
-        ) : isPassphraseValid ? (
-          <StudentOrTeacher onSelect={setUsertype} />
-        ) : inviteAccepted && invite && !birth ? (
-          <AgeCheck
-            onBack={() => setInviteAccepted(false)}
-            onContinue={setBirth}
+        ) : isTeacher || (birthAnswered && youngPath === 'student') ? (
+          <SecretPassPhrase
+            onBack={handleLeaveQuestion}
+            onSetPassphrase={setPassphrase}
+            onSetIsPassphraseValid={onSetIsPassphraseValid}
+            passphrase={passphrase}
           />
-        ) : inviteAccepted &&
-          invite &&
-          birth &&
-          needsConsent &&
-          !guardianConsent ? (
-          <GuardianConsent
-            inviteToken={invite.token}
-            birthYear={birth.birthYear}
-            birthMonth={birth.birthMonth}
-            initialFirstName={firstname}
-            onChangeBirth={() => setBirth(null)}
-            onApproved={({ consentId, secret, childFirstName }) => {
-              if (!firstname.trim()) onSetFirstname(childFirstName);
-              setGuardianConsent({ consentId, secret });
-            }}
-          />
-        ) : inviteAccepted ? (
-          <StudentOrTeacher onSelect={setUsertype} />
-        ) : invite ? (
+        ) : invite && !inviteAccepted ? (
           <InvitePass
             inviterName={invite.inviterName || ''}
             source={invite.source || 'guest'}
             minecraftName={invite.minecraftName}
             onContinue={() => setInviteAccepted(true)}
-            onUseQuestion={() => setInvite(null)}
+            onSkipInvite={() => setInvite(null)}
             onLogIn={onShowLoginForm}
           />
+        ) : !birth || !birthAnswered ? (
+          <AgeCheck
+            initial={birth}
+            onBack={invite ? () => setInviteAccepted(false) : undefined}
+            onContinue={(answer) => {
+              setBirth(answer);
+              setBirthAnswered(true);
+            }}
+          />
+        ) : youngPath === 'parent' ? (
+          <GuardianConsent
+            key={activeInvite?.token || directKey}
+            inviteToken={activeInvite?.token || directKey}
+            birthYear={birth.birthYear}
+            birthMonth={birth.birthMonth}
+            birthDate={birth.birthDate}
+            initialFirstName={firstname}
+            changeLabel="Back"
+            onChangeBirth={() => setYoungPath('')}
+            onApproved={({ consentId, secret, childFirstName }) => {
+              if (!firstname.trim()) onSetFirstname(childFirstName);
+              setGuardianConsent({ consentId, secret });
+            }}
+          />
         ) : (
-          <SecretPassPhrase
-            onSetPassphrase={setPassphrase}
-            onSetIsPassphraseValid={onSetIsPassphraseValid}
-            passphrase={passphrase}
+          <UnderFourteen
+            onStudent={() => setYoungPath('student')}
+            onParent={() => setYoungPath('parent')}
+            onBack={() => setBirthAnswered(false)}
           />
         )}
         {onEntryScreen && (
@@ -262,7 +316,7 @@ export default function SignUpForm({
                 onClick={() => setOtherWay('code')}
               >
                 <Icon icon="qrcode" />
-                <span className={otherWayTextClass}>
+                <span className={choiceTextClass}>
                   <b>I have a class code</b>
                   <small>From your teacher’s screen or board</small>
                 </span>
@@ -275,9 +329,22 @@ export default function SignUpForm({
                 onClick={() => setOtherWay('ask')}
               >
                 <Icon icon="chalkboard-teacher" />
-                <span className={otherWayTextClass}>
+                <span className={choiceTextClass}>
                   <b>Ask my teacher</b>
                   <small>Find your teacher and ask for an account</small>
+                </span>
+              </Button>
+              <Button
+                variant="soft"
+                color="logoBlue"
+                uppercase={false}
+                stretch
+                onClick={() => setIsTeacher(true)}
+              >
+                <Icon icon="school" />
+                <span className={choiceTextClass}>
+                  <b>I’m a teacher</b>
+                  <small>Answer our question and ask for approval</small>
                 </span>
               </Button>
             </div>
@@ -295,6 +362,20 @@ export default function SignUpForm({
       )}
     </ErrorBoundary>
   );
+
+  function handleLeaveQuestion() {
+    setPassphrase('');
+    onSetIsPassphraseValid(false);
+    setIsTeacher(false);
+    setYoungPath('');
+  }
+
+  function handleBackFromForm() {
+    if (isTeacher || (isYoung && youngPath === 'student')) {
+      handleLeaveQuestion();
+    } else if (guardianConsent) setGuardianConsent(null);
+    else setBirthAnswered(false);
+  }
 }
 
 // the steps' own spacing rules, as before the layout change
@@ -335,21 +416,5 @@ const otherWaysRowClass = css`
   gap: 1rem;
   @media (max-width: ${mobileMaxWidth}) {
     grid-template-columns: 1fr;
-  }
-`;
-const otherWayTextClass = css`
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-left: 1rem;
-  text-align: left;
-  line-height: 1.3;
-  b {
-    font-size: 1.5rem;
-  }
-  small {
-    font-size: 1.2rem;
-    font-weight: 400;
-    opacity: 0.85;
   }
 `;

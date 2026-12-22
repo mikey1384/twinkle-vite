@@ -1,7 +1,7 @@
 import { css } from '@emotion/css';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 
-// The invite sign-up steps (InvitePass, AgeCheck, GuardianConsent) share
+// The sign-up steps (InvitePass, AgeCheck, UnderFourteen, GuardianConsent) share
 // one look: a centred column, a big title, short copy, one blue button.
 export const stepClass = css`
   display: flex;
@@ -107,5 +107,23 @@ export const selectClass = css`
   &:focus-visible {
     outline: 3px solid #99ccff;
     outline-offset: 1px;
+  }
+`;
+
+// A choice button's two lines: what it is, and a short explanation.
+export const choiceTextClass = css`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-left: 1rem;
+  text-align: left;
+  line-height: 1.3;
+  b {
+    font-size: 1.5rem;
+  }
+  small {
+    font-size: 1.2rem;
+    font-weight: 400;
+    opacity: 0.85;
   }
 `;

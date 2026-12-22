@@ -19,7 +19,7 @@ import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
-import { clearSignupInvite } from '~/helpers/signupPasses';
+import { clearGuardianConsent, clearSignupInvite } from '~/helpers/signupPasses';
 import {
   clearAmbassadorAttribution,
   getStoredAmbassadorAttribution,
@@ -57,6 +57,7 @@ export default function MainForm({
   hasEmailError,
   hasNameError,
   onBackToSelection,
+  onNeedsGuardian,
   onShowLoginForm,
   onSetBranchName,
   onSetClassLabel,
@@ -76,6 +77,7 @@ export default function MainForm({
   invite,
   birthYear,
   birthMonth,
+  birthDate,
   guardianConsent,
   userType
 }: {
@@ -93,6 +95,8 @@ export default function MainForm({
   hasEmailError: boolean;
   hasNameError: boolean;
   onBackToSelection: () => void;
+  // the server still counts this sign-up as under 14
+  onNeedsGuardian: () => void;
   onShowLoginForm: () => void;
   onSetBranchName: (branchName: string) => void;
   onSetClassLabel: (classLabel: string) => void;
@@ -116,6 +120,7 @@ export default function MainForm({
   invite?: string;
   birthYear?: number;
   birthMonth?: number;
+  birthDate?: string;
   guardianConsent?: { consentId: number; secret: string };
   userType: string;
 }) {
@@ -180,7 +185,7 @@ export default function MainForm({
 
   const showToast = useToast();
   const eligibility = signupEmailEligibility({
-    userType, invite, birthYear, birthMonth, guardianConsent
+    userType, birthYear, birthMonth, guardianConsent
   });
   const offerEmail = isOnFinalPage && isEmailVerified && eligibility !== 'hidden'
     ? verifiedEmail
@@ -500,7 +505,9 @@ export default function MainForm({
           {errorMessage}
         </p>
       )}
-      {displayedPage !== 'choose_method' && displayedPage !== 'username' && (
+      {userType === 'mentor' &&
+        displayedPage !== 'choose_method' &&
+        displayedPage !== 'username' && (
         <div style={{ marginTop: '2rem', textAlign: 'center' }}>
           <a
             style={{
@@ -510,7 +517,7 @@ export default function MainForm({
               fontWeight: 'bold'
             }}
             onClick={onBackToSelection}
-          >{`Actually, I'm not a ${userType}`}</a>
+          >Actually, I'm not a teacher</a>
         </div>
       )}
       {/* the same Back and Next as before, in the window's footer */}
@@ -636,6 +643,7 @@ export default function MainForm({
         invite,
         birthYear,
         birthMonth,
+        birthDate,
         guardianConsent,
         referralBuildId: getReferralBuildId(),
         userType,
@@ -644,7 +652,9 @@ export default function MainForm({
           ? { ambassadorToken: latestAttribution.token }
           : {})
       });
+      // clears the invite with its consent; a direct key has only the consent
       if (invite) clearSignupInvite();
+      else clearGuardianConsent();
       clearAppReferral();
       clearAmbassadorAttribution();
       const { twinkleWorld, ...account } = data;
@@ -666,6 +676,10 @@ export default function MainForm({
         user_type: userType || 'student'
       });
     } catch (error: any) {
+      if (error?.code === 'guardian_consent' && !guardianConsent) {
+        onNeedsGuardian();
+        return;
+      }
       const msg =
         typeof error === 'string'
           ? error

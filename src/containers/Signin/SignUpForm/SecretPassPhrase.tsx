@@ -1,17 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import Input from '~/components/Texts/Input';import Icon from '~/components/Icon';
+import Input from '~/components/Texts/Input';
+import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
+import { linkButtonClass } from './stepStyles';
 
 const WRONG_ANSWER = 'Wrong answer';
 const passphraseLabel = `Who is Big Bad Wolf's brother?`;
 
+// Teachers and Twinkle students under 14 answer this (Mikey, 2026-12-22).
 export default function SecretPassPhrase({
+  onBack,
   onSetIsPassphraseValid,
   onSetPassphrase,
   passphrase
 }: {
+  onBack: () => void;
   onSetIsPassphraseValid: (value: boolean) => void;
   onSetPassphrase: (passphrase: string) => void;
   passphrase: string;
@@ -118,6 +123,14 @@ export default function SecretPassPhrase({
         </div>
       </div>
       {errorMessage && <p style={{ color: 'red' }}>{errorMessage}</p>}
+      <button
+        type="button"
+        onClick={onBack}
+        className={linkButtonClass}
+        style={{ marginTop: '2rem' }}
+      >
+        Back
+      </button>
     </div>
   );
 }

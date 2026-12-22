@@ -9,11 +9,10 @@ test('only standard student signup offers an optional email choice', () => {
   assert.equal(signupEmailEligibility({ userType: 'student' }), 'confirm');
 });
 
-test('invites use the existing age gate and cannot override guardian consent', () => {
+test('sign-ups use the age gate and cannot override guardian consent', () => {
   const now = new Date();
   const student = {
     userType: 'student',
-    invite: 'fixture',
     birthMonth: now.getUTCMonth() + 1
   };
   assert.equal(signupEmailEligibility(student), 'hidden');

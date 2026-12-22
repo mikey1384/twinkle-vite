@@ -15,19 +15,17 @@ export interface TwinkleWorldPreference {
 
 export function signupEmailEligibility({
   userType,
-  invite,
   birthYear,
   birthMonth,
   guardianConsent
 }: {
   userType: string;
-  invite?: string;
   birthYear?: number;
   birthMonth?: number;
   guardianConsent?: unknown;
 }) {
   if (userType !== 'student' || guardianConsent) return 'hidden';
-  if (!invite) return 'confirm';
+  if (!birthYear && !birthMonth) return 'confirm';
   return birthYear && birthMonth && !needsGuardianConsent(birthYear, birthMonth)
     ? 'eligible'
     : 'hidden';

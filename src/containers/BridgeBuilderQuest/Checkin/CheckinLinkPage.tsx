@@ -16,7 +16,7 @@ import type { CheckinScanResult } from '../types';
 // A check-in code's own link (/bridge/c/<token>): a phone camera that scanned
 // the code opens it. Signed in, it's the same scan the Check in button does;
 // signed out, it offers to join Twinkle from the code (the code's owner
-// invites, no sign-up question), and the check-in follows once the new
+// invites), and the check-in follows once the new
 // account has played a few days.
 export default function CheckinLinkPage() {
   const { token = '' } = useParams();
@@ -117,7 +117,7 @@ export default function CheckinLinkPage() {
               <>
                 <p className={leadClass}>
                   <b>{owner.username}</b> invited you to Twinkle. Join to check
-                  in together. No sign-up question needed.
+                  in together.
                 </p>
                 <GameCTAButton
                   variant="logoBlue"

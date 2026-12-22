@@ -101,11 +101,11 @@ export default function Privacy() {
         `}
       >
         The Service began as a communication tool and homework platform for
-        Twinkle English Academy students and teachers, who join through a
-        passphrase-protected sign-up. People outside the academy can also join,
-        but only by invitation: after playing with a Twinkle user in a private
-        room of one of our apps, or after a moderator of our Minecraft server
-        vouches for them. Every sign-up requires a verified email address. By
+        Twinkle English Academy students and teachers. Anyone can now join with
+        a verified email address and their birth date. Academy students can also
+        join with a code from their teacher, which needs neither. We use the
+        birth date to know whether a parent or guardian must approve and, for
+        users aged 13 or older, to review their age achievements. By
         creating an account and using the Service, users (and, for younger
         users, their parents or guardians) consent to data collection and use as
         outlined in this policy.
@@ -260,8 +260,8 @@ export default function Privacy() {
         {`Given that the Service is used by students, we take special
         precautions to protect the privacy of users under 13. For academy
         students, consent is established through the passphrase-protected
-        sign-up. Users under 14 who join by invitation need a parent or
-        guardian's consent: we email the parent or guardian, and the account is
+        sign-up or their teacher's class code. Other users under 14 need a
+        parent or guardian's consent: we email the parent or guardian, and the account is
         created only after they approve. We keep a record of that consent. We
         encourage parents and guardians to monitor their children's use of the
         Service. If we inadvertently collect data from children under 13
