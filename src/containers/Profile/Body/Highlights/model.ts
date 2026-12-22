@@ -81,6 +81,9 @@ export interface ResponseData {
   studio?: Studio;
   previewHash?: string;
   token?: string;
+  canEdit?: boolean;
+  isAdminPreview?: boolean;
+  visibility?: Visibility;
 }
 export interface Change {
   revision: number;

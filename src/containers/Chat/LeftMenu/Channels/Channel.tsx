@@ -17,6 +17,13 @@ import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { canonicalUnreadBadgeIsShown } from '~/helpers/chatUnreadProjection';
 import { socialCardPreview } from '~/helpers/socialTogetherCard';
 import { chatChannelRowClass } from '../../containers';
+import { PLAYER_CHAT_TOKENS } from '../../PlayerChannel/tokens';
+import {
+  countCanonicalPlayerRowOnline,
+  formatPlayerRoomName,
+  type PlayerChannelSummary
+} from '~/contexts/Chat/playerRooms';
+import { isPlayerWorld } from '~/contexts/Chat/worldFrame';
 import Icon from '~/components/Icon';
 import type { ProjectChannelSidebarSummary } from '~/components/Build/ProjectChannel/types';
 
@@ -89,6 +96,85 @@ const studioMicroPillClass = css`
   }
 `;
 
+const playerChannelRowClass = css`
+  background-color: ${PLAYER_CHAT_TOKENS.rowTint};
+  box-shadow: inset 3px 0 0 ${PLAYER_CHAT_TOKENS.accent};
+  &[aria-current='page'] {
+    background-color: ${PLAYER_CHAT_TOKENS.rowSelectedTint};
+    box-shadow: inset 3px 0 0 ${PLAYER_CHAT_TOKENS.accent};
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not([aria-current='page']) {
+      background-color: ${PLAYER_CHAT_TOKENS.rowHoverTint};
+    }
+  }
+`;
+
+const playerThumbClass = css`
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border: 1px solid ${PLAYER_CHAT_TOKENS.thumbBorder};
+  display: block;
+`;
+
+const playerFallbackTileClass = css`
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background-color: ${PLAYER_CHAT_TOKENS.accent};
+  color: ${Color.white()};
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+`;
+
+const playerThumbWrapClass = css`
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+`;
+
+const playerOnlineDotClass = css`
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: ${Color.emerald()};
+  box-shadow: 0 0 0 2px #ffffff;
+  pointer-events: none;
+`;
+
+const playerMicroPillClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background-color: ${PLAYER_CHAT_TOKENS.pillBg};
+  border: 1px solid ${PLAYER_CHAT_TOKENS.pillBorder};
+  color: ${PLAYER_CHAT_TOKENS.pillText};
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  @container chat-channels (max-width: 180px) {
+    display: none;
+  }
+  @media (width > 1512px) {
+    @container chat-channels (max-width: 18rem) {
+      display: none;
+    }
+  }
+`;
+
 function isLuminePreviewMessage(message?: {
   isLumineSender?: boolean;
   projectChannelMeta?: { kind?: string } | null;
@@ -117,6 +203,8 @@ export default function Channel({
     settings = {},
     partnerUsername,
     pathId,
+    playerWorld,
+    playerChannel = null,
     projectChannel = null,
     subchannelObj = {}
   },
@@ -144,6 +232,8 @@ export default function Channel({
     settings?: Record<string, any>;
     partnerUsername?: string;
     pathId?: number;
+    playerWorld?: string;
+    playerChannel?: PlayerChannelSummary | null;
     projectChannel?: ProjectChannelSidebarSummary | null;
     subchannelObj?: object;
   };
@@ -152,7 +242,7 @@ export default function Channel({
 }) {
   const ChannelRef = useRef(channel);
   const {
-    state: { lastSubchannelPaths }
+    state: { chatStatus, lastSubchannelPaths }
   } = useContext(LocalContext);
   const reportError = useAppContext((v) => v.requestHelpers.reportError);
   const navigate = useNavigate();
@@ -174,10 +264,13 @@ export default function Channel({
     () => generalChatRole.getColor() || Color.logoBlue(),
     [generalChatRole]
   );
-  const effectiveChannelName = useMemo(
-    () => customChannelNames[channelId] || channelName,
-    [channelName, customChannelNames, channelId]
-  );
+  const effectivePlayerWorld = playerChannel?.worldKey ?? playerWorld;
+  const effectiveChannelName = useMemo(() => {
+    const rawName = customChannelNames[channelId] || channelName;
+    return effectivePlayerWorld
+      ? formatPlayerRoomName(effectivePlayerWorld, rawName)
+      : rawName;
+  }, [channelName, customChannelNames, channelId, effectivePlayerWorld]);
   const pathIdMatches = useMemo(
     () => Number(pathId) === Number(currentPathId),
     [currentPathId, pathId]
@@ -537,15 +630,32 @@ export default function Channel({
     !selected && canonicalUnreadBadgeIsShown(totalNumUnreads);
 
   const hasProjectChannel = Boolean(projectChannel?.buildId);
+  const hasPlayerChannel =
+    !hasProjectChannel &&
+    Boolean(playerChannel?.buildId || isPlayerWorld(effectivePlayerWorld));
+  const hasSpecialChannelRow = hasProjectChannel || hasPlayerChannel;
+  const playerOnlineCount = useMemo(
+    () =>
+      hasPlayerChannel
+        ? countCanonicalPlayerRowOnline({
+            channel,
+            chatStatus,
+            viewerId: userId
+          })
+        : 0,
+    [channel, chatStatus, hasPlayerChannel, userId]
+  );
 
   return (
     <ErrorBoundary componentPath="Chat/LeftMenu/Channels/Channel">
       <Link
         title={ChannelName}
         data-project-channel-row={hasProjectChannel ? 'true' : undefined}
+        data-player-channel-row={hasPlayerChannel ? 'true' : undefined}
         className={cx(
           chatChannelRowClass,
           hasProjectChannel && studioChannelRowClass,
+          hasPlayerChannel && playerChannelRowClass,
           css`
             @container chat-channels (max-width: 180px) {
               height: auto;
@@ -589,6 +699,29 @@ export default function Channel({
                 <Icon icon="sparkles" />
               </span>
             )
+          ) : hasPlayerChannel ? (
+            <span className={playerThumbWrapClass}>
+              {playerChannel?.buildThumbnailUrl ? (
+                <img
+                  src={playerChannel.buildThumbnailUrl}
+                  alt={playerChannel.displayName || ChannelName}
+                  className={playerThumbClass}
+                />
+              ) : (
+                <span className={playerFallbackTileClass} aria-hidden="true">
+                  <Icon
+                    icon={effectivePlayerWorld === 'firestar' ? 'cubes' : 'globe'}
+                  />
+                </span>
+              )}
+              {playerOnlineCount > 0 ? (
+                <span
+                  className={playerOnlineDotClass}
+                  data-player-online-dot="true"
+                  aria-hidden="true"
+                />
+              ) : null}
+            </span>
           ) : null}
           <div
             style={{
@@ -601,7 +734,7 @@ export default function Channel({
               justifyContent: 'space-between'
             }}
           >
-            <div className={hasProjectChannel ? studioTitleRowClass : undefined}>
+            <div className={hasSpecialChannelRow ? studioTitleRowClass : undefined}>
               <p
                 style={{
                   color:
@@ -616,9 +749,10 @@ export default function Channel({
                   textOverflow: 'ellipsis',
                   overflow: 'hidden',
                   minWidth: 0,
-                  flex: hasProjectChannel ? '0 1 auto' : undefined
+                  flex: hasSpecialChannelRow ? '0 1 auto' : undefined
                 }}
                 className={css`
+                  font-size: 1.6rem;
                   line-height: normal;
                   @media (max-width: ${mobileMaxWidth}) {
                     font-size: max(14px, 1.5rem);
@@ -643,6 +777,15 @@ export default function Channel({
               </p>
               {hasProjectChannel ? (
                 <span className={studioMicroPillClass}>Studio</span>
+              ) : hasPlayerChannel ? (
+                <span className={playerMicroPillClass}>
+                  <Icon
+                    icon="play"
+                    style={{ fontSize: '8.5px' }}
+                    aria-hidden="true"
+                  />
+                  <span>Player</span>
+                </span>
               ) : null}
             </div>
             <div

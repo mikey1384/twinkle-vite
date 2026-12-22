@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import {
   canvasHeight,
   launchSlot,
@@ -17,6 +18,11 @@ import {
   safeDestination,
   spread
 } from '../src/containers/Magazine/issue';
+import {
+  createMagazineReturnTracker,
+  resolveMagazineReturnTarget,
+  sanitizeMagazineReturnPath
+} from '../src/containers/Magazine/returnNavigation';
 import { validateEvent } from '../src/helpers/analyticsEvents';
 
 registerHooks({
@@ -321,4 +327,372 @@ test('shelf mini-thumbnail CSS cannot be clobbered by .tw-stories span and hover
     /:hover/,
     'all :hover rules in launch.css must be scoped under @media (hover: hover) and (pointer: fine)'
   );
+});
+
+test('logo return navigation returns to previous Twinkle page and rejects untrusted or magazine URLs', () => {
+  const origin = 'https://www.twin-kle.com';
+
+  // Accepts valid internal paths and same-origin non-magazine URLs
+  assert.equal(sanitizeMagazineReturnPath('/explore', origin), '/explore');
+  assert.equal(
+    sanitizeMagazineReturnPath('/explore?tab=videos#top', origin),
+    '/explore?tab=videos#top'
+  );
+  assert.equal(
+    sanitizeMagazineReturnPath('https://www.twin-kle.com/explore?p=2', origin),
+    '/explore?p=2'
+  );
+
+  // Rejects cross-origin, protocol-relative, backslash, normalized double-slash,
+  // scheme, whitespace, and magazine self-loops
+  for (const unsafe of [
+    'https://evil.example/explore',
+    'http://www.twin-kle.com/explore',
+    'https://www.twin-kle.com//evil.com',
+    'https://www.twin-kle.com/\\evil.com',
+    '/a/..//evil.com',
+    '//evil.example/explore',
+    '/\\evil.example/explore',
+    'javascript:alert(1)',
+    'data:text/html,hi',
+    '/explore\nSet-Cookie: a=1',
+    '/magazine',
+    '/magazine/',
+    '/magazine/1?page=4',
+    'https://www.twin-kle.com/magazine/1',
+    '',
+    null,
+    undefined
+  ]) {
+    assert.equal(
+      sanitizeMagazineReturnPath(unsafe, origin),
+      null,
+      'expected unsafe return candidate to be rejected: ' + String(unsafe)
+    );
+  }
+
+  // Direct visit / external referrer falls back cleanly to '/'
+  assert.deepEqual(
+    resolveMagazineReturnTarget({
+      referrer: 'https://mail.google.com/mail/u/0/',
+      sessionReturnTo: '/explore',
+      documentNavigationType: 'navigate',
+      currentOrigin: origin
+    }),
+    { to: '/', useHistoryBack: false }
+  );
+
+  // Reload preserves session-stored Twinkle return path
+  assert.deepEqual(
+    resolveMagazineReturnTarget({
+      referrer: '',
+      sessionReturnTo: '/explore',
+      documentNavigationType: 'reload',
+      currentOrigin: origin
+    }),
+    { to: '/explore', useHistoryBack: false }
+  );
+
+  // Full-page navigation from same-origin Twinkle page uses referrer
+  assert.deepEqual(
+    resolveMagazineReturnTarget({
+      referrer: 'https://www.twin-kle.com/explore',
+      documentNavigationType: 'navigate',
+      currentOrigin: origin
+    }),
+    { to: '/explore', useHistoryBack: false }
+  );
+});
+
+test('return tracker preserves exact SPA origin across edition switches, shelf->reader, and modals', () => {
+  const store = new Map<string, string>();
+  let historyIdx = 1;
+  let referrer = '';
+  let navType = 'navigate';
+
+  const tracker = createMagazineReturnTracker({
+    storage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => {
+        store.set(k, v);
+      },
+      removeItem: (k) => {
+        store.delete(k);
+      }
+    },
+    getCurrentOrigin: () => 'https://www.twin-kle.com',
+    getReferrer: () => referrer,
+    getHistoryIdx: () => historyIdx,
+    getDocumentNavigationType: () => navType
+  });
+
+  // 1. User visits /explore (idx 1) -> clicks Magazine shelf (/magazine, idx 2)
+  tracker.observe({ pathname: '/explore', key: 'exp1' }, 'PUSH');
+  historyIdx = 2;
+  tracker.observe(
+    {
+      pathname: '/magazine',
+      key: 'mag1',
+      state: { magazineReturnTo: '/explore' }
+    },
+    'PUSH'
+  );
+  assert.deepEqual(tracker.getDestination({ magazineReturnTo: '/explore' }), {
+    to: '/explore',
+    useHistoryBack: true
+  });
+
+  // 2. Switching language via REPLACE keeps depth=1 so logo still uses history back
+  tracker.observe(
+    {
+      pathname: '/magazine',
+      search: '?lang=ko',
+      key: 'mag1-ko',
+      state: { magazineReturnTo: '/explore' }
+    },
+    'REPLACE'
+  );
+  assert.deepEqual(tracker.getDestination({ magazineReturnTo: '/explore' }), {
+    to: '/explore',
+    useHistoryBack: true
+  });
+
+  // 3. Navigating deeper from shelf -> reader (idx 3, PUSH) keeps '/explore' but disables history(-1)
+  historyIdx = 3;
+  tracker.observe(
+    {
+      pathname: '/magazine/1',
+      search: '?page=1',
+      key: 'mag2',
+      state: { magazineReturnTo: '/explore' }
+    },
+    'PUSH'
+  );
+  assert.deepEqual(tracker.getDestination({ magazineReturnTo: '/explore' }), {
+    to: '/explore',
+    useHistoryBack: false
+  });
+
+  // 4. Returning via POP back to entry restores useHistoryBack=true
+  historyIdx = 2;
+  tracker.observe(
+    {
+      pathname: '/magazine',
+      key: 'mag1',
+      state: { magazineReturnTo: '/explore' }
+    },
+    'POP'
+  );
+  assert.deepEqual(tracker.getDestination({ magazineReturnTo: '/explore' }), {
+    to: '/explore',
+    useHistoryBack: true
+  });
+
+  // 5. Navigating out to a game (/app/2813, idx 3) then Browser Back to /magazine (idx 2)
+  // must NOT use history(-1) to the game, and must NEVER treat /app/2813 as return target
+  // even when location.state is absent (uses session-saved '/explore' instead).
+  historyIdx = 3;
+  tracker.observe({ pathname: '/app/2813', key: 'app1' }, 'PUSH');
+  historyIdx = 2;
+  // Before observe runs (pending render), still must not pick /app/2813
+  assert.deepEqual(tracker.getDestination(null), {
+    to: '/explore',
+    useHistoryBack: false
+  });
+  tracker.observe({ pathname: '/magazine', key: 'mag1' }, 'POP');
+  assert.deepEqual(tracker.getDestination(null), {
+    to: '/explore',
+    useHistoryBack: false
+  });
+  assert.deepEqual(tracker.getDestination({ magazineReturnTo: '/explore' }), {
+    to: '/explore',
+    useHistoryBack: false
+  });
+
+  // 5b. Fail closed when historyIdx is null (e.g. non-router pushState) or 0
+  for (const badIdx of [null, 0] as const) {
+    let idx: number | null = badIdx === null ? null : 0;
+    const failClosed = createMagazineReturnTracker({
+      getCurrentOrigin: () => 'https://www.twin-kle.com',
+      getReferrer: () => '',
+      getHistoryIdx: () => idx,
+      getDocumentNavigationType: () => 'navigate'
+    });
+    failClosed.observe({ pathname: '/explore', key: 'exp-fc' }, 'PUSH');
+    idx = badIdx;
+    failClosed.observe(
+      {
+        pathname: '/magazine',
+        key: 'mag-fc',
+        state: { magazineReturnTo: '/explore' }
+      },
+      'PUSH'
+    );
+    assert.deepEqual(
+      failClosed.getDestination({ magazineReturnTo: '/explore' }),
+      { to: '/explore', useHistoryBack: false },
+      'must fail closed on historyIdx=' + String(badIdx)
+    );
+  }
+
+  // 6. Fresh direct tracker with external referrer falls back to '/'
+  referrer = 'https://external.example/';
+  navType = 'navigate';
+  const directTracker = createMagazineReturnTracker({
+    storage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => {
+        store.set(k, v);
+      },
+      removeItem: (k) => {
+        store.delete(k);
+      }
+    },
+    getCurrentOrigin: () => 'https://www.twin-kle.com',
+    getReferrer: () => referrer,
+    getHistoryIdx: () => 0,
+    getDocumentNavigationType: () => navType
+  });
+  directTracker.observe({ pathname: '/magazine', key: 'direct' }, 'POP');
+  assert.deepEqual(directTracker.getDestination(null), {
+    to: '/',
+    useHistoryBack: false
+  });
+});
+
+test('Brand links to previous Twinkle page from state and falls back to / when direct or unsafe', async () => {
+  const { Brand } = await import('../src/containers/Magazine/Header');
+
+  const fromExplore = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      {
+        initialEntries: [
+          { pathname: '/magazine', state: { magazineReturnTo: '/explore' } }
+        ]
+      },
+      React.createElement(Brand, { language: 'en' })
+    )
+  );
+  assert.match(fromExplore, /href="\/explore"/);
+
+  const direct = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      { initialEntries: ['/magazine'] },
+      React.createElement(Brand, { language: 'en' })
+    )
+  );
+  assert.match(direct, /href="\/"/);
+
+  const unsafeState = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      {
+        initialEntries: [
+          {
+            pathname: '/magazine',
+            state: { magazineReturnTo: 'https://evil.example/phish' }
+          }
+        ]
+      },
+      React.createElement(Brand, { language: 'en' })
+    )
+  );
+  assert.match(unsafeState, /href="\/"/);
+});
+
+test('Magazine scroll performance regressions stay eliminated (no background-attachment fixed, isolated starfield, async images, fine-pointer hover)', () => {
+  const magazineCss = readFileSync(
+    new URL('../src/containers/Magazine/magazine.css', import.meta.url),
+    'utf8'
+  );
+  const discussionCss = readFileSync(
+    new URL('../src/containers/Magazine/discussion.css', import.meta.url),
+    'utf8'
+  );
+  const indexSource = readFileSync(
+    new URL('../src/containers/Magazine/index.tsx', import.meta.url),
+    'utf8'
+  );
+  const readerSource = readFileSync(
+    new URL('../src/containers/Magazine/Reader.tsx', import.meta.url),
+    'utf8'
+  );
+  const launchArtSource = readFileSync(
+    new URL('../src/containers/Magazine/LaunchArt.tsx', import.meta.url),
+    'utf8'
+  );
+  const heroSource = readFileSync(
+    new URL(
+      '../src/containers/Explore/Discover/DiscoverNewspaperHero.tsx',
+      import.meta.url
+    ),
+    'utf8'
+  );
+
+  // Never use background-attachment: fixed or paint SVG starfield directly on a scrolling element
+  assert.doesNotMatch(magazineCss, /background-attachment\s*:\s*fixed/);
+  assert.match(
+    magazineCss,
+    /\.tw-shelf-backdrop\s*\{[\s\S]*?background-image:\s*url\("data:image\/svg\+xml[\s\S]*?transform:\s*translateZ\(0\)/
+  );
+  assert.match(
+    magazineCss,
+    /\.tw-shelf-scroll\s*\{[\s\S]*?overflow-y:\s*auto;/
+  );
+  // Giant 8rem Gaussian blur box-shadow replaced with radial-gradient halo
+  assert.doesNotMatch(magazineCss, /0\s+0\s+8rem/);
+  assert.match(magazineCss, /\.tw-cover::before\s*\{[\s\S]*?radial-gradient/);
+
+  // Every :hover rule in magazine.css and discussion.css must be fine-pointer scoped
+  for (const [name, cssText] of [
+    ['magazine.css', magazineCss],
+    ['discussion.css', discussionCss]
+  ] as const) {
+    const hoverBlocks =
+      cssText.match(
+        /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)\s*\{[\s\S]*?\}\s*\}/g
+      ) || [];
+    const stripped = hoverBlocks.reduce(
+      (acc, block) => acc.replace(block, ''),
+      cssText
+    );
+    assert.doesNotMatch(
+      stripped,
+      /:hover/,
+      `all :hover rules in ${name} must be scoped under @media (hover: hover) and (pointer: fine)`
+    );
+  }
+
+  // No unthrottled scroll listeners or setState-on-scroll in Magazine components
+  for (const src of [indexSource, readerSource, launchArtSource]) {
+    assert.doesNotMatch(src, /addEventListener\(\s*['"]scroll['"]/);
+  }
+
+  // Images use async decoding so scrolling never stalls on main-thread WebP decode
+  assert.match(indexSource, /decoding="async"/);
+  assert.match(readerSource, /decoding="async"/);
+  assert.match(launchArtSource, /decoding="async"/);
+
+  // Discover hero Magazine links pass magazineReturnTo state and save scroll anchor
+  assert.match(heroSource, /magazineReturnTo/);
+  assert.match(heroSource, /saveScrollAnchorForElement/);
+
+  // Brand guards navigate(-1) against double-click and stale history key
+  const headerSource = readFileSync(
+    new URL('../src/containers/Magazine/Header.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.match(headerSource, /navigatingBackRef/);
+  assert.match(headerSource, /window\.history\.state\?\.key\s*!==\s*location\.key/);
+
+  // usePageGestures keeps only zoomed boolean in React state and never binds transform via JSX style
+  const gesturesSource = readFileSync(
+    new URL('../src/containers/Magazine/usePageGestures.ts', import.meta.url),
+    'utf8'
+  );
+  assert.match(gesturesSource, /const \[zoomed, setZoomed\] = useState\(false\)/);
+  assert.match(gesturesSource, /useLayoutEffect\(\(\) => \{\s*syncTransform\(\);/);
+  assert.doesNotMatch(gesturesSource, /style:\s*\{\s*transform:/);
 });

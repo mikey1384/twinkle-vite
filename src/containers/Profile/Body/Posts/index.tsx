@@ -30,7 +30,7 @@ export default function Posts({ selectedTheme }: { selectedTheme: string }) {
     }
   } = useProfileState(username);
 
-  if (!profileFeeds) return <InvalidPage style={{ paddingTop: '13rem' }} />;
+  if (!profileFeeds) return <InvalidPage compact />;
 
   return (
     <Routes>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { Brand, Download, Editions } from './Header';
 import {
@@ -9,6 +9,7 @@ import {
   type Issue,
   type Language
 } from './issue';
+import { readStateReturnTo } from './returnNavigation';
 import './magazine.css';
 import Reader from './Reader';
 import { Preview } from './LaunchArt';
@@ -38,6 +39,9 @@ export default function Magazine() {
 function Edition({ language }: { language: Language }) {
   const ko = language === 'ko';
   const { issue: slug } = useParams();
+  const location = useLocation();
+  const returnTo = readStateReturnTo(location.state);
+  const issueLinkState = returnTo ? { magazineReturnTo: returnTo } : undefined;
   const [issue, setIssue] = useState<Issue>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -113,92 +117,113 @@ function Edition({ language }: { language: Language }) {
   const current = readPosition(issue);
   const resume = current > 1 && current < issue.pages.length;
   const start = issueUrl(issue, 1);
+  const coverPage = issue.pages[0];
   return (
     <main lang={language} className="tw-mag tw-shelf">
-      <header>
-        <Brand language={language} />
-        <Editions language={language} />
-        <Link to="/" className="tw-home">
-          <span>{ko ? '트윈클 홈' : 'Explore Twinkle'}</span>{' '}
-          <Icon icon="arrow-right" />
-        </Link>
-      </header>
-      <div className="tw-shelf-inner">
-        <section className="tw-feature" aria-labelledby="tw-feature-title">
-          <Link
-            className="tw-cover"
-            to={start}
-            aria-label={
-              ko ? '창간호 처음부터 읽기' : 'Open Issue 01 from the cover'
-            }
-          >
-            <img
-              src={issue.cover}
-              alt={
-                ko
-                  ? '트윈클 월드 창간호. 초록 용 앞에서 등불을 든 마법사.'
-                  : 'Twinkle World, Issue 01. A wizard holds a lantern before a green dragon.'
-              }
-            />
+      <div className="tw-shelf-backdrop" aria-hidden="true" />
+      <div className="tw-shelf-scroll">
+        <header>
+          <Brand language={language} />
+          <Editions language={language} />
+          <Link to="/" className="tw-home">
+            <span>{ko ? '트윈클 홈' : 'Explore Twinkle'}</span>{' '}
+            <Icon icon="arrow-right" />
           </Link>
-          <div className="tw-cover-copy">
-            <p className="tw-issue-tag">
-              {ko ? '창간호' : 'ISSUE 01'} <i /> {issue.pages.length}
-              {ko ? '쪽' : ' PAGES'} <i /> {ko ? '한국어 가족판' : 'ENGLISH'}
-            </p>
-            <h1 id="tw-feature-title">
-              {ko ? '알제브라의' : 'Alzebra’s'}
-              <br />
-              <em>{ko ? '마법 대결!' : 'Spell Duel!'}</em>
-            </h1>
-            <p className="tw-deck">
-              {ko
-                ? '거품 공격을 막고, 직접 게임도 만들고, 내 AI 카드에 생명을 불어넣어 보세요. 게임 화면을 누르면 바로 시작할 수 있어요.'
-                : 'Duel a Foamlet, build a game and bring your AI Cards to life. Tap a game screenshot to play.'}
-            </p>
-            <div className="tw-actions">
-              <Link
-                className="tw-read"
-                to={resume ? issueUrl(issue, current) : start}
-              >
-                <Icon icon={resume ? 'bookmark' : 'book-open'} />
+        </header>
+        <div className="tw-shelf-inner">
+          <section className="tw-feature" aria-labelledby="tw-feature-title">
+            <Link
+              className="tw-cover"
+              to={start}
+              state={issueLinkState}
+              aria-label={
+                ko ? '창간호 처음부터 읽기' : 'Open Issue 01 from the cover'
+              }
+            >
+              <img
+                src={issue.cover}
+                width={coverPage?.width || 1800}
+                height={coverPage?.height || 2546}
+                decoding="async"
+                fetchPriority="high"
+                alt={
+                  ko
+                    ? '트윈클 월드 창간호. 초록 용 앞에서 등불을 든 마법사.'
+                    : 'Twinkle World, Issue 01. A wizard holds a lantern before a green dragon.'
+                }
+              />
+            </Link>
+            <div className="tw-cover-copy">
+              <p className="tw-issue-tag">
+                {ko ? '창간호' : 'ISSUE 01'} <i /> {issue.pages.length}
+                {ko ? '쪽' : ' PAGES'} <i /> {ko ? '한국어 가족판' : 'ENGLISH'}
+              </p>
+              <h1 id="tw-feature-title">
+                {ko ? '알제브라의' : 'Alzebra’s'}
+                <br />
+                <em>{ko ? '마법 대결!' : 'Spell Duel!'}</em>
+              </h1>
+              <p className="tw-deck">
                 {ko
-                  ? resume
-                    ? current + '쪽부터 이어 읽기'
-                    : '창간호 읽기'
-                  : resume
-                    ? 'Continue on page ' + current
-                    : 'Read Issue 01'}
-              </Link>
-              <Download issue={issue} />
+                  ? '거품 공격을 막고, 직접 게임도 만들고, 내 AI 카드에 생명을 불어넣어 보세요. 게임 화면을 누르면 바로 시작할 수 있어요.'
+                  : 'Duel a Foamlet, build a game and bring your AI Cards to life. Tap a game screenshot to play.'}
+              </p>
+              <div className="tw-actions">
+                <Link
+                  className="tw-read"
+                  to={resume ? issueUrl(issue, current) : start}
+                  state={issueLinkState}
+                >
+                  <Icon icon={resume ? 'bookmark' : 'book-open'} />
+                  {ko
+                    ? resume
+                      ? current + '쪽부터 이어 읽기'
+                      : '창간호 읽기'
+                    : resume
+                      ? 'Continue on page ' + current
+                      : 'Read Issue 01'}
+                </Link>
+                <Download issue={issue} />
+              </div>
             </div>
-          </div>
-        </section>
-        <section aria-labelledby="tw-contents">
-          <h2 id="tw-contents">
-            {ko ? '이런 이야기가 있어요' : 'Inside this issue'}
-          </h2>
-          <div className="tw-stories">
-            {stories.map(([page, name, line, koreanLine]) => (
-              <Link key={page} to={issueUrl(issue, page)}>
-                {issue.issue === 1 ? (
-                  <Preview
-                    issueNumber={issue.issue}
-                    page={issue.pages[page - 1]}
-                  />
-                ) : (
-                  <img src={issue.pages[page - 1].thumbnail} alt="" />
-                )}
-                <div>
-                  <small>{ko ? page + '쪽' : 'PAGE ' + page}</small>
-                  <strong>{name}</strong>
-                  <span>{ko ? koreanLine : line}</span>
-                </div>
-                <Icon icon="chevron-right" />
-              </Link>
-            ))}
-          </div>
-        </section>
+          </section>
+          <section aria-labelledby="tw-contents">
+            <h2 id="tw-contents">
+              {ko ? '이런 이야기가 있어요' : 'Inside this issue'}
+            </h2>
+            <div className="tw-stories">
+              {stories.map(([page, name, line, koreanLine]) => {
+                const storyPage = issue.pages[page - 1];
+                return (
+                  <Link
+                    key={page}
+                    to={issueUrl(issue, page)}
+                    state={issueLinkState}
+                  >
+                    {issue.issue === 1 ? (
+                      <Preview issueNumber={issue.issue} page={storyPage} />
+                    ) : (
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        width={storyPage.width}
+                        height={storyPage.height}
+                        src={storyPage.thumbnail}
+                        alt=""
+                      />
+                    )}
+                    <div>
+                      <small>{ko ? page + '쪽' : 'PAGE ' + page}</small>
+                      <strong>{name}</strong>
+                      <span>{ko ? koreanLine : line}</span>
+                    </div>
+                    <Icon icon="chevron-right" />
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   );

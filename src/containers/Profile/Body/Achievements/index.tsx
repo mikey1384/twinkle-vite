@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import SurfaceCard from '~/components/SurfaceCard';
+import EmptyStateMessage from '~/components/EmptyStateMessage';
 import FilterBar from '~/components/FilterBar';
 import Loading from '~/components/Loading';
 import ProgressBar from '~/components/ProgressBar';
@@ -524,38 +525,45 @@ export default function Achievements({
           {loading ? (
             <Loading text="Loading achievements..." />
           ) : loadError && allAchievements.length === 0 ? (
-            <SurfaceCard mobileBleed padding="2rem">
-              <p
-                className={css`
-                  margin: 0;
-                  text-align: center;
-                  font-size: 1.45rem;
-                  color: var(--tw-muted, #64748b);
-                `}
+            <div
+              className={css`
+                @media (max-width: ${mobileMaxWidth}) {
+                  padding: 0 1.4rem;
+                }
+              `}
+            >
+              <EmptyStateMessage
+                theme={selectedTheme}
+                caption="Please try again in a moment."
               >
-                Could not load achievement progress right now. Please try again
-                in a moment.
-              </p>
-            </SurfaceCard>
+                Could not load achievement progress right now.
+              </EmptyStateMessage>
+            </div>
           ) : visibleAchievements.length === 0 ? (
-            <SurfaceCard mobileBleed padding="2.2rem">
-              <p
-                className={css`
-                  margin: 0;
-                  text-align: center;
-                  font-size: 1.45rem;
-                  color: var(--tw-muted, #64748b);
-                `}
+            <div
+              className={css`
+                @media (max-width: ${mobileMaxWidth}) {
+                  padding: 0 1.4rem;
+                }
+              `}
+            >
+              <EmptyStateMessage
+                theme={selectedTheme}
+                caption={
+                  filter === 'unlocked' && isOwnProfile
+                    ? 'Open In Progress to see how each one is earned.'
+                    : undefined
+                }
               >
                 {filter === 'unlocked'
                   ? isOwnProfile
-                    ? 'No achievements unlocked yet. Open In Progress to see how each one is earned.'
+                    ? 'No achievements unlocked yet.'
                     : `${username} has not unlocked any achievements yet.`
                   : isOwnProfile
                     ? 'You have unlocked every Twinkle achievement!'
                     : `${username} has unlocked every Twinkle achievement!`}
-              </p>
-            </SurfaceCard>
+              </EmptyStateMessage>
+            </div>
           ) : (
             <div
               className={css`

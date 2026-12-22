@@ -33,6 +33,16 @@ import {
   getChatMessageIdentity
 } from './newMessageIndicator';
 import LumineDialoguePhase from './LumineDialoguePhase';
+import PlayerHistoryTimeline from './PlayerHistoryTimeline';
+import {
+  getActivePlayerWorld,
+  matchesPlayerRegionFilter,
+  playerRegionLabel,
+  type PlayerRegionOption
+} from '~/contexts/Chat/playerRooms';
+import { getMessageWorldOrigin } from '~/helpers/generalChatFeed';
+import { Color } from '~/constants/css';
+import { css } from '@emotion/css';
 import { useChatPins } from '../../Pins/context';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 
@@ -77,6 +87,9 @@ export default function DisplayedMessages({
   onScrollToBottom,
   onReplyTargetSelected,
   onSetVisibleMessageId,
+  onClearPlayerRegion,
+  onObservedAtlasRegionsChange,
+  selectedPlayerRegion = '',
   partner,
   searchText,
   selectedTab,
@@ -138,6 +151,9 @@ export default function DisplayedMessages({
   onScrollToBottom: () => void;
   onReplyTargetSelected: (target: any) => void;
   onSetVisibleMessageId?: (messageId: number) => void;
+  onClearPlayerRegion?: () => void;
+  onObservedAtlasRegionsChange?: (regions: PlayerRegionOption[]) => void;
+  selectedPlayerRegion?: string;
   partner?: {
     id: number;
     username: string;
@@ -840,6 +856,41 @@ export default function DisplayedMessages({
     [onSetSubjectMsgsModalShown]
   );
 
+  const playerWorld = useMemo(
+    () =>
+      userId && !banned?.chat
+        ? getActivePlayerWorld(currentChannel, selectedChannelId)
+        : null,
+    [banned?.chat, currentChannel, selectedChannelId, userId]
+  );
+
+  const visibleMessages = useMemo(() => {
+    if (!playerWorld || !selectedPlayerRegion || pins?.history || isSearchActive) {
+      return messages;
+    }
+    return messages.filter((message) =>
+      matchesPlayerRegionFilter(
+        getMessageWorldOrigin(message?.settings)?.landmarkId,
+        selectedPlayerRegion
+      )
+    );
+  }, [isSearchActive, messages, pins?.history, playerWorld, selectedPlayerRegion]);
+
+  const showInlinePlayerHistory = Boolean(
+    playerWorld &&
+      !pageLoading &&
+      !pins?.history &&
+      !isSearchActive &&
+      !subchannel?.id &&
+      selectedTab === 'all' &&
+      !loadMoreButtonShown
+  );
+
+  const activeRegionLabel =
+    playerWorld && selectedPlayerRegion
+      ? playerRegionLabel(playerWorld, selectedPlayerRegion)
+      : '';
+
   return (
     <ErrorBoundary componentPath="Chat/Body/MessagesContainer/DisplayedMessages">
       <div
@@ -943,7 +994,7 @@ export default function DisplayedMessages({
                 !pins?.history && !isSearchActive && !subchannel?.id
               }
             />
-            {messages.map((message, index) => {
+            {visibleMessages.map((message, index) => {
               return message.id || message.tempMessageId ? (
                 <div
                   tabIndex={
@@ -985,9 +1036,9 @@ export default function DisplayedMessages({
                   <Message
                     groupWithPrevious={
                       !isSearchActive &&
-                      canGroupChatMessages(messages[index + 1], message, {
+                      canGroupChatMessages(visibleMessages[index + 1], message, {
                         previousProjectMeta: projectChannelChat?.messagesById.get(
-                          Number(messages[index + 1]?.id || 0)
+                          Number(visibleMessages[index + 1]?.id || 0)
                         )?.meta,
                         currentProjectMeta: projectChannelChat?.messagesById.get(
                           Number(message?.id || 0)
@@ -997,16 +1048,16 @@ export default function DisplayedMessages({
                     nextMessageHasTopic={
                       index !== 0
                         ? !!(
-                            messages[index - 1]?.subjectId ||
-                            messages[index - 1]?.isSubject
+                            visibleMessages[index - 1]?.subjectId ||
+                            visibleMessages[index - 1]?.isSubject
                           )
                         : false
                     }
                     prevMessageHasTopic={
-                      index !== messages.length - 1
+                      index !== visibleMessages.length - 1
                         ? !!(
-                            messages[index + 1]?.subjectId ||
-                            messages[index + 1]?.isSubject
+                            visibleMessages[index + 1]?.subjectId ||
+                            visibleMessages[index + 1]?.isSubject
                           )
                         : false
                     }
@@ -1083,9 +1134,75 @@ export default function DisplayedMessages({
                     />
                   </div>
                 </div>
+              ) : showInlinePlayerHistory && playerWorld ? (
+                <PlayerHistoryTimeline
+                  key={`${userId}:${selectedChannelId}:${playerWorld}`}
+                  userId={userId}
+                  world={playerWorld}
+                  channelId={selectedChannelId}
+                  hasLiveMessages={visibleMessages.length > 0}
+                  selectedRegion={selectedPlayerRegion}
+                  onClearRegionFilter={onClearPlayerRegion}
+                  onObservedRegionsChange={onObservedAtlasRegionsChange}
+                />
               ) : (
                 <div style={{ paddingTop: '20rem' }} />
               ))}
+            {!pageLoading &&
+              playerWorld &&
+              selectedPlayerRegion &&
+              loadMoreButtonShown &&
+              visibleMessages.length === 0 && (
+                <div
+                  role="status"
+                  className={css`
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 0.7rem;
+                    margin: 1.4rem auto;
+                    padding: 0.8rem 1.2rem;
+                    border-radius: 8px;
+                    border: 1px solid var(--tw-line, ${Color.borderGray(0.65)});
+                    background: var(--tw-surface-2, ${Color.whiteGray()});
+                    color: var(--tw-muted, ${Color.darkerGray()});
+                    font-size: 1.3rem;
+                    button {
+                      display: inline-flex;
+                      align-items: center;
+                      min-height: 36px;
+                      padding: 0.5rem 1rem;
+                      border-radius: 8px;
+                      border: 1px solid var(--tw-line, ${Color.borderGray(0.85)});
+                      background: var(--tw-surface, ${Color.white()});
+                      color: var(--tw-ink, ${Color.blackGray()});
+                      font: inherit;
+                      font-weight: 600;
+                      cursor: pointer;
+                      &:focus-visible {
+                        outline: 2px solid ${Color.logoBlue()};
+                        outline-offset: 2px;
+                      }
+                      @media (hover: hover) and (pointer: fine) {
+                        &:hover {
+                          background: ${Color.highlightGray(0.75)};
+                        }
+                      }
+                      @media (pointer: coarse) {
+                        min-height: 44px;
+                      }
+                    }
+                  `}
+                >
+                  <span>No recent messages in {activeRegionLabel}.</span>
+                  {onClearPlayerRegion ? (
+                    <button type="button" onClick={onClearPlayerRegion}>
+                      Show all regions
+                    </button>
+                  ) : null}
+                </div>
+              )}
           </>
         )}
       </div>

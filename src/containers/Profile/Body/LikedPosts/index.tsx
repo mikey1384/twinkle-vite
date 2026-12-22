@@ -28,7 +28,7 @@ export default function LikedPosts({
     }
   } = useProfileState(username);
 
-  if (!profileFeeds) return <InvalidPage style={{ paddingTop: '13rem' }} />;
+  if (!profileFeeds) return <InvalidPage compact />;
 
   return (
     <Feeds

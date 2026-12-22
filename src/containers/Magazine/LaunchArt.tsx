@@ -65,6 +65,7 @@ export function Preview({
     <span className="tw-mini">
       <img
         loading="lazy"
+        decoding="async"
         src={page.thumbnail}
         width={page.width}
         height={page.height}

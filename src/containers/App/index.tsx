@@ -84,6 +84,8 @@ import {
 } from '~/helpers/analyticsPageViews';
 import { getConfirmedAnalyticsUserId } from '~/helpers/analyticsIdentity';
 import { linkMagazineMember, observeMagazineRoute } from '~/helpers/twinkleWorld';
+import { observeMagazineReturnHistory } from '~/containers/Magazine/returnNavigation';
+import { useAppNavigationType } from '~/helpers/hooks/useAppNavigationType';
 import { startPausingOffscreenAnimations } from '~/helpers/pauseOffscreenAnimations';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import {
@@ -412,6 +414,7 @@ export default function App() {
   useOrientationReflow();
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationType = useAppNavigationType();
   const onCloseSigninModal = useAppContext(
     (v) => v.user.actions.onCloseSigninModal
   );
@@ -1133,6 +1136,10 @@ export default function App() {
   useLayoutEffect(() => {
     observeMagazineRoute(location.key, analyticsUserIdForSync);
   }, [location.key, analyticsUserIdForSync]);
+
+  useLayoutEffect(() => {
+    observeMagazineReturnHistory(location, navigationType);
+  }, [location, navigationType]);
 
   useEffect(() => {
     if (!analyticsUserIdForSync) return;

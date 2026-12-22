@@ -22,9 +22,11 @@ export default function FirestarMarket({
   userId,
   channelId,
   location,
+  initialTab = 'land',
   onClose
 }: Scope & {
   location: string;
+  initialTab?: 'land' | 'trade';
   onClose: () => void;
 }) {
   const requestMarket = useAppContext(
@@ -33,7 +35,13 @@ export default function FirestarMarket({
   const loadCoins = useAppContext((v) => v.requestHelpers.loadCoins);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const { coinConfirmModal, requestCoinConfirm } = useCoinConfirm();
-  const [summons, setSummons] = useState(false);
+  const [summons, setSummons] = useState(initialTab === 'trade');
+  useEffect(() => {
+    setSummons(initialTab === 'trade');
+  }, [initialTab]);
+  useEffect(() => {
+    setPlace(location);
+  }, [location]);
   const [market, setMarket] = useState<Market>();
   const [place, setPlace] = useState(location);
   const [mode, setMode] = useState<Mode>('buy');

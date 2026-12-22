@@ -13,20 +13,32 @@ export default function ChannelDetails({
   channelName,
   style,
   thumbPath,
-  subLabel
+  coverImageUrl,
+  subLabel,
+  badge
 }: {
   channelId: number;
   channelName: string;
   style?: React.CSSProperties;
   thumbPath?: string | null;
+  coverImageUrl?: string | null;
   subLabel?: React.ReactNode;
+  badge?: string;
 }) {
   const customChannelName = useChatContext((v) => v.state.customChannelNames[channelId]);
   const [channelNameHovered, setChannelNameHovered] = useState(false);
   const ChannelNameRef: React.RefObject<any> = useRef(null);
-  const thumbUrl = useMemo(
-    () => (thumbPath ? `${cloudFrontURL}/thumbs/${thumbPath}/thumb.png` : null),
-    [thumbPath]
+  const thumbUrl = useMemo(() => {
+    const raw = thumbPath
+      ? `${cloudFrontURL}/thumbs/${thumbPath}/thumb.png`
+      : coverImageUrl || null;
+    if (!raw) return null;
+    const cleaned = raw.replace(/[\r\n\u0000-\u001f\u007f]/g, '').trim();
+    return cleaned || null;
+  }, [coverImageUrl, thumbPath]);
+  const cssThumbUrl = useMemo(
+    () => (thumbUrl ? thumbUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"') : null),
+    [thumbUrl]
   );
   return (
     <div
@@ -55,10 +67,10 @@ export default function ChannelDetails({
           color: #fff;
           background: linear-gradient(
               to bottom,
-              rgba(0, 0, 0, 0.55),
-              rgba(0, 0, 0, 0.25)
+              rgba(0, 0, 0, 0.6),
+              rgba(0, 0, 0, 0.45)
             ),
-            url(${thumbUrl}) center / cover no-repeat;
+            url("${cssThumbUrl}") center / cover no-repeat;
           text-shadow: 0 1px 2px rgba(0,0,0,0.9);
           `
             : `
@@ -90,6 +102,28 @@ export default function ChannelDetails({
         >
           {customChannelName || channelName}
         </p>
+        {badge ? (
+          <div
+            className={css`
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              margin-top: 0.35rem;
+              padding: 0.15rem 0.65rem;
+              border-radius: 6px;
+              border: 1px solid
+                ${thumbUrl ? Color.white(0.45) : Color.logoBlue(0.28)};
+              background: ${thumbUrl ? Color.black(0.35) : Color.logoBlue(0.09)};
+              color: ${thumbUrl ? Color.white() : Color.darkOceanBlue()};
+              font-size: 1.15rem;
+              font-weight: 700;
+              line-height: 1.3;
+              text-shadow: none;
+            `}
+          >
+            {badge}
+          </div>
+        ) : null}
         {thumbUrl && subLabel ? (
           <div
             className={css`

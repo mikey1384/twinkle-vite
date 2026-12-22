@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
-import { Link, parsePath } from 'react-router-dom';
+import { Link, parsePath, useLocation } from 'react-router-dom';
 import { embedCard } from '~/components/embedCardStyles';
 import { editionSearch } from '~/containers/Magazine/issue';
+import { getLocationPath } from '~/containers/Magazine/returnNavigation';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 
 export default function MagazineEmbed({
@@ -14,6 +15,8 @@ export default function MagazineEmbed({
   compact?: boolean;
   wide?: boolean;
 }) {
+  const location = useLocation();
+  const returnState = { magazineReturnTo: getLocationPath(location) };
   const { pathname, search, hash } = parsePath(path);
   const params = new URLSearchParams(search);
   const korean = params.get('lang') === 'ko';
@@ -32,6 +35,7 @@ export default function MagazineEmbed({
           {...linkEvents}
           className="cover"
           to={path}
+          state={returnState}
           aria-label={korean ? '트윈클 월드 1호 열기' : 'Open Twinkle World Issue 01'}
         >
           {failedCover === cover ? (
@@ -54,10 +58,10 @@ export default function MagazineEmbed({
           <span className="kicker">✦ Issue 01</span>
           <strong>Twinkle <span>World</span></strong>
           <div className="actions">
-            <Link {...linkEvents} to={edition('en')} lang="en">
+            <Link {...linkEvents} to={edition('en')} state={returnState} lang="en">
               Read Issue 01
             </Link>
-            <Link {...linkEvents} to={edition('ko')} lang="ko">
+            <Link {...linkEvents} to={edition('ko')} state={returnState} lang="ko">
               한국어로 읽기
             </Link>
           </div>

@@ -26,6 +26,11 @@ import RichText from '~/components/Texts/RichText';
 import { isPresenceHidden } from '~/helpers/hiddenPresence';
 import { getChatInfoMemberSummary } from '~/helpers/projectChannelMemberCount';
 import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
+import SharedMedia from '../../SharedMedia';
+import {
+  formatPlayerRoomName,
+  getPlayerChannelInfo
+} from '~/contexts/Chat/playerRooms';
 
 const madeCallLabel = 'made a call';
 const onlineLabel = 'Online';
@@ -206,6 +211,23 @@ function ChatInfo({
   const isAIChat = useMemo(
     () => isZeroChat || isCielChat,
     [isZeroChat, isCielChat]
+  );
+
+  const playerChannelInfo = useMemo(
+    () => getPlayerChannelInfo(currentChannel, selectedChannelId),
+    [currentChannel, selectedChannelId]
+  );
+  const playerWorld = playerChannelInfo?.worldKey || null;
+  const hasChannelCover = Boolean(
+    currentChannel.thumbPath || playerChannelInfo?.buildThumbnailUrl
+  );
+
+  const displayedChannelName = useMemo(
+    () =>
+      playerWorld
+        ? formatPlayerRoomName(playerWorld, channelName)
+        : channelName,
+    [channelName, playerWorld]
   );
 
   const pinnedLumineRowProps = usePinnedLumineRowProps(
@@ -457,10 +479,12 @@ function ChatInfo({
           <ErrorBoundary componentPath="Chat/RightMenu/ChatInfo/ChannelDetails">
             <ChannelDetails
               channelId={currentChannel.id}
-              channelName={channelName}
+              channelName={displayedChannelName}
               thumbPath={currentChannel.thumbPath}
+              coverImageUrl={playerChannelInfo?.buildThumbnailUrl}
+              badge={playerWorld ? 'Player Chat' : undefined}
               subLabel={
-                currentChannel.thumbPath && showMembersLabel ? (
+                hasChannelCover && showMembersLabel ? (
                   <span>{membersText}</span>
                 ) : undefined
               }
@@ -468,7 +492,7 @@ function ChatInfo({
           </ErrorBoundary>
 
           <ErrorBoundary componentPath="Chat/RightMenu/ChatInfo/OnlineMembers">
-            {showMembersLabel && !currentChannel.thumbPath && (
+            {showMembersLabel && !hasChannelCover && (
               <div
                 className={css`
                   color: ${
@@ -534,6 +558,16 @@ function ChatInfo({
             )}
         </div>
       </div>
+
+      {playerWorld && myId && currentChannel?.pathId && (
+        <SharedMedia
+          key={`${myId}:${selectedChannelId}`}
+          compact
+          channelId={selectedChannelId}
+          channelPath={String(currentChannel.pathId)}
+          channelName={displayedChannelName}
+        />
+      )}
 
       {!isAIChat && (
         <Members

@@ -20,8 +20,10 @@
   border-radius: 1.2rem;
   padding: 0 1.5rem;
 }
-.tw-story-link:hover {
-  background: white;
+@media (hover: hover) and (pointer: fine) {
+  .tw-story-link:hover {
+    background: white;
+  }
 }
 @media (max-width: 760px) {
   .tw-pager:has(.tw-story-link) {

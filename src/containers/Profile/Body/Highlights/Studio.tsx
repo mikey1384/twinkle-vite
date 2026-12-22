@@ -404,7 +404,14 @@ export default function StudioPage({
     mode === 'outside' && preview.visitorProjection
       ? preview.visitorProjection
       : preview.projection;
-  const editing = studio && p ? { studio, p, update } : undefined;
+  const editing =
+    studio && p && initial.canEdit !== false ? { studio, p, update } : undefined;
+  const adminPreviewLabel =
+    initial.visibility === 'friends'
+      ? 'Friends only · Admin preview'
+      : initial.visibility === 'link'
+        ? 'Share link · Admin preview'
+        : 'Private · Admin preview';
   function update(changes: Partial<Preferences>) {
     if (!p || busy) return;
     setP({ ...p, ...changes });
@@ -484,6 +491,14 @@ export default function StudioPage({
   return (
     <div className={'member-studio ' + view.theme}>
       <fieldset className="edition" disabled={busy}>
+        {!editing && initial.isAdminPreview && (
+          <div className="admin-preview-bar">
+            <span className="admin-preview-badge">
+              {icons.eye}
+              {adminPreviewLabel}
+            </span>
+          </div>
+        )}
         {editing && mode === 'edit' && p && studio && (
           <div className="controls">
             <div className="toolbar flex">

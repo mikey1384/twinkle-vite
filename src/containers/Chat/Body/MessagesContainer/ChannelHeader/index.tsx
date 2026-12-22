@@ -5,8 +5,16 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import LegacyTopic from './LegacyTopic';
 import ChatFilter from './ChatFilter';
-import FirestarEntry from '../../../FirestarMarket/Entry';
-import { isPlayerWorld } from '~/contexts/Chat/worldFrame';
+import {
+  FirestarMarketHost,
+  type FirestarMarketOpenRequest
+} from '../../../FirestarMarket/Entry';
+import PlayerWorldStrip from '../../../PlayerChannel/PlayerWorldStrip';
+import {
+  firestarRegionKeyFromLandmark,
+  getPlayerChannelInfo,
+  type PlayerRegionOption
+} from '~/contexts/Chat/playerRooms';
 import SearchInput from './ChatFilter/SearchInput';
 import ProjectStrip, {
   type ConsolidatedChatMenuItem
@@ -15,6 +23,7 @@ import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatCon
 import Icon from '~/components/Icon';
 import { isMobile } from '~/helpers';
 import { getDesktopNotificationStatus } from '~/helpers/desktopNotifications';
+import { isPresenceHidden } from '~/helpers/hiddenPresence';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { GENERAL_CHAT_ID, MIKEY_USER_ID, MOD_LEVEL } from '~/constants/defaultValues';
 import { mobileMaxWidth } from '~/constants/css';
@@ -31,9 +40,6 @@ import { resolveActiveWorldBoardGameLink } from '../helpers/activeBoardGameLink'
 const WebsiteSuggestionDutyModal = lazyWithRetry(
   () => import('../../../Modals/WebsiteSuggestionDutyModal')
 );
-const PlayerHistoryModal = lazyWithRetry(
-  () => import('../../../Modals/PlayerHistoryModal')
-);
 const deviceIsMobile = isMobile(navigator);
 const addToFavoritesLabel = 'Add to favorites';
 const changeTopicLabel = 'Change Topic';
@@ -43,6 +49,91 @@ const menuLabel = deviceIsMobile ? '' : 'Menu';
 const settingsLabel = 'Settings';
 const mutePushNotificationsLabel = 'Mute push notifications';
 const unmutePushNotificationsLabel = 'Unmute push notifications';
+
+function buildConsolidatedNativeMenuItems({
+  includeSearch,
+  onOpenSearch,
+  pins,
+  selectedChannelId,
+  currentChannelId,
+  favorited,
+  onFavoriteClick,
+  bannedChat,
+  menuProps
+}: {
+  includeSearch: boolean;
+  onOpenSearch: () => void;
+  pins: ReturnType<typeof useChatPins>;
+  selectedChannelId: number;
+  currentChannelId: number;
+  favorited: boolean;
+  onFavoriteClick: (channelId: number) => void;
+  bannedChat: boolean;
+  menuProps: any[];
+}): ConsolidatedChatMenuItem[] {
+  const items: ConsolidatedChatMenuItem[] = [];
+  if (includeSearch) {
+    items.push({
+      key: 'search',
+      label: (
+        <>
+          <Icon icon="search" />
+          <span>Search messages</span>
+        </>
+      ),
+      onClick: onOpenSearch
+    });
+  }
+  if (pins?.showDialog) {
+    const totalPins = pins.snapshot?.total || 0;
+    items.push({
+      key: 'pins',
+      label: (
+        <>
+          <Icon icon="thumbtack" />
+          <span>Pinned messages{totalPins > 0 ? ` (${totalPins})` : ''}</span>
+        </>
+      ),
+      onClick: () => pins.showDialog()
+    });
+  }
+  if (selectedChannelId && currentChannelId) {
+    items.push({
+      key: 'favorite',
+      label: (
+        <>
+          <Icon
+            style={{ color: 'var(--tw-karma-star, #f59e0b)' }}
+            icon={favorited ? 'star' : ['far', 'star']}
+          />
+          <span>
+            {favorited ? 'Remove from favorites' : addToFavoritesLabel}
+          </span>
+        </>
+      ),
+      onClick: () => onFavoriteClick(selectedChannelId)
+    });
+  }
+  if (!bannedChat) {
+    let nextSeparator = items.length > 0;
+    menuProps.forEach((entry, idx) => {
+      if (entry?.separator) {
+        nextSeparator = items.length > 0;
+        return;
+      }
+      if (!entry?.onClick) return;
+      items.push({
+        key: `native-${idx}`,
+        label: entry.label,
+        disabled: Boolean(entry.disabled),
+        separatorBefore: nextSeparator,
+        onClick: entry.onClick
+      });
+      nextSeparator = false;
+    });
+  }
+  return items;
+}
 
 export default function ChannelHeader({
   currentChannel,
@@ -60,6 +151,9 @@ export default function ChannelHeader({
   onSetBuyTopicModalShown,
   onSetTopicSelectorModalShown,
   partner,
+  playerRegionOptions = [],
+  onSelectPlayerRegion,
+  selectedPlayerRegion = '',
   searchText,
   selectedChannelId,
   subchannel,
@@ -80,6 +174,9 @@ export default function ChannelHeader({
   onSetBuyTopicModalShown: (arg0: boolean) => void;
   onSetTopicSelectorModalShown: (arg0: boolean) => void;
   partner?: { id: number; username: string } | null;
+  playerRegionOptions?: readonly PlayerRegionOption[];
+  onSelectPlayerRegion?: (regionId: string) => void;
+  selectedPlayerRegion?: string;
   searchText: string;
   selectedChannelId: number;
   subchannel: any;
@@ -113,17 +210,48 @@ export default function ChannelHeader({
     (v) => v.requestHelpers.updateChatNotificationMute
   );
   const showToast = useToast();
+  const chatStatus = useChatContext((v) => v.state.chatStatus);
   const [dutyOpen, setDutyOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [firestarMarketRequest, setFirestarMarketRequest] =
+    useState<FirestarMarketOpenRequest | null>(null);
+  const playerChannelInfo = useMemo(
+    () => getPlayerChannelInfo(currentChannel, selectedChannelId),
+    [currentChannel, selectedChannelId]
+  );
   const playerWorld =
-    userId && !banned?.chat && currentChannel.id === selectedChannelId &&
-    selectedChannelId !== GENERAL_CHAT_ID && currentChannel.isPublic &&
-    !currentChannel.twoPeople && isPlayerWorld(currentChannel.playerWorld)
-      ? currentChannel.playerWorld
-      : null;
+    userId && !banned?.chat ? playerChannelInfo?.worldKey || null : null;
   useEffect(() => {
-    setHistoryOpen(false);
+    setFirestarMarketRequest(null);
   }, [userId, selectedChannelId, playerWorld]);
+  const playerOnlineCount = useMemo(() => {
+    if (!playerChannelInfo || !userId) return 0;
+    const memberIds: number[] = Array.isArray(currentChannel?.allMemberIds)
+      ? currentChannel.allMemberIds
+      : [];
+    let count = 1;
+    for (const user of Object.values(chatStatus || {}) as Array<{
+      id?: number;
+      isOnline?: boolean;
+    }>) {
+      const id = Number(user?.id || 0);
+      if (
+        id &&
+        id !== userId &&
+        user?.isOnline &&
+        !isPresenceHidden(id) &&
+        memberIds.includes(id)
+      ) {
+        count++;
+      }
+    }
+    return count;
+  }, [chatStatus, currentChannel?.allMemberIds, playerChannelInfo, userId]);
+  const playerMemberCount = useMemo(
+    () =>
+      Number(currentChannel?.allMemberIds?.length || 0) ||
+      Number(currentChannel?.members?.length || 0),
+    [currentChannel?.allMemberIds?.length, currentChannel?.members?.length]
+  );
   const showLumineTools =
     userId === MIKEY_USER_ID &&
     selectedChannelId === 106 &&
@@ -380,17 +508,6 @@ export default function ChannelHeader({
       });
       return result;
     }
-    if (playerWorld) {
-      channelItems.push({
-        label: (
-          <>
-            <Icon icon="clock-rotate-left" />
-            <span style={{ marginLeft: '1rem' }}>Earlier messages</span>
-          </>
-        ),
-        onClick: () => setHistoryOpen(true)
-      });
-    }
     if (showLumineTools) {
       channelItems.push({
         label: (
@@ -446,7 +563,6 @@ export default function ChannelHeader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     showLumineTools,
-    playerWorld,
     currentChannel.creatorId,
     currentChannel.id,
     currentChannel.projectChannel?.buildId,
@@ -482,69 +598,17 @@ export default function ChannelHeader({
     ConsolidatedChatMenuItem[]
   >(() => {
     if (!projectChannel?.state?.link) return [];
-    const items: ConsolidatedChatMenuItem[] = [
-      {
-        key: 'search',
-        label: (
-          <>
-            <Icon icon="search" />
-            <span>Search messages</span>
-          </>
-        ),
-        onClick: () => onSetIsSearchActive(true)
-      }
-    ];
-    if (pins?.showDialog) {
-      const totalPins = pins.snapshot?.total || 0;
-      items.push({
-        key: 'pins',
-        label: (
-          <>
-            <Icon icon="thumbtack" />
-            <span>
-              Pinned messages{totalPins > 0 ? ` (${totalPins})` : ''}
-            </span>
-          </>
-        ),
-        onClick: () => pins.showDialog()
-      });
-    }
-    if (selectedChannelId && currentChannel.id) {
-      items.push({
-        key: 'favorite',
-        label: (
-          <>
-            <Icon
-              style={{ color: 'var(--tw-karma-star, #f59e0b)' }}
-              icon={favorited ? 'star' : ['far', 'star']}
-            />
-            <span>
-              {favorited ? 'Remove from favorites' : addToFavoritesLabel}
-            </span>
-          </>
-        ),
-        onClick: () => onFavoriteClick(selectedChannelId)
-      });
-    }
-    if (!banned?.chat) {
-      let nextSeparator = true;
-      menuProps.forEach((entry, idx) => {
-        if (entry?.separator) {
-          nextSeparator = true;
-          return;
-        }
-        if (!entry?.onClick) return;
-        items.push({
-          key: `native-${idx}`,
-          label: entry.label,
-          disabled: Boolean(entry.disabled),
-          separatorBefore: nextSeparator,
-          onClick: entry.onClick
-        });
-        nextSeparator = false;
-      });
-    }
-    return items;
+    return buildConsolidatedNativeMenuItems({
+      includeSearch: true,
+      onOpenSearch: () => onSetIsSearchActive(true),
+      pins,
+      selectedChannelId,
+      currentChannelId: Number(currentChannel.id || 0),
+      favorited: Boolean(favorited),
+      onFavoriteClick,
+      bannedChat: Boolean(banned?.chat),
+      menuProps
+    });
   }, [
     banned?.chat,
     currentChannel.id,
@@ -554,6 +618,34 @@ export default function ChannelHeader({
     onSetIsSearchActive,
     pins,
     projectChannel?.state?.link,
+    selectedChannelId
+  ]);
+
+  const consolidatedPlayerNativeMenuItems = useMemo<
+    ConsolidatedChatMenuItem[]
+  >(() => {
+    if (!playerChannelInfo) return [];
+    return buildConsolidatedNativeMenuItems({
+      includeSearch: false,
+      onOpenSearch: () =>
+        onSetIsSearchActive({ channelId: selectedChannelId, isActive: true }),
+      pins,
+      selectedChannelId,
+      currentChannelId: Number(currentChannel.id || 0),
+      favorited: Boolean(favorited),
+      onFavoriteClick,
+      bannedChat: Boolean(banned?.chat),
+      menuProps
+    });
+  }, [
+    banned?.chat,
+    currentChannel.id,
+    favorited,
+    menuProps,
+    onFavoriteClick,
+    onSetIsSearchActive,
+    pins,
+    playerChannelInfo,
     selectedChannelId
   ]);
 
@@ -633,6 +725,90 @@ export default function ChannelHeader({
             user={{ id: partnerId, username: partner.username }}
             mode={blockModalMode}
             onHide={() => setBlockModalMode(null)}
+          />
+        )}
+      </ErrorBoundary>
+    );
+  }
+
+  if (playerChannelInfo && !isLegacyTopicShown) {
+    const activeFirestarLocation = firestarRegionKeyFromLandmark(
+      selectedPlayerRegion
+    );
+    return (
+      <ErrorBoundary
+        componentPath="MessagesContainer/ChannelHeader/index"
+        className={cx(
+          chatHeaderClass,
+          css`
+            z-index: 50000;
+            position: relative;
+            width: 100%;
+            flex: 0 0 auto;
+            max-width: 100%;
+            min-width: 0;
+            padding: 0;
+            min-height: 0;
+            height: auto;
+            display: flex;
+            align-items: center;
+          `
+        )}
+      >
+        <PlayerWorldStrip
+          playerChannel={playerChannelInfo}
+          onlineCount={playerOnlineCount}
+          memberCount={playerMemberCount}
+          selectedRegion={selectedPlayerRegion}
+          regionOptions={playerRegionOptions}
+          onSelectRegion={(regionId) => onSelectPlayerRegion?.(regionId)}
+          onOpenLand={
+            playerWorld === 'firestar'
+              ? () =>
+                  setFirestarMarketRequest({
+                    location: activeFirestarLocation,
+                    tab: 'land'
+                  })
+              : undefined
+          }
+          onOpenTrade={
+            playerWorld === 'firestar'
+              ? () =>
+                  setFirestarMarketRequest({
+                    location: activeFirestarLocation,
+                    tab: 'trade'
+                  })
+              : undefined
+          }
+          isSearchActive={Boolean(isSearchActive)}
+          searchText={searchText}
+          onSearch={(text) => {
+            pins?.leaveHistory();
+            onSearch(text);
+          }}
+          onToggleSearch={() =>
+            onSetIsSearchActive({
+              channelId: selectedChannelId,
+              isToggle: true
+            })
+          }
+          onCloseSearch={() => {
+            onSearch('');
+            onSetIsSearchActive({
+              channelId: selectedChannelId,
+              isActive: false
+            });
+          }}
+          onOpenMenu={() => handleMenuButtonClick(true)}
+          nativeMenuItems={consolidatedPlayerNativeMenuItems}
+        />
+        {playerWorld === 'firestar' && (
+          <FirestarMarketHost
+            key={`${userId}:${selectedChannelId}`}
+            userId={userId}
+            channelId={selectedChannelId}
+            request={firestarMarketRequest}
+            onClose={() => setFirestarMarketRequest(null)}
           />
         )}
       </ErrorBoundary>
@@ -756,10 +932,6 @@ export default function ChannelHeader({
               }
             `}
           >
-            {playerWorld === 'firestar' && (
-                <FirestarEntry key={`${userId}:${selectedChannelId}`} userId={userId}
-                  channelId={selectedChannelId} />
-              )}
             {activeWorldTableLink && (
               <Link
                 to={activeWorldTableLink.to}
@@ -858,17 +1030,6 @@ export default function ChannelHeader({
           </div>
         )}
       </div>
-      {playerWorld && historyOpen && (
-        <React.Suspense fallback={null}>
-          <PlayerHistoryModal
-            key={`${userId}:${selectedChannelId}:${playerWorld}`}
-            userId={userId}
-            world={playerWorld}
-            channelId={selectedChannelId}
-            onClose={() => setHistoryOpen(false)}
-          />
-        </React.Suspense>
-      )}
       {showLumineTools && dutyOpen && (
         <React.Suspense fallback={null}>
           <WebsiteSuggestionDutyModal

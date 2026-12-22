@@ -101,9 +101,13 @@ export default function Reader({ issue }: { issue: Issue }) {
       setBackwards(number < first);
       const params = new URLSearchParams(search);
       params.set('page', String(number));
-      setSearch(params, { replace: true, preventScrollReset: true });
+      setSearch(params, {
+        replace: true,
+        preventScrollReset: true,
+        state: location.state
+      });
     },
-    [search, setSearch, first]
+    [search, setSearch, first, location.state]
   );
   const turn = useCallback(
     (forward: boolean) => {
@@ -359,6 +363,7 @@ export default function Reader({ issue }: { issue: Issue }) {
               ) : (
                 <img
                   loading="lazy"
+                  decoding="async"
                   src={p.thumbnail}
                   width={p.width}
                   height={p.height}
@@ -408,6 +413,9 @@ function Sheet({
             src={sheet.src}
             srcSet={sheet.srcSet}
             sizes={zoomed ? '1800px' : 'min(100vw,71vh)'}
+            width={sheet.width}
+            height={sheet.height}
+            decoding="async"
             draggable={false}
             alt={sheet.title}
             onError={() => setFailed(true)}

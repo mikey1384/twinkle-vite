@@ -11,6 +11,7 @@ import RightMenu from './RightMenu';
 import Body from './Body';
 import ChatPinsProvider from './Pins';
 import Loading from '~/components/Loading';
+import InvalidPage from '~/components/InvalidPage';
 import Button from '~/components/Button';
 import PleaseLogIn from './PleaseLogIn';
 import LocalContext from './Context';
@@ -32,6 +33,7 @@ import { socket } from '~/constants/sockets/api';
 import { emitLatestState } from '~/helpers/socketStateEmit';
 import { chatPanelClass, chatWorkspaceClass } from './containers';
 import { isChatUnavailable, unavailableChat } from '~/helpers/chatUnavailable';
+import { formatPlayerRoomName } from '~/contexts/Chat/playerRooms';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   useAppContext,
@@ -904,10 +906,13 @@ export default function Main({
     return partner?.id === ZERO_TWINKLE_ID || partner?.id === CIEL_TWINKLE_ID;
   }, [partner?.id]);
 
-  const currentChannelName = useMemo(
-    () => partner?.username || channelsObj[selectedChannelId]?.channelName,
-    [partner, channelsObj, selectedChannelId]
-  );
+  const currentChannelName = useMemo(() => {
+    if (partner?.username) return partner.username;
+    const ch = channelsObj[selectedChannelId];
+    return ch?.playerWorld
+      ? formatPlayerRoomName(ch.playerWorld, ch.channelName)
+      : ch?.channelName;
+  }, [partner, channelsObj, selectedChannelId]);
 
   // Which chat the user has open (channel, who it is with, which section),
   // for Zero and Ciel; never message contents or a game board.
@@ -1339,25 +1344,33 @@ export default function Main({
                       flexDirection: 'column',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: '1rem'
+                      gap: '1rem',
+                      background: 'var(--tw-well, #f5f7fa)'
                     }}
                   >
                     {checkingAccess ? (
                       <Loading text="Opening chat…" />
                     ) : (
-                      <>
-                        <p role="status">This chat is unavailable.</p>
-                        <Button
-                          onClick={() => handleChannelEnter({
-                            pathId: currentPathId,
-                            subchannelPath,
-                            topicId,
-                            isChannelChange: true
-                          })}
-                        >
-                          Try again
-                        </Button>
-                      </>
+                      <InvalidPage
+                        compact
+                        title="Chat Unavailable"
+                        text="This chat is unavailable."
+                        role="status"
+                        action={
+                          <Button
+                            onClick={() =>
+                              handleChannelEnter({
+                                pathId: currentPathId,
+                                subchannelPath,
+                                topicId,
+                                isChannelChange: true
+                              })
+                            }
+                          >
+                            Try again
+                          </Button>
+                        }
+                      />
                     )}
                   </div>
                 ) : (

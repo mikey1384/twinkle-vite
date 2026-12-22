@@ -13,6 +13,7 @@ import ChatFlatButton from '../FlatButton';
 import Layout from './Layout';
 import WorkshopMenuNote, { useWorkshopMenuNote } from './WorkshopMenuNote';
 import { getTopicNavigation } from './helpers/topicNavigation';
+import { getActivePlayerWorld } from '~/contexts/Chat/playerRooms';
 import { COMPACT_CONTROLS_MEDIA_QUERY } from '../constants/layout';
 import { css } from '@emotion/css';
 import { useChatContext, useKeyContext } from '~/contexts';
@@ -125,11 +126,16 @@ export default function LeftMenu({
     !chatType && selectedChannelId === currentChannel?.id
       ? Number(currentChannel?.settings?.meetupCrewId || 0)
       : 0;
+  const isPlayerChatRoom =
+    !chatType &&
+    getActivePlayerWorld(currentChannel, selectedChannelId) !== null;
   const isTopicMenuAvailable =
+    !isPlayerChatRoom &&
     topicNavigation.isVisible &&
     selectedChannelId === currentChannel?.id &&
     selectedChannelId !== GENERAL_CHAT_ID;
   const sharedMediaAvailable = !!userId && !chatType && !isAIChat &&
+    !isPlayerChatRoom &&
     !loadingVocabulary && !loadingAICardChat &&
     selectedChannelId > 0 && selectedChannelId === currentChannel?.id &&
     selectedChannelId !== GENERAL_CHAT_ID;

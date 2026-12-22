@@ -16,7 +16,11 @@ import {
 const emptyPage: SharedMediaPage = { items: [], nextCursor: null };
 const freshnessMs = 60_000;
 
-export default function useSharedMedia(query: SharedMediaQuery) {
+export default function useSharedMedia(
+  query: SharedMediaQuery,
+  options?: { enabled?: boolean }
+) {
+  const enabled = options?.enabled !== false;
   const load = useAppContext((v) => v.requestHelpers.loadChatSharedMedia);
   const cachePage = useChatContext((v) => v.actions.onCacheChatSharedMedia);
   const userId = useKeyContext((v) => v.myState.userId);
@@ -47,6 +51,13 @@ export default function useSharedMedia(query: SharedMediaQuery) {
     lastAttempt.current = 0;
     removals.current = new Map();
     removalSequence.current = 0;
+    if (!enabled) {
+      setState({ key, loading: false, error: '' });
+      return () => {
+        alive.current = false;
+        request.current++;
+      };
+    }
     if (!cache.current || Date.now() - cache.current.checkedAt >= freshnessMs) {
       void read(false);
     } else {
@@ -148,13 +159,14 @@ export default function useSharedMedia(query: SharedMediaQuery) {
     };
     // Request helpers are stable; the account/channel/filter owns async reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, enabled]);
 
   useEffect(() => {
     // A channel can be invalidated in the same render that mounts its sidebar.
     // The context selector may deliver that invalidation after the mount
     // effect, so observing only the query key would leave an empty list stuck.
     if (
+      enabled &&
       alive.current &&
       !busy.current &&
       !refreshTimer.current &&
@@ -163,7 +175,7 @@ export default function useSharedMedia(query: SharedMediaQuery) {
       void read(false);
     // The cache identity owns this reconciliation; request helpers are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, cached]);
+  }, [key, cached, enabled]);
 
   return {
     ...(state.key === key ? state : { key, loading: !cached, error: '' }),

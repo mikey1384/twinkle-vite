@@ -82,6 +82,13 @@ import {
 } from '../../topicPrefetch';
 import { reloadPageWithTrace } from '~/helpers/clientTraceBus';
 import {
+  collectAtlasRegionOptions,
+  FIRESTAR_REGION_OPTIONS,
+  getActivePlayerWorld,
+  type PlayerRegionOption
+} from '~/contexts/Chat/playerRooms';
+import { getMessageWorldOrigin } from '~/helpers/generalChatFeed';
+import {
   formatTopicPostersLine,
   loadTopicPostingWithRetry,
   topicPostingAccess
@@ -339,6 +346,10 @@ export default function MessagesContainer({
   const [selectNewOwnerModalShown, setSelectNewOwnerModalShown] =
     useState(false);
   const [hideModalShown, setHideModalShown] = useState(false);
+  const [selectedPlayerRegion, setSelectedPlayerRegion] = useState('');
+  const [observedAtlasRegions, setObservedAtlasRegions] = useState<
+    PlayerRegionOption[]
+  >([]);
   const [isLoadingTopicMessages, setIsLoadingTopicMessages] = useState(false);
   const onSetGroupMemberState = useHomeContext(
     (v) => v.actions.onSetGroupMemberState
@@ -364,6 +375,8 @@ export default function MessagesContainer({
   userIdRef.current = userId;
   useEffect(() => {
     ownerTransferProgressRef.current = null;
+    setSelectedPlayerRegion('');
+    setObservedAtlasRegions([]);
   }, [userId, selectedChannelId]);
   const shouldScrollToBottomRef = useRef(true);
   const visibleMessageIdRef = useRef<number | null>(null);
@@ -1838,6 +1851,46 @@ export default function MessagesContainer({
     isSearchActive
   ]);
 
+  const activePlayerWorld = useMemo(
+    () => getActivePlayerWorld(currentChannel, selectedChannelId),
+    [currentChannel, selectedChannelId]
+  );
+
+  const playerRegionOptions = useMemo<readonly PlayerRegionOption[]>(() => {
+    if (!activePlayerWorld) return [];
+    if (activePlayerWorld === 'firestar') return FIRESTAR_REGION_OPTIONS;
+    const liveOrigins: Array<{
+      landmarkId?: string | null;
+      landmarkLabel?: string | null;
+    }> = [];
+    for (const id of currentChannel?.messageIds || []) {
+      const msg = currentChannel?.messagesObj?.[id];
+      const origin = getMessageWorldOrigin(msg?.settings);
+      if (origin?.landmarkId) {
+        liveOrigins.push({
+          landmarkId: origin.landmarkId,
+          landmarkLabel: origin.landmarkLabel
+        });
+      }
+    }
+    for (const option of observedAtlasRegions) {
+      liveOrigins.push({
+        landmarkId: option.id,
+        landmarkLabel: option.label
+      });
+    }
+    return collectAtlasRegionOptions(liveOrigins);
+  }, [
+    activePlayerWorld,
+    currentChannel?.messageIds,
+    currentChannel?.messagesObj,
+    observedAtlasRegions
+  ]);
+
+  const handleClearPlayerRegion = useCallback(() => {
+    setSelectedPlayerRegion('');
+  }, []);
+
   const channelHeaderProps = {
     currentChannel,
     displayedThemeColor,
@@ -1861,6 +1914,9 @@ export default function MessagesContainer({
     onSetSettingsModalShown: setSettingsModalShown,
     onSetTopicSelectorModalShown,
     onSearch: handleSearch,
+    playerRegionOptions,
+    onSelectPlayerRegion: setSelectedPlayerRegion,
+    selectedPlayerRegion,
     searchText,
     selectedChannelId,
     topicSelectorModalShown,
@@ -1915,6 +1971,9 @@ export default function MessagesContainer({
     onSetTransactionModalShown: setTransactionModalShown,
     onScrollToBottom,
     onSetVisibleMessageId: handleSetVisibleMessageId,
+    onClearPlayerRegion: handleClearPlayerRegion,
+    onObservedAtlasRegionsChange: setObservedAtlasRegions,
+    selectedPlayerRegion,
     partner,
     searchText,
     selectedTab,

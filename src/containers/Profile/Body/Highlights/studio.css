@@ -19,14 +19,6 @@
     14px/1.55 Inter,
     sans-serif;
 }
-.member-studio .highlight-status {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--dim);
-  text-align: center;
-  padding: 32px 16px;
-}
 .member-studio .metric-title {
   display: flex;
   align-items: center;
@@ -905,6 +897,43 @@
 }
 .member-studio .return button {
   color: var(--blue);
+}
+.member-studio .admin-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: -6px;
+}
+.member-studio .admin-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--tw-line-strong, var(--line));
+  background: var(--tw-surface, var(--surface));
+  color: var(--tw-ink-2, var(--ink));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.member-studio .admin-preview-badge svg {
+  width: 14px;
+  height: 14px;
+  color: var(--tw-muted, var(--dim));
+}
+.member-studio.midnight .admin-preview-badge {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.member-studio.midnight .admin-preview-badge svg {
+  color: var(--blue);
+}
+.member-studio.ink .admin-preview-badge {
+  border-radius: var(--radius);
+  border-color: var(--line);
+  color: var(--ink);
 }
 .member-studio .tile[data-tone='blue'] {
   background: #e2f0ff;

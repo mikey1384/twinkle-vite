@@ -8,6 +8,7 @@ import ImagePreview from './FileAttachment/ImagePreview';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
 import {
+  GENERAL_CHAT_ID,
   getMessageWorldOrigin,
   worldMessageDestination,
   WORLD_ORIGIN_BUILD_ID
@@ -25,8 +26,8 @@ const bannerClass = css`
   padding: 0.2rem;
   border-radius: 999px;
   background: ${Color.logoBlue(0.07)};
-  border: 1px solid ${Color.logoBlue(0.2)};
-  font-size: 1.2rem;
+  border: 1px solid ${Color.logoBlue(0.24)};
+  font-size: max(12px, 1.2rem);
   line-height: 1.35;
 
   a {
@@ -41,12 +42,16 @@ const bannerClass = css`
     font-weight: 700;
     min-width: 0;
     padding-left: 0.75rem;
-    color: ${Color.logoBlue()};
+    color: ${Color.darkerOceanBlue()};
+    &:focus-visible {
+      outline: 2px solid ${Color.darkerOceanBlue()};
+      outline-offset: 2px;
+    }
   }
   .place {
     overflow: hidden;
     text-overflow: ellipsis;
-    color: ${Color.darkerGray()};
+    color: ${Color.blackGray()};
     margin-right: 0.5rem;
   }
   .action {
@@ -56,7 +61,7 @@ const bannerClass = css`
     gap: 0.45rem;
     padding: 0.5rem 0.95rem;
     border-radius: inherit;
-    background: ${Color.logoBlue()};
+    background: ${Color.darkOceanBlue()};
     color: ${Color.white()};
   }
   button.action {
@@ -66,13 +71,17 @@ const bannerClass = css`
     cursor: pointer;
     min-height: 2.6rem;
     transition: background 0.15s ease;
+    &:focus-visible {
+      outline: 2px solid ${Color.darkerOceanBlue()};
+      outline-offset: 2px;
+    }
   }
   @media (hover: hover) and (pointer: fine) {
     a:hover {
-      background: ${Color.logoBlue(0.08)};
+      background: ${Color.logoBlue(0.1)};
     }
     button.action:hover {
-      background: ${Color.darkOceanBlue()};
+      background: ${Color.darkerOceanBlue()};
     }
   }
   .room {
@@ -90,8 +99,12 @@ const bannerClass = css`
   }
   @media (pointer: coarse) {
     a,
-    button {
-      min-height: 3.4rem;
+    button.action {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    .action {
+      align-self: stretch;
     }
   }
 `;
@@ -100,6 +113,7 @@ interface Props {
   settings: unknown;
   messageId?: number;
   channelId: number;
+  atlasChannelId?: number;
   playerWorld?: PlayerWorld;
   subchannelId?: number;
   senderUserId?: number;
@@ -119,7 +133,9 @@ export default function WorldOriginBanner({ settings, ...props }: Props) {
           settings={settings}
           messageId={props.messageId}
           channelId={props.channelId}
-          playerWorld={props.playerWorld}
+          playerWorld={
+            props.channelId === GENERAL_CHAT_ID ? undefined : props.playerWorld
+          }
           subchannelId={props.subchannelId || 0}
         />
       )}
@@ -174,6 +190,7 @@ function WorldPreview({
 function WorldOriginActions({
   destination,
   channelId,
+  atlasChannelId,
   playerWorld,
   senderUserId = 0,
   myId = 0
@@ -203,11 +220,11 @@ function WorldOriginActions({
         <button
           type="button"
           className="action"
-          title={`Open ${place} in Firestar Atlas`}
+          title={`Open ${place} in Firestar Map`}
           onClick={(event) => {
             event.stopPropagation();
             window.dispatchEvent(new CustomEvent('twinkle:firestar-atlas-open', {
-              detail: { channelId, region: destination.region }
+              detail: { channelId: atlasChannelId ?? channelId, region: destination.region }
             }));
           }}
         >

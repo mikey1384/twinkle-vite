@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import { latestMagazineIssue } from '~/containers/Magazine/issue';
+import { getLocationPath } from '~/containers/Magazine/returnNavigation';
+import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 import Icon from '~/components/Icon';
 import {
   NewspaperMasthead,
@@ -89,7 +91,7 @@ const magazineClass = css`
       display: inline-flex;
       align-items: center;
       gap: 0.65rem;
-      min-height: 40px;
+      min-height: 44px;
       color: #e0e8fb;
       font-size: max(13px, 1.3rem);
       font-weight: 650;
@@ -129,13 +131,31 @@ const magazineClass = css`
 
 function MagazineFeature() {
   const [failed, setFailed] = useState(false);
+  const location = useLocation();
   const read = `/magazine/${latestMagazineIssue}`;
   const cover = `/magazine-assets/${latestMagazineIssue}/01-`;
   const label = `Read Twinkle World Magazine, issue ${latestMagazineIssue}`;
-  const track = () => trackHeroAction('magazine', 'magazine', 'magazine');
+  const returnState = { magazineReturnTo: getLocationPath(location) };
+  const handleMagazineClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    trackHeroAction('magazine', 'magazine', 'magazine');
+    if (
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      saveScrollAnchorForElement(event.currentTarget);
+    }
+  };
   return (
     <section className={magazineClass} aria-label="Twinkle World Magazine">
-      <Link to={read} onClick={track} aria-label={label}>
+      <Link
+        to={read}
+        state={returnState}
+        onClick={handleMagazineClick}
+        aria-label={label}
+      >
         {failed ? (
           <Icon icon="book-open" size="2x" />
         ) : (
@@ -143,6 +163,7 @@ function MagazineFeature() {
             alt=""
             width={1800}
             height={2546}
+            decoding="async"
             src={cover + '640.webp'}
             srcSet={`${cover}200.webp 200w, ${cover}640.webp 640w, ${cover}1200.webp 1200w`}
             sizes="(max-width: 500px) 39vw, (max-width: 999px) 170px, min(26vw, 270px)"
@@ -152,11 +173,11 @@ function MagazineFeature() {
       </Link>
       <h2 data-fallback={failed || undefined}>Twinkle World</h2>
       <div>
-        <Link to={read} onClick={track}>
+        <Link to={read} state={returnState} onClick={handleMagazineClick}>
           Read Issue {latestMagazineIssue}
           <Icon icon="arrow-right" />
         </Link>
-        <Link to="/magazine" onClick={track}>
+        <Link to="/magazine" state={returnState} onClick={handleMagazineClick}>
           Magazine shelf
         </Link>
       </div>

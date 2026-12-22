@@ -239,6 +239,7 @@ import { faLocationDot } from '@fortawesome/pro-solid-svg-icons/faLocationDot';
 import { faCircleCheck } from '@fortawesome/pro-solid-svg-icons/faCircleCheck';
 import { faUserShield } from '@fortawesome/pro-solid-svg-icons/faUserShield';
 import { faEnvelope } from '@fortawesome/pro-solid-svg-icons/faEnvelope';
+import { faMap } from '@fortawesome/pro-solid-svg-icons/faMap';
 import { faMapMarkerAlt } from '@fortawesome/pro-solid-svg-icons/faMapMarkerAlt';
 import { faHourglassHalf } from '@fortawesome/pro-solid-svg-icons/faHourglassHalf';
 import { faHourglassEnd } from '@fortawesome/pro-solid-svg-icons/faHourglassEnd';
@@ -504,6 +505,7 @@ library.add(
   faCircleCheck,
   faUserShield,
   faEnvelope,
+  faMap,
   faMapMarkerAlt,
   faHourglassHalf,
   faHourglassEnd,

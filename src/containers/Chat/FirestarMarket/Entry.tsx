@@ -2,10 +2,82 @@ import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import Modal from '~/components/Modal';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { Color } from '~/constants/css';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 
 const Market = lazyWithRetry(() => import('./index'));
+
+export interface FirestarMarketOpenRequest {
+  location: string;
+  tab: 'land' | 'trade';
+}
+
+export function FirestarMarketHost({
+  userId,
+  channelId,
+  request,
+  onClose
+}: {
+  userId: number;
+  channelId: number;
+  request: FirestarMarketOpenRequest | null;
+  onClose: () => void;
+}) {
+  const [eventRequest, setEventRequest] =
+    useState<FirestarMarketOpenRequest | null>(null);
+
+  useEffect(() => {
+    setEventRequest(null);
+  }, [userId, channelId]);
+
+  useEffect(() => {
+    function handleOpen(event: Event) {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.channelId === channelId && typeof detail.region === 'string') {
+        const tab = detail.tab === 'trade' ? 'trade' : 'land';
+        setEventRequest((previous) =>
+          previous ?? { location: detail.region, tab }
+        );
+      }
+    }
+    window.addEventListener('twinkle:firestar-atlas-open', handleOpen);
+    return () =>
+      window.removeEventListener('twinkle:firestar-atlas-open', handleOpen);
+  }, [channelId]);
+
+  const active = request ?? eventRequest;
+  if (!active) return null;
+
+  return (
+    <React.Suspense
+      fallback={
+        <Modal
+          title={active.tab === 'trade' ? 'Trade summons' : 'Firestar Land'}
+          isOpen
+          onClose={() => {
+            setEventRequest(null);
+            onClose();
+          }}
+        >
+          <p role="status">
+            {active.tab === 'trade' ? 'Opening trades…' : 'Opening map…'}
+          </p>
+        </Modal>
+      }
+    >
+      <Market
+        userId={userId}
+        channelId={channelId}
+        location={active.location}
+        initialTab={active.tab}
+        onClose={() => {
+          setEventRequest(null);
+          onClose();
+        }}
+      />
+    </React.Suspense>
+  );
+}
 
 export default function FirestarEntry({
   userId,
@@ -14,40 +86,35 @@ export default function FirestarEntry({
   userId: number;
   channelId: number;
 }) {
-  const [location, setLocation] = useState<string | null>(null);
-  useEffect(() => {
-    function open(event: Event) {
-      const detail = (event as CustomEvent).detail;
-      if (detail?.channelId === channelId && typeof detail.region === 'string')
-        setLocation((previous) => previous ?? detail.region);
-    }
-    window.addEventListener('twinkle:firestar-atlas-open', open);
-    return () =>
-      window.removeEventListener('twinkle:firestar-atlas-open', open);
-  }, [channelId]);
+  const [request, setRequest] = useState<FirestarMarketOpenRequest | null>(
+    null
+  );
 
   return (
     <>
       <button
         type="button"
-        title="Firestar Atlas and summon trades"
-        aria-label="Firestar Atlas"
-        onClick={() => setLocation('main')}
+        title="Firestar Map and summon trades"
+        aria-label="Firestar Map"
+        onClick={() => setRequest({ location: 'main', tab: 'land' })}
         className={css`
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 0.45rem;
-          background: ${Color.darkCyan(0.11)};
+          gap: 0.5rem;
+          background: ${Color.darkCyan(0.1)};
           color: ${Color.darkCyan()};
           font: inherit;
+          font-size: 1.3rem;
           font-weight: 700;
-          border: 1px solid ${Color.darkCyan(0.38)};
+          line-height: 1;
+          border: 1px solid ${Color.darkCyan(0.36)};
           border-radius: 8px;
           cursor: pointer;
-          padding: 0.55rem 0.85rem;
-          margin-right: 0.45rem;
-          min-height: 3.4rem;
+          padding: 0 1rem;
+          margin-right: 0.5rem;
+          height: 3.6rem;
+          min-height: 3.6rem;
           white-space: nowrap;
           transition: background 0.15s ease, border-color 0.15s ease;
           &:focus-visible {
@@ -56,12 +123,13 @@ export default function FirestarEntry({
           }
           @media (hover: hover) and (pointer: fine) {
             &:hover {
-              background: ${Color.darkCyan(0.18)};
-              border-color: ${Color.darkCyan(0.6)};
+              background: ${Color.darkCyan(0.17)};
+              border-color: ${Color.darkCyan(0.58)};
             }
           }
-          @media (max-width: ${mobileMaxWidth}) {
-            padding: 0.45rem 0.7rem;
+          @media (max-width: 650px) {
+            padding: 0 0.75rem;
+            min-width: 3.6rem;
             margin-right: 0.35rem;
             .atlas-label {
               display: none;
@@ -74,28 +142,14 @@ export default function FirestarEntry({
         `}
       >
         <Icon icon="compass" />
-        <span className="atlas-label">Atlas</span>
+        <span className="atlas-label">Firestar Map</span>
       </button>
-      {location && (
-        <React.Suspense
-          fallback={
-            <Modal
-              title="Firestar Atlas"
-              isOpen
-              onClose={() => setLocation(null)}
-            >
-              <p role="status">Opening map…</p>
-            </Modal>
-          }
-        >
-          <Market
-            userId={userId}
-            channelId={channelId}
-            location={location}
-            onClose={() => setLocation(null)}
-          />
-        </React.Suspense>
-      )}
+      <FirestarMarketHost
+        userId={userId}
+        channelId={channelId}
+        request={request}
+        onClose={() => setRequest(null)}
+      />
     </>
   );
 }

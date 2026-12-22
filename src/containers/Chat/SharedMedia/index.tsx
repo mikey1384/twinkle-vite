@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
+import Icon from '~/components/Icon';
+import { Color } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 import { useChatPins } from '../Pins/context';
 import Panel from './Panel';
@@ -16,12 +18,14 @@ import {
 export default function SharedMedia({
   channelId,
   channelPath,
-  currentTopic
+  currentTopic,
+  compact = false
 }: {
   channelId: number;
   channelPath: string;
   channelName?: string;
   currentTopic?: { id: number; title: string };
+  compact?: boolean;
 }) {
   const readItem = useAppContext(
     (v) => v.requestHelpers.loadChatSharedMediaItem
@@ -39,7 +43,10 @@ export default function SharedMedia({
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [action, setAction] = useState('');
   const [error, setError] = useState('');
-  const media = useSharedMedia({ channelId, kind, topicId });
+  const media = useSharedMedia(
+    { channelId, kind, topicId },
+    { enabled: !compact || shown || Boolean(selected) }
+  );
   const actionRequest = useRef(0);
   const actionVisibility = useRef<{
     item: SharedAttachment;
@@ -89,16 +96,79 @@ export default function SharedMedia({
 
   return (
     <>
-      <Panel
-        items={media.page.items}
-        loading={media.loading}
-        error={media.error}
-        onSelect={select}
-        onOpen={open}
-        autoFill={!shown && !selected}
-        nextCursor={media.page.nextCursor}
-        onNeedMore={media.loadMore}
-      />
+      {compact ? (
+        <div
+          className={css`
+            width: 100%;
+            padding: 0 1rem 0.9rem;
+          `}
+        >
+          <button
+            type="button"
+            onClick={() => open('all')}
+            aria-label="Open shared photos and files"
+            className={css`
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 0.6rem;
+              width: 100%;
+              min-height: 3.6rem;
+              padding: 0.65rem 0.95rem;
+              border-radius: 8px;
+              border: 1px solid var(--tw-line, ${Color.borderGray(0.7)});
+              background: var(--tw-surface, ${Color.white()});
+              color: var(--tw-ink, ${Color.blackGray()});
+              font: inherit;
+              font-size: 1.25rem;
+              font-weight: 600;
+              cursor: pointer;
+              transition: background 0.15s ease, border-color 0.15s ease;
+              .compact-media-label {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.55rem;
+                min-width: 0;
+                > span {
+                  white-space: nowrap;
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+                }
+              }
+              &:focus-visible {
+                outline: 2px solid ${Color.logoBlue()};
+                outline-offset: 2px;
+              }
+              @media (hover: hover) and (pointer: fine) {
+                &:hover {
+                  background: ${Color.highlightGray(0.7)};
+                  border-color: ${Color.logoBlue(0.5)};
+                }
+              }
+              @media (pointer: coarse) {
+                min-height: 44px;
+              }
+            `}
+          >
+            <span className="compact-media-label">
+              <Icon icon="images" />
+              <span>Photos &amp; files</span>
+            </span>
+            <Icon icon="chevron-right" />
+          </button>
+        </div>
+      ) : (
+        <Panel
+          items={media.page.items}
+          loading={media.loading}
+          error={media.error}
+          onSelect={select}
+          onOpen={open}
+          autoFill={!shown && !selected}
+          nextCursor={media.page.nextCursor}
+          onNeedMore={media.loadMore}
+        />
+      )}
       {error && !shown && !selected && (
         <p
           role="alert"
