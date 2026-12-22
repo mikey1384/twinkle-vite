@@ -1291,6 +1291,9 @@ export const activationPrimaryBtnClass = css`
     transform: translateY(1px);
     box-shadow: 0 1px 0 #1d4ed8;
   }
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
 `;
 
 export const activationLinkSectionClass = css`
@@ -1359,6 +1362,68 @@ export const activationSecondaryBtnClass = css`
   &:active:not(:disabled) {
     transform: translateY(1px);
     box-shadow: 0 1px 0 #cbd5e1;
+  }
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+`;
+
+export const activationRequestWrapClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+`;
+
+export const activationRequestNoteInputClass = css`
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 1.35rem;
+  font-weight: 500;
+  outline: none;
+  &:focus {
+    border-color: #2563eb;
+  }
+  &:focus-visible {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+  }
+  &:disabled {
+    opacity: 0.6;
+  }
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+`;
+
+export const activationPendingStatusClass = css`
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background-color: #eff6ff;
+  color: #1e40af;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.35;
+  > svg {
+    flex-shrink: 0;
+    margin-top: 0.2em;
+  }
+  > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 `;
 

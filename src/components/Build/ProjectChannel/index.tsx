@@ -31,7 +31,10 @@ import {
   activationHeaderClass,
   activationLinkLabelClass,
   activationLinkSectionClass,
+  activationPendingStatusClass,
   activationPrimaryBtnClass,
+  activationRequestNoteInputClass,
+  activationRequestWrapClass,
   activationSecondaryBtnClass,
   activationSelectClass,
   activationSubLabelClass,
@@ -44,6 +47,11 @@ import {
   sendBtnClass,
   studioComposerOuterClass
 } from './styles';
+import {
+  getTeamChatRequestErrorInfo,
+  isAlreadyActiveTeamChatError,
+  resolveEmptyTeamChannelCardMode
+} from '~/helpers/buildTeamChatRequestHelpers';
 import type {
   AskLumineTargetOptions,
   LumineDutyMode,
@@ -112,6 +120,9 @@ export default function ProjectChannel({
   );
   const activateStudioProjectChannel = useAppContext(
     (v) => v.requestHelpers.activateStudioProjectChannel
+  );
+  const requestBuildTeamChat = useAppContext(
+    (v) => v.requestHelpers.requestBuildTeamChat
   );
   const linkBuildProjectChannel = useAppContext(
     (v) => v.requestHelpers.linkBuildProjectChannel
@@ -184,6 +195,7 @@ export default function ProjectChannel({
   const [dutySaving, setDutySaving] = useState(false);
   const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
+  const [requestNote, setRequestNote] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<number>(
     () => initialState?.eligibleGroups?.[0]?.channelId || 0
   );
@@ -233,7 +245,65 @@ export default function ProjectChannel({
   const activeChannelIdForReset = state?.link?.channelId || channelId || 0;
   useEffect(() => {
     setReplyTarget(null);
+    setRequestNote('');
   }, [activeBuildIdForReset, activeChannelIdForReset]);
+
+  // Keep an unlinked collaborator card synced when the founder turns on Team
+  // Chat or decides the request from DM/Studio.
+  useEffect(() => {
+    const targetBuildId = Number(state?.build?.id || 0);
+    if (!targetBuildId || state?.link || !socket) return;
+
+    function handleTeamChatCreated(payload: {
+      channel?: { projectChannel?: { buildId?: number } };
+    }) {
+      if (
+        Number(payload?.channel?.projectChannel?.buildId || 0) ===
+        targetBuildId
+      ) {
+        void refreshState();
+      }
+    }
+
+    function handleTeamChatRequestUpdated(payload: {
+      messageId?: number;
+      request?: {
+        rootBuildId?: number;
+        requesterUserId?: number;
+        status?: string;
+      };
+    }) {
+      if (Number(payload?.request?.rootBuildId || 0) !== targetBuildId) return;
+      if (payload?.request?.status === 'activated') {
+        void refreshState();
+        return;
+      }
+      if (payload?.request?.status === 'declined') {
+        setState((prev) => {
+          if (!prev || prev.link || !prev.pendingTeamChatRequest) return prev;
+          const matchesMessage =
+            Number(payload?.messageId || 0) > 0 &&
+            Number(prev.pendingTeamChatRequest.messageId) ===
+              Number(payload.messageId);
+          const matchesRequester =
+            Number(payload?.request?.requesterUserId || 0) ===
+            Number(myUserId || 0);
+          if (!matchesMessage && !matchesRequester) return prev;
+          return { ...prev, pendingTeamChatRequest: null };
+        });
+      }
+    }
+
+    socket.on('project_channel_created', handleTeamChatCreated);
+    socket.on('build_team_chat_request_updated', handleTeamChatRequestUpdated);
+    return () => {
+      socket.off('project_channel_created', handleTeamChatCreated);
+      socket.off(
+        'build_team_chat_request_updated',
+        handleTeamChatRequestUpdated
+      );
+    };
+  }, [myUserId, refreshState, state?.build?.id, state?.link]);
 
   useEffect(() => {
     if (initialState) {
@@ -531,6 +601,43 @@ export default function ProjectChannel({
           err?.message ||
           'Could not unlink Project Channel'
       );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
+  async function handleRequestTeamChat(event: React.FormEvent) {
+    event.preventDefault();
+    if (!state?.build.id || actionBusyId === 'request-team-chat') return;
+    setActionBusyId('request-team-chat');
+    setError('');
+    try {
+      const trimmedNote = requestNote.trim();
+      const res = await requestBuildTeamChat({
+        buildId: state.build.id,
+        ...(trimmedNote ? { note: trimmedNote } : {})
+      });
+      if (res?.pendingTeamChatRequest) {
+        setRequestNote('');
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                pendingTeamChatRequest: res.pendingTeamChatRequest
+              }
+            : prev
+        );
+      } else {
+        await refreshState();
+      }
+    } catch (err: any) {
+      if (isAlreadyActiveTeamChatError(err)) {
+        setRequestNote('');
+        await refreshState();
+        return;
+      }
+      const { message } = getTeamChatRequestErrorInfo(err);
+      setError(message || 'Failed to request Team Chat');
     } finally {
       setActionBusyId('');
     }
@@ -1186,10 +1293,101 @@ export default function ProjectChannel({
               ) : null}
             </>
           ) : (
-            <div style={{ fontSize: '1.35rem', color: '#64748b' }}>
-              The founder hasn&rsquo;t turned on a Team Channel for this project
-              yet.
-            </div>
+            (() => {
+              const emptyMode = resolveEmptyTeamChannelCardMode({
+                isFounder: state.permissions.isFounder,
+                isCollaborator: state.permissions.isCollaborator,
+                canRequestTeamChat: state.canRequestTeamChat,
+                projectKind: (
+                  state.build as { projectKind?: string | null }
+                ).projectKind,
+                pendingTeamChatRequest: state.pendingTeamChatRequest
+              });
+              const ownerLabel = state.build.ownerUsername || 'the founder';
+              if (
+                emptyMode === 'collaborator_pending' &&
+                state.pendingTeamChatRequest
+              ) {
+                return (
+                  <div
+                    className={activationRequestWrapClass}
+                    data-testid="team-chat-request-pending"
+                  >
+                    <div className={activationPendingStatusClass}>
+                      <Icon icon="clock" />
+                      <span>Requested · Waiting for {ownerLabel}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={activationSecondaryBtnClass}
+                      onClick={() =>
+                        navigate(
+                          `/chat/${state.pendingTeamChatRequest!.pathId}`
+                        )
+                      }
+                      data-testid="open-owner-chat-btn"
+                    >
+                      <Icon icon="comments" style={{ flexShrink: 0 }} />
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflowWrap: 'anywhere',
+                          textAlign: 'center'
+                        }}
+                      >
+                        Open chat with {ownerLabel}
+                      </span>
+                    </button>
+                  </div>
+                );
+              }
+              if (emptyMode === 'collaborator_can_request') {
+                return (
+                  <form
+                    className={activationRequestWrapClass}
+                    onSubmit={handleRequestTeamChat}
+                    data-testid="team-chat-request-form"
+                  >
+                    <input
+                      type="text"
+                      className={activationRequestNoteInputClass}
+                      value={requestNote}
+                      onChange={(e) => setRequestNote(e.target.value)}
+                      maxLength={1000}
+                      placeholder="Add a short note (optional)"
+                      aria-label="Add a short note (optional)"
+                      disabled={actionBusyId === 'request-team-chat'}
+                      data-testid="team-chat-request-note-input"
+                    />
+                    <button
+                      type="submit"
+                      className={activationPrimaryBtnClass}
+                      disabled={actionBusyId === 'request-team-chat'}
+                      data-testid="request-team-chat-btn"
+                    >
+                      <Icon icon="comments" style={{ flexShrink: 0 }} />
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflowWrap: 'anywhere',
+                          textAlign: 'center'
+                        }}
+                      >
+                        {actionBusyId === 'request-team-chat'
+                          ? `Asking ${ownerLabel}...`
+                          : `Ask ${ownerLabel} to turn on Team Chat`}
+                      </span>
+                    </button>
+                  </form>
+                );
+              }
+              return (
+                <div style={{ fontSize: '1.35rem', color: '#64748b' }}>
+                  The founder hasn&rsquo;t turned on a Team Channel for this
+                  project yet.
+                </div>
+              );
+            })()
           )}
         </div>
       </div>

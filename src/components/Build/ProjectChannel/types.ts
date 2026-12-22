@@ -496,6 +496,14 @@ export interface ProjectChannelState {
     memberCount: number;
     isPrivateGroup: boolean;
   }>;
+  canRequestTeamChat?: boolean;
+  pendingTeamChatRequest?: {
+    messageId: number;
+    channelId: number;
+    pathId: number;
+    requesterUserId: number;
+    createdAt: number;
+  } | null;
   chatChannelBootstrap?: Record<string, any> | null;
 }
 

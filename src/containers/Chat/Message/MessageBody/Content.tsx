@@ -12,6 +12,7 @@ import BuildCollaborationRequest from './BuildCollaborationRequest';
 import BuildContributionSubmission from './BuildContributionSubmission';
 import BuildThumbnailSuggestion from './BuildThumbnailSuggestion';
 import BuildTitleSuggestion from './BuildTitleSuggestion';
+import BuildTeamChatRequest from './BuildTeamChatRequest';
 import BuildContributionInvite from './BuildContributionInvite';
 import BuildProjectLimitRequest from './BuildProjectLimitRequest';
 import BuildReviewRequestCard from './BuildReviewRequestCard';
@@ -301,6 +302,19 @@ export default function Content({
           content={content}
           messageId={messageId}
           suggestion={parsedSettings?.buildTitleSuggestion}
+          myId={myId}
+          sender={{
+            id: userId,
+            username: appliedUsername,
+            profileTheme
+          }}
+        />
+      ) : rootType === 'buildTeamChatRequest' && rootId ? (
+        <BuildTeamChatRequest
+          channelId={channelId}
+          content={content}
+          messageId={messageId}
+          request={parsedSettings?.buildTeamChatRequest}
           myId={myId}
           sender={{
             id: userId,

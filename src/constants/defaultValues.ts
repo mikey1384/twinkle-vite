@@ -52,7 +52,7 @@ export const cloudFrontURL = `https://${
 export const S3URL = `https://${
   import.meta.env.VITE_AWS_S3_BUCKET_NAME
 }.s3.amazonaws.com`;
-export const mb = 1000;
+export const mb = 1_000_000;
 export const mobileFullTextRevealShowDuration = 2000;
 export const returnMissionThumb = (missionType: string): string =>
   `${cloudFrontURL}/missions/${missionType}/thumb.jpeg`;

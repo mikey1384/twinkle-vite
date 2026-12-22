@@ -839,10 +839,10 @@ function UploadFileModal({
 
     const acceptedFiles = files.filter((file) => isImageCandidate(file));
     const oversizedFiles = acceptedFiles.filter(
-      (file) => file.size / mb > maxMultiImageSize
+      (file) => file.size > maxMultiImageSize
     );
     const allowedFiles = acceptedFiles.filter(
-      (file) => file.size / mb <= maxMultiImageSize
+      (file) => file.size <= maxMultiImageSize
     );
 
     if (oversizedFiles.length > 0) {

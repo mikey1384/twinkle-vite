@@ -67,7 +67,7 @@ export default function useEmbedFileUpload() {
   async function uploadForEmbed(file: File): Promise<string | undefined> {
     if (uploadErrorType) setUploadErrorType('');
     if (!file || !maxSize || !userId) return undefined;
-    if (file.size / mb > maxSize) {
+    if (file.size > maxSize) {
       setUploadErrorType('size');
       return undefined;
     }
@@ -78,7 +78,7 @@ export default function useEmbedFileUpload() {
       try {
         const { file: convertedFile } = await convertToWebFriendlyFormat(file);
         // Re-check size after conversion (converted file could be larger)
-        if (convertedFile.size / mb > maxSize) {
+        if (convertedFile.size > maxSize) {
           setUploading(false);
           setUploadErrorType('size');
           return undefined;

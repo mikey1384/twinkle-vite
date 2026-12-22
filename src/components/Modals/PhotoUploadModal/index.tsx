@@ -92,10 +92,10 @@ export default function PhotoUploadModal({
   useEffect(() => {
     revokeAttachmentObjectUrls(imageAttachmentsRef.current);
     const oversizedFiles = initialImageFiles.filter(
-      (file) => file.size / mb > maxSize
+      (file) => file.size > maxSize
     );
     const allowedFiles = initialImageFiles.filter(
-      (file) => file.size / mb <= maxSize
+      (file) => file.size <= maxSize
     );
     if (oversizedFiles.length > 0) {
       setAlertModalShown(true);
@@ -358,10 +358,10 @@ export default function PhotoUploadModal({
 
     const acceptedFiles = files.filter((file) => isImageCandidate(file));
     const oversizedFiles = acceptedFiles.filter(
-      (file) => file.size / mb > maxSize
+      (file) => file.size > maxSize
     );
     const allowedFiles = acceptedFiles.filter(
-      (file) => file.size / mb <= maxSize
+      (file) => file.size <= maxSize
     );
 
     if (oversizedFiles.length > 0) {

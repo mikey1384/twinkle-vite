@@ -790,7 +790,7 @@ function Composer({
         contentType,
         contentId
       });
-      if (fileObj.size / mb > maxSize) {
+      if (fileObj.size > maxSize) {
         return setAlertModalShown(true);
       }
       const { fileType } = getFileInfoFromFileName(fileObj.name);

@@ -291,7 +291,7 @@ export default function SecretMessageInput({
   async function handleUpload(event: any) {
     const fileObj = event.target.files[0];
     if (!fileObj) return;
-    if (fileObj.size / mb > maxSize) {
+    if (fileObj.size > maxSize) {
       return setAlertModalShown(true);
     }
     cancelVideoConversion();

@@ -439,6 +439,9 @@ export default function Channel({
       if (rootType === 'buildTitleSuggestion') {
         return <span>{messageSender}: suggested a new name</span>;
       }
+      if (rootType === 'buildTeamChatRequest') {
+        return <span>{messageSender}: asked to turn on Team Chat</span>;
+      }
       if (messageSender && content) {
         const truncatedContent =
           content.startsWith('/spoiler ') || content.startsWith('/secret ')

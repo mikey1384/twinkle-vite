@@ -529,8 +529,8 @@ test('Peek Pill subtitle prioritizes Ciel live commentary and Working on it over
       CHAT_ID_BASE_NUMBER: 100000,
       ZERO_TWINKLE_ID: 1,
       CIEL_TWINKLE_ID: 2,
-      mb: 1048576,
-      returnMaxUploadSize: () => 1048576
+      mb: 1_000_000,
+      returnMaxUploadSize: () => 500_000_000
     },
     '~/constants/chatReactions': { getChatReaction: () => null },
     '~/contexts': { useAppContext: noop, useChatContext: noop, useKeyContext: noop },

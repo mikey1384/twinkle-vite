@@ -25,7 +25,7 @@ function Fixture() {
   return <RightButtons buttonColor="logoBlue" currentTransactionId={0} inputText=""
     currentlyStreamingAIMsgId={messageId} isChatBanned={false} isLoading={false}
     isRestrictedChannel={false} isTradeButtonShown={false} isTwoPeopleChannel
-    isCielChannel={false} isZeroChannel maxSize={100} myId={1}
+    isCielChannel={false} isZeroChannel maxSize={100_000_000} myId={1}
     onSetAlertModalShown={()=>{}} onSetFileObj={file=>window.selectedFile=file.name}
     onSetTransactionModalShown={()=>{}} onSetUploadModalShown={()=>{}}
     onSelectVideoButtonClick={()=>{}} selectedChannelId={2} socketConnected />;

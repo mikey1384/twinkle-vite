@@ -214,7 +214,7 @@ export default function TakeScreenshot({
 
   function handleFileSelection(event: any) {
     const fileObj = event.target.files[0];
-    if (fileObj.size / mb > maxSize) {
+    if (fileObj.size > maxSize) {
       return setAlertModalShown(true);
     }
     const { fileType } = getFileInfoFromFileName(fileObj.name);

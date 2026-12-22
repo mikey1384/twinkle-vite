@@ -56,7 +56,7 @@ export function convertVideoForUpload({file,signal,onProgress}){
       '~/components/Icon': 'import React from "react";export default function Icon(){return <span>Upload</span>}',
       '~/components/Attachment': 'import React from "react";export default function Attachment({attachment,onClose}){return <div>{attachment.file.name}<button onClick={onClose}>Remove attachment</button></div>}',
       '~/constants/css': 'export const Color=new Proxy({},{get:()=>()=>"black"})',
-      '~/constants/defaultValues': 'export const FILE_UPLOAD_XP_REQUIREMENT=1,mb=1000000;export const returnMaxUploadSize=()=>100',
+      '~/constants/defaultValues': 'export const FILE_UPLOAD_XP_REQUIREMENT=1,mb=1000000;export const returnMaxUploadSize=()=>100*mb',
       '~/contexts': 'export const useKeyContext=selector=>selector({myState:{fileUploadLvl:1,level:1,twinkleXP:10,userId:1}})',
       '~/theme/hooks/useRoleColor': 'export const useRoleColor=()=>({colorKey:"logoBlue",getColor:()=>"black"})',
       '~/helpers/hooks/useEmbedFileUpload': 'export default function useEmbed(){return {uploadForEmbed:async()=>null,uploading:false,uploadErrorType:null}}',

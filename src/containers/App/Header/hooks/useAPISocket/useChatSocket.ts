@@ -528,6 +528,10 @@ export default function useChatSocket({
     socket.on('chat_world_frame', onChatWorldFrame);
     socket.on('build_reward_review_updated', handleBuildRewardReviewUpdated);
     socket.on('build_review_request_updated', handleBuildReviewRequestUpdated);
+    socket.on(
+      'build_team_chat_request_updated',
+      handleBuildTeamChatRequestUpdated
+    );
     socket.on('social_together_updated', handleSocialTogetherUpdated);
     socket.on('meetup_teacher_request_updated', handleMeetupTeacherRequestUpdated);
     socket.on('chat_attachment_thumbnail_updated', onSetChatAttachmentThumbUrl);
@@ -592,6 +596,10 @@ export default function useChatSocket({
       socket.off(
         'build_review_request_updated',
         handleBuildReviewRequestUpdated
+      );
+      socket.off(
+        'build_team_chat_request_updated',
+        handleBuildTeamChatRequestUpdated
       );
       socket.off('social_together_updated', handleSocialTogetherUpdated);
       socket.off(
@@ -711,6 +719,18 @@ export default function useChatSocket({
         channelId,
         messageId,
         settings: { buildReviewRequest: payload.request }
+      });
+    }
+
+    // A teammate's "Request Team Chat" DM card was activated or declined.
+    function handleBuildTeamChatRequestUpdated(payload: any) {
+      const channelId = Number(payload?.channelId || 0);
+      const messageId = Number(payload?.messageId || 0);
+      if (!channelId || !messageId || !payload?.request) return;
+      onUpdateMessageSettings({
+        channelId,
+        messageId,
+        settings: { buildTeamChatRequest: payload.request }
       });
     }
 

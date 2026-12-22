@@ -61,6 +61,19 @@ export function getBuildCardTargetSummary(
       detail: `“${suggestedTitle}”`
     };
   }
+  if (rootType === 'buildTeamChatRequest') {
+    const request =
+      parseMessageSettings(message.settings)?.buildTeamChatRequest || {};
+    const rootBuildId = Math.floor(Number(request?.rootBuildId) || 0);
+    if (!rootBuildId) return null;
+    return {
+      icon: 'comments',
+      label: `Asked to turn on Team Chat for ${String(
+        request?.title || 'a project'
+      )}`,
+      detail: 'Team Channel'
+    };
+  }
   if (rootType === 'buildContributionSubmission') {
     const submission =
       parseMessageSettings(message.settings)?.buildContributionSubmission || {};

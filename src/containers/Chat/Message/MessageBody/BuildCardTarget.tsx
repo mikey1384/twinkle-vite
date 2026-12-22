@@ -4,6 +4,7 @@ import BuildCollaborationRequest from './BuildCollaborationRequest';
 import BuildContributionSubmission from './BuildContributionSubmission';
 import BuildThumbnailSuggestion from './BuildThumbnailSuggestion';
 import BuildTitleSuggestion from './BuildTitleSuggestion';
+import BuildTeamChatRequest from './BuildTeamChatRequest';
 import BuildProjectLimitRequest from './BuildProjectLimitRequest';
 import BuildRewardReview from './BuildRewardReview';
 import BuildReviewRequestCard from './BuildReviewRequestCard';
@@ -30,7 +31,8 @@ export function buildCardRendersContent(rootType: unknown) {
     'buildCollaborationRequest',
     'buildContributionSubmission',
     'buildThumbnailSuggestion',
-    'buildTitleSuggestion'
+    'buildTitleSuggestion',
+    'buildTeamChatRequest'
   ].includes(String(rootType || ''));
 }
 
@@ -96,6 +98,18 @@ export default function BuildCardTarget({
         content={content}
         messageId={messageId}
         suggestion={settings?.buildTitleSuggestion}
+        myId={myId}
+        sender={sender}
+      />
+    );
+  }
+  if (rootType === 'buildTeamChatRequest') {
+    return (
+      <BuildTeamChatRequest
+        channelId={Number(channelId || message?.channelId || 0)}
+        content={content}
+        messageId={messageId}
+        request={settings?.buildTeamChatRequest}
         myId={myId}
         sender={sender}
       />

@@ -108,6 +108,8 @@ registerMethods('build', [
   'loadProjectChannelScreenshot',
   'loadProjectChannelByChatId',
   'activateStudioProjectChannel',
+  'requestBuildTeamChat',
+  'respondBuildTeamChatRequest',
   'linkBuildProjectChannel',
   'unlinkBuildProjectChannel',
   'updateProjectChannelDutyMode',

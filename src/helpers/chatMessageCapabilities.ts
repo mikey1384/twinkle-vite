@@ -7,6 +7,7 @@ const SERVER_ISSUED_CHAT_CARD_ROOT_TYPES: ReadonlySet<string> = new Set([
   'buildContributionSubmission',
   'buildThumbnailSuggestion',
   'buildTitleSuggestion',
+  'buildTeamChatRequest',
   'buildProjectLimitRequest',
   'buildRewardReview',
   // Project room, file storage and card crafting requests to Mikey.
@@ -42,7 +43,8 @@ const SENDER_DELETABLE_BUILD_SUGGESTION_ROOT_TYPES: ReadonlySet<string> =
     'buildTeamBranchSuggestion',
     'buildContributionSubmission',
     'buildThumbnailSuggestion',
-    'buildTitleSuggestion'
+    'buildTitleSuggestion',
+    'buildTeamChatRequest'
   ]);
 
 interface ChatMessageCapabilityInput {
@@ -110,6 +112,7 @@ const REPLYABLE_BUILD_CARD_ROOT_TYPES: ReadonlySet<string> = new Set([
   'buildContributionSubmission',
   'buildThumbnailSuggestion',
   'buildTitleSuggestion',
+  'buildTeamChatRequest',
   'buildProjectLimitRequest',
   'buildRewardReview',
   'buildReviewRequest'

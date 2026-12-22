@@ -9585,6 +9585,59 @@ export default function buildRequestHelpers({
       }
     },
 
+    async requestBuildTeamChat({
+      buildId,
+      note
+    }: {
+      buildId: number;
+      note?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/request`,
+          note ? { note } : {},
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async respondBuildTeamChatRequest({
+      buildId,
+      messageId,
+      decision
+    }: {
+      buildId: number;
+      messageId: number;
+      decision: 'activate' | 'decline';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/project-channel/request/${messageId}/respond`,
+          { decision },
+          auth()
+        );
+        return data;
+      } catch (error: any) {
+        const res = error?.response;
+        if (res?.status === 409 && res?.data?.code === 'already_activated') {
+          return Promise.reject({
+            status: 409,
+            code: 'already_activated',
+            message:
+              res.data.error ||
+              'Team Chat is already active for this project.',
+            channelId: res.data.channelId ?? null,
+            pathId: res.data.pathId ?? null,
+            request: res.data.request ?? null
+          });
+        }
+        return handleError(error);
+      }
+    },
+
     async linkBuildProjectChannel({
       buildId,
       channelId,

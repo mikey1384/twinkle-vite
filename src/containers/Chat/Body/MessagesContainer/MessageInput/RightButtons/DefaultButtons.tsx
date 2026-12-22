@@ -1,7 +1,6 @@
 import React from 'react';
 import AddButtons from './AddButtons';
 import Loading from '~/components/Loading';
-import { mb } from '~/constants/defaultValues';
 
 export default function DefaultButtons({
   askLumineArmed = false,
@@ -95,7 +94,7 @@ export default function DefaultButtons({
   );
 
   function handleFileSelect(file: File) {
-    if (file.size / mb > maxSize) {
+    if (file.size > maxSize) {
       return onSetAlertModalShown(true);
     }
     onSetFileObj(file);
@@ -108,7 +107,7 @@ export default function DefaultButtons({
       return handleFileSelect(files[0]);
     }
 
-    const allowedFiles = files.filter((file) => file.size / mb <= maxSize);
+    const allowedFiles = files.filter((file) => file.size <= maxSize);
     if (allowedFiles.length !== files.length) onSetAlertModalShown(true);
     if (allowedFiles.length === 0) return;
 
