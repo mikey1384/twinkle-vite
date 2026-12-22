@@ -112,10 +112,15 @@ export function ownerDetailsProblem(t: AddressText, details: OwnerDetails) {
   return '';
 }
 
+// What a Family Membership's included address can be (the server decides).
+export const isIncludedName = (domain: string) => /^[^.]+\.(app|com)$/i.test(domain);
+
 export interface DomainOrderView {
   orderId?: number;
   domain: string;
   priceCents: number;
+  // a Family Membership covers it: nothing was paid
+  included?: boolean;
   status: string;
   // guardian_check / parent_emailed: a kid's request waiting on the parent
   // one_step_left / paused_verification: live/registered domain waiting on registrar email confirmation
@@ -145,6 +150,8 @@ export type ProgressStepKey = 'paid' | 'registered' | 'secure' | 'live' | 'email
 export interface DomainProgressView {
   orderId: number;
   domain: string;
+  // a Family Membership covers it: nothing was paid
+  included?: boolean;
   // guardian_check: a kid's request waits for a check of the parent email
   // (nothing sent yet); parent_emailed: the parent was emailed, waiting for them
   // paused_verification: a Porkbun domain on hold because the owner email

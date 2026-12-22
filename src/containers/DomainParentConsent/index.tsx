@@ -21,6 +21,8 @@ import ParentConsentView, {
 // The token lives in the #fragment and goes to the API in request bodies
 // only, so it never appears in a URL log or a Referer. The page shows the
 // order's real state and keeps it fresh while payment or setup is running.
+// said in the page's language, whichever is showing
+const INCLUDED_GONE = 'included_unavailable';
 const LANG_KEY = 'twinkle-guardian-lang';
 
 function initialMode(param: string | null): ParentLangMode {
@@ -58,6 +60,7 @@ export default function DomainParentConsent() {
   const [confirmingNotMyChild, setConfirmingNotMyChild] = useState(initialNotMyChild);
   const [submitting, setSubmitting] = useState<'' | 'approve' | 'decline' | 'not_my_child'>('');
   const [error, setError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const decidingRef = useRef(false);
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export default function DomainParentConsent() {
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, loadAttempt]);
 
   async function decide(approve: boolean, registrant?: RegistrantInput, autoRenew?: boolean) {
     // one answer at a time (a second tap waits for the first)
@@ -98,14 +101,26 @@ export default function DomainParentConsent() {
         registrant: registrant as unknown as Record<string, string>,
         adultConfirmed: approve,
         autoRenew,
+        useIncluded: approve && order?.includedAvailable ? true : undefined,
         lang: mode
       });
       if (approve && result?.checkoutUrl) {
         window.location.assign(result.checkoutUrl);
         return;
       }
+      if (result?.included) {
+        // no Stripe page to come back from: follow the registration here
+        setOrder((prev) => (prev ? { ...prev, included: true } : prev));
+        setLoadAttempt((value) => value + 1);
+      }
       setDone(approve ? 'approved' : 'declined');
     } catch (e: any) {
+      // used elsewhere meanwhile, or the membership changed: show the price
+      if (e?.code === 'included_unavailable') {
+        setOrder((prev) => (prev ? { ...prev, includedAvailable: false, includedRenews: false } : prev));
+        setError(INCLUDED_GONE);
+        return;
+      }
       setError(e?.message || 'error');
     } finally {
       decidingRef.current = false;
@@ -168,12 +183,26 @@ export default function DomainParentConsent() {
       </>
     );
   const status = String(order?.status || '');
+  const includedStopped =
+    Boolean(order?.included) &&
+    (['failed', 'refunded'].includes(status) || (status === 'cancelled' && Boolean(order?.failureReason)));
   const isNotMyChildDone =
     done === 'not_my_child' || (status === 'parent_declined' && order?.failureReason === 'not_my_child');
   const stateMessage: { key?: string; title: React.ReactNode; body: React.ReactNode; verify?: string } | null = !order
     ? null
-    : done === 'approved'
-      ? { key: 'approved', title: t.approvedTitle, body: t.approvedBody(order.domain) }
+    : includedStopped
+      ? {
+          key: 'included-stopped',
+          title: t.includedStoppedTitle,
+          body: order.failureReason === 'refunded_before_paid' ? t.includedEndedBody : t.includedStoppedBody
+        }
+    : done === 'approved' && status !== 'live'
+      ? {
+          key: 'approved',
+          title: t.approvedTitle,
+          body: (order.included ? t.includedApprovedBody : t.approvedBody)(order.domain),
+          verify: order.included ? t.settingUpVerifyNote(order.pricingBasis === 'porkbun') : undefined
+        }
       : isNotMyChildDone
         ? {
             key: 'not-my-child',
@@ -189,7 +218,7 @@ export default function DomainParentConsent() {
           : ['approved', 'approving'].includes(status)
             ? { key: 'paying', title: t.payingTitle, body: t.payingBody }
             : ['paid', 'registering', 'registered', 'needs_support'].includes(status)
-              ? { key: 'setting-up', title: t.settingUpTitle, body: t.settingUpBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
+              ? { key: 'setting-up', title: order.included ? t.includedSettingUpTitle : t.settingUpTitle, body: t.settingUpBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
               : status === 'live'
                 ? { key: 'live', title: t.liveTitle, body: t.liveBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
                 : ['failed', 'refunded'].includes(status)
@@ -211,7 +240,7 @@ export default function DomainParentConsent() {
       <div style={{ wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
       {error && (
         <div style={{ maxWidth: 640, margin: '0 auto 12px', padding: '0 20px' }}>
-          <Notice tone="error">{error}</Notice>
+          <Notice tone="error">{error === INCLUDED_GONE ? bothText((copy) => copy.includedGone) : error}</Notice>
         </div>
       )}
       {stateMessage ? (
@@ -219,7 +248,7 @@ export default function DomainParentConsent() {
           stateKey={stateMessage.key}
           title={stateMessage.title}
           body={stateMessage.body}
-          celebrate={status === 'live' || done === 'approved'}
+          celebrate={status === 'live' || (done === 'approved' && !includedStopped)}
           note={
             stateMessage.verify
               ? stateMessage.verify

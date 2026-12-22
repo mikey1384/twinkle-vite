@@ -1010,9 +1010,9 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async startSelfDomainOrder({ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew, lang }: { buildId: number; domain?: string; registrant?: Record<string, string>; agreed?: boolean; priceCents?: number; saveDetails?: boolean; emailToken?: string; autoRenew?: boolean; lang?: string; }) {
+    async startSelfDomainOrder({ buildId, domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew, useIncluded, lang }: { buildId: number; domain?: string; registrant?: Record<string, string>; agreed?: boolean; priceCents?: number; saveDetails?: boolean; emailToken?: string; autoRenew?: boolean; useIncluded?: boolean; lang?: string; }) {
       try {
-        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/self`, { domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew, ...(lang ? { lang } : {}) }, auth());
+        const { data } = await request.post(`${URL}/build/${buildId}/domain-orders/self`, { domain, registrant, agreed, priceCents, saveDetails, emailToken, autoRenew, useIncluded, ...(lang ? { lang } : {}) }, auth());
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);
@@ -1173,9 +1173,9 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async decideDomainParentOrder({ token, approve, registrant, adultConfirmed, autoRenew, lang }: { token?: string; approve?: boolean; registrant?: Record<string, string>; adultConfirmed?: boolean; autoRenew?: boolean; lang?: string; }) {
+    async decideDomainParentOrder({ token, approve, registrant, adultConfirmed, autoRenew, useIncluded, lang }: { token?: string; approve?: boolean; registrant?: Record<string, string>; adultConfirmed?: boolean; autoRenew?: boolean; useIncluded?: boolean; lang?: string; }) {
       try {
-        const { data } = await request.post(`${URL}/build/domain-orders/parent`, { token, approve, registrant, adultConfirmed, autoRenew, ...(lang ? { lang } : {}) }, auth());
+        const { data } = await request.post(`${URL}/build/domain-orders/parent`, { token, approve, registrant, adultConfirmed, autoRenew, useIncluded, ...(lang ? { lang } : {}) }, auth());
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);

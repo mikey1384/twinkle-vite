@@ -72,6 +72,8 @@ const params = new URLSearchParams(window.location.search);
 const screen = params.get('screen') || 'card';
 const lang = params.get('lang') === 'ko' ? 'ko' : 'en';
 const t = ADDRESS_TEXT[lang];
+// ?included=1: a Family Membership covers the first year
+const included = params.get('included') === '1';
 
 const idea = (domain: string, reg: number, card: number, tw: number, total: number, krw: number): DomainIdeaView => ({
   domain,
@@ -158,7 +160,7 @@ function Harness() {
     case 'find':
       return (
         <Page wide>
-          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={params.get('loading') === '1' ? [] : params.get('porkbun') === '1' ? IDEAS.map((idea) => ({ ...idea, priceCents: 1699, pricingBasis: 'porkbun' as const, cheaperThanAll: true, breakdown: { registryCents: 1181, cardFeeCents: 105, twinkleCents: 413 }, comparison: { tld: idea.domain.split('.').pop() || 'com', checkedAt: Math.floor(Date.now() / 1000), sites: params.get('vendors') === 'all' ? VENDOR_SITES : [{ name: 'Namecheap', renewalCents: 2018, url: 'https://www.namecheap.com/domains/registration/gtld/com/' }, { name: 'Name.com', renewalCents: 2199, url: 'https://www.name.com/domains/com' }, { name: 'GoDaddy', renewalCents: 2299, url: 'https://www.godaddy.com/tlds/com-domain' }] } })) : IDEAS} loading={params.get('loading') === '1'} typedNotice={params.get('typed') ? { domain: params.get('typed')!, reason: params.get('reason') === 'notOffered' ? 'notOffered' : 'taken' } : null} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewal={{ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn }} busy={params.get('busy') === '1' ? { until: Date.now() + 4000, onRetry: noop } : null} partial={params.get('partial') === '1'} />
+          <FindView t={t} freeHost="star-catcher.lumine.app" query={query} ideas={params.get('loading') === '1' ? [] : params.get('porkbun') === '1' ? IDEAS.map((idea) => ({ ...idea, priceCents: 1699, pricingBasis: 'porkbun' as const, cheaperThanAll: true, breakdown: { registryCents: 1181, cardFeeCents: 105, twinkleCents: 413 }, comparison: { tld: idea.domain.split('.').pop() || 'com', checkedAt: Math.floor(Date.now() / 1000), sites: params.get('vendors') === 'all' ? VENDOR_SITES : [{ name: 'Namecheap', renewalCents: 2018, url: 'https://www.namecheap.com/domains/registration/gtld/com/' }, { name: 'Name.com', renewalCents: 2199, url: 'https://www.name.com/domains/com' }, { name: 'GoDaddy', renewalCents: 2299, url: 'https://www.godaddy.com/tlds/com-domain' }] } })) : IDEAS} loading={params.get('loading') === '1'} typedNotice={params.get('typed') ? { domain: params.get('typed')!, reason: params.get('reason') === 'notOffered' ? 'notOffered' : 'taken' } : null} openBreakdownFor={params.get('open') || undefined} onQuery={setQuery} onSearch={noop} onBuy={noop} onUseOwn={noop} onMoreIdeas={noop} renewalFor={(idea) => ({ mode: params.get('renewal') === 'request' ? 'request' : 'self', on: renewOn, onChange: setRenewOn, included: included && /\.(com|app)$/.test(idea.domain) })} busy={params.get('busy') === '1' ? { until: Date.now() + 4000, onRetry: noop } : null} partial={params.get('partial') === '1'} />
         </Page>
       );
     case 'parent-request':
@@ -177,7 +179,7 @@ function Harness() {
       return (
         <Page>
           <ParentConsentView
-            order={{ domain: 'starcatcher.com', appTitle: 'Star Catcher', childUsername: 'mikey', priceCents: 1399, breakdown: IDEAS[0].breakdown, approxKrw: 20000, status: 'awaiting_parent', renews: params.get('renews') !== '0', ...(params.get('porkbun') ? { pricingBasis: 'porkbun' } : {}) } as any}
+            order={{ domain: 'starcatcher.com', appTitle: 'Star Catcher', childUsername: 'mikey', priceCents: 1399, breakdown: IDEAS[0].breakdown, approxKrw: 20000, status: 'awaiting_parent', renews: params.get('renews') !== '0', ...(params.get('porkbun') ? { pricingBasis: 'porkbun' } : {}), includedAvailable: included, includedRenews: included } as any}
             mode={(params.get('mode') as any) || 'ko'}
             submitting=""
             onApprove={noop}
@@ -315,7 +317,7 @@ function Harness() {
       const stage = ({ registering: 'setting_up', registered: 'setting_up', live: 'live', refunded: 'refunded', cancelled: 'stopped' } as const)[status as 'live'];
       return (
         <Page>
-          <OrderStatusView t={t} order={{ domain: 'redsquaregame.com', priceCents: 1399, status, stage, failureReason: screen === 'order-refunded' ? 'taken' : null }} onOpen={noop} onTryAgain={noop} onClose={noop} />
+          <OrderStatusView t={t} order={{ domain: 'redsquaregame.com', priceCents: included ? 0 : 1399, included, status, stage, failureReason: screen === 'order-refunded' || (included && status === 'cancelled') ? 'taken' : null }} onOpen={noop} onTryAgain={noop} onClose={noop} />
         </Page>
       );
     }
@@ -466,7 +468,7 @@ function Harness() {
               t={t}
               buildId={2}
               progress={progress}
-              order={{ domain: 'redsquareadventure.com', priceCents: 1399, status: live ? 'live' : 'registered', stage: live ? 'live' : 'setting_up', failureReason: null }}
+              order={{ domain: 'redsquareadventure.com', priceCents: included ? 0 : 1399, included, status: live ? 'live' : 'registered', stage: live ? 'live' : 'setting_up', failureReason: null }}
               onOpen={noop}
               onTryAgain={noop}
               onClose={noop}
@@ -741,6 +743,7 @@ function OwnerHarness({ filled, saved: savedStart = 'none' }: { filled: boolean;
   const [details, setDetails] = useState<OwnerDetails>(filled ? FILLED_OWNER : emptyOwnerDetails('KR'));
   const [agreed, setAgreed] = useState(filled && savedStart === 'none');
   const [saved, setSaved] = useState(savedStart);
+  const [renewOn, setRenewOn] = useState(true);
   const [phone, setPhone] = useState<PhoneDraft>(() => draftFromPhone(details.phone, 'KR'));
   return (
     <OwnerDetailsView
@@ -750,7 +753,7 @@ function OwnerHarness({ filled, saved: savedStart = 'none' }: { filled: boolean;
       phoneDraft={phone}
       onPhoneDraft={setPhone}
       agreed={agreed}
-      renewal={{ mode: 'off' }}
+      renewal={included ? { mode: 'self', included, on: renewOn, onChange: setRenewOn } : { mode: 'off' }}
       busy={false}
       problem=""
       onDetails={setDetails}

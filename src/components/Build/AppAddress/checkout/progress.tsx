@@ -17,8 +17,8 @@ import type { HeaderMenuItem } from '~/components/Build/HeaderChip';
 // nudge with Resend, and the Build header's notice. All read the shared
 // progress record (../useDomainProgress).
 
-export function stepLabel(t: AddressText, key: ProgressStepKey, state: string) {
-  if (key === 'paid') return t.stepPaid;
+export function stepLabel(t: AddressText, key: ProgressStepKey, state: string, included = false) {
+  if (key === 'paid') return included ? t.stepIncluded : t.stepPaid;
   if (key === 'registered') return t.stepRegistered;
   if (key === 'secure') return state === 'current' ? t.stepSecuring : t.stepSecure;
   if (key === 'live') return t.stepLive;
@@ -75,7 +75,7 @@ export function ProgressTrack({ t, progress }: { t: AddressText; progress: Domai
           <span className={trackDotClass} aria-hidden="true">
             {step.state === 'done' ? <CheckIcon size={11} color="#fff" /> : step.state === 'current' ? <StarMark size={10} /> : step.state === 'problem' ? '!' : null}
           </span>
-          <span>{stepLabel(t, step.key, step.state)}</span>
+          <span>{stepLabel(t, step.key, step.state, progress.included)}</span>
         </li>
       ))}
     </ol>
@@ -277,7 +277,7 @@ export function progressMenuItems(
       label: (
         <span className={menuStatusClass}>
           <strong>{oneStep ? t.oneStepTitle : support ? t.chipOnIt : t.settingUpTitle(progress.domain)}</strong>
-          <small>{oneStep ? resend.nudge : support ? t.onItBody : current ? stepLabel(t, current.key, current.state) : ''}</small>
+          <small>{oneStep ? resend.nudge : support ? (progress.included ? t.includedSupportBody : t.onItBody) : current ? stepLabel(t, current.key, current.state, progress.included) : ''}</small>
           {resend.message ? <small role="status">{resend.message}</small> : null}
         </span>
       )

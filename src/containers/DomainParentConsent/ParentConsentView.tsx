@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { PARENT_TEXT } from '~/components/Build/AppAddress/text';
 import { usd, krw, cheaperClaim, siteNames, type PriceComparisonView } from '~/components/Build/AppAddress/checkout/model';
@@ -43,6 +43,11 @@ export interface ParentOrderView {
   failureReason?: string | null;
   // yearly auto-renew is on for new purchases
   renews?: boolean;
+  // their Family Membership covers the first year; includedRenews: this parent
+  // pays for that membership, so its card can renew the address
+  includedAvailable?: boolean;
+  includedRenews?: boolean;
+  included?: boolean;
   // what the kid asked for (the switch starts here); missing on older servers
   autoRenewRequested?: boolean;
   comparison?: PriceComparisonView | null;
@@ -139,8 +144,20 @@ export default function ParentConsentView({
   const [adult, setAdult] = useState(false);
   // yearly auto-renew: starts with the kid's request (on unless they turned it
   // off); the parent's choice at approval is final
-  const [autoRenew, setAutoRenew] = useState(order.autoRenewRequested !== false);
-  const renewing = Boolean(order.renews) && autoRenew;
+  // Later years of an included address start off: they need the parent's clear yes.
+  const included = Boolean(order.includedAvailable);
+  const canRenew = included ? Boolean(order.includedRenews) : Boolean(order.renews);
+  const [autoRenew, setAutoRenew] = useState(!included && order.autoRenewRequested !== false);
+  const renewing = canRenew && autoRenew;
+  // the membership stopped covering it while this page was open: the price is
+  // new, so nothing agreed before it counts
+  const wasIncludedRef = useRef(included);
+  useEffect(() => {
+    if (wasIncludedRef.current === included) return;
+    wasIncludedRef.current = included;
+    setAdult(false);
+    setAutoRenew(false);
+  }, [included]);
   const [page, setPage] = useState<Page>(startPage);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const langs: Array<'ko' | 'en'> = mode === 'both' ? ['ko', 'en'] : [mode];
@@ -191,10 +208,10 @@ export default function ParentConsentView({
     }
     setPage((page + 1) as Page);
   }
-  const renewSwitch = order.renews ? (
+  const renewSwitch = canRenew ? (
     <RenewSwitch
       label={main.autoRenewLabel}
-      hint={autoRenew ? main.autoRenewOnHint(usd(order.priceCents)) : main.autoRenewOffHint}
+      hint={autoRenew ? (included ? main.includedRenewHint : main.autoRenewOnHint)(usd(order.priceCents)) : main.autoRenewOffHint}
       on={autoRenew}
       onChange={setAutoRenew}
     />
@@ -204,12 +221,12 @@ export default function ParentConsentView({
     <SummaryCard
       heading={main.summaryHeading}
       domain={order.domain}
-      price={usd(order.priceCents)}
-      period={main.perYearShort}
-      approx={approx(langs[0])}
+      price={usd(included ? 0 : order.priceCents)}
+      period={included ? main.includedPeriod : main.perYearShort}
+      approx={included ? null : approx(langs[0])}
       control={renewSwitch}
-      checks={[...(order.renews ? [] : [main.noAutoRenew]), main.includedSetup, main.includedPrivacy, main.includedOwner, main.includedFree]}
-      reveal={{
+      checks={[...(canRenew ? [] : [main.noAutoRenew]), main.includedSetup, main.includedPrivacy, main.includedOwner, main.includedFree]}
+      reveal={included ? null : {
         defaultOpen: true,
         label: main.whatsInPrice,
         body: langs.map((lang) => (
@@ -219,7 +236,7 @@ export default function ParentConsentView({
         ))
       }}
       compare={
-        order.pricingBasis === 'porkbun' && order.comparison?.sites.length ? (
+        !included && order.pricingBasis === 'porkbun' && order.comparison?.sites.length ? (
           <PriceCompare
             comparison={order.comparison}
             priceCents={order.priceCents}
@@ -238,27 +255,31 @@ export default function ParentConsentView({
         ) : null
       }
       notes={[
-        { icon: 'info', text: both((t) => t.krwNote) },
-        { icon: 'shield', text: both((t) => t.refund(order.pricingBasis === 'porkbun')) }
+        { icon: 'info', text: both((t) => (included ? t.includedNote : t.krwNote)) },
+        { icon: 'shield', text: both((t) => (included ? t.includedRefund : t.refund)(order.pricingBasis === 'porkbun')) }
       ]}
     />
   );
   const mobileSummary = (
-    <MobileSummary domain={order.domain} price={usd(order.priceCents)} control={renewSwitch}>
+    <MobileSummary domain={order.domain} price={usd(included ? 0 : order.priceCents)} control={renewSwitch}>
       <ul className={mobileChecksClass}>
-        {[...(order.renews ? [] : [main.noAutoRenew]), main.includedSetup, main.includedPrivacy, main.includedOwner].map((line) => (
+        {[...(canRenew ? [] : [main.noAutoRenew]), main.includedSetup, main.includedPrivacy, main.includedOwner].map((line) => (
           <li key={line}>
             <CheckIcon size={14} />
             {line}
           </li>
         ))}
       </ul>
-      <Reveal label={main.whatsInPrice} defaultOpen>
-        {breakdownText(langs[0], order)}
-      </Reveal>
+      {included ? (
+        <p>{main.includedNote}</p>
+      ) : (
+        <Reveal label={main.whatsInPrice} defaultOpen>
+          {breakdownText(langs[0], order)}
+        </Reveal>
+      )}
     </MobileSummary>
   );
-  const titles = [null, main.nameTitle, main.contactTitle, main.addressTitle, main.reviewTitle];
+  const titles = [null, main.nameTitle, main.contactTitle, main.addressTitle, included ? main.includedReviewTitle : main.reviewTitle];
   return (
     <CheckoutLayout
       stepKey={`parent-${page}`}
@@ -278,7 +299,7 @@ export default function ParentConsentView({
             </PrimaryButton>
           ) : (
             <PrimaryButton busy={submitting === 'approve'} disabled={!complete || Boolean(submitting)} onClick={() => onApprove({ ...registrant, state: stateOrCity(registrant.country, registrant.state, registrant.city) }, renewing)}>
-              {main.approve} · {usd(order.priceCents)}
+              {included ? main.includedApprove : `${main.approve} · ${usd(order.priceCents)}`}
             </PrimaryButton>
           )}
         </StepActions>
@@ -305,7 +326,9 @@ export default function ParentConsentView({
               <p>{both((t) => t.whatBody)}</p>
             </div>
             <Notice>{both((t) =>
-                cheaperClaim(order)
+                included
+                  ? t.includedNote
+                  : cheaperClaim(order)
                   ? t.honestCheaper(siteNames(cheaperThanNames(order.comparison, order.priceCents), t === PARENT_TEXT.ko ? 'ko' : 'en'))
                   : order.pricingBasis === 'porkbun'
                     ? t.honestFair
@@ -410,9 +433,9 @@ export default function ParentConsentView({
             </dl>
             <ul className={promiseListClass}>
               {[
-                (t: ParentText) => (renewing ? t.renewalAuto(firstRenewalLabel(t === PARENT_TEXT.ko ? 'ko' : 'en'), usd(order.priceCents)) : t.renewal),
+                (t: ParentText) => (renewing ? (included ? t.includedRenewal : t.renewalAuto)(firstRenewalLabel(t === PARENT_TEXT.ko ? 'ko' : 'en'), usd(order.priceCents)) : included ? t.includedEnds : t.renewal),
                 (t: ParentText) => t.ownership,
-                (t: ParentText) => t.refund(order.pricingBasis === 'porkbun')
+                (t: ParentText) => (included ? t.includedRefund : t.refund)(order.pricingBasis === 'porkbun')
               ].map((pick, index) => (
                 <li key={index}>
                   <CheckIcon size={15} />
@@ -429,7 +452,7 @@ export default function ParentConsentView({
             </label>
             <p className={payNoteClass}>
               <ShieldIcon size={14} />
-              <span>{both((t) => t.krwNote)}</span>
+              <span>{both((t) => (included ? t.includedNote : t.krwNote))}</span>
             </p>
             <div className={declineRowClass}>
               <button type="button" className={textButtonClass} disabled={Boolean(submitting)} onClick={onDecline}>

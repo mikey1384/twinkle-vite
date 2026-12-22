@@ -178,8 +178,9 @@ test('Frontend enforces single Lumine persona in Members, owner-only RunnerSelec
     'utf8'
   );
   assert.ok(stripSrc.includes('<RunnerSelectorPill'));
-  assert.ok(
-    stripSrc.includes('state.link && state.permissions.isFounder'),
+  assert.match(
+    stripSrc,
+    /state\.link &&\s*state\.permissions\.isFounder &&\s*!isBranchRoom \? \(\s*<RunnerSelectorPill/,
     'ProjectStrip must render RunnerSelectorPill ONLY for the project owner (isFounder)'
   );
 

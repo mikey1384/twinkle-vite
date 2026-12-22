@@ -26,7 +26,9 @@ test('Other app links stay on the runtime', () => {
 
 test('the app router sends those links to the checkout page and keeps the runtime host away', () => {
   const app = readFileSync(new URL('../src/containers/App/index.tsx', import.meta.url), 'utf8');
-  assert.match(app, /if \(appAddressIntent\) return <Navigate to=\{appAddressIntent\} replace \/>;/);
+  const route = readFileSync(new URL('../src/containers/App/BuildRuntimeKeepAliveRoute.tsx', import.meta.url), 'utf8');
+  assert.match(route, /if \(appAddressIntent\)\s*(?:return|\{\s*return) <Navigate to=\{appAddressIntent\} replace \/>;/);
+  assert.match(app, /<BuildRuntimeKeepAliveRoute/);
   assert.match(app, /!appAddressIntentPath\(location\.pathname, location\.search\)/);
 });
 
@@ -37,7 +39,7 @@ test('the checkout is its own page: no overlay, scroll lock, focus trap or histo
   assert.match(page, /<CheckoutSurface variant="page"/);
   assert.doesNotMatch(page, /appAddressCheckout|navigate\(-1\)/);
   // leaving replaces the checkout's entry: Back from the editor doesn't reopen it
-  assert.match(page, /function closeFlow\(\) \{[\s\S]{0,120}navigate\(appPath, \{ replace: true \}\)/);
+  assert.match(page, /function closeFlow\(\) \{[\s\S]{0,400}navigate\(appPath, \{ replace: true \}\)/);
   const routes = readFileSync(new URL('../src/containers/Build/index.tsx', import.meta.url), 'utf8');
   assert.match(routes, /path="\/:buildId\/domain" element=\{<DomainCheckoutRoute \/>\}/);
   assert.ok(routes.indexOf('/:buildId/domain') < routes.indexOf('/:buildId/:branchNumber'));

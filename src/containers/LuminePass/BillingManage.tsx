@@ -38,6 +38,7 @@ interface ManagedSubscription {
   nextBillingDate: string | null;
   paidCyclesCount: number;
   includedDomainEligible: boolean;
+  includedDomainOrderId?: number | null;
   hasStripeCustomer: boolean;
 }
 
@@ -294,7 +295,11 @@ export default function BillingManage({
         setSession(null);
         setSubs(null);
       }
-      setError(err?.message || 'Could not start USD Stripe Checkout.');
+      setError(
+        err?.code === 'academy_visits' && lang === 'ko'
+          ? '자녀가 트윈클 어학원에 다니는 것으로 보입니다. 재원생에게는 멤버십이 무료로 제공되므로 결제하지 않았습니다. 지점에 학기 코드를 문의해 주세요. 이미 퇴원하셨다면 마지막 수업 약 두 달 뒤부터 가입하실 수 있습니다.'
+          : err?.message || 'Could not start USD Stripe Checkout.'
+      );
     } finally {
       setUpgradeBusy(false);
     }
@@ -411,10 +416,18 @@ export default function BillingManage({
                           <div className="lp-meta-item">
                             <span>{lang === 'ko' ? '포함 맞춤 도메인' : 'Included Domain'}</span>
                             <b>
-                              {sub.includedDomainEligible
+                              {sub.includedDomainOrderId
                                 ? lang === 'ko'
-                                  ? '사용 가능 (무료)'
-                                  : 'Unlocked ($0)'
+                                  ? '사용함'
+                                  : 'Used'
+                                : sub.includedDomainEligible
+                                ? sub.buyerKind === 'self'
+                                  ? lang === 'ko'
+                                    ? '.app 또는 .com 1개, 첫 1년 무료. 앱의 주소 화면에서 고르실 수 있습니다.'
+                                    : 'One .app or .com, free for its first year. Pick it on your app’s address page.'
+                                  : lang === 'ko'
+                                  ? '.app 또는 .com 1개, 첫 1년 무료. 자녀가 앱의 주소 화면에서 고르면 이메일로 확인을 요청드립니다.'
+                                  : 'One .app or .com, free for its first year. Your child picks it on their app’s address page, and we email you to approve.'
                                 : lang === 'ko'
                                   ? '2개월차 갱신 시 제공 (연간은 첫날)'
                                   : 'Unlocks Month 2 (Day 1 on Annual)'}
