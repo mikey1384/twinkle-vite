@@ -1376,8 +1376,10 @@ export function ProjectChannelChatProvider({
             state={state}
             messages={orderedMessages.filter(
               (m) =>
-                !state.activeReplies?.some((reply) => reply.id === m.id) ||
-                state.messages.some((row) => row.id === m.id)
+                state.messages.some((row) => row.id === m.id) ||
+                // Skip updates to messages older than the loaded history.
+                (m.id >= (state.messages[0]?.id || 0) &&
+                  !state.activeReplies?.some((reply) => reply.id === m.id))
             )}
             liveRunsByMessageId={liveRunsByMessageId}
             askQueue={askQueue}

@@ -75,7 +75,7 @@ function SubmissionForm({
   const request = useRef<{ key: string; id: string } | null>(null);
   // With Team Chat on, a suggestion always goes to the project's main chat.
   // If we couldn't check, the server decides.
-  const unsure = lookupFailed && !team;
+  const unsure = lookupFailed;
 
   useEffect(() => {
     let active = true;
@@ -88,7 +88,7 @@ function SubmissionForm({
       .catch(() => {
         if (!active) return;
         setLookupFailed(true);
-        setTeam((current) => current || null);
+        setTeam(null);
       });
     return () => {
       active = false;
@@ -299,19 +299,17 @@ function SubmissionForm({
       request.current = null;
       setNote('');
     } catch (err: any) {
-      if (err?.response?.data?.code === 'team_chat_required') {
-        // Team Chat came on after this form said only the owner would read it.
+      // The server turned this destination down (Team Chat came on or went
+      // off, or this member joined or left it), so check again.
+      if (err?.status >= 400 && err.status < 500)
         setLookup((count) => count + 1);
+      if (err?.code === 'team_chat_required') {
         setError(
           'This project uses Team Chat now. Check your note, then share it there.'
         );
         return;
       }
-      setError(
-        err?.response?.data?.error ||
-          err?.message ||
-          'Failed to send your changes.'
-      );
+      setError(err?.message || 'Failed to send your changes.');
     } finally {
       setSending(false);
     }
