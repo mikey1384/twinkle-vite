@@ -232,3 +232,15 @@ export function getEffectiveUserLevel({
   }
   return Math.max(Number(sessionLevel) || 0, Number(apLevel) || 0);
 }
+
+// Admins and supermods hold a role, not a level earned with AP, so their
+// profile, title and achievements never show one (Mikey 2026-12-22).
+export function holdsStaffRole(user?: HierarchyUser | null): boolean {
+  if (!user) return false;
+  const userType = String(user.userType || '').toLowerCase();
+  return (
+    userType === 'supermod' ||
+    ADMIN_USER_TYPES.has(userType) ||
+    OWNER_USER_IDS.has(Number(user.id ?? user.userId ?? 0))
+  );
+}

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import TitleSelectionModal from './TitleSelectionModal';
 import { useKeyContext } from '~/contexts';
 import { useUserLevel } from '~/helpers/hooks';
+import { holdsStaffRole } from '~/helpers/contentPermissions';
 import { css } from '@emotion/css';
 import { User } from '~/types';
 
@@ -29,16 +30,19 @@ export default function UserTitle({
   const [titleSelectionModalShown, setTitleSelectionModalShown] =
     useState(false);
   const appliedUserLevel = level > 1 ? level : 1;
+  const isStaff = holdsStaffRole(user);
+  const roleTitle = isStaff ? user.userType || '' : '';
   const userTitle = user.title || '';
 
   const appliedUserTitle = useMemo(() => {
+    if (isStaff) return userTitle || roleTitle;
     if (userTitle) {
       return appliedUserLevel > 1
         ? `${userTitle} (lv ${appliedUserLevel})`
         : userTitle;
     }
     return appliedUserLevel > 1 ? `lv ${appliedUserLevel} user` : '';
-  }, [appliedUserLevel, userTitle]);
+  }, [appliedUserLevel, isStaff, roleTitle, userTitle]);
 
   return appliedUserTitle ? (
     <div className={className} style={style}>
@@ -56,7 +60,7 @@ export default function UserTitle({
       {titleSelectionModalShown && (
         <TitleSelectionModal
           currentTitle={userTitle}
-          userLevel={appliedUserLevel}
+          noTitleLabel={roleTitle || `level ${appliedUserLevel}`}
           onHide={() => {
             onTitleModalShown?.(false);
             setTitleSelectionModalShown(false);
