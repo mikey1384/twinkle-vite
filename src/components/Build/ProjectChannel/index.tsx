@@ -342,11 +342,18 @@ export default function ProjectChannel({
         return;
       }
       const incoming = payload.message;
-      setState((prev) =>
-        prev
-          ? mergeChannelReply(prev, incoming, true)
-          : prev
-      );
+      setState((prev) => {
+        if (!prev) return prev;
+        // An update to a message older than the loaded history belongs to a
+        // page this member hasn't opened. Loading that page brings it current.
+        const oldestId = prev.messages[0]?.id || 0;
+        if (
+          incoming.id < oldestId &&
+          !prev.activeReplies?.some((reply) => reply.id === incoming.id)
+        )
+          return prev;
+        return mergeChannelReply(prev, incoming, true);
+      });
       if (
         incoming.meta?.proposalStatus === 'preview_ready' &&
         Number(incoming.meta?.artifactVersionId || 0) > 0

@@ -5311,18 +5311,20 @@ export default function buildRequestHelpers({
       contributionBuildId,
       note,
       team,
+      delivery,
       clientRequestId
     }: {
       buildId: number;
       contributionBuildId: number;
       note: string;
       team?: { channelId: number; bindingId: number };
+      delivery?: 'private';
       clientRequestId?: string;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/contributions/${contributionBuildId}/notify-owner`,
-          { note, team, clientRequestId },
+          { note, team, delivery, clientRequestId },
           auth()
         );
         return data;

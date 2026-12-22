@@ -10,6 +10,7 @@ import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
 import Textarea from '~/components/Texts/Textarea';
 import { mobileMaxWidth } from '~/constants/css';
+import { socket } from '~/constants/sockets/api';
 import { useAppContext, useChatContext } from '~/contexts';
 import {
   formatBranchSubmitWaitingLine,
@@ -66,12 +67,21 @@ function SubmissionForm({
   const loadTarget = useAppContext(
     (v) => v.requestHelpers.loadContributionSubmissionTarget
   );
+  // undefined while looking, null when this project has no Team Chat to use.
   const [team, setTeam] = useState<Team | null | undefined>();
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const [lookup, setLookup] = useState(0);
   const [audience, setAudience] = useState('private');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const request = useRef<{ key: string; id: string } | null>(null);
   const note = drafts[audience] || '';
-  const shareTeam = audience !== 'private' ? team : null;
+  const shareTeam =
+    team && audience === String(team.bindingId) ? team : null;
+  // Team Chat is the default only until the member picks an audience or starts
+  // writing. A later lookup must never move a private note into the team.
+  const audienceSettled = useRef(false);
+  audienceSettled.current =
+    audienceSettled.current || Object.values(drafts).some((text) => text.trim());
 
   useEffect(() => {
     let active = true;
@@ -79,17 +89,48 @@ function SubmissionForm({
       .then((result: { team: Team | null }) => {
         if (!active) return;
         const target: Team | null = result?.team || null;
+        setLookupFailed(false);
         setTeam(target);
-        if (target) setAudience(String(target.bindingId));
+        if (target && !audienceSettled.current)
+          setAudience(String(target.bindingId));
       })
       .catch(() => {
-        // The existing private option remains available if team discovery fails.
-        if (active) setTeam(null);
+        // Sending privately still works, but say why Team Chat isn't offered.
+        if (!active) return;
+        setLookupFailed(true);
+        setTeam((current) => current || null);
       });
     return () => {
       active = false;
     };
-  }, [loadTarget, rootBuildId, branchBuildId]);
+  }, [loadTarget, rootBuildId, branchBuildId, lookup]);
+
+  // Team Chat can be turned on or off, or this member added to it, while the
+  // form is open. A reconnect may have missed either event.
+  useEffect(() => {
+    function lookAgain() {
+      setLookup((count) => count + 1);
+    }
+    function handleTeamChatShown(payload: {
+      channel?: { projectChannel?: { buildId?: number } };
+    }) {
+      if (
+        Number(payload?.channel?.projectChannel?.buildId || 0) === rootBuildId
+      )
+        lookAgain();
+    }
+    function handleTeamChatOff(payload: { buildId?: number }) {
+      if (Number(payload?.buildId || 0) === rootBuildId) lookAgain();
+    }
+    socket.on('connect', lookAgain);
+    socket.on('project_channel_created', handleTeamChatShown);
+    socket.on('project_channel_unlinked', handleTeamChatOff);
+    return () => {
+      socket.off('connect', lookAgain);
+      socket.off('project_channel_created', handleTeamChatShown);
+      socket.off('project_channel_unlinked', handleTeamChatOff);
+    };
+  }, [rootBuildId]);
   const [receipt, setReceipt] = useState<{
     id: number;
     destination: string;
@@ -143,7 +184,7 @@ function SubmissionForm({
             type="button"
             disabled={sending}
             aria-pressed={!!shareTeam}
-            onClick={() => setAudience(String(team.bindingId))}
+            onClick={() => chooseAudience(String(team.bindingId))}
           >
             Team Chat · {team.channelName || 'Project team'}
           </button>
@@ -151,9 +192,21 @@ function SubmissionForm({
             type="button"
             disabled={sending}
             aria-pressed={!shareTeam}
-            onClick={() => setAudience('private')}
+            onClick={() => chooseAudience('private')}
           >
             Private · {ownerCopy.ownerName}
+          </button>
+        </div>
+      )}
+      {lookupFailed && !team && (
+        <div className={lookupFailedClass} role="status">
+          <span>Couldn’t check for Team Chat.</span>
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => setLookup((count) => count + 1)}
+          >
+            Try again
           </button>
         </div>
       )}
@@ -226,6 +279,11 @@ function SubmissionForm({
     </div>
   );
 
+  function chooseAudience(next: string) {
+    audienceSettled.current = true;
+    setAudience(next);
+  }
+
   async function handleSend() {
     if (sending || team === undefined) return;
     setSending(true);
@@ -246,7 +304,7 @@ function SubmissionForm({
                 bindingId: shareTeam.bindingId
               }
             }
-          : {})
+          : { delivery: 'private' as const })
       });
       const canonicalMessageId = Number(result?.message?.id || 0);
       const canonicalSentAt = Math.floor(
@@ -410,6 +468,25 @@ const buttonAvatarClass = css`
   height: 2.5rem;
   transform: translateY(-50%);
   pointer-events: none;
+`;
+
+const lookupFailedClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  color: #4b5563;
+  font-size: 1.1rem;
+  font-weight: 800;
+  button {
+    padding: 0.35rem 0;
+    border: 0;
+    background: none;
+    color: #1d4ed8;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 `;
 
 const audienceClass = css`
