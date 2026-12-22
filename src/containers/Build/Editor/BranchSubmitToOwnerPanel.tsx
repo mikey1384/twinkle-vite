@@ -254,11 +254,9 @@ function SubmissionForm({
     setSending(true);
     setError('');
     try {
-      const key = JSON.stringify([
-        revisionHash,
-        team ? team.bindingId : unsure ? 'auto' : 'owner',
-        note.trim()
-      ]);
+      // Not keyed on the destination: a lookup can change that between a send
+      // whose reply got lost and its retry, and that must not post twice.
+      const key = JSON.stringify([revisionHash, note.trim()]);
       if (request.current?.key !== key)
         request.current = { key, id: crypto.randomUUID() };
       const result = await notifyBuildOwnerOfContribution({
@@ -301,8 +299,10 @@ function SubmissionForm({
     } catch (err: any) {
       // The server turned this destination down (Team Chat came on or went
       // off, or this member joined or left it), so check again.
-      if (err?.status >= 400 && err.status < 500)
+      if (err?.status >= 400 && err.status < 500) {
+        request.current = null;
         setLookup((count) => count + 1);
+      }
       if (err?.code === 'team_chat_required') {
         setError(
           'This project uses Team Chat now. Check your note, then share it there.'
