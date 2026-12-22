@@ -98,12 +98,14 @@ export default function DomainParentConsent() {
         registrant: registrant as unknown as Record<string, string>,
         adultConfirmed: approve,
         autoRenew,
+        useIncluded: approve && order?.includedAvailable ? true : undefined,
         lang: mode
       });
       if (approve && result?.checkoutUrl) {
         window.location.assign(result.checkoutUrl);
         return;
       }
+      if (result?.included) setOrder((prev) => (prev ? { ...prev, included: true } : prev));
       setDone(approve ? 'approved' : 'declined');
     } catch (e: any) {
       setError(e?.message || 'error');
@@ -173,7 +175,7 @@ export default function DomainParentConsent() {
   const stateMessage: { key?: string; title: React.ReactNode; body: React.ReactNode; verify?: string } | null = !order
     ? null
     : done === 'approved'
-      ? { key: 'approved', title: t.approvedTitle, body: t.approvedBody(order.domain) }
+      ? { key: 'approved', title: t.approvedTitle, body: (order.included ? t.includedApprovedBody : t.approvedBody)(order.domain) }
       : isNotMyChildDone
         ? {
             key: 'not-my-child',
@@ -189,7 +191,7 @@ export default function DomainParentConsent() {
           : ['approved', 'approving'].includes(status)
             ? { key: 'paying', title: t.payingTitle, body: t.payingBody }
             : ['paid', 'registering', 'registered', 'needs_support'].includes(status)
-              ? { key: 'setting-up', title: t.settingUpTitle, body: t.settingUpBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
+              ? { key: 'setting-up', title: order.included ? t.includedSettingUpTitle : t.settingUpTitle, body: t.settingUpBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
               : status === 'live'
                 ? { key: 'live', title: t.liveTitle, body: t.liveBody(order.domain), verify: t.settingUpVerifyNote(order.pricingBasis === 'porkbun') }
                 : ['failed', 'refunded'].includes(status)

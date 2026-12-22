@@ -124,25 +124,31 @@ export interface TypedDomainNotice {
   reason: 'taken' | 'notOffered';
 }
 
-export type RenewalView =
+// 'included': a Family Membership covers the first year, so nothing is paid now.
+export type RenewalView = { included?: boolean } & (
   | { mode: 'off' }
   | { mode: 'parent' }
-  | { mode: 'self' | 'request'; on: boolean; onChange: (on: boolean) => void };
+  | { mode: 'self' | 'request'; on: boolean; onChange: (on: boolean) => void }
+);
 
 function AutoRenewSwitch({
   t,
   priceCents,
   on,
   onChange,
-  forParent = false
+  forParent = false,
+  included = false
 }: {
   t: AddressText;
   priceCents: number;
   on: boolean;
   onChange: (on: boolean) => void;
   forParent?: boolean;
+  included?: boolean;
 }) {
-  const hint = forParent
+  const hint = included && on
+    ? t.includedRenewHint(usd(priceCents))
+    : forParent
     ? on
       ? t.autoRenewRequestOnHint(usd(priceCents))
       : t.autoRenewRequestOffHint
@@ -155,12 +161,12 @@ function AutoRenewSwitch({
 function renewalControl(t: AddressText, renewal: RenewalView, priceCents: number) {
   if (renewal.mode !== 'self' && renewal.mode !== 'request') return null;
   return (
-    <AutoRenewSwitch t={t} priceCents={priceCents} on={renewal.on} onChange={renewal.onChange} forParent={renewal.mode === 'request'} />
+    <AutoRenewSwitch t={t} priceCents={priceCents} on={renewal.on} onChange={renewal.onChange} forParent={renewal.mode === 'request'} included={renewal.included} />
   );
 }
 
 function renewalCheck(t: AddressText, renewal: RenewalView, priceCents: number) {
-  if (renewal.mode === 'off') return t.noAutoRenew;
+  if (renewal.mode === 'off') return renewal.included ? t.includesYear : t.noAutoRenew;
   if (renewal.mode === 'parent') return t.renewsParentLine(usd(priceCents));
   return null; // the switch says it
 }
@@ -210,14 +216,14 @@ function OrderSummary({
     <SummaryCard
       heading={t.summaryHeading}
       domain={idea.domain}
-      price={usd(idea.priceCents)}
-      period={t.perYearShort}
-      approx={idea.approxKrw ? t.approxKrw(krw(idea.approxKrw)) : null}
+      price={usd(renewal.included ? 0 : idea.priceCents)}
+      period={renewal.included ? t.includedPeriod : t.perYearShort}
+      approx={idea.approxKrw && !renewal.included ? t.approxKrw(krw(idea.approxKrw)) : null}
       control={renewalControl(t, renewal, idea.priceCents)}
       checks={[...(renewLine ? [renewLine] : []), t.includedSetup, t.includedPrivacy, t.includedSecure, t.includedFree]}
-      reveal={{ label: t.whatsInPrice, body: breakdownText(t, idea), defaultOpen: true }}
-      compare={<CompareBlock t={t} idea={idea} />}
-      notes={honest ? [{ icon: 'info', text: honestNote(t, onUseOwn, idea) }, { icon: 'shield', text: t.refundShort }] : []}
+      reveal={renewal.included ? null : { label: t.whatsInPrice, body: breakdownText(t, idea), defaultOpen: true }}
+      compare={renewal.included ? null : <CompareBlock t={t} idea={idea} />}
+      notes={renewal.included ? [{ icon: 'shield', text: t.includedNote }] : honest ? [{ icon: 'info', text: honestNote(t, onUseOwn, idea) }, { icon: 'shield', text: t.refundShort }] : []}
     />
   );
 }
@@ -237,7 +243,7 @@ function OrderMobileSummary({
   return (
     <MobileSummary
       domain={idea.domain}
-      price={usd(idea.priceCents)}
+      price={usd(renewal.included ? 0 : idea.priceCents)}
       control={renewalControl(t, renewal, idea.priceCents)}
     >
       <ul className={mobileChecksClass}>
@@ -248,11 +254,17 @@ function OrderMobileSummary({
           </li>
         ))}
       </ul>
-      <CompareBlock t={t} idea={idea} />
-      <div className={mobileNoteClass}>{honestNote(t, onUseOwn, idea)}</div>
-      <Reveal label={t.whatsInPrice} defaultOpen>
-        {breakdownText(t, idea)}
-      </Reveal>
+      {renewal.included ? (
+        <div className={mobileNoteClass}>{t.includedNote}</div>
+      ) : (
+        <>
+          <CompareBlock t={t} idea={idea} />
+          <div className={mobileNoteClass}>{honestNote(t, onUseOwn, idea)}</div>
+          <Reveal label={t.whatsInPrice} defaultOpen>
+            {breakdownText(t, idea)}
+          </Reveal>
+        </>
+      )}
     </MobileSummary>
   );
 }
@@ -814,7 +826,7 @@ export function OwnerDetailsView({
     else setPage((page - 1) as OwnerPage);
   }
   const tips = [t.tipOwner, t.tipContact, t.tipAddress, t.tipReview];
-  const titles = [t.ownerNameTitle, t.contactTitle, t.addressTitle, t.reviewTitle];
+  const titles = [t.ownerNameTitle, t.contactTitle, t.addressTitle, renewal.included ? t.includedReviewTitle : t.reviewTitle];
   const leads = [t.nameGroupNote, t.contactGroupNote, t.ownerPrivate, saved === 'saved' ? t.savedLead : t.ownerIntro];
   return (
     <CheckoutLayout
@@ -831,7 +843,7 @@ export function OwnerDetailsView({
             </PrimaryButton>
           ) : (
             <PrimaryButton busy={busy} disabled={!canPay} onClick={onPay}>
-              {busy ? t.opening : t.payButton(usd(idea.priceCents))}
+              {renewal.included ? t.includedRegister : busy ? t.opening : t.payButton(usd(idea.priceCents))}
             </PrimaryButton>
           )}
         </StepActions>
@@ -1019,19 +1031,19 @@ export function OwnerDetailsView({
                 </>
               )}
             </p>
-            {renewal.mode === 'self' && renewal.on && <Notice>{t.renewsCheckout(firstRenewalLabel(t === ADDRESS_TEXT.ko ? 'ko' : 'en'), usd(idea.priceCents))}</Notice>}
-            {idea.pricingBasis !== 'porkbun' ? <Notice>{t.cheaperElsewhere}</Notice> : null}
+            {renewal.mode === 'self' && renewal.on && !renewal.included && <Notice>{t.renewsCheckout(firstRenewalLabel(t === ADDRESS_TEXT.ko ? 'ko' : 'en'), usd(idea.priceCents))}</Notice>}
+            {idea.pricingBasis !== 'porkbun' && !renewal.included ? <Notice>{t.cheaperElsewhere}</Notice> : null}
             <label className={consentClass}>
               <input type="checkbox" checked={agreed} onChange={(event) => onAgree(event.target.checked)} />
               <span className={consentBoxClass} aria-hidden="true">
                 <CheckIcon size={14} color="#fff" />
               </span>
-              <span>{t.confirmOwner}</span>
+              <span>{renewal.included ? t.includedConfirmOwner : t.confirmOwner}</span>
             </label>
             {problem && <Notice tone="error">{problem}</Notice>}
             <p className={payNoteClass}>
               <ShieldIcon size={14} />
-              <span>{t.payNote}</span>
+              <span>{renewal.included ? t.includedNote : t.payNote}</span>
             </p>
           </>
         )}

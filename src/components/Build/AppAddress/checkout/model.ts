@@ -112,6 +112,9 @@ export function ownerDetailsProblem(t: AddressText, details: OwnerDetails) {
   return '';
 }
 
+// What a Family Membership's included address can be (the server decides).
+export const isIncludedName = (domain: string) => /^[^.]+\.(app|com)$/i.test(domain);
+
 export interface DomainOrderView {
   orderId?: number;
   domain: string;

@@ -8,6 +8,7 @@ import { formatResendCountdown } from './checkout/resendStore';
 import { guessCountry, stateOrCity } from './checkout/countries';
 import { draftFromPhone, type PhoneDraft } from './checkout/phone';
 import { ADDRESS_TEXT, type AddressLang } from './text';
+import { isIncludedName } from './checkout/model';
 import { refreshDomainProgress, useDomainProgress } from './useDomainProgress';
 import {
   addressHost,
@@ -189,10 +190,18 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   } | null>(null);
   const [error, setError] = useState('');
   // Buying here: open for this member? who pays? (server decides)
-  const [purchase, setPurchase] = useState<{ open: boolean; buyer?: 'self' | 'parent'; renews?: boolean } | null>(null);
+  const [purchase, setPurchase] = useState<{
+    open: boolean;
+    buyer?: 'self' | 'parent';
+    renews?: boolean;
+    includedAvailable?: boolean;
+    includedRenews?: boolean;
+  } | null>(null);
   // yearly auto-renew (on by default): the adult buyer's choice, or a kid's
   // request that the parent's page starts with
   const [autoRenew, setAutoRenew] = useState(true);
+  // later years of an included address: only with a clear yes
+  const [includedRenew, setIncludedRenew] = useState(false);
   const [owner, setOwner] = useState<OwnerDetails>(() => emptyOwnerDetails(guessCountry()));
   // the phone as typed; owner.phone is the E.164 number made from it
   const [ownerPhone, setOwnerPhone] = useState<PhoneDraft>(() => ({ country: owner.country, national: '' }));
@@ -658,6 +667,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     setSavedDetails('forgotten');
   }
 
+  // a kid's request always goes to the parent, whose page says what's included
+  function included(idea: { domain: string }) {
+    return purchase?.buyer === 'self' && Boolean(purchase.includedAvailable) && isIncludedName(idea.domain);
+  }
+
   async function payAsOwner(idea: DomainIdeaView) {
     if (inFlightRef.current.forget) return;
     const problem = ownerDetailsProblem(t, owner);
@@ -680,7 +694,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         agreed: ownerAgreed,
         priceCents: idea.priceCents,
         saveDetails: savedDetailsRef.current !== 'forgotten',
-        autoRenew: purchase?.renews ? autoRenew : undefined,
+        autoRenew: included(idea) ? includedRenew : purchase?.renews ? autoRenew : undefined,
+        useIncluded: included(idea) || undefined,
         emailToken: emailToken && emailToken.email === typedEmail ? emailToken.token : undefined,
         lang: checkoutLang
       });
@@ -691,9 +706,18 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         window.location.assign(result.checkoutUrl);
         return;
       }
+      if (result?.included && result.orderId) {
+        setPurchase((prev) => (prev ? { ...prev, includedAvailable: false } : prev));
+        setOrder(null);
+        setStep({ kind: 'order', orderId: Number(result.orderId) });
+        refreshDomainProgress(buildId);
+        return;
+      }
       setOwnerProblem(t.whyOther(idea.domain));
     } catch (e: any) {
       if (!request.current()) return;
+      // used elsewhere meanwhile, or the membership changed: show what's true now
+      if (e?.code === 'included_unavailable') setPurchase((prev) => (prev ? { ...prev, includedAvailable: false } : prev));
       // the code's token expired (or account email is no longer verified): confirm again
       if (e?.code === 'email_unverified') {
         setAccountEmail(null);
@@ -1180,7 +1204,13 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           idea={step.idea}
           details={owner}
           agreed={ownerAgreed}
-          renewal={renewalView}
+          renewal={
+            !included(step.idea)
+              ? renewalView
+              : purchase?.includedRenews
+                ? { mode: 'self', included: true, on: includedRenew, onChange: setIncludedRenew }
+                : { mode: 'off', included: true }
+          }
           busy={paying}
           forgetting={forgettingSaved}
           problem={ownerProblem}
