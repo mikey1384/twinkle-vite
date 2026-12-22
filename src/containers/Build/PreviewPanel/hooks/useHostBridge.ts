@@ -643,6 +643,7 @@ export function useHostBridge({
             callId: snap.callId,
             peer: snap.peer,
             muted: snap.muted,
+            peerReconnecting: snap.peerReconnecting,
             incoming: snap.incoming
           }
         }
@@ -7809,6 +7810,27 @@ export function useHostBridge({
               buildId: activeBuild.id,
               action: 'song',
               payload: payload || {},
+              token,
+              publicRead
+            });
+            break;
+          }
+
+          case 'soundtracks:list-songs': {
+            // Any app browses published Groove Lab songs (signed-in or public).
+            const publicRead = isGuestViewerActive(previewAuth);
+            const token = publicRead
+              ? undefined
+              : await ensureBuildApiToken(['sharedDb:read'], previewAuth);
+            const listPayload: Record<string, unknown> = {};
+            if (payload?.query !== undefined) listPayload.query = payload.query;
+            if (payload?.filter !== undefined) listPayload.filter = payload.filter;
+            if (payload?.limit !== undefined) listPayload.limit = payload.limit;
+            if (payload?.cursor !== undefined) listPayload.cursor = payload.cursor;
+            response = await requestRefs.requestBuildSoundtracksRef.current({
+              buildId: activeBuild.id,
+              action: 'songs',
+              payload: listPayload,
               token,
               publicRead
             });

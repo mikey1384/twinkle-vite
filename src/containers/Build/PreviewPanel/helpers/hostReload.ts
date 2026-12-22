@@ -48,7 +48,8 @@ const HOST_FEATURES = new Set([
   'player-chat',
   'world-social',
   'world-surface-nav',
-  'world-board-games'
+  'world-board-games',
+  'soundtracks-list-songs'
 ]);
 export function hostSupportsFeature(feature: unknown) {
   return typeof feature === 'string' && HOST_FEATURES.has(feature);

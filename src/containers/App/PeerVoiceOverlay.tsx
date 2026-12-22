@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { css, keyframes } from '@emotion/css';
 import { APP_SHELL_TOP_OFFSET_VAR } from '~/constants/appShell';
 import { cloudFrontURL } from '~/constants/defaultValues';
@@ -19,9 +26,19 @@ import {
   type PeerVoicePeer,
   type PeerVoiceSnapshot
 } from '~/helpers/peerVoiceCall';
+import {
+  clampPeerVoiceOffset,
+  hasExceededDragThreshold,
+  loadPersistedPeerVoiceOffset,
+  PEER_VOICE_DRAG_THRESHOLD_PX,
+  PEER_VOICE_EDGE_MARGIN_PX,
+  savePersistedPeerVoiceOffset,
+  type PeerVoiceOffset
+} from './peerVoiceHudPosition';
 
 const INVITE_DURATION_MS = 20_000;
 const OVERLAY_Z_INDEX = Z_INDEX.socialChallengeBar + 50;
+const DEFAULT_TOP_GAP_PX = 10;
 
 const enterDown = keyframes`
   from {
@@ -74,21 +91,75 @@ const overlayLayerClass = css`
   }
 `;
 
+const dragWrapperClass = css`
+  display: inline-flex;
+  max-width: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  will-change: transform;
+
+  &[data-dragging='true'] {
+    cursor: grabbing;
+  }
+
+  &[data-card-kind='invite'] {
+    width: min(372px, 100%);
+  }
+
+  @media (max-width: 520px) {
+    &[data-card-kind='pill'] {
+      max-width: 100%;
+    }
+  }
+`;
+
+const dragGripClass = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 24px;
+  color: rgba(203, 213, 225, 0.85);
+  border-radius: 6px;
+  transition: color 120ms ease;
+
+  @media (hover: hover) and (pointer: fine) {
+    [data-peer-voice-draggable='true']:hover & {
+      color: #f1f5f9;
+    }
+  }
+
+  [data-dragging='true'] & {
+    color: #ffffff;
+  }
+`;
+
 const inviteCardClass = css`
   position: relative;
-  width: min(372px, 100%);
+  width: 100%;
   overflow: hidden;
   border-radius: 16px;
   background: rgba(11, 17, 30, 0.95);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(148, 163, 184, 0.26);
+  border: 1px solid rgba(148, 163, 184, 0.28);
   box-shadow:
     0 20px 44px rgba(2, 6, 23, 0.65),
     0 4px 12px rgba(2, 6, 23, 0.4);
   color: #f8fafc;
   padding: 14px 14px 16px;
   animation: ${enterDown} 180ms ease-out;
+  transition: box-shadow 140ms ease, border-color 140ms ease;
+
+  [data-dragging='true'] > & {
+    border-color: rgba(56, 189, 248, 0.48);
+    box-shadow:
+      0 26px 56px rgba(2, 6, 23, 0.78),
+      0 6px 16px rgba(2, 6, 23, 0.5);
+  }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -97,7 +168,7 @@ const inviteCardClass = css`
   .pv-invite-top {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     margin-bottom: 12px;
   }
 
@@ -158,8 +229,8 @@ const pillClass = css`
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  max-width: min(460px, 100%);
-  padding: 6px 8px 6px 10px;
+  max-width: min(480px, 100%);
+  padding: 6px 8px 6px 8px;
   border-radius: 999px;
   background: rgba(11, 17, 30, 0.94);
   backdrop-filter: blur(14px);
@@ -172,6 +243,14 @@ const pillClass = css`
   font-size: 14px;
   line-height: 1.25;
   animation: ${enterDown} 160ms ease-out;
+  transition: box-shadow 140ms ease, border-color 140ms ease;
+
+  [data-dragging='true'] > & {
+    border-color: rgba(56, 189, 248, 0.48);
+    box-shadow:
+      0 22px 48px rgba(2, 6, 23, 0.74),
+      0 6px 16px rgba(2, 6, 23, 0.48);
+  }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -179,15 +258,15 @@ const pillClass = css`
 
   @media (max-width: 520px) {
     border-radius: 20px;
-    padding: 8px 10px;
-    width: 100%;
+    padding: 8px 10px 8px 8px;
     justify-content: space-between;
+    max-width: 100%;
   }
 
   .pv-pill-peer {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     min-width: 0;
     flex: 1 1 auto;
   }
@@ -206,6 +285,10 @@ const pillClass = css`
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 165px;
+
+    @media (max-width: 520px) {
+      max-width: 112px;
+    }
   }
 
   .pv-pill-meta {
@@ -226,13 +309,15 @@ const pillClass = css`
 const statusDotClass = css`
   width: 9px;
   height: 9px;
+  margin: 0 3px;
   border-radius: 50%;
   flex-shrink: 0;
   background: #22c55e;
   animation: ${pulseDot} 1.8s infinite;
 
   &[data-state='connecting'],
-  &[data-state='inviting'] {
+  &[data-state='inviting'],
+  &[data-state='reconnecting'] {
     background: #f59e0b;
     animation: ${pulseAmber} 1.6s infinite;
   }
@@ -281,6 +366,7 @@ const actionButtonClass = css`
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  touch-action: manipulation;
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
@@ -307,19 +393,21 @@ const actionButtonClass = css`
     border-radius: 999px;
     font-size: 12.5px;
 
-    @media (max-width: 520px) {
+    @media (max-width: 520px), (pointer: coarse) {
       min-height: 44px;
-      padding: 0 13px;
+      padding: 0 12px;
     }
   }
 
   &[data-variant='accept'] {
-    background: linear-gradient(180deg, #22c55e, #16a34a);
+    background: linear-gradient(180deg, #047857, #065f46);
     color: #ffffff;
-    box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
+    box-shadow: 0 4px 14px rgba(6, 95, 70, 0.42);
 
-    &:hover {
-      background: linear-gradient(180deg, #16a34a, #15803d);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: linear-gradient(180deg, #065f46, #064e3b);
+      }
     }
   }
 
@@ -328,8 +416,10 @@ const actionButtonClass = css`
     border-color: rgba(248, 113, 113, 0.35);
     color: #fecaca;
 
-    &:hover {
-      background: rgba(239, 68, 68, 0.26);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: rgba(239, 68, 68, 0.26);
+      }
     }
   }
 
@@ -338,8 +428,10 @@ const actionButtonClass = css`
     border-color: rgba(148, 163, 184, 0.28);
     color: #f1f5f9;
 
-    &:hover {
-      background: rgba(148, 163, 184, 0.25);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: rgba(148, 163, 184, 0.25);
+      }
     }
   }
 
@@ -348,8 +440,10 @@ const actionButtonClass = css`
     border-color: rgba(251, 191, 36, 0.45);
     color: #fde68a;
 
-    &:hover {
-      background: rgba(245, 158, 11, 0.3);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: rgba(245, 158, 11, 0.3);
+      }
     }
   }
 
@@ -358,8 +452,10 @@ const actionButtonClass = css`
     border-color: rgba(56, 189, 248, 0.5);
     color: #bae6fd;
 
-    &:hover {
-      background: rgba(56, 189, 248, 0.3);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: rgba(56, 189, 248, 0.3);
+      }
     }
   }
 
@@ -367,8 +463,10 @@ const actionButtonClass = css`
     background: #dc2626;
     color: #ffffff;
 
-    &:hover {
-      background: #b91c1c;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: #b91c1c;
+      }
     }
   }
 `;
@@ -401,9 +499,16 @@ const errorPillClass = css`
     min-height: 28px;
     border-radius: 999px;
 
-    &:hover {
-      color: #f8fafc;
-      background: rgba(148, 163, 184, 0.16);
+    @media (max-width: 520px), (pointer: coarse) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: #f8fafc;
+        background: rgba(148, 163, 184, 0.16);
+      }
     }
   }
 `;
@@ -416,6 +521,26 @@ export function resolvePeerVoiceAvatarUrl(
     src: profilePicUrl,
     cloudFrontBaseUrl
   });
+}
+
+function DragGrip() {
+  return (
+    <span
+      className={dragGripClass}
+      data-peer-voice-drag-handle="true"
+      title="Drag to move"
+      aria-hidden="true"
+    >
+      <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">
+        <circle cx="2.5" cy="2.5" r="1.35" />
+        <circle cx="7.5" cy="2.5" r="1.35" />
+        <circle cx="2.5" cy="7" r="1.35" />
+        <circle cx="7.5" cy="7" r="1.35" />
+        <circle cx="2.5" cy="11.5" r="1.35" />
+        <circle cx="7.5" cy="11.5" r="1.35" />
+      </svg>
+    </span>
+  );
 }
 
 function PeerAvatar({
@@ -447,6 +572,7 @@ function PeerAvatar({
         <img
           src={src}
           alt=""
+          draggable={false}
           onError={() => setImgFailed(true)}
         />
       ) : (
@@ -495,6 +621,24 @@ function PhoneIcon({ slash }: { slash?: boolean }) {
   );
 }
 
+interface DragOriginBounds {
+  defaultLeft: number;
+  defaultTop: number;
+  cardWidth: number;
+  cardHeight: number;
+  combinedTopChrome: number;
+}
+
+interface ActiveDragState {
+  pointerId: number;
+  startClientX: number;
+  startClientY: number;
+  originOffset: PeerVoiceOffset;
+  bounds: DragOriginBounds | null;
+  capturedElement: HTMLDivElement | null;
+  active: boolean;
+}
+
 export interface PeerVoiceHudProps {
   snapshot: PeerVoiceSnapshot;
   nowMs: number;
@@ -520,6 +664,305 @@ export function PeerVoiceHud({
   onResumeMedia,
   onDismissError
 }: PeerVoiceHudProps) {
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  const cardWrapperRef = useRef<HTMLDivElement | null>(null);
+  const [offset, setOffset] = useState<PeerVoiceOffset>(
+    () => loadPersistedPeerVoiceOffset() ?? { x: 0, y: 0 }
+  );
+  const offsetRef = useRef<PeerVoiceOffset>(offset);
+  offsetRef.current = offset;
+  // Tracks the offset actually committed to the DOM transform so measuring
+  // cardRect.left - committedOffsetRef.current.x never drifts across
+  // same-frame pointer moves.
+  const committedOffsetRef = useRef<PeerVoiceOffset>(offset);
+  useLayoutEffect(() => {
+    committedOffsetRef.current = offset;
+  }, [offset]);
+
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStateRef = useRef<ActiveDragState | null>(null);
+  const suppressClickRef = useRef(false);
+  const suppressClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+
+  const clearSuppressClick = useCallback(() => {
+    if (suppressClickTimerRef.current !== null) {
+      clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+    suppressClickRef.current = false;
+  }, []);
+
+  const scheduleClearSuppressClick = useCallback(() => {
+    if (suppressClickTimerRef.current !== null) {
+      clearTimeout(suppressClickTimerRef.current);
+    }
+    suppressClickTimerRef.current = setTimeout(() => {
+      suppressClickTimerRef.current = null;
+      suppressClickRef.current = false;
+    }, 0);
+  }, []);
+
+  const measureOriginBounds = useCallback((): DragOriginBounds | null => {
+    if (typeof window === 'undefined') return null;
+    const layerEl = layerRef.current;
+    const cardEl = cardWrapperRef.current;
+    if (!layerEl || !cardEl) return null;
+
+    const layerRect = layerEl.getBoundingClientRect();
+    const cardRect = cardEl.getBoundingClientRect();
+    if (cardRect.width <= 0 || cardRect.height <= 0) return null;
+
+    const committed = committedOffsetRef.current;
+    return {
+      defaultLeft: cardRect.left - committed.x,
+      defaultTop: cardRect.top - committed.y,
+      cardWidth: cardRect.width,
+      cardHeight: cardRect.height,
+      // overlayLayerClass top is `env(safe-area-inset-top) + var(--app-shell-top-offset) + 10px`
+      combinedTopChrome: Math.max(0, layerRect.top - DEFAULT_TOP_GAP_PX)
+    };
+  }, []);
+
+  const clampAgainstViewport = useCallback(
+    (
+      candidate: PeerVoiceOffset,
+      snapshotBounds?: DragOriginBounds | null
+    ): PeerVoiceOffset => {
+      if (typeof window === 'undefined') return candidate;
+      const measured = snapshotBounds ?? measureOriginBounds();
+      if (!measured) return candidate;
+
+      return clampPeerVoiceOffset(candidate, {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        safeAreaTop: 0,
+        appShellTopOffset: measured.combinedTopChrome,
+        defaultLeft: measured.defaultLeft,
+        defaultTop: measured.defaultTop,
+        cardWidth: measured.cardWidth,
+        cardHeight: measured.cardHeight,
+        margin: PEER_VOICE_EDGE_MARGIN_PX
+      });
+    },
+    [measureOriginBounds]
+  );
+
+  // Re-clamp on window resize, card size changes (e.g. "Voice live" ->
+  // "Reconnecting…"), and transitions across call states.
+  useEffect(() => {
+    if (snapshot.status === 'idle') return;
+    const reclamp = () => {
+      if (dragStateRef.current?.active) return;
+      const clamped = clampAgainstViewport(offsetRef.current);
+      if (
+        clamped.x !== offsetRef.current.x ||
+        clamped.y !== offsetRef.current.y
+      ) {
+        offsetRef.current = clamped;
+        setOffset(clamped);
+        savePersistedPeerVoiceOffset(clamped);
+      }
+    };
+    const rafId = window.requestAnimationFrame(reclamp);
+    window.addEventListener('resize', reclamp);
+    window.addEventListener('orientationchange', reclamp);
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && cardWrapperRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        reclamp();
+      });
+      resizeObserver.observe(cardWrapperRef.current);
+    }
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', reclamp);
+      window.removeEventListener('orientationchange', reclamp);
+      resizeObserver?.disconnect();
+    };
+  }, [
+    clampAgainstViewport,
+    snapshot.status,
+    snapshot.peerReconnecting,
+    snapshot.muted,
+    snapshot.needsMicGesture,
+    snapshot.needsAudioGesture
+  ]);
+
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  const detachDragListeners = useCallback(() => {
+    if (dragCleanupRef.current) {
+      dragCleanupRef.current();
+      dragCleanupRef.current = null;
+    }
+  }, []);
+
+  // Clean up any in-flight drag or pending click-suppression if the overlay
+  // hides or unmounts mid-drag.
+  useEffect(() => {
+    if (snapshot.status === 'idle') {
+      detachDragListeners();
+      dragStateRef.current = null;
+      clearSuppressClick();
+      setIsDragging(false);
+    }
+  }, [clearSuppressClick, detachDragListeners, snapshot.status]);
+
+  useEffect(() => {
+    return () => {
+      detachDragListeners();
+      clearSuppressClick();
+    };
+  }, [clearSuppressClick, detachDragListeners]);
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      // Ignore secondary touches while a drag gesture is already active.
+      if (dragStateRef.current !== null) return;
+      // Always clear any stale click suppression before returning for buttons.
+      clearSuppressClick();
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest('button, a, input, select, textarea, [role="button"]')
+      ) {
+        return;
+      }
+      detachDragListeners();
+      const pointerId = e.pointerId;
+      const captureEl = cardWrapperRef.current ?? e.currentTarget;
+      const originBounds = measureOriginBounds();
+      dragStateRef.current = {
+        pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        originOffset: offsetRef.current,
+        bounds: originBounds,
+        capturedElement: captureEl,
+        active: false
+      };
+
+      // Capture pointer on non-interactive card surface so dragging over
+      // Build app iframes never loses pointermove/pointerup events.
+      try {
+        captureEl?.setPointerCapture?.(pointerId);
+      } catch {
+        // ignore synthetic/unsupported pointer capture errors
+      }
+
+      const finalizeDrag = () => {
+        const state = dragStateRef.current;
+        if (!state || state.pointerId !== pointerId) return;
+        dragStateRef.current = null;
+        detachDragListeners();
+        if (state.active) {
+          setIsDragging(false);
+          const clamped = clampAgainstViewport(offsetRef.current);
+          offsetRef.current = clamped;
+          setOffset(clamped);
+          savePersistedPeerVoiceOffset(clamped);
+          scheduleClearSuppressClick();
+        }
+      };
+
+      const onWindowPointerMove = (moveEvent: PointerEvent) => {
+        const state = dragStateRef.current;
+        if (!state || state.pointerId !== moveEvent.pointerId) return;
+        const dx = moveEvent.clientX - state.startClientX;
+        const dy = moveEvent.clientY - state.startClientY;
+
+        if (!state.active) {
+          if (!hasExceededDragThreshold(dx, dy, PEER_VOICE_DRAG_THRESHOLD_PX)) {
+            return;
+          }
+          state.active = true;
+          suppressClickRef.current = true;
+          setIsDragging(true);
+        }
+
+        const clamped = clampAgainstViewport(
+          {
+            x: state.originOffset.x + dx,
+            y: state.originOffset.y + dy
+          },
+          state.bounds
+        );
+        if (
+          clamped.x !== offsetRef.current.x ||
+          clamped.y !== offsetRef.current.y
+        ) {
+          offsetRef.current = clamped;
+          setOffset(clamped);
+        }
+      };
+
+      const onWindowPointerEnd = (endEvent: PointerEvent) => {
+        const state = dragStateRef.current;
+        if (!state || state.pointerId !== endEvent.pointerId) return;
+        finalizeDrag();
+      };
+
+      const onLostPointerCapture = (captureEvent: PointerEvent) => {
+        const state = dragStateRef.current;
+        if (!state || state.pointerId !== captureEvent.pointerId) return;
+        finalizeDrag();
+      };
+
+      const onWindowBlur = () => {
+        finalizeDrag();
+      };
+
+      window.addEventListener('pointermove', onWindowPointerMove);
+      window.addEventListener('pointerup', onWindowPointerEnd);
+      window.addEventListener('pointercancel', onWindowPointerEnd);
+      window.addEventListener('blur', onWindowBlur);
+      captureEl?.addEventListener('lostpointercapture', onLostPointerCapture);
+
+      dragCleanupRef.current = () => {
+        window.removeEventListener('pointermove', onWindowPointerMove);
+        window.removeEventListener('pointerup', onWindowPointerEnd);
+        window.removeEventListener('pointercancel', onWindowPointerEnd);
+        window.removeEventListener('blur', onWindowBlur);
+        captureEl?.removeEventListener(
+          'lostpointercapture',
+          onLostPointerCapture
+        );
+        try {
+          if (captureEl?.hasPointerCapture?.(pointerId)) {
+            captureEl.releasePointerCapture?.(pointerId);
+          }
+        } catch {
+          // ignore release errors
+        }
+      };
+    },
+    [
+      clampAgainstViewport,
+      clearSuppressClick,
+      detachDragListeners,
+      measureOriginBounds,
+      scheduleClearSuppressClick
+    ]
+  );
+
+  const handleClickCapture = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (suppressClickRef.current) {
+        clearSuppressClick();
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+    [clearSuppressClick]
+  );
+
+  const wrapperTransformStyle: React.CSSProperties =
+    offset.x !== 0 || offset.y !== 0
+      ? { transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }
+      : {};
+
   if (snapshot.status === 'idle') {
     if (!snapshot.error) return null;
     return (
@@ -558,51 +1001,64 @@ export function PeerVoiceHud({
 
     return (
       <div
+        ref={layerRef}
         className={overlayLayerClass}
         data-peer-voice-overlay="incoming"
         role="dialog"
         aria-label={`${peerName} wants to voice chat`}
       >
-        <div className={inviteCardClass}>
-          <div className="pv-invite-top">
-            <PeerAvatar peer={peer} size={44} />
-            <div className="pv-invite-copy">
-              <p className="pv-invite-title">
-                {peerName} wants to voice chat
-              </p>
-              <p className="pv-invite-sub">
-                <span className={statusDotClass} data-state="inviting" />
-                <span>1:1 Voice · {remainingSec}s left</span>
-              </p>
+        <div
+          ref={cardWrapperRef}
+          className={dragWrapperClass}
+          style={wrapperTransformStyle}
+          data-peer-voice-draggable="true"
+          data-card-kind="invite"
+          data-dragging={isDragging ? 'true' : 'false'}
+          onPointerDown={handlePointerDown}
+          onClickCapture={handleClickCapture}
+        >
+          <div className={inviteCardClass}>
+            <div className="pv-invite-top">
+              <DragGrip />
+              <PeerAvatar peer={peer} size={44} />
+              <div className="pv-invite-copy">
+                <p className="pv-invite-title">
+                  {peerName} wants to voice chat
+                </p>
+                <p className="pv-invite-sub">
+                  <span className={statusDotClass} data-state="inviting" />
+                  <span>1:1 Voice · {remainingSec}s left</span>
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="pv-invite-actions">
-            <button
-              type="button"
-              className={actionButtonClass}
-              data-variant="accept"
-              disabled={responding}
-              onClick={onAccept}
-            >
-              <PhoneIcon />
-              <span>{responding ? 'Joining…' : 'Accept'}</span>
-            </button>
-            <button
-              type="button"
-              className={actionButtonClass}
-              data-variant="decline"
-              disabled={responding}
-              onClick={onDecline}
-            >
-              <PhoneIcon slash />
-              <span>Decline</span>
-            </button>
-          </div>
-          <div className="pv-progress-track" aria-hidden="true">
-            <div
-              className="pv-progress-fill"
-              style={{ transform: `scaleX(${progressRatio})` }}
-            />
+            <div className="pv-invite-actions">
+              <button
+                type="button"
+                className={actionButtonClass}
+                data-variant="accept"
+                disabled={responding}
+                onClick={onAccept}
+              >
+                <PhoneIcon />
+                <span>{responding ? 'Joining…' : 'Accept'}</span>
+              </button>
+              <button
+                type="button"
+                className={actionButtonClass}
+                data-variant="decline"
+                disabled={responding}
+                onClick={onDecline}
+              >
+                <PhoneIcon slash />
+                <span>Decline</span>
+              </button>
+            </div>
+            <div className="pv-progress-track" aria-hidden="true">
+              <div
+                className="pv-progress-fill"
+                style={{ transform: `scaleX(${progressRatio})` }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -613,42 +1069,55 @@ export function PeerVoiceHud({
     const peerName = snapshot.peer?.username || 'player';
     return (
       <div
+        ref={layerRef}
         className={overlayLayerClass}
         data-peer-voice-overlay="inviting"
         role="status"
         aria-live="polite"
       >
-        <div className={pillClass}>
-          <div className="pv-pill-peer">
-            <span className={statusDotClass} data-state="inviting" />
-            <PeerAvatar peer={snapshot.peer} size={28} />
-            <div className="pv-pill-text">
-              <span className="pv-pill-name">Calling {peerName}…</span>
-              <span className="pv-pill-meta">Waiting for answer</span>
+        <div
+          ref={cardWrapperRef}
+          className={dragWrapperClass}
+          style={wrapperTransformStyle}
+          data-peer-voice-draggable="true"
+          data-card-kind="pill"
+          data-dragging={isDragging ? 'true' : 'false'}
+          onPointerDown={handlePointerDown}
+          onClickCapture={handleClickCapture}
+        >
+          <div className={pillClass}>
+            <div className="pv-pill-peer">
+              <DragGrip />
+              <span className={statusDotClass} data-state="inviting" />
+              <PeerAvatar peer={snapshot.peer} size={28} />
+              <div className="pv-pill-text">
+                <span className="pv-pill-name">Calling {peerName}…</span>
+                <span className="pv-pill-meta">Waiting for answer</span>
+              </div>
             </div>
-          </div>
-          <div className="pv-pill-controls">
-            {snapshot.needsMicGesture && (
+            <div className="pv-pill-controls">
+              {snapshot.needsMicGesture && (
+                <button
+                  type="button"
+                  className={actionButtonClass}
+                  data-compact="true"
+                  data-variant="gesture"
+                  onClick={onResumeMedia}
+                >
+                  <MicIcon />
+                  <span>Tap to start mic</span>
+                </button>
+              )}
               <button
                 type="button"
                 className={actionButtonClass}
                 data-compact="true"
-                data-variant="gesture"
-                onClick={onResumeMedia}
+                data-variant="decline"
+                onClick={onCancel}
               >
-                <MicIcon />
-                <span>Tap to start mic</span>
+                <span>Cancel</span>
               </button>
-            )}
-            <button
-              type="button"
-              className={actionButtonClass}
-              data-compact="true"
-              data-variant="decline"
-              onClick={onCancel}
-            >
-              <span>Cancel</span>
-            </button>
+            </div>
           </div>
         </div>
       </div>
@@ -658,72 +1127,90 @@ export function PeerVoiceHud({
   // 'connecting' | 'active'
   const peerName = snapshot.peer?.username || 'Player';
   const isConnecting = snapshot.status === 'connecting';
+  const isPeerReconnecting = Boolean(snapshot.peerReconnecting);
   const needsMediaGesture =
     snapshot.needsMicGesture || snapshot.needsAudioGesture;
   const gestureLabel = snapshot.needsMicGesture
     ? 'Tap to start mic'
     : 'Tap to hear audio';
+  const dotState = isPeerReconnecting ? 'reconnecting' : snapshot.status;
+  const statusMetaText = isPeerReconnecting
+    ? 'Reconnecting…'
+    : isConnecting
+      ? 'Connecting…'
+      : snapshot.muted
+        ? 'Muted'
+        : 'Voice live';
 
   return (
     <div
+      ref={layerRef}
       className={overlayLayerClass}
       data-peer-voice-overlay={snapshot.status}
       role="region"
       aria-label={`Voice call with ${peerName}`}
     >
-      <div className={pillClass}>
-        <div className="pv-pill-peer">
-          <span
-            className={statusDotClass}
-            data-state={snapshot.status}
-            data-muted={snapshot.muted ? 'true' : 'false'}
-          />
-          <PeerAvatar peer={snapshot.peer} size={28} />
-          <div className="pv-pill-text">
-            <span className="pv-pill-name">{peerName}</span>
-            <span className="pv-pill-meta">
-              {isConnecting
-                ? 'Connecting…'
-                : snapshot.muted
-                  ? 'Muted'
-                  : 'Voice live'}
-            </span>
+      <div
+        ref={cardWrapperRef}
+        className={dragWrapperClass}
+        style={wrapperTransformStyle}
+        data-peer-voice-draggable="true"
+        data-card-kind="pill"
+        data-dragging={isDragging ? 'true' : 'false'}
+        onPointerDown={handlePointerDown}
+        onClickCapture={handleClickCapture}
+      >
+        <div className={pillClass}>
+          <div className="pv-pill-peer">
+            <DragGrip />
+            <span
+              className={statusDotClass}
+              data-state={dotState}
+              data-muted={
+                !isPeerReconnecting && snapshot.muted ? 'true' : 'false'
+              }
+            />
+            <PeerAvatar peer={snapshot.peer} size={28} />
+            <div className="pv-pill-text">
+              <span className="pv-pill-name">{peerName}</span>
+              <span className="pv-pill-meta">{statusMetaText}</span>
+            </div>
           </div>
-        </div>
-        <div className="pv-pill-controls">
-          {needsMediaGesture && (
+          <div className="pv-pill-controls">
+            {needsMediaGesture && (
+              <button
+                type="button"
+                className={actionButtonClass}
+                data-compact="true"
+                data-variant="gesture"
+                onClick={onResumeMedia}
+              >
+                <MicIcon />
+                <span>{gestureLabel}</span>
+              </button>
+            )}
             <button
               type="button"
               className={actionButtonClass}
               data-compact="true"
-              data-variant="gesture"
-              onClick={onResumeMedia}
+              data-variant={snapshot.muted ? 'muted' : 'mute'}
+              aria-pressed={snapshot.muted}
+              onClick={onToggleMute}
             >
-              <MicIcon />
-              <span>{gestureLabel}</span>
+              <MicIcon muted={snapshot.muted} />
+              <span>{snapshot.muted ? 'Unmute' : 'Mute'}</span>
             </button>
-          )}
-          <button
-            type="button"
-            className={actionButtonClass}
-            data-compact="true"
-            data-variant={snapshot.muted ? 'muted' : 'mute'}
-            aria-pressed={snapshot.muted}
-            onClick={onToggleMute}
-          >
-            <MicIcon muted={snapshot.muted} />
-            <span>{snapshot.muted ? 'Unmute' : 'Mute'}</span>
-          </button>
-          <button
-            type="button"
-            className={actionButtonClass}
-            data-compact="true"
-            data-variant="end"
-            onClick={onHangup}
-          >
-            <PhoneIcon slash />
-            <span>End</span>
-          </button>
+            <button
+              type="button"
+              className={actionButtonClass}
+              data-compact="true"
+              data-variant="end"
+              onClick={onHangup}
+            >
+              <PhoneIcon slash />
+              <span>End</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

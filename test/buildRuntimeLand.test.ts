@@ -511,3 +511,48 @@ test('land:set-rules forwards batch keys, friend deltas, and visitor teleport/ex
     }
   );
 });
+
+test('Wave 4: soundtracks:list-songs advertises host feature and wires signed-in and public routes', () => {
+  assert.equal(hostSupportsFeature('soundtracks-list-songs'), true);
+  assert.equal(isMutatingPreviewRequestType('soundtracks:list-songs'), false);
+
+  const bridge = readFileSync(
+    new URL('../src/containers/Build/PreviewPanel/hooks/useHostBridge.ts', import.meta.url),
+    'utf8'
+  );
+  const start = bridge.indexOf("case 'soundtracks:list-songs':");
+  const end = bridge.indexOf("case 'social:watch-session':", start);
+  assert.ok(start > 0 && end > start, 'soundtracks:list-songs case must be present in useHostBridge');
+  const block = bridge.slice(start, end);
+  for (const piece of [
+    'isGuestViewerActive(previewAuth)',
+    "ensureBuildApiToken(['sharedDb:read'], previewAuth)",
+    "action: 'songs'",
+    'payload?.query !== undefined',
+    'payload?.filter !== undefined',
+    'payload?.limit !== undefined',
+    'payload?.cursor !== undefined',
+    'requestBuildSoundtracksRef.current'
+  ]) {
+    assert.ok(block.includes(piece), `soundtracks:list-songs block missing ${piece}`);
+  }
+
+  const buildHelpers = readFileSync(
+    new URL('../src/contexts/requestHelpers/build.ts', import.meta.url),
+    'utf8'
+  );
+  const helperStart = buildHelpers.indexOf('async requestBuildSoundtracks(');
+  const helperEnd = buildHelpers.indexOf('async requestBuildArena(', helperStart);
+  assert.ok(helperStart > 0 && helperEnd > helperStart);
+  const helperBlock = buildHelpers.slice(helperStart, helperEnd);
+  assert.ok(helperBlock.includes("'songs'"), 'requestBuildSoundtracks must accept songs action');
+  assert.ok(
+    helperBlock.includes("action === 'song' || action === 'songs'"),
+    'requestBuildSoundtracks must route publicRead songs to public-soundtracks'
+  );
+  assert.ok(
+    helperBlock.includes('/public-soundtracks/${action}') &&
+      helperBlock.includes('/api/soundtracks/${action}'),
+    'requestBuildSoundtracks must post to public-soundtracks/songs and api/soundtracks/songs'
+  );
+});

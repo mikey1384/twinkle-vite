@@ -124,6 +124,7 @@ export const peerVoiceCall = createPeerVoiceCallController({
     }
     return navigator.mediaDevices.getUserMedia({
       audio: {
+        channelCount: { ideal: 1 },
         echoCancellation: true,
         noiseSuppression: true,
         autoGainControl: true

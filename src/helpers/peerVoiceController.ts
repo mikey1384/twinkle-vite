@@ -6,11 +6,110 @@ import {
   type RelayIceServerConfig
 } from '~/containers/Build/PreviewPanel/helpers/buildRuntimeRtcTransport';
 
-export const PEER_VOICE_DISCONNECT_GRACE_MS = 5_000;
+export const PEER_VOICE_DISCONNECT_GRACE_MS = 15_000;
+export const PEER_VOICE_ICE_RESTART_DEBOUNCE_MS = 2_000;
+export const PEER_VOICE_MAX_ICE_RESTARTS = 2;
 export const PEER_VOICE_HANDSHAKE_TIMEOUT_MS = 15_000;
 export const PEER_VOICE_ERROR_TTL_MS = 4_500;
 export const PEER_VOICE_AUDIO_DUCK_GAIN = 0.25;
 const MAX_PENDING_REMOTE_CANDIDATES = 64;
+
+const VOICE_OPUS_FMTP_TARGETS: ReadonlyArray<readonly [string, string]> = [
+  ['minptime', '10'],
+  ['useinbandfec', '1'],
+  ['usedtx', '1'],
+  ['stereo', '0']
+];
+const VOICE_OPUS_FMTP_MAP = new Map<string, string>(VOICE_OPUS_FMTP_TARGETS);
+const OPUS_RTPMAP_PATTERN =
+  /^a=rtpmap:(\d+)\s+opus\/48000(?:\/\d+)?(?:\s|$)/i;
+
+/**
+ * Tunes the Opus codec fmtp line in an SDP for crisp low-latency mono speech:
+ * ensures `minptime=10;useinbandfec=1;usedtx=1;stereo=0` without duplicating
+ * existing parameters or corrupting non-Opus lines.
+ */
+export function tuneVoiceOpusSdp(sdp: string): string {
+  if (!sdp || typeof sdp !== 'string') return '';
+  const lineEnding = sdp.includes('\r\n') ? '\r\n' : '\n';
+  const normalized = sdp.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = normalized.split('\n');
+
+  const opusPayloadTypes = new Set<string>();
+  for (const line of lines) {
+    const match = OPUS_RTPMAP_PATTERN.exec(line);
+    if (match?.[1]) {
+      opusPayloadTypes.add(match[1]);
+    }
+  }
+  if (opusPayloadTypes.size === 0) {
+    return sdp;
+  }
+
+  const tunedPayloadTypes = new Set<string>();
+  const updatedLines = lines.map((line) => {
+    const fmtpMatch = /^a=fmtp:(\d+)(?:\s+(.*))?$/i.exec(line);
+    if (!fmtpMatch) return line;
+    const pt = fmtpMatch[1];
+    if (!opusPayloadTypes.has(pt)) return line;
+    tunedPayloadTypes.add(pt);
+
+    const rawParams = (fmtpMatch[2] || '').trim();
+    const rawTokens = rawParams
+      ? rawParams
+          .split(';')
+          .map((token) => token.trim())
+          .filter(Boolean)
+      : [];
+
+    const seenTargetKeys = new Set<string>();
+    const seenAllKeys = new Set<string>();
+    const mergedTokens: string[] = [];
+
+    for (const token of rawTokens) {
+      const eqIdx = token.indexOf('=');
+      const rawKey = (eqIdx >= 0 ? token.slice(0, eqIdx) : token).trim();
+      const keyLower = rawKey.toLowerCase();
+      if (!keyLower) continue;
+      if (VOICE_OPUS_FMTP_MAP.has(keyLower)) {
+        if (seenTargetKeys.has(keyLower)) continue;
+        seenTargetKeys.add(keyLower);
+        seenAllKeys.add(keyLower);
+        mergedTokens.push(`${keyLower}=${VOICE_OPUS_FMTP_MAP.get(keyLower)}`);
+      } else {
+        if (seenAllKeys.has(keyLower)) continue;
+        seenAllKeys.add(keyLower);
+        mergedTokens.push(token);
+      }
+    }
+
+    for (const [key, value] of VOICE_OPUS_FMTP_TARGETS) {
+      if (!seenTargetKeys.has(key)) {
+        mergedTokens.push(`${key}=${value}`);
+      }
+    }
+
+    return `a=fmtp:${pt} ${mergedTokens.join(';')}`;
+  });
+
+  if (tunedPayloadTypes.size < opusPayloadTypes.size) {
+    const defaultParams = VOICE_OPUS_FMTP_TARGETS.map(
+      ([k, v]) => `${k}=${v}`
+    ).join(';');
+    const finalLines: string[] = [];
+    for (const line of updatedLines) {
+      finalLines.push(line);
+      const match = OPUS_RTPMAP_PATTERN.exec(line);
+      if (match?.[1] && !tunedPayloadTypes.has(match[1])) {
+        tunedPayloadTypes.add(match[1]);
+        finalLines.push(`a=fmtp:${match[1]} ${defaultParams}`);
+      }
+    }
+    return finalLines.join(lineEnding);
+  }
+
+  return updatedLines.join(lineEnding);
+}
 
 export type PeerVoiceStatus =
   | 'idle'
@@ -45,6 +144,7 @@ export interface PeerVoiceSnapshot {
   incoming: PeerVoiceIncoming | null;
   muted: boolean;
   voiceDucked: boolean;
+  peerReconnecting: boolean;
   error: string | null;
   expiresAt: number | null;
   needsMicGesture: boolean;
@@ -76,6 +176,7 @@ export interface PeerVoiceRtpTransceiverLike {
 export interface PeerVoicePeerConnectionLike {
   iceConnectionState: string;
   connectionState?: string;
+  signalingState?: string;
   onicecandidate: ((ev: { candidate: any }) => void) | null;
   oniceconnectionstatechange: ((ev?: any) => void) | null;
   onconnectionstatechange: ((ev?: any) => void) | null;
@@ -85,11 +186,12 @@ export interface PeerVoicePeerConnectionLike {
     trackOrKind: string | MediaStreamTrack,
     init?: RTCRtpTransceiverInit
   ): PeerVoiceRtpTransceiverLike;
-  createOffer(): Promise<RTCSessionDescriptionInit>;
+  createOffer(options?: RTCOfferOptions): Promise<RTCSessionDescriptionInit>;
   createAnswer(): Promise<RTCSessionDescriptionInit>;
   setLocalDescription(desc: RTCSessionDescriptionInit): Promise<void>;
   setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void>;
   addIceCandidate(candidate: RTCIceCandidateInit): Promise<void>;
+  setConfiguration?(configuration: RTCConfiguration): void;
   close(): void;
 }
 
@@ -107,6 +209,8 @@ export interface PeerVoiceControllerDeps {
   endAiVoiceCall: () => Promise<void> | void;
   now?: () => number;
   disconnectGraceMs?: number;
+  iceRestartDebounceMs?: number;
+  maxIceRestarts?: number;
   handshakeTimeoutMs?: number;
   errorTtlMs?: number;
 }
@@ -132,6 +236,7 @@ const INITIAL_SNAPSHOT: PeerVoiceSnapshot = {
   incoming: null,
   muted: false,
   voiceDucked: false,
+  peerReconnecting: false,
   error: null,
   expiresAt: null,
   needsMicGesture: false,
@@ -195,6 +300,25 @@ function setStreamMuted(stream: MediaStream | null, muted: boolean) {
   }
 }
 
+function applySpeechContentHint(stream: MediaStream | null) {
+  if (!stream) return;
+  try {
+    const tracks =
+      typeof stream.getAudioTracks === 'function'
+        ? stream.getAudioTracks()
+        : typeof stream.getTracks === 'function'
+          ? stream.getTracks()
+          : [];
+    for (const track of tracks) {
+      if (track && 'contentHint' in track) {
+        track.contentHint = 'speech';
+      }
+    }
+  } catch {
+    // ignore read-only contentHint errors
+  }
+}
+
 function createVoiceError(message: string, code: string) {
   const err = new Error(message) as Error & { code?: string };
   err.code = code;
@@ -219,6 +343,12 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
   const nowFn = deps.now ?? Date.now;
   const disconnectGraceMs =
     deps.disconnectGraceMs ?? PEER_VOICE_DISCONNECT_GRACE_MS;
+  const iceRestartDebounceMs =
+    deps.iceRestartDebounceMs ?? PEER_VOICE_ICE_RESTART_DEBOUNCE_MS;
+  const maxIceRestarts = Math.max(
+    0,
+    deps.maxIceRestarts ?? PEER_VOICE_MAX_ICE_RESTARTS
+  );
   const handshakeTimeoutMs =
     deps.handshakeTimeoutMs ?? PEER_VOICE_HANDSHAKE_TIMEOUT_MS;
   const errorTtlMs = deps.errorTtlMs ?? PEER_VOICE_ERROR_TTL_MS;
@@ -233,10 +363,17 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
   let audioSender: PeerVoiceRtpSenderLike | null = null;
   let remoteDescriptionSet = false;
   let pendingOfferSdp: string | null = null;
+  let offerInFlight = false;
+  let queuedReofferSdp: string | null = null;
   let pendingRemoteCandidates: RTCIceCandidateInit[] = [];
+  let iceRestartAttempts = 0;
+  let iceRestartInFlight = false;
+  let iceRestartAwaitingAnswer = false;
+  let reattachSeq = 0;
   let inviteExpiryTimer: ReturnType<typeof setTimeout> | null = null;
   let handshakeTimer: ReturnType<typeof setTimeout> | null = null;
   let disconnectGraceTimer: ReturnType<typeof setTimeout> | null = null;
+  let iceRestartDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   let errorClearTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
 
@@ -294,6 +431,14 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
       clearTimeout(disconnectGraceTimer);
       disconnectGraceTimer = null;
     }
+    if (iceRestartDebounceTimer !== null) {
+      clearTimeout(iceRestartDebounceTimer);
+      iceRestartDebounceTimer = null;
+    }
+  }
+
+  function isSocketOffline() {
+    return deps.socket.connected === false;
   }
 
   function emitSocketWithAck<T = any>(
@@ -339,7 +484,13 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     audioSender = null;
     remoteDescriptionSet = false;
     pendingOfferSdp = null;
+    offerInFlight = false;
+    queuedReofferSdp = null;
     pendingRemoteCandidates = [];
+    iceRestartAttempts = 0;
+    iceRestartInFlight = false;
+    iceRestartAwaitingAnswer = false;
+    reattachSeq = 0;
     if (oldPc) {
       oldPc.onicecandidate = null;
       oldPc.oniceconnectionstatechange = null;
@@ -418,6 +569,7 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
         stopMediaStream(localStream);
       }
       localStream = stream;
+      applySpeechContentHint(localStream);
       setStreamMuted(localStream, snapshot.muted);
       // If setupPeerConnection already created `pc` with a trackless sendrecv
       // transceiver while the browser mic prompt was still open, attach the
@@ -455,6 +607,13 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     const audioTrack =
       stream?.getAudioTracks?.()[0] ?? stream?.getTracks?.()[0] ?? null;
     if (audioTrack && stream) {
+      if ('contentHint' in audioTrack) {
+        try {
+          audioTrack.contentHint = 'speech';
+        } catch {
+          // ignore read-only contentHint
+        }
+      }
       audioTrack.enabled = !snapshot.muted;
       if (audioSender && typeof audioSender.replaceTrack === 'function') {
         await audioSender.replaceTrack(audioTrack);
@@ -490,6 +649,283 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     }
   }
 
+  function applyRelayConfigurationToPc(
+    targetPc: PeerVoicePeerConnectionLike,
+    relayIceServers: RelayIceServerConfig[]
+  ) {
+    if (typeof targetPc.setConfiguration !== 'function') return;
+    try {
+      targetPc.setConfiguration({
+        iceServers: relayIceServers,
+        iceTransportPolicy: 'relay',
+        iceCandidatePoolSize: 2
+      });
+    } catch {
+      try {
+        targetPc.setConfiguration({
+          iceServers: relayIceServers,
+          iceTransportPolicy: 'relay'
+        });
+      } catch {
+        // Keep existing relay-only PC configuration if browser rejects update
+      }
+    }
+  }
+
+  function armDisconnectGraceTimer(
+    targetPc: PeerVoicePeerConnectionLike,
+    callId: string,
+    epoch: number
+  ) {
+    if (disconnectGraceTimer !== null) return;
+    disconnectGraceTimer = setTimeout(() => {
+      disconnectGraceTimer = null;
+      if (disposed || epoch !== callEpoch || pc !== targetPc) return;
+      const curIce = targetPc.iceConnectionState;
+      const curConn = targetPc.connectionState;
+      if (
+        curIce === 'disconnected' ||
+        curIce === 'failed' ||
+        curIce === 'closed' ||
+        curConn === 'disconnected' ||
+        curConn === 'failed' ||
+        curConn === 'closed'
+      ) {
+        const failed = curIce === 'failed' || curConn === 'failed';
+        sendByeAndReset(
+          callId,
+          failed ? 'ice_failed' : 'ice_disconnected_timeout',
+          failed ? 'Voice connection dropped.' : 'Voice connection lost.'
+        );
+      }
+    }, disconnectGraceMs);
+  }
+
+  type SignalAckOutcome =
+    | { ok: true }
+    | { ok: false; stale: true }
+    | { ok: false; fatal: true; code: string }
+    | { ok: false; transient: true; code: string }
+    | { ok: false; code: string };
+
+  async function emitPeerVoiceSignalWithAck(
+    callId: string,
+    type: 'offer' | 'answer',
+    payload: Record<string, any>,
+    epoch: number,
+    targetPc: PeerVoicePeerConnectionLike
+  ): Promise<SignalAckOutcome> {
+    const ack = await emitSocketWithAck<{
+      ok?: boolean;
+      code?: string;
+      error?: string;
+    }>('peer_voice_signal', {
+      callId,
+      type,
+      payload
+    });
+    if (
+      disposed ||
+      epoch !== callEpoch ||
+      pc !== targetPc ||
+      snapshot.callId !== callId
+    ) {
+      return { ok: false, stale: true };
+    }
+    if (ack && ack.ok === false) {
+      const code = typeof ack.code === 'string' ? ack.code.trim() : '';
+      if (code === 'voice_not_found') {
+        resetToIdle('Voice call ended.');
+        return { ok: false, fatal: true, code };
+      }
+      if (code === 'voice_offline' || code === 'peer_reconnecting') {
+        return { ok: false, transient: true, code };
+      }
+      return { ok: false, code: code || 'signal_rejected' };
+    }
+    return { ok: true };
+  }
+
+  function scheduleIceRestartAttempt(
+    targetPc: PeerVoicePeerConnectionLike,
+    callId: string,
+    epoch: number,
+    delayMs: number
+  ) {
+    if (
+      role !== 'caller' ||
+      iceRestartAttempts >= maxIceRestarts ||
+      iceRestartInFlight ||
+      iceRestartAwaitingAnswer ||
+      iceRestartDebounceTimer !== null
+    ) {
+      return;
+    }
+    iceRestartDebounceTimer = setTimeout(() => {
+      iceRestartDebounceTimer = null;
+      if (
+        disposed ||
+        epoch !== callEpoch ||
+        pc !== targetPc ||
+        iceRestartAwaitingAnswer
+      ) {
+        return;
+      }
+      const curIce = targetPc.iceConnectionState;
+      const curConn = targetPc.connectionState;
+      if (
+        curIce === 'disconnected' ||
+        curIce === 'failed' ||
+        curConn === 'disconnected' ||
+        curConn === 'failed'
+      ) {
+        void attemptIceRestart(callId, epoch);
+      }
+    }, delayMs);
+  }
+
+  async function attemptIceRestart(
+    callId: string,
+    epoch: number
+  ): Promise<boolean> {
+    if (
+      disposed ||
+      epoch !== callEpoch ||
+      snapshot.callId !== callId ||
+      role !== 'caller' ||
+      !pc
+    ) {
+      return false;
+    }
+    // Do not burn ICE restart budget while socket is offline; wait for
+    // socket `connect` + `peer_voice_reattach` recovery.
+    if (isSocketOffline()) {
+      return false;
+    }
+    if (
+      iceRestartInFlight ||
+      iceRestartAwaitingAnswer ||
+      iceRestartAttempts >= maxIceRestarts
+    ) {
+      return false;
+    }
+    if (iceRestartDebounceTimer !== null) {
+      clearTimeout(iceRestartDebounceTimer);
+      iceRestartDebounceTimer = null;
+    }
+
+    const targetPc = pc;
+    iceRestartAwaitingAnswer = false;
+    iceRestartAttempts += 1;
+    iceRestartInFlight = true;
+    let succeeded = false;
+    let transientFailure = false;
+
+    try {
+      const rawIce = await deps.fetchIceServers();
+      if (disposed || epoch !== callEpoch || pc !== targetPc) return false;
+      const relayIceServers = filterRelayOnlyIceServers(rawIce?.iceServers);
+      if (!rawIce?.relayAvailable || relayIceServers.length === 0) {
+        throw createVoiceError(
+          'Voice relay is unavailable right now.',
+          'relay_unavailable'
+        );
+      }
+
+      applyRelayConfigurationToPc(targetPc, relayIceServers);
+      const offer = await targetPc.createOffer({ iceRestart: true });
+      if (disposed || epoch !== callEpoch || pc !== targetPc) return false;
+      await targetPc.setLocalDescription(offer);
+      if (disposed || epoch !== callEpoch || pc !== targetPc) return false;
+      // Mark awaiting-answer BEFORE emitting offer so a fast callee answer
+      // arriving before the offer ACK resolves cannot be overwritten to true.
+      iceRestartAwaitingAnswer = true;
+      const sanitizedOfferSdp = tuneVoiceOpusSdp(
+        stripNonRelaySdpCandidates(String(offer?.sdp || ''))
+      );
+      const signalRes = await emitPeerVoiceSignalWithAck(
+        callId,
+        'offer',
+        {
+          type: 'offer',
+          sdp: sanitizedOfferSdp
+        },
+        epoch,
+        targetPc
+      );
+      if (!signalRes.ok) {
+        if ('stale' in signalRes || 'fatal' in signalRes) {
+          return false;
+        }
+        iceRestartAwaitingAnswer = false;
+        if ('transient' in signalRes) {
+          transientFailure = true;
+          iceRestartAttempts = Math.max(0, iceRestartAttempts - 1);
+          return false;
+        }
+        throw createVoiceError('Voice signal rejected.', signalRes.code);
+      }
+      succeeded = true;
+      return true;
+    } catch (error: any) {
+      if (disposed || epoch !== callEpoch || pc !== targetPc) return false;
+      iceRestartAwaitingAnswer = false;
+      const code = String(error?.code || '');
+      if (
+        code === 'voice_offline' ||
+        code === 'peer_reconnecting' ||
+        isSocketOffline()
+      ) {
+        transientFailure = true;
+        iceRestartAttempts = Math.max(0, iceRestartAttempts - 1);
+        return false;
+      }
+      const curIce = targetPc.iceConnectionState;
+      const curConn = targetPc.connectionState;
+      const failed = curIce === 'failed' || curConn === 'failed';
+      if (failed && iceRestartAttempts >= maxIceRestarts) {
+        sendByeAndReset(callId, 'ice_failed', 'Voice connection dropped.');
+      }
+      return false;
+    } finally {
+      if (epoch === callEpoch && pc === targetPc) {
+        iceRestartInFlight = false;
+        if (!iceRestartAwaitingAnswer && remoteDescriptionSet) {
+          void flushPendingRemoteCandidates(targetPc, epoch);
+        }
+      }
+      if (
+        !disposed &&
+        epoch === callEpoch &&
+        pc === targetPc &&
+        snapshot.callId === callId &&
+        !isSocketOffline() &&
+        !transientFailure &&
+        !iceRestartAwaitingAnswer &&
+        (!succeeded ||
+          !targetPc.signalingState ||
+          targetPc.signalingState === 'stable') &&
+        iceRestartAttempts < maxIceRestarts
+      ) {
+        const curIce = targetPc.iceConnectionState;
+        const curConn = targetPc.connectionState;
+        if (
+          curIce === 'disconnected' ||
+          curIce === 'failed' ||
+          curConn === 'disconnected' ||
+          curConn === 'failed'
+        ) {
+          scheduleIceRestartAttempt(
+            targetPc,
+            callId,
+            epoch,
+            succeeded ? iceRestartDebounceMs * 2 : iceRestartDebounceMs
+          );
+        }
+      }
+    }
+  }
+
   async function handleIncomingOffer(
     callId: string,
     rawSdp: string,
@@ -501,8 +937,26 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
       pendingOfferSdp = rawSdp;
       return;
     }
+    if (offerInFlight) {
+      queuedReofferSdp = rawSdp;
+      return;
+    }
+    offerInFlight = true;
+    const isRenegotiation = remoteDescriptionSet;
     const sanitizedRemoteSdp = stripNonRelaySdpCandidates(rawSdp);
     try {
+      if (isRenegotiation && typeof targetPc.setConfiguration === 'function') {
+        try {
+          const freshIce = await deps.fetchIceServers();
+          if (disposed || epoch !== callEpoch || pc !== targetPc) return;
+          const freshRelay = filterRelayOnlyIceServers(freshIce?.iceServers);
+          if (freshIce?.relayAvailable && freshRelay.length > 0) {
+            applyRelayConfigurationToPc(targetPc, freshRelay);
+          }
+        } catch {
+          // Proceed with existing relay config if refresh fails mid-call
+        }
+      }
       await targetPc.setRemoteDescription({
         type: 'offer',
         sdp: sanitizedRemoteSdp
@@ -515,20 +969,70 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
       if (disposed || epoch !== callEpoch || pc !== targetPc) return;
       await targetPc.setLocalDescription(answer);
       if (disposed || epoch !== callEpoch || pc !== targetPc) return;
-      const sanitizedAnswerSdp = stripNonRelaySdpCandidates(
-        String(answer?.sdp || '')
+      const sanitizedAnswerSdp = tuneVoiceOpusSdp(
+        stripNonRelaySdpCandidates(String(answer?.sdp || ''))
       );
-      await emitSocketWithAck('peer_voice_signal', {
+      const signalRes = await emitPeerVoiceSignalWithAck(
         callId,
-        type: 'answer',
-        payload: {
+        'answer',
+        {
           type: 'answer',
           sdp: sanitizedAnswerSdp
+        },
+        epoch,
+        targetPc
+      );
+      if (!signalRes.ok) {
+        if ('stale' in signalRes || 'fatal' in signalRes) {
+          return;
         }
-      });
-    } catch {
-      if (epoch === callEpoch && snapshot.callId === callId) {
-        sendByeAndReset(callId, 'answer_failed', 'Could not connect voice call.');
+        if (
+          'transient' in signalRes &&
+          isRenegotiation &&
+          (snapshot.status === 'active' || snapshot.status === 'connecting')
+        ) {
+          return;
+        }
+        throw createVoiceError('Voice answer rejected.', signalRes.code);
+      }
+    } catch (error: any) {
+      if (epoch === callEpoch && snapshot.callId === callId && pc === targetPc) {
+        const transientSocketBlip =
+          isRenegotiation &&
+          (snapshot.status === 'active' || snapshot.status === 'connecting') &&
+          (error?.code === 'voice_offline' ||
+            error?.code === 'voice_timeout' ||
+            error?.code === 'peer_reconnecting');
+        if (!transientSocketBlip) {
+          sendByeAndReset(
+            callId,
+            'answer_failed',
+            'Could not connect voice call.'
+          );
+        }
+      }
+    } finally {
+      if (epoch === callEpoch && pc === targetPc) {
+        offerInFlight = false;
+      }
+      if (
+        queuedReofferSdp &&
+        !disposed &&
+        epoch === callEpoch &&
+        snapshot.callId === callId &&
+        pc === targetPc
+      ) {
+        const nextSdp = queuedReofferSdp;
+        queuedReofferSdp = null;
+        void handleIncomingOffer(callId, nextSdp, epoch);
+      } else if (
+        !disposed &&
+        epoch === callEpoch &&
+        snapshot.callId === callId &&
+        pc === targetPc &&
+        remoteDescriptionSet
+      ) {
+        void flushPendingRemoteCandidates(targetPc, epoch);
       }
     }
   }
@@ -676,66 +1180,85 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
       const iceState = nextPc.iceConnectionState;
       const connState = nextPc.connectionState;
 
-      // 1. Terminal states checked first so healthy state on the other property
-      //    never masks a DTLS/ICE failure or close.
-      if (
-        iceState === 'failed' ||
-        iceState === 'closed' ||
-        connState === 'failed' ||
-        connState === 'closed'
-      ) {
-        const failed = iceState === 'failed' || connState === 'failed';
-        sendByeAndReset(
-          callId,
-          failed ? 'ice_failed' : 'ice_closed',
-          failed ? 'Voice connection dropped.' : null
-        );
+      // 1. Closed is always terminal.
+      if (iceState === 'closed' || connState === 'closed') {
+        sendByeAndReset(callId, 'ice_closed', null);
         return;
       }
 
-      // 2. Transient disconnected -> 5s grace timer for Wi-Fi/mobile hiccups.
+      // 2. ICE/DTLS failed: arm 15s grace window and attempt up to 2 relay-only
+      //    ICE restarts (caller) before giving up.
+      if (iceState === 'failed' || connState === 'failed') {
+        armDisconnectGraceTimer(nextPc, callId, epoch);
+        // Never treat a lagging connectionState === 'failed' as fatal while
+        // ICE is actively checking or already connected/completed; let
+        // checking finish or the 15s grace timer govern terminal teardown.
+        const iceRecovering =
+          iceState === 'checking' ||
+          iceState === 'connected' ||
+          iceState === 'completed';
+        if (iceState !== 'failed' && iceRecovering) {
+          return;
+        }
+        if (role === 'caller') {
+          // Dual iceconnectionstatechange + connectionstatechange events must
+          // never double-burn retries or abort an in-flight/unanswered restart.
+          if (
+            iceRestartInFlight ||
+            iceRestartAwaitingAnswer ||
+            iceRestartDebounceTimer !== null
+          ) {
+            return;
+          }
+          if (iceRestartAttempts < maxIceRestarts) {
+            void attemptIceRestart(callId, epoch);
+            return;
+          }
+          sendByeAndReset(callId, 'ice_failed', 'Voice connection dropped.');
+          return;
+        }
+        // Callee: hold open through the grace window so caller's ICE restart
+        // re-offer can recover the link seamlessly.
+        return;
+      }
+
+      // 3. Transient disconnected -> 15s grace window + 2s debounce before
+      //    automatic relay-only ICE restart so sub-second blips recover on
+      //    their own.
       if (iceState === 'disconnected' || connState === 'disconnected') {
-        if (disconnectGraceTimer === null) {
-          disconnectGraceTimer = setTimeout(() => {
-            disconnectGraceTimer = null;
-            if (disposed || epoch !== callEpoch || pc !== nextPc) return;
-            const curIce = nextPc.iceConnectionState;
-            const curConn = nextPc.connectionState;
-            if (
-              curIce === 'disconnected' ||
-              curIce === 'failed' ||
-              curIce === 'closed' ||
-              curConn === 'disconnected' ||
-              curConn === 'failed' ||
-              curConn === 'closed'
-            ) {
-              sendByeAndReset(
-                callId,
-                'ice_disconnected_timeout',
-                'Voice connection lost.'
-              );
-            }
-          }, disconnectGraceMs);
+        armDisconnectGraceTimer(nextPc, callId, epoch);
+        if (!iceRestartAwaitingAnswer) {
+          scheduleIceRestartAttempt(nextPc, callId, epoch, iceRestartDebounceMs);
         }
         return;
       }
 
-      // 3. Connected / completed -> clear timers and transition to active.
+      // 4. Connected / completed -> clear timers, reset ICE restart counter,
+      //    and transition to active. Guard against lagging connState='connected'
+      //    while ICE is still 'checking' or 'new'.
       if (
         iceState === 'connected' ||
         iceState === 'completed' ||
-        connState === 'connected'
+        (connState === 'connected' &&
+          iceState !== 'checking' &&
+          iceState !== 'new')
       ) {
         if (disconnectGraceTimer !== null) {
           clearTimeout(disconnectGraceTimer);
           disconnectGraceTimer = null;
         }
+        if (iceRestartDebounceTimer !== null) {
+          clearTimeout(iceRestartDebounceTimer);
+          iceRestartDebounceTimer = null;
+        }
         if (handshakeTimer !== null) {
           clearTimeout(handshakeTimer);
           handshakeTimer = null;
         }
-        if (snapshot.status === 'connecting') {
-          updateSnapshot({ status: 'active' });
+        iceRestartAttempts = 0;
+        iceRestartAwaitingAnswer = false;
+        if (snapshot.status === 'connecting' || snapshot.peerReconnecting) {
+          updateSnapshot({ status: 'active', peerReconnecting: false });
         }
       }
     };
@@ -752,19 +1275,27 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
         if (disposed || epoch !== callEpoch || pc !== nextPc) return;
         await nextPc.setLocalDescription(offer);
         if (disposed || epoch !== callEpoch || pc !== nextPc) return;
-        const sanitizedOfferSdp = stripNonRelaySdpCandidates(
-          String(offer?.sdp || '')
+        const sanitizedOfferSdp = tuneVoiceOpusSdp(
+          stripNonRelaySdpCandidates(String(offer?.sdp || ''))
         );
-        await emitSocketWithAck('peer_voice_signal', {
+        const signalRes = await emitPeerVoiceSignalWithAck(
           callId,
-          type: 'offer',
-          payload: {
+          'offer',
+          {
             type: 'offer',
             sdp: sanitizedOfferSdp
+          },
+          epoch,
+          nextPc
+        );
+        if (!signalRes.ok) {
+          if ('stale' in signalRes || 'fatal' in signalRes) {
+            return;
           }
-        });
+          throw createVoiceError('Could not start voice call.', signalRes.code);
+        }
       } catch {
-        if (epoch === callEpoch && snapshot.callId === callId) {
+        if (epoch === callEpoch && snapshot.callId === callId && pc === nextPc) {
           sendByeAndReset(
             callId,
             'offer_failed',
@@ -909,16 +1440,57 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
         typeof signalPayload?.sdp === 'string' ? signalPayload.sdp : '';
       if (!sdp || role !== 'caller' || !pc) return;
       const targetPc = pc;
+      // Ignore late/overlapping answers when no local offer is pending.
+      if (
+        targetPc.signalingState &&
+        targetPc.signalingState !== 'have-local-offer'
+      ) {
+        return;
+      }
+      const isRenegotiationAnswer =
+        remoteDescriptionSet || snapshot.status === 'active';
       const sanitizedRemoteSdp = stripNonRelaySdpCandidates(sdp);
       void targetPc
         .setRemoteDescription({ type: 'answer', sdp: sanitizedRemoteSdp })
-        .then(() => {
+        .then(async () => {
           if (disposed || epoch !== callEpoch || pc !== targetPc) return;
+          iceRestartAwaitingAnswer = false;
           remoteDescriptionSet = true;
-          return flushPendingRemoteCandidates(targetPc, epoch);
+          await flushPendingRemoteCandidates(targetPc, epoch);
+          if (disposed || epoch !== callEpoch || pc !== targetPc) return;
+          // If an ICE restart answer resolved (signalingState stable) while ICE
+          // is still disconnected/failed, schedule backoff retry #2 cleanly.
+          if (
+            iceRestartAttempts > 0 &&
+            iceRestartAttempts < maxIceRestarts &&
+            !isSocketOffline()
+          ) {
+            const curIce = targetPc.iceConnectionState;
+            const curConn = targetPc.connectionState;
+            if (
+              curIce === 'disconnected' ||
+              curIce === 'failed' ||
+              curConn === 'disconnected' ||
+              curConn === 'failed'
+            ) {
+              scheduleIceRestartAttempt(
+                targetPc,
+                callId,
+                epoch,
+                iceRestartDebounceMs * 2
+              );
+            }
+          }
         })
         .catch(() => {
-          if (epoch === callEpoch && snapshot.callId === callId) {
+          if (disposed || epoch !== callEpoch || pc !== targetPc) return;
+          iceRestartAwaitingAnswer = false;
+          // Do not tear down an active call on a stale/colliding renegotiation
+          // answer; let backoff retry or the 15s grace timer own recovery.
+          if (isRenegotiationAnswer) {
+            return;
+          }
+          if (snapshot.callId === callId) {
             sendByeAndReset(
               callId,
               'answer_apply_failed',
@@ -939,9 +1511,18 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
       const candidateInit: RTCIceCandidateInit = {
         candidate: sanitizeRelayIceCandidateLine(rawCandidate),
         sdpMid: signalPayload?.sdpMid ?? null,
-        sdpMLineIndex: signalPayload?.sdpMLineIndex ?? null
+        sdpMLineIndex: signalPayload?.sdpMLineIndex ?? null,
+        ...(typeof signalPayload?.usernameFragment === 'string'
+          ? { usernameFragment: signalPayload.usernameFragment }
+          : {})
       };
-      if (!pc || !remoteDescriptionSet) {
+      if (
+        !pc ||
+        !remoteDescriptionSet ||
+        offerInFlight ||
+        iceRestartInFlight ||
+        iceRestartAwaitingAnswer
+      ) {
         if (pendingRemoteCandidates.length < MAX_PENDING_REMOTE_CANDIDATES) {
           pendingRemoteCandidates.push(candidateInit);
         }
@@ -966,6 +1547,99 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     resetToIdle(note);
   }
 
+  function handleSocketPeerReconnecting(payload: any) {
+    if (disposed) return;
+    const callId =
+      typeof payload?.callId === 'string' ? payload.callId.trim() : '';
+    if (
+      !callId ||
+      callId !== snapshot.callId ||
+      (snapshot.status !== 'active' && snapshot.status !== 'connecting')
+    ) {
+      return;
+    }
+    if (!snapshot.peerReconnecting) {
+      updateSnapshot({ peerReconnecting: true });
+    }
+  }
+
+  function handleSocketPeerReconnected(payload: any) {
+    if (disposed) return;
+    const callId =
+      typeof payload?.callId === 'string' ? payload.callId.trim() : '';
+    if (!callId || callId !== snapshot.callId) return;
+    if (snapshot.peerReconnecting) {
+      updateSnapshot({ peerReconnecting: false });
+    }
+    if (pc && role === 'caller') {
+      const iceState = pc.iceConnectionState;
+      const connState = pc.connectionState;
+      if (
+        iceState === 'disconnected' ||
+        iceState === 'failed' ||
+        connState === 'disconnected' ||
+        connState === 'failed'
+      ) {
+        void attemptIceRestart(callId, callEpoch);
+      }
+    }
+  }
+
+  function handleSocketReconnect() {
+    if (disposed) return;
+    if (
+      (snapshot.status !== 'active' && snapshot.status !== 'connecting') ||
+      !snapshot.callId
+    ) {
+      return;
+    }
+    const callId = snapshot.callId;
+    const epoch = callEpoch;
+    reattachSeq += 1;
+    const seq = reattachSeq;
+    void emitSocketWithAck<{ ok?: boolean; code?: string }>(
+      'peer_voice_reattach',
+      { callId }
+    )
+      .then((ack) => {
+        if (
+          disposed ||
+          seq !== reattachSeq ||
+          epoch !== callEpoch ||
+          snapshot.callId !== callId
+        ) {
+          return;
+        }
+        if (
+          ack &&
+          ack.ok === false &&
+          (ack.code === 'voice_not_found' || ack.code === 'voice_unavailable')
+        ) {
+          resetToIdle(
+            ack.code === 'voice_unavailable'
+              ? 'Voice chat unavailable.'
+              : 'Voice call ended.'
+          );
+          return;
+        }
+        if (ack?.ok === true && pc && role === 'caller') {
+          const iceState = pc.iceConnectionState;
+          const connState = pc.connectionState;
+          if (
+            iceState === 'disconnected' ||
+            iceState === 'failed' ||
+            connState === 'disconnected' ||
+            connState === 'failed'
+          ) {
+            void attemptIceRestart(callId, epoch);
+          }
+        }
+      })
+      .catch(() => {
+        // Transient reattach error: let existing ICE/grace timers govern recovery
+      });
+  }
+
   function handleBlockListChange() {
     if (disposed || snapshot.status === 'idle') return;
     const peerId = snapshot.peer?.userId || snapshot.incoming?.from.userId || 0;
@@ -973,10 +1647,13 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     hangup('blocked');
   }
 
+  deps.socket.on('connect', handleSocketReconnect);
   deps.socket.on('peer_voice_incoming', handleSocketIncoming);
   deps.socket.on('peer_voice_response', handleSocketResponse);
   deps.socket.on('peer_voice_signal', handleSocketSignal);
   deps.socket.on('peer_voice_ended', handleSocketEnded);
+  deps.socket.on('peer_voice_peer_reconnecting', handleSocketPeerReconnecting);
+  deps.socket.on('peer_voice_peer_reconnected', handleSocketPeerReconnected);
   const unsubscribeBlocks = deps.subscribeBlockList(handleBlockListChange);
 
   // ---- Public Actions ----
@@ -1360,10 +2037,13 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     if (disposed) return;
     hangup('dispose');
     disposed = true;
+    deps.socket.off('connect', handleSocketReconnect);
     deps.socket.off('peer_voice_incoming', handleSocketIncoming);
     deps.socket.off('peer_voice_response', handleSocketResponse);
     deps.socket.off('peer_voice_signal', handleSocketSignal);
     deps.socket.off('peer_voice_ended', handleSocketEnded);
+    deps.socket.off('peer_voice_peer_reconnecting', handleSocketPeerReconnecting);
+    deps.socket.off('peer_voice_peer_reconnected', handleSocketPeerReconnected);
     unsubscribeBlocks();
     clearCallTimers();
     clearErrorTimer();
