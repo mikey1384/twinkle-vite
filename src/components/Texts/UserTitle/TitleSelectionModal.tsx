@@ -12,11 +12,12 @@ const confirmLabel = 'Confirm';
 
 export default function TitleSelectionModal({
   currentTitle,
-  userLevel,
+  noTitleLabel,
   onHide
 }: {
   currentTitle: string;
-  userLevel: number;
+  // shown when no title is picked: the member's level, or a staff role
+  noTitleLabel: string;
   onHide: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
@@ -36,15 +37,15 @@ export default function TitleSelectionModal({
     const rearrangedTitles = loadedTitles.filter(
       (title) => title !== selectedTitle
     );
-    if (selectedTitle) rearrangedTitles.unshift(`level ${userLevel}`);
+    if (selectedTitle) rearrangedTitles.unshift(noTitleLabel);
     return rearrangedTitles.map((title) => {
       return {
         label: <b>{capitalize(title)}</b>,
         onClick: () =>
-          setSelectedTitle(title === `level ${userLevel}` ? '' : title)
+          setSelectedTitle(title === noTitleLabel ? '' : title)
       };
     });
-  }, [loadedTitles, selectedTitle, userLevel]);
+  }, [loadedTitles, selectedTitle, noTitleLabel]);
 
   useEffect(() => {
     init();
@@ -89,7 +90,7 @@ export default function TitleSelectionModal({
                   variant="soft"
                   tone="raised"
                   icon="caret-down"
-                  text={selectedTitle || `level ${userLevel}`}
+                  text={selectedTitle || noTitleLabel}
                   onDropdownShown={setDropdownShown}
                   menuProps={menuProps}
                 />

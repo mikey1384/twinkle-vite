@@ -17,6 +17,7 @@ import { BROUGHT_FRIENDS_ANCHOR_ID, readReferrals } from '~/components/BroughtFr
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { useUserLevel } from '~/helpers/hooks';
+import { holdsStaffRole } from '~/helpers/contentPermissions';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 
 type AchievementFilter = 'all' | 'unlocked' | 'in_progress';
@@ -118,6 +119,7 @@ export default function Achievements({
     [profile, serverSummary?.achievementPoints]
   );
   const userLevel = useUserLevel(effectiveProfileForLevel);
+  const isStaff = holdsStaffRole(profile);
   const canonicalAP =
     serverSummary?.achievementPoints ??
     Number(profile?.achievementPoints || 0);
@@ -382,9 +384,15 @@ export default function Achievements({
               <StatTile
                 icon="award"
                 iconColor="var(--tw-karma-star, #f59e0b)"
-                label="User Level"
-                value={`Level ${userLevel.level}`}
-                sublabel={`${addCommasToNumber(canonicalAP)} AP`}
+                label={isStaff ? 'Achievement Points' : 'User Level'}
+                value={
+                  isStaff
+                    ? addCommasToNumber(canonicalAP)
+                    : `Level ${userLevel.level}`
+                }
+                sublabel={
+                  isStaff ? 'AP earned' : `${addCommasToNumber(canonicalAP)} AP`
+                }
               />
               <StatTile
                 icon="bolt"
@@ -409,7 +417,7 @@ export default function Achievements({
               />
             </div>
 
-            {userLevel.nextLevelAp && (
+            {!isStaff && userLevel.nextLevelAp && (
               <div
                 className={css`
                   padding-top: 0.4rem;
