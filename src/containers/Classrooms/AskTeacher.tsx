@@ -184,7 +184,11 @@ export default function AskTeacher({
             </Button>
           )}
           {answer.state === 'ready' ? (
-            <Button color="green" onClick={handleJoin}>
+            <Button
+              color="success"
+              style={{ whiteSpace: 'normal' }}
+              onClick={handleJoin}
+            >
               Join {teacherName}’s class
             </Button>
           ) : (
@@ -258,6 +262,7 @@ export default function AskTeacher({
             color="theme"
             loading={sending}
             disabled={!ready}
+            style={{ whiteSpace: 'normal' }}
             onClick={handleSend}
           >
             Ask {teacher.username}
@@ -394,6 +399,12 @@ const rowClass = css`
   gap: 1rem;
   font-size: 1.6rem;
   text-align: left;
+  b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 `;
 const pickedClass = css`
   display: flex;

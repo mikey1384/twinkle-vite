@@ -1,7 +1,7 @@
 import React from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
-import { bodyClass } from './SignUpForm/stepStyles';
+import { bodyClass, linkButtonClass } from './SignUpForm/stepStyles';
 
 // After Google sign-in: pick between several linked accounts, or make a new
 // one when no account uses that Google email.
@@ -10,13 +10,15 @@ export default function GoogleResult({
   noAccountEmail,
   loading,
   onPick,
-  onCreate
+  onCreate,
+  onReset
 }: {
   candidates: Array<{ id: number; username: string }>;
   noAccountEmail?: string;
   loading: boolean;
   onPick: (userId: number) => void;
   onCreate: () => void;
+  onReset: () => void;
 }) {
   return (
     <div className={boxClass}>
@@ -33,6 +35,7 @@ export default function GoogleResult({
               tone="raised"
               stretch
               loading={loading}
+              style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
               onClick={() => onPick(candidate.id)}
             >
               {candidate.username}
@@ -45,10 +48,18 @@ export default function GoogleResult({
             No account is linked to <b>{noAccountEmail}</b> yet.
           </p>
           <Button stretch onClick={onCreate}>
-            Create an account with this email
+            Create an account
           </Button>
         </>
       )}
+      <button
+        type="button"
+        disabled={loading}
+        onClick={onReset}
+        className={linkButtonClass}
+      >
+        Use a different Google account
+      </button>
     </div>
   );
 }

@@ -96,6 +96,12 @@ export default function Main({
             noAccountEmail={googleNoAccount?.email}
             loading={loggingInWithGoogle}
             onPick={(userId) => handleGoogleLogin(googleIdToken!, userId)}
+            onReset={() => {
+              setErrorMessage('');
+              setGoogleNoAccount(null);
+              setGoogleCandidates([]);
+              setGoogleIdToken(null);
+            }}
             onCreate={() => {
               if (googleNoAccount && onShowSignupWithGoogleEmail) {
                 onShowSignupWithGoogleEmail(googleNoAccount);

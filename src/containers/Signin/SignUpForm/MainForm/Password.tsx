@@ -65,9 +65,12 @@ export default function Password({
           }
         >
           <div>
-            <label>Password (5 characters or longer)</label>
+            <label htmlFor="signup-password">
+              Password (5 characters or longer)
+            </label>
           </div>
           <Input
+            id="signup-password"
             autoFocus
             value={password}
             style={{ width: fullWidth ? '100%' : 'auto', marginTop: '0.5rem' }}
@@ -83,9 +86,10 @@ export default function Password({
           {showReenterField && (
             <div style={{ marginTop: '1rem' }}>
               <div>
-                <label>Re-enter password</label>
+                <label htmlFor="signup-password-again">Re-enter password</label>
               </div>
               <Input
+                id="signup-password-again"
                 value={reenteredPassword}
                 style={{
                   width: fullWidth ? '100%' : 'auto',

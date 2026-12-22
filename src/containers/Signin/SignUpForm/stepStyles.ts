@@ -19,7 +19,8 @@ export const pageClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     padding: calc(8 * var(--px)); /* lines up with the title bar */
   }
-  label {
+  /* :where keeps this below any field's own label styles */
+  :where(&) label {
     display: block;
     margin-bottom: calc(6 * var(--px));
     font-size: calc(14 * var(--px));

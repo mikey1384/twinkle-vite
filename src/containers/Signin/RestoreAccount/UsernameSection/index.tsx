@@ -39,10 +39,12 @@ export default function UsernameSection({
 
   return (
     <ErrorBoundary componentPath="Signin/RestoreAccount/UsernameSection/index">
-      <label>What is your username?</label>
-      <SearchInput
-        autoFocus
-        style={{ width: '100%' }}
+      <label>
+        What is your username?
+        <SearchInput
+          autoFocus
+          inputHeight="calc(48 * var(--px))"
+          style={{ width: '100%', marginTop: 'calc(6 * var(--px))' }}
         placeholder="Type your username"
         onChange={(text) => {
           setIsBanned(false);
@@ -50,6 +52,7 @@ export default function UsernameSection({
         }}
         value={searchText}
       />
+      </label>
       <AccountConfirm
         searching={searching}
         matchingAccount={matchingAccount}

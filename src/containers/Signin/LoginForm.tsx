@@ -140,6 +140,12 @@ export default function LoginForm({
             noAccountEmail={googleNoAccount?.email}
             loading={loggingIn}
             onPick={(userId) => handleGoogleLogin(googleIdToken!, userId)}
+            onReset={() => {
+              setErrorMessage('');
+              setGoogleNoAccount(null);
+              setGoogleCandidates([]);
+              setGoogleIdToken(null);
+            }}
             onCreate={() => {
               if (googleNoAccount && onShowSignupWithGoogleEmail) {
                 onShowSignupWithGoogleEmail(googleNoAccount);
@@ -166,6 +172,7 @@ export default function LoginForm({
   );
 
   async function onSubmit() {
+    if (loggingIn) return;
     try {
       setLoggingIn(true);
       const data = await login({ username, password });

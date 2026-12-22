@@ -54,7 +54,18 @@ export default function RestoreAccount({
 
   return (
     <ErrorBoundary componentPath="Signin/RestoreAccount/index">
-      <div className={cx(pageClass, stepClass)}>
+      <div
+        className={cx(pageClass, stepClass)}
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Enter' &&
+            (event.target as HTMLElement).tagName === 'INPUT' &&
+            !disabled
+          ) {
+            handleNextClick();
+          }
+        }}
+      >
         <StepHeading icon="key" title={headerTitle} />
         {section === 'username' && (
           <UsernameSection

@@ -2,6 +2,7 @@ import { getReferralBuildId } from '~/helpers/appReferral';
 import React, { useEffect, useRef, useState } from 'react';
 import { css, cx, keyframes } from '@emotion/css';
 import Button from '~/components/Button';
+import focusOnMount from '../focusOnMount';
 import Input from '~/components/Texts/Input';
 import Icon from '~/components/Icon';
 import {
@@ -13,6 +14,7 @@ import {
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import {
+  clearGuardianConsent,
   getGuardianConsent,
   storeGuardianConsent,
   type StoredGuardianConsent
@@ -191,7 +193,11 @@ export default function GuardianConsent({
           consentId: consent.consentId,
           secret: consent.secret
         });
-        if (!cancelled && status) setPhase(status);
+        if (!cancelled && status) {
+          // spent: coming back starts a new request
+          if (status === 'used') clearGuardianConsent();
+          setPhase(status);
+        }
       } catch (error: any) {
         // a blip: keep waiting (the next check tries again)
         if (!cancelled) {
@@ -469,6 +475,7 @@ function PrimaryButton({
     <Button
       size="lg"
       stretch
+      buttonRef={props.autoFocus ? focusOnMount : undefined}
       disabled={props.disabled}
       onClick={props.onClick}
     >

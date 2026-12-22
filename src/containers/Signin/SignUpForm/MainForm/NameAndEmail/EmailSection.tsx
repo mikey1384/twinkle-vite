@@ -68,12 +68,13 @@ export default function EmailSection({
 
   return (
     <section style={{ marginTop: '1.4rem' }}>
-      <label>
+      <label htmlFor="signup-email">
         {userType === 'student'
           ? emailYoursOrYourParentsLabel
           : 'Work email'}
       </label>
       <Input
+        id="signup-email"
         value={email}
         hasError={!!emailErrorMsg}
         placeholder={
@@ -86,6 +87,15 @@ export default function EmailSection({
           onSetEmail(text.trim());
         }}
         type="email"
+        onKeyDown={(event: React.KeyboardEvent) => {
+          if (
+            event.key === 'Enter' &&
+            sendVerificationButtonShown &&
+            !sendingEmail
+          ) {
+            handleConfirmEmail(email);
+          }
+        }}
       />
       <EmailDomainHintBanner
         hint={hint}

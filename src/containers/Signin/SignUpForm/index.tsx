@@ -16,6 +16,7 @@ import { getClassAsk } from '~/containers/Classrooms/shared';
 import ModalFooter from '~/components/Modal/Footer';
 import { useAppContext } from '~/contexts';
 import {
+  clearGuardianConsent,
   clearSignupInvite,
   createDirectSignupKey,
   getDirectGuardianConsent,
@@ -110,10 +111,9 @@ export default function SignUpForm({
   const [invite, setInvite] = useState<SignupInvite | null>(null);
   const [inviteAccepted, setInviteAccepted] = useState(false);
   // a parent was already asked from this browser: back to the waiting screen
-  const [resumed] = useState(() =>
-    getSignupInvite() ? null : getDirectGuardianConsent()
-  );
-  const [directKey] = useState(
+  // (even with an invite still stored: the child chose to join without it)
+  const [resumed] = useState(getDirectGuardianConsent);
+  const [directKey, setDirectKey] = useState(
     () => resumed?.inviteToken || createDirectSignupKey()
   );
   const [birth, setBirth] = useState<BirthAnswer | null>(resumed);
@@ -135,7 +135,7 @@ export default function SignUpForm({
 
   useEffect(() => {
     const stored = getSignupInvite();
-    if (!stored) return;
+    if (!stored || resumed) return;
     let cancelled = false;
     (async () => {
       try {
@@ -284,10 +284,7 @@ export default function SignUpForm({
         ) : !birth || !birthAnswered ? (
           <AgeCheck
             initial={birth}
-            onContinue={(answer) => {
-              setBirth(answer);
-              setBirthAnswered(true);
-            }}
+            onContinue={handleBirthAnswer}
           />
         ) : youngPath === 'parent' ? (
           <GuardianConsent
@@ -305,7 +302,7 @@ export default function SignUpForm({
         ) : (
           <UnderFourteen
             onStudent={() => setYoungPath('student')}
-            onParent={() => setYoungPath('parent')}
+            onParent={handleAskParent}
           />
         )}
         {onEntryScreen && (
@@ -348,6 +345,30 @@ export default function SignUpForm({
       )}
     </ErrorBoundary>
   );
+
+  function handleBirthAnswer(answer: BirthAnswer) {
+    // A different birthday drops the request made for the old one: it was sent
+    // with that date, and may no longer be needed at all.
+    if (
+      birth &&
+      (birth.birthDate !== answer.birthDate ||
+        birth.birthYear !== answer.birthYear ||
+        birth.birthMonth !== answer.birthMonth)
+    ) {
+      clearGuardianConsent();
+      setGuardianConsent(null);
+      setServerSaysYoung(false);
+      setYoungPath('');
+    }
+    setBirth(answer);
+    setBirthAnswered(true);
+  }
+
+  function handleAskParent() {
+    // Each new request gets its own key: an approval works once.
+    if (!getGuardianConsent(directKey)) setDirectKey(createDirectSignupKey());
+    setYoungPath('parent');
+  }
 
   function handleLeaveQuestion() {
     setPassphrase('');

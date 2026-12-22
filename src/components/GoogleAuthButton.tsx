@@ -181,7 +181,11 @@ export default function GoogleAuthButton({
           size: 'large',
           shape: 'pill',
           text: mode === 'signin' ? 'continue_with' : 'signin_with',
-          width: 280,
+          // Google draws 200-400px; a small phone's window is under 280
+          width: Math.max(
+            200,
+            Math.min(280, host.parentElement?.clientWidth || 280)
+          ),
           logo_alignment: 'left'
         });
       })

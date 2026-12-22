@@ -1,6 +1,7 @@
 import React from 'react';
 import Button from '~/components/Button';
 import { SITE_NAME } from '~/constants/siteBrand';
+import focusOnMount from '../focusOnMount';
 import StepHeading from '../StepHeading';
 import {
   bodyClass,
@@ -48,7 +49,12 @@ export default function InvitePass({
         You'll still verify your email with a code we send you. This invite
         makes one account.
       </p>
-      <Button size="lg" stretch onClick={onContinue}>
+      <Button
+        size="lg"
+        stretch
+        buttonRef={focusOnMount}
+        onClick={onContinue}
+      >
         Continue
       </Button>
       {fromMinecraft && onLogIn && (

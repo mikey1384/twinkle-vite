@@ -161,4 +161,11 @@ const birthRowClass = css`
   > div:first-child {
     flex: 1.5;
   }
+  /* the smallest phones: the month gets its own line */
+  @media (max-width: 350px) {
+    flex-wrap: wrap;
+    > div:first-child {
+      flex: 1 0 100%;
+    }
+  }
 `;

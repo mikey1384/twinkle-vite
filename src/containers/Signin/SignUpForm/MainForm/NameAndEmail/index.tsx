@@ -6,6 +6,7 @@ import { css } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import {
   errorClass,
+  fieldRowClass,
   linkButtonClass,
   successClass
 } from '../../stepStyles';
@@ -129,12 +130,13 @@ export default function UsernamePassword({
           >
             Hi, my name is
           </p>
-          <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem' }}>
-            <div style={{ flex: 1 }}>
-              <label>
+          <div className={fieldRowClass} style={{ marginBottom: '2rem' }}>
+            <div>
+              <label htmlFor="signup-first-name">
                 First name
               </label>
               <Input
+                id="signup-first-name"
                 maxLength={30}
                 hasError={!!firstnameErrorMsg}
                 value={firstname}
@@ -148,11 +150,12 @@ export default function UsernamePassword({
                 <p className={errorClass}>{firstnameErrorMsg}</p>
               )}
             </div>
-            <div style={{ flex: 1 }}>
-              <label>
+            <div>
+              <label htmlFor="signup-last-name">
                 Last name
               </label>
               <Input
+                id="signup-last-name"
                 maxLength={30}
                 hasError={!!lastnameErrorMsg}
                 value={lastname}
@@ -172,23 +175,25 @@ export default function UsernamePassword({
           >
             {`and I'm a teacher at`}
           </p>
-          <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem' }}>
-            <div style={{ flex: 1 }}>
-              <label>
+          <div className={fieldRowClass} style={{ marginBottom: '2rem' }}>
+            <div>
+              <label htmlFor="signup-class-name">
                 Class name
               </label>
               <Input
+                id="signup-class-name"
                 maxLength={50}
                 placeholder="Class name"
                 onChange={onSetClassLabel}
                 value={classLabel}
               />
             </div>
-            <div style={{ flex: 1 }}>
-              <label>
+            <div>
+              <label htmlFor="signup-branch-name">
                 Branch name
               </label>
               <Input
+                id="signup-branch-name"
                 maxLength={50}
                 placeholder="Branch name"
                 onChange={onSetBranchName}
@@ -203,8 +208,9 @@ export default function UsernamePassword({
       ) : (
         <div>
           <section>
-            <label>{firstNameLabel}</label>
+            <label htmlFor="signup-first-name">{firstNameLabel}</label>
             <Input
+              id="signup-first-name"
               maxLength={30}
               hasError={!!firstnameErrorMsg}
               value={firstname}
@@ -219,8 +225,9 @@ export default function UsernamePassword({
             )}
           </section>
           <section style={{ marginTop: '1rem' }}>
-            <label>{lastNameLabel}</label>
+            <label htmlFor="signup-last-name">{lastNameLabel}</label>
             <Input
+              id="signup-last-name"
               maxLength={30}
               isHighlighted={isLastnameHighlighted}
               hasError={!!lastnameErrorMsg}

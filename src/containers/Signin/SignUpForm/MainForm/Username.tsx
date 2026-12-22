@@ -68,9 +68,10 @@ export default function Username({
       >
         <div style={fullWidth ? { width: '100%' } : undefined}>
           <div>
-            <label>Enter your username</label>
+            <label htmlFor="signup-username">Enter your username</label>
           </div>
           <Input
+            id="signup-username"
             value={username}
             style={{ width: fullWidth ? '100%' : 'auto' }}
             autoFocus

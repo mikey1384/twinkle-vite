@@ -1,7 +1,14 @@
 import { clearAppReferral, getReferralBuildId } from '~/helpers/appReferral';
+import BackButton from '../../BackButton';
 import ChoiceRow from '../../ChoiceRow';
 import StepHeading from '../../StepHeading';
-import { dividerClass, errorClass, stepClass } from '../stepStyles';
+import {
+  dividerClass,
+  errorClass,
+  fieldRowClass,
+  linkButtonClass,
+  stepClass
+} from '../stepStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import Username from './Username';
 import Password from './Password';
@@ -248,8 +255,16 @@ export default function MainForm({
     userType
   ]);
 
+  const isPageIncomplete =
+    (displayedPage === 'google_finish' && isGoogleFinishIncomplete) ||
+    (displayedPage === 'username' && !isUsernameAvailable) ||
+    (displayedPage === 'password' &&
+      (stringIsEmpty(password) || password !== reenteredPassword)) ||
+    (displayedPage === 'name_and_email' &&
+      isEmailAndNamePageIncomplete);
+
   return (
-    <div className={stepClass}>
+    <div className={stepClass} onKeyDown={handleEnter}>
       <StepHeading title={displayedTitle} />
       {displayedPage === 'choose_method' && (
         <div
@@ -302,11 +317,12 @@ export default function MainForm({
               fontSize: '1.35rem'
             }}
           >
-            <span>
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               <Icon icon="check-circle" style={{ marginRight: '0.6rem' }} />
               Google verified: <b>{verifiedEmail}</b>
             </span>
-            <span
+            <button
+              type="button"
               onClick={() => {
                 setErrorMessage('');
                 onSetEmail('');
@@ -314,14 +330,10 @@ export default function MainForm({
                 onSetIsGoogleSignup(false);
                 setDisplayedPage(googleClientId ? 'choose_method' : 'username');
               }}
-              style={{
-                cursor: 'pointer',
-                textDecoration: 'underline',
-                fontWeight: 600
-              }}
+              className={linkButtonClass}
             >
               Switch account
-            </span>
+            </button>
           </div>
           <Username
             fullWidth
@@ -330,16 +342,11 @@ export default function MainForm({
             onSetIsUsernameAvailable={onSetIsUsernameAvailable}
             onSetUsername={onSetUsername}
           />
-          <div
-            style={{
-              display: 'flex',
-              gap: '1rem',
-              marginTop: '1.8rem'
-            }}
-          >
-            <div style={{ flex: 1 }}>
-              <label>First Name</label>
+          <div className={fieldRowClass} style={{ marginTop: '1.8rem' }}>
+            <div>
+              <label htmlFor="signup-first-name">First name</label>
               <Input
+                id="signup-first-name"
                 maxLength={30}
                 hasError={Boolean(googleFirstnameError)}
                 value={firstname}
@@ -352,9 +359,10 @@ export default function MainForm({
                 </p>
               )}
             </div>
-            <div style={{ flex: 1 }}>
-              <label>Last Name</label>
+            <div>
+              <label htmlFor="signup-last-name">Last name</label>
               <Input
+                id="signup-last-name"
                 maxLength={30}
                 hasError={Boolean(googleLastnameError)}
                 value={lastname}
@@ -369,25 +377,21 @@ export default function MainForm({
             </div>
           </div>
           {userType === 'mentor' && (
-            <div
-              style={{
-                display: 'flex',
-                gap: '1rem',
-                marginTop: '1.2rem'
-              }}
-            >
-              <div style={{ flex: 1 }}>
-                <label>Class name</label>
+            <div className={fieldRowClass} style={{ marginTop: '1.2rem' }}>
+              <div>
+                <label htmlFor="signup-class-name">Class name</label>
                 <Input
+                  id="signup-class-name"
                   maxLength={50}
                   placeholder="Class name"
                   onChange={onSetClassLabel}
                   value={classLabel}
                 />
               </div>
-              <div style={{ flex: 1 }}>
-                <label>Branch name</label>
+              <div>
+                <label htmlFor="signup-branch-name">Branch name</label>
                 <Input
+                  id="signup-branch-name"
                   maxLength={50}
                   placeholder="Branch name"
                   onChange={onSetBranchName}
@@ -475,27 +479,18 @@ export default function MainForm({
         displayedPage !== 'choose_method' &&
         displayedPage !== 'username' && (
         <div style={{ marginTop: '2rem', textAlign: 'center' }}>
-          <a
-            style={{
-              display: 'inline-block',
-              cursor: 'pointer',
-              fontSize: '1.2rem',
-              fontWeight: 'bold'
-            }}
+          <button
+            type="button"
+            className={linkButtonClass}
             onClick={onBackToSelection}
-          >Actually, I'm not a teacher</a>
+          >
+            Actually, I'm not a teacher
+          </button>
         </div>
       )}
       {/* the same Back and Next as before, in the window's footer */}
       <ModalFooter>
-        <Button
-          variant="ghost"
-          style={{ marginRight: 'auto' }}
-          onClick={handlePrevious}
-        >
-          <Icon icon="chevron-left" />
-          <span>Back</span>
-        </Button>
+        <BackButton onClick={handlePrevious} />
         {displayedPage === 'choose_method' && (
           <Button variant="ghost" color="theme" onClick={onShowLoginForm}>
           I already have an account
@@ -503,14 +498,7 @@ export default function MainForm({
         )}
         {displayedPage !== 'choose_method' && (
           <Button
-            disabled={
-              (displayedPage === 'google_finish' && isGoogleFinishIncomplete) ||
-              (displayedPage === 'username' && !isUsernameAvailable) ||
-              (displayedPage === 'password' &&
-                (stringIsEmpty(password) || password !== reenteredPassword)) ||
-              (displayedPage === 'name_and_email' &&
-                isEmailAndNamePageIncomplete)
-            }
+            disabled={isPageIncomplete}
             loading={signingUp}
             onClick={handleNext}
           >
@@ -553,7 +541,25 @@ export default function MainForm({
     }
   }
 
+  // Enter in a field does what the footer's button does
+  function handleEnter(event: React.KeyboardEvent<HTMLDivElement>) {
+    const field = event.target as HTMLInputElement;
+    if (
+      event.key !== 'Enter' ||
+      event.nativeEvent.isComposing ||
+      field.tagName !== 'INPUT' ||
+      field.type === 'checkbox' ||
+      displayedPage === 'choose_method' ||
+      isPageIncomplete ||
+      signingUp
+    ) {
+      return;
+    }
+    handleNext();
+  }
+
   function handlePrevious() {
+    setErrorMessage('');
     if (displayedPage === 'choose_method') {
       return onBackToSelection();
     }
