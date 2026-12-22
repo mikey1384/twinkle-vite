@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Horizon, icons } from './art';
 import {
   audiences,
@@ -148,23 +148,26 @@ interface Editing {
 function Tools({
   section: k,
   editing,
+  shown,
   open,
   setOpen
 }: {
   section: Section;
   editing: Editing;
+  shown: Section[];
   open: boolean;
   setOpen: (section?: Section) => void;
 }) {
   const { p, update, studio } = editing;
-  const index = p.sectionOrder.indexOf(k);
+  const index = shown.indexOf(k);
   const off = p.hiddenSections.includes(k);
   const candidates = studio.candidates.filter((i) => i.section === k);
   const full = candidates.filter((i) => chosen(p, i)).length >= 30;
   function move(delta: number) {
-    const order = [...p.sectionOrder];
-    order.splice(index, 1);
-    order.splice(index + delta, 0, k);
+    // Move past the next section on screen, not past empty ones.
+    const order = p.sectionOrder.filter((x) => x !== k);
+    const next = order.indexOf(shown[index + delta]);
+    order.splice(delta < 0 ? next : next + 1, 0, k);
     update({ sectionOrder: order });
   }
   return (
@@ -185,7 +188,7 @@ function Tools({
           ↑
         </button>
         <button
-          disabled={index === 3}
+          disabled={index === shown.length - 1}
           aria-label={'Move ' + titles[k] + ' down'}
           onClick={() => move(1)}
         >
@@ -270,7 +273,9 @@ export function Edition({
   back?: () => void;
   notice?: string;
 }) {
-  const [open, setOpen] = useState<Section>();
+  const [opened, setOpen] = useState<Section>();
+  const open = editing && opened;
+  const added = useRef<Section | undefined>(undefined);
   const order = editing?.p.sectionOrder || view.groups.map((g) => g.section);
   // A plain color cover shows the member's own words instead of nothing.
   const texts = view.groups.flatMap((g) => g.items).filter((i) => i.excerpt);
@@ -279,14 +284,16 @@ export function Edition({
     !view.groups.some((g) => g.section === 'builds')
       ? texts.find((i) => i.section === 'comments') || texts[0]
       : undefined;
-  const itemsOf = (k: Section) =>
-    editing?.p.hiddenSections.includes(k)
-      ? editing.studio.candidates.filter(
-          (i) => i.section === k && chosen(editing.p, i)
-        )
-      : (view.groups.find((g) => g.section === k)?.items || []).filter(
-          (i) => editing || i !== quote
-        );
+  // The server's preview lags behind an edit and leaves hidden sections out.
+  // Until it has a section, show the member's picks.
+  const itemsOf = (k: Section) => {
+    const group = view.groups.find((g) => g.section === k);
+    if (editing && (!group || editing.p.hiddenSections.includes(k)))
+      return editing.studio.candidates.filter(
+        (i) => i.section === k && chosen(editing.p, i)
+      );
+    return (group?.items || []).filter((i) => editing || i !== quote);
+  };
   const shown = order.filter((k) => itemsOf(k).length || open === k);
   const empty = editing ? order.filter((k) => !shown.includes(k)) : [];
   return (
@@ -315,7 +322,7 @@ export function Edition({
             {view.banner && (
               <>
                 <Tile item={view.banner} />
-                {view.banner.title}
+                <span>{view.banner.title}</span>
                 <AppArt item={view.banner} className="cover-art" />
               </>
             )}
@@ -362,7 +369,16 @@ export function Edition({
           const off = editing?.p.hiddenSections.includes(k);
           const entries = itemsOf(k);
           return (
-            <section key={k} className={off ? 'off' : ''}>
+            <section
+              key={k}
+              className={off ? 'off' : ''}
+              ref={(el) => {
+                if (!el || added.current !== k) return;
+                added.current = undefined;
+                el.scrollIntoView({ block: 'center' });
+                el.querySelector('button')?.focus({ preventScroll: true });
+              }}
+            >
               <h2>
                 {marks[k]}
                 {titles[k]}
@@ -371,6 +387,7 @@ export function Edition({
                 <Tools
                   section={k}
                   editing={editing}
+                  shown={shown}
                   open={open === k}
                   setOpen={setOpen}
                 />
@@ -389,7 +406,19 @@ export function Edition({
         <div className="add flex">
           <strong>Add a section</strong>
           {empty.map((k) => (
-            <button key={k} onClick={() => setOpen(k)}>
+            <button
+              key={k}
+              onClick={() => {
+                added.current = k;
+                setOpen(k);
+                if (editing?.p.hiddenSections.includes(k))
+                  editing.update({
+                    hiddenSections: editing.p.hiddenSections.filter(
+                      (x) => x !== k
+                    )
+                  });
+              }}
+            >
               {marks[k]}
               {titles[k]}
             </button>

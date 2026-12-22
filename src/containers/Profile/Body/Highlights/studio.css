@@ -1104,9 +1104,20 @@
   grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
   gap: 0 32px;
 }
+.member-studio .edition .columns.single .body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.member-studio .hero .banner:has(.cover-art) > :not(.cover-art) {
+  visibility: hidden;
+}
+.member-studio .hero .quote:focus-visible {
+  outline-offset: -5px;
+}
 .member-studio .edition .body .app {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   justify-content: flex-start;
   padding: 0;
   overflow: hidden;
@@ -1221,6 +1232,9 @@
   }
   .member-studio .banner:not(:has(.cover-art)) {
     background-size: 180% 100%;
+  }
+  .member-studio .edition .body.mastery {
+    grid-template-columns: minmax(0, 1fr);
   }
   .member-studio .edition .body.mastery .stat + .stat {
     border-top: 1px solid var(--line);
