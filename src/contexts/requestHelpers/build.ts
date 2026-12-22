@@ -284,10 +284,12 @@ export default function buildRequestHelpers({
   async function prepareBuildRuntimeFileUpload({
     buildId,
     file,
+    moderate,
     token
   }: {
     buildId: number;
     file: File;
+    moderate?: boolean;
     token?: string;
   }) {
     const { data } = await request.post(
@@ -295,7 +297,8 @@ export default function buildRequestHelpers({
       {
         fileName: file.name,
         fileSize: file.size,
-        mimeType: file.type || null
+        mimeType: file.type || null,
+        ...(moderate === true ? { moderate: true } : {})
       },
       getBuildApiConfig(token)
     );
@@ -308,6 +311,7 @@ export default function buildRequestHelpers({
     uploadId,
     key,
     parts,
+    moderate,
     token
   }: {
     buildId: number;
@@ -315,6 +319,7 @@ export default function buildRequestHelpers({
     uploadId: string;
     key: string;
     parts: Array<{ ETag: string; PartNumber: number }>;
+    moderate?: boolean;
     token?: string;
   }) {
     const { data } = await request.post(
@@ -323,7 +328,8 @@ export default function buildRequestHelpers({
         assetId,
         uploadId,
         key,
-        parts
+        parts,
+        ...(moderate === true ? { moderate: true } : {})
       },
       getBuildApiConfig(token)
     );
@@ -557,11 +563,13 @@ export default function buildRequestHelpers({
   async function uploadBuildRuntimeFile({
     buildId,
     file,
+    moderate,
     token,
     onUploadProgress
   }: {
     buildId: number;
     file: File;
+    moderate?: boolean;
     token?: string;
     onUploadProgress?: (event: {
       file: File;
@@ -575,9 +583,20 @@ export default function buildRequestHelpers({
     const completed = await uploadBuildRuntimeMultipartFile({
       file,
       onUploadProgress,
-      prepare: () => prepareBuildRuntimeFileUpload({ buildId, file, token }),
+      prepare: () =>
+        prepareBuildRuntimeFileUpload({
+          buildId,
+          file,
+          ...(moderate === true ? { moderate: true } : {}),
+          token
+        }),
       complete: (payload) =>
-        completeBuildRuntimeFileUpload({ buildId, token, ...payload }),
+        completeBuildRuntimeFileUpload({
+          buildId,
+          token,
+          ...(moderate === true ? { moderate: true } : {}),
+          ...payload
+        }),
       abort: (assetId) =>
         abortBuildRuntimeFileUpload({
           buildId,
@@ -1969,6 +1988,17 @@ export default function buildRequestHelpers({
       const { data } = await request.post(
         `${URL}/build/${buildId}/runtime/rtc/ice-servers`,
         { buildId, sessionId },
+        {
+          ...getBuildRequestConfig({ maxRetries: 0 }),
+          headers: auth().headers
+        }
+      );
+      return data;
+    },
+    async requestBuildRuntimeVoiceIceServers() {
+      const { data } = await request.post(
+        `${URL}/build/runtime/rtc/voice-ice-servers`,
+        {},
         {
           ...getBuildRequestConfig({ maxRetries: 0 }),
           headers: auth().headers
@@ -6293,11 +6323,13 @@ export default function buildRequestHelpers({
     async uploadBuildRuntimeFiles({
       buildId,
       files,
+      moderate,
       token,
       onUploadProgress
     }: {
       buildId: number;
       files: File[];
+      moderate?: boolean;
       token?: string;
       onUploadProgress?: (event: {
         file: File;
@@ -6305,6 +6337,7 @@ export default function buildRequestHelpers({
         total: number;
       }) => void;
     }) {
+      let allFailedError: any = null;
       try {
         const normalizedFiles = Array.isArray(files)
           ? files.filter(isRuntimeUploadFileCandidate)
@@ -6317,12 +6350,18 @@ export default function buildRequestHelpers({
         }
 
         const assets = [];
-        const failed: Array<{ fileName: string; message: string }> = [];
+        const failed: Array<{
+          fileName: string;
+          message: string;
+          code?: string;
+          status?: number;
+        }> = [];
         for (const file of normalizedFiles) {
           try {
             const asset = await uploadBuildRuntimeFile({
               buildId,
               file,
+              ...(moderate === true ? { moderate: true } : {}),
               token,
               onUploadProgress
             });
@@ -6330,9 +6369,24 @@ export default function buildRequestHelpers({
               assets.push(asset);
             }
           } catch (error: any) {
+            const serverCode =
+              typeof error?.response?.data?.code === 'string'
+                ? error.response.data.code
+                : typeof error?.code === 'string'
+                  ? error.code
+                  : undefined;
+            const serverStatus =
+              Number(error?.response?.status || error?.status || 0) ||
+              undefined;
             failed.push({
               fileName: String(file?.name || 'file'),
-              message: String(error?.message || 'Upload failed')
+              message: String(
+                error?.response?.data?.error ||
+                  error?.message ||
+                  'Upload failed'
+              ),
+              ...(serverCode ? { code: serverCode } : {}),
+              ...(serverStatus ? { status: serverStatus } : {})
             });
           }
         }
@@ -6341,15 +6395,23 @@ export default function buildRequestHelpers({
           const error: any = new Error(
             failed[0]?.message || 'Failed to upload files.'
           );
-          error.code = 'build_runtime_upload_failed';
+          error.code = failed[0]?.code || 'build_runtime_upload_failed';
+          if (failed[0]?.status) {
+            error.status = failed[0].status;
+          }
           error.failed = failed;
-          throw error;
+          allFailedError = error;
         }
 
-        return failed.length > 0 ? { assets, failed } : { assets };
+        if (!allFailedError) {
+          return failed.length > 0 ? { assets, failed } : { assets };
+        }
       } catch (error) {
         return handleError(error);
       }
+      // Throw outside handleError so structured moderation codes (e.g.
+      // image_unsafe / image_review_unavailable) and `failed` survive intact.
+      throw allFailedError;
     },
 
     async listBuildRuntimeFiles({

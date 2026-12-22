@@ -175,7 +175,9 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'world:start-trade',
   'world:open-surface',
   'netcode:connect',
-  'netcode:disconnect'
+  'netcode:disconnect',
+  'voice:request',
+  'voice:hangup'
 ]);
 
 export function isMutatingPreviewRequestType(type: string) {

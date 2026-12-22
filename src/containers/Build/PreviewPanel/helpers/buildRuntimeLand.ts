@@ -18,6 +18,7 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:remove-entity',
   'land:set-rules',
   'land:check',
+  'land:plan',
   'land:history',
   'land:mine',
   'land:my-friends',
@@ -105,6 +106,7 @@ const LAND_OPERATIONS: Record<
     fields: ['cardId']
   },
   'land:check': { operation: 'check', scope: 'land:read', fields: ['key', 'priceId', 'trim'] },
+  'land:plan': { operation: 'plan', scope: 'land:read', fields: ['region', 'area'] },
   'land:my-friends': { operation: 'my-friends', scope: 'land:read', fields: [] },
   'land:app-friends': { operation: 'app-friends', scope: 'land:read', fields: [] },
   'land:set-app-friends': { operation: 'set-app-friends', scope: 'land:write', fields: ['friends'] },

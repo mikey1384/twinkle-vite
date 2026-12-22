@@ -64,6 +64,7 @@ import {
   endAiVoiceCall,
   resetVoiceDeliveries
 } from '~/helpers/aiVoiceCall';
+import { resetPeerVoiceCallForAccountChange } from '~/helpers/peerVoiceCall';
 import MinecraftVouchLink from './MinecraftVouchLink';
 import { stripClientUpdateReloadParam } from '~/helpers/clientUpdate';
 import { css } from '@emotion/css';
@@ -308,6 +309,7 @@ const MobileMenu = lazyWithRetry(() => import('./MobileMenu'));
 const Incoming = lazyWithRetry(() => import('./Stream/Incoming'));
 const Outgoing = lazyWithRetry(() => import('./Stream/Outgoing'));
 const AssistantDock = lazyWithRetry(() => import('./AssistantDock'));
+const PeerVoiceOverlay = lazyWithRetry(() => import('./PeerVoiceOverlay'));
 const AdminTelemetryWindow = lazyWithRetry(
   () => import('./AdminTelemetryWindow')
 );
@@ -992,6 +994,7 @@ export default function App() {
       void endAiVoiceCall(false).catch(() => {});
       aiVoiceSession.reset();
       resetVoiceDeliveries();
+      resetPeerVoiceCallForAccountChange();
       resetAssistantDock();
       resetAssistantConversations();
       closeQuickAsk();
@@ -2172,6 +2175,11 @@ export default function App() {
         {outgoingShown && !sessionAccessBlocked && (
           <Suspense fallback={null}>
             <Outgoing />
+          </Suspense>
+        )}
+        {!!userId && !sessionAccessBlocked && (
+          <Suspense fallback={null}>
+            <PeerVoiceOverlay />
           </Suspense>
         )}
         <div

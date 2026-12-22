@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   conversationLines,
   directHistory,
-  directPartner
+  directPartner,
+  formatWorldInboxTime,
+  resolveWorldInboxAvatarSrc
 } from '../src/helpers/worldInbox';
 import { bidPayload, plotLabel, validBid } from '../src/helpers/landTrade';
 import { coinConfirmText } from '../src/components/Build/Coins/coinConfirmText';
@@ -97,4 +100,82 @@ test('map and single purchases share one confirmation guard and cancellation del
   assert.throws(open);
   next(true);
   resetCoinBoxLimitsForTest();
+});
+test('directPartner carries real profilePicUrl and resolves avatar URLs with clean fallback', () => {
+  const withPic = directPartner(
+    {
+      ...channel,
+      numUnreads: 3,
+      members: [
+        { id: 5, username: 'Five', profilePicUrl: '/pictures/5.jpg' },
+        { id: 3, username: 'Three' }
+      ]
+    },
+    3
+  );
+  assert.deepEqual(withPic, {
+    id: 5,
+    username: 'Five',
+    profilePicUrl: '/pictures/5.jpg',
+    channelId: 9,
+    unread: 3
+  });
+  assert.equal(directPartner(channel, 3)?.profilePicUrl, null);
+  assert.equal(
+    resolveWorldInboxAvatarSrc('/pictures/5.jpg', 'https://cdn.example.com/'),
+    'https://cdn.example.com/pictures/5.jpg'
+  );
+  assert.equal(
+    resolveWorldInboxAvatarSrc('pictures/5.jpg', 'https://cdn.example.com'),
+    'https://cdn.example.com/pictures/5.jpg'
+  );
+  assert.equal(
+    resolveWorldInboxAvatarSrc(
+      'https://cdn.example.com/pictures/5.png',
+      'https://cdn.example.com'
+    ),
+    'https://cdn.example.com/pictures/5.png'
+  );
+  assert.equal(
+    resolveWorldInboxAvatarSrc('/img/default.png', 'https://cdn.example.com'),
+    '/img/default.png'
+  );
+  // Reject arbitrary external origins, http:, data:, blob:, and control chars
+  for (const unsafe of [
+    'https://img.example.com/5.png',
+    'http://cdn.example.com/5.png',
+    'data:image/svg+xml;utf8,<svg/>',
+    'blob:https://cdn.example.com/abc',
+    '//evil.example/5.png',
+    'pictures/5.jpg\r\n'
+  ]) {
+    assert.equal(
+      resolveWorldInboxAvatarSrc(unsafe, 'https://cdn.example.com'),
+      '',
+      `must reject unsafe avatar src: ${unsafe}`
+    );
+  }
+  assert.equal(resolveWorldInboxAvatarSrc('', 'https://cdn.example.com'), '');
+  assert.equal(resolveWorldInboxAvatarSrc(null, 'https://cdn.example.com'), '');
+  const now = new Date(2026, 11, 22, 15, 0, 0).getTime();
+  const sameDaySec = Math.floor(new Date(2026, 11, 22, 14, 15, 0).getTime() / 1000);
+  const olderSec = Math.floor(new Date(2026, 11, 20, 9, 30, 0).getTime() / 1000);
+  assert.ok(formatWorldInboxTime(sameDaySec, now).length > 0);
+  assert.ok(formatWorldInboxTime(olderSec, now).length > 0);
+  assert.equal(formatWorldInboxTime(Number.NaN, now), '');
+});
+
+test('WorldInbox clears blocked partner state and ignores Escape during IME composition', () => {
+  const source = readFileSync(
+    new URL('../src/components/WorldInbox/index.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.ok(
+    source.includes('e.defaultPrevented || e.isComposing || e.keyCode === 229'),
+    'WorldInbox Escape handler must guard defaultPrevented and IME composition'
+  );
+  assert.ok(
+    source.includes('if (!isStillAllowed) {\n      setPage(null);\n      select(null);'),
+    'WorldInbox must clear partner state when partner becomes blocked'
+  );
 });

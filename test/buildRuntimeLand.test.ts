@@ -55,6 +55,7 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:mine',
     'land:my-friends',
     'land:place-entity',
+    'land:plan',
     'land:plots',
     'land:remove-entity',
     'land:reset',
@@ -423,4 +424,28 @@ test('piece edits carry only the compare values and ordinary edit fields', () =>
   }, { signedIn: true, publicApp: true });
   assert.deepEqual(plan.body, body);
   assert.equal(plan.scope, 'land:write');
+});
+
+test('unified multi-rect land plan forwards only region and area, requires sign-in, and advertises land-area-plan', () => {
+  const area = { x0: -20, z0: -10, x1: 20, z1: 18 };
+  const plan = planLandRequest(
+    'land:plan',
+    { region: 'mountains1', area, userId: 9, coins: 0, grant: 'forged' },
+    { signedIn: true, publicApp: true }
+  );
+  assert.deepEqual(plan, {
+    operation: 'plan',
+    scope: 'land:read',
+    body: { region: 'mountains1', area },
+    publicRead: false,
+    guestToken: null
+  });
+  assert.equal(
+    planLandRequest('land:plan', { region: 'mountains1', area }, { signedIn: false, publicApp: true }).publicRead,
+    false
+  );
+  assert.equal(isMutatingPreviewRequestType('land:plan'), false);
+  assert.equal(hostSupportsFeature('land-area-plan'), true);
+  const bridge = readFileSync(new URL('../src/containers/Build/PreviewPanel/hooks/useHostBridge.ts', import.meta.url), 'utf8');
+  assert.ok(bridge.includes("case 'land:plan':"));
 });

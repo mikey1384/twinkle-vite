@@ -144,6 +144,14 @@ import {
   authorizeTwinkleContentNavigation
 } from '../helpers/twinkleContentNavigation';
 import { openAssistantDock } from '~/containers/App/AssistantDock/dockState';
+import {
+  getPeerVoiceSnapshot,
+  hangupPeerVoiceCall,
+  PEER_VOICE_AUDIO_DUCK_GAIN,
+  requestPeerVoiceCall,
+  subscribePeerVoice,
+  type PeerVoiceSnapshot
+} from '~/helpers/peerVoiceCall';
 import { createConceptLabFrameSource } from '~/helpers/conceptLab';
 import { runAppLinkBridgeRequest } from '../helpers/appLinkBridge';
 import {
@@ -572,6 +580,110 @@ export function useHostBridge({
     primaryIframeRef,
     runtimeOnly,
     secondaryIframeRef
+  ]);
+
+  useEffect(() => {
+    let lastDucked: boolean | null = null;
+    let lastIncomingCallId: string | null = null;
+    const isEligibleForVoiceEvents = (snap: PeerVoiceSnapshot) => {
+      if (authHostRef?.current || isInstanceRef.current) return false;
+      if (!previewHostVisibleRef.current) return false;
+      const viewer = getViewerInfo(previewAuth);
+      if (!viewer.isLoggedIn || viewer.accountKind !== 'member') return false;
+      const activeBuild = previewAuth.buildRef.current;
+      if (!activeBuild?.id) return false;
+      if (
+        !isOfficialTwinkleWorldBuild(activeBuild, {
+          adminUserId: ADMIN_USER_ID
+        })
+      ) {
+        return false;
+      }
+      if (
+        snap.ownerBuildId !== null &&
+        Number(snap.ownerBuildId) !== Number(activeBuild.id)
+      ) {
+        return false;
+      }
+      return true;
+    };
+
+    const syncPeerVoiceToFrames = (
+      snap: PeerVoiceSnapshot,
+      forceSync: boolean
+    ) => {
+      if (forceSync || snap.voiceDucked !== lastDucked) {
+        lastDucked = snap.voiceDucked;
+        postToPreviewFrames(
+          primaryIframeRef,
+          secondaryIframeRef,
+          previewFrameMetaRef,
+          {
+            source: 'twinkle-parent',
+            type: 'audio:duck',
+            payload: snap.voiceDucked
+              ? { ducked: true, gain: PEER_VOICE_AUDIO_DUCK_GAIN }
+              : { ducked: false }
+          }
+        );
+      }
+      if (!isEligibleForVoiceEvents(snap)) {
+        lastIncomingCallId = null;
+        return;
+      }
+      postToPreviewFrames(
+        primaryIframeRef,
+        secondaryIframeRef,
+        previewFrameMetaRef,
+        {
+          source: 'twinkle-parent',
+          type: 'voice:state',
+          payload: {
+            status: snap.status,
+            callId: snap.callId,
+            peer: snap.peer,
+            muted: snap.muted,
+            incoming: snap.incoming
+          }
+        }
+      );
+      const incomingId =
+        snap.status === 'incoming' && snap.incoming ? snap.incoming.callId : null;
+      if (incomingId && incomingId !== lastIncomingCallId) {
+        lastIncomingCallId = incomingId;
+        postToPreviewFrames(
+          primaryIframeRef,
+          secondaryIframeRef,
+          previewFrameMetaRef,
+          {
+            source: 'twinkle-parent',
+            type: 'voice:incoming',
+            payload: snap.incoming
+          }
+        );
+      } else if (!incomingId) {
+        lastIncomingCallId = null;
+      }
+    };
+
+    syncPeerVoiceToFrames(getPeerVoiceSnapshot(), true);
+    return subscribePeerVoice((next) => {
+      syncPeerVoiceToFrames(next, false);
+    });
+  }, [
+    authHostRef,
+    buildId,
+    previewAuth,
+    previewFrameMetaRef,
+    previewFrameReady.primary,
+    previewFrameReady.secondary,
+    previewFrameSources.primary,
+    previewFrameSources.secondary,
+    previewHostVisible,
+    primaryIframeRef,
+    runtimeOnly,
+    secondaryIframeRef,
+    userId
   ]);
 
   useEffect(() => {
@@ -3271,6 +3383,49 @@ export function useHostBridge({
           },
           previewMessageTargetOrigin
         );
+        const initialVoice = getPeerVoiceSnapshot();
+        sourceWindow.postMessage(
+          {
+            source: 'twinkle-parent',
+            type: 'audio:duck',
+            previewNonce: previewMessageNonce,
+            payload: initialVoice.voiceDucked
+              ? { ducked: true, gain: PEER_VOICE_AUDIO_DUCK_GAIN }
+              : { ducked: false }
+          },
+          previewMessageTargetOrigin
+        );
+        const initialViewer = getViewerInfo(previewAuth);
+        const initialBuild = previewAuth.buildRef.current;
+        const initialVoiceAllowed =
+          !authHostRef?.current &&
+          !isInstanceRef.current &&
+          previewHostVisibleRef.current &&
+          initialViewer.isLoggedIn &&
+          initialViewer.accountKind === 'member' &&
+          Boolean(initialBuild?.id) &&
+          isOfficialTwinkleWorldBuild(initialBuild, {
+            adminUserId: ADMIN_USER_ID
+          }) &&
+          (initialVoice.ownerBuildId === null ||
+            Number(initialVoice.ownerBuildId) === Number(initialBuild?.id));
+        if (initialVoiceAllowed) {
+          sourceWindow.postMessage(
+            {
+              source: 'twinkle-parent',
+              type: 'voice:state',
+              previewNonce: previewMessageNonce,
+              payload: {
+                status: initialVoice.status,
+                callId: initialVoice.callId,
+                peer: initialVoice.peer,
+                muted: initialVoice.muted,
+                incoming: initialVoice.incoming
+              }
+            },
+            previewMessageTargetOrigin
+          );
+        }
         sourceWindow.postMessage(
           {
             source: 'twinkle-parent',
@@ -4816,6 +4971,7 @@ export function useHostBridge({
             response = await requestRefs.uploadBuildRuntimeFilesRef.current({
               buildId: activeBuild.id,
               files: Array.isArray(payload?.files) ? payload.files : [],
+              ...(payload?.moderate === true ? { moderate: true } : {}),
               token: filesWriteToken
             });
             if (Array.isArray(response?.assets) && response.assets.length > 0) {
@@ -8725,6 +8881,7 @@ export function useHostBridge({
           case 'land:remove-entity':
           case 'land:set-rules':
           case 'land:check':
+          case 'land:plan':
           case 'land:history':
           case 'land:mine':
           case 'land:my-friends':
@@ -9113,6 +9270,95 @@ export function useHostBridge({
               }
             });
             response = { ok: true, assistant };
+            break;
+          }
+
+          case 'voice:request': {
+            if (authHostRef?.current) {
+              throw createPreviewBridgeError(
+                'Voice chat is available on Twinkle.',
+                'voice_unavailable'
+              );
+            }
+            if (
+              isInstanceRef.current ||
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              })
+            ) {
+              throw createPreviewBridgeError(
+                'Voice chat is not enabled for this app.',
+                'voice_unavailable'
+              );
+            }
+            if (
+              !previewAuth.userIdRef.current ||
+              isGuestViewerActive(previewAuth)
+            ) {
+              triggerGuestRestriction(previewAuth);
+              break;
+            }
+            const viewer = getViewerInfo(previewAuth);
+            if (!viewer.isLoggedIn || viewer.accountKind !== 'member') {
+              throw createPreviewBridgeError(
+                'Sign in to Twinkle to use voice chat.',
+                'twinkle_account_required'
+              );
+            }
+            // Fail-closed user gesture requirement so an app can never silently
+            // ring peers or trigger mic prompts on load.
+            if (
+              typeof navigator === 'undefined' ||
+              !(navigator as any).userActivation?.isActive
+            ) {
+              throw createPreviewBridgeError(
+                'Tap the Voice button directly to start a voice call.',
+                'user_gesture_required'
+              );
+            }
+            const targetUserId = Number(payload?.userId || 0);
+            if (!Number.isSafeInteger(targetUserId) || targetUserId <= 0) {
+              throw createPreviewBridgeError(
+                'Valid target userId is required.',
+                'voice_invalid_target'
+              );
+            }
+            // Never forward untrusted iframe-supplied username/profilePicUrl to
+            // the top-level host overlay; canonical identity comes from Twinkle.
+            response = await requestPeerVoiceCall({
+              userId: targetUserId,
+              buildId: activeBuild.id
+            });
+            break;
+          }
+
+          case 'voice:hangup': {
+            if (
+              authHostRef?.current ||
+              isInstanceRef.current ||
+              !previewHostVisibleRef.current ||
+              !isOfficialTwinkleWorldBuild(activeBuild, {
+                adminUserId: ADMIN_USER_ID
+              })
+            ) {
+              throw createPreviewBridgeError(
+                'Voice chat is not enabled for this app.',
+                'voice_unavailable'
+              );
+            }
+            const currentVoice = getPeerVoiceSnapshot();
+            if (
+              currentVoice.status !== 'idle' &&
+              currentVoice.ownerBuildId !== null &&
+              Number(currentVoice.ownerBuildId) !== Number(activeBuild.id)
+            ) {
+              throw createPreviewBridgeError(
+                'Only the app that started this voice call can end it.',
+                'voice_forbidden'
+              );
+            }
+            hangupPeerVoiceCall('app_hangup');
+            response = { ok: true };
             break;
           }
 

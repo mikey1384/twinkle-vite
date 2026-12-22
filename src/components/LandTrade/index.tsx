@@ -61,8 +61,11 @@ const card = css`
   .amount {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 10px;
     flex-wrap: wrap;
+  }
+  @media (max-width: 768px) {
+    --tw-btn-h-sm: 44px;
   }
   input {
     width: 10rem;
@@ -349,7 +352,9 @@ export default function LandTrade({
                       key={a}
                       size="sm"
                       color={
-                        a === 'sell' || a === 'takeover' ? 'success' : 'gray'
+                        a === 'sell' || a === 'takeover'
+                          ? 'success'
+                          : 'blueGray'
                       }
                       disabled={busy}
                       onClick={() => answer(o, a)}

@@ -223,6 +223,7 @@ registerMethods('build', [
   'requestBuildLand',
   'requestBuildLandPublic',
   'requestBuildRuntimeRtcIceServers',
+  'requestBuildRuntimeVoiceIceServers',
   'renewBuildRuntimeGrant',
   'requestBuildCardCraft',
   'requestBuildCardCraftPreview',

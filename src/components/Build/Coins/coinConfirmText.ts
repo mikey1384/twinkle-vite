@@ -20,8 +20,10 @@ export interface CoinBatchSummaryGroup {
   priceId: string;
   title: string;
   count: number;
-  unitCoins: number;
+  unitCoins: number | null;
   subtotalCoins: number;
+  totalBlocks?: number;
+  variableSize?: boolean;
 }
 export type CoinConfirmRequest =
   | {
@@ -189,6 +191,17 @@ export function coinConfirmText(request: CoinConfirmRequest) {
     const builderTotal = builders.reduce((sum, builder) => sum + builder.coins, 0);
     const builderList = coinBuilderList(request);
     const batchItems = request.summaryGroups.map((group) => {
+      if (group.variableSize || group.unitCoins === null) {
+        const label =
+          group.title ||
+          (typeof group.totalBlocks === 'number' && group.totalBlocks > 0
+            ? `${n(group.count)} land ${group.count === 1 ? 'parcel' : 'parcels'} (${n(group.totalBlocks)} blocks)`
+            : formatGroupLabel('land parcel', group.count));
+        return {
+          label,
+          amount: `${n(group.subtotalCoins)} Coins`
+        };
+      }
       const label = formatGroupLabel(group.title, group.count);
       if (group.unitCoins <= 0) {
         return { label, amount: '0 Coins' };

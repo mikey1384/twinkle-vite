@@ -1,6 +1,9 @@
+import { toTrustedHostAvatarUrl } from './buildProfilePicUrl';
+
 export interface Person {
   id: number;
   username: string;
+  profilePicUrl?: string | null;
   channelId?: number;
   unread?: number;
 }
@@ -26,10 +29,49 @@ export function directPartner(channel: any, viewerId: number): Person | null {
     ? {
         id,
         username: user.username,
+        profilePicUrl:
+          typeof user.profilePicUrl === 'string' && user.profilePicUrl.trim()
+            ? user.profilePicUrl.trim()
+            : null,
         channelId: Number(channel.id),
         unread: Number(channel.numUnreads) || 0
       }
     : null;
+}
+
+export function resolveWorldInboxAvatarSrc(
+  profilePicUrl: string | null | undefined,
+  cloudFrontBaseUrl: string
+): string {
+  return toTrustedHostAvatarUrl({
+    src: profilePicUrl,
+    cloudFrontBaseUrl
+  });
+}
+
+export function formatWorldInboxTime(
+  unixSeconds: number,
+  nowMs: number = Date.now()
+): string {
+  const date = new Date(unixSeconds * 1000);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date(nowMs);
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (sameDay) {
+    return date.toLocaleTimeString(undefined, {
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  }
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  });
 }
 
 // General is a possible fallback for a revoked channel. Never display it in a DM.
