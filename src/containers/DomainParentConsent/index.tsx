@@ -58,6 +58,7 @@ export default function DomainParentConsent() {
   const [confirmingNotMyChild, setConfirmingNotMyChild] = useState(initialNotMyChild);
   const [submitting, setSubmitting] = useState<'' | 'approve' | 'decline' | 'not_my_child'>('');
   const [error, setError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const decidingRef = useRef(false);
 
   useEffect(() => {
@@ -83,7 +84,7 @@ export default function DomainParentConsent() {
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, loadAttempt]);
 
   async function decide(approve: boolean, registrant?: RegistrantInput, autoRenew?: boolean) {
     // one answer at a time (a second tap waits for the first)
@@ -105,9 +106,19 @@ export default function DomainParentConsent() {
         window.location.assign(result.checkoutUrl);
         return;
       }
-      if (result?.included) setOrder((prev) => (prev ? { ...prev, included: true } : prev));
+      if (result?.included) {
+        // no Stripe page to come back from: follow the registration here
+        setOrder((prev) => (prev ? { ...prev, included: true } : prev));
+        setLoadAttempt((value) => value + 1);
+      }
       setDone(approve ? 'approved' : 'declined');
     } catch (e: any) {
+      // used elsewhere meanwhile, or the membership changed: show the price
+      if (e?.code === 'included_unavailable') {
+        setOrder((prev) => (prev ? { ...prev, includedAvailable: false, includedRenews: false } : prev));
+        setError(PARENT_TEXT[mode === 'both' ? 'ko' : mode].includedGone);
+        return;
+      }
       setError(e?.message || 'error');
     } finally {
       decidingRef.current = false;
@@ -170,12 +181,25 @@ export default function DomainParentConsent() {
       </>
     );
   const status = String(order?.status || '');
+  const includedStopped =
+    Boolean(order?.included && order.failureReason) && ['failed', 'refunded', 'cancelled'].includes(status);
   const isNotMyChildDone =
     done === 'not_my_child' || (status === 'parent_declined' && order?.failureReason === 'not_my_child');
   const stateMessage: { key?: string; title: React.ReactNode; body: React.ReactNode; verify?: string } | null = !order
     ? null
-    : done === 'approved'
-      ? { key: 'approved', title: t.approvedTitle, body: (order.included ? t.includedApprovedBody : t.approvedBody)(order.domain) }
+    : includedStopped
+      ? {
+          key: 'included-stopped',
+          title: t.includedStoppedTitle,
+          body: order.failureReason === 'refunded_before_paid' ? t.includedEndedBody : t.includedStoppedBody
+        }
+    : done === 'approved' && status !== 'live'
+      ? {
+          key: 'approved',
+          title: t.approvedTitle,
+          body: (order.included ? t.includedApprovedBody : t.approvedBody)(order.domain),
+          verify: order.included ? t.settingUpVerifyNote(order.pricingBasis === 'porkbun') : undefined
+        }
       : isNotMyChildDone
         ? {
             key: 'not-my-child',
@@ -221,7 +245,7 @@ export default function DomainParentConsent() {
           stateKey={stateMessage.key}
           title={stateMessage.title}
           body={stateMessage.body}
-          celebrate={status === 'live' || done === 'approved'}
+          celebrate={status === 'live' || (done === 'approved' && !includedStopped)}
           note={
             stateMessage.verify
               ? stateMessage.verify

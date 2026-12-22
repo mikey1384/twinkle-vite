@@ -201,7 +201,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
   // request that the parent's page starts with
   const [autoRenew, setAutoRenew] = useState(true);
   // later years of an included address: only with a clear yes
-  const [includedRenew, setIncludedRenew] = useState(false);
+  // for the one name (and price) it was turned on for
+  const [includedRenewFor, setIncludedRenewFor] = useState('');
   const [owner, setOwner] = useState<OwnerDetails>(() => emptyOwnerDetails(guessCountry()));
   // the phone as typed; owner.phone is the E.164 number made from it
   const [ownerPhone, setOwnerPhone] = useState<PhoneDraft>(() => ({ country: owner.country, national: '' }));
@@ -694,7 +695,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         agreed: ownerAgreed,
         priceCents: idea.priceCents,
         saveDetails: savedDetailsRef.current !== 'forgotten',
-        autoRenew: included(idea) ? includedRenew : purchase?.renews ? autoRenew : undefined,
+        autoRenew: included(idea) ? includedRenewFor === idea.domain : purchase?.renews ? autoRenew : undefined,
         useIncluded: included(idea) || undefined,
         emailToken: emailToken && emailToken.email === typedEmail ? emailToken.token : undefined,
         lang: checkoutLang
@@ -717,7 +718,13 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     } catch (e: any) {
       if (!request.current()) return;
       // used elsewhere meanwhile, or the membership changed: show what's true now
-      if (e?.code === 'included_unavailable') setPurchase((prev) => (prev ? { ...prev, includedAvailable: false } : prev));
+      // (a price they haven't agreed to, so nothing stays ticked or turned on)
+      if (e?.code === 'included_unavailable') {
+        setPurchase((prev) => (prev ? { ...prev, includedAvailable: false } : prev));
+        setAutoRenew(false);
+        setIncludedRenewFor('');
+        setOwnerAgreed(false);
+      }
       // the code's token expired (or account email is no longer verified): confirm again
       if (e?.code === 'email_unverified') {
         setAccountEmail(null);
@@ -725,7 +732,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
         setCodeSentTo('');
         setCodeProblem('');
       }
-      setOwnerProblem(e?.message || '');
+      setOwnerProblem(e?.code === 'included_unavailable' ? t.includedGone : e?.message || '');
     } finally {
       request.release();
       setPaying(false);
@@ -1031,6 +1038,17 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
     : purchase.buyer === 'self'
       ? { mode: 'self', on: autoRenew, onChange: setAutoRenew }
       : { mode: 'request', on: autoRenew, onChange: setAutoRenew };
+  const renewalFor = (idea: { domain: string }): RenewalView =>
+    !included(idea)
+      ? renewalView
+      : purchase?.includedRenews
+        ? {
+            mode: 'self',
+            included: true,
+            on: includedRenewFor === idea.domain,
+            onChange: (on) => setIncludedRenewFor(on ? idea.domain : '')
+          }
+        : { mode: 'off', included: true };
   // One Ask button per step, attached to the companion's tip (Mikey 11-29).
   const help = (label: string, excerpt: string) => (
     <AskAgentButton showLabelOnMobile label={t.askHelp} context={askContext(label, excerpt)} />
@@ -1059,7 +1077,11 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
       case 'owner':
         return help(
           'buying my app’s web address',
-          `Step: entering the owner's details for ${step.idea.domain} (the owner is the domain's legal owner), then paying on Stripe. Auto-renew: ${autoRenew ? 'on' : 'off'}.`
+          `Step: entering the owner's details for ${step.idea.domain} (the owner is the domain's legal owner), ${
+            included(step.idea)
+              ? `then registering it. The first year is included with their Family Membership, so nothing is paid now. Auto-renew from the second year: ${includedRenewFor === step.idea.domain ? 'on' : 'off'}`
+              : `then paying on Stripe. Auto-renew: ${autoRenew ? 'on' : 'off'}`
+          }.`
         );
       case 'sent':
         return help('waiting for my parent', `Step: ${step.idea.domain} was sent to a parent; waiting for them to approve and pay.`);
@@ -1173,11 +1195,13 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           onBuy={(idea) => {
             setError('');
             setOwnerProblem('');
+            // agreed for one name and its price only
+            setOwnerAgreed(false);
             setStep(purchase?.buyer === 'self' ? { kind: 'owner', idea } : { kind: 'parent', idea });
           }}
           onUseOwn={info?.customDomainsEnabled ? () => setStep({ kind: 'connect' }) : undefined}
           onMoreIdeas={() => void loadIdeas({ more: true })}
-          renewal={renewalView}
+          renewalFor={renewalFor}
           busy={searchBusy}
           partial={searchPartial}
         />
@@ -1204,13 +1228,7 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
           idea={step.idea}
           details={owner}
           agreed={ownerAgreed}
-          renewal={
-            !included(step.idea)
-              ? renewalView
-              : purchase?.includedRenews
-                ? { mode: 'self', included: true, on: includedRenew, onChange: setIncludedRenew }
-                : { mode: 'off', included: true }
-          }
+          renewal={renewalFor(step.idea)}
           busy={paying}
           forgetting={forgettingSaved}
           problem={ownerProblem}
@@ -1273,6 +1291,8 @@ export default function DomainCheckoutPage({ buildId }: { buildId: number }) {
             }}
             onTryAgain={() => {
               setOrder(null);
+              // an included address that couldn't be registered is theirs again: ask anew
+              setPurchase(null);
               navigate(
                 explicitCheckoutLang
                   ? `/build/${buildId}/domain?lang=${explicitCheckoutLang}`

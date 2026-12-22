@@ -417,7 +417,7 @@ export function FindView({
   forParent = false,
   buyerKnown = true,
   typedNotice = null,
-  renewal = { mode: 'off' },
+  renewalFor = () => ({ mode: 'off' }),
   busy = null,
   partial = false,
   ask
@@ -439,7 +439,8 @@ export function FindView({
   onBack?: () => void;
   // an under-18 member: the next step asks a parent
   forParent?: boolean;
-  renewal?: RenewalView;
+  // per name: a Family Membership covers only .app and .com
+  renewalFor?: (idea: DomainIdeaView) => RenewalView;
   // false until the page knows who buys (the steps differ for a kid)
   buyerKnown?: boolean;
   typedNotice?: TypedDomainNotice | null;
@@ -502,14 +503,14 @@ export function FindView({
       progress={buyerKnown ? buyProgress(t, 0, forParent) : null}
       aside={
         selected ? (
-          <OrderSummary t={t} idea={selected} renewal={renewal} onUseOwn={onUseOwn} />
+          <OrderSummary t={t} idea={selected} renewal={renewalFor(selected)} onUseOwn={onUseOwn} />
         ) : loading ? (
           <SummarySkeleton heading={t.summaryHeading} />
         ) : (
           <SummaryCard heading={t.summaryToday} domain={freeHost} checks={[t.summaryFreeNow]} notes={[{ icon: 'info', text: honestNote(t, onUseOwn) }]} />
         )
       }
-      mobileSummary={selected ? <OrderMobileSummary t={t} idea={selected} renewal={renewal} onUseOwn={onUseOwn} /> : null}
+      mobileSummary={selected ? <OrderMobileSummary t={t} idea={selected} renewal={renewalFor(selected)} onUseOwn={onUseOwn} /> : null}
       actions={
         <StepActions back={onBack ? { label: t.back, onClick: onBack } : null}>
           {selected && <PrimaryButton onClick={() => onBuy(selected)}>{t.next}</PrimaryButton>}
@@ -599,11 +600,11 @@ export function FindView({
                         </span>
                       </span>
                       <span className={resultPriceClass}>
-                        <b>{usd(idea.priceCents)}</b>
-                        <small>{idea.approxKrw ? t.approxKrw(krw(idea.approxKrw)) : t.perYearShort}</small>
+                        <b>{usd(renewalFor(idea).included ? 0 : idea.priceCents)}</b>
+                        <small>{renewalFor(idea).included ? t.includedShort : idea.approxKrw ? t.approxKrw(krw(idea.approxKrw)) : t.perYearShort}</small>
                       </span>
                     </label>
-                    {on && (
+                    {on && !renewalFor(idea).included && (
                       <div className={resultRevealClass}>
                         <Reveal label={t.whatsInPrice} defaultOpen={openBreakdownFor === idea.domain}>
                           {breakdownText(t, idea)}
@@ -827,7 +828,7 @@ export function OwnerDetailsView({
   }
   const tips = [t.tipOwner, t.tipContact, t.tipAddress, t.tipReview];
   const titles = [t.ownerNameTitle, t.contactTitle, t.addressTitle, renewal.included ? t.includedReviewTitle : t.reviewTitle];
-  const leads = [t.nameGroupNote, t.contactGroupNote, t.ownerPrivate, saved === 'saved' ? t.savedLead : t.ownerIntro];
+  const leads = [t.nameGroupNote, t.contactGroupNote, t.ownerPrivate, saved === 'saved' ? t.savedLead : renewal.included ? t.includedOwnerIntro : t.ownerIntro];
   return (
     <CheckoutLayout
       stepKey={`owner-${page}`}
@@ -1031,7 +1032,7 @@ export function OwnerDetailsView({
                 </>
               )}
             </p>
-            {renewal.mode === 'self' && renewal.on && !renewal.included && <Notice>{t.renewsCheckout(firstRenewalLabel(t === ADDRESS_TEXT.ko ? 'ko' : 'en'), usd(idea.priceCents))}</Notice>}
+            {renewal.mode === 'self' && renewal.on && <Notice>{(renewal.included ? t.includedRenewal : t.renewsCheckout)(firstRenewalLabel(t === ADDRESS_TEXT.ko ? 'ko' : 'en'), usd(idea.priceCents))}</Notice>}
             {idea.pricingBasis !== 'porkbun' && !renewal.included ? <Notice>{t.cheaperElsewhere}</Notice> : null}
             <label className={consentClass}>
               <input type="checkbox" checked={agreed} onChange={(event) => onAgree(event.target.checked)} />
@@ -1218,10 +1219,13 @@ export function GoingLiveView({
   title,
   body,
   priceCents,
+  included = false,
   progress,
   onClose
 }: StepBase & {
   domain: string;
+  // a Family Membership covers it: nothing was paid
+  included?: boolean;
   // the order's price (the receipt beside the steps)
   priceCents?: number;
   // how many of Paid, Registered, Secure, Live are done (from the order)
@@ -1232,12 +1236,12 @@ export function GoingLiveView({
   body?: string;
   onClose: () => void;
 }) {
-  const fallback = [t.stepPaid, t.stepRegistered, t.stepSecure, t.stepLive].map((label, index) => ({
+  const fallback = [included ? t.stepIncluded : t.stepPaid, t.stepRegistered, t.stepSecure, t.stepLive].map((label, index) => ({
     label,
     state: index < reached ? 'done' : index === reached ? 'current' : 'todo'
   }));
   const steps = progress?.steps.length
-    ? progress.steps.map((step) => ({ label: stepLabel(t, step.key, step.state), state: step.state as string }))
+    ? progress.steps.map((step) => ({ label: stepLabel(t, step.key, step.state, included), state: step.state as string }))
     : fallback;
   const currentStep = steps.find((step) => step.state === 'current' || step.state === 'problem') || steps[steps.length - 1];
   return (
@@ -1472,7 +1476,14 @@ function ResumeView({
 }
 
 // The Modal-free title for an order's current stage (the dialog's name).
+// An address their membership covers that couldn't be registered: nothing was
+// paid, so nothing is refunded.
+function includedOrderStopped(order: DomainOrderView) {
+  return Boolean(order.included && order.failureReason) && ['refunded', 'refunding', 'stopped'].includes(order.stage);
+}
+
 export function orderStatusTitle(t: AddressText, order: DomainOrderView) {
+  if (includedOrderStopped(order)) return t.includedStoppedTitle(order.domain);
   if (order.stage === 'live') return t.liveTitle(order.domain);
   if (order.stage === 'one_step_left') return t.orderYoursTitle(order.domain);
   if (order.stage === 'paused_verification') return t.pausedOrderTitle(order.domain);
@@ -1655,7 +1666,7 @@ function VerifyEmailOrderView({
           <h1 id={CHECKOUT_TITLE_ID} tabIndex={-1} className={orderYoursTitleClass}>
             {t.orderYoursTitle(order.domain)}
           </h1>
-          <p className={orderYoursSubClass}>{t.orderYoursSubtitle}</p>
+          <p className={orderYoursSubClass}>{order.included ? t.includedYoursSubtitle : t.orderYoursSubtitle}</p>
         </div>
       </div>
       <p className={srOnlyClass} role="status">
@@ -2038,7 +2049,8 @@ export function OrderStatusView({
       />
     );
   }
-  if (order.stage === 'refunded') {
+  const stoppedIncluded = includedOrderStopped(order);
+  if (order.stage === 'refunded' || stoppedIncluded) {
     const why =
       order.failureReason === 'taken'
         ? t.whyTaken(order.domain)
@@ -2050,9 +2062,15 @@ export function OrderStatusView({
         t={t}
         assistant={assistant}
         stepKey="refunded"
-        title={t.refundedTitle}
+        title={stoppedIncluded ? t.includedStoppedTitle(order.domain) : t.refundedTitle}
         tip={t.tipOops}
-        body={t.refundedBody(order.domain, usd(order.priceCents), why)}
+        body={
+          !stoppedIncluded
+            ? t.refundedBody(order.domain, usd(order.priceCents), why)
+            : order.failureReason === 'refunded_before_paid'
+              ? t.includedEndedBody
+              : t.includedStoppedBody(why)
+        }
         primaryLabel={t.tryAgain}
         onPrimary={onTryAgain}
         secondaryLabel={t.close}
@@ -2064,7 +2082,7 @@ export function OrderStatusView({
     return <MessageView t={t} assistant={assistant} stepKey="refunding" title={t.refundingTitle} tip={t.tipOops} body={t.refundingBody(usd(order.priceCents))} primaryLabel={t.close} onPrimary={onClose} />;
   }
   if (order.stage === 'support') {
-    return <MessageView t={t} assistant={assistant} stepKey="support" title={t.supportTitle(order.domain)} body={t.supportBody} primaryLabel={t.close} onPrimary={onClose} />;
+    return <MessageView t={t} assistant={assistant} stepKey="support" title={t.supportTitle(order.domain)} body={order.included ? t.includedSupportBody : t.supportBody} primaryLabel={t.close} onPrimary={onClose} />;
   }
   if (order.stage === 'setting_up') {
     return (
@@ -2074,6 +2092,7 @@ export function OrderStatusView({
         error={refreshError}
         domain={order.domain}
         priceCents={order.priceCents}
+        included={order.included}
         reached={order.status === 'registered' ? 2 : 1}
         progress={effectiveProgress}
         onClose={onClose}

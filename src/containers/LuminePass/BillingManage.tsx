@@ -421,7 +421,11 @@ export default function BillingManage({
                                   ? '사용함'
                                   : 'Used'
                                 : sub.includedDomainEligible
-                                ? lang === 'ko'
+                                ? sub.buyerKind === 'self'
+                                  ? lang === 'ko'
+                                    ? '.app 또는 .com 1개, 첫 1년 무료. 앱의 주소 화면에서 고르실 수 있습니다.'
+                                    : 'One .app or .com, free for its first year. Pick it on your app’s address page.'
+                                  : lang === 'ko'
                                   ? '.app 또는 .com 1개, 첫 1년 무료. 자녀가 앱의 주소 화면에서 고르면 이메일로 확인을 요청드립니다.'
                                   : 'One .app or .com, free for its first year. Your child picks it on their app’s address page, and we email you to approve.'
                                 : lang === 'ko'

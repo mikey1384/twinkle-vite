@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { PARENT_TEXT } from '~/components/Build/AppAddress/text';
 import { usd, krw, cheaperClaim, siteNames, type PriceComparisonView } from '~/components/Build/AppAddress/checkout/model';
@@ -149,6 +149,15 @@ export default function ParentConsentView({
   const canRenew = included ? Boolean(order.includedRenews) : Boolean(order.renews);
   const [autoRenew, setAutoRenew] = useState(!included && order.autoRenewRequested !== false);
   const renewing = canRenew && autoRenew;
+  // the membership stopped covering it while this page was open: the price is
+  // new, so nothing agreed before it counts
+  const wasIncludedRef = useRef(included);
+  useEffect(() => {
+    if (wasIncludedRef.current === included) return;
+    wasIncludedRef.current = included;
+    setAdult(false);
+    setAutoRenew(false);
+  }, [included]);
   const [page, setPage] = useState<Page>(startPage);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const langs: Array<'ko' | 'en'> = mode === 'both' ? ['ko', 'en'] : [mode];
