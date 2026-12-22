@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
+import BackButton from '~/containers/Signin/BackButton';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import ModalFooter from '~/components/Modal/Footer';
@@ -366,14 +367,7 @@ function Footer({
 }) {
   return (
     <ModalFooter>
-      <Button
-        variant="ghost"
-        color="neutral"
-        style={{ marginRight: 'auto' }}
-        onClick={onBack}
-      >
-        Back
-      </Button>
+      <BackButton onClick={onBack} />
       {children}
     </ModalFooter>
   );

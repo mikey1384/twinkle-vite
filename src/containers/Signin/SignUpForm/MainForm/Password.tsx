@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Input from '~/components/Texts/Input';
 import { isValidPassword, stringIsEmpty } from '~/helpers/stringHelpers';
-import { Color } from '~/constants/css';
 
 export default function Password({
   forStudentCard = false,
@@ -84,7 +83,7 @@ export default function Password({
           {showReenterField && (
             <div style={{ marginTop: '1rem' }}>
               <div>
-                <label>Re-enter Password</label>
+                <label>Re-enter password</label>
               </div>
               <Input
                 value={reenteredPassword}
@@ -104,7 +103,7 @@ export default function Password({
             <p
               style={{
                 marginTop: '1rem',
-                color: Color.green(),
+                color: 'var(--tw-success-ink, #15803d)',
                 fontWeight: 'bold'
               }}
             >

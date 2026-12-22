@@ -67,11 +67,11 @@ export default function EmailSection({
   }, [email, onSetHasEmailError, userType]);
 
   return (
-    <section style={{ marginTop: '2rem' }}>
+    <section style={{ marginTop: '1.4rem' }}>
       <label>
         {userType === 'student'
           ? emailYoursOrYourParentsLabel
-          : 'Work Email Address'}
+          : 'Work email'}
       </label>
       <Input
         value={email}

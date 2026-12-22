@@ -212,19 +212,20 @@ export default function GoogleAuthButton({
         <div
           className={css`
             width: 100%;
-            max-width: 34rem;
+            max-width: calc(440 * var(--px));
             display: flex;
             align-items: center;
             gap: 1rem;
             margin-bottom: 1.2rem;
-            color: ${Color.gray()};
-            font-size: 1.3rem;
+            color: var(--tw-muted, #64748b);
+            font-size: calc(13 * var(--px));
+            font-weight: 600;
             &::before,
             &::after {
               content: '';
               flex: 1;
               height: 1px;
-              background: var(--ui-border);
+              background: var(--tw-line, #e2e8f0);
             }
           `}
         >

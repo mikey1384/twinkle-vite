@@ -41,7 +41,7 @@ export default function RestoreAccount({
   }, [matchingAccount, section]);
 
   const headerTitle = useMemo(() => {
-    if (section === 'username') return 'No problem! We are here to help';
+    if (section === 'username') return "No problem! We're here to help";
     if (section === 'email') {
       if (matchingAccount?.emailHint || matchingAccount?.verifiedEmailHint) {
         return `Email confirmation`;

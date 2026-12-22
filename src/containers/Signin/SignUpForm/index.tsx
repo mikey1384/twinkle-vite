@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Button from '~/components/Button';
+import BackButton from '../BackButton';
 import MainForm from './MainForm';
 import SecretPassPhrase from './SecretPassPhrase';
 import InvitePass from './InvitePass';
@@ -12,7 +13,6 @@ import GuardianConsent from './GuardianConsent';
 import ClassCodeEntry from '~/containers/Classrooms/ClassCodeEntry';
 import AskTeacher from '~/containers/Classrooms/AskTeacher';
 import { getClassAsk } from '~/containers/Classrooms/shared';
-import Icon from '~/components/Icon';
 import ModalFooter from '~/components/Modal/Footer';
 import { useAppContext } from '~/contexts';
 import {
@@ -339,14 +339,7 @@ export default function SignUpForm({
       {!otherWay && !userType && (
         <ModalFooter>
           {stepBack && (
-            <Button
-              variant="ghost"
-              style={{ marginRight: 'auto' }}
-              onClick={stepBack}
-            >
-              <Icon icon="chevron-left" />
-              <span>Back</span>
-            </Button>
+            <BackButton onClick={stepBack} />
           )}
           <Button variant="ghost" color="theme" onClick={onShowLoginForm}>
             {iAlreadyHaveAnAccountLabel}

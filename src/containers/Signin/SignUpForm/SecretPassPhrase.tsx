@@ -78,7 +78,11 @@ export default function SecretPassPhrase({
         <p role="alert" className={errorClass}>
           {errorMessage}
         </p>
-      ) : null}
+      ) : (
+        <p className={noteClass}>
+          We check it as you type, and move on when it's right.
+        </p>
+      )}
     </div>
   );
 }

@@ -11,8 +11,8 @@ import {
 } from '../../stepStyles';
 import ClassHint from '~/containers/Classrooms/ClassHint';
 
-const firstNameLabel = 'First Name';
-const lastNameLabel = 'Last Name';
+const firstNameLabel = 'First name';
+const lastNameLabel = 'Last name';
 const whatIsYourFirstNameLabel = 'What is your first name?';
 const whatIsYourLastNameLabel = 'What is your last name?';
 

@@ -512,7 +512,6 @@ export default function MainForm({
                 isEmailAndNamePageIncomplete)
             }
             loading={signingUp}
-            color={isOnFinalPage ? 'success' : 'theme'}
             onClick={handleNext}
           >
             <span>

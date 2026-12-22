@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
+import BackButton from '~/containers/Signin/BackButton';
 import ModalFooter from '~/components/Modal/Footer';
 import Input from '~/components/Texts/Input';
 import { useAppContext } from '~/contexts';
@@ -42,14 +43,7 @@ export default function ClassCodeEntry({ onBack }: { onBack: () => void }) {
         at your teacher’s QR code instead.
       </p>
       <ModalFooter>
-        <Button
-          variant="ghost"
-          color="neutral"
-          style={{ marginRight: 'auto' }}
-          onClick={onBack}
-        >
-          Back
-        </Button>
+        <BackButton onClick={onBack} />
         <Button color="theme" disabled={!valid} onClick={handleGo}>
           Join class
         </Button>
