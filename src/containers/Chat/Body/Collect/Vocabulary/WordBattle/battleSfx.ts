@@ -12,6 +12,7 @@ export type BattleSound =
   | 'boss'
   | 'select'
   | 'hit'
+  | 'crit'
   | 'counter'
   | 'defeat'
   | 'ranAway'
@@ -57,6 +58,13 @@ export function playBattleSound(sound: BattleSound) {
       playThump(0.9);
       playWhoosh(0.12, 0.18, 0, 3000, 900);
       playNote(88, { at: 0.05, instrument: 'glock', level: 0.12, hold: 0.15 });
+      return;
+    case 'crit':
+      // a heavier hit with a bright two-note ring on top
+      playThump(1.45);
+      playWhoosh(0.14, 0.2, 0, 4200, 800);
+      playNote(88, { at: 0.03, instrument: 'glock', level: 0.15, hold: 0.12 });
+      playNote(95, { at: 0.1, instrument: 'glock', level: 0.15, hold: 0.24 });
       return;
     case 'counter':
       playThump(1.4);

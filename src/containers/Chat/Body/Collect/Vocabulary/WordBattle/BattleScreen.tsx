@@ -1278,12 +1278,11 @@ export default function BattleScreen({
                 sub: event.staggered ? 'FEVER + BREAK 1.5×' : 'FULL MOMENTUM'
               });
             }
+          } else if (event.kind === 'attack' && event.crit) {
+            playBattleSound('crit');
+            triggerImpactPunch();
           } else {
             playBattleSound(event.kind === 'attack' && event.weaknessHit ? 'guardCrack' : 'hit');
-            if (event.kind === 'attack' && event.crit) {
-              setShake(true);
-              setTimeout(() => mounted.current && setShake(false), 450);
-            }
           }
           showMeters();
           break;
