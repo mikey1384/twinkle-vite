@@ -71,31 +71,25 @@ function SubmissionForm({
   const [team, setTeam] = useState<Team | null | undefined>();
   const [lookupFailed, setLookupFailed] = useState(false);
   const [lookup, setLookup] = useState(0);
-  const [audience, setAudience] = useState('private');
+  const [audience, setAudience] = useState<'team' | 'private'>('team');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const request = useRef<{ key: string; id: string } | null>(null);
+  // With Team Chat on, a suggestion belongs in the project's main chat unless
+  // the member picks Private. If we couldn't check, the server decides.
+  const canChooseTeam = Boolean(team) || lookupFailed;
+  const toTeam = canChooseTeam && audience === 'team';
+  const shareTeam = toTeam ? team : null;
   const note = drafts[audience] || '';
-  const shareTeam =
-    team && audience === String(team.bindingId) ? team : null;
-  // Team Chat is the default only until the member picks an audience or starts
-  // writing. A later lookup must never move a private note into the team.
-  const audienceSettled = useRef(false);
-  audienceSettled.current =
-    audienceSettled.current || Object.values(drafts).some((text) => text.trim());
 
   useEffect(() => {
     let active = true;
     loadTarget({ buildId: rootBuildId, contributionBuildId: branchBuildId })
       .then((result: { team: Team | null }) => {
         if (!active) return;
-        const target: Team | null = result?.team || null;
         setLookupFailed(false);
-        setTeam(target);
-        if (target && !audienceSettled.current)
-          setAudience(String(target.bindingId));
+        setTeam(result?.team || null);
       })
       .catch(() => {
-        // Sending privately still works, but say why Team Chat isn't offered.
         if (!active) return;
         setLookupFailed(true);
         setTeam((current) => current || null);
@@ -170,11 +164,13 @@ function SubmissionForm({
               ? 'Finding where you can share…'
               : shareTeam
                 ? `Everyone in this chat can read your note. ${ownerCopy.ownerName} can review your changes.`
-                : `Only ${ownerCopy.ownerName} will get your note and changes.`}
+                : toTeam
+                  ? `If Team Chat is on, everyone in it can read your note. If not, only ${ownerCopy.ownerName} gets it.`
+                  : `Only ${ownerCopy.ownerName} will get your note and changes.`}
           </span>
         </div>
       </div>
-      {team && (
+      {canChooseTeam && (
         <div
           className={audienceClass}
           role="group"
@@ -183,16 +179,16 @@ function SubmissionForm({
           <button
             type="button"
             disabled={sending}
-            aria-pressed={!!shareTeam}
-            onClick={() => chooseAudience(String(team.bindingId))}
+            aria-pressed={toTeam}
+            onClick={() => setAudience('team')}
           >
-            Team Chat · {team.channelName || 'Project team'}
+            Team Chat{team ? ` · ${team.channelName || 'Project team'}` : ''}
           </button>
           <button
             type="button"
             disabled={sending}
-            aria-pressed={!shareTeam}
-            onClick={() => chooseAudience('private')}
+            aria-pressed={!toTeam}
+            onClick={() => setAudience('private')}
           >
             Private · {ownerCopy.ownerName}
           </button>
@@ -212,14 +208,18 @@ function SubmissionForm({
       )}
       {team !== undefined && (
         <Textarea
-          key={audience}
+          key={toTeam ? 'team' : 'private'}
           className={noteClass}
           minRows={2}
           placeholder="Tell them what you changed (optional)"
           value={note}
           onChange={(event: any) => {
-            if (!sending)
-              setDrafts({ ...drafts, [audience]: event.target.value });
+            if (sending) return;
+            // A note written while only the owner would get it stays private,
+            // even if Team Chat turns on before it's sent.
+            const writtenFor = toTeam ? 'team' : 'private';
+            setAudience(writtenFor);
+            setDrafts({ ...drafts, [writtenFor]: event.target.value });
           }}
         />
       )}
@@ -272,24 +272,27 @@ function SubmissionForm({
             disabled={sending || team === undefined}
             onClick={handleSend}
           >
-            {shareTeam ? 'Share in Team Chat' : ownerCopy.actionLabel}
+            {shareTeam
+              ? 'Share in Team Chat'
+              : toTeam
+                ? 'Share update'
+                : ownerCopy.actionLabel}
           </GameCTAButton>
         </div>
       </div>
     </div>
   );
 
-  function chooseAudience(next: string) {
-    audienceSettled.current = true;
-    setAudience(next);
-  }
-
   async function handleSend() {
     if (sending || team === undefined) return;
     setSending(true);
     setError('');
     try {
-      const key = JSON.stringify([revisionHash, audience, note.trim()]);
+      const key = JSON.stringify([
+        revisionHash,
+        toTeam ? shareTeam?.bindingId || 'auto' : 'private',
+        note.trim()
+      ]);
       if (request.current?.key !== key)
         request.current = { key, id: crypto.randomUUID() };
       const result = await notifyBuildOwnerOfContribution({
@@ -304,7 +307,7 @@ function SubmissionForm({
                 bindingId: shareTeam.bindingId
               }
             }
-          : { delivery: 'private' as const })
+          : { delivery: toTeam ? ('auto' as const) : ('private' as const) })
       });
       const canonicalMessageId = Number(result?.message?.id || 0);
       const canonicalSentAt = Math.floor(
@@ -479,13 +482,20 @@ const lookupFailedClass = css`
   font-size: 1.1rem;
   font-weight: 800;
   button {
-    padding: 0.35rem 0;
+    /* A full-size tap target that doesn't change the row's height. */
+    min-height: 4.4rem;
+    margin: -1.4rem -0.6rem;
+    padding: 0 0.6rem;
     border: 0;
     background: none;
     color: #1d4ed8;
     font: inherit;
     text-decoration: underline;
     cursor: pointer;
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
   }
 `;
 
