@@ -221,13 +221,6 @@ test('Gate 2 P0/P1/P2 invariants: /chat Approve navigation keys, top-layer CliGu
     ),
     'utf8'
   );
-  const contentSrc = fs.readFileSync(
-    path.join(
-      viteRoot,
-      'src/containers/Chat/Body/MessagesContainer/Content.tsx'
-    ),
-    'utf8'
-  );
   const channelHeaderSrc = fs.readFileSync(
     path.join(
       viteRoot,
